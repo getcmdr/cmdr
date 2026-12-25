@@ -260,6 +260,9 @@ impl SmbVolume {
     pub(super) async fn apply_xattrs_by_path(&self, path: &AppPath, carried: &CarriedMetadata) -> ClassOutcome {
         let lease = async {
             let smb_path = self.to_smb_path(path)?;
+            if !carried.xattrs.is_empty() {
+                self.refuse_a_stream_behind(&smb_path).await?;
+            }
             let lease = self.clone_session().await?;
             Ok::<_, VolumeError>((smb_path, lease))
         };

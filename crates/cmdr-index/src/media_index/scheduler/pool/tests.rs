@@ -21,10 +21,13 @@ use crate::media_index::backend::{ImageInput, MediaAnalysis, OcrResult, VisionBa
 use crate::media_index::predicate::MediaKind;
 use crate::media_index::progress::NoopProgressSink;
 use crate::media_index::scheduler::enrich::{EnrichGates, GcScope, ImageEntry};
+use crate::media_index::scheduler::left_out::LeftOut;
 use crate::media_index::scheduler::pool::{MakeBackend, run_enrich_pool};
 use crate::media_index::store::{MediaStatusRow, MediaStore, media_db_path};
 use crate::media_index::writer::MediaWriter;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 
 /// A `VisionBackend` that instruments concurrency: it counts per-path calls, tracks the
 /// live and peak in-flight count, and sleeps a little in `analyze_media` so overlap is
@@ -125,7 +128,7 @@ impl VisionBackend for RacyBackend {
 }
 
 /// A scratch media writer over a temp dir.
-fn media_writer(dir: &std::path::Path, volume_id: &str) -> MediaWriter {
+fn media_writer(dir: &std::path::Path, volume_id: &VolumeId) -> MediaWriter {
     let db_path = media_db_path(dir, volume_id);
     MediaStore::open(&db_path).expect("open media store");
     MediaWriter::spawn(&db_path, volume_id).expect("media writer")
@@ -185,7 +188,7 @@ fn the_racy_backend_detects_a_repeat() {
 #[test]
 fn four_workers_enrich_each_path_exactly_once_and_run_concurrently() {
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "vol");
+    let writer = media_writer(dir.path(), &test_volume_id("vol"));
     let imgs = images(200);
     // A 4-way barrier forces a real 4-way overlap deterministically (no timing luck).
     let backend = Arc::new(RacyBackend::with_barrier(Duration::from_micros(500), 4));
@@ -195,6 +198,7 @@ fn four_workers_enrich_each_path_exactly_once_and_run_concurrently() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,
@@ -224,7 +228,7 @@ fn four_workers_enrich_each_path_exactly_once_and_run_concurrently() {
         backend.peak_concurrency()
     );
     // The rows actually landed.
-    let statuses = crate::media_index::scheduler::enrich::load_statuses(dir.path(), "vol");
+    let statuses = crate::media_index::scheduler::enrich::load_statuses(dir.path(), &test_volume_id("vol"));
     assert_eq!(statuses.len(), 200);
 }
 
@@ -233,7 +237,7 @@ fn one_worker_is_strictly_serial() {
     // The byte-for-byte-today guarantee: at N=1 there is never more than ONE concurrent
     // analyze, and every image is processed exactly once, in the natural order.
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "vol");
+    let writer = media_writer(dir.path(), &test_volume_id("vol"));
     let imgs = images(80);
     let backend = Arc::new(RacyBackend::new(Duration::from_micros(200)));
     let make = shared_make(&backend);
@@ -242,6 +246,7 @@ fn one_worker_is_strictly_serial() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,
@@ -263,7 +268,7 @@ fn parallelism_grows_mid_pass_without_reprocessing() {
     // Live-apply GROW: run the first 40 images at width 1, then 4. Every image is still
     // enriched exactly once, and concurrency grows past 1 after the switch.
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "vol");
+    let writer = media_writer(dir.path(), &test_volume_id("vol"));
     let imgs = images(200);
     let backend = Arc::new(RacyBackend::new(Duration::from_micros(500)));
     let make = shared_make(&backend);
@@ -274,6 +279,7 @@ fn parallelism_grows_mid_pass_without_reprocessing() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,
@@ -303,7 +309,7 @@ fn parallelism_shrinks_mid_pass_without_dropping_images() {
     // Live-apply SHRINK: start at 4, drop to 1 after 60 images. All images still enriched
     // exactly once (retiring workers must not strand the cursor).
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "vol");
+    let writer = media_writer(dir.path(), &test_volume_id("vol"));
     let imgs = images(200);
     let backend = Arc::new(RacyBackend::new(Duration::from_micros(300)));
     let make = shared_make(&backend);
@@ -314,6 +320,7 @@ fn parallelism_shrinks_mid_pass_without_dropping_images() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,
@@ -335,7 +342,7 @@ fn cancellation_drains_promptly_and_skips_gc() {
     // Cancel after ~30 analyses at width 4: the pass stops well short of all 200, reports
     // cancelled, and skips GC (an emergency stop yields fully — rows kept, nothing wiped).
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "vol");
+    let writer = media_writer(dir.path(), &test_volume_id("vol"));
     let imgs = images(400);
     let backend = Arc::new(RacyBackend::new(Duration::from_micros(500)));
     let make = shared_make(&backend);
@@ -361,6 +368,7 @@ fn cancellation_drains_promptly_and_skips_gc() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &statuses,
         backend.as_ref(),
         &make as &MakeBackend,
@@ -394,7 +402,7 @@ fn a_thermally_capped_worker_count_bounds_concurrency() {
     // pool never runs more than 4 concurrent analyses even though the user asked for 8.
     use crate::media_index::thermal::ThermalPressure;
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "vol");
+    let writer = media_writer(dir.path(), &test_volume_id("vol"));
     let imgs = images(150);
     let backend = Arc::new(RacyBackend::new(Duration::from_micros(400)));
     let make = shared_make(&backend);
@@ -404,6 +412,7 @@ fn a_thermally_capped_worker_count_bounds_concurrency() {
 
     let summary = run_enrich_pool(
         &imgs,
+        &LeftOut::default(),
         &HashMap::new(),
         backend.as_ref(),
         &make as &MakeBackend,

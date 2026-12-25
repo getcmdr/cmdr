@@ -37,6 +37,12 @@ pub fn read_text_from_clipboard(_mtm: MainThreadMarker) -> Option<String> {
     store::read_text()
 }
 
+/// Stores plain text in the in-process clipboard mock.
+pub fn write_text_to_clipboard(text: String) {
+    store::write_text(text);
+    log::info!(target: "clipboard", "[mock] wrote text to in-process clipboard");
+}
+
 /// Returns the injected raw clipboard flavors. Mirrors
 /// `pasteboard::read_pasteboard_data` for the E2E build (the picking runs
 /// off-main in the command, same as prod).

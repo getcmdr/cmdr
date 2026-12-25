@@ -335,10 +335,10 @@ launched and it ships into an open beta, so a bad week has to cost a relaunch ra
 - **Who flips it**: David, or a beta user David hands that line to. It's a user default rather than a settings key
   precisely so it's one pasteable line that needs no JSON editing and works while the app won't start properly; ❌ an
   env var is not enough, since somebody launching from the Dock never sees one. macOS only, which is where the beta is.
-- **How it gets here**: the app reads it once (`index_host::phased_first_index`, cached in a `OnceLock` because every
-  media-policy setter re-pushes `IndexConfig`) and hands it over as `IndexConfig::phased_first_index`; `set_config`
-  mirrors it into this module's atomic. ❌ Don't live-apply it: a volume half way through being covered has no
-  meaningful answer to "what if we had built you the other way".
+- **How it gets here**: the app reads it once (`host_wiring::index::phased_first_index`, cached in a `OnceLock` because
+  every media-policy setter re-pushes `IndexConfig`) and hands it over as `IndexConfig::phased_first_index`;
+  `set_config` mirrors it into this module's atomic. ❌ Don't live-apply it: a volume half way through being covered has
+  no meaningful answer to "what if we had built you the other way".
 - **What it changes**: `launch_route` sends every never-completed volume back through `start_scan`, and `cover_or_scan`
   does the same for every rescan door. A phased partial therefore takes today's TRUNCATING rebuild, which is the right
   answer (self-healing, and the behavior that was asked for) and the row of the table nobody would otherwise write down.

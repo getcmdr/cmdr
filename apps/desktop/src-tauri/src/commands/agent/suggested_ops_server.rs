@@ -34,6 +34,8 @@ pub enum ServerApprovalResultView {
     /// The server the card edits changed since the AI suggested this (its address or a field
     /// the card shows), so saving would overwrite a change the card didn't show.
     ServerChanged,
+    /// The SSH config name the card came from leads somewhere else now, or is gone.
+    SshConfigChanged { alias: String },
     /// That server was saved since the AI suggested adding it, as the place with this id.
     AlreadySaved { server_id: String },
     /// Another saved server took this name since the AI suggested it.
@@ -95,6 +97,7 @@ pub(super) fn to_server_approval_view(
         ServerApprovalOutcome::Refused(SaveRefusal::Server(outcome)) => ServerApprovalResultView::Refused { outcome },
         ServerApprovalOutcome::Refused(SaveRefusal::AddServer(error)) => ServerApprovalResultView::AddServer { error },
         ServerApprovalOutcome::ServerChanged => ServerApprovalResultView::ServerChanged,
+        ServerApprovalOutcome::SshConfigChanged { alias } => ServerApprovalResultView::SshConfigChanged { alias },
         ServerApprovalOutcome::AlreadySaved { server_id } => ServerApprovalResultView::AlreadySaved { server_id },
         ServerApprovalOutcome::NameTaken { name } => ServerApprovalResultView::NameTaken { name },
         // It may have written, so it stays `approved`: the dialog re-reads rather than offering

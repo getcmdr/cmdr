@@ -3,19 +3,21 @@
 
 use serde::{Deserialize, Serialize};
 
-/// One original the operation left under another name: its own was taken by
-/// the replacement, or the share dropped before it could go back. Shared by failure and cancellation payloads so
-/// every terminal path can tell the user where their bytes are.
+/// One entry the operation left under another name: an original whose own was taken by
+/// the replacement or whose share dropped before it could go back, or a part of a replacement
+/// ([`KeptAsideReason`] says which). Shared by the completion, failure, and cancellation payloads
+/// so every terminal path can tell the user where their bytes are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RecoveredOriginal {
-    /// The name the entry had before the replacement took it.
+    /// The name the entry had before the replacement took it. For
+    /// [`KeptAsideReason::ReplacementUnfinished`], the name the original has again.
     pub path: String,
-    /// Where the original's bytes are now. Typed, so nothing has to parse a path
+    /// Where the kept bytes are now. Typed, so nothing has to parse a path
     /// back out of prose.
     pub kept_at: String,
     /// Why it isn't at its name, which decides what the person reads and does
-    /// next. Set where the original was kept, the one place that knows.
+    /// next. Set where it was kept, the one place that knows.
     pub reason: KeptAsideReason,
 }
 
@@ -46,7 +48,7 @@ impl RecoveredOriginal {
 /// Why a [`RecoveredOriginal`] isn't at its own name.
 ///
 /// ❗ The FE picks its copy from this, ❌ never from the cause's words or the
-/// shape of `kept_at`: the two cases need opposite advice (rename it back
+/// shape of `kept_at`: the cases need different advice (rename it back
 /// yourself vs. Cmdr puts it back by itself).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -61,4 +63,19 @@ pub enum KeptAsideReason {
     /// still-empty name on the share's next arrival, a listing of its folder,
     /// or the next launch (`in_flight_listeners.rs`).
     ReplaceInterrupted,
+    /// Something else still held the original (another app has it open) after the tries to
+    /// put it back (`put_back.rs`). It waits at its `.cmdr-temp-*` aside with its record, and
+    /// the same sweep puts it back.
+    InUse,
+    /// A synchronize run was replacing a file with a folder and the folder didn't get
+    /// complete, so the original is back at `path`. What had landed of the folder is at
+    /// `kept_at`, under a ` (unfinished)` name.
+    ReplacementUnfinished,
+    /// A synchronize run couldn't put the entry it was replacing back: something else has the
+    /// name at `path`. The original is whole at `kept_at`, under a ` (recovered)` name.
+    NameTaken,
+    /// A synchronize run's replacement is complete and has the name. What the run didn't
+    /// remove of the old entry (it turned up or changed since the review, wouldn't go, or the
+    /// person stopped the run) is at `kept_at`, under a ` (recovered)` name.
+    LeftOfReplaced,
 }

@@ -33,6 +33,8 @@ pub enum ServerField {
     Bucket,
     /// Where a pane opens once connected.
     StartFolder,
+    /// SFTP: the private key it signs in with, from the user's SSH config.
+    KeyFile,
     /// NFS: the user and group ids every request acts as.
     Uid,
     Gid,
@@ -65,6 +67,11 @@ pub struct ServerProposalView {
     /// changes, not what the AI counted). `None` for every other card, and for a host that's
     /// gone (approving it then refuses).
     pub shares_affected: Option<u32>,
+    /// The name in the user's SSH config this add came from, when it did.
+    pub ssh_host: Option<String>,
+    /// An SFTP add that saves no way to sign in: no key file, and the SSH agent off, so the first
+    /// connect asks.
+    pub asks_how_to_sign_in: bool,
 }
 
 /// The card for a stored server proposal, against what's saved now.
@@ -109,11 +116,15 @@ pub(crate) fn server_card(proposal: &ServerProposal, saved: &SavedServers) -> Se
         fields,
         address_is_new: proposal.edit.is_none() && !saved.knows_host_of(draft),
         shares_affected,
+        ssh_host: draft.ssh_host.clone(),
+        asks_how_to_sign_in: proposal.edit.is_none()
+            && draft.protocol == DraftProtocol::Sftp
+            && draft.key_file.is_none(),
     }
 }
 
 /// Every field a card can show, in its order, with the draft's value for each.
-fn field_values(draft: &ServerDraft, saved: &SavedServers) -> [(ServerField, Option<String>); 11] {
+fn field_values(draft: &ServerDraft, saved: &SavedServers) -> [(ServerField, Option<String>); 12] {
     let account = match draft.protocol {
         // The account the servers list names, else its id.
         DraftProtocol::S3 => draft
@@ -128,6 +139,7 @@ fn field_values(draft: &ServerDraft, saved: &SavedServers) -> [(ServerField, Opt
         (ServerField::Address, draft.host.clone().or_else(|| draft.url.clone())),
         (ServerField::Port, draft.port.map(|port| port.to_string())),
         (ServerField::Account, account),
+        (ServerField::KeyFile, draft.key_file.clone()),
         (ServerField::Share, draft.share.clone()),
         (ServerField::Folder, draft.remote_root.clone()),
         (ServerField::Export, draft.export.clone()),

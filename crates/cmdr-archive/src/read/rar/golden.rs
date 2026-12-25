@@ -93,6 +93,8 @@ pub(super) struct GoldenEntry {
     pub path: String,
     pub is_dir: bool,
     pub is_symlink: bool,
+    /// Where the link points, where the tool the golden is from says so.
+    pub symlink_target: Option<String>,
     pub encrypted: bool,
     pub size: GoldenSize,
     pub mtime: Option<i64>,
@@ -158,6 +160,7 @@ fn golden_entry(e: &Value) -> GoldenEntry {
         path: text("path").expect("an entry has a path"),
         is_dir: flag("is_dir"),
         is_symlink: flag("is_symlink"),
+        symlink_target: text("symlink_target"),
         encrypted: flag("encrypted"),
         size: match e.get("size") {
             None => GoldenSize::Absent,
@@ -185,6 +188,7 @@ pub(super) fn error_kind(err: &ArchiveError) -> &'static str {
         ArchiveError::NotFound(_) => "NotFound",
         ArchiveError::IsADirectory(_) => "IsADirectory",
         ArchiveError::MissingVolume(_) => "MissingVolume",
+        ArchiveError::IsALink(_) => "IsALink",
         ArchiveError::Io { .. } => "Io",
     }
 }

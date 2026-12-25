@@ -11,7 +11,7 @@ use crate::ignore_poison::IgnorePoison;
 use crate::platform::macos_at_least;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2_app_kit::{NSWorkspace, NSWorkspaceOpenConfiguration};
-use objc2_foundation::{NSArray, NSBundle, NSString, NSURL};
+use objc2_foundation::{NSArray, NSBundle, NSString, NSURL, NSURLBookmarkResolutionOptions};
 use plist::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -78,6 +78,10 @@ pub enum OpenPanelFor {
 pub struct OpenWithMenu {
     /// LaunchServices' apps for every row, the OS default first.
     pub choices: OpenWithChoices,
+    /// "Cmdr rule for .ext files": set when every file shares one extension. Asked with the
+    /// candidates, off the main thread, since it reads the rules file. Never set when a row is a
+    /// folder: a rule opens files by extension, and a folder isn't one.
+    pub always: Option<crate::file_system::open_rules::platform::always::AlwaysOpenOffer>,
     /// The remembered "Send to" apps that are on this Mac, most recently used first, drawn above
     /// the candidates ([`Self::listed`]).
     pub send_to: Vec<AppCandidate>,
@@ -235,6 +239,64 @@ fn fetch_candidates_for_path(path: &Path) -> Vec<PathBuf> {
         arr.iter()
             .filter_map(|app_url| app_url.path().map(|p| PathBuf::from(p.to_string())))
             .collect()
+    })
+}
+
+/// The app macOS opens the file at `path` in by default (`URLForApplicationToOpenURL:`, macOS
+/// 10.6), a "Always open with" set for this one file included, or `None` when nothing opens it.
+/// Reads the file's metadata, never its content, so a file that only lives in the cloud stays
+/// there. Call it on a stack of at least 8 MB, off the main thread.
+pub fn default_app_for_file(path: &Path) -> Option<PathBuf> {
+    autoreleasepool(|_| {
+        let url = nsurl_from_path(path)?;
+        let app_url = NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&url)?;
+        app_url.path().map(|p| PathBuf::from(p.to_string()))
+    })
+}
+
+/// The default-app name is a LaunchServices lookup plus a name read, no file I/O. The
+/// toast is worth a short wait at most, so it words the nameless variant past this.
+const DEFAULT_APP_NAME_TIMEOUT: Duration = Duration::from_millis(500);
+
+/// The name of the app a file opens in by default, by its open rule or the OS's default for its
+/// extension. `commands::file_actions::default_app_name` says what the caller sees.
+pub async fn default_app_name(path: String, ignore_rules: bool) -> Option<String> {
+    use cmdr_fs::deadline::blocking_with_timeout_flag;
+
+    use crate::file_system::open_rules::{RuleOpen, host::rule_open_for};
+
+    blocking_with_timeout_flag(DEFAULT_APP_NAME_TIMEOUT, None, move || {
+        let rule = if ignore_rules {
+            RuleOpen::NoRule
+        } else {
+            rule_open_for(&path)
+        };
+        let app_path = match rule {
+            RuleOpen::App(app_path) => app_path,
+            RuleOpen::Missing { .. } => return None,
+            RuleOpen::NoRule => {
+                let native = crate::wire_path::native(&path).ok()?;
+                let ext = native.extension()?.to_str()?.to_owned();
+                crate::macos_icons::default_app_path_for_extension(&ext)?
+            }
+        };
+        Some(read_app_display_name(&app_path))
+    })
+    .await
+    .data
+}
+
+/// Where the Finder alias at `path` leads, or `None` for anything that's no alias (or a symbolic
+/// link), and for one that leads nowhere right now. Never mounts a drive and never asks anything.
+pub fn alias_target(path: &Path) -> Option<PathBuf> {
+    autoreleasepool(|_| {
+        let url = nsurl_from_path(path)?;
+        if cmdr_local::nsurl::get_bool_resource(&url, "NSURLIsAliasFileKey") != Some(true) {
+            return None;
+        }
+        let quietly = NSURLBookmarkResolutionOptions::WithoutUI | NSURLBookmarkResolutionOptions::WithoutMounting;
+        let target = NSURL::URLByResolvingAliasFileAtURL_options_error(&url, quietly).ok()?;
+        target.path().map(|p| PathBuf::from(p.to_string()))
     })
 }
 
@@ -510,10 +572,8 @@ pub fn compute_open_with_menu(paths: Vec<PathBuf>) -> OpenWithMenu {
         first.is_default = true;
     }
     OpenWithMenu {
-        choices: OpenWithChoices {
-            candidates,
-            ..OpenWithChoices::default()
-        },
+        choices: OpenWithChoices { candidates },
+        always: None,
         send_to: Vec::new(),
         rows_hold_a_folder,
     }

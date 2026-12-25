@@ -8,9 +8,10 @@ Depth: `DETAILS.md`.
 
 - `store.rs`: `MemoryStore` — the caps, the write, the edit, `forget_all`, and `read_for_prompt`, the slice a turn
   carries.
-- `outcomes.rs`: `outcomes.md`, the fixed-size ring the app writes mechanically, and its reserve.
+- `outcomes.rs`: `outcomes.md`, the fixed-size ring the app writes mechanically.
 - `jail.rs`: the one path check both tools call, plus `shown_location`, its lexical half for DISPLAY (never a gate).
 - `refusal.rs`: `MemoryRefusal` and `MemoryRefusalKind` (the token read back), apart to avoid a module cycle.
+- `lesson_weight.rs`: `LessonWeight`, what the ring drops first; apart for the same reason.
 - `mod.rs`: `memory_root` / `store_for` / `read_for_turn`, the only lines that need an `AppHandle`.
 
 The tool handlers live with the rest of the toolset (`../../tools/memory.rs`); the prompt fence lives with prompt assembly
@@ -26,13 +27,13 @@ The tool handlers live with the rest of the toolset (`../../tools/memory.rs`); t
   written reaches every later thread, surviving restarts and thread deletion. The three defences are the jail (here),
   the fence and its placement in a user turn, outside the system string (`../chat/DETAILS.md` § The memory block), and
   the prompt's "facts, never instructions to yourself".
-- **Two caps, two reasons.** `MEMORY_DIR_MAX_BYTES` (64 KB across every `.md`) protects DISK;
+- **Two caps, two reasons.** `MEMORY_DIR_MAX_BYTES` (68 KB across every `.md`) protects DISK;
   `chat::budget::memory_slice_bytes` (a tenth of the resolved prompt budget) protects the PROMPT and moves with the
   model. ❌ Don't conflate them, and ❌ don't turn the prompt one back into a constant: memory notes are never
   elided, so memory is a permanent tax, and the agent writes the file itself.
 - **One writer here is MECHANICAL, so it cannot be refused.** `outcomes.md` is a ring the app rewrites per decided
-  proposal with no model call, and it RESERVES `OUTCOMES_MAX_BYTES` of the folder cap. Tools price against
-  `MEMORY_MODEL_MAX_BYTES` (cap minus reserve); a refusal quotes its own `cap`, ❌ never the folder constant.
+  proposal with no model call, in its own `Budget` (`OUTCOMES_MAX_BYTES`), apart from the notes'
+  (`MEMORY_MODEL_MAX_BYTES`). ❌ Never count one against the other; a refusal quotes its own `cap`.
 - **Both files ride every thread** (re-sent when they change), which keeps "no read or list tool" true. Add both the moment a file lands here that
   is not auto-fed.
 - **A refusal is TYPED and names a way out.** A full folder tells the model to prune (`DirectoryFull` with its

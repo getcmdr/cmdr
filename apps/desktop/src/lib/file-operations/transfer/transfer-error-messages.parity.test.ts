@@ -38,9 +38,6 @@ const BIG_FILE = 5368709120
 const fatMaxSize = colorizeSize(formatByteSizeTiered(FAT_MAX))
 const bigFileSize = colorizeSize(formatByteSizeTiered(BIG_FILE))
 
-// archive_too_big_to_open too, for the two limits that are sizes.
-const sizeSpan = (bytes: number) => colorizeSize(formatByteSizeTiered(bytes))
-
 // server_connection_lost interpolates the wait, formatted by the one duration
 // formatter: derived like the sizes above, since only the template is copy.
 const fifteenMinutes = formatDuration(seconds(900))
@@ -452,7 +449,7 @@ const cases: Case[] = [
     op: 'compress',
     expected: {
       title: 'This is too much for one archive',
-      message: `The paths of the selected items (their folders and names) add up to more than ${sizeSpan(268_435_456)}, the most Cmdr can open in one archive.`,
+      message: `The paths of the selected items (their folders and names) add up to more than <span class="size-mb">268 MB</span>, the most Cmdr can open in one archive.`,
       suggestion: 'Select fewer items at a time, and make more than one archive.',
     },
   },
@@ -462,7 +459,7 @@ const cases: Case[] = [
     op: 'compress',
     expected: {
       title: 'This is too much for one archive',
-      message: `Listing what’s in this 7z would take more than ${sizeSpan(1_073_741_824)} of memory, the most Cmdr uses for that.`,
+      message: `Listing what’s in this 7z would take more than <span class="size-gb">1 GB</span> of memory, the most Cmdr uses for that.`,
       suggestion: 'Make a zip instead, which doesn’t have this limit, or select fewer items at a time.',
     },
   },
@@ -534,6 +531,29 @@ const cases: Case[] = [
       message:
         '&lt;notes&gt;/a.txt would go inside &lt;notes&gt; in /tmp/a&amp;b.zip, but &lt;notes&gt; is a file there, so no zip tool could show or open it. Cmdr left the zip as it was.',
       suggestion: 'Rename that file in the zip, or put the item somewhere else, then try again.',
+    },
+  },
+  {
+    name: 'archive_entry_not_found (escapes HTML)',
+    error: { type: 'archive_entry_not_found', path: '/tmp/a&b.zip', name: 'receipts/<march>.pdf' },
+    op: 'delete',
+    expected: {
+      title: 'Couldn’t find the item in this zip',
+      message:
+        'Cmdr couldn’t find receipts/&lt;march&gt;.pdf in /tmp/a&amp;b.zip. The zip may have changed since Cmdr listed it. Cmdr left it as it was.',
+      suggestion: 'Check what the zip holds now, then try again.',
+    },
+  },
+  {
+    name: 'archive_changed_meanwhile (escapes HTML)',
+    error: { type: 'archive_changed_meanwhile', path: '/tmp/a&b.zip' },
+    op: 'move',
+    expected: {
+      title: 'The zip changed meanwhile',
+      message:
+        'The zip at /tmp/a&amp;b.zip changed while Cmdr was working on it, so Cmdr left it alone. Your change isn’t in it.',
+      suggestion:
+        'The zip isn’t the one you started with anymore. Look at what’s in it now before you change it again.',
     },
   },
   {
@@ -964,13 +984,53 @@ const cases: Case[] = [
     },
   },
   {
+    // Says the item is there, why it can't be taken, and how to reach it.
+    name: 'item_out_of_reach',
+    error: { type: 'item_out_of_reach', path: '/Volumes/archive/letters/caf\u00e9.txt' },
+    expected: {
+      title: 'This computer can’t open that item',
+      message:
+        '/Volumes/archive/letters/caf\u00e9.txt is there, but this computer can’t open it by its name: often, another item there has a name that looks the same. Nothing changed.',
+      suggestion:
+        'To reach every item on a network share, connect to it directly in Cmdr, or rename the item on the server.',
+    },
+  },
+  {
+    // Says why the folder stayed, and that the rest of the delete went through.
+    name: 'folder_stayed (something in it)',
+    error: {
+      type: 'folder_stayed',
+      path: '/Volumes/archive/letters',
+      holdsItems: true,
+      cause: { type: 'io_error', path: '/Volumes/archive/letters', message: 'Directory not empty (os error 66)' },
+    },
+    expected: {
+      title: 'A folder is still there',
+      message:
+        '/Volumes/archive/letters is still there because it isn’t empty. Something may have arrived in it during the delete. Cmdr deleted everything else it could.',
+      suggestion: 'See what’s in the folder first. If you don’t need it, delete the folder again.',
+    },
+  },
+  {
+    // ❌ Never "delete the existing file first": it can't be deleted from here (#2318).
+    name: 'name_out_of_reach',
+    error: { type: 'name_out_of_reach', path: '/Volumes/archive/letters/caf\u00e9.txt' },
+    expected: {
+      title: 'This name is already taken',
+      message:
+        'The folder already has an item called “caf\u00e9.txt”. Its name looks the same but is stored differently, and Cmdr can’t reach that item over this connection, so nothing changed.',
+      suggestion:
+        'Pick another name, or if this is a network share, connect to it directly in Cmdr to reach that item.',
+    },
+  },
+  {
     // Says the file at the destination stays: an Overwrite put it at stake.
     name: 'links_not_supported',
     error: { type: 'links_not_supported', path: '/Volumes/USB/notes.txt' },
     expected: {
       title: 'This drive can’t hold links',
       message:
-        'The destination’s file system can’t hold symbolic links, so Cmdr didn’t put the link at /Volumes/USB/notes.txt. Nothing there changed.',
+        'The destination’s file system can’t hold links, so Cmdr didn’t put this one at /Volumes/USB/notes.txt. Nothing there changed.',
       suggestion: 'Copy to a drive formatted as APFS or Mac OS Extended, or leave the link out of what you copy.',
     },
   },
@@ -1092,6 +1152,186 @@ const cases: Case[] = [
         'This drive doesn’t say whether the archive D:/Shared/test_user_1/reports.zip is one of the files you’re compressing, reached another way. Replacing it could have erased that file, so Cmdr didn’t start the compress.',
       suggestion:
         'Give the archive another name, or save it in another folder. If you’re sure it’s a different file, delete it first and compress again.',
+    },
+  },
+
+  {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (switchedOffForShare)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'switchedOffForShare',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and only its server can tell them apart. Cmdr can’t ask it while the direct connection is off, so it stopped before removing anything.',
+      suggestion: 'Turn on the direct connection for this share, and Cmdr takes you back to the same question.',
+    },
+  },
+
+  {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (switchedOffForAll)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'switchedOffForAll',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and only its server can tell them apart. Cmdr can’t ask it while the direct connection is off, so it stopped before removing anything.',
+      suggestion:
+        'Direct connections are off for every share. You can turn one on for this share alone, and Cmdr takes you back to the same question.',
+    },
+  },
+
+  {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (serverTooOld)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'serverTooOld',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and its server is too old to tell them apart. If a folder you picked is a link or holds one, going on also removes the files that link leads to.',
+      suggestion: 'Go on only if you know there are no links in there.',
+    },
+  },
+
+  {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (signInNeeded)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'signInNeeded',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and Cmdr needs to sign in before it can ask its server which is which. If a folder you picked is a link or holds one, going on also removes the files that link leads to.',
+      suggestion: 'Go on only if you know there are no links in there.',
+    },
+  },
+
+  {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (notReachable)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'notReachable',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and Cmdr couldn’t connect to its server directly to ask which is which. If a folder you picked is a link or holds one, going on also removes the files that link leads to.',
+      suggestion: 'Go on only if you know there are no links in there.',
+    },
+  },
+
+  {
+    // Two names for one folder: names both, escaped, and says how to keep the files.
+    name: 'folders_may_be_links (sameFolder)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/a&b',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'sameFolder',
+      sameAs: 'a&b link',
+    },
+    op: 'delete',
+    expected: {
+      title: 'These two folders are the same one',
+      message:
+        '“a&amp;b” and “a&amp;b link” are the same folder on the server: one is a link to the other, and Cmdr can’t tell which. Going on takes the files out of both.',
+      suggestion: 'To keep the files, cancel and remove the link on the server itself.',
+    },
+  },
+
+  {
+    // A link its mount acts through: names it and its share, escaped, and offers the switch.
+    name: 'link_on_mount (switchedOffForShare)',
+    error: {
+      type: 'link_on_mount',
+      path: '/Volumes/r/album/a&b.txt',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'switchedOffForShare',
+    },
+    op: 'move',
+    expected: {
+      title: 'Cmdr left a link alone',
+      message:
+        '“a&amp;b.txt” is a link on the share “R&amp;D”. Without a direct connection, any change would reach the file or folder it leads to, so Cmdr left both alone.',
+      suggestion: 'Turn on the direct connection for this share, and Cmdr takes you back to the same question.',
+    },
+  },
+
+  {
+    // The same where the connection is allowed and didn't come about.
+    name: 'link_on_mount (notReachable)',
+    error: {
+      type: 'link_on_mount',
+      path: '/Volumes/r/album/cover.jpg',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'notReachable',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Cmdr left a link alone',
+      message:
+        '“cover.jpg” is a link on the share “R&amp;D”. Without a direct connection, any change would reach the file or folder it leads to, so Cmdr left both alone.',
+      suggestion: 'Connect to the share directly and try again, or change the link on the server itself.',
+    },
+  },
+
+  {
+    // A link the server acts through whoever asks: ❌ never "you don't have permission".
+    name: 'link_acts_on_target',
+    error: { type: 'link_acts_on_target', path: '/Volumes/r/album/a&b.txt' },
+    op: 'delete',
+    expected: {
+      title: 'Cmdr left a link alone',
+      message:
+        '“a&amp;b.txt” is a link that only the server itself can change. Anything Cmdr does to it would reach the file or folder it leads to, so Cmdr left both alone.',
+      suggestion: 'Change or remove the link on the server itself, then try again.',
+    },
+  },
+
+  {
+    // A link back up a mounted share: names the link and both folders, and says nothing was deleted.
+    name: 'link_leads_back',
+    error: { type: 'link_leads_back', path: '/Volumes/r/album/2024/loop', leadsTo: '/Volumes/r/album' },
+    op: 'delete',
+    expected: {
+      title: 'A link here leads back to its own folder',
+      message:
+        'Nothing was deleted. “loop” in “2024” is a link that leads back to “album”, and only the server can remove it.',
+      suggestion: 'Remove the link on the server itself, then try again.',
     },
   },
 
@@ -1524,6 +1764,54 @@ const cases: Case[] = [
         'Check that you have write access to the parent folder. The file may be locked. Unlock it in Finder (Get Info > uncheck Locked) and try again.',
     },
   },
+  // Everything a move copied arrived, and the switch stopped it from removing an original: ❌ not
+  // the switch's own "start it again", which would only meet the files already there.
+  {
+    name: 'source_not_removed (direct connections switched off)',
+    error: {
+      type: 'source_not_removed',
+      path: '/Volumes/media/a.jpg',
+      landedAt: '/Users/me/photos/a.jpg',
+      cause: { type: 'direct_connection_off', path: '/Volumes/media/a.jpg', volumeName: 'media' },
+    },
+    op: 'move',
+    expected: {
+      title: 'The copy arrived, but the original stayed',
+      message:
+        'Everything arrived at /Users/me/photos/a.jpg, but Cmdr couldn’t remove the original at /Volumes/media/a.jpg, so it’s in both places now. Nothing was lost.',
+      suggestion:
+        'Cmdr’s direct connection to media was switched off before the move was done. To finish the move, delete the original yourself.',
+    },
+  },
+  // ❗ Never told to delete the original: the newer zip may hold a newer one than the copy, or none.
+  {
+    name: 'source_not_removed (out of a zip that changed meanwhile)',
+    error: {
+      type: 'source_not_removed',
+      path: '/Users/me/a&b.zip/notes.txt',
+      landedAt: '/Users/me/notes',
+      cause: { type: 'archive_changed_meanwhile', path: '/Users/me/a&b.zip' },
+    },
+    op: 'move',
+    expected: {
+      title: 'The zip changed meanwhile',
+      message:
+        'Everything arrived at /Users/me/notes. The zip at /Users/me/a&amp;b.zip changed meanwhile, so Cmdr removed nothing from it.',
+      suggestion:
+        'The zip isn’t the one you started with anymore. Look at what’s in it now before you change it again.',
+    },
+  },
+  // Said the same way whatever the operation was doing.
+  {
+    name: 'direct_connection_off',
+    error: { type: 'direct_connection_off', path: '/Volumes/media/a.jpg', volumeName: 'media' },
+    expected: {
+      title: 'Direct connections were switched off',
+      message:
+        'Cmdr closed its direct connection to media, so this stopped partway. What was already done stays done, and nothing else was touched.',
+      suggestion: 'To do the rest, start it again. If media isn’t connected anymore, open it from Servers first.',
+    },
+  },
   // cmdr-reports#17: the copy landed and a Finder-locked original refused to go.
   // The headline is that nothing was lost; the cause keeps its own advice.
   {
@@ -1622,22 +1910,87 @@ const cases: Case[] = [
     },
   },
   {
-    // A mixed list takes the folder copy: "rename them back" is safe for both.
-    name: 'originals_kept_aside (many, one folder and one dropped share)',
+    // The original has its name again, so why the run stopped is the news.
+    name: 'originals_kept_aside (a replacement that wasn’t finished)',
+    error: {
+      type: 'originals_kept_aside',
+      cause: { type: 'insufficient_space', required: REQUIRED, available: AVAILABLE, volumeName: null },
+      recovered: [{ path: '/nas/photos', keptAt: '/nas/photos (unfinished)', reason: 'replacementUnfinished' }],
+    },
+    expected: {
+      title: 'The destination may not have enough space',
+      message: `This needs up to ${requiredSize}, and the destination has ${availableSize} free. /nas/photos is back, because its replacement wasn’t finished. The part of the folder that had arrived is now at /nas/photos (unfinished).`,
+      suggestion:
+        'Files already at the destination may mean the copy needs less space. If the destination fills up, Cmdr stops and tells you. To be safe, free up some space or choose a different location.',
+    },
+  },
+  {
+    // Something else has the name, a file or a folder: words that fit both.
+    name: 'originals_kept_aside (a replaced entry whose name something else took)',
+    error: {
+      type: 'originals_kept_aside',
+      cause: { type: 'insufficient_space', required: REQUIRED, available: AVAILABLE, volumeName: null },
+      recovered: [{ path: '/nas/photos', keptAt: '/nas/photos (recovered)', reason: 'nameTaken' }],
+    },
+    expected: {
+      title: 'The destination may not have enough space',
+      message: `This needs up to ${requiredSize}, and the destination has ${availableSize} free. Something else has the name /nas/photos now, so what was there before is at /nas/photos (recovered).`,
+      suggestion:
+        'Files already at the destination may mean the copy needs less space. If the destination fills up, Cmdr stops and tells you. To be safe, free up some space or choose a different location.',
+    },
+  },
+  {
+    // One entry off its name keeps the title and the advice; the finished replacement comes last.
+    name: 'originals_kept_aside (one waiting for its share, one replaced)',
+    error: {
+      type: 'originals_kept_aside',
+      cause: { type: 'source_not_found', path: '/src/thing/b.txt' },
+      recovered: [
+        { path: '/nas/old', keptAt: '/nas/old (recovered)', reason: 'leftOfReplaced' },
+        { path: '/nas/two', keptAt: '/nas/two.cmdr-temp-1', reason: 'replaceInterrupted' },
+      ],
+    },
+    expected: {
+      title: 'Your file is under a new name',
+      message:
+        'The connection dropped while Cmdr was replacing /nas/two, so your original file is now at /nas/two.cmdr-temp-1. Nothing was thrown away. The file or folder you tried to copy no longer exists. /nas/old is replaced. What stayed of the old one is now at /nas/old (recovered).',
+      suggestion:
+        'Cmdr puts it back by itself the next time it reaches the share. To check it now, open /nas/two.cmdr-temp-1. It may have been moved, renamed, or deleted. Try refreshing the file list.',
+    },
+  },
+  {
+    name: 'originals_kept_aside (one, still in use)',
+    error: {
+      type: 'originals_kept_aside',
+      cause: { type: 'source_not_found', path: '/src/thing/b.txt' },
+      recovered: [{ path: '/dst/a.txt', keptAt: '/dst/a.txt.cmdr-temp-1', reason: 'inUse' }],
+    },
+    expected: {
+      title: 'Your file is under a new name',
+      message:
+        'Your original file was in use, maybe by another app, so Cmdr couldn’t put it back at /dst/a.txt. It’s safe at /dst/a.txt.cmdr-temp-1. The file or folder you tried to copy no longer exists.',
+      suggestion:
+        'Close the app that’s using it. Cmdr puts your file back by itself, at the latest the next time it starts. To check it now, open /dst/a.txt.cmdr-temp-1. It may have been moved, renamed, or deleted. Try refreshing the file list.',
+    },
+  },
+  {
+    // Each reason says its own sentences, what the person has to act on first.
+    name: 'originals_kept_aside (many, one per reason)',
     error: {
       type: 'originals_kept_aside',
       cause: { type: 'source_not_found', path: '/src/thing/b.txt' },
       recovered: [
         { path: '/dst/one', keptAt: '/dst/one (recovered)', reason: 'folderTookName' },
         { path: '/dst/two', keptAt: '/dst/two.cmdr-temp-1', reason: 'replaceInterrupted' },
+        { path: '/dst/three', keptAt: '/dst/three.cmdr-temp-2', reason: 'inUse' },
       ],
     },
     expected: {
       title: 'Your file is under a new name',
       message:
-        'Folders took the names of 2 of your files, so those files are now under new names. Nothing was thrown away; the technical details below list every one. The file or folder you tried to copy no longer exists.',
+        'A folder took the name /dst/one, so your file is now at /dst/one (recovered). Nothing was thrown away. Your original file was in use, maybe by another app, so Cmdr couldn’t put it back at /dst/three. It’s safe at /dst/three.cmdr-temp-2. The connection dropped while Cmdr was replacing /dst/two, so your original file is now at /dst/two.cmdr-temp-1. Nothing was thrown away. The file or folder you tried to copy no longer exists.',
       suggestion:
-        'Check the details below for where each file is. Once you’ve moved the folders out of the way, you can rename them back. It may have been moved, renamed, or deleted. Try refreshing the file list.',
+        'Open /dst/one (recovered) to check it. Once you’ve moved the folder out of the way, you can rename your file back. Close the app that’s using it. Cmdr puts your file back by itself, at the latest the next time it starts. To check it now, open /dst/three.cmdr-temp-2. Cmdr puts it back by itself the next time it reaches the share. To check it now, open /dst/two.cmdr-temp-1. It may have been moved, renamed, or deleted. Try refreshing the file list.',
     },
   },
   {

@@ -116,3 +116,51 @@ fn a_walk_a_size_walk_and_a_removal_keep_a_folder_and_its_neighbor_apart() {
     remove_dir_all(dir.join("new.")).unwrap();
     assert_eq!(total(walk(&*dir)), 7);
 }
+
+fn junction(target: &Path, link: &Path) {
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .output()
+        .is_ok_and(|out| out.status.success());
+    assert!(made, "mklink /J {}", link.display());
+}
+
+/// A link to a folder is a leaf: `remove_file` takes it as the link, broken or not, and under a name
+/// Win32 rewrites, as `unlink` does elsewhere.
+#[test]
+fn removing_a_link_to_a_folder_takes_the_link() {
+    let symlinks = !crate::testing::skip_without_symlinks();
+    let dir = TestDir::new("disk_folder_links");
+    let at = |name: &str| dir.join(name);
+    std::fs::create_dir(at("target")).unwrap();
+    std::fs::write(at("target").join("keep.txt"), "keep").unwrap();
+    std::fs::create_dir(at("gone")).unwrap();
+    let mut links = vec!["junction", "broken junction"];
+    junction(&at("target"), &at("junction"));
+    junction(&at("gone"), &at("broken junction"));
+    if symlinks {
+        links.extend(["link", "broken link", "link."]);
+        std::os::windows::fs::symlink_dir(at("target"), at("link")).unwrap();
+        std::os::windows::fs::symlink_dir(at("gone"), at("broken link")).unwrap();
+        std::os::windows::fs::symlink_dir(at("target"), &*openable(&at("link.")).unwrap()).unwrap();
+    }
+    std::fs::remove_dir(at("gone")).unwrap();
+
+    for link in links {
+        disk::remove_file(at(link)).unwrap_or_else(|e| panic!("{link}: {e}"));
+        assert!(disk::symlink_metadata(at(link)).is_err(), "{link}");
+    }
+    assert_eq!(std::fs::read_to_string(at("target").join("keep.txt")).unwrap(), "keep");
+}
+
+/// ❌ Never a folder itself, an empty one included, and the refusal is the OS's own.
+#[test]
+fn removing_a_file_takes_no_folder() {
+    let dir = TestDir::new("disk_no_folder");
+    std::fs::create_dir(dir.join("empty")).unwrap();
+    let refused = disk::remove_file(dir.join("empty")).expect_err("it's a folder");
+    assert_eq!(refused.kind(), std::io::ErrorKind::PermissionDenied);
+    assert!(disk::is_dir(dir.join("empty")));
+}

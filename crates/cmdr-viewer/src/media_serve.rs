@@ -8,6 +8,8 @@
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+use cmdr_fs::cloud_files::{DeviceFiles, read_on_device};
+
 use super::ViewerError;
 use super::media::MediaEntry;
 use super::media_volume::{MediaLoad, MediaLoadStage, MediaReadFailure, ReadProgress, VolumeMedia};
@@ -151,7 +153,11 @@ pub fn resolve_range(range_header: Option<&str>, total: u64) -> RangeOutcome {
 /// Reads `[range.start, range.end]` (inclusive) from `path`. Used inside the handler's
 /// blocking task.
 fn read_byte_range(path: &Path, range: &ResolvedRange) -> std::io::Result<Vec<u8>> {
-    let mut file = std::fs::File::open(path)?;
+    read_open_range(&mut std::fs::File::open(path)?, range)
+}
+
+/// [`read_byte_range`] over a file that's open already.
+fn read_open_range<F: Read + Seek + ?Sized>(file: &mut F, range: &ResolvedRange) -> std::io::Result<Vec<u8>> {
     if range.is_empty() {
         return Ok(Vec::new());
     }
@@ -175,25 +181,46 @@ fn read_byte_range(path: &Path, range: &ResolvedRange) -> std::io::Result<Vec<u8
     Ok(buf)
 }
 
-/// Serves `range_header` of a token minted over a local file, doing the blocking read.
-/// Re-stats the file fresh so the size served matches the bytes read (the file could
-/// have changed since the token was minted); a file that vanished is a 404.
-pub fn serve_entry(entry: &MediaEntry, range_header: Option<&str>) -> MediaAnswer {
-    let total = match std::fs::metadata(&entry.canonical_path) {
-        Ok(meta) => meta.len(),
-        Err(_) => return MediaAnswer::NotFound,
+/// Serves `range_header` of a token minted over a local file, doing the blocking read. The size is
+/// read fresh, so it matches the bytes served (the file could have changed since the token was
+/// minted); a file that vanished is a 404.
+///
+/// `only_on_device` names the files of a [`MediaSource::OnDevice`](super::media::MediaSource)
+/// token: a file whose bytes left this device, or that nothing can tell about, is a 404 too, and
+/// nothing downloads it. `None` is a file a person opened, which their provider may fetch.
+pub fn serve_entry(
+    entry: &MediaEntry,
+    only_on_device: Option<&dyn DeviceFiles>,
+    range_header: Option<&str>,
+) -> MediaAnswer {
+    let path = &entry.canonical_path;
+    let body = |range: ResolvedRange, body: Vec<u8>| MediaAnswer::Body {
+        mime: entry.mime.clone(),
+        range,
+        body,
     };
-    match resolve_range(range_header, total) {
-        RangeOutcome::Unsatisfiable { total } => MediaAnswer::Unsatisfiable { total },
-        RangeOutcome::Serve(range) => match read_byte_range(&entry.canonical_path, &range) {
-            Ok(body) => MediaAnswer::Body {
-                mime: entry.mime.clone(),
-                range,
-                body,
-            },
-            Err(_) => MediaAnswer::NotFound,
-        },
-    }
+    let answer = match only_on_device {
+        Some(files) => read_on_device(files, path, |file| {
+            Ok(match resolve_range(range_header, file.size()?) {
+                RangeOutcome::Unsatisfiable { total } => MediaAnswer::Unsatisfiable { total },
+                RangeOutcome::Serve(range) => {
+                    let bytes = read_open_range(file, &range)?;
+                    body(range, bytes)
+                }
+            })
+        })
+        .ok(),
+        None => std::fs::metadata(path)
+            .ok()
+            .and_then(|meta| match resolve_range(range_header, meta.len()) {
+                RangeOutcome::Unsatisfiable { total } => Some(MediaAnswer::Unsatisfiable { total }),
+                RangeOutcome::Serve(range) => {
+                    let bytes = read_byte_range(path, &range).ok()?;
+                    Some(body(range, bytes))
+                }
+            }),
+    };
+    answer.unwrap_or(MediaAnswer::NotFound)
 }
 
 /// How a volume token's read ended, told to `emit` (`Done`, or `Failed` with its typed

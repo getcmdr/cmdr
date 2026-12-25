@@ -10,14 +10,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
 use cmdr_fs::go_to_path::{FoundKind, GoToHost, resolve as resolve_go_to};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::tilde::expand_tilde_with;
-use cmdr_fs::typed_path::TypedPathHost;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_recents::RecentItem;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::invoke::{ok, parse};
+use crate::typed_paths::DemoTypedPaths;
 
 /// Every command [`DemoGoTo::invoke`] answers, by its Tauri name.
 pub const GO_TO_COMMANDS: &[&str] = &[
@@ -33,8 +32,7 @@ const MAX_RECENTS: usize = 10;
 
 /// The go-to dialog's backend over one in-memory volume.
 pub struct DemoGoTo {
-    store: Arc<InMemoryVolume>,
-    home: Option<String>,
+    paths: DemoTypedPaths<InMemoryVolume>,
     recents: Mutex<Vec<RecentPathEntry>>,
     minted_ids: AtomicU64,
 }
@@ -43,8 +41,7 @@ impl DemoGoTo {
     /// The dialog over `store`, expanding `~` to `home`.
     pub fn new(store: Arc<InMemoryVolume>, home: Option<String>) -> Self {
         Self {
-            store,
-            home,
+            paths: DemoTypedPaths { volume: store, home },
             recents: Mutex::new(Vec::new()),
             minted_ids: AtomicU64::new(0),
         }
@@ -87,33 +84,18 @@ impl DemoGoTo {
     /// a relative input as nothing to go to, as the desktop does.
     async fn resolve(&self, input: &str, base_dir: &str) -> cmdr_fs::go_to_path::GoToPathResolution {
         let base = AppPathBuf::parse(base_dir, PathFlavor::Posix).ok();
-        resolve_go_to(input, base.as_deref(), self).await
+        resolve_go_to(input, base.as_deref(), &self.paths).await
     }
 }
 
-impl TypedPathHost for DemoGoTo {
-    fn flavor(&self) -> PathFlavor {
-        PathFlavor::Posix
-    }
-
-    fn expand_tilde(&self, text: &str) -> String {
-        expand_tilde_with(text, self.home.as_deref(), PathFlavor::Posix)
-    }
-
-    /// The in-memory volume's own answer: its default, the lexical parent.
-    async fn parent_for_dot_dot(&self, path: &AppPath) -> Result<AppPathBuf, VolumeError> {
-        self.store.parent_for_dot_dot(path).await
-    }
-}
-
-impl GoToHost for DemoGoTo {
+impl GoToHost for DemoTypedPaths<InMemoryVolume> {
     /// What's at `path`, following links as the desktop's `metadata` does. An in-memory
     /// volume always answers, so this is never "couldn't check".
     async fn found(&self, path: &AppPath) -> Result<Option<FoundKind>, VolumeError> {
-        let Some(target) = self.store.canonical_app_path(path) else {
+        let Some(target) = self.volume.canonical_app_path(path) else {
             return Ok(None);
         };
-        Ok(self.store.get_metadata(&target).await.ok().map(|entry| {
+        Ok(self.volume.get_metadata(&target).await.ok().map(|entry| {
             if entry.is_directory {
                 FoundKind::Directory
             } else {

@@ -1,14 +1,12 @@
 //! Known network shares store.
 //!
-//! Persists metadata about network shares the user has connected to.
-//! Enables username pre-fill, auth change detection, and quick reconnect.
+//! The shares the user connected to, for username pre-fill, auth change detection, and quick reconnect.
 
 use crate::ignore_poison::IgnorePoison;
 use crate::network::NetworkHost;
 use crate::network::server_guid::GuidProof;
 use crate::network::server_identity::SmbServer;
-use crate::network::share_choices::fold_name;
-use crate::network::share_choices::{ParentRowOverride, ShareRef, carry_parent_row, names_share};
+use crate::network::share_choices::{ParentRowOverride, ShareRef, carry_parent_row, fold_name, names_share};
 use crate::state_recovery::{StateFile, unsaved::SavedList};
 use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
@@ -137,7 +135,7 @@ pub struct KnownSharesStore {
 }
 
 /// A share whose server moved, at the first mount that reported its id at the new
-/// address: what a pending move re-keys from and to (`server_move::smb::complete`).
+/// address: what a pending move re-keys from and to (`smb_move_landing::complete`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CompletedMove {
     /// The id the share had before its server moved, which favorites and tabs still name.
@@ -182,9 +180,8 @@ pub fn load_known_shares<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     *get_known_shares_mutex().lock_ignore_poison() = read_store_from_path(&path);
 }
 
-/// Reads the store at `path` (`server_list_file::read`): a file that doesn't read is
-/// set aside before anything writes over it, and a row, opt-out, or pending move that
-/// doesn't read (a downgrade's newer enum value) costs that entry only.
+/// Reads the store at `path` (`server_list_file::read`): a file that doesn't read is set aside before
+/// anything writes over it, and an entry that doesn't (a downgrade's newer enum value) costs itself only.
 fn read_store_from_path(path: &Path) -> KnownSharesStore {
     super::server_list_file::read(path, StateFile::SmbShares)
 }
@@ -421,7 +418,7 @@ fn remember_in(store: &mut KnownSharesStore, row: KnownNetworkShare, hosts: &[Ne
 /// [`upsert_share_row`], and `network/DETAILS.md` § "Saved SMB shares" for who may call it.
 ///
 /// Answers a pending move the row just completed: the share's server moved, and this
-/// is its first mount at the new address (`server_move::smb::complete` follows it).
+/// is its first mount at the new address (`smb_move_landing::complete` follows it).
 pub fn remember_share(row: KnownNetworkShare) -> Option<CompletedMove> {
     debug_assert!(row.is_share(), "a share row names its share");
     let hosts = crate::network::fresh_discovered_hosts();
@@ -752,11 +749,11 @@ fn apply_choice(opt_outs: &mut Vec<ShareRef>, server_name: &str, share: &str, en
 /// right then: the per-share "Use Cmdr's fast direct connection" switch. `true` unless
 /// the user turned it off.
 ///
-/// ❗ **Every upgrade nobody clicked for must ask this**, under
-/// `smb_upgrade::lock_volume_upgrade` and right before dialing. `smb_upgrade::register_smb_volume`
-/// does for the startup pass, the mount watcher, the pane-open upgrade, and Cmdr's own mount, and
-/// `smb_connect_directly::connect_directly_unless_switched_off` for an agent's tool and the indexer.
-/// A trigger that bypasses both makes the switch do nothing.
+/// ❗ **Every upgrade nobody clicked for must ask this** (through `smb_direct_off::switched_off`),
+/// under `smb_upgrade::lock_volume_upgrade`, before dialing and once the dial lands.
+/// `smb_upgrade::register_smb_volume` does for the startup pass, the mount watcher, the pane-open
+/// upgrade, and Cmdr's own mount, and `connect_directly_unless_switched_off` for an agent's tool and
+/// the indexer. A trigger that bypasses both makes the switch do nothing.
 ///
 /// `server_names` takes every spelling the caller has for the server (the `statfs`
 /// name and the address it resolved to, say); any one of them matching counts.
@@ -773,8 +770,8 @@ pub fn direct_connection_enabled(server_names: &[&str], share: &str) -> bool {
 /// click their way out of.
 ///
 /// ❗ Switching OFF goes through `smb_direct_switch::set_direct_connection_for`, which
-/// also withdraws the share's slow-connection notice; calling this with `false`
-/// directly would leave that notice offering what the user just opted out of.
+/// also closes the share's direct connections and withdraws its slow-connection notice;
+/// calling this with `false` directly would leave both standing.
 pub fn set_direct_connection_enabled(server_name: &str, share: &str, enabled: bool) {
     let hosts = crate::network::fresh_discovered_hosts();
     {
@@ -789,6 +786,9 @@ pub fn set_direct_connection_enabled(server_name: &str, share: &str, enabled: bo
     }
     save_known_shares();
 }
+
+#[path = "known_shares_person.rs"]
+mod person;
 
 #[cfg(test)]
 #[path = "known_shares_test.rs"]

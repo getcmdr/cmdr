@@ -19,8 +19,9 @@ use crate::network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetwo
 use crate::network::one_shot_credentials::SecretOffer;
 use crate::network::os_mount::MountError;
 use crate::network::os_mount_notice::FallbackNotice;
+use crate::network::server_connect_outcome::ServerConnectOutcome;
+use crate::network::smb_in_app_only::WayIn;
 use crate::network::{keychain, smb_upgrade};
-use crate::saved_servers::ServerConnectOutcome;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeId;
 
@@ -64,14 +65,14 @@ pub struct MountedShare<'a> {
 /// list can show it, and the next mount fills the id in.
 ///
 /// ❗ The first mount of a share whose server MOVED completes the move: its id is the
-/// one favorites and tabs re-key to (`server_move::smb::complete`). It is also the
+/// one favorites and tabs re-key to (`smb_move_landing::complete`). It is also the
 /// first connect of a host saved without contact (`manual_servers::note_first_connect`).
 pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<VolumeId> {
     // An in-app-only root has no `statfs` row to read an identity off: its
     // volume is the one the registry serves at that root, registered by the
     // dial that just landed.
     let volume_id = if crate::network::smb_in_app_only::is_in_app_root(mounted.mount_path) {
-        crate::file_system::volume::manager::get_volume_manager().mount_id_for_path(mounted.mount_path)
+        crate::volume_registry::get_volume_manager().mount_id_for_path(mounted.mount_path)
     } else {
         smb_upgrade::mounted_volume_id(mounted.mount_path).await
     };
@@ -98,7 +99,7 @@ pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<VolumeId> {
         server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
     });
     if let Some(completed) = completed {
-        crate::server_move::smb::complete(completed).await;
+        crate::network::smb_move_landing::complete(completed).await;
     }
     // A host saved without contact is connected now, so it may join the discovery list.
     crate::network::manual_servers::note_first_connect(&crate::network::server_identity::SmbServer::new(
@@ -276,6 +277,16 @@ pub async fn connect_saved_share(
     };
     let port = row.port.unwrap_or(445);
 
+    // ❗ Before the password: a share that can't open whatever the answer asks for nothing.
+    let way_in = crate::network::smb_in_app_only::way_in(&[&address, &row.server_name], &row.share_name, port);
+    if let WayIn::SwitchedOff(scope) = way_in {
+        return ServerConnectOutcome::DirectConnectionOff {
+            server: address,
+            share: row.share_name,
+            scope,
+        };
+    }
+
     let password = match (&row.username, &secret) {
         (None, _) => None,
         (Some(_), Some(offer)) => Some(offer.secret.clone()),
@@ -289,7 +300,7 @@ pub async fn connect_saved_share(
     // connection. ❗ The cancel token is not consulted mid-dial (smb2 bounds
     // its own waits, and a landed dial is let go by the landing check below,
     // as in `mount_network_share`).
-    if crate::network::smb_in_app_only::should_connect_in_app_only(&address, &row.share_name, port) {
+    if way_in == WayIn::InAppOnly {
         let connected = crate::network::smb_in_app_only::register_smb_volume_in_app_only(
             &address,
             &row.share_name,
@@ -397,7 +408,7 @@ pub async fn connect_saved_share(
 async fn land_in_app_only(attempt: &AttemptGuard, volume_id: &VolumeId) -> Option<Landing> {
     let landing = attempt.land().await;
     if landing.is_none() {
-        crate::commands::servers::disconnect_place_inner(volume_id.as_str()).await;
+        crate::network::server_places::disconnect_place_inner(volume_id.as_str()).await;
     }
     landing
 }
@@ -449,6 +460,11 @@ pub(crate) fn outcome_of(error: &MountError) -> ServerConnectOutcome {
         MountError::Timeout { .. } => ServerConnectOutcome::TimedOut,
         MountError::SignInHelperStuck { .. } => ServerConnectOutcome::SignInHelperStuck,
         MountError::Cancelled { .. } => ServerConnectOutcome::Cancelled,
+        MountError::DirectConnectionOff { server, share, scope } => ServerConnectOutcome::DirectConnectionOff {
+            server: server.clone(),
+            share: share.clone(),
+            scope: *scope,
+        },
         MountError::HostUnreachable { .. }
         | MountError::ShareNotFound { .. }
         | MountError::UnsupportedProtocol { .. }

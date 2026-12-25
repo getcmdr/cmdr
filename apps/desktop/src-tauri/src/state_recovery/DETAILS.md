@@ -66,9 +66,9 @@ goes (audited 2026-12-07):
 
 - **To the person, through the unsaved-list notice** (`unsaved.rs` `save_list`): favorites, the multi-rename and sync
   presets, and the nine saved-server and trust lists (`../network/server_list_file.rs` `save`, typed by `SavedList`).
-  These hold what the person built, and each keeps its change in memory for the session, so the notice says the
-  change works until they quit, and why it didn't save (`UnsavedReason`, classified by `OsErrorClass`: `Blocked`,
-  `DiskFull`, `NotLoaded`, `Other`). Its "Try again" rewrites the list's pending JSON.
+  These hold what the person built, and each keeps its change for the session, so the notice says the change works until
+  they quit, and why it didn't save (`UnsavedReason`, classified by `OsErrorClass`: `Blocked`, `DiskFull`, `NotLoaded`,
+  `Other`). Its "Try again" rewrites the list's pending JSON.
 - **To the caller as a typed refusal**: `agent/memory/store.rs` (`MemoryRefusal::Unwritable`, to the agent's tool).
 - **Logged and dropped, on purpose**: the six recents lists (history the next use rebuilds), `usage/ledger.rs`, the
   window-state stores, `location/last_roots.rs`, `install_id.rs`, `update_schedule.rs`, `after_update.rs`,
@@ -79,14 +79,23 @@ goes (audited 2026-12-07):
 
 ### The unsaved-list notice
 
-- **Pending, not lost.** A save that doesn't land keeps `(path, json)` as the list's pending save; one that lands at the
-  same path clears it, since each save writes the whole list. `retry` rewrites the pending JSON under the same lock
-  every `save_list` takes (`WRITES`), so it can't land an older list over a newer one that landed meanwhile.
-  `manual-servers.json` has no in-memory mirror, so for it the pending JSON is the only copy of the change.
-- **One notice per list.** The queue keeps the latest reason per `SavedList`, and the toast's id is per list, so ten
-  failed pin toggles are one toast. A retry that still doesn't land answers its caller (the toast) and queues nothing.
-- **Same drain-on-nudge shape as recoveries** (`unsaved-list-queued`, `take_unsaved_lists`), since a save can fail
-  before the main window listens. `NotLoaded` offers no "Try again": the path is held until a later read succeeds.
+- **It names the change, and only the person's.** When a save doesn't land, `save_list` compares the list on disk with
+  the one it meant to write (`person_list.rs`), so no mutator says what it did and none can forget to. One added,
+  removed, or changed entry is named; several, or a new order, read as "your changes". Each list's `person_entries`
+  leaves out what Cmdr updates by itself, so a connect time or a server saved off the mount table raises nothing: it's
+  logged, and the next save carries it. **Why**: three mounts by a test run once raised a notice about "your change",
+  and it stood for 13 hours. A file that can't be compared raises the notice without a name.
+- **Pending, not lost.** An unsaved change keeps `(path, json)` as the list's pending save; one that lands at the same
+  path clears it, since each save writes the whole list. `retry` rewrites the pending JSON under the same lock every
+  `save_list` takes (`WRITES`), so it can't land an older list over a newer one that landed meanwhile.
+- **`manual-servers.json` has no in-memory mirror, so its reads take the pending JSON first** (`pending_json`). From the
+  file alone, the next save would write the list without the change, clear the pending one, and close the notice.
+- **State, not a queue.** `get_unsaved_lists` answers what's unsaved now and `unsaved-lists-changed` says to ask again,
+  so a later save that lands closes the toast. `serial` goes up when the unsaved change differs, so a toast the person
+  closed comes back for a new change and stays closed for the same one. `NotLoaded` offers no "Try again": the path is
+  held until a later read succeeds.
+- **Leftover temps go at launch, once** (`sweep_leftover_temps_of`, after the instance lock and before anything writes).
+  A read that swept them took the temp from under a save running beside it, whose rename then answered `NotFound`.
 - **Why a notice and not each command's answer**: about 50 mutators (`remember`, `set_pinned`, `forget`, a preset's
   save) write these lists, most from flows that already closed their dialog, some from background work (a reconnect, a
   trust prompt). One channel covers every caller, and none can forget it.

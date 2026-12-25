@@ -27,7 +27,9 @@ import type {
   CommandDispatchArgs,
   CommandId,
   ConfirmDialogType,
+  McpRowNumber,
   McpSelectMode,
+  McpSelectRows,
   McpTabAction,
   SortColumn,
 } from '#lib/commands/index.js'
@@ -51,6 +53,8 @@ import {
   type PaneQuietProbe,
   type PaneRest,
 } from './mcp-nav-landing'
+import { listenForFindResults } from './mcp-find-results'
+import { listenForPanesNow } from './mcp-panes-now'
 import { listenForOpenUnderCursor } from './mcp-open-under-cursor'
 import { mirrorUnchecked } from '#lib/file-explorer/pane/mcp/pane-flush.js'
 
@@ -168,15 +172,20 @@ export function parseConfirmDialogType(value: unknown): ConfirmDialogType | unde
     : undefined
 }
 
-/** Selection count: a number, or the `'all'` sentinel. */
-export function parseSelectCount(value: unknown): number | 'all' | undefined {
-  if (value === 'all') return 'all'
-  return typeof value === 'number' ? value : undefined
+/** The rows `mcp-select` names: everything, nothing, or a range, which counts only with its `rowRevision`. */
+export function parseSelectRows(raw: Record<string, unknown>): McpSelectRows | undefined {
+  const { start, count, rowRevision } = raw
+  if (count === 'all') return 'all'
+  if (count === 0) return 'none'
+  if (typeof start !== 'number' || typeof count !== 'number' || typeof rowRevision !== 'number') return undefined
+  return { start, count, rowRevision }
 }
 
-/** Cursor target: a numeric index or a name string. */
-export function parseCursorTarget(value: unknown): number | string | undefined {
-  return typeof value === 'number' || typeof value === 'string' ? value : undefined
+/** Cursor target: a name, or a row number, which counts only with its `rowRevision`. */
+export function parseCursorTarget(raw: Record<string, unknown>): McpRowNumber | string | undefined {
+  const { to, rowRevision } = raw
+  if (typeof to === 'string') return to
+  return typeof to === 'number' && typeof rowRevision === 'number' ? { index: to, rowRevision } : undefined
 }
 
 // === Typed command ids ===
@@ -187,8 +196,9 @@ const sortSetCommand: CommandId = 'sort.set'
 const volumeSelectByNameCommand: CommandId = 'volume.selectByName'
 const selectionMcpSelectCommand: CommandId = 'selection.mcpSelect'
 const selectionMcpSelectByNamesCommand: CommandId = 'selection.mcpSelectByNames'
-const cursorMoveToCommand: CommandId = 'cursor.moveTo'
-const cursorScrollToCommand: CommandId = 'cursor.scrollTo'
+const cursorMoveToCommand = 'cursor.moveTo' satisfies CommandId
+const cursorScrollToCommand = 'cursor.scrollTo' satisfies CommandId
+type CursorCommand = typeof cursorMoveToCommand | typeof cursorScrollToCommand
 const viewSetModeCommand: CommandId = 'view.setMode'
 const paneRefreshCommand: CommandId = 'pane.refresh'
 const paneSwitchCommand: CommandId = 'pane.switch'
@@ -332,22 +342,20 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     // PaneStateStore, so a follow-up tool call (select → copy) reads fresh state.
     const raw = asRecord(event.payload)
     const pane = parsePane(raw.pane)
-    const start = typeof raw.start === 'number' ? raw.start : undefined
-    const count = parseSelectCount(raw.count)
+    const rows = parseSelectRows(raw)
     const mode = parseSelectMode(raw.mode)
     const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
     if (requestId === undefined) return
     void (async () => {
       const { emit } = await import('@tauri-apps/api/event')
-      if (!pane || start === undefined || count === undefined || !mode) {
+      if (!pane || rows === undefined || !mode) {
         await emit('mcp-response', { requestId, ok: false, error: 'Invalid select payload' })
         return
       }
-      // Match the backend store, which `select` focuses optimistically, so a
-      // follow-up focused-pane op (copy/move) acts on the pane just selected in.
-      getExplorer()?.setFocusedPane(pane)
       try {
-        await dispatch(selectionMcpSelectCommand, { pane, start, count, mode })
+        // The handler focuses the pane, so a follow-up focused-pane op (copy/move) acts on the
+        // pane just selected in. ❌ Never here: a refused row number moves no focus.
+        await dispatch(selectionMcpSelectCommand, { pane, rows, mode })
         await emit('mcp-response', { requestId, ok: true })
       } catch (e) {
         await emit('mcp-response', { requestId, ...declined(e) })
@@ -534,27 +542,35 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
 
   await listenForOpenUnderCursor(ctx)
 
-  await listenTauri('mcp-move-cursor', (event) => {
+  /**
+   * `move_cursor` and `scroll_to`, which both put the cursor on a row. `moveCursor` focuses the pane,
+   * ❌ never this adapter: a refused row number moves no focus.
+   */
+  const answerCursorMove = (event: { payload: unknown }, command: CursorCommand): void => {
     const raw = asRecord(event.payload)
     const pane = parsePane(raw.pane)
-    const to = parseCursorTarget(raw.to)
+    const to = parseCursorTarget(raw)
     const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
     if (requestId === undefined) return
     void (async () => {
       const { emit } = await import('@tauri-apps/api/event')
       if (!pane || to === undefined) {
-        await emit('mcp-response', { requestId, ok: false, error: 'Invalid move-cursor payload' })
+        await emit('mcp-response', { requestId, ok: false, error: 'Invalid cursor payload' })
         return
       }
       try {
         // AWAIT the dispatch so the ack fires only after `moveCursor` settles. L1/L2
         // (focus re-anchor + `whenLoadSettles`) live inside `moveCursor` — untouched.
-        await dispatch(cursorMoveToCommand, { pane, to })
+        await dispatch(command, { pane, to })
         await emit('mcp-response', { requestId, ok: true })
       } catch (e) {
         await emit('mcp-response', { requestId, ...declined(e) })
       }
     })()
+  }
+
+  await listenTauri('mcp-move-cursor', (event) => {
+    answerCursorMove(event, cursorMoveToCommand)
   })
 
   await listenTauri('mcp-sync-state', (event) => {
@@ -582,15 +598,11 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     })()
   })
 
+  await listenForFindResults(ctx)
+  await listenForPanesNow(ctx)
+
   await listenTauri('mcp-scroll-to', (event) => {
-    const raw = asRecord(event.payload)
-    const pane = parsePane(raw.pane)
-    const index = typeof raw.index === 'number' ? raw.index : undefined
-    if (!pane || index === undefined) return
-    // Match the backend store, which `scroll_to` focuses optimistically (focus
-    // follows the scrolled pane, like the other pane-targeting nav tools).
-    getExplorer()?.setFocusedPane(pane)
-    void dispatch(cursorScrollToCommand, { pane, index })
+    answerCursorMove(event, cursorScrollToCommand)
   })
 
   await listenTauri('mcp-set-view-mode', (event) => {

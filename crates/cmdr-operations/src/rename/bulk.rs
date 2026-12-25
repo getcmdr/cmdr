@@ -18,15 +18,17 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::super::event_sinks::OperationEventSink;
+use super::super::in_flight_temps::Parked;
 use super::super::manager::{self, OperationDescriptor, OperationSummaryText};
 use super::super::source_binding::SourceFingerprint;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::types::{
-    CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
+    CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
     WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
 use crate::local_disk::rename_exclusive as rename_local_exclusive;
 use crate::transfer::volume::label_of;
+use cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX;
 use cmdr_fs::twin_path;
 use cmdr_fs::volume::LaneKey;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
@@ -252,7 +254,10 @@ impl crate::Operations {
                     rows_for_task.len() as u64,
                 );
 
-                let recorder = BulkRenameRecorder::new(state_for_task.shared_scope(), volume_id_for_task.clone());
+                let recorder = Arc::new(BulkRenameRecorder::new(
+                    state_for_task.shared_scope(),
+                    volume_id_for_task.clone(),
+                ));
                 // The folder's name rules, the same every other rename meets (`refused.rs`).
                 let refused = refused_rows(ops.host(), &volume_id_for_task, &rows_for_task).await;
                 let (kept, refused_rows) = split_refused(&rows_for_task, &refused);
@@ -265,6 +270,7 @@ impl crate::Operations {
                 } else if uses_local_paths {
                     let rows = kept.clone();
                     let intent = state_for_task.intent().clone();
+                    let recorder = Arc::clone(&recorder);
                     let renaming = ops
                         .host()
                         .runtime()
@@ -273,15 +279,20 @@ impl crate::Operations {
                         Ok(result) => result,
                         Err(join_error) => BulkRenameRun::failed(kept.len(), join_error.to_string()),
                     }
-                } else {
+                // By id, not by path: a bulk rename acts on the drive itself; it has no
+                // archive or `.git` routing.
+                } else if let Some(volume) = state_for_task.volume(&volume_id_for_task) {
                     bulk_rename_remote(
                         ops.host(),
+                        &volume,
                         &kept,
                         &volume_id_for_task,
-                        state_for_task.intent(),
+                        &state_for_task,
                         &recorder,
                     )
                     .await
+                } else {
+                    BulkRenameRun::failed(kept.len(), "volume unavailable".to_string())
                 };
                 let run = run.with_refused(&refused);
 
@@ -306,7 +317,22 @@ impl crate::Operations {
                     &rows_for_task,
                     &run.outcomes,
                 );
-                if run.cancelled {
+                let cut_short = (run.skipped() > 0 && !run.cancelled)
+                    .then(|| state_for_task.held_volumes.any_switched_off())
+                    .flatten();
+                if let Some(volume) = cut_short {
+                    // The rows it never got to aren't refusals to count: a person switched
+                    // the connection off under it, and the operation says so.
+                    events_for_task.emit_error(WriteErrorEvent::new(
+                        operation_id_for_task.to_string(),
+                        WriteOperationType::Rename,
+                        WriteOperationError::DirectConnectionOff {
+                            path: volume.root().wire().into_owned(),
+                            volume_name: volume.name().to_string(),
+                        },
+                    ));
+                    super::super::journal::finalize_op(state_for_task.scope(), OpKind::Rename, ExecutionStatus::Failed);
+                } else if run.cancelled {
                     events_for_task.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id_for_task.to_string(),
                         operation_type: WriteOperationType::Rename,
@@ -328,6 +354,7 @@ impl crate::Operations {
                         appeared_during_move: None,
                         top_level_skipped: None,
                         refused: None,
+                        may_be_deleted: None,
                         metadata_left_behind: None,
                         durability_unconfirmed: None,
                         locked_kept: None,
@@ -335,10 +362,16 @@ impl crate::Operations {
                         attribute_skips: None,
                         left_out: None,
                         skip_reasons: Vec::new(),
+                        out_of_reach: None,
+                        asked_about_archive: None,
+                        kept_aside: Vec::new(),
+                        unlisted_in_archive: 0,
                     });
                     super::super::journal::finalize_op(state_for_task.scope(), OpKind::Rename, ExecutionStatus::Done);
                 }
 
+                // After the finalize: the sweep adds to the rows of a finished operation.
+                recorder.parked().release();
                 task_guard.disarm();
                 ops.manager().on_settled(&operation_id_for_task);
             })
@@ -479,23 +512,19 @@ fn rename_local_case_only(
         *outcome = BulkRenameOutcome::Failed;
         return;
     };
-    recorder.note_write(&ends.source, &temporary.path);
-    if rename_local_exclusive(&ends.source, &temporary.path).is_err() {
+    let Some(parked) = park_local(row, ends, &temporary, recorder) else {
         *outcome = BulkRenameOutcome::Failed;
         return;
-    }
-    recorder.record_hop(row, &row.source, &temporary.app);
+    };
     recorder.note_write(&temporary.path, &ends.destination);
     *outcome = match rename_local_exclusive(&temporary.path, &ends.destination) {
         Ok(()) => {
             recorder.record_hop(row, &temporary.app, &row.destination);
+            recorder.parked().landed(parked);
             BulkRenameOutcome::Done
         }
         Err(error) => {
-            recorder.note_write(&temporary.path, &ends.source);
-            if rename_local_exclusive(&temporary.path, &ends.source).is_ok() {
-                recorder.record_hop(row, &temporary.app, &row.source);
-            }
+            unpark_local(row, ends, &temporary, parked, recorder);
             if error.kind() == io::ErrorKind::AlreadyExists {
                 BulkRenameOutcome::Skipped
             } else {
@@ -503,6 +532,48 @@ fn rename_local_case_only(
             }
         }
     };
+}
+
+/// Moves `row`'s item onto its private name, written down first (`in_flight_parked.rs`). `None`
+/// when it stayed where it was, or may have.
+fn park_local(
+    row: &BulkRenameRow,
+    ends: &StdEnds,
+    temporary: &Temporary,
+    recorder: &BulkRenameRecorder,
+) -> Option<Parked> {
+    let parked = recorder
+        .parked()
+        .park_local(&temporary.path, &ends.source, &ends.destination)
+        .ok()?;
+    recorder.note_write(&ends.source, &temporary.path);
+    if rename_local_exclusive(&ends.source, &temporary.path).is_err() {
+        match cmdr_fs::disk::symlink_metadata(&ends.source) {
+            Ok(_) => recorder.parked().landed(parked),
+            // The disk went, maybe after it made the rename.
+            Err(_) => recorder.parked().leave(parked),
+        }
+        return None;
+    }
+    recorder.record_hop(row, &row.source, &temporary.app);
+    Some(parked)
+}
+
+/// Puts `row`'s item back from its private name, or leaves it to the ledger.
+fn unpark_local(
+    row: &BulkRenameRow,
+    ends: &StdEnds,
+    temporary: &Temporary,
+    parked: Parked,
+    recorder: &BulkRenameRecorder,
+) {
+    recorder.note_write(&temporary.path, &ends.source);
+    if rename_local_exclusive(&temporary.path, &ends.source).is_ok() {
+        recorder.record_hop(row, &temporary.app, &row.source);
+        recorder.parked().landed(parked);
+    } else {
+        recorder.parked().leave(parked);
+    }
 }
 
 /// Rotates a closed dependency component with one temporary. Once staging has
@@ -526,19 +597,17 @@ fn rename_local_cycle(
         outcomes[first] = BulkRenameOutcome::Failed;
         return;
     };
-    recorder.note_write(&ends[first].source, &temporary.path);
-    if rename_local_exclusive(&ends[first].source, &temporary.path).is_err() {
+    let Some(parked) = park_local(&rows[first], &ends[first], &temporary, recorder) else {
         outcomes[first] = BulkRenameOutcome::Failed;
         return;
-    }
-    recorder.record_hop(&rows[first], &rows[first].source, &temporary.app);
+    };
 
     let mut moved = Vec::with_capacity(indices.len() - 1);
     for index in indices.iter().skip(1).rev().copied() {
         let (row, row_ends) = (&rows[index], &ends[index]);
         recorder.note_write(&row_ends.source, &row_ends.destination);
         if rename_local_exclusive(&row_ends.source, &row_ends.destination).is_err() {
-            restore_local_cycle(rows, ends, first, &temporary, &moved, recorder);
+            restore_local_cycle(rows, ends, (first, &temporary, parked), &moved, recorder);
             outcomes[index] = BulkRenameOutcome::Failed;
             return;
         }
@@ -547,11 +616,12 @@ fn rename_local_cycle(
     }
     recorder.note_write(&temporary.path, &ends[first].destination);
     if rename_local_exclusive(&temporary.path, &ends[first].destination).is_err() {
-        restore_local_cycle(rows, ends, first, &temporary, &moved, recorder);
+        restore_local_cycle(rows, ends, (first, &temporary, parked), &moved, recorder);
         outcomes[first] = BulkRenameOutcome::Failed;
         return;
     }
     recorder.record_hop(&rows[first], &temporary.app, &rows[first].destination);
+    recorder.parked().landed(parked);
     for index in indices {
         outcomes[*index] = BulkRenameOutcome::Done;
     }
@@ -564,8 +634,7 @@ fn rename_local_cycle(
 fn restore_local_cycle(
     rows: &[BulkRenameRow],
     ends: &[StdEnds],
-    first: usize,
-    temporary: &Temporary,
+    (first, temporary, parked): (usize, &Temporary, Parked),
     moved: &[usize],
     recorder: &BulkRenameRecorder,
 ) {
@@ -575,10 +644,7 @@ fn restore_local_cycle(
             recorder.record_hop(&rows[index], &rows[index].destination, &rows[index].source);
         }
     }
-    recorder.note_write(&temporary.path, &ends[first].source);
-    if rename_local_exclusive(&temporary.path, &ends[first].source).is_ok() {
-        recorder.record_hop(&rows[first], &temporary.app, &rows[first].source);
-    }
+    unpark_local(&rows[first], &ends[first], temporary, parked, recorder);
 }
 
 /// A row's two ends as the local disk's `std::path` calls take them (the renames, the
@@ -620,7 +686,7 @@ impl Temporary {
 /// no folder, or one the name can't join.
 fn temporary_beside(source: &AppPath, row_id: &str) -> Option<AppPathBuf> {
     let folder = twin_path::folder_of_app(source)?;
-    let name = format!(".cmdr-bulk-rename-{row_id}-{}", Uuid::new_v4());
+    let name = format!("{BULK_RENAME_TEMP_PREFIX}{row_id}-{}", Uuid::new_v4());
     crate::wire_paths::app_child(folder, &name).ok()
 }
 
@@ -686,3 +752,6 @@ mod tests;
 
 #[cfg(test)]
 mod look_alike_tests;
+
+#[cfg(test)]
+mod case_only_tests;

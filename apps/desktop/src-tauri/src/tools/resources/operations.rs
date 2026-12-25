@@ -40,7 +40,7 @@ use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     KnownSize, LifecycleStatus, OperationSnapshot, OperationStatus, TransferActivity, TransferTreeRow,
     TransferTreeView, TransferTreeViewRequest, TreeRowKind, TreeRowState, WriteConflictEvent, WriteLockedSourcesEvent,
-    WriteSourcesGoneEvent,
+    WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
 
 /// One row of the `operations:` section: the registry's membership / status /
@@ -54,6 +54,8 @@ pub(crate) struct OperationRow {
     pub pending_sources_gone: Option<WriteSourcesGoneEvent>,
     /// The Locked-items question a move is parked on, if any.
     pub pending_locked_sources: Option<WriteLockedSourcesEvent>,
+    /// The question a compress asks about an archive Cmdr couldn't open, if any.
+    pub pending_unopenable_archive: Option<WriteUnopenableArchiveEvent>,
     /// The live transfer tree, following the work: absent for an operation
     /// that builds none or isn't underway.
     pub tree: Option<TransferTreeView>,
@@ -76,6 +78,7 @@ pub(crate) fn snapshot_operations() -> Vec<OperationRow> {
             let pending_conflict = engine.pending_write_conflict(&operation_id);
             let pending_sources_gone = engine.pending_sources_gone(&operation_id);
             let pending_locked_sources = engine.pending_locked_sources(&operation_id);
+            let pending_unopenable_archive = engine.pending_unopenable_archive(&operation_id);
             // Only while it runs or is paused: a queued or failed op has no tree to
             // show, and asking would take a lock for nothing.
             let tree = progress
@@ -93,6 +96,7 @@ pub(crate) fn snapshot_operations() -> Vec<OperationRow> {
                 pending_conflict,
                 pending_sources_gone,
                 pending_locked_sources,
+                pending_unopenable_archive,
                 tree,
             }
         })
@@ -178,8 +182,8 @@ pub(crate) fn build_operations_yaml(rows: &[OperationRow], now_ms: u64) -> Strin
             yaml.push_str(&activity_lines(op.activity.as_ref()));
         }
         // The clash the operation is parked on. `waitingOn: conflict` above says
-        // there IS a question; this says which one, and carries the id an answer
-        // has to name.
+        // there IS a question; this, or one of the blocks below, says which one,
+        // and a clash carries the id an answer has to name.
         if let Some(conflict) = &row.pending_conflict {
             yaml.push_str(&pending_conflict_yaml(conflict));
         }
@@ -191,6 +195,9 @@ pub(crate) fn build_operations_yaml(rows: &[OperationRow], now_ms: u64) -> Strin
         }
         if let Some(question) = &row.pending_locked_sources {
             yaml.push_str(&pending_locked_sources_yaml(question));
+        }
+        if let Some(question) = &row.pending_unopenable_archive {
+            yaml.push_str(&pending_unopenable_archive_yaml(question));
         }
     }
     yaml
@@ -325,6 +332,18 @@ fn pending_locked_sources_yaml(question: &WriteLockedSourcesEvent) -> String {
         "      answerWith: queue_move_locked to unlock them for the move, or queue (action skip_locked to leave them, or cancel)\n",
     );
     yaml
+}
+
+/// The `pendingUnopenableArchive:` block: a person's compress found that Cmdr couldn't open its
+/// archive afterwards, and waits for them to say whether to make it anyway. ❗ Theirs to answer:
+/// a caller here can only end the compress. The path verbatim, like `pendingSourcesGone`'s.
+fn pending_unopenable_archive_yaml(question: &WriteUnopenableArchiveEvent) -> String {
+    format!(
+        "    pendingUnopenableArchive:\n      archive: {:?}\n      limit: {}\n      max: {}\n      answerWith: only the person can say yes, in Cmdr's window; queue (action cancel) ends the compress\n",
+        question.archive_path,
+        enum_str(serde_json::to_value(question.limit).ok()),
+        question.max
+    )
 }
 
 /// A size the backend couldn't determine reads as `unknown`, ❌ never as a `0`

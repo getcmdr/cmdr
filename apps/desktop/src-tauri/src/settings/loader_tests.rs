@@ -130,6 +130,13 @@ fn restricted_window_settings_carry_the_size_format() {
 }
 
 #[test]
+fn restricted_window_settings_carry_the_size_colors() {
+    // Transfers and the viewer draw sizes, in the palette every other window uses.
+    let parsed = parse_restricted_window_settings(r#"{ "appearance.sizeColors": "rainbow" }"#);
+    assert_eq!(parsed.appearance_size_colors.as_deref(), Some("rainbow"));
+}
+
+#[test]
 fn the_disk_space_poller_learns_the_size_format() {
     // The poller rounds like the readout, so it has to know which base the readout steps by.
     let json = r#"{ "appearance.fileSizeFormat": "si" }"#;
@@ -236,6 +243,7 @@ fn restricted_window_settings_missing_keys_are_none() {
     assert_eq!(parsed.appearance_text_size, None);
     assert_eq!(parsed.appearance_app_color, None);
     assert_eq!(parsed.appearance_file_size_format, None);
+    assert_eq!(parsed.appearance_size_colors, None);
     // `None` here means `'system'`: follow the OS, which is the registry default.
     assert_eq!(parsed.appearance_language, None);
     assert_eq!(parsed.appearance_menu_bar, None);

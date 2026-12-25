@@ -23,6 +23,7 @@ import {
   reversalWindowClosed,
   inFlightRollbackTooltipKey,
   rollbackBlockedTooltipKey,
+  windDownVariant,
 } from './reversal-wording'
 
 /** The three variants that describe undoing a FINISHED operation, which is what
@@ -122,6 +123,13 @@ describe('the title of a rollback still running', () => {
     const title = tString(reversalTitleKey(inFlightRollbackVariant('move'), 'rolling_back'))
     expect(title).toBe('Moving the files back…')
     expect(title.toLowerCase()).not.toMatch(/delet|remov/)
+  })
+
+  // The phase a stopped run bringing a replaced folder back reports (#2350).
+  it('says a synchronize run is carrying the files back, though its kind counts as a copy', () => {
+    expect(tString(reversalTitleKey(windDownVariant('sync'), 'rolling_back'))).toBe('Moving the files back…')
+    expect(windDownVariant('copy')).toBe(inFlightRollbackVariant('copy'))
+    expect(windDownVariant('move')).toBe(inFlightRollbackVariant('move'))
   })
 })
 
@@ -252,6 +260,8 @@ describe('the running bar agrees with the question that raised it', () => {
 describe('reversalWindowClosed', () => {
   it('closes once a move is removing the originals: everything has landed and nothing can call it back', () => {
     expect(reversalWindowClosed('move', 'deleting')).toBe(true)
+    // A move into a zip.
+    expect(reversalWindowClosed('archiveEdit', 'deleting')).toBe(true)
   })
 
   it.each(['scanning', 'copying', 'flushing', 'rolling_back', null] as const)(

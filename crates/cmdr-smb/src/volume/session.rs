@@ -78,8 +78,12 @@ pub(super) enum LeaseOn {
 
 impl SmbVolumeInner {
     /// Checks that the connection is in `Direct` state. Returns
-    /// `DeviceDisconnected` for `Disconnected`.
+    /// `DeviceDisconnected` for `Disconnected`, and `DirectConnectionOff` once a
+    /// person switched it off.
     fn check_connection(&self) -> Result<(), VolumeError> {
+        if self.is_switched_off() {
+            return Err(self.switched_off_error());
+        }
         match self.connection_state() {
             ConnectionState::Direct => Ok(()),
             ConnectionState::Disconnected => {
@@ -304,6 +308,8 @@ impl SmbVolume {
         };
         let kind = e.kind();
         let ran_on = ran_on.into();
+        // Before the loss is marked, which drops a transfer session's connection.
+        let evidence = self.inner.why_unresponsive(ran_on, &e);
         if self.inner.note_error(ran_on, &e) {
             let lost = match ran_on {
                 RanOn::Main(_) => "the session is lost",
@@ -313,12 +319,13 @@ impl SmbVolume {
             // state nothing can vouch for, so whatever runs next (the pane's
             // reconnect, the notice's Reconnect) builds a fresh, freshly signed one.
             warn!(
-                "SmbVolume::{}(share={:?}): source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}; {}",
+                "SmbVolume::{}(share={:?}): source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}{}; {}",
                 op_name, // allowed-log-private: the volume method's name, not a user value
                 LogPrivate::volume(&self.inner.share_name),
                 kind,
                 e.status(),
                 cmdr_fs::log_detail::LogDetail(&e.to_string()).marking(&[LogPrivate::path(smb_path)]),
+                evidence.map(|seen| format!(" ({seen})")).unwrap_or_default(),
                 lost
             );
         } else if matches!(
@@ -450,5 +457,5 @@ pub(super) fn report_security_refusal(host: &VolumeHost, volume_id: &VolumeId, e
         smb2::ErrorKind::NegotiateValidationFailed => SecurityRefusal::NegotiationInvalid,
         _ => return,
     };
-    host.events().security_refusal(volume_id.as_str(), refusal);
+    host.events().security_refusal(volume_id, refusal);
 }

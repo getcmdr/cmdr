@@ -8,12 +8,13 @@
 use std::sync::atomic::Ordering;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
-use super::{INDEX_REGISTRY, IndexInstance, IndexPhase, Registry};
+use super::{INDEX_REGISTRY, IndexInstance, IndexPhase, Registry, StartRequest};
 use crate::indexing::lifecycle::freshness::Freshness;
 use crate::indexing::lifecycle::lifecycle_bus::RegisteredVolume;
 use crate::indexing::store::{IndexFailure, IndexStore};
-use crate::indexing::volume::{IndexVolumeKind, VolumeId};
+use crate::indexing::volume::IndexVolumeKind;
 
 /// Snapshot the ready-to-score volume ids WITH their typed kind. The importance and
 /// media-index schedulers' startup sweeps use this to branch typed on the kind (score
@@ -88,7 +89,7 @@ pub(super) fn ready_candidates_on(reg: &Registry) -> Vec<(RegisteredVolume, bool
 
 /// Whether a volume has covered the user's home folder, whatever the rest of the
 /// drive is doing.
-fn has_covered_home(volume_id: &str) -> bool {
+fn has_covered_home(volume_id: &VolumeId) -> bool {
     let Ok(db_path) = super::resolved_index_db_path(volume_id) else {
         return false;
     };
@@ -96,6 +97,14 @@ fn has_covered_home(volume_id: &str) -> bool {
         .and_then(|conn| IndexStore::get_meta(&conn, crate::indexing::lifecycle::phases::HOME_COVERED_AT_KEY))
         .unwrap_or(None)
         .is_some()
+}
+
+/// The start that registered this volume, or `None` if it has no index instance.
+pub(super) fn started_as(volume_id: &VolumeId) -> Option<StartRequest> {
+    INDEX_REGISTRY
+        .lock_ignore_poison()
+        .get(volume_id)
+        .map(|instance| instance.started_as.clone())
 }
 
 /// Snapshot every registered volume id. Used by the global memory watchdog to
@@ -109,7 +118,7 @@ pub(crate) fn all_registered_volume_ids() -> Vec<VolumeId> {
 /// Lets a consumer (the `record_visit` command) branch on the kind — record a
 /// visit for a Local/SMB volume, skip an MTP one — without inspecting the
 /// volume-id string.
-pub(crate) fn volume_kind(volume_id: &str) -> Option<IndexVolumeKind> {
+pub(crate) fn volume_kind(volume_id: &VolumeId) -> Option<IndexVolumeKind> {
     INDEX_REGISTRY
         .lock_ignore_poison()
         .get(volume_id)
@@ -123,16 +132,16 @@ pub(crate) fn volume_kind(volume_id: &str) -> Option<IndexVolumeKind> {
 /// Matches by the volume id's device-id half (robust `rsplit` via
 /// `cmdr_fs::volume::mtp_ids`, so a `:` in a serial device id doesn't mis-key), NOT a raw
 /// prefix — `mtp-AA` must not match `mtp-AAB:1`.
-pub(crate) fn registered_mtp_volume_ids_for_device(device_id: &str) -> Vec<String> {
+pub(crate) fn registered_mtp_volume_ids_for_device(device_id: &str) -> Vec<VolumeId> {
     mtp_volume_ids_on(&INDEX_REGISTRY, device_id)
 }
 
 /// [`registered_mtp_volume_ids_for_device`] against a registry passed in, so a
 /// test can drive it through a poisoned lock of its own.
-pub(super) fn mtp_volume_ids_on(reg: &Registry, device_id: &str) -> Vec<String> {
+pub(super) fn mtp_volume_ids_on(reg: &Registry, device_id: &str) -> Vec<VolumeId> {
     reg.lock_ignore_poison()
         .keys()
-        .filter(|vid| cmdr_fs::volume::mtp_ids::device_id_of_volume(vid) == Some(device_id))
+        .filter(|vid| cmdr_fs::volume::mtp_ids::device_id_of_volume(*vid) == Some(device_id))
         .cloned()
         .collect()
 }
@@ -145,7 +154,7 @@ pub(super) fn mtp_volume_ids_on(reg: &Registry, device_id: &str) -> Vec<String> 
 /// stopped leaves its manager behind. In both cases the volume reads as active
 /// while no walk has ever covered it, so an enable that short-circuits on
 /// activity alone would swallow the very request that asks for one.
-pub(crate) fn awaits_its_first_scan(volume_id: &str) -> bool {
+pub(crate) fn awaits_its_first_scan(volume_id: &VolumeId) -> bool {
     let db_path = {
         let reg = INDEX_REGISTRY.lock_ignore_poison();
         match reg.get(volume_id).map(|i| &i.phase) {
@@ -175,7 +184,7 @@ pub(crate) fn awaits_its_first_scan(volume_id: &str) -> bool {
 /// The one observable difference between "covered and kept current" and "covered
 /// but unwatched", which the branch set deliberately no longer says.
 #[cfg(test)]
-pub(crate) fn is_watching_for_test(volume_id: &str) -> bool {
+pub(crate) fn is_watching_for_test(volume_id: &VolumeId) -> bool {
     match INDEX_REGISTRY.lock_ignore_poison().get(volume_id).map(|i| &i.phase) {
         Some(IndexPhase::Running(mgr)) => mgr.is_watching(),
         _ => false,
@@ -185,7 +194,7 @@ pub(crate) fn is_watching_for_test(volume_id: &str) -> bool {
 /// Whether this volume's start is still standing its manager up: reserved, and not
 /// `Running` yet.
 #[cfg(test)]
-pub(crate) fn is_initializing_for_test(volume_id: &str) -> bool {
+pub(crate) fn is_initializing_for_test(volume_id: &VolumeId) -> bool {
     INDEX_REGISTRY
         .lock_ignore_poison()
         .get(volume_id)
@@ -202,7 +211,7 @@ pub(crate) fn is_initializing_for_test(volume_id: &str) -> bool {
 ///
 /// A `Paused` volume does NOT count: nothing runs on it, and its badge reads off
 /// `Freshness::Paused` rather than `enabled`.
-pub fn is_active(volume_id: &str) -> bool {
+pub fn is_active(volume_id: &VolumeId) -> bool {
     matches!(
         INDEX_REGISTRY.lock_ignore_poison().get(volume_id).map(|i| &i.phase),
         Some(IndexPhase::Initializing { .. } | IndexPhase::Running(_) | IndexPhase::Detached { .. })
@@ -218,7 +227,7 @@ pub fn is_active(volume_id: &str) -> bool {
 /// window — and then the volume it was told about stops a millisecond later, with
 /// the request that would have brought it back reported as done. The claim is the
 /// whole difference between the two questions.
-pub(crate) fn is_active_and_staying(volume_id: &str) -> bool {
+pub(crate) fn is_active_and_staying(volume_id: &VolumeId) -> bool {
     match INDEX_REGISTRY.lock_ignore_poison().get(volume_id).map(|i| &i.phase) {
         Some(IndexPhase::Initializing { .. } | IndexPhase::Running(_)) => true,
         Some(IndexPhase::Detached { teardown, .. }) => teardown.is_none(),
@@ -239,7 +248,7 @@ pub(crate) fn is_active_and_staying(volume_id: &str) -> bool {
 /// somebody turned it off, which is the exact thing the veto exists to prevent. A
 /// user's own flip is a different matter: theirs is the newer word, so it is
 /// recorded and carried out.
-pub(crate) fn is_being_torn_down(volume_id: &str) -> bool {
+pub(crate) fn is_being_torn_down(volume_id: &VolumeId) -> bool {
     match INDEX_REGISTRY.lock_ignore_poison().get(volume_id).map(|i| &i.phase) {
         Some(IndexPhase::ShuttingDown { .. }) => true,
         Some(IndexPhase::Detached { teardown, .. }) => teardown.is_some(),
@@ -268,7 +277,7 @@ pub(crate) fn is_being_torn_down(volume_id: &str) -> bool {
 /// an edge into `space_pause`, which reaches `resources::memory_watchdog`, which
 /// reaches back into `state`, and that pulled the watchdog into the accepted
 /// lifecycle tangle (`module-cycles`).
-pub(in crate::indexing::lifecycle) fn stays_paused_for_space(volume_id: &str) -> bool {
+pub(in crate::indexing::lifecycle) fn stays_paused_for_space(volume_id: &VolumeId) -> bool {
     let paused = matches!(
         INDEX_REGISTRY.lock_ignore_poison().get(volume_id).map(|i| &i.phase),
         Some(IndexPhase::Paused { .. })
@@ -280,7 +289,7 @@ pub(in crate::indexing::lifecycle) fn stays_paused_for_space(volume_id: &str) ->
 /// storage error). Distinct from disabled/absent: a failed volume is still
 /// registered so the badge is honest. Used by the recovery commands to rebuild
 /// from scratch instead of a no-op resume.
-pub fn is_failed(volume_id: &str) -> bool {
+pub fn is_failed(volume_id: &VolumeId) -> bool {
     matches!(
         INDEX_REGISTRY.lock_ignore_poison().get(volume_id).map(|i| &i.phase),
         Some(IndexPhase::Failed { .. })
@@ -290,7 +299,7 @@ pub fn is_failed(volume_id: &str) -> bool {
 /// The typed fatal-storage reason if the volume is in the `Failed` phase, else
 /// `None`. Surfaced on `VolumeIndexStatus` so logs and any detailed tooltip can be
 /// specific.
-pub(crate) fn index_failure(volume_id: &str) -> Option<IndexFailure> {
+pub(crate) fn index_failure(volume_id: &VolumeId) -> Option<IndexFailure> {
     match INDEX_REGISTRY.lock_ignore_poison().get(volume_id).map(|i| &i.phase) {
         Some(IndexPhase::Failed { reason, .. }) => Some(*reason),
         _ => None,

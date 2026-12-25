@@ -21,6 +21,7 @@ use crate::multi_rename::session::{MultiRenameOpened, MultiRenamePreview, Previe
 use cmdr_fs::deadline::{
     BlockingBudget, blocking_typed_result_with_timeout, blocking_with_timeout, timeout_detached_typed,
 };
+use cmdr_listing::ListingId;
 use tauri_specta::Event;
 
 /// Opens a session over the pane's selection: `selected_indices` are backend row
@@ -43,7 +44,7 @@ pub async fn open_multi_rename(
         |detail| MultiRenameError::Internal { detail },
         move || {
             app_multi_rename().open(
-                &listing_id,
+                &ListingId::from_wire(listing_id),
                 include_hidden,
                 selected_indices.as_deref(),
                 expected_sequence,
@@ -203,7 +204,11 @@ pub async fn apply_multi_rename(
     session_id: String,
     preview_id: u64,
 ) -> Result<MultiRenameStarted, MultiRenameError> {
-    let events = Arc::new(crate::operations_host::TauriEventSink::new(app.clone()));
+    let events = crate::operations_host::event_sink().map_err(|not_installed| MultiRenameError::CouldntStart {
+        reason: cmdr_operations::RenameStartError::Engine {
+            error: crate::operations_host::refuse_not_installed(not_installed),
+        },
+    })?;
     // Read before apply: the spec of the preview it starts from, for the fields' history.
     let spec = app_multi_rename().spec_of(&session_id, preview_id).ok();
     let started = app_multi_rename().apply(events, session_id, preview_id).await?;

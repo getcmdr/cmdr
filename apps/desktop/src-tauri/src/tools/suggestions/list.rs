@@ -6,16 +6,19 @@
 //! legitimate, and a tool that listed their paths to say "there are 60 000" would spend the
 //! whole turn's budget on the answer. `get_suggestion_group` pages the ops.
 
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
+use super::audience::Audience;
 use crate::agent::AgentDb;
+use crate::agent::store::AgentStoreError;
 use crate::agent::store::proposals::{GroupSummary, ProposalSweep, ServerDraft, get_sweep, list_groups};
 use crate::agent::suggested_ops::facts::{RunsAs, source_runs_as};
 use crate::agent::types::{ProposalStatus, ProposalVerb, Reversibility};
 use crate::search::format_local_date;
-use crate::tools::{ToolError, ToolResult};
+use crate::tools::{ToolCtx, ToolError, ToolResult};
 
 /// Which groups to list. Defaults to `pending` — what's waiting on the user is the question
 /// nearly every call is asking.
@@ -109,6 +112,21 @@ pub(super) struct ServerOut {
     pub editing: Option<String>,
 }
 
+/// A draft without what an SSH name stands for. The model knows the name, since it picked it; the
+/// address, account, and key file behind it are for the card alone.
+fn as_the_model_reads_it(draft: ServerDraft) -> ServerDraft {
+    if draft.ssh_host.is_none() {
+        return draft;
+    }
+    ServerDraft {
+        host: None,
+        port: None,
+        username: None,
+        key_file: None,
+        ..draft
+    }
+}
+
 fn is_zero(count: &u64) -> bool {
     *count == 0
 }
@@ -154,13 +172,14 @@ pub fn list_suggestions_schema() -> Value {
     })
 }
 
-pub async fn execute_list_suggestions<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_list_suggestions<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let filter: StatusFilter = match params.get("status") {
         Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
             ToolError::invalid_params("status must be pending, approved, interrupted, completed, rejected, or all.")
         })?,
         None => StatusFilter::default(),
     };
+    let audience = Audience::of(ctx.caller().initiator());
     let db_path = app
         .try_state::<AgentDb>()
         .ok_or_else(|| ToolError::internal("Cmdr's suggestion store isn't open yet."))?
@@ -169,7 +188,7 @@ pub async fn execute_list_suggestions<R: Runtime>(app: &AppHandle<R>, params: &V
 
     let (fitted, sweeps) = tokio::task::spawn_blocking(move || {
         let conn = crate::agent::store::open_read_connection(&db_path)?;
-        let groups: Vec<GroupSummaryOut> = list_groups(&conn, filter.status())?
+        let groups: Vec<GroupSummaryOut> = groups_for(&conn, filter.status(), audience)?
             .into_iter()
             .map(to_group_summary)
             .collect();
@@ -182,7 +201,7 @@ pub async fn execute_list_suggestions<R: Runtime>(app: &AppHandle<R>, params: &V
                 sweeps.push(sweep);
             }
         }
-        Ok::<_, crate::agent::store::AgentStoreError>((fitted, sweeps))
+        Ok::<_, AgentStoreError>((fitted, sweeps))
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?
@@ -190,6 +209,17 @@ pub async fn execute_list_suggestions<R: Runtime>(app: &AppHandle<R>, params: &V
 
     let result = shape_list(filter.token(), fitted.items, fitted.total, fitted.truncated, &sweeps);
     serde_json::to_value(&result).map_err(|e| ToolError::internal(e.to_string()))
+}
+
+/// The groups in `status` this caller may know about: dropped before anything counts them.
+pub(super) fn groups_for(
+    conn: &Connection,
+    status: Option<ProposalStatus>,
+    audience: Audience,
+) -> Result<Vec<GroupSummary>, AgentStoreError> {
+    let mut groups = list_groups(conn, status)?;
+    groups.retain(|summary| audience.may_know_of(summary.server.as_ref()));
+    Ok(groups)
 }
 
 /// The set ids of a group page, in the order the groups appear (newest sweep first).
@@ -271,7 +301,7 @@ pub(super) fn to_group_summary(summary: GroupSummary) -> GroupSummaryOut {
         taken_over_op_count: retired_op_count,
         from_selector: group.selector.is_some(),
         server: server.map(|proposal| ServerOut {
-            draft: proposal.draft,
+            draft: as_the_model_reads_it(proposal.draft),
             editing: proposal.edit.map(|edit| edit.editing),
         }),
     }

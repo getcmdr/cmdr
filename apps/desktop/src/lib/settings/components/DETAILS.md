@@ -128,6 +128,37 @@ from the section. The policy and the store overlay are `../../managed-policy/DET
   VoiceOver user meets the reason before the controls.
 - Tests: `managed-lock.test.ts` (with `test/fixtures/managed-setting-section-fixture.svelte`).
 
+## Copy link to this setting
+
+`SettingLinkMenu` wraps `SettingsContent` and hosts one house `Menu` for every row, with one item. It copies
+`../setting-link.ts`'s web link, which ends in the exact `SettingId`; the contract is
+https://github.com/getcmdr/cmdr/issues/2420.
+
+- **Delegated, so no section wires it.** The wrapper hears its rows' events and finds the row by `data-setting-id`,
+  which `SettingRow` and the auto-rendered Advanced rows stamp beside `settingAnchorId` (the anchor the link lands on).
+  A row that isn't a registry setting has no ID to link to, so it has no menu. A control nested in another setting's row
+  (the custom date format) belongs to that row.
+- **A mirrored row links to the setting's own section**: the builder reads the registry's `section`, never the page.
+- **House `Menu`, not a native popup.** The pick acts on frontend state (a string built from the registry), and the one
+  item looks and reads the same on all three systems. The rule: `docs/guides/building-ui.md` § Building a menu.
+- **A text field keeps its edit menu.** `#lib/context-menu-ownership.ts` stops that right-click before it gets here. The
+  row's label still opens this menu, and so does the key below, since cut, copy, and paste have keys of their own.
+- **The keyboard way in is the system's own context-menu key** from anything focused in the row: `⌃⏎` on macOS,
+  `Shift+F10`, the Menu key, or `Ctrl+Enter` elsewhere. They're the DEFAULT keys of `file.contextMenu`, ❌ not its
+  current ones: that command belongs to the file list, and someone may bind it there to a key a settings control needs
+  (Space, an arrow).
+- **A disabled row is a Tab stop itself; an enabled one never is.** Decision/Why: an enabled row's control already takes
+  focus, so the key costs nothing there. A disabled control can't, which would leave a disabled or managed row's link to
+  the mouse. So `SettingRow` becomes a focusable `role="group"` then, named by its label and described by its note or
+  badge, which also reads the reason to someone on Tab. A row whose ⓘ shows is skipped, being reachable already.
+  Alternatives turned down: a stop on every row (doubles the Tab walk), a visible "…" button per row (the same stop,
+  plus clutter), and arrow keys between rows (the controls own them). Only inside `SettingLinkMenu`
+  (`setting-link-host.ts`): in onboarding the stop would lead nowhere.
+- **VoiceOver** opens it with VO+Shift+M on the row's label or control, which should arrive as an ordinary `contextmenu`
+  event. ⚠️ Not yet heard in the app.
+- **After the pick**, a toast says it's copied, or that the clipboard didn't take the link. The toast rides on
+  `copyToClipboard`'s answer, ❌ never ahead of it.
+
 ## Slider vs number input
 
 A registry `component: 'slider'` row is a COARSE choice: `SettingSlider` renders `lib/ui/Slider` with a readout label

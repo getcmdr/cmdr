@@ -12,9 +12,9 @@ use std::sync::atomic::AtomicBool;
 
 use super::*;
 use crate::file_system::git;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_viewer::materialize::{PREVIEW_CAP_BYTES, extract_if_routed_with};
 use crate::test_support::TestDir;
+use crate::volume_registry::get_volume_manager;
 use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
 use cmdr_local::LocalVolume;
 

@@ -1,10 +1,10 @@
 <script lang="ts">
     /**
-     * One list the person built (saved servers, favorites, presets) whose save didn't land (#1502): which list, why as far as the person
-     * can act on it, and "Try again", which writes the pending change once more. The look is the
+     * One list the person built (saved servers, favorites, presets) with a change that didn't save (#1502): what changed, why as far as
+     * the person can act on it, and "Try again", which writes the pending change once more. The look is the
      * recovery notice's (`StateRecoveryToastContent.svelte`).
      */
-    import type { SavedList, UnsavedList, UnsavedReason } from '#lib/ipc/bindings.js'
+    import type { SavedList, UnsavedChange, UnsavedList, UnsavedReason } from '#lib/ipc/bindings.js'
     import Button from '#lib/ui/Button.svelte'
     import ToastActions from '#lib/ui/toast/ToastActions.svelte'
     import { addToast, dismissToast } from '#lib/ui/toast/index.js'
@@ -22,23 +22,29 @@
 
     const log = getAppLogger('stateRecovery')
 
+    /** Which change the headline names; `name` is empty when there's no single one. */
+    interface TitleParams extends Record<string, string> {
+        change: UnsavedChange['kind']
+        name: string
+    }
+
     /**
      * The headline per list. A `Record` over `SavedList`, so a new list without one is a type
      * error, and each key stays a literal at its call site (`desktop-message-keys-unused`).
      */
-    const titles: Record<SavedList, () => string> = {
-        favorites: () => tString('stateRecovery.unsaved.favorites.title'),
-        multi_rename_presets: () => tString('stateRecovery.unsaved.multiRenamePresets.title'),
-        sync_presets: () => tString('stateRecovery.unsaved.syncPresets.title'),
-        s3_places: () => tString('stateRecovery.unsaved.s3Places.title'),
-        nfs_places: () => tString('stateRecovery.unsaved.nfsPlaces.title'),
-        sftp_servers: () => tString('stateRecovery.unsaved.sftpServers.title'),
-        webdav_servers: () => tString('stateRecovery.unsaved.webdavServers.title'),
-        smb_shares: () => tString('stateRecovery.unsaved.smbShares.title'),
-        smb_servers: () => tString('stateRecovery.unsaved.smbServers.title'),
-        sftp_host_keys: () => tString('stateRecovery.unsaved.sftpHostKeys.title'),
-        smb_link_consents: () => tString('stateRecovery.unsaved.smbLinkConsents.title'),
-        webdav_certificates: () => tString('stateRecovery.unsaved.webdavCertificates.title'),
+    const titles: Record<SavedList, (params: TitleParams) => string> = {
+        favorites: (params) => tString('stateRecovery.unsaved.favorites.headline', params),
+        multi_rename_presets: (params) => tString('stateRecovery.unsaved.multiRenamePresets.headline', params),
+        sync_presets: (params) => tString('stateRecovery.unsaved.syncPresets.headline', params),
+        s3_places: (params) => tString('stateRecovery.unsaved.s3Places.headline', params),
+        nfs_places: (params) => tString('stateRecovery.unsaved.nfsPlaces.headline', params),
+        sftp_servers: (params) => tString('stateRecovery.unsaved.sftpServers.headline', params),
+        webdav_servers: (params) => tString('stateRecovery.unsaved.webdavServers.headline', params),
+        smb_shares: (params) => tString('stateRecovery.unsaved.smbShares.headline', params),
+        smb_servers: (params) => tString('stateRecovery.unsaved.smbServers.headline', params),
+        sftp_host_keys: (params) => tString('stateRecovery.unsaved.sftpHostKeys.headline', params),
+        smb_link_consents: (params) => tString('stateRecovery.unsaved.smbLinkConsents.headline', params),
+        webdav_certificates: (params) => tString('stateRecovery.unsaved.webdavCertificates.headline', params),
     }
 
     const bodies: Record<UnsavedReason, () => string> = {
@@ -48,17 +54,23 @@
         other: () => tString('stateRecovery.unsaved.other'),
     }
 
-    /** The latest reason: a "Try again" that still doesn't land may answer a new one. */
-    let reason = $state<UnsavedReason | null>(null)
-    const currentReason = $derived(reason ?? unsaved.reason)
+    /** What a "Try again" that still didn't land answered, for the change it was about. */
+    let retried = $state<{ serial: number; reason: UnsavedReason } | null>(null)
+    const currentReason = $derived(retried?.serial === unsaved.serial ? retried.reason : unsaved.reason)
     let retrying = $state(false)
 
-    const title = $derived(titles[unsaved.list]())
+    const title = $derived(
+        titles[unsaved.list]({
+            change: unsaved.change.kind,
+            name: unsaved.change.kind === 'other' ? '' : unsaved.change.name,
+        }),
+    )
     const body = $derived(bodies[currentReason]())
     /** A file that didn't load this session refuses every write until a later read, so a retry can't help. */
     const canRetry = $derived(currentReason !== 'not_loaded')
 
     async function tryAgain(): Promise<void> {
+        const { serial } = unsaved
         retrying = true
         try {
             const result = await retryUnsavedList(unsaved.list)
@@ -72,7 +84,7 @@
                     dismissToast(toastId)
                     return
                 case 'unsaved':
-                    reason = result.reason
+                    retried = { serial, reason: result.reason }
                     return
             }
         } catch (error) {

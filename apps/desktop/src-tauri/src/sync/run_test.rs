@@ -16,7 +16,7 @@ use crate::ignore_poison::IgnorePoison;
 use crate::settings::{NoTrashTarget, SyncSettings};
 use crate::test_support::wait_until_async;
 
-async fn run(
+pub(super) async fn run(
     sessions: &SyncSessions,
     id: &str,
     settings: SyncSettings,
@@ -32,6 +32,7 @@ async fn run(
             crate::operations_host::app_engine(),
             Arc::clone(&events) as Arc<dyn cmdr_operations::OperationEventSink>,
             100,
+            false,
         )
         .await;
     if started.is_ok() {
@@ -59,7 +60,7 @@ async fn mirror_pair(tag: &str) -> (Disk, Disk) {
 }
 
 /// Lets the mirror past the 50 % limit: four of eight right entries go.
-fn roomy() -> SyncSettings {
+pub(super) fn roomy() -> SyncSettings {
     SyncSettings {
         max_removal_percent: 100,
         ..SyncSettings::default()
@@ -223,7 +224,7 @@ async fn a_local_source_changed_since_the_comparison_is_left_out() {
     std::fs::write(dir.join("L/b.txt"), b"b").expect("a file");
     let local_id = format!("sync-test-local-{}", uuid::Uuid::new_v4());
     let local = cmdr_local::LocalVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .register(&cmdr_fs::testing::test_volume_id(&local_id), Arc::new(local));
     let right = Disk::new("local-right");
     right.dir("/R").await;
@@ -243,7 +244,7 @@ async fn a_local_source_changed_since_the_comparison_is_left_out() {
     assert_eq!(started.changed_since_comparison, 1);
     assert_eq!(right.read("/R/b.txt").await.as_deref(), Some(&b"b"[..]));
     assert!(!right.has("/R/a.txt").await, "a source nobody reviewed isn't copied");
-    crate::file_system::volume::manager::get_volume_manager().unregister(&local_id);
+    crate::volume_registry::get_volume_manager().unregister(&local_id);
 }
 
 /// The row at `name` (the first one with that name).

@@ -7,9 +7,10 @@ use super::*;
 use crate::outage_slot::OutagePolicy;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::OutageVolume;
+use crate::transfer::retry::MAX_FRUITLESS_RUNS;
 use crate::types::TransferWaitReason;
 use cmdr_fs::testing::wait_until_async;
-use cmdr_fs::volume::InMemoryVolume;
+use cmdr_fs::volume::{BackendKind, InMemoryVolume};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A policy that runs a whole outage in well under a second.
@@ -28,6 +29,19 @@ fn quick_state(engine: &TestOperations) -> Arc<WriteOperationState> {
         engine
             .new_operation_state(Duration::from_millis(50))
             .with_outage_policy(QUICK),
+    )
+}
+
+/// [`quick_state`] with time to spare, for a cell about the number of runs: a
+/// coarse timer (Windows' 15 ms) mustn't let the time run out first.
+fn ample_state(engine: &TestOperations) -> Arc<WriteOperationState> {
+    Arc::new(
+        engine
+            .new_operation_state(Duration::from_millis(50))
+            .with_outage_policy(OutagePolicy {
+                budget: Duration::from_secs(60),
+                ..QUICK
+            }),
     )
 }
 
@@ -321,14 +335,14 @@ async fn a_draining_sibling_starts_no_wait() {
     let (nas, volume) = nas("outage-drain-gate");
     nas.go_away();
     op.state().stop_work_after_failure();
-    let mut outages = 0;
+    let budget = WaitBudget::new();
 
     let ended = wait_after_failure(
         op.state(),
         &lost_session(),
         &[&volume],
         &StartedOn::now(&[&volume]),
-        &mut outages,
+        &budget,
     )
     .await;
 
@@ -348,14 +362,14 @@ async fn a_transport_fault_after_a_cancel_reads_as_the_cancel() {
     let (nas, volume) = nas("outage-after-cancel");
     nas.go_away();
     engine.cancel_write_operation(op.id(), false);
-    let mut outages = 0;
+    let budget = WaitBudget::new();
 
     let ended = wait_after_failure(
         op.state(),
         &lost_session(),
         &[&volume],
         &StartedOn::now(&[&volume]),
-        &mut outages,
+        &budget,
     )
     .await;
 
@@ -659,8 +673,8 @@ async fn an_error_from_before_someone_elses_reconnect_is_waited_past_at_once() {
     nas.reconnected_elsewhere();
     assert_eq!(nas.generation(), 1, "the reconnect installed the next session");
 
-    let mut outages = 0;
-    let ended = wait_after_failure(op.state(), &lost_session(), &[&volume], &started_on, &mut outages).await;
+    let budget = WaitBudget::new();
+    let ended = wait_after_failure(op.state(), &lost_session(), &[&volume], &started_on, &budget).await;
 
     assert_eq!(ended, OutageEnd::Back);
     assert_eq!(
@@ -668,32 +682,51 @@ async fn an_error_from_before_someone_elses_reconnect_is_waited_past_at_once() {
         0,
         "nothing to dial: the volume is already back"
     );
-    assert_eq!(outages, 1, "it still counts against the file's outage cap");
+    assert_eq!(budget.runs_again(), 1, "it still counts as one of the item's runs");
 }
 
-/// The negative: a live volume on the SAME session the call ran on means the
-/// error is that session's own, real failure.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_error_from_the_current_session_is_not_waited_past() {
+/// A server that didn't answer while its session still reads live: nothing to
+/// dial, so the call is run again after a wait. A drop never fails a file only
+/// because the session bookkeeping looks healthy (#2119).
+#[tokio::test(start_paused = true)]
+async fn a_live_server_that_did_not_answer_is_given_time_and_asked_again() {
     let engine = TestOperations::new();
     let op = engine.register_state("outage-same-session", quick_state(&engine));
     let (nas, volume) = nas("outage-same-session");
     let started_on = StartedOn::now(&[&volume]);
+    let budget = WaitBudget::new();
+    let began = crate::rt::time::now();
 
-    let mut outages = 0;
-    let ended = wait_after_failure(op.state(), &lost_session(), &[&volume], &started_on, &mut outages).await;
+    let ended = wait_after_failure(op.state(), &lost_session(), &[&volume], &started_on, &budget).await;
 
-    assert_eq!(ended, OutageEnd::NotWaitable);
-    assert_eq!(outages, 0);
-    assert_eq!(nas.reconnect_attempts(), 0);
+    assert_eq!(ended, OutageEnd::Back);
+    assert!(began.elapsed() > Duration::ZERO, "it waited first");
+    assert_eq!(nas.reconnect_attempts(), 0, "nothing to dial");
+}
+
+/// The same failure from a phone's side has nobody to wait for: an unplugged
+/// cable, beside a NAS that's fine.
+#[tokio::test(start_paused = true)]
+async fn a_live_phone_is_not_given_a_servers_patience() {
+    let engine = TestOperations::new();
+    let op = engine.register_state("outage-phone", quick_state(&engine));
+    let (_, server) = nas("outage-phone-nas");
+    let (phone_double, phone) = nas("outage-phone");
+    phone_double.serve_as(BackendKind::Adb);
+
+    for volumes in [vec![&phone], vec![&phone, &server]] {
+        let started_on = StartedOn::now(&volumes);
+        let ended = wait_after_failure(op.state(), &lost_session(), &volumes, &started_on, &WaitBudget::new()).await;
+        assert_eq!(ended, OutageEnd::NotWaitable);
+    }
 }
 
 /// A flapping link that keeps answering late errors is still bounded: each one
 /// spends one of the file's outages.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(start_paused = true)]
 async fn late_errors_are_waited_past_only_up_to_the_outage_cap() {
     let engine = TestOperations::new();
-    let op = engine.register_state("outage-stale-cap", quick_state(&engine));
+    let op = engine.register_state("outage-stale-cap", ample_state(&engine));
     let (nas, volume) = nas("outage-stale-cap");
     let calls = AtomicUsize::new(0);
     let result: Result<(), VolumeError> = through_outages(op.state(), &[&volume], || {
@@ -708,7 +741,7 @@ async fn late_errors_are_waited_past_only_up_to_the_outage_cap() {
     .await;
 
     assert!(matches!(result, Err(VolumeError::DeviceDisconnected(_))));
-    assert_eq!(calls.load(Ordering::SeqCst) as u32, MAX_OUTAGES_PER_ITEM + 1);
+    assert_eq!(calls.load(Ordering::SeqCst) as u32, MAX_FRUITLESS_RUNS + 1);
     assert_eq!(nas.reconnect_attempts(), 0, "every reconnect was someone else's");
 }
 
@@ -786,10 +819,51 @@ async fn through_outages_leaves_a_failure_that_is_not_an_outage_alone() {
     assert_eq!(calls.load(Ordering::SeqCst), 1, "a refusal is reported, never re-run");
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+/// A Cancel during a run again that the server isn't answering ends it within
+/// seconds, not when the backend gives up on the call. One that does answer in
+/// that time is heard: its answer says what happened.
+#[tokio::test(start_paused = true)]
+async fn a_cancel_during_a_hung_run_again_ends_it_within_seconds() {
+    const SECOND: Duration = Duration::from_secs(1);
+    for (answers_after, is_heard) in [(60 * SECOND, false), (2 * SECOND, true)] {
+        let engine = TestOperations::new();
+        let op = engine.register_state("outage-hung", ample_state(&engine));
+        let (_nas, volume) = nas("outage-hung");
+        let calls = AtomicUsize::new(0);
+        let volumes = [&volume];
+        let running = through_outages(op.state(), &volumes, || {
+            let first = calls.fetch_add(1, Ordering::SeqCst) == 0;
+            async move {
+                if first {
+                    return Err(VolumeError::ConnectionTimeout("no answer".into()));
+                }
+                // allowed-test-sleep: virtual time on a `start_paused` runtime.
+                tokio::time::sleep(answers_after).await;
+                Ok(())
+            }
+        });
+        let cancel = async {
+            while calls.load(Ordering::SeqCst) < 2 {
+                // allowed-test-sleep: virtual time on a `start_paused` runtime.
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            engine.cancel_write_operation(op.id(), false);
+            Instant::now()
+        };
+
+        let (ended, cancelled_at) = tokio::join!(running, cancel);
+
+        assert_eq!(ended.is_ok(), is_heard, "{ended:?}");
+        assert!(is_heard || matches!(ended, Err(VolumeError::Cancelled(_))));
+        let took = cancelled_at.elapsed();
+        assert!(took <= 6 * SECOND, "the cancel took {took:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn through_outages_stops_after_its_outage_cap() {
     let engine = TestOperations::new();
-    let op = engine.register_state("outage-cap", quick_state(&engine));
+    let op = engine.register_state("outage-cap", ample_state(&engine));
     let (nas, volume) = nas("outage-cap");
     let calls = AtomicUsize::new(0);
     let result: Result<(), VolumeError> = through_outages(op.state(), &[&volume], || {
@@ -807,7 +881,7 @@ async fn through_outages_stops_after_its_outage_cap() {
     assert!(matches!(result, Err(VolumeError::DeviceDisconnected(_))));
     assert_eq!(
         calls.load(Ordering::SeqCst) as u32,
-        MAX_OUTAGES_PER_ITEM + 1,
+        MAX_FRUITLESS_RUNS + 1,
         "a flapping link is ridden out a bounded number of times"
     );
 }
@@ -838,6 +912,7 @@ fn a_server_given_up_on_is_named_with_how_long_the_work_waited() {
         Some(LostConnection {
             volume_name: "Testnas".to_owned(),
             gave_up_after: Some(FIFTEEN_MINUTES),
+            switched_off: false,
         })
     );
 }
@@ -856,6 +931,7 @@ fn a_server_the_work_could_not_wait_for_is_named_without_a_wait() {
         Some(LostConnection {
             volume_name: "Testnas".to_owned(),
             gave_up_after: None,
+            switched_off: false,
         })
     );
 }
@@ -879,7 +955,7 @@ fn the_server_that_is_out_is_the_one_named() {
 #[test]
 fn a_phone_over_adb_is_not_a_server() {
     let (phone, volume) = nas("lost-adb");
-    phone.serve_as(cmdr_fs::volume::BackendKind::Adb);
+    phone.serve_as(BackendKind::Adb);
     phone.go_away();
 
     let lost = lost_connection(

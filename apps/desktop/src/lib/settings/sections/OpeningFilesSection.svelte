@@ -3,7 +3,8 @@
      * Settings > Behavior > Opening files: everything that decides what opening a file does.
      *
      * Cards, in page order:
-     *   1. **What Enter does** — per archive format, whether Enter browses inside, opens, or
+     *   1. **What Enter does** — whether Enter opens every selected file
+     *      (`behavior.enterOpensSelection`), then, per archive format, whether Enter browses inside, opens, or
      *      asks (`behavior.archiveEnter.zip` / `.ooxml` / `.bundle`). Registry settings, each
      *      a `SettingRow` + `SettingToggleGroup`, so this file reads, writes, defaults, and
      *      validates nothing of its own. The format list and the matcher behind each id live
@@ -29,6 +30,7 @@
     import SectionCard from '#lib/ui/SectionCard.svelte'
     import SettingRow from '../components/SettingRow.svelte'
     import SettingToggleGroup from '../components/SettingToggleGroup.svelte'
+    import SettingSwitch from '../components/SettingSwitch.svelte'
     import ArchiveEnterHint from './ArchiveEnterHint.svelte'
     import ArchiveExtensionsField from './ArchiveExtensionsField.svelte'
     import { createArchiveExtensionFields } from './archive-extension-fields.svelte'
@@ -55,11 +57,13 @@
         return createShouldShow(searchQuery)
     })
 
+    const SELECTION_ID = 'behavior.enterOpensSelection'
     const ZIP_ID: ArchiveEnterSettingId = 'behavior.archiveEnter.zip'
     const OOXML_ID: ArchiveEnterSettingId = 'behavior.archiveEnter.ooxml'
     const BUNDLE_ID: ArchiveEnterSettingId = 'behavior.archiveEnter.bundle'
 
     const emptyDef = { label: '', description: '' }
+    const selectionDef = getSettingDefinition(SELECTION_ID) ?? emptyDef
     const zipDef = getSettingDefinition(ZIP_ID) ?? emptyDef
     const ooxmlDef = getSettingDefinition(OOXML_ID) ?? emptyDef
     const bundleDef = getSettingDefinition(BUNDLE_ID) ?? emptyDef
@@ -80,8 +84,19 @@
 </script>
 
 <SettingsSection title={tString('settings.section.openingFiles')}>
-    {#if anyVisible(shouldShow, ZIP_ID, ZIP_LIST_ID, OOXML_ID, OOXML_LIST_ID, BUNDLE_ID, BUNDLE_LIST_ID)}
+    {#if anyVisible(shouldShow, SELECTION_ID, ZIP_ID, ZIP_LIST_ID, OOXML_ID, OOXML_LIST_ID, BUNDLE_ID, BUNDLE_LIST_ID)}
         <SectionCard label={tString('settings.openingFiles.card.enter')}>
+            {#if shouldShow(SELECTION_ID)}
+                <SettingRow
+                    id={SELECTION_ID}
+                    label={selectionDef.label}
+                    description={selectionDef.description}
+                    {searchQuery}
+                >
+                    <SettingSwitch id={SELECTION_ID} />
+                </SettingRow>
+            {/if}
+
             {#if shouldShow(ZIP_ID)}
                 <SettingRow id={ZIP_ID} label={zipDef.label} description={zipDef.description} {searchQuery}>
                     {#snippet descriptionNote()}<ArchiveEnterHint id={ZIP_ID} />{/snippet}

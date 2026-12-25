@@ -48,6 +48,7 @@ use crate::indexing::store::{self, IndexStore};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// A resolved MTP add/change: the object's storage-relative path plus the
 /// metadata needed to upsert it, and its object handle (stored in `inode`).
@@ -73,7 +74,7 @@ pub(crate) struct MtpUpsert {
 /// rationale and bound as the SMB buffer (`transports/smb/watch`): a change to an
 /// already-walked dir can't be applied against the gutted, mid-rebuild index, so
 /// it's stashed and replayed after the scan's aggregation lands.
-static SCAN_CHANGE_BUFFER: LazyLock<Mutex<HashMap<String, BufferedVolume>>> =
+static SCAN_CHANGE_BUFFER: LazyLock<Mutex<HashMap<VolumeId, BufferedVolume>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Cap on buffered mid-scan changes per volume (mirrors SMB). A storm during a
@@ -146,6 +147,7 @@ impl ResolvedWrite {
                 // Store the object handle so `ObjectRemoved{handle}` resolves here.
                 inode: Some(u64::from(handle)),
                 nlink: None,
+                tags: None,
             },
             ResolvedWrite::DeleteFile(id) => WriteMessage::DeleteEntryById(id),
             ResolvedWrite::DeleteSubtree(id) => WriteMessage::DeleteSubtreeById(id),
@@ -163,7 +165,7 @@ impl ResolvedWrite {
 /// when scanning, stashes `(storage_id, handle)` for post-scan replay. Returns
 /// `false` for an unindexed/absent volume too (nothing to buffer; the live path
 /// will then no-op on the missing index).
-pub(crate) fn buffer_mtp_handle_if_scanning(volume_id: &str, storage_id: u32, handle: u32) -> bool {
+pub(crate) fn buffer_mtp_handle_if_scanning(volume_id: &VolumeId, storage_id: u32, handle: u32) -> bool {
     let scanning = match state::get_writer_and_flux_for(volume_id) {
         Some((_, scanning)) => scanning,
         None => return false,
@@ -186,7 +188,7 @@ pub(crate) fn buffer_mtp_handle_if_scanning(volume_id: &str, storage_id: u32, ha
 /// so this is reached only when the volume is NOT scanning; the in-scan buffer
 /// branch here is a defensive belt-and-braces (e.g. a scan that started between
 /// the gate check and this call).
-pub(crate) fn apply_mtp_added_or_changed(volume_id: &str, upsert: MtpUpsert) {
+pub(crate) fn apply_mtp_added_or_changed(volume_id: &VolumeId, upsert: MtpUpsert) {
     let (writer, scanning) = match state::get_writer_and_flux_for(volume_id) {
         Some(pair) => pair,
         None => return,
@@ -202,7 +204,7 @@ pub(crate) fn apply_mtp_added_or_changed(volume_id: &str, upsert: MtpUpsert) {
 /// Resolves the entry by its STORED handle (`find_entry_by_inode`) — the object
 /// is gone, so there's no path to resolve. BUFFERS during a scan. No-op if the
 /// handle was never indexed (a removal for an object we never saw).
-pub(crate) fn apply_mtp_removed(volume_id: &str, handle: u32) {
+pub(crate) fn apply_mtp_removed(volume_id: &VolumeId, handle: u32) {
     let (writer, scanning) = match state::get_writer_and_flux_for(volume_id) {
         Some(pair) => pair,
         None => return,
@@ -215,7 +217,7 @@ pub(crate) fn apply_mtp_removed(volume_id: &str, handle: u32) {
 }
 
 /// Enqueue an add/change against the live index.
-fn apply_upsert(volume_id: &str, writer: &IndexWriter, upsert: &MtpUpsert) {
+fn apply_upsert(volume_id: &VolumeId, writer: &IndexWriter, upsert: &MtpUpsert) {
     send_upsert(writer, upsert.clone());
 
     // Sequence the FE refresh AFTER the index write (the writer fires
@@ -299,8 +301,9 @@ fn resolve_remove(conn: &rusqlite::Connection, handle: u32) -> Option<ResolvedWr
 
 /// Build the absolute MTP URL (`mtp://{device}/{storage}/inner`) for a
 /// storage-relative path, for the FE `DirsUpdated` listing-cache key.
-fn mtp_url_for(volume_id: &str, storage_rel: &AppPath) -> String {
-    let (device_id, storage_id) = cmdr_fs::volume::mtp_ids::split_volume_id(volume_id).unwrap_or((volume_id, 0));
+fn mtp_url_for(volume_id: &VolumeId, storage_rel: &AppPath) -> String {
+    let (device_id, storage_id) =
+        cmdr_fs::volume::mtp_ids::split_volume_id(volume_id).unwrap_or((volume_id.as_str(), 0));
     let storage_text = storage_rel.wire();
     let inner = storage_text.trim_start_matches('/');
     if inner.is_empty() {
@@ -312,9 +315,9 @@ fn mtp_url_for(volume_id: &str, storage_rel: &AppPath) -> String {
 
 /// Stash a change during a full scan for post-scan replay. Bounded; overflow
 /// flips a flag that forces Stale at replay (mirrors SMB).
-fn buffer_change_during_scan(volume_id: &str, change: BufferedChange) {
+fn buffer_change_during_scan(volume_id: &VolumeId, change: BufferedChange) {
     let mut buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
-    let entry = buf.entry(volume_id.to_string()).or_default();
+    let entry = buf.entry(volume_id.clone()).or_default();
     if entry.overflowed {
         return;
     }
@@ -332,7 +335,7 @@ fn buffer_change_during_scan(volume_id: &str, change: BufferedChange) {
 /// Replay the changes buffered during a volume's MTP scan, then clear the buffer.
 /// Returns whether the volume should be considered Fresh (true) or was forced
 /// Stale by overflow (false). Mirrors `smb_watch::replay_buffered_changes`.
-pub(crate) fn replay_buffered_mtp_changes(volume_id: &str) -> bool {
+pub(crate) fn replay_buffered_mtp_changes(volume_id: &VolumeId) -> bool {
     let buffered = {
         let mut buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
         buf.remove(volume_id)
@@ -394,7 +397,7 @@ pub(crate) fn on_device_object_changed(device_id: &str, handle: u32) {
         return;
     }
 
-    let mut to_resolve_live: Vec<(String, u32)> = Vec::new();
+    let mut to_resolve_live: Vec<(VolumeId, u32)> = Vec::new();
     for volume_id in indexed {
         let Some(storage_id) = cmdr_fs::volume::mtp_ids::storage_id_of_volume(&volume_id) else {
             continue;
@@ -455,11 +458,11 @@ pub(crate) fn on_device_object_removed(device_id: &str, handle: u32) {
 /// timing (the scan is done, nothing contends), and a failed resolve is dropped:
 /// the scan that just completed already captured the object's then-current state,
 /// and any later change re-fires its own event.
-fn resolve_and_apply_buffered_handles(volume_id: &str, handles: Vec<(u32, u32)>) {
+fn resolve_and_apply_buffered_handles(volume_id: &VolumeId, handles: Vec<(u32, u32)>) {
     let Some(device_id) = cmdr_fs::volume::mtp_ids::device_id_of_volume(volume_id).map(str::to_owned) else {
         return;
     };
-    let volume_id = volume_id.to_string();
+    let volume_id = volume_id.clone();
     let volumes = crate::indexing::host::volumes::current();
     crate::indexing::host::runtime::spawn(async move {
         for (storage_id, handle) in handles {
@@ -485,7 +488,7 @@ fn resolve_and_apply_buffered_handles(volume_id: &str, handles: Vec<(u32, u32)>)
 
 /// Discard any buffered mid-scan MTP changes for a volume without replaying them
 /// (the D-interrupted path: the partial index is reset to gray).
-pub(crate) fn discard_buffered_mtp_changes(volume_id: &str) {
+pub(crate) fn discard_buffered_mtp_changes(volume_id: &VolumeId) {
     SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(volume_id);
 }
 

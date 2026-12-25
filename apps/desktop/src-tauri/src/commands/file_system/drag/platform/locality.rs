@@ -4,7 +4,7 @@
 
 use cmdr_fs::app_path::AppPathBuf;
 
-use crate::file_system::volume::manager::app_path_routes_over_its_parent;
+use crate::volume_registry::app_path_routes_over_its_parent;
 
 /// What a drag session can offer other apps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +33,7 @@ fn locality_for_volume(volume_id: Option<&str>) -> SessionLocality {
     let Some(volume_id) = volume_id else {
         return SessionLocality::Local;
     };
-    match crate::file_system::volume::manager::get_volume_manager().get(volume_id) {
+    match crate::volume_registry::get_volume_manager().get(volume_id) {
         Some(volume) if !volume.paths_are_os_visible() => SessionLocality::Virtual,
         _ => SessionLocality::Local,
     }
@@ -104,7 +104,7 @@ mod tests {
     /// Registers a stub under a unique id and returns the locality the drag path derives for it.
     /// Ids are per-test so the process-wide manager can't make two tests collide.
     fn locality_of(id: &str, supports_local_fs_access: bool, paths_are_os_visible: bool) -> SessionLocality {
-        let manager = crate::file_system::volume::manager::get_volume_manager();
+        let manager = crate::volume_registry::get_volume_manager();
         manager.register(
             &cmdr_fs::testing::test_volume_id(id),
             Arc::new(CapabilityStub {

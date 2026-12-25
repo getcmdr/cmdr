@@ -74,6 +74,7 @@ pub use compared::compare_local_metadata;
 pub use flags::UserFlags;
 pub use items::{
     MARK_OF_THE_WEB_XATTR, QUARANTINE_XATTR, StagedItem, StagedTimes, Xattr, is_download_mark, is_download_record,
+    is_sync_note,
 };
 pub use listed::ListedFlags;
 #[cfg(cmdr_host)]

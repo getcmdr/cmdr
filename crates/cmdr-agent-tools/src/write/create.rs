@@ -10,6 +10,7 @@
 //! `started` and names that operation (`operation_status` follows it), and the engine says up
 //! front that it's not rollbackable (`zipEditUnsupported`).
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::validation::ValidationError;
 use cmdr_fs::volume::VolumeError;
 use cmdr_operations::{ConflictResolution, CreateOutcome, MutationError, Operations, PlannedWrite, Reversibility};
@@ -19,9 +20,9 @@ use serde_json::Value;
 
 use super::intent::{ReversibilityView, plan};
 use super::place::{PlacedMiss, Side, app_path, place, volume_facts, volume_id_of};
-use crate::ctx::{CallCtx, ToolAnswer, WriteIntent};
-use crate::host::{Host, WriteTargetRefusal};
-use crate::json::{self, wire};
+use crate::ctx::{CallCtx, ToolAnswer, ToolFailure, WriteIntent};
+use crate::host::{Credited, Host, WriteTargetRefusal};
+use crate::json::{self, decode_request, failure_for, wire};
 use crate::path_fields::WriteTargetText;
 use crate::place::{Location, LocationInput};
 use crate::tool::{Failure, Tool, WireRefusal};
@@ -242,7 +243,10 @@ fn refusal(error: MutationError, parent: &Location) -> Failure<CreateRefusal> {
     match error {
         MutationError::NameEmpty => Failure::Tool(CreateRefusal::NameEmpty),
         MutationError::NameNotAllowed { reason } => Failure::Tool(CreateRefusal::NameNotAllowed { reason }),
-        MutationError::AlreadyExists { name } => Failure::Tool(CreateRefusal::AlreadyExists { name }),
+        // Out of reach is taken all the same, and another name is the one way on for an agent.
+        MutationError::AlreadyExists { name } | MutationError::NameOutOfReach { name } => {
+            Failure::Tool(CreateRefusal::AlreadyExists { name })
+        }
         MutationError::NotFound { path } => Failure::Tool(CreateRefusal::ParentNotFound { path }),
         MutationError::ParentNotWritable { path } => Failure::Tool(CreateRefusal::ParentNotWritable { path }),
         MutationError::FileLocked { path } => Failure::Tool(CreateRefusal::FileLocked { path }),
@@ -269,16 +273,26 @@ fn refusal(error: MutationError, parent: &Location) -> Failure<CreateRefusal> {
     }
 }
 
-/// The create both tools run: place the parent, plan, then (unless `dryRun`) call the engine.
-async fn create(
+/// Where a create would land and whether undo could reverse it, before anything is made.
+enum Planned {
+    /// The parent, placed, and the plan over it.
+    Ready {
+        parent: Location,
+        parent_app: AppPathBuf,
+        intent: Box<WriteIntent>,
+    },
+    /// The parent couldn't be placed.
+    Miss(Box<PlacedMiss>),
+}
+
+/// Places the parent, asks the host's gate about the new entry's real place, and plans. Reads only.
+async fn plan_one(
     host: &Host,
-    call: &CallCtx,
     kind: NewEntry,
     parent: String,
     volume_id: Option<String>,
-    name: String,
-    dry_run: bool,
-) -> Result<CreateAnswer, Failure<CreateRefusal>> {
+    name: &str,
+) -> Result<Planned, Failure<CreateRefusal>> {
     let engine = host.engine().ok_or(Failure::Unavailable("engine"))?;
     let facts = volume_facts(host).await?;
     let input = LocationInput {
@@ -287,7 +301,7 @@ async fn create(
     };
     let placed = match place(&facts, &input, Side::Destination) {
         Ok(placed) => placed,
-        Err(miss) => return Ok(CreateAnswer::Miss(miss)),
+        Err(miss) => return Ok(Planned::Miss(miss)),
     };
     let parent_place = placed.location;
     let parent_app = app_path(&parent_place.path, "parent")?;
@@ -312,15 +326,38 @@ async fn create(
         ConflictResolution::Skip,
     )
     .await;
+    Ok(Planned::Ready {
+        parent: parent_place,
+        parent_app,
+        intent: Box::new(intent),
+    })
+}
+
+/// The create both tools run: place the parent, plan, then (unless `dryRun`) call the engine.
+async fn create(
+    host: &Host,
+    call: &CallCtx,
+    kind: NewEntry,
+    parent: String,
+    volume_id: Option<String>,
+    name: String,
+    dry_run: bool,
+) -> Result<CreateAnswer, Failure<CreateRefusal>> {
+    let engine = host.engine().ok_or(Failure::Unavailable("engine"))?;
+    let (parent_place, parent_app, intent) = match plan_one(host, kind, parent, volume_id, &name).await? {
+        Planned::Ready {
+            parent,
+            parent_app,
+            intent,
+        } => (parent, parent_app, intent),
+        Planned::Miss(miss) => return Ok(CreateAnswer::Miss(miss)),
+    };
     if dry_run {
-        return Ok(CreateAnswer::DryRun {
-            kind,
-            name,
-            intent: Box::new(intent),
-        });
+        return Ok(CreateAnswer::DryRun { kind, name, intent });
     }
 
     let operation_id = cmdr_operation_log::new_operation_id();
+    let _credited = Credited::to(host, call, &operation_id);
     let made = run_engine(
         engine,
         kind,
@@ -342,13 +379,16 @@ async fn create(
             operation_id: operation_id.as_str().to_string(),
             reversibility: intent.reversibility,
         },
-        CreateOutcome::ArchiveEditStarted(edit_operation_id) => CreateAnswer::Started {
-            kind,
-            parent: parent_place,
-            name,
-            operation_id: edit_operation_id,
-            reversibility: intent.reversibility,
-        },
+        CreateOutcome::ArchiveEditStarted(edit_operation_id) => {
+            Credited::started(host, call, &edit_operation_id);
+            CreateAnswer::Started {
+                kind,
+                parent: parent_place,
+                name,
+                operation_id: edit_operation_id,
+                reversibility: intent.reversibility,
+            }
+        }
     })
 }
 
@@ -358,7 +398,7 @@ async fn run_engine(
     kind: NewEntry,
     operation_id: cmdr_operation_log::types::OperationId,
     volume_id: String,
-    parent: cmdr_fs::app_path::AppPathBuf,
+    parent: AppPathBuf,
     name: String,
     call: &CallCtx,
 ) -> Result<CreateOutcome, MutationError> {
@@ -444,6 +484,32 @@ pub async fn create_folder(host: &Host, ctx: &CallCtx, params: &Value) -> ToolAn
 /// `create_file`: a new, empty file in a folder, by path.
 pub async fn create_file(host: &Host, ctx: &CallCtx, params: &Value) -> ToolAnswer {
     json::run::<CreateFileTool>(host, ctx, params).await
+}
+
+/// Plans `create_folder` (or, with `file`, `create_file`) from a call's params: see
+/// [`plan_light_write`](super::plan_light_write).
+pub(super) async fn plan_create(host: &Host, params: &Value, file: bool) -> Result<Option<WriteIntent>, ToolFailure> {
+    let planned = if file {
+        let request = decode_request::<CreateFileRequest>(params)?;
+        plan_one(host, NewEntry::File, request.parent.0, request.volume_id, &request.name)
+            .await
+            .map_err(|failure| failure_for::<CreateFileRequest, _>(failure, params))?
+    } else {
+        let request = decode_request::<CreateFolderRequest>(params)?;
+        plan_one(
+            host,
+            NewEntry::Folder,
+            request.parent.0,
+            request.volume_id,
+            &request.name,
+        )
+        .await
+        .map_err(|failure| failure_for::<CreateFolderRequest, _>(failure, params))?
+    };
+    Ok(match planned {
+        Planned::Ready { intent, .. } => Some(*intent),
+        Planned::Miss(_) => None,
+    })
 }
 
 #[cfg(test)]

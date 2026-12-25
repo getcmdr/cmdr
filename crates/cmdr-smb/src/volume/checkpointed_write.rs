@@ -181,7 +181,7 @@ impl SmbVolume {
                     // saves what's already on the wire.
                     if checkpointing
                         && created.is_some()
-                        && e.transport_fault().is_some()
+                        && e.is_a_fault_that_may_pass()
                         && let Ok(checkpoint) = writer.flush_checkpoint().await
                     {
                         last = Some(checkpoint);
@@ -316,7 +316,7 @@ impl SmbVolume {
         delete_partial: &impl Fn() -> F,
     ) {
         match kept {
-            Some(kept) if error.transport_fault().is_some() => {
+            Some(kept) if error.is_a_fault_that_may_pass() => {
                 log::debug!(
                     "SmbVolume::write_from_stream: keeping {} at its checkpoint, byte {}, to carry on from",
                     LogPrivate::file_path(smb_path),
@@ -378,7 +378,7 @@ impl SmbVolume {
             } = match self.transfer_lease().await {
                 Ok(lease) => lease,
                 Err(ve) => {
-                    if ve.transport_fault().is_some() {
+                    if ve.is_a_fault_that_may_pass() {
                         checkpoints.keep(&smb_path, kept);
                     }
                     return Err(ve);
@@ -391,7 +391,7 @@ impl SmbVolume {
                     .handle_smb_result(op, &smb_path, ran_on, Err::<(), _>(e))
                     .err()
                     .unwrap_or(VolumeError::NotSupported);
-                if ve.transport_fault().is_some() {
+                if ve.is_a_fault_that_may_pass() {
                     checkpoints.keep(&smb_path, kept);
                     ve
                 } else {

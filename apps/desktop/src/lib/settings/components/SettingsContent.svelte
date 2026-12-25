@@ -25,6 +25,7 @@
     import LicenseSection from '#lib/settings/sections/LicenseSection.svelte'
     import AdvancedSection from '#lib/settings/sections/AdvancedSection.svelte'
     import SectionSummary from './SectionSummary.svelte'
+    import SettingLinkMenu from './SettingLinkMenu.svelte'
     import { getMatchingSettingIdsInSection } from '#lib/settings/settings-search.js'
     import { sectionDomId } from '#lib/settings/settings-navigation.js'
     import { searchAllCommands } from '#lib/commands/fuzzy-search.js'
@@ -82,7 +83,7 @@
     }
 </script>
 
-<div>
+<SettingLinkMenu>
     {#if showSummary}
         <SectionSummary sectionName={selectedSection[0]} onNavigate={handleNavigate} />
     {:else}
@@ -231,7 +232,7 @@
             </section>
         {/if}
     {/if}
-</div>
+</SettingLinkMenu>
 
 <style>
     /* No content max-width: settings rows fill the wrapper, which is window

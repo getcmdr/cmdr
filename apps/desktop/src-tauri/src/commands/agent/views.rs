@@ -11,6 +11,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::agent::chat::context::{AttachmentKind, EnvelopeAttachment};
+use crate::agent::chat::message_view::about_card::AboutCardView;
 pub use crate::agent::chat::message_view::thread::ToolResultDetailView;
 pub use crate::agent::chat::message_view::{MessageBlock, MessageRoleView, MessageView};
 use crate::agent::chat::stream::AgentErrorKindView;
@@ -136,6 +137,11 @@ pub struct ConversationDetailView {
     /// The question the running turn is paused on, waiting for Keep going or Stop, so a reloaded
     /// rail puts it back on screen. `None` when no turn is paused.
     pub spend_question: Option<crate::agent::chat::spend_pause::SpendQuestion>,
+    /// The "Tell me about this" card this thread's next message will carry, because its first turn
+    /// hasn't stored one yet (it's still running, the provider refused it, or it was stopped): draw
+    /// it, or it goes out unseen. `None` for every thread with a stored message; once the card is
+    /// stored it's that message's `aboutCard` block instead, never both.
+    pub unsent_card: Option<AboutCardView>,
 }
 
 /// Why an expanded tool line has nothing to show. ❌ Not prose: the rail words each one.

@@ -283,6 +283,21 @@ pub(super) fn smb_encryption_required(path_display: &str, raw_detail: String) ->
     }
 }
 
+/// A person switched direct connections off while Cmdr was reading over one. A retry is offered:
+/// a share that's also mounted by the OS answers over its mount from then on.
+pub(super) fn smb_direct_connection_off(path_display: &str, raw_detail: String) -> ListingError {
+    ListingError {
+        category: ErrorCategory::NeedsAction,
+        reason: ListingErrorReason::SmbDirectConnectionOff {
+            path: path_display.to_string(),
+        },
+        provider: None,
+        action_kind: None,
+        retry_hint: true,
+        raw_detail,
+    }
+}
+
 /// A server's share list that didn't list (`VolumeError::ShareListRefused`).
 ///
 /// An account it lacks is the calm sign-in reason, with the sign-in action and ❌ no retry:

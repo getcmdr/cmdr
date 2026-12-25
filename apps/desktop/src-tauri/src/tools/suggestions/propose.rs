@@ -25,6 +25,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
+use super::audience::Audience;
 use super::input::{
     ExplicitNaming, GroupProblem, GroupRefusal, MAX_GROUPS, MAX_PATHS, PlanRefusal, PlannedGroup, PlannedOps,
     PlannedSources, PlannedSweep, check_own_names, plan_sweep,
@@ -139,7 +140,7 @@ pub fn propose_suggestions_schema() -> Value {
 /// The registry path (an external MCP client), which has no chat thread to attribute the
 /// sweep to.
 pub async fn execute_propose_suggestions<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
-    propose_in_thread(app, ctx.conversation_id, ctx.caller.initiator(), params).await
+    propose_in_thread(app, ctx.conversation_id, ctx.caller().initiator(), params).await
 }
 
 /// Stage a sweep, attributing it to the chat thread that asked for it. The link is nullable
@@ -159,7 +160,7 @@ pub(crate) async fn propose_in_thread<R: Runtime>(
         Ok(planned) => planned,
         Err(refusal) => return Ok(plan_refusal_content(&refusal)),
     };
-    let registered = |volume_id: &str| crate::file_system::volume::manager::get_volume_manager().get(volume_id);
+    let registered = |volume_id: &str| crate::volume_registry::get_volume_manager().get(volume_id);
     if let Err(refusal) = check_own_names(&planned, registered) {
         return Ok(plan_refusal_content(&refusal));
     }
@@ -564,15 +565,16 @@ pub(super) fn apply_planned_sweep(
     proposer: Initiator,
     now: i64,
 ) -> Result<ProposeReport, ApplyRefusal> {
+    let audience = Audience::of(proposer);
     let sweep_id = planned.sweep_id;
     let mut resolved = Vec::with_capacity(planned.groups.len());
     for (index_of, group) in planned.groups.into_iter().enumerate() {
         if let Some(group_id) = group.group_id {
-            check_amendable(conn, index_of, group_id, sweep_id)?;
+            check_amendable(conn, audience, index_of, group_id, sweep_id)?;
         }
         resolved.push(resolve_group(index, index_of, proposer, group)?);
     }
-    let sweep_id = sweep_for(conn, sweep_id, conversation_id, planned.rationale, now)?;
+    let sweep_id = sweep_for(conn, audience, sweep_id, conversation_id, planned.rationale, now)?;
 
     let mut groups = Vec::with_capacity(resolved.len());
     for entry in resolved {
@@ -589,6 +591,7 @@ pub(super) fn apply_planned_sweep(
 /// step before the first write, so an unknown sweep refuses with nothing written.
 pub(super) fn sweep_for(
     conn: &Connection,
+    audience: Audience,
     sweep_id: Option<i64>,
     conversation_id: Option<i64>,
     rationale: Option<String>,
@@ -596,8 +599,14 @@ pub(super) fn sweep_for(
 ) -> Result<i64, ApplyRefusal> {
     match sweep_id {
         Some(sweep_id) => match get_sweep(conn, sweep_id).map_err(ApplyRefusal::Store)? {
-            Some(_) => Ok(sweep_id),
-            None => Err(ApplyRefusal::UnknownSweep { sweep_id }),
+            Some(_)
+                if audience
+                    .may_know_of_sweep(conn, sweep_id)
+                    .map_err(ApplyRefusal::Store)? =>
+            {
+                Ok(sweep_id)
+            }
+            _ => Err(ApplyRefusal::UnknownSweep { sweep_id }),
         },
         None => create_sweep(
             conn,
@@ -612,16 +621,22 @@ pub(super) fn sweep_for(
     }
 }
 
-/// Whether a group may be rewritten: it exists, it belongs to the named sweep, and it is
+/// Whether a group may be rewritten: it exists for this caller, it belongs to the named sweep, and it is
 /// still `pending`. `approved`, `interrupted`, `completed`, and `rejected` are the user's.
 pub(super) fn check_amendable(
     conn: &Connection,
+    audience: Audience,
     group_index: usize,
     group_id: i64,
     sweep_id: Option<i64>,
 ) -> Result<(), ApplyRefusal> {
+    // Withheld first, so neither its sweep nor its status answers for a group this caller can't know.
+    let known = audience
+        .may_know_of_group(conn, group_id)
+        .map_err(ApplyRefusal::Store)?;
     let group = get_group(conn, group_id)
         .map_err(ApplyRefusal::Store)?
+        .filter(|_| known)
         .ok_or(ApplyRefusal::UnknownGroup {
             group: group_index,
             group_id,

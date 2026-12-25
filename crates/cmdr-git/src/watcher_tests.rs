@@ -306,7 +306,7 @@ fn a_linked_worktree_hears_the_shared_refs_and_not_its_siblings() {
 /// ❗ **A READ of the gitdir is never a change**, and dropping one is what keeps
 /// the watcher from feeding itself.
 ///
-/// Linux inotify asks for `IN_OPEN` (`notify` 8.2 sets it in `add_single_watch`),
+/// Linux inotify reports opens to whoever asks, as `notify`'s default event kinds do,
 /// so every file a recompute OPENS — `HEAD`, `index`, `packed-refs`, a
 /// `refs/heads/` directory — comes straight back as `Access(Open)` on a directory
 /// we watch. With only the path allowlist in front of it, the recompute became its
@@ -355,6 +355,28 @@ fn the_watchers_own_reads_are_not_changes() {
     ] {
         assert!(about(kind, "HEAD"), "a write to HEAD is news whichever kind it wears");
     }
+    cleanup(&dir);
+}
+
+/// Two events carry no state path and still mean one may have changed: the OS losing events,
+/// which names nothing, and the gitdir itself going, which takes the debouncer's word about
+/// every file in it along (`notify` 9 reports that on macOS for a gitdir that was replaced).
+#[test]
+fn lost_events_and_a_replaced_gitdir_are_worth_a_recompute() {
+    use notify::EventKind;
+    use notify::event::{CreateKind, Flag, RemoveKind};
+
+    let (dir, root, _fixture) = a_repo("no_state_path");
+    let scope = crate::watcher::WatchScope::of(&root);
+    let matters = |event: notify::Event| crate::watcher::is_repo_state_change(&scope, &event);
+
+    assert!(matters(notify::Event::new(EventKind::Other).set_flag(Flag::Rescan)));
+    let gone = |path: PathBuf| notify::Event::new(EventKind::Remove(RemoveKind::Any)).add_path(path);
+    assert!(matters(gone(root.join(".git"))));
+    assert!(!matters(gone(root.join(".git").join("objects"))));
+    assert!(!matters(
+        notify::Event::new(EventKind::Create(CreateKind::Folder)).add_path(root.join(".git"))
+    ));
     cleanup(&dir);
 }
 

@@ -1,6 +1,6 @@
 # Agent subsystem
 
-The in-app AI agent: **Ask Cmdr** (the chat rail) plus the proactive wake loop. Named after the persistent entity, not
+The in-app AI agent: **Ask Cmdr** (chat rail) plus the proactive wake loop. Named after the persistent entity, not
 the surface, so every later slice grows here too.
 
 ## Module map
@@ -18,7 +18,7 @@ the surface, so every later slice grows here too.
 - `activity/`: the activity view's merged history and its own table's write sites. `activity/CLAUDE.md`.
 - `chat/`: `run_turn` + `ChatRuntime` plus pure context assembly. `chat/CLAUDE.md`.
 - `prompts/`: the authored prompts as Markdown, read from disk in dev builds. `prompts/CLAUDE.md`.
-- `types.rs`, `outcomes.rs`, `pricing.rs`
+- `types.rs`, `outcomes.rs`, `private_text.rs`, `fence.rs` (untrusted prompt text), `pricing.rs`
   (exact ids: a new model is `priced = false` until it gets a row, never a silent $0 or an older price;
   prices drift, re-verify at release). ❌ `pricing::assumed_cost` is for the spend pause only, never stored or shown.
 
@@ -45,7 +45,7 @@ the surface, so every later slice grows here too.
   on a worker thread (it holds a non-`Send` connection across awaits) and streams over `chat::stream`, one
   conversation-keyed event a wake shares. Register a new command in the `ipc.rs` manifest. Frontend:
   `apps/desktop/src/lib/ask-cmdr/CLAUDE.md`.
-- **Reading a user's past chat**, tool calls included: `docs/tooling/logging.md` § Ask Cmdr chats.
+- **Reading a past chat**: `docs/tooling/logging.md` § Ask Cmdr chats.
 
 Layout rationale, the proposal tier, the **invariants register** (where a bare `(invariant 6)` citation resolves), the
 principles, and the **decision log** (where `agent decision D49` resolves): `DETAILS.md`. Read it before any non-trivial work here: editing, planning, reorganizing, or advising.

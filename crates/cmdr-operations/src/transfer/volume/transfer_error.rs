@@ -18,7 +18,7 @@ use super::super::super::types::{
 use super::super::recovered_name::{FinalizeFailure, LandingAftermath};
 use super::super::volume_outage::{self, LostConnection, OutageFailure};
 use cmdr_fs::error_detail::ErrorDetail;
-use cmdr_fs::volume::VolumeError;
+use cmdr_fs::volume::{VolumeError, git_error::FriendlyGitErrorKind};
 
 /// Which side of a transfer a failing path belongs to.
 ///
@@ -81,9 +81,8 @@ impl From<(VolumeError, PathBuf)> for WriteFailure {
 /// When the landing rescued the new bytes (or couldn't, and left them under
 /// their temp name), the answer is `NewDataKeptAt` and it carries that path: the
 /// user's complete new file lives ONLY there, so an error that doesn't name it
-/// leaves them hunting. A landing that refused to clear the way because its
-/// record couldn't reach the disk is `LandingNotRecorded`. Any other landing
-/// that cleared nothing rescued nothing and lost nothing, so it maps like any
+/// leaves them hunting. One that refused before it cleared anything says why
+/// (`LandingNotRecorded`, `ArchiveChangedMeanwhile`). Any other maps like any
 /// other destination failure.
 pub(crate) fn map_finalize_failure(
     dest_path: &(impl FailedAt + ?Sized),
@@ -152,10 +151,9 @@ pub(crate) struct PathedVolumeError {
 /// A cause that outranks a failure's errno in what the user is told.
 #[derive(Debug, Clone)]
 pub(crate) enum FailureCause {
-    /// An outage wait ENDED the item's work on a server whose connection is
-    /// gone (`volume_outage::lost_connection`): the connection is the cause the
-    /// user needs (`WriteOperationError::ServerConnectionLost`), and only the
-    /// wait knows it.
+    /// An outage wait ENDED the item's work on a server whose connection is gone
+    /// (`volume_outage::lost_connection`): the connection is the cause the user needs
+    /// (`WriteOperationError::ServerConnectionLost`), and only the wait knows it.
     LostConnection(LostConnection),
     /// A refusal made before any volume call failed (a drive mounted inside a
     /// folder an Overwrite would set aside, `PathedVolumeError::refused`): it
@@ -168,10 +166,11 @@ pub(crate) enum FailureCause {
     /// name and an overlong one with `STATUS_OBJECT_NAME_INVALID`, so the errno
     /// alone can't tell them apart (cmdr-reports#83).
     NameTooLong,
-    /// The source is a link whose target is gone (`stream_pipe.rs::FileRun::leads_nowhere`):
-    /// the `VolumeError::NoContent` beside it is a skip that says so
-    /// (`refused_item.rs::no_content_reason`).
+    /// The source is a link whose target is gone (`stream_pipe.rs::FileRun::leads_nowhere`): the
+    /// `VolumeError::NoContent` beside it is a skip that says so (`refused_item.rs::no_content_reason`).
     LeadsNowhere,
+    /// The same skip for a link the destination can't hold (`link_carry.rs::not_held`).
+    LinkNotHeld,
 }
 
 /// Maps with the side the failure carries. Both directions have cost a user a
@@ -192,7 +191,7 @@ impl From<PathedVolumeError> for WriteFailure {
             Some(FailureCause::Refused(refusal)) => return Self { error: refusal },
             Some(FailureCause::LostConnection(lost)) => (Some(lost), false),
             Some(FailureCause::NameTooLong) => (None, true),
-            Some(FailureCause::LeadsNowhere) | None => (None, false),
+            Some(FailureCause::LeadsNowhere | FailureCause::LinkNotHeld) | None => (None, false),
         };
         let path = failed_path_text(&e.path);
         let error = match (e.aftermath.map(|aftermath| *aftermath), lost) {
@@ -203,17 +202,16 @@ impl From<PathedVolumeError> for WriteFailure {
                 message: ErrorDetail::of(e.error),
             },
             (Some(LandingAftermath::NotRecorded), _) => WriteOperationError::LandingNotRecorded { path },
-            (None, Some(lost)) => {
-                let LostConnection {
-                    volume_name,
-                    gave_up_after,
-                } = lost;
-                WriteOperationError::ServerConnectionLost {
-                    path,
-                    volume_name,
-                    gave_up_after_secs: gave_up_after.map(|waited| waited.as_secs()),
-                }
-            }
+            (Some(LandingAftermath::OriginalChanged), _) => WriteOperationError::ArchiveChangedMeanwhile { path },
+            (None, Some(lost)) if lost.switched_off => WriteOperationError::DirectConnectionOff {
+                path,
+                volume_name: lost.volume_name,
+            },
+            (None, Some(lost)) => WriteOperationError::ServerConnectionLost {
+                path,
+                volume_name: lost.volume_name,
+                gave_up_after_secs: lost.gave_up_after.map(|waited| waited.as_secs()),
+            },
             (None, None) => map_volume_error(&path, e.role, e.error),
         };
         Self { error }
@@ -279,7 +277,7 @@ pub(crate) fn failed_path_text(path: &AppPath) -> String {
 /// § "Rust module cycles", trap 4.
 impl PathedVolumeError {
     /// A failure of a call made on `role`'s volume, at `path` on it.
-    pub(super) fn new(role: PathRole, path: &(impl FailedAt + ?Sized), error: VolumeError) -> Self {
+    pub(crate) fn new(role: PathRole, path: &(impl FailedAt + ?Sized), error: VolumeError) -> Self {
         Self {
             path: path.failed_at(),
             role,
@@ -439,16 +437,23 @@ fn not_connected(path: &str, role: PathRole) -> WriteOperationError {
     }
 }
 
+fn device_left(path: &str) -> WriteOperationError {
+    let path = path.to_string();
+    WriteOperationError::DeviceDisconnected { path, side: None }
+}
+
 /// Maps VolumeError to WriteOperationError, attaching path context where the original error lacks
 /// one.
 ///
 /// `role` decides what a `NotFound` means: the error itself doesn't say which
 /// volume answered, and only the caller knows. ❌ Never guess it here.
 pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeError) -> WriteOperationError {
+    let path = || context_path.to_string();
     match e {
-        // The same errno, two different stories for the user. Reporting a
-        // destination that couldn't be addressed as a missing SOURCE is what sent
-        // a NAS user hunting for a file that had never moved.
+        // ❌ Never a missing permission: no right would change it.
+        VolumeError::LinkActsOnTarget(_) => WriteOperationError::LinkActsOnTarget { path: path() },
+        // The same errno, two different stories for the user. Reporting a destination that couldn't be
+        // addressed as a missing SOURCE sent a NAS user hunting for a file that had never moved.
         VolumeError::NotFound(path) => match role {
             PathRole::Source => WriteOperationError::SourceNotFound { path },
             PathRole::Destination => WriteOperationError::DestinationNotFound { path },
@@ -491,10 +496,9 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             WriteOperationError::permission_denied(context_path.to_string(), message, raw_os_error, None, side)
         }
         VolumeError::AlreadyExists(path) => WriteOperationError::DestinationExists { path },
-        // ❗ Name the ROLE. The bare wording said only "this volume type", so a
-        // transfer that died here left a reader unable to tell which of the two
-        // volumes refused, let alone which call. `role` is the one fact the
-        // caller has and the error doesn't, and it costs nothing to spend it.
+        // ❗ Name the ROLE. The bare wording said only "this volume type", so a transfer that died here
+        // left a reader unable to tell which of the two volumes refused, let alone which call. `role`
+        // is the one fact the caller has and the error doesn't, and it costs nothing to spend it.
         // (This is a technical-details string for the log and the details panel,
         // not rendered prose: the FE renders its copy from the typed variant.)
         VolumeError::NotSupported => WriteOperationError::IoError {
@@ -536,18 +540,15 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             path: context_path.to_string(),
             message,
         },
-        // A backend session that dropped (MTP, SMB), which has no mount table
-        // and no captured sides behind it, so the copy stays the
-        // volume-agnostic one. A LOCAL drive that leaves is named at the
-        // operation's boundary instead (`transfer_sides.rs`).
-        VolumeError::DeviceDisconnected(_) => WriteOperationError::DeviceDisconnected {
-            path: context_path.to_string(),
-            side: None,
-        },
-        // Names the half that asked, the same way an unregistered volume does
-        // before a transfer starts (`unregistered_volume_error`). ❌ Never
-        // `DeviceDisconnected`, which would tell the user a session dropped
-        // mid-copy.
+        // A backend session that dropped (MTP, SMB), which has no mount table and no captured
+        // sides behind it, so the copy stays the volume-agnostic one. A LOCAL drive that leaves is
+        // named at the operation's boundary instead (`transfer_sides.rs`).
+        VolumeError::DeviceDisconnected(_) => device_left(context_path),
+        // A repo's reader notices its drive left before the mount table does.
+        VolumeError::FriendlyGit(e) if e.kind == FriendlyGitErrorKind::VolumeGone => device_left(context_path),
+        // Names the half that asked, the same way an unregistered volume does before a transfer
+        // starts (`unregistered_volume_error`). ❌ Never `DeviceDisconnected`, which would tell the
+        // user a session dropped mid-copy.
         VolumeError::NotConnected(_) => not_connected(context_path, role),
         // A server's share list is never a source or a destination (the pane refuses
         // both before any write starts); defensively, a share that isn't mounted is
@@ -633,6 +634,11 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         VolumeError::EncryptionRequired(_) => WriteOperationError::SmbEncryptionRequired {
             path: context_path.to_string(),
         },
+        // A person switched the direct connection off under it, with no wait to say so.
+        VolumeError::DirectConnectionOff(volume_name) => WriteOperationError::DirectConnectionOff {
+            path: context_path.to_string(),
+            volume_name,
+        },
         // A session the transfer built (its own, or a reconnect) that the server didn't confirm or
         // couldn't encrypt: each its own stopped state, with no Retry (#1000).
         VolumeError::NegotiationInvalid(message) => WriteOperationError::SmbNegotiationInvalid {
@@ -709,12 +715,8 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         // A folder that lists empty but keeps keys no path can address (S3's
         // `p//x`): named, so the dialog explains the empty pane instead of
         // calling it "not empty".
-        VolumeError::HoldsUnlistedItems(_) => WriteOperationError::FolderHoldsUnlistedItems {
-            path: context_path.to_string(),
-        },
-        VolumeError::NoOverwriteGuard(_) => WriteOperationError::NoOverwriteGuard {
-            path: context_path.to_string(),
-        },
+        VolumeError::HoldsUnlistedItems(_) => WriteOperationError::FolderHoldsUnlistedItems { path: path() },
+        VolumeError::NoOverwriteGuard(_) => WriteOperationError::NoOverwriteGuard { path: path() },
         VolumeError::NoContent(path) => WriteOperationError::IoError {
             path,
             message: "Has no bytes to copy (a link or a special file)".into(),

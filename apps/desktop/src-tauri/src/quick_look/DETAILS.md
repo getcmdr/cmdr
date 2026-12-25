@@ -166,5 +166,5 @@ The state-machine refactor in step 1 is the load-bearing one; the IPC and fronte
 ## Dependencies
 
 External: `objc2`, `objc2-app-kit`, `objc2-foundation`, `objc2-quick-look-ui` (all macOS-only). Internal:
-`tauri::AppHandle`, `crate::file_system::volume::manager::get_volume_manager` (the volume gate in `preview_target`),
+`tauri::AppHandle`, `crate::volume_registry::get_volume_manager` (the volume gate in `preview_target`),
 `crate::file_viewer::copy_cache` (a copied-out file's kept copy, shared with F3).

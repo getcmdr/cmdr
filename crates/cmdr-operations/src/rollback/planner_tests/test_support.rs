@@ -8,12 +8,15 @@
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
+use tokio::runtime::Handle;
 
+use crate::OperationsBuilder;
 use crate::host::testing::FakeVolumes;
 use crate::host::testing::SettablePacing;
 use crate::rollback::Reversal;
 use crate::testing::TestOperations;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::OperationLog;
 use cmdr_operation_log::capture::{OperationJournal, WriterJournal};
@@ -51,13 +54,24 @@ pub(super) struct Rig {
 
 impl Rig {
     pub(super) fn new() -> Self {
+        Self::with(|builder| builder)
+    }
+
+    /// One whose engine spawns on the test's own runtime, for a cell on paused time in which an
+    /// undo reads files: spawned elsewhere, a read never ends before its stall limit is up.
+    pub(super) fn on_this_runtime() -> Self {
+        let host = VolumeHost::builder().runtime(Handle::current()).build();
+        Self::with(|builder| builder.volume_host(host))
+    }
+
+    fn with(configure: impl FnOnce(OperationsBuilder) -> OperationsBuilder) -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = operation_log_db_path(dir.path());
         let writer = OperationLogWriter::spawn(&db).expect("spawn writer");
         let pacing = Arc::new(SettablePacing::default());
         let engine_pacing = Arc::clone(&pacing);
         Rig {
-            engine: TestOperations::with(|builder| builder.pacing(engine_pacing)),
+            engine: TestOperations::with(|builder| configure(builder.pacing(engine_pacing))),
             pacing,
             writer,
             vm: FakeVolumes::default(),
@@ -426,6 +440,7 @@ pub(super) fn blank_op_row() -> OperationRow {
         bytes_total: 0,
         search_coverage: SearchCoverage::Full,
         search_coverage_reason: None,
+        agent: None,
         dev_summary: None,
     }
 }

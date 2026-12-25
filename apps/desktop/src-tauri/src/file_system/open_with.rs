@@ -89,10 +89,6 @@ pub struct OpenWithChoices {
     /// Apps that can open every file in the selection. First entry is the OS default
     /// (the default of the first selected file).
     pub candidates: Vec<AppCandidate>,
-    /// "Cmdr rule for .ext files": set when every file shares one extension (macOS only). Asked with
-    /// the candidates, off the main thread, since it reads the rules file. Never set when a row is
-    /// a folder: a rule opens files by extension, and a folder isn't one.
-    pub always: Option<super::open_rules::platform::always::AlwaysOpenOffer>,
 }
 
 /// Picks the apps that appear in *every* per-file candidate list, preserving the order
@@ -125,9 +121,10 @@ mod imp;
 
 #[cfg(target_os = "macos")]
 pub use imp::{
-    OpenPanelFor, OpenWithMenu, app_icon_data_url, apps_changed_generation, compute_open_with_menu,
-    counts_as_on_this_disk, find_rule_app, installed_app_on_this_disk, installed_app_path, open_paths_with,
-    pick_app_via_open_panel, read_app_display_name, read_bundle_identifier, start_invalidation_observer,
+    OpenPanelFor, OpenWithMenu, alias_target, app_icon_data_url, apps_changed_generation, compute_open_with_menu,
+    counts_as_on_this_disk, default_app_for_file, default_app_name, find_rule_app, installed_app_on_this_disk,
+    installed_app_path, open_paths_with, pick_app_via_open_panel, read_app_display_name, read_bundle_identifier,
+    start_invalidation_observer,
 };
 
 #[cfg(target_os = "windows")]
@@ -135,7 +132,7 @@ pub use imp::{
 mod windows_imp;
 
 #[cfg(target_os = "windows")]
-pub use windows_imp::{choose_another_app, compute_open_with_choices, open_paths_with};
+pub use windows_imp::{choose_another_app, compute_open_with_choices, open_paths_with, shell_handlers_windows};
 
 #[cfg(test)]
 mod tests {

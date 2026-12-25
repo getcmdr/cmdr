@@ -43,17 +43,17 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "d8436d1"
   },
-  "transfer.appearedDuringMove": "{count, plural, one {{countText} elemento apareció} many {{countText} elementos aparecieron} other {{countText} elementos aparecieron}} en {scope, select, manyFolders {{folderName} y en otras carpetas de origen} other {{folderName}}} mientras se movían los archivos y {count, plural, one {se queda ahí} many {se quedan ahí} other {se quedan ahí}}.",
+  "transfer.appearedDuringMove": "{count, plural, one {{countText} elemento apareció} many {{countText} elementos aparecieron} other {{countText} elementos aparecieron}} en {scope, select, manyFolders {“{folderName}” y en otras carpetas de origen} other {“{folderName}”}} mientras se movían los archivos y {count, plural, one {se queda ahí} many {se quedan ahí} other {se quedan ahí}}.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "62f0a33"
+    "sourceHash": "e38d150"
   },
-  "transfer.changedDuringMove": "{count, plural, one {{countText} elemento cambió mientras se movían los archivos y se queda} many {{countText} elementos cambiaron mientras se movían los archivos y se quedan} other {{countText} elementos cambiaron mientras se movían los archivos y se quedan}} en {scope, select, manyFolders {{folderName} y en otras carpetas de origen} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{count, plural, one {{countText} elemento cambió mientras se movían los archivos y se queda donde está} many {{countText} elementos cambiaron mientras se movían los archivos y se quedan donde están} other {{countText} elementos cambiaron mientras se movían los archivos y se quedan donde están}}, en {scope, select, manyFolders {“{folderName}” y en otras carpetas de origen} other {“{folderName}”}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "024b4c3"
+    "sourceHash": "ea1bdb1"
   },
-  "transfer.unprovenDuringMove": "{count, plural, one {{countText} elemento se queda} many {{countText} elementos se quedan} other {{countText} elementos se quedan}} en {scope, select, manyFolders {{folderName} y en otras carpetas de origen} other {{folderName}}}: Cmdr no pudo saber si {count, plural, one {el elemento cambió} many {los elementos cambiaron} other {los elementos cambiaron}} mientras se movían los archivos.",
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} elemento se queda donde está} many {{countText} elementos se quedan donde están} other {{countText} elementos se quedan donde están}}, en {scope, select, manyFolders {“{folderName}” y en otras carpetas de origen} other {“{folderName}”}}: Cmdr no pudo saber si {count, plural, one {el elemento cambió} many {los elementos cambiaron} other {los elementos cambiaron}} mientras se movían los archivos.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "7473449"
+    "sourceHash": "a59752a"
   },
   "transfer.durabilityUnconfirmed": "Cmdr no pudo confirmar que las copias se escribieran por completo en {volumeName}. Si la unidad se desconectó o está dando problemas, compruébalas antes de fiarte de ellas.",
   "@transfer.durabilityUnconfirmed": {
@@ -83,8 +83,32 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "86fcb7d"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {Se omitió {countText} elemento porque iba a reemplazar otro elemento que elegiste.} many {Se omitieron {countText} elementos porque iban a reemplazar otros elementos que elegiste.} other {Se omitieron {countText} elementos porque iban a reemplazar otros elementos que elegiste.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "036ddf4"
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {Se omitió {countText} elemento por un enlace simbólico a lo que iba a reemplazar.} many {Se omitieron {countText} elementos por enlaces simbólicos a lo que iban a reemplazar.} other {Se omitieron {countText} elementos por enlaces simbólicos a lo que iban a reemplazar.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "d05c8f1"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {Se omitió {countText} elemento por un enlace simbólico roto.} many {Se omitieron {countText} elementos por enlaces simbólicos rotos.} other {Se omitieron {countText} elementos por enlaces simbólicos rotos.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "137523b"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Se omitió {countText} elemento porque el destino no puede guardar enlaces.} many {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.} other {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "3e35ef2"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} elemento sigue donde estaba, igual que la carpeta que lo contiene: {items}. Esta computadora no puede abrirlo por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} many {{countText} elementos siguen donde estaban, igual que las carpetas que los contienen: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} other {{countText} elementos siguen donde estaban, igual que las carpetas que los contienen: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "ee888b2"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} elemento se quedó fuera: {items}. Esta computadora no puede abrirlo por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} many {{countText} elementos se quedaron fuera: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} other {{countText} elementos se quedaron fuera: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "b706167"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} elemento con un nombre que parece igual ya ocupa el lugar: {items}. Por eso, Cmdr dejó el nuevo donde estaba. Esta computadora no puede abrir el que ocupa el lugar, así que Cmdr tampoco puede reemplazarlo.} many {{countText} elementos con nombres que parecen iguales ya ocupan el lugar: {items}. Por eso, Cmdr dejó los nuevos donde estaban. Esta computadora no puede abrir los que ocupan el lugar, así que Cmdr tampoco puede reemplazarlos.} other {{countText} elementos con nombres que parecen iguales ya ocupan el lugar: {items}. Por eso, Cmdr dejó los nuevos donde estaban. Esta computadora no puede abrir los que ocupan el lugar, así que Cmdr tampoco puede reemplazarlos.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "2ed00ce"
   }
 }

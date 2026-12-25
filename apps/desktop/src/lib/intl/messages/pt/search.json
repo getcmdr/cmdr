@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Você parou esta busca, então vê o que o Cmdr tinha encontrado até ali. Tudo o que ele leu pelo caminho fica salvo, e uma nova busca continua dali.",
+  "search.coverage.walk.cancelled": "Você parou esta busca, então vê o que o Cmdr tinha encontrado até ali. Busque de novo para encontrar o resto.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Esta busca parou antes da hora, então pode haver mais em {drive}. Buscar de novo continua de onde parou.",
+  "search.coverage.walk.interrupted": "Esta busca parou antes da hora, então pode haver mais em {drive}. Busque de novo para encontrar o resto.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Algumas pastas pararam de responder, então o Cmdr seguiu sem elas e esta lista pode estar curta. Buscar de novo dá outra chance a elas.",
   "@search.coverage.walk.abandoned": {
@@ -202,6 +202,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, one {Um ponto deste disco parou de responder, então o Cmdr seguiu sem ele e esta lista pode estar curta. O Cmdr volta a ele mais tarde, e buscar de novo dá outra chance.} many {{countText} pontos deste disco pararam de responder, então o Cmdr seguiu sem eles e esta lista pode estar curta. O Cmdr volta a eles mais tarde, e buscar de novo dá outra chance.} other {{countText} pontos deste disco pararam de responder, então o Cmdr seguiu sem eles e esta lista pode estar curta. O Cmdr volta a eles mais tarde, e buscar de novo dá outra chance.}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "O Cmdr ainda está lendo as etiquetas em {drive}, então alguns arquivos com etiquetas ainda podem não aparecer aqui.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "O Cmdr não conhece todas as etiquetas em {drive}, então esta busca pode deixar de encontrar arquivos com etiquetas lá.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "O Cmdr não conhece as etiquetas em {drive}, então esta busca não consegue encontrar arquivos com etiquetas lá.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "Com acesso total ao disco, o Cmdr consegue buscar em pastas como estas.",
   "@search.coverage.deniedFullDiskAccess": {

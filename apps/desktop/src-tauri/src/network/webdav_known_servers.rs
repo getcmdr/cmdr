@@ -21,10 +21,13 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
+use cmdr_webdav::WebdavConnectionParams;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::saved_server_fields::{self, OwnAddress, Relocation};
 use super::server_list_file;
+use super::server_list_file::{PersonEntry, PersonList};
 use crate::state_recovery::StateFile;
 
 use crate::ignore_poison::IgnorePoison;
@@ -118,7 +121,7 @@ impl KnownWebdavServer {
         if !matches!(parsed.scheme(), "http" | "https") {
             return None;
         }
-        let params = cmdr_webdav::WebdavConnectionParams::new(parsed, "", "/");
+        let params = WebdavConnectionParams::new(parsed, "", "/");
         Some((params.host().to_string(), params.port()))
     }
 
@@ -157,6 +160,25 @@ pub struct KnownWebdavServersStore {
     /// Every server, in the order they were first added.
     #[serde(default, deserialize_with = "crate::state_recovery::lenient_entries")]
     pub known_webdav_servers: Vec<KnownWebdavServer>,
+}
+
+impl PersonList for KnownWebdavServersStore {
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        self.known_webdav_servers
+            .iter()
+            .map(|entry| PersonEntry {
+                id: format!("{} {}", entry.username, entry.url),
+                label: Some(entry.label()),
+                set: json!([
+                    entry.display_name,
+                    entry.remote_root,
+                    entry.start_folder,
+                    entry.auto_reconnect,
+                    entry.pinned
+                ]),
+            })
+            .collect()
+    }
 }
 
 /// In-memory mirror of the file, so a picker render is not a disk read.
@@ -201,6 +223,13 @@ pub fn normalize_url(url: &str) -> String {
 /// way or a server would get two entries and one volume.
 fn same_server(entry: &KnownWebdavServer, url: &str, username: &str) -> bool {
     normalize_url(&entry.url) == normalize_url(url) && entry.username == username
+}
+
+/// Connection params for a saved WebDAV entry, or `None` when its address isn't
+/// an `http`/`https` URL.
+pub(crate) fn webdav_params(url: &str, username: &str, remote_root: &str) -> Option<WebdavConnectionParams> {
+    let parsed = url::Url::parse(url.trim()).ok()?;
+    matches!(parsed.scheme(), "http" | "https").then(|| WebdavConnectionParams::new(parsed, username, remote_root))
 }
 
 /// Loads the store from the app's data dir into memory.

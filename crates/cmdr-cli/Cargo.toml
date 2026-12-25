@@ -21,7 +21,7 @@ path = "src/main.rs"
 path = "src/lib.rs"
 
 [dependencies]
-# The pipe name hashes the data dir, as the launch pipe does (`shell_open/platform/windows/wire.rs`).
+# The pipe name hashes the data dir, as the launch pipe does (`shell_open/platform/windows/native.rs`).
 sha2 = "0.11"
 # The answer `cmdr mcp` gives when it can't reach Cmdr: it reads a request's `id` and writes a
 # JSON-RPC error carrying a typed `data.refusal`.

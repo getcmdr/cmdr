@@ -885,3 +885,84 @@ async fn a_file_indexed_while_a_walk_holds_its_listing_stays_indexed() {
 
     writer.shutdown();
 }
+
+// ── Finder tags ──────────────────────────────────────────────────
+
+/// A tag set or cleared in Finder moves neither the size nor the mtime, on a file or a folder; the
+/// event for it is all there is to go by.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_watched_tag_change_reaches_the_row() {
+    let test_dir = non_excluded_tempdir();
+    let (writer, _dir, conn) = setup_test_writer();
+    ensure_path_in_db(&writer.db_path(), &native_text(test_dir.path()), &writer);
+    let file = test_dir.path().join("report.txt");
+    let folder = test_dir.path().join("Project");
+    std::fs::write(&file, "x").unwrap();
+    std::fs::create_dir(&folder).unwrap();
+
+    let red = vec![TagRef {
+        name: "Red".to_string(),
+        color: 6,
+    }];
+    for tags in [red, Vec::new()] {
+        for (path, flags) in [(&file, modified_file_flags()), (&folder, created_dir_flags())] {
+            cmdr_fs::testing::metadata_fixture::set_finder_tags(path, &tags);
+            let text = native_text(path);
+            process_fs_event(
+                &make_event(&text, 1, flags),
+                &IndexPathSpace::root(),
+                &conn,
+                &writer,
+                None,
+                &mut None,
+            );
+            writer.flush_blocking().unwrap();
+            let id = store::resolve_path(&conn, &text).unwrap().expect("indexed");
+            assert_eq!(
+                IndexStore::get_entry_by_id(&conn, id).unwrap().unwrap().tags,
+                tags,
+                "{text}"
+            );
+        }
+    }
+    writer.shutdown();
+}
+
+/// An app that saves by writing a new file and moving it over the old one: the name now belongs to
+/// another file, with that file's tags.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_replaced_files_row_carries_the_new_files_tags() {
+    let test_dir = non_excluded_tempdir();
+    let (writer, _dir, conn) = setup_test_writer();
+    ensure_path_in_db(&writer.db_path(), &native_text(test_dir.path()), &writer);
+    let file = test_dir.path().join("report.txt");
+    let text = native_text(&file).into_owned();
+    let tagged = |name: &str| {
+        vec![TagRef {
+            name: name.to_string(),
+            color: 0,
+        }]
+    };
+    let mut seen = Vec::new();
+    for tags in [tagged("Draft"), tagged("Final"), Vec::new()] {
+        let fresh = test_dir.path().join("fresh.tmp");
+        std::fs::write(&fresh, "x").unwrap();
+        cmdr_fs::testing::metadata_fixture::set_finder_tags(&fresh, &tags);
+        std::fs::rename(&fresh, &file).unwrap();
+        process_fs_event(
+            &make_event(&text, 1, modified_file_flags()),
+            &IndexPathSpace::root(),
+            &conn,
+            &writer,
+            None,
+            &mut None,
+        );
+        writer.flush_blocking().unwrap();
+        let id = store::resolve_path(&conn, &text).unwrap().expect("indexed");
+        seen.push(IndexStore::get_entry_by_id(&conn, id).unwrap().unwrap().tags);
+    }
+    assert_eq!(seen, [tagged("Draft"), tagged("Final"), Vec::new()]);
+    writer.shutdown();
+}

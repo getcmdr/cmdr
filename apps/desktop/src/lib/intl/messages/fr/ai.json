@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Quand Cmdr cherche ce qu’est un fichier ou un dossier, les mêmes faits qu’envoie « Parlez-moi de ceci », sans regarder à l’intérieur",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Quand Cmdr cherche ce qu’est un fichier ou un dossier, les mêmes faits qu’envoie « Parlez-moi de ceci », sauf le regard à l’intérieur et la fréquence à laquelle vous ouvrez un dossier dans Cmdr. Si vous continuez dans Ask Cmdr depuis sa fiche, ce que l’IA a écrit sur la fiche est envoyé aussi, et ce texte peut mentionner les deux : ce que contient le fichier et la fréquence à laquelle vous ouvrez le dossier",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Les détails des photos et des morceaux quand un renommage les utilise : date de prise de vue, appareil photo, titre, artiste, album et ainsi de suite",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -194,6 +194,10 @@
   "ai.cloudConsent.askCmdr.item.appState": "Ce que fait Cmdr : les opérations en cours et passées, les boîtes de dialogue ouvertes, les favoris, les emplacements enregistrés, l’indexation des disques et les dossiers qui comptent le plus",
   "@ai.cloudConsent.askCmdr.item.appState": {
     "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.sshNames": "Les noms de serveurs de votre configuration SSH, quand Cmdr y cherche un serveur à ajouter pour vous. Uniquement les noms, jamais les adresses, noms d’utilisateur ou clés qui se trouvent derrière",
+  "@ai.cloudConsent.askCmdr.item.sshNames": {
+    "sourceHash": "162d6fe"
   },
   "ai.cloudConsent.askCmdr.item.settings": "Vos réglages de Cmdr et vos raccourcis clavier, y compris les dossiers que vous avez choisis pour l’indexation des images et l’adresse de votre service d’IA. Tout ce qui ressemble à un mot de passe, une clé ou un jeton est masqué, tout comme votre adresse e-mail",
   "@ai.cloudConsent.askCmdr.item.settings": {
@@ -206,6 +210,10 @@
   "ai.cloudConsent.askCmdr.item.memory": "Les notes que Cmdr conserve sur vous, renvoyées à chaque message",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
+  },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Ce que vous avez écrit dans votre propre fichier CMDR.md, si vous en avez un, renvoyé à chaque message",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
   },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr n’envoie jamais de fichiers entiers, de photos ni de vignettes. Quand il a besoin d’en savoir plus sur un fichier, il peut en lire une partie limitée : quelques lignes de texte, quelques pages d’un PDF avec son titre et son auteur, les noms des feuilles et quelques lignes d’une feuille de calcul, une partie du texte d’un document bureautique (comme un fichier Word ou une présentation), la liste des fichiers contenus dans une archive, ou, pour une photo, les détails de l’appareil photo, y compris l’endroit où elle a été prise. La recherche de photos fonctionne de la même façon : le texte que Cmdr a reconnu dans les photos correspondantes et leurs tags sont envoyés à votre fournisseur pour qu’il puisse les trouver.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
@@ -243,17 +251,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "La liste « Ce que Cmdr envoie » est à 99 % la même que dans la version que vous aviez acceptée. La seule nouveauté, c’est que l’agent peut maintenant regarder à l’intérieur des feuilles de calcul, des documents et des présentations, pour vous aider à mieux les ranger, etc. Si ça vous va, réactivez l’IA dans le cloud.",
+  "ai.cloudConsent.changed.documents.body": "La liste « Ce que Cmdr envoie » est à 99 % la même que dans la version que vous aviez acceptée. Il n’y a que quatre nouveautés. L’agent peut maintenant regarder à l’intérieur des feuilles de calcul, des documents et des présentations, pour vous aider à mieux les ranger, etc. Si vous continuez dans Ask Cmdr depuis une fiche « Parlez-moi de ceci », ce que l’IA a écrit sur la fiche est envoyé aussi. Ask Cmdr peut consulter les noms de serveurs de votre configuration SSH quand vous lui demandez d’en ajouter un. Et la liste mentionne maintenant aussi votre fichier CMDR.md, si vous en avez un : Cmdr l’envoyait déjà quand vous discutiez, et l’enverra aussi quand il lancera une conversation de sa propre initiative. Si ça vous va, réactivez l’IA dans le cloud.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "2c5ae68"
   },
   "ai.cloudConsent.changed.fileFacts.title": "L’IA dans le cloud est désactivée, car ce que Cmdr envoie a changé",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "La liste « Ce que Cmdr envoie » est à 99 % la même que dans la version que vous aviez acceptée. La seule nouveauté, c’est que l’agent peut maintenant consulter des infos sur vos fichiers, par exemple d’où vous les avez téléchargés, qui les a signés, leur état Git et le contenu des documents. Si ça vous va, réactivez l’IA dans le cloud.",
+  "ai.cloudConsent.changed.fileFacts.body": "La liste « Ce que Cmdr envoie » est à 99 % la même que dans la version que vous aviez acceptée. Il n’y a que quatre nouveautés. L’agent et « Parlez-moi de ceci » peuvent maintenant consulter des infos sur vos fichiers, par exemple d’où vous les avez téléchargés, qui les a signés, leur état Git et le contenu des documents. Si vous continuez dans Ask Cmdr depuis une fiche « Parlez-moi de ceci », ce que l’IA a écrit sur la fiche est envoyé aussi. Ask Cmdr peut consulter les noms de serveurs de votre configuration SSH quand vous lui demandez d’en ajouter un. Et la liste mentionne maintenant aussi votre fichier CMDR.md, si vous en avez un : Cmdr l’envoyait déjà quand vous discutiez, et l’enverra aussi quand il lancera une conversation de sa propre initiative. Si ça vous va, réactivez l’IA dans le cloud.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "8d29e9e"
   },
   "ai.cloudConsent.changed.several.body": "Pas mal de choses ont changé depuis la version que vous aviez acceptée. Jetez un œil à la liste ci-dessous et, si ça vous va, réactivez l’IA dans le cloud.",
   "@ai.cloudConsent.changed.several.body": {

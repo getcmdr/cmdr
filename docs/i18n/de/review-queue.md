@@ -27,6 +27,9 @@ settled wording into `terms.json` (and `decisions.md` when the reason is worth k
 
 ## Terms
 
+- **Several files on Enter** (`fileExplorer.openSelection.reason.*`): `Folgendes` and a singular `es` head a list of one
+  or many files. The reference pile was absent, so `lassen sich nur einzeln öffnen` and
+  `Vielleicht wird Folgendes trotzdem noch geöffnet` are tentative. Confirm they read natural in a small toast.
 - **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): “the terms” is named by
   its heading (`Was Cmdr sendet`), never `Bedingungen`; confirm the titles'
   `weil sich ein bisschen geändert hat, was Cmdr sendet` sounds natural, and that `Blattnamen` is clear for a

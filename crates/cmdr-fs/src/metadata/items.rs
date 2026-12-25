@@ -48,6 +48,29 @@ pub fn is_download_record(name: &std::ffi::OsStr) -> bool {
     RECORDS.iter().any(|record| name == *record)
 }
 
+/// Whether `name` is a sync app's own note on a file it holds: where the file stands with Dropbox
+/// or Google Drive. Nobody put it there, and it means nothing outside that app's folder. An
+/// attribute on macOS and Linux (there with a `user.` in front), an alternate data stream on
+/// Windows, whose names ignore case.
+///
+/// ❗ By whole name, ❌ never by prefix: `com.dropbox.ignored` is a person's own setting, and in
+/// `com.dropbox.apple.…` Dropbox keeps a Mac's tags and comments on Windows. Where each name comes
+/// from, and why OneDrive has none: `DETAILS.md` § "Comparing two files' metadata".
+pub fn is_sync_note(name: &std::ffi::OsStr) -> bool {
+    const NOTES: [&str; 5] = [
+        "com.dropbox.attrs",
+        "com.dropbox.attributes",
+        "com.dropbox.internal",
+        "com.google.drivefs.item-id#S",
+        // macOS's own on a folder in any of them. Its `N` asks every copy to leave it behind.
+        "com.apple.fileprovider.dir#N",
+    ];
+    name.to_str().is_some_and(|name| {
+        let name = name.strip_prefix("user.").unwrap_or(name);
+        NOTES.iter().any(|note| name.eq_ignore_ascii_case(note))
+    })
+}
+
 /// What [`apply_staged`](super::apply_staged) writes to.
 #[derive(Debug, Clone, Copy)]
 pub enum StagedItem<'a> {

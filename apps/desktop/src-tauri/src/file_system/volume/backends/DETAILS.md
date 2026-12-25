@@ -137,7 +137,7 @@ decisions — is `crates/cmdr-smb/DETAILS.md`. What stays on this side is the au
 The local backend's decisions (durable landings, the `lstat` overrides, the AppleDouble filter, the required host, and
 where the mount probes live) are its crate's: `crates/cmdr-local/DETAILS.md` § "Decisions".
 
-**Decision**: `SmbVolume` and `MtpVolume` store `volume_id: String` for listing cache lookups
+**Decision**: `SmbVolume` and `MtpVolume` store `volume_id: VolumeId` for listing cache lookups
 **Why**: `notify_mutation` needs to call `host.listings().directory_changed(volume_id, ...)` to find the right cached listings. The volume_id is computed at creation time (`smb_volume_id(server, port, share)` for SMB so two same-named shares on different servers don't collide — see `volumes/CLAUDE.md` § "Volume IDs"; `"{device_id}:{storage_id}"` for MTP) and stored on the struct rather than recomputed on every mutation.
 
 **Decision**: MTP is `crates/cmdr-mtp`, and the three things that once read as permanent refusals each got an answer
@@ -158,6 +158,9 @@ The SMB backend's own decisions moved with its code: `crates/cmdr-smb/DETAILS.md
   the smb2 `Tree` + `SmbClient`. Callers: `volumes::lifecycle::handle_volume_unmounted` and `volume::eject`.
 - **`on_superseded`**: a NEWER instance took this volume's id in the `VolumeManager`, but the device is still there.
   Sole caller: `network::smb_upgrade::register_replacing_predecessor`.
+
+A third way for a session to end is neither: a person switches the direct connection off, and `Volume::off_switch` closes
+it under everyone holding it, superseded instances included (`crates/cmdr-smb/DETAILS.md` § "Switched off by a person").
 
 Both record the same fact through the same flag, `SmbVolumeInner::retirement` (a `cmdr_fs::volume::Retirement`): this
 share no longer owns its volume id. The registry sets it too, for the third way out that neither hook covers — a volume

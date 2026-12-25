@@ -66,6 +66,7 @@ function op(opId: string, kind: OperationRow['kind']): OperationRow {
     bytesTotal: 4096,
     searchCoverage: 'full',
     searchCoverageReason: null,
+    agent: null,
     devSummary: null,
   }
 }

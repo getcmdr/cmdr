@@ -9,7 +9,7 @@
 //! settles it from what the host looked up ([`OwnerLookups`]). ❌ Nothing here
 //! reads inside an app's container: the folder's NAME is the whole answer.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::fact::{Fact, UnknownWhy};
 pub use crate::home_tools::HomeTool;
@@ -17,7 +17,7 @@ use crate::home_tools::tool_folder;
 use crate::text::ItemText;
 
 /// The app or installer an item belongs to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum OwnerClaim {
     /// Certain: the path names a bundle id (`~/Library/Containers/<id>`).
@@ -98,7 +98,7 @@ pub enum Certainty {
 }
 
 /// Whether the app a bundle id names is installed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum InstalledApp {
     /// It is.
@@ -114,7 +114,7 @@ pub enum InstalledApp {
 }
 
 /// Which app-data folder an owned path sits in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum OwnerPlace {
     /// `Library/Caches`, `~/.cache`: the app recreates it.
@@ -141,7 +141,7 @@ pub enum OwnerPlace {
 
 /// A folder the OS sets up and expects to find. Each is the folder itself, never
 /// something inside it: a file in `~/Downloads` is the person's own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum StandardFolder {
     /// The person's home folder.
@@ -315,7 +315,7 @@ fn standard_folder(path: &str, home: &HomeFolders) -> Option<OwnerClaim> {
 }
 
 /// Which kind of Homebrew package a path belongs to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum HomebrewKind {
     /// A formula, under `Cellar`.

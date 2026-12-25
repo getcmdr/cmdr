@@ -56,9 +56,13 @@ pub fn scroll_to_schema() -> Value {
             "index": {
                 "type": "integer",
                 "description": "Zero-based index to scroll to"
+            },
+            "rowRevision": {
+                "type": "integer",
+                "description": "From the same cmdr://state read as index"
             }
         },
-        "required": ["pane", "index"],
+        "required": ["pane", "index", "rowRevision"],
         "additionalProperties": false
     })
 }
@@ -75,6 +79,10 @@ pub fn move_cursor_schema() -> Value {
             "index": {
                 "type": "integer",
                 "description": "Zero-based index to move cursor to"
+            },
+            "rowRevision": {
+                "type": "integer",
+                "description": "Required with index, from the same cmdr://state read"
             },
             "filename": {
                 "type": "string",
@@ -103,6 +111,10 @@ pub fn select_schema() -> Value {
             "start": {
                 "type": "integer",
                 "description": "Zero-based start index"
+            },
+            "rowRevision": {
+                "type": "integer",
+                "description": "Required with start, from the same cmdr://state read"
             },
             "count": {
                 "type": "integer",

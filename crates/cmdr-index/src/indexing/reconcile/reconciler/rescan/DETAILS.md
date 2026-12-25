@@ -6,7 +6,7 @@ guardrails are in `CLAUDE.md`.
 The scheduler decides WHICH `MustScanSubDirs` anchor walks, WHEN, HOW OFTEN, and what the user sees while it does. The
 diff engine it calls to do the walking (`reconcile_subtree`, `diff_dir_against_db`) and the event processing that feeds
 it anchors are `../../DETAILS.md`. `mod.rs` orchestrates: one walk at a time on a pooled `Utility`-QoS thread, anchors
-queued in `pending_rescans`, drained on completion. The five leaves below own one decision each.
+queued in `pending_rescans`, drained on completion. The leaves below own one decision each.
 
 ## Per-subtree rescan throttle (`throttle.rs`, `mod.rs`)
 
@@ -252,6 +252,25 @@ of those 11 is a window this area's fixes target: 1,621 reconciles over 1,595 on
 directory (the cost-proportional throttle). If it keeps firing on a normal day AFTER those fixes, they didn't finish the
 job, and that is exactly what the line is for.
 
+## Which ground still owes a rescan (`due.rs`)
+
+`rescans_due(volume_id)` answers every anchor whose ground nothing has caught up on, for a reader outside the live loop
+(`VolumeIndexStatus.rescans_due`, Rust-only). An anchor resting out its throttle or settle window counts, unlike the
+hourglass hold: no write is imminent, but the rows are still the old ones. The queue belongs to the reconciler its live
+loop owns, so `EventReconciler::within` (the loop's own setup call) shares it here, by volume id. ❌ Not a set kept
+beside the queue: five sites move an anchor, and one that forgot the copy would leave a folder doubted for good.
+
+What's in neither the queue nor the active slot sits in `StillOwed`:
+
+- **A finished walk, until its writes have landed.** A walk only queues them, and a busy writer is seconds behind. The
+  walk ends with a `Flush` nobody waits for (`IndexWriter::when_landed`), and a reader polls its answer.
+- **A walk that failed**, since nothing re-read the ground. A later walk at or above it clears it.
+- **The signal that asked for a sweep.** It isn't counted, and the scan starts a moment later, or never does.
+
+An anchor is put in its next slot before it leaves the last one, and a reader takes the locks in that order, so it never
+finds an anchor in none. A stopped loop goes on owing what it left, because a scan start stops the loop before it reads
+anything. The next loop replaces the view, and it starts only once a scan or a journal replay has caught up.
+
 ## Depth-split `MustScanSubDirs` routing (`route.rs`)
 
 The per-subtree throttle is the right tool for a DEEP/narrow anchor (a single `target/`), but NOT for a shallow/root-
@@ -384,6 +403,9 @@ word changing.
 - **The badge deliberately stays GREEN.** Once-a-day sweeping is the DESIGNED operating state, not a fault, so it must
   not raise a fault signal; at the measured rate a Stale badge would sit yellow essentially all day. Yellow stays
   reserved for a sweep that fails to happen when it was due. `StaleDriveDialog.svelte` also excludes `root`.
+- **An agent's read is told instead.** A person sees the folder they open re-read; an agent acts on index rows alone, so
+  the count and the queue below both reach it, and its reads stop vouching (`crates/cmdr-agent-tools/DETAILS.md` § "When
+  a fresh index missed changes").
 - **The window is WALL-CLOCK (unix seconds), not `Instant`.** macOS `Instant` is `mach_absolute_time`, which doesn't
   tick while the machine sleeps (an `Instant`-based "day" on a laptop that sleeps 8 hours a night is really 32 hours of
   wall time), and `Instant` can't be restored from disk.

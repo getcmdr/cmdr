@@ -35,8 +35,8 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio_util::sync::CancellationToken;
 
-use crate::commands::file_system::{UnlockError, unlock_within};
 use crate::file_system::volume::UnlockOutcome;
+use crate::file_system::volume::unlock::{UnlockError, unlock_within};
 use crate::ui_state::archive_password::{ArchivePasswordPrompt, ArchivePasswordPromptStore, ArchivePromptMode};
 
 use super::{AckSignal, DEFAULT_ACK_TIMEOUT, ToolError, ToolResult, expand_user_path, wait_for_ack};

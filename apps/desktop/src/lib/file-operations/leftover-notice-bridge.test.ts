@@ -107,3 +107,33 @@ describe('the kept unfinished landing notice', () => {
     expect(ids[2]).not.toBe(ids[0])
   })
 })
+
+describe('the undone replacement notice', () => {
+  it('names the drive, the file that is back, and where the rest is', () => {
+    emit({
+      volumeName: 'Testnas',
+      kept: { kind: 'replacementUndone', name: 'photos', keptName: 'photos (unfinished)' },
+    })
+
+    const [message, options] = addToast.mock.calls[0]
+    expect(message).toBe(
+      'Cmdr put photos back on Testnas, because its replacement wasn’t finished. The part of the folder that had arrived is now photos (unfinished).',
+    )
+    expect(options.level).toBe('info')
+  })
+})
+
+describe('the notice about an original whose name is taken (#2350)', () => {
+  it('names the drive, the name, and what the old one is called now', () => {
+    emit({
+      volumeName: 'Testnas',
+      kept: { kind: 'originalKept', name: 'photos', keptName: 'photos (recovered)' },
+    })
+
+    const [message, options] = addToast.mock.calls[0]
+    expect(message).toBe(
+      'Something else has the name photos on Testnas now, so Cmdr kept what was there before as photos (recovered).',
+    )
+    expect(options.level).toBe('info')
+  })
+})

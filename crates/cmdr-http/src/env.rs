@@ -18,30 +18,20 @@ use crate::{Refusal, Route};
 /// The proxy environment, snapshotted when the first client is built.
 #[derive(Debug, Default)]
 pub(crate) struct EnvProxies {
-    http: Option<EnvProxy>,
-    https: Option<EnvProxy>,
+    http: Option<Route>,
+    https: Option<Route>,
     no_proxy: NoProxy,
 }
 
-/// The variable that decides for a scheme, and where it sends requests.
-#[derive(Debug, Clone)]
-struct EnvProxy {
-    /// Named in the log, ❌ never with its value, which can hold a password.
-    variable: &'static str,
-    route: Route,
-}
-
-impl EnvProxy {
-    /// ❗ An address reqwest can't use is refused, ❌ never handed on: reqwest reads one as "no
-    /// proxy" and would go direct, around the proxy the person set.
-    fn new(variable: &'static str, value: &OsStr) -> Self {
-        let route = value
-            .to_str()
-            .map(|value| with_scheme(value.trim()))
-            .filter(|proxy| is_usable(proxy))
-            .map_or(Route::Refused(Refusal::UnreadableProxy), Route::Proxy);
-        Self { variable, route }
-    }
+/// Where the value of `variable` sends requests. ❗ An address reqwest can't use is refused, ❌ never
+/// handed on: reqwest reads one as "no proxy" and would go direct, around the proxy the person set.
+/// The refusal names the variable, ❌ never its value, which can hold a password.
+fn route_from(variable: &'static str, value: &OsStr) -> Route {
+    value
+        .to_str()
+        .map(|value| with_scheme(value.trim()))
+        .filter(|proxy| is_usable(proxy))
+        .map_or(Route::Refused(Refusal::UnreadableVariable(variable)), Route::Proxy)
 }
 
 impl EnvProxies {
@@ -59,7 +49,7 @@ impl EnvProxies {
                     .map(|value| (name, value))
             })
         };
-        let proxy = |names: &[&'static str]| first(names).map(|(name, value)| EnvProxy::new(name, &value));
+        let proxy = |names: &[&'static str]| first(names).map(|(name, value)| route_from(name, &value));
         let all = proxy(&["ALL_PROXY", "all_proxy"]);
         let no_proxy = first(&["NO_PROXY", "no_proxy"])
             .map(|(_, value)| value)
@@ -77,19 +67,18 @@ impl EnvProxies {
         if self.no_proxy.matches(host) {
             return Some(Route::Direct);
         }
-        let proxy = match url.scheme() {
+        let route = match url.scheme() {
             "https" => self.https.as_ref(),
             "http" => self.http.as_ref(),
             _ => None,
         }?;
-        if matches!(proxy.route, Route::Refused(_)) {
+        if let Route::Refused(Refusal::UnreadableVariable(variable)) = route {
             log::warn!(
                 target: "cmdr_http",
-                "refusing this connection rather than going direct: {} holds a proxy address Cmdr can't use",
-                proxy.variable
+                "refusing this connection rather than going direct: Cmdr can't use the proxy address in {variable}"
             );
         }
-        Some(proxy.route.clone())
+        Some(route.clone())
     }
 }
 

@@ -250,9 +250,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Färbt Dateigrößen in der Dateiliste nach Stufe. Regenbogen nutzt Grün, Gelb, Orange, Rot und Violett. App nutzt Abstufungen der App-Farbe.",
+  "settings.appearance.sizeColors.description": "Färbt Dateigrößen überall in Cmdr nach Stufe. Regenbogen nutzt Grün, Gelb, Orange, Rot und Violett. App nutzt Abstufungen der App-Farbe.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Keine",
   "@settings.appearance.sizeColors.opt.none": {
@@ -275,9 +275,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Färbt Änderungsdaten in der Dateiliste nach Alter. App blendet ältere Daten zur Standard-Textfarbe aus. Welken geht von Grün für frische Dateien über Gelb für alternde bis Braun für alte.",
+  "settings.appearance.dateColors.description": "Färbt Datumsangaben überall in Cmdr nach Alter. App lässt ältere Angaben zur Standard-Textfarbe verblassen. Welken geht von Grün für frische Dateien über Gelb für alternde bis Braun für alte.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Keine",
   "@settings.appearance.dateColors.opt.none": {
@@ -811,6 +811,18 @@
   "settings.openingFiles.card.enter": "Was die Eingabetaste bewirkt",
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
+  },
+  "settings.behavior.enterOpensSelection.label": "Alle ausgewählten Dateien öffnen",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Sind mehrere Dateien ausgewählt, öffnet die Eingabetaste sie alle und übergibt jeder App ihre Dateien auf einmal. Ist das ausgeschaltet oder ist auch ein Ordner ausgewählt, wirkt die Eingabetaste auf das Objekt unter dem Cursor.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "mehrere, mehrfach, Mehrfachauswahl, Auswahl, markiert, starten, zusammen, gemeinsam, gleichzeitig, Wiedergabeliste, Enter, Return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
   },
   "settings.archives.zip.label": "Archive",
   "@settings.archives.zip.label": {
@@ -1655,9 +1667,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemeinbindung bleibt für den Finder und andere Apps erhalten.} windows {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemverbindung bleibt für den Datei-Explorer und andere Apps erhalten.} other {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemeinbindung bleibt für deinen Dateimanager und andere Apps erhalten.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemeinbindung bleibt für den Finder und andere Apps erhalten. Wenn du das ausschaltest, trennt Cmdr die direkten Verbindungen sofort, auch mitten in einer Übertragung.} windows {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemverbindung bleibt für den Datei-Explorer und andere Apps erhalten. Wenn du das ausschaltest, trennt Cmdr die direkten Verbindungen sofort, auch mitten in einer Übertragung.} other {Wenn das eingeschaltet ist, verbindet sich Cmdr direkt mit SMB-Freigaben, für schnellere Dateivorgänge. Die Systemeinbindung bleibt für deinen Dateimanager und andere Apps erhalten. Wenn du das ausschaltest, trennt Cmdr die direkten Verbindungen sofort, auch mitten in einer Übertragung.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "direkt, schnell, Verbindung, verbinden, Netzwerk, Freigabe, Leistung, Geschwindigkeit",
   "@settings.network.directSmbConnection.keywords": {
@@ -2801,6 +2813,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Du hast Cmdr mit Homebrew installiert, also schalte das aus, bevor du „brew uninstall“ ausführst.</lead> macOS schickt „Im Finder anzeigen“ weiterhin hierher, und ohne Cmdr passiert bei diesen Klicks stillschweigend nichts.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Bewege Cmdr in deinen Ordner „Programme“, um das einzuschalten. Von hier aus würde ein Bewegen oder Löschen von Cmdr jeden Klick auf „Im Finder anzeigen“ ins Leere laufen lassen.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2961,6 +2977,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "Netzwerkfreigabe, übergeordnet, nach oben, Stammordner, Tipp, Mitteilung, Erklärung, zwei Punkte",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Hinweis zu „Alle ausgewählten Dateien öffnen“ unterdrücken",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Wenn du zum ersten Mal die Eingabetaste drückst, während mehrere Dateien ausgewählt sind, verweist Cmdr auf die Einstellung, mit der sich alle öffnen lassen. Schalte das aus, um den Hinweis noch einmal zu sehen.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "Tipp, Mitteilung, Meldung, mehrere, Mehrfachauswahl, Auswahl, Enter, Return, wieder anzeigen",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "Server, fixieren, lösen, Netzwerk, Liste, lang, Laufwerke, Tipp, Mitteilung",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3474,6 +3502,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Link zu dieser Einstellung kopieren",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Link zu dieser Einstellung kopiert.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "Die Zwischenablage hat den Link nicht angenommen. Erneut versuchen?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Neustart erforderlich",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3753,9 +3793,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Listenfärbung",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Farben und Streifen",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Datum und Uhrzeit",
   "@settings.appearance.card.dateAndTime": {

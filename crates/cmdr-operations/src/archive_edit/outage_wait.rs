@@ -10,10 +10,11 @@ use std::sync::Arc;
 
 use super::super::state::WriteOperationState;
 use super::super::transfer::recovered_name::FinalizeFailure;
-use super::super::transfer::staged_write::PublishFailure;
+use super::super::transfer::retry::WaitBudget;
+use super::super::transfer::staged_write::{PublishFailure, StagedWrite};
 use super::super::transfer::volume::{PathRole, map_failure_after_wait, map_finalize_failure};
 use super::super::transfer::volume_outage::{
-    LostConnection, OutageAnnounce, OutageEnd, StartedOn, lost_connection, wait_after_failure,
+    LostConnection, OutageAnnounce, OutageEnd, StartedOn, lost_connection, run_again, wait_after_failure,
     wait_after_failure_announced,
 };
 use super::super::types::WriteOperationError;
@@ -60,7 +61,7 @@ pub(super) enum Next {
 
 /// Waits out the outage behind `failed`, when that's what it was
 /// (`volume_outage::wait_after_failure`, judged against the generations the
-/// step started on, `outages` the item's cap). A wait that ends without the
+/// step started on, within the item's `budget`). A wait that ends without the
 /// share says "Lost the connection to {server}", `path` as context; any other
 /// failure is reported as it always was, and a cancel as the cancel it is.
 pub(super) async fn wait_out(
@@ -68,14 +69,14 @@ pub(super) async fn wait_out(
     failed: StepError,
     volumes: &[&Arc<dyn Volume>],
     started_on: &StartedOn,
-    outages: &mut u32,
+    budget: &WaitBudget,
     path: &AppPath,
 ) -> Next {
     let at = FailedAt {
         path,
         role: PathRole::Destination,
     };
-    wait_out_announcing(state, failed, volumes, started_on, outages, at, None).await
+    wait_out_announcing(state, failed, volumes, started_on, budget, at, None).await
 }
 
 /// Where a step failed, for the error a wait that ends without the share reports.
@@ -93,7 +94,7 @@ async fn wait_out_announcing(
     failed: StepError,
     volumes: &[&Arc<dyn Volume>],
     started_on: &StartedOn,
-    outages: &mut u32,
+    budget: &WaitBudget,
     at: FailedAt<'_>,
     announce: Option<&OutageAnnounce<'_>>,
 ) -> Next {
@@ -102,8 +103,8 @@ async fn wait_out_announcing(
         StepError::Fault(fault) => (fault.error, fault.otherwise),
     };
     let ended = match announce {
-        Some(announce) => wait_after_failure_announced(state, &error, volumes, started_on, outages, announce).await,
-        None => wait_after_failure(state, &error, volumes, started_on, outages).await,
+        Some(announce) => wait_after_failure_announced(state, &error, volumes, started_on, budget, announce).await,
+        None => wait_after_failure(state, &error, volumes, started_on, budget).await,
     };
     if ended == OutageEnd::Back {
         return Next::Again;
@@ -115,6 +116,24 @@ async fn wait_out_announcing(
         Some(lost) => EditError::Op(map_failure_after_wait(at.path, at.role, error, Some(lost))),
         None => otherwise,
     })
+}
+
+/// Clears the stage a failed step left, once the wait after it is over, so the
+/// share can take the delete. A stop, or a share that didn't come back, cuts that
+/// short: the stage stays recorded, and the edit's end cleans it up.
+pub(super) async fn clear_stage(
+    state: &Arc<WriteOperationState>,
+    stage: StagedWrite,
+    dest_volume: &Arc<dyn Volume>,
+    next: &Next,
+) {
+    let clearing = stage.abandon(dest_volume);
+    match next {
+        Next::Again => drop(run_again(state, clearing).await),
+        Next::Stop(_) => {
+            drop(crate::rt::time::timeout(state.cleanup_policy.inline_budget, clearing).await);
+        }
+    }
 }
 
 /// Runs `read`, one read of `path` on the SOURCE volume of a walk no transfer
@@ -141,15 +160,15 @@ where
         path,
         role: PathRole::Source,
     };
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(&volumes);
-        let error = match read().await {
+        let error = match first_or_again(state, &budget, read()).await? {
             Ok(value) => return Ok(value),
             Err(error) => error,
         };
         let failed = StepError::fault(error.clone(), otherwise(path, error));
-        match wait_out_announcing(state, failed, &volumes, &started_on, &mut outages, at, announce).await {
+        match wait_out_announcing(state, failed, &volumes, &started_on, &budget, at, announce).await {
             Next::Again => {}
             Next::Stop(ended) => return Err(ended),
         }
@@ -169,17 +188,30 @@ where
     F: FnMut() -> Fut,
     Fut: Future<Output = Result<T, StepError>>,
 {
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(volumes);
-        let failed = match step().await {
+        let failed = match first_or_again(state, &budget, step()).await? {
             Ok(value) => return Ok(value),
             Err(failed) => failed,
         };
-        match wait_out(state, failed, volumes, &started_on, &mut outages, path).await {
+        match wait_out(state, failed, volumes, &started_on, &budget, path).await {
             Next::Again => {}
             Next::Stop(ended) => return Err(ended),
         }
+    }
+}
+
+/// Runs `step`, cut short by a stop when it's a run again
+/// (`volume_outage::run_again`).
+pub(super) async fn first_or_again<T>(
+    state: &Arc<WriteOperationState>,
+    budget: &WaitBudget,
+    step: impl Future<Output = T>,
+) -> Result<T, EditError> {
+    match budget.runs_again() {
+        0 => Ok(step.await),
+        _ => run_again(state, step).await.ok_or(EditError::Cancelled),
     }
 }
 

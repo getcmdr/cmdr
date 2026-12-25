@@ -2,43 +2,41 @@
 //! a header and the stream's full name (`::$DATA` for the file's own bytes, `:tags:$DATA` for a
 //! named one). Pure and bounds-checked, so every OS tests it.
 
-use super::super::ZONE_IDENTIFIER;
+use std::ffi::OsStr;
+
+use super::super::is_windows_own;
+use crate::metadata::is_sync_note;
 
 /// Where `FILE_STREAM_INFO`'s fields sit (asserted against `windows-sys` in the Windows arm).
 pub(super) const NEXT_ENTRY_OFFSET: usize = 0;
 pub(super) const STREAM_NAME_LENGTH: usize = 4;
 pub(super) const STREAM_NAME: usize = 24;
 
-/// Whether `records` name a stream beside the file's own bytes and [`ZONE_IDENTIFIER`]. A record
-/// that makes no sense ends the read: a wrong "yes" would warn a person about nothing.
-pub(super) fn names_an_extra_stream(records: &[u8]) -> bool {
+/// Whether `records` name a stream beside the file's own bytes and mere [bookkeeping](is_bookkeeping). `None`
+/// once a record makes no sense: what the caller makes of that depends on what it decides.
+pub(super) fn names_an_extra_stream(records: &[u8]) -> Option<bool> {
     let word = |at: usize| -> Option<usize> {
         let bytes = records.get(at..at.checked_add(4)?)?;
         usize::try_from(u32::from_le_bytes(bytes.try_into().ok()?)).ok()
     };
     let mut at = 0;
     loop {
-        let record = (|| {
-            let next = word(at + NEXT_ENTRY_OFFSET)?;
-            let length = word(at + STREAM_NAME_LENGTH)?;
-            let start = at.checked_add(STREAM_NAME)?;
-            Some((next, records.get(start..start.checked_add(length)?)?))
-        })();
-        let Some((next, name)) = record else {
-            return false;
-        };
-        if is_extra(name) {
-            return true;
+        let next = word(at + NEXT_ENTRY_OFFSET)?;
+        let length = word(at + STREAM_NAME_LENGTH)?;
+        let start = at.checked_add(STREAM_NAME)?;
+        if is_extra(records.get(start..start.checked_add(length)?)?)? {
+            return Some(true);
         }
         if next == 0 {
-            return false;
+            return Some(false);
         }
-        at += next;
+        at = at.checked_add(next)?;
     }
 }
 
-/// Whether the UTF-16 stream name `:name:$TYPE` is one that counts.
-fn is_extra(name: &[u8]) -> bool {
+/// Whether the UTF-16 stream name `:name:$TYPE` is one that counts; `None` for text of another
+/// shape. An empty name is a list with nothing in it.
+fn is_extra(name: &[u8]) -> Option<bool> {
     let units: Vec<u16> = name
         .as_chunks::<2>()
         .0
@@ -46,10 +44,18 @@ fn is_extra(name: &[u8]) -> bool {
         .map(|pair| u16::from_le_bytes(*pair))
         .collect();
     let text = String::from_utf16_lossy(&units);
-    let Some(name) = text.strip_prefix(':').and_then(|rest| rest.split(':').next()) else {
-        return false;
-    };
-    !name.is_empty() && !name.eq_ignore_ascii_case(ZONE_IDENTIFIER)
+    if text.is_empty() {
+        return Some(false);
+    }
+    let name = text.strip_prefix(':')?.split(':').next()?;
+    Some(!name.is_empty() && !is_bookkeeping(name))
+}
+
+/// Whether the stream called `name` says nothing a person would miss: Windows' own, or a sync app's
+/// note on a file it holds, which Dropbox puts on every one.
+fn is_bookkeeping(name: &str) -> bool {
+    // allowed-native-text: a stream's name, not a path
+    is_windows_own(name) || is_sync_note(OsStr::new(name))
 }
 
 #[cfg(test)]
@@ -74,7 +80,7 @@ mod tests {
     }
 
     #[test]
-    fn a_named_stream_counts_and_the_files_own_bytes_and_the_download_mark_dont() {
+    fn a_named_stream_counts_and_the_files_own_bytes_and_windows_and_sync_apps_own_marks_dont() {
         for (names, extra) in [
             (&["::$DATA"][..], false),
             (&["::$DATA", ":Zone.Identifier:$DATA"], false),
@@ -84,19 +90,50 @@ mod tests {
             // A folder has no bytes of its own.
             (&[":tags:$DATA"], true),
             (&["::$DATA", ":Zone.Identifier.bak:$DATA"], true),
+            // What Edge adds to a download, and Explorer to its thumbnail cache.
+            (&["::$DATA", ":Zone.Identifier:$DATA", ":SmartScreen:$DATA"], false),
+            (&["::$DATA", ":encryptable:$DATA"], false),
+            (&["::$DATA", ":SmartScreen:$DATA", ":extra:$DATA"], true),
+            // What Dropbox puts on every file it syncs, and the tags it keeps for a Mac there.
+            (&["::$DATA", ":com.dropbox.attrs:$DATA"], false),
+            (
+                &[
+                    "::$DATA",
+                    ":com.dropbox.attributes:$DATA",
+                    ":com.dropbox.internal:$DATA",
+                ],
+                false,
+            ),
+            (
+                &["::$DATA", ":com.dropbox.attrs:$DATA", ":com.dropbox.ignored:$DATA"],
+                true,
+            ),
+            (&["::$DATA", ":com.dropbox.apple.metadata._kMDItemUserTags:$DATA"], true),
         ] {
-            assert_eq!(names_an_extra_stream(&records(names)), extra, "{names:?}");
+            assert_eq!(names_an_extra_stream(&records(names)), Some(extra), "{names:?}");
         }
     }
 
-    /// A buffer that ends early, or holds nothing, says nothing.
+    /// A buffer that ends early, or holds nothing, says nothing: ❌ never "no stream", which a
+    /// permanent delete would act on.
     #[test]
-    fn a_record_that_makes_no_sense_is_no_stream() {
+    fn a_record_that_makes_no_sense_is_no_answer() {
         let whole = records(&["::$DATA", ":extra:$DATA"]);
-        assert!(!names_an_extra_stream(&[]));
-        assert!(!names_an_extra_stream(&whole[..whole.len() - 8]));
+        assert_eq!(names_an_extra_stream(&[]), None);
+        assert_eq!(names_an_extra_stream(&whole[..whole.len() - 8]), None);
         let mut far = records(&["::$DATA"]);
         far[..4].copy_from_slice(&u32::MAX.to_le_bytes());
-        assert!(!names_an_extra_stream(&far));
+        assert_eq!(names_an_extra_stream(&far), None);
+        assert_eq!(names_an_extra_stream(&records(&["no colon"])), None);
+        // A stream found before the nonsense still counts.
+        let mut found = records(&[":extra:$DATA", "::$DATA"]);
+        found.truncate(found.len() - 8);
+        assert_eq!(names_an_extra_stream(&found), Some(true));
+    }
+
+    /// A list the filesystem filled nothing into: every byte is still zero.
+    #[test]
+    fn an_empty_list_names_no_stream() {
+        assert_eq!(names_an_extra_stream(&[0; 64]), Some(false));
     }
 }

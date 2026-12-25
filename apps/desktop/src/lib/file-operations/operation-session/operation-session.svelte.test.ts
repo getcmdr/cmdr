@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import type { OperationSnapshot, WriteConflictEvent, WriteProgressEvent } from '#lib/ipc/bindings.js'
+import type {
+  OperationSnapshot,
+  TransferActivity,
+  WriteCancelledEvent,
+  WriteConflictEvent,
+  WriteProgressEvent,
+} from '#lib/ipc/bindings.js'
 
 // Hoisted: `vi.mock`'s factory runs before the module body, so the mock it
 // closes over has to exist by then.
@@ -41,6 +47,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 
 import { createOperationEventFanout, type OperationEventFanout } from './operation-event-fanout'
 import { createOperationSession, type OperationSession } from './operation-session.svelte'
+import { FRESH_AFTER_MS, STANDSTILL_MS } from './speed-freshness'
 
 function snapshot(
   id: string,
@@ -62,6 +69,15 @@ function snapshot(
     items: null,
     ...over,
   }
+}
+
+const NOT_ROLLED_BACK: WriteCancelledEvent['rollback'] = {
+  outcome: 'notRolledBack',
+  reversed: 0,
+  skips: [],
+  stagedLeftovers: [],
+  originalsStillInPlace: null,
+  recovered: [],
 }
 
 function progress(id: string, over: Partial<WriteProgressEvent> = {}): WriteProgressEvent {
@@ -105,6 +121,29 @@ function harness(before?: (fanout: OperationEventFanout) => void) {
     fanout.dispose()
   }
   return { fanout, session, dispose }
+}
+
+/** What a cross-volume transfer says about itself on each tick. */
+function activity(over: Partial<TransferActivity> = {}): TransferActivity {
+  return {
+    inFlight: 1,
+    stillForSeconds: 0,
+    waitingOn: 'moving',
+    openingSource: false,
+    sourceInboundBytesPerSecond: null,
+    reconnectingVolume: null,
+    itemsInUse: null,
+    ...over,
+  }
+}
+
+/** Ticks that all move a byte or more, one every 200 ms, until the numbers have been measured afresh.
+ *  Needs fake timers. */
+function moveUntilFresh(fanout: OperationEventFanout, from: number, over: Partial<WriteProgressEvent> = {}): void {
+  for (let passed = 0; passed <= FRESH_AFTER_MS; passed += 200) {
+    fanout._testEmit({ kind: 'progress', event: progress('a', { bytesDone: from + passed, ...over }) })
+    vi.advanceTimersByTime(200)
+  }
 }
 
 /** Lets the seed's `list_operations()` promise and its continuation run. */
@@ -501,7 +540,8 @@ describe('derived read state', () => {
     dispose()
   })
 
-  it('drops the speed but keeps the countdown while the operation is paused', () => {
+  it('drops the speed but keeps the countdown while the operation is paused, then shows fresh ones', () => {
+    vi.useFakeTimers()
     const { fanout, session, dispose } = harness()
 
     fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
@@ -523,11 +563,21 @@ describe('derived read state', () => {
     expect(session.filesPerSecondDisplay).toBeNull()
     expect(session.etaSecondsDisplay).toBe(58)
 
-    // Resuming brings the speed back: the smoother kept its history, so the
-    // display picks up where it left off rather than re-warming from scratch.
+    // Resumed: neither number comes back until the copy has moved long enough to be measured, so a
+    // nonsense "29h 19m left" can't flash.
+    vi.advanceTimersByTime(60_000)
     fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
-    expect(session.bytesPerSecondDisplay).toBe(4096)
-    expect(session.etaSecondsDisplay).toBe(58)
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBeNull()
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesDone: 51, bytesPerSecond: 1, etaSeconds: 105_540 }),
+    })
+    expect(session.etaSecondsDisplay).toBeNull()
+
+    moveUntilFresh(fanout, 100, { bytesPerSecond: 2048, etaSeconds: 40 })
+    expect(session.bytesPerSecondDisplay).toBe(2048)
+    expect(session.etaSecondsDisplay).toBe(40)
     dispose()
   })
 
@@ -543,14 +593,7 @@ describe('derived read state', () => {
         bytesPerSecond: 4096,
         filesPerSecond: 1905,
         etaSeconds: 58,
-        activity: {
-          inFlight: 1,
-          stillForSeconds: 0,
-          waitingOn: 'conflict',
-          openingSource: false,
-          sourceInboundBytesPerSecond: null,
-          reconnectingVolume: null,
-        },
+        activity: activity({ waitingOn: 'conflict' }),
       }),
     })
 
@@ -560,9 +603,11 @@ describe('derived read state', () => {
     dispose()
   })
 
-  it('keeps showing the speed through a wait on a slow device, which IS the transfer', () => {
+  it('drops the speed but keeps the countdown while a dropped server is on its way back', () => {
     const { fanout, session, dispose } = harness()
 
+    // The backend ticks through this wait with its last measured rate, so "Waiting for trips to come
+    // back…" stood beside "99 MB/s" for as long as the server was away.
     fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
     fanout._testEmit({
       kind: 'progress',
@@ -570,20 +615,273 @@ describe('derived read state', () => {
         bytesPerSecond: 4096,
         filesPerSecond: 1905,
         etaSeconds: 58,
-        activity: {
-          inFlight: 1,
-          stillForSeconds: 12,
-          waitingOn: 'destination',
-          openingSource: false,
-          sourceInboundBytesPerSecond: null,
-          reconnectingVolume: null,
-        },
+        activity: activity({ waitingOn: 'reconnecting', reconnectingVolume: 'trips' }),
       }),
+    })
+
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.filesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBe(58)
+
+    // Canceled while it waits: the "Canceling…" window has no speed to show either.
+    fanout._testEmit({
+      kind: 'cancelled',
+      event: {
+        operationId: 'a',
+        operationType: 'copy',
+        filesProcessed: 0,
+        rollback: {
+          outcome: 'notRolledBack',
+          reversed: 0,
+          skips: [],
+          stagedLeftovers: [],
+          originalsStillInPlace: null,
+          recovered: [],
+        },
+      },
+    })
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    dispose()
+  })
+
+  it('shows the speed again once the copy keeps moving after the server came back', () => {
+    vi.useFakeTimers()
+    const { fanout, session, dispose } = harness()
+
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    const away = activity({ waitingOn: 'reconnecting', reconnectingVolume: 'trips' })
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesPerSecond: 4096, etaSeconds: 58, activity: away }),
+    })
+    expect(session.bytesPerSecondDisplay).toBeNull()
+
+    // The wait's end re-sends the last tick, with the numbers from before it.
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesPerSecond: 4096, etaSeconds: 58, activity: activity() }),
+    })
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBeNull()
+
+    moveUntilFresh(fanout, 100, { bytesPerSecond: 2048, etaSeconds: 40, activity: activity() })
+    expect(session.bytesPerSecondDisplay).toBe(2048)
+    expect(session.etaSecondsDisplay).toBe(40)
+    dispose()
+  })
+
+  it('drops the scan rates while a dropped server is awaited, and measures them afresh after', () => {
+    vi.useFakeTimers()
+    const { fanout, session, dispose } = harness()
+    const activity = {
+      inFlight: 0,
+      stillForSeconds: 0,
+      openingSource: false,
+      sourceInboundBytesPerSecond: null,
+      itemsInUse: null,
+    }
+    const away = { ...activity, waitingOn: 'reconnecting' as const, reconnectingVolume: 'trips' }
+    const scanned = (files: number, more: Partial<WriteProgressEvent> = {}) => {
+      fanout._testEmit({
+        kind: 'progress',
+        event: progress('a', { phase: 'scanning', filesDone: files, bytesDone: files * 10, ...more }),
+      })
+    }
+
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    scanned(10)
+    vi.advanceTimersByTime(1000)
+    scanned(30)
+    expect(session.scan.filesPerSecond).toBe(20)
+
+    // The backend re-sends its newest tick as the wait starts and as it ends, with the same tallies.
+    scanned(30, { activity: away })
+    expect(session.scan.filesPerSecond).toBeNull()
+    expect(session.scan.bytesPerSecond).toBeNull()
+    expect(session.scan.filesFound).toBe(30)
+
+    // The minute away belongs to no rate: neither a zero nor a crawl as the scan goes on.
+    vi.advanceTimersByTime(60_000)
+    scanned(30)
+    expect(session.scan.filesPerSecond).toBeNull()
+    vi.advanceTimersByTime(1000)
+    scanned(50)
+    expect(session.scan.filesPerSecond).toBe(20)
+    dispose()
+  })
+
+  it('keeps showing the speed while a slow device rests for less than five seconds', () => {
+    vi.useFakeTimers()
+    const { fanout, session, dispose } = harness()
+    const numbers = { bytesPerSecond: 4096, filesPerSecond: 1905, etaSeconds: 58 }
+
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    fanout._testEmit({ kind: 'progress', event: progress('a', { ...numbers, activity: activity() }) })
+    vi.advanceTimersByTime(STANDSTILL_MS - 1)
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { ...numbers, activity: activity({ stillForSeconds: 4, waitingOn: 'destination' }) }),
     })
 
     expect(session.bytesPerSecondDisplay).toBe(4096)
     expect(session.etaSecondsDisplay).toBe(58)
+    expect(session.fadedNumbers).toBeNull()
     dispose()
+  })
+
+  it('fades the speed and the time left once nothing has moved for five seconds, and back in with fresh ones', () => {
+    vi.useFakeTimers()
+    const { fanout, session, dispose } = harness()
+
+    // No `activity`, like a local copy: nothing ticks and nothing says it stands still.
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesPerSecond: 4096, filesPerSecond: 1905, etaSeconds: 58 }),
+    })
+    vi.advanceTimersByTime(STANDSTILL_MS)
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.filesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBeNull()
+    // What was on screen stays readable for the fade, and only for that.
+    expect(session.fadedNumbers).toEqual({ bytesPerSecond: 4096, filesPerSecond: 1905, etaSeconds: 58 })
+
+    // The first tick that moves still measures the wait: 19 kB/s and 29 hours left.
+    vi.advanceTimersByTime(24_000)
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', { bytesDone: 60, bytesPerSecond: 19, etaSeconds: 105_540 }),
+    })
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBeNull()
+
+    moveUntilFresh(fanout, 100, { bytesPerSecond: 2048, filesPerSecond: 9, etaSeconds: 40 })
+    expect(session.bytesPerSecondDisplay).toBe(2048)
+    expect(session.filesPerSecondDisplay).toBe(9)
+    // Taken as is, ❌ never blended with the hours before it.
+    expect(session.etaSecondsDisplay).toBe(40)
+    expect(session.fadedNumbers).toBeNull()
+    dispose()
+  })
+
+  it('fades nothing while the operation is paused, however long', () => {
+    vi.useFakeTimers()
+    const { fanout, session, dispose } = harness()
+
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    fanout._testEmit({ kind: 'progress', event: progress('a', { bytesPerSecond: 4096, etaSeconds: 58 }) })
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'paused')] })
+    vi.advanceTimersByTime(60_000)
+    expect(session.etaSecondsDisplay).toBe(58)
+    expect(session.fadedNumbers).toBeNull()
+
+    // Resumed: only the time left was on screen, so only that is there to fade.
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    expect(session.fadedNumbers).toEqual({ bytesPerSecond: null, filesPerSecond: null, etaSeconds: 58 })
+    dispose()
+  })
+
+  describe('the wait for a file in use', () => {
+    const waitingFor = (itemsInUse: { name: string | null; count: number } | null): TransferActivity | null =>
+      itemsInUse && {
+        inFlight: 0,
+        stillForSeconds: 0,
+        waitingOn: 'inUse',
+        openingSource: false,
+        sourceInboundBytesPerSecond: null,
+        reconnectingVolume: null,
+        itemsInUse,
+      }
+
+    function watching(): {
+      tick: (activity: TransferActivity | null) => void
+      line: () => unknown
+      dispose: () => void
+    } {
+      vi.useFakeTimers()
+      const { fanout, session, dispose } = harness()
+      return {
+        tick: (activity) => {
+          fanout._testEmit({ kind: 'progress', event: progress('a', { phase: 'rolling_back', activity }) })
+        },
+        line: () => session.activityDisplay?.itemsInUse ?? null,
+        dispose,
+      }
+    }
+
+    it('stays up between one busy file and the next, and goes soon after the last', () => {
+      const { tick, line, dispose } = watching()
+      const file = { name: 'a.jpg', count: 1 }
+      const several = { name: null, count: 2 }
+
+      tick(waitingFor(file))
+      expect(line()).toEqual(file)
+
+      // The try between two waits. However many ticks it takes, they don't hold the line up.
+      tick(null)
+      vi.advanceTimersByTime(300)
+      tick(null)
+      expect(line()).toEqual(file)
+      tick(waitingFor(several))
+      expect(line()).toEqual(several)
+      vi.advanceTimersByTime(5_000)
+      expect(line()).toEqual(several)
+
+      tick(null)
+      vi.advanceTimersByTime(300)
+      tick(null)
+      vi.advanceTimersByTime(100)
+      expect(line()).toBeNull()
+      dispose()
+    })
+
+    it('goes at once when the operation ends or is paused', () => {
+      const { tick, line, dispose } = watching()
+      tick(waitingFor({ name: 'a.jpg', count: 1 }))
+      const paused = waitingFor({ name: null, count: 1 })
+      tick(paused && { ...paused, waitingOn: 'paused', itemsInUse: null })
+      expect(line()).toBeNull()
+      dispose()
+
+      const ended = harness()
+      ended.fanout._testEmit({
+        kind: 'progress',
+        event: progress('a', { activity: waitingFor({ name: 'a.jpg', count: 1 }) }),
+      })
+      ended.fanout._testEmit({ kind: 'progress', event: progress('a', { activity: null }) })
+      expect(ended.session.activityDisplay).not.toBeNull()
+      ended.fanout._testEmit({
+        kind: 'cancelled',
+        event: { operationId: 'a', operationType: 'copy', filesProcessed: 1, rollback: NOT_ROLLED_BACK },
+      })
+      expect(ended.session.activityDisplay).toBeNull()
+      ended.dispose()
+    })
+
+    // A pause sends no tick of its own, and neither does an undo from the history when it ends:
+    // the registry is all that says so.
+    it('goes at once when the registry says the operation is paused or gone', () => {
+      const says: ((fanout: OperationEventFanout) => void)[] = [
+        (fanout) => {
+          fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'paused')] })
+        },
+        (fanout) => {
+          fanout._testEmit({ kind: 'snapshot', operations: [] })
+        },
+      ]
+      for (const say of says) {
+        const { fanout, session, dispose } = harness()
+        fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a')] })
+        fanout._testEmit({
+          kind: 'progress',
+          event: progress('a', { activity: waitingFor({ name: 'a.jpg', count: 1 }) }),
+        })
+        expect(session.activityDisplay?.waitingOn).toBe('inUse')
+        say(fanout)
+        expect(session.activityDisplay).toBeNull()
+        dispose()
+      }
+    })
   })
 
   it('re-warms the ETA and drops the scan rates when the phase changes', () => {
@@ -666,14 +964,7 @@ describe('derived read state', () => {
     fanout._testEmit({
       kind: 'progress',
       event: progress('a', {
-        activity: {
-          inFlight: 1,
-          stillForSeconds: 0,
-          waitingOn: 'conflict',
-          openingSource: false,
-          sourceInboundBytesPerSecond: null,
-          reconnectingVolume: null,
-        },
+        activity: activity({ waitingOn: 'conflict' }),
       }),
     })
     fanout._testEmit({ kind: 'conflict', event: conflict('a') })

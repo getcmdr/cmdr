@@ -249,12 +249,12 @@ async fn a_drop_anchored_at_the_volume_root_rereads_the_listing() {
     let listing = TestListing::new()
         .volume(&unique_test_id("fsevents-drop-rereads-vol"))
         .path(&*crate::test_support::native_app_path(&dir).wire())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), "fsevents-drop-rereads");
     // The move nobody heard about.
     std::fs::remove_file(dir.join("moved-away.txt")).expect("scratch dir is writable");
 
-    let listing_id = listing.id().to_string();
+    let listing_id = listing.id().clone();
     pump(
         stream::iter(vec![vec![fsevent(Path::new("/"), DROPPED)]]),
         Arc::new(AtomicBool::new(false)),

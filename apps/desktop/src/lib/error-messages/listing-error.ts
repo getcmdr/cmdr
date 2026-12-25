@@ -75,6 +75,8 @@ const REFUSALS: ReadonlySet<ListingErrorReason['reason']> = new Set([
   'linkNeedsConsent',
   // Cmdr's own "Always require SMB encryption" turned the share away, as asked.
   'smbEncryptionRequired',
+  // Someone switched direct connections off: what they asked for.
+  'smbDirectConnectionOff',
   // The server didn't confirm the negotiation, or its share wants encryption the connection
   // couldn't agree on: the server's answer, not a bug in Cmdr (#1000).
   'smbNegotiationInvalid',

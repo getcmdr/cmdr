@@ -10,7 +10,8 @@ use crate::agent::types::{DraftProtocol, ServerSaveNote};
 /// A server as a proposal describes it: the spine's own plain type, mapped to the saved-server
 /// shapes a layer up.
 ///
-/// ❌ No field can hold a secret: no password, key, key file, agent, or auto-reconnect.
+/// ❌ No field can hold a secret: no password, key, agent, or auto-reconnect. `key_file` is a path,
+/// and only Cmdr writes it, from the user's own SSH config: `propose_server` refuses one a model sends.
 /// `deny_unknown_fields` keeps it that way on the way back in, so a stored draft carrying any
 /// other key reads as undecodable rather than as a draft with the extra quietly dropped.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +49,14 @@ pub struct ServerDraft {
     pub uid: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gid: Option<u32>,
+    /// SFTP: the name in the user's `~/.ssh/config` this add came from. The address, account, and key
+    /// file beside it are what the name stood for then, and ❌ never go back to the model
+    /// (`tools/suggestions/list.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssh_host: Option<String>,
+    /// SFTP: the private key's path, from that same config.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_file: Option<String>,
     /// The folder a pane opens in once connected.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_folder: Option<String>,
@@ -73,6 +82,8 @@ impl ServerDraft {
             export: None,
             uid: None,
             gid: None,
+            ssh_host: None,
+            key_file: None,
             start_folder: None,
             shares_affected: None,
         }

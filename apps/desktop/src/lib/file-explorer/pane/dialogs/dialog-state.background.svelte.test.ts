@@ -355,6 +355,31 @@ describe('a background job that finishes', () => {
 
     expect(addToast).not.toHaveBeenCalled()
   })
+
+  it('still says that Cmdr can’t open an archive the person had made anyway', async () => {
+    const { dialogs } = makeState()
+    dialogs.showTransfer(transferDialogProps())
+    dialogs.handleTransferConfirm(
+      confirmPayload({ operationType: 'compress', destination: '/Users/me/a.zip', startInBackground: true }),
+    )
+    await settle()
+    vi.mocked(addToast).mockClear()
+
+    listeners.complete?.({
+      operationId: 'op-1',
+      operationType: 'compress',
+      filesProcessed: 3,
+      filesSkipped: 0,
+      bytesProcessed: 1,
+      askedAboutArchive: { kind: 'madeAnyway' },
+    })
+    await settle()
+
+    expect(addToast).toHaveBeenCalledWith(
+      expect.stringContaining('Cmdr can’t open this archive, but other apps may.'),
+      expect.objectContaining({ level: 'info' }),
+    )
+  })
 })
 
 describe('a refused background start', () => {
@@ -449,12 +474,17 @@ describe('an archive password, for a job with no dialog', () => {
       topLevelSkipped: null,
       refused: null,
       metadataLeftBehind: null,
+      mayBeDeleted: null,
       lockedKept: null,
       durabilityUnconfirmed: null,
       alreadyGone: null,
       attributeSkips: null,
       leftOut: null,
       skipReasons: [],
+      outOfReach: null,
+      askedAboutArchive: null,
+      keptAside: [],
+      unlistedInArchive: 0,
     })
     await settle()
 

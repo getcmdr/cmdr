@@ -24,6 +24,7 @@
 //! never a volume-id or path substring.
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::host::volumes::MountFacts;
 use crate::indexing::lifecycle::state;
@@ -89,7 +90,7 @@ enum Classified {
 /// the IPC thread; a timeout is treated as network → fall through (the SMB path
 /// has its own gating). Needs no `AppHandle`, so the classification is testable
 /// with a registered fake volume.
-async fn classify(volume_id: &str) -> Classified {
+async fn classify(volume_id: &VolumeId) -> Classified {
     let volumes = crate::indexing::host::volumes::current();
     let Some(volume) = volumes.get(volume_id) else {
         // Not registered — nothing to resolve a mount root from. Let the SMB path
@@ -136,7 +137,7 @@ async fn classify(volume_id: &str) -> Classified {
 /// refusal — a local mount is already readable. A no-op ([`Started`](LocalExternalEnable::Started))
 /// if the volume's index is already active. Errors (a plain string for the IPC
 /// surface) only on an internal start failure (DB open, manager spawn).
-pub(crate) async fn start_indexing_for_local_external(volume_id: String) -> Result<LocalExternalEnable, String> {
+pub(crate) async fn start_indexing_for_local_external(volume_id: VolumeId) -> Result<LocalExternalEnable, String> {
     // ❌ Not `is_active`: a volume with a teardown claimed on it is active right up
     // to the moment it stops, and this is the enable that has to bring it back.
     if state::is_active_and_staying(&volume_id) {
@@ -168,6 +169,7 @@ mod tests {
 
     use super::*;
     use crate::indexing::host::volumes::{self, FakeVolumeProvider};
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_fs::volume::InMemoryVolume;
 
     #[test]
@@ -229,14 +231,14 @@ mod tests {
                 "/media/LocalExternalClassifyTest"
             },
         );
-        let vid = "local-external-classify-test";
+        let vid = test_volume_id("local-external-classify-test");
         let provider = FakeVolumeProvider::shared();
-        provider.register(vid, Arc::new(InMemoryVolume::new("Test drive").with_root(mount)));
+        provider.register(&vid, Arc::new(InMemoryVolume::new("Test drive").with_root(mount)));
 
         let _serialized = crate::indexing::handle::test_lock();
         let _installed = volumes::install_for_test(provider);
 
-        match classify(vid).await {
+        match classify(&vid).await {
             Classified::LocalExternal {
                 mount_root,
                 inodes_trustworthy,
@@ -276,10 +278,10 @@ mod tests {
             cmdr_fs::volume::BackendKind::Adb,
         ] {
             let mount = std::path::Path::new("/media/LocalExternalServerTest");
-            let vid = "local-external-server-test";
+            let vid = test_volume_id("local-external-server-test");
             let provider = FakeVolumeProvider::shared();
             provider.register(
-                vid,
+                &vid,
                 Arc::new(InMemoryVolume::new("A server").with_root(mount).with_backend_kind(kind)),
             );
 
@@ -287,7 +289,7 @@ mod tests {
             let _installed = volumes::install_for_test(provider);
 
             assert!(
-                matches!(classify(vid).await, Classified::FallThrough),
+                matches!(classify(&vid).await, Classified::FallThrough),
                 "{kind:?} must never route to the local guarded walker",
             );
         }
@@ -302,17 +304,17 @@ mod tests {
     )]
     async fn classify_falls_through_for_a_network_mount() {
         let mount = std::path::Path::new("/Volumes/LocalExternalNetworkTest");
-        let vid = "local-external-network-test";
+        let vid = test_volume_id("local-external-network-test");
         let provider = FakeVolumeProvider::shared();
         provider
-            .register(vid, Arc::new(InMemoryVolume::new("Share").with_root(mount)))
+            .register(&vid, Arc::new(InMemoryVolume::new("Share").with_root(mount)))
             .mark_network(mount);
 
         let _serialized = crate::indexing::handle::test_lock();
         let _installed = volumes::install_for_test(provider);
 
         assert!(
-            matches!(classify(vid).await, Classified::FallThrough),
+            matches!(classify(&vid).await, Classified::FallThrough),
             "a network mount must fall through to the SMB gate",
         );
     }
@@ -323,7 +325,7 @@ mod tests {
         // (and reports the typed `NotConnected`).
         assert!(
             matches!(
-                classify("local-external-never-registered").await,
+                classify(&test_volume_id("local-external-never-registered")).await,
                 Classified::FallThrough
             ),
             "an unregistered id must fall through to the SMB gate",

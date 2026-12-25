@@ -7,6 +7,7 @@
  * like any other save.
  */
 
+import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { refreshListing, moveToTrash, type RenameValidityResult } from '#lib/tauri-commands/index.js'
 import { asMutationError } from '#lib/file-operations/mutation-error.js'
 import { renderMutationError } from '#lib/file-operations/mutation-error-messages.js'
@@ -15,6 +16,7 @@ import { addToastForPane, type ToastOriginPane } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { performRename, type RenameConflictResolution, type RenameResult } from './rename-operations'
+import { showRenameRefusal } from './rename-refusal-toast'
 import type { RenameSessionId, RenameTarget, createRenameState } from './rename-state.svelte'
 import { paneOffersTrash } from '../pane/file-operations/trash-availability'
 import { joinPath } from '#lib/path/grammar.js'
@@ -57,7 +59,10 @@ export function createRenameDialogAnswers(deps: RenameDialogAnswersDeps) {
   function trashThenRename(target: RenameTarget, trimmedName: string, sessionId: RenameSessionId, volumeId: string) {
     const conflictPath = joinPath(target.parentPath, trimmedName)
     void moveToTrash(conflictPath, target.initiator)
-      .then(() => performRename(target, trimmedName, true, volumeId))
+      .then((mayBeDeleted) => {
+        raiseMayBeDeletedToast(mayBeDeleted)
+        return performRename(target, trimmedName, true, volumeId)
+      })
       .then((result) => {
         deps.land(result, target, trimmedName, sessionId)
       })
@@ -74,10 +79,9 @@ export function createRenameDialogAnswers(deps: RenameDialogAnswersDeps) {
           // Worded in the user's language either way: a value that never
           // reached the typed path reads as the backend's own honest
           // fallback rather than as raw English.
-          addToastForPane(
+          showRenameRefusal(
             deps.paneId,
             renderMutationError(failure ?? { type: 'unexpected', detail: '' }, target.isDirectory ? 'folder' : 'file'),
-            { level: 'error' },
           )
         }
         if (rename.isSuperseded(sessionId)) return

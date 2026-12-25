@@ -1,7 +1,7 @@
 //! The `indexing` tool: per-drive index control (enable / disable / rescan /
 //! forget).
 //!
-//! Thin adapter over the typed `commands::indexing` functions (smart backend /
+//! Thin adapter over the typed `crate::drive_indexing` functions (smart backend /
 //! thin frontend). It dispatches no FE action and invents no ack — it returns
 //! the backend result directly (the `connect_to_server` / `remove_manual_server`
 //! precedent, so there is no FE action to ack). The one deliberate wait is the ordering contract:
@@ -11,11 +11,13 @@
 //!
 //! Reads / status are NOT an action here: they live in `cmdr://indexing`.
 
+use cmdr_fs::volume::VolumeId;
 use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult};
-use crate::commands::indexing::EnableIndexingOutcome;
-use crate::commands::indexing::{disable_drive_index, enable_drive_index, forget_drive_index, rescan_drive_index};
+use crate::drive_indexing::{
+    EnableIndexingOutcome, disable_drive_index, enable_drive_index, forget_drive_index, rescan_drive_index,
+};
 use crate::tools::resources::indexing::freshness_token;
 use cmdr_index::Freshness;
 
@@ -36,9 +38,10 @@ pub async fn execute_indexing(params: &Value) -> ToolResult {
 
     match action {
         "enable" | "rescan" => {
+            let id = VolumeId::from_wire(volume_id);
             // Capture the pre-scan freshness BEFORE the backend call, so the
             // ordering-contract wait can detect the departure.
-            let pre = crate::index_host::index().volume_status(volume_id).freshness;
+            let pre = crate::index_host::index().volume_status(&id).freshness;
             let outcome = if action == "rescan" {
                 rescan_drive_index(volume_id.to_string()).await
             } else {
@@ -50,8 +53,8 @@ pub async fn execute_indexing(params: &Value) -> ToolResult {
                     if let Some(reply) = reply_without_a_walk(action, volume_id, &started) {
                         return reply;
                     }
-                    let departed = wait_for_scan_departure(volume_id, pre).await;
-                    let status = freshness_token(crate::index_host::index().volume_status(volume_id).freshness);
+                    let departed = wait_for_scan_departure(&id, pre).await;
+                    let status = freshness_token(crate::index_host::index().volume_status(&id).freshness);
                     walk_reply(action, volume_id, status, departed)
                 }
                 Err(e) => Err(ToolError::internal(format!(
@@ -136,7 +139,7 @@ fn walk_reply(action: &str, volume_id: &str, status: &str, departed: bool) -> To
 /// poll briefly. A pre-state that's already Scanning needs no wait (a scan is
 /// already reflected). Bounded and timeout-tolerant: the answer is whether it left
 /// in time, and the `await` tool has its own deadline.
-async fn wait_for_scan_departure(volume_id: &str, pre: Option<Freshness>) -> bool {
+async fn wait_for_scan_departure(volume_id: &VolumeId, pre: Option<Freshness>) -> bool {
     if pre == Some(Freshness::Scanning) {
         return true;
     }

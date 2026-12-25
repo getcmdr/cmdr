@@ -95,6 +95,7 @@ describe('dispatchTransferOperation: routing', () => {
         preKnownConflicts: [],
         compressionLevel: 6,
         osJunkFiles: 'include',
+        warnedOfLostStreams: false,
       },
       'user',
     )
@@ -350,6 +351,17 @@ it('forwards a Move target name to the volume engine', async () => {
   )
 })
 
+describe('dispatchTransferOperation: extra data the destination can’t store (#2325)', () => {
+  const sent = () => vi.mocked(moveBetweenVolumes).mock.lastCall?.[4]?.warnedOfLostStreams
+
+  it('tells a move that the person was warned only when they were', async () => {
+    await dispatchTransferOperation(makeConfig({ operationType: 'move', warnedOfLostStreams: true }))
+    expect(sent()).toBe(true)
+    await dispatchTransferOperation(makeConfig({ operationType: 'move' }))
+    expect(sent()).toBe(false)
+  })
+})
+
 describe('dispatchTransferOperation: OS junk files (#314)', () => {
   /** The `osJunkFiles` the one command this dispatch reached carried. */
   function sentOsJunk(command: (...args: never[]) => unknown, configIndex: number): unknown {
@@ -436,6 +448,22 @@ describe('startTransferOperation', () => {
 
     expect(result).toEqual({ started: false, error: refusal })
     expect(emit).toHaveBeenCalledWith('mcp-response', { requestId: 'req-2', ok: false, error: 'inside' })
+  })
+
+  it('tells a waiting agent why a share’s folders were refused, in the words a person reads', async () => {
+    // A typed refusal arrives as the backend's plain object, not an Error.
+    const refusal = {
+      type: 'folders_may_be_links',
+      path: '/mnt/share/album',
+      volumeId: 'smb-1',
+      share: 'share',
+      why: 'switchedOffForShare',
+    }
+    vi.mocked(deleteFiles).mockRejectedValueOnce(refusal)
+    await startTransferOperation({ ...makeConfig({ operationType: 'delete' }), mcpRequestId: 'req-3' })
+    const told = JSON.stringify(vi.mocked(emit).mock.lastCall)
+    expect(told).toContain('Folders here may be links to other folders')
+    expect(told).toContain('Turn on the direct connection for this share')
   })
 
   it('wraps an untyped failure as an io_error on the first source', async () => {

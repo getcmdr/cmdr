@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::ConnectionState;
 use cmdr_index::importance::PathClass;
 use serde_json::{Value, json};
@@ -263,9 +264,10 @@ fn folder_importance_reads_only_the_resolved_volumes_store() {
 
 #[test]
 fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
+    let root_id = test_volume_id("root");
     let folders = vec![
         RankedFolder {
-            volume_id: "root".to_string(),
+            volume_id: root_id.clone(),
             path: "/Users/x/Projects".to_string(),
             score: 0.912_345,
             why: "projectRoot, changed today".to_string(),
@@ -273,7 +275,7 @@ fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
             signals: cmdr_index::importance::FolderSignals::neutral(),
         },
         RankedFolder {
-            volume_id: "root".to_string(),
+            volume_id: root_id.clone(),
             path: "/Users/x/Documents".to_string(),
             score: 0.7,
             why: String::new(),
@@ -282,14 +284,14 @@ fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
         },
     ];
     let overview = vec![VolumeOverview {
-        volume_id: "root".to_string(),
+        volume_id: root_id.clone(),
         kind: Some("local"),
         generation: 5,
         folder_count: 1_200,
     }];
     let out = build_important_folders(folders, true, overview, &facts(), None);
     assert_eq!(out.folders[0].location.path, "/Users/x/Projects");
-    assert_eq!(out.folders[0].score, 0.912, "rounded to three decimals");
+    assert_eq!(out.folders[0].score, 0.9, "one decimal: a second one counts visits");
     assert!(out.truncated);
     assert_eq!(out.volumes[0].generation, 5);
 
@@ -309,12 +311,12 @@ fn scored_result_flags_stale_when_score_predates_recompute() {
         volume_id: "root".to_string(),
         path: "/p".to_string(),
     };
-    let FolderImportanceResult::Scored { stale, .. } = scored_result(at.clone(), 0.8, 3, 5, None) else {
+    let FolderImportanceResult::Scored { stale, .. } = scored_result(at.clone(), 0.8, 3, 5, String::new()) else {
         panic!("expected Scored");
     };
     assert!(stale, "as_of 3 < recompute 5 ⇒ stale");
 
-    let FolderImportanceResult::Scored { stale, .. } = scored_result(at, 0.8, 5, 5, None) else {
+    let FolderImportanceResult::Scored { stale, .. } = scored_result(at, 0.8, 5, 5, String::new()) else {
         panic!("expected Scored");
     };
     assert!(!stale, "as_of == recompute ⇒ current");
@@ -437,7 +439,8 @@ fn shares_on_a_name_derived_guid_keep_their_own_rows() {
 /// and is still scoring.
 fn write_empty_db(dir: &Path, volume_id: &str) {
     use cmdr_index::importance::testing::{ImportanceWriter, importance_db_path};
-    let writer = ImportanceWriter::spawn(&importance_db_path(dir, volume_id), None).expect("spawn writer");
+    let writer =
+        ImportanceWriter::spawn(&importance_db_path(dir, &test_volume_id(volume_id)), None).expect("spawn writer");
     writer.flush_blocking().expect("flush");
     writer.shutdown();
 }

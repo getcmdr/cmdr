@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "你停止了這次搜尋，所以這裡是 Cmdr 當時已經找到的結果。過程中讀過的東西都留著，下次再搜尋就會從那裡接著跑。",
+  "search.coverage.walk.cancelled": "你停止了這次搜尋，所以這裡是 Cmdr 當時已經找到的結果。再搜尋一次就能找到其餘的結果。",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "這次搜尋提早停下來了，所以 {drive} 上可能還有更多。再搜尋一次就會從停下的地方接著跑。",
+  "search.coverage.walk.interrupted": "這次搜尋提早停下來了，所以 {drive} 上可能還有更多。再搜尋一次就能找到其餘的結果。",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "有些資料夾沒有回應，所以 Cmdr 先略過它們繼續跑，這份列表可能不完整。再搜尋一次就會再試一遍。",
   "@search.coverage.walk.abandoned": {
@@ -202,6 +202,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, other {這個磁碟機上有 {countText} 個地方沒有回應，所以 Cmdr 先略過它們繼續跑，這份列表可能不完整。Cmdr 之後會回頭處理，再搜尋一次也會再試一遍。}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "Cmdr 仍在讀取 {drive} 上的標籤，所以有些加了標籤的檔案可能還沒顯示在這裡。",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "Cmdr 不知道 {drive} 上的全部標籤，所以這次搜尋可能會漏掉那裡加了標籤的檔案。",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "Cmdr 不知道 {drive} 上有哪些標籤，所以這次搜尋找不到那裡加了標籤的檔案。",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "有了「完全取用磁碟」權限，Cmdr 就能搜尋這類資料夾。",
   "@search.coverage.deniedFullDiskAccess": {

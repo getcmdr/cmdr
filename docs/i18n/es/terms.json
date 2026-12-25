@@ -576,7 +576,8 @@
     "confidence": "high",
     "sources": "macOS (Borrar búsquedas recientes)",
     "exceptions": {
-      "compare.entry.tooMany": "Clearing the file selection: borrar la selección reads as deleting the selected files, so vaciar la selección, as the catalog already says (commands.selectionSelectSameKind.description)."
+      "compare.entry.tooMany": "Clearing the file selection: borrar la selección reads as deleting the selected files, so vaciar la selección, as the catalog already says (commands.selectionSelectSameKind.description).",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter: Borrar etiquetas (or Quitar) reads as taking the tags off the files, so Desmarcar etiquetas. Tentative: settled from the catalog's desmarcar, the reference pile was absent."
     }
   },
   "click": {
@@ -849,7 +850,7 @@
   },
   "continue": {
     "chosen": "continuar",
-    "accept": ["continu", "segu", "sigu"],
+    "accept": ["continu", "segu", "sigu", "continú"],
     "forms": "picks up where it left off → continuará donde lo dejó (❌ seguirá donde); Keep working → Seguir trabajando; this operation carries on → esta operación continuará",
     "confidence": "high",
     "sources": "catalog; macOS Continuar",
@@ -1053,7 +1054,7 @@
   },
   "direct-connection": {
     "chosen": "conexión directa",
-    "accept": ["directamente"],
+    "accept": ["directamente", "conexiones directas"],
     "forms": "Try connecting directly → Intentar conectar directamente; macOS's connection → la conexión del sistema",
     "confidence": "high",
     "sources": "catalog (fileExplorer.navigation.connectDirectly, fileExplorer.pane.connectedDirectlyToast)",
@@ -2727,7 +2728,16 @@
       "compare.text.row.removed": "A diff status word: the line is gone from the right file's text, not taken out of a list, so eliminado (as git es and the sibling operationLog.tree.statusRemoved Eliminado); Quitado reads as a list edit.",
       "compare.text.notice.coarse": "Same diff sense as compare.text.row.removed: a block of deleted lines, un bloque eliminado.",
       "askCmdr.tool.trashItems.done": "Removing FILES to the trash, not a list edit: eliminación, as the delete verb (forms: removing files is eliminar).",
-      "askCmdr.tool.trashItems.tried": "Removing FILES to the trash, not a list edit: eliminar (forms: removing files is eliminar)."
+      "askCmdr.tool.trashItems.tried": "Removing FILES to the trash, not a list edit: eliminar (forms: removing files is eliminar).",
+      "operationLog.skipReason.movedCopyStays": "Cmdr couldn't delete a file, so the delete verb, not taking an entry off a list.",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.foldersMayBeLinks.message.switchedOff": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.linkLeadsBack.message": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.linkActsOnTarget.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.linkLeadsBack.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)"
     },
     "avoid": [
       {
@@ -4664,5 +4674,11 @@
     "confidence": "tentative",
     "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
     "accept": ["flujos de datos alternativos"]
+  },
+  "ssh-config": {
+    "chosen": "configuración de SSH",
+    "confidence": "high",
+    "forms": "en tu configuración de SSH, the same in es-419; proxy command → comando proxy (no pile hit; proxy plus the comando ruling)",
+    "sources": "Microsoft terminology: configuration file → archivo de configuración; catalog (servers.refusal.hostKeyRevoked: ajustes de SSH, the same de)"
   }
 }

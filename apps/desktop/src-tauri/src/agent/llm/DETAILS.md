@@ -38,6 +38,7 @@ Agent → genai (request / replay), per `agent_part_to_genai`:
 
 - `Text(s)` and `Envelope(s)` → `ContentPart::Text(s)` (the envelope is a user turn's rendered context, replayed verbatim; `chat/DETAILS.md` § Anatomy of one call).
 - `MemoryNotes(notes)` → `ContentPart::Text(notes.render())`, the fenced memory block (`chat/DETAILS.md` § The memory block).
+- `AboutCard(card)` → `ContentPart::Text(card.render())`, the fenced card (`chat/DETAILS.md` § The handed-over card).
 - `ToolCall{call_id, tool, arguments, reasoning}` → `ContentPart::ToolCall{call_id, fn_name = tool.as_wire_name(),
   fn_arguments = arguments, thought_signatures = blob.thought_signatures}` (the signatures only when the reasoning may
   replay, below), except that a nameless call

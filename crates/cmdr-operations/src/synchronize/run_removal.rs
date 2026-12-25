@@ -6,16 +6,19 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
+use futures_util::FutureExt as _;
 
+use super::super::super::carry::holds_something;
 use super::super::super::state::WriteOperationState;
 use super::super::super::target_binding::TargetExpectation;
-use super::super::super::transfer::volume::copy_would_land_nothing;
+use super::super::super::transfer::volume::{OtherCopies, copy_would_land_nothing};
 use super::super::super::types::{SourceItemOutcome, WriteOperationError, WriteOperationPhase};
 use super::super::part_sink::PartSink;
-use super::{DeleteItem, Ending, Plan, Runner};
+use super::super::plan::Replacement;
+use super::{CopyBatch, DeleteItem, DeleteVia, Ending, Plan, Runner};
 
 impl Runner {
     /// The replacements that would land nothing, each with why the old entry stays:
@@ -24,23 +27,41 @@ impl Runner {
     /// (`copy_would_land_nothing`'s reason). `Err` ends the run before anything goes:
     /// a cancel, or a link or folder that can't be read, so its copy would stop too.
     pub(super) async fn replacements_held_back(&self, plan: &Plan) -> Result<HashMap<AppPathBuf, SkipReason>, Ending> {
-        let units: HashSet<&AppPathBuf> = plan.deletes.iter().filter_map(|d| d.replacement.as_ref()).collect();
+        let units: HashSet<&AppPathBuf> = plan.all_deletes().filter_map(|d| d.replacement.as_ref()).collect();
         let mut held = HashMap::new();
         for unit in units {
-            if let Some(why) = self.why_it_lands_nothing(plan, unit).await? {
+            if let Some(why) = self
+                .why_it_lands_nothing(plan.all_batches(), unit, OtherCopies::StillToCome)
+                .await?
+            {
                 held.insert(unit.clone(), why);
             }
         }
         Ok(held)
     }
 
-    /// Why none of the copies into the place `unit` held would land anything, or
-    /// `None` at the first that would.
-    async fn why_it_lands_nothing(&self, plan: &Plan, unit: &AppPathBuf) -> Result<Option<SkipReason>, Ending> {
+    /// Why none of the copies among `batches` into the place `unit` held would land anything, or
+    /// `None` at the first that would. `others` says whether the run's plain copies are done.
+    ///
+    /// The folder around the place is looked at first: a link's question makes a scratch link beside
+    /// the old entry, ❌ never in a folder that isn't the reviewed one any more.
+    pub(super) async fn why_it_lands_nothing(
+        &self,
+        batches: impl Iterator<Item = &CopyBatch>,
+        unit: &AppPathBuf,
+        others: OtherCopies,
+    ) -> Result<Option<SkipReason>, Ending> {
         let mut why = SkipReason::Drift;
-        for batch in &plan.batches {
+        for batch in batches {
             let (source, dest) = (self.volume(batch.from), self.volume(batch.from.other()));
-            for item in batch.items.iter().filter(|i| i.replacement.as_ref() == Some(unit)) {
+            let state = self.state_writing_to(batch.from.other());
+            let into_the_place = batch.items.iter().filter(|i| i.replacement.as_ref() == Some(unit));
+            if into_the_place.clone().next().is_some()
+                && let Err(why) = self.stands_in_its_folder(batch.from.other(), unit).await
+            {
+                return Ok(Some(why));
+            }
+            for item in into_the_place {
                 if self.state.stop_or_park_async().await {
                     return Err(Ending::Cancelled);
                 }
@@ -51,11 +72,7 @@ impl Runner {
                     }
                     continue;
                 }
-                // The folder the replaced entry sits in, which is there as long as it is.
-                let Some(folder) = unit.parent() else {
-                    return Ok(None);
-                };
-                match copy_would_land_nothing(&self.state, source, &item.source, dest, folder).await {
+                match copy_would_land_nothing(&state, source, &item.source, dest, unit, &item.landing, others).await {
                     Ok(Some(reason)) => why = reason,
                     Ok(None) => return Ok(None),
                     Err(WriteOperationError::Cancelled { .. }) => return Err(Ending::Cancelled),
@@ -64,6 +81,80 @@ impl Runner {
             }
         }
         Ok(Some(why))
+    }
+
+    /// Runs `replacements` one after the other, and answers what ends the run, if anything does.
+    /// `held` names the ones that would land nothing, each with why.
+    ///
+    /// Each is asked again as its turn comes: the run may have copied for hours since the start, and
+    /// a link may lead somewhere else by now, or its target be gone. One that leads nowhere yet may
+    /// lead into what a later replacement brings (`Headers` into a new `Versions/Current`), so it's
+    /// asked once more after the others.
+    pub(super) async fn replace_each(
+        &mut self,
+        replacements: &[Replacement],
+        held: &HashMap<AppPathBuf, SkipReason>,
+    ) -> Option<Ending> {
+        let mut replaced = 0;
+        let mut waiting = Vec::new();
+        for unit in replacements {
+            if self.state.stop_or_park_async().await {
+                return Some(Ending::Cancelled);
+            }
+            let why = match held.get(&unit.place) {
+                Some(why) => Some(*why),
+                None => match self.lands_nothing_now(unit).await {
+                    Ok(Some(why @ (SkipReason::BrokenLink | SkipReason::UnverifiablePrecondition))) => {
+                        waiting.push((unit, why, replaced));
+                        continue;
+                    }
+                    Ok(why) => why,
+                    Err(ending) => return Some(ending),
+                },
+            };
+            replaced += usize::from(why.is_none());
+            if let Some(ending) = self.replace_or_leave(unit, held, why).await {
+                return Some(ending);
+            }
+        }
+        for (unit, why, replaced_then) in waiting {
+            if self.state.stop_or_park_async().await {
+                return Some(Ending::Cancelled);
+            }
+            let why = if replaced == replaced_then {
+                Some(why)
+            } else {
+                match self.lands_nothing_now(unit).await {
+                    Ok(why) => why,
+                    Err(ending) => return Some(ending),
+                }
+            };
+            replaced += usize::from(why.is_none());
+            if let Some(ending) = self.replace_or_leave(unit, held, why).await {
+                return Some(ending);
+            }
+        }
+        None
+    }
+
+    /// Replaces the old entry of `unit`, or leaves it for `why`.
+    async fn replace_or_leave(
+        &mut self,
+        unit: &Replacement,
+        held: &HashMap<AppPathBuf, SkipReason>,
+        why: Option<SkipReason>,
+    ) -> Option<Ending> {
+        match why {
+            Some(why) => self.leave_old(unit, why).boxed().await,
+            None => self.replace(unit, held).boxed().await,
+        }
+    }
+
+    /// Why the copies of `unit` would land nothing, with the run's plain copies in place.
+    async fn lands_nothing_now(&self, unit: &Replacement) -> Result<Option<SkipReason>, Ending> {
+        self.why_it_lands_nothing(unit.batches.iter(), &unit.place, OtherCopies::Landed)
+            .boxed()
+            .await
     }
 
     /// The replaced places that are empty now: their copies may land.
@@ -115,15 +206,7 @@ impl Runner {
                 );
             }
             Err(error) => {
-                // Kept when it holds something: the backend's own class, or a
-                // listing that still finds an entry. ❌ Never the message's words.
-                let holds = matches!(error, VolumeError::HoldsUnlistedItems(_))
-                    || error.os_class() == Some(cmdr_fs::os_error::OsErrorClass::NotEmpty)
-                    || volume
-                        .list_directory(&item.path, None)
-                        .await
-                        .is_ok_and(|entries| !entries.is_empty());
-                if holds {
+                if holds_something(&**volume, &item.path, &error).await {
                     self.settle_unrun(
                         &item.path,
                         SourceItemOutcome::Skipped,
@@ -203,4 +286,12 @@ pub(super) async fn trash_one(
     Err(WriteOperationError::TrashNotSupported {
         path: crate::wire_paths::engine_text(&path),
     })
+}
+
+/// The phase a delete reports under.
+pub(super) fn phase_of(item: &DeleteItem) -> WriteOperationPhase {
+    match item.via {
+        DeleteVia::Trash => WriteOperationPhase::Trashing,
+        DeleteVia::Permanent | DeleteVia::Aside { .. } => WriteOperationPhase::Deleting,
+    }
 }

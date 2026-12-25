@@ -36,6 +36,21 @@ function runCoverage(overrides: Partial<SearchRunCoverage> = {}): SearchRunCover
   }
 }
 
+describe('a search by tag', () => {
+  it('has a note as soon as the tags could not answer in full, with no folder in it', () => {
+    for (const tagCoverage of ['stillReading', 'partlyRead', 'notKept'] as const) {
+      const note = coverageNoteFrom(result({ tagCoverage, targetVolumeId: 'root' }))
+      expect(note).toEqual({ uncoveredScopes: [], unresolvedScopes: [], volumeId: 'root', tagCoverage })
+      expect(coverageNoteFromRun(runCoverage({ tagCoverage }))?.tagCoverage).toBe(tagCoverage)
+    }
+  })
+
+  it('has none when every tag was there to ask', () => {
+    expect(coverageNoteFrom(result({ tagCoverage: 'allRead' }))).toBeNull()
+    expect(coverageNoteFromRun(runCoverage({ tagCoverage: 'allRead' }))).toBeNull()
+  })
+})
+
 describe('coverageNoteFromRun', () => {
   it('returns null for a walk that covered its whole frontier', () => {
     expect(coverageNoteFromRun(runCoverage())).toBeNull()

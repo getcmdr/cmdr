@@ -9,7 +9,10 @@
 //! leftover policy) in [`DETAILS.md`](DETAILS.md).
 
 mod changeset;
+mod entry_times;
 mod local_sidecar;
 pub mod mutator;
+mod original;
+mod pick;
 mod plan;
 mod tail;

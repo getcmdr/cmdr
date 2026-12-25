@@ -1377,6 +1377,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Папки тут можуть бути посиланнями на інші папки",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Спільна папка «{share}» показує посилання на інші папки як звичайні папки, і розрізнити їх може лише її сервер. Cmdr не може запитати його, поки пряме підʼєднання вимкнено, тому зупинився, нічого не вилучивши.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Спільна папка «{share}» показує посилання на інші папки як звичайні папки, а її сервер застарий, щоб їх розрізнити. Якщо вибрана папка є посиланням або містить його, після продовження буде видалено й файли, до яких це посилання веде.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Спільна папка «{share}» показує посилання на інші папки як звичайні папки, а щоб запитати в сервера, де посилання, Cmdr спершу має ввійти. Якщо вибрана папка є посиланням або містить його, після продовження буде видалено й файли, до яких це посилання веде.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Спільна папка «{share}» показує посилання на інші папки як звичайні папки, а підʼєднатися до її сервера напряму й запитати, де посилання, Cmdr не вдалося. Якщо вибрана папка є посиланням або містить його, після продовження буде видалено й файли, до яких це посилання веде.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Увімкніть пряме підʼєднання для цієї спільної папки, і Cmdr поверне вас до того самого запитання.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Прямі підʼєднання вимкнено для всіх спільних папок. Можна ввімкнути його лише для цієї, і Cmdr поверне вас до того самого запитання.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Продовжуйте, лише якщо знаєте, що посилань там немає.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "Ці дві папки — та сама папка",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "«{name}» і «{other}» — та сама папка на сервері: одна з них є посиланням на іншу, і Cmdr не може визначити, яка. Якщо продовжити, файли зникнуть з обох.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Щоб залишити файли, скасуйте дію та вилучіть посилання на самому сервері.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "Cmdr не чіпав посилання",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "«{name}» — це посилання у спільній папці «{share}». Без прямого підʼєднання будь-яка зміна торкнулася б файлу або папки, до яких воно веде, тому Cmdr не чіпав ні посилання, ні їх.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Підʼєднайтеся до спільної папки напряму та спробуйте ще раз або змініть посилання на самому сервері.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "«{name}» — це посилання, яке може змінити лише сам сервер. Будь-яка дія Cmdr із ним торкнулася б файлу або папки, до яких воно веде, тому Cmdr не чіпав ні посилання, ні їх.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Змініть або вилучіть посилання на самому сервері, а потім спробуйте ще раз.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "Посилання тут веде назад до власної папки",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Нічого не видалено. «{name}» у папці «{folder}» — це посилання, яке веде назад до «{target}», і вилучити його може лише сервер.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Вилучіть посилання на самому сервері, а тоді спробуйте ще раз.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Виявлено цикл посилань",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1785,6 +1861,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Zip-архів тим часом змінився",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Zip-архів {path} змінився, поки Cmdr із ним працював, тож Cmdr його не чіпав. Вашої зміни в ньому немає.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Це вже не той zip-архів, з якого ви починали. Подивіться, що в ньому зараз, перш ніж знову його змінювати.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr не може покласти елемент усередину файлу",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1796,6 +1884,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "Перейменуйте цей файл у zip-архіві або покладіть елемент деінде, а тоді спробуйте ще раз.",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "Не вдалося знайти елемент у цьому zip-архіві",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr не знайшов елемент «{name}» у zip-архіві «{path}». Можливо, архів змінився відтоді, як Cmdr показав його вміст. Cmdr залишив архів без змін.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Перевірте, що зараз є в zip-архіві, а тоді спробуйте ще раз.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "Неприпустима назва файлу",
   "@errors.write.invalidName.title": {
@@ -1840,6 +1940,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Кошик не може прийняти # елемент через його назву, тож він лишився на місці.} few {Кошик не може прийняти # елементи через їхні назви, тож вони лишилися на місці.} many {Кошик не може прийняти # елементів через їхні назви, тож вони лишилися на місці.} other {Кошик не може прийняти # елемента через їхні назви, тож вони лишилися на місці.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# елемент завеликий для Кошика, тож він лишився на місці.} few {# елементи завеликі для Кошика, тож вони лишилися на місці.} many {# елементів завеликі для Кошика, тож вони лишилися на місці.} other {# елемента завеликі для Кошика, тож вони лишилися на місці.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {Кошик на цьому диску не прийняв # елемент, тож Cmdr залишив його на місці.} few {Кошик на цьому диску не прийняв # елементи, тож Cmdr залишив їх на місці.} many {Кошик на цьому диску не прийняв # елементів, тож Cmdr залишив їх на місці.} other {Кошик на цьому диску не прийняв # елемента, тож Cmdr залишив їх на місці.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# елемент відкритий в іншій програмі, тож лишився на місці.} few {# елементи відкриті в іншій програмі, тож лишилися на місці.} many {# елементів відкрито в іншій програмі, тож вони лишилися на місці.} other {# елемента відкрито в іншій програмі, тож вони лишилися на місці.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1888,6 +1996,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Назву, що закінчується крапкою чи пробілом, або зарезервовану назву, як-от «aux», Windows сприймає як щось інше. Спершу перейменуйте елементи або видаліть їх командою «Видалити остаточно».",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Збільште обмеження у властивостях Кошика й спробуйте ще раз. Або видаліть елементи остаточно, натиснувши {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Збільште обмеження у властивостях Кошика й спробуйте ще раз. Або видаліть елементи командою «Видалити остаточно».",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Можливо, Кошик пошкоджено. Очистьте його у Windows і спробуйте ще раз. Якщо це не допоможе, перевірте диск: відкрийте його властивості й виберіть Знаряддя > Перевірити. Якщо це папка, щось усередині може бути відкрите в іншій програмі.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Ваше хмарне сховище не дозволило Cmdr перемістити # елемент у Смітник.} few {Ваше хмарне сховище не дозволило Cmdr перемістити # елементи у Смітник.} many {Ваше хмарне сховище не дозволило Cmdr перемістити # елементів у Смітник.} other {Ваше хмарне сховище не дозволило Cmdr перемістити # елемента у Смітник.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2429,9 +2549,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Файлова система місця призначення не може зберігати символічні посилання, тож Cmdr не створив посилання за шляхом {path}. Там нічого не змінилося.",
+  "errors.write.linksNotSupported.message": "Файлова система місця призначення не може зберігати посилання, тож Cmdr не створив це посилання за шляхом {path}. Там нічого не змінилося.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Скопіюйте на диск у форматі APFS чи Mac OS Extended або приберіть посилання з того, що копіюєте.} windows {Скопіюйте на диск у форматі NTFS або приберіть посилання з того, що копіюєте.} other {Скопіюйте на диск із файловою системою Linux, як-от ext4, або приберіть посилання з того, що копіюєте.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2485,6 +2605,50 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Цей компʼютер не може відкрити цей елемент",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "Елемент {path} на місці, але цей компʼютер не може відкрити його за назвою: часто поруч є інший елемент, назва якого виглядає так само. Нічого не змінилося.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Щоб мати доступ до всіх елементів спільної папки в мережі, підʼєднайтеся до неї в Cmdr напряму або перейменуйте елемент на сервері.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Одна папка залишилася на місці",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "Папка {path} залишилася на місці, бо вона не порожня. Можливо, під час видалення в ній щось зʼявилося.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "Папка {path} залишилася на місці.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "Усе інше, що було можливо, Cmdr видалив.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Спершу подивіться, що в папці. Якщо її вміст вам не потрібен, видаліть папку ще раз.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "Ця назва вже зайнята",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "У папці вже є елемент із назвою «{name}». Його назва виглядає так само, але збережена по-іншому, і через це підʼєднання той елемент для Cmdr недоступний, тож нічого не змінилося.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Виберіть іншу назву або, якщо це спільна папка в мережі, підʼєднайтеся до неї в Cmdr напряму, щоб отримати доступ до цього елемента.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Ваш новий файл має іншу назву",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"
@@ -2533,6 +2697,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Ваш оригінальний файл щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути його на місце: «{path}». Він цілий і лежить тут: {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, =1 {Ваш оригінал (# файл) щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути його під його назву. З ним усе гаразд: у розділі «Технічні деталі» нижче вказано, де він.} one {# ваш оригінал щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути їх під їхні назви. З ними все гаразд: у розділі «Технічні деталі» нижче перелічено кожен файл.} few {# ваші оригінали щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути їх під їхні назви. З ними все гаразд: у розділі «Технічні деталі» нижче перелічено кожен файл.} many {# ваших оригіналів щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути їх під їхні назви. З ними все гаразд: у розділі «Технічні деталі» нижче перелічено кожен файл.} other {# вашого оригіналу щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути їх під їхні назви. З ними все гаразд: у розділі «Технічні деталі» нижче перелічено кожен файл.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Закрийте програму, яка його використовує. Cmdr сам поверне файл на місце, найпізніше під час наступного запуску. Щоб перевірити його зараз, відкрийте {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Закрийте програму, яка їх використовує. Cmdr сам поверне файли на місце, найпізніше під час наступного запуску. Щоб перевірити їх зараз, подивіться в розділі «Технічні деталі» нижче, де тепер кожен файл.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "Файл {path} знову на місці, бо його заміна не завершилася. Уже скопійована частина папки тепер тут: {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "Елемент {path} замінено. Те, що залишилося від попереднього, тепер тут: {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "Назву {path} тепер має інший елемент, тож попередній тут: {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Копія на місці, але оригінал залишився",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2544,6 +2736,14 @@
   "errors.write.sourceNotRemoved.suggestion": "Щоб завершити переміщення, видаліть оригінал самостійно.",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Пряме підʼєднання Cmdr до спільної папки «{volumeName}» вимкнено ще до того, як переміщення було завершено.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Усе вже дійшло до місця призначення ({landedAt}). Zip-архів {path} тим часом змінився, тож Cmdr нічого з нього не вилучив.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "Файл {name} уже повністю записано на «{volumeName}» під тимчасовою назвою. Він отримає свою назву, коли Cmdr наступного разу підʼєднається до «{volumeName}».",
   "@errors.write.newFilesKept.landing.one": {
@@ -2693,6 +2893,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "Це посилання, яке може змінити лише сам сервер, тому Cmdr не чіпав ні його, ні елемент, до якого воно веде.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "Пристрій перезапустив підʼєднання. Зачекайте кілька секунд і спробуйте ще раз.",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2820,6 +3024,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS не перемістила це в Смітник.} windows {Windows не перемістила це в Кошик.} other {Cmdr не вдалося перемістити це в Смітник.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Цей елемент завеликий для Кошика, тож він лишився на місці. Збільште обмеження у властивостях Кошика або видаліть його остаточно.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Кошик на цьому диску не прийняв цей елемент, тож Cmdr залишив його на місці. Можливо, Кошик пошкоджено: очистьте його у Windows і спробуйте ще раз.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr не вдалося звʼязатися зі своїм сервером. Перевірте підʼєднання до інтернету й спробуйте ще раз.",
   "@errors.serverRequest.unreachable": {
@@ -3169,9 +3381,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Пряме підʼєднання вимкнено",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Прямі підʼєднання було вимкнено, тому Cmdr закрив підʼєднання, через яке читав дані за шляхом `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Знову перейдіть до цієї папки, щоб відкрити її без прямого підʼєднання. Якщо спільна папка більше не підʼєднана, відкрийте її зі списку **Сервери**: там можна знову ввімкнути прямі підʼєднання.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Підʼєднання до цієї спільної папки не можна зашифрувати, а в Cmdr увімкнено «Завжди вимагати шифрування SMB».",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Прямі підʼєднання щойно було вимкнено, тому Cmdr не знає, чи виконано операцію. Перевірте папку й, якщо ні, спробуйте ще раз.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Сервер не підтвердив параметри безпеки, узгоджені з Cmdr, тож Cmdr закрив підʼєднання.",
   "@errors.volume.negotiationInvalid": {
@@ -3192,6 +3420,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Увійдіть з обліковим записом, а не як гість, або ввімкніть шифрування SMB на сервері. Також можна вимкнути «Завжди вимагати шифрування SMB» в Параметрах.} linuxGnome {Увійдіть з обліковим записом, а не як гість, або ввімкніть шифрування SMB на сервері. Також можна вимкнути «Завжди вимагати шифрування SMB» в Налаштуваннях.} linuxKde {Увійдіть з обліковим записом, а не як гість, або ввімкніть шифрування SMB на сервері. Також можна вимкнути «Завжди вимагати шифрування SMB» у вікні «Налаштувати Cmdr».} other {Увійдіть з обліковим записом, а не як гість, або ввімкніть шифрування SMB на сервері. Також можна вимкнути «Завжди вимагати шифрування SMB» в Параметрах.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Прямі підʼєднання вимкнено",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr закрив пряме підʼєднання до спільної папки «{volumeName}», тому операція зупинилася на півдорозі. Те, що вже виконано, таким і залишиться, а решту не зачеплено.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Щоб зробити решту, запустіть операцію знову. Якщо спільна папка «{volumeName}» більше не підʼєднана, спершу відкрийте її зі списку «Сервери».",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Сервер не підтвердив це підʼєднання",
   "@errors.listing.smbNegotiationInvalid.title": {

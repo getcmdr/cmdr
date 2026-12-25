@@ -16,7 +16,7 @@ workspace = true
 # of one. Keep it that way: `cargo tree -d` before and after any change here.
 [features]
 # "This is a test build." Widens `volume::testing` (the Docker fixture
-# connection) from `#[cfg(test)]`-only to `pub`, so the app's NFS suites share
+# connection) from `#[cfg(test)]`-only to `pub`, so the write engine's NFS suites (`cmdr-operations`' `tests/backend_suites/`) share
 # one set of fixtures with this crate's own. Forwards `cmdr-fs/testing`.
 #
 # Never enable in a production build.

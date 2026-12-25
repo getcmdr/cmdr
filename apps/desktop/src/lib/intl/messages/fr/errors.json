@@ -1377,6 +1377,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Certains dossiers ici sont peut-être des liens vers d’autres dossiers",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Le partage « {share} » affiche les liens vers d’autres dossiers comme des dossiers ordinaires, et seul son serveur sait les distinguer. Cmdr ne peut rien lui demander tant que la connexion directe est désactivée ; il s’est donc arrêté avant de supprimer quoi que ce soit.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Le partage « {share} » affiche les liens vers d’autres dossiers comme des dossiers ordinaires, et son serveur est trop ancien pour les distinguer. Si un dossier que vous avez choisi est un lien ou en contient un, continuer supprimera aussi les fichiers auxquels ce lien mène.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Le partage « {share} » affiche les liens vers d’autres dossiers comme des dossiers ordinaires, et Cmdr doit s’identifier avant de pouvoir demander au serveur lesquels sont des liens. Si un dossier que vous avez choisi est un lien ou en contient un, continuer supprimera aussi les fichiers auxquels ce lien mène.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Le partage « {share} » affiche les liens vers d’autres dossiers comme des dossiers ordinaires, et Cmdr n’a pas pu se connecter directement à son serveur pour lui demander lesquels sont des liens. Si un dossier que vous avez choisi est un lien ou en contient un, continuer supprimera aussi les fichiers auxquels ce lien mène.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Activez la connexion directe pour ce partage, et Cmdr vous fera revenir à la même question.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "La connexion directe est désactivée pour tous les partages. Vous pouvez l’activer pour ce partage seulement, et Cmdr vous fera revenir à la même question.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Ne continuez que si vous savez qu’il n’y a aucun lien là-dedans.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "Ces deux dossiers n’en font qu’un",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "« {name} » et « {other} » sont le même dossier sur le serveur : l’un est un lien vers l’autre, et Cmdr ne peut pas savoir lequel. Si vous continuez, les fichiers disparaîtront des deux.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Pour garder les fichiers, annulez et supprimez le lien sur le serveur lui-même.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "Cmdr n’a pas touché à un lien",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "« {name} » est un lien sur le partage « {share} ». Sans connexion directe, toute modification toucherait le fichier ou le dossier auquel il mène. Cmdr n’a donc touché ni à l’un ni à l’autre.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Connectez-vous directement au partage et réessayez, ou modifiez le lien sur le serveur lui-même.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "« {name} » est un lien que seul le serveur lui-même peut modifier. Tout ce que Cmdr lui ferait toucherait le fichier ou le dossier auquel il mène. Cmdr n’a donc touché ni à l’un ni à l’autre.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Modifiez ou supprimez le lien sur le serveur lui-même, puis réessayez.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "Un lien ici ramène à son propre dossier",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Rien n’a été supprimé. « {name} », dans « {folder} », est un lien qui ramène à « {target} », et seul le serveur peut le supprimer.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Supprimez le lien sur le serveur lui-même, puis réessayez.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Boucle de liens détectée",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1785,6 +1861,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Le zip a changé entre-temps",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Le zip {path} a changé pendant que Cmdr travaillait dessus, Cmdr n’y a donc pas touché. Votre modification n’y figure pas.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Le zip n’est plus celui du départ. Regardez ce qu’il contient maintenant avant de le modifier à nouveau.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr ne peut pas mettre un élément dans un fichier",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1796,6 +1884,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "Renommez ce fichier dans le zip ou placez l’élément ailleurs, puis réessayez.",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "Élément introuvable dans ce zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr n’a pas trouvé {name} dans {path}. Le zip a peut-être changé depuis que Cmdr en a affiché le contenu. Cmdr l’a laissé tel quel.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Vérifiez ce que contient le zip maintenant, puis réessayez.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "Nom de fichier invalide",
   "@errors.write.invalidName.title": {
@@ -1840,6 +1940,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {La Corbeille ne peut pas accepter # élément à cause de son nom, donc cet élément est resté à sa place.} many {La Corbeille ne peut pas accepter # éléments à cause de leurs noms, donc ces éléments sont restés à leur place.} other {La Corbeille ne peut pas accepter # éléments à cause de leurs noms, donc ces éléments sont restés à leur place.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# élément est trop volumineux pour la Corbeille, donc cet élément est resté à sa place.} many {# éléments sont trop volumineux pour la Corbeille, donc ces éléments sont restés à leur place.} other {# éléments sont trop volumineux pour la Corbeille, donc ces éléments sont restés à leur place.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {La Corbeille de ce lecteur n’a pas accepté # élément, donc Cmdr l’a laissé à sa place.} many {La Corbeille de ce lecteur n’a pas accepté # éléments, donc Cmdr les a laissés à leur place.} other {La Corbeille de ce lecteur n’a pas accepté # éléments, donc Cmdr les a laissés à leur place.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Une autre app garde # élément ouvert, donc cet élément est resté à sa place.} many {Une autre app garde # éléments ouverts, donc ces éléments sont restés à leur place.} other {Une autre app garde # éléments ouverts, donc ces éléments sont restés à leur place.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1888,6 +1996,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows confond avec autre chose un nom qui se termine par un point ou un espace, ou un nom réservé comme « aux ». Renommez d’abord les éléments, ou supprimez-les avec la commande « Supprimer définitivement ».",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Augmentez la limite dans les Propriétés de la Corbeille, puis réessayez. Ou supprimez les éléments définitivement avec {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Augmentez la limite dans les Propriétés de la Corbeille, puis réessayez. Ou supprimez les éléments avec la commande « Supprimer définitivement ».",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "La Corbeille est peut-être endommagée. Videz-la dans Windows, puis réessayez. Si cela ne suffit pas, vérifiez le lecteur : ouvrez ses Propriétés, puis sélectionnez Outils > Vérifier. S’il s’agit d’un dossier, un élément à l’intérieur est peut-être ouvert dans une autre app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Votre service cloud n’a pas laissé Cmdr placer # élément dans la corbeille.} many {Votre service cloud n’a pas laissé Cmdr placer # éléments dans la corbeille.} other {Votre service cloud n’a pas laissé Cmdr placer # éléments dans la corbeille.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2429,9 +2549,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Le système de fichiers de la destination ne peut pas contenir de liens symboliques, donc Cmdr n’a pas créé le lien à l’emplacement {path}. Rien n’y a changé.",
+  "errors.write.linksNotSupported.message": "Le système de fichiers de la destination ne peut pas contenir de liens, donc Cmdr n’a pas créé ce lien à l’emplacement {path}. Rien n’y a changé.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copiez vers un disque formaté en APFS ou Mac OS étendu, ou retirez le lien de ce que vous copiez.} windows {Copiez vers un lecteur formaté en NTFS, ou retirez le lien de ce que vous copiez.} other {Copiez vers un disque doté d’un système de fichiers Linux comme ext4, ou retirez le lien de ce que vous copiez.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2485,6 +2605,50 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Cet ordinateur ne peut pas ouvrir cet élément",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "L’élément {path} est bien là, mais cet ordinateur ne peut pas l’ouvrir par son nom : souvent, un autre élément y porte un nom qui a l’air identique. Rien n’a été modifié.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Pour accéder à tous les éléments d’un partage réseau, connectez-vous-y directement dans Cmdr, ou renommez l’élément sur le serveur.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Un dossier est toujours là",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "Le dossier {path} est toujours là, car il n’est pas vide. Quelque chose y est peut-être arrivé pendant la suppression.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "Le dossier {path} est toujours là.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "Cmdr a supprimé tout le reste, dans la mesure du possible.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Regardez d’abord dans le dossier. Si vous n’avez pas besoin de son contenu, supprimez à nouveau le dossier.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "Ce nom est déjà utilisé",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Le dossier contient déjà un élément nommé « {name} ». Son nom a l’air identique, mais il est enregistré différemment, et Cmdr ne peut pas accéder à cet élément par cette connexion, donc rien n’a été modifié.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Choisissez un autre nom ou, s’il s’agit d’un partage réseau, connectez-vous-y directement dans Cmdr pour accéder à cet élément.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Votre nouveau fichier porte un autre nom",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"
@@ -2533,6 +2697,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Votre fichier original était utilisé, peut-être par une autre app, donc Cmdr n’a pas pu le remettre dans {path}. Il est en sécurité dans {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# de vos fichiers originaux était utilisé, peut-être par une autre app, donc Cmdr n’a pas pu le remettre sous son nom. Il est en sécurité ; les détails techniques ci-dessous indiquent où il se trouve.} many {# de vos fichiers originaux étaient utilisés, peut-être par une autre app, donc Cmdr n’a pas pu les remettre sous leurs noms. Ils sont en sécurité ; les détails techniques ci-dessous les listent tous.} other {# de vos fichiers originaux étaient utilisés, peut-être par une autre app, donc Cmdr n’a pas pu les remettre sous leurs noms. Ils sont en sécurité ; les détails techniques ci-dessous les listent tous.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Fermez l’app qui l’utilise. Cmdr remet votre fichier en place tout seul, au plus tard à son prochain démarrage. Pour le vérifier dès maintenant, ouvrez {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Fermez l’app qui les utilise. Cmdr remet vos fichiers en place tout seul, au plus tard à son prochain démarrage. Pour les vérifier dès maintenant, consultez les détails techniques ci-dessous : ils indiquent où se trouve chaque fichier.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} est de retour, car son remplacement n’a pas été terminé. La partie du dossier déjà arrivée se trouve maintenant dans {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "Le remplacement de {path} est terminé. Ce qui restait de l’ancien élément se trouve maintenant dans {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "Un autre élément porte désormais le nom {path}, celui d’avant se trouve donc maintenant dans {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "La copie est arrivée, mais l’original est toujours là",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2544,6 +2736,14 @@
   "errors.write.sourceNotRemoved.suggestion": "Pour terminer le déplacement, supprimez vous-même l’original.",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "La connexion directe de Cmdr à {volumeName} a été désactivée avant la fin du déplacement.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Tout est arrivé dans {landedAt}. Le zip {path} a changé entre-temps, Cmdr n’en a donc rien retiré.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "Le fichier {name} est complet sur {volumeName}, sous un nom temporaire, et recevra son vrai nom la prochaine fois que Cmdr se connectera à {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
@@ -2693,6 +2893,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "C’est un lien que seul le serveur lui-même peut modifier. Cmdr n’a donc touché ni au lien ni à l’élément auquel il mène.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "L’appareil a redémarré sa connexion. Patientez quelques secondes, puis réessayez.",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2820,6 +3024,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS a refusé de placer cet élément dans la corbeille.} windows {Windows a refusé de déplacer cet élément vers la Corbeille.} other {Cmdr n’a pas pu placer cet élément dans la corbeille.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Cet élément est trop volumineux pour la Corbeille, il est donc resté à sa place. Augmentez la limite dans les Propriétés de la Corbeille, ou supprimez-le définitivement.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "La Corbeille de ce lecteur n’a pas accepté cet élément, Cmdr l’a donc laissé à sa place. La Corbeille est peut-être endommagée : videz-la dans Windows, puis réessayez.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr n’a pas pu joindre son serveur. Vérifiez votre connexion Internet et réessayez.",
   "@errors.serverRequest.unreachable": {
@@ -3169,9 +3381,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Connexion directe désactivée",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Les connexions directes ont été désactivées, Cmdr a donc fermé celle qui lui servait à lire `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Ouvrez à nouveau ce dossier pour y accéder sans connexion directe. Si le partage n’est plus connecté, ouvrez-le depuis **Serveurs**, où vous pouvez réactiver les connexions directes.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "La connexion à ce partage ne peut pas être chiffrée et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Les connexions directes viennent d’être désactivées, Cmdr ne sait donc pas si la modification a été faite. Vérifiez dans le dossier et réessayez si ce n’est pas le cas.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Le serveur n’a pas confirmé les réglages de sécurité convenus avec Cmdr, donc Cmdr a fermé la connexion.",
   "@errors.volume.negotiationInvalid": {
@@ -3192,6 +3420,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Paramètres.} linuxGnome {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Préférences.} linuxKde {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans « Configurer Cmdr ».} other {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Réglages.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Les connexions directes ont été désactivées",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr a fermé sa connexion directe à {volumeName}, l’opération s’est donc arrêtée en cours de route. Ce qui était déjà fait reste fait, et rien d’autre n’a été touché.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Pour faire le reste, relancez l’opération. Si le partage {volumeName} n’est plus connecté, ouvrez-le d’abord depuis Serveurs.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Le serveur n’a pas confirmé cette connexion",
   "@errors.listing.smbNegotiationInvalid.title": {

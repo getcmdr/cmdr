@@ -26,26 +26,28 @@ use super::archive_edit::refuse_landing_on_its_own_archive;
 use super::event_sinks::OperationEventSink;
 use super::host;
 use super::leaf_validation::{refuse_per_source_leaves_here, validate_transfer_leaves, validate_transfer_leaves_at};
+use super::serving_root::PlacedTransfer;
+use super::share_links::{WayIn, way_into};
 use super::source_binding::ExpectedSources;
 use super::target_names::TargetNames;
-use super::transfer::volume::{PathRole, failed_path_text, native_roots, on_local_root, unregistered_volume_error};
-use super::twin_names::{refuse_shared_source_names, refuse_twin_transfer};
+use super::transfer::volume::{
+    PathRole, failed_path_text, label_of, native_roots, on_local_root, unregistered_volume_error,
+};
+use super::twin_names::{refuse_shared_source_names, refuse_twin_transfer, refuse_unreachable_look_alikes};
 use super::types::{
     CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError,
     WriteOperationStartResult,
 };
-use super::wire_paths::{
-    distinct_sources, start_key, start_native, start_native_on, start_natives, text_without_trailing_separators,
-};
+use super::wire_paths::{distinct_sources, start_key, start_native, start_native_on, start_natives};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::RoutedKind;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::Initiator;
 use destination::ResolvedDestination;
-use destination::no_such_destination;
 pub use destination::resolve_dest_path;
 #[cfg(test)]
 use destination::resolve_dest_path_as;
+use destination::{destination_undecided, no_such_destination};
 
 /// The folder a transfer's sources land in, as its engine takes it: a zip's
 /// inner path as anchored on its drive (the archive driver splits it at the
@@ -173,54 +175,6 @@ pub(crate) fn landings_on_a_source(
 }
 
 impl crate::Operations {
-    /// The first of `paths` that a different volume serves than the first path,
-    /// or `None` when one volume serves them all: the drive for every one, or
-    /// one route (one archive, one repo's snapshots, one `.git` portal).
-    ///
-    /// A transfer reads through ONE source volume, and
-    /// [`resolve_source_volume`](Self::resolve_source_volume) lets the first path
-    /// pick it. A selection that straddles a route boundary (the `Browse
-    /// snapshots` row beside the repo's real files, a `.git` category folder
-    /// beside the repository's own files) would then read every other item
-    /// through the wrong volume, and a move could end half-done. Callers refuse
-    /// it whole with [`WriteOperationError::SourcesSpanVolumes`].
-    ///
-    /// Cheap for an ordinary batch: a path the lexical gate passes is the
-    /// drive's with no I/O, and one inside a route already met is that route's.
-    pub(crate) async fn source_on_another_volume(&self, volume_id: &str, paths: &[AppPathBuf]) -> Option<AppPathBuf> {
-        let manager = self.host().volumes();
-        let mut routes_met: Vec<Arc<dyn Volume>> = Vec::new();
-        let mut first: Option<Option<Arc<dyn Volume>>> = None;
-        for path in paths {
-            let serving = if !manager.routes_over_its_parent(path) {
-                None
-            } else if let Some(route) = routes_met.iter().find(|route| path.starts_with(route.root())) {
-                Some(Arc::clone(route))
-            } else {
-                let resolved = manager.resolve(volume_id, path).await;
-                let route = resolved.routed.and(resolved.volume);
-                if let Some(route) = &route {
-                    routes_met.push(Arc::clone(route));
-                }
-                route
-            };
-            match &first {
-                None => first = Some(serving),
-                Some(expected) => {
-                    let same = match (expected, &serving) {
-                        (None, None) => true,
-                        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-                        _ => false,
-                    };
-                    if !same {
-                        return Some(path.clone());
-                    }
-                }
-            }
-        }
-        None
-    }
-
     /// Resolves a batch's source volume, routing a source that a ROUTE serves —
     /// inside a `.zip`, or inside a repo's virtual `.git` trees — to that read-only
     /// volume, and saying which route it was.
@@ -384,6 +338,9 @@ impl crate::Operations {
         // An agent's answers decide every policy that would ask a person, so no
         // engine below reads one (`VolumeCopyConfig::held_to_its_answers`).
         let config = config.held_to_its_answers();
+        // What an Overwrite replaces on a mounted share can be a link, whose target would go
+        // (`share_links.rs`). Before either end is taken: both may be that share.
+        self.host().volumes().connect_share_soon(&dest_volume_id).await;
         // Route a source a route serves to its read-only volume: an archive-inner
         // batch to its `ArchiveVolume` (extract-out), a snapshot path to the repo's
         // `GitPortalVolume` (copy out of `.git/branches/<name>/…`). Both then read
@@ -443,6 +400,7 @@ impl crate::Operations {
                     config.preview_id.clone(),
                     super::journal::ArchiveProvenance::edit(initiator),
                     config.leaves.clone(),
+                    config.accept_hidden_links,
                 )
                 .await;
         }
@@ -489,6 +447,19 @@ impl crate::Operations {
         if let Some(refusal) = self.home_folder_guard(&source_volume_id, &typed_sources, HomeFolderAction::Move) {
             return Err(refusal);
         }
+        // As `route_volume_copy` does.
+        self.host().volumes().connect_share_soon(&dest_volume_id).await;
+        // Off a share, never through a link the share hides (`move_links.rs`).
+        let (source_volume_id, typed_sources) = self
+            .move_sources(
+                source_volume_id,
+                typed_sources,
+                (&dest_volume_id, &dest_path),
+                &config.leaves,
+                config.accept_hidden_links,
+                expected_sources.is_none() && !config.leaves.is_per_source(),
+            )
+            .await?;
         // An archive SOURCE routes to the compound move-out op (extract via the copy
         // engine, then a batch `{ delete }` archive rewrite once the extract lands).
         // A snapshot source (git or restic) has no delete to pair with the copy,
@@ -582,6 +553,7 @@ impl crate::Operations {
                     config.preview_id.clone(),
                     super::journal::ArchiveProvenance::edit(initiator),
                     config.leaves.clone(),
+                    config.accept_hidden_links,
                 )
                 .await;
         }
@@ -621,11 +593,18 @@ impl crate::Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        // A path the list names twice is one item (`wire_paths::distinct_sources`).
-        let source_paths = distinct_sources(source_paths);
-        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): the route
-        // trims the sources as it hands them on.
-        let dest_path = text_without_trailing_separators(dest_path);
+        // Each path at the root its share answers at now, repeats and trailing `/` gone.
+        let PlacedTransfer {
+            source_paths,
+            dest_path,
+            config,
+            expected_sources,
+        } = self.placed_transfer(
+            (&source_volume_id, source_paths),
+            (&dest_volume_id, dest_path),
+            config,
+            expected_sources,
+        );
         let recipe = retry::RetryRecipe {
             start: retry::RetryStart::Copy,
             events: Arc::clone(&events),
@@ -671,11 +650,18 @@ impl crate::Operations {
         // The stopwatch runs from here, so a local move's laps include the routing (#1952).
         #[cfg(not(target_family = "wasm"))]
         let mut clock = crate::StartClock::new("move start");
-        // A path the list names twice is one item (`wire_paths::distinct_sources`).
-        let source_paths = distinct_sources(source_paths);
-        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): the route
-        // trims the sources as it hands them on.
-        let dest_path = text_without_trailing_separators(dest_path);
+        // Each path at the root its share answers at now, repeats and trailing `/` gone.
+        let PlacedTransfer {
+            source_paths,
+            dest_path,
+            config,
+            expected_sources,
+        } = self.placed_transfer(
+            (&source_volume_id, source_paths),
+            (&dest_volume_id, dest_path),
+            config,
+            expected_sources,
+        );
         let recipe = retry::RetryRecipe {
             start: retry::RetryStart::Move,
             events: Arc::clone(&events),
@@ -731,10 +717,31 @@ impl crate::Operations {
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let config = config.held_to_its_answers();
         // A path the list names twice is one item (`wire_paths::distinct_sources`).
-        let source_paths = distinct_sources(source_paths);
+        // Each path at the root its share answers at now (`serving_root.rs`).
+        let source_paths = distinct_sources(self.serving_root(&source_volume_id).places(source_paths));
+        let dest_zip_path = self.serving_root(&dest_volume_id).place_text(dest_zip_path);
+        // The archive it replaces can be a link too, as in `route_volume_copy`.
+        self.host().volumes().connect_share_soon(&dest_volume_id).await;
         // Route a routed source batch to its read-only volume, so compressing reads
         // through it: from inside a `.zip`, or from a repo's snapshots.
-        let (source_volume, _source_route) = self.one_source_volume(&source_volume_id, &source_paths).await?;
+        let (mut source_volume, source_route) = self.one_source_volume(&source_volume_id, &source_paths).await?;
+        let mut source_volume_id = source_volume_id;
+        // One that moves its originals asks what their delete will ask (`share_links.rs`): that
+        // delete takes only what this read over the same connection.
+        if config.remember_originals && source_route.is_none() {
+            let keyed: Vec<_> = source_paths.iter().map(|path| start_key(path)).collect();
+            match way_into(self.host(), &source_volume_id, &keyed, config.accept_hidden_links).await {
+                Ok(WayIn::Direct { volume_id, .. }) => source_volume_id = volume_id,
+                Ok(WayIn::AsAsked) if config.accept_hidden_links => {}
+                Ok(WayIn::AsAsked) => self.host().volumes().connect_share_soon(&source_volume_id).await,
+                // No connection gets more out of this server, and packing removes nothing: only
+                // the delete asks.
+                Err(WriteOperationError::FoldersMayBeLinks { why, .. }) if why.is_the_servers_word() => {}
+                Err(refusal) => return Err(refusal),
+            }
+            // Asking may have put another connection behind the id, whatever it answered.
+            (source_volume, _) = self.one_source_volume(&source_volume_id, &source_paths).await?;
+        }
         refuse_shared_source_names(self.host(), &source_volume_id, &source_paths).await?;
 
         // A new `.zip` resolves to its PARENT drive (nothing routes through an archive
@@ -746,12 +753,23 @@ impl crate::Operations {
             return Err(dest_volume_missing(self.host(), &dest_volume_id, &dest_zip_path).await);
         };
         let anchored = resolve_dest_path(&drive, &dest_zip_path).map_err(|_| no_such_destination(&dest_zip_path))?;
-        let Some(dest_volume) = volumes.resolve(&dest_volume_id, &anchored).await.volume else {
+        let resolved = volumes.resolve(&dest_volume_id, &anchored).await;
+        // The archive's own path is the drive's, whatever holds it now: this replaces it.
+        if let Some(kind) = resolved.unconfirmed
+            && volumes.routes_over_its_parent(&anchored)
+        {
+            return Err(destination_undecided(kind, &anchored));
+        }
+        let Some(dest_volume) = resolved.volume else {
             return Err(dest_volume_missing(self.host(), &dest_volume_id, &dest_zip_path).await);
         };
 
         let dest_zip_path =
             resolve_dest_path(&dest_volume, &anchored.wire()).map_err(|_| no_such_destination(&dest_zip_path))?;
+        // An archive no lookup finds is one this one can't replace, and would stand beside.
+        if let (Some(folder), Some(name)) = (dest_zip_path.parent(), label_of(&dest_zip_path)) {
+            refuse_unreachable_look_alikes(self.host(), dest_volume.as_ref(), folder, vec![name], &[]).await?;
+        }
 
         self.compress_start_leaving_out(
             events,
@@ -798,7 +816,11 @@ fn refuse_zip_edit_when_rollbackable(
 }
 
 mod destination;
+mod move_links;
 mod renames;
 mod retry;
+mod source_routes;
+#[cfg(any(test, feature = "testing"))]
+pub(crate) use source_routes::gate_answers;
 #[cfg(test)]
 mod tests;

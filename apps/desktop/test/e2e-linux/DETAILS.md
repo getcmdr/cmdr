@@ -9,7 +9,7 @@ Each container runs one app and one Playwright worker, so the per-instance fixtu
 shards (`/tmp/cmdr-e2e-fixtures-<instance>-<ts>/` plus a hardlink cache at `/tmp/cmdr-e2e-fixtures-cache/`) is out of
 scope. `e2e-linux.sh` calls `createFixtures()` without an instance ID, falling back to the legacy shared
 `/tmp/cmdr-e2e-<ts>/` root with no cache. The 170 MB regen cost is paid once per run and is dominated by container
-startup; the bookkeeping for one app isn't worth it. CI's three slices (§ CI: build once, test in three slices) each run
+startup; the bookkeeping for one app isn't worth it. CI's four slices (§ CI: build once, test in four slices) each run
 in a container of their own on a runner of their own, so they share nothing either (the MTP fixture root included).
 
 ## A second launch: Windows' in-page right-click menus
@@ -48,16 +48,29 @@ the pictures into the store and write the couplings. What the pictures are for, 
 - **The webview photographs itself** (WebKitGTK's `snapshot()`, through the Playwright plugin), so nothing on the
   display, covered or not, reaches a picture, and the front-position rules of the Mac capture don't apply.
 
-## CI: build once, test in three slices
+## CI: build once, test in four slices
 
 `e2e-linux-lane.yml` splits the script's two phases across jobs. `build` runs `--build-app-only` (images plus the
 `e2e-light`-profile binary, with the Cargo + target cache) and uploads the binary and its `.linux-target` marker as the
-`e2e-linux-app` artifact. Three `tests` jobs download it into their target dir and run `--test-only --shard i/3`:
+`e2e-linux-app` artifact. Four `tests` jobs download it into their target dir and run `--test-only --shard i/4`:
 `--test-only` skips the cargo build and refuses to start without an executable `<triple>/e2e-light/Cmdr` there, and
 `--shard` passes Playwright's `--shard` (by spec file, since the config isn't `fullyParallel`). `--no-bundle` leaves
 nothing else the app needs beside the binary; the frontend is embedded. Each slice pays the base image pull, an
-in-container `pnpm install`, and the fixture stacks (~2 min) for about a third of the ~8.5 min of tests (run
-42116859486, 2026-11-05: 465 tests on one worker).
+in-container `pnpm install`, and the fixture stacks (~2 min) for about a quarter of the ~14 min of tests (683 tests, run
+51411695620, 2026-12-23).
+
+- **The count lives in one place**: the matrix's length, which the job's name and `--shard` read as
+  `strategy.job-total`. A slice more or less can't leave a part of the suite unrun.
+- **A split that misses a test is red**: after a green slice, `apps/desktop/scripts/check-e2e-slices.ts` asks Playwright
+  for the whole list and for every slice's (~5 s, no test starts), and fails when a test sits in no slice or in two,
+  when a slice is empty (Playwright exits 0 there, verified on 1.66.1, 2026-12-24), or when the run's JSON report lacks
+  one of its own. A run with `--grep` or `--repeat-each` skips it.
+- **The slices are weighted**: Playwright splits by test count, in file order, and the later files' tests take longer,
+  so even shares gave slices of 3.0, 2.0, 3.6, and 5.5 min (run 51481521987, 2026-12-24), hardly better than three. The
+  lane's `PWTEST_SHARD_WEIGHTS` sets each slice's share. When one slice keeps ending last, lower its number. The
+  variable is undocumented (read in 1.66.1's `filterForShard`), so what an update does to it matters: dropped, the
+  slices are even again; another separator or a wrong count of weights is an error; and read as something else, say as
+  numbers of tests, it would leave most of the suite unrun with four green slices, which is what the check above is for.
 
 ## Architecture
 
@@ -192,7 +205,7 @@ The binary builds with `--profile e2e-light` (root `Cargo.toml`), shared with th
 crates at `opt-level = 1` and no LTO, dependencies still at `opt-level = 3`, and `debug-assertions` and
 `overflow-checks` pinned to release's values. It lands at `/target/<triple>/e2e-light/Cmdr`. This build gates every land
 and nothing ships it, so build time wins over the app's speed. On one runner with warm dependencies, cargo took 285 s
-against 488 on `e2e` (EPYC 9V45, run 51027457750, 2026-12-22). The tests don't notice: the three slices' Playwright time
+against 488 on `e2e` (EPYC 9V45, run 51027457750, 2026-12-22). The tests don't notice: Playwright's time in three slices
 was 5.3, 3.3, and 5.4 min there, against 4.5–5.2, 3.1–3.4, and 5.4–6.4 on `e2e` (runs 50950696152 and 50973566967), with
 the same tests passing and the same one flaky.
 
@@ -252,13 +265,13 @@ and `curl` in the image, and `Dockerfile.base` names both (`openssh-client`, `cu
 
 - `app-stacks-after-failure.txt`: Playwright exited non-zero. The app is still alive then, so a hang that failed tests
   is still in place to read.
-- `app-stacks-still-running.txt`: the tests have run `E2E_STACK_DUMP_AFTER_SECS` (default 900, against about 8.5 min on
-  a green run) AND a test has already failed its last attempt. The job's 40-min timeout kills the step before any
-  on-failure hook runs, so a runaway needs a dump taken from inside. ⚠️ The second condition is what keeps the dump
-  harmless: gdb stops every app thread while it reads them, which could push a test in flight past its timeout, so it
-  only attaches to a run that's already lost. A slow run that's still passing is never paused. The gate greps the
-  Playwright output (teed to `/tmp/playwright-progress.log` in the container) for the list reporter's final-failure
-  line, a cross plus `(retry #1)`, which assumes `retries: 1` in `playwright.config.ts`.
+- `app-stacks-still-running.txt`: the tests have run `E2E_STACK_DUMP_AFTER_SECS` (default 900, against about 4 min in a
+  green CI slice and 14 for the whole suite) AND a test has already failed its last attempt. The job's 40-min timeout
+  kills the step before any on-failure hook runs, so a runaway needs a dump taken from inside. ⚠️ The second condition
+  is what keeps the dump harmless: gdb stops every app thread while it reads them, which could push a test in flight
+  past its timeout, so it only attaches to a run that's already lost. A slow run that's still passing is never paused.
+  The gate greps the Playwright output (teed to `/tmp/playwright-progress.log` in the container) for the list reporter's
+  final-failure line, a cross plus `(retry #1)`, which assumes `retries: 1` in `playwright.config.ts`.
 
 CI uploads the folder as the `e2e-app-stacks` artifact on failure. Why it's permanent: the drive index hang (GitHub
 issue #564) struck one run in two to seven and logged nothing at INFO, so only a dump already in place catches the next

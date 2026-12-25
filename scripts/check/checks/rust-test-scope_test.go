@@ -468,7 +468,9 @@ func resolveLiteral(root, sourceDir, memberDir, literal string) []string {
 		// hit it (`.git/config`, `.git/HEAD`) name paths inside temp repos the git tests
 		// build, and they only resolve here where `.git` is a directory (a plain clone, as
 		// on CI); in a worktree it's a file. Seen on PR #968's CI, 2026-11-05.
-		if rel == ".git" || strings.HasPrefix(rel, ".git"+string(filepath.Separator)) {
+		// Nor is what cargo built: `target/debug/cmdr-cli` names a path in a temp folder too, and
+		// is really there once somebody built the CLI.
+		if top, _, _ := strings.Cut(filepath.ToSlash(rel), "/"); top == ".git" || top == "target" {
 			continue
 		}
 		if _, err := os.Stat(c); err == nil {
@@ -476,6 +478,29 @@ func resolveLiteral(root, sourceDir, memberDir, literal string) []string {
 		}
 	}
 	return out
+}
+
+// TestABuiltFileIsNoRead: the answer can't depend on what was built here.
+func TestABuiltFileIsNoRead(t *testing.T) {
+	root := t.TempDir()
+	member := filepath.Join(root, "crates", "tool")
+	for _, file := range []string{"target/debug/tool", "docs/targets.md"} {
+		at := filepath.Join(root, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(at, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, literal := range []string{"target/debug/tool", "../../target/debug/tool"} {
+		if got := resolveLiteral(root, member, member, literal); len(got) != 0 {
+			t.Errorf("%s counts as a read of %v", literal, got)
+		}
+	}
+	if got := resolveLiteral(root, member, member, "docs/targets.md"); len(got) != 1 {
+		t.Errorf("a committed file resolved to %v", got)
+	}
 }
 
 func onlyHops(segments []string) bool {
@@ -512,10 +537,10 @@ var manifestDirHopRE = regexp.MustCompile(`CARGO_MANIFEST_DIR(?:[^\n]*\n){0,6}?[
 // hop, each with why its read needs no rule. A new one fails the test until it
 // lands here or its read lands in `rustTestScopeRules`.
 var rustScopeHopFiles = map[string]string{
-	"apps/desktop/src-tauri/src/operations_host/backend_suites/copy_bench.rs": "climbs out of the repo to the sibling smb2 checkout's `.env`",
-	"crates/cmdr-git/src/bench.rs":                                            "locates `target/` for its generated fixture; reads nothing tracked",
-	"crates/cmdr-operations/src/golden_trace_tests.rs":                        "the `.parent()` creates the dir of an in-crate golden file",
-	"apps/desktop/src-tauri/src/tools/read/inspect/tests.rs":                  "the `.parent()` spells the encoding fixtures' path with no `..`; `rustTestScopeRules` classifies them",
+	"crates/cmdr-operations/tests/backend_suites/copy_bench.rs": "climbs out of the repo to the sibling smb2 checkout's `.env`",
+	"crates/cmdr-git/src/bench.rs":                              "locates `target/` for its generated fixture; reads nothing tracked",
+	"crates/cmdr-operations/src/golden_trace_tests.rs":          "the `.parent()` creates the dir of an in-crate golden file",
+	"apps/desktop/src-tauri/src/tools/read/inspect/tests.rs":    "the `.parent()` spells the encoding fixtures' path with no `..`; `rustTestScopeRules` classifies them",
 }
 
 // TestNoUnseenManifestDirHops covers the scan's blind spot: a path built by

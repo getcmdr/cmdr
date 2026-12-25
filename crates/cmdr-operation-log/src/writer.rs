@@ -45,16 +45,13 @@ use std::thread;
 
 use rusqlite::Connection;
 
-use super::store::attributes_codec;
-use super::store::{
-    OperationLogStoreError, build_tree_item_indexes, fold_name, intern_child_dir, intern_dir, open_write_connection,
-};
-use super::tree::TreeAxis;
+use super::store::{CameHome, came_home};
+use super::store::{OperationLogStoreError, build_tree_item_indexes, open_write_connection};
 use super::tree::status::BackfillRegistry;
 use super::tree::summary::{RowFacts, TreeDirRow};
 use super::types::{
-    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId,
-    RollbackState, RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
+    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationAgent,
+    OperationId, RollbackState, RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
 };
 use cmdr_fs::entry::TagsChange;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -194,6 +191,8 @@ pub(crate) struct ItemOutcomeUpdate {
     pub(crate) outcome: ItemOutcome,
     /// Why it was skipped, for a skip.
     pub(crate) skip_reason: Option<SkipReason>,
+    /// What a half-done move back left, for a skip that needs it next time. `None` clears it.
+    pub(crate) came_home: Option<CameHome>,
 }
 
 /// Durable row counts per `row_role`, returned by finalize — the input to the capture
@@ -232,15 +231,24 @@ enum WriteMessage {
         op_id: String,
         items: Vec<JournalItem>,
     },
+    /// Rows recorded before their items are written: all of them commit, or none does.
+    IntendItems {
+        op_id: String,
+        items: Vec<JournalItem>,
+        reply: mpsc::Sender<Result<(), OperationLogStoreError>>,
+    },
+    SettleItems(SettledRows),
     RecordOriginals(OriginalsBatch),
     NoteOriginalHeldBy(OriginalHeldBy),
     FinalizeOperation {
         finalize: Box<FinalizeOperation>,
         reply: mpsc::Sender<FinalizeOutcome>,
     },
-    RetractSource {
+    AttributeOperation(String, OperationAgent),
+    ReleaseAttributions(Vec<String>, Box<dyn FnOnce() + Send>),
+    RetractSources {
         op_id: String,
-        source: SourceItem,
+        sources: Vec<SourceItem>,
         reply: mpsc::Sender<Result<RetractedRows, OperationLogStoreError>>,
     },
     SetRollbackState {
@@ -259,9 +267,18 @@ enum WriteMessage {
         updates: Vec<ItemOutcomeUpdate>,
         reply: mpsc::Sender<()>,
     },
+    RecordOwnRollback {
+        op_id: String,
+        items: DecidedItems,
+        reply: mpsc::Sender<Result<bool, OperationLogStoreError>>,
+    },
     EndInterrupted {
         op_id: String,
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
+        reply: mpsc::Sender<()>,
+    },
+    BackFromPrivateName {
+        back: BackFromPrivateName,
         reply: mpsc::Sender<()>,
     },
     FillSelfDirs {
@@ -289,10 +306,10 @@ pub struct OperationLogWriter {
     sender: mpsc::SyncSender<WriteMessage>,
     #[cfg(not(target_family = "wasm"))]
     thread_handle: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
-    /// The browser build's write connection, applied to inline; `None` once shut
-    /// down (as a gone thread is).
+    /// The browser build's writer, applied to inline; `None` once shut down (as a gone
+    /// thread is).
     #[cfg(target_family = "wasm")]
-    inline: Arc<Mutex<Option<Connection>>>,
+    inline: Arc<Mutex<Option<WriterState>>>,
     db_path: PathBuf,
 }
 
@@ -309,7 +326,7 @@ impl OperationLogWriter {
             let (sender, receiver) = mpsc::sync_channel::<WriteMessage>(CHANNEL_CAPACITY);
             let handle = thread::Builder::new()
                 .name("operation-log-writer".into())
-                .spawn(move || writer_loop(conn, receiver))
+                .spawn(move || writer_loop(WriterState::new(conn), receiver))
                 .map_err(OperationLogStoreError::Io)?;
             Ok(Self {
                 sender,
@@ -320,7 +337,7 @@ impl OperationLogWriter {
         // The browser build's writer: the connection, applied to inline (module docs).
         #[cfg(target_family = "wasm")]
         Ok(Self {
-            inline: Arc::new(Mutex::new(Some(conn))),
+            inline: Arc::new(Mutex::new(Some(WriterState::new(conn)))),
             db_path: db_path.to_path_buf(),
         })
     }
@@ -478,10 +495,10 @@ impl OperationLogWriter {
     #[cfg(target_family = "wasm")]
     fn send(&self, msg: WriteMessage) -> Result<(), OperationLogStoreError> {
         let mut inline = self.inline.lock_ignore_poison();
-        let Some(conn) = inline.as_mut() else {
+        let Some(state) = inline.as_mut() else {
             return Err(writer_gone(mpsc::RecvError));
         };
-        if apply_message(conn, msg).is_break() {
+        if apply_message(state, msg).is_break() {
             inline.take();
         }
         Ok(())
@@ -498,28 +515,35 @@ fn writer_gone(_: mpsc::RecvError) -> OperationLogStoreError {
 /// The writer thread's main loop: own the write connection, apply each message,
 /// exit on `Shutdown` or channel close.
 #[cfg(not(target_family = "wasm"))]
-fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>) {
+fn writer_loop(mut state: WriterState, receiver: mpsc::Receiver<WriteMessage>) {
     while let Ok(msg) = receiver.recv() {
-        if apply_message(&mut conn, msg).is_break() {
+        if apply_message(&mut state, msg).is_break() {
             break;
         }
     }
 }
 
 /// Applies one message to the write connection: what the writer thread does with
-/// each (and the browser build's inline writer, with each call). `Break` is
-/// `Shutdown`.
-fn apply_message(conn: &mut Connection, msg: WriteMessage) -> std::ops::ControlFlow<()> {
+/// each (and the browser build's inline writer, with each call). `refused` keeps the
+/// settled rows the history wouldn't take, for the next operation's end to say again.
+/// `Break` is `Shutdown`.
+fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::ControlFlow<()> {
+    let WriterState { conn, held, refused } = state;
     match msg {
         WriteMessage::OpenOperation(open) => {
-            if let Err(e) = apply_open(conn, &open) {
+            if let Err(e) = apply_open_credited(conn, &open, held.take(open.op_id.as_str())) {
                 log::warn!(target: "operation_log", "open_operation({}) failed: {e}", open.op_id);
             }
         }
         WriteMessage::RecordItems { op_id, items } => apply_record_items(conn, &op_id, &items),
+        WriteMessage::IntendItems { op_id, items, reply } => {
+            let _ = reply.send(apply_intend_items(conn, &op_id, &items));
+        }
+        WriteMessage::SettleItems(rows) => settle_or_keep(conn, refused, rows),
         WriteMessage::RecordOriginals(batch) => apply_record_originals(conn, &batch),
         WriteMessage::NoteOriginalHeldBy(note) => apply_note_original_held_by(conn, &note),
         WriteMessage::FinalizeOperation { finalize, reply } => {
+            settle_again(conn, refused);
             let outcome = apply_finalize(conn, &finalize).unwrap_or_else(|e| {
                 log::warn!(target: "operation_log", "finalize_operation({}) failed: {e}", finalize.op_id);
                 FinalizeOutcome {
@@ -529,8 +553,10 @@ fn apply_message(conn: &mut Connection, msg: WriteMessage) -> std::ops::ControlF
             });
             let _ = reply.send(outcome);
         }
-        WriteMessage::RetractSource { op_id, source, reply } => {
-            let _ = reply.send(apply_retract_source(conn, &op_id, &source));
+        WriteMessage::AttributeOperation(op_id, agent) => apply_attribute(conn, held, op_id, agent),
+        WriteMessage::ReleaseAttributions(op_ids, done) => held.release(&op_ids, done),
+        WriteMessage::RetractSources { op_id, sources, reply } => {
+            let _ = reply.send(apply_retract_sources(conn, &op_id, &sources));
         }
         WriteMessage::SetRollbackState {
             op_id,
@@ -552,6 +578,10 @@ fn apply_message(conn: &mut Connection, msg: WriteMessage) -> std::ops::ControlF
             }
             let _ = reply.send(());
         }
+        WriteMessage::RecordOwnRollback { op_id, items, reply } => {
+            let _ = reply.send(own_rollback::apply(conn, &op_id, &items));
+        }
+        WriteMessage::BackFromPrivateName { back, reply } => private_names::apply(conn, &back, &reply),
         WriteMessage::EndInterrupted {
             op_id,
             eligibility,
@@ -596,114 +626,10 @@ fn apply_message(conn: &mut Connection, msg: WriteMessage) -> std::ops::ControlF
     std::ops::ControlFlow::Continue(())
 }
 
-/// Insert an item batch in ONE transaction, interning dirs and folding names, with
-/// the op's tree-summary delta for exactly the rows that inserted. A per-row error
-/// logs and drops that row (a journal problem never fails the op); the surviving
-/// rows still commit.
-fn apply_record_items(conn: &mut Connection, op_id: &str, items: &[JournalItem]) {
-    let tx = match conn.unchecked_transaction() {
-        Ok(tx) => tx,
-        Err(e) => {
-            log::warn!(target: "operation_log", "record_items({op_id}): couldn't open transaction: {e}");
-            return;
-        }
-    };
-    let mut summary = SummaryBatch::begin(&tx, op_id);
-    for item in items {
-        match insert_one_item(&tx, op_id, item, summary.axis()) {
-            Ok(facts) => summary.add_inserted(&facts),
-            // Drop this row, keep going — the op must not fail for a journal
-            // problem, and finalize's completeness count will catch the hole.
-            Err(e) => {
-                log::warn!(target: "operation_log", "record_items({op_id}): dropping item seq {}: {e}", item.seq);
-            }
-        }
-    }
-    summary.finish(&tx, op_id);
-    if let Err(e) = tx.commit() {
-        log::warn!(target: "operation_log", "record_items({op_id}): commit failed: {e}");
-    }
-}
-
-/// Insert one row and answer what the tree summary reads of it. A DIR row's own
-/// folder is interned on the op's `axis` (`self_dir_id`); if that fails the row still
-/// inserts with none, and the summary batch marks the op unbuilt.
-fn insert_one_item(
-    conn: &Connection,
-    op_id: &str,
-    item: &JournalItem,
-    axis: TreeAxis,
-) -> Result<RowFacts, OperationLogStoreError> {
-    let source_dir_id = intern_dir(conn, &item.source_volume_id, &item.source_dir)?;
-    let (dest_dir_id, dest_name_folded) = match (&item.dest_volume_id, &item.dest_dir, &item.dest_name) {
-        (Some(vol), Some(dir), Some(name)) => (Some(intern_dir(conn, vol, dir)?), Some(fold_name(name))),
-        _ => (None, None),
-    };
-    let dest = dest_dir_id.zip(item.dest_name.clone());
-    let self_dir_id = match item.entry_type {
-        EntryType::Dir => {
-            let (parent, name) = axis.side(
-                (source_dir_id, &item.source_name),
-                dest.as_ref().map(|(dir, name)| (*dir, name.as_str())),
-            );
-            intern_child_dir(conn, parent, name)
-                .inspect_err(|e| {
-                    log::warn!(target: "operation_log", "record_items({op_id}): seq {} has no own folder: {e}", item.seq);
-                })
-                .ok()
-        }
-        EntryType::File => None,
-    };
-    conn.execute(
-        "INSERT INTO operation_items
-            (op_id, seq, entry_type, row_role, source_dir_id, source_name, source_name_folded,
-             dest_dir_id, dest_name, dest_name_folded, size, mtime, outcome, overwrote,
-             dest_inode, dest_birth_ns, tags_before, tags_after, self_dir_id, attrs_before, attrs_after,
-             source_mtime)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
-        rusqlite::params![
-            op_id,
-            item.seq,
-            item.entry_type.as_token(),
-            item.row_role.as_token(),
-            source_dir_id,
-            item.source_name,
-            fold_name(&item.source_name),
-            dest_dir_id,
-            item.dest_name,
-            dest_name_folded,
-            item.size,
-            item.mtime,
-            item.outcome.as_token(),
-            item.overwrote as i64,
-            item.dest_identity.map(|id| id.inode as i64),
-            item.dest_identity.map(|id| id.birth_nanos),
-            item.tags.as_ref().map(|tags| tags.before.as_slice()),
-            item.tags.as_ref().map(|tags| tags.after.as_slice()),
-            self_dir_id,
-            item.attributes.map(|change| attributes_codec::encode(&change.before)),
-            item.attributes.map(|change| attributes_codec::encode(&change.after)),
-            item.source_mtime,
-        ],
-    )?;
-    Ok(RowFacts {
-        seq: item.seq,
-        entry_type: item.entry_type,
-        row_role: item.row_role,
-        outcome: item.outcome,
-        skip_reason: None,
-        size: item.size,
-        source_dir_id,
-        source_name: item.source_name.clone(),
-        dest,
-        self_dir_id,
-    })
-}
-
 /// Set per-item outcomes (+ the nullable rollback skip reason) by `(op_id, seq)` in one
 /// transaction (rollback). A seq with no matching row updates nothing (not an error).
 ///
-/// Both columns are written together on purpose: a reason without its `skipped` outcome
+/// The columns are written together on purpose: a reason without its `skipped` outcome
 /// — or one left behind by an earlier attempt that has since reversed the item — would
 /// be a stale explanation of something that no longer happened.
 ///
@@ -720,7 +646,8 @@ fn apply_set_item_outcomes(
     let mut summary = SummaryBatch::begin(&tx, op_id);
     {
         let mut stmt = tx.prepare_cached(
-            "UPDATE operation_items SET outcome = ?3, rollback_skip_reason = ?4 WHERE op_id = ?1 AND seq = ?2",
+            "UPDATE operation_items SET outcome = ?3, rollback_skip_reason = ?4, came_home = ?5
+             WHERE op_id = ?1 AND seq = ?2",
         )?;
         for update in updates {
             let before = summary.maintains().then(|| read_row_facts(&tx, op_id, update.seq));
@@ -729,6 +656,7 @@ fn apply_set_item_outcomes(
                 update.seq,
                 update.outcome.as_token(),
                 update.skip_reason.map(|r| r.as_token()),
+                update.came_home.as_ref().map(came_home::encode),
             ])?;
             match before {
                 Some(Ok(rows)) => {
@@ -753,6 +681,10 @@ fn apply_set_item_outcomes(
     Ok(())
 }
 
+/// The flush timer's send, which never waits.
+#[cfg(not(target_family = "wasm"))]
+pub(crate) mod offer;
+
 /// Retention: dropping old operations and reclaiming their space, bounded so it
 /// never stops a capture burst. `retention.rs` decides when to ask.
 mod prune;
@@ -762,10 +694,29 @@ use prune::handle_prune;
 mod originals;
 use originals::{OriginalHeldBy, OriginalsBatch, apply_note_original_held_by, apply_record_originals};
 
+/// Which outside agent an operation is credited to, and the credits that arrive first.
+mod attribution;
+use attribution::{WriterState, apply_attribute, apply_open_credited};
+/// Item rows going in.
+mod items;
+use items::{apply_record_items, insert_one_item};
+
+/// Rows recorded before their item's write, and what became of them.
+mod intend;
+use intend::{SettledRows, apply_intend_items, settle_again, settle_or_keep};
+
 /// Taking a staged write's rows back: the rows and the tree summary, one transaction.
 mod retract;
-pub(crate) use retract::SourceItem;
-use retract::{RetractedRows, apply_retract_source};
+use retract::{RetractedRows, apply_retract_sources};
+pub(crate) use retract::{SourceItem, SourceItems};
+
+/// What an operation's own rollback did to its rows.
+mod own_rollback;
+pub(crate) use own_rollback::DecidedItems;
+
+/// Where an item is that was stuck under a batch rename's private name.
+mod private_names;
+pub use private_names::BackFromPrivateName;
 
 /// The writes a tree-summary backfill hands the writer: own folders, then the result.
 mod backfill;
@@ -774,12 +725,14 @@ use backfill::{apply_fill_self_dirs, apply_write_tree_summary};
 
 /// How an op opened and ended, and its rollback state transitions: the header's writes.
 mod op_state;
-use op_state::{apply_claim_rollback, apply_end_interrupted, apply_finalize, apply_open, apply_set_rollback_state};
+use op_state::{apply_claim_rollback, apply_end_interrupted, apply_finalize, apply_set_rollback_state};
 
 /// The tree summary's delta, written in the same transaction as the rows it counts.
 mod tree_summary;
 use tree_summary::{SummaryBatch, read_row_facts};
 
+#[cfg(test)]
+mod attribution_tests;
 #[cfg(test)]
 mod retention_tests;
 #[cfg(test)]

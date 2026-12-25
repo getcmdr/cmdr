@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::sqlite_util;
+use cmdr_fs::testing::test_volume_id;
 
 use super::*;
 use crate::importance::store::visits::all_visits;
@@ -53,15 +54,15 @@ impl Dirs {
     }
 
     fn old(&self) -> PathBuf {
-        VolumeStore::Importance.db_path(&self.dirs.data, ID)
+        VolumeStore::Importance.db_path(&self.dirs.data, &test_volume_id(ID))
     }
 
     fn weights(&self) -> PathBuf {
-        self.dirs.db_path(VolumeStore::Importance, ID)
+        self.dirs.db_path(VolumeStore::Importance, &test_volume_id(ID))
     }
 
     fn visits(&self) -> PathBuf {
-        self.dirs.db_path(VolumeStore::Visits, ID)
+        self.dirs.db_path(VolumeStore::Visits, &test_volume_id(ID))
     }
 }
 
@@ -140,7 +141,7 @@ fn the_visits_move_to_their_own_file_and_the_old_store_goes() {
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.split, [(ID.to_string(), 2)]);
+    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
     assert!(report.discarded.is_empty() && report.left.is_empty(), "{report:?}");
     assert_eq!(all_visits(&d.visits()), two_visits());
     assert!(none_of(&d.old()), "the old file and its sidecars are gone");
@@ -160,7 +161,7 @@ fn after_a_split_the_volume_is_due_its_full_pass() {
     split_legacy_stores(&d.dirs);
 
     assert!(
-        needs_full_pass(&d.dirs.data, ID, None).expect("probe"),
+        needs_full_pass(&d.dirs.data, &test_volume_id(ID), None).expect("probe"),
         "generation 0 after the split"
     );
     assert_eq!(
@@ -179,7 +180,7 @@ fn visits_only_in_the_old_write_ahead_log_come_over_too() {
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.split, [(ID.to_string(), 2)]);
+    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
     assert_eq!(all_visits(&d.visits()), two_visits());
     assert!(none_of(&d.old()));
 }
@@ -191,7 +192,7 @@ fn an_empty_visit_table_still_splits_and_the_old_store_goes() {
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.split, [(ID.to_string(), 0)]);
+    assert_eq!(report.split, [(test_volume_id(ID), 0)]);
     assert!(all_visits(&d.visits()).is_empty());
     assert!(none_of(&d.old()));
 }
@@ -207,17 +208,18 @@ fn with_no_old_store_nothing_happens() {
 /// Every volume splits on its own: one that can't doesn't hold up the others.
 #[test]
 fn each_volume_splits_on_its_own() {
+    let smb_nas = test_volume_id("smb-nas");
     let d = Dirs::apart();
     write_legacy(&d.old(), &TWO_VISITS);
-    let other = VolumeStore::Importance.db_path(&d.dirs.data, "smb-nas");
+    let other = VolumeStore::Importance.db_path(&d.dirs.data, &smb_nas);
     write_legacy(&other, &[("/share/photos", 1, 5)]);
-    std::fs::create_dir(VolumeStore::Visits.db_path(&d.dirs.data, "smb-nas")).expect("block it");
+    std::fs::create_dir(VolumeStore::Visits.db_path(&d.dirs.data, &smb_nas)).expect("block it");
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.split, [(ID.to_string(), 2)]);
+    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
     assert_eq!(report.left.len(), 1);
-    assert_eq!(report.left[0].0, "smb-nas");
+    assert_eq!(report.left[0].0, smb_nas.clone());
     assert!(none_of(&d.old()));
     assert!(other.exists());
 }
@@ -234,7 +236,7 @@ fn a_crash_after_the_token_redoes_the_copy_once() {
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.split, [(ID.to_string(), 2)]);
+    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
     assert_eq!(all_visits(&d.visits()), two_visits());
     let marked: i64 = sqlite_util::open(&d.visits())
         .expect("visits")
@@ -282,7 +284,11 @@ fn a_crash_after_the_copy_only_deletes_the_old_store() {
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.split, [(ID.to_string(), 0)], "nothing copied the second time");
+    assert_eq!(
+        report.split,
+        [(test_volume_id(ID), 0)],
+        "nothing copied the second time"
+    );
     assert_eq!(all_visits(&d.visits()), two_visits(), "each visit counted once");
     assert!(none_of(&d.old()));
 }
@@ -301,7 +307,7 @@ fn a_crash_inside_the_delete_leaves_sidecars_the_next_run_clears() {
 
         let report = split_legacy_stores(&d.dirs);
 
-        assert_eq!(report.discarded, [ID.to_string()]);
+        assert_eq!(report.discarded, [test_volume_id(ID)]);
         assert!(none_of(&d.old()));
         assert_eq!(all_visits(&d.visits()), two_visits(), "the visits are untouched");
     }
@@ -329,7 +335,7 @@ fn an_unreadable_old_store_is_discarded() {
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.discarded, [ID.to_string()]);
+    assert_eq!(report.discarded, [test_volume_id(ID)]);
     assert!(none_of(&d.old()));
     assert!(all_visits(&d.visits()).is_empty());
 }
@@ -352,7 +358,7 @@ fn a_failure_that_may_pass_leaves_the_old_store_whole() {
 
     std::fs::remove_dir(d.visits()).expect("unblock");
     let report = split_legacy_stores(&d.dirs);
-    assert_eq!(report.split, [(ID.to_string(), 2)]);
+    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
     assert_eq!(all_visits(&d.visits()), two_visits());
 }
 
@@ -365,7 +371,7 @@ fn apart_a_weights_only_file_in_the_data_dir_is_a_stray() {
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.discarded, [ID.to_string()]);
+    assert_eq!(report.discarded, [test_volume_id(ID)]);
     assert!(none_of(&d.old()));
 }
 
@@ -406,7 +412,7 @@ fn together_the_combined_store_splits_too() {
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.split, [(ID.to_string(), 2)]);
+    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
     assert_eq!(all_visits(&d.visits()), two_visits());
     assert!(none_of(&d.old()));
 }
@@ -438,7 +444,7 @@ fn a_downgrade_round_trip_merges_both_histories() {
 
     let report = split_legacy_stores(&d.dirs);
 
-    assert_eq!(report.split, [(ID.to_string(), 2)]);
+    assert_eq!(report.split, [(test_volume_id(ID), 2)]);
     assert_eq!(
         all_visits(&d.visits()),
         rows(&[

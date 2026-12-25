@@ -154,6 +154,25 @@ fn unloaded<T>(path: &Path, file: StateFile, why: &str) -> StateRead<T> {
     }
 }
 
+/// Removes every `*.json.tmp` in `dir`: writes a crash cut off before their rename.
+///
+/// ❗ At launch only, after the instance lock and before anything writes. A sweep beside a running
+/// write takes the temp from under its rename, and the save is lost.
+pub fn sweep_leftover_temps(dir: &Path) {
+    let Ok(entries) = cmdr_fs::dir_read::read_dir(dir) else {
+        return; // A first launch has no folder yet.
+    };
+    for entry in entries.flatten() {
+        let is_temp = entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.ends_with(".json.tmp"));
+        if is_temp && let Err(e) = fs::remove_file(entry.path()) {
+            log::warn!(target: LOG_TARGET, "Couldn't remove a leftover temp file: {:?}", e.kind());
+        }
+    }
+}
+
 /// Writes `json` to `path` durably (`crate::config::durable_write_json`, through
 /// `<name>.json.tmp`), creating the folder when it's missing. Refuses with
 /// [`StateWriteError::NotLoaded`] while [`read_state_file`] holds `path`.

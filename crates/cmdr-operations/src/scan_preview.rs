@@ -114,7 +114,7 @@ impl Operations {
     ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
         // A path the list names twice is one item, as the operation it previews
         // reads it (`wire_paths::distinct_sources`), so the totals match.
-        let sources = crate::wire_paths::distinct_sources(sources);
+        let sources = crate::wire_paths::distinct_sources(self.serving_root(&source_volume_id).places(sources));
         // A delete of the person's own home folder, or a folder holding it, is
         // refused at its start (`home_folder.rs`); refusing here too lets the
         // dialog say so up front, without sizing up the whole disk first.

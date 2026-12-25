@@ -36,12 +36,24 @@ pub enum Target {
 /// Written as text and read by [`parse`](crate::parse()), or built from a raw name by a caller that
 /// has one: the constructors read no escapes and no `!`, `#`, or `@`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pattern(pub(crate) Shape);
+pub struct Pattern {
+    pub(crate) shape: Shape,
+    /// Written with a `/` at the end (`dist/`): it names folders alone, and what's in them.
+    pub(crate) folders_only: bool,
+}
 
 impl Pattern {
+    /// `shape`, for files and folders alike.
+    fn any_kind(shape: Shape) -> Self {
+        Self {
+            shape,
+            folders_only: false,
+        }
+    }
+
     /// The entry with exactly this name, in any folder on any volume.
     pub fn name(name: impl Into<String>) -> Self {
-        Self(Shape::Name(name.into()))
+        Self::any_kind(Shape::Name(name.into()))
     }
 
     /// Every entry whose name matches `glob` as typed: `*` is any run of characters and `?` any one.
@@ -49,7 +61,7 @@ impl Pattern {
     /// Unlike a wildcard line, it meets a name only in the Unicode form it was typed in, which is
     /// search's `!` rule.
     pub fn name_glob(glob: &str) -> Self {
-        Self(Shape::NameGlob {
+        Self::any_kind(Shape::NameGlob {
             tokens: raw_tokens(glob).collect(),
             either_form: false,
         })
@@ -61,7 +73,7 @@ impl Pattern {
     ///
     /// Search's `!/some/path` rule. ❌ No line parses into one: a folder line matches whole names.
     pub fn path_text(text: impl Into<String>) -> Self {
-        Self(Shape::PathText(text.into()))
+        Self::any_kind(Shape::PathText(text.into()))
     }
 }
 

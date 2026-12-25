@@ -40,6 +40,7 @@ interface PaneState {
   loading: boolean
   totalCount: number
   hiddenCount: number
+  unlistedCount: number
   effectiveSortBy: SortColumn | null
   lastSequence: number
   error: string | null
@@ -74,6 +75,7 @@ export function makeHarness(over: Partial<PaneState> = {}) {
     loading: true,
     totalCount: 0,
     hiddenCount: 0,
+    unlistedCount: 0,
     effectiveSortBy: null,
     lastSequence: 0,
     error: null,
@@ -149,6 +151,10 @@ export function makeHarness(over: Partial<PaneState> = {}) {
     getTotalCount: () => state.totalCount,
     setTotalCount: (c) => {
       state.totalCount = c
+    },
+    getUnlistedCount: () => state.unlistedCount,
+    setUnlistedCount: (c) => {
+      state.unlistedCount = c
     },
     getHiddenCount: () => state.hiddenCount,
     setHiddenCount: (c) => {

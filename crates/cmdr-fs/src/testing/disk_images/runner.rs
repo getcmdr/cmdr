@@ -23,6 +23,8 @@ const POLL_INTERVAL: Duration = Duration::from_millis(20);
 pub enum CreateFs {
     /// APFS.
     Apfs,
+    /// APFS that tells names apart by capitals (❌ not by accent form, which no APFS does).
+    ApfsCaseSensitive,
     /// Mac OS Extended (Journaled).
     HfsPlus,
     /// FAT32. ❌ Only the hand-run modules in the `disk-images` lane's `diskImageHandRunTestAtoms`
@@ -54,7 +56,7 @@ pub enum CreateLayout {
 pub(super) enum Call<'a> {
     /// A blank image, into a file the harness just made room for: `diskutil image create
     /// blank` for APFS on GPT, `hdiutil create` for every other shape, since `diskutil`'s
-    /// `--fs` offers no HFS+ and it has no layout choice (verified on macOS 27.0.1,
+    /// `--fs` offers no HFS+ and no case-sensitive APFS, and it has no layout choice (verified on macOS 27.0.1,
     /// `diskutil image create blank --help` and a `--fs HFS+` probe, 2026-11-03).
     Create {
         image: &'a Path,
@@ -164,6 +166,7 @@ impl Call<'_> {
                 }
                 let fs = match fs {
                     CreateFs::Apfs => "APFS",
+                    CreateFs::ApfsCaseSensitive => "Case-sensitive APFS",
                     CreateFs::HfsPlus => "HFS+",
                     CreateFs::LegacyFat32 => "MS-DOS FAT32",
                     CreateFs::LegacyExFat => "ExFAT",
@@ -489,7 +492,8 @@ mod tests {
         assert_eq!(detach(true, true), "hdiutil detach -force /dev/disk5");
     }
 
-    /// `diskutil` makes every APFS image; it has no HFS+ and no layout choice.
+    /// `diskutil` makes the plain APFS images; it has no HFS+, no APFS that tells capitals apart,
+    /// and no layout choice.
     #[test]
     fn an_apfs_image_is_created_through_diskutil_and_the_rest_through_hdiutil() {
         let create = |fs, layout| {
@@ -507,6 +511,7 @@ mod tests {
             "diskutil image create blank --fs APFS --size 64m --volumeName CMDR1 /tmp/image.dmg"
         );
         assert!(create(CreateFs::HfsPlus, CreateLayout::Gpt).starts_with("hdiutil create "));
+        assert!(create(CreateFs::ApfsCaseSensitive, CreateLayout::Gpt).starts_with("hdiutil create "));
         assert!(create(CreateFs::LegacyFat32, CreateLayout::Mbr).starts_with("hdiutil create "));
     }
 

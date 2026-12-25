@@ -166,9 +166,22 @@
             {/if}
         </dl>
 
+        {#if group.server && group.server.sshHost !== null}
+            <!-- Cmdr's own check, so the address above can be read against a name the person knows. -->
+            <p class="server-note type-caption" data-test="server-ssh-host">
+                {tString('suggestedOps.server.matchesSshHost', { alias: group.server.sshHost })}
+            </p>
+        {/if}
+
+        {#if group.server?.asksHowToSignIn}
+            <p class="server-note type-caption" data-test="server-asks-sign-in">
+                {tString('suggestedOps.server.asksHowToSignIn')}
+            </p>
+        {/if}
+
         {#if group.server && group.server.sharesAffected !== null}
             <!-- An SMB edit applies to the host, so it reaches every share saved under it. -->
-            <p class="shares type-caption">
+            <p class="server-note type-caption">
                 {tString('suggestedOps.server.sharesAffected', {
                     countText: formatInteger(group.server.sharesAffected),
                     count: group.server.sharesAffected,
@@ -232,10 +245,7 @@
 {#snippet actions()}
     <!-- eslint-disable-next-line cmdr/dialog-buttons-in-footer -- each suggestion's own Reject with reason / Reject / approve row, one per group in the list; the dialog has no footer actions of its own -->
     <div class="actions">
-        <!-- A server card takes no typed input (CLAUDE.md), so the reason is a file group's. -->
-        {#if !group.server}
-            <RejectWithReason groupId={group.groupId} disabled={busy} />
-        {/if}
+        <RejectWithReason groupId={group.groupId} server={group.server !== null} disabled={busy} />
         <Button disabled={busy} onclick={() => void rejectGroup(group.groupId)}>
             {tString('suggestedOps.reject')}
         </Button>
@@ -331,7 +341,7 @@
         vertical-align: middle;
     }
 
-    .shares {
+    .server-note {
         margin: 0;
     }
 

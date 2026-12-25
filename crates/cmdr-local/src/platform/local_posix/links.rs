@@ -3,8 +3,10 @@
 
 use super::LocalPosixVolume;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::filesystem_kind::FilesystemKind;
 use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::dot_dot::{LinkFuture, LinkReader, parent_across_links};
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use tokio::task::spawn_blocking;
 
@@ -20,20 +22,43 @@ impl LocalPosixVolume {
         parent_across_links(&MachineLinks, path).await
     }
 
+    /// `realpath(3)`, less the Data volume's own prefix: a link through
+    /// `/System/Volumes/Data` names the same folder as one without it.
+    pub(super) async fn resolved_path_impl(&self, path: &AppPath) -> Option<AppPathBuf> {
+        let native = self.os_path(path).ok()?;
+        let real = spawn_blocking(move || cmdr_fs::disk::canonicalize(&native).ok())
+            .await
+            .expect("spawn_blocking canonicalize closure doesn't panic and the task is uncancelable")?;
+        app_path_at(&cmdr_fs::name_fold::without_data_volume(&real))
+    }
+
     /// `symlink(2)`: refuses an occupied name by itself, and stores the target
-    /// as given. A filesystem with no links (exFAT, FAT) answers `EPERM`,
-    /// `ENOTSUP`, or `EOPNOTSUPP`, all of which mean "can't hold it". The last two are one
-    /// number on Linux and two on macOS, so this compares values: a `matches!` pattern
-    /// naming both doesn't compile on Linux.
+    /// as given. A filesystem with no links answers `ENOTSUP`, `EOPNOTSUPP`, `ENOSYS`, or
+    /// (Linux's exFAT and FAT) `EPERM`, all of which mean "can't hold it"
+    /// ([`refused_by_a_fat_driver`]). The first two are one number on Linux and two on
+    /// macOS, so this compares values: a `matches!` pattern naming both doesn't compile on
+    /// Linux.
+    ///
+    /// A target no link here holds is `NotSupported` too, a skip and not the end of a copy:
+    /// an empty one, one with a NUL, and one longer than this disk stores (macOS and XFS stop
+    /// at 1,024 bytes, Linux at 4,095), which `ENAMETOOLONG` says of the link's own path as well.
     pub(super) async fn create_symlink_impl(&self, path: &AppPath, target: &Path) -> Result<(), VolumeError> {
         let abs_path = self.os_path(path)?;
         let target = target.to_path_buf();
+        let bytes = target.as_os_str().as_bytes();
+        if bytes.is_empty() || bytes.contains(&0) {
+            return Err(VolumeError::NotSupported);
+        }
         spawn_blocking(move || match std::os::unix::fs::symlink(&target, &abs_path) {
             Ok(()) => Ok(()),
+            Err(e) if e.raw_os_error() == Some(libc::ENAMETOOLONG) && !too_long_itself(&abs_path) => {
+                Err(VolumeError::NotSupported)
+            }
             Err(e)
-                if [libc::EPERM, libc::ENOTSUP, libc::EOPNOTSUPP]
+                if [libc::ENOTSUP, libc::EOPNOTSUPP, libc::ENOSYS]
                     .map(Some)
-                    .contains(&e.raw_os_error()) =>
+                    .contains(&e.raw_os_error())
+                    || refused_by_a_fat_driver(&e, &abs_path) =>
             {
                 Err(VolumeError::NotSupported)
             }
@@ -42,6 +67,30 @@ impl LocalPosixVolume {
         .await
         .expect("spawn_blocking symlink closure doesn't panic and the task is uncancelable")
     }
+}
+
+/// Whether `refusal`, met making a link at `link`, is Linux's FAT or exFAT driver saying it
+/// has none. Both answer `EPERM`, and so does an immutable folder on any filesystem, so the
+/// mount says which one it was (#1843). macOS's drivers make links on both, so an `EPERM` there
+/// is always the folder's.
+pub fn refused_by_a_fat_driver(refusal: &std::io::Error, link: &Path) -> bool {
+    if !cfg!(target_os = "linux") || refusal.raw_os_error() != Some(libc::EPERM) {
+        return false;
+    }
+    // The mount table is matched by the path's text, so a link on the way is resolved first.
+    link.parent()
+        .and_then(|folder| std::fs::canonicalize(folder).ok())
+        .is_some_and(|folder| {
+            matches!(
+                crate::filesystem_kind::detect_filesystem_for_path(&folder).kind,
+                FilesystemKind::Fat32 | FilesystemKind::ExFat
+            )
+        })
+}
+
+/// Whether `path` is what's too long, whatever a link there would hold.
+fn too_long_itself(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|e| e.raw_os_error() == Some(libc::ENAMETOOLONG))
 }
 
 /// `readlink(2)` at `native`, off the async thread: `Ok(None)` for anything but a link.
@@ -54,6 +103,11 @@ async fn read_link_at(native: PathBuf) -> Result<Option<PathBuf>, VolumeError> {
     })
     .await
     .expect("spawn_blocking read_link closure doesn't panic and the task is uncancelable")
+}
+
+/// The app path of what a link names, `None` where it has none.
+fn app_path_at(native: &Path) -> Option<AppPathBuf> {
+    AppPathBuf::from_native(native).ok()
 }
 
 /// The links of this machine's one tree, for a `..`: `readlink(2)` on any local path.
@@ -72,6 +126,6 @@ impl LinkReader for MachineLinks {
 
     fn absolute_target(&self, target: &[u8]) -> Option<AppPathBuf> {
         use std::os::unix::ffi::OsStrExt;
-        AppPathBuf::from_native(Path::new(std::ffi::OsStr::from_bytes(target))).ok()
+        app_path_at(Path::new(std::ffi::OsStr::from_bytes(target)))
     }
 }

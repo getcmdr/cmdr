@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Esto es un enlace, así que no hay nada que mostrar en él. Abre aquello a lo que apunta.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Este archivo está archivado, así que no hay nada que mostrar hasta que se restaure. Restáuralo en la consola de tu proveedor de almacenamiento y vuelve a abrirlo.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
@@ -596,5 +600,9 @@
   "viewer.error.deviceDisconnected": "Se ha desconectado la unidad, el teléfono o el servidor que contiene este archivo. Cuando vuelva a estar disponible, inténtalo de nuevo.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Se han desactivado las conexiones directas, así que Cmdr ha dejado de leer este archivo. Inténtalo de nuevo para leerlo sin conexión directa.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

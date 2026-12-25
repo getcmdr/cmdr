@@ -68,6 +68,7 @@ mod file_context_menu;
 mod file_provider_items;
 mod focused_field_edit;
 mod header_sort_menu;
+mod hidden_files;
 pub mod install;
 mod item_states;
 // `pub(crate)` for one helper: `dock::menu` builds its own `NSMenu` by hand (Tauri
@@ -113,10 +114,10 @@ use self::menu_spec::{Platform, display_accelerator_label};
 use crate::ignore_poison::IgnorePoison as _;
 use cmdr_menu::columns::{FullColumn, FullColumnSet};
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8};
+use std::sync::{Mutex, OnceLock};
 use tauri::{
-    Runtime,
+    AppHandle, Runtime,
     menu::{CheckMenuItem, Menu, MenuItem, Submenu},
 };
 
@@ -143,6 +144,7 @@ pub use header_sort_menu::{DateSortMenuPick, FullColumnsPick, HeaderColumns, Pan
 #[cfg(not(target_os = "macos"))]
 pub use file_context_menu::FileContextInfo;
 pub use file_context_menu::{build_context_menu, menu_label_name};
+pub(crate) use hidden_files::toggle_hidden_files;
 pub(crate) use item_states::{apply_menu_item_states, set_menu_context};
 #[cfg(target_os = "macos")]
 pub(crate) use item_states::{note_viewer_search_focus, swap_to_main_menu, swap_to_viewer_menu};
@@ -170,7 +172,7 @@ pub use view_mode_items::{rebuild_view_mode_items, sync_view_mode_check_states};
 /// files") flipped a setting from the native menu. The menu click is the
 /// authoritative state change (see `menu/CLAUDE.md`), so the FE writes the new
 /// value into `listing.showHiddenFiles` rather than re-toggling. Also emitted
-/// from `commands/menu.rs` when the `toggle_hidden_files` IPC (the MCP
+/// from `menu/hidden_files.rs` when the `toggle_hidden_files` IPC (the MCP
 /// `toggle_hidden` tool) flips the same item.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type, tauri_specta::Event)]
 #[serde(rename_all = "camelCase")]
@@ -265,17 +267,18 @@ pub struct MenuContext {
     /// The focused pane's `listing_id` at the time the menu was shown, so a
     /// `tag-color:N` click can refresh that listing's cache after writing tags, and
     /// an "Open with" click can ask the listing's volume whether other apps can open
-    /// its paths. Empty when the caller has no listing (the tag still writes to disk,
+    /// its paths. `None` when the caller has no listing (the tag still writes to disk,
     /// and the launch goes ahead).
-    pub listing_id: String,
+    pub listing_id: Option<cmdr_listing::ListingId>,
 }
 
 /// The breadcrumb menu's Eject target (stored so on_menu_event can emit it): the volume's id +
-/// name. Populated by `show_breadcrumb_context_menu`.
+/// name, and the root the pane showed it at. Populated by `show_breadcrumb_context_menu`.
 #[derive(Clone, Default)]
 pub struct VolumeRowMenuContext {
     pub volume_id: String,
     pub volume_name: String,
+    pub volume_root: Option<String>,
 }
 
 /// A tracked menu-bar item: a command item, or a check item that also takes a custom shortcut
@@ -340,8 +343,14 @@ pub struct MenuItemEntry<R: Runtime> {
     pub label: String,
 }
 
+/// Puts the live words on the "Install “cmdr” command" item, which every bar build starts on its
+/// install wording. Returns at once; the filesystem is read elsewhere.
+pub(crate) type CommandLabelRefresh<R> = fn(&AppHandle<R>);
+
 /// Stores references to menu items and current context.
 pub struct MenuState<R: Runtime> {
+    /// Handed over by `install::at_startup` where a native bar is built.
+    pub(crate) command_label_refresh: OnceLock<CommandLabelRefresh<R>>,
     pub show_hidden_files: Mutex<Option<CheckMenuItem<R>>>,
     /// Per-pane view mode CheckMenuItems. Both pairs always exist; only the active
     /// pane's pair carries keyboard accelerators. See `rebuild_view_mode_items`.
@@ -525,6 +534,7 @@ pub struct ViewerHistoryAvailability {
 impl<R: Runtime> Default for MenuState<R> {
     fn default() -> Self {
         Self {
+            command_label_refresh: OnceLock::new(),
             show_hidden_files: Mutex::new(None),
             view_mode_full_left: Mutex::new(None),
             view_mode_brief_left: Mutex::new(None),
@@ -676,6 +686,13 @@ impl<R: Runtime> MenuState<R> {
     /// the pushes that write native items then stop after storing their fact.
     pub fn has_native_bar(&self) -> bool {
         self.show_hidden_files.lock_ignore_poison().is_some()
+    }
+
+    /// Runs the [`CommandLabelRefresh`] the startup build was handed.
+    fn refresh_command_label(&self, app: &AppHandle<R>) {
+        if let Some(refresh) = self.command_label_refresh.get() {
+            refresh(app);
+        }
     }
 }
 

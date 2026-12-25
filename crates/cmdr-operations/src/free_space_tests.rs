@@ -172,6 +172,20 @@ fn a_cancel_during_the_probe_answers_nothing() {
     let dir = TestDir::new("free_space_cancel");
     let (source, files) = scanned(&dir, &[("a.bin", 10)]);
     assert!(local_copy_need(&dir.join("dest"), &[source], &files, ConflictResolution::Skip, || true).is_none());
+    // While it still looks for sources to duplicate, too, before the first file.
+    let sources = [dir.join("a"), dir.join("b"), dir.join("c")];
+    let asked = Cell::new(0);
+    let on_the_second = || asked.replace(asked.get() + 1) == 1;
+    assert!(
+        local_copy_need(
+            &dir.join("dest"),
+            &sources,
+            &[],
+            ConflictResolution::Skip,
+            on_the_second
+        )
+        .is_none()
+    );
 }
 
 // ============================================================================

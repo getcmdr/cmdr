@@ -286,7 +286,7 @@ describe('smbReconnectManager', () => {
   it('asks what a sign-in would want when a volume needs auth', async () => {
     await smbReconnectManager.init()
     const unsub = smbReconnectManager.subscribe('vol-prompt')
-    mockSignInState.mockResolvedValue({ kind: 'key_passphrase' })
+    mockSignInState.mockResolvedValue({ kind: 'ssh', ask: 'key_passphrase', passwordAccepted: false })
 
     emit('vol-prompt', 'needs_credentials')
     await vi.advanceTimersByTimeAsync(0)
@@ -294,7 +294,7 @@ describe('smbReconnectManager', () => {
     expect(mockSignInState).toHaveBeenCalledWith('vol-prompt')
     // Compared on `kind`: the shape is a tagged union, and a variant that grows a
     // field must not change how the others read.
-    expect(smbReconnectManager.getSignInShape('vol-prompt')?.kind).toBe('key_passphrase')
+    expect(smbReconnectManager.getSignInShape('vol-prompt')?.kind).toBe('ssh')
 
     smbReconnectManager.cancel('vol-prompt')
     unsub()

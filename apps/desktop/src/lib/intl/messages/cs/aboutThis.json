@@ -1373,13 +1373,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Otevře nový chat v Ask Cmdr o této položce. Nic se neodešle, dokud to sami neodešlete.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Otevře nový chat v Ask Cmdr, který vychází z této karty. Nic se neodešle, dokud se na něco nezeptáte.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Povězte mi o tom víc.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Název",
   "@aboutThis.label.name": {

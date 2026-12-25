@@ -27,13 +27,14 @@
 //!   the app list is computed against an empty file with the same extension in this
 //!   dir (`listing_path`), which LaunchServices types by extension exactly as it
 //!   types the real entry. The UTI-based query that needs no file at all lives in
-//!   `UniformTypeIdentifiers.framework`, which dyld refuses on the 10.15 floor.
+//!   `UniformTypeIdentifiers.framework`, which dyld refuses on the 10.15 floor. macOS only:
+//!   Windows' Shell is asked by the extension alone, so it needs no stand-in.
 //!
 //! No Full Disk Access guard: the app data dir isn't TCC-protected.
 //!
-//! The "Open with" menu is macOS-only, so the pull and listing halves compile there
-//! alone; the `_in` variants also compile under `test`, which exercises them on every
-//! platform. The startup reaper and the event types build everywhere.
+//! Only macOS and Windows have the "Open with" menu, so the pull half compiles there and
+//! the stand-in half on macOS; the `_in` variants also compile under `test`, which
+//! exercises them on every platform. The startup reaper and the event types build everywhere.
 
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, RwLock};
@@ -49,7 +50,7 @@ use super::{ArchiveFailureKind, ViewerError};
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 use crate::file_system::volume::RoutedKind;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
-use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
+use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 use cmdr_fs::log_private::LogPrivate;
@@ -64,7 +65,7 @@ const TEMP_SUBDIR_PREFIX: &str = ".cmdr-open-with-";
 const STAND_IN_DIRNAME: &str = ".cmdr-open-with-types";
 
 /// The stand-in's file stem. Only its extension matters to LaunchServices.
-#[cfg(any(target_os = "macos", target_os = "windows", test))]
+#[cfg(any(target_os = "macos", test))]
 const STAND_IN_STEM: &str = "stand-in";
 
 /// Fallback dir under the OS temp dir before [`init_open_with_extract_dir`] runs (unit
@@ -340,7 +341,7 @@ impl From<&ViewerError> for OpenWithCopyRefusal {
                 ..
             } => Self::ArchiveTooLarge,
             ViewerError::Archive {
-                failure: ArchiveFailureKind::Unsupported | ArchiveFailureKind::Unreadable,
+                failure: ArchiveFailureKind::Unsupported | ArchiveFailureKind::Link | ArchiveFailureKind::Unreadable,
                 ..
             } => Self::ArchiveUnreadable,
             ViewerError::Io { .. }
@@ -359,7 +360,8 @@ impl From<&ViewerError> for OpenWithCopyRefusal {
             | ViewerError::LinkTargetUnreachable
             | ViewerError::LinkNeedsConsent
             | ViewerError::PermissionDenied { .. }
-            | ViewerError::DeviceDisconnected => Self::Unreadable,
+            | ViewerError::DeviceDisconnected
+            | ViewerError::DirectConnectionOff => Self::Unreadable,
         }
     }
 }
@@ -480,13 +482,13 @@ fn make_read_only(file: &Path) {
 
 /// The path to ask LaunchServices about for `path`'s "Open with" apps: `path` itself, or
 /// for a path only a route serves, a real empty file with the same extension.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(target_os = "macos")]
 pub(crate) fn listing_path(path: &Path) -> PathBuf {
     listing_path_in(path, &open_with_dir())
 }
 
 /// `listing_path` in an explicit dir, for tests.
-#[cfg(any(target_os = "macos", target_os = "windows", test))]
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn listing_path_in(path: &Path, dir: &Path) -> PathBuf {
     if !cmdr_fs::app_path::AppPathBuf::from_native(path).is_ok_and(|path| app_path_routes_over_its_parent(&path)) {
         return path.to_path_buf();

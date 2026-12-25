@@ -3,7 +3,7 @@
 //! A per-entry read of a sequential archive re-decodes the whole prefix in front
 //! of each entry ([`super::format::ArchiveFormat::is_sequential`]), so extracting
 //! a subtree file-by-file is O(n²). The one-pass path decodes the stream ONCE: a
-//! `spawn_blocking` producer (`tar::stream_subtree` / `sevenz::stream_subtree`,
+//! `spawn_blocking` producer (`tar::stream_pass` / `sevenz::stream_subtree`,
 //! picked by the index's `EntryStore`) drives a single decoder over the archive
 //! and, for each wanted FILE member (in ARCHIVE order), emits a header frame,
 //! its data chunks, and an end frame through one bounded channel. This module is that

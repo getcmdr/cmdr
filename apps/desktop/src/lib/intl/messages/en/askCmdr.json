@@ -31,6 +31,10 @@
     "description": "Placeholder text in the Ask Cmdr message input box. Ends with an ellipsis character (…).",
     "screenshot": "ask-cmdr-empty.png"
   },
+  "askCmdr.composer.placeholderAboutCard": "Ask more about this…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "description": "Placeholder in the Ask Cmdr message box when a new chat opened from the \"Tell me about this\" card and the person hasn't asked anything yet. \"This\" is the file or folder the card right above the box is about. Ends with an ellipsis character (…). Keep it short: the box can be about 20 characters wide."
+  },
   "askCmdr.composer.send": "Send message",
   "@askCmdr.composer.send": {
     "description": "Accessible label for the button that sends the typed Ask Cmdr message. Sentence case.",
@@ -313,6 +317,14 @@
     "description": "Past-tense label on the same tool line once the server suggestion is ready to review. It must not read as if the server was saved or connected. Pairs with askCmdr.tool.proposeServer.doing.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.listSshHosts.doing": "Checking the names in your SSH config",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant reads the server names in the person's SSH config file (~/.ssh/config), to find the one they asked to add. It reads names only, no addresses or keys. Use the same words for “SSH config” as servers.sheet.addressHelpSshNames. Pairs with askCmdr.tool.listSshHosts.done."
+  },
+  "askCmdr.tool.listSshHosts.done": "Checked the names in your SSH config",
+  "@askCmdr.tool.listSshHosts.done": {
+    "description": "Past-tense label on the same tool line once the assistant has read the names. Pairs with askCmdr.tool.listSshHosts.doing."
   },
   "askCmdr.tool.nothingToSuggest.doing": "Deciding whether it’s worth raising",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -894,6 +906,12 @@
   "askCmdr.tool.outcome.connection.unreachable": "the server didn’t respond",
   "@askCmdr.tool.outcome.connection.unreachable": {
     "description": "What came back, after the “Tried connecting to your server” label: the server couldn’t be reached. Lowercase where your language allows.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "direct connections are switched off",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "description": "What came back, after the “Tried connecting to your server” label: the person switched off Cmdr’s direct connections to network shares, and this share opens only through one, so nothing was tried. Lowercase where your language allows.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
@@ -1508,6 +1526,12 @@
   "askCmdr.error.repeatedToolCall": "This one kept retrying the same lookup without getting anywhere. Try asking a different way.",
   "@askCmdr.error.repeatedToolCall": {
     "description": "Shown when a single answer got stuck re-sending the same tool call after it had already come back with a problem, so Cmdr stopped the turn rather than let it spin. Friendly and actionable; avoids the words error and failed. \"Lookup\" is the word the rail already uses for a tool call.",
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
+  },
+  "askCmdr.error.aboutCardGone": "Cmdr doesn’t have this card anymore, so your message wasn’t sent. It’s back in the message box. To ask with the card, open “Tell me about this” on the item again and continue from there.",
+  "@askCmdr.error.aboutCardGone": {
+    "description": "Line in the Ask Cmdr chat, under a \"Tell me about this\" card the chat was started from, when the person sends their first question but the app has let go of that card in the meantime (rare). Their text has been put back in the message box. A link follows on its own line: askCmdr.aboutCard.continueWithout. “Tell me about this” is the name of a menu command: use the same words as commands.fileTellMeAbout.label. Friendly; avoids the words error and failed. Apostrophes are U+2019.",
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
@@ -2439,6 +2463,25 @@
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} is there under both names now. Delete the one you don’t need.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "description": "One line of a partial undo result in the Ask Cmdr chat thread, for renamed items (files or folders) on a server where a rename copies the file and then removes the old one: Cmdr put the old name back, but the item under the new name is still there too, because it was in use, couldn't be deleted, or changed since. This version is for exactly ONE item, so the line names it. Sentence case; the apostrophe is U+2019.",
+    "placeholders": {
+      "name": "The file’s or folder’s own name, e.g. invoice-2026.pdf. Never translate it: it is the real name on disk."
+    },
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} item is there under both names now. Delete the one you don’t need.} other {{countText} items are there under both names now. Delete the ones you don’t need.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "description": "One line of a partial undo result in the Ask Cmdr chat thread, for renamed items (files or folders) on a server where a rename copies the file and then removes the old one: Cmdr put the old name back, but the item under the new name is still there too, because it was in use, couldn't be deleted, or changed since. This version is for two or more items, so the line counts them. Sentence case; the apostrophe is U+2019.",
+    "placeholders": {
+      "countText": "How many items this reason applies to, ready to drop into the sentence (e.g. 1,234). Two or more in English, but keep the one branch: languages like Russian use their “one” form for 21, 101, and so on.",
+      "count": "The same number of items (decides whether the noun is singular or plural)."
+    },
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr couldn’t undo {countText} {count, plural, one {batch} other {batches}}. The operation log has the details.",
   "@askCmdr.renameUndo.refusedBatches": {
     "description": "Extra line of a partial undo result, shown when whole batches could not be reversed at all (already undone, or a drive they need is disconnected). 'The operation log' is Cmdr's history of file changes; use whatever your locale calls that feature. A 'batch' is one reviewed group of renames the user approved. Sentence case; the apostrophe is U+2019.",
@@ -2518,6 +2561,33 @@
       "provider": "The AI provider's name, never translated: a brand (for example Anthropic or Google Gemini) or the provider option's own label (Local LLM). Its grammatical gender is unknown, so don't make words agree with it: name the type first (“the provider {provider}”) where your language needs that."
     },
     "visibility": "tooltip"
+  },
+  "askCmdr.aboutCard.question": "What is {name}?",
+  "@askCmdr.aboutCard.question": {
+    "description": "The question at the top of an Ask Cmdr chat that was started from the \"Tell me about this\" card, shown as a message bubble on the person's side. The card's content follows as the answer. Written as the person asking Cmdr.",
+    "placeholders": {
+      "name": "The file's or folder's name, like AVF_INFO or Tool.dmg. Never translate it."
+    }
+  },
+  "askCmdr.aboutCard.facts": "What Cmdr found",
+  "@askCmdr.aboutCard.facts": {
+    "description": "Label of the line that shows or hides the facts Cmdr itself gathered about a file or folder (where it came from, what it is, what removing it means), inside the card at the top of an Ask Cmdr chat started from \"Tell me about this\". It sits under a short text an AI wrote, headed \"AI wrote this\", so it says that this part is Cmdr's own. No full stop: it's a label on a disclosure control."
+  },
+  "askCmdr.aboutCard.gathered": "As of <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "description": "Small muted line at the top of the facts in the card that opens an Ask Cmdr chat started from \"Tell me about this\": when Cmdr gathered them. The facts don't update, and the person may read them weeks later. <date> is a date and time in the person's own format, like 2026-12-24 14:05. No full stop."
+  },
+  "askCmdr.aboutCard.unfinished": "Unfinished",
+  "@askCmdr.aboutCard.unfinished": {
+    "description": "Muted word right after the text an AI wrote about a file or folder, in the card that opens an Ask Cmdr chat, when that text was stopped or still being written as the person moved on to the chat. It describes the text."
+  },
+  "askCmdr.aboutCard.copyTake": "Copy the AI text",
+  "@askCmdr.aboutCard.copyTake": {
+    "description": "Accessible name and hover hint of a small copy icon button beside the heading \"AI wrote this\", in the card that opens an Ask Cmdr chat started from \"Tell me about this\". It copies the short text the AI wrote about the file or folder."
+  },
+  "askCmdr.aboutCard.continueWithout": "Continue without the card",
+  "@askCmdr.aboutCard.continueWithout": {
+    "description": "Link under askCmdr.error.aboutCardGone in the Ask Cmdr chat. It takes the \"Tell me about this\" card out of the chat and attaches the file or folder itself instead, so the person can send the message waiting in the box. Nothing is sent by pressing it."
   },
   "askCmdr.wakeDigest.summary": "What changed in {foldersText} {folders, plural, one {folder} other {folders}}",
   "@askCmdr.wakeDigest.summary": {

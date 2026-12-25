@@ -25,6 +25,7 @@ fn a_report_tokenizes_the_summarys_scope_and_exclusions() {
             "private-exclusion-b".to_string(),
         ]),
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: true,
         limit: 30,
         case_sensitive: Some(false),

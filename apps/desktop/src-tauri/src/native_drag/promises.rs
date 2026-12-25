@@ -108,6 +108,7 @@ impl SessionCompleteEvent {
             files_succeeded: summary.files_succeeded,
             folders_succeeded: summary.folders_succeeded,
             failures: summary.failures,
+            unlisted_in_archive: summary.unlisted_in_archive,
         }
     }
 }
@@ -407,6 +408,8 @@ define_class!(
                     completion_handler.call((std::ptr::null_mut(),));
                     ItemOutcome::Succeeded {
                         is_dir: fulfilled.is_dir,
+                        links_left_out: fulfilled.links_left_out,
+                        unlisted_in_archive: fulfilled.unlisted_in_archive,
                     }
                 }
                 Err(err) => {
@@ -721,7 +724,14 @@ mod tests {
         );
 
         // The last fulfillment finishing frees the counters.
-        leave_fulfillment(key, ItemOutcome::Succeeded { is_dir: false });
+        leave_fulfillment(
+            key,
+            ItemOutcome::Succeeded {
+                is_dir: false,
+                links_left_out: Vec::new(),
+                unlisted_in_archive: 0,
+            },
+        );
         assert!(
             !counters().lock_ignore_poison().contains_key(&key),
             "the last fulfillment finishing after gesture-end must free the session"
@@ -736,7 +746,14 @@ mod tests {
         // Two fulfillments in flight; each records its outcome on leave.
         enter_fulfillment(key);
         enter_fulfillment(key);
-        leave_fulfillment(key, ItemOutcome::Succeeded { is_dir: false });
+        leave_fulfillment(
+            key,
+            ItemOutcome::Succeeded {
+                is_dir: false,
+                links_left_out: Vec::new(),
+                unlisted_in_archive: 0,
+            },
+        );
 
         // After one leaves, the session is still alive (gesture not ended) and
         // carries one recorded outcome.

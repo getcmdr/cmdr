@@ -40,6 +40,7 @@ fn entry(name: &str, is_directory: bool, is_symlink: bool, size: Option<u64>) ->
         physical_size: size,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }
 }
 
@@ -99,6 +100,8 @@ impl IndexReads for FakeIndex {
         IndexVolumeFact {
             enabled: self.freshness.is_some(),
             freshness: self.freshness,
+            signals_lost: false,
+            rescans_due: Vec::new(),
         }
     }
 
@@ -378,6 +381,8 @@ fn status() -> IndexVolumeFact {
     IndexVolumeFact {
         enabled: true,
         freshness: Some(Freshness::Fresh),
+        signals_lost: false,
+        rescans_due: Vec::new(),
     }
 }
 
@@ -490,7 +495,7 @@ fn sized(path: &str, bytes: u64, lower: bool, updating: bool) -> Row {
         stale: false,
         counts: None,
         why: None,
-        coverage: coverage(true, Some(Freshness::Fresh), true),
+        coverage: coverage(true, Some(Freshness::Fresh), true, None),
         via: None,
     }))
 }

@@ -17,12 +17,20 @@ use super::auto_dispatcher::{
     take_window_to_send_for_test,
 };
 use super::bundle_builder::prepare_user_note;
+use crate::test_support::place_in_lib_rs;
 use std::time::{Duration, Instant};
 
 fn lock_and_reset() -> std::sync::MutexGuard<'static, ()> {
     let guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_for_test();
     guard
+}
+
+/// ❗ Without that line every error still reaches the log, and no automatic report ever goes out.
+#[test]
+fn the_app_connects_the_dispatcher_to_the_log_before_a_report_can_open() {
+    let connected = place_in_lib_rs("logging::listen_for_errors(error_reporter::auto_dispatcher::on_error_logged)");
+    assert!(connected < place_in_lib_rs("error_reporter::auto_dispatcher::set_enabled("));
 }
 
 #[test]

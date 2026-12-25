@@ -343,11 +343,16 @@ async fn cancel_queued_op_removes_it_without_spawning() {
         .spawn_managed(descriptor(&op_b, vec![&lane]), engine.new_state(), b_deferred);
     assert_eq!(engine.manager().lifecycle_status(&op_b), Some(LifecycleStatus::Queued));
 
-    // Cancel the queued op: removed from the registry, its deferred never runs.
-    assert!(
-        engine.manager().cancel_if_queued(&op_b),
-        "should report it cancelled a queued op"
+    // Cancel the queued op: removed from the registry, its deferred never runs. Whoever waits
+    // for it to leave the list (polled first here) hears of this way out too.
+    let ops = crate::Operations::clone(&engine);
+    let (left, canceled) = tokio::join!(
+        biased;
+        tokio::time::timeout(WAIT, ops.operation_left_the_list(&op_b)),
+        async { engine.manager().cancel_if_queued(&op_b) },
     );
+    assert!(canceled, "should report it cancelled a queued op");
+    assert!(left.is_ok(), "nobody told the one waiting for it");
     assert_eq!(
         engine.manager().lifecycle_status(&op_b),
         None,

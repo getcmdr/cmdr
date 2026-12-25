@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Du stoppade den här sökningen, så du ser vad Cmdr hade hunnit hitta. Allt som lästes på vägen är sparat, så en ny sökning fortsätter därifrån.",
+  "search.coverage.walk.cancelled": "Du stoppade den här sökningen, så du ser vad Cmdr hade hunnit hitta. Sök igen för att hitta resten.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Sökningen stoppades i förtid, så det kan finnas mer på {drive}. Söker du igen fortsätter den där den slutade.",
+  "search.coverage.walk.interrupted": "Sökningen stoppades i förtid, så det kan finnas mer på {drive}. Sök igen för att hitta resten.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Några mappar slutade svara, så Cmdr gick vidare utan dem och listan kan vara kort. Söker du igen får de en chans till.",
   "@search.coverage.walk.abandoned": {
@@ -202,6 +202,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, one {Ett ställe på den här enheten slutade svara, så Cmdr gick vidare utan det och den här listan kan vara kort. Cmdr återkommer till det senare, och en ny sökning ger det ett försök till.} other {{countText} ställen på den här enheten slutade svara, så Cmdr gick vidare utan dem och den här listan kan vara kort. Cmdr återkommer till dem senare, och en ny sökning ger dem ett försök till.}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "Cmdr läser fortfarande taggarna på {drive}, så en del taggade filer kanske inte syns här än.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "Cmdr känner inte till alla taggar på {drive}, så den här sökningen kan missa taggade filer där.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "Cmdr känner inte till taggarna på {drive}, så den här sökningen kan inte hitta taggade filer där.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "Med full skivtillgång kan Cmdr söka i sådana mappar också.",
   "@search.coverage.deniedFullDiskAccess": {

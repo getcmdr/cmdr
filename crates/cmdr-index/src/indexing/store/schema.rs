@@ -6,17 +6,18 @@
 //! schema change bumps [`SCHEMA_VERSION`] and the next open rebuilds the file
 //! (`connection.rs`).
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 
-use super::IndexStoreError;
+use super::{IndexStore, IndexStoreError};
 
-// Bump to invalidate on-disk indexes (the cache is disposable: a mismatch deletes
-// the DB file + recreates it fresh, no migration). v16 makes that marker a
-// `entries.unreadable_cause`, so a directory nothing will read says WHY: the OS
-// refused us (which granting Full Disk Access fixes) or we refuse it on purpose (a
-// NAS snapshot tree). The two are different sentences, and a boolean couldn't tell
-// them apart.
-pub(super) const SCHEMA_VERSION: &str = "16";
+// Bump to invalidate on-disk indexes: the cache is disposable, so a mismatch deletes the DB file and
+// recreates it fresh, with no migration. v17 is the one exception ([`add_tags_column`]): it adds
+// `entries.tags`, a file's Finder tags, which a pass of its own fills, so a v16 index is right
+// in everything else and keeps its rows. v16 made the unreadable marker a
+// `entries.unreadable_cause`, so a directory nothing will read says WHY: the OS refused us (which
+// granting Full Disk Access fixes) or we refuse it on purpose (a NAS snapshot tree). The two are
+// different sentences, and a boolean couldn't tell them apart.
+pub(super) const SCHEMA_VERSION: &str = "17";
 
 /// Meta key for the per-volume epoch counter (TEXT, like all meta values).
 ///
@@ -164,13 +165,15 @@ const CREATE_TABLES_SQL: &str = "
         modified_at   INTEGER,
         inode         INTEGER,
         listed_epoch  INTEGER NOT NULL DEFAULT 0,
-        unreadable_cause INTEGER NOT NULL DEFAULT 0
+        unreadable_cause INTEGER NOT NULL DEFAULT 0,
+        tags          BLOB
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_parent_name_folded ON entries (parent_id, name_folded);
     CREATE INDEX IF NOT EXISTS idx_inode ON entries (inode);
     CREATE INDEX IF NOT EXISTS idx_child_dirs ON entries (parent_id) WHERE is_directory = 1;
     CREATE INDEX IF NOT EXISTS idx_child_symlinks ON entries (parent_id) WHERE is_symlink = 1;
+    CREATE INDEX IF NOT EXISTS idx_tagged ON entries (id) WHERE tags IS NOT NULL;
 
     CREATE TABLE IF NOT EXISTS dir_stats (
         entry_id                 INTEGER PRIMARY KEY,
@@ -267,10 +270,45 @@ pub(super) fn apply_pragmas(conn: &Connection, readonly: bool) -> Result<(), Ind
 /// reaches existing DBs without a [`SCHEMA_VERSION`] bump: `idx_child_dirs` and
 /// `idx_child_symlinks` are each built once, on the first open after an upgrade
 /// (~2.5 s cold for the first on a 5.9 M-row index), before the writer spawns.
+///
+/// A v16 index becomes a v17 one first ([`add_tags_column`]): the tables below index a column it lacks.
 pub(super) fn create_tables(conn: &Connection) -> Result<(), IndexStoreError> {
+    add_tags_column(conn)?;
     conn.execute_batch(CREATE_TABLES_SQL)?;
     ensure_root_sentinel(conn)?;
     Ok(())
+}
+
+/// Turn a v16 index into a v17 one in place: an empty `tags` column (SQLite adds one without touching
+/// a row) and the version. No row's tags are read yet, which is what a missing `TagProgress` says, so
+/// the tag pass fills them in. Anything but a v16 index is left alone.
+///
+/// Atomic, so a quit between the two can't leave a v16 stamp on a table that has the column. The
+/// version is asked again under the write lock, because a live start and a reader can meet the same
+/// old index at once.
+fn add_tags_column(conn: &Connection) -> Result<(), IndexStoreError> {
+    if !lacks_tags_column(conn)? {
+        return Ok(());
+    }
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    if !lacks_tags_column(&tx)? {
+        return Ok(());
+    }
+    tx.execute_batch("ALTER TABLE entries ADD COLUMN tags BLOB")?;
+    IndexStore::update_meta(&tx, "schema_version", SCHEMA_VERSION)?;
+    tx.commit()?;
+    log::info!("Index DB: added the Finder tags column; a background pass reads the tags");
+    Ok(())
+}
+
+/// Whether this is a v16 index, the one older version that becomes a current one in place.
+pub(super) fn lacks_tags_column(conn: &Connection) -> Result<bool, IndexStoreError> {
+    let has_meta: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta')",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(has_meta && IndexStore::read_meta_value(conn, "schema_version")?.as_deref() == Some("16"))
 }
 
 /// `EXPLAIN QUERY PLAN` over `sql`, each step's `detail` joined by newlines, with

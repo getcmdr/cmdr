@@ -26,6 +26,9 @@ use super::types::{PermissionSide, ReadOnlySide, WriteOperationError};
 /// (the wording localizes; the substrings don't match) and was the exact
 /// shape AGENTS.md bans.
 pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperationError {
+    if cmdr_fs::link_refusal::is_acts_on_target(e) {
+        return WriteOperationError::LinkActsOnTarget { path };
+    }
     // A few Windows codes mean the link dropped on a share and the drive leaving elsewhere
     // (`ERROR_DEV_NOT_EXIST`), so the class reads where the call failed.
     let class = OsErrorClass::of_io_at(e, &path);
@@ -90,8 +93,8 @@ pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperat
 /// Only an answer that can mean nothing else is
 /// [`LinksNotSupported`](WriteOperationError::LinksNotSupported): `ENOTSUP` /
 /// `EOPNOTSUPP` and `ENOSYS` (the file system has no link operation), and
-/// Windows' link creation answering `ErrorKind::Unsupported`. ❗ `EPERM` stays a
-/// permission-style refusal: Linux's exFAT and FAT answer it, but so does an
+/// Windows' link creation answering `ErrorKind::Unsupported`. ❗ `EPERM` is one only
+/// when the mount under the link is Linux's exFAT or FAT, which answer it: so does an
 /// immutable (`uchg`, `chattr +i`) folder on every file system, and telling that
 /// person their drive can't hold links would be wrong. macOS's own FAT32, exFAT,
 /// and HFS+ make links fine, and its immutable APFS folder answers `EPERM`
@@ -120,7 +123,8 @@ pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> W
         || matches!(
             OsErrorClass::of_io(e),
             Some(OsErrorClass::Unsupported | OsErrorClass::OperationNotSupported | OsErrorClass::NotImplemented)
-        );
+        )
+        || crate::local_disk::platform::link_refused_by_a_fat_driver(e, link);
     if holds_no_links {
         WriteOperationError::LinksNotSupported {
             path: crate::wire_paths::engine_text(link),
@@ -239,8 +243,11 @@ impl WriteOperationError {
             Self::ReadError { .. } | Self::WriteError { .. } | Self::IoError { .. } | Self::SymlinkLoop { .. } => false,
             Self::OriginalsKeptAside { cause, .. }
             | Self::SourceNotRemoved { cause, .. }
+            | Self::FolderStayed {
+                holds_items: false, cause, ..
+            }
             | Self::NewFilesKept { cause, .. } => cause.is_expected_refusal(),
-            Self::SourceNotFound { .. }
+            Self::FolderStayed { holds_items: true, .. } | Self::SourceNotFound { .. }
             | Self::SourceAlreadyAtDestination { .. }
             | Self::DestinationNotFound { .. }
             | Self::DestinationNotAFolder { .. }
@@ -255,9 +262,15 @@ impl WriteOperationError {
             | Self::LandsOnItsOwnArchive { .. }
             | Self::DuplicateSourceNames { .. }
             | Self::SharesItsName { .. }
+            | Self::ItemOutOfReach { .. }
+            | Self::NameOutOfReach { .. }
             | Self::NamedLeavesRefused { .. }
             | Self::SourcesSpanVolumes { .. }
             | Self::MountedVolumeInside { .. }
+            | Self::FoldersMayBeLinks { .. }
+            | Self::LinkLeadsBack { .. }
+            | Self::LinkOnMount { .. }
+            | Self::LinkActsOnTarget { .. }
             | Self::HomeFolder { .. }
             | Self::ArchiveEntryNameRefused { .. }
             | Self::ArchiveEntryNamesCollide { .. }
@@ -265,6 +278,8 @@ impl WriteOperationError {
             | Self::ArchiveDuplicateEntryName { .. }
             | Self::ArchiveEncryptedEntry { .. }
             | Self::ArchiveEntryUnderFile { .. }
+            | Self::ArchiveEntryNotFound { .. }
+            | Self::ArchiveChangedMeanwhile { .. }
             | Self::Cancelled { .. }
             | Self::DeviceDisconnected { .. }
             | Self::MoveNotConfirmed { .. }
@@ -278,6 +293,7 @@ impl WriteOperationError {
             | Self::WriteNotConfirmed { .. }
             | Self::LinkNeedsConsent { .. }
             | Self::ServerConnectionLost { .. }
+            | Self::DirectConnectionOff { .. }
             | Self::ChangedWhileDisconnected { .. }
             | Self::ReplySignatureRefused { .. }
             | Self::SmbEncryptionRequired { .. }

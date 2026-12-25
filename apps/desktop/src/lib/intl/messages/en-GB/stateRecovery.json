@@ -11,8 +11,8 @@
   "@stateRecovery.favorites.title": {
     "sourceHash": "1048c2b"
   },
-  "stateRecovery.unsaved.favorites.title": "Cmdr couldn’t save your change to your favourites",
-  "@stateRecovery.unsaved.favorites.title": {
-    "sourceHash": "deec3f4"
+  "stateRecovery.unsaved.favorites.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your favourites} removed {Cmdr couldn’t remove “{name}” from your favourites} changed {Cmdr couldn’t save your change to “{name}” in your favourites} other {Cmdr couldn’t save your changes to your favourites}}",
+  "@stateRecovery.unsaved.favorites.headline": {
+    "sourceHash": "dcab5af"
   }
 }

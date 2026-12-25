@@ -161,6 +161,21 @@ impl AgreedGround {
     pub fn covers_landing(&self, path: &AppPath, grounds: Grounds) -> bool {
         covers(&self.landing, path, grounds)
     }
+
+    /// Whether an entry an agent's copy or move would land at `landing`, which is `grounds`
+    /// ground, stays out: protected ground nobody agreed to there, and Cmdr's own data always.
+    /// `folder_existed` says whether the folder it lands in was there before the operation: a
+    /// repository's hooks landing in a folder the move made (a fresh repo keeping its own) merge
+    /// into nothing, so they're exempt; every other kind counts wherever it lands. The one rule,
+    /// for the engine's walks and for the question that tells what they'll leave
+    /// (`crate::left_behind`).
+    pub(crate) fn keeps_out(&self, landing: &AppPath, grounds: Grounds, folder_existed: impl FnOnce() -> bool) -> bool {
+        if grounds.cmdr_data {
+            return true;
+        }
+        let counts = !grounds.merges_only_into_what_was_there() || folder_existed();
+        grounds.any() && !self.covers_landing(landing, grounds) && counts
+    }
 }
 
 fn covers(places: &[(AppPathBuf, Grounds)], path: &AppPath, grounds: Grounds) -> bool {
@@ -258,6 +273,12 @@ pub enum SkipCause {
     /// where it is. Also a link whose target is gone, which any transfer that follows links
     /// leaves out.
     Link,
+    /// It's a link to what stands at the destination, to something in there, or to a folder
+    /// around it: an overwrite would have destroyed what it leads to (#2436).
+    LinkToDestination,
+    /// It's a link, and nobody could tell whether it leads to what stands at the destination, so
+    /// an overwrite kept both.
+    LinkUnverifiable,
     /// A move found it Locked and left it in place.
     Locked,
     /// It left its folder while the operation waited in the queue.
@@ -265,6 +286,12 @@ pub enum SkipCause {
     /// The destination can't store its name (too long, reserved, a character
     /// it can't hold).
     NameRefused,
+    /// Its folder lists it, and no path on this computer reaches it: another item there has the
+    /// same listed name, or its own lookup finds nothing.
+    OutOfReach,
+    /// The destination folder lists its name for an item no path reaches, so writing it would add
+    /// a second one that looks the same.
+    NameTakenOutOfReach,
 }
 
 /// What kind of entry stands at a clash's destination name.

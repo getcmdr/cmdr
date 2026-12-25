@@ -101,7 +101,7 @@ impl Site {
 }
 
 /// Where the share drops inside the swap.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cut {
     /// The move of `orig` aside never reaches the server.
     AsideUnsent,
@@ -131,6 +131,9 @@ enum Meanwhile {
     Cancel,
     /// The share never comes back: the wait gives up.
     StaysGone,
+    /// It was no outage: a person switched the direct connection off right there, so
+    /// nothing waits.
+    SwitchedOff,
 }
 
 /// How the share replaces a file.
@@ -191,6 +194,9 @@ async fn run_on(site: Site, cut: Cut, meanwhile: Meanwhile, replace: Replace) ->
     let nas = OutageVolume::wrap(Arc::clone(&dest_inner), &op_id);
     if replace == Replace::InOneStep {
         nas.replace_atomically();
+    }
+    if let Meanwhile::SwitchedOff = meanwhile {
+        nas.switch_off_at_the_drop();
     }
     let orig = Path::new(site.orig());
     match cut {
@@ -343,7 +349,7 @@ fn act_once_it_waits(
                 nas.become_reachable();
             }
             Meanwhile::Cancel => engine.cancel_write_operation(&op_id, false),
-            Meanwhile::StaysGone => {}
+            Meanwhile::StaysGone | Meanwhile::SwitchedOff => {}
         }
     })
 }
@@ -926,6 +932,50 @@ async fn an_outage_that_outlasts_the_wait_at_a_one_step_replace_leaves_the_origi
                 "{label}: the failure says it was the connection, got {:?}",
                 ran.result
             );
+        }
+    }
+}
+
+/// ❗ A person switching the direct connection off lands inside the swap: whichever step it
+/// cuts off, on whichever side of it, `orig` never holds half a file and never just
+/// disappears. It's the original, the whole new file, or empty with the original set aside
+/// and named, which the share's next arrival puts back. And nothing dials the share again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_switch_flipped_inside_a_swap_loses_no_original_at_any_site() {
+    for site in Site::ALL {
+        for replace in [Replace::DeleteThenRename, Replace::InOneStep] {
+            for cut in [
+                Cut::AsideUnsent,
+                Cut::AsideUnanswered,
+                Cut::RenameUnsent,
+                Cut::RenameUnanswered,
+            ] {
+                let aside_step = matches!(cut, Cut::AsideUnsent | Cut::AsideUnanswered);
+                if aside_step && replace == Replace::InOneStep {
+                    continue; // there's no move aside to cut off
+                }
+                let ran = run_on(site, cut, Meanwhile::SwitchedOff, replace).await;
+                let label = format!("{} {replace:?}", ran.label());
+                let error = ran.result.as_ref().expect_err("a switched-off copy ends as a failure");
+                let cause = match error {
+                    WriteOperationError::OriginalsKeptAside { cause, .. } => cause.as_ref(),
+                    error => error,
+                };
+                assert!(
+                    matches!(cause, WriteOperationError::DirectConnectionOff { volume_name, .. } if volume_name == "Testnas"),
+                    "{label}: got {error:?}"
+                );
+                assert_eq!(ran.nas.reconnect_attempts(), 0, "{label}: nothing dials");
+                match ran.orig().await.as_deref() {
+                    Some(OLD) => assert_ne!(cut, Cut::RenameUnanswered, "{label}"),
+                    Some(NEW) => assert_eq!(cut, Cut::RenameUnanswered, "{label}"),
+                    Some(other) => panic!("{label}: neither the old file nor the new one: {other:?}"),
+                    None => {
+                        let aside = ran.assert_original_kept_aside().await;
+                        ran.assert_the_arrival_puts_the_original_back(&aside).await;
+                    }
+                }
+            }
         }
     }
 }

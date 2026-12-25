@@ -405,3 +405,19 @@ fn the_default_matches_xdg_mime_query_default() {
         "the fixture asks something"
     );
 }
+
+/// The command follows the same pick as the name, and the entry's id finds the same one again.
+#[test]
+fn the_default_apps_command_is_its_own_entrys_exec_line() {
+    let xdg = Xdg::new();
+    xdg.write(
+        "sys/share/applications/player.desktop",
+        "[Desktop Entry]\nType=Application\nName=Player\nExec=sh %F\nMimeType=image/png;\n",
+    );
+    let command = default_command(&xdg.env(), "image/png").expect("an app is set");
+    assert_eq!(command.id, "player.desktop");
+    assert!(command.takes_several());
+    assert_eq!(command_of(&xdg.env(), "player.desktop"), Some(command));
+    assert_eq!(default_command(&xdg.env(), "application/gzip"), None, "no app is set");
+    assert_eq!(command_of(&xdg.env(), "gone.desktop"), None);
+}

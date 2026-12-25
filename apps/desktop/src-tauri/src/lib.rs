@@ -8,25 +8,6 @@
 // platform-specific cfg mismatches, and the `use foo as _;` markers it needs
 // live in `crate_deps.rs`.
 #![warn(unused_crate_dependencies)]
-// Windows, while its port is in progress: code that only the macOS and Linux arms call today, and
-// a Windows arm will once it lands, is dead there. Exactly two features, each a stub in
-// `docs/specs/windows-port-plan.md` § "Windows build state": stored favorites in the switcher
-// (`favorites::target::{on_disk, FavoriteTarget::discovered}`), and the native-crash report's
-// conversion (`next_launch::to_iso8601`, `symbolicate`; the minidumps task). `expect`, so the
-// build says when it can go.
-#![cfg_attr(
-    target_os = "windows",
-    expect(
-        dead_code,
-        reason = "Windows arms still missing: stored favorites, native-crash reports"
-    )
-)]
-// The test build on Windows also carries imports only the macOS and Linux cells use, which this
-// held hidden alongside the unmount watcher's: they want sorting per cell, a cleanup of its own.
-#![cfg_attr(
-    all(target_os = "windows", test),
-    expect(unused_imports, reason = "test imports only the macOS and Linux cells use")
-)]
 
 // An unknown target is one outside macOS, Linux, and Windows (`cmdr_host`, set by `build.rs`
 // through `cmdr-platform-cfg`). Windows is known: it fails, if it fails, at each platform seam
@@ -93,9 +74,11 @@ mod downloads;
 mod drag_image_detection;
 #[cfg(target_os = "macos")]
 mod drag_image_swap;
+mod drive_indexing;
 mod drop_in;
 mod error_reporter;
 pub mod events;
+mod favorite_gate;
 mod favorites;
 mod fda_gate;
 mod feedback;
@@ -105,6 +88,7 @@ mod fkey_mode;
 mod font_metrics;
 mod go_to_path;
 mod grants;
+mod host_wiring;
 pub mod icons;
 mod index_host;
 mod install_id;
@@ -112,7 +96,7 @@ mod install_id;
 mod after_update;
 // Is this copy of Cmdr in an Applications folder? Shared by the Dock pin and the reveal handler,
 // which must not disagree about it. macOS-only, like both of them and the `running_bundle()` it
-// asks.
+// holds, which the updater asks too.
 #[cfg(target_os = "macos")]
 mod install_location;
 mod instance_lock;
@@ -130,6 +114,7 @@ mod main_window_visibility;
 // What an organization's MDM profile restricts (telemetry, updates, AI).
 mod managed_policy;
 mod mcp;
+mod media_index_state;
 mod menu;
 #[cfg(target_os = "macos")]
 mod mouse_nav;
@@ -148,12 +133,16 @@ mod operation_log_host;
 mod operations_host;
 mod permissions;
 mod platform;
+mod platform_startup;
+mod policy_effects;
 pub mod priority;
 mod prod_instance;
+mod proxy;
 mod quick_look;
 mod quit;
 pub mod recents;
 mod redact;
+mod report_state;
 mod restricted_paths;
 // Not `#[cfg(target_os = "macos")]`, though every part of the mechanism is: `RevealDelivered`
 // has to resolve on every platform for `ipc.rs`'s `collect_events!`, which can't cfg-gate
@@ -179,10 +168,14 @@ mod saved_servers;
 #[cfg(target_os = "macos")]
 pub mod services_menu;
 mod settings;
+// `cmdr://settings/…` links, on every OS.
+mod settings_link;
+// The IPC side of a mutation's late end: the engine hands it to a callback, this broadcasts it.
+mod settled;
 // The saved-and-live SFTP and WebDAV servers, as volume rows.
 mod server_volumes;
-// Windows' "Open in Cmdr" in Explorer, the jump list, and a second launch handing off to the
-// running Cmdr. A platform seam whose macOS and Linux arms do nothing.
+// A second launch (a settings link's too) handing off to the running Cmdr on Windows and Linux,
+// and Windows' "Open in Cmdr" and jump list. A platform seam whose macOS arm does nothing.
 mod shell_open;
 // The queue's progress on the Dock tile, the taskbar button, or the launcher entry.
 mod shell_progress;
@@ -224,10 +217,14 @@ mod usb_speed;
 mod volume_broadcast;
 mod volume_host;
 mod volume_listing;
+// The volumes this run holds, by id, and which one serves a path. Below everything that asks.
+mod volume_registry;
 mod volumes;
 mod whats_new;
 mod window_events;
 mod window_state;
+// Sent text read as a path, below the command edge.
+mod wire_path;
 
 use tauri::Manager;
 
@@ -252,7 +249,7 @@ use tauri::Manager;
 // happen after another step belongs in the spine below.
 //
 // The same holds per OS: an order-free installer only one OS has (an observer, a
-// watcher, a native hook) goes in that OS's arm of `platform/startup/`, which runs at
+// watcher, a native hook) goes in that OS's arm of `platform_startup/`, which runs at
 // one point on the spine; anything else keeps its own line here.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -266,6 +263,10 @@ pub fn run() {
     // Before anything in this crate can panic. It can't write a crash file until
     // `crash_reporter::init` resolves the data dir; see `crash_reporter/CLAUDE.md`.
     crash_reporter::install_panic_hook();
+
+    // Before anything can ask which volume serves a path: a route asked earlier ends the app
+    // (`volume_registry/route_sources.rs`). It keeps nothing, so it needs no running app.
+    host_wiring::volume_routes::install();
 
     // Before anything opens a file: a Dock-launched macOS app's soft open-file limit is
     // usually 256, which SQLite, watchers, sessions, and walks together outgrow. Logged once
@@ -304,17 +305,20 @@ pub fn run() {
 
     // The `cmdr-media://` scheme and every plugin. Order-free by construction, so
     // it lives in one place off the spine; see `tauri_builder.rs`.
-    tauri_builder::configure(tauri::Builder::default())
+    //
+    // First, a restart must not repeat what this launch was asked to open (`shell_open/restart_args.rs`).
+    let builder = shell_open::restart_args::drop_one_time_args(tauri::Builder::default(), std::env::args_os());
+    tauri_builder::configure(builder)
         .setup(move |app| {
             // Everything the listing engine needs from this app, first: nothing may
             // open a listing before its events and runtime are wired. Mirror of
             // `cmdr_listing::host`, which declares the other side of each seam.
-            listing_host::install(app.handle());
+            host_wiring::listing::install(app.handle());
 
             // Everything a storage backend needs from this app, in one place.
             // Must run before any volume is constructed. Mirror of
             // `cmdr_fs::volume::host`, which declares the other side of each seam.
-            volume_host::install(app.handle());
+            host_wiring::volumes::install(app.handle());
 
             // The operation log, detached until `operation_log_host::start` opens it
             // below: anything that journals or rolls back reaches this one handle.
@@ -331,7 +335,11 @@ pub fn run() {
             // The menu bar item's transfer rows are fed the same facts (`background/tray.rs`).
             background::tray::install(app.handle());
 
-            operations_host::install(
+            // The card lookup the agents' `about_item` reads. Before the engine, so before any
+            // tool's host is built (`tools/hosted/mod.rs`).
+            tools::hosted::set_about(std::sync::Arc::new(about::agent_tool::AppAbout));
+
+            host_wiring::operations::install(
                 app.handle(),
                 operation_log.clone(),
                 tools::hosted::content_gate::protected_entries(),
@@ -359,9 +367,9 @@ pub fn run() {
             // running app's `cmdr.log` either (#812). It exits before the (hidden) main window is
             // ever shown. See `instance_lock.rs`.
             //
-            // On Windows a Cmdr already running on this data dir takes this launch's request
-            // ("Open in Cmdr", a jump list click, a plain launch) first, and this process ends
-            // without touching either (`shell_open/`).
+            // On Windows and Linux a Cmdr already running on this data dir takes this launch's request
+            // (a settings link, a plain launch, on Windows also "Open in Cmdr" and a jump list
+            // click) first, and this process ends without touching either (`shell_open/`).
             if shell_open::hand_off(app.handle()) {
                 std::process::exit(0);
             }
@@ -369,22 +377,20 @@ pub fn run() {
 
             logging::startup::init();
             claim.log(); // what the claim found, now that a logger can record it
+            state_recovery::sweep_leftover_temps_of(app.handle()); // before anything writes one
             open_file_limit.log(); // the raise at the top of `run`
 
             // Answer later launches, and act on this one's own request once the window listens.
             shell_open::start(app.handle());
 
-            // With a PAC file configured, run its slow first evaluation now, in the background,
-            // so the launch's first requests (heartbeat, license, update check) don't miss its
-            // budget and go direct (#810). No request goes to the host; a no-op without a PAC.
-            cmdr_http::warm_up_pac("https://api.getcmdr.com");
+            proxy::start(app.handle());
 
             // Everything the index needs from this app, in one place. Must run before anything
             // can start background work, and AFTER the instance lock: building the index moves a
             // drive index an older build left in the data dir, which is only safe while no other
             // process can have those files open. Mirror of `indexing/host/`, which declares the
             // other side of each seam.
-            index_host::install(app.handle());
+            host_wiring::index::install(app.handle());
 
             // Snapshot the diagnostics id into a cheap static before anything that might crash,
             // so the panic hook can read it without allocating or locking. Mints both install
@@ -393,7 +399,7 @@ pub fn run() {
 
             // The security event log, before anything that records into it: the managed policy
             // right below notes itself there at launch.
-            security_log::init(app.handle());
+            security_log::init(app.handle(), data_wipe::has_wiped);
             // The in-app notice for a refused access attempt hangs off the same log (#457).
             security_notices::init(app.handle());
 
@@ -403,15 +409,17 @@ pub fn run() {
             // security log (each recovery is recorded), before the policy and crash reporter
             // below read `settings.json`. The notice waits in a queue until the main window asks.
             state_recovery::init(app.handle());
-            // A list whose save doesn't land nudges the main window from here on;
-            // one before waits in the queue.
+            // From here on, a list whose save doesn't land nudges the main window.
             state_recovery::unsaved::init(app.handle());
             state_recovery::recover_plugin_stores(app.handle());
 
+            // Withdrawing cloud AI consent, or a policy that narrows AI, stops the card's verdict too.
+            ai::cloud_consent::on_withdrawn(about::stop_verdicts);
             // The organization's managed policy, before anything that might send: the crash
             // reporter's next-launch path below is the first. The read is lazy anyway (no caller
             // can see an unloaded policy); this puts its one main-thread `cfprefsd` trip here.
-            managed_policy::init(app.handle());
+            // What a policy sets off is `policy_effects`' one ordered list.
+            managed_policy::init(policy_effects::for_app(app.handle()));
             // The agent grant store: picked from this code's own entitlements, read once, and said once if it
             // can't be trusted (a notice and a log line). Off the main thread.
             match config::resolved_app_data_dir(app.handle()) {
@@ -425,11 +433,21 @@ pub fn run() {
             // Initialize crash reporter early, before anything that might crash
             crash_reporter::init(app.handle());
 
+            // Every `log_error!` from here on reaches Flow B. One before this is in the log all the
+            // same, and had nothing to open: the state provider and the opt-in both come later.
+            logging::listen_for_errors(error_reporter::auto_dispatcher::on_error_logged);
+            // What a report says about the panes, volumes, and running work. An error before this
+            // still gets its report, without that part.
+            error_reporter::set_state_provider(report_state::for_app(app.handle()));
             // Stash the AppHandle for the error-report auto-dispatcher (Flow B). The
             // `log_error!` macro doesn't thread an AppHandle through, so we leave one
             // here for it to find. Setting the opt-in flag happens further down, once
             // we've loaded settings.
-            error_reporter::auto_dispatcher::set_app_handle(app.handle().clone());
+            error_reporter::auto_dispatcher::set_app_handle(
+                app.handle().clone(),
+                // Only a landed upload counts, so the next launch doesn't offer the same panic.
+                crash_reporter::note_in_session_report_delivered,
+            );
 
             // Log the resolved app data directory (shows -dev suffix in debug builds)
             config::log_app_data_dir(app.handle());
@@ -489,9 +507,8 @@ pub fn run() {
             // Initialize the volume manager with the root volume
             file_system::init_volume_manager();
 
-            // Stash the AppHandle so a share that stays on the slow kernel mount
-            // can say so. Session-state transitions need no handle here: they go
-            // through the volume host's event seam, wired in `volume_host`.
+            // Stash the AppHandle so a share that stays on the slow kernel mount can say so.
+            // Session-state transitions need none: they go through the volume host's event seam.
             network::os_mount_notice::set_app_handle(app.handle().clone());
 
             // The `network` volume: the Servers list and each server's share list. It lists
@@ -543,9 +560,9 @@ pub fn run() {
             restricted_paths::init(app.handle());
 
             // This OS's own installers: the volume watcher, the system-look observers, and the
-            // native hooks (`platform/startup/`). After the volume broadcast above (the watcher
+            // native hooks (`platform_startup/`). After the volume broadcast above (the watcher
             // emits), before the MTP watcher, the first volume list, and the menu bar below.
-            platform::startup::install(app.handle());
+            platform_startup::install(app.handle());
 
             // Register the virtual MTP device (before the watcher so it's in the initial
             // snapshot) when requested. Two activation paths, unified in
@@ -687,7 +704,8 @@ pub fn run() {
             // language the user reads NOW and the conventions they format in NOW,
             // not the ones they had at launch. No-op off macOS (no equivalent signal
             // exists; see the module doc).
-            intl::observe_os_locale_changes(app.handle().clone());
+            // The native menus can't follow a language by themselves, so they're rebuilt.
+            intl::observe_os_locale_changes(app.handle().clone(), menu::rebuild_menu_bar);
 
             // Initialize font metrics. Loads the default 12px set plus any other
             // sizes the user has previously picked via the text-size slider.
@@ -780,7 +798,7 @@ pub fn run() {
                 }
             });
 
-            menu::install::at_startup(app, &saved_settings)?;
+            menu::install::at_startup(app, &saved_settings, platform_startup::refresh_command_label)?;
 
             // Before the first status check: an older version may have left the license key in
             // license.json in plain text; this moves it into the secret store.
@@ -832,7 +850,7 @@ pub fn run() {
                 saved_settings.developer_mcp_enabled,
                 saved_settings.developer_mcp_port,
             );
-            let agents = mcp::config::agents_enabled(saved_settings.agents_enabled, saved_settings.agents_carry_over);
+            let agents = settings::agent_access::agents_enabled(saved_settings.agents_enabled, saved_settings.agents_carry_over);
             mcp::start_mcp_server_background(app.handle().clone(), agents, mcp_config);
 
             // Initialize AI manager (starts llama-server if model is installed)
@@ -909,7 +927,7 @@ pub fn run() {
                     // day. The data dir is the isolated one for a dev or E2E instance, so those
                     // runs can't pollute the real ledger. See `usage/CLAUDE.md`.
                     usage::record_launch(&data_dir);
-                    search::set_drive_index_dir(index_host::drive_index_dir(&data_dir));
+                    search::set_drive_index_dir(config::drive_index_dir(&data_dir));
                     search::start_importance_weight_subscriber(data_dir);
                 }
                 Err(e) => log::warn!("search importance weights and the launch-day ledger not wired: {e}"),
@@ -960,8 +978,8 @@ pub fn run() {
 
             // Background mode, last: its menu bar item, and a launch that asked for no window
             // (`cmdr mcp` waking Cmdr, a login launch) destroys the one just placed
-            // (`background/launch.rs`).
-            background::init(app.handle());
+            // (`background/launch.rs`). Its Quits get the one way out past the quit gate.
+            background::init(app.handle(), app_lifecycle::quit_through_gate);
 
             Ok(())
         })

@@ -69,6 +69,14 @@ pub(crate) fn move_gathered(
         return Ok(());
     }
 
+    // None of them may be replaced by another, one that's already in place included
+    // (`picked_items.rs`).
+    state
+        .picked
+        .start_local(gathered.iter().map(|source| &source.entry.path), || {
+            state.intent().is_cancelled()
+        });
+
     // An item asked to move into the folder it already lives in is already
     // where it was asked to go: nothing to write, and it reports itself done.
     // Identity is the file id (`lands_on_itself`), so a symlinked parent or a
@@ -115,6 +123,11 @@ pub(crate) fn move_gathered(
             .iter()
             .all(|source| shares_filesystem(&source.entry, destination_meta, destination))
     });
+    #[cfg(test)]
+    let same_fs = same_fs
+        && !sources
+            .iter()
+            .any(|source| state.scope().host().is_on_another_disk(&source.entry.path));
     clock.lap("folders that might merge into themselves, and the same-filesystem check");
 
     if same_fs {

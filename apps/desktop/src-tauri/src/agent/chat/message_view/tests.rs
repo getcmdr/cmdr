@@ -162,3 +162,44 @@ fn roles_map_field_for_field() {
     .collect();
     assert_eq!(roles, ["system", "user", "assistant", "tool"]);
 }
+
+// ── The handed-over card ───────────────────────────────────────────────────────
+
+/// Live equals reload: the stored part projects to the view the handoff answered.
+#[test]
+fn a_stored_card_projects_to_the_view_the_handoff_answered() {
+    use crate::agent::llm::types::about_card::test_support::handed_file;
+
+    let part = handed_file("AVF_INFO");
+    let live = AboutCardView::from(part.card.clone());
+    let row = serde_json::to_string(&[AgentPart::AboutCard(Box::new(part))]).expect("it stores");
+    let view = to_message_view(message(serde_json::from_str(&row).expect("it loads")));
+    let [MessageBlock::AboutCard { card }] = view.blocks.as_slice() else {
+        panic!("one card: {:?}", view.blocks);
+    };
+    assert_eq!(**card, live);
+    let wire = serde_json::to_value(card).expect("it serializes");
+    assert_eq!(wire["plan"]["sections"][1]["kinds"], json!(["identity"]));
+    assert!(wire.get("factsForModel").is_none(), "the projection stays backend-only");
+}
+
+/// A row whose fact this build couldn't read goes with it, instead of waiting for good.
+#[test]
+fn a_row_with_no_readable_fact_isnt_planned() {
+    use crate::agent::llm::types::about_card::test_support::handed_file;
+    use cmdr_about::card::Section;
+    use cmdr_about::fact::{AboutTarget, FactKind};
+
+    let mut card = handed_file("AVF_INFO").card;
+    card.facts.retain(|fact| fact.kind() != FactKind::Download);
+    card.target = None;
+    let view = AboutCardView::from(card);
+    assert_eq!(view.plan.kinds(), [FactKind::Identity]);
+    assert!(
+        view.plan
+            .sections
+            .iter()
+            .all(|planned| planned.section != Section::Origin)
+    );
+    assert_eq!(view.plan.target, AboutTarget::File);
+}

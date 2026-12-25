@@ -26,22 +26,22 @@
 //! when it closes; the last hold stops the stream.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::restic_view::{VIRTUAL_ENTRY_NAME, restic_route_candidates};
-use cmdr_fs::volume::{BackendKind, DirectoryChange, Volume};
+use cmdr_fs::volume::{BackendKind, DirectoryChange, Volume, VolumeId};
 use cmdr_listing::ListingId;
 use cmdr_listing::host::{ListingObserver, OpenedListing};
 use notify_debouncer_full::notify::{self, RecommendedWatcher, RecursiveMode, event::EventKind};
-use notify_debouncer_full::{DebounceEventResult, Debouncer, NoCache, new_debouncer_opt};
+use notify_debouncer_full::{Config, DebounceEventResult, Debouncer, NoCache, new_debouncer_opt};
 
 use super::wiring;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 use crate::listing_host::listings;
+use crate::volume_registry::get_volume_manager;
 
 /// How long a burst of events in `snapshots/` settles before one re-list. A
 /// backup writes one snapshot file (temp, then rename); `restic forget` may
@@ -52,7 +52,7 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 /// spelled.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 struct RepoKey {
-    volume_id: String,
+    volume_id: VolumeId,
     /// The repo folder's app path, as the listings key it.
     repo_root: AppPathBuf,
 }
@@ -95,7 +95,7 @@ enum Stream {
     #[cfg_attr(test, allow(dead_code, reason = "a test build arms a scripted stream"))]
     Notify(
         #[allow(dead_code, reason = "held only to keep the debouncer (and its OS watch) alive")]
-        Debouncer<RecommendedWatcher, NoCache>,
+        Box<Debouncer<RecommendedWatcher, NoCache>>,
     ),
     /// A test build's stream: no `fseventsd`, and a cell fires it by hand
     /// ([`fire`]). Same split as the listing watcher's.
@@ -109,7 +109,7 @@ enum Stream {
 struct State {
     /// The repo each open root listing holds, keyed by listing id so a close
     /// gives back exactly what its open took.
-    holds: HashMap<String, RepoKey>,
+    holds: HashMap<ListingId, RepoKey>,
     watches: HashMap<RepoKey, Watch>,
     next_epoch: u64,
 }
@@ -130,25 +130,25 @@ impl ListingObserver for SnapshotWatch {
     }
 
     fn listing_opened(&self, opened: &OpenedListing<'_>) {
-        let Some(repo_root) = repo_a_listing_watches(opened.volume_id, opened.volume, opened.path) else {
+        let Some(repo_root) = repo_a_listing_watches(opened.volume_id.as_str(), opened.volume, opened.path) else {
             return;
         };
         hold(
-            opened.id.as_str(),
+            opened.id,
             RepoKey {
-                volume_id: opened.volume_id.to_string(),
+                volume_id: opened.volume_id.clone(),
                 repo_root,
             },
         );
         // A close can race the open and reach every observer first; then
         // nobody would ever give this hold back.
         if !opened.still_open() {
-            release(opened.id.as_str());
+            release(opened.id);
         }
     }
 
     fn listing_closed(&self, id: &ListingId) {
-        release(id.as_str());
+        release(id);
     }
 }
 
@@ -179,7 +179,7 @@ pub(crate) fn repo_a_listing_watches(volume_id: &str, volume: &dyn Volume, path:
 /// SMB share reports every change on the share, so counting changes beside the
 /// repo (restic's own `data/` and `index/` writes, a busy folder next door)
 /// would re-read `snapshots/` back to back: polling at network speed.
-pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: &DirectoryChange) {
+pub(crate) fn directory_changed(volume_id: &VolumeId, parent_path: &AppPath, change: &DirectoryChange) {
     let overflow = matches!(change, DirectoryChange::FullRefresh);
     let key = {
         let state = STATE.lock_ignore_poison();
@@ -190,7 +190,7 @@ pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: 
             .watches
             .keys()
             .find(|key| {
-                key.volume_id == volume_id
+                key.volume_id == *volume_id
                     && key.snapshots_dir().is_some_and(|snapshots| {
                         if overflow {
                             snapshots.starts_with(parent_path)
@@ -207,12 +207,12 @@ pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: 
 }
 
 /// Takes a hold on `key` for `listing_id`, arming the watch with the first.
-fn hold(listing_id: &str, key: RepoKey) {
+fn hold(listing_id: &ListingId, key: RepoKey) {
     let arm = {
         let mut state = STATE.lock_ignore_poison();
         // A listing id is a fresh UUID per open, so a second hold under one
         // isn't something that happens; giving it back keeps the count honest.
-        if let Some(previous) = state.holds.insert(listing_id.to_string(), key.clone()) {
+        if let Some(previous) = state.holds.insert(listing_id.clone(), key.clone()) {
             drop_hold(&mut state, &previous);
         }
         if let Some(watch) = state.watches.get_mut(&key) {
@@ -245,7 +245,7 @@ fn hold(listing_id: &str, key: RepoKey) {
 
 /// Gives back what `listing_id` held. Idempotent: the open's reconcile and the
 /// close both call it, and the map removal decides which one releases.
-fn release(listing_id: &str) {
+fn release(listing_id: &ListingId) {
     let gone = {
         let mut state = STATE.lock_ignore_poison();
         let Some(key) = state.holds.remove(listing_id) else {
@@ -313,7 +313,7 @@ fn arm_stream(key: &RepoKey) -> Option<Stream> {
     }
     #[cfg(not(test))]
     {
-        arm_notify_stream(key).map(Stream::Notify)
+        arm_notify_stream(key).map(|debouncer| Stream::Notify(Box::new(debouncer)))
     }
 }
 
@@ -322,37 +322,42 @@ fn arm_stream(key: &RepoKey) -> Option<Stream> {
 #[cfg_attr(test, allow(dead_code, reason = "a test build arms a scripted stream"))]
 fn arm_notify_stream(key: &RepoKey) -> Option<Debouncer<RecommendedWatcher, NoCache>> {
     let for_events = key.clone();
+    debouncer_on(&key.native_snapshots_dir()?, move |result| {
+        // An `Err` usually means the folder itself went (the repo deleted);
+        // the next re-list says so in the pane.
+        if result.is_ok_and(|events| !events.iter().any(|event| is_a_change(event))) {
+            return;
+        }
+        snapshots_changed(&for_events);
+    })
+}
+
+/// Whether an event is worth a re-list. Our own re-list READS the new snapshot files, and
+/// inotify reports opens to whoever asks: answering those would loop.
+fn is_a_change(event: &notify::Event) -> bool {
+    !matches!(event.kind, EventKind::Access(_))
+}
+
+/// The OS stream on `dir`, handing `on_batch` everything that happens to its children.
+fn debouncer_on(
+    dir: &Path,
+    on_batch: impl FnMut(DebounceEventResult) + Send + 'static,
+) -> Option<Debouncer<RecommendedWatcher, NoCache>> {
     let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-        DEBOUNCE,
-        None,
-        move |result: DebounceEventResult| {
-            // An `Err` usually means the folder itself went (the repo deleted);
-            // the next re-list says so in the pane.
-            let changed = match result {
-                Ok(events) => events
-                    .iter()
-                    // Our own re-list READS the new snapshot files, and inotify
-                    // reports opens: answering those would loop.
-                    .any(|event| !matches!(event.kind, EventKind::Access(_))),
-                Err(_) => true,
-            };
-            if changed {
-                snapshots_changed(&for_events);
-            }
-        },
+        // The default event kinds leave reads out ([`is_a_change`] says why they must be).
+        Config::default().with_timeout(DEBOUNCE),
+        on_batch,
         NoCache,
-        notify::Config::default(),
     )
     .map_err(|e| log::warn!(target: "restic", "snapshot watch: no debouncer: {e}"))
     .ok()?;
-    let dir = key.native_snapshots_dir()?;
     debouncer
-        .watch(&dir, RecursiveMode::NonRecursive)
+        .watch(dir, RecursiveMode::NonRecursive)
         .map_err(|e| {
             log::warn!(
                 target: "restic",
                 "snapshot watch: can't watch {}: {e}",
-                cmdr_fs::log_private::LogPrivate::dir_path(&dir)
+                cmdr_fs::log_private::LogPrivate::dir_path(dir)
             )
         })
         .ok()?;
@@ -465,7 +470,7 @@ pub(crate) fn is_relisting(volume_id: &str, repo_root: &AppPath) -> bool {
 #[cfg(test)]
 fn read_watch<T>(volume_id: &str, repo_root: &AppPath, read: impl FnOnce(&Watch) -> T) -> Option<T> {
     let key = RepoKey {
-        volume_id: volume_id.to_string(),
+        volume_id: cmdr_fs::testing::test_volume_id(volume_id),
         repo_root: repo_root.to_owned(),
     };
     STATE.lock_ignore_poison().watches.get(&key).map(read)
@@ -476,7 +481,7 @@ fn read_watch<T>(volume_id: &str, repo_root: &AppPath, read: impl FnOnce(&Watch)
 #[cfg(test)]
 pub(crate) fn fire(volume_id: &str, repo_root: &AppPath) -> bool {
     let key = RepoKey {
-        volume_id: volume_id.to_string(),
+        volume_id: cmdr_fs::testing::test_volume_id(volume_id),
         repo_root: repo_root.to_owned(),
     };
     let armed = STATE
@@ -489,3 +494,6 @@ pub(crate) fn fire(volume_id: &str, repo_root: &AppPath) -> bool {
     }
     armed
 }
+
+#[cfg(test)]
+mod watch_answers_test;

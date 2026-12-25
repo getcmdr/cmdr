@@ -1,5 +1,6 @@
 use std::ffi::OsString;
 
+use super::super::request::tests::split_like_the_c_runtime;
 use super::super::request::{ShellRequest, request_from_args};
 use super::*;
 
@@ -16,58 +17,6 @@ fn read_back(arguments: &str) -> ShellRequest {
     let mut args = vec![OsString::from("Cmdr.exe")];
     args.extend(split_like_the_c_runtime(arguments).into_iter().map(Into::into));
     request_from_args(args)
-}
-
-/// The C runtime's rules, for the shapes a jump list writes: 2n backslashes before a quote
-/// are n backslashes and the quote toggles; elsewhere backslashes are literal.
-fn split_like_the_c_runtime(line: &str) -> Vec<String> {
-    let mut args = Vec::new();
-    let mut current = String::new();
-    let mut in_quotes = false;
-    let mut has_arg = false;
-    let chars: Vec<char> = line.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        match chars[i] {
-            '\\' => {
-                let start = i;
-                while i < chars.len() && chars[i] == '\\' {
-                    i += 1;
-                }
-                let count = i - start;
-                if i < chars.len() && chars[i] == '"' {
-                    current.push_str(&"\\".repeat(count / 2));
-                    if count % 2 == 1 {
-                        current.push('"');
-                        i += 1;
-                    }
-                } else {
-                    current.push_str(&"\\".repeat(count));
-                }
-                has_arg = true;
-                continue;
-            }
-            '"' => {
-                in_quotes = !in_quotes;
-                has_arg = true;
-            }
-            ' ' if !in_quotes => {
-                if has_arg {
-                    args.push(std::mem::take(&mut current));
-                    has_arg = false;
-                }
-            }
-            c => {
-                current.push(c);
-                has_arg = true;
-            }
-        }
-        i += 1;
-    }
-    if has_arg {
-        args.push(current);
-    }
-    args
 }
 
 #[test]
@@ -147,4 +96,16 @@ fn removed_items_are_left_out_so_the_category_is_accepted() {
     let list = without_removed(list, &removed);
     let titles: Vec<&str> = list.recent.iter().map(|item| item.title.as_str()).collect();
     assert_eq!(titles, ["b"]);
+}
+
+/// The task ids are the menu's: a renamed command would silently stop the jump list.
+#[test]
+fn task_command_ids_are_the_menus() {
+    for task in JumpTask::ALL {
+        assert!(
+            cmdr_menu::ids::command_id_to_menu_id(task.command_id()).is_some(),
+            "{} isn't a menu command",
+            task.command_id()
+        );
+    }
 }

@@ -18,7 +18,7 @@ use crate::file_system::attributes_change::AttributeChangeRequest;
 use crate::file_system::attributes_overview::AttributesOverview;
 use crate::ignore_poison::IgnorePoison;
 use crate::listing_host::listings;
-use crate::operations_host::{TauriEventSink, operations, refuse_not_installed};
+use crate::operations_host::{event_sink, operations, refuse_not_installed};
 
 /// Why the dialog got no summary. Each is worded by the frontend.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, thiserror::Error)]
@@ -81,7 +81,12 @@ pub async fn get_attributes_summary(
         move || {
             let rows = selection.normalized().to_indices();
             listings()
-                .selection_entries(&ListingId::new(listing_id), include_hidden, &rows, expected_sequence)
+                .selection_entries(
+                    &ListingId::from_wire(listing_id),
+                    include_hidden,
+                    &rows,
+                    expected_sequence,
+                )
                 .map_err(|error| AttributesSummaryError::Listing { error })
         },
     )
@@ -132,7 +137,6 @@ pub fn cancel_attributes_summary(request_id: String) {
 #[tauri::command]
 #[specta::specta]
 pub async fn change_attributes(
-    app: tauri::AppHandle,
     volume_id: String,
     sources: Vec<String>,
     request: AttributeChangeRequest,
@@ -147,7 +151,7 @@ pub async fn change_attributes(
         inside: request.inside(),
         progress_interval_ms,
     };
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     engine
         .start_change_attributes(events, volume_id, sources, config, initiator)
         .await

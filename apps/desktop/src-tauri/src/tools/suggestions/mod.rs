@@ -22,6 +22,7 @@
 //!
 //! Depth: `DETAILS.md`.
 
+mod audience;
 mod group;
 mod input;
 mod list;

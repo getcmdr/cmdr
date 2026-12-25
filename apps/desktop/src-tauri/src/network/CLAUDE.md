@@ -9,9 +9,10 @@ Frontend: `apps/desktop/src/lib/servers/CLAUDE.md` and `apps/desktop/src/lib/fil
 SMB (discovery, share listing with CLI fallbacks, mounting through `mod.rs::mount_share`, the OS-mount → direct
 upgrade), SFTP, WebDAV, S3, and NFS (host keys, a saved-server store each, ❗ one entry per
 PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and their shared seams (`connect_wiring.rs`,
-`server_list_file.rs`, `saved_server_fields.rs`, `one_shot_credentials.rs`, `credential_store.rs`). Every typed event:
-`events.rs`. Share lists: `share_list_volume.rs` (❗ only a pane's open dials, #324); Servers rows:
-`servers_listing.rs`, live via `servers_relist.rs`.
+`server_list_file.rs`, `saved_server_fields.rs`, `one_shot_credentials.rs`, `credential_store.rs`). Typed events:
+`events.rs`. Places: `server_places.rs`. Share lists: `share_list_volume.rs` (❗ only a pane's open dials, #324);
+Servers rows: `servers_listing.rs` over `saved_listing/`, live via `servers_relist.rs`. Moved shares:
+`smb_move_landing.rs`. `~/.ssh/config` aliases: `ssh_config/`.
 
 ## Must-knows
 
@@ -19,7 +20,7 @@ PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and thei
 - **A secret reaches a dial through `SecretOffer` or the store, ❌ never a `password` param.** `remember: false` writes
   nothing (`one_shot_credentials.rs`).
 - **Key everything by `(host, port, username)`**, ❌ never the host alone; a trusted host KEY keys
-  `(host, port, algorithm)`. ❌ Never write `~/.ssh/known_hosts`.
+  `(host, port, algorithm)`. ❌ Never write to `~/.ssh` or run `ssh`.
 - **Credentials never go into argv**: `smbclient` via a 0o600 `-A` file, `gio mount` via stdin, `build_smbutil_url`
   passwordless only.
 - **Compare servers by identity (`server_identity::same_server*`), ❌ never by string**, and ❌ never ship a server-keyed
@@ -27,17 +28,17 @@ PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and thei
 - **NFC-fold every SMB server and share name you send, key, or compare** (❌ never the password, ❌ never a path
   inside the share, which goes out byte-for-byte), or `TreeConnect` answers `STATUS_BAD_NETWORK_NAME`.
 - **mDNS browses only under a `DiscoveryLease`** (`discovery_gate.rs`), and identity reads `fresh_discovered_hosts`,
-  ❌ never the display-only `cached_discovered_hosts`: a stale pairing must never match two servers (`DETAILS.md`).
+  ❌ never the display-only `cached_discovered_hosts`: a stale pairing must never match two servers.
 - **Every NetFS mount sets `UIOption = NoUI`**, or NetAuthAgent pops a dialog and blocks the mount.
 - **Re-register via `register_replacing_predecessor` (SMB) or `install_retiring_incumbent`**, which retire through
   `on_superseded`; ❌ never a bare overwrite or `on_unmount`, which cuts in-flight transfers. An EDIT to a connected
   SFTP/WebDAV place shares its session instead: `live_server_edit.rs` (`DETAILS.md` § "Editing a connected place").
-- **Drop a place's session through `commands::servers::disconnect_place_inner`, ❌ never a wiring's own `disconnect`**:
-  it emits the `VolumeUnmounted` that sends a pane standing on the place home. Eject routes here too.
-- **What a person switched off stays off**: both direct-connection switches, read at ACT time under
-  `lock_volume_upgrade`. Auto upgrades dial through `register_smb_volume` (`FallbackNotice::Announce` only when someone
-  watches the share), agents and the indexer through `connect_directly_unless_switched_off`, ❌ never a click's
-  `connect_directly` (`DETAILS.md` § "The per-share direct-connection switch").
+- **Drop a place's session through `server_places::disconnect_place_inner`, ❌ never a wiring's own `disconnect`**:
+  it emits the `VolumeUnmounted` that sends a pane standing on the place home. Eject too.
+- **What a person switched off closes at once and stays off** (`smb_direct_off.rs`): both direct-connection switches,
+  read under `lock_volume_upgrade` before a dial and after, a click's included (`AskedBy`). ❗ Every session lands
+  through `register_session_unless_switched_off`. Auto upgrades dial through `register_smb_volume`, agents and the
+  indexer through `connect_directly_unless_switched_off`, ❌ never a click's `connect_directly` (`DETAILS.md`).
 - **Build every SMB kernel-mount volume through `smb_mount_gate::{mount_volume, os_mount_volume}`**, ❌ never a bare
   `volumes::local_volume_on_mount(.., SmbShare)`: under "Always require SMB encryption" that bypass browses an
   unencrypted mount (`DETAILS.md` § "Requiring SMB encryption").
@@ -55,8 +56,6 @@ PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and thei
 - **Saved-server lists: `server_list_file::{read, save}`, `lenient_entries` fields**, ❌ never `unwrap_or_default`.
 - **Only a person's yes adds an SMB link consent** (`smb_link_consents.rs`): ❌ no agent tool may reach `allow`.
 - **Only Cmdr's own mounts (and a favorite on an unsaved share) save an SMB share** (`smb_saved_shares.rs`), keyed by
-  server + share with the id the mount reported, ❌ never by account. An upgrade or watcher writing one invents history
-  (`DETAILS.md` § "Saved SMB shares").
+  server + share with the id the mount reported, ❌ never by account. An upgrade or watcher writing one invents history.
 
-Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here: editing, planning,
-reorganizing, or advising.
+Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here.

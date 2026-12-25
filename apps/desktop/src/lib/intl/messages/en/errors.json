@@ -2038,6 +2038,172 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.foldersMayBeLinks.title": "Folders here may be links to other folders",
+  "@errors.write.foldersMayBeLinks.title": {
+    "description": "Title of the dialog shown when Cmdr can't tell links from folders on a network share, so it asks or refuses before a delete, move, or folder synchronization. On some network shares a link to another folder looks like an ordinary folder, so deleting or moving it would take the other folder's files. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Also the bold first line of a warning in the delete confirmation. Plain text, no period.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "“{share}” shows links to other folders as ordinary folders, and only its server can tell them apart. Cmdr can’t ask it while the direct connection is off, so it stopped before removing anything.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "description": "Body of the dialog when the user has switched Cmdr's direct connection off, so the delete, move, or synchronization is refused. \"Direct connection\" is Cmdr's own feature that talks to a network share without the operating system in between; use the same words as fileExplorer.navigation.connectDirectly. Plain text.",
+    "placeholders": {
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "“{share}” shows links to other folders as ordinary folders, and its server is too old to tell them apart. If a folder you picked is a link or holds one, going on also removes the files that link leads to.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "description": "Body of the warning when the server's software is too old to say which folders are links. The user may go on or cancel. Shown in the delete confirmation and in the dialog that asks before a move or a synchronization. Plain text.",
+    "placeholders": {
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "“{share}” shows links to other folders as ordinary folders, and Cmdr needs to sign in before it can ask its server which is which. If a folder you picked is a link or holds one, going on also removes the files that link leads to.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "description": "Body of the same warning when Cmdr has no password for the server, or the server turned the saved one down. The user may go on, cancel, or press a button that signs in. Plain text.",
+    "placeholders": {
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "“{share}” shows links to other folders as ordinary folders, and Cmdr couldn’t connect to its server directly to ask which is which. If a folder you picked is a link or holds one, going on also removes the files that link leads to.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "description": "Body of the same warning when Cmdr's own connection to the server didn't come about. The user may go on, cancel, or press a button that tries to connect again. Plain text.",
+    "placeholders": {
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Turn on the direct connection for this share, and Cmdr takes you back to the same question.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "description": "Second line of the dialog that refuses because the direct connection is off for this one share. The button below does it. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Direct connections are off for every share. You can turn one on for this share alone, and Cmdr takes you back to the same question.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "description": "Second line of the dialog that refuses because direct connections are switched off for every share in Cmdr's settings. The button below turns one on for this share only. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Go on only if you know there are no links in there.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "description": "Second line of the warning when nobody can tell links from folders on the share and the user may go on or cancel. \"In there\" is what they picked to delete, move, or synchronize. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "These two folders are the same one",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "description": "Title of the dialog, and bold first line of the warning in the delete confirmation, when the server lists two folders under two names that are really one folder, so one of them is a link to the other. Plain text, no period.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "“{name}” and “{other}” are the same folder on the server: one is a link to the other, and Cmdr can’t tell which. Going on takes the files out of both.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "description": "Body of the same warning, before a delete, a move, or a synchronization. \"Takes the files out\" covers all three: afterwards the files are gone from both names. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The name of the picked folder, for example photos. Do not translate or reformat it."
+      },
+      "other": {
+        "description": "The name of the other folder, for example photos. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "To keep the files, cancel and remove the link on the server itself.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "description": "Second line of the same warning: the way out. The user may also go on. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkOnMount.title": "Cmdr left a link alone",
+  "@errors.write.linkOnMount.title": {
+    "description": "Title of the dialog shown when an item on a network share turned out to be a link to another file or folder, and Cmdr didn't delete, move, rename, or replace it. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text, no period.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkOnMount.message": "“{name}” is a link on the share “{share}”. Without a direct connection, any change would reach the file or folder it leads to, so Cmdr left both alone.",
+  "@errors.write.linkOnMount.message": {
+    "description": "Body of the same dialog. \"Both\" is the link and the file or folder it leads to. Shown after a delete, move, copy, compress, or rename, so \"change\" covers all of them. Also shown as one line under the rename field. \"Direct connection\" is Cmdr's own feature that talks to a network share without the operating system in between; use the same words as fileExplorer.navigation.connectDirectly. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The name of the link, for example report.pdf. Do not translate or reformat it."
+      },
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkOnMount.suggestion": "Connect to the share directly and try again, or change the link on the server itself.",
+  "@errors.write.linkOnMount.suggestion": {
+    "description": "Second line of the same dialog when Cmdr would need a password for the share, or its own connection didn't come about. A button below, \"Connect directly\", does the first. When the direct connection is switched off, errors.write.foldersMayBeLinks.suggestion.switchedOffForShare or its sibling shows here instead. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkActsOnTarget.message": "“{name}” is a link that only the server itself can change. Anything Cmdr does to it would reach the file or folder it leads to, so Cmdr left both alone.",
+  "@errors.write.linkActsOnTarget.message": {
+    "description": "Body of the dialog titled \"Cmdr left a link alone\" (errors.write.linkOnMount.title), when Cmdr is already connected to the share directly, and the server still passes every change to a link on to what the link leads to. \"Both\" is the link and the file or folder it leads to. Shown after a delete, move, copy, or rename. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The name of the link, for example report.pdf. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Change or remove the link on the server itself, then try again.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "description": "Second line of the same dialog: the way out. The person does this outside Cmdr, on the server, and a \"Retry\" button stands below. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkLeadsBack.title": "A link here leads back to its own folder",
+  "@errors.write.linkLeadsBack.title": {
+    "description": "Title of the dialog shown when a folder on a network share can't be deleted because a link inside it leads back up to a folder it's in. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text, no period.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkLeadsBack.message": "Nothing was deleted. “{name}” in “{folder}” is a link that leads back to “{target}”, and only the server can remove it.",
+  "@errors.write.linkLeadsBack.message": {
+    "description": "Body of the same dialog. The network connection shows the link as a folder, so Cmdr can't remove it. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The link's name, for example current. Do not translate or reformat it."
+      },
+      "folder": {
+        "description": "The name of the folder the link is in, for example 2024. Do not translate or reformat it."
+      },
+      "target": {
+        "description": "The name of the folder the link leads back to, for example album. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkLeadsBack.suggestion": "Remove the link on the server itself, then try again.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "description": "Second line of the same dialog: what the user can do about the link. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.symlinkLoop.title": "Link loop detected",
   "errors.write.symlinkLoop.message": "This folder contains symbolic links that create an infinite loop.",
   "errors.write.symlinkLoop.suggestion": "One of the symbolic links leads to a folder that holds it. Delete that one first. On a network share, you may need to do that on the server itself.",
@@ -2664,6 +2830,30 @@
     "description": "Recovery suggestion for that dialog. Copying files out of the zip still works; only changing the zip is refused. Plain text. This is a raw errors.* string (no ICU).",
     "screenshot": "transfer-error-archive_encrypted_entry.png"
   },
+  "errors.write.archiveChangedMeanwhile.title": "The zip changed meanwhile",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "description": "Title of the error dialog when the user changes a zip (adds, deletes, or renames something in it, or moves something out) and, while Cmdr was still working, another app or person saved, moved, or deleted that same zip. Cmdr keeps the newer zip and does nothing to it. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.archiveChangedMeanwhile.message": "The zip at {path} changed while Cmdr was working on it, so Cmdr left it alone. Your change isn’t in it.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "description": "Explanation in that dialog. It has to be clear that the other app's version of the zip is the one that stayed, and that nothing of what the user asked for went into it. Plain text; the literal {path} is a do-not-translate placeholder substituted at runtime with the zip's path. This is a raw errors.* string (no ICU).",
+    "placeholders": {
+      "path": {
+        "type": "text",
+        "example": "~/Downloads/project.zip"
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "The zip isn’t the one you started with anymore. Look at what’s in it now before you change it again.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "description": "Recovery suggestion for that dialog: what the user wanted may no longer fit the newer zip. It also follows errors.write.sourceNotRemoved.zipChanged, after a move out of a zip whose copies arrived. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr can’t put an item inside a file",
   "@errors.write.archiveEntryUnderFile.title": {
     "description": "Title of the error dialog when the user changes a zip (copies or moves something into it, renames, or creates something inside it) and the change would put an item inside a path that is a FILE in the zip, for example notes/a.txt where notes is a file. No zip tool can show or open such an item, so Cmdr refuses before changing anything. Rare: Cmdr normally asks about this clash first. Plain text. This is a raw errors.* string (no ICU).",
@@ -2689,6 +2879,32 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "description": "Recovery suggestion for that dialog: the user can rename the clashing file inside the zip, or choose another destination for the item. Plain text. This is a raw errors.* string (no ICU).",
     "screenshot": "transfer-error-archive_entry_under_file.png"
+  },
+  "errors.write.archiveEntryNotFound.title": "Couldn’t find the item in this zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "description": "Title of the error dialog when the user deletes, renames, or replaces something inside a zip, or moves it out, and the zip doesn't hold that item (anymore): most likely another app changed the zip after Cmdr listed it. Cmdr refuses before changing anything. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr couldn’t find {name} in {path}. The zip may have changed since Cmdr listed it. Cmdr left it as it was.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "description": "Body of that dialog. The item can be a file or a folder, and one of several the user picked; Cmdr then changed none of them. \"It\" in the last sentence is the zip. Plain text, raw errors.* string (no ICU): keep {name} and {path} spelled exactly, and reorder them freely.",
+    "placeholders": {
+      "name": {
+        "description": "The missing item, as a path inside the zip, for example notes/a.txt. Inserted verbatim. Do not translate or reformat it."
+      },
+      "path": {
+        "description": "The zip file's full path, for example /Users/test_user_3/Downloads/project.zip. Inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Check what the zip holds now, then try again.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "description": "Recovery suggestion for that dialog: the file list behind the dialog has read the zip again, so the user can look at what's in it and pick again. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.invalidName.title": "Invalid filename",
   "errors.write.invalidName.message": "{path} has a name the destination can’t store.",
@@ -2756,6 +2972,24 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {The Recycle Bin can’t take # item because of its name, so it stayed where it was.} other {The Recycle Bin can’t take # items because of their names, so they stayed where they were.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "description": "Explanation when Windows’ Recycle Bin can’t take the items because of how they’re named: Windows reads a name ending in a period or a space, or one it reserves for itself (“aux”, “con.txt”), as another file’s name, so Cmdr leaves the items alone. Only Windows shows it, so use Windows’ own name for the Recycle Bin in your language. Two surfaces share it: the error panel below, when nothing at all could go to the Recycle Bin, and a brief warning toast when some items went and these ones stayed behind. So it has to stand alone as one sentence. Plain text, raw errors.* string with a plural block. Each sentence is a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it for your language). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch. It has to read right whether all of the items stayed or only some, so it never says \"of the items you picked\" or \"the rest\".",
+    "placeholders": {
+      "count": "how many top-level items stayed, a raw number that picks the plural branch and shows as # (for example 7)"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# item is too big for the Recycle Bin, so it stayed where it was.} other {# items are too big for the Recycle Bin, so they stayed where they were.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "description": "Explanation when files or folders are bigger than the size limit Windows' Recycle Bin has on their drive. Windows would have deleted them for good without asking, so Cmdr stopped it. Only Windows shows it, so use Windows' own name for the Recycle Bin in your language. Two surfaces share it: the error panel below, when nothing at all could go to the Recycle Bin, and a brief warning toast when some items went and these ones stayed behind. One message can also name several reasons, one sentence each. So it has to stand alone as one sentence, and never says \"of the items you picked\" or \"the rest\". Plain text, raw errors.* string with a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch.",
+    "placeholders": {
+      "count": "how many top-level items stayed, a raw number that picks the plural branch and shows as # (for example 7)"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {The Recycle Bin on this drive didn’t take # item, so Cmdr left it where it was.} other {The Recycle Bin on this drive didn’t take # items, so Cmdr left them where they were.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "description": "Explanation when the drive has a Recycle Bin but Windows wouldn't move the items into it, mostly because the bin is damaged. Windows would have deleted them for good without asking, so Cmdr stopped it. Only Windows shows it, so use Windows' own name for the Recycle Bin in your language. Two surfaces share it: the error panel below, when nothing at all could go to the Recycle Bin, and a brief warning toast when some items went and these ones stayed behind. One message can also name several reasons, one sentence each. So it has to stand alone as one sentence, and never says \"of the items you picked\" or \"the rest\". Plain text, raw errors.* string with a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch.",
     "placeholders": {
       "count": "how many top-level items stayed, a raw number that picks the plural branch and shows as # (for example 7)"
     },
@@ -2841,6 +3075,27 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows takes a name that ends in a period or space, or one it reserves, like “aux”, for something else. Rename the items first, or delete them with the Delete permanently command.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "description": "The keyless sibling of errors.write.trashRefused.suggestion.nameNotRecyclableWithKey, shown on Windows when no key runs Delete permanently (the user removed it), so it names the command instead of a key; keep the two worded alike. Plain text. \"Delete permanently\" is the name of Cmdr’s command as the command palette and the menu show it (commands.fileDeletePermanently.label); use the same name.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Raise the limit in the Recycle Bin’s Properties, then try again. Or delete the items permanently with {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "description": "Recovery suggestion under errors.write.trashRefused.message.pastBinLimit, shown only on Windows. Plain text. \"Properties\" is the item in the Recycle Bin's right-click menu in Windows, where its maximum size is set; use Windows' own word. When no key runs Delete permanently, the suggestion reads \"errors.write.trashRefused.suggestion.pastBinLimitWithoutKey\" instead.",
+    "placeholders": {
+      "deletePermanentlyKey": "the key that runs Delete permanently right now, e.g. \"Shift+F8\"; do NOT translate the key names"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Raise the limit in the Recycle Bin’s Properties, then try again. Or delete the items with the Delete permanently command.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "description": "The keyless sibling of errors.write.trashRefused.suggestion.pastBinLimitWithKey, so it names the command instead of a key; keep the two worded alike. Plain text. \"Delete permanently\" is the name of Cmdr's command as the menu shows it (commands.fileDeletePermanently.label); use the same name.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "The bin may be damaged. Empty it in Windows, then try again. If that doesn’t help, check the drive: open its Properties, then select Tools > Check. If it’s a folder, something inside may be open in another app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "description": "Recovery suggestion under errors.write.trashRefused.message.binRefused, shown only on Windows. Plain text. \"Properties\", \"Tools\", and \"Check\" are the names Windows shows in a drive's Properties window; use Windows' own words. ❌ It must not suggest deleting permanently: the bin can be repaired.",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
@@ -3733,14 +3988,14 @@
     "screenshot": "transfer-error-landing_not_recorded.png"
   },
   "errors.write.linksNotSupported.title": "This drive can’t hold links",
-  "errors.write.linksNotSupported.message": "The destination’s file system can’t hold symbolic links, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "errors.write.linksNotSupported.message": "The destination’s file system can’t hold links, so Cmdr didn’t put this one at {path}. Nothing there changed.",
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copy to a drive formatted as APFS or Mac OS Extended, or leave the link out of what you copy.} windows {Copy to a drive formatted as NTFS, or leave the link out of what you copy.} other {Copy to a drive with a Linux file system like ext4, or leave the link out of what you copy.}}",
   "@errors.write.linksNotSupported.title": {
-    "description": "Title of the copy/move error dialog when the destination (some network shares, a FAT or exFAT drive) can’t store a symbolic link that was part of the copy. \"Links\" means symbolic links (shortcuts that point to another file or folder). Plain text.",
+    "description": "Title of the copy/move error dialog when the destination (some network shares, a FAT or exFAT drive) can’t store the one link someone copied. \"Links\" means shortcuts that point to another file or folder: symbolic links, and on Windows also junctions. Plain text.",
     "screenshot": "transfer-error-links_not_supported.png"
   },
   "@errors.write.linksNotSupported.message": {
-    "description": "Body of the copy/move error dialog when the destination's file system can't store a symbolic link. \"Symbolic links\" are shortcuts that point to another file or folder; use the platform's usual term. \"Nothing there changed\" reassures that whatever already sat at that path (a file the copy was going to replace) is untouched. \"Cmdr\" is the product name. Plain text. {path} is where the link would have gone, not where it points.",
+    "description": "Body of the copy/move error dialog when someone copies one link by itself and the destination's file system can't store links. Links are shortcuts that point to another file or folder: symbolic links, and on Windows also junctions, so say \"links\" as the title does, never \"symbolic links\". \"This one\" is the link they copied. \"Nothing there changed\" reassures that whatever already sat at that path (a file the copy was going to replace) is untouched. \"Cmdr\" is the product name. Plain text. {path} is where the link would have gone, not where it points.",
     "placeholders": {
       "path": {
         "description": "The full path where the link would have been copied, inserted verbatim. Do not translate or reformat it."
@@ -3821,7 +4076,7 @@
     "screenshot": "transfer-error-shares_its_name.png"
   },
   "@errors.write.sharesItsName.message": {
-    "description": "Body of the same dialog, also shown alone as one line under a name field or in a brief toast, so it has to make sense without the title. The two names use the same visible letters, but the computer stores an accented letter (or a Korean or Japanese one) in two ways, so they're two different items. macOS always opens the same one of them, whichever row the person picked, so Cmdr stopped. \"Opens from here\" means: over the connection or drive the person is using now. \"Nothing changed\": no item was deleted, moved, renamed, or copied. Plain text.",
+    "description": "Body of the same dialog. Also shown with the suggestion right after it, without the title, in a toast after a rename, so it has to make sense without the title. The two names use the same visible letters, but the computer stores an accented letter (or a Korean or Japanese one) in two ways, so they're two different items. macOS always opens the same one of them, whichever row the person picked, so Cmdr stopped. \"Opens from here\" means: over the connection or drive the person is using now. \"Nothing changed\": no item was deleted, moved, renamed, or copied. Plain text.",
     "placeholders": {
       "name": {
         "description": "The name both items show, like café.txt, inserted verbatim. It can be a file or a folder. Keep it in your language's quotation marks."
@@ -3832,6 +4087,92 @@
   "@errors.write.sharesItsName.suggestion": {
     "description": "Recovery suggestion for the same dialog. \"Connect to it directly\" is Cmdr's own feature that talks to a network share without macOS in between: use the wording of the “Connect directly to SMB shares” setting (settings.network.directSmbConnection.label). Over that connection both items can be reached. \"On the server\" means with the server's own tools, for example a NAS's web page. Plain text.",
     "screenshot": "transfer-error-shares_its_name.png"
+  },
+  "errors.write.itemOutOfReach.title": "This computer can’t open that item",
+  "errors.write.itemOutOfReach.message": "{path} is there, but this computer can’t open it by its name: often, another item there has a name that looks the same. Nothing changed.",
+  "errors.write.itemOutOfReach.suggestion": "To reach every item on a network share, connect to it directly in Cmdr, or rename the item on the server.",
+  "@errors.write.itemOutOfReach.title": {
+    "description": "Title of the dialog shown when Cmdr stops a copy, move, or compress before it starts, because this computer can’t open the picked item (a file or a folder). Background: a network share or USB stick can list a file whose name stores an accent in a way the computer can’t look up. The item is fine and still there. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.itemOutOfReach.message": {
+    "description": "Body of the same dialog. The item is still in its folder and nothing was copied, moved, or changed. Use the words of transfer.outOfReach.leftOut, which says the same about items deeper in a folder. Calm and clear, and it must not sound as if anything was lost. Plain text.",
+    "placeholders": {
+      "path": {
+        "description": "The item, as its path (a name or a full path), shown as a path. It can be a file or a folder."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.itemOutOfReach.suggestion": {
+    "description": "Recovery suggestion for the same dialog: how to get to an item this computer can’t open by its name. The same sentence as transfer.outOfReach.tip, so reuse its translation. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.folderStayed.title": "A folder is still there",
+  "errors.write.folderStayed.notEmpty": "{path} is still there because it isn’t empty. Something may have arrived in it during the delete.",
+  "errors.write.folderStayed.stillThere": "{path} is still there.",
+  "errors.write.folderStayed.rest": "Cmdr deleted everything else it could.",
+  "errors.write.folderStayed.suggestion": "See what’s in the folder first. If you don’t need it, delete the folder again.",
+  "@errors.write.folderStayed.title": {
+    "description": "Title of the dialog shown when a permanent delete ran to its end and one folder wouldn’t go, because it isn’t empty: another app or person may have put something in it meanwhile. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.folderStayed.notEmpty": {
+    "description": "Body of the same dialog: which folder is still there and why. errors.write.folderStayed.rest follows it as a sentence of its own. Plain text.",
+    "placeholders": {
+      "path": {
+        "description": "The folder that stayed, as its path. Always a folder."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.folderStayed.stillThere": {
+    "description": "First sentence of the message when a permanent delete ran to its end and one folder wouldn’t go for a reason the next sentence gives, for example missing permission. That sentence is another message’s, and errors.write.folderStayed.rest closes the paragraph. Plain text.",
+    "placeholders": {
+      "path": {
+        "description": "The folder that stayed, as its path. Always a folder."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.folderStayed.rest": {
+    "description": "Last sentence of the message that says one folder is still there after a permanent delete: the delete didn’t stop at that folder, and everything else that could be deleted is gone for good. “It could”: in rare cases another item stayed too, so don’t write that everything else is gone. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.folderStayed.suggestion": {
+    "description": "What to do about the folder that’s still there. What’s in it may be new and may matter, so looking comes first. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.nameOutOfReach.title": "This name is already taken",
+  "errors.write.nameOutOfReach.message": "The folder already has an item called “{name}”. Its name looks the same but is stored differently, and Cmdr can’t reach that item over this connection, so nothing changed.",
+  "errors.write.nameOutOfReach.suggestion": "Pick another name, or if this is a network share, connect to it directly in Cmdr to reach that item.",
+  "@errors.write.nameOutOfReach.title": {
+    "description": "Title of the dialog shown when Cmdr stops a copy, move, or rename before it starts, because the folder it would land in already holds an item (a file or a folder) with that name, one Cmdr can’t open, replace, or delete from here. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.nameOutOfReach.message": {
+    "description": "Body of the same dialog. Also shown with the suggestion right after it, without the title, under the name field of the New file and New folder dialogs and in a toast after a rename. “The folder” is the one the new or copied item would go into. The two names use the same visible letters, but the server stores an accented letter (or a Korean or Japanese one) in another way than macOS asks for, so macOS lists that item and can’t open it. “This connection” is macOS’s own connection to the share. Never advise replacing or deleting that item: that’s impossible from here. “Nothing changed”: nothing was copied, moved, renamed, or created. Follow the wording of errors.write.sharesItsName.message. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The name that’s taken, like café.txt, inserted verbatim. It can be a file or a folder. Keep it in your language’s quotation marks."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.nameOutOfReach.suggestion": {
+    "description": "Recovery suggestion for the same dialog, also shown right after the message where there’s no dialog. Two ways on: another name, or a direct connection, Cmdr’s own way to talk to a network share without macOS in between, which reaches that item. Word it as something the person can do (they may have switched direct connections off), never as something Cmdr does by itself. Use the wording of errors.write.sharesItsName.suggestion. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.newDataKeptAt.title": "Your new file is under a different name",
   "errors.write.newDataKeptAt.message": "The new {path} is written and complete, but the destination wouldn’t let it take that name, and the file it was replacing is already gone. The new one is at {keptAt}.",
@@ -3948,6 +4289,90 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Your original file was in use, maybe by another app, so Cmdr couldn’t put it back at {path}. It’s safe at {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "description": "Body of the copy error dialog (title: errors.write.originalsKeptAside.title) when the copy or move stopped, Cmdr wanted to put the user's original file back under its name, and something still held it (another app had it open, or the system or server was busy with it) after several tries. Cmdr can't tell who, hence \"maybe\". The original waits under a temporary name next to where it belongs. Plain text. It has to be clear the original still exists and where it is.",
+    "placeholders": {
+      "path": {
+        "description": "The full path the user's file had, which is empty for now, inserted verbatim. Do not translate or reformat it."
+      },
+      "keptAt": {
+        "description": "The full path where the user's original is now (a temporary name ending in .cmdr-temp- and an ID), inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# of your original files was in use, maybe by another app, so Cmdr couldn’t put it back under its name. It’s safe; the technical details below say where it is.} other {# of your original files were in use, maybe by another app, so Cmdr couldn’t put them back under their names. They’re safe; the technical details below list every one.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "description": "The same message as errors.write.originalsKeptAside.inUse.message.one, for several files. Plain text, raw errors.* string with a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch. It's used for two or more files, but write every category your language has.",
+    "placeholders": {
+      "count": {
+        "description": "How many originals were in use, a raw number that picks the plural branch and shows as #. Always two or more."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Close the app that’s using it. Cmdr puts your file back by itself, at the latest the next time it starts. To check it now, open {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "description": "Recovery suggestion under errors.write.originalsKeptAside.inUse.message.one. Cmdr moves the original back to its own name automatically: at the next launch, or earlier when the drive or share reconnects. \"It starts\" is Cmdr starting. Plain text.",
+    "placeholders": {
+      "keptAt": {
+        "description": "The full path where the user's original is now (a temporary name ending in .cmdr-temp- and an ID), inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Close the app that’s using them. Cmdr puts your files back by itself, at the latest the next time it starts. To check them now, see the technical details below for where each file is.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "description": "The same suggestion as errors.write.originalsKeptAside.inUse.suggestion.one, for several files. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} is back, because its replacement wasn’t finished. The part of the folder that had arrived is now at {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "description": "Last sentences of the error dialog’s body when a synchronize run stopped partway (a full disk, a file that couldn’t be read). The sentences before it say what stopped the run. The run was replacing a FILE with a FOLDER of the same name, and not all of the folder arrived, so Cmdr put the old file back under its own name and moved the part of the folder that had arrived to a name ending in \"(unfinished)\", always in English. Same words as fileOperations.replacement.unfinished. Plain text. It has to be clear that nothing was lost.",
+    "placeholders": {
+      "path": {
+        "description": "The old file’s full path, which it has again, inserted verbatim. Do not translate or reformat it."
+      },
+      "keptAt": {
+        "description": "The full path where that part of the folder is now, inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "{path} is replaced. What stayed of the old one is now at {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "description": "Last sentences of the error dialog’s body when a synchronize run stopped partway. The sentences before it say what stopped the run. The run had already replaced a file with a folder of the same name, or a folder with a file: the new item is complete and has the name. Something of the old one wasn’t removed, and Cmdr keeps it under a name ending in \"(recovered)\", always in English. Same words as fileOperations.replacement.leftOver. Plain text. It has to be clear that nothing was lost.",
+    "placeholders": {
+      "path": {
+        "description": "The full path the old item had and the new one has now, inserted verbatim. Do not translate or reformat it."
+      },
+      "keptAt": {
+        "description": "The full path where the rest of the old item is now, inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.originalsKeptAside.nameTaken": "Something else has the name {path} now, so what was there before is at {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "description": "Last sentence of the error dialog’s body when a synchronize run stopped partway. The sentences before it say what stopped the run. The run had moved a file or folder out of the way to replace it, and when Cmdr wanted to put it back, another file or folder had taken its name meanwhile. Neither was touched: the old one is kept whole under a name ending in \"(recovered)\", always in English. It can be a file or a folder, and so can the one that has the name now, so use words that fit both. Plain text. It has to be clear that nothing was lost.",
+    "placeholders": {
+      "path": {
+        "description": "The full path the old item had and something else has now, inserted verbatim. Do not translate or reformat it."
+      },
+      "keptAt": {
+        "description": "The full path where the old item is now, inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.sourceNotRemoved.title": "The copy arrived, but the original stayed",
   "errors.write.sourceNotRemoved.message": "Everything arrived at {landedAt}, but Cmdr couldn’t remove the original at {path}, so it’s in both places now. Nothing was lost.",
   "errors.write.sourceNotRemoved.suggestion": "To finish the move, delete the original yourself.",
@@ -3970,6 +4395,28 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "description": "Last sentence of the recovery suggestion when the copy landed but the original couldn't be removed. At runtime it follows the refusal's own advice (for example \"The item may be locked: ... uncheck Locked.\"), as a separate sentence. Plain text. Raw errors.* string (no ICU).",
     "screenshot": "transfer-error-source_not_removed.png"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Cmdr’s direct connection to {volumeName} was switched off before the move was done.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "description": "First sentence of the recovery suggestion when everything a move copied arrived, but the person switched Cmdr's direct connection to the network share (SMB) off before Cmdr had removed the originals. At runtime errors.write.sourceNotRemoved.suggestion (\"To finish the move, delete the original yourself.\") follows as a separate sentence. The literal {volumeName} is a do-not-translate placeholder replaced at runtime with the share's name. Plain text. Raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Everything arrived at {landedAt}. The zip at {path} changed meanwhile, so Cmdr removed nothing from it.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "description": "Explanation in the dialog titled errors.write.archiveChangedMeanwhile.title when the user moved something OUT of a zip: the copies arrived, but another app or person saved, moved, or deleted that zip while Cmdr was working, so Cmdr left the zip alone instead of removing the moved entries from it. The newer zip may still hold them, hold newer ones, or not hold them at all, so ❌ never say the original is still there. errors.write.archiveChangedMeanwhile.suggestion follows. The literal {landedAt} (where the copies are) and {path} (the zip) are do-not-translate placeholders substituted at runtime. Plain text. Raw errors.* string (no ICU).",
+    "placeholders": {
+      "landedAt": {
+        "type": "text",
+        "example": "~/Documents"
+      },
+      "path": {
+        "type": "text",
+        "example": "~/Downloads/project.zip"
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.newFilesKept.landing.one": "{name} is complete on {volumeName} under a temporary name, and gets its own name the next time Cmdr connects to {volumeName}.",
   "errors.write.newFilesKept.landing.many": "{count, plural, one {# complete file waits on {volumeName} under a temporary name. It gets its own name the next time Cmdr connects to {volumeName}.} other {# complete files wait on {volumeName} under temporary names. Each gets its own name the next time Cmdr connects to {volumeName}.}}",
@@ -4235,6 +4682,12 @@
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
+  "errors.volume.linkActsOnTarget": "This is a link that only the server itself can change, so Cmdr left it and the item it leads to alone.",
+  "@errors.volume.linkActsOnTarget": {
+    "description": "Shown when a rename, or a change of tags, meets a link on a network share that only the server itself can change: anything done to it would reach the file or folder it leads to instead. \"Item\" is that file or folder. Inline one-line message under the name field in Cmdr's Rename flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
   "errors.volume.deviceSessionReset": "The device restarted its connection. Give it a few seconds and try again.",
   "@errors.volume.deviceSessionReset": {
     "description": "Shown when a connected phone (MTP) reset its session but is still plugged in. IMPORTANT: the device did NOT disconnect, so don't word this as unplugging; a retry in a few seconds works. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
@@ -4442,6 +4895,18 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS wouldn’t move this to the Trash.} windows {Windows wouldn’t move this to the Recycle Bin.} other {Cmdr couldn’t move this to the Trash.}}",
   "@errors.mutation.trashRefused": {
     "description": "Shown when the operating system turned down a move to the trash and Cmdr can't say more. Deliberately short: the technical reason appears separately under \"Technical details\". \"macOS\" and \"Windows\" are OS names and stay as-is. Each branch names its own OS's trash: the Trash on macOS and Linux (use your language's settled term), and the Recycle Bin, Windows' own name for it, on Windows. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read. The screenshot shows the macOS wording.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
+  "errors.mutation.trashPastBinLimit": "This is too big for the Recycle Bin, so it stayed where it was. Raise the limit in the Recycle Bin’s Properties, or delete it permanently.",
+  "@errors.mutation.trashPastBinLimit": {
+    "description": "Shown when one single item couldn't go to the Recycle Bin because it's bigger than the bin's size limit. Only Windows shows it. \"Properties\" is the item in the Recycle Bin's right-click menu in Windows. The one-item sibling of errors.write.trashRefused.message.pastBinLimit. Inline message or a brief toast. Plain text, no markdown.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
+  "errors.mutation.trashBinRefused": "The Recycle Bin on this drive didn’t take this, so Cmdr left it where it was. The bin may be damaged: empty it in Windows, then try again.",
+  "@errors.mutation.trashBinRefused": {
+    "description": "Shown when one single item couldn't go to the Recycle Bin because the bin on its drive didn't take it, mostly because it's damaged. Only Windows shows it. The one-item sibling of errors.write.trashRefused.message.binRefused. Inline message or a brief toast. Plain text, no markdown.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
@@ -5104,9 +5569,33 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.listing.smbDirectConnectionOff.title": "Direct connection switched off",
+  "errors.listing.smbDirectConnectionOff.explanation": "Direct connections were switched off, so Cmdr closed the one it was reading `{path}` through.",
+  "errors.listing.smbDirectConnectionOff.suggestion": "Go to this folder again to open it without a direct connection. If the share isn’t connected anymore, open it from **Servers**, where you can switch direct connections back on.",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "description": "Title of the folder error screen when Cmdr's own direct connection to a network share (SMB) was switched off while this folder was being read. The person did that themselves a moment ago, either in Settings (\"Connect directly to SMB shares\", settings.network.directSmbConnection.label) or for this one share (\"Use Cmdr's fast direct connection\", fileExplorer.navigation.useDirectConnection). Nothing is broken. Plain text. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "description": "Body of the folder error screen for that case. Markdown. The literal `{path}` is a do-not-translate placeholder replaced at runtime with the folder's path. \"The one\" is the direct connection Cmdr was using.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "description": "What to do for that case. Markdown. The share usually carries on over the connection the system made, so opening the folder again works. A share only Cmdr had connected isn't connected anymore; opening it from the Servers list shows a button that switches direct connections back on (servers.paneState.switchOnDirect). \"Servers\" is the name of that list (servers.hub.title or the switcher's Servers row): use your language's name for it.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.volume.encryptionRequired": "This share’s connection can’t encrypt, and Cmdr is set to always require SMB encryption.",
   "@errors.volume.encryptionRequired": {
     "description": "Shown when Cmdr's own \"Always require SMB encryption\" setting is on and a network share's (SMB) connection can't be encrypted, so a rename, new folder, or new file there didn't happen. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. \"Always require SMB encryption\" names the setting (settings.network.requireSmbEncryption.label). \"SMB\" is a name; keep it. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
+  "errors.volume.directConnectionOff": "Direct connections were just switched off, so Cmdr can’t tell whether this went through. Check the folder, and try again if it didn’t.",
+  "@errors.volume.directConnectionOff": {
+    "description": "Shown when the person switched Cmdr's own direct connection to a network share (SMB) off right while a rename, new folder, or new file was on its way there, so the server may or may not have carried it out. \"This\" is that rename or new item; the folder shows whether it's there. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
@@ -5140,6 +5629,24 @@
     },
     "screenshot": "transfer-error-smb_encryption_required.png",
     "screenshotLinux": "linux/transfer-error-smb_encryption_required.png"
+  },
+  "errors.write.directConnectionOff.title": "Direct connections were switched off",
+  "errors.write.directConnectionOff.message": "Cmdr closed its direct connection to {volumeName}, so this stopped partway. What was already done stays done, and nothing else was touched.",
+  "errors.write.directConnectionOff.suggestion": "To do the rest, start it again. If {volumeName} isn’t connected anymore, open it from Servers first.",
+  "@errors.write.directConnectionOff.title": {
+    "description": "Title of the dialog shown when a copy, move, delete, or another file operation stopped because the person switched Cmdr's own direct connections to network shares (SMB) off while it was running or waiting its turn, either in Settings (\"Connect directly to SMB shares\", settings.network.directSmbConnection.label) or for one share (\"Use Cmdr's fast direct connection\", fileExplorer.navigation.useDirectConnection). It's the expected result of what they did, so the tone is calm. Short. Plain text. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.directConnectionOff.message": {
+    "description": "Body of that dialog. It covers every kind of file operation (copying, moving, deleting, renaming, compressing), so it names none. \"What was already done stays done\": files that finished copying, moving, or being deleted stay that way; \"nothing else was touched\": the rest is as it was, originals included. The literal {volumeName} is a do-not-translate placeholder replaced at runtime with the share's name. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.directConnectionOff.suggestion": {
+    "description": "What to do, under that body. \"Start it again\": run the same copy, move, or delete once more. \"Servers\" is the name of the list of saved servers and shares in Cmdr: use your language's name for it. The literal {volumeName} is a do-not-translate placeholder replaced at runtime with the share's name. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.listing.smbNegotiationInvalid.title": "The server didn’t confirm this connection",
   "@errors.listing.smbNegotiationInvalid.title": {

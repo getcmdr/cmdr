@@ -142,13 +142,13 @@ rather than for a fixed window after a navigation started. The signal and both h
 The walk's listing budget isn't a constant: at every top-up it asks `ScanPacer::listing_budget()`, which returns
 `FULL_LISTING_BUDGET` (64) while the share is quiet and `YIELDING_LISTING_BUDGET` (1) while a higher-priority claim
 holds it — the user browsing it, OR a user-initiated transfer touching it (the host's order: interactive > transfers >
-indexing; the transfer signal is `priority::transfers`' per-volume gauge). All three walks read it, the search-driven
-cover walk included: it runs over the same session the pane browses through, so a search of one folder must not bury the
-navigation the user makes while reading its results. **Why it exists:** a scan and the pane's own listings share ONE SMB
-session (every `SmbVolume` clone multiplexes frames over the same connection), so 64 in-flight listings bury a
-navigation behind the backlog — a 40-entry folder took **10.7 s** to open mid-scan on a real QNAP (`/Volumes/testshare`,
-~2M entries, 2026-07-19) and was instant the second the scan finished. That's also the first impression the app makes on
-someone who connects a NAS and enables indexing because it sounds good.
+indexing; the transfer signal is `priority::transfers`' per-volume gauge). Every walk reads it, a search's read
+(`ground_read.rs`) included: it runs over the same session the pane browses through, so a search of one folder must not
+bury the navigation the user makes while reading its results. **Why it exists:** a scan and the pane's own listings
+share ONE SMB session (every `SmbVolume` clone multiplexes frames over the same connection), so 64 in-flight listings
+bury a navigation behind the backlog — a 40-entry folder took **10.7 s** to open mid-scan on a real QNAP
+(`/Volumes/testshare`, ~2M entries, 2026-07-19) and was instant the second the scan finished. That's also the first
+impression the app makes on someone who connects a NAS and enables indexing because it sounds good.
 
 **The signals** are `priority::foreground`'s per-volume answer (an in-flight LEASE held for a foreground listing's real
 duration, plus the timestamp the listing IPC stamps) and `priority::transfers`' per-volume gauge, raised for the whole

@@ -132,8 +132,14 @@ impl crate::Operations {
     pub(crate) async fn plan_reversibility_within(
         &self,
         deadline: Deadline,
-        query: ReversibilityQuery,
+        mut query: ReversibilityQuery,
     ) -> Reversibility {
+        // As the write itself takes them (`serving_root.rs`).
+        query.sources = self.serving_root(&query.source_volume_id).places(query.sources);
+        query.destination = query.destination.map(|(volume_id, path)| {
+            let path = self.serving_root(&volume_id).place_text(path);
+            (volume_id, path)
+        });
         match query.kind {
             // A tag's undo restores the exact prior value, rechecked first.
             PlannedWrite::Tag => Reversibility::FullyRollbackable,
@@ -431,7 +437,7 @@ pub(crate) fn verdict_for(
             Reversibility::FullyRollbackable
         }
         // Staged, it also has to take back the rows phase 2 wrote for what it leaves out
-        // (`OpJournal::retract_source`), which an op that requires a rollbackable result does for
+        // (`OpJournal::retract_sources`), which an op that requires a rollbackable result does for
         // a Skip. A kept-both clash would land beside the existing name, which phase 2's rows
         // don't follow, so that one still voids the undo.
         TransferShape::MoveStaged if skips_folder_merges && policy == ConflictResolution::Skip => {

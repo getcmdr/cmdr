@@ -47,11 +47,15 @@ use super::network::fetch::FsByteFetcher;
 use super::network::policy::ConservativeFetchPolicy;
 use super::paths::parent_dir;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 pub(crate) mod enrich;
 use enrich::{EnrichGates, GcScope, load_statuses, walk_image_entries};
 
 pub(crate) mod pool;
+
+mod left_out;
+mod online_only;
 
 mod live;
 
@@ -96,6 +100,8 @@ mod live_tests;
 #[cfg(test)]
 mod network_pass_tests;
 #[cfg(test)]
+mod online_only_tests;
+#[cfg(test)]
 mod reclaim_tests;
 
 // ── The scheduler handle ────────────────────────────────────────────────────
@@ -118,6 +124,8 @@ pub struct MediaScheduler {
     data_dir: PathBuf,
     writers: super::writer_registry::WriterRegistry,
     backend: Arc<dyn VisionBackend>,
+    /// The disk, for asking where a photo's bytes are (`online_only.rs`). A test hands in its own.
+    files: Arc<dyn cmdr_fs::cloud_files::DeviceFiles>,
     /// Factory for extra parallel workers' backends (plan M2). See [`BackendFactory`].
     backend_factory: BackendFactory,
     /// Where a pass reports progress and its terminal. A no-op sink in unit tests
@@ -131,16 +139,16 @@ pub struct MediaScheduler {
     /// volumes so the deferred images enrich, then clears the flag. Scoped to the
     /// bridge so a normal volume (scored from the start) never re-kicks, and a later
     /// incremental bump doesn't re-walk the index for nothing.
-    deferred_for_importance: Mutex<HashSet<String>>,
+    deferred_for_importance: Mutex<HashSet<VolumeId>>,
     /// Per-volume accumulator of touched DIRECTORY paths awaiting a live enrichment
     /// tick. A burst of dir-changed batches coalesces here so overlapping
     /// ticks drain one combined set, not one tick per batch — mirroring importance's
     /// `pending_incremental`.
-    pending_touched_dirs: Mutex<HashMap<String, HashSet<String>>>,
+    pending_touched_dirs: Mutex<HashMap<VolumeId, HashSet<String>>>,
     /// Per-volume purges that haven't landed yet (a refused privacy retro-delete, or a
     /// `VACUUM` a prune couldn't run), settled at the start of that volume's next pass.
     /// The whole mechanism is in `purge.rs`.
-    owed_purges: Mutex<HashMap<String, purge::OwedPurge>>,
+    owed_purges: Mutex<HashMap<VolumeId, purge::OwedPurge>>,
     /// Serializes settling those purges, so a pass starting mid-purge waits for it to
     /// finish rather than finding an empty ledger while the rows are still being deleted.
     purge_serial: Mutex<()>,
@@ -172,6 +180,7 @@ impl MediaScheduler {
             data_dir,
             writers: super::writer_registry::WriterRegistry::new(),
             backend,
+            files: online_only::system_files(),
             backend_factory,
             events,
             deferred_for_importance: Mutex::new(HashSet::new()),
@@ -197,29 +206,26 @@ impl MediaScheduler {
     /// Build the throttled progress sink + terminal guard for a pass: the sink reports
     /// progress and the guard reports a terminal on drop (its default `Failed` reason
     /// covers an error bubble). A no-op sink makes both silent.
-    fn pass_emitters(&self, volume_id: &str) -> (Box<dyn EnrichProgressSink>, EnrichTerminalGuard) {
+    fn pass_emitters(&self, volume_id: &VolumeId) -> (Box<dyn EnrichProgressSink>, EnrichTerminalGuard) {
         (
-            Box::new(EnrichProgressEmitter::new(
-                Arc::clone(&self.events),
-                volume_id.to_string(),
-            )),
-            EnrichTerminalGuard::for_sink(Arc::clone(&self.events), volume_id.to_string()),
+            Box::new(EnrichProgressEmitter::new(Arc::clone(&self.events), volume_id.clone())),
+            EnrichTerminalGuard::for_sink(Arc::clone(&self.events), volume_id.clone()),
         )
     }
 
     /// Mark `volume_id` as having deferred its importance-gated remainder (its last
     /// pass ran with importance unavailable). The unscored → scored bridge re-kicks
     /// it once importance lands.
-    fn mark_deferred_for_importance(&self, volume_id: &str) {
+    fn mark_deferred_for_importance(&self, volume_id: &VolumeId) {
         self.deferred_for_importance
             .lock_ignore_poison()
-            .insert(volume_id.to_string());
+            .insert(volume_id.clone());
     }
 
     /// Take (read-and-clear) whether `volume_id` deferred on importance. Returns
     /// `true` exactly once per deferral, so the importance subscriber re-kicks the
     /// bridge only on the unscored → scored transition, never on every later bump.
-    fn take_deferred_for_importance(&self, volume_id: &str) -> bool {
+    fn take_deferred_for_importance(&self, volume_id: &VolumeId) -> bool {
         self.deferred_for_importance.lock_ignore_poison().remove(volume_id)
     }
 
@@ -254,14 +260,14 @@ impl MediaScheduler {
     /// Kick an immediate network pass for one volume, for when the user opts a volume in
     /// and enrichment shouldn't wait for the next scan completion. Coalesces with any
     /// running pass.
-    pub fn kick_network_pass(self: &Arc<Self>, volume_id: String) {
+    pub fn kick_network_pass(self: &Arc<Self>, volume_id: VolumeId) {
         lifecycle::kick_network_pass(Arc::clone(self), volume_id);
     }
 
     /// Whether an enrichment pass is currently running for `volume_id`. The honest
     /// signal behind the search UI's "still indexing images, results may be
     /// incomplete" state; full counts + ETA are a later milestone.
-    pub fn is_enriching(&self, volume_id: &str) -> bool {
+    pub fn is_enriching(&self, volume_id: &VolumeId) -> bool {
         self.coordinator.is_running(volume_id)
     }
 
@@ -281,7 +287,7 @@ impl MediaScheduler {
     /// qualifying images, loads the stored statuses, and enriches the stale ones +
     /// GCs vanished rows through the shared writer. GC is safe here: this runs only
     /// on a `Completed` edge / the Fresh sweep, so the tree is complete.
-    pub(crate) fn run_pass_blocking(&self, volume_id: &str) -> Result<usize, String> {
+    pub(crate) fn run_pass_blocking(&self, volume_id: &VolumeId) -> Result<usize, String> {
         // Settle any purge this volume still owes before anything else (`purge.rs`). A
         // settle logs its own outcome, and the pass proceeds either way.
         let _ = self.settle_owed_purges(volume_id);
@@ -356,24 +362,28 @@ impl MediaScheduler {
         let factory = self.backend_factory.clone();
         let make = move || factory();
         let workers = || crate::media_index::thermal::current_pressure().cap(gate::parallelism());
+        let gates = EnrichGates {
+            should_enrich: &should_enrich,
+            is_excluded: &is_excluded,
+            gc_scope: GcScope::WholeStore,
+            clip_stamp: clip_stamp.as_deref(),
+        };
+        let left_out = self.leave_out_online_only(volume_id, &ordered, &statuses, &gates, None);
         let summary = pool::run_enrich_pool(
             &ordered,
+            &left_out,
             &statuses,
             self.backend.as_ref(),
             &make,
             &workers,
             &writer,
-            &EnrichGates {
-                should_enrich: &should_enrich,
-                is_excluded: &is_excluded,
-                gc_scope: GcScope::WholeStore,
-                clip_stamp: clip_stamp.as_deref(),
-            },
+            &gates,
             // Stop between images on the memory-watchdog emergency stop OR a master-toggle
             // OFF, so disabling image indexing halts an in-flight pass promptly (§ gate).
             &gate::should_stop,
             progress.as_ref(),
         )?;
+        super::coverage::online_only::add(volume_id, &summary.freed_since_asked);
         terminal.set(if summary.cancelled {
             MediaEnrichTerminalReason::Cancelled
         } else {
@@ -421,7 +431,7 @@ impl MediaScheduler {
     /// (release build, M1 Max, `scheduler/live_bench.rs`, 2026-08-21 —
     /// `docs/notes/performance/live-tick-cost-2026-08-21.md`). The `Arc` is the cache's own map, so
     /// a caller holds a handle rather than tens of MB of its own.
-    pub(crate) fn folder_scores(&self, volume_id: &str, threshold: f64) -> Option<FolderScores> {
+    pub(crate) fn folder_scores(&self, volume_id: &VolumeId, threshold: f64) -> Option<FolderScores> {
         super::coverage::importance_scores(&self.data_dir, volume_id, Some(threshold))
     }
 
@@ -490,7 +500,7 @@ impl MediaScheduler {
     /// volume (keeps completed rows, no `Failed`, no GC); it resumes on reconnect via the
     /// bus. A `NotIdle` yield returns [`PassOutcome::RetryWhenIdle`] so the caller resumes
     /// the pass once the app is idle again (it would otherwise stall permanently).
-    pub(crate) fn run_network_pass_blocking(&self, volume_id: &str) -> Result<PassOutcome, String> {
+    pub(crate) fn run_network_pass_blocking(&self, volume_id: &VolumeId) -> Result<PassOutcome, String> {
         // Settle any purge this volume still owes before anything else (`purge.rs`). A
         // settle logs its own outcome, and the pass proceeds either way.
         let _ = self.settle_owed_purges(volume_id);
@@ -578,7 +588,7 @@ impl MediaScheduler {
         // trump indexing). Either claim pauses the pass as `NotIdle`; the caller
         // resumes it once the volume is clear again. Asked once per image, which is
         // the batch boundary here; the host handle is captured, not re-resolved.
-        let gate_volume = volume_id.to_string();
+        let gate_volume = volume_id.clone();
         let host = crate::indexing::host::policy::current();
         let is_idle =
             move || network::policy::volume_clear_for_enrichment(host.clearance(&gate_volume, idle_threshold));
@@ -754,13 +764,13 @@ fn skipped_suffix(skipped_unreadable: usize) -> String {
 /// The volume ids that have a `media-{id}.db` in `data_dir` — every volume ever enriched,
 /// mounted or not (so a delete-model reclaim reaches an unmounted NAS's embeddings too).
 /// Parses the ids back out of the `media-{id}.db` filenames the store writes.
-fn media_volume_ids(data_dir: &std::path::Path) -> Vec<String> {
+fn media_volume_ids(data_dir: &std::path::Path) -> Vec<VolumeId> {
     let Ok(entries) = cmdr_fs::dir_read::read_dir(data_dir) else {
         return Vec::new();
     };
     entries
         .filter_map(|e| e.ok())
         .filter_map(|e| e.file_name().into_string().ok())
-        .filter_map(|name| name.strip_prefix("media-")?.strip_suffix(".db").map(str::to_string))
+        .filter_map(|name| crate::volume_files::VolumeStore::Media.volume_id_of(&name))
         .collect()
 }

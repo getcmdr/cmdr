@@ -48,8 +48,8 @@ use tauri_specta::Event;
 
 use crate::file_system::volume::DEFAULT_VOLUME_ID;
 use crate::file_system::volume::SpaceInfo;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
+use crate::volume_registry::get_volume_manager;
 
 mod boot_reading;
 mod disk_key;

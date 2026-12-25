@@ -285,6 +285,50 @@ fn prod(state: &State) {
 	}
 }
 
+func TestLockPoison_ScansTheModAfterACfgTestItem(t *testing.T) {
+	// `#[cfg(test)]` gates the ONE item after it. When that item isn't an inline
+	// mod, the next `mod x {` is production code and stays in scope.
+	for name, item := range map[string]string{
+		"file mod":             "#[cfg(test)]\nmod foo_tests;",
+		"import":               "#[cfg(test)]\nuse foo::Bar;",
+		"fn":                   "#[cfg(test)]\nfn reset() {}",
+		"attributes and prose": "#[cfg(test)]\n#[path = \"foo_test.rs\"]\n// A note.\n\nmod foo_tests;",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := runLockPoisonOn(t, map[string]string{
+				"thing.rs": item + "\n\npub mod prod {\n    fn f() {\n        let g = STATE.lock().unwrap();\n    }\n}\n",
+			})
+			if err == nil {
+				t.Fatal("expected the violation in the production mod to be flagged")
+			}
+		})
+	}
+}
+
+func TestLockPoison_SkipsATestModBehindMoreAttributes(t *testing.T) {
+	// Attributes and comments between the gate and its mod don't use the gate up.
+	_, err := runLockPoisonOn(t, map[string]string{
+		"thing.rs": `
+#[cfg(test)]
+// Tests drive their own clocks.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "a test's own [clock]"
+)]
+#[rustfmt::skip]
+
+pub(crate) mod tests {
+    fn t() {
+        let g = STATE.lock().unwrap();
+    }
+}
+`,
+	})
+	if err != nil {
+		t.Fatalf("expected the test mod to be skipped, got: %v", err)
+	}
+}
+
 func TestLockPoison_IgnoresComments(t *testing.T) {
 	res, err := runLockPoisonOn(t, map[string]string{
 		"foo.rs": `

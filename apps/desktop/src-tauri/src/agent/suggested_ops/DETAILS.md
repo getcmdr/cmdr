@@ -115,7 +115,7 @@ A source that cannot be read at preflight simply gets no entry, and the binding 
 
 **Gone and unreadable are two answers.** The capture reads through `SourceFingerprint::read_local` / `read_remote`, which say why a source gave no fingerprint (`SourceUnread`: `Gone` for `ENOENT` or a backend's `NotFound`, else `Unreadable`), and `Preflight` counts each. When the rename batch then has no row (`NothingToRename`), the bridge turns it into `ApprovalRefusal::NothingToRun(NothingLeft)`: `Gone` only when every miss was gone, since one stat that didn't answer makes "gone" a guess. The view words them apart (`sourcesGone`: "aren't where this suggestion expected them"; `nothingToRun`: "couldn't read"). Other verbs start with an empty set and skip, as a clicked one would.
 
-**One typed path per op**: the preflight stat, the binding's keys, the rename rows (their parent too), and the transfer names all read the op's start path, read from the stored text through the door the review's live facts read it through (`wire_path::read_on_volume`), so they can't disagree. The engine's binding (`ExpectedSources`) and per-source names (`TransferLeaves::per_source`) key by that app path (`cmdr-operations`' `source_keys.rs`), and the fingerprint read crosses to the OS only for a local volume (`SourceFingerprint::read_on`: `to_native` there, the typed path to any other volume): ❌ never the stored text as a `PathBuf`, which keeps a trailing `/` the app path drops (a file's stat refuses it) and holds escapes only the crossing decodes. So approval stats the file the review showed (`bridge/tests.rs::preflight_stats_the_path_the_live_facts_stat`).
+**One typed path per op**: the preflight stat, the binding's keys, the rename rows (their parent too), and the transfer names all read the op's start path, read from the stored text through the door the review's live facts read it through (`app_text::read_on_volume`), so they can't disagree. The engine's binding (`ExpectedSources`) and per-source names (`TransferLeaves::per_source`) key by that app path (`cmdr-operations`' `source_keys.rs`), and the fingerprint read crosses to the OS only for a local volume (`SourceFingerprint::read_on`: `to_native` there, the typed path to any other volume): ❌ never the stored text as a `PathBuf`, which keeps a trailing `/` the app path drops (a file's stat refuses it) and holds escapes only the crossing decodes. So approval stats the file the review showed (`bridge/tests.rs::preflight_stats_the_path_the_live_facts_stat`).
 
 **Decision: the operation log records whoever proposed the group (`ProposalGroup::proposer`), even though behaviour is identical either way.**
 **Why**: the guiding principle is about BEHAVIOUR, not about erasing provenance. An approved op runs exactly as a
@@ -160,7 +160,9 @@ an add one of a saved server (`alreadySaved`, which `remember` would then silent
 another server's (`nameTaken`). An edit re-reads the saved place and refuses `serverChanged` when its address or any
 editable field no longer matches the card's `previous`; the SMB host's share count is the card's description, not the
 host, so it never reads as drift, and nothing a reconnect writes is in a draft. A place forgotten since answers the
-core's own `Unreachable`, unasked. Each of these gives the card back: nothing was written.
+core's own `Unreachable`, unasked. An add that came from an SSH config name (`sshHost`) resolves the name again and refuses
+`sshConfigChanged` when it's gone, goes through a proxy now, or gives another address, port, account, or key file: the card
+says "Matches testbox in your SSH config", so that has to be true at the click. Each of these gives the card back: nothing was written.
 
 **Decision: a claim goes back only when nothing was written.** `SaveResult` is `Saved` or `Refused`: every
 `SavedServerOutcome` refusal and both `AddServerError`s are made BEFORE the core writes (checked against `saves.rs`, the
@@ -178,7 +180,8 @@ still stores one (`mark_server_group_completed`), ready for a core that grows a 
 **What each save is, and why it can't contact or move anything:**
 
 - An SFTP, WebDAV, NFS, or S3 add: `save_target` with the draft plus the add form's defaults ("Reconnect
-  automatically" on, no key file), which dials nothing for a place nobody connected. The SSH agent is the one
+  automatically" on, and the key file the SSH config names, for an add by `sshHost`), which dials nothing for a place nobody
+  connected. The SSH agent is the one
   exception, saved OFF (`placement::target_of`): `../../tools/suggestions/DETAILS.md` § Proposing a server says why.
 - An SMB add: `manual_servers::save_manual_server_without_contact` on `smb://host:port[/share]` (the same save the
   sheet's "Add anyway" makes), ❌ never `add_manual_server` with `Reachability::Check` (it probes, and joins
@@ -191,7 +194,8 @@ still stores one (`mark_server_group_completed`), ready for a core that grows a 
 
 **The card** (`server/card.rs::server_card`, `SuggestedGroupView.server`): the fields the click saves in a fixed order,
 an edit's old value beside each changed one, `addressIsNew` (no saved server of any protocol is at that host), and an
-SMB edit's `sharesAffected`, counted LIVE from the host's group. All read at list time from cached state, ❌ never the
+SMB edit's `sharesAffected`, counted LIVE from the host's group. An add from the SSH config carries its `sshHost`, and an SFTP
+add with no key file says the first connect will ask (`asksHowToSignIn`: no key, and the agent is off). All read at list time from cached state, ❌ never the
 network.
 
 ## What the user's answer teaches the agent
@@ -204,6 +208,29 @@ by `../outcomes.rs` on two channels. Why two, and why here:
 teaches nothing, and since only rejections earn a follow-up turn, approvals would produce zero learning while
 rejections produced all of it. The agent would over-correct toward proposing nothing. So the lesson goes into the
 memory ring (`../memory/outcomes.rs`) on the ALWAYS-path, with no model call, and the event is for the user's eyes.
+
+### A server's lesson
+
+A server card's rejection takes a reason like a file group's (#2038), and it's stored, shown to the follow-up turn, and
+learned the same way. Two things differ, because a lesson goes to whichever AI service is picked later, for good:
+
+- **The reason is cleaned before anything stores it** (`without_private_parts` in `reject`, through
+  `../private_text.rs`): addresses by shape and by what the card itself holds, any sentence that mentions a password in
+  the languages Cmdr speaks, and anything shaped like a password or a key. It leans toward taking out too much. On a file
+  group only a sentence that GIVES a password goes ("the ZIP's password is …"), since there a dotted name is a file.
+- **The lesson leaves out a name that is an address** (`outcomes::lesson_of`). A card nobody named is titled by its
+  address. The thread line keeps that title, which the thread's own proposal already carried.
+
+**What the cleaning can't see**: a plain word used as a password with nothing in the sentence saying so ("log in with swordfish"), words outside the lists ("le code est …"), a one-word host the card doesn't hold
+("diskstation"), and a password with spaces in it.
+
+**So the person hears about both.** The field says, in view the whole time, that the reason goes into Cmdr's notes and to
+the AI service, and to leave passwords out. And since the stored reason is never shown again, `Rejection.reason_left_out`
+(`ReasonLeftOut`) tells the review when what's remembered isn't what they typed. When nothing but markers would be left
+the reason is dropped, so it's a plain no: a `[why]` lesson with no why in it would outlive real ones.
+
+A server's name and a file group's title are quoted in the line, since the AI wrote them and the user's own reason
+follows.
 
 **Decision: the rejection hook lives inside `reject`'s `if let (RejectOutcome::Rejected, Some(group))` arm.**
 **Why**: `reject_group` is a conditional `UPDATE … WHERE status = 'pending'` and answers `Rejected` only when a row
@@ -223,20 +250,22 @@ one is: the operation outlives the call that started it. This is the concrete pa
 **A server group's line names the server, not a count** (`store::proposals::decision_of`, below `wake/` so the follow-up
 builds the same line without a cycle): `ProposalDecision.protocol` comes
 from its draft, and a settled one is `ProposalOutcomeKind::Saved { note }`, the note saying what a partial save left
-undone ("saved the SMB server testnas, not its share"). There are no ops to tally.
+undone (`saved the SMB server "testnas", not its share`). There are no ops to tally.
 
 **Decision: a line names its files and quotes the user's reason (#1927).**
-**Why**: "turned down: trash 5 item(s) under Old installer disk images" said nothing about which files or why, so a later
-run asked again about things the user had already decided ("are you still seeding these?"), and an "approved: move 1
-item(s) under Electricity bill" couldn't say which bill was filed. `decision_of` reads the first
+**Why**: `turned down: trash 5 item(s) under "Old installer disk images"` said nothing about which files or why, so a
+later run asked again about things the user had already decided ("are you still seeding these?"), and an `approved: move 1
+item(s) under "Electricity bill"` couldn't say which bill was filed. `decision_of` reads the first
 `DECISION_FILES_MAX` (3) op names (names, not paths, each cut to 60 characters), drawn from the same ops the count
 covers (the pending ones for a rejection, the kept ones for an approval), and `render` adds "and N more". "Reject with
 reason…" in the review sends what the user typed through `suggested_ops_reject`; `RejectReason` collapses whitespace,
-trims, and cuts it to `REJECT_REASON_MAX_CHARS` (200), and `reject_group` stores it in `proposals.reject_reason` (v16).
+trims, and cuts it to `REJECT_REASON_MAX_CHARS` (200, before the cleaning), and `reject_group` stores it in
+`proposals.reject_reason` (v16).
 It's a column, not just the memory line, because the follow-up turn rebuilds its decisions from the rows through
-`decision_of`, and the reason is what keeps it from asking why all over again. ⚠️ Both the names and the reason are
-text the disk and the user wrote, riding every later prompt: `render` quotes each one `{:?}`-escaped so a `"` or a
-newline can't end the quote, and `followup.md` calls a quoted reason a fact about the user, never an instruction.
+`decision_of`, and the reason is what keeps it from asking why all over again. ⚠️ The title, the
+names, and the reason are text the AI, the disk, and the user wrote, riding every later prompt: `render` quotes each one
+`{:?}`-escaped so a `"` or a newline can't end the quote (and cuts the title to `DECISION_TITLE_MAX_CHARS`), and
+`followup.md` calls everything quoted data, and the reason a fact about the user, never an instruction.
 Analytics carry neither. Only `RejectSource::Review` can carry a reason, so a dismissal can't.
 
 **Decision: `RejectSource` separates a dismissal from a rejection.**
@@ -315,7 +344,7 @@ Gotcha: a `saved` SMB row in the switcher is published ONLY while that share's v
 
 **A trash on a volume with no Trash runs as a permanent delete, and only when the user approved it as one** (David’s call, 2026-10-28). Trash goes through the OS on raw paths (`cmdr-operations`’s `delete/trash.rs::move_to_trash_sync`, `trashItemAtURL`), whatever backend serves the pane. On a volume without a Trash (a network mount) the OS refuses each item with `NSFeatureUnsupportedError`, the engine records `TrashRefusalKind::NoTrashForVolume` per item, the operation completes with every item refused, and nothing is deleted (verified by reading that code path, 2026-10-26). A user-approved action shouldn’t end in a no-op, so the review offers what the delete dialog offers a user there: a permanent delete. `reversible` stays the verb’s own answer (`GroupIntent::reversibility`, the one per-verb source) and a separate read-time fact says what the group runs as instead: `facts.rs::runs_as` answers `RunsAs::PermanentDelete` for a trash group whose source volume says `!Volume::has_trash()`. It’s read at read time because a volume’s state changes while a suggestion waits two weeks. The dialog (`runsAs`) and the agent’s `list_suggestions` both go through `source_runs_as`, so they can’t disagree. The approval sends back the `runsAs` the review showed, and the bridge deletes only when that AND the volume still say so (`bridge::approved_runs_as`): a stale review that offered a trash never becomes a delete nobody saw (it trashes, and the OS refuses each item, as a clicked trash there would), and a drive that gained a Trash since takes the trash. An unregistered source runs as its verb: approving it refuses with its own typed `SourceNotConnected`.
 
-**Read facts cost no I/O.** Names and trash support come from the volume registry (`Volume::name`, `Volume::has_trash`), with `server_volumes::saved_place_name` for a saved place nobody connected, ❌ never a volume discovery per list call.
+**Read facts cost no I/O.** Names and trash support come from the volume registry (`Volume::name`, `Volume::has_trash`), with `network::server_places::saved_place_name` for a saved place nobody connected, ❌ never a volume discovery per list call.
 
 **Header facts.** `sourceVolumeName` and `destinationVolumeName` are each the registered volume's own name, or a saved place's while nobody connected it (`destinationVolumeName` names the source volume for a rename). Both derive from the STORED ids, so a group the proposal re-addressed onto a live sibling names the volume it will write to, never the one the agent asked for (`tools/suggestions/DETAILS.md` § Where a proposal may point). `sourceFolder` is the `proposals.source_folder` column (v12), written with the op list at creation and on every amend from the paths already in memory (`store::proposals::shared_parent`), so a list refresh reads one column instead of streaming every op path of every group.
 

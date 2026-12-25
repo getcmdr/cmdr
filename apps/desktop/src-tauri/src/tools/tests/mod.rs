@@ -18,3 +18,4 @@ mod tool_category_tests;
 mod tool_platform_tests;
 mod tool_registry_tests;
 mod tool_snapshot_tests;
+mod visits_stay_home_tests;

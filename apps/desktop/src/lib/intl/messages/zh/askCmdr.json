@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "再问问这个…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "发送消息",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -219,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "已准备好服务器建议",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "正在查看你 SSH 配置里的名称",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "已查看你 SSH 配置里的名称",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "正在判断是否值得一提",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -535,6 +547,10 @@
   "askCmdr.tool.outcome.connection.unreachable": "服务器没有响应",
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
+  },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "直接连接已关闭",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
   },
   "askCmdr.tool.outcome.connection.notSaved": "不是保存过的服务器",
   "@askCmdr.tool.outcome.connection.notSaved": {
@@ -895,6 +911,10 @@
   "askCmdr.error.repeatedToolCall": "这次回答一直在重复同一次查询，没有任何进展。试着换个方式问吧。",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "Cmdr 已经没有这张卡片了，所以你的消息没有发出。消息已放回输入框。要带着卡片提问，请在这个项目上再次打开“介绍一下这个”，然后从那里继续。",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "回复没有完成，要再试一次吗？",
   "@askCmdr.error.unfinishedReply": {
@@ -1469,6 +1489,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} 现在两个名称都在。请删除你不需要的那个。",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "有 {countText} {count, plural, other {个项目}}现在两个名称都在。请删除你不需要的那些。",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr 无法撤销 {countText} {count, plural, other {批}}。详情请看操作日志。",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1508,6 +1536,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr 在后台连不上提供方 {provider}，所以会隔久一点再查看变化。请在设置中检查 API 密钥或模型。} linuxGnome {Ask Cmdr 在后台连不上提供方 {provider}，所以会隔久一点再查看变化。请在首选项中检查 API 密钥或模型。} linuxKde {Ask Cmdr 在后台连不上提供方 {provider}，所以会隔久一点再查看变化。请在“配置 Cmdr”中检查 API 密钥或模型。} other {Ask Cmdr 在后台连不上提供方 {provider}，所以会隔久一点再查看变化。请在设置中检查 API 密钥或模型。}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "{name} 是什么？",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Cmdr 找到的信息",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "截至 <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "未完成",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "拷贝 AI 写的文字",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "不带卡片继续",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "{foldersText} {folders, plural, other {个文件夹}}中的变化",
   "@askCmdr.wakeDigest.summary": {

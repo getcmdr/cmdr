@@ -139,8 +139,9 @@ Both matches are written exhaustively so a new variant is a compile error here r
 
 ## Relaunch
 
-The update toast's Restart and onboarding's "Restart Cmdr" call `relaunch_app` (`relaunch.rs`). On macOS, from a
-`.app` bundle:
+The update toast's Restart and onboarding's "Restart Cmdr" call `relaunch_app` (`relaunch.rs`). Whichever road it takes,
+the next Cmdr gets our arguments minus what this launch was asked to do once (a settings link, a path, a task,
+`--background`): `../shell_open/DETAILS.md` § "What a restart keeps". On macOS, from a `.app` bundle:
 
 1. `relaunch` stores a `WaiterPlan` (our pid, the bundle, our args) in `ARMED` and calls `AppHandle::exit(0)`.
 2. That's an ordinary `ExitRequested`, so the gate may hold it and ask. "Keep working" (`cancel`) calls `disarm`, or a

@@ -154,19 +154,29 @@ xattr = "1"
 exacl = "0.13"
 
 [target.'cfg(windows)'.dependencies]
+# The crate `gix` maps a repo's files with, from `vendor/memmap2`: `mapped_file_faults` gives it
+# views it can recover when their drive goes away. Nothing here maps a file through it.
+memmap2 = "0.9.11"
 # The Win32 flags the Windows arms pass to `std`'s `OpenOptionsExt`
 # (`metadata/platform/windows.rs`), and the owner-only security descriptor
 # `private_file/platform/windows.rs` creates files with and reads back (the `Security`
 # features). The process stats (`process_cpu/platform/windows.rs`'s Toolhelp thread walk,
-# `process_memory/platform/windows.rs`'s `K32GetProcessMemoryInfo`). Already in the graph
-# through `tokio`, `mio`, and friends, at this version.
+# `process_memory/platform/windows.rs`'s `K32GetProcessMemoryInfo`), and the mapped views, their
+# exception handler, and `GetProcAddress` (`mapped_file_faults/platform/windows.rs`: `Memory`,
+# `Debug` with `Kernel`, `LibraryLoader`, `SystemInformation`). Already in the graph through `tokio`, `mio`, and
+# friends, at this version.
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Security",
   "Win32_Security_Authorization",
   "Win32_Storage_FileSystem",
+  "Win32_System_Diagnostics_Debug",
   "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Kernel",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
   "Win32_System_ProcessStatus",
+  "Win32_System_SystemInformation",
   "Win32_System_Threading",
 ] }
 # `testing` only: one load-time hook (`testing::scratch_root`) points `tempfile`'s

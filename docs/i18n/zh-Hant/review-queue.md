@@ -95,3 +95,6 @@ worth keeping).
   (`sync.timeOffset`, no pile source). Confirm all three read naturally to a Taiwanese user.
 - **Cloud AI terms** (`ai.cloudConsent.changed.*`): "the terms" is `Cmdr 會送出的內容`; confirm the notices read
   casually and `辦公文件` reads as Word-style files.
+- **Filter by tag** (`fileExplorer.tagFilter.*`, `menu.view.filterByTag`), settled without the pile: `取消選取標籤` for
+  "Clear tags" (`清除標籤` reads as removing them from files), and `{countText} 個標籤中的任一個` for "Any of 3 tags"
+  (at least one, not exactly one). Confirm both read that way.

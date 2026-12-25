@@ -147,7 +147,7 @@ export function gitTree(rootDir: string, ref: string): SourceTree {
  * `settings-registry.ts` into `definitions/*.ts` partway through the project's life, so both
  * layouts have to work for the backfill to reach the older releases.
  */
-function registryFiles(tree: SourceTree): string[] {
+export function registryFiles(tree: SourceTree): string[] {
   const definitions = tree.list(DEFINITIONS_DIR).filter((name) => name.endsWith('.ts') && !name.includes('.test.'))
   if (definitions.length > 0) return definitions.map((name) => `${DEFINITIONS_DIR}/${name}`)
   return [REGISTRY_FILE]
@@ -202,7 +202,7 @@ function isImportMetaEnvDev(node: ts.Expression): boolean {
 }
 
 /** Reads a property's initializer off an object literal, when it's a plain `name: value` pair. */
-function property(object: ts.ObjectLiteralExpression, name: string): ts.Expression | null {
+export function property(object: ts.ObjectLiteralExpression, name: string): ts.Expression | null {
   for (const member of object.properties) {
     if (!ts.isPropertyAssignment(member)) continue
     const key = member.name

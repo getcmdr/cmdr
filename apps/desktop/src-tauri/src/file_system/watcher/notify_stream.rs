@@ -7,13 +7,14 @@
 //! and every event path crosses back to the app spelling the listing keys on
 //! (`listing_spelling_of`) before it leaves here.
 
+use cmdr_listing::ListingId;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use notify_debouncer_full::{
-    DebounceEventResult, DebouncedEvent, Debouncer, NoCache, new_debouncer_opt,
+    Config, DebounceEventResult, DebouncedEvent, Debouncer, NoCache, new_debouncer_opt,
     notify::{
-        self, RecommendedWatcher, RecursiveMode, Watcher as _, WatcherKind,
+        RecommendedWatcher, RecursiveMode, Watcher as _, WatcherKind,
         event::{EventKind, ModifyKind},
     },
 };
@@ -38,15 +39,15 @@ pub(super) fn arm(
     path: &Path,
     debounce: Duration,
     deliver: impl Fn(Vec<ListingChange>) + Send + 'static,
-    listing_id: &str,
+    listing_id: &ListingId,
 ) -> Result<ListingStream, String> {
-    let id = listing_id.to_string();
+    let id = listing_id.clone();
     let lost = move || watch_lost(&id);
     let os_dir = watch_os_path(path).map_err(|e| format!("Failed to watch path: {e}"))?;
     let shown = path.to_path_buf();
     let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-        debounce,
-        None, // No tick rate limit
+        // The default event kinds leave reads out: they say nothing about a listing.
+        Config::default().with_timeout(debounce),
         move |result: DebounceEventResult| match result {
             Ok(events) => {
                 let changes = translate(events);
@@ -71,7 +72,6 @@ pub(super) fn arm(
         // `NoCache`: the file-id map pairs a rename's two halves by `stat`ing every
         // entry at arm time, and the handler re-stats each path anyway.
         NoCache,
-        notify::Config::default(),
     )
     .map_err(|e| format!("Failed to create watcher: {}", e))?;
     debouncer
@@ -83,7 +83,7 @@ pub(super) fn arm(
 /// The backend stopped `listing_id`'s watch: drop its coverage now and re-arm after the
 /// release quiet period (`release.rs`), which re-reads the listing and finds a vanished
 /// folder gone. Without it the listing kept its coverage over a dead watch.
-fn watch_lost(listing_id: &str) {
+fn watch_lost(listing_id: &ListingId) {
     use super::release::{QUIET, mark_released, next_release, schedule_rearm};
     use crate::ignore_poison::RwLockIgnorePoison;
 
@@ -97,7 +97,7 @@ fn watch_lost(listing_id: &str) {
         // run on the backend's own delivery thread.
         mark_released(watch, generation);
     }
-    schedule_rearm(listing_id.to_string(), generation, QUIET);
+    schedule_rearm(listing_id.clone(), generation, QUIET);
 }
 
 impl super::OsWatch for ListingStream {
@@ -109,18 +109,14 @@ impl super::OsWatch for ListingStream {
     }
 
     /// Returns once the OS handle is closed. A plain drop returns first: on Windows the
-    /// `ReadDirectoryChangesW` handle closes on notify's server thread, up to one 100 ms wait
-    /// later, and a rename above the folder in that window is refused. `unwatch` queues the
-    /// close, and `configure` is answered by the same thread from the same queue after it, so
-    /// its reply means the handle is gone (`vendor/notify/src/windows.rs`, `run`'s action
-    /// loop). inotify answers `configure` too.
+    /// `ReadDirectoryChangesW` handle closes on notify's server thread, and a rename above the
+    /// folder before that is refused. `unwatch` waits for that thread, which answers after it
+    /// cancelled the read and closed the handle (notify 9.0.1, `windows.rs`: `UnwatchAck`,
+    /// `stop_watch`). Its one refusal, a watch the backend already ended, comes after the close
+    /// too.
     fn close_now(self: Box<Self>) {
         let ListingStream { mut debouncer, os_dir } = *self;
-        if debouncer.unwatch(&os_dir).is_ok() {
-            // The reply is only a barrier; its `bool` (whether the option applied) means
-            // nothing for the default config.
-            let _ = debouncer.configure(notify::Config::default());
-        }
+        let _ = debouncer.unwatch(&os_dir);
     }
 }
 
@@ -154,3 +150,6 @@ pub(crate) fn translate(events: Vec<DebouncedEvent>) -> Vec<ListingChange> {
     }
     changes
 }
+
+#[cfg(test)]
+mod watch_answers_test;

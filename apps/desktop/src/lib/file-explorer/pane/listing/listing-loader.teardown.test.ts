@@ -93,6 +93,7 @@ describe('createListingLoader — swap state + cleanup', () => {
     await loader.loadDirectory({ path: '/a' })
     state.totalCount = 9
     state.hiddenCount = 2
+    state.unlistedCount = 3
     state.effectiveSortBy = 'modified'
     state.cursorIndex = 3
     state.lastSequence = 4
@@ -103,6 +104,7 @@ describe('createListingLoader — swap state + cleanup', () => {
       listingId: state.listingId,
       totalCount: 9,
       hiddenCount: 2,
+      unlistedCount: 3,
       effectiveSortBy: 'modified',
       cursorIndex: 3,
       selectedIndices: [1, 2],
@@ -122,6 +124,7 @@ describe('createListingLoader — swap state + cleanup', () => {
       listingId: 'swapped',
       totalCount: 6,
       hiddenCount: 1,
+      unlistedCount: 4,
       effectiveSortBy: null,
       cursorIndex: 2,
       selectedIndices: [0],
@@ -131,6 +134,7 @@ describe('createListingLoader — swap state + cleanup', () => {
     expect(state.listingId).toBe('swapped')
     expect(state.totalCount).toBe(6)
     expect(state.hiddenCount).toBe(1)
+    expect(state.unlistedCount).toBe(4)
     expect(state.cursorIndex).toBe(2)
     expect(state.lastSequence).toBe(8)
     expect(state.loading).toBe(false)

@@ -25,6 +25,7 @@ use cmdr_fs::metadata::{LandedMetadata, apply_landed};
 use super::super::copy::{
     JournalDestUnder, apply_created_dirs_metadata, copy_single_item, create_scanned_dirs_at_destination,
 };
+use super::super::links_left_out::LinksLeftOut;
 use super::super::named_destination::Landings;
 use super::MoveTransaction;
 use super::merge_move_directory;
@@ -32,7 +33,6 @@ use super::move_resolved_into_place;
 use super::rename_onto_free_name;
 use super::source_sweep::{LandedOriginal, SourceStamp, SourceSweep, delete_sources_after_move};
 
-use crate::cancellable::remove_staging_tree_in_background;
 use crate::conflict::{ApplyToAll, IncomingItem, note_clash_skip, resolve_conflict};
 use crate::durability::flush_created_destinations;
 use crate::event_sinks::OperationEventSink;
@@ -41,7 +41,7 @@ use crate::journal;
 use crate::ledger::CopyTransaction;
 use crate::locked_sources::{LockedPlan, LockedScan, plan_locked_local};
 use crate::scan::scan_sources;
-use crate::scan_source_tracker::SourceItemTracker;
+use crate::scan_source_tracker::{SourceItemTracker, count_left_behind};
 use crate::state::WriteOperationState;
 use crate::transfer_sides::transfer_stop_event;
 use crate::transfer_tree::{TreeLanding, TreeOrder};
@@ -54,51 +54,21 @@ use crate::validation::{
 };
 use cmdr_fs::staging::StagingTemp;
 
-/// Phase 3 leaves `source` where it is: its staged copy goes (Phase 4 then keeps the original,
-/// which the caller arranges), and the rows phase 2 wrote for it come back out of the journal.
-///
-/// They name a destination that now holds a file this move chose to keep, and reversing them
-/// would carry THAT file to the source. An op that must stay rollbackable
-/// (`requires_rollbackable`) takes them back and stays eligible; any other voids the undo
-/// (`StagedConflictResolved`), as does one whose log can't confirm the rows are gone.
-fn leave_staged_source(state: &WriteOperationState, source: &Path, staged_path: &Path, final_path: &Path) {
-    // Whether phase 2 wrote a file for it: only then must the journal hold rows to take back.
-    let staged_rows = holds_a_staged_file(staged_path);
-    let removed = if fs::is_dir(staged_path) {
-        cmdr_fs::dir_read::remove_dir_all(staged_path)
-    } else {
-        fs::remove_file(staged_path)
-    };
-    if let Err(e) = removed {
-        // The staging sweep takes what stays behind.
-        log::debug!(target: "copy", "move_with_staging: couldn't remove a skipped staged item: {e}");
-    }
-    if state.requires_rollbackable() && journal::retract_source(state.scope(), source, final_path, staged_rows) {
-        return;
-    }
-    journal::note_not_rollbackable(
-        state.scope(),
-        cmdr_operation_log::types::NotRollbackableReason::StagedConflictResolved,
-    );
-}
-
-/// Whether `path` is a staged file or link, or a folder with one somewhere below it.
-fn holds_a_staged_file(path: &Path) -> bool {
-    let Ok(meta) = fs::symlink_metadata(path) else {
-        return false;
-    };
-    if !meta.is_dir() {
-        return true;
-    }
-    cmdr_fs::dir_read::read_dir(path)
-        .map(|entries| entries.flatten().any(|entry| holds_a_staged_file(&entry.path())))
-        .unwrap_or(true)
-}
+#[path = "cross_fs_folders.rs"]
+mod folders;
+use folders::{StagedFolders, journal_made_folders};
+#[path = "cross_fs_stop.rs"]
+mod stop;
+pub(super) use stop::remove_staged_copy;
+use stop::{
+    Reached, StagedMove, StagingFolder, StoppedLanding, discard_staging_tree, leave_staged_source,
+    retire_staging_folder,
+};
 
 /// Performs cross-filesystem move using atomic staging pattern.
 /// This ensures source files remain intact if the operation fails.
 /// `already_in_place`: see `move_with_rename`.
-pub(super) fn move_with_staging(
+pub(in crate::transfer) fn move_with_staging(
     events: &dyn OperationEventSink,
     operation_id: &str,
     state: &Arc<WriteOperationState>,
@@ -111,6 +81,7 @@ pub(super) fn move_with_staging(
     // copied off it and then deleted there. Refused before Phase 1, so neither
     // a fresh scan nor a cached preview's file list gets the chance.
     crate::mount_boundary::refuse_moving_a_mount(sources)?;
+    crate::share_links::still_as_asked_on_disk(state, sources)?;
     // Phase 1: Scan (or reuse cached preview results)
     let mut scan_result = if let Some(preview_id) = &config.preview_id {
         // Volume scans cache aggregate stats with an empty `files` list; the
@@ -118,7 +89,7 @@ pub(super) fn move_with_staging(
         // cache hit the same as a miss and fall through to a fresh local scan.
         let previews = state.scope().stores().previews();
         if let Some(cached) = previews
-            .take_cached_transfer_scan(preview_id, sources, state.os_junk)
+            .take_cached_transfer_scan(preview_id, sources, state.os_junk, &|| false)
             .filter(|c| !c.files.is_empty())
         {
             log::debug!(
@@ -155,6 +126,9 @@ pub(super) fn move_with_staging(
         )?
     };
 
+    // What no path reaches stays, with its folder: Phase 4 removes only what landed.
+    crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
+
     // Where the copy phase stages everything before Phase 3 renames it out.
     // allowed-std-join: the local move's native paths
     let staging_dir = destination.join(format!("{}{}", cmdr_fs::staging::STAGING_DIR_PREFIX, operation_id));
@@ -163,7 +137,7 @@ pub(super) fn move_with_staging(
         TreeLanding::under_native(destination, &config.leaves).and_first_under_native(staging_dir.clone()),
     );
     let tree = state.transfer_tree.reporter();
-    let loops_left_out = scan_result.note_loops_left_out(&state.skips);
+    scan_result.note_loops_left_out(&state.skips);
 
     // Pre-flight filesystem-limit check: a cross-FS move stages a full copy, so
     // the destination's per-file cap (FAT32's 4 GiB) applies. Block before
@@ -214,11 +188,22 @@ pub(super) fn move_with_staging(
         })?;
     }
 
+    // How a stop ends the move until Phase 4, which has its own say (`source_sweep.rs`).
+    let staged_move = StagedMove {
+        events,
+        operation_id,
+        state,
+        sources,
+        scan: &scan_result,
+        staged_at: &staged_at,
+        destination,
+    };
+
     // Phase 2: Copy files to staging directory (using scan results, same as copy operation)
+    journal::hold_rows(state.scope());
     let mut transaction = CopyTransaction::new();
     let mut files_done = 0;
     let mut bytes_done = 0u64;
-    let mut files_skipped = 0usize;
     let mut apply_to_all_resolution = ApplyToAll::default();
     let mut created_dirs: HashSet<PathBuf> = HashSet::new();
     // Only the redirects decided along the way.
@@ -226,8 +211,6 @@ pub(super) fn move_with_staging(
     // A Locked item the person said to leave stays out of the copy whole, the
     // way a folder→file Skip keeps a subtree out (`copy_single_item`).
     let mut skipped_subtrees: HashSet<PathBuf> = locked.skipped().filter_map(|skipped| staged_at.of(skipped)).collect();
-    // Those files, which the walk below counts as done like any other.
-    let mut locked_skipped_files = 0usize;
     // Durability bookkeeping. The Phase-2 copy records each file's STAGING dest
     // in `transaction.created_files` (and in `data_covered` when the
     // operation's barriers carry its sync) and each directory it makes in
@@ -271,6 +254,7 @@ pub(super) fn move_with_staging(
     );
 
     let mut tracker = SourceItemTracker::new(&scan_result.files);
+    let mut links = LinksLeftOut::new(sources, &scan_result.files);
 
     // The originals Phase 2 actually staged. Phase 4 removes THIS list, so a
     // file that appears in the source after the scan is never in the delete set
@@ -338,6 +322,7 @@ pub(super) fn move_with_staging(
                 &mut skipped_subtrees,
                 &mut data_covered,
                 Some(&mut deferred_landed),
+                &mut links,
                 &row,
             )?;
 
@@ -356,9 +341,6 @@ pub(super) fn move_with_staging(
                 });
             } else {
                 skipped_source_paths.insert(file_info.path.clone());
-                if locked.skips_under(&file_info.path) {
-                    locked_skipped_files += 1;
-                }
             }
 
             if let Some(finished) = tracker.record(file_info, verdict) {
@@ -370,23 +352,16 @@ pub(super) fn move_with_staging(
                     // again with `source_removed: true` for the ones it deletes.
                     source_removed: false,
                     outcome: finished.outcome,
-                    skip_reason: None,
+                    skip_reason: links.reason_for(&finished.source_path),
                 });
             }
         }
         Ok(())
     })();
 
-    // Read before the error branch: a failed op emits no complete event, but
-    // the tally has to be taken while the tracker is still in scope either way.
-    let staging_skipped = tracker.skipped_top_level();
-
     if let Err(e) = copy_result {
-        // Cleanup staging directory in background (may block on network mounts)
-        remove_staging_tree_in_background(staging_dir.clone());
-        let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);
-        let e = event.error.clone();
-        events.emit_error(event);
+        let e = staged_move.end(e, &Reached::Staging { staged: &landed_files });
+        discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }
 
@@ -416,10 +391,8 @@ pub(super) fn move_with_staging(
         &mut created_dirs,
         &dir_remap,
     ) {
-        remove_staging_tree_in_background(staging_dir.clone());
-        let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);
-        let e = event.error.clone();
-        events.emit_error(event);
+        let e = staged_move.end(e, &Reached::Staging { staged: &landed_files });
+        discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }
     tree.empty_folders_in_place();
@@ -456,8 +429,11 @@ pub(super) fn move_with_staging(
     state.barriers.hand_over_written();
 
     // Phase 3: Atomic rename from staging to final destination
+    let mut taken_up = 0;
+    let loops: HashSet<&PathBuf> = scan_result.loops_left_out.iter().collect();
     let rename_result: Result<(), WriteOperationError> = (|| {
         for source in sources {
+            taken_up += 1;
             // Pause gate at the item boundary, so every loop in the engine parks
             // on the same promise. The recursive merge below carries its own.
             state.pause_gate.wait_while_paused_sync(state.intent());
@@ -477,8 +453,13 @@ pub(super) fn move_with_staging(
 
             // Kept out of the copy, on a Locked skip or as a link back up its own path that a
             // mounted share calls a folder: nothing was staged to land.
-            if locked.skips(source) || scan_result.loops_left_out.contains(source) {
+            if locked.skips(source) || loops.contains(source) {
                 skipped_source_paths.insert(source.clone());
+                continue;
+            }
+            // Or left out of it on its own: a link this drive can't hold, a name it refused.
+            // Nothing of it is staged, so there's nothing to rename, and its original stays.
+            if skipped_source_paths.contains(source) {
                 continue;
             }
 
@@ -501,7 +482,6 @@ pub(super) fn move_with_staging(
                 leave_staged_source(state, source, &staged_path, &final_path);
                 skipped_source_paths.insert(source.clone());
                 discarded_staged.insert(staged_path.clone());
-                files_skipped += 1;
                 continue;
             }
             if is_real_directory(&staged_path) && is_real_directory(&final_path) {
@@ -510,7 +490,7 @@ pub(super) fn move_with_staging(
                 // preserves the originals that never landed.
                 let mut staged_skips: HashSet<PathBuf> = HashSet::new();
                 merged_staged.insert(staged_path.clone());
-                merge_move_directory(
+                let merged = merge_move_directory(
                     &staged_path,
                     &final_path,
                     config,
@@ -519,22 +499,26 @@ pub(super) fn move_with_staging(
                     state,
                     &mut apply_to_all_resolution,
                     &mut staging_move_tx,
-                    &mut files_skipped,
+                    // `staged_skips` names them, which `count_left_behind` counts.
+                    &mut 0,
                     &mut Some(&mut staged_skips),
+                    Some(source),
                     // The staged tree is this move's own: nothing in it is Locked.
                     &LockedPlan::none(),
-                )?;
+                );
+                // What it got to, however it ended: a stop reads which children landed from these.
+                landings.extend(
+                    staging_move_tx
+                        .renamed_items()
+                        .map(|item| (item.original_source.clone(), item.landed.path.clone())),
+                );
+                merged?;
                 for staged_skip in &staged_skips {
                     if let Ok(rel) = staged_skip.strip_prefix(&staged_path) {
                         skipped_source_paths.insert(source.join(rel)); // allowed-std-join: the local move's native paths
                     }
                 }
                 discarded_staged.extend(staged_skips);
-                landings.extend(
-                    staging_move_tx
-                        .renamed_items()
-                        .map(|item| (item.original_source.clone(), item.landed.path.clone())),
-                );
                 // Same rule as the same-FS merge: the destination folder also
                 // holds files this operation never touched.
                 journal::note_not_rollbackable(
@@ -589,7 +573,6 @@ pub(super) fn move_with_staging(
                         leave_staged_source(state, source, &staged_path, &final_path);
                         skipped_source_paths.insert(source.clone());
                         discarded_staged.insert(staged_path.clone());
-                        files_skipped += 1;
                         continue;
                     }
                 }
@@ -607,11 +590,15 @@ pub(super) fn move_with_staging(
     })();
 
     if let Err(e) = rename_result {
-        // Cleanup staging directory in background (may block on network mounts)
-        remove_staging_tree_in_background(staging_dir);
-        let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);
-        let e = event.error.clone();
-        events.emit_error(event);
+        let unlanded = staged_move.unlanded(StoppedLanding {
+            taken_up,
+            staged: &landed_files,
+            merged: &merged_staged,
+            landings: &landings,
+            skipped: skipped_source_paths,
+        });
+        let e = staged_move.end(e, &Reached::Landing(unlanded));
+        discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }
 
@@ -629,9 +616,13 @@ pub(super) fn move_with_staging(
     // conflict resolution or merge renamed decides (a `name (N)` included), one a
     // Skip discarded drops the path (nothing of it landed), and otherwise the
     // name carried over from `staging_dir` to `destination`.
+    let apart: HashSet<&Path> = apart_folders.iter().map(PathBuf::as_path).collect();
     let remap = |p: &Path| -> PathBuf {
         // An apart folder (`Landings::apart`) stands in for the destination too.
-        let under = apart_folders.iter().find(|f| p.starts_with(f)).unwrap_or(&staging_dir);
+        let under = p
+            .ancestors()
+            .find(|above| apart.contains(above))
+            .unwrap_or(&staging_dir);
         match p.strip_prefix(under) {
             Ok(rel) => destination.join(rel), // allowed-std-join: the local move's native paths
             // Shouldn't happen (every staging dest is under staging_dir), but
@@ -704,11 +695,25 @@ pub(super) fn move_with_staging(
     // empty skeleton at the destination. They land after every leaf row (phase 2
     // wrote those), so a `seq DESC` reversal still removes files before dirs. Where each LANDED,
     // so the staged folder of a source phase 3 skipped gets no row naming the destination's own.
-    journal::record_created_dirs(state.scope(), &final_created_dirs);
+    let staged = StagedFolders {
+        scan: &scan_result,
+        staged_at: &staged_at,
+        dir_remap: &dir_remap,
+        made: &transaction.created_dirs,
+    };
+    journal_made_folders(state.scope(), &staged, landed_as_itself, &final_created_dirs);
+    // Everything is where its row says, and no original is gone yet.
+    journal::release_rows(state.scope());
     // The staging tree is renamed into place, so nothing this transaction recorded
     // is still a partial to clean up: commit, or the `Drop` net runs a pointless
     // rollback over paths that moved.
     transaction.commit();
+    // Phase 3 emptied it, so from here every way out takes it along.
+    let staging = StagingFolder {
+        dir: &staging_dir,
+        apart_folders: &apart_folders,
+        record: staging_record,
+    };
     if let Err(failure) = flush_created_destinations(
         events,
         operation_id,
@@ -727,6 +732,7 @@ pub(super) fn move_with_staging(
             "move_with_staging: op={} keeps every source, the destination isn't provably durable ({failure})",
             operation_id, failure = LogError(&failure)
         );
+        retire_staging_folder(state, operation_id, staging);
         // Typed, so the user reads "Cmdr kept your originals" rather than a
         // generic failure: the errno and the path come straight from the flush,
         // and the destination's name from the sides captured at start.
@@ -755,6 +761,7 @@ pub(super) fn move_with_staging(
             operation_id,
             LogPrivate::volume(&sides.destination.volume_name)
         );
+        retire_staging_folder(state, operation_id, staging);
         let e = WriteOperationError::DeviceDisconnected {
             path: crate::wire_paths::engine_text(&sides.destination.root),
             side: None,
@@ -771,41 +778,35 @@ pub(super) fn move_with_staging(
     // a Locked item kept out of the copy keeps everything under it.
     skipped_source_paths.extend(locked.skipped().map(Path::to_path_buf));
     skipped_source_paths.extend(scan_result.loops_left_out.iter().cloned());
+    // For the completion, off the same set Phase 4 keeps by. ❌ Never counted while Phases 2 and 3
+    // run: a folder skipped whole stays with every file it holds, each counted as it staged.
+    let left_behind = count_left_behind(&scan_result.files, sources, &skipped_source_paths);
     let sweep = SourceSweep::plan(
         sources,
         landed_files
             .into_iter()
             .filter(|original| {
-                !skipped_source_paths
-                    .iter()
-                    .any(|skipped| original.path.starts_with(skipped))
+                !original
+                    .path
+                    .ancestors()
+                    .any(|above| skipped_source_paths.contains(above))
             })
             .collect(),
         &scan_result,
         skipped_source_paths,
+        links.paths().clone(),
     );
+    // Nobody saw the dialog's line about the extra data this drive can't store.
+    let sweep = if config.warned_of_lost_streams {
+        sweep
+    } else {
+        sweep.sparing_streams(destination)
+    };
     let delete_result = delete_sources_after_move(events, operation_id, state, sources, files_done, &sweep, &locked);
 
-    // The apart folders Phase 3 emptied go first, or the `remove_dir` below refuses.
-    apart_folders.iter().for_each(|folder| drop(fs::remove_dir(folder)));
-    // Phase 5: Remove the staging directory, on EVERY path out of Phase 4. Phase
-    // 3 renamed the staged tree away, so this is an empty shell whichever way
-    // Phase 4 ended; leaving it behind on a cancel puts a stray
-    // `.cmdr-staging-<op>` folder in the user's destination for good. `remove_dir`
-    // refuses a non-empty directory, so a surprise leaves the contents alone —
-    // and then the record stays, so the sweep meets it at the next launch or the
-    // drive's return rather than nothing ever looking at it again.
-    match fs::remove_dir(&staging_dir) {
-        Ok(()) => in_flight_temps::retire(state, &staging_record),
-        Err(e) => {
-            log::warn!(
-                "move_with_staging: op={} left {} in place: {e}",
-                operation_id,
-                LogPrivate::dir_path(&staging_dir)
-            );
-            in_flight_temps::keep_for_arrival(state, staging_record);
-        }
-    }
+    // Phase 5: the staging folder goes, on EVERY path out of Phase 4: Phase 3 renamed the staged
+    // tree away, so it's an empty shell whichever way Phase 4 ended.
+    retire_staging_folder(state, operation_id, staging);
     let leftovers = match delete_result {
         Ok(leftovers) => leftovers,
         Err(stopped) => {
@@ -813,7 +814,7 @@ pub(super) fn move_with_staging(
                 operation_id,
                 WriteOperationType::Move,
                 state,
-                stopped.error,
+                *stopped.error,
                 stopped.counts,
             );
             let e = event.error.clone();
@@ -826,27 +827,34 @@ pub(super) fn move_with_staging(
         }
     };
 
+    state.count_files_left_out(scan_result.files.iter().map(|file| file.path.as_path()));
+    let unreached = state.unreached_as_skipped();
+    if !config.warned_of_lost_streams {
+        state.metadata_losses.streams_stayed_with_their_originals();
+    }
     // Emit completion. The move succeeded; anything the sweep left behind rides
     // along as typed data, so the toast can say what stayed and where.
     events.emit_complete(WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place - locked_skipped_files + loops_left_out,
-        files_skipped: files_skipped + locked_skipped_files + loops_left_out,
+        files_processed: files_done + already_in_place + left_behind.without_files + unreached,
+        files_skipped: left_behind.files + left_behind.without_files + unreached,
         bytes_processed: bytes_done,
         appeared_during_move: leftovers.appeared_during_move(),
-        // The STAGING phase's verdict, which is where a conflict is resolved.
-        // A source phase 3 later declines to rename into place re-reports
-        // itself on `source_item_done`; this summary is written once.
-        top_level_skipped: Some(staging_skipped),
+        top_level_skipped: Some(left_behind.top_level),
         refused: None,
+        may_be_deleted: None,
         metadata_left_behind: state.metadata_losses.left_behind(operation_id),
         durability_unconfirmed: None,
         locked_kept: locked.kept(),
         already_gone: None,
         attribute_skips: None,
         left_out: None,
-        skip_reasons: Vec::new(),
+        skip_reasons: state.skip_counts.take_reasons(),
+        out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
+        asked_about_archive: None,
+        kept_aside: Vec::new(),
+        unlisted_in_archive: 0,
     });
 
     Ok(())

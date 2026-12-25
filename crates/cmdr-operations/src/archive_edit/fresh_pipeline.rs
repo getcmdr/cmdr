@@ -12,16 +12,16 @@ use std::sync::Arc;
 use cmdr_archive::mutator::{MutationHooks, MutationProgress};
 
 use super::super::state::WriteOperationState;
-use super::super::types::{CompressFormat, CompressSettings, WriteOperationError};
+use super::super::types::{ArchiveReadLimit, CompressFormat, CompressSettings, WriteOperationError};
 use super::edit_error::EditError;
 use super::engine::MutatorHooks;
 use super::fresh_7z::{SevenZOptions, produce_7z};
+use super::fresh_openable::Openable;
 use super::fresh_plan::{FreshPlan, RemoteFeed};
 use super::fresh_rows::CompressRows;
+use super::fresh_sidecars::SidecarWork;
 use super::fresh_validate::ReadBack;
-use super::fresh_zip::{
-    FreshZipCancellation, FreshZipError, FreshZipProgressObserver, HeldXattrs, spawn_fresh_zip_with_progress,
-};
+use super::fresh_zip::{FreshZipCancellation, FreshZipError, FreshZipProgressObserver, spawn_fresh_zip_with_progress};
 use super::outage_wait::StepError;
 use cmdr_fs::rt::Runtime as Handle;
 use cmdr_fs::volume::{StreamLength, StreamWriteProgress, Volume, VolumeError, WriteMode};
@@ -54,11 +54,12 @@ pub(super) async fn produce_into(
     settings: &CompressSettings,
     progress: FreshZipProgressObserver,
     cancellation: FreshZipCancellation,
-    held: Option<HeldXattrs>,
+    sidecars: SidecarWork,
 ) -> PipelineEnd {
     let source_volume = Arc::clone(&plan.source_volume);
     let (entries, remote_feeds) = plan.bridged();
-    let output = match spawn_fresh_zip_with_progress(entries, settings, Some(progress), cancellation.clone(), held) {
+    let output = match spawn_fresh_zip_with_progress(entries, settings, Some(progress), cancellation.clone(), sidecars)
+    {
         Ok(output) => output,
         Err(error) => {
             return PipelineEnd {
@@ -258,9 +259,10 @@ pub(super) struct ProducerRuns {
     /// The level and password every run writes with. The password is shared,
     /// ❌ never moved out: a run a dropped share cut off runs again.
     pub(super) settings: CompressSettings,
-    /// Where a zip's producer notes the xattrs its sidecars hold, when the compress moves its
-    /// sources.
-    pub(super) held: Option<HeldXattrs>,
+    /// What the check settled about the archive before the packing.
+    pub(super) openable: Openable,
+    /// What a zip's producer does about the sidecars it writes.
+    pub(super) sidecars: SidecarWork,
 }
 
 impl ProducerRuns {
@@ -353,7 +355,7 @@ impl ProducerRuns {
             &self.settings,
             progress,
             cancellation,
-            self.held.clone(),
+            self.sidecars.clone(),
         )
         .await
     }
@@ -446,6 +448,10 @@ fn fresh_error(plan: &FreshPlan, path: &AppPath, failure: ProducerFailure) -> Ed
         FreshZipError::Source { entry, message } => WriteOperationError::ReadError {
             path: source_path_text(plan, entry),
             message: message.into(),
+        },
+        FreshZipError::TooBigToOpen { max } => WriteOperationError::ArchiveTooBigToOpen {
+            limit: ArchiveReadLimit::PathBytes,
+            max,
         },
         // Cmdr's own machinery gave up, so neither end is to blame.
         error @ (FreshZipError::SourceChannelClosed

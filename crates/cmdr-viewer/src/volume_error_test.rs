@@ -64,6 +64,23 @@ fn a_disconnected_device_says_so_on_every_route() {
     }
 }
 
+/// A switched-off direct connection reads as itself on every route: nothing dropped, and
+/// nothing is wrong with the file.
+#[test]
+fn a_switched_off_direct_connection_says_so_on_every_route() {
+    for routed in ROUTES {
+        assert_eq!(
+            map_volume_error(
+                VolumeError::DirectConnectionOff("share".into()),
+                routed,
+                app("/Volumes/share/a.pdf")
+            ),
+            ViewerError::DirectConnectionOff,
+            "routed: {routed:?}"
+        );
+    }
+}
+
 #[test]
 fn a_local_path_outside_every_privacy_gate_is_the_files_own_permissions() {
     assert_eq!(
@@ -183,6 +200,26 @@ fn an_archive_too_large_to_read_says_so() {
             "{routed:?}: got {mapped:?}"
         );
     }
+}
+
+/// #2314: a link in an archive has no bytes, which is no reason to call the archive damaged.
+#[test]
+fn a_link_in_an_archive_says_its_a_link() {
+    let mapped = map_volume_error(
+        VolumeError::NoContent("/tmp/cmdr-viewer-test/a.zip/link".into()),
+        Some(RoutedKind::Archive),
+        app("/tmp/cmdr-viewer-test/a.zip/link"),
+    );
+    assert!(
+        matches!(
+            mapped,
+            ViewerError::Archive {
+                failure: ArchiveFailureKind::Link,
+                ..
+            }
+        ),
+        "got {mapped:?}"
+    );
 }
 
 /// getcmdr/cmdr#1934: a read that failed inside an archive (a cloud stub its provider

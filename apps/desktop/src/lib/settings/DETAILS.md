@@ -254,12 +254,12 @@ which never touches the store plugin:
 
 - **Reads**: the cache seeds from the typed `get_restricted_window_settings` backend command (allowlist:
   `viewer.wordWrap`, `viewer.showTextCursor`, `viewer.searchCaseSensitive`, `fileViewer.suppressBinaryWarning`,
-  `appearance.textSize`, `appearance.appColor`, `appearance.fileSizeFormat`, `appearance.language`, the four `compare.*`
-  options; the command reads `settings.json` fresh, so the snapshot lags the main window's cache by at most the 500 ms
-  save debounce). Live updates after open arrive through the regular cross-window `settings:changed` event, and a
-  setting a restricted window has to follow LIVE also needs a slot in `reactive-settings.svelte.ts`
-  (`viewer.showTextCursor` has one; `viewer.wordWrap` deliberately doesn't, because the viewer reads it once at mount
-  and `W` owns it from there).
+  `appearance.textSize`, `appearance.appColor`, `appearance.fileSizeFormat`, `appearance.sizeColors`,
+  `appearance.language`, `appearance.menuBar`, the four `compare.*` options; the command reads `settings.json` fresh, so
+  the snapshot lags the main window's cache by at most the 500 ms save debounce). Live updates after open arrive through
+  the regular cross-window `settings:changed` event, and a setting a restricted window has to follow LIVE also needs a
+  slot in `reactive-settings.svelte.ts` (`viewer.showTextCursor` has one; `viewer.wordWrap` deliberately doesn't,
+  because the viewer reads it once at mount and `W` owns it from there).
 - **The write allowlist is deliberately NARROWER than the read one.** A setting earns a place in
   `RestrictedWindowPersistableSetting` only when a restricted window has a control that WRITES it: `W` for
   `viewer.wordWrap`, the search bar's `Aa` for `viewer.searchCaseSensitive`, the banner's "Never show this warning
@@ -332,12 +332,14 @@ Every site that shows a modified date in the UI flows through one entry point:
 ### Color palettes (size + date)
 
 `appearance.sizeColors` (default `none`) and `appearance.dateColors` (default `none`) each pick a color palette applied
-via `data-size-colors` / `data-date-colors` attributes on `<html>`. Settings applier wires both. CSS tokens
-(`--color-size-*`, `--color-age-*`) live in `app.css`. Date coloring uses four tiers (`age-fresh`, `age-recent`,
-`age-aging`, `age-old`) applied per-component (year, month, day, time) by the helpers in
-`lib/settings/age-tier-utils.ts`. The setting value `app` (renamed from the older `accent`) refers to the user-facing
-"app color" (internally the underlying CSS token is still `--color-accent`). Its tiers darken or fade until they're
-readable with the accent at hand: `docs/design-system.md` § App tiers.
+via `data-size-colors` / `data-date-colors` attributes on `<html>`. Every window sets both itself, since each has its
+own `<html>`: `initWindowSettings()` runs `followTierPalettes()` (`tier-palettes.ts`), which applies them once the
+settings are loaded and follows every change. `app.html` starts both on their defaults, so nothing drawn earlier flashes
+in color. `tier-palettes.test.ts` runs that for every window route. CSS tokens (`--color-size-*`, `--color-age-*`) live
+in `app.css`. Date coloring uses four tiers (`age-fresh`, `age-recent`, `age-aging`, `age-old`) applied per-component
+(year, month, day, time) by the helpers in `lib/settings/age-tier-utils.ts`. The setting value `app` (renamed from the
+older `accent`) refers to the user-facing "app color" (internally the underlying CSS token is still `--color-accent`).
+Its tiers darken or fade until they're readable with the accent at hand: `docs/design-system.md` § App tiers.
 
 ### Per-window initialization (`window-settings.ts`)
 
@@ -349,9 +351,9 @@ or Image indexing's per-network-drive rows read "no network drives" and its prog
 — so a new window gets settings for free and can't forget.
 
 - `WINDOW_SETTINGS_ACCESS` maps route path → `'full'` | `'restricted'`, mirroring which `src-tauri/capabilities/*.json`
-  grants `store:default`. `/queue` and `/viewer` are the restricted pair. An unmapped path resolves to `'full'`: a
-  capability grants the store unless someone deliberately dropped it, and guessing `'restricted'` would silently strand
-  a real window on registry defaults.
+  grants `store:default`. `/activity`, `/compare`, `/queue`, and `/viewer` are restricted. An unmapped path resolves to
+  `'full'`: a capability grants the store unless someone deliberately dropped it, and guessing `'restricted'` would
+  silently strand a real window on registry defaults.
 - `initReactiveSettings()` is promise-memoized. A page that gates its body on settings being ready awaits the same call
   in its own `onMount` (the queue, settings, shortcuts, and viewer windows do); a child's `onMount` fires before its
   parent's, so without memoization the page and the root layout would race and load the store twice. **The snapshot
@@ -362,8 +364,12 @@ or Image indexing's per-network-drive rows read "no network drives" and its prog
   reason: every window resolves its own UI language through `initWindowLanguageSync()`, and reading the registry default
   there means a user who PINNED a language gets an English viewer while the rest of the app speaks their language. When
   a restricted window starts rendering something new that depends on a setting, extend all three; a value missing from
-  the snapshot silently reads as its registry default.
+  the snapshot silently reads as its registry default. `appearance.dateColors` is deliberately not in there: no
+  restricted window shows a colored date, and `window-route-coverage.test.ts` fails when one starts to.
 
+- **`initWindowSettings()` comes before `initAccentColor()`.** The accent reads `appearance.appColor` when it starts,
+  and the settings landing later fire no change, so the other order can leave Cmdr gold's owner with the system's accent
+  and the App tiers mixed from it. `window-route-coverage.test.ts` fails on it.
 - Three guards: `apps/desktop/src/routes/window-route-coverage.test.ts` walks each route's import graph and fails if a
   window that reaches `reactive-settings.svelte` isn't initialized, and fails a page that calls `initWindowSettings()`
   without `initWindowLanguageSync()` (the shape of the viewer's wrong-locale formatting bug); `window-settings.test.ts`
@@ -471,6 +477,8 @@ rule, and the `SettingPasswordInput` store-driven vs controlled modes.
   (not a direct DOM class) because the rows re-key on `shortcutChangeCounter` — an imperative class would vanish on
   re-render. Both ends must import the module or knip flags the exports as unused.
 - **settings-navigation.ts**: Section DOM ids, the scroll target, and the arrival flash. § "Jumping to a section".
+- **setting-link.ts**: builds the web link to one setting from its ID. The section names in it are decoration, never
+  read back. The menu that copies it: `components/DETAILS.md` § Copy link to this setting.
 - **format-utils.ts**: Shared formatters used in settings UI (e.g., duration, file-size display strings). Date/time is
   covered in detail under § "Date display" above. `formatDateForDisplay` is the canonical entry point. Every token
   format emits a fixed character count (`YYYY`=4, the rest zero-padded to 2), so the file-list date column lines up
@@ -512,6 +520,21 @@ Two properties worth keeping:
   duplicate of `surface`: the parameter is a bare `string[]`, the names are UI-derived (English structural keys, but
   rename-able), and the `ipc` path's section arrives from an MCP caller as free-form text.
 
+### Links from outside Cmdr
+
+A `cmdr://settings/…/<settingId>` link reaches `settings-link.ts` as a bare ID (`onOpenSettingsLink`); what happens
+before that is `apps/desktop/src-tauri/src/settings_link/DETAILS.md`.
+
+- `settingsLinkTarget` asks the registry for the setting's `section` and row anchor. An unknown ID, a `hidden` setting,
+  and one this OS has no row for (`settingRendersHere`) have no target, so Settings opens as from the menu. **❌ Never
+  pass such a setting's `section` on its own.** `openSettingsWindow` trusts what it's given: a missing anchor falls back
+  to flashing the whole page, and a page this OS doesn't have (Image indexing on Windows) renders blank.
+- A setting this OS does have, whose row is out of sight right now (a card its feature hides while off), takes that same
+  fallback: its page, flashed whole.
+- **Decision: onboarding holds a link, no other dialog does.** The first launch can be the link's own, and Settings over
+  the wizard would offer switches before the terms are accepted. The newest link opens when the wizard closes. Other
+  dialogs live in the main window and don't hold `app.settings` either.
+
 The E2E `openSettingsWindowViaProd` helper emits the same `open-settings` event the MCP path uses, so it lands on the
 `ipc` surface through the one listener and can't double-count. E2E runs are suppressed backend-side anyway
 (`analytics::suppression_reason`).
@@ -540,6 +563,11 @@ The E2E `openSettingsWindowViaProd` helper emits the same `open-settings` event 
 - **Landing spot**: `contentScrollTopFor` parks the target `CONTENT_FADE_BAND_PX` below the scroller's top, the same
   constant that sizes the top fade. A higher target sits under the fade, nearly invisible. It reads live rects because
   `offsetTop` counts from the nearest positioned ancestor (`.settings-window` here, past the wrapper's padding).
+- **The page can still grow after a jump**: a card that waits on an answer from the OS (`RevealHandlerCard`,
+  `FinderExtensionCard`) shows up milliseconds later. A scroll stops at the end the page had when it started, so the
+  last row of "Navigation & file ops" once flashed 284 px below the fold. `scrollToAndHold` watches the content's size
+  and scrolls again when the target's landing spot moved, for two seconds or until the reader's first wheel, press, or
+  key. ❌ Never go back to one bare `scrollTo`.
 - **The flash**: `flashElements` sets `.settings-flash` (`app-utilities.css`): one soft accent glow (a blurred
   `box-shadow`, no hard ring) on a `::after` overlay, on then off in 1.1 s (or appearing at once and fading under
   `prefers-reduced-motion`). A glow, not a fill, so the content reads as it was (David's call, 2026-11-03: a double

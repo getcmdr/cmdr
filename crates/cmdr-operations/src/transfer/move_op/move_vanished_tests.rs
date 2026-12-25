@@ -98,6 +98,11 @@ fn a_destination_that_left_before_phase_4_keeps_every_source() {
             source.display()
         );
     }
+    let staging = moving.dst.join(".cmdr-staging-op-vanished-dest");
+    assert!(
+        !staging.exists(),
+        "the emptied staging folder goes, where it can be reached"
+    );
 
     let errors = events.errors.lock_ignore_poison();
     let event = errors.first().expect("the move says why it stopped");
@@ -139,6 +144,7 @@ fn a_destination_that_stayed_lets_the_move_finish() {
 fn sweep_of_one_missing_source(src: &Path) -> (Vec<PathBuf>, SourceSweep) {
     let sources = vec![src.join("a.txt")];
     let scan = ScanResult {
+        out_of_reach: Vec::new(),
         files: Vec::new(),
         dirs: Vec::new(),
         file_count: 1,
@@ -152,7 +158,7 @@ fn sweep_of_one_missing_source(src: &Path) -> (Vec<PathBuf>, SourceSweep) {
         path: src.join("a.txt"),
         stamp: None,
     };
-    let sweep = SourceSweep::plan(&sources, vec![landed], &scan, HashSet::new());
+    let sweep = SourceSweep::plan(&sources, vec![landed], &scan, HashSet::new(), HashSet::new());
     (sources, sweep)
 }
 
@@ -184,7 +190,7 @@ fn a_sweep_stops_when_the_source_drive_left_rather_than_reading_it_as_done() {
     .expect("the sweep stops");
 
     assert!(
-        matches!(stopped.error, WriteOperationError::DeviceDisconnected { .. }),
+        matches!(*stopped.error, WriteOperationError::DeviceDisconnected { .. }),
         "got {:?}",
         stopped.error
     );

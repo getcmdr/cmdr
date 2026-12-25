@@ -5,7 +5,7 @@
  * acting for themselves, and the snippets decorating rather than replacing a row.
  */
 
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { mount, tick, unmount, createRawSnippet } from 'svelte'
 import Menu from './Menu.svelte'
 import { createMenu, type MenuController } from './menu-controller.svelte'
@@ -1071,5 +1071,87 @@ describe('disclosure sections', () => {
     }))
     await open({ disclosureTrailing }, { getSections: foldedSections(false) })
     expect(row(HEADER)?.querySelector('.chip')).not.toBeNull()
+  })
+})
+
+/** Where the surface lands, by its anchor. jsdom lays nothing out, so its height is given. */
+describe('placement', () => {
+  const HEIGHT = 120
+  const WINDOW_HEIGHT = 600
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(HEIGHT)
+    vi.stubGlobal('innerHeight', WINDOW_HEIGHT)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  /** The surface's top and bottom edges once `openMenu` has placed it. */
+  async function placedBy(openMenu: (menu: MenuController) => void): Promise<{ top: number; bottom: number }> {
+    const { menu } = await open()
+    menu.close()
+    await tick()
+    openMenu(menu)
+    await vi.waitFor(() => {
+      expect(surface()?.style.visibility).toBe('visible')
+    })
+    const top = parseFloat(surface()?.style.top ?? '')
+    return { top, bottom: top + HEIGHT }
+  }
+
+  const row = (top: number) => ({ left: 20, top, right: 400, bottom: top + 20 })
+
+  it('opens below a rect, flush with its bottom', async () => {
+    const placed = await placedBy((menu) => {
+      menu.openOffRect(row(100))
+    })
+    expect(placed.top).toBe(120)
+  })
+
+  // Regression anchor (#2178): off a point at the row's bottom, the flipped menu covered the row.
+  it('flips above a rect near the window bottom, ending at its top', async () => {
+    const placed = await placedBy((menu) => {
+      menu.openOffRect(row(560))
+    })
+    expect(placed.bottom).toBe(560)
+  })
+
+  // `scrollHeight` leaves the surface's own border out, so the menu ended on the row, not at its top.
+  it('counts its border in when it ends at the top of a rect', async () => {
+    const BORDERS = 2
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(HEIGHT + BORDERS)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(HEIGHT)
+    const placed = await placedBy((menu) => {
+      menu.openOffRect(row(560))
+    })
+    expect(placed.bottom + BORDERS).toBe(560)
+  })
+
+  it.each([
+    { side: 'below', rowTop: 20, from: 40, to: 92 },
+    { side: 'above', rowTop: 70, from: 8, to: 70 },
+  ])('scrolls inside itself $side a rect in a window too low for it, never over it', async ({ rowTop, from, to }) => {
+    vi.stubGlobal('innerHeight', 100)
+    const placed = await placedBy((menu) => {
+      menu.openOffRect(row(rowTop))
+    })
+    expect(placed.top).toBe(from)
+    expect(placed.top + parseFloat(surface()?.style.maxHeight ?? '')).toBe(to)
+  })
+
+  it('opens a point anchor at the point', async () => {
+    const placed = await placedBy((menu) => {
+      menu.openAt({ x: 20, y: 120 })
+    })
+    expect(placed.top).toBe(120)
+  })
+
+  it('flips a point anchor above, ending at the point', async () => {
+    const placed = await placedBy((menu) => {
+      menu.openAt({ x: 20, y: 580 })
+    })
+    expect(placed.bottom).toBe(580)
   })
 })

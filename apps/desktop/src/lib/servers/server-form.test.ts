@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import type { SavedServer, ServerProtocol } from '#lib/ipc/bindings.js'
 import { parseServerAddress } from './address-parser'
 import {
+  addressForAnotherAccount,
   applyParsedAddress,
   emptyServerForm,
   formFromPrefill,
@@ -514,5 +515,25 @@ describe('the S3 form', () => {
       'AKIAEXAMPLE@s3.eu-west-1.amazonaws.com',
     )
     expect(nameFallbackOf(s3Form({ provider: 'aws', region: '' }))).toBeNull()
+  })
+})
+
+describe('addressForAnotherAccount', () => {
+  it('names the server and nobody on it', () => {
+    expect(addressForAnotherAccount('sftp', 'testnas.local:2222', 'test_user_1')).toBe('sftp://testnas.local:2222')
+    expect(addressForAnotherAccount('webdav', 'https://testnas.local:5006/dav/', 'test_user_1')).toBe(
+      'https://testnas.local:5006/dav/',
+    )
+    expect(formFromPrefill('sftp://testnas.local:2222')).toMatchObject({ protocol: 'sftp', username: '' })
+  })
+
+  it('drops the account’s own folder off a Nextcloud address', () => {
+    expect(
+      addressForAnotherAccount('webdav', 'https://cloud.example.com/remote.php/dav/files/test_user_1/', 'test_user_1'),
+    ).toBe('https://cloud.example.com/')
+  })
+
+  it('has nothing to offer where the account names no place', () => {
+    expect(addressForAnotherAccount('smb', 'testnas', 'test_user_1')).toBeNull()
   })
 })

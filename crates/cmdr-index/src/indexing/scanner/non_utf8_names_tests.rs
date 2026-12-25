@@ -6,6 +6,8 @@
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::test_fixtures::setup_writer;
 use super::*;
 use crate::indexing::store::{IndexStore, ROOT_ID};
@@ -28,7 +30,8 @@ fn indexed_rows_after_scanning(files: &[(&[u8], &[u8])]) -> Vec<(String, Option<
         num_threads: 1,
         space: IndexPathSpace::mount_rooted(scan_root.path().to_string_lossy()),
     };
-    let (_handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (_handle, join_handle) =
+        scan_volume(config, &writer, VolumeWork::for_test(&test_volume_id("scanner-test"))).unwrap();
     join_handle.join().expect("scan thread panicked").expect("the scan");
     writer.flush_blocking().unwrap();
     writer.shutdown();

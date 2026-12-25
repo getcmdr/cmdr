@@ -8,6 +8,8 @@
 
 use std::path::Path;
 
+use crate::volume::VolumeId;
+
 use super::{ErrorActionKind, ErrorCategory, ListingError, ListingErrorReason};
 
 /// Returns a typed hint when a directory at a TCC-sensitive volume root listed
@@ -18,22 +20,22 @@ use super::{ErrorActionKind, ErrorCategory, ListingError, ListingErrorReason};
 ///
 /// Returns `None` when no hint is warranted (any non-recognized volume, or any
 /// non-root path).
-pub fn listing_error_for_restricted_empty_root(volume_id: &str, path: &Path) -> Option<ListingError> {
+pub fn listing_error_for_restricted_empty_root(volume_id: &VolumeId, path: &Path) -> Option<ListingError> {
     restricted_empty_root(volume_id, &path.display().to_string())
 }
 
 /// [`listing_error_for_restricted_empty_root`] for an app path.
 pub fn listing_error_for_restricted_empty_root_at(
-    volume_id: &str,
+    volume_id: &VolumeId,
     path: &crate::app_path::AppPath,
 ) -> Option<ListingError> {
     restricted_empty_root(volume_id, &path.wire())
 }
 
-fn restricted_empty_root(volume_id: &str, path_display: &str) -> Option<ListingError> {
+fn restricted_empty_root(volume_id: &VolumeId, path_display: &str) -> Option<ListingError> {
     // The ID `CloudProvider::ICloudDrive` answers, spelled out because `cloud_provider`
     // is macOS-only and this isn't. A test in each pins the text.
-    if volume_id == "cloud-icloud" {
+    if volume_id.as_str() == "cloud-icloud" {
         Some(ListingError {
             category: ErrorCategory::NeedsAction,
             reason: ListingErrorReason::EmptyRootICloud,

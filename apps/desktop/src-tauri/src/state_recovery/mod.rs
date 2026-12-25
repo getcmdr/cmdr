@@ -11,6 +11,7 @@
 //! [`read_state_file`] and [`write_state_file`], which never let a file that didn't load be saved
 //! over. Design: `DETAILS.md`.
 
+pub mod person_list;
 mod plugin_stores;
 mod state_file;
 pub mod unsaved;
@@ -32,6 +33,7 @@ use cmdr_fs::log_private::LogPrivate;
 
 pub use crate::security_log::StateFile;
 pub use plugin_stores::{license_file_recovered, recover_plugin_stores, settings_for_consent};
+use state_file::sweep_leftover_temps;
 pub use state_file::{StateRead, StateWriteError, lenient_entries, read_state_file, write_state_file};
 
 const LOG_TARGET: &str = "state_recovery";
@@ -60,6 +62,13 @@ pub struct StateRecoveryQueued;
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static QUEUE: Mutex<Vec<StateRecovery>> = Mutex::new(Vec::new());
+
+/// [`sweep_leftover_temps`] on the app data dir, at launch.
+pub fn sweep_leftover_temps_of(app: &AppHandle) {
+    if let Ok(dir) = crate::config::resolved_app_data_dir(app) {
+        sweep_leftover_temps(&dir);
+    }
+}
 
 /// Lets later recoveries nudge the windows. Recoveries before this wait in the queue, which is
 /// how the ones `setup()` finds reach a window that doesn't exist yet.
@@ -424,5 +433,17 @@ mod tests {
                 kept_copy: None
             }]
         );
+    }
+
+    #[test]
+    fn the_launch_sweep_takes_only_the_leftover_temps() {
+        let dir = TestDir::new("state_sweep_temps");
+        for name in ["settings.json", "favorites.json.tmp", "notes.tmp"] {
+            fs::write(dir.join(name), b"{}").expect("write");
+        }
+        sweep_leftover_temps(&dir.join("."));
+        assert!(dir.join("settings.json").exists());
+        assert!(dir.join("notes.tmp").exists());
+        assert!(!dir.join("favorites.json.tmp").exists());
     }
 }

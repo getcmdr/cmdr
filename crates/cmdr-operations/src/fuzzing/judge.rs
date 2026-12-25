@@ -12,6 +12,8 @@ use super::program::World;
 use super::scripted_volume::Side;
 use super::world::{Sides, app};
 use crate::transfer::volume::{Leniency, Outcome, Snapshot};
+#[cfg(test)]
+use crate::types::{RecoveredOriginal, WriteOperationError};
 use crate::types::{WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent};
 
 /// Both stores as they are now, read under every wrapper (nothing traced).
@@ -43,7 +45,7 @@ pub(crate) fn leniency(world: &World, sides: &Sides) -> Leniency {
 /// The terminal event a step's operation emitted.
 #[derive(Clone, Debug)]
 pub(crate) enum Terminal {
-    Complete(WriteCompleteEvent),
+    Complete(Box<WriteCompleteEvent>),
     Cancelled(WriteCancelledEvent),
     Failed(WriteErrorEvent),
 }
@@ -59,6 +61,49 @@ impl Terminal {
             None if settled => Outcome::Silent,
             None => Outcome::NoOperation,
         }
+    }
+
+    /// With every path the oracle reads spelled from `folder` (`/left/x` for
+    /// `<folder>/left/x`), as the local harness's snapshots spell theirs.
+    #[cfg(test)]
+    pub(crate) fn spelled_from(mut self, folder: &str) -> Self {
+        match &mut self {
+            Self::Complete(_) => {}
+            Self::Cancelled(event) => respell_kept(&mut event.rollback.recovered, folder),
+            Self::Failed(event) => respell_error(&mut event.error, folder),
+        }
+        self
+    }
+}
+
+#[cfg(test)]
+fn respell(path: &mut String, folder: &str) {
+    if let Some(under) = path.strip_prefix(folder) {
+        *path = under.to_owned();
+    }
+}
+
+#[cfg(test)]
+fn respell_kept(kept: &mut [RecoveredOriginal], folder: &str) {
+    for original in kept {
+        respell(&mut original.path, folder);
+        respell(&mut original.kept_at, folder);
+    }
+}
+
+/// The paths `safety_oracle/accounts.rs` reads off an error.
+#[cfg(test)]
+fn respell_error(error: &mut WriteOperationError, folder: &str) {
+    match error {
+        WriteOperationError::NewDataKeptAt { kept_at, .. } => respell(kept_at, folder),
+        WriteOperationError::OriginalsKeptAside { cause, recovered } => {
+            respell_kept(recovered, folder);
+            respell_error(cause, folder);
+        }
+        WriteOperationError::NewFilesKept { cause, .. } | WriteOperationError::SourceNotRemoved { cause, .. } => {
+            respell_error(cause, folder);
+        }
+        _ => {}
     }
 }
 

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!--
+  What a published Cmdr's Info.plist holds on top of `Info.plist`. Only the release pipeline
+  merges it in (`.github/workflows/release-pipeline.yml`, "Write the bundle overlay").
+
+  ❌ Never move this claim into `Info.plist`: macOS registers every bundle it sees, build folders
+  in worktrees included, so any local build would compete with the installed Cmdr for the links.
+  `src/settings_link/DETAILS.md` § "Which builds claim the scheme".
+-->
+<dict>
+    <!-- `cmdr://settings/…` links. ❌ Never add `cmdr-cli` here (`src/cli/DETAILS.md`). -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>CFBundleURLName</key>
+            <string>com.veszelovszki.cmdr.settings-link</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>cmdr</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>

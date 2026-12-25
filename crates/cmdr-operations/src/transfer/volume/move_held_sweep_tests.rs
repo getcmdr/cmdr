@@ -460,3 +460,46 @@ async fn a_failed_copy_whose_closing_barrier_refuses_keeps_the_held_sources() {
         );
     }
 }
+
+/// Once nothing is left to copy, removing the originals is a stage of its own, so the bar doesn't
+/// sit full with all of it ahead: it counts the sources that landed, from zero to all of them, and
+/// moves no bytes. A sweep between two copies keeps the copy's bar.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_closing_sweep_is_a_stage_of_its_own() {
+    for (interval, stage) in [
+        (Duration::MAX, vec![(0, 3), (1, 3), (2, 3), (3, 3), (3, 3)]),
+        (Duration::ZERO, Vec::new()),
+    ] {
+        let engine = TestOperations::new();
+        let source = volume("Source");
+        let sources = loose_files(&source, 3).await;
+        let mut state = engine.new_operation_state(Duration::ZERO);
+        state.barriers = cmdr_fs::durable::DeviceBarriers::with_interval(interval);
+        let events = Arc::new(CollectorEventSink::new());
+
+        run_move(
+            &Arc::new(state),
+            &events,
+            Arc::clone(&source) as Arc<dyn Volume>,
+            &sources,
+            volume("Dest") as Arc<dyn Volume>,
+        )
+        .await
+        .expect("the move completes");
+
+        let progress = events.progress.lock_ignore_poison();
+        let from = progress
+            .iter()
+            .position(|event| event.phase == WriteOperationPhase::Deleting)
+            .unwrap_or(progress.len());
+        let told: Vec<_> = progress[from..]
+            .iter()
+            .map(|event| {
+                assert_eq!(event.phase, WriteOperationPhase::Deleting, "nothing copies after it");
+                assert_eq!((event.bytes_done, event.bytes_total), (0, 0));
+                (event.files_done, event.files_total)
+            })
+            .collect();
+        assert_eq!(told, stage, "every {interval:?}");
+    }
+}

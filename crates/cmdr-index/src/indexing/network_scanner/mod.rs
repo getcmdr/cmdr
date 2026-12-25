@@ -56,11 +56,13 @@ mod system_dirs;
 /// The scoped, add-only walk a search drives.
 mod cover_scan;
 mod full_scan;
+mod ground_read;
 /// The non-destructive diff-and-patch.
 mod reconcile_scan;
 
 pub(crate) use cover_scan::cover_volume_subtree;
 pub use full_scan::scan_volume_via_trait;
+pub(in crate::indexing) use ground_read::read_ground;
 pub(crate) use reconcile_scan::reconcile_volume_via_trait;
 
 pub(crate) use system_dirs::{exclusion_stamp_message, index_predates_exclusion_list, is_recursion_excluded_dir};

@@ -12,26 +12,27 @@ the typed record; this module owns the copy and the notice.
 - `plugin_stores.rs`: `recover_plugin_stores`, the pre-load check of `settings.json`, `shortcuts.json`,
   `app-status.json`, and `license.json`, plus the fresh `settings.json` with the consent settings off.
 - `state_file.rs`: `read_state_file` / `write_state_file`, the pair Cmdr's own JSON stores read and write through, and
-  `lenient_entries`, the per-entry reader for lists of independent entries.
+  `lenient_entries`, the per-entry list reader.
 - `unsaved.rs`: `save_list`, the write a list the person built goes through (favorites, both preset stores, every
-  saved-server and trust list); a save that doesn't land stays pending, queues one `UnsavedList` per list, and the
-  toast's "Try again" calls `retry` (#1502).
+  saved-server and trust list); a person's change that doesn't land stays pending until a later save or "Try again"
+  (`retry`) lands (#1502).
+- `person_list.rs`: `PersonList`, what the person knows in each list, and the diff that names changes.
 - IPC: `../commands/state_recovery.rs`. Frontend: `apps/desktop/src/lib/state-recovery/CLAUDE.md`.
 
 ## Must-knows
 
 - **Every store that starts fresh goes through `set_aside` (or `report`)**, ❌ never a bare rename or delete: that's
-  what keeps the copy, the record, and the notice in step. Today: the four plugin stores, `operation-log.db`, `main.db`,
-  favorites, the six recents lists (`RecentEntry::STATE_FILE`), the five saved-server lists, the multi-rename and sync presets, the open rules and Send to apps, trusted SSH host keys,
-  `usage.json`, `ai-state.json`, and Linux's `credentials.enc`. What deliberately stays on a plain default: `DETAILS.md`
+  what keeps the copy, the record, and the notice in step. What deliberately stays on a plain default: `DETAILS.md`
   § Per store.
 - **A file that's there but didn't load is never saved over.** A JSON store reads with `read_state_file` and writes
   with `write_state_file`, ❌ never `fs::read` + `unwrap_or_default` + `durable_write_json`: unreadable (mode 000,
   `EIO`, non-UTF-8) counts as broken, and when the set-aside fails the path is held and every write refuses
   (`StateWriteError::NotLoaded`) until a read succeeds.
-- **A list the person built writes through `unsaved::save_list`**, ❌ never `write_state_file` plus a log line: that
-  let an add or a rename vanish at the next launch with nobody told. The notice is the ONE place the failure reaches
-  the person, so ❌ don't also surface the answer from an IPC command.
+- **A list the person built writes through `unsaved::save_list`**, ❌ never `write_state_file` plus a log line. The notice is the ONE place the failure reaches the person, so ❌ don't also surface it from an IPC command.
+- **`PersonList::person_entries` leaves out what Cmdr changes by itself** (connect times): anything
+  in it raises the notice. Lists Cmdr seeds go through `save_seeded_list`.
+- ❌ **Never remove a `.json.tmp` in a read**: it's a running save's until the rename. Launch sweeps them
+  (`sweep_leftover_temps_of`).
 - **A single invalid VALUE isn't a recovery.** Only a file that doesn't parse at all (or carries an unknown schema
   version) is; a wrong value inside a good file stays the store's to drop with a log warning.
 - **`recover_plugin_stores` runs in `setup()` after the instance lock and `security_log::init`, before anything loads a

@@ -47,7 +47,8 @@ Developer Mode off (`AllowDevelopmentWithoutDevLicense` absent).
   would copy a junction's contents to FAT instead. Worth a decision, not filed.
 - Pass (the dialog's own words): the "Developer Mode" variant didn't show, as expected for a FAT destination.
 - Fail (a folder holding a link, `withlink`): same dialog ending "Nothing there changed", but `D:\t1\withlink` is left
-  on the stick, empty, and `plain.txt` beside the link wasn't copied. #1843.
+  on the stick, empty, and `plain.txt` beside the link wasn't copied. #1843 (the copy brings everything but the links
+  since, and counts them; not yet rechecked on a stick).
 - Seen: paths mix separators (`D:/t1\dlink`, #1225); the error dialog offers "Send error report…" for a destination
   limit.
 
@@ -115,9 +116,25 @@ CI's Windows lane covers both on NTFS. It has no FAT32 or exFAT drive, no deskto
 - A file with a named stream, and a downloaded one (`Zone.Identifier` only), to a real FAT32 and a real exFAT stick: the
   dialog's yellow line names the first and stays away for the second; the completion note does the same. Then a move:
   the line says that moving loses the extra data.
+- The same move confirmed before the line shows (F6, Enter right away), and once with "Skip confirmation" on: the file
+  is on the stick, its original stays, and the toast says so. Confirmed with the line on screen, the original goes
+  (#2325).
+- A file and a folder with a named stream, moved into an existing zip, and compressed with "Move into the archive" where
+  the Recycle Bin is off: both stay, their neighbors go, and the toast counts two (#2311, #2320). On a FAT32 stick,
+  plain files still go.
+- Which streams ordinary files hold: `Get-ChildItem -Recurse | Get-Item -Stream *` over Downloads, a OneDrive folder, a
+  Dropbox folder, a folder of photos, and a few plain folders. Any name on most files that isn't in
+  `cmdr_fs::extra_streams::is_windows_own` or `cmdr_fs::metadata::is_sync_note` leaves most originals behind on a move
+  into a zip or onto a stick. Dropbox's names there come from its help page and a user's report; what Google Drive and
+  OneDrive write, if anything, is open.
+- The line on screen for less than a second when Enter comes: the original stays. After a second it goes.
 - `notes.` beside `notes`, `spaced ` (trailing space), and `aux.txt`, made through `\\?\`: copy, move, rename, delete,
   and undo in the running app, on `C:` and on an SMB share. To a stick, Cmdr asks (Skip, Skip all, or Stop).
 - The Recycle Bin on `notes.`: it stays, `notes` stays, and the dialog offers renaming or a permanent delete.
 - "Move into the archive" with `notes.` picked, saved again before saying yes: it stays.
 - An item whose path is past 259 characters, picked itself: copy, move, rename, and delete.
 - The same on ReFS (a Dev Drive), where nothing has run yet.
+
+Passed on Windows 10 22H2 on Mami, on FAT32 and exFAT virtual disks, 2026-12-24 (batch 9): a move with a file and a
+folder that carry extra data, with an Enter right away, one after 0.6 s, one after 1.3 s, with "Skip confirmation", and
+by cut and paste. A downloaded file in the same moves always went. Copies, and the rest of the list, are still open.

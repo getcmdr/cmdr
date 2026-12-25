@@ -45,6 +45,7 @@ const { triggerState, flags, costMock, consentState, railSettings, dismissSessio
       conversationId: null as number | null,
       messages: [] as unknown[],
       attachments: [] as unknown[],
+      returnedText: null,
     },
     flags: { longChat: false },
     costMock: vi.fn<(id: number) => Promise<unknown>>(),
@@ -57,6 +58,7 @@ const { triggerState, flags, costMock, consentState, railSettings, dismissSessio
 // changes nothing for the others.
 vi.mock('./ask-cmdr-trigger.svelte', () => ({
   askCmdrState: triggerState,
+  unstoredCard: () => null,
   longChatNudge: () => (flags.longChat ? 'soft' : null),
   dismissLongChatNudge: vi.fn(),
   hasOlderMessages: () => false,

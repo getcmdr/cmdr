@@ -11,7 +11,7 @@ use crate::file_system::volume::Volume;
 use crate::test_support::TestDir;
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::IndexSizes;
-use cmdr_listing::testing::{TestListing, TestListingGuard};
+use cmdr_listing::testing::{TestListing, TestListingGuard, test_listing_id};
 use cmdr_local::LocalVolume;
 
 const DIR: &str = "/data";
@@ -127,7 +127,7 @@ fn space_on_a_folder_counts_just_that_folder_and_never_one_already_exact() {
 #[test]
 fn a_gone_listing_is_refused() {
     assert_eq!(
-        plan("no-such-listing", false, None, |_| false),
+        plan(&test_listing_id("no-such-listing"), false, None, |_| false),
         Err(CountFolderSizesError::Gone {
             listing_id: "no-such-listing".to_string()
         })
@@ -236,7 +236,7 @@ async fn a_folder_the_disk_cant_read_goes_back_to_what_it_showed_and_is_reported
 #[tokio::test]
 async fn a_count_stops_when_its_pane_moves_on() {
     let listing = pane("count-gone", rows());
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let plan = plan(&id, false, None, |_| false).expect("cached");
     drop(listing);
     let (events, sink) = collect();
@@ -252,7 +252,7 @@ async fn a_count_stops_when_its_pane_moves_on() {
 #[tokio::test]
 async fn a_cancelled_count_stops_and_says_so() {
     let listing = pane("count-cancel", rows());
-    let listing_id = listing.id().to_string();
+    let listing_id = listing.id().clone();
     let sink = move |_: ListingIndexSizesChanged| {
         cancel(&listing_id);
     };
@@ -288,7 +288,7 @@ async fn a_stopped_lower_bound_on_an_indexed_volume_stays_retryable() {
     };
     listing
         .engine()
-        .update_index_sizes(&listing.listing_id(), &[("/data/photos".to_string(), lower_bound)])
+        .update_index_sizes(listing.id(), &[("/data/photos".to_string(), lower_bound)])
         .expect("the listing is cached");
 
     let again = plan(listing.id(), false, Some(&only), |_| true).expect("cached");
@@ -312,7 +312,7 @@ async fn a_long_walk_shows_the_hourglass_on_its_folder_and_on_the_ones_waiting_t
     );
     let (events, sink) = collect();
     let plan = plan(listing.id(), false, None, |_| false).expect("cached");
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let wedged: Arc<dyn Volume> = Arc::new(WedgedVolume::new("wedged"));
     // Esc completes the UI wait; the owned backend worker stays parked until
     // this test's runtime shuts down, because this volume never returns from I/O.

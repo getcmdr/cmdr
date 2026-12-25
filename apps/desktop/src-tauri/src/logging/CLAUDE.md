@@ -6,13 +6,14 @@ filtering**: the file is locked at Debug, the terminal defaults to Info.
 ## Module map
 
 - **`mod.rs`**: log-dir and keep-count state, debug-log path, log-file listing and pruning, `warn_once`
-- **`startup.rs`**: `init`, the one call `lib.rs` makes at startup
+- **`log_error.rs`**: `log_error!` and its one listener
+- **`startup.rs`**: `init`, the one startup call
 - **`dispatch.rs`**: builds + installs the fern tree, the stdout threshold, both line formats
 - **`provenance.rs`**: the `·` own-code tag on file lines, read back by error reports
 - **`coalesce.rs`**: `CoalescingWriter`, the file chain's writer; collapses identical-line floods
 - **`storm_watch.rs`**: `StormGuard`, the per-call-site log-storm watchdog, and the third-party error tally
 - **`target_style.rs`**: the terminal target column. **`ram_gauge.rs`**: optional per-line RAM prefix
-- **`live_storage.rs`**: `LiveStorage`, follows the live cap. **`rotating_file.rs`**: `RotatingFile`, size rotation
+- **`live_storage.rs`**: follows the live cap. **`rotating_file.rs`**: `RotatingFile`, size rotation
 
 Dispatch-tree shape, why fern, timestamp formats, and decisions: `DETAILS.md`.
 
@@ -30,7 +31,7 @@ Dispatch-tree shape, why fern, timestamp formats, and decisions: `DETAILS.md`.
 ## Must-knows
 
 - **Two independent chains; don't collapse them into a shared level.** The terminal (`stderr`) defaults to Info under
-  `RUST_LOG`; the file is Debug always, for error reports, with only `mdns_sd` (Info) and `exacl` (Warn) held back.
+  `RUST_LOG`; the file is Debug always, for error reports, holding back only `mdns_sd`, `exacl`, and `PROXY_ADDRESS_LOGGERS`.
 - **`never_logged` drops `rmcp` (passwords), `jiff` (deadlocks), and genai's streamers (raw bodies) above both
   chains.** DETAILS § "Dispatch tree".
 - **The storm watchdog keys per call site (module + line), ❌ never per target; no lock per record.** A hand-built

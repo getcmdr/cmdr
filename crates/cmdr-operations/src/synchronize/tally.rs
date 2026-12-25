@@ -9,7 +9,10 @@
 use cmdr_operation_log::types::SkipReason;
 
 use super::super::skip_counts::ReasonCounts;
-use super::super::types::{SkipReasonCount, SourceItemOutcome, TrashRefusedItems};
+use super::super::types::{
+    MayBeDeletedItems, RecoveredOriginal, SkipReasonCount, SourceItemOutcome, TrashRefusedItems,
+};
+use super::part_sink::PartSink;
 
 // DEFAULT-OK: a run that has reported nothing yet has counted nothing.
 #[derive(Default)]
@@ -19,6 +22,9 @@ pub(super) struct Tally {
     pub(super) failed: usize,
     pub(super) bytes: u64,
     pub(super) refused: Option<TrashRefusedItems>,
+    pub(super) may_be_deleted: Option<MayBeDeletedItems>,
+    /// The originals a stop left under another name, for the run's cancel report.
+    pub(super) recovered: Vec<RecoveredOriginal>,
     reasons: ReasonCounts,
 }
 
@@ -46,6 +52,13 @@ impl Tally {
         self.done + self.skipped + self.failed
     }
 
+    /// Adds what a part's driver said as it ended.
+    pub(super) fn take_ending(&mut self, sink: &PartSink) {
+        self.bytes += sink.bytes_completed();
+        MayBeDeletedItems::add(&mut self.may_be_deleted, sink.take_may_be_deleted());
+        self.recovered.extend(sink.take_recovered());
+    }
+
     pub(super) fn before_batch(&self) -> BeforeBatch {
         BeforeBatch {
             skipped: self.skipped,
@@ -61,6 +74,37 @@ impl Tally {
             let as_steps = self.reasons.of(reason) - before.reasons.of(reason);
             self.reasons.add(Some(reason), count.saturating_sub(as_steps));
         }
+    }
+
+    /// Adds what a replacement counted on its own.
+    pub(super) fn add(&mut self, other: Self) {
+        self.done += other.done;
+        self.skipped += other.skipped;
+        self.failed += other.failed;
+        self.bytes += other.bytes;
+        self.refused = match (self.refused.take(), other.refused) {
+            (Some(so_far), Some(more)) => Some(so_far.and(more)),
+            (so_far, more) => so_far.or(more),
+        };
+        MayBeDeletedItems::add(&mut self.may_be_deleted, other.may_be_deleted);
+        self.recovered.extend(other.recovered);
+        for SkipReasonCount { reason, count } in other.reasons.into_counts() {
+            self.reasons.add(Some(reason), count);
+        }
+    }
+
+    /// A replacement whose old entry came back: whatever landed for it didn't land after all, for
+    /// `reason`.
+    pub(super) fn undone(mut self, reason: Option<SkipReason>) -> Self {
+        self.reasons.add(reason, self.done);
+        self.skipped += self.done;
+        self.done = 0;
+        self
+    }
+
+    /// Whether anything inside a folder was left out for one of `reasons`.
+    pub(super) fn left_out_for(&self, reasons: &[SkipReason]) -> Option<SkipReason> {
+        reasons.iter().copied().find(|reason| self.reasons.of(*reason) > 0)
     }
 
     pub(super) fn take_reasons(&mut self) -> Vec<SkipReasonCount> {

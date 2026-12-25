@@ -1377,6 +1377,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Složky tady mohou být odkazy na jiné složky",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Sdílená složka „{share}“ zobrazuje odkazy na jiné složky jako obyčejné složky a rozlišit je dokáže jen její server. Dokud je přímé připojení vypnuté, Cmdr se ho nemůže zeptat, a proto se zastavil dřív, než cokoli odstranil.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Sdílená složka „{share}“ zobrazuje odkazy na jiné složky jako obyčejné složky a její server je příliš starý na to, aby je rozlišil. Pokud je vybraná složka odkaz nebo nějaký obsahuje, pokračováním odstraníte i soubory, ke kterým ten odkaz vede.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Sdílená složka „{share}“ zobrazuje odkazy na jiné složky jako obyčejné složky a Cmdr se musí nejdřív přihlásit, než se jejího serveru může zeptat, co je odkaz. Pokud je vybraná složka odkaz nebo nějaký obsahuje, pokračováním odstraníte i soubory, ke kterým ten odkaz vede.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Sdílená složka „{share}“ zobrazuje odkazy na jiné složky jako obyčejné složky a Cmdr se nedokázal přímo připojit k jejímu serveru a zeptat se, co je odkaz. Pokud je vybraná složka odkaz nebo nějaký obsahuje, pokračováním odstraníte i soubory, ke kterým ten odkaz vede.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Zapněte pro tuto sdílenou složku přímé připojení a Cmdr vás vezme zpět ke stejné otázce.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Přímé připojení je vypnuté pro všechny sdílené složky. Můžete ho zapnout jen pro tuto a Cmdr vás vezme zpět ke stejné otázce.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Pokračujte jen tehdy, když víte, že tam žádné odkazy nejsou.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "Tyhle dvě složky jsou jedna a ta samá",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "„{name}“ a „{other}“ jsou na serveru jedna a ta samá složka: jedna je odkaz na druhou a Cmdr nedokáže poznat která. Když budete pokračovat, soubory zmizí z obou.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Pokud chcete soubory zachovat, zrušte akci a odstraňte odkaz přímo na serveru.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "Cmdr nechal odkaz na pokoji",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "„{name}“ je odkaz ve sdílené složce „{share}“. Bez přímého připojení by každá změna zasáhla soubor nebo složku, ke kterým vede, takže Cmdr nechal obojí na pokoji.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Připojte se ke sdílené složce přímo a zkuste to znovu, nebo odkaz změňte přímo na serveru.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "„{name}“ je odkaz, který může změnit jen samotný server. Cokoli by s ním Cmdr udělal, by zasáhlo soubor nebo složku, ke kterým vede, takže Cmdr nechal obojí na pokoji.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Změňte nebo odstraňte odkaz přímo na serveru a zkuste to znovu.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "Odkaz tady vede zpět do své vlastní složky",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Nic nebylo smazáno. „{name}“ ve složce „{folder}“ je odkaz, který vede zpět do „{target}“, a odstranit ho může jen server.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Odstraňte odkaz přímo na serveru a pak to zkuste znovu.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Nalezena smyčka odkazů",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1785,6 +1861,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Zip se mezitím změnil",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Zip na cestě {path} se změnil, zatímco s ním Cmdr pracoval, takže ho Cmdr nechal být. Vaše změna v něm není.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Zip už není ten, se kterým jste začínali. Než ho znovu změníte, podívejte se, co v něm teď je.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr nemůže vložit položku do souboru",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1796,6 +1884,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "Přejmenujte ten soubor v zipu, nebo dejte položku jinam, a zkuste to znovu.",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "Položku se v tomto zipu nepodařilo najít",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr nenašel položku {name} v archivu {path}. Zip se možná změnil od chvíle, kdy Cmdr načetl jeho obsah. Cmdr ho nechal tak, jak byl.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Zkontrolujte, co zip obsahuje teď, a zkuste to znovu.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "Neplatný název souboru",
   "@errors.write.invalidName.title": {
@@ -1840,6 +1940,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Koš nemůže přijmout # položku kvůli jejímu názvu, takže zůstala na místě.} few {Koš nemůže přijmout # položky kvůli jejich názvům, takže zůstaly na místě.} many {Koš nemůže přijmout # položky kvůli jejich názvům, takže zůstaly na místě.} other {Koš nemůže přijmout # položek kvůli jejich názvům, takže zůstaly na místě.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# položka je pro koš příliš velká, takže zůstala na místě.} few {# položky jsou pro koš příliš velké, takže zůstaly na místě.} many {# položky je pro koš příliš velké, takže zůstaly na místě.} other {# položek je pro koš příliš velkých, takže zůstaly na místě.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {Koš na této jednotce nepřijal # položku, takže ji Cmdr nechal na místě.} few {Koš na této jednotce nepřijal # položky, takže je Cmdr nechal na místě.} many {Koš na této jednotce nepřijal # položky, takže je Cmdr nechal na místě.} other {Koš na této jednotce nepřijal # položek, takže je Cmdr nechal na místě.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Jiná aplikace má otevřenou # položku, takže zůstala na místě.} few {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} many {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} other {Jiná aplikace má otevřených # položek, takže zůstaly na místě.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1888,6 +1996,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Název, který končí tečkou nebo mezerou, nebo vyhrazený název, třeba „aux“, si systém Windows splete s něčím jiným. Položky nejdřív přejmenujte, nebo je smažte příkazem „Smazat trvale“.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Zvyšte limit ve vlastnostech koše a zkuste to znovu. Nebo položky trvale smažte zkratkou {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Zvyšte limit ve vlastnostech koše a zkuste to znovu. Nebo položky smažte příkazem „Smazat trvale“.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Koš je možná poškozený. Vysypte ho ve Windows a zkuste to znovu. Pokud to nepomůže, zkontrolujte jednotku: otevřete její vlastnosti a vyberte Nástroje > Zkontrolovat. Pokud jde o složku, možná je něco uvnitř otevřené v jiné aplikaci.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položku do koše.} few {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} many {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} other {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položek do koše.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2429,9 +2549,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Souborový systém v cíli neumí uložit symbolické odkazy, takže Cmdr odkaz do umístění {path} nevytvořil. Nic se tam nezměnilo.",
+  "errors.write.linksNotSupported.message": "Souborový systém v cíli neumí uložit odkazy, takže Cmdr v umístění {path} tento odkaz nevytvořil. Nic se tam nezměnilo.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopírujte na disk naformátovaný jako APFS nebo Mac OS rozšířený, nebo odkaz při kopírování vynechte.} windows {Kopírujte na jednotku naformátovanou jako NTFS, nebo odkaz při kopírování vynechte.} other {Kopírujte na disk s linuxovým souborovým systémem, například ext4, nebo odkaz při kopírování vynechte.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2441,7 +2561,7 @@
   "@errors.write.linksNeedDeveloperMode.title": {
     "sourceHash": "0565e99"
   },
-  "errors.write.linksNeedDeveloperMode.message": "Windows dovolí aplikacím vytvářet symbolické odkazy jen se zapnutým režimem vývojáře, takže Cmdr odkaz do umístění {path} nevytvořil. Nic se tam nezměnilo.",
+  "errors.write.linksNeedDeveloperMode.message": "Windows dovolí aplikacím vytvářet symbolické odkazy jen se zapnutým režimem vývojáře, takže Cmdr odkaz v umístění {path} nevytvořil. Nic se tam nezměnilo.",
   "@errors.write.linksNeedDeveloperMode.message": {
     "sourceHash": "0896017"
   },
@@ -2484,6 +2604,50 @@
   "errors.write.sharesItsName.suggestion": "Pokud jde o sdílenou složku v síti, připojte se k ní v Cmdr přímo a dostanete se k oběma položkám. Nebo jednu z nich přejmenujte na serveru.",
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
+  },
+  "errors.write.itemOutOfReach.title": "Tento počítač tuto položku nedokáže otevřít",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "Položka {path} tam je, ale tento počítač ji podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně. Nic se nezměnilo.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Pokud se chcete dostat ke všem položkám ve sdílené složce v síti, připojte se k ní v Cmdr přímo, nebo položku přejmenujte na serveru.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Jedna složka zůstala na místě",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "Složka {path} zůstala na místě, protože není prázdná. Něco do ní mohlo během mazání přibýt.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "Složka {path} zůstala na místě.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "Všechno ostatní, co šlo, Cmdr smazal.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Nejdřív se do složky podívejte. Pokud její obsah nepotřebujete, smažte ji znovu.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "Tento název už je obsazený",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Složka už obsahuje položku s názvem „{name}“. Její název vypadá stejně, ale je uložený jinak a přes toto připojení je ta položka pro Cmdr nedostupná, takže se nic nezměnilo.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Zvolte jiný název. Nebo pokud jde o sdílenou složku v síti, připojte se k ní v Cmdr přímo a dostanete se i k této položce.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
   },
   "errors.write.newDataKeptAt.title": "Váš nový soubor má jiný název",
   "@errors.write.newDataKeptAt.title": {
@@ -2533,6 +2697,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Váš původní soubor něco používalo, možná jiná aplikace, takže ho Cmdr nemohl vrátit na cestu {path}. Je v bezpečí na cestě {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# váš původní soubor něco používalo, možná jiná aplikace, takže ho Cmdr nemohl vrátit zpět pod jeho název. Je v bezpečí a v technických podrobnostech níže najdete, kde je.} few {# vaše původní soubory něco používalo, možná jiná aplikace, takže je Cmdr nemohl vrátit zpět pod jejich názvy. Jsou v bezpečí a jejich seznam najdete v technických podrobnostech níže.} many {# vašeho původního souboru něco používalo, možná jiná aplikace, takže je Cmdr nemohl vrátit zpět pod jejich názvy. Jsou v bezpečí a jejich seznam najdete v technických podrobnostech níže.} other {# vašich původních souborů něco používalo, možná jiná aplikace, takže je Cmdr nemohl vrátit zpět pod jejich názvy. Jsou v bezpečí a jejich seznam najdete v technických podrobnostech níže.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Zavřete aplikaci, která soubor používá. Cmdr ho sám vrátí na místo, nejpozději při příštím spuštění. Pokud ho chcete zkontrolovat hned, otevřete soubor {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Zavřete aplikaci, která soubory používá. Cmdr je sám vrátí na místo, nejpozději při příštím spuštění. Pokud je chcete zkontrolovat hned, v technických podrobnostech níže najdete, kde je který soubor.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "Soubor {path} je zpátky na svém místě, protože jeho nahrazení se nedokončilo. Část složky, která už dorazila, je teď v umístění {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "Nahrazení položky {path} je hotové. Co zbylo z původní položky, je teď v umístění {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "Název {path} teď patří něčemu jinému, takže původní položka je v umístění {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Kopie dorazila, ale původní položka zůstala",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2544,6 +2736,14 @@
   "errors.write.sourceNotRemoved.suggestion": "Přesun dokončíte tak, že původní položku smažete ručně.",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Přímé připojení Cmdru ke sdílené složce {volumeName} bylo vypnuto dřív, než se přesun dokončil.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Všechno je v umístění {landedAt}. Zip na cestě {path} se mezitím změnil, takže z něj Cmdr nic neodstranil.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "Soubor {name} je v umístění {volumeName} celý pod dočasným názvem a vlastní název dostane, až se Cmdr k umístění {volumeName} příště připojí.",
   "@errors.write.newFilesKept.landing.one": {
@@ -2693,6 +2893,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "Tohle je odkaz, který může změnit jen samotný server, takže Cmdr nechal na pokoji odkaz i položku, ke které vede.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "Zařízení restartovalo připojení. Dejte mu pár sekund a zkuste to znovu.",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2820,6 +3024,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS tuto položku odmítl přesunout do koše.} windows {Systém Windows tuto položku odmítl přesunout do koše.} other {Cmdr tuto položku nedokázal přesunout do koše.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Tato položka je pro koš příliš velká, takže zůstala na místě. Zvyšte limit ve vlastnostech koše, nebo ji trvale smažte.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Koš na této jednotce tuto položku nepřijal, takže ji Cmdr nechal na místě. Koš je možná poškozený: vysypte ho ve Windows a zkuste to znovu.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Server aplikace Cmdr je nedostupný. Zkontrolujte připojení k internetu a zkuste to znovu.",
   "@errors.serverRequest.unreachable": {
@@ -3169,9 +3381,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Přímé připojení vypnuto",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Přímá připojení byla vypnuta, takže Cmdr ukončil to, přes které četl položku `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Přejděte do této složky znovu a otevře se bez přímého připojení. Pokud už sdílená složka není připojená, otevřete ji ze seznamu **Servery**, kde můžete přímá připojení znovu zapnout.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Připojení k této sdílené složce zašifrovat nejde a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Přímá připojení byla právě vypnuta, takže Cmdr neví, jestli se to provedlo. Zkontrolujte to ve složce, a pokud ne, zkuste to znovu.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl, takže Cmdr připojení ukončil.",
   "@errors.volume.negotiationInvalid": {
@@ -3192,6 +3420,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Přihlaste se pomocí účtu místo připojení jako host, nebo zapněte šifrování SMB na serveru. Volbu „Vždy vyžadovat šifrování SMB“ můžete také vypnout v Nastavení.} linuxGnome {Přihlaste se pomocí účtu místo připojení jako host, nebo zapněte šifrování SMB na serveru. Volbu „Vždy vyžadovat šifrování SMB“ můžete také vypnout v Předvolbách.} linuxKde {Přihlaste se pomocí účtu místo připojení jako host, nebo zapněte šifrování SMB na serveru. Volbu „Vždy vyžadovat šifrování SMB“ můžete také vypnout v okně Nastavit Cmdr.} other {Přihlaste se pomocí účtu místo připojení jako host, nebo zapněte šifrování SMB na serveru. Volbu „Vždy vyžadovat šifrování SMB“ můžete také vypnout v Nastavení.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Přímá připojení byla vypnuta",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr ukončil přímé připojení ke sdílené složce {volumeName}, takže se operace zastavila v půlce. Co už bylo hotové, zůstává hotové, a ničeho jiného se Cmdr nedotkl.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Zbytek dokončíte tak, že operaci spustíte znovu. Pokud už sdílená složka {volumeName} není připojená, nejdřív ji otevřete ze seznamu Servery.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Server toto připojení nepotvrdil",
   "@errors.listing.smbNegotiationInvalid.title": {

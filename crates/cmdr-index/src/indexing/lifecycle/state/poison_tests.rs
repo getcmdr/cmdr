@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::test_volume_id;
 
 use super::queries::ready_candidates_on;
 use super::reservation::try_reserve_initializing_phase_on;
@@ -34,8 +35,9 @@ use crate::indexing::volume::IndexVolumeKind;
 fn registry_of(volumes: &[(&str, IndexVolumeKind, Option<Freshness>)]) -> Registry {
     let mut map = HashMap::new();
     for (volume_id, kind, freshness) in volumes {
+        let volume_id = test_volume_id(volume_id);
         map.insert(
-            (*volume_id).to_string(),
+            volume_id.clone(),
             IndexInstance {
                 phase: IndexPhase::ShuttingDown {
                     restart: None,
@@ -44,7 +46,7 @@ fn registry_of(volumes: &[(&str, IndexVolumeKind, Option<Freshness>)]) -> Regist
                 },
                 started_as: StartRequest::for_test(*kind),
                 signals: VolumeSignals::new(Arc::new(Mutex::new(*freshness)), crate::NoopEventSink::shared()),
-                work: crate::indexing::hold::VolumeWork::for_test(volume_id),
+                work: crate::indexing::hold::VolumeWork::for_test(&volume_id),
             },
         );
     }
@@ -81,8 +83,8 @@ fn a_poisoned_registry_still_reports_its_ready_volumes() {
     assert_eq!(
         candidates,
         vec![
-            ("root".to_string(), IndexVolumeKind::Local, true),
-            ("smb-share".to_string(), IndexVolumeKind::Smb, false),
+            (test_volume_id("root"), IndexVolumeKind::Local, true),
+            (test_volume_id("smb-share"), IndexVolumeKind::Smb, false),
         ],
         "a poisoned registry must still answer with the real volumes and kinds"
     );
@@ -106,7 +108,7 @@ fn a_poisoned_registry_still_names_a_devices_mtp_volumes() {
     // Both storages of the disconnected device, and NOT the `mtp-AAB` one whose id
     // merely starts the same way. A disconnect that answered empty here would leave
     // the device's indexes reading Fresh over a phone that's gone.
-    assert_eq!(ids, vec!["mtp-AA:1".to_string(), "mtp-AA:2".to_string()]);
+    assert_eq!(ids, vec![test_volume_id("mtp-AA:1"), test_volume_id("mtp-AA:2")]);
 }
 
 #[test]
@@ -114,7 +116,7 @@ fn a_poisoned_registry_still_gives_up_a_volumes_slot() {
     let registry = registry_of(&[("root", IndexVolumeKind::Local, None)]);
     poison(&registry);
 
-    remove_instance_and_handles_on(&registry, "root");
+    remove_instance_and_handles_on(&registry, &test_volume_id("root"));
 
     assert!(
         !registry.lock_ignore_poison().contains_key("root"),
@@ -138,7 +140,7 @@ fn test_signals() -> VolumeSignals {
 
 #[test]
 fn a_reservation_lands_through_a_poisoned_registry() {
-    let volume_id = "poison-test-reserve-free";
+    let volume_id = test_volume_id("poison-test-reserve-free");
     let dir = tempfile::tempdir().expect("temp dir for test index");
     let (store, pool, pending) = reservation_handles(dir.path());
 
@@ -147,7 +149,7 @@ fn a_reservation_lands_through_a_poisoned_registry() {
 
     try_reserve_initializing_phase_on(
         &registry,
-        volume_id,
+        &volume_id,
         StartRequest::for_test(IndexVolumeKind::Local),
         store,
         pool,
@@ -157,22 +159,22 @@ fn a_reservation_lands_through_a_poisoned_registry() {
     .unwrap_or_else(|_| panic!("reserving {volume_id} from absent must succeed"));
 
     assert!(
-        registry.lock_ignore_poison().contains_key(volume_id),
+        registry.lock_ignore_poison().contains_key(&volume_id),
         "the volume must be registered through the poison, or its index never starts"
     );
 
     // The read handles go into process-global tables, so give them back.
-    uninstall_read_pool(volume_id);
-    uninstall_pending_sizes(volume_id);
+    uninstall_read_pool(&volume_id);
+    uninstall_pending_sizes(&volume_id);
 }
 
 #[test]
 fn a_poisoned_registry_still_refuses_a_second_reservation() {
-    let volume_id = "poison-test-reserve-taken";
+    let volume_id = test_volume_id("poison-test-reserve-taken");
     let dir = tempfile::tempdir().expect("temp dir for test index");
     let (store, pool, pending) = reservation_handles(dir.path());
 
-    let registry = registry_of(&[(volume_id, IndexVolumeKind::Local, None)]);
+    let registry = registry_of(&[(volume_id.as_str(), IndexVolumeKind::Local, None)]);
     poison(&registry);
 
     // The one-writer-per-DB gate is the reason recovering here is safe to begin
@@ -182,7 +184,7 @@ fn a_poisoned_registry_still_refuses_a_second_reservation() {
     // check-and-set answers exactly as it does on a healthy lock.
     let refused = try_reserve_initializing_phase_on(
         &registry,
-        volume_id,
+        &volume_id,
         StartRequest::for_test(IndexVolumeKind::Local),
         store,
         pool,

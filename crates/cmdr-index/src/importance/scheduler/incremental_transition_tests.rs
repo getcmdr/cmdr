@@ -15,6 +15,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use cmdr_fs::volume::root_volume_id;
+
 use super::recompute::{RescoreScope, dedupe_nested_origins, load_previous_markers};
 use super::scoped_walk::{plan_incremental_batch, walk_for_incremental};
 use super::test_support::*;
@@ -64,7 +66,7 @@ impl TestVolume {
     fn new(strategy: WalkStrategy) -> Self {
         let dir = tempfile::tempdir().expect("temp dir");
         let index = IndexStore::open(&dir.path().join("index-root.db")).expect("open index");
-        let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), ROOT_VOLUME_ID), None).expect("writer");
+        let writer = ImportanceWriter::spawn(&importance_db_path(dir.path(), &root_volume_id()), None).expect("writer");
         Self {
             dir,
             index,
@@ -120,6 +122,7 @@ impl TestVolume {
             None,
             Some(NOW_SECS - 3_600),
             None,
+            &[],
         )
         .expect("insert dir");
         self.ids.insert(path.to_string(), id);
@@ -143,6 +146,7 @@ impl TestVolume {
             Some(10),
             Some(NOW_SECS - 3_600),
             None,
+            &[],
         )
         .expect("insert file");
         self.ids.insert(path.to_string(), id);
@@ -209,7 +213,7 @@ impl TestVolume {
         if sanitized.is_empty() {
             return 0;
         }
-        let previous = load_previous_markers(self.dir.path(), ROOT_VOLUME_ID, &sanitized);
+        let previous = load_previous_markers(self.dir.path(), &root_volume_id(), &sanitized);
         let conn = self.index.read_conn();
         let (mut folders, scope, plan) = match self.strategy {
             WalkStrategy::Scoped => {
@@ -227,7 +231,7 @@ impl TestVolume {
         let (cleared, demoted) = plan.lists_for(scope);
         self.last_report = incremental_rescore(
             &IncrementalInputs {
-                volume_id: ROOT_VOLUME_ID,
+                volume_id: &root_volume_id(),
                 writer: &self.writer,
                 weights: &Weights::default(),
                 space: (HOME).into(),
@@ -249,8 +253,9 @@ impl TestVolume {
 
     /// Every stored weight, read back off disk.
     fn weights(&self) -> StoredWeights {
-        let conn = crate::importance::store::open_read_connection(&importance_db_path(self.dir.path(), ROOT_VOLUME_ID))
-            .expect("open store read");
+        let conn =
+            crate::importance::store::open_read_connection(&importance_db_path(self.dir.path(), &root_volume_id()))
+                .expect("open store read");
         let mut stmt = conn
             .prepare("SELECT path, score, signals FROM weights")
             .expect("prepare");

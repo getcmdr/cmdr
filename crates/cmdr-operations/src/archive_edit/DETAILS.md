@@ -25,8 +25,8 @@ async `resolve` → `dest_resolved.is_archive`). The `route_*` functions then re
 pure-text `routing::archive_and_inner` (`archive_boundary_candidate_at`; NOT `confirm_archive_boundary`, whose `std::fs`
 confirm would wrongly fail for a remote zip): confirmation already happened at the seam. Pinned by
 `crates/cmdr-archive/src/confirmer_test.rs` (the confirm: local, remote, a sniff fault, mislabeled) and the
-`path_is_inside_archive_*` tests in `apps/desktop/src-tauri/src/file_system/volume/manager/archive_routing.rs` (the
-registry's routing).
+`path_is_inside_archive_*` tests in `apps/desktop/src-tauri/src/volume_registry/archive_routing.rs` (the registry's
+routing).
 
 ## The write guard (`routing.rs`)
 
@@ -127,13 +127,15 @@ landing's own outcome (`NewDataKeptAt`) outranks it, and an original left at its
 naming the aside (`EditLeftovers`, #1697: the archive's name stays empty until the share is back); a Cancel reads as the
 cancel it is, and its `write-cancelled` names a landing it kept or a ` (recovered)` archive it saved
 (`engine.rs::EditLeftovers`, the `LandsWhenBack` and `Rescued` lines a copy's carries), as a failure does beside its
-cause (`NewFilesKept`). A blip with nothing to wait for takes the per-file retry's backoff, then the same settle
-(`transfer/retry.rs::after_a_cut_off_landing_wait`). Neither shape ever leaves the share without a whole archive: a
-one-step replace never empties the name, and an aside swap keeps the original whole at its aside. Pinned by
-`remote_outage_tests.rs` (a drop at the pull, the upload, and each step of the swap, both shapes, a stale error on the
-move aside, a share that stays gone before and after the move aside, a Cancel in either wait, a refusal that fails at
-once, and a drop at the stat after a refused move aside, which waits and takes the spare temp away:
-`transfer/DETAILS.md` § the aside-first swap, #1696).
+cause (`NewFilesKept`). A server that didn't answer with its session live is given time the same way, then the same
+settle (`transfer/volume_outage.rs::wait_to_run_again`). ❗ Clearing a half upload (`outage_wait::clear_stage`) and a
+last look at a cut-off swap run against that same server, so neither may hold a Cancel or a give-up for more than five
+seconds; what they leave stays recorded. Neither shape ever leaves the share without a whole archive: a one-step replace
+never empties the name, and an aside swap keeps the original whole at its aside. Pinned by `remote_outage_tests.rs` (a
+drop at the pull, the upload, and each step of the swap, both shapes, a stale error on the move aside, a silent share's
+Cancel between two uploads and inside one, a share that stays gone before and after the move aside, a Cancel in either
+wait, a refusal that fails at once, and a drop at the stat after a refused move aside, which waits and takes the spare
+temp away: `transfer/DETAILS.md` § the aside-first swap, #1696).
 
 A cancel at ANY point before the swap's landing rename leaves the remote original whole (the local scratch dir and any
 partial remote temp are cleaned up: a RAII `ScratchDir` and the staged write's abandon). Pinned by `remote_tests`
@@ -147,6 +149,45 @@ drive, and `mtp_archive_test` under the `virtual-mtp` feature
 network per edit for the pull, documented and accepted, and for the upload unless the lean commit below takes it. Remote
 backends don't carry the archive file's mode/mtime/xattr across the rewrite the way local `copyfile` does; the upload
 mints a fresh remote object.
+
+## Another app saves the zip during an edit
+
+The newer zip stays, nothing of the edit goes into it, and the operation ends with `ArchiveChangedMeanwhile`, naming the
+zip the person knows (#2437). A move deletes its originals only after an edit that landed, so it keeps them all. A zip
+that changes AFTER the edit landed, while the originals go, is #2427.
+
+- **Local**: the closures open the zip before they plan against it (`opened_zip.rs`), and the mutator looks again before
+  its swap: `crates/cmdr-archive/src/mutation/DETAILS.md` § "Another app saves the zip during an edit".
+- **On a server or phone** (`../transfer/original_look.rs`, `OriginalLook`): one stat before the pull's first byte, one
+  after its last (a copy half old and half new is never edited), and one right before the swap touches the name. The
+  last sits in the landing itself (`StagedWrite::only_over`), so every try asks again, one after an outage included:
+  waiting for a share is when somebody else has the most time to save. An unanswered stat waits for the share like any
+  step; a refused one, or nothing at the name, counts as a change. ❗ A swap's own rename that timed out can go through
+  between two of those looks. So once a swap was cut off, the temp gone means the edit landed, the original at its aside
+  means the swap carries on, and only then is it another app's zip. The aside's record stays for a sweep even then
+  (`staged_write_landing.rs::original_changed`).
+- **An edit that changes nothing** still lets a move's empty folder go, because the zip has one. So it looks once more
+  too (`opened_zip::still_the_same`, `LandedNote::lets_originals_go`).
+- **The panes read the zip again** after a refusal (`run_managed_edit`), since the person is told to look at it.
+- **A move out** looks before its extract (`move_out.rs`, `ExtractedFrom`), since the delete takes entries because of
+  what the extract landed: a local zip is held open from there on, a remote one's look goes along as
+  `RemoteCommit::since`. Changed in between, the copies stay where they landed, the entries stay in the newer zip, and
+  the move ends as `SourceNotRemoved` with this as its cause. ❗ Its message never says to delete the original: the
+  newer zip may hold a newer one than the copy.
+
+**What a server's answers can miss.** The look compares every field the stat gives: size, date (whole seconds), and node
+number. Two saves of the same size within one second look alike where there's no number. A server that gives no date
+leaves it to size and number, so there a save that keeps the size is missed. One that gives no size leaves it to the
+date, and one that gives neither can't tell, which counts as a change. A phone (MTP) has no stat of one file, so a look
+lists the folder, and a listing up to five seconds old may answer; the upload into that folder drops it, so the look
+before the swap is fresh.
+
+**What's left**: a save between the last look and the rename behind it, one round trip.
+
+Pinned by `remote_changed_meanwhile_tests.rs` (a save at each step, both kinds of swap, a server without dates or
+sizes), `staged_write_cut_off_tests::a_swaps_own_late_rename_is_not_mistaken_for_another_apps_save`,
+`remote_outage_tests::a_zip_saved_while_the_share_was_out_stays`, and `zip_changed_meanwhile_tests.rs` (each operation
+end to end, local and remote).
 
 ## An edit that changes nothing
 
@@ -176,8 +217,9 @@ original and only the tail crosses the network. Adding 1 MB to a 2 GB zip on a N
 3. **The server copies** the remote original into the staged write's temp (`copy_within`, SMB's copychunk), then the
    copy is **checked**: its length is the original's, and its bytes at the old directory's offset are the old directory
    the local edit carries verbatim (`TailRewrite::original_cd_moved_to`), read back in 1 MiB windows. That directory
-   names every entry's offset, sizes, and CRC, so a remote archive replaced since the pull fails it, and the whole
-   edited archive uploads instead (last writer wins, as before), never a splice of two archives.
+   names every entry's offset, sizes, and CRC, so a remote archive replaced since the pull fails it, never a splice of
+   two archives. The commit then asks whether the zip changed, before it uploads the whole archive for nothing (§
+   "Another app saves the zip during an edit").
 4. **The tail goes over the copy** from the old directory's start (`write_at_offset`, SMB's writer opened at an offset,
    `crates/cmdr-smb/src/volume/write_at.rs`), streamed off the local copy. The new archive is always longer than the
    original (the old directory moves behind the new entries), so nothing stale survives past its end.
@@ -187,8 +229,8 @@ Any refusal or fault (a server without copychunk, `NotSupported`, a mismatch, a 
 falls back to the whole upload with its outage waits; the lean commit is tried once, on the first attempt. A cancel ends
 the edit with the temp abandoned and the original whole. Progress reports one `Transferring` axis over the kept bytes
 (the server's copy, clipped to them) plus the tail. Pinned by `remote_tail_tests.rs` (an add moves only its tail; no
-copy without both features; a delete uploads whole; an archive replaced since the pull; a cancel during the copy; the
-note's one-apply rule) against the `InMemoryVolume`, and on a real share by `cmdr-smb`'s
+copy without both features; a delete uploads whole; an archive replaced since the pull stays; a cancel during the copy;
+the note's one-apply rule) against the `InMemoryVolume`, and on a real share by `cmdr-smb`'s
 `copy_test.rs::smb_integration_copy_then_write_at_an_offset_rebuilds_the_file` (Docker; not run in every lane).
 
 Not yet: the pull itself. Planning (conflicts, the archive index) runs on a local working copy, so the archive still
@@ -229,6 +271,49 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   leaves the leftover in place until an edit more than 24 h after the crash — mtime alone can't tell "my own crash
   seconds ago" from "another instance uploading now."
 
+## An archive Cmdr couldn't open
+
+(`fresh_openable.rs`, `../unopenable_archive.rs`; Decision/Why, David 2026-12-23, #2306: warn clearly, then let the
+person go on). The limits protect the computer's memory from crafted archives, and another app may well open what's past
+them, so ❌ don't raise them, and don't keep a person from making one.
+
+- **A person is asked before a byte is packed**: `write-unopenable-archive` names the limit, and the compress parks on
+  `state.unopenable_archive` like a move on its Locked question. "Make it anyway" goes on; no is the ordinary cancel.
+  Only a 7z has the third limit, so where that's the one it runs into and a zip of the same items would open, "Make a
+  zip" is on offer too (`can_make_zip`): the same plan as a zip beside the 7z's name, numbered past anything there
+  (`free_zip_beside`), ❌ never over it, since nobody was asked about replacing that. Never offered for a 7z that
+  encrypts its filenames: a zip's stay readable. A name the archive can't hold is refused first, so nobody says yes only
+  to be turned down.
+- **An agent's compress stops with `ArchiveTooBigToOpen`** (`unopenable_archive::may_ask`: a person's own operation,
+  with no `StartAnswers`), and no tool answers a person's question: `cmdr://state` shows it as
+  `pendingUnopenableArchive`, whose only way out there is cancel.
+- **It's still checked before it gets its name, less thoroughly** (`ReadsBackAs::EntryCount`): the three byte counts
+  agree, and its directory is walked entry by entry (`ArchiveVolume::count_entries`), no tree built. One that was cut
+  short fails that; an entry under a wrong name wouldn't. A 7z's header is read with the memory its writer says it needs
+  (`fresh_7z::memory_to_read_back_kib`), not the reader's limit.
+- ❗ **Its originals stay, "Move into the archive" or not**: nothing read them back. `run` keeps no `PackedOriginals`
+  for it, so even a delete that names this compress keeps them all, and the frontend doesn't start one.
+- The completion says how it went on (`asked_about_archive`), so nobody wonders later why Cmdr can't open it.
+
+Pinned by `compress_too_big_tests.rs`, with small `ReadLimits`.
+
+### Hidden entries count too
+
+(`fresh_sidecar_room.rs`, `fresh_sidecars.rs`, #2309) A `__MACOSX/…/._name` entry is no item, but the reader adds its
+name to the others', so on a Mac they can take a zip past the 256 MiB its plan fits. ❌ Never counted as if every file
+had one: most have none, and the warning would come for archives Cmdr opens.
+
+- **Up front, only where they could matter** (`push_over`): the names alone say whether a sidecar for every file would
+  still fit, which is every ordinary selection, and then no file is looked at. Otherwise each file is asked for its
+  xattrs until the answer is known.
+- **Again while packing** (`SidecarNames`, per sidecar, before it's written), since a file can gain tags in between.
+  Past the limit, a person gets the same question partway, once, and an agent's compress stops there rather than after
+  hours. A run that starts over after a dropped share counts from nothing, and keeps the yes.
+- An archive that went past the limit this way is one Cmdr can't open like any other: counted instead of listed (its
+  sidecars with it), and its originals stay.
+
+The readers are a setting (`SidecarReaders`), so tests run on any system.
+
 ## The driver, op by op
 
 - **Driver shape.** `archive_edit_start(events, request, interval)` mirrors the volume-delete branch: a deferred async
@@ -241,6 +326,11 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   `write-error`; other mutator faults map to typed `WriteOperationError`. **The terminal `files_processed` is
   `MutationProgress::entries_changed`** (entries the edit adds / deletes / renames), NOT `entries_total` (the
   retained-rewrite count) — deleting one file from a 3-entry zip reports 1, not 2.
+- **In-zip delete, rename, and create** journal an `Edit` on the parent volume. Rename keeps the id the caller already
+  credited. Empty plans, including same-name renames, skip the journal and rewrite. Ordinary deletes open before the
+  preview wait. A delete after compression waits for `may_go` to confirm at least one original can go, then opens before
+  applying the edit. Keeping every original completes without a row. A failure or cancellation before that decision
+  opens and finalizes the attempt at termination. Pinned by `driver_tests.rs`.
 - **Every `write-progress` is mirrored into the status cache.** `MutatorHooks::emit` is the one emit site (scan ticks,
   mutator ticks, the remote upload axis), and it pairs the event with `update_operation_status`, as the transfer
   driver's `emit_progress_and_status` does. The cache is all a query API reads (the MCP `cmdr://state` resource): an op
@@ -295,11 +385,26 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   local and ADB listings carry the full `st_mode`, SFTP carries the type bits alone (its permission bits stay unset, so
   copies keep carrying no SFTP mode), and SMB and MTP report none, which never reads as special. Opening a FIFO blocks,
   and on SFTP it blocks the one `sftp-server` every operation on the volume shares. The walk reports itself as the
-  indeterminate `Scanning` phase (files, directories, and bytes found so far, plus the directory being listed),
-  throttled to the progress interval, with one final unthrottled tally before `Compressing` starts. On one remote volume
-  it applies the same lexical containment rule; unrelated remote volume objects are not rejected merely because they
-  expose no inode API. One matching remote spelling is replaced under its stored name, several matches are ambiguous and
-  refused, and a new name uses the backend's preferred spelling.
+  `Scanning` phase (files, directories, and bytes found so far, plus the directory being listed), throttled to the
+  progress interval, with one final unthrottled tally before `Compressing` starts. On one remote volume it applies the
+  same lexical containment rule; unrelated remote volume objects are not rejected merely because they expose no inode
+  API. One matching remote spelling is replaced under its stored name, several matches are ambiguous and refused, and a
+  new name uses the backend's preferred spelling.
+
+  **The walk reads what the dialog already counted, and says so** (#2348). It reads again because the plan has to hold
+  what's there now, with dates, modes, and identities the count doesn't keep. A folder of 600,000 files on a slow share
+  takes minutes, so:
+  - **The count moves inside a folder** (`fresh_listing.rs`). `list_folder` shows a listing's progress as it comes.
+    What's shown never goes back (`FoundSoFar`), not even when a dropped share makes a listing start over.
+  - **A cancel ends it there.** The listing gets the cancel too (a server's or phone's stops between round trips), and
+    one that doesn't listen, like a local disk's, goes on as a task of its own and finishes for nobody. ❌ Never drop
+    the read: a phone's session can't lose one halfway. A big folder is sorted off the shared threads for the same
+    reason (`in_tree_order`).
+  - **The dialog's count is the total** (`MutatorHooks::counted_before`, `WriteProgressEvent::counted_before`), so the
+    UI reads "Checking the files: 120,000 of 600,000". Only a finished count, only while no more files turn up than it
+    found, and only once the walk has gone on for a second, so an ordinary compress shows nothing new. Links and special
+    files are in the dialog's count and not in the walk's, so it can end a little short.
+  - Everything else the dialog found is freed as soon as that number is read (`files_the_dialog_counted`).
 
   When the compress will move its sources (`remember_originals`), the walk also takes each file's exact look, onto the
   same `PlannedEntry` the undo's journal reads, for the permanent delete that may follow: `../delete/DETAILS.md` §
@@ -455,25 +560,25 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   the stage's set comparison can't see it, because one entry shadows the other and both read back as one node. Two
   folders at one path merge and pass.
 
-  **An archive Cmdr couldn't open is refused from the plan too** (`fresh_validate::check_readable_size`, #2238), as
-  `ArchiveTooBigToOpen`: over 2,000,000 items or 256 MiB of paths, packing it took hours before the stage check failed.
-  ❗ It must never be stricter than the reader, so nothing here counts on its own: the names go through the reader's own
-  pass (`ArchiveIndex::check_names`: implied folders, the root, and a zip folder's trailing slash count, `__MACOSX`
-  entries don't), under the reader's own constants (`ReadLimits`, which a test shrinks). A selection past both limits
-  hears about the items, the number a person can act on. A 7z has a third limit, on what its header takes to parse (1
-  GiB, as `sevenz-rust2` charges it), and the other two don't cover it: a path counts about four times over there, so
-  2,000,000 files with 134-byte paths need some 1.1 GB. `fresh_7z::header_bytes` adds up what the reader charges for the
-  header this writer writes, a few hundred bytes short and never over, pinned against the real parser by
-  `the_header_estimate_is_what_the_reader_charges_and_never_more`. What the plan can't know is the `__MACOSX` names a
-  Mac's xattrs add to a zip; those are the stage check's to catch. The stage check stays as the backstop. SFTP validates
-  through positioned reads; ADB uses bounded, safely quoted device-side Toybox `dd` windows, so neither downloads the
-  staged archive. Cancellation or any mismatch abandons only the owned stage. Local POSIX and SMB publish with their
-  declared atomic replace rename (SMB's is one `ReplaceIfExists` SET_INFO). Backends without one use the existing
-  tracked `DisplacedDestination`: set the original aside, land without force, restore on refusal, and surface
-  `OriginalsKeptAside` if the shared rescue had to keep it under a stable ` (recovered)` name. Stage and aside recovery
-  records carry the real destination volume ID and remain live until landing, deletion, or rescue settles. No sole good
-  copy remains in reapable temp space. After publication, the driver notifies the final archive path (never the hidden
-  stage) and journals that same target.
+  **An archive Cmdr couldn't open is found out from the plan too** (`fresh_validate::check_readable_size`, #2238): over
+  2,000,000 items or 256 MiB of paths, packing it took hours before the stage check failed. What happens then: § "An
+  archive Cmdr couldn't open". ❗ It must never be stricter than the reader, so nothing here counts on its own: the
+  names go through the reader's own pass (`ArchiveIndex::check_names`: implied folders, the root, and a zip folder's
+  trailing slash count, `__MACOSX` entries don't), under the reader's own constants (`ReadLimits`, which a test
+  shrinks). A selection past both limits hears about the items, the number a person can act on. A 7z has a third limit,
+  on what its header takes to parse (1 GiB, as `sevenz-rust2` charges it), and the other two don't cover it: a path
+  counts about four times over there, so 2,000,000 files with 134-byte paths need some 1.1 GB. `fresh_7z::header_bytes`
+  adds up what the reader charges for the header this writer writes, a few hundred bytes short and never over, pinned
+  against the real parser by `the_header_estimate_is_what_the_reader_charges_and_never_more`. What the plan can't know
+  is the `__MACOSX` names a Mac's xattrs add to a zip: § "Hidden entries count too". The stage check stays as the
+  backstop. SFTP validates through positioned reads; ADB uses bounded, safely quoted device-side Toybox `dd` windows, so
+  neither downloads the staged archive. Cancellation or any mismatch abandons only the owned stage. Local POSIX and SMB
+  publish with their declared atomic replace rename (SMB's is one `ReplaceIfExists` SET_INFO). Backends without one use
+  the existing tracked `DisplacedDestination`: set the original aside, land without force, restore on refusal, and
+  surface `OriginalsKeptAside` if the shared rescue had to keep it under a stable ` (recovered)` name. Stage and aside
+  recovery records carry the real destination volume ID and remain live until landing, deletion, or rescue settles. No
+  sole good copy remains in reapable temp space. After publication, the driver notifies the final archive path (never
+  the hidden stage) and journals that same target.
 
   **A dropped share is waited for** (the copy's wait, `../transfer/volume_outage.rs`, one outage cap per compress). The
   producer can't resume mid-stream, so the plan is replayable: its entries keep a remote source as a path
@@ -567,10 +672,24 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
 - **Both managed routes end through `engine.rs::emit_archive_terminal`**, which owns the one three-arm match from
   outcome to `write-complete` / `write-cancelled` / `write-error`, with what the edit left behind (`EditLeftovers`: a
   move's newcomers on `write-complete`, the landings a Cancel kept on `write-cancelled`, named on the parent's drive).
-  Each route keeps only what it must do BEFORE that emit (a move's source delete and the journal row, both in
-  `copy_into.rs`); the match itself was a 26-line clone across the two, free to drift. An archive edit reports
+  The journal reads the same outcome through `edit_error.rs::terminal_status`. An archive edit reports
   `top_level_skipped: None`: its `skipped_count` is unrepresentable entries and in-zip clashes, not items a user picked
   in a pane, so the FE words the summary from `files_skipped` alone.
+- **A move into a zip keeps an original the zip doesn't hold all of** (#2311): tags, a comment, an icon, a resource
+  fork, a hidden or locked flag, an alternate data stream. The rule is "Move into the archive"'s, single-sourced in
+  `../packed_originals.rs::archive_holds` (what counts and what doesn't: `../delete/DETAILS.md` § "Originals a compress
+  packed"), and `../held_by_archive.rs` brings it to `delete_originals`:
+  - **What the zip got** comes from the edit: the mutator hands over each sidecar as it writes it
+    (`MutationHooks::on_sidecar`), and the print of what it reads BACK is kept by where the edit read the item. Nothing
+    is kept for a document, which gets no sidecars, nor for a folder the zip already had, since nothing is written for
+    it. So those two, and a fork past the sidecar's 16 MiB, need no case of their own.
+  - **What the original wears** is asked right before it goes, so tags put on while the move ran count. A local item by
+    its `lstat`, xattrs, and streams; a server's by its values (`../packed_attributes.rs::are_held`), 256 files an ask,
+    good for 5 seconds. ❌ Not `are_plain` there, which keeps every tagged file: the pulled copy did bring the tags
+    along. A server that can't say keeps its file.
+  - **A folder is asked about itself last**, once everything in it went, so it stays alone.
+  - Counted in `notHeldCount`. A move between drives passes no `HeldByArchive`, so its sweep is what it always was.
+  - Pinned by `copy_into_attributes_tests.rs`; on Linux nothing writes a sidecar, so any `user.*` attribute stays.
 - **A move whose sources couldn't be removed says so, both directions, as a plain cross-volume move does**
   (`WriteOperationError::SourceNotRemoved`, `transfer/volume/DETAILS.md` § "A refused source delete is
   `SourceNotRemoved`"). Into a zip: once the edit commits, `copy_into.rs::delete_originals` sweeps each carried source
@@ -584,6 +703,16 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   `copy_into_remote_tests.rs::move_into_whose_source_refuses_the_delete_reports_the_source_not_removed`,
   `move_out_tests.rs::move_out_whose_rewrite_is_refused_reports_the_sources_not_removed`, and the harness input in
   `fuzzing/judge_tests.rs::a_move_into_a_zip_whose_source_stays_says_so`.
+- **A Cancel once the zip is written stops the removal of the originals** (#2277; "Cancel is not Rollback": nothing more
+  goes, nothing comes back, and the zip keeps everything). `delete_originals` ends as `OriginalsAfter::StillInPlace`,
+  which becomes ONE `write-cancelled` with `originals_still_in_place` and a `Canceled` history row. The count is of
+  top-level items, one emptied halfway, or kept for a changed file or for something the zip doesn't hold, included. The
+  sweep asks before every request that removes a file, inside a folder too, and once more after asking a server what the
+  files wear (`../transfer/volume/DETAILS.md` § "A Cancel stops the sweep at its next request that removes a file"), and
+  a Pause holds it there. The removal is a stage of its own on the bar (`../transfer/DETAILS.md` § "The source sweep
+  reports itself"). A cancel that lands after the last original went leaves the move done. The history offers no undo,
+  as for every zip edit (`ZipEditUnsupported`). ❗ So no text about an archive edit may say that Cancel always leaves
+  the archive as it was. Pinned by `move_into_stop_tests.rs`.
 - **Move OUT of a zip is a compound op** (`route_archive_move_out`), NOT a per-file `Volume::delete` (the
   `ArchiveVolume` is read-only). It takes its caller's `Initiator` and journals one `archive_edit` row (subkind `Edit`,
   `not_rollbackable`) under it, finalized at the op's terminal with the extract's file and byte totals: the row is the
@@ -605,14 +734,15 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   `Changeset::deletes_spare_hidden`, so a dir source takes only the entries the reader's tree SHOWED under it, which are
   exactly what extracted: a raw entry the tree hides (a `..` component, a file under a file, a file at a folder's path)
   never landed, so a raw-name prefix match would have deleted its only copy (#525, pinned by
-  `move_out_of_a_folder_keeps_the_entries_the_reader_hid_under_it`). F8 keeps the prefix match for a FOLDER. A FILE,
-  F8'd or moved, takes its entry alone, so what's stored hidden under it stays and shows as a folder of that name
-  (mutation DETAILS § "a delete or Overwrite of a FILE takes that entry alone"). **The deep-skip count is
-  load-bearing**: a merge child resolved to Skip is invisible to the driver's top-level accounting, so the copy engine
-  folds each source's `CreatedPaths::skipped_file_count` into `files_skipped`; without that fold a directory source with
-  a deep skip would report zero skips and the delete would drop its whole subtree (data loss). Progress is two honest
-  phases (extract bytes, then rewrite bytes). Pinned by the `move_out_*` tests (incl. the deep-skipped-child,
-  partial-converge, durable-prefix-on-error, and rollback pins).
+  `move_out_of_a_folder_keeps_the_entries_the_reader_hid_under_it`). An F8 of a FOLDER takes an older version of a file
+  too, and leaves the files the pane counts as not listed (mutation DETAILS § "no edit ever deletes"). A FILE, F8'd or
+  moved, takes its entry alone, so what's stored hidden under it stays and shows as a folder of that name (mutation
+  DETAILS § "a delete or Overwrite of a FILE takes that entry alone"). **The deep-skip count is load-bearing**: a merge
+  child resolved to Skip is invisible to the driver's top-level accounting, so the copy engine folds each source's
+  `CreatedPaths::skipped_file_count` into `files_skipped`; without that fold a directory source with a deep skip would
+  report zero skips and the delete would drop its whole subtree (data loss). Progress is two honest phases (extract
+  bytes, then rewrite bytes). Pinned by the `move_out_*` tests (incl. the deep-skipped-child, partial-converge,
+  durable-prefix-on-error, and rollback pins).
 - **Onto its own archive** (`own_archive.rs`). A copy or move out of a zip whose destination is the archive's own drive
   (`lane_key`, the parent's) is refused whole at the routed start, before anything is read or written
   (`WriteOperationError::LandsOnItsOwnArchive`), when a top-level source would land on an archive its read goes through:

@@ -7,8 +7,9 @@
 //! signature; `platform/` holds the macOS work and the "nothing to do" answer elsewhere.
 
 use cmdr_fs::entry::TagRef;
+use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::finder_tags::{InvalidTagName, InvalidTagRename, MAX_TAG_COLOR, TagEdit, TagRename, check_tag_name};
-use cmdr_operations::TagRenameReach;
+use cmdr_operations::{TagRenameConfig, TagRenameReach, WriteOperationError};
 use serde::{Deserialize, Serialize};
 
 mod platform;
@@ -16,6 +17,17 @@ mod platform;
 pub(crate) use platform::{
     SpotlightRefusal, edit_for_command, merge_color, suggestions_for_command, summarize_for_command, system_color_names,
 };
+
+/// What macOS calls the seven system color tags.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemTagColorNames {
+    /// Per color index 1-7 (slot 0 is gray), its name in every language macOS ships.
+    pub by_color: Vec<Vec<String>>,
+    /// The name Finder gives a red tag on this Mac today, in the system's language ("Rot" on a
+    /// German Mac, whatever Cmdr speaks). `None` where it isn't known.
+    pub current_red: Option<String>,
+}
 
 /// What a selection carries, for the tag editor's rows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -168,6 +180,31 @@ impl From<ReachRefusal> for TagRenameCountRefusal {
 /// The engine's rename for `request`, or why there's none: a name Finder can't hold.
 pub(crate) fn engine_rename(request: &TagRenameRequest) -> Result<TagRename, InvalidTagRename> {
     TagRename::new(&request.from, &request.to, request.merge_color)
+}
+
+/// The engine's config for `request` (the dialog's start and the MCP `tag` tool's), or the typed
+/// refusal a start makes.
+pub(crate) async fn rename_config(
+    volume_id: String,
+    request: TagRenameRequest,
+    progress_interval_ms: u64,
+) -> Result<TagRenameConfig, WriteOperationError> {
+    let rename = engine_rename(&request).map_err(|_| WriteOperationError::InvalidName {
+        path: request.to.clone(),
+        message: ErrorDetail::path(request.to.clone()),
+    })?;
+    // No cancel here: the dialog's count already searched, and the deadline bounds this one.
+    let reach = engine_reach(&volume_id, &request, &tokio_util::sync::CancellationToken::new())
+        .await
+        .map_err(|_| WriteOperationError::AttributesUnavailable {
+            path: request.folder.clone(),
+            reason: cmdr_fs::metadata::AttributesUnavailable::NotSupportedHere,
+        })?;
+    Ok(TagRenameConfig {
+        rename,
+        reach,
+        progress_interval_ms,
+    })
 }
 
 /// Where `request` looks on `volume_id`, as the engine's reach. Spotlight's hits are kept to

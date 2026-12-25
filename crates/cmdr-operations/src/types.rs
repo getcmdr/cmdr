@@ -11,13 +11,15 @@
 //! `types/known_size.rs`, `types/transfer_leaves.rs`, `types/scan_preview.rs` (what a
 //! scan preview walks for, and its start answers), `types/archive_password.rs`
 //! (a compress's level and redacted password), `types/kept_aside.rs` (an
-//! original left off its name, and why), `types/conflict_compare.rs` (comparing a
+//! original left off its name, and why), `types/kept_leftovers.rs` (what the
+//! leftover sweep says it kept), `types/conflict_compare.rs` (comparing a
 //! clash's two files), `types/leftovers.rs` (a leaf both events and errors carry, so
 //! neither imports the other), and `types/start_answers.rs` (what an agent's operation
 //! answers by itself, and the skip list it settles with), and are re-exported here, so
 //! every caller keeps its `types::WriteProgressEvent` / `types::WriteOperationError`
 //! path.
 
+use cmdr_operation_log::rollback::ItemsInUse;
 use cmdr_operation_log::types::OpKind;
 use serde::{Deserialize, Serialize};
 
@@ -27,25 +29,33 @@ mod conflict_compare;
 mod errors;
 mod events;
 mod kept_aside;
+mod kept_leftovers;
 mod known_size;
 mod left_out;
 mod leftovers;
+mod link_doubt;
+mod out_of_reach;
 mod queue_row;
 mod scan_preview;
 mod skipped;
 mod source_items;
 mod start_answers;
 mod transfer_leaves;
+mod trashed_items;
+mod unopenable_archive;
 pub use archive_password::{ArchivePassword, CompressEncryption};
-pub(crate) use archive_password::{CompressFormat, CompressSettings, ReadLimits};
+pub(crate) use archive_password::{CompressFormat, CompressSettings, ReadLimits, SidecarReaders};
 pub(crate) use attribute_skips::AttributeSkips;
 pub use conflict_compare::*;
 pub use errors::*;
 pub use events::*;
 pub(crate) use kept_aside::*;
+pub use kept_leftovers::*;
 pub use known_size::KnownSize;
 pub(crate) use left_out::{LeftOutOfArchive, LeftOutReason};
 pub(crate) use leftovers::*;
+pub use link_doubt::LinkDoubt;
+pub(crate) use out_of_reach::*;
 pub use queue_row::*;
 pub use scan_preview::*;
 pub(crate) use skipped::*;
@@ -55,6 +65,9 @@ pub use start_answers::{
 };
 pub(crate) use start_answers::{ByteBudget, SKIP_LIST_CAP};
 pub use transfer_leaves::TransferLeaves;
+pub use trashed_items::MayBeDeletedItems;
+pub(crate) use trashed_items::TrashRefusedItems;
+pub use unopenable_archive::*;
 
 // ============================================================================
 // Operation types
@@ -126,8 +139,9 @@ pub enum RollbackSupport {
     /// driver stops without sending anything back.
     SameVolumeMove,
     /// An all-or-nothing temp+rename rewrite of a zip (an edit, a copy or move
-    /// into one, a compress over an existing one): a cancel leaves the archive
-    /// as it was, so there's nothing partial to undo.
+    /// into one, a compress over an existing one): a cancel before the rewrite
+    /// lands leaves the archive as it was, so there's nothing partial to undo.
+    /// Once a move's has landed, a cancel only stops the originals' removal.
     ArchiveRewrite,
     /// A move out of a zip: the archive drops the entries only after they all
     /// extracted, so a cancel leaves it intact and keeps the extracted copies.
@@ -448,8 +462,11 @@ pub enum TransferWaitReason {
     Destination,
     /// Every in-flight task is parked waiting for the SOURCE to produce bytes.
     Source,
-    /// A conflict prompt is open and unanswered: the operation is parked until
-    /// somebody decides skip / overwrite / rename. The clash itself, with the
+    /// A question is open and unanswered, and the operation is parked until
+    /// somebody decides. Nearly always a clash (skip / overwrite / rename); a
+    /// move's Locked items and an archive Cmdr couldn't open read the same, and
+    /// `cmdr://state` names those in `pendingLockedSources` and
+    /// `pendingUnopenableArchive`. The clash itself, with the
     /// `ConflictId` an answer must name, rides `cmdr://state`'s
     /// `pendingConflict` block and `WriteConflictEvent`; a hand answers through
     /// the dialog, an agent through `resolve_conflict`, and the operation is
@@ -463,6 +480,11 @@ pub enum TransferWaitReason {
     /// on its own, for a bounded time (`transfer/volume_outage.rs`).
     /// [`TransferActivity::reconnecting_volume`] names which one.
     Reconnecting,
+    /// An undo met an item something else holds (another app has it open, a
+    /// server is still closing it) and gives it a moment before trying again.
+    /// Seconds at most. [`TransferActivity::items_in_use`] says which one, or
+    /// how many.
+    InUse,
 }
 
 /// The live shape of a running transfer, on every progress event AND on
@@ -471,8 +493,8 @@ pub enum TransferWaitReason {
 /// than I can see at the destination?" from whichever one they hold.
 ///
 /// Built from the in-flight table where there is one. An operation without one
-/// still answers for the wait on a DECISION, off its own pause gate and conflict
-/// slot (`WriteOperationState::activity`), with no count to report and no
+/// still answers for the wait on a DECISION, off its own pause gate and question
+/// slots (`WriteOperationState::activity`), with no count to report and no
 /// stillness that isn't the answerer's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -508,6 +530,9 @@ pub struct TransferActivity {
     /// Carried here rather than looked up by the view: the queue window knows
     /// an operation's paths, not its volumes.
     pub reconnecting_volume: Option<String>,
+    /// What an undo is giving a moment, while [`waiting_on`](Self::waiting_on)
+    /// is [`InUse`](TransferWaitReason::InUse), and `None` otherwise.
+    pub items_in_use: Option<ItemsInUse>,
 }
 
 impl TransferActivity {
@@ -687,6 +712,15 @@ pub struct WriteOperationConfig {
     /// hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
     #[serde(default)]
     pub packed_by: Option<String>,
+    /// [`VolumeCopyConfig::warned_of_lost_streams`], which the move's one door hands on. ❌ Never on
+    /// the wire: no local start of its own takes one.
+    #[serde(skip)]
+    pub warned_of_lost_streams: bool,
+    /// The person was told that folders here may be links to other folders, which nobody can tell
+    /// apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+    /// is switched off: that one is refused either way.
+    #[serde(default)]
+    pub accept_hidden_links: bool,
     /// The answers an operation nobody is watching starts with, so it never
     /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
     #[serde(skip)]
@@ -708,6 +742,8 @@ impl Default for WriteOperationConfig {
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             ask_finder_to_trash: false,
             packed_by: None,
+            warned_of_lost_streams: false,
+            accept_hidden_links: false,
             answers: None,
         }
     }
@@ -718,7 +754,8 @@ impl WriteOperationConfig {
     /// no engine path can read a policy that parks on a person or replaces a file:
     /// the clash policy is the answer's, a shortfall refuses, Finder is never
     /// asked (its one-time prompt is a person's), no dialog's scan preview is
-    /// reused (it walked without the protected-entries check), and no clash is
+    /// reused (it walked without the protected-entries check), nobody counts as warned of a
+    /// loss, and no clash is
     /// bulk-skipped up front by name (each one is met, so the skip list names it).
     /// A config without
     /// answers comes back unchanged. Every public start that takes one calls this
@@ -729,8 +766,11 @@ impl WriteOperationConfig {
             self.conflict_resolution = answers.on_clash.policy();
             self.space_shortfall = SpaceShortfall::Refuse;
             self.ask_finder_to_trash = false;
+            // Nobody was told, so nobody chose to go on.
+            self.accept_hidden_links = false;
             self.preview_id = None;
             self.pre_known_conflicts.clear();
+            self.warned_of_lost_streams = false;
         }
         self
     }
@@ -841,6 +881,17 @@ pub struct VolumeCopyConfig {
     /// (`WriteOperationConfig::packed_by`).
     #[serde(default)]
     pub remember_originals: bool,
+    /// Move only: the transfer dialog's line about extra data the destination's drive can't store
+    /// (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+    /// was told, and the move keeps every original that would lose some
+    /// (`appearedDuringMove.streamsKeptCount` counts them).
+    #[serde(default)]
+    pub warned_of_lost_streams: bool,
+    /// The person was told that folders here may be links to other folders, which nobody can tell
+    /// apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+    /// is switched off: that one is refused either way.
+    #[serde(default)]
+    pub accept_hidden_links: bool,
     /// The answers an operation nobody is watching starts with, so it never
     /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
     #[serde(skip)]
@@ -854,8 +905,10 @@ impl VolumeCopyConfig {
         if let Some(answers) = &self.answers {
             self.conflict_resolution = answers.on_clash.policy();
             self.space_shortfall = SpaceShortfall::Refuse;
+            self.accept_hidden_links = false;
             self.preview_id = None;
             self.pre_known_conflicts.clear();
+            self.warned_of_lost_streams = false;
         }
         self
     }
@@ -875,6 +928,8 @@ impl Default for VolumeCopyConfig {
             source_kinds: None,
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             remember_originals: false,
+            warned_of_lost_streams: false,
+            accept_hidden_links: false,
             answers: None,
         }
     }
@@ -896,6 +951,8 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             source_kinds: config.source_kinds,
             os_junk_files: config.os_junk_files,
             remember_originals: false,
+            warned_of_lost_streams: config.warned_of_lost_streams,
+            accept_hidden_links: false,
             answers: config.answers.clone(),
         }
     }

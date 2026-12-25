@@ -19,6 +19,7 @@ import type { OperationSnapshot, WriteConflictEvent } from '#lib/tauri-commands/
 import type { ConflictPrompt } from './operation-conflict.svelte'
 import type { SourcesGonePrompt as SourcesGonePromptState } from './sources-gone.svelte'
 import type { LockedSourcesPrompt as LockedSourcesPromptState } from './locked-sources.svelte'
+import type { UnopenableArchivePrompt as UnopenableArchivePromptState } from './unopenable-archive.svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import { seconds } from '#lib/units/index.js'
 
@@ -55,6 +56,16 @@ vi.mock('./locked-sources.svelte', () => ({
   cancelLockedSourcesPrompt: vi.fn(() => Promise.resolve()),
 }))
 
+let unopenableArchivePrompt: UnopenableArchivePromptState | null = null
+
+vi.mock('./unopenable-archive.svelte', () => ({
+  getUnopenableArchivePrompt: () => unopenableArchivePrompt,
+  isAnsweringUnopenableArchive: () => false,
+  makeUnopenableArchiveAnyway: vi.fn(() => Promise.resolve()),
+  makeZipInstead: vi.fn(() => Promise.resolve()),
+  cancelUnopenableArchivePrompt: vi.fn(() => Promise.resolve()),
+}))
+
 vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
@@ -80,6 +91,8 @@ import SourcesGoneDialog from './SourcesGoneDialog.svelte'
 import SourcesGonePrompt from './SourcesGonePrompt.svelte'
 import LockedSourcesDialog from './LockedSourcesDialog.svelte'
 import LockedSourcesPrompt from './LockedSourcesPrompt.svelte'
+import UnopenableArchiveDialog from './UnopenableArchiveDialog.svelte'
+import UnopenableArchivePrompt from './UnopenableArchivePrompt.svelte'
 import TransferProgressReadout from './TransferProgressReadout.svelte'
 import ScanRateLine from './ScanRateLine.svelte'
 import NewEntryNameField from './NewEntryNameField.svelte'
@@ -367,6 +380,65 @@ describe('LockedSourcesPrompt a11y', () => {
     const dialog = target.querySelector('[role="dialog"]')
     expect(dialog?.getAttribute('aria-describedby')).toBe('locked-sources-message')
     expect(target.querySelector('#locked-sources-message')?.textContent).toContain('6 items you’re moving are locked')
+  })
+})
+
+/**
+ * Tier 3 a11y test for `UnopenableArchivePrompt.svelte` and the `UnopenableArchiveDialog` it
+ * mounts, with every line and button it can have. What Cmdr couldn't do is what the dialog is
+ * about, so it has to describe the dialog.
+ */
+describe('UnopenableArchivePrompt a11y', () => {
+  it('has no a11y violations, and describes itself with what it asks about', async () => {
+    document.body.innerHTML = ''
+    unopenableArchivePrompt = {
+      operationId: 'op-1',
+      event: {
+        operationId: 'op-1',
+        operationType: 'compress',
+        archivePath: '/Backups/photos.7z',
+        limit: 'listMemory',
+        max: 1024 ** 3,
+        canMakeZip: true,
+        originalsStay: true,
+      },
+      snapshot: null,
+    }
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(UnopenableArchivePrompt, { target })
+    await tick()
+    await expectNoA11yViolations(target)
+    const described = target.querySelector('[role="dialog"]')?.getAttribute('aria-describedby')
+    expect(target.querySelector(`#${described ?? 'none'}`)?.textContent).toContain(
+      'Cmdr wouldn’t be able to open this archive afterwards',
+    )
+  })
+
+  it('has no a11y violations while an answer is on its way', async () => {
+    document.body.innerHTML = ''
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(UnopenableArchiveDialog, {
+      target,
+      props: {
+        event: {
+          operationId: 'op-1',
+          operationType: 'compress',
+          archivePath: '/Backups/photos.zip',
+          limit: 'items',
+          max: 2_000_000,
+          canMakeZip: false,
+          originalsStay: false,
+        },
+        answering: true,
+        onMakeAnyway: () => {},
+        onMakeZip: () => {},
+        onCancel: () => {},
+      },
+    })
+    await tick()
+    await expectNoA11yViolations(target)
   })
 })
 

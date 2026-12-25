@@ -86,10 +86,13 @@ use super::status_cache::StatusCache;
 pub(crate) use super::types::RollbackSupport;
 use super::types::{LifecycleStatus, ProgressAxis, WriteOperationError, WriteOperationType};
 
+mod guards;
 mod reorder;
 mod wire;
 pub(crate) use super::types::OperationItems;
 pub use super::types::{OperationSnapshot, OperationSummaryText, OperationsChanged};
+use guards::InstantTaskGuard;
+pub(crate) use guards::ManagedTaskGuard;
 pub use wire::{PauseAllOutcome, PauseOutcome, QueueMoveDirection, QueueMoveOutcome};
 
 // How a retained failure starts again (the queue window's Retry): the
@@ -296,6 +299,8 @@ pub(crate) struct OperationManager {
     /// The engine this manager belongs to, handed to each start it admits.
     /// Weak: the engine owns the manager.
     engine: Weak<super::Inner>,
+    /// Pinged each time an operation leaves the list (`queue_api.rs::operation_left_the_list`).
+    departures: tokio::sync::Notify,
     /// Completed admission passes, ever. Bumped once at the END of
     /// `run_admission_pass`, so an advance means a pass walked the whole queue
     /// and admitted everything it could. Nothing in production reads it: it's
@@ -338,6 +343,7 @@ impl OperationManager {
             previews,
             finished_trees: Arc::new(FinishedTrees::new()),
             engine,
+            departures: tokio::sync::Notify::new(),
             admission_passes: AtomicU64::new(0),
             emits: AtomicU64::new(0),
             sent: Mutex::new(0),
@@ -368,6 +374,13 @@ impl OperationManager {
                 manager.broadcast_changed();
             }
         });
+        state.held_volumes.note(
+            descriptor
+                .volume_ids
+                .iter()
+                .filter_map(|id| Some((id.clone(), self.host.volumes().get(id)?)))
+                .collect(),
+        );
         self.registry.insert(operation_id.clone(), Arc::clone(&state));
 
         // Claim the confirming dialog's preview before the record exists, so a
@@ -678,6 +691,7 @@ impl OperationManager {
             }
             self.registry.forget(operation_id);
             self.status.unregister(operation_id.as_str());
+            self.departures.notify_waiters();
         }
     }
 
@@ -736,6 +750,7 @@ impl OperationManager {
             // A queued op never reserved lanes nor registered busy status, so
             // only its registry entry needs clearing.
             self.registry.forget(operation_id);
+            self.departures.notify_waiters();
             log::info!(target: "op_manager", "cancel queued op={operation_id}");
             self.emit_changed();
         }
@@ -811,6 +826,22 @@ impl OperationManager {
         }
     }
 
+    /// The op makes its archive at `destination` now, `shown` as its row names it: the person
+    /// settled for another one than it started with.
+    pub(super) fn now_goes_to(&self, operation_id: &str, destination: String, shown: String) {
+        {
+            let mut inner = self.inner.lock_ignore_poison();
+            let Some(rec) = inner.records.get_mut(operation_id) else {
+                return;
+            };
+            rec.descriptor.summary.destination = Some(destination);
+            if let Some(items) = &mut rec.descriptor.summary.items {
+                items.to = Some(shown);
+            }
+        }
+        self.emit_changed();
+    }
+
     /// The host this manager's engine reaches the app through, for the scan
     /// bridge's ticks, which speak for an op the manager knows.
     pub(super) fn host(&self) -> &EngineHost {
@@ -859,7 +890,8 @@ impl OperationManager {
     ///
     /// - **Retain a non-failure**: `write-error` also carries `Cancelled` and
     ///   `ArchiveNeedsPassword` (a recoverable prompt). Excluded by typed
-    ///   variant, never by message text.
+    ///   variant, never by message text. A synchronize run's password stop IS one:
+    ///   the prompt starts a transfer again, and it has no way to start a run.
     /// - **Overwrite an existing entry**: `write-error` can fire twice for one
     ///   op, and the FIRST error is the one that stopped it.
     /// - **Emit while the record is LIVE**: the snapshot would carry the same
@@ -872,10 +904,12 @@ impl OperationManager {
         operation_type: WriteOperationType,
         error: &WriteOperationError,
     ) {
-        if matches!(
-            error,
-            WriteOperationError::Cancelled { .. } | WriteOperationError::ArchiveNeedsPassword { .. }
-        ) {
+        let is_told_elsewhere = match error {
+            WriteOperationError::Cancelled { .. } => true,
+            WriteOperationError::ArchiveNeedsPassword { .. } => operation_type != WriteOperationType::Sync,
+            _ => false,
+        };
+        if is_told_elsewhere {
             return;
         }
 
@@ -1106,90 +1140,6 @@ impl OperationManager {
         }
         *sent = number;
         self.host.events().operations_changed(OperationsChanged { operations });
-    }
-}
-
-/// RAII safety net held by each manager-spawned task. On `Drop` (including a
-/// panic that the runtime catches), it frees the op's lane slots and cleans
-/// the caches — but NEVER spawns (no admission pass), so a panicking op can't
-/// re-enter the manager mid-unwind. The happy path disarms it by calling
-/// `on_settled` first (which removes the record, making the Drop a no-op).
-///
-/// This subsumes the old `OperationStateGuard`'s cache-cleanup-on-panic role
-/// for managed ops, and adds lane release. The op's `WriteSettledGuard` (the FE
-/// `write-settled` event) is separate and still lives inside each op's body.
-pub(crate) struct ManagedTaskGuard {
-    manager: Arc<OperationManager>,
-    operation_id: OperationId,
-    armed: bool,
-}
-
-impl ManagedTaskGuard {
-    /// The net for `operation_id`, an op `manager` admitted.
-    pub(crate) fn new(manager: &Arc<OperationManager>, operation_id: OperationId) -> Self {
-        Self {
-            manager: Arc::clone(manager),
-            operation_id,
-            armed: true,
-        }
-    }
-
-    /// Call on the happy path right BEFORE `on_settled` so the Drop doesn't
-    /// re-run the (now redundant) cleanup. `on_settled` already removed the
-    /// record, so even an armed Drop would be a no-op; disarming just makes
-    /// that explicit and skips the lock.
-    pub(crate) fn disarm(mut self) {
-        self.armed = false;
-    }
-}
-
-impl Drop for ManagedTaskGuard {
-    fn drop(&mut self) {
-        if self.armed {
-            log::warn!(target: "op_manager", "op={} task ended without on_settled (panic?); freeing lanes", self.operation_id);
-            self.manager.free_and_remove(&self.operation_id);
-        }
-    }
-}
-
-/// RAII net for [`OperationManager::run_instant`]. On `Drop` (the command's
-/// IPC-timeout dropping the `run_instant` future mid-`op.await`, or a panic in
-/// the awaited op) it frees the op's record and unregisters its busy status via
-/// `free_and_remove`, then re-emits `operations-changed` so the queue snapshot
-/// drops the now-gone row too. The busy-set release is the load-bearing part:
-/// without it the eject guard would stick ON forever for the op's volume.
-/// Instant ops reserve no lanes, so unlike `ManagedTaskGuard` there's nothing to
-/// release there. The happy path disarms it after an explicit `free_and_remove`
-/// + `emit_changed`, making the Drop a no-op.
-struct InstantTaskGuard {
-    manager: Arc<OperationManager>,
-    operation_id: OperationId,
-    armed: bool,
-}
-
-impl InstantTaskGuard {
-    fn new(manager: Arc<OperationManager>, operation_id: OperationId) -> Self {
-        Self {
-            manager,
-            operation_id,
-            armed: true,
-        }
-    }
-
-    /// Call on the happy path right after the explicit `free_and_remove` so the
-    /// Drop doesn't re-run the (now redundant) cleanup.
-    fn disarm(mut self) {
-        self.armed = false;
-    }
-}
-
-impl Drop for InstantTaskGuard {
-    fn drop(&mut self) {
-        if self.armed {
-            log::warn!(target: "op_manager", "instant op={} dropped/panicked before completion; freeing record + busy status", self.operation_id);
-            self.manager.free_and_remove(&self.operation_id);
-            self.manager.emit_changed();
-        }
     }
 }
 

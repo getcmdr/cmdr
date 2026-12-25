@@ -372,6 +372,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "Máy tính này không mở được một mục có tên này ở một bên, nên Cmdr giữ nguyên hàng này",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "Ổ đĩa của thư mục bên {side, select, left {trái} other {phải}} không còn kết nối nữa.",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

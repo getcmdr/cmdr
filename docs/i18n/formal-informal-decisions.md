@@ -15,9 +15,9 @@ tr=sen bucks the OS-vendor norm (Apple/MS use siz) as a deliberate brand choice.
 OS/retail-confirmed register. This is the authoritative formality record; consult it when starting a locale and
 reconcile each shipped `<tag>/style.md` Formality section to it.
 
-The register covers both directions: text the person says TO Cmdr (`commands.fileTellMeAbout.label`, the
-`aboutThis.continueInAskCmdr.draft` message) takes the same register as Cmdr addressing the person (David's call, #739).
-The shared rule every brief carries: `translation-principles.md`.
+The register covers both directions: text the person says TO Cmdr (`commands.fileTellMeAbout.label`) takes the same
+register as Cmdr addressing the person (David's call, #739). The shared rule every brief carries:
+`translation-principles.md`.
 
 | id  | language        | OS evidence                                                                    | OS suggestion                          | retail evidence                                                                                     | retail suggestion   | decision                               |
 | --- | --------------- | ------------------------------------------------------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------- |

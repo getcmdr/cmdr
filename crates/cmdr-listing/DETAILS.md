@@ -2,7 +2,7 @@
 
 Read this before any non-trivial work in the listing engine: editing, planning, reorganizing, or advising. `CLAUDE.md`
 holds the must-knows; the data flow, decisions, and rationale live here. The seams have their own docs
-(`src/host/DETAILS.md`), and so does Cmdr's side of them (`apps/desktop/src-tauri/src/listing_host/DETAILS.md`). For
+(`src/host/DETAILS.md`), and so does Cmdr's side of them (`apps/desktop/src-tauri/src/host_wiring/DETAILS.md`). For
 profiling listing performance, see `docs/guides/benchmarking-file-loading.md`.
 
 ## Data flow
@@ -42,7 +42,7 @@ let listings = Listings::builder(Arc::new(MyVolumes), Arc::new(MyEvents))
     .observer(Arc::new(MyObserver))
     .build();
 listings.start_orphan_reaper();
-let id = ListingId::new("pane-1-nav-7");
+let id = ListingId::from_wire("pane-1-nav-7"); // the text your frontend minted
 listings.start(ListingRequest {
     id: id.clone(),
     volume_id: "root".into(),
@@ -117,7 +117,7 @@ reclaims a leaked listing `orphan_reaper.rs`.
   `lib.rs`) holds the seams the host handed over and every piece of engine state: the cache, the in-flight reads' cancel
   tokens, the pending diffs, the refresh turnstiles, the hung-read registry, the collator per locale, the epoch
   `last_accessed_ms` counts from, and the scratch settings. Two engines share nothing. Each module adds its operations
-  as an `impl Inner` block. The app builds one in `listing_host::install` and hands it out as
+  as an `impl Inner` block. The app builds one in `host_wiring::listing::install` and hands it out as
   `listing_host::listings()`.
 
   **Decision:** `Inner` lives at the crate root, not in `engine/`. **Why:** every module implements its part of `Inner`
@@ -164,11 +164,11 @@ The method names below are `Listings`'; the app's IPC commands of the old names 
 
 Both ends tell the observers (`host/observers.rs`), the seam for subsystems that keep something alive while a pane is
 showing a directory, outside every engine lock and in registration order (Cmdr's order and why:
-`apps/desktop/src-tauri/src/listing_host/DETAILS.md` § "The observers"). ❗ The close call comes AFTER the cache
-removal: an observer's own detached arm reconciles against listing-cache membership, so releasing while the entry is
-still there lets a racing arm re-take what was just released, and a change event landing between the removal and a
-watch's disarm finds no listing to patch. An observer that keeps a record per open listing asks
-`OpenedListing::still_open` before keeping one: a close can race the open and reach every observer first.
+`apps/desktop/src-tauri/src/host_wiring/DETAILS.md` § "The observers"). ❗ The close call comes AFTER the cache removal:
+an observer's own detached arm reconciles against listing-cache membership, so releasing while the entry is still there
+lets a racing arm re-take what was just released, and a change event landing between the removal and a watch's disarm
+finds no listing to patch. An observer that keeps a record per open listing asks `OpenedListing::still_open` before
+keeping one: a close can race the open and reach every observer first.
 
 ### Backstop reaper
 
@@ -210,8 +210,9 @@ Every test in this crate builds its own engine (`testing/`): `TestEngine` is a `
 reads back (`FakeVolumes`, `RecordingEvents`, `RecordingLeases`, a fixed `en` locale, plus `FakeMountTable`,
 `StaticOverlay`, and `RecordingObserver` on request), and `TestListing::insert(&engine, tag)` puts a listing straight
 into its cache. Two engines share nothing, so a test asserts on engine-wide state (every listing on a path, an orphan
-sweep, scratch visibility) without seeing anyone else's, and needs no lock to flip a setting. A test reaches engine
-internals through `engine.inner`, which every module in the crate can see.
+sweep, scratch visibility) without seeing anyone else's, and needs no lock to flip a setting. A `TestListing`'s guard
+hands out its `ListingId` (`id()`); a test naming its own takes `test_listing_id`. A test reaches engine internals
+through `engine.inner`, which every module in the crate can see.
 
 The `testing` feature makes the same fixtures `pub` for the host's tests. Cmdr's half, which shares one engine and so
 keeps unique ids: `apps/desktop/src-tauri/src/listing_host/DETAILS.md` § "Tests".
@@ -296,15 +297,27 @@ copies (`newerAndMissing`, TC's default), nothing more (`missing`), or both copi
 - No content comparison: like TC's ⇧F2, it reads metadata only. Byte comparison belongs to Synchronize folders
   (`crates/cmdr-sync/CLAUDE.md`).
 
-## Quick filter (name_filter.rs, quick_filter.rs)
+## Quick filter (row_filter.rs, name_filter.rs, quick_filter.rs)
 
-The pane's "type to narrow" mode (Total Commander's quick filter). The pattern lives on the `CachedListing`
-(`set_name_filter`) and is one more input to the row predicate (`visible_rows::shows`), so it is NOT a second filter
-point: counts, ranges, selection, type-to-jump, and `directory-diff` rows all speak the filtered row space.
-`name_filter.rs` is the pure matcher (`NameFilter`), which the row map and the diff read; `quick_filter.rs` is the pane
-setting that swaps it under the cache lock. Split so the matcher depends on nothing in the cache, which is what keeps
-`cached_listing` → `visible_rows` → `name_filter` from cycling back through `operations`.
+The pane's "type to narrow" mode (Total Commander's quick filter), by name, by Finder tag, or both. The filter lives on
+the `CachedListing` (`set_row_filter`) and is one more input to the row predicate (`visible_rows::shows`), so it is NOT
+a second filter point: counts, ranges, selection, type-to-jump, and `directory-diff` rows all speak the filtered row
+space. `row_filter.rs` is the pure matcher (`RowFilter`: a name AND any of a set of tag keys), which the row map and the
+diff read, over `name_filter.rs`'s `NameFilter`; `quick_filter.rs` is the pane setting that swaps it under the cache
+lock. Split so the matchers depend on nothing in the cache, which is what keeps `cached_listing` → `visible_rows` →
+`row_filter` from cycling back through `operations`.
 
+- **The host parses, the engine matches.** `PaneFilter { name, tags, name_fallback }` is what the pane made of the typed
+  text; ❌ no `tag:` syntax here. A tag matches by its whole name, through `cmdr_fs::finder_tags::tag_key`.
+- **A tag no shown row carries is ignored**, and comes back in `NameFilterResult::unknown_tags`: a tag still being typed
+  (`re` on its way to `red`) hides nothing, and the pane can say why every row shows. A tag the listing filters by right
+  now counts as known, so a pane whose last tagged file lost its tag stays filtered.
+- **`name_fallback` filters when `name` matches nothing** (`used_fallback`): the name without the `t`, `ta`, or `tag`
+  that may be the start of `tag:`, or typing it would be refused where no file name holds those letters. Refusal is
+  decided last, after both rules.
+- **A tag change adds and removes rows under a tag filter**, a whole batch with ONE rebuild of the row map
+  (`set_filtering_tags_by_path`), and the listing wants its tags whatever its pane says (`filters_by_tag`): § "Finder
+  tags".
 - **Decision: the filter is the listing's, not a per-call argument like `include_hidden`.** Why: every pane-index IPC
   already carries `include_hidden`; threading a pattern through all of them would touch every caller for no gain, since
   only the pane showing the listing ever filters it. The cost: the filter is not a slot key of `VisibleRowsCache`, so a
@@ -376,7 +389,7 @@ for row 1).
   none.
 - Batch re-reads (`publish_replacement`, `Listings::refresh`) call `update_listing_entries`, which diffs committed
   projected rows through `CachedListing::replace_entries` under the cache write lock.
-  `compute_diff(old, new, include_hidden, name_filter, visibility)` is a test-only helper.
+  `compute_diff(old, new, include_hidden, row_filter, visibility)` is a test-only helper.
 - `CachedListing::shows` combines the filter with captured scratch decisions and hidden visibility, matching its row
   map.
 - `is_entry_modified` counts `is_hidden`: with hidden files shown the row dims, and a `chflags hidden` reaching a full
@@ -415,6 +428,12 @@ that carries a `totalCount` carries `hiddenCount` beside it (`listing-complete`,
   patch is the cost § "Row numbers" avoids. The walk stops at the first shown entry.
 - Tests: `hidden_count_test.rs`.
 
+**`unlisted_count` is another number, and has nothing to do with hidden files**: the files the serving volume holds and
+can't show anyone (`Volume::unlisted_files`, an archive's). It's the whole volume's, so every folder of an archive
+carries it, with rows or without. It's read with the volume's other facts (`ListedFacts`), rides `ListingEnd::Complete`
+and every diff batch, and a re-read that moves only it publishes a batch with no changes, as when another app rewrites
+the archive under an open pane. Tests: `unlisted_count_test.rs`.
+
 ## Entries by path (path_index.rs)
 
 The other index space a caller arrives with. A row number comes from the pane; a PATH comes from anything that read the
@@ -445,11 +464,14 @@ building costs ~65 ns per entry, one scan ~3.4 ns per entry examined — so `k` 
 the map wins on the batch alone before any reuse. A context-menu tag toggle on one right-clicked file must not walk
 300,000 entries into a map it uses once. An existing map is always used, whatever the batch size.
 
-**A tag write deliberately bypasses `entries_mut`** (`CachedListing::set_tags_by_path`). A tag is not part of a name, a
-sort key, or a path, so neither map can go stale from one; routing it through `entries_mut` would drop the row map on
-every enrichment chunk and make the next pane read rebuild all of it, which is a second quadratic riding on the first.
-❗ If a tag ever becomes a sort column or a visibility input, this has to go back through `entries_mut`.
-`path_index_test::a_tag_update_leaves_the_row_map_standing` pins it.
+**A tag write deliberately bypasses `entries_mut`** (`CachedListing::set_tags_by_path`), wherever a tag neither orders
+the rows nor decides which ones show: neither map can go stale from one then, and routing it through `entries_mut` would
+drop the row map on every enrichment chunk and make the next pane read rebuild all of it, which is a second quadratic
+riding on the first. `path_index_test::a_tag_update_leaves_the_row_map_standing` pins it. Under a tag filter a tag
+decides what shows but not the order, so `set_filtering_tags_by_path` drops the row map alone, once per batch
+(`row_filter_test`'s two `a_chunk_…` tests pin the cost). ❗ Under a Tags sort it decides the order too, so there each
+CHANGED row goes through `patch_rows_sorted`, which finds the changed ones as one batch first: a re-read of a huge
+folder sends every row through here, nearly all unchanged.
 
 **The write lock was left alone, deliberately.** The hold is now the batch plus one build per listing (~0.05 ms per
 500-path chunk at 75,000 entries, after a ~4.9 ms build), so moving the resolve to a read lock would save one build and
@@ -644,20 +666,21 @@ at `i` GOES. Applying the un-inverted permutation scrambles the whole listing wi
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 45 root promises, 53 `Listings` methods, one public module (`host`), and 22
+`index-crate-isolation` holds this crate to 47 root promises, 54 `Listings` methods, one public module (`host`), and 22
 public items inside it. The numbers are exactly what the crate exposes, with no headroom, so an addition has to be
 argued for. Everything counted exists for a named caller:
 
 - **The handle and its vocabulary** (root): `Listings`, `ListingsBuilder` (the constructors, `builder` and `detached`,
   are two of the 48 methods), `ListingId`, `ListingRequest`, and the `host` module.
 - **Named arguments** (root): `PaneMarks` (a pane's cursor and selection, for `resort`, `set_include_hidden`, and
-  `set_name_filter_guarded`), `RowSpan` (`file_range`'s start and count), and `OnNoMatch` (the quick filter's refusal).
-  `PaneSelection` (the 43rd root promise, #1969) is a pane's selection as rows or "every row in a range except these",
-  in the sender's row numbers: `stats` and `PaneMarks` take it, `ResortResult::new_selection` answers with it, and the
-  app's pane-state mirror and Services push carry it, so ⌘A plus a deselection travels as a range and its exceptions,
-  never 200k indices. It lives here rather than in the app so the stats tally walks the range without the app expanding
-  it. Each replaces a confusable positional `usize` or `bool` pair; the IPC commands build them at the boundary from
-  their wire params (a `selection: PaneSelection` for the re-sort and the hidden toggle).
+  `set_name_filter_guarded`), `RowSpan` (`file_range`'s start and count), `OnNoMatch` (the quick filter's refusal), and
+  `PaneFilter` (what it filters by, #2130). `PaneSelection` (the 43rd root promise, #1969) is a pane's selection as rows
+  or "every row in a range except these", in the sender's row numbers: `stats` and `PaneMarks` take it,
+  `ResortResult::new_selection` answers with it, and the app's pane-state mirror and Services push carry it, so ⌘A plus
+  a deselection travels as a range and its exceptions, never 200k indices. It lives here rather than in the app so the
+  stats tally walks the range without the app expanding it. Each replaces a confusable positional `usize` or `bool`
+  pair; the IPC commands build them at the boundary from their wire params (a `selection: PaneSelection` for the re-sort
+  and the hidden toggle).
 - **A pane opening, reading, and closing a listing** (the IPC pass-throughs in `commands/file_system/listing.rs`): the
   `start` / `cancel` / `end` / `keep_alive` methods, the 14 row-space reads (`file_range` through `with_rows`, plus
   `compare_directories` and `fuzzy_find_first_match`), the five pane settings (`resort`, `set_include_hidden`,
@@ -682,9 +705,10 @@ argued for. Everything counted exists for a named caller:
   of the `summaries` triage snapshot.
 - **Finder tags** (#2129): `set_wants` with `ListingWants` (what a pane wants read; the sweep runs only while tags are
   wanted), `resort_settled` (a re-sort to Tags waits for every row's tags, which the synchronous `resort` can't), and
-  `wanting_tags` (the host filters a watcher's tag re-read to the panes that want tags). `TagReads` is what
-  `EffectiveSort::resolve` is told about the volume, and `TagReader` with its no-op `NoTags` is the seam that reads them
-  (§ "Finder tags").
+  `wanting_tags` (the host filters a watcher's tag re-read to the panes that want tags), and `tags` with `ListingTag`
+  (#2130: which tags the rows carry, once all are read; it can't fold into `stats`, which answers at once). `TagReads`
+  is what `EffectiveSort::resolve` is told about the volume, and `TagReader` with its no-op `NoTags` is the seam that
+  reads them (§ "Finder tags").
 - **Sorting outside a listing** (search results, the local reader): `SortColumn`, `SortOrder`, `DirectorySortMode`
   (re-exported from `cmdr-sort`, so a crate that only names a sort skips this engine: `crates/cmdr-sort/DETAILS.md`),
   `EffectiveSort`, `SortableEntry`, `entry_comparator`, `sort_entries`, `NameCollator`, and `Listings::collator`.
@@ -753,11 +777,11 @@ and the reaper tick.
 - **Revision on `CachedListing`, not `WatchedDirectory`**: it describes the committed pane view on every volume,
   including SMB and MTP, which have no FSEvents `WatchedDirectory`. See § "Diff event coalescing".
 - **The engine reports facts through the `ListingEvents` seam** (`host/events.rs`): `opening`, `progress`,
-  `finished(ListingEnd)`, `diff`, … The app's `listing_host::events::TauriListingEvents` owns every wire payload and the
-  policy on them (error classification, the restricted-empty-root hint, analytics, the MCP ring, the TCC set), so the
-  engine names no Tauri type. A read reports its own complete or cancel; a refused one is reported by its task
+  `finished(ListingEnd)`, `diff`, … The app's `host_wiring::listing::events::TauriListingEvents` owns every wire payload
+  and the policy on them (error classification, the restricted-empty-root hint, analytics, the MCP ring, the TCC set),
+  so the engine names no Tauri type. A read reports its own complete or cancel; a refused one is reported by its task
   (`streaming::report_failure`) after the cancel token is gone. Tests record facts with `testing::RecordingEvents`; the
-  app policy's matrix (`listing_host/tests/streaming_reaction_test.rs`) collects wire events with `WireCollector`.
+  app policy's matrix (`host_wiring/listing/streaming_reaction_test.rs`) collects wire events with `WireCollector`.
   `Arc<dyn ListingEvents>` (not `&dyn`) because it's cloned into the progress callback. **Why facts and not wire
   events:** the restricted-empty-root hint, error classification, analytics, the MCP ring, and TCC bookkeeping are
   product policy, and wire payloads, their `tauri_specta` derives, and every English word belong with the product. The
@@ -795,16 +819,26 @@ and the reaper tick.
   one with no events leaves every pane on "loading", so forgetting either is a compile error, not a degraded mode. The
   no-op defaults are public unit types so a caller can pass one explicitly (the app's test engine passes `NoEvents`).
 - **A listing id is a `ListingId` in every Rust signature**; only the IPC boundary sees a `String`. **Why:** a listing
-  id and a volume id were both `&str` side by side in a dozen signatures, the confusable-positional-params shape
-  `AGENTS.md` bans. It's not a `specta::Type`, since an exported type would change the generated bindings. Volume ids
-  stay `&str`: they're `cmdr_fs` vocabulary.
+  id, a volume id, and an operation id are all opaque text, and they sit side by side in dozens of signatures. As types,
+  the compiler tells them apart. The frontend mints every id (`listing-loader.ts`, one per navigation), and no
+  production Rust does, so there are two doors in, each greppable:
+  - **`ListingId::from_wire`** adopts the text of an IPC argument. ❌ Never past the IPC boundary: code further in holds
+    the id already.
+  - **`testing::test_listing_id`** (any text) and **`testing::unique_listing_id`** (a fresh id per call) are the tests'
+    doors, so a search for `from_wire` finds only ids that came from the frontend.
+
+  ❌ No `From<String>`, `Deserialize`, `Deref`, or `Borrow<str>`: the first two are ways in that no search finds, and
+  the last two let any text ask a map keyed by listing for an entry. It's not a `specta::Type` either: a wire payload
+  (`ListingLookupError`, the app's `listing-*` events) names its field `String`, so the generated bindings never see the
+  type.
+
 - **Nothing long-lived holds the engine strongly.** Background loops (the orphan reaper) and anything the engine hands
   out that outlives a call hold `Inner` weakly and give up, or answer the no-op, once the last `Listings` is dropped.
   **Why:** a strong handle in a loop leaks one engine per test, and one held by a volume closes a cycle (`Listings` →
   volumes → a volume → its `VolumeHost` → `Listings`) for any host that hands volumes over as values. Per-event tasks (a
   refresh, the 50 ms diff flush) hold it strongly, because they end.
 - **The engine is never a backend's `ListingHost` itself.** A host wires its backends' `cmdr_fs` `ListingHost` to its
-  own composer (Cmdr's: `listing_host/DETAILS.md` § "The adapters"). **Why:** a backend's `directory_changed` must reach
+  own composer (Cmdr's: `host_wiring/DETAILS.md` § "The adapters"). **Why:** a backend's `directory_changed` must reach
   the index and the badges before the panes (`index → badges → panes`), and an engine-built host would patch the panes
   alone.
 - **What isn't the engine:** the local backend's `std::fs` reader and mutation patch (`crates/cmdr-local/`), Brief
@@ -1091,12 +1125,12 @@ the sweep and a Tags sort cost on a local 200k folder, and that first paint didn
 
 **Flow.** The app's `enrich_tags` command reads tags for the batch and calls `Listings::apply_row_facts` with
 `RowFacts::Tags` (`mutate.rs`'s `apply_tags_to_listing`), which mutates entries in place under any sort but Tags (a
-recolor or a tag edit moves no row there; under a Tags sort each changed row goes through `patch_rows_sorted`, and
-`sort_key_changed` re-places it when its tag NAMES changed), replaces **unconditionally** (clearing to empty so an
-external removal propagates), and emits one coalesced `modify` diff for the rows that actually changed (so re-enriching
-an unchanged visible range is silent). It's timeout-guarded, and a path whose read failed stays out of the update, so
-its dots stay until a read answers. The whole batch resolves against the listing's path map in one pass, and the write
-it does leaves both maps standing: § "Entries by path".
+recolor or a tag edit moves no row there, and under a tag filter it adds or removes rows; under a Tags sort each changed
+row goes through `patch_rows_sorted`, which re-places it when its tag NAMES changed), replaces **unconditionally**
+(clearing to empty so an external removal propagates), and emits one coalesced `modify` diff for the rows that actually
+changed (so re-enriching an unchanged visible range is silent). It's timeout-guarded, and a path whose read failed stays
+out of the update, so its dots stay until a read answers. The whole batch resolves against the listing's path map in one
+pass, and the write it does leaves both maps standing: § "Entries by path".
 
 **Packages macOS reports** ride the same deferred shape: the app asks macOS about the visible dotted folders the package
 list doesn't know (`enrich_packages`) and hands the answers over as `RowFacts::Packages` (`apply_packages_to_listing`).
@@ -1123,8 +1157,8 @@ clearing flows solely through the enrich paths.
 - **Wants.** A pane says what it wants read (`ListingWants { tags }`, on `ListingRequest` and later through
   `set_wants`); the frontend's one predicate is `paneWantsTags`. The engine reads no tag for a listing that doesn't want
   them, whatever else happens: the sweep, and the watcher's re-read (the host filters through `wanting_tags`). A listing
-  sorted by Tags wants them whatever the pane says. The visible-range fast path (`enrich_tags`) is gated by the same
-  predicate on the frontend.
+  sorted or filtered by tags wants them whatever the pane says. The visible-range fast path (`enrich_tags`) is gated by
+  the same predicate on the frontend.
 - **The sweep.** On tags becoming wanted (and readable: `TagReads::Readable`, the volume holds them) for a complete
   listing, one task snapshots the listing's paths and reads them `TAG_CHUNK` (500) at a time through the host's
   `TagReader`, applying each chunk with `apply_tags_to_listing`. `TagsState` is `NotWanted`, `Sweeping { done, total }`,
@@ -1149,6 +1183,18 @@ clearing flows solely through the enrich paths.
   `ListingLookupError::Superseded`, and calls the sweep off when nobody else wants the tags. A finished re-sort re-plans
   too (`replan_tag_sweep`): leaving the Tags sort with no pane wanting tags goes back to `NotWanted`, because the
   watcher stops re-reading them then, and a later Tags sort must read them again rather than trust a stale `Settled`.
+- **After the sweep, changed rows are read again** (`tag_rows.rs`, over the plain queue in `tag_row_queue.rs`). A full
+  re-read and a re-stat read no xattr. A landing re-read (`update_listing_entries`) puts the tags the listing knew onto
+  its rows by path, BEFORE the sort. While tags are wanted it also queues every row, the new ones first, and each added
+  or modified row queues itself; one task per listing drains the queue a chunk at a time through `read_tags_in_chunks`.
+  The listing stays `Settled`, so no cover shows. Why not leave it to the visible-range read: a row off screen, or one a
+  filter hides, never gets that read. A newer re-read replaces the older one's queue. A running sweep queues every row
+  too, since one it already read may be another file under the same name by now, and the queue waits for the sweep to
+  settle, so an answer to an older read never lands on a newer one.
+- **Reading the tags for a filter** (`Listings::tags`, `tag_counts.rs`): which tags the rows carry and on how many,
+  whatever the filter hides. It waits for `Settled` with the sweep's progress, like the re-sort hold, but wants nothing
+  itself and leaves `resort_epoch` alone, so it and a re-sort never call each other off. The pane pushes its wants
+  first; once nobody wants the tags the wait ends as `Superseded`.
 - **Attributes sort** (`AttributesKey` in `sorting.rs`): key = (has facts, flag rank, `permissions & 0o7777`). Flag rank
   weighs user flags Locked 8, Append-only 4, Hidden 2, No-dump 1 and DOS Read-only 8, System 4, Hidden 2, Archive 1
   (Archive is on nearly every SMB file, so it weighs least). The default order is descending, so locked, hidden, and
@@ -1158,8 +1204,9 @@ clearing flows solely through the enrich paths.
   still a fact.
 - **Untagged rows sort last in both directions** (the comparator's pre-step before `compare_by_column`; the arrow flips
   only the tagged block). Tag names collate through `cmdr-collation` (keys built once per row for a Tags sort).
-- **Tests**: `fact_sweep_test.rs` (fake `TagReader`: chunks, cancellation, wants off, hold, supersede), and
-  `sorting_tags_test.rs`.
+- **Tests**: `fact_sweep_test.rs` (fake `TagReader`: chunks, cancellation, wants off, hold, supersede),
+  `tag_rows_test.rs` (re-reads, added and changed rows), `tag_counts_test.rs`, `row_filter_test.rs` (the tag filter),
+  and `sorting_tags_test.rs`.
 
 ## The foreground lease a listing holds
 
@@ -1262,6 +1309,26 @@ last progress it heard ("Reading the archive: 48 MB of 312 MB") for as long as t
 
 The retries stop with the listing: cancel (the user navigating away, Esc, or Go back) wins every `select!`, and the
 function's drop guard cancels the child token every read carries, so a read still waiting at the gate never starts.
+
+**The route is asked as part of the read** (`route_question.rs`, getcmdr/cmdr#2347). A path into an archive or a restic
+repo is confirmed on its parent first, and a server that stopped answering leaves that question as quiet as a read. It
+used to run before the watch, so the pane stayed on "Opening folder…" with nothing said. `ask_until_answered` gives it
+the read's rules:
+
+- **The same 8 s.** One `Silence` per listing runs from the first question to the last read, so the pane never waits out
+  both in turn. An answer starts it over. An answer that decided nothing (`ResolvedVolume::unconfirmed`: a share the
+  system mounts gives up after two seconds) doesn't.
+- **Cancel detaches it**, like a read. It has a slot in `HungReads` under the path's own key (`question_key_for`), so
+  trying again and again on a silent server runs at most four at once, and the folder outside, or another archive, never
+  waits for them. Backends end a silent request by their own timeouts; for one that doesn't, a question nobody waits for
+  ends after `ABANDONED_QUESTION_LIMIT` (two minutes), or it would keep its slot for good. ❌ Never on a phone, where a
+  transaction dropped midway wedges it.
+- **Undecided means ask again.** The read then goes to the drive, which knows no folder inside an archive and refuses
+  for good once it's back. That refusal says the drive answers, so the route is asked again (`AskAgain`: at once, then
+  after 2 and 4 s, past the five seconds restic remembers an undecided folder), and only then is it the answer.
+- **An ordinary path costs nothing**: it routes with no I/O, so the first poll answers and no task is spawned.
+
+Pinned by `route_question_test.rs`, on a paused clock.
 
 **The thread bound.** Every read on a hung mount pins a blocking-pool thread until the kernel lets go, and the pool is
 finite (`deadline::BlockingBudget`'s doc has the incident where it ran out). One listing holds at most two reads (the
@@ -1505,7 +1572,7 @@ The rules the engine keeps that this crate's extraction added, each with one hom
   "Decisions" (the `ListingEvents` bullet).
 - **`index → badges → panes` is the order every directory change is applied in, owned by the host's composer, and the
   observers run in registration order**: Cmdr's are `apps/desktop/src-tauri/src/listing_host/DETAILS.md` § "The
-  composer" and § "The observers".
+  composer" and `apps/desktop/src-tauri/src/host_wiring/DETAILS.md` § "The observers".
 - **Test scaffolding is gated on `any(test, feature = "testing")`**: `CLAUDE.md`.
 - **No seam, observer, or overlay runs under an engine lock, with no exception; `with_rows` is the one closure run under
   the cache lock and it never re-enters `Listings`; everything else crosses as data**: `CLAUDE.md`, and § "Index sizes

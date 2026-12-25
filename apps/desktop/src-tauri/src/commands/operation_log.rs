@@ -24,7 +24,7 @@ use std::sync::Arc;
 
 use tauri_specta::Event as _;
 
-use crate::operations_host::{TauriEventSink, operations, wire};
+use crate::operations_host::{event_sink, operations, wire};
 use cmdr_operation_log::query::{
     self, OperationDetail, OperationTreeRequest, OperationTreeView, RollbackSelection, TreeBackfill, TreeBackfillEvent,
     TreeBackfillStart, TreeBackfillStep,
@@ -32,7 +32,7 @@ use cmdr_operation_log::query::{
 use cmdr_operation_log::rollback::{RollbackDispatch, RollbackRefusal};
 use cmdr_operation_log::store::{OperationLogStoreError, OperationRow, open_read_connection, operation_log_db_path};
 use cmdr_operation_log::types::{Initiator, OperationId};
-use cmdr_operations::{OperationEventSink, UndoReport};
+use cmdr_operations::{OperationEventSink, RenamedItemBack, UndoReport};
 
 /// Resolve the `operation-log.db` path and run `read` on a read-only connection,
 /// off the IPC thread. A missing/unopened DB (the journal failed to start) yields
@@ -54,6 +54,15 @@ where
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Every item that has a name again since the last call, which a batch rename or its undo had
+/// left hidden, oldest first. The main window calls it at start and on each
+/// `renamed-items-back-queued` nudge; the queue drains, so each is told once.
+#[tauri::command]
+#[specta::specta]
+pub fn take_renamed_items_back() -> Vec<RenamedItemBack> {
+    crate::operations_host::take_renamed_items_back()
 }
 
 /// The recent-operations feed (newest first), paged — the alpha UI's "last 50 +
@@ -173,7 +182,6 @@ pub async fn get_operation_log_tree(
 #[tauri::command]
 #[specta::specta]
 pub async fn rollback_operation(
-    app: AppHandle,
     operation_id: String,
     initiator: Initiator,
     selection: Option<RollbackSelection>,
@@ -182,7 +190,7 @@ pub async fn rollback_operation(
     // spawns anything, so it runs on the blocking pool like every other DB touch here.
     // Before `install` there's no journal, so every operation is unknown.
     let engine = operations().map_err(|_| RollbackRefusal::UnknownOperation)?;
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(|_| RollbackRefusal::UnknownOperation)?;
     tauri::async_runtime::spawn_blocking(move || {
         engine.dispatch_rollback(
             &OperationId::from_wire(operation_id),
@@ -212,14 +220,13 @@ pub async fn rollback_operation(
 /// the user's own action.
 #[tauri::command]
 #[specta::specta]
-pub async fn undo_operations(app: AppHandle, operation_ids: Vec<String>) -> Result<UndoReport, String> {
+pub async fn undo_operations(operation_ids: Vec<String>) -> Result<UndoReport, String> {
     let operation_ids: Vec<OperationId> = operation_ids.into_iter().map(OperationId::from_wire).collect();
-    let Ok(engine) = operations() else {
+    let (Ok(engine), Ok(events)) = (operations(), event_sink()) else {
         return Ok(UndoReport::all_refused(
             &operation_ids,
             RollbackRefusal::UnknownOperation,
         ));
     };
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
     Ok(engine.undo_operations(&operation_ids, Initiator::User, events).await)
 }

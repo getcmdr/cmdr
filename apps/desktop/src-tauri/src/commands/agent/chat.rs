@@ -38,6 +38,7 @@ use super::{
     AskCmdrSendRefusal, AttachmentRef, CancelOutcomeView, LOG_TARGET, MessageBlock, MessageRoleView, MessageView,
     ModelWindowView, now_secs,
 };
+use crate::about::handoff::{self, Claimed, Stash};
 use crate::agent::AgentDb;
 use crate::agent::chat::budget;
 use crate::agent::chat::cancel::{self, TurnRun};
@@ -51,7 +52,7 @@ use crate::agent::chat::slot_status::{SlotStatus, slot_status};
 use crate::agent::chat::spend_pause::{SpendPause, current_limit, refresh_limit, wall_clock};
 use crate::agent::chat::stream::{AgentErrorKindView, AskCmdrStreamEvent, emit_turn_event, forward_to_windows};
 use crate::agent::llm::AgentLlm;
-use crate::agent::llm::types::ProviderTag;
+use crate::agent::llm::types::{AboutCardPart, ProviderTag};
 use crate::agent::store;
 
 // ── What a thread's slot would be right now ────────────────────────────────────
@@ -202,6 +203,12 @@ pub struct AskCmdrSendAccepted {
 /// allowed, no slot, a local window too small, a store that wouldn't take a thread). Those can't be streamed:
 /// half of them happen before there IS a conversation to key an event on.
 ///
+/// `about_handoff_id` is `about_hand_off`'s, only on the message that starts a fresh thread: the
+/// card it stands for opens the thread. The handoff is spent once the thread exists, so a refusal
+/// leaves it for the next try. An id the backend no longer holds is `aboutCardGone`, ❌ never a
+/// send without the card. Once spent, the card is the thread's: if its first turn stores nothing
+/// (the provider refused, or a Stop), the next message sent into the thread carries it.
+///
 /// The turn runs on a dedicated thread with its own current-thread runtime: the chat
 /// runtime holds a rusqlite `Connection` (not `Send`) across awaits, so its future can't
 /// live on the Tauri command future or a multi-thread tokio task. The command answers the
@@ -217,8 +224,13 @@ pub async fn ask_cmdr_send_message(
     // first. Names only: a reason would be model-authored, and the next batch would inherit
     // the rationalization instead of the fact.
     denied_names: Vec<String>,
+    about_handoff_id: Option<String>,
 ) -> Result<AskCmdrSendAccepted, AskCmdrSendRefusal> {
     let Some(db_path) = app.try_state::<AgentDb>().map(|db| db.db_path().to_path_buf()) else {
+        return Err(AskCmdrSendRefusal::of(AgentErrorKindView::NotConfigured));
+    };
+    // `agent::start` registers it right after the store.
+    let Some(runtime) = app.try_state::<ChatRuntime>() else {
         return Err(AskCmdrSendRefusal::of(AgentErrorKindView::NotConfigured));
     };
 
@@ -253,10 +265,17 @@ pub async fn ask_cmdr_send_message(
         }
     };
 
+    // The gates passed, so the card may be read for the model now. Held until the thread exists:
+    // every way out before that puts it back.
+    let about = match claim_card(&handoff::STASH, conversation_id, about_handoff_id.as_deref()).await {
+        Ok(about) => about,
+        Err(CardGone) => return Err(AskCmdrSendRefusal::of(AgentErrorKindView::AboutCardGone)),
+    };
+
     // Resolve/create the conversation id up front so cancel + the frontend can key on it.
     let conversation_id = match conversation_id {
         Some(id) => id,
-        None => match create_conversation_now(&db_path, &text) {
+        None => match open_thread(&runtime, &db_path, about, &text) {
             Ok(id) => id,
             Err(e) => {
                 log::warn!(target: LOG_TARGET, "creating a conversation failed: {e}");
@@ -327,6 +346,29 @@ pub async fn ask_cmdr_send_message(
     });
 
     Ok(AskCmdrSendAccepted { conversation_id, run })
+}
+
+/// The handoff a send named can't open its thread.
+#[derive(Debug)]
+struct CardGone;
+
+/// The card a send opens its thread with, held until the caller spends it. `Ok(None)` when it
+/// named none. A handoff that's gone, or one named for a thread that already exists, refuses.
+async fn claim_card<'a>(
+    stash: &'a Stash,
+    conversation_id: Option<i64>,
+    handoff_id: Option<&str>,
+) -> Result<Option<(Claimed<'a>, AboutCardPart)>, CardGone> {
+    let Some(handoff_id) = handoff_id else {
+        return Ok(None);
+    };
+    if conversation_id.is_some() {
+        log::warn!(target: LOG_TARGET, "refusing the send: a card can only open a fresh chat");
+        return Err(CardGone);
+    }
+    let claimed = stash.claim(handoff_id).ok_or(CardGone)?;
+    let card = claimed.part().await.ok_or(CardGone)?;
+    Ok(Some((claimed, card)))
 }
 
 /// Every turn ends with exactly one terminal event, a panicking one included: `run_turn` emits
@@ -421,7 +463,7 @@ async fn drive_turn(
         chat_memory_tokens,
         call,
         spend_pause,
-        Some(conversation_id),
+        conversation_id,
         text,
         envelope,
         offset,
@@ -445,13 +487,35 @@ async fn drive_turn(
     }
 }
 
+/// Create the thread a fresh send runs in, and hand it the card it opens with. The card changes
+/// hands here, not on the turn's thread: from this call on, whatever becomes of the first turn,
+/// the thread's next message carries it. A thread that couldn't be created leaves the handoff
+/// waiting (`Claimed` puts it back).
+fn open_thread(
+    runtime: &ChatRuntime,
+    db_path: &Path,
+    about: Option<(Claimed<'_>, AboutCardPart)>,
+    text: &str,
+) -> Result<i64, store::AgentStoreError> {
+    let id = create_conversation_now(db_path, about.as_ref().map(|(_, card)| card), text)?;
+    if let Some((claimed, card)) = about {
+        runtime.hold_card(id, card);
+        claimed.spend();
+    }
+    Ok(id)
+}
+
 /// Create a new conversation off the shared write connection, deriving its title like the
 /// runtime would. Scoped so the connection drops before the runtime opens its own.
-fn create_conversation_now(db_path: &Path, text: &str) -> Result<i64, store::AgentStoreError> {
+fn create_conversation_now(
+    db_path: &Path,
+    about: Option<&AboutCardPart>,
+    text: &str,
+) -> Result<i64, store::AgentStoreError> {
     let conn = store::open_write_connection(db_path)?;
     store::create_conversation(
         &conn,
-        &crate::agent::chat::runtime::derive_title(text),
+        &crate::agent::chat::runtime::thread_title(about, text),
         now_secs(),
         None,
     )
@@ -479,4 +543,41 @@ pub fn ask_cmdr_cancel(conversation_id: i64) -> CancelOutcomeView {
 #[specta::specta]
 pub fn ask_cmdr_keep_going(conversation_id: i64) -> bool {
     cancel::keep_going(conversation_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// ❗ A send that names a card the backend doesn't hold is refused, ❌ never sent without it.
+    #[tokio::test]
+    async fn a_send_naming_no_waiting_card_is_refused() {
+        let stash = Stash::default();
+        assert!(matches!(claim_card(&stash, None, None).await, Ok(None)));
+        assert!(claim_card(&stash, None, Some("gone")).await.is_err());
+        assert!(claim_card(&stash, Some(7), Some("gone")).await.is_err());
+    }
+
+    /// The thread holds the card before any turn starts, and a thread that couldn't be created
+    /// leaves the handoff for the next try.
+    #[tokio::test]
+    async fn the_card_changes_hands_with_the_thread() {
+        let (stash, handoff_id) = handoff::tests::a_waiting_card();
+        let dir = crate::test_support::TestDir::new("ask-cmdr-open-thread");
+        let db_path = dir.as_ref().join("main.db");
+        let runtime = ChatRuntime::new(db_path.clone());
+
+        let claimed = claim_card(&stash, None, Some(&handoff_id)).await.expect("waiting");
+        // A folder is no database, so this thread can't be created.
+        assert!(open_thread(&runtime, dir.as_ref(), claimed, "What is it?").is_err());
+
+        let claimed = claim_card(&stash, None, Some(&handoff_id))
+            .await
+            .expect("still waiting");
+        let id = open_thread(&runtime, &db_path, claimed, "What is it?").expect("a thread");
+        assert!(stash.claim(&handoff_id).is_none(), "spent");
+        let conn = store::open_read_connection(&db_path).expect("the store");
+        let (_, unsent) = runtime.read_with_unsent_card(&conn, id, |_| Ok(())).expect("it reads");
+        assert_eq!(unsent.expect("the thread holds it").item.path, "/Volumes/CAM/AVF_INFO");
+    }
 }

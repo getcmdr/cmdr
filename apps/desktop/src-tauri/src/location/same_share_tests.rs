@@ -6,7 +6,7 @@
 use crate::location::resolve::{IndexSources, ResolvedLocation, VolumeFact, VolumeFacts};
 use crate::location::share_identity::{ShareIdentity, from_stored};
 use crate::network::server_guid::GuidProof;
-use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::VolumeKind;
 use cmdr_fs::volume::ConnectionState;
 
 const BOX: &str = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";

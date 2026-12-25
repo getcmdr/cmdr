@@ -19,6 +19,7 @@ fn delete_entry_by_id_via_writer() {
         physical_size: Some(100),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
     writer.flush_blocking().unwrap();
@@ -51,6 +52,7 @@ fn delete_subtree_by_id_via_writer() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -62,6 +64,7 @@ fn delete_subtree_by_id_via_writer() {
             physical_size: Some(50),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 12,
@@ -73,6 +76,7 @@ fn delete_subtree_by_id_via_writer() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -107,6 +111,7 @@ fn delete_entry_by_id_for_nonexistent_skips_propagation() {
         physical_size: None,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
     writer.flush_blocking().unwrap();

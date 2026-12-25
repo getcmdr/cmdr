@@ -3,7 +3,7 @@
 //!
 //! [`approve_server`] runs, in order: the claim (the store's, one `BEGIN IMMEDIATE`, the revision
 //! as its binding); the anti-spoofing checks again against what's saved NOW (an add saved since,
-//! a name taken since, an edited server changed since); one save through a [`ServerSaver`]; then
+//! a name taken since, an edited server changed since, an SSH name that leads elsewhere now); one save through a [`ServerSaver`]; then
 //! the group's end by what the save says. Only a save that wrote NOTHING gives the claim back:
 //! anything that may have written ends `completed`, or stays `approved` for the next launch to
 //! call `interrupted`, so no second click can write twice. Why: `../DETAILS.md` § Approving a
@@ -42,6 +42,7 @@ use crate::agent::store::proposals::{
 use crate::agent::types::DraftProtocol;
 use crate::network::manual_servers::{AddServerError, ManualConnectResult};
 use crate::network::saved_server_fields::SavedServerOutcome;
+use crate::network::ssh_config::SshHost;
 use crate::saved_servers::{PlaceEdit, ServerTarget};
 
 const LOG_TARGET: &str = "agent::suggested_ops";
@@ -138,6 +139,9 @@ impl SaveResult {
 pub(crate) trait ServerSaver: Send + Sync {
     /// What's saved now, in memory, ❌ never the network.
     fn saved(&self) -> SavedServers;
+    /// What `alias` stands for in the user's SSH config right now. Blocking: a short file read, and
+    /// the approval runs on a blocking thread.
+    fn ssh_host(&self, alias: &str) -> Option<SshHost>;
     /// Run one save. Owned and `Send`: the approval runs it as its own task, so a save past
     /// [`SAVE_DEADLINE`] finishes detached rather than being dropped mid-write.
     fn save(&self, save: ServerSave) -> BoxFuture<'static, SaveResult>;
@@ -164,6 +168,9 @@ pub(crate) enum ServerApprovalOutcome {
     /// The edited server's address or editable fields changed since the card read them, so
     /// saving would overwrite a change the card didn't show.
     ServerChanged,
+    /// The SSH name the card came from stands for something else now, or is gone, so saving would
+    /// add a server the user's own config no longer describes.
+    SshConfigChanged { alias: String },
     /// The save's core refused, writing nothing. The group is `pending` again.
     Refused(SaveRefusal),
     /// The save didn't answer in time, or its task died. It may have written, so the group stays
@@ -202,7 +209,8 @@ pub(crate) async fn approve_server_within(
     };
     changed::announce(conn, SuggestionChange::Approved, Some(group_id));
 
-    let planned = match plan_save(&claimed, &saver.saved()) {
+    let checked = ssh_name_still_holds(&claimed.draft, saver).and_then(|()| plan_save(&claimed, &saver.saved()));
+    let planned = match checked {
         Ok(planned) => planned,
         Err(refusal) => {
             give_back(conn, group_id, &refusal);
@@ -249,6 +257,25 @@ pub(crate) async fn approve_server_within(
 enum NoAnswer {
     TimedOut,
     Panicked(String),
+}
+
+/// Whether the SSH name a card came from still stands for exactly what the card shows.
+fn ssh_name_still_holds(draft: &ServerDraft, saver: &dyn ServerSaver) -> Result<(), ServerApprovalOutcome> {
+    let Some(alias) = &draft.ssh_host else {
+        return Ok(());
+    };
+    let holds = saver.ssh_host(alias).is_some_and(|now| {
+        now.proxy.is_none()
+            && draft.host.as_ref() == Some(&now.host)
+            && draft.port == Some(now.port)
+            && draft.username.as_ref() == Some(&now.username)
+            && draft.key_file == now.key_file
+    });
+    if holds {
+        Ok(())
+    } else {
+        Err(ServerApprovalOutcome::SshConfigChanged { alias: alias.clone() })
+    }
 }
 
 /// The one save a claimed card comes to, and the id of the place it saves.
@@ -381,6 +408,7 @@ impl ServerApprovalOutcome {
             Self::AlreadySaved { .. } => "already_saved",
             Self::NameTaken { .. } => "name_taken",
             Self::ServerChanged => "server_changed",
+            Self::SshConfigChanged { .. } => "ssh_config_changed",
             Self::Refused(SaveRefusal::Server(_)) => "refused_by_the_save",
             Self::Refused(SaveRefusal::AddServer(_)) => "refused_by_the_smb_add",
             Self::NoAnswer => "no_answer",

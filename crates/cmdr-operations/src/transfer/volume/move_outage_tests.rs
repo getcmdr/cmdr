@@ -286,3 +286,40 @@ async fn a_refused_delete_on_a_live_share_fails_at_once() {
     );
     assert!(inner.exists(app_path!("/single.txt")).await);
 }
+
+/// A move whose originals sit on the share a person switches off, right as it removes them:
+/// the copies are all there, and every original the sweep hadn't deleted stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_keeps_the_originals_it_had_not_removed_when_the_switch_flips() {
+    let engine = TestOperations::new();
+    let (inner, share) = source_share("switched-off-sweep").await;
+    let dest = local();
+    let mut names: Vec<String> = Vec::new();
+    for entry in inner.list_directory(app_path!("/batch"), None).await.unwrap() {
+        names.push(entry.name.wire().into_owned());
+    }
+    names.sort();
+    share.switch_off_at_the_drop();
+    share.drop_at_delete_of(&Path::new("/batch").join(&names[1]), RenameDrop::BeforeTheServerSeesIt);
+    let moved = move_from(
+        &engine,
+        "switched-off-sweep",
+        &outage_state(&engine),
+        Arc::clone(&share) as Arc<dyn Volume>,
+        "/batch",
+        &dest,
+    )
+    .await;
+    let error = moved.expect_err("stopped").error;
+    assert!(
+        matches!(&error, WriteOperationError::SourceNotRemoved { cause, .. }
+            if matches!(**cause, WriteOperationError::DirectConnectionOff { .. })),
+        "{error:?}"
+    );
+    for (index, name) in names.iter().enumerate() {
+        let path = crate::testing::app_path_buf(&format!("/batch/{name}"));
+        assert!(dest.exists(&path).await, "{name} arrived");
+        assert!(index == 0 || inner.exists(&path).await, "{name}'s original stays");
+    }
+    assert_eq!(share.reconnect_attempts(), 0);
+}

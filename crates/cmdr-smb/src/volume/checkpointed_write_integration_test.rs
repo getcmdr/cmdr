@@ -9,7 +9,7 @@
 //! `NotSupported` and the engine runs the file again. Never a third outcome.
 //!
 //! The engine-level cell (a real outage, through the transfer pipeline) is the
-//! app's `operations_host/backend_suites/smb_outage_test.rs`; the checkpoint's
+//! write engine's `crates/cmdr-operations/tests/backend_suites/smb_outage_test.rs`; the checkpoint's
 //! throughput cost is `smb_integration_checkpoint_cost` below, `--nocapture`.
 
 use super::test_support::*;

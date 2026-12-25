@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "{countText} {count, plural, one {bestand} other {bestanden}} teruggezet.",
+  "fileOperations.trash.undone": "{countText} {count, plural, one {onderdeel} other {onderdelen}} teruggezet.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {bestand} other {bestanden}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenbak.} other {{restoredText} {restored, plural, one {bestand} other {bestanden}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenmand.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {onderdeel} other {onderdelen}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenbak.} other {{restoredText} {restored, plural, one {onderdeel} other {onderdelen}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenmand.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Er is niets terug te zetten. Deze onderdelen staan misschien al terug, of hun schijf is niet verbonden.",
   "@fileOperations.trash.undoUnavailable": {
@@ -95,6 +95,10 @@
   "fileOperations.trash.undoPartlyGone": "{platform, select, windows {{countText} {count, plural, one {onderdeel stond} other {onderdelen stonden}} niet meer in de prullenbak.} other {{countText} {count, plural, one {onderdeel stond} other {onderdelen stonden}} niet meer in de prullenmand.}}",
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
+  },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows heeft niet doorgegeven waar {names} terecht is gekomen, dus misschien is het definitief verwijderd. Kijk in de prullenbak.} other {Windows heeft niet doorgegeven waar {names} terecht zijn gekomen, dus misschien zijn ze definitief verwijderd. Kijk in de prullenbak.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
   },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Deze schijf heeft geen prullenbak.} other {Deze schijf heeft geen prullenmand.}}",
   "@fileOperations.trash.noTrashHere": {
@@ -605,6 +609,10 @@
   "@fileOperations.scanPhase.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.scanPhase.checkingFiles": "Bestanden controleren: {doneText} van {totalText}",
+  "@fileOperations.scanPhase.checkingFiles": {
+    "sourceHash": "d311e46"
+  },
   "fileOperations.transferProgress.scanTitleCopy": "Controleren voor het kopiëren…",
   "@fileOperations.transferProgress.scanTitleCopy": {
     "sourceHash": "f641ae3"
@@ -661,9 +669,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Er valt hier niets terug te draaien. Cmdr herschrijft het archief pas aan het eind in één keer, dus met Annuleer blijft het archief precies zoals het was.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Er valt hier niets terug te draaien. Cmdr herschrijft het archief pas aan het eind in één keer. Tot die tijd blijft het archief met Annuleer precies zoals het was.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Er valt hier niets terug te draaien. Cmdr verwijdert deze bestanden pas uit het archief als ze er allemaal uit zijn, dus met Annuleer blijft het archief zoals het was. Wat al is uitgepakt, blijft als kopie op de bestemming staan.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -725,9 +733,9 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Je hebt het kopiëren geannuleerd. De bestanden die tot nu toe zijn gekopieerd, blijven waar ze zijn.} move {Je hebt het verplaatsen geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven waar ze terechtgekomen zijn.} compress {Je hebt het comprimeren geannuleerd.} delete {Je hebt het verwijderen geannuleerd. De bestanden die tot nu toe zijn verwijderd, zijn weg en de rest staat er nog.} sync {Je hebt het synchroniseren geannuleerd. De wijzigingen die tot nu toe zijn gemaakt, blijven zoals ze zijn.} trash {Je hebt het verplaatsen naar de prullenbak geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven in de prullenbak en de rest staat er nog.} attributes {Je hebt het wijzigen geannuleerd. De onderdelen die tot nu toe zijn gewijzigd, houden hun nieuwe kenmerken en de rest is zoals het was.} other {Je hebt deze bewerking geannuleerd.}}} other {{type, select, copy {Je hebt het kopiëren geannuleerd. De bestanden die tot nu toe zijn gekopieerd, blijven waar ze zijn.} move {Je hebt het verplaatsen geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven waar ze terechtgekomen zijn.} compress {Je hebt het comprimeren geannuleerd.} delete {Je hebt het verwijderen geannuleerd. De bestanden die tot nu toe zijn verwijderd, zijn weg en de rest staat er nog.} sync {Je hebt het synchroniseren geannuleerd. De wijzigingen die tot nu toe zijn gemaakt, blijven zoals ze zijn.} trash {Je hebt het verplaatsen naar de prullenmand geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven in de prullenmand en de rest staat er nog.} attributes {Je hebt het wijzigen geannuleerd. De onderdelen die tot nu toe zijn gewijzigd, houden hun nieuwe kenmerken en de rest is zoals het was.} other {Je hebt deze bewerking geannuleerd.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Je hebt het kopiëren geannuleerd. De bestanden die tot nu toe zijn gekopieerd, blijven waar ze zijn.} move {Je hebt het verplaatsen geannuleerd. Wat al verplaatst is, blijft waar het terechtgekomen is.} compress {Je hebt het comprimeren geannuleerd.} delete {Je hebt het verwijderen geannuleerd. De bestanden die tot nu toe zijn verwijderd, zijn weg en de rest staat er nog.} sync {Je hebt het synchroniseren geannuleerd. De wijzigingen die tot nu toe zijn gemaakt, blijven zoals ze zijn.} trash {Je hebt het verplaatsen naar de prullenbak geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven in de prullenbak en de rest staat er nog.} attributes {Je hebt het wijzigen geannuleerd. De onderdelen die tot nu toe zijn gewijzigd, houden hun nieuwe kenmerken en de rest is zoals het was.} other {Je hebt deze bewerking geannuleerd.}}} other {{type, select, copy {Je hebt het kopiëren geannuleerd. De bestanden die tot nu toe zijn gekopieerd, blijven waar ze zijn.} move {Je hebt het verplaatsen geannuleerd. Wat al verplaatst is, blijft waar het terechtgekomen is.} compress {Je hebt het comprimeren geannuleerd.} delete {Je hebt het verwijderen geannuleerd. De bestanden die tot nu toe zijn verwijderd, zijn weg en de rest staat er nog.} sync {Je hebt het synchroniseren geannuleerd. De wijzigingen die tot nu toe zijn gemaakt, blijven zoals ze zijn.} trash {Je hebt het verplaatsen naar de prullenmand geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven in de prullenmand en de rest staat er nog.} attributes {Je hebt het wijzigen geannuleerd. De onderdelen die tot nu toe zijn gewijzigd, houden hun nieuwe kenmerken en de rest is zoals het was.} other {Je hebt deze bewerking geannuleerd.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "035cac8"
+    "sourceHash": "0ecb048"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Bezig met annuleren… (opschonen)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -748,6 +756,14 @@
   "fileOperations.transferProgress.waitingForVolume": "Wachten tot {volume} terug is…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.waitingForItemInUse": "Wachten op {name} (in gebruik)…",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "sourceHash": "02e71db"
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "{count, plural, one {Wachten op {countText} onderdeel dat in gebruik is…} other {Wachten op {countText} onderdelen die in gebruik zijn…}}",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "sourceHash": "a4fb2c6"
   },
   "fileOperations.transferProgress.outgrewCount": "Meer gevonden dan eerst geteld",
   "@fileOperations.transferProgress.outgrewCount": {
@@ -1113,6 +1129,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "Dit archief toch maken?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr zou dit archief daarna niet kunnen openen, andere apps misschien wel.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "fae8aea"
+  },
+  "fileOperations.unopenableArchive.items": "Er zouden {maxText} of meer onderdelen in zitten, mappen inbegrepen.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "De paden erin (mappen en namen) zouden samen langer zijn dan ongeveer {maxText}.",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "De inhoud van dit 7z-archief op een rij zetten zou meer dan ongeveer {maxText} geheugen kosten.",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Een zip met dezelfde onderdelen zou Cmdr wel kunnen openen.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Als je het toch maakt, blijven de originelen waar ze zijn. Cmdr verwijdert ze pas nadat het hele archief is teruggelezen.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Maak een zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Maak toch",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "Er is een vraag voor je over het archief van een compressie. Je ziet de vraag zodra het geopende venster sluit.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003",
@@ -1246,6 +1302,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "De originelen zijn gebleven waar ze waren: Cmdr kon niet bevestigen dat het archief veilig op de schijf staat.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "De originelen zijn gebleven waar ze waren: Cmdr kan het archief niet openen om te controleren of alles erin zit.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "Op de achtergrond",
   "@fileOperations.backgroundStart.background": {
@@ -1387,9 +1447,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr is gestopt tijdens het verwijderen van de originelen, maar alles wat het heeft verplaatst, staat al op de bestemming en blijft daar. {count, plural, one {Eén origineel staat nog op de oude plek.} other {{countText} originelen staan nog op hun oude plek.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr is gestopt voordat alle originelen waren verwijderd. Alles wat het heeft verplaatst, staat op de bestemming en blijft daar. {count, plural, one {Eén origineel staat nog geheel of gedeeltelijk op de oude plek.} other {{countText} originelen staan nog geheel of gedeeltelijk op hun oude plek.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr slaat alles over waar het niet zeker van is, dus deze zijn blijven staan:",
   "@fileOperations.cancelRollback.leftBehind": {
@@ -1406,6 +1466,18 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr heeft het origineel van {path} bewaard in {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Het origineel van {path} was in gebruik, misschien door een andere app, dus Cmdr heeft het bewaard in {keptAt}. Cmdr zet het vanzelf terug, uiterlijk de volgende keer dat Cmdr start.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
+  },
+  "fileOperations.replacement.unfinished": "{path} staat er weer, omdat de vervanging niet is voltooid. Het deel van de map dat al was aangekomen, staat nu op {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "{path} is vervangen. Wat er over was van het oude onderdeel, staat nu op {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
   },
   "fileOperations.cancelRollback.reason.drift.named": "{name} ongemoeid gelaten: daar is iets aan gewijzigd nadat Cmdr er klaar mee was.",
   "@fileOperations.cancelRollback.reason.drift.named": {
@@ -1499,6 +1571,22 @@
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
   },
+  "fileOperations.leftovers.replacementUndone": "Cmdr heeft {name} teruggezet op {volumeName}, omdat de vervanging niet is voltooid. Het deel van de map dat al was aangekomen, heet nu {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
+  },
+  "fileOperations.leftovers.originalKept": "Iets anders heeft nu de naam {name} op {volumeName}, dus heeft Cmdr wat er eerst stond bewaard als {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
+  "fileOperations.leftovers.renamedItemHasNewName": "{nameBefore} is terug als {nameNow}, nadat een naamwijziging die halverwege stopte, het onderdeel verborgen had achtergelaten.",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "{name} is terug onder de eigen naam, nadat een naamwijziging die halverwege stopte, het onderdeel verborgen had achtergelaten.",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr heeft op {volumeName} bestanden gevonden waarvan het verplaatsen niet is voltooid, en heeft ze allemaal laten staan, in een verborgen map met de naam {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"
@@ -1526,6 +1614,18 @@
   "fileOperations.errorDialog.copyAnyway": "Kopieer toch",
   "@fileOperations.errorDialog.copyAnyway": {
     "sourceHash": "f794181"
+  },
+  "fileOperations.errorDialog.turnOnDirectConnection": "Schakel directe verbinding in",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "sourceHash": "2cf6e6e"
+  },
+  "fileOperations.errorDialog.connectDirectly": "Verbind direct",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "sourceHash": "367540b"
+  },
+  "fileOperations.errorDialog.goOnAnyway": "Ga toch verder",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "sourceHash": "3e04b07"
   },
   "fileOperations.errorDialog.close": "Sluit",
   "@fileOperations.errorDialog.close": {

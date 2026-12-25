@@ -398,6 +398,10 @@
   "@sync.undecided.contentUnreadable": {
     "description": "Tooltip and screen-reader words on a row in the Synchronize folders dialog (Option+Shift+F5), which compares a left and a right folder row by row and copies or deletes files so they match whose arrow shows a question mark (the comparison left the row for the person to decide), or whose files couldn’t be compared. Says why."
   },
+  "sync.undecided.nameOutOfReach": "This computer can’t open an item with this name on one side, so Cmdr leaves this row as it is",
+  "@sync.undecided.nameOutOfReach": {
+    "description": "Tooltip and screen-reader words on a row in the Synchronize folders dialog (Option+Shift+F5), which compares a left and a right folder row by row and copies or deletes files so they match. Shown on a row that couldn’t be compared because of its NAME: a network share connected through the system lists a file, but the computer can’t open it by that name, often because another file there has a name that looks the same (an accented letter can be stored in two ways). The other side’s file of that name gets the same words, since Cmdr can’t tell whether the two belong together. Nothing is copied or deleted for this row. ‘Item’ is a file or a folder. Use the same words for ‘can’t open it by its name’ as the toast after a copy or a delete (fileOperations keys that say an item was left out). No final full stop, like its siblings."
+  },
   "sync.problem.volumeNotFound": "The {side, select, left {left} other {right}} folder’s drive isn’t connected anymore.",
   "@sync.problem.volumeNotFound": {
     "description": "Shown in place of the list in the Synchronize folders dialog (Option+Shift+F5), which compares a left and a right folder row by row and copies or deletes files so they match when one folder can’t be compared.",

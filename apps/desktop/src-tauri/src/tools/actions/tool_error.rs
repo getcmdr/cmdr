@@ -9,7 +9,7 @@ use crate::tools::refusal_tokens::RefusalToken;
 pub type ToolResult = Result<Value, ToolError>;
 
 /// Error from tool execution.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct ToolError {
     pub code: i32,
     pub message: String,

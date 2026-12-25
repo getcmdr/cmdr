@@ -1,9 +1,8 @@
 //! The id a [`ServerTarget`] names, through the same id funnel the servers
 //! listing uses (`cmdr_fs::volume::ids`). Behind `saved_server_id`.
 
-use super::s3_accounts::s3_place;
-use super::webdav_params;
-use super::wire::ServerTarget;
+use super::s3_places::s3_place;
+use super::{ServerTarget, webdav_params};
 use cmdr_fs::volume::VolumeId;
 
 /// The place id `server` names, or `None` for a WebDAV address that isn't an

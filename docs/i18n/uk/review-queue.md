@@ -208,9 +208,8 @@ record the outcome in `terms.json` or `decisions.md`).
   TBX or general Windows usage, not a live Ukrainian Windows; confirm against Ukrainian Windows 11.
 - **Binary-file banner** (`viewer.binaryWarning.body*`): «Це сирий вигляд файлу … переглянути <b>зображення</b> у
   звичайному вигляді» repeats «вигляд»; confirm it reads naturally, or suggest a better word for "the actual".
-- **"Tell me about this" register** (`commands.fileTellMeAbout.label`, `aboutThis.continueInAskCmdr.draft`): «Розкажи
-  про це» uses ти as the user's request to Cmdr; confirm it reads naturally next to the ви the app uses, or suggest
-  «Розкажіть».
+- **"Tell me about this" register** (`commands.fileTellMeAbout.label`): «Розкажи про це» uses ти as the user's request
+  to Cmdr; confirm it reads naturally next to the ви the app uses, or suggest «Розкажіть».
 - **Notarization ticket** (`aboutThis.signature.ticket*`, `ai.cloudConsent.aboutThis.item.appAndSigner`): «квитанція
   нотаризації» has no Apple source; confirm the term Ukrainian Mac developers use.
 - **Share top folder** (`fileExplorer.shareParentRow.*`, `settings.network.showShareParentRow.*`,
@@ -218,3 +217,7 @@ record the outcome in `terms.json` or `decisions.md`).
   папки» repeats «папка» because both rulings use it; confirm it reads naturally, or suggest a shorter form.
 - **Cloud AI terms** (`ai.cloudConsent.changed.*`): "the terms" is «список того, що надсилає Cmdr»; confirm it reads
   casually and never as terms of service.
+- **Reasons above a file list** (`fileExplorer.openSelection.reason.notOnThisMac`,
+  `fileExplorer.openSelection.reason.noPlainPath`, `fileExplorer.openSelection.reason.timedOut`): a collective «це»
+  stands for the listed files, so the heading fits one or many («Інші програми не можуть це відкрити…»). Confirm it
+  reads naturally.

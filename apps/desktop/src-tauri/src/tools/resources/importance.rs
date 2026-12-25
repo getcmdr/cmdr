@@ -4,8 +4,8 @@
 //! stores outlive their volume's mount, so an agent can ask which folders matter on
 //! an unmounted drive (the importance subsystem's headline). Four query modes:
 //!
-//! - `?path=<abs-path>` — one folder's `WeightLookup`: Scored (score + the `explain`
-//!   signal breakdown), Floored (with the floor reason), or Unscored.
+//! - `?path=<abs-path>` — one folder's `WeightLookup`: Scored (score and why, as a
+//!   ranked row says it), Floored (with the floor reason), or Unscored.
 //! - `?top=<n>&volume=<id>` — the top-N folders by score (volume optional ⇒ all
 //!   scored volumes, merged).
 //! - `?threshold=<f>` — folders scoring at or above `f`, row count capped with a
@@ -25,6 +25,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 use cmdr_index::importance::read::scored_volume_ids;
 use cmdr_index::importance::{
     Explanation, FloorReason, FolderSignals, ImportanceIndex, PathClass, ScoredWeight, SignalKind, SignalSet,
@@ -57,10 +58,13 @@ const TOP_N_MAX: usize = 500;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum PathImportance {
     /// The folder has a stored weight on `volume_id`, with its `explain` breakdown.
+    /// ❌ An agent gets `why`, never `explanation`, whose arithmetic gives the visit
+    /// count away ([`signal_reason`]).
     Scored {
-        volume_id: String,
+        volume_id: VolumeId,
         weight: ScoredWeight,
         explanation: Option<Explanation>,
+        why: String,
     },
     /// The folder floors by its path (no row), with the reason why.
     Floored { reason: FloorReason },
@@ -73,10 +77,10 @@ pub(crate) enum PathImportance {
 /// descendants were folded into it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct RankedFolder {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     pub path: String,
     pub score: f64,
-    /// Its strongest signals in reading order, like `projectRoot, changed today, 6 visits`.
+    /// Its strongest signals in reading order, like `projectRoot, changed today, holds projects`.
     /// Filled once the list is final, so a folded-away row never pays for it.
     pub why: String,
     /// Descendants within the read window folded into this row ([`collapse_descendants`]).
@@ -119,7 +123,7 @@ const MAX_FOLD_WINDOW: usize = 20_000;
 /// One volume's line in the no-query overview.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct VolumeOverview {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// `local` / `smb`, or `None` for an offline volume whose kind isn't registered.
     pub kind: Option<&'static str>,
     pub generation: u64,
@@ -133,7 +137,7 @@ pub(crate) struct VolumeOverview {
 ///
 /// Shared with the wake loop's importance cache, which opens the same indexes for
 /// the same reason and must not fork the mask.
-pub(crate) fn available_for(volume_id: &str) -> SignalSet {
+pub(crate) fn available_for(volume_id: &VolumeId) -> SignalSet {
     crate::index_host::index()
         .volume_kind(volume_id)
         .and_then(cmdr_index::importance::signal_availability)
@@ -144,8 +148,8 @@ pub(crate) fn available_for(volume_id: &str) -> SignalSet {
 /// share's own top-level `Library` or `tmp` is the user's, never the OS's. The boot disk is
 /// the one volume with a fixed id, so an offline volume (kind unregistered) is some other
 /// disk.
-pub(crate) fn floor_kind(volume_id: &str) -> IndexVolumeKind {
-    let unregistered = match volume_id {
+pub(crate) fn floor_kind(volume_id: &VolumeId) -> IndexVolumeKind {
+    let unregistered = match volume_id.as_str() {
         ROOT_VOLUME_ID => IndexVolumeKind::Local,
         _ => IndexVolumeKind::LocalExternal,
     };
@@ -156,7 +160,7 @@ pub(crate) fn floor_kind(volume_id: &str) -> IndexVolumeKind {
 
 /// The kind token for a volume, or `None` when it isn't a registered index
 /// (offline). Never string-matches the id — routes through the typed `volume_kind`.
-fn kind_token(volume_id: &str) -> Option<&'static str> {
+fn kind_token(volume_id: &VolumeId) -> Option<&'static str> {
     crate::index_host::index().volume_kind(volume_id).map(|k| match k {
         IndexVolumeKind::Local => "local",
         IndexVolumeKind::LocalExternal => "external",
@@ -177,7 +181,7 @@ fn kind_token(volume_id: &str) -> Option<&'static str> {
 /// absent — the read guard handles that).
 pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_secs: u64) -> PathImportance {
     for volume_id in scored_volume_ids(data_dir) {
-        let in_store = boot.store_path_on(&volume_id, path);
+        let in_store = boot.store_path_on(volume_id.as_str(), path);
         let found = snapshot_path_on(data_dir, &volume_id, &in_store, now_secs);
         if matches!(found, PathImportance::Scored { .. }) {
             return found;
@@ -185,7 +189,7 @@ pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_se
     }
 
     // No stored row on any volume: derive floored vs unscored from the path alone.
-    let index = ImportanceIndex::open(data_dir, ROOT_VOLUME_ID, SignalSet::all());
+    let index = ImportanceIndex::open(data_dir, &root_volume_id(), SignalSet::all());
     match index.lookup(&boot.store_path_on(ROOT_VOLUME_ID, path)) {
         Ok(WeightLookup::Floored(reason)) => PathImportance::Floored { reason },
         _ => PathImportance::Unscored,
@@ -195,14 +199,21 @@ pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_se
 /// One folder's importance on ONE volume's store, `path` in that store's own path
 /// space (volume-relative, absolute only on the boot disk). Reads no other store,
 /// so a share's `/documents` never answers for another share's.
-pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &str, path: &str, now_secs: u64) -> PathImportance {
+pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &VolumeId, path: &str, now_secs: u64) -> PathImportance {
     let index = ImportanceIndex::open(data_dir, volume_id, available_for(volume_id)).with_kind(floor_kind(volume_id));
     match index.lookup(path) {
-        Ok(WeightLookup::Scored(weight)) => PathImportance::Scored {
-            volume_id: volume_id.to_string(),
-            weight,
-            explanation: index.explain(path, now_secs).ok().flatten(),
-        },
+        Ok(WeightLookup::Scored(weight)) => {
+            let explanation = index.explain(path, now_secs).ok().flatten();
+            PathImportance::Scored {
+                volume_id: volume_id.clone(),
+                why: explanation
+                    .as_ref()
+                    .map(|explanation| why_text(&weight.signals, explanation, now_secs))
+                    .unwrap_or_default(),
+                weight,
+                explanation,
+            }
+        }
         Ok(WeightLookup::Floored(reason)) => PathImportance::Floored { reason },
         Ok(WeightLookup::Unscored) | Err(_) => PathImportance::Unscored,
     }
@@ -211,14 +222,16 @@ pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &str, path: &str, now
 /// The scored volumes to read for a ranked query: the one named `volume`, or all of
 /// them (only those in `among`, when given). Returns an honest error when a named
 /// volume has no importance data.
-fn ranked_volumes(data_dir: &Path, scope: RankedScope<'_>) -> Result<Vec<String>, String> {
+fn ranked_volumes(data_dir: &Path, scope: RankedScope<'_>) -> Result<Vec<VolumeId>, String> {
     let all = scored_volume_ids(data_dir);
     match scope.volume {
-        Some(v) if all.iter().any(|id| id == v) => Ok(vec![v.to_string()]),
-        Some(v) => Err(format!("No importance data for volume '{v}'.")),
+        Some(v) => match all.into_iter().find(|id| id.as_str() == v) {
+            Some(id) => Ok(vec![id]),
+            None => Err(format!("No importance data for volume '{v}'.")),
+        },
         None => Ok(all
             .into_iter()
-            .filter(|id| scope.among.is_none_or(|among| among.contains(id)))
+            .filter(|id| scope.among.is_none_or(|among| among.iter().any(|a| a == id.as_str())))
             .collect()),
     }
 }
@@ -358,15 +371,17 @@ pub(crate) fn snapshot_top(
     Ok(folders)
 }
 
-/// Folders scoring at or above `threshold` across the requested scope, near-duplicates
-/// folded, capped. Returns the (capped) list and whether more existed than the cap.
+/// Folders whose [`agent_score`] is at or above `threshold` across the requested scope,
+/// near-duplicates folded, capped. Returns the (capped) list and whether more existed than the cap.
 pub(crate) fn snapshot_threshold(
     data_dir: &Path,
     threshold: f64,
     scope: RankedScope<'_>,
     now_secs: u64,
 ) -> Result<(Vec<RankedFolder>, bool), String> {
-    let (mut folders, window_cut) = read_folded(data_dir, scope, THRESHOLD_ROW_CAP, Some(threshold))?;
+    // The next score up that an agent can read, and the lowest exact one that rounds to it.
+    let reads_as = (threshold * 10.0 - 1e-9).ceil() / 10.0;
+    let (mut folders, window_cut) = read_folded(data_dir, scope, THRESHOLD_ROW_CAP, Some(reads_as - 0.05))?;
     let truncated = window_cut || folders.len() > THRESHOLD_ROW_CAP;
     folders.truncate(THRESHOLD_ROW_CAP);
     annotate_why(&mut folders, now_secs);
@@ -374,7 +389,7 @@ pub(crate) fn snapshot_threshold(
 }
 
 /// A folder's strongest signals as a terse phrase list, the ones that actually added
-/// points, strongest first: `projectRoot, changed today, 6 visits`. At most three.
+/// points, strongest first: `projectRoot, changed today, holds projects`. At most three.
 pub(crate) fn why_text(signals: &FolderSignals, explanation: &Explanation, now_secs: u64) -> String {
     const MAX_REASONS: usize = 3;
     let mut contributions: Vec<_> = explanation
@@ -396,7 +411,9 @@ pub(crate) fn why_text(signals: &FolderSignals, explanation: &Explanation, now_s
 }
 
 /// One signal's reason in a few words, or `None` when it says nothing useful (the
-/// constant visibility term, a neutral path class).
+/// constant visibility term, a neutral path class) or says how often or how recently
+/// the person opened the folder, which no agent gets: `docs/security.md`
+/// § Folder-importance visit signal.
 fn signal_reason(signal: SignalKind, signals: &FolderSignals, now_secs: u64) -> Option<String> {
     match signal {
         SignalKind::PathClass => match signals.path_class {
@@ -409,10 +426,7 @@ fn signal_reason(signal: SignalKind, signals: &FolderSignals, now_secs: u64) -> 
             _ => Some("holds projects".to_string()),
         },
         SignalKind::MtimeRecency => signals.mtime_secs.map(|t| format!("changed {}", age(now_secs, t))),
-        SignalKind::VisitActivity => signals
-            .visit_count
-            .map(|n| crate::pluralize::pluralize(u64::from(n), "visit")),
-        SignalKind::LastUsed => signals.last_used_secs.map(|t| format!("opened {}", age(now_secs, t))),
+        SignalKind::VisitActivity | SignalKind::LastUsed => None,
         SignalKind::ExtensionDiversity => Some(format!(
             "{}, {}",
             crate::pluralize::pluralize(u64::from(signals.file_count), "file"),
@@ -450,23 +464,19 @@ pub(crate) fn snapshot_overview(data_dir: &Path) -> Vec<VolumeOverview> {
 
 // ── Builders (pure over the snapshot + injected clock) ───────────────────────
 
-/// Format a `0.0..=1.0` score to three decimals.
-fn format_score(score: f64) -> String {
-    format!("{score:.3}")
+/// A score as an agent gets it, to one decimal, in a view and in a tool's answer alike.
+///
+/// ❗ Never finer. Up to ten visits add a hundredth each, and an agent can read everything else the score is
+/// made of, so a second decimal is the count (`docs/security.md` § Folder-importance visit signal). The
+/// rows' order still goes by the exact score. A threshold compares with THIS ([`snapshot_threshold`]):
+/// against the exact one, a caller finds it digit by digit.
+pub(crate) fn agent_score(score: f64) -> f64 {
+    (score * 10.0).round() / 10.0
 }
 
-/// The camelCase label for a signal, matching the JSON serialization agents see
-/// elsewhere.
-fn signal_label(signal: SignalKind) -> &'static str {
-    match signal {
-        SignalKind::ExtensionDiversity => "extensionDiversity",
-        SignalKind::MtimeRecency => "mtimeRecency",
-        SignalKind::ProjectMarker => "projectMarker",
-        SignalKind::PathClass => "pathClass",
-        SignalKind::Visibility => "visibility",
-        SignalKind::VisitActivity => "visitActivity",
-        SignalKind::LastUsed => "lastUsed",
-    }
+/// [`agent_score`], spoken.
+fn format_score(score: f64) -> String {
+    format!("{:.1}", agent_score(score))
 }
 
 /// The camelCase label for a floor reason.
@@ -495,25 +505,14 @@ pub(crate) fn build_path_text(raw_path: &str, snapshot: &PathImportance) -> Stri
     let mut lines = vec![format!("path: {raw_path}")];
     match snapshot {
         PathImportance::Scored {
-            volume_id,
-            weight,
-            explanation,
+            volume_id, weight, why, ..
         } => {
             lines.push("status: scored".to_string());
             lines.push(format!("volume: {volume_id}"));
             lines.push(format!("score: {}", format_score(weight.score.value())));
             lines.push(format!("generation: {}", weight.as_of_generation));
-            if let Some(explanation) = explanation {
-                lines.push("signals:".to_string());
-                for c in &explanation.contributions {
-                    lines.push(format!(
-                        "  - {}: weight {:.3}, raw {:.3}, +{:.3}",
-                        signal_label(c.signal),
-                        c.weight,
-                        c.raw,
-                        c.contribution
-                    ));
-                }
+            if !why.is_empty() {
+                lines.push(format!("why: {why}"));
             }
         }
         PathImportance::Floored { reason } => {
@@ -578,7 +577,7 @@ pub(crate) fn build_overview_text(volumes: &[VolumeOverview]) -> String {
         "cmdr://importance — folder-importance scores (which folders matter), offline-capable.".to_string(),
         String::new(),
         "Query modes:".to_string(),
-        "  ?path=<abs-path>        one folder's score + signal breakdown, or why it floors (~ expands)".to_string(),
+        "  ?path=<abs-path>        one folder's score and why, or why it floors (~ expands)".to_string(),
         "  ?top=<n>&volume=<id>    the top-N folders by score (volume optional ⇒ all scored volumes)".to_string(),
         "  ?threshold=<f>          folders scoring at or above f (0.0-1.0), capped".to_string(),
         "  &under=<path>           with top or threshold: only folders at or below path; its children get own rows"
@@ -678,7 +677,7 @@ fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, no
         .filter(|_| asked.volume.is_none())
         .and_then(|under| on_another_disk(data_dir, facts, under));
     let (volume, under) = match elsewhere {
-        Some(place) => (Some(place.volume_id), Some(place.in_store)),
+        Some(place) => (Some(place.volume_id.into_unswept()), Some(place.in_store)),
         None => boot.store_scope(asked.volume, asked.under),
     };
     let in_store = RankedScope {
@@ -688,7 +687,7 @@ fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, no
     };
     let as_the_app_names_them = |mut folders: Vec<RankedFolder>| {
         for folder in &mut folders {
-            folder.path = boot.app_path_of(&folder.volume_id, &folder.path);
+            folder.path = boot.app_path_of(folder.volume_id.as_str(), &folder.path);
         }
         folders
     };
@@ -721,7 +720,7 @@ fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, no
             Ok((folders, truncated)) => {
                 let folders = as_the_app_names_them(folders);
                 let scope = scope_label(asked);
-                let header = format!("Folders scoring at or above {}{scope}:", format_score(value));
+                let header = format!("Folders scoring at or above {value}{scope}:");
                 let note = truncated.then(|| {
                     format!(
                         "Showing the top {THRESHOLD_ROW_CAP}; more folders match. Raise the threshold to narrow the list."

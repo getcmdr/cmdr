@@ -17,8 +17,8 @@ use super::app_host::app_multi_rename;
 use super::plan::{MultiRenameSpec, RowStatus};
 use super::run_test::strip_diacritics;
 use super::session::MultiRenamePreview;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::test_support::{TestDir, wait_until_async};
+use crate::volume_registry::get_volume_manager;
 
 /// Registers the real local disk as `root`, the volume a listing of a scratch dir names:
 /// rooted at the scratch folder's filesystem root (`/`, or its drive on Windows, where `/`
@@ -45,7 +45,7 @@ fn folder(tag: &str, files: &[(&str, Vec<u8>)]) -> (TestDir, TestListingGuard) {
     let listing = TestListing::new()
         .volume("root")
         .path(&*crate::test_support::native_app_path(&dir).wire())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
     (dir, listing)
 }

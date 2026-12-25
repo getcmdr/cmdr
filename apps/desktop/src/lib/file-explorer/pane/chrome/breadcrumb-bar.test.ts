@@ -258,7 +258,7 @@ describe('createBreadcrumbHandlers', () => {
       loadDirectory: vi.fn(),
     }
     deps = {
-      getCurrentVolumeInfo: () => ({ id: 'ext', name: 'External' }) as never,
+      getCurrentVolumeInfo: () => ({ id: 'ext', name: 'External', path: '/Volumes/Ext' }) as never,
       navigateToPath: calls.navigateToPath,
       setCurrentPath: calls.setCurrentPath,
       onVolumeChange: calls.onVolumeChange,
@@ -284,13 +284,13 @@ describe('createBreadcrumbHandlers', () => {
     const event = { preventDefault: vi.fn() } as unknown as MouseEvent
     createBreadcrumbHandlers(deps).handleContextMenu(event)
     expect(calls.onRequestFocus).toHaveBeenCalledTimes(1)
-    expect(ipc.showBreadcrumbContextMenu).toHaveBeenCalledWith(boundCombos, undefined, undefined, false)
+    expect(ipc.showBreadcrumbContextMenu).toHaveBeenCalledWith(boundCombos, undefined, undefined, undefined, false)
   })
 
-  it('passes the volume id and name for an ejectable volume', () => {
+  it('passes the volume id, name, and shown root for an ejectable volume', () => {
     eject.isVolumeEjectable.mockReturnValue(true)
     createBreadcrumbHandlers(deps).handleContextMenu({ preventDefault: vi.fn() } as unknown as MouseEvent)
-    expect(ipc.showBreadcrumbContextMenu).toHaveBeenCalledWith(boundCombos, 'ext', 'External', false)
+    expect(ipc.showBreadcrumbContextMenu).toHaveBeenCalledWith(boundCombos, 'ext', 'External', '/Volumes/Ext', false)
   })
 
   it('offers Eject all when the row says its disk has other volumes', () => {
@@ -300,7 +300,7 @@ describe('createBreadcrumbHandlers', () => {
       getCurrentVolumeInfo: () => ({ ...deps.getCurrentVolumeInfo(), sharesDiskWithOthers: true }),
     } as typeof deps
     createBreadcrumbHandlers(shared).handleContextMenu({ preventDefault: vi.fn() } as unknown as MouseEvent)
-    expect(ipc.showBreadcrumbContextMenu).toHaveBeenCalledWith(boundCombos, 'ext', 'External', true)
+    expect(ipc.showBreadcrumbContextMenu).toHaveBeenCalledWith(boundCombos, 'ext', 'External', '/Volumes/Ext', true)
   })
 
   describe('switching volume', () => {

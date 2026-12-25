@@ -118,7 +118,8 @@ menu menu.bar.view id=menu_view
       8 separator
       9 check sort_ascending menu.sort.ascending sort:ascending
       10 check sort_descending menu.sort.descending sort:descending
-  7 submenu menu.view.zoom nested
+  7 item filter_by_tag menu.view.filterByTag tracked
+  8 submenu menu.view.zoom nested
       0 item view_zoom_75 menu.zoom.percent75 untracked
       1 item view_zoom_100 menu.zoom.percent100 [Cmd+0] untracked
       2 item view_zoom_125 menu.zoom.percent125 untracked
@@ -126,18 +127,18 @@ menu menu.bar.view id=menu_view
       4 separator
       5 item view_zoom_in menu.zoom.in [Cmd+Equal] untracked
       6 item view_zoom_out menu.zoom.out [Cmd+Minus] untracked
-  8 separator
-  9 item switch_pane menu.view.switchPane [Tab] tracked
-  10 item swap_panes menu.view.swapPanes [Cmd+U] tracked
-  11 item clone_pane menu.view.clonePane [Cmd+Shift+C] tracked
-  12 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
-  13 separator
-  14 item command_palette menu.view.commandPalette [Cmd+Shift+P] tracked
-  15 item queue_show menu.view.operationQueue [Cmd+Alt+Q] tracked
-  16 item operation_log menu.view.operationLog [Cmd+Alt+L] tracked
-  17 item suggested_ops menu.view.suggestedOps [Shift+F10] tracked
-  18 item ai_activity menu.view.aiActivity tracked
-  19 item ask_cmdr menu.view.askCmdr [F10] tracked
+  9 separator
+  10 item switch_pane menu.view.switchPane [Tab] tracked
+  11 item swap_panes menu.view.swapPanes [Cmd+U] tracked
+  12 item clone_pane menu.view.clonePane [Cmd+Shift+C] tracked
+  13 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
+  14 separator
+  15 item command_palette menu.view.commandPalette [Cmd+Shift+P] tracked
+  16 item queue_show menu.view.operationQueue [Cmd+Alt+Q] tracked
+  17 item operation_log menu.view.operationLog [Cmd+Alt+L] tracked
+  18 item suggested_ops menu.view.suggestedOps [Shift+F10] tracked
+  19 item ai_activity menu.view.aiActivity tracked
+  20 item ask_cmdr menu.view.askCmdr [F10] tracked
 menu menu.bar.go id=menu_go
   0 item go_back menu.go.back [Cmd+[] tracked
   1 item go_forward menu.go.forward [Cmd+]] tracked

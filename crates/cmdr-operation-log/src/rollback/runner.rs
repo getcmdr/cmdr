@@ -17,13 +17,19 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::super::store::RollbackUnit;
-use super::super::types::EntryType;
+use super::super::store::{FileLook, RollbackUnit};
+use super::super::tree::{UnitRole, unit_role};
+use super::super::types::{EntryType, OpKind, RowRole};
+use super::is_created_in_place;
 use super::target::{StoredPath, removal_target, stored_leaf};
+use super::wait_notice::ItemsInUse;
 use cmdr_fs::app_path::{AppPath, Namer};
 use cmdr_fs::metadata::AttributeState;
 use cmdr_fs::volume::app_paths::RootMove;
 use cmdr_fs::volume::{Volume, VolumeError};
+
+/// What [`RollbackRunner::holds_the_same`] answers.
+type HoldsTheSame<'a> = Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>>;
 
 /// What [`VolumeLookup::serving`] answers.
 pub(super) type ServingVolume<'a> = Pin<Box<dyn Future<Output = Option<Arc<dyn Volume>>> + Send + 'a>>;
@@ -105,6 +111,18 @@ pub enum InverseAct<'a> {
         /// folded onto one name by a case-insensitive volume. Only ever set for a
         /// same-volume restore (a cross-volume target can never be self).
         force: bool,
+        /// It's a folder. Where no rename can carry it, only an empty one goes home: made
+        /// there, then removed here if it's still empty.
+        is_directory: bool,
+    },
+    /// Delete the moved copy at `path`, whose file an earlier try brought home: verified
+    /// unchanged, and the file at home verified as the one that came back. ❌ Never clears a
+    /// lock: nothing here says who locked it.
+    RemoveMovedCopy {
+        /// The volume the copy is on.
+        volume: &'a Arc<dyn Volume>,
+        /// The copy.
+        path: &'a AppPath,
     },
     /// Replace extended attribute `name` on `path` with `value` (a tag write's undo,
     /// verified to still carry what the write left). Never creates the file.
@@ -137,6 +155,33 @@ pub enum InverseAct<'a> {
     },
 }
 
+/// A move that copied its file whole and then couldn't remove what it copied from, or ❌ mustn't.
+#[derive(Debug)]
+pub struct HalfMoved {
+    /// What it copied from, read before its bytes were.
+    pub source: FileLook,
+    /// What landed, read before the removal was tried.
+    pub landed: FileLook,
+    /// Why its removal was refused; `None` when none was tried, since the source changed while
+    /// it was copied.
+    pub refused: Option<VolumeError>,
+}
+
+/// The item an undo is about to put on a batch rename's private name for a moment
+/// (`rotation.rs`), and the two names it can have instead.
+pub struct HiddenItem<'a> {
+    /// The id `volume` is registered under.
+    pub volume_id: &'a str,
+    /// The volume it's on.
+    pub volume: &'a Arc<dyn Volume>,
+    /// The private name.
+    pub private: &'a AppPath,
+    /// The name the batch gave it, which it has until now.
+    pub before: &'a AppPath,
+    /// Its old name, where the undo wants it.
+    pub home: &'a AppPath,
+}
+
 /// Why a decided act didn't happen.
 #[derive(Debug)]
 pub enum ActRefusal {
@@ -145,6 +190,9 @@ pub enum ActRefusal {
     /// The item is the operation's own, verified, but it wears a lock this
     /// process can't clear (`schg`), so it can't be removed.
     Locked,
+    /// A [`InverseAct::Restore`] that copies: the file is home, but the copy it was read from
+    /// couldn't be removed. Boxed, since it's by far the largest and the rarest.
+    MovedCopyStays(Box<HalfMoved>),
     /// The path no longer holds the item the planner checked: a link, or another node,
     /// took its name between the check and the act. Nothing was written.
     NotTheCheckedItem,
@@ -187,6 +235,42 @@ pub trait RollbackRunner: Sync {
     /// Perform one decided act.
     fn perform<'a>(&'a self, act: InverseAct<'a>) -> Pin<Box<dyn Future<Output = Result<(), ActRefusal>> + Send + 'a>>;
 
+    /// Whether the file at `copy` holds byte for byte what the one at `kept` does, both listed
+    /// at `size` bytes, before the planner has `copy` removed because `kept` is there. Reads
+    /// both whole, so a stop has to end it (`Cancelled`). `Ok(false)` too when `kept` couldn't
+    /// be read; a refusal to read `copy` (something holds it) comes back as it is. Defaults to
+    /// `Ok(false)`, which keeps both, for a runner that reads no files.
+    fn holds_the_same<'a>(
+        &'a self,
+        _copy: (&'a Arc<dyn Volume>, &'a AppPath),
+        _kept: (&'a Arc<dyn Volume>, &'a AppPath),
+        _size: u64,
+    ) -> HoldsTheSame<'a> {
+        Box::pin(std::future::ready(Ok(false)))
+    }
+
+    /// Whether one rename carries a folder between `a` and `b`, both on `volume`. A volume can
+    /// hold several disks (`root` has every drive under it), and an object store renames by
+    /// copying: there, a move made the folder it landed, and brings only an empty one home by
+    /// making it again. Defaults to `true`, for a runner that knows of one disk.
+    fn one_rename_carries<'a>(
+        &'a self,
+        _volume: &'a Arc<dyn Volume>,
+        _a: &'a AppPath,
+        _b: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(std::future::ready(true))
+    }
+
+    /// `item` is about to go onto its private name: write down where it belongs, so an app that
+    /// dies before it's off again can give it a name at the next launch. ❗ `false` when that
+    /// couldn't be written down, and then the item must stay where it is. A runner that performs
+    /// the act taking it off the private name can forget it again. Defaults to `true`, for a
+    /// runner nothing can die under.
+    fn about_to_hide<'a>(&'a self, _item: HiddenItem<'a>) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(std::future::ready(true))
+    }
+
     /// Should the reversal stop where it is?
     ///
     /// **Not the same question as "is this operation cancelled?"**, and the
@@ -228,6 +312,27 @@ pub trait RollbackRunner: Sync {
     /// operation's progress interval is the implementation's business, as is
     /// making sure the frame that reaches the total goes out.
     fn report_progress(&self, progress: RollbackProgress<'_>);
+
+    /// The reversal has waited a while for something that's in use: say what, until it
+    /// says `None`. Defaults to saying nothing, for a runner nobody watches.
+    fn report_waiting(&self, _in_use: Option<ItemsInUse>) {}
+}
+
+/// Whether reversing `unit` moves the bar: every [`UnitRole::Selectable`] row, file
+/// or folder unit. A folder a copy or move made around its files is a leftover the
+/// sweep removes, not something a person is waiting on. The totals count the same
+/// rows (`store::read_rollback_progress_totals`, and a selection's
+/// `units_selectable` off the tree summary).
+pub(super) fn credits_progress<P: PartialEq>(kind: OpKind, unit: &RollbackUnit<P>) -> bool {
+    let role = unit_role(
+        kind,
+        RowRole::RollbackUnit,
+        unit.entry_type,
+        is_created_in_place(unit),
+        unit.outcome,
+        unit.rollback_skip_reason,
+    );
+    role == UnitRole::Selectable
 }
 
 /// Where the reversal stands, and the one place a progress frame is built from

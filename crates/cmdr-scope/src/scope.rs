@@ -7,7 +7,7 @@ use regex::{Regex, RegexBuilder};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::fold::{NameComparison, NameFold};
-use crate::glob::{Form, Segment, Token, in_form, name_regex, path_regex};
+use crate::glob::{Form, Segment, Token, above_regex, in_form, name_regex, path_regex};
 use crate::rule::{Action, Pattern, Place, Rule, Shape, Target};
 
 /// What the caller knows that the text doesn't: the volume a scope is compiled for, how it compares
@@ -87,6 +87,33 @@ pub enum CompileError {
 /// A rule's place in the scope, from 0. The highest one that matches decides.
 type RuleIndex = usize;
 
+/// What a scope holds inside one folder: whether an indexer may skip the folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Inside {
+    /// No path in it is in, whatever is there. The only answer that allows skipping it.
+    Nothing,
+    /// A path in it is in, whether or not anything is there yet.
+    Something,
+    /// A name or a wildcard could match in it, which depends on what's there. Look inside.
+    Unsure,
+}
+
+/// The last rules an exact name has: `dist/` holds for a folder and leaves a file to an earlier rule.
+#[derive(Debug, Clone, Copy)]
+struct NameRules {
+    folder: RuleIndex,
+    file: Option<RuleIndex>,
+}
+
+/// A wildcard rule.
+#[derive(Debug, Clone)]
+struct Glob {
+    rule: RuleIndex,
+    /// See [`Pattern::folders_only`].
+    folders_only: bool,
+    regex: Regex,
+}
+
 /// A scope's rules, compiled for one volume.
 ///
 /// Compiled for speed: exact names and plain folders are hash lookups however many there are, and
@@ -101,16 +128,22 @@ pub struct Scope {
     included_by_default: bool,
     /// Each rule's verdict, by [`RuleIndex`].
     verdicts: Arc<[Verdict]>,
-    /// Exact names, keyed through [`NameComparison::key`], each with the last rule that has it.
-    exact_names: Arc<HashMap<String, RuleIndex>>,
+    /// Exact names, keyed through [`NameComparison::key`], each with the last rules that have it.
+    exact_names: Arc<HashMap<String, NameRules>>,
     /// Globs over one name, in rule order.
-    name_globs: Vec<(RuleIndex, Regex)>,
+    name_globs: Vec<Glob>,
     /// Folder paths keyed the same way (the root is empty), each with the last rule that has it.
     folders: Arc<HashMap<String, RuleIndex>>,
     /// Globs over the whole path, in rule order.
-    path_globs: Vec<(RuleIndex, Regex)>,
+    path_globs: Vec<Glob>,
     /// Bare path prefixes, in rule order.
     path_texts: Arc<[(RuleIndex, String)]>,
+    /// The include rules of `folders`, sorted by key, so the ones in one folder are neighbors.
+    included_folders: Arc<[(String, RuleIndex)]>,
+    /// The last include rule that could match at any depth: a name, or a glob that floats.
+    last_floating_include: Option<RuleIndex>,
+    /// Each anchored include glob, with the folders it could still match something in.
+    included_below: Vec<Glob>,
     unknown_volume_lines: Vec<usize>,
 }
 
@@ -123,7 +156,7 @@ impl Scope {
         let mut builder = Builder::default();
         for (index, rule) in rules.iter().enumerate() {
             match &rule.target {
-                Target::Pattern(pattern) => builder.add(index, rule.line, pattern, ctx)?,
+                Target::Pattern(pattern) => builder.add(index, rule, pattern, ctx)?,
                 Target::Set(name) => {
                     let set = ctx
                         .sets
@@ -134,11 +167,28 @@ impl Scope {
                             name: name.clone(),
                         })?;
                     for member in &set.members {
-                        builder.add(index, rule.line, member, ctx)?;
+                        builder.add(index, rule, member, ctx)?;
                     }
                 }
             }
         }
+        // A later exclude of the same name or folder took its place in the table.
+        let includes = |rule: RuleIndex| rules[rule].action == Action::Include;
+        let mut included_folders: Vec<(String, RuleIndex)> = builder
+            .folders
+            .iter()
+            .filter(|&(_, &rule)| includes(rule))
+            .map(|(path, &rule)| (path.clone(), rule))
+            .collect();
+        included_folders.sort_unstable();
+        let last_floating_include = builder
+            .exact_names
+            .values()
+            .flat_map(|last| [Some(last.folder), last.file])
+            .flatten()
+            .filter(|&rule| includes(rule))
+            .max()
+            .max(builder.last_floating_include);
         Ok(Self {
             names: ctx.names,
             included_by_default: rules.first().is_some_and(|rule| rule.action == Action::Exclude),
@@ -154,6 +204,9 @@ impl Scope {
             folders: Arc::new(builder.folders),
             path_globs: builder.path_globs,
             path_texts: builder.path_texts.into(),
+            included_folders: included_folders.into(),
+            last_floating_include,
+            included_below: builder.included_below,
             unknown_volume_lines: builder.unknown_volume_lines,
         })
     }
@@ -167,25 +220,58 @@ impl Scope {
     /// Whether `path` is in the scope, and the line that decided it.
     ///
     /// `path` is the volume's own: `/`-rooted at the volume's root, `/` for the root itself. A rule
-    /// matches an entry when it matches the entry or any folder above it.
-    pub fn evaluate(&self, path: &str) -> Verdict {
-        let path = path.trim_end_matches('/');
-        let by_name = path
-            .split('/')
-            .filter(|name| !name.is_empty())
-            .filter_map(|name| self.last_name_rule(name))
-            .max();
-        let last = by_name
-            .max(self.last_folder_rule(path))
-            .max(last_match(&self.path_globs, path, by_name))
-            .max(self.last_path_text_rule(path));
-        last.map_or(
+    /// matches an entry when it matches the entry or any folder above it. `is_folder` says what the
+    /// entry itself is, since `dist/` passes over a file; what's above it is always a folder.
+    pub fn evaluate(&self, path: &str, is_folder: bool) -> Verdict {
+        self.last_rule(path.trim_end_matches('/'), is_folder).map_or(
             Verdict {
                 included: self.included_by_default,
                 line: None,
             },
             |rule| self.verdicts[rule],
         )
+    }
+
+    /// What the scope holds inside `folder` (a path as [`evaluate`](Self::evaluate) takes it), itself
+    /// left out: whether an excluded folder can be skipped whole.
+    ///
+    /// Only a rule after the one that excluded the folder can bring something in it back, since the
+    /// exclude covers everything in the folder too.
+    pub fn inside(&self, folder: &str) -> Inside {
+        let folder = folder.trim_end_matches('/');
+        let decided = self.last_rule(folder, true);
+        // A folder that's in passes that on, but later rules may take every name in it out.
+        let is_in = decided.map_or(self.included_by_default, |rule| self.verdicts[rule].included);
+        let could_match = is_in
+            || self.last_floating_include > decided
+            // Search's bare prefixes end in the middle of a name, and nobody asks this of them.
+            || self.has_path_text_rules()
+            || self
+                .included_below
+                .iter()
+                .any(|glob| Some(glob.rule) > decided && glob.regex.is_match(folder));
+        let mut answer = if could_match { Inside::Unsure } else { Inside::Nothing };
+
+        let inside = format!("{}/", self.names.key(folder));
+        let first = self.included_folders.partition_point(|(path, _)| *path < inside);
+        for (path, rule) in &self.included_folders[first..] {
+            if !path.starts_with(&inside) {
+                break;
+            }
+            if Some(*rule) < decided {
+                continue;
+            }
+            // A later rule can still take the path out, maybe only for one kind of entry.
+            if self.evaluate(path, true).included {
+                return Inside::Something;
+            }
+            // This is the path's key, which can have more letters than the name on disk (`é` is two of
+            // them), and a wildcard that counts them can answer otherwise for the two.
+            if !path.is_ascii() || self.evaluate(path, false).included {
+                answer = Inside::Unsure;
+            }
+        }
+        answer
     }
 
     /// Whether any rule matches by name alone, so a caller of [`name_rule`](Self::name_rule) can
@@ -195,14 +281,14 @@ impl Scope {
         !self.exact_names.is_empty() || !self.name_globs.is_empty()
     }
 
-    /// The verdict of the last rule that matches by name alone, on this ONE name.
+    /// The verdict of the last rule that matches by name alone, on this ONE folder's name.
     ///
     /// For a caller that walks a path's folders itself and remembers each one's answer, as search
     /// does: it asks this ~15 M times for a one-letter query. It doesn't allocate for any real-world
     /// name; only a non-ASCII or over-long one pays the general fold.
     #[inline]
     pub fn name_rule(&self, name: &str) -> Option<Verdict> {
-        self.last_name_rule(name).map(|rule| self.verdicts[rule])
+        self.last_name_rule(name, true).map(|rule| self.verdicts[rule])
     }
 
     /// Whether any rule is a [`Pattern::path_text`], so a caller can skip building a path it would
@@ -217,14 +303,40 @@ impl Scope {
         self.last_path_text_rule(path).map(|rule| self.verdicts[rule])
     }
 
+    /// The last rule that matches the entry at `path` (with no `/` at the end) or a folder above it.
+    fn last_rule(&self, path: &str, is_folder: bool) -> Option<RuleIndex> {
+        let (above, own_name) = path.rsplit_once('/').unwrap_or_default();
+        let by_name = above
+            .split('/')
+            .filter(|name| !name.is_empty())
+            .filter_map(|name| self.last_name_rule(name, true))
+            .max()
+            .max(if own_name.is_empty() {
+                None
+            } else {
+                self.last_name_rule(own_name, is_folder)
+            });
+        let mut last = by_name
+            .max(self.last_folder_rule(path))
+            .max(self.last_path_text_rule(path));
+        last = last_match(&self.path_globs, path, is_folder, last);
+        if !is_folder && self.path_globs.iter().any(|glob| glob.folders_only) {
+            // A folders-only glob covers a file through the folder it's in.
+            last = last_match(&self.path_globs, above, true, last);
+        }
+        last
+    }
+
     #[inline]
-    fn last_name_rule(&self, name: &str) -> Option<RuleIndex> {
+    fn last_name_rule(&self, name: &str, is_folder: bool) -> Option<RuleIndex> {
         let exact = if self.exact_names.is_empty() {
             None
         } else {
-            self.names.with_key(name, |key| self.exact_names.get(key).copied())
+            self.names
+                .with_key(name, |key| self.exact_names.get(key).copied())
+                .and_then(|last| if is_folder { Some(last.folder) } else { last.file })
         };
-        last_match(&self.name_globs, name, exact)
+        last_match(&self.name_globs, name, is_folder, exact)
     }
 
     fn last_folder_rule(&self, path: &str) -> Option<RuleIndex> {
@@ -255,13 +367,13 @@ impl Scope {
 /// A plain loop, since most scopes have no glob and this still runs per name: as an iterator chain it
 /// stayed a call.
 #[inline]
-fn last_match(globs: &[(RuleIndex, Regex)], text: &str, known: Option<RuleIndex>) -> Option<RuleIndex> {
-    for (rule, glob) in globs.iter().rev() {
-        if known >= Some(*rule) {
+fn last_match(globs: &[Glob], text: &str, is_folder: bool, known: Option<RuleIndex>) -> Option<RuleIndex> {
+    for glob in globs.iter().rev() {
+        if known >= Some(glob.rule) {
             break;
         }
-        if glob.is_match(text) {
-            return Some(*rule);
+        if (is_folder || !glob.folders_only) && glob.regex.is_match(text) {
+            return Some(glob.rule);
         }
     }
     known
@@ -270,26 +382,50 @@ fn last_match(globs: &[(RuleIndex, Regex)], text: &str, known: Option<RuleIndex>
 /// The tables a [`Scope`] is made of, while rules are being added in order.
 #[derive(Default)]
 struct Builder {
-    exact_names: HashMap<String, RuleIndex>,
-    name_globs: Vec<(RuleIndex, Regex)>,
+    exact_names: HashMap<String, NameRules>,
+    name_globs: Vec<Glob>,
     folders: HashMap<String, RuleIndex>,
-    path_globs: Vec<(RuleIndex, Regex)>,
+    path_globs: Vec<Glob>,
     path_texts: Vec<(RuleIndex, String)>,
+    last_floating_include: Option<RuleIndex>,
+    included_below: Vec<Glob>,
     unknown_volume_lines: Vec<usize>,
 }
 
 impl Builder {
+    /// Add one pattern of `rule`, which is at `index` in the scope.
     fn add(
         &mut self,
-        rule: RuleIndex,
-        line: usize,
+        index: RuleIndex,
+        rule: &Rule,
         pattern: &Pattern,
         ctx: &ScopeContext<'_>,
     ) -> Result<(), CompileError> {
-        let compiled = |source: &str| compile_regex(source, line, ctx.names);
-        match &pattern.0 {
+        let line = rule.line;
+        let includes = rule.action == Action::Include;
+        let folders_only = pattern.folders_only;
+        let glob = |source: &str| {
+            compile_regex(source, line, ctx.names).map(|regex| Glob {
+                rule: index,
+                folders_only,
+                regex,
+            })
+        };
+        match &pattern.shape {
             Shape::Name(name) => {
-                self.exact_names.insert(ctx.names.key(name).into_owned(), rule);
+                let file = |before: Option<RuleIndex>| if folders_only { before } else { Some(index) };
+                self.exact_names
+                    .entry(ctx.names.key(name).into_owned())
+                    .and_modify(|last| {
+                        *last = NameRules {
+                            folder: index,
+                            file: file(last.file),
+                        };
+                    })
+                    .or_insert(NameRules {
+                        folder: index,
+                        file: file(None),
+                    });
             }
             Shape::NameGlob { tokens, either_form } => {
                 let forms: &[Form] = if *either_form {
@@ -298,13 +434,16 @@ impl Builder {
                     &[Form::AsTyped]
                 };
                 for source in distinct(forms, |form| name_regex(in_form(tokens, form).into_iter())) {
-                    self.name_globs.push((rule, compiled(&source)?));
+                    self.name_globs.push(glob(&source)?);
+                }
+                if includes {
+                    self.last_floating_include = Some(index);
                 }
             }
             Shape::Folder { place, path } => {
                 if let Some(root) = self.root_of(place, line, ctx)? {
                     let path = format!("{root}{path}");
-                    self.folders.insert(ctx.names.key(&path).into_owned(), rule);
+                    self.folders.insert(ctx.names.key(&path).into_owned(), index);
                 }
             }
             Shape::PathGlob { place, segments } => {
@@ -316,13 +455,22 @@ impl Builder {
                 let mut whole = path_segments(root.unwrap_or_default());
                 whole.extend_from_slice(segments);
                 for source in distinct(forms(ctx.names), |form| path_regex(&whole, place.is_none(), form)) {
-                    let regex = compiled(&source)?;
+                    let glob = glob(&source)?;
                     if root.is_some() {
-                        self.path_globs.push((rule, regex));
+                        self.path_globs.push(glob);
+                    }
+                }
+                if includes && root.is_some() {
+                    if place.is_none() {
+                        self.last_floating_include = Some(index);
+                    } else {
+                        for source in distinct(forms(ctx.names), |form| above_regex(&whole, form)) {
+                            self.included_below.push(glob(&source)?);
+                        }
                     }
                 }
             }
-            Shape::PathText(text) => self.path_texts.push((rule, text.clone())),
+            Shape::PathText(text) => self.path_texts.push((index, text.clone())),
         }
         Ok(())
     }

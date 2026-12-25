@@ -17,6 +17,7 @@ use cmdr_about::digest::{
 use cmdr_about::fact::{Fact, UnknownWhy};
 use cmdr_about::payload::{RecursiveSize, SizeCoverage};
 use cmdr_about::text::ItemText;
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::IndexStatusResponse;
 use cmdr_index::store::{DirStats, EntryRow};
 
@@ -126,7 +127,7 @@ fn on_its_own_job<T: Send + 'static>(
 }
 
 /// The roots a walk is rewriting right now, for each size's "still moving".
-fn walked_roots(index_id: &str) -> Vec<String> {
+fn walked_roots(index_id: &VolumeId) -> Vec<String> {
     index()
         .status(index_id)
         .map(|status| status.walked_roots)
@@ -135,7 +136,7 @@ fn walked_roots(index_id: &str) -> Vec<String> {
 
 /// Each child with its size: a file's own, a folder's whole subtree from its
 /// stats (or `NotIndexed` when it has none yet).
-fn sized_children(index_id: &str, parent: &str, rows: &[EntryRow], walked: &[String]) -> Vec<SizedChild> {
+fn sized_children(index_id: &VolumeId, parent: &str, rows: &[EntryRow], walked: &[String]) -> Vec<SizedChild> {
     let folder_paths: Vec<String> = rows
         .iter()
         .filter(|row| row.is_directory)
@@ -216,7 +217,7 @@ fn file_size(logical: Option<u64>, physical: Option<u64>) -> Fact<RecursiveSize>
 
 /// Whether a sibling named `marker` sits beside the folder, from the index's
 /// listing of its parent (read once, and only for a name that asks).
-fn beside<'a>(index_id: &'a str, path: &'a str) -> impl Fn(&str) -> bool + 'a {
+fn beside<'a>(index_id: &'a VolumeId, path: &'a str) -> impl Fn(&str) -> bool + 'a {
     let siblings: OnceCell<HashSet<String>> = OnceCell::new();
     move |marker: &str| {
         let names = siblings.get_or_init(|| {
@@ -257,9 +258,10 @@ fn files_under(place: &IndexPlace, modified_before: Option<u64>, limit: u32) -> 
         // Everything under the folder counts: inside `node_modules` the system-folder
         // excludes would hide the very files the card is about.
         exclude_system_dirs: Some(false),
+        tags: Vec::new(),
         count_only: false,
     };
-    run_if_loaded(&query, &place.index_id)
+    run_if_loaded(&query, place.index_id.as_str())
 }
 
 /// What a search answered, or why the card can't say: no arena in memory or the
@@ -317,7 +319,7 @@ fn unchanged_share(place: &IndexPlace, now_secs: u64) -> Fact<ByteShare> {
 /// from the index `index_id` that holds `home`. A place the index hasn't listed
 /// is named as not looked in, ❌ never read from the disk: a container is never
 /// opened.
-pub(crate) fn app_data_fact(bundle_id: Option<&str>, home: &str, index_id: &str) -> Fact<AppData> {
+pub(crate) fn app_data_fact(bundle_id: Option<&str>, home: &str, index_id: &VolumeId) -> Fact<AppData> {
     let Some(bundle_id) = bundle_id else {
         // An app that names no id has no folders to find by it.
         return Fact::unknown(UnknownWhy::NoRecord);

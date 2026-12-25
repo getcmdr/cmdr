@@ -128,6 +128,23 @@ Deleting, trashing, moving, or renaming the person's own home folder, or a folde
   `homeFolderRefusal`, and `DeleteDialog` swaps its body for the words and its footer for Close (Enter and an MCP
   `dialog_confirm` press nothing).
 
+## Folders on a share may be links
+
+A network share the OS mounted shows a link to a folder as that folder, so a delete there can take files nobody picked.
+The engine refuses such a start (`crates/cmdr-operations/DETAILS.md` § "Links a share hides"); the dialog says it first.
+`delete-scan-state` asks `checkHiddenLinks` beside the walk, for a selection with a folder on a volume with no trash.
+The question may connect to the share, where that's switched on, so it never holds the walk or the dialog up.
+
+- **The person switched the direct connection off**: the body and the footer change to a refusal, with "Turn on direct
+  connection" as the default. It closes the dialog, runs the one "Connect directly" flow, and opens the same dialog
+  again once connected (`dialog-state.handleDeleteConnectDirectly`). No connection, no dialog: the flow says why.
+- **Nobody can tell** (`serverTooOld`, `sameFolder`, which names the two folders that are one, `signInNeeded`,
+  `notReachable`): a warning over the usual dialog, with "Connect directly" where that could help. Delete then carries
+  `acceptHiddenLinks`, because the person saw the warning.
+- **A Delete pressed before the answer** starts without it, and the engine's refusal opens the error dialog instead
+  (`../transfer/DETAILS.md` § "Folders that may be links").
+- ❌ **An agent's press never accepts**: it goes to the start, whose refusal tells it why.
+
 ## Scan-preview detail
 
 `data-scan-state` on `.scan-stats` (`counting` | `done`) is the only "counting done" signal; tests and MCP wait on it. A
@@ -194,7 +211,12 @@ counting bar and a time left (`../scan-progress.ts`), never a write-phase-sized 
   toast beside it names how many items stayed and why. That sentence is `errors.write.trashRefused.message.<reason>`,
   the error dialog's own wording (`composeTrashRefusedToast` in `transfer-complete-toast.ts`), so the partial ending
   can't drift from the total one. It rides a toast of its own because the completion sentences carry no terminal
-  punctuation to append to, and no locale would agree on which mark to add.
+  punctuation to append to, and no locale would agree on which mark to add. Several reasons in one batch each get their
+  own sentence (`trashRefusedReasons`, off `byReason`).
+- **An item that may be deleted for good** (Windows' Shell said "done" and named no Recycle Bin item): its own `warn`
+  toast (`may-be-deleted-toast.ts`) names it once and stays until closed, from every ending a trash has (dialog, queue,
+  cancel, the rename dialog, a synchronize run that stopped with an error). That trash offers no Undo
+  (`TrashedItems.canBePutBack`), and the operation log says why.
 - **A cloud drive refused the trash** (cmdr-reports#164; backend `delete/DETAILS.md` § "A cloud drive refuses the
   trash"): OneDrive refuses Cmdr's trash for files Cmdr didn't create, and the backend tries its own fallback first.
   What still stays comes back with `finderMayTrash` (the error's, or the partial completion's `refused`). Where the
@@ -247,7 +269,7 @@ a different thing entirely (cancel-an-in-flight-op-and-undo-its-partials, gated 
 **Edit > Undo move to trash** (`edit.undoTrash`, also in the palette). The toast's Undo is mouse-first and gone after
 ten seconds, so the same action has a second home. `raiseCompletionToasts`
 (`file-explorer/pane/dialogs/dialog-state.svelte.ts`) records each finished trash with
-`rememberTrashForUndo(operationId, { sourcePaths, itemCount })` and gives its toast the id
+`rememberTrashForUndo(operationId, { sourcePaths, itemCount, canBePutBack })` and gives its toast the id
 `trashCompleteToastId(operationId)`; `undoLastTrash` reverses the newest one through `runTrashUndo` and takes that toast
 down so its Undo can't run twice. `runTrashUndo` forgets the trash whichever surface ran it, as it STARTS: a second undo
 could only be refused, and what one couldn't put back won't come back on a retry. Decision: session-only, newest only.

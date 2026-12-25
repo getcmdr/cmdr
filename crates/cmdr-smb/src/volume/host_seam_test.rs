@@ -17,6 +17,7 @@
 use super::test_support::*;
 use super::*;
 use cmdr_fs::app_path;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::host::listings::{ListingHost, RecordingListings};
 use cmdr_fs::volume::{DirectoryChange, MutationEvent};
 
@@ -43,7 +44,7 @@ async fn a_mutation_reports_exactly_one_change_naming_its_parent() {
 
     for name in ["a.txt", "b.txt", "c.txt"] {
         vol.notify_mutation(
-            "volumestestshare",
+            &test_volume_id("volumestestshare"),
             &parent_app,
             MutationEvent::Deleted(name.to_string()),
         )
@@ -81,7 +82,7 @@ async fn a_creation_the_backend_cannot_stat_patches_nothing() {
     let vol = make_test_volume_with("volumestestshare", host);
 
     vol.notify_mutation(
-        "volumestestshare",
+        &test_volume_id("volumestestshare"),
         app_path!("/Volumes/TestShare/Documents"),
         MutationEvent::Created("ghost.txt".to_string()),
     )

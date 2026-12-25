@@ -53,6 +53,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
 use crate::indexing::IndexPathSpace;
@@ -250,7 +251,7 @@ impl PhaseHandle {
 
 /// Everything one run needs, resolved on the caller's thread.
 pub(crate) struct MachineContext {
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     pub volume_root: PathBuf,
     pub space: IndexPathSpace,
     pub writer: IndexWriter,
@@ -405,7 +406,7 @@ struct Machine {
     /// The machine's stop signal and its share of the volume's hold, dropped when
     /// the driver thread ends.
     work: VolumeWork,
-    volume_id: String,
+    volume_id: VolumeId,
     volume_root: PathBuf,
     space: IndexPathSpace,
     writer: IndexWriter,
@@ -862,12 +863,16 @@ impl Machine {
     fn finish(&self) {
         self.working.store(false, Ordering::Relaxed);
         self.done.store(true, Ordering::Relaxed);
-        set_phase_for(
-            self.events.as_ref(),
-            &self.volume_id,
-            ActivityPhase::Idle,
-            "coverage finished",
-        );
+        // A machine somebody stopped was already reported idle by the stop, and its volume may
+        // be covering ground again under a new one, whose step this would end (#2085).
+        if !self.work.cancel.is_cancelled() {
+            set_phase_for(
+                self.events.as_ref(),
+                &self.volume_id,
+                ActivityPhase::Idle,
+                "coverage finished",
+            );
+        }
         log::info!(
             "Phases: '{}' covered {} in {:.1}s",
             self.volume_id,
@@ -919,5 +924,8 @@ impl Machine {
             return;
         }
         crate::indexing::lifecycle::completion_retry::arm(&self.volume_id, crate::indexing::store::now_unix());
+        // Ground another walk still holds (one the last stop cancelled, or a search's) comes
+        // free when that walk ends, so its ending picks this up rather than the clock.
+        crate::indexing::lifecycle::completion_retry::wait_for_the_ground(&self.volume_id, &left);
     }
 }

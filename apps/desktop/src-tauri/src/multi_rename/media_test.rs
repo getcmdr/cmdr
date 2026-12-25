@@ -2,6 +2,7 @@
 //! file costs, and that a closed sheet stops it. The reader is a stand-in (the
 //! parsers have their own tests in `cmdr-media-meta`), so these pin the loader.
 
+use cmdr_fs::testing::test_volume_id;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,7 +39,7 @@ fn folder(tag: &str, files: &[&str], folders: &[&str]) -> (TestDir, TestListingG
     let listing = TestListing::new()
         .volume("root")
         .path(&*crate::test_support::native_app_path(&dir).wire())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
     (dir, listing)
 }
@@ -46,13 +47,13 @@ fn folder(tag: &str, files: &[&str], folders: &[&str]) -> (TestDir, TestListingG
 /// Rewrites `name` with `bytes` and tells the listing, as a watcher would.
 fn change_file(listing: &TestListingGuard, dir: &Path, name: &str, bytes: &[u8]) {
     std::fs::write(dir.join(name), bytes).expect("scratch dir is writable");
-    let entry = list_directory_core(dir, &crate::listing_host::backends::AppListings)
+    let entry = list_directory_core(dir, &crate::host_wiring::listing::backends::AppListings)
         .expect("the dir lists")
         .into_iter()
         .find(|e| e.name == name)
         .expect("the file lists");
     listing.engine().directory_changed(
-        "root",
+        &test_volume_id("root"),
         &crate::test_support::native_app_path(dir),
         DirectoryChange::Modified(entry),
     );

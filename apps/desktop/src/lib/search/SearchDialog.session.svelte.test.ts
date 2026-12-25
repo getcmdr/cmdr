@@ -127,7 +127,7 @@ describe('SearchDialog reopen re-runs so results show', () => {
     testSettings.aiProvider = 'cloud'
     translateSearchQueryMock.mockResolvedValueOnce({
       display: { namePattern: '*.png', patternType: 'glob' },
-      query: {},
+      query: { tags: [] },
       caveat: null,
     } as unknown as TranslateResult)
     // First open: run an AI search (one translate + one searchFiles).
@@ -164,7 +164,7 @@ describe('SearchDialog reopen re-runs so results show', () => {
     testSettings.aiProvider = 'cloud'
     translateSearchQueryMock.mockResolvedValueOnce({
       display: { namePattern: '*.png', patternType: 'glob' },
-      query: {},
+      query: { tags: [] },
       caveat: null,
     } as unknown as TranslateResult)
     searchFilesMock.mockResolvedValueOnce({

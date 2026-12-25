@@ -376,6 +376,8 @@ describe('the three renderers on their own', () => {
       target,
       props: {
         shape: { kind: 'access_keys' },
+        sshAsk: null,
+        onSshAsk: () => {},
         accountLabel: 'AKIAEXAMPLE',
         username: 'AKIAEXAMPLE',
         secret: '',
@@ -396,7 +398,10 @@ describe('the three renderers on their own', () => {
     mount(SignInCredentialFields, {
       target,
       props: {
-        shape: { kind: 'key_passphrase' },
+        shape: { kind: 'ssh', ask: 'key_passphrase', passwordAccepted: true },
+        sshAsk: 'key_passphrase',
+        onSshAsk: () => {},
+        onDifferentAccount: () => {},
         accountLabel: 'test_user_1',
         username: 'test_user_1',
         secret: '',

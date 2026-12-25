@@ -154,8 +154,7 @@ recognize. Those older records still ship as-is: early beta, and new logs are wh
 
 ## Files
 
-- **`log_error.rs`**: the `log_error!` macro and `report_error` behind it. The error record is built by hand with the caller's `LogSite` (module + line), so the storm watchdog sees each `log_error!` as its own call site; the backtrace record's target is `BACKTRACE_TARGET`, which the watchdog keeps or drops with its error line.
-- **`mod.rs`**: Public surface: types (`BundleKind`, `BundleScope`, `BundleManifest`, `ResolvedSettings`, `BuiltBundle`, `UploadResult`), constants (`FLOW_A_BUNDLE_CAP_MB`, `FLOW_B_BUNDLE_CAP_MB`), `generate_short_id`, `upload`, `save_bundle_to_disk` (debug; writes the zip owner-only through `cmdr_fs::private_file`, like the preview), and the `log_level_overrides` + `settings_defaults` submodules. Re-exports `build_bundle` and `cap_bundle_to_mb` from the sibling modules. Also holds the cached-settings + log-level-snapshot helpers that both pipelines need. The OS-version string comes from the shared `crate::platform::os_version()` (also used by the crash reporter and the heartbeat).
+- **`mod.rs`**: Public surface: types (`BundleKind`, `BundleScope`, `BundleManifest`, `ResolvedSettings`, `BuiltBundle`, `UploadResult`), constants (`FLOW_A_BUNDLE_CAP_MB`, `FLOW_B_BUNDLE_CAP_MB`), `generate_short_id`, `upload`, `save_bundle_to_disk` (debug; writes the zip owner-only through `cmdr_fs::private_file`, like the preview), and the `settings_defaults` submodule. Re-exports `build_bundle` and `cap_bundle_to_mb` from the sibling modules. Also holds the cached-settings + log-level-snapshot helpers that both pipelines need (the levels themselves are captured in `logging::log_level_overrides`). The OS-version string comes from the shared `crate::platform::os_version()` (also used by the crash reporter and the heartbeat).
 - **`bundle_builder.rs`**: The two build pipelines. `build_bundle` dispatches on scope; `build_bundle_streaming` (Flow A) tail-walks each log file and streams in-window records through a `CountingCursor`-backed `ZipWriter`, stopping at the cap; `build_bundle_legacy_window` (Flow B) reads each file in full, record-filters, and calls `build_zip`. Owns `PreparedFile`, `CountingCursor`, `zip_dt`, and `load_and_filter_log_file`.
 - **`bundle_capper.rs`**: `cap_bundle_to_mb` plus its helpers (`split_into_lines`, `take_tail`, `pick_tail_within_budget`, `read_entry_with_mtime`). Trims log content from the head of the newest file and preserves at least `MIN_TAIL_LINES_OF_NEWEST_FILE` (50) lines of the newest file even if it pushes ~10% over the cap.
 - **`tail_walker.rs`**: Reads a log file from the END backward in 64 KB chunks, yields lines newest-first, stops at the timestamp cutoff. Handles long lines that span multiple chunks, lines without leading timestamps (panic continuations), and CRLF defensively. Also owns the leading-timestamp parser shared by the walker and the legacy window filter.
@@ -165,7 +164,7 @@ recognize. Those older records still ship as-is: early beta, and new logs are wh
 - **`auto_sent.rs`**: the stash of what the last Flow B send shipped, plus `amend` (`POST /error-report/{id}/amend`). See "Amending an auto-sent report" below.
 - **`auto_sent_tests.rs`**: Unit tests: stash contents, overwrite-on-second-send, `can_amend`, the two ways an amend gives up before the network
 - **`breadcrumbs.rs`**: Bounded ring buffer of recent FE/BE triage events (capacity 50). Snapshot is shipped in the manifest.
-- **`state_history/`**: `mod.rs` (the ring, capture, and report transform), `report_types.rs` (the manifest's closed shape), `tests.rs`.
+- **`state_history/`**: `mod.rs` (the ring and the report transform), `provider.rs` (what the app hands over, and the provider slot), `report_types.rs` (the manifest's closed shape), `tests.rs`. The provider itself is `../report_state.rs`, outside this module.
 
 ## The command surface (rationale)
 
@@ -378,9 +377,9 @@ many of the newest lines fit what's left of the budget. The entry is then writte
 Opt-in via the `updates.errorReports` setting (default off, as Flow B sends data without
 per-event consent, so the consent has to be up front). When enabled:
 
-1. The `log_error!` macro routes select call sites through
-   `auto_dispatcher::on_error_logged(category, message)` in addition to the normal
-   `log::error!` emit.
+1. `log_error!` (`../logging/log_error.rs`) logs the error, then tells its one listener:
+   `auto_dispatcher::on_error_logged`, which `lib.rs` connects at launch. An error before that is in the log and
+   nothing more: the opt-in and the state provider come later still.
 2. The first error in a 60 s window captures its category, message, and timestamp and schedules a flush at
    `now + 60 s ± 10 s of jitter`. Subsequent errors in the same window only bump the counter.
 3. When the timer fires, `take_window_to_send` drains the window and asks the managed policy (fresh): under
@@ -393,7 +392,8 @@ per-event consent, so the consent has to be up front). When enabled:
    never regenerates). The frontend listens for that event and shows a confirmation toast
    (see `apps/desktop/src/lib/error-reporter/`). **The stash is recorded before the event
    is emitted**: the toast offers to show the report and to add a note to it, and both
-   read the stash the instant it renders.
+   read the stash the instant it renders. Between the two, the landed upload is told to the
+   `on_delivered` that `lib.rs` hands over with the app (the crash reporter's stamp); a refused one tells nobody.
 
 ### Why jitter?
 
@@ -430,7 +430,7 @@ bridge's `beforeunload` semantics: best-effort, no durability guarantees).
 
 `crash_reporter`'s panic courier is the one caller that reaches Flow B without going
 through `log_error!`. It calls `report_error(target, site, message, backtrace)` directly, the
-same function the macro expands to, because the backtrace it has to log belongs to the
+same `logging` function the macro expands to, because the backtrace it has to log belongs to the
 thread that panicked; a `force_capture()` inside the macro would describe the courier's own
 stack instead. Target is `cmdr_lib::crash_reporter::panic`, so a survived panic shows up as
 that category in the window and in the manifest's user note.
@@ -449,41 +449,22 @@ Use `log_error!` instead of `log::error!` at user-visible failure sites: anythin
 already produces a user toast or that an end user would describe as "this didn't work."
 Skip noisy library-level errors (`smb2`, `nusb`, etc.); the goal is signal, not coverage.
 
-The macro logs an error record unconditionally (built by hand so it carries the caller's module and line, which the storm watchdog keys on), then calls
-`auto_dispatcher::on_error_logged(target, message)` which bails out on a single atomic
-load when the opt-in flag is off.
+The macro logs an error record unconditionally (built by hand so it carries the caller's module and line, which the storm watchdog keys on), then tells
+`auto_dispatcher::on_error_logged`, which bails out on a single atomic
+load when the opt-in flag is off. How it logs, the backtrace included: `../logging/DETAILS.md` § "`log_error!`".
 
 The current set of migrated call sites is small and deliberate; expand it as we discover
 new user-visible errors. Do not bulk-migrate.
 
-### Backtrace capture
-
-Every `log_error!` call captures a backtrace via `Backtrace::force_capture()` and emits
-it as a **separate debug-level record** under `cmdr_lib::error_reporter::backtrace`.
-The fern dispatch tree pins the file chain at Debug regardless of `RUST_LOG`/verbose, so
-the backtrace always lands in the log file (and therefore in error report bundles). The
-stdout chain's Info default drops it on the floor, keeping the terminal clean. The
-error-level message stays a single readable line (pre-fix-* code emitted backtrace as
-continuation lines on the error record itself, which spammed the terminal even when no
-report was being built). The bundle's record-aware window trim associates lines without a
-parseable leading ISO-8601 timestamp with their preceding header, so retained backtrace continuation lines survive
-into Flow B reports intact. The redactor scrubs build-machine paths embedded in the symbol
-metadata via the same `redact_line` pass every other log line gets.
-
-The automatic manifest note carries the first error's category and redacted, capped message. The trace stays in the
-log file, where the bundle's report-scoped redactor handles every line. Bundle manifests stay terse, and triage gets the call site without
-wiring stack capture into each error site individually.
-
-`force_capture` ignores `RUST_BACKTRACE`. This is intentional: error report bundles
-need stack context regardless of the user's env.
-
 ### State snapshot at error time
 
-`auto_dispatcher::on_error_logged` (called from every `log_error!`) reserves a capture in
+`auto_dispatcher::on_error_logged` (told of every `log_error!`) reserves a capture in
 `state_history` at most once every 30 seconds, and `build_bundle` takes one more capture per report id
 (`capture_for_report`, outside the throttle; the send reuses the preview's capture), so a failure that logged below error level still ships the state at
-report time. The capture runs off the logging caller and
-clones typed in-memory facts into an eight-entry, oldest-first ring:
+report time. The capture runs off the logging caller. It asks the provider `lib.rs` connects at launch
+(`report_state::for_app` through `set_state_provider`), which clones typed in-memory facts, and keeps them in an
+eight-entry, oldest-first ring. This module names none of the stores behind them. A report built before the provider is
+connected ships with no state, and nothing else missing. What a capture holds:
 
 - **Panes**: path, volume, backend, connection, view/sort, counts, the cursor entry, selection split.
 - **Operations**: type, lifecycle, phase, source/destination, current file, progress counts.

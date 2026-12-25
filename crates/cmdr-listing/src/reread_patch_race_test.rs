@@ -8,6 +8,7 @@
 //! Each test holds a read open on a gate, patches the listing while it waits,
 //! then lets it land: no timing, so the race is the same on every OS.
 
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -75,7 +76,7 @@ async fn start_refresh(
     listing: &TestListingGuard,
 ) -> tokio::task::JoinHandle<RefreshOutcome> {
     let reads_before = volume.started();
-    let (engine, id) = (engine.clone(), listing.listing_id());
+    let (engine, id) = (engine.clone(), listing.id().clone());
     let task = tokio::spawn(async move { engine.refresh(&id).await });
     wait_until_async(Duration::from_secs(5), "the re-read to start reading", || {
         volume.started() > reads_before
@@ -97,10 +98,7 @@ async fn a_file_added_while_a_reread_was_reading_stays_after_it_lands() {
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
     volume.put(entry(&dir, "bravo"));
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     assert_eq!(names(listing.entries()), ["alpha", "bravo"]);
 
     gate.notify_one();
@@ -128,7 +126,7 @@ async fn a_file_removed_while_a_reread_was_reading_stays_gone_after_it_lands() {
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
     volume.delete(&entry(&dir, "bravo").path.wire());
-    engine.observe_children(&listing.listing_id(), vec![(child(&dir, "bravo"), None)]);
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), None)]);
     assert_eq!(names(listing.entries()), ["alpha"]);
 
     gate.notify_one();
@@ -152,7 +150,7 @@ async fn a_remove_of_a_file_the_listing_never_held_still_beats_a_read_that_saw_i
     let gate = hold_next_read(&volume, vec![entry(&dir, "alpha"), entry(&dir, "bravo")]);
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
-    engine.observe_children(&listing.listing_id(), vec![(child(&dir, "bravo"), None)]);
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), None)]);
 
     gate.notify_one();
     refresh.await.expect("the refresh ends");
@@ -169,7 +167,7 @@ async fn a_file_modified_while_a_reread_was_reading_keeps_its_new_stat() {
 
     volume.put(sized(&dir, "alpha", 5));
     engine.observe_children(
-        &listing.listing_id(),
+        listing.id(),
         vec![(child(&dir, "alpha"), Some(sized(&dir, "alpha", 5)))],
     );
 
@@ -188,10 +186,7 @@ async fn a_patch_for_a_file_the_read_also_saw_lands_it_once() {
     let gate = hold_next_read(&volume, vec![entry(&dir, "alpha"), entry(&dir, "bravo")]);
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
 
     gate.notify_one();
     refresh.await.expect("the refresh ends");
@@ -212,10 +207,7 @@ async fn a_full_refresh_also_rechecks_what_was_patched_while_it_read() {
     .await;
 
     volume.put(entry(&dir, "bravo"));
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
 
     gate.notify_one();
     full.await.expect("the FullRefresh ends");
@@ -238,7 +230,7 @@ async fn more_patches_than_the_log_holds_fall_back_to_one_more_reread() {
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
     engine.observe_children(
-        &listing.listing_id(),
+        listing.id(),
         burst
             .iter()
             .map(|e| (child(&dir, &e.name.wire()), Some(e.clone())))
@@ -257,10 +249,7 @@ async fn more_patches_than_the_log_holds_fall_back_to_one_more_reread() {
 async fn a_patch_with_no_read_in_flight_tracks_nothing() {
     let (engine, volume_id, dir, _volume) = register("race-quiet", Vec::new());
     let listing = listing(&engine, &volume_id, &dir, Vec::new(), "race-quiet");
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     assert_eq!(names(listing.entries()), ["bravo"]);
     assert_eq!(patch_log_len(&listing), 0);
 }
@@ -280,11 +269,8 @@ async fn a_host_read_with_a_patch_during_it_keeps_what_the_patch_saw() {
     // own event.
     let (engine, dir, listing) = host_read_listing("race-host-read");
 
-    let ticket = engine.begin_read(&listing.listing_id()).expect("the listing is open");
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    let ticket = engine.begin_read(listing.id()).expect("the listing is open");
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     let outcome = engine.refresh_from_entries(ticket, vec![entry(&dir, "alpha")]).await;
     assert_eq!(outcome, RefreshOutcome::Landed);
     assert_eq!(names(listing.entries()), ["alpha", "bravo"]);
@@ -295,8 +281,8 @@ async fn a_host_read_with_a_patch_during_it_keeps_what_the_patch_saw() {
 async fn a_host_read_that_owes_a_reread_asks_the_host_to_read_again() {
     let (engine, dir, listing) = host_read_listing("race-host-overflow");
 
-    let ticket = engine.begin_read(&listing.listing_id()).expect("the listing is open");
-    engine.observe_children(&listing.listing_id(), burst_of(&dir, MAX_TRACKED_PATCHES + 1));
+    let ticket = engine.begin_read(listing.id()).expect("the listing is open");
+    engine.observe_children(listing.id(), burst_of(&dir, MAX_TRACKED_PATCHES + 1));
     let outcome = engine.refresh_from_entries(ticket, vec![entry(&dir, "alpha")]).await;
     assert_eq!(outcome, RefreshOutcome::NoVolume);
 }
@@ -328,10 +314,7 @@ async fn a_check_that_saw_a_file_does_not_bring_it_back_after_a_newer_remove() {
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
     volume.put(entry(&dir, "bravo"));
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     let stat_gate = hold_stats(&volume);
     gate.notify_one();
     wait_until_async(Duration::from_secs(5), "the check to stat bravo", || {
@@ -340,7 +323,7 @@ async fn a_check_that_saw_a_file_does_not_bring_it_back_after_a_newer_remove() {
     .await;
 
     volume.delete(&entry(&dir, "bravo").path.wire());
-    engine.observe_children(&listing.listing_id(), vec![(child(&dir, "bravo"), None)]);
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), None)]);
     stat_gate.notify_waiters();
     refresh.await.expect("the refresh ends");
 
@@ -358,7 +341,7 @@ async fn a_check_that_found_a_file_gone_does_not_remove_it_after_a_newer_add() {
     let gate = hold_next_read(&volume, both);
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
-    engine.observe_children(&listing.listing_id(), vec![(child(&dir, "bravo"), None)]);
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), None)]);
     let stat_gate = hold_stats(&volume);
     gate.notify_one();
     wait_until_async(Duration::from_secs(5), "the check to stat bravo", || {
@@ -367,10 +350,7 @@ async fn a_check_that_found_a_file_gone_does_not_remove_it_after_a_newer_add() {
     .await;
 
     volume.put(entry(&dir, "bravo"));
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     stat_gate.notify_waiters();
     refresh.await.expect("the refresh ends");
 
@@ -396,10 +376,7 @@ async fn a_stat_that_cannot_tell_twice_keeps_what_the_patch_saw_with_no_extra_re
     let gate = hold_next_read(&volume, vec![entry(&dir, "alpha")]);
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     gate.notify_one();
     refresh.await.expect("the refresh ends");
 
@@ -426,10 +403,7 @@ async fn a_volume_whose_stat_lists_the_parent_reads_the_folder_again_instead() {
     });
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     gate.notify_one();
     refresh.await.expect("the refresh ends");
     wait_until_async(Duration::from_secs(5), "the second read to land", || {
@@ -454,7 +428,7 @@ async fn a_case_only_rename_during_a_reread_reads_the_folder_again() {
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
     engine.observe_children(
-        &listing.listing_id(),
+        listing.id(),
         vec![
             (child(&dir, "foo"), None),
             (child(&dir, "Foo"), Some(entry(&dir, "Foo"))),
@@ -475,11 +449,8 @@ async fn a_failed_read_stops_the_listing_noting_patches() {
     let listing = listing(&engine, &volume_id, &dir, vec![entry(&dir, "alpha")], "race-failed");
     volume.failing_reads.store(1, Ordering::SeqCst);
 
-    assert_eq!(engine.refresh(&listing.listing_id()).await, RefreshOutcome::Skipped);
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    assert_eq!(engine.refresh(listing.id()).await, RefreshOutcome::Skipped);
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     assert_eq!(patch_log_len(&listing), 0);
     assert_eq!(listing.with_listing(|listing| listing.reads_in_flight), 0);
 }
@@ -487,13 +458,10 @@ async fn a_failed_read_stops_the_listing_noting_patches() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_dropped_host_read_stops_the_listing_noting_patches() {
     let (engine, dir, listing) = host_read_listing("race-dropped-ticket");
-    let ticket = engine.begin_read(&listing.listing_id()).expect("the listing is open");
+    let ticket = engine.begin_read(listing.id()).expect("the listing is open");
     // The host's read failed, so it never hands the ticket over.
     drop(ticket);
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     assert_eq!(patch_log_len(&listing), 0);
 }
 
@@ -508,16 +476,13 @@ async fn overlapping_reads_keep_every_patch_whichever_lands_first() {
         let older_gate = hold_next_read(&volume, vec![entry(&dir, "alpha")]);
         let older = start_refresh(&engine, &volume, &listing).await;
         volume.put(entry(&dir, "bravo"));
-        engine.observe_children(
-            &listing.listing_id(),
-            vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-        );
+        engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
 
         let newer_gate = hold_next_read(&volume, vec![entry(&dir, "alpha"), entry(&dir, "bravo")]);
         let newer = start_refresh(&engine, &volume, &listing).await;
         volume.put(entry(&dir, "charlie"));
         engine.observe_children(
-            &listing.listing_id(),
+            listing.id(),
             vec![(child(&dir, "charlie"), Some(entry(&dir, "charlie")))],
         );
 
@@ -549,10 +514,7 @@ async fn a_backend_replacement_during_a_reread_leaves_the_patch_and_stops_noting
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
     volume.put(entry(&dir, "bravo"));
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     // The backend's own read, newer than the ⌘R's, lands first.
     super::testing::publish_replacement(
         &engine,
@@ -581,7 +543,7 @@ async fn a_respell_also_rechecks_what_was_patched_while_it_read() {
             listing.id().to_owned(),
             dir.clone(),
         );
-        tokio::spawn(async move { inner.respell_listing(volume_id, listing_id, dir).await })
+        tokio::spawn(async move { inner.respell_listing(test_volume_id(&volume_id), listing_id, dir).await })
     };
     wait_until_async(Duration::from_secs(5), "the respell to start reading", || {
         volume.started() == 1
@@ -589,10 +551,7 @@ async fn a_respell_also_rechecks_what_was_patched_while_it_read() {
     .await;
 
     volume.put(entry(&dir, "bravo"));
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     gate.notify_one();
     respell.await.expect("the respell ends");
     assert_eq!(names(listing.entries()), ["alpha", "bravo"]);
@@ -607,7 +566,7 @@ async fn a_gone_child_the_listing_never_held_leaves_it_untouched_with_no_read_in
         .entries(vec![entry(&dir, "alpha")])
         .last_accessed_ms(5)
         .insert(&engine, "race-quiet-gone");
-    engine.observe_children(&listing.listing_id(), vec![(child(&dir, "bravo"), None)]);
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), None)]);
     assert_eq!(
         listing.with_listing(|listing| listing.last_accessed_ms.load(Ordering::SeqCst)),
         5,
@@ -630,7 +589,7 @@ async fn a_patch_to_a_name_that_is_not_utf8_is_noted_by_its_escape() {
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
     let lossy = child(&dir, "placeholder").with_file_name(std::ffi::OsStr::from_bytes(b"caf\xe9"));
-    engine.observe_children(&listing.listing_id(), vec![(lossy, None)]);
+    engine.observe_children(listing.id(), vec![(lossy, None)]);
     gate.notify_one();
     refresh.await.expect("the refresh ends");
     assert_eq!(
@@ -657,10 +616,7 @@ async fn a_check_whose_stats_never_answer_keeps_the_patch_and_frees_the_turn() {
     .await;
 
     volume.put(entry(&dir, "bravo"));
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     let _never_answers = hold_stats(&volume);
     volume.script.lock_ignore_poison().push_back(Read {
         gate: None,
@@ -697,17 +653,14 @@ async fn a_file_added_while_a_backend_read_the_directory_stays_after_its_replace
     let (engine, volume_id, dir, volume) = register("race-replaced", Vec::new());
     volume.put(entry(&dir, "alpha"));
     let listing = listing(&engine, &volume_id, &dir, vec![entry(&dir, "alpha")], "race-replaced");
-    let read = engine.begin_directory_read(&volume_id, &dir);
+    let read = engine.begin_directory_read(&test_volume_id(&volume_id), &dir);
     volume.put(entry(&dir, "bravo"));
-    engine.observe_children(
-        &listing.listing_id(),
-        vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))],
-    );
+    engine.observe_children(listing.id(), vec![(child(&dir, "bravo"), Some(entry(&dir, "bravo")))]);
     assert_eq!(names(listing.entries()), ["alpha", "bravo"]);
 
     // The backend read before bravo existed.
     engine.directory_changed(
-        &volume_id,
+        &test_volume_id(&volume_id),
         &dir,
         DirectoryChange::Replaced {
             entries: vec![entry(&dir, "alpha")],
@@ -740,7 +693,7 @@ fn an_undated_replaced_lands_as_of_its_arrival() {
     );
 
     engine.directory_changed(
-        &volume_id,
+        &test_volume_id(&volume_id),
         &dir,
         DirectoryChange::Replaced {
             entries: vec![entry(&dir, "alpha"), entry(&dir, "bravo")],

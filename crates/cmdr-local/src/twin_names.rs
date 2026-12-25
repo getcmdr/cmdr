@@ -17,12 +17,23 @@ use std::path::{Path, PathBuf};
 
 use cmdr_fs::name_fold::{composed, differ_only_in_form};
 
-/// The two questions a start asks of a folder's own names (this file's header).
-pub struct TwinNames;
+/// The names one folder lists, and the questions an operation asks of them (this file's header).
+#[derive(Debug)]
+pub struct TwinNames(ListedNames);
 
 impl TwinNames {
-    /// The first of `paths` whose folder lists two files under its one spelling, so which of them the
-    /// path reaches is the driver's pick and ❌ never the row's. `None` when each path is one file's.
+    /// The first of `paths` whose folder lists two files under its one spelling: [`Self::ambiguous`]
+    /// for a caller that stops at one.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::ambiguous`].
+    pub fn first_ambiguous(paths: &[PathBuf]) -> Result<Option<&Path>, (PathBuf, io::Error)> {
+        Self::ambiguous(paths).map(|shared| shared.into_iter().next())
+    }
+
+    /// Those of `paths` whose folder lists two files under their one spelling, so which of the two
+    /// the path reaches is the driver's pick and ❌ never the row's.
     ///
     /// A folder that isn't there, or that may not be listed, answers nothing: the operation meets it
     /// with its own words. Blocking (a `statfs` and a listing per folder that needs one).
@@ -31,7 +42,7 @@ impl TwinNames {
     ///
     /// The folder that couldn't be read, and why. ❗ The caller refuses on it: nothing then says which
     /// file a path means.
-    pub fn first_ambiguous(paths: &[PathBuf]) -> Result<Option<&Path>, (PathBuf, io::Error)> {
+    pub fn ambiguous(paths: &[PathBuf]) -> Result<Vec<&Path>, (PathBuf, io::Error)> {
         let mut by_folder: HashMap<&Path, Vec<(&Path, &str)>> = HashMap::new();
         for path in paths {
             if let (Some(folder), Some(name)) = (path.parent(), path.file_name().and_then(|name| name.to_str()))
@@ -40,22 +51,26 @@ impl TwinNames {
                 by_folder.entry(folder).or_default().push((path, name));
             }
         }
+        let mut shared = Vec::new();
         for (folder, asked) in by_folder {
             let Some(listed) = names_listed_in(folder).map_err(|error| (folder.to_path_buf(), error))? else {
                 continue;
             };
-            if let Some((path, _)) = asked.into_iter().find(|(_, name)| listed.is_ambiguous(name)) {
-                return Ok(Some(path));
-            }
+            shared.extend(
+                asked
+                    .into_iter()
+                    .filter(|(_, name)| listed.is_ambiguous(name))
+                    .map(|(path, _)| path),
+            );
         }
-        Ok(None)
+        Ok(shared)
     }
 
     /// The first of `names` that `dir` holds a look-alike of while a lookup of the name finds nothing:
     /// writing it adds a second, identical-looking entry, and no overwrite can reach the first.
     /// `leaving` is what a rename moves away, which is no look-alike of its own new name.
     ///
-    /// Blocking, and answers nothing for a missing or unlistable `dir`, as [`Self::first_ambiguous`].
+    /// Blocking, and answers nothing for a missing or unlistable `dir`, as [`Self::ambiguous`].
     ///
     /// # Errors
     ///
@@ -76,13 +91,31 @@ impl TwinNames {
             if !listed.holds_look_alike(name) {
                 continue;
             }
-            match std::fs::symlink_metadata(dir.join(name)) {
+            match cmdr_fs::disk::symlink_metadata(dir.join(name)) {
                 Ok(_) => {}
                 Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Some(name)),
                 Err(error) => return Err(error),
             }
         }
         Ok(None)
+    }
+}
+
+impl TwinNames {
+    /// The names `dir` lists, for a caller with many names to ask about; `None` where a listing
+    /// can't mislead, or there's nothing to read. Blocking, as [`Self::ambiguous`].
+    ///
+    /// # Errors
+    ///
+    /// Why `dir` couldn't be read.
+    pub fn listed_in(dir: &Path) -> io::Result<Option<Self>> {
+        Ok(names_listed_in(dir)?.map(Self))
+    }
+
+    /// Whether the folder lists an item whose name looks like `name`. For a caller whose lookup of
+    /// `name` found nothing: that item is then one no path reaches.
+    pub fn holds_look_alike(&self, name: &str) -> bool {
+        self.0.holds_look_alike(name)
     }
 }
 
@@ -95,7 +128,11 @@ fn names_listed_in(dir: &Path) -> io::Result<Option<ListedNames>> {
         names.iter().for_each(|name| listed.add(name));
         return Ok(Some(listed));
     }
-    if !crate::reading::lists_names_respelled(dir) {
+    #[cfg(any(test, feature = "testing"))]
+    let played = cmdr_fs::testing::plays_twins_in(dir);
+    #[cfg(not(any(test, feature = "testing")))]
+    let played = false;
+    if !played && !crate::reading::lists_names_respelled(dir) {
         return Ok(None);
     }
     let unread = |error: io::Error| match error.kind() {
@@ -122,7 +159,7 @@ fn names_listed_in(dir: &Path) -> io::Result<Option<ListedNames>> {
 
 /// The non-ASCII names a folder lists, by composed form, each spelling with how often it's listed.
 // DEFAULT-OK: empty is where the tally starts, before any name was read.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct ListedNames {
     by_form: HashMap<String, Vec<(String, usize)>>,
 }
@@ -165,6 +202,7 @@ impl ListedNames {
         }
     }
 
+    /// [`TwinNames::holds_look_alike`].
     fn holds_look_alike(&self, name: &str) -> bool {
         self.by_form.get(composed(name).as_ref()).is_some_and(|spellings| {
             // Listed in the very spelling asked, a name can still open nothing: macOS composes

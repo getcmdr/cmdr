@@ -1377,6 +1377,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Az itteni mappák között más mappákra mutató linkek lehetnek",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Ez a megosztás: „{share}” a más mappákra mutató linkeket sima mappaként mutatja, és csak a szervere tudja megkülönböztetni őket. A Cmdr nem tudja megkérdezni, amíg a közvetlen kapcsolat ki van kapcsolva, ezért megállt, mielőtt bármit eltávolított volna.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Ez a megosztás: „{share}” a más mappákra mutató linkeket sima mappaként mutatja, és a szervere túl régi ahhoz, hogy megkülönböztesse őket. Ha egy kiválasztott mappa link, vagy van benne link, a folytatás azokat a fájlokat is eltávolítja, amelyekhez a link vezet.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Ez a megosztás: „{share}” a más mappákra mutató linkeket sima mappaként mutatja, és a Cmdrnek be kell jelentkeznie, mielőtt megkérdezhetné a szerverétől, melyik micsoda. Ha egy kiválasztott mappa link, vagy van benne link, a folytatás azokat a fájlokat is eltávolítja, amelyekhez a link vezet.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Ez a megosztás: „{share}” a más mappákra mutató linkeket sima mappaként mutatja, és a Cmdr nem tudott közvetlenül csatlakozni a szerveréhez, hogy megkérdezze, melyik micsoda. Ha egy kiválasztott mappa link, vagy van benne link, a folytatás azokat a fájlokat is eltávolítja, amelyekhez a link vezet.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Kapcsold be a közvetlen kapcsolatot ehhez a megosztáshoz, és a Cmdr visszavisz ugyanehhez a kérdéshez.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "A közvetlen kapcsolat minden megosztásnál ki van kapcsolva. Bekapcsolhatod csak ehhez a megosztáshoz, és a Cmdr visszavisz ugyanehhez a kérdéshez.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Csak akkor folytasd, ha tudod, hogy nincs köztük link.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "Ez a két mappa ugyanaz",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "„{name}” és „{other}” ugyanaz a mappa a szerveren: az egyik egy link a másikra, és a Cmdr nem tudja megállapítani, melyik az. A folytatással a fájlok mindkettőből eltűnnek.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Ha megtartanád a fájlokat, válaszd a Mégsem gombot, és távolítsd el a linket magán a szerveren.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "A Cmdr békén hagyott egy linket",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "„{name}” egy link ezen a megosztáson: „{share}”. Közvetlen kapcsolat nélkül minden módosítás azt a fájlt vagy mappát érné, amelyhez a link vezet, ezért a Cmdr egyikhez sem nyúlt.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Csatlakozz közvetlenül a megosztáshoz, és próbáld újra, vagy módosítsd a linket magán a szerveren.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "„{name}” egy link, amelyet csak maga a szerver tud módosítani. Bármit tenne vele a Cmdr, az azt a fájlt vagy mappát érné, amelyhez a link vezet, ezért a Cmdr egyikhez sem nyúlt.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Módosítsd vagy távolítsd el a linket magán a szerveren, aztán próbáld újra.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "Egy itteni link a saját mappájába vezet vissza",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Semmi sem lett törölve. „{name}” (ebben a mappában: „{folder}”) egy link, amely ide vezet vissza: „{target}”, és csak a szerver tudja eltávolítani.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Távolítsd el a linket magán a szerveren, aztán próbáld újra.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Linkhurok észlelve",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1785,6 +1861,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "A zip időközben megváltozott",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Ez a zip megváltozott, miközben a Cmdr dolgozott rajta: {path}. A Cmdr ezért nem nyúlt hozzá, és a módosításod nincs benne.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Ez már nem az a zip, amellyel elkezdted. Nézd meg, mi van benne most, mielőtt újra módosítod.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "A Cmdr nem tud elemet tenni egy fájlba",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1796,6 +1884,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "Nevezd át azt a fájlt a zipben, vagy tedd máshová az elemet, aztán próbáld újra.",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "Nem sikerült megtalálni az elemet ebben a zipben",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "A Cmdr nem találta ezt az elemet: {name} ({path}). Lehet, hogy a zip megváltozott, mióta a Cmdr megjelenítette a tartalmát. A Cmdr változatlanul hagyta a zipet.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Nézd meg, mi van most a zipben, aztán próbáld újra.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "Érvénytelen fájlnév",
   "@errors.write.invalidName.title": {
@@ -1840,6 +1940,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {A Lomtár a neve miatt nem tud befogadni # elemet, ezért a helyén maradt.} other {A Lomtár a nevük miatt nem tud befogadni # elemet, ezért a helyükön maradtak.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# elem túl nagy a Lomtárhoz, ezért a helyén maradt.} other {# elem túl nagy a Lomtárhoz, ezért a helyükön maradtak.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {A meghajtó Lomtára nem fogadott be # elemet, ezért a Cmdr a helyén hagyta.} other {A meghajtó Lomtára nem fogadott be # elemet, ezért a Cmdr a helyükön hagyta őket.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Egy másik appban meg van nyitva # elem, ezért a helyén maradt.} other {Egy másik appban meg van nyitva # elem, ezért a helyükön maradtak.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1888,6 +1996,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "A Windows összetéveszti valami mással az olyan nevet, amely pontra vagy szóközre végződik, vagy foglalt, például „aux”. Előbb nevezd át az elemeket, vagy töröld őket a Végleges törlés paranccsal.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Emeld meg a korlátot a Lomtár tulajdonságainál, aztán próbáld újra. Vagy töröld az elemeket véglegesen ezzel: {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Emeld meg a korlátot a Lomtár tulajdonságainál, aztán próbáld újra. Vagy töröld az elemeket a Végleges törlés paranccsal.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Lehet, hogy sérült a Lomtár. Ürítsd ki a Windowsban, aztán próbáld újra. Ha ez nem segít, ellenőrizd a meghajtót: nyisd meg a tulajdonságait, majd válaszd az Eszközök > Ellenőrzés gombot. Ha mappáról van szó, lehet, hogy valami meg van nyitva belőle egy másik appban.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {A felhőtárhelyed nem engedte, hogy a Cmdr a Kukába helyezzen # elemet.} other {A felhőtárhelyed nem engedte, hogy a Cmdr a Kukába helyezzen # elemet.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2429,9 +2549,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "A cél fájlrendszere nem tud szimbolikus linkeket tárolni, ezért a Cmdr nem hozta létre a linket itt: {path}. Ott semmi sem változott.",
+  "errors.write.linksNotSupported.message": "A cél fájlrendszere nem tud linkeket tárolni, ezért a Cmdr ezt a linket nem hozta létre itt: {path}. Ott semmi sem változott.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Másolj APFS vagy Mac OS kiterjesztett formátumú meghajtóra, vagy hagyd ki a linket abból, amit másolsz.} windows {Másolj NTFS formátumú meghajtóra, vagy hagyd ki a linket abból, amit másolsz.} other {Másolj olyan meghajtóra, amelyen linuxos fájlrendszer van (például ext4), vagy hagyd ki a linket abból, amit másolsz.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2485,6 +2605,50 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Ez a számítógép nem tudja megnyitni az elemet",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "{path} a helyén van, de ez a számítógép nem tudja a neve alapján megnyitni: gyakran van ott egy másik elem, amelynek a neve ugyanolyannak látszik. Semmi sem változott.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Ha egy hálózati megosztás minden elemét el szeretnéd érni, kapcsolódj hozzá közvetlenül a Cmdrben, vagy nevezd át az elemet a szerveren.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Egy mappa a helyén maradt",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "{path} a helyén maradt, mert nem üres. Lehet, hogy törlés közben került bele valami.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "{path} a helyén maradt.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "A Cmdr minden mást törölt, amit tudott.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Először nézz bele a mappába. Ha nincs szükséged a tartalmára, töröld újra a mappát.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "Ez a név már foglalt",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "A mappában már van egy „{name}” nevű elem. A neve egyformának látszik, de másképp van tárolva, és a Cmdr ezen a kapcsolaton keresztül nem éri el azt az elemet, ezért semmi sem változott.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Válassz másik nevet, vagy ha ez egy hálózati megosztás, kapcsolódj hozzá közvetlenül a Cmdrben, és azt az elemet is eléred.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Az új fájlod más néven van meg",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"
@@ -2533,6 +2697,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Az eredeti fájlod használatban volt, talán egy másik app használta, ezért a Cmdr nem tudta visszatenni ide: {path}. Biztonságban van itt: {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# eredeti fájlod használatban volt, talán egy másik app használta, ezért a Cmdr nem tudta visszaállítani a nevét. Biztonságban van; az alábbi technikai részletek megmutatják, hol.} other {# eredeti fájlod használatban volt, talán egy másik app használta őket, ezért a Cmdr nem tudta visszaállítani a nevüket. Biztonságban vannak; az alábbi technikai részletek mindegyiket felsorolják.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Zárd be az appot, amelyik használja. A Cmdr magától visszateszi a fájlodat, legkésőbb a következő indulásakor. Ha most ellenőriznéd, nyisd meg: {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Zárd be az appot, amelyik használja őket. A Cmdr magától visszateszi a fájljaidat, legkésőbb a következő indulásakor. Ha most ellenőriznéd őket, az alábbi technikai részletekben látod, melyik fájl hol van.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "Ez a fájl visszakerült a helyére, mert a cseréje nem fejeződött be: {path}. Ami a mappából már megérkezett, most itt van: {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "Ennek a cseréje kész: {path}. Ami a régiből megmaradt, most itt van: {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "Ezt a nevet most más viseli: {path}. Ami korábban ott volt, most itt van: {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "A másolat célba ért, de az eredeti a helyén maradt",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2544,6 +2736,14 @@
   "errors.write.sourceNotRemoved.suggestion": "Az áthelyezés befejezéséhez töröld te magad az eredetit.",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Mielőtt az áthelyezés befejeződött volna, ki lett kapcsolva a Cmdr közvetlen kapcsolata ezzel a megosztással: {volumeName}.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Minden megérkezett ide: {landedAt}. Ez a zip időközben megváltozott: {path}. A Cmdr ezért semmit sem távolított el belőle.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "„{name}” már teljesen ott van a célhelyen ({volumeName}), csak ideiglenes néven. A saját nevét akkor kapja meg, amikor a Cmdr legközelebb kapcsolódik ide: {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
@@ -2693,6 +2893,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "Ez egy link, amelyet csak maga a szerver tud módosítani, ezért a Cmdr sem hozzá, sem ahhoz az elemhez nem nyúlt, amelyhez vezet.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "Az eszköz újraindította a kapcsolatot. Várj néhány másodpercet, majd próbáld újra.",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2820,6 +3024,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {A macOS nem engedte ezt a Kukába helyezni.} windows {A Windows nem engedte ezt a Lomtárba helyezni.} other {A Cmdr nem tudta ezt a Kukába helyezni.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Ez túl nagy a Lomtárhoz, ezért a helyén maradt. Emeld meg a korlátot a Lomtár tulajdonságainál, vagy töröld véglegesen.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "A meghajtó Lomtára ezt nem fogadta be, ezért a Cmdr a helyén hagyta. Lehet, hogy sérült a Lomtár: ürítsd ki a Windowsban, aztán próbáld újra.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "A Cmdr nem érte el a szerverét. Ellenőrizd az internetkapcsolatot, és próbáld újra.",
   "@errors.serverRequest.unreachable": {
@@ -3169,9 +3381,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Közvetlen kapcsolat kikapcsolva",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "A közvetlen kapcsolatok ki lettek kapcsolva, ezért a Cmdr lezárta azt, amelyen keresztül ezt olvasta: `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Lépj be újra ebbe a mappába, és közvetlen kapcsolat nélkül nyílik meg. Ha a megosztás már nincs csatlakoztatva, nyisd meg a **Szerverek** listából, ahol vissza is kapcsolhatod a közvetlen kapcsolatokat.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "A megosztás kapcsolata nem titkosítható, a Cmdrben pedig be van kapcsolva a „Mindig kötelező SMB-titkosítás” beállítás.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "A közvetlen kapcsolatok épp most lettek kikapcsolva, ezért a Cmdr nem tudja, hogy ez megtörtént-e. Nézd meg a mappában, és ha nem, próbáld újra.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "A szerver nem erősítette meg a Cmdrrel egyeztetett biztonsági beállításokat, ezért a Cmdr lezárta a kapcsolatot.",
   "@errors.volume.negotiationInvalid": {
@@ -3192,6 +3420,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.} linuxGnome {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.} linuxKde {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Cmdr beállításaiban.} other {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "A közvetlen kapcsolatok ki lettek kapcsolva",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "A Cmdr lezárta a közvetlen kapcsolatát ezzel a megosztással: {volumeName}, ezért ez a művelet félbeszakadt. Ami már elkészült, az kész marad, a többihez pedig semmi sem nyúlt.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "A többihez indítsd el újra a műveletet. Ha {volumeName} már nincs csatlakoztatva, előbb nyisd meg a Szerverek listából.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "A szerver nem erősítette meg ezt a kapcsolatot",
   "@errors.listing.smbNegotiationInvalid.title": {

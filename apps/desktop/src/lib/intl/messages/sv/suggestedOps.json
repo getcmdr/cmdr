@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Säg varför, så kommer agenten ihåg det. Nästa förslag tar hänsyn till ditt skäl, så du får inte samma förslag igen.",
+  "suggestedOps.rejectWithReason.info": "Säg varför, så kommer Cmdr ihåg det. Nästa förslag tar hänsyn till ditt skäl, så du får inte samma förslag igen.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Varför ange ett skäl",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Till exempel: jag lägger till servrar själv",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr lägger till ditt skäl i sina anteckningar om dig och skickar dem till din AI-tjänst med varje meddelande. Skriv inga lösenord.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Avbryt",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr utelämnade en del av ditt skäl, eftersom den såg ut som en adress eller ett lösenord. Resten kommer Cmdr ihåg.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr sparade inte ditt skäl, eftersom det såg ut som en adress eller ett lösenord. Förslaget är avböjt ändå.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Från",
   "@suggestedOps.facts.from": {
@@ -318,7 +334,7 @@
   },
   "suggestedOps.rowGone": "”{name}” finns inte där längre: något har flyttat eller raderat objektet sedan förslaget.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Flyttad eller raderad",
   "@suggestedOps.fileMissing": {
@@ -428,6 +444,14 @@
   "@suggestedOps.refusal.serverChanged.suggestion": {
     "sourceHash": "b680856"
   },
+  "suggestedOps.refusal.sshConfigChanged.message": "{alias} i din SSH-konfiguration har ändrats sedan AI:n föreslog det här, så Cmdr sparade ingenting.",
+  "@suggestedOps.refusal.sshConfigChanged.message": {
+    "sourceHash": "069a03d"
+  },
+  "suggestedOps.refusal.sshConfigChanged.suggestion": "Be agenten att föreslå det igen, eller lägg till servern i Servrar.",
+  "@suggestedOps.refusal.sshConfigChanged.suggestion": {
+    "sourceHash": "b7cd38f"
+  },
   "suggestedOps.refusal.alreadySaved.message": "Servern finns redan i listan Servrar, så Cmdr sparade ingenting.",
   "@suggestedOps.refusal.alreadySaved.message": {
     "sourceHash": "111276b"
@@ -485,6 +509,14 @@
   "suggestedOps.server.newAddressTooltip": "Ingen av dina sparade servrar finns på den här adressen. Kontrollera att det är den adress du menar.",
   "@suggestedOps.server.newAddressTooltip": {
     "sourceHash": "16d851c"
+  },
+  "suggestedOps.server.matchesSshHost": "Stämmer överens med {alias} i din SSH-konfiguration",
+  "@suggestedOps.server.matchesSshHost": {
+    "sourceHash": "024ac8d"
+  },
+  "suggestedOps.server.asksHowToSignIn": "Cmdr frågar hur du vill logga in när du ansluter första gången.",
+  "@suggestedOps.server.asksHowToSignIn": {
+    "sourceHash": "88e95b8"
   },
   "suggestedOps.server.sharesAffected": "{count, plural, one {Ändringen gäller {countText} sparad delad mapp på den här servern.} other {Ändringen gäller {countText} sparade delade mappar på den här servern.}}",
   "@suggestedOps.server.sharesAffected": {

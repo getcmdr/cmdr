@@ -13,7 +13,7 @@
     import TransferProgressReadout from '../TransferProgressReadout.svelte'
     import RollbackConfirmDialog from '../RollbackConfirmDialog.svelte'
     import ScanPhaseBody from '../transfer/ScanPhaseBody.svelte'
-    import { scanFileTotal } from '../scan-progress'
+    import { checkingFilesText, scanFileTotal } from '../scan-progress'
     import { stallIncidentFor, stallNoticeFor, waitLineFor } from '../transfer/transfer-stall'
     import { bindOperationSession } from '../operation-session/bind-operation-session.svelte'
     import {
@@ -276,13 +276,17 @@
      *  resolves the same catalog keys the progress dialog uses. */
     const showScanLine = $derived(isScanning && (isRunning || isPaused || isQueued))
 
+    /** What the operation waits on: the session's word, which keeps the line about files in
+     *  use from blinking and drops it on a pause, and the row's own tick until the session has
+     *  heard one. ❌ Never the tick once it has: `null` from the session is an answer. */
+    const activity = $derived(op === null || op.progress === null ? progress?.activity : op.activityDisplay)
     /** Non-null once the BACKEND reports this transfer has stopped moving for a
      *  reason that isn't deliberate. Same classifier the copy dialog uses, so
      *  the two windows can't disagree about whether something is stuck. */
-    const stall = $derived(stallNoticeFor(progress?.activity))
+    const stall = $derived(stallNoticeFor(activity))
     /** The same wait line the dialog shows while bytes are on their way but none
      *  has landed. */
-    const waitLine = $derived(waitLineFor(progress?.activity))
+    const waitLine = $derived(waitLineFor(activity))
     /** The volume an instant op (rename, new folder, new file) is waiting to come
      *  back, or `null`. It has no readout to carry the wait line, and its only
      *  progress events are the backend's word that the wait started and ended
@@ -694,10 +698,15 @@
                 scanBytesPerSec={scanRates?.bytesPerSecond ?? null}
                 scanCurrentDir={progress.currentDir ?? null}
                 currentFile={progress.currentFile == null ? null : withoutEscapes(progress.currentFile)}
-                paused={isPaused}
+                paused={isPaused || awaitingAnswer}
                 {waitLine}
                 fileTotal={scanFileTotal({ indexed: progress.expectedFilesTotal ?? null })}
                 countsItems={snapshot.operationType === 'attributes'}
+                checking={checkingFilesText({
+                    countedBefore: progress.countedBefore ?? false,
+                    filesFound: progress.filesDone,
+                    total: progress.expectedFilesTotal ?? null,
+                })}
             />
         </div>
     {/if}
@@ -725,6 +734,7 @@
                 bytesPerSecond={byteRate}
                 filesPerSecond={fileRate}
                 {etaSeconds}
+                faded={op?.fadedNumbers ?? null}
                 {stall}
                 {waitLine}
                 outgrewTotals={progress.outgrewTotals ?? false}

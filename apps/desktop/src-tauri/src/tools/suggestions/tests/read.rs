@@ -210,7 +210,7 @@ fn the_stores_sweep_reader_answers_for_a_sweep_and_for_no_sweep() {
 fn the_agent_hears_that_a_trash_group_on_a_volume_without_a_trash_runs_as_a_permanent_delete() {
     use crate::agent::suggested_ops::facts::RunsAs;
     use crate::file_system::volume::InMemoryVolume;
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
+    use crate::volume_registry::test_support::TestVolumeRegistration;
 
     let volume_id = "suggestions-list-no-trash-test";
     let _registration =

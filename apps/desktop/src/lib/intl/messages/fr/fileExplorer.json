@@ -60,6 +60,10 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} fichier de cette archive ne figure pas dans la liste : son nom ne peut pas être affiché sans risque.} many {{countText} fichiers de cette archive ne figurent pas dans la liste : leurs noms ne peuvent pas être affichés sans risque.} other {{countText} fichiers de cette archive ne figurent pas dans la liste : leurs noms ne peuvent pas être affichés sans risque.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Aucune sélection} one {{countText} sélectionné} many {{countText} sélectionnés} other {{countText} sélectionnés}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -67,6 +71,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {Aucun nom ne contient « {pattern} »} one {{countText} nom contient « {pattern} »} many {{countText} noms contiennent « {pattern} »} other {{countText} noms contiennent « {pattern} »}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Aucun élément ne correspond à « {pattern} »} one {{countText} élément correspond à « {pattern} »} many {{countText} éléments correspondent à « {pattern} »} other {{countText} éléments correspondent à « {pattern} »}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Filtre effacé} one {Filtre effacé, {countText} nom} many {Filtre effacé, {countText} noms} other {Filtre effacé, {countText} noms}}",
   "@fileExplorer.pane.filterCleared": {
@@ -401,6 +409,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {{countText} fichier s’ouvre…} many {{countText} fichiers s’ouvrent…} other {{countText} fichiers s’ouvrent…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} fichier sur {totalText} ne s’est pas ouvert} many {{countText} fichiers sur {totalText} ne se sont pas ouverts} other {{countText} fichiers sur {totalText} ne se sont pas ouverts}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Ce qui a été déplacé, renommé ou supprimé entre-temps :",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Aucune app n’est définie pour ouvrir des fichiers de ce genre :",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Les programmes et les scripts ne s’ouvrent qu’un par un :",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Selon vos règles, les fichiers .{extension} s’ouvrent avec {appName}, et cette app ne se trouve pas sur ce Mac :} windows {Selon vos règles, les fichiers .{extension} s’ouvrent avec {appName}, et cette app ne se trouve pas sur ce PC :} other {Selon vos règles, les fichiers .{extension} s’ouvrent avec {appName}, et cette app ne se trouve pas sur cet ordinateur :}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Les autres apps ne peuvent pas encore ouvrir ce qui n’est pas un fichier ordinaire de votre Mac :} windows {Les autres apps ne peuvent pas encore ouvrir ce qui n’est pas un fichier ordinaire de votre PC :} other {Les autres apps ne peuvent pas encore ouvrir ce qui n’est pas un fichier ordinaire de votre ordinateur :}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Les autres apps ne peuvent pas ouvrir un chemin trop long, ou dont un nom se termine par un point ou un espace, ou est un nom réservé comme CON :",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS n’a pas pu ouvrir :} windows {Windows n’a pas pu ouvrir :} other {Ouverture impossible :}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Pas de réponse à temps, l’ouverture reste donc possible :",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr ouvre jusqu’à {maxText} fichiers à la fois. Sélectionnez-en moins, puis réessayez.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Seul le fichier sous le curseur s’est ouvert. Pour ouvrir tous les fichiers sélectionnés, activez l’option correspondante dans les paramètres.} linuxGnome {Seul le fichier sous le curseur s’est ouvert. Pour ouvrir tous les fichiers sélectionnés, activez l’option correspondante dans les préférences.} linuxKde {Seul le fichier sous le curseur s’est ouvert. Pour ouvrir tous les fichiers sélectionnés, activez l’option correspondante dans « Configurer Cmdr ».} other {Seul le fichier sous le curseur s’est ouvert. Pour ouvrir tous les fichiers sélectionnés, activez l’option correspondante dans les réglages.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Ouvrir {countText} fichier ?} many {Ouvrir {countText} fichiers ?} other {Ouvrir {countText} fichiers ?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Ça fait beaucoup à ouvrir d’un coup, et certaines apps ouvrent une fenêtre par fichier.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Tout ouvrir",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd",
@@ -497,6 +565,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Certains partages de {hostName} sont encore connectés, donc Cmdr a gardé ce serveur. Fermez ce qui les utilise, puis réessayez.} other {Certains partages de {hostName} sont encore montés, donc Cmdr a gardé ce serveur. Fermez ce qui les utilise, puis réessayez.}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Certains partages de {hostName} sont encore connectés, donc Cmdr a gardé ce serveur.} other {Certains partages de {hostName} sont encore montés, donc Cmdr a gardé ce serveur.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "Mot de passe enregistré oublié pour {hostName}",
   "@fileExplorer.network.forgotPassword": {
@@ -1285,6 +1357,14 @@
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
   },
+  "fileExplorer.list.noFilterMatch": "Aucun élément ne correspond à ce filtre",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Appuyez sur <key></key> pour revoir tous les fichiers",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
+  },
   "fileExplorer.list.hiddenItems": "{count, plural, =1 {Ce dossier contient un élément caché.} one {Ce dossier contient {countText} élément caché.} many {Ce dossier contient {countText} éléments cachés.} other {Ce dossier contient {countText} éléments cachés.}}",
   "@fileExplorer.list.hiddenItems": {
     "sourceHash": "78a4459"
@@ -1581,6 +1661,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "La liste affichée ici se met encore à jour, votre sélection n’a donc pas changé. Réessayez dans un instant.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "La liste de ce dossier n’a pas été prête à temps, votre sélection n’a donc pas changé. Rouvrez le dossier et réessayez.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Sélectionné",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1665,6 +1753,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Uniquement dans le cloud, donc non indexée",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Modifiée depuis l’indexation ; sera réindexée",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1684,6 +1776,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{doneText} sur {totalText} {total, plural, one {image indexée} many {images indexées} other {images indexées}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} photo n’est que dans le cloud, elle n’est donc pas indexée.} many {{countText} photos ne sont que dans le cloud, elles ne sont donc pas indexées.} other {{countText} photos ne sont que dans le cloud, elles ne sont donc pas indexées.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} sur {totalText} {total, plural, one {image indexée} many {images indexées} other {images indexées}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "État de la recherche d’images pour ce disque",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2165,6 +2265,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Connexion directe désactivée",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Se déconnecter de {name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2461,7 +2565,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, one {Récupération de {countText} élément…} many {Récupération de {countText} éléments…} other {Récupération de {countText} éléments…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Copie de « {name} » impossible.} one {Copie de {countText} élément impossible.} many {Copie de {countText} éléments impossible.} other {Copie de {countText} éléments impossible.}}",
   "@fileExplorer.dragOut.partial": {
@@ -2602,6 +2706,67 @@
   "fileExplorer.tags.skipped": "{count, plural, one {Cmdr n’a pas pu lire les tags déjà présents sur un élément et les a donc laissés tels quels. Vérifiez que vous pouvez ouvrir cet élément, ou ajoutez le tag dans le Finder.} many {Cmdr n’a pas pu lire les tags déjà présents sur {countText} éléments et les a donc laissés tels quels. Vérifiez que vous pouvez ouvrir ces éléments, ou ajoutez le tag dans le Finder.} other {Cmdr n’a pas pu lire les tags déjà présents sur {countText} éléments et les a donc laissés tels quels. Vérifiez que vous pouvez ouvrir ces éléments, ou ajoutez le tag dans le Finder.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Filtrer par tag",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Au moins un tag sur {countText}} many {Au moins un tag sur {countText}} other {Au moins un tag sur {countText}}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Rechercher un tag",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Tags",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275",
+    "sameAsSourceJustification": "« Tags » est le mot du Finder français pour les tags, comme fileExplorer.tagEditor.listLabel."
+  },
+  "fileExplorer.tagFilter.reading": "Lecture des tags…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Aucun tag ne correspond",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "Aucun tag dans ce dossier pour l’instant. Appuyez sur <key></key> pour ajouter un tag au fichier sous le curseur.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "Aucun tag dans ce dossier pour l’instant.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Espace coche, Échap ferme",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Entrée choisit la correspondance",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Décocher les tags",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Aucun nom ne correspond. Saisissez <tag>tag:</tag> pour filtrer par tag",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "Aucun tag dans ce dossier",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Saisissez un tag, par exemple {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "Aucun tag « {name} » dans ce dossier",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Tags",
   "@fileExplorer.tagEditor.title": {

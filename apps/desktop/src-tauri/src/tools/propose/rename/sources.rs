@@ -22,7 +22,8 @@ use crate::agent::suggested_ops::facts::{SourceStat, stat_sources};
 use crate::file_system::volume::Volume;
 
 /// Stat every row's source on `volume` within `deadline`, freezing each present file's snapshot
-/// in place, and answer every row that can't be staged (empty: all of them can).
+/// in place, and answer every row that can't be staged (empty: all of them can). A link to a folder
+/// is a folder's row, except to a caller that doesn't read through links (`ToolCtx::reads_through_links`).
 ///
 /// When no row is a file the volume vouched for (each is missing, or a folder, and none went
 /// unanswered), the missing ones refuse too: nothing the user could approve would rename
@@ -32,6 +33,7 @@ pub(super) async fn check_sources(
     volume_id: &str,
     volume: Arc<dyn Volume>,
     rows: &mut [RenameDraftRow],
+    reads_through_links: bool,
     deadline: &Deadline,
 ) -> Vec<RowRejection> {
     let paths = rows.iter().map(|row| row.source_path.clone()).collect();
@@ -42,7 +44,12 @@ pub(super) async fn check_sources(
     let mut unanswered = 0;
     for (row, stat) in rows.iter_mut().zip(stats) {
         match stat {
-            SourceStat::Present { is_directory: true, .. } => {
+            // A link renames as itself, so a caller that may not learn what's behind it hears nothing of it.
+            SourceStat::Present {
+                is_directory: true,
+                is_link,
+                ..
+            } if reads_through_links || !is_link => {
                 rejections.push(RowRejection::new(&row.source_path, RowProblem::Folder));
             }
             SourceStat::Unknown => {

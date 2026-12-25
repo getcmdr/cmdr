@@ -7,7 +7,7 @@
 //! claim for. A bundle is a folder, so it's never sniffed.
 
 use infer::MatcherType;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::fact::{Fact, UnknownWhy};
 use crate::text::ItemText;
@@ -20,7 +20,7 @@ pub const HEAD_BYTES: usize = 64 * 1024;
 pub const TAIL_BYTES: usize = 512;
 
 /// What a file really is, and whether its extension agrees.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RealType {
     /// What the bytes are, or why Cmdr didn't read them (a share's file, an
@@ -34,7 +34,7 @@ pub struct RealType {
 }
 
 /// What a file's bytes are.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Sniffed {
     /// The family of formats.
@@ -45,7 +45,7 @@ pub struct Sniffed {
 }
 
 /// What a file's extension claims it is.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ExtensionClaim {
     /// The extension, without its dot. `None`: the name has none.
@@ -55,7 +55,7 @@ pub struct ExtensionClaim {
 }
 
 /// Whether a file's bytes agree with its extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum TypeAgreement {
     /// The bytes are what the extension says.
@@ -68,7 +68,7 @@ pub enum TypeAgreement {
 }
 
 /// A family of file formats.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum SniffedKind {
     /// A disk image (`dmg`).

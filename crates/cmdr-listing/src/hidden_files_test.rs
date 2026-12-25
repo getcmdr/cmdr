@@ -7,6 +7,7 @@ use super::testing::{TestEngine, TestListing, TestListingGuard};
 use crate::RowSpan;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 use std::sync::Arc;
 
 /// Creates a test entry with the given name.
@@ -499,4 +500,46 @@ async fn test_find_file_indices_consistent_with_find_file_index() {
             name
         );
     }
+}
+
+// ============================================================================
+// What the sequence says about the rows
+// ============================================================================
+
+/// The pane takes an answer at the sequence it already had as its rows standing still, and keeps an
+/// agent's row numbers good (`pane-row-state.ts::changeView`, #2284). So whatever can move a row counts up.
+/// The quick filter's half: `name_filter_test.rs::a_filter_change_names_the_sequence_its_rows_start_at`.
+#[tokio::test]
+async fn a_view_change_keeps_the_sequence_only_when_it_moved_no_row() {
+    let volume = create_test_volume();
+    let entries = volume.list_directory(volume.root(), None).await.unwrap();
+    let listing = insert_test_listing("test-view-change-sequence", entries);
+    let engine = &listing.engine().inner;
+    let show = |hidden: bool| {
+        engine
+            .set_listing_include_hidden(listing.id(), hidden, None, None, None)
+            .expect("listing is cached")
+            .sequence
+    };
+
+    let shown = show(true);
+    assert_eq!(show(true), shown, "the same rows");
+    let without = show(false);
+    assert!(without > shown, "the hidden files went");
+    assert_eq!(show(false), without, "the same rows");
+
+    let sorted = engine
+        .resort_listing(
+            listing.id(),
+            SortColumn::Name,
+            SortOrder::Descending,
+            DirectorySortMode::LikeFiles,
+            None,
+            false,
+            None,
+            None,
+        )
+        .expect("listing is cached")
+        .sequence;
+    assert!(sorted > without, "a sort moves rows");
 }

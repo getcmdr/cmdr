@@ -11,6 +11,10 @@
   "@operationLog.summary.canceled": {
     "sourceHash": "9a27d89"
   },
+  "operationLog.summary.archiveEditCanceled": "Cancelled editing an archive",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
   "operationLog.status.canceled": "Cancelled",
   "@operationLog.status.canceled": {
     "sourceHash": "13ca2ee"

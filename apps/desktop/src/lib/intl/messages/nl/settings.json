@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Kleur bestandsgroottes in de bestandenlijst per niveau. Regenboog gebruikt groen, geel, oranje, rood en paars. App gebruikt tinten van de app-kleur.",
+  "settings.appearance.sizeColors.description": "Kleur bestandsgroottes overal in Cmdr per niveau. Regenboog gebruikt groen, geel, oranje, rood en paars. App gebruikt tinten van de app-kleur.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Geen",
   "@settings.appearance.sizeColors.opt.none": {
@@ -274,9 +274,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Kleur bewerkingsdatums in de bestandenlijst per ouderdom. App laat oudere datums vervagen richting de standaard tekstkleur. Verwelken gaat van groen voor verse bestanden naar geel voor verouderende en bruin voor oude.",
+  "settings.appearance.dateColors.description": "Kleur datums overal in Cmdr per ouderdom. App laat oudere datums vervagen richting de standaard tekstkleur. Verwelken gaat van groen voor verse bestanden naar geel voor verouderende en bruin voor oude.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Geen",
   "@settings.appearance.dateColors.opt.none": {
@@ -811,6 +811,18 @@
   "settings.openingFiles.card.enter": "Wat Enter doet",
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
+  },
+  "settings.behavior.enterOpensSelection.label": "Alle geselecteerde bestanden openen",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Als er meerdere bestanden zijn geselecteerd, opent Enter ze allemaal en krijgt elke app zijn bestanden in één keer. Staat dit uit, of is er ook een map geselecteerd, dan werkt Enter op het onderdeel onder de cursor.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "meer, meerdere, verschillende, selectie, starten, samen, tegelijk, in één keer, afspeellijst, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
   },
   "settings.archives.zip.label": "Archieven",
   "@settings.archives.zip.label": {
@@ -1657,9 +1669,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor Finder en andere apps.} windows {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemverbinding blijft voor Verkenner en andere apps.} other {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor je bestandsbeheerder en andere apps.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor Finder en andere apps. Als je dit uitschakelt, verbreekt Cmdr de rechtstreekse verbindingen meteen, ook tijdens een overdracht.} windows {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemverbinding blijft voor Verkenner en andere apps. Als je dit uitschakelt, verbreekt Cmdr de rechtstreekse verbindingen meteen, ook tijdens een overdracht.} other {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor je bestandsbeheerder en andere apps. Als je dit uitschakelt, verbreekt Cmdr de rechtstreekse verbindingen meteen, ook tijdens een overdracht.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "rechtstreeks, direct, snel, sneller, verbinding, verbinden, netwerk, prestaties",
   "@settings.network.directSmbConnection.keywords": {
@@ -2802,6 +2814,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Je hebt Cmdr met Homebrew geïnstalleerd, dus zet dit uit voordat je ‘brew uninstall’ uitvoert.</lead> macOS blijft ‘Toon in Finder’ hierheen sturen, en zonder Cmdr doen die klikken stilletjes niets.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Verplaats Cmdr naar de map ‘Apps’ om dit aan te kunnen zetten. Vanaf de plek waar het nu draait, zou het verplaatsen of verwijderen van Cmdr elke klik op ‘Toon in Finder’ naar niets laten wijzen.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2962,6 +2978,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "share, netwerkshare, server, bovenliggende map, bovenste map, tip, melding, uitleg",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "De hint over ‘Alle geselecteerde bestanden openen’ onderdrukken",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "De eerste keer dat je op Enter drukt terwijl er meerdere bestanden zijn geselecteerd, wijst Cmdr je op de instelling waarmee je ze allemaal opent. Zet dit uit om de hint nog een keer te zien.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "tip, melding, bericht, meer, selectie, tegelijk, return, opnieuw tonen",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "server, vastzetten, losmaken, vast, los, lijst, lang, melding, tip",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3477,6 +3505,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Kopieer link naar deze instelling",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Link naar deze instelling gekopieerd.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "Het klembord nam de link niet aan. Opnieuw proberen?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Herstart vereist",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3757,9 +3797,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Lijstkleuren",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Kleuren en strepen",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Datum en tijd",
   "@settings.appearance.card.dateAndTime": {

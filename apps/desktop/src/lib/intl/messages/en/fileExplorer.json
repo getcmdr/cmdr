@@ -84,12 +84,20 @@
   },
   "fileExplorer.pane.locationHiddenItems": "{location}. {emptyState}",
   "@fileExplorer.pane.locationHiddenItems": {
-    "description": "For screen readers only (never shown): what the pane says when the keyboard arrives in a folder that looks empty only because hidden items are hidden, as in “Left pane, Downloads. There are 3 hidden items in this folder. To see hidden items, press ⇧⌘. or choose “View > Show hidden files”.” The fileExplorer.pane.locationEmpty variant for that case. Use your language’s sentence break between the two parts.",
+    "description": "For screen readers only (never shown): what the pane says when the keyboard arrives in a folder that looks empty only because hidden items are hidden, as in “Left pane, Downloads. There are 3 hidden items in this folder. To see hidden items, press ⇧⌘. or choose “View > Show hidden files”.” The fileExplorer.pane.locationEmpty variant for that case. It also puts fileExplorer.pane.unlistedInArchive after the location, inside an archive with files that aren’t listed. Use your language’s sentence break between the two parts.",
     "placeholders": {
       "location": "the pane and folder, already worded by fileExplorer.pane.location (e.g. Left pane, Downloads)",
       "emptyState": "the hidden-items sentences, already worded (fileExplorer.list.hiddenItems followed by fileExplorer.list.hiddenItemsHowToShortcut or fileExplorer.list.hiddenItemsHowToMenu)"
     },
     "visibility": "screenReader"
+  },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} file in this archive isn’t listed: its name can’t be shown safely.} other {{countText} files in this archive aren’t listed: their names can’t be shown safely.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "description": "One quiet line above the file list while the user browses inside an archive (a zip, a tar) that holds files Cmdr leaves out of the list. Their names could point to a place outside the archive’s folder, or clash with another file’s, which happens in damaged, very old, or malicious archives. It shows in every folder of the archive. Matter-of-fact, no alarm: nothing broke, and nobody did anything wrong. “Listed” means shown in the file list.",
+    "placeholders": {
+      "count": "how many files aren’t shown, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    }
   },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Nothing selected} one {{countText} selected} other {{countText} selected}}",
   "@fileExplorer.pane.selectedCount": {
@@ -110,6 +118,16 @@
     },
     "visibility": "screenReader",
     "screenshot": "quick-filter-mode.png"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Nothing here matches “{pattern}”} one {{countText} item matches “{pattern}”} other {{countText} items match “{pattern}”}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "description": "For screen readers only (never shown): how many files and folders are left in the pane while it's filtered by Finder tags, said once the person pauses, for example: 3 items match “tag:red report”. Like fileExplorer.pane.filterMatches, which is for a filter by name only.",
+    "placeholders": {
+      "countText": "how many items match, already formatted for display",
+      "count": "the same number (drives the singular/plural form and the no-match wording)",
+      "pattern": "the filter as the person typed or picked it, for example: tag:red report"
+    },
+    "visibility": "screenReader"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Filter cleared} one {Filter cleared, {countText} name} other {Filter cleared, {countText} names}}",
   "@fileExplorer.pane.filterCleared": {
@@ -634,6 +652,89 @@
       "fileName": "the file's name, for example notes or Safari.app (do not translate)"
     }
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Opening {countText} file…} other {Opening {countText} files…}}",
+  "@fileExplorer.openSelection.opening": {
+    "description": "Short self-dismissing toast (two seconds) shown right after the user presses Enter with several files selected, while each of them opens in its app. Only with the setting settings.behavior.enterOpensSelection.label on. The one-file sibling is fileExplorer.openingToast.noApp; keep the two worded alike.",
+    "placeholders": {
+      "count": "how many files are being opened, for choosing the plural form",
+      "countText": "the same number, already formatted, for example 1,000"
+    }
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} of {totalText} files didn’t open} other {{countText} of {totalText} files didn’t open}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "description": "Title of the warning toast after the user pressed Enter to open several selected files and some of them stayed closed. The rest opened. Under it come one or more reasons (the fileExplorer.openSelection.reason.* strings), each with the names of its files. No period: it is a title. Never use the words \"error\" or \"failed\".",
+    "placeholders": {
+      "count": "how many files stayed closed, for choosing the plural form",
+      "countText": "the same number, already formatted, for example 2",
+      "totalText": "how many files were selected, already formatted, always 2 or more"
+    }
+  },
+  "fileExplorer.openSelection.reason.gone": "Moved, renamed, or deleted in the meantime:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "description": "Reason a selected file didn’t open: nothing is at its place on the disk anymore, because it was moved, renamed, or deleted after the list was drawn. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.noApp": "No app is set to open files like this:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "description": "Reason a selected file didn’t open: no installed app opens its type. The list can hold files of several types. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Programs and scripts only open one at a time:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "description": "Reason a selected file didn’t open: opening it would run it (a program, an installer, a script, a shortcut to a program), and Cmdr never starts those as part of a selection, for safety. The user can still open each one by itself: put the cursor on it with nothing else selected and press Enter. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Your rules open .{extension} files with {appName}, and that app isn’t on this Mac:} windows {Your rules open .{extension} files with {appName}, and that app isn’t on this PC:} other {Your rules open .{extension} files with {appName}, and that app isn’t on this computer:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "description": "Reason a selected file didn’t open: one of the user’s own “open with” rules (set in Settings > Behavior > Opening files, card “Apps for file types”) names an app for this type, and that app was uninstalled or moved off the computer. Cmdr opens nothing rather than quietly using another app. The one-file sibling is fileExplorer.open.ruleAppMissing.message; keep the two worded alike. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either.",
+    "placeholders": {
+      "extension": "the files’ extension without the dot, for example flac (do not translate)",
+      "appName": "the app’s name as the rule saved it, for example foobar2000 (do not translate)"
+    }
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Other apps can’t open what isn’t a regular file on your Mac yet:} windows {Other apps can’t open what isn’t a regular file on your PC yet:} other {Other apps can’t open what isn’t a regular file on your computer yet:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "description": "Reason selected files didn’t open: no other app can reach them by their path (a file on a phone or camera, on a server reached over SFTP, WebDAV, or S3, inside an archive, or on a network share the system lost track of). The one-file sibling is fileExplorer.open.notOnThisMac; keep the two worded alike. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Other apps can’t open a path that’s too long, or one where a name ends in a dot or space or is reserved, like CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "description": "Reason a selected file didn’t open, Windows only: its full path is past the 259-character limit most Windows apps still have, or a name in it (a folder’s or the filename) ends in a period or space, or is a name Windows reserves for devices. “CON” is a literal Windows device name; keep it as is. The one-file sibling is fileExplorer.open.noPlainPath; keep the two worded alike. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS couldn’t open:} windows {Windows couldn’t open:} other {Couldn’t open:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "description": "Reason a selected file didn’t open: Cmdr handed it to the system, and the system said no without a reason Cmdr can name. The catch-all when none of the other fileExplorer.openSelection.reason.* strings fits. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.reason.timedOut": "No answer in time, so this may still open:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "description": "Reason selected files are listed as not open: the system or the app didn’t answer within a few seconds, so Cmdr doesn’t know. They may still open on their own. It heads a short bulleted list of filenames in the warning toast fileExplorer.openSelection.stayedClosed, so it ends in a colon. The list may hold one file or many, so word it to read right for either."
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr opens up to {maxText} files at once. Select fewer, then try again.",
+  "@fileExplorer.openSelection.tooMany": {
+    "description": "Toast shown when the user presses Enter with more files selected than Cmdr opens in one go. Nothing opened. “Cmdr” is the product name; keep it.",
+    "placeholders": {
+      "maxText": "the most files one press of Enter opens, already formatted: 1,000"
+    }
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Only the file under the cursor opened. To open all the files you’ve selected, turn that on in Settings.} linuxGnome {Only the file under the cursor opened. To open all the files you’ve selected, turn that on in Preferences.} linuxKde {Only the file under the cursor opened. To open all the files you’ve selected, turn that on in Configure Cmdr.} other {Only the file under the cursor opened. To open all the files you’ve selected, turn that on in Settings.}}",
+  "@fileExplorer.openSelection.hint": {
+    "description": "A one-time notice, shown the first time someone presses Enter with several files selected while Enter opens just one of them. It stays until they close it and never comes back by itself. Two buttons follow: fileExplorer.edit.dismiss and fileExplorer.edit.openSettings, which opens Settings at the switch settings.behavior.enterOpensSelection.label. “Cursor” is the highlighted row in the file list, not the mouse pointer.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    }
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Open {countText} file?} other {Open {countText} files?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "description": "Title of the question Cmdr asks when the user presses Enter with more than 20 files selected, before opening them all. The body is fileExplorer.openSelection.ask.body.",
+    "placeholders": {
+      "count": "how many files would open, always more than 20, for choosing the plural form",
+      "countText": "the same number, already formatted, for example 1,000"
+    }
+  },
+  "fileExplorer.openSelection.ask.body": "That’s a lot to open at once, and some apps open a window for each file.",
+  "@fileExplorer.openSelection.ask.body": {
+    "description": "Body of the question fileExplorer.openSelection.ask.title. Says why Cmdr asks, so someone who pressed Enter by accident can back out. The buttons are ui.confirmDialog.cancel and fileExplorer.openSelection.ask.open."
+  },
+  "fileExplorer.openSelection.ask.open": "Open all",
+  "@fileExplorer.openSelection.ask.open": {
+    "description": "The confirming button of the question fileExplorer.openSelection.ask.title: opens every selected file. VERB phrase (imperative). “All” means all the selected files."
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "description": "Button label on the function-key bar (macOS only) that opens the user's terminal app in the folder shown in the focused pane. Space is tight; keep it short.",
@@ -795,6 +896,15 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Some of {hostName}’s shares are still connected, so Cmdr kept it. Close what’s using them and try again.} other {Some of {hostName}’s shares are still mounted, so Cmdr kept it. Close what’s using them and try again.}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "description": "Toast when the user chose to unmount a server's shares and forget it, but a share wouldn't unmount (usually a file on it is open somewhere), so Cmdr kept the server saved. {hostName} is the server’s name.",
+    "placeholders": {
+      "hostName": "the display name of the host that was kept"
+    },
+    "screenshot": "servers-hub.png",
+    "screenshotNote": "Network (SMB) browsing and connection flow. This shows the servers list it starts from; your string appears here or on the closely related browsing, sign-in, or reconnect states reached from it."
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Some of {hostName}’s shares are still connected, so Cmdr kept it.} other {Some of {hostName}’s shares are still mounted, so Cmdr kept it.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "description": "Toast when the user chose to unmount a server's shares and forget it, but at least one share wouldn't unmount, so Cmdr kept the server saved. It follows one toast per share that stayed, each with its own reason and way out, so this one gives no advice. It's the first half of fileExplorer.network.browser.hostStillMounted, the toast for when no reason is known: word both the same. The Windows branch says \"connected\", Windows' word for attached network shares; the macOS and Linux branch says \"mounted\". {hostName} is the server’s name.",
     "placeholders": {
       "hostName": "the display name of the host that was kept"
     },
@@ -1334,7 +1444,7 @@
   },
   "fileExplorer.edit.dismiss": "Dismiss",
   "@fileExplorer.edit.dismiss": {
-    "description": "VERB (imperative). Button on a text editor toast (after F4) that closes it and changes nothing. Same wording as the commands.handler.openTerminalHere.dismiss button on the \"Open terminal here\" toasts; translate it identically."
+    "description": "VERB (imperative). Button on a text editor toast (after F4) that closes it and changes nothing. Same wording as the commands.handler.openTerminalHere.dismiss button on the \"Open terminal here\" toasts; translate it identically. The notice fileExplorer.openSelection.hint carries it too."
   },
   "fileExplorer.edit.openSettings": "{platform, select, windows {Open settings} linuxGnome {Open preferences} linuxKde {Configure Cmdr} other {Open settings}}",
   "@fileExplorer.edit.openSettings": {
@@ -1996,6 +2106,17 @@
     "description": "Placeholder shown in the file list when the current folder has no files.",
     "screenshot": "main-window.png"
   },
+  "fileExplorer.list.noFilterMatch": "Nothing here matches this filter",
+  "@fileExplorer.list.noFilterMatch": {
+    "description": "Shown in the middle of a file pane that has files, but none that match the filter the person set (typed letters, or checked Finder tags), so the list is empty. Shown in place of fileExplorer.list.empty, which would be wrong here."
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Press <key></key> to see every file again",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "description": "Second line under fileExplorer.list.noFilterMatch: how to clear the filter. The empty <key></key> tag is where the app inserts a keyboard-key pill showing the Esc key (a styled chip); keep the tag, it has no text of its own.",
+    "placeholders": {
+      "key": "position of the inline key pill (a styled chip the app fills in); keep the empty wrapper tag"
+    }
+  },
   "fileExplorer.list.hiddenItems": "{count, plural, one {There’s one hidden item in this folder.} other {There are {countText} hidden items in this folder.}}",
   "@fileExplorer.list.hiddenItems": {
     "description": "Shown in the middle of the file list, in place of \"Empty folder\", when the folder looks empty only because hidden items are hidden (dot-files, dot-folders like .git, and system-hidden items; they can be files or folders, so \"item\"). The next paragraph (fileExplorer.list.hiddenItemsHowToShortcut or fileExplorer.list.hiddenItemsHowToMenu) says how to reveal them. Also read aloud by screen readers when the folder turns empty.",
@@ -2488,6 +2609,14 @@
     "description": "Last sentence of the hover tooltip (and screen-reader label) of the small branch pill in a pane’s path bar, when files in the repository changed since the last commit. “Working tree” is git’s term for the checked-out files on disk.",
     "visibility": "tooltip"
   },
+  "fileExplorer.selection.stillUpdatingToast": "The list here is still updating, so your selection didn’t change. Try again in a moment.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "description": "Quiet toast in the main window, shown when the user presses Select all, Invert selection, or Select all of the same kind while the file list they're looking at keeps changing (it's reloading or re-sorting, or files keep appearing and disappearing in the folder). The app waited a few seconds for the list to hold still, then gave up, so the same files are selected as before the press: neutral news, not a warning. \"The list here\" is the file list the user is looking at. \"Your selection\" is the set of files marked in it. \"Try again\" means press the same command again shortly. The version for copying, moving, and deleting is fileOperations.transferProgress.rowsStillSettlingToast, which says nothing started; translate the shared parts the same way."
+  },
+  "fileExplorer.selection.neverReadyToast": "This folder’s list didn’t get ready in time, so your selection didn’t change. Open the folder again and retry.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "description": "Warning toast in the main window, shown when the user presses Select all, Invert selection, or Select all of the same kind and the app waited a few seconds for the file list to be ready, but nothing was changing in the list: it got stuck in a not-ready state. The same files are selected as before the press. \"Open the folder again\" means leave the folder and come back to it (for example, go to the parent folder and back), which clears the stuck state. \"Retry\" means press the same command again. Sits beside stillUpdatingToast, which is for a list that really is still changing; this one must not say the list is updating. The version for copying, moving, and deleting is fileOperations.transferProgress.rowsNeverReadyToast; translate the shared parts the same way."
+  },
   "fileExplorer.selectionTooltip.selected": "Selected",
   "@fileExplorer.selectionTooltip.selected": {
     "description": "Label in the selection-summary size tooltip for the size of the selected items. Pairs with \"Of total\".",
@@ -2605,6 +2734,11 @@
     "visibility": "tooltip",
     "screenshot": "pane-image-index-badges.png"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Only in the cloud, so it isn’t indexed",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "description": "Hover tooltip on the badge over a photo’s icon, in the place of “Waiting to be indexed”. The photo’s contents are on a cloud provider’s servers (iCloud Drive, Dropbox, OneDrive, Google Drive) and not on this computer, and Cmdr never downloads a photo to index it. Once the photo is on the disk, it gets indexed by itself. Not a failure.",
+    "visibility": "tooltip"
+  },
   "fileExplorer.imageIndex.file.stale": "Changed since indexing; will be re-indexed",
   "@fileExplorer.imageIndex.file.stale": {
     "description": "Hover tooltip on the badge over an image file’s icon. Means the file changed after it was indexed, so it’s scheduled to be indexed again.",
@@ -2644,6 +2778,26 @@
     },
     "visibility": "tooltip",
     "screenshot": "settings-image-indexing-chosen-folders.png"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} photo is only in the cloud, so it isn’t indexed.} other {{countText} photos are only in the cloud, so they aren’t indexed.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "description": "How many photos on a drive or in a folder image search left out, because their contents are on a cloud provider’s servers (iCloud Drive, Dropbox, OneDrive, Google Drive) and not on this computer. Cmdr never downloads a photo to index it. A calm fact, not a problem. A line of its own in Settings and Search, and the last sentence of the tooltips on a folder’s and a drive’s image-search badge.",
+    "placeholders": {
+      "countText": "preformatted count of the photos left out, e.g. \"1,204\"",
+      "count": "the same count as a raw number, for singular/plural selection only"
+    },
+    "visibility": "tooltip"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} of {totalText} {total, plural, one {image} other {images}} indexed.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "description": "The first sentence of the tooltip on a folder’s or a drive’s image-search badge, when some of its photos were left out. The sentence after it is fileExplorer.imageIndex.onlineOnly, e.g. \"12 of 50 images indexed. 38 photos are only in the cloud, so they aren’t indexed.\" {doneText}/{totalText} are the preformatted counts; {done}/{total} are the raw numbers, used only for singular/plural selection.",
+    "placeholders": {
+      "doneText": "preformatted count of images already indexed, e.g. \"12\"",
+      "totalText": "preformatted count of all the images there, e.g. \"50\"",
+      "done": "the indexed count as a raw number, for selection only",
+      "total": "the full count as a raw number, for singular/plural selection"
+    },
+    "visibility": "tooltip"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Image search status for this drive",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -3407,6 +3561,11 @@
     "description": "Hover tooltip on the connection dot of a saved server row that isn't connected and has nothing in flight. It's in the switcher because the user pinned it; opening the row dials it.",
     "visibility": "tooltip"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Direct connection switched off",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "description": "Tooltip on the small status dot of a network share’s row, for the moment after the person switched its direct connection off and before the share carries on over the system’s own connection. Also a brief toast when the person clicked “Connect directly” and switched direct connections off before that connection was up. Short.",
+    "visibility": "tooltip"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Disconnect {name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "description": "Accessibility label and tooltip for the disconnect control on a server row in the volume switcher, in the slot where a removable drive shows Eject. A server has nothing to unplug, so it says Disconnect.",
@@ -3882,7 +4041,7 @@
       "name": "the one item’s file or folder name, uncontrolled (any length, any language); only used when exactly one item didn’t arrive"
     }
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {Downloading {countText} item…} other {Downloading {countText} items…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Getting {countText} item…} other {Getting {countText} items…}}",
   "@fileExplorer.dragOut.downloading": {
     "description": "Toast shown while items the user dragged out of Cmdr into another app (Finder, Mail, a browser upload) are still being fetched from a phone or a network server before they arrive. It stays until a second message replaces it with the result. “items” covers files and folders.",
     "placeholders": {
@@ -4118,6 +4277,83 @@
     "placeholders": {
       "countText": "how many files were left unchanged, already formatted for display (e.g. 1,204)",
       "count": "the same number (drives the singular/plural form)"
+    }
+  },
+  "fileExplorer.tagFilter.title": "Filter by tag",
+  "@fileExplorer.tagFilter.title": {
+    "description": "Heading of a small popover in a file pane's bottom right corner, opened from the View menu, the command palette, or a click on the pane's Filter badge (macOS only). It lists the Finder tags on the files in the folder; checking some shows only the files that have one of them. Also the popover's name for screen readers. Same words as menu.view.filterByTag, without the ellipsis."
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Any of {countText} tags} other {Any of {countText} tags}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "description": "Right side of the tag filter popover's heading when two or more tags are checked, for example “Any of 3 tags”: a file shows when it has at least one of them, it needn't have all. With fewer checked, the folder's name stands here instead, so the count is never one. It shares one 320 px row with the heading and is cut off when it doesn't fit, so keep it short.",
+    "placeholders": {
+      "count": "how many tags are checked, two or more (drives the plural form)",
+      "countText": "the same number, already formatted for display"
+    }
+  },
+  "fileExplorer.tagFilter.find": "Find a tag",
+  "@fileExplorer.tagFilter.find": {
+    "description": "Placeholder and screen-reader name of the text field in the tag filter popover. Typing narrows the list of tags. Unlike the tag editor's field (fileExplorer.tagEditor.placeholder), it can't add a tag."
+  },
+  "fileExplorer.tagFilter.listLabel": "Tags",
+  "@fileExplorer.tagFilter.listLabel": {
+    "description": "Screen-reader name of the list of tags in the tag filter popover. Each row is a tag, checked when the pane is filtered by it.",
+    "visibility": "screenReader"
+  },
+  "fileExplorer.tagFilter.reading": "Reading tags…",
+  "@fileExplorer.tagFilter.reading": {
+    "description": "Shown in the tag filter popover, and as a hint in the pane's Filter badge after the person types “tag:”, while Cmdr still reads which files have which tags. The tags appear once all are read."
+  },
+  "fileExplorer.tagFilter.noMatch": "No tags match",
+  "@fileExplorer.tagFilter.noMatch": {
+    "description": "Shown in the tag filter popover in place of the list when no tag's name contains the typed text."
+  },
+  "fileExplorer.tagFilter.none": "No tags in this folder yet. Press <key></key> to tag the file under the cursor.",
+  "@fileExplorer.tagFilter.none": {
+    "description": "The whole content of the tag filter popover, under its heading, when no file in the folder has a tag. The key opens the tag editor. The empty <key></key> tag is where the app inserts a keyboard-key pill showing the shortcut (a styled chip, ⌃T by default); keep the tag, it has no text of its own.",
+    "placeholders": {
+      "key": "position of the inline keyboard-shortcut pill (a styled chip the app fills in); keep the empty wrapper tag"
+    }
+  },
+  "fileExplorer.tagFilter.noneNoKey": "No tags in this folder yet.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "description": "Same as fileExplorer.tagFilter.none, for someone who removed the tag editor's shortcut, so there's no key to name."
+  },
+  "fileExplorer.tagFilter.hintPick": "Space picks, Esc closes",
+  "@fileExplorer.tagFilter.hintPick": {
+    "description": "Keyboard hint at the bottom of the tag filter popover while its text field is empty. Space checks or unchecks the highlighted tag, and the files in the pane change right away; Esc closes the popover and keeps the checked tags. Use the names keyboards in your language show for these keys."
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter picks the match",
+  "@fileExplorer.tagFilter.hintFind": {
+    "description": "The same hint while the text field has text: Enter checks or unchecks the highlighted tag and empties the field."
+  },
+  "fileExplorer.tagFilter.clear": "Clear tags",
+  "@fileExplorer.tagFilter.clear": {
+    "description": "Small text button at the bottom right of the tag filter popover, shown once a tag is checked: unchecks them all, which only changes what the pane shows. It never takes a tag off a file, so avoid a verb that could mean deleting the tags. A name typed into the filter stays."
+  },
+  "fileExplorer.tagFilter.hint.noNames": "No names match. Type <tag>tag:</tag> to filter by tag",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "description": "Hint in the pane's Filter badge, right after the typed text, when its last word is “t”, “ta”, or “tag” and no filename matches with it, so that word filters nothing. It tells people they can go on and type “tag:” and a tag's name. Keep “tag:” in English inside its <tag> tags: it's what people type, in every language.",
+    "placeholders": {
+      "tag": "wraps the literal text the person types; shown in a monospace font"
+    }
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "No tags in this folder",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "description": "Hint in the pane's Filter badge after the person types “tag:” and no file in the folder has any Finder tag."
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Type a tag, like {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "description": "Hint in the pane's Filter badge right after the person types “tag:”: what to type next.",
+    "placeholders": {
+      "example": "a tag that a file in this folder has, for example: red. A color is in lowercase; any other tag is as the person named it, in any language"
+    }
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "No “{name}” tag in this folder",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "description": "Hint in the pane's Filter badge when the person typed a tag that no file in the folder has. That tag filters nothing; a name or another tag typed beside it still does.",
+    "placeholders": {
+      "name": "the tag's name as typed, for example: teal"
     }
   },
   "fileExplorer.tagEditor.title": "Tags",

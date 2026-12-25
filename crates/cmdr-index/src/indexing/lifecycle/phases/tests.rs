@@ -1,6 +1,8 @@
 //! What the phase machine has to get right, over a real temp tree.
 
 use crate::indexing::paths::app_text::native_text;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
@@ -29,7 +31,7 @@ struct Tree {
     space: IndexPathSpace,
     /// A volume id of its own, because the in-flight frontier claims are keyed by
     /// one and these tests run in parallel over paths that look alike.
-    volume_id: String,
+    volume_id: VolumeId,
 }
 
 impl Tree {
@@ -58,7 +60,7 @@ impl Tree {
             db_path,
             writer,
             space: IndexPathSpace::root(),
-            volume_id: format!("phases-fixture-{}", next_fixture_id()),
+            volume_id: test_volume_id(&format!("phases-fixture-{}", next_fixture_id())),
         };
         fixture.seed_chain(fixture.tree.path());
         fixture
@@ -280,7 +282,7 @@ struct Drive {
     /// The host's mount table, so a test can put this drive in it and take it out
     /// again. Held because a presence gate asks the host, never the filesystem.
     volumes: std::sync::Arc<crate::indexing::host::volumes::FakeVolumeProvider>,
-    volume_id: &'static str,
+    volume_id: VolumeId,
     /// No real FSEvents for this tree: nothing here waits on a delivery, and each
     /// real call queues on the one `fseventsd` every process shares, which is what
     /// timed these tests out at full parallelism (`watch/watcher/fake_journal.rs`).
@@ -331,14 +333,14 @@ impl Drive {
     /// A drive whose contents come off a real temp tree (the LOCAL walker reads
     /// the disk, not the volume), with `priority` as the folders its owner cares
     /// about, relative to the tree root.
-    fn new(volume_id: &'static str, build: impl FnOnce(&Path), priority: &[&str]) -> Self {
+    fn new(volume_id: VolumeId, build: impl FnOnce(&Path), priority: &[&str]) -> Self {
         Self::with_host(volume_id, build, |_, _| {}, priority, true)
     }
 
     /// The same, with `host` given the fake host policy and the tree root so a
     /// test can say where the user is looking.
     fn with_host(
-        volume_id: &'static str,
+        volume_id: VolumeId,
         build: impl FnOnce(&Path),
         host_says: impl FnOnce(&crate::indexing::host::policy::FakeHostPolicy, &Path),
         priority: &[&str],
@@ -367,7 +369,7 @@ impl Drive {
         reason = "the fixture's whole surface in one place; the constructors above are the ones tests call"
     )]
     fn assembled(
-        volume_id: &'static str,
+        volume_id: VolumeId,
         build: impl FnOnce(&Path),
         host_says: impl FnOnce(&crate::indexing::host::policy::FakeHostPolicy, &Path),
         priority: &[&str],
@@ -388,7 +390,7 @@ impl Drive {
 
         let volumes = crate::indexing::host::volumes::FakeVolumeProvider::shared();
         volumes.register(
-            volume_id,
+            &volume_id,
             std::sync::Arc::new(
                 cmdr_fs::volume::InMemoryVolume::new("Phased")
                     .with_root(native_text(tree.path()).into_owned())
@@ -396,7 +398,7 @@ impl Drive {
             ),
         );
         for root in priority {
-            host.note_priority_root(volume_id, tree.path().join(root));
+            host.note_priority_root(&volume_id, tree.path().join(root));
         }
         host_says(&host, tree.path());
         let (index, installed) = crate::indexing::handle::Index::builder()
@@ -427,7 +429,7 @@ impl Drive {
     /// The identity is captured by the reservation, so the mount has to be there
     /// BEFORE the start; the sink takes it away on the machine's first phase
     /// announcement (see [`TheDriveLeavesMidRun`]).
-    fn that_vanishes_mid_run(volume_id: &'static str, build: impl FnOnce(&Path)) -> Self {
+    fn that_vanishes_mid_run(volume_id: VolumeId, build: impl FnOnce(&Path)) -> Self {
         let recorder = std::sync::Arc::new(crate::indexing::events::RecordingSink::new());
         let vanishing = std::sync::Arc::new(TheDriveLeavesMidRun {
             recorder: std::sync::Arc::clone(&recorder),
@@ -460,7 +462,7 @@ impl Drive {
 
     /// Turn indexing on for the drive, which is what hands it to the machine.
     fn start(&self) {
-        crate::indexing::host::runtime::block_on(self.index.start_volume(self.volume_id))
+        crate::indexing::host::runtime::block_on(self.index.start_volume(&self.volume_id))
             .expect("the drive starts indexing");
     }
 
@@ -474,7 +476,7 @@ impl Drive {
 
     fn frontier(&self, scope: &str) -> Vec<String> {
         self.index
-            .coverage(self.volume_id, scope, CoverageDimension::Listing)
+            .coverage(&self.volume_id, scope, CoverageDimension::Listing)
             .expect("the volume answers for its own coverage")
             .frontier
     }
@@ -527,8 +529,8 @@ impl Drive {
     /// raced the machine's own tail and read one phase change short (#732).
     fn wait_for_the_machine(&self) {
         cmdr_fs::testing::wait_until(std::time::Duration::from_secs(30), "the phases to finish", || {
-            !self.index.status(self.volume_id).is_ok_and(|status| status.scanning)
-                && super::exits::count(self.volume_id) >= self.machines_started()
+            !self.index.status(&self.volume_id).is_ok_and(|status| status.scanning)
+                && super::exits::count(&self.volume_id) >= self.machines_started()
         });
     }
 
@@ -542,7 +544,7 @@ impl Drive {
                 matches!(
                     event,
                     crate::indexing::events::IndexEvent::ScanStarted { volume_id, covered_in_phases: true, .. }
-                        if volume_id == self.volume_id
+                        if *volume_id == self.volume_id
                 )
             })
             .count()
@@ -550,7 +552,7 @@ impl Drive {
 
     fn scans_started(&self) -> usize {
         self.events
-            .kinds_for(self.volume_id)
+            .kinds_for(&self.volume_id)
             .iter()
             .filter(|kind| **kind == crate::indexing::events::IndexEventKind::ScanStarted)
             .count()
@@ -560,7 +562,7 @@ impl Drive {
     /// runs, plus the one it ends on.
     fn phase_changes(&self) -> usize {
         self.events
-            .kinds_for(self.volume_id)
+            .kinds_for(&self.volume_id)
             .iter()
             .filter(|kind| **kind == crate::indexing::events::IndexEventKind::PhaseChanged)
             .count()
@@ -568,7 +570,7 @@ impl Drive {
 
     /// Take the volume down: the instance goes, the database stays. What a quit is.
     fn stop(&self) {
-        crate::indexing::lifecycle::state::stop_indexing(self.volume_id).expect("the drive stops indexing");
+        crate::indexing::lifecycle::state::stop_indexing(&self.volume_id).expect("the drive stops indexing");
     }
 
     /// Take the volume down and bring it back, which is what a relaunch is: the
@@ -636,7 +638,7 @@ impl Drive {
     /// Send one message through this drive's own writer and wait for it to land.
     fn write(&self, message: WriteMessage) {
         let (writer, _) =
-            crate::indexing::lifecycle::state::get_writer_and_flux_for(self.volume_id).expect("a running writer");
+            crate::indexing::lifecycle::state::get_writer_and_flux_for(&self.volume_id).expect("a running writer");
         writer.send(message).expect("the writer takes it");
         writer.flush_blocking().expect("and commits it");
     }
@@ -644,7 +646,7 @@ impl Drive {
 
 impl Drop for Drive {
     fn drop(&mut self) {
-        let _ = self.index.forget_volume(self.volume_id);
+        let _ = self.index.forget_volume(&self.volume_id);
     }
 }
 

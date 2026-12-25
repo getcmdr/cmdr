@@ -7,9 +7,9 @@
 //! switch and the retention limits from settings, the app's runtime, and the
 //! volume registry the rollback planner looks volumes up in (`volumes.rs`).
 
-// The backend suites' rollback cells (`operations_host::backend_suites`) pass a
-// private registry; the engine's own lookups go through
-// `operations_host::volumes`.
+// The phone cells that undo a transfer (`operations_host::backend_suites`) hand the
+// planner the registry itself; the engine's own lookups go through
+// `host_wiring::operations::volumes`.
 #[cfg(test)]
 mod volumes;
 

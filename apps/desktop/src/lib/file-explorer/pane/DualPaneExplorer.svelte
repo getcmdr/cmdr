@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-state.svelte.js'
     import type { ColumnWidthsState } from '../views/full-list-column-widths'
     import {
         serializeVisibleColumns,
@@ -32,7 +33,8 @@
     import DialogManager from './dialogs/DialogManager.svelte'
     import { openInEditorOrExplain } from './opening/editor-open'
     import { type ViewMode } from '#lib/app-status-store.js'
-    import type { CommandId, McpSelectMode, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
+    import type { NamedResult } from './mcp/result-rows'
+    import type { CommandId, McpRowNumber, McpSelectMode, McpSelectRows, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
     import type { SelectionActionArgs } from '../../../routes/(main)/explorer-api'
     import type { QuickLookKeyEventPayload } from '../quick-look/quick-look-state.svelte'
     import {
@@ -169,6 +171,8 @@
     import DragOverlay from '../drag/DragOverlay.svelte'
     import TagEditorHost from '../tags/TagEditorHost.svelte'
     import { openTagEditor } from '../tags/tag-editor-opener'
+    import TagFilterHost from '../tags/TagFilterHost.svelte'
+    import { toggleTagFilter } from '../tags/tag-filter-opener'
     import type { TagRenameRequest } from '#lib/ipc/bindings.js'
     import { addToastForPane } from '#lib/ui/toast/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -908,6 +912,11 @@
         await openTagEditor(paneAccess, dialogs)
     }
 
+    /** Opens "Filter by tag…" on the focused pane, or closes it there. */
+    export function openTagFilterPopover(): void {
+        toggleTagFilter(paneAccess, dialogs, getFocusedPane())
+    }
+
     // Focus the pane once, after initialization, so keyboard events work. Untracked: a `.focus()`
     // runs focus handlers synchronously, and whatever `$state` they read (the menu bar's `active`)
     // would re-run this later and pull focus out of a text field (#1464).
@@ -1265,13 +1274,13 @@
         return paneCommands.getFocusedPaneEntries()
     }
 
-    /** Move cursor to a specific index or filename. Used by MCP move_cursor tool.
+    /** Move cursor to a specific row or filename. Used by MCP move_cursor tool.
      *  Body in `move-cursor.ts`: throws when the target doesn't exist (filename
      *  not in the listing, index out of range, pane unavailable). The
      *  `cursor.moveTo` dispatch awaits this, so the exception reaches the MCP
      *  adapter's try/catch and the tool reports the real failure instead of a
      *  false-positive "OK: Moved cursor". */
-    export async function moveCursor(pane: 'left' | 'right', to: number | string, by: PaneMoveBy) {
+    export async function moveCursor(pane: 'left' | 'right', to: McpRowNumber | string, by: PaneMoveBy) {
         await moveCursorToTarget(pane, to, by, {
             getPaneRef,
             setFocusedPane: (p) => {
@@ -1280,10 +1289,6 @@
             moveCursorByName: paneCommands.moveCursorByName,
             settleFocus,
         })
-    }
-
-    export function scrollTo(pane: 'left' | 'right', index: number) {
-        paneCommands.scrollTo(pane, index)
     }
 
     /**
@@ -1432,16 +1437,18 @@
 
     export async function handleMcpSelect(
         pane: 'left' | 'right',
-        start: number,
-        count: number | 'all',
+        rows: McpSelectRows,
         mode: McpSelectMode,
     ): Promise<void> {
-        // Focus follows the selection (same as `moveCursor`). The backend already
-        // set ITS focused-pane store; without the FE following, a subsequent
+        // Focus follows the selection (same as `moveCursor`). The backend sets
+        // ITS focused-pane store too; without the FE following, a subsequent
         // focused-pane operation (copy/delete) acts on the previously-focused
         // pane while the backend pre-check validates against the selected one.
-        explorerState.setFocusedPane(pane)
-        await paneCommands.handleMcpSelect(pane, start, count, mode)
+        await paneCommands.handleMcpSelect(pane, rows, mode, () => { explorerState.setFocusedPane(pane) })
+    }
+
+    export function findResultPaths(pane: 'left' | 'right', names: string[]): NamedResult[] | null {
+        return paneCommands.findResultPaths(pane, names)
     }
 
     export async function handleMcpSelectNames(
@@ -1673,6 +1680,10 @@
                     onRequestFocus={() => {
                         handleFocus(paneId)
                     }}
+                    onToggleTagFilter={() => {
+                        handleFocus(paneId)
+                        toggleTagFilter(paneAccess, dialogs, paneId)
+                    }}
                     onSwitchVolumeChooserPane={() => {
                         switchVolumeChooserPane(paneId)
                     }}
@@ -1794,6 +1805,9 @@
     }}
     onTransferErrorCopyAnyway={() => { dialogs.handleTransferErrorCopyAnyway(); }}
     onTransferErrorAskFinder={() => { dialogs.handleTransferErrorAskFinder(); }}
+    onTransferErrorGoOnAnyway={() => { dialogs.handleTransferErrorGoOnAnyway(); }}
+    onTransferErrorConnectDirectly={() => { dialogs.handleTransferErrorConnectDirectly(); }}
+    onDeleteConnectDirectly={(error: HiddenLinksDoubt) => { dialogs.handleDeleteConnectDirectly(error); }}
     onUnlockSubmit={(answer: { password: string; remember: boolean }) => {
         dialogs.handleUnlockSubmit(answer)
     }}
@@ -1847,6 +1861,15 @@
     }}
     onRenameCancel={() => {
         dialogs.handleTagRenameCancel()
+    }}
+/>
+
+<TagFilterHost
+    opening={dialogs.tagFilterProps}
+    onClose={dialogs.handleTagFilterClose}
+    onEditTags={() => {
+        dialogs.handleTagFilterClose()
+        void openTagEditorPopover()
     }}
 />
 

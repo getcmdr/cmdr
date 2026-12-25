@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr se nepřipojil, protože nemůže použít adresu proxy serveru v proměnné prostředí {variable}. Dokud proměnnou neopravíte nebo neodstraníte a Cmdr nerestartujete, nemusí fungovat cloudová AI, aktualizace ani servery WebDAV a S3.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr se nepřipojil, protože nemůže použít proxy server nastavený v {systemSettings} > Síť. Dokud ho neopravíte nebo neodstraníte, nemusí fungovat cloudová AI, aktualizace ani servery WebDAV a S3.} windows {Cmdr se nepřipojil, protože nemůže použít proxy server nastavený v Nastavení > Síť a internet. Dokud ho neopravíte nebo neodstraníte, nemusí fungovat cloudová AI, aktualizace ani servery WebDAV a S3.} other {Cmdr se nepřipojil, protože nemůže použít proxy server nastavený v nastavení sítě ve vašem systému. Dokud ho neopravíte nebo neodstraníte, nemusí fungovat cloudová AI, aktualizace ani servery WebDAV a S3.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "Otevřeno: {opened, plural, one {# složka} few {# složky} many {# složky} other {# složek}}. Nevešlo se: {dropped}, protože jeden panel pojme nejvýš {limit} záložek.",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"

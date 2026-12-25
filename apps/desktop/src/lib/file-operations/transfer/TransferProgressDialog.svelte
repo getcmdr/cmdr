@@ -25,7 +25,7 @@
     import DirectionIndicator from './DirectionIndicator.svelte'
     import { conflictDialogWidthStyle, conflictTitle, deriveTransferLabel } from './transfer-dialog-utils'
     import ScanPhaseBody from './ScanPhaseBody.svelte'
-    import { scanFileTotal } from '../scan-progress'
+    import { checkingFilesText, scanFileTotal } from '../scan-progress'
     import TransferConflictDialog from './TransferConflictDialog.svelte'
     import { createTransferProgressState } from './transfer-progress-state.svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
@@ -50,11 +50,11 @@
     import { stallNoticeFor, waitLineFor } from './transfer-stall'
     import TransferStallNotice from './TransferStallNotice.svelte'
     import { archivePhaseLabel, isIndeterminateProgressPhase, progressCountKind } from '../progress-readout'
-    import { rollbackConfirmVariant, reversalTitleKey } from '../reversal-wording'
+    import { rollbackConfirmVariant, reversalTitleKey, windDownVariant } from '../reversal-wording'
     import TransferRollbackControls from './TransferRollbackControls.svelte'
     import { createTransferRollback } from './transfer-rollback.svelte'
     import { conflictPolicyCaption } from './conflict-policy-labels'
-    import { opKindForTransferType } from '../op-kind'
+    import { isRemovingOriginals, opKindForTransferType } from '../op-kind'
     import { getMainWindowOperationRows } from '#lib/file-operations/queue/main-window-operations.svelte.js'
     import { hasOtherQueuedWork } from '#lib/file-operations/queue/queue-backlog.js'
     import { loadProgressDialogHeight, saveProgressDialogHeight } from '#lib/app-status-store.js'
@@ -100,10 +100,14 @@
         preKnownConflicts?: string[]
         /** Copy, move, compress: the setup dialog's "skip system clutter files" answer. */
         osJunkFiles?: OsJunkFiles
+        /** Move only: the person was told what the move loses at the destination. */
+        warnedOfLostStreams?: boolean
         /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
         spaceShortfall?: SpaceShortfall
         /** Trash only: the person's "Ask Finder to delete" (`../delete/ask-finder.ts`). */
         askFinderToTrash?: boolean
+        /** The person chose to go on where nobody can tell a share's links from its folders. */
+        acceptHiddenLinks?: boolean
         /** Compress only: the zip's password, handed to the dispatch. ❌ Never logged or shown. */
         compressPassword?: string
         /** Compress only: the 7z's "Encrypt filenames" choice, handed to the dispatch with the password. */
@@ -165,8 +169,10 @@
         conflictResolution,
         preKnownConflicts,
         osJunkFiles,
+        warnedOfLostStreams,
         spaceShortfall,
         askFinderToTrash,
+        acceptHiddenLinks,
         compressPassword,
         compressEncryptFilenames,
         compressMovesSources,
@@ -281,8 +287,10 @@
         conflictResolution,
         preKnownConflicts,
         osJunkFiles,
+        warnedOfLostStreams,
         spaceShortfall,
         askFinderToTrash,
+        acceptHiddenLinks,
         compressPassword,
         compressEncryptFilenames,
         compressMovesSources,
@@ -689,8 +697,9 @@
                 countText: formatInteger(filesTotal),
             })}
         {:else if isRollingBack}
-            <!-- What the cleanup does to the files: removes a copy's, carries a move's back. -->
-            {tString(reversalTitleKey(rollback.variant, phase))}
+            <!-- What the cleanup does to the files: removes a copy's, carries back a move's, or a
+                 folder's that a synchronize run didn't get to replace. -->
+            {tString(reversalTitleKey(windDownVariant(operationType), phase))}
         {:else if isCancelling || cancelEventReceived}
             {#if settleSlow}
                 {tString('fileOperations.transferProgress.titleCancellingSlow')}
@@ -719,8 +728,8 @@
             <!-- The start's one check of the selection (`crates/cmdr-operations/src/preflight.rs`),
                  with its own bar: n of the selected items. -->
             {tString('fileOperations.transferProgress.titlePreparing')}
-        {:else if isMove && phase === 'deleting'}
-            <!-- The closing stage of a move BETWEEN disks: the files are all at
+        {:else if isRemovingOriginals(opKind, phase)}
+            <!-- The closing stage of a move that copies first: the files are all at
                  the destination and the originals are going. It has its own bar
                  (over the top-level sources), so leaving the title on "Moving..."
                  would be the one phase whose name says nothing about what the
@@ -829,7 +838,13 @@
                 {#if !isPaused}
                     <Spinner size="sm" />
                 {/if}
-                <span>{tString('fileOperations.transferProgress.stageScanning')}</span>
+                <span
+                    >{checkingFilesText({
+                        countedBefore: scan.countedBefore,
+                        filesFound: scan.filesFound,
+                        total: scan.expectedFilesTotal,
+                    }) ?? tString('fileOperations.transferProgress.stageScanning')}</span
+                >
             </div>
 
             <div class="scan-wait-section">
@@ -868,6 +883,7 @@
                     {bytesPerSecond}
                     {filesPerSecond}
                     etaSeconds={etaSecondsDisplay}
+                    faded={progress.fadedNumbers}
                     {stall}
                     {waitLine}
                     outgrewTotals={progress.outgrewTotals}

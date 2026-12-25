@@ -11,6 +11,7 @@ use crate::search::engine::ResolvedScope;
 use crate::search::index::load_search_index;
 use crate::search::index_source::PathNamespace;
 use crate::search::seam::resolve_scope;
+#[cfg(unix)]
 use crate::test_support::TestDir;
 
 // ── canonicalize_scope_path ─────────────────────────────────────
@@ -160,7 +161,7 @@ fn a_boot_volume_row_carries_the_boot_root() {
     let (_dir, loaded) = boot_volume();
     let weights = crate::search::ranking::ImportanceWeights::empty();
     let ctx = crate::search::context::SearchContext::for_test(&weights);
-    let query = crate::search::SearchQuery {
+    let query = SearchQuery {
         name_pattern: Some("photos".to_string()),
         pattern_type: crate::search::PatternType::Glob,
         min_size: None,
@@ -171,6 +172,7 @@ fn a_boot_volume_row_carries_the_boot_root() {
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit: 30,
         case_sensitive: Some(false),
@@ -292,4 +294,48 @@ fn the_index_reports_folder_sizes_by_id_and_in_a_range() {
     // No `dir_stats` row yet: unknown, ❌ not zero, and outside any range.
     assert_eq!(source.of(&[photos]).expect("the sizes read"), vec![None]);
     assert!(source.in_range(Some(1), None).expect("the range reads").is_empty());
+}
+
+#[test]
+fn the_index_answers_by_tag_and_hands_a_row_its_tags() {
+    let dir = tempfile::tempdir().expect("a data dir");
+    let db_path = dir.path().join("index-tags.db");
+    let _store = IndexStore::open(&db_path).expect("open store");
+    let conn = IndexStore::open_write_connection(&db_path).expect("write conn");
+    let tag = |name: &str| TagRef {
+        name: name.to_string(),
+        color: 0,
+    };
+    let add = |name: &str, tags: &[TagRef]| {
+        let id = IndexStore::insert_entry_v2(&conn, ROOT_ID, name, false, false, None, None, None, None).unwrap();
+        // The attribute's own form, which is what the column holds.
+        let stored = (!tags.is_empty()).then(|| cmdr_fs::finder_tags::encode(tags).unwrap());
+        conn.execute("UPDATE entries SET tags = ?1 WHERE id = ?2", (stored, id))
+            .unwrap();
+        id
+    };
+    let (both, late, none) = (
+        add("both", &[tag("Red"), tag("Late")]),
+        add("late", &[tag("Late")]),
+        add("none", &[]),
+    );
+    let pool = ReadPool::new(db_path).expect("read pool");
+    let index = load_search_index(&pool, &AtomicBool::new(false)).expect("arena");
+    let loaded = LoadedVolume::for_test(index, pool, None);
+    let source = IndexSource(&loaded);
+
+    let asking = |tags: &[&str]| SearchQuery {
+        tags: tags.iter().map(|tag| tag.to_string()).collect(),
+        ..serde_json::from_str("{}").expect("an empty query")
+    };
+    assert_eq!(source.tagged(&asking(&["red"])).unwrap(), HashSet::from([both]));
+    assert_eq!(
+        source.tagged(&asking(&["LATE", "red"])).unwrap(),
+        HashSet::from([both, late])
+    );
+    assert_eq!(source.tagged(&asking(&["blue"])).unwrap(), HashSet::new());
+    assert_eq!(
+        source.tags_of(&[none, both, 9_999]).unwrap(),
+        [vec![], vec![tag("Red"), tag("Late")], vec![]]
+    );
 }

@@ -14,7 +14,6 @@
 //! `DETAILS.md` the lifecycles and the decisions.
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::{Retirement, VolumeId};
@@ -35,6 +34,7 @@ mod copy;
 mod copy_xattrs;
 mod dfs_links;
 mod foreground_yield;
+mod link_sense;
 mod link_watch;
 mod links;
 mod liveness;
@@ -46,6 +46,7 @@ mod query;
 mod random_reader;
 mod read_stream;
 mod reconnect;
+mod rerooting;
 mod resume;
 mod scan;
 mod scan_pool;
@@ -57,6 +58,7 @@ mod space_refusal;
 mod spelling;
 mod stamping;
 mod state;
+mod switched_off;
 mod tag_density;
 mod tag_pool;
 mod transfer_session;
@@ -237,6 +239,9 @@ pub struct SmbVolume {
     /// mount opens nowhere, so `paths_are_os_visible` has to stop claiming it can.
     /// One-way: a mount that comes back re-registers the volume from scratch.
     mount_root_gone: AtomicBool,
+    /// Whether this instance answers for ONE path spelled at another of the share's roots
+    /// (`Volume::addressed_at`), while the registry serves the share at the active one.
+    beside_the_active_root: bool,
     /// The live transport and everything scoped to the SHARE rather than to one
     /// mount root, shared with every other instance of this share.
     inner: Arc<SmbVolumeInner>,
@@ -281,6 +286,8 @@ struct SmbVolumeInner {
     /// Whether the share has named streams, which is what an xattr is here. Learned
     /// once at connect (`xattrs.rs`), `true` until then.
     stores_xattrs: AtomicBool,
+    /// How this server is asked whether a folder is a link (`link_sense.rs`).
+    link_sense: link_sense::LinkSenseCell,
     /// Single-flight guard for `attempt_reconnect`. Concurrent callers (FE
     /// backoff cycle + lazy nav-time retry) wait on the same in-flight attempt
     /// instead of dog-piling the server.
@@ -290,6 +297,9 @@ struct SmbVolumeInner {
     /// Once `true`, the volume is permanently dead; `attempt_reconnect` becomes
     /// a no-op error.
     unmounted: Arc<AtomicBool>,
+    /// Fires once a person switched the direct connection off, and stays fired: every
+    /// call in flight stops, and nothing dials for this share again (`switched_off.rs`).
+    switched_off: tokio_util::sync::CancellationToken,
     /// Whether this share still owns its volume id in the `VolumeManager`.
     ///
     /// Set two ways, both of them the registry's answer rather than the
@@ -424,6 +434,7 @@ impl SmbVolume {
             mount_path: MountRoot::new(mount_path.clone()),
             share_root: share_root.clone(),
             mount_root_gone: AtomicBool::new(false),
+            beside_the_active_root: false,
             inner: Arc::new_cyclic(|me| SmbVolumeInner {
                 share_name,
                 volume_id,
@@ -441,8 +452,10 @@ impl SmbVolume {
                 watcher_cancel: std::sync::Mutex::new(None),
                 retired_watcher_session: std::sync::Mutex::new(None),
                 stores_xattrs: AtomicBool::new(true),
+                link_sense: link_sense::LinkSenseCell::default(),
                 reconnect_lock: Arc::new(tokio::sync::Mutex::new(())),
                 unmounted: Arc::new(AtomicBool::new(false)),
+                switched_off: tokio_util::sync::CancellationToken::new(),
                 retirement: Arc::new(Retirement::new()),
                 me: me.clone(),
                 scan_pool: tokio::sync::RwLock::new(None),
@@ -483,6 +496,7 @@ impl SmbVolumeInner {
             mount_path: MountRoot::new(mount_path),
             share_root,
             mount_root_gone: AtomicBool::new(false),
+            beside_the_active_root: false,
             inner: self,
         }
     }
@@ -499,90 +513,6 @@ impl SmbVolumeInner {
 }
 
 impl SmbVolume {
-    /// Another instance of this SAME share, addressing `new_root`.
-    ///
-    /// The registry's promotion path (`manager/roots.rs`), through
-    /// [`Volume::rerooted`](cmdr_fs::volume::Volume::rerooted). Everything live is shared,
-    /// so this is one allocation
-    /// and no I/O; the share-scoped watcher is re-pointed at the new root so its
-    /// listing-cache notifications keep landing where the panes are.
-    ///
-    /// An unrecorded `new_root` is treated as another mount of the SHARE ROOT,
-    /// which is what every ordinary mount is and what this method assumed before
-    /// anchored mounts existed at all (`/Volumes/testshare-1` beside `/Volumes/testshare`).
-    /// Roots reach the registry from more places than the SMB upgrade path (the
-    /// FSEvents watcher registers a fallback volume too), so refusing an
-    /// unrecorded one would strand a share on a dead mount for the common case.
-    ///
-    /// An ANCHORED instance can't make that assumption: its paths carry an anchor,
-    /// and applying it to a root that may not share one addresses a real path on
-    /// the share nobody asked for. That case returns `None`, which the registry
-    /// reads as `BackendCantReroot` and leaves the volume where it is — still
-    /// browsable over smb2, just no longer claiming its paths are OS-openable.
-    fn instance_at_root(&self, new_root: &Path) -> Option<Self> {
-        let share_root = match self.inner.share_root_for(new_root) {
-            Some(known) => known,
-            None if self.share_root.is_empty() => String::new(),
-            None => {
-                log::warn!(
-                    target: "smb_reroot",
-                    "{}: not promoting to {} — this mount sits at '{}' inside the share and nothing recorded where that root sits",
-                    LogPrivate::volume(&self.inner.share_name),
-                    LogPrivate::dir_path(new_root),
-                    LogPrivate::dir_path(&self.share_root)
-                );
-                return None;
-            }
-        };
-        *self.inner.active_mount_path.write_ignore_poison() = new_root.to_path_buf();
-        Some(Self {
-            name: self.name.clone(),
-            mount_path: MountRoot::new(new_root.to_path_buf()),
-            share_root,
-            mount_root_gone: AtomicBool::new(false),
-            inner: Arc::clone(&self.inner),
-        })
-    }
-
-    /// Records a mount root this share is also reachable at, and where that root
-    /// sits inside the share, so a later promotion
-    /// ([`instance_at_root`](Self::instance_at_root)) can look the anchor up
-    /// instead of assuming the one it already has.
-    pub(crate) fn note_mount_root(&self, anchor: MountAnchor) {
-        self.inner
-            .share_root_by_mount
-            .write_ignore_poison()
-            .insert(anchor.mount_path, anchor.share_root);
-    }
-
-    /// Trades known mount roots with another instance of the SAME share, so
-    /// whichever one the registry keeps knows where every root sits inside it.
-    ///
-    /// `self` takes over every root `other` was told about, and `other` learns
-    /// where `self`'s own root sits. Both directions matter because which instance
-    /// survives is the registry's call: a re-connect builds a whole new instance
-    /// that needs its predecessor's roots, while a registry that keeps the
-    /// incumbent needs the root the newcomer just brought. Doing both is cheaper
-    /// than deciding, and idempotent.
-    ///
-    /// Existing entries win on the way in: a root this instance already knows was
-    /// proven by this instance, so a stale anchor for it can't overwrite one.
-    /// Without the exchange, either side could be asked to promote to a root only
-    /// the other was told about, and would have to refuse a perfectly good one.
-    pub fn exchange_mount_roots_with(&self, other: &Self) {
-        let inherited = other.inner.share_root_by_mount.read_ignore_poison().clone();
-        {
-            let mut mine = self.inner.share_root_by_mount.write_ignore_poison();
-            for (mount_path, share_root) in inherited {
-                mine.entry(mount_path).or_insert(share_root);
-            }
-        }
-        other.note_mount_root(MountAnchor {
-            mount_path: self.mount_path.clone().into_path_buf(),
-            share_root: self.share_root.clone(),
-        });
-    }
-
     /// Returns the volume ID (mirrors
     /// [`smb_volume_id`](cmdr_fs::volume::smb_volume_id)`(server, port, share)`),
     /// which is the key every listing-cache lookup and every

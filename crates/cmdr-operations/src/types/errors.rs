@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{RecoveredOriginal, StagedLeftovers};
+use super::{LinkDoubt, RecoveredOriginal, StagedLeftovers};
 
 mod log_detail;
 mod payloads;
@@ -176,6 +176,20 @@ pub enum WriteOperationError {
     SharesItsName {
         path: String,
     },
+    /// An item picked for a copy, a move, or a compress whose folder lists it while no lookup finds
+    /// it (`out_of_reach.rs`): it's there, and this computer can't open it by its name. ❌ Never
+    /// [`SourceNotFound`](Self::SourceNotFound), which would call it gone. Nothing was touched.
+    ItemOutOfReach {
+        path: String,
+    },
+    /// The folder already holds an item under `path`'s name, stored in a form no lookup reaches from
+    /// here (a server's decomposed `café` on a share macOS mounted). ❗ Not
+    /// [`DestinationExists`](Self::DestinationExists): nothing here can overwrite, rename, or delete
+    /// the item in the way. Refused before anything is written (`twin_names.rs`): going on added a
+    /// look-alike beside it (#2229).
+    NameOutOfReach {
+        path: String,
+    },
     /// The names a transfer gave its items one by one can't all be honoured,
     /// so it refused before anything was admitted or written. `reason` says
     /// which rule, and `path` is the item, landing path, or destination that
@@ -214,10 +228,10 @@ pub enum WriteOperationError {
         relation: HomeFolderRelation,
         action: HomeFolderAction,
     },
-    /// A fresh ZIP would hold an entry the archive reader quarantines: a name
+    /// A new or edited ZIP would hold an entry the archive reader quarantines: a name
     /// that climbs out of the archive (a macOS `..\notes.txt` reads as
-    /// `../notes.txt`), nests too deep, or turns into nothing. Refused from the
-    /// plan, before a byte is compressed. `entry` is the name as it would be
+    /// `../notes.txt`), nests too deep, or turns into nothing. Refused before
+    /// anything is written. `entry` is the name as it would be
     /// written, so the message can say which file.
     ArchiveEntryNameRefused {
         entry: String,
@@ -271,7 +285,61 @@ pub enum WriteOperationError {
         entry: String,
         file: String,
     },
+    /// The zip doesn't list an item the edit was asked to delete, rename, or
+    /// replace: it changed since the pane listed it. Refused before anything is
+    /// written, even when the edit's other items are there. `path` is the zip,
+    /// `name` the missing item's inner path.
+    ArchiveEntryNotFound {
+        path: String,
+        name: String,
+    },
+    /// The zip being edited isn't provably the one the edit read any more: another app
+    /// saved, moved, or deleted it meanwhile. Looked at right before the edit would have
+    /// replaced it, so the newer zip stays as it is, and nothing of the edit went into it.
+    /// `path` is the zip.
+    ArchiveChangedMeanwhile {
+        path: String,
+    },
     SymlinkLoop {
+        path: String,
+    },
+    /// A folder on a network share may be a link to another folder, and nobody can tell: removing
+    /// it would take the other folder's files. Refused before anything is removed. `path` is the
+    /// first folder of the selection, `share` the name its volume shows, and `why` says whether the
+    /// person may go on (`LinkDoubt::is_switched_off`: they switch the direct connection on
+    /// instead). For `LinkDoubt::SameFolder`, `path` is one of the two, and `same_as` the name of
+    /// the other, right beside it.
+    FoldersMayBeLinks {
+        path: String,
+        volume_id: String,
+        share: String,
+        why: LinkDoubt,
+        #[serde(default)]
+        same_as: Option<String>,
+    },
+    /// A folder on a mounted share holds a link that leads back up its own path. The mount calls
+    /// it a folder that isn't empty, so nothing can remove it from here, and the whole delete is
+    /// refused before anything goes. `path` is the link, `leads_to` the folder it leads back to.
+    LinkLeadsBack {
+        path: String,
+        leads_to: String,
+    },
+    /// The item is a link on a mounted share, and through the mount everything done to it lands on
+    /// what it leads to (`cmdr_fs::dir_read::hidden_loops::gives_away_a_link`): a delete takes that
+    /// file, and a replace writes over it. So the link and its target are both left alone. `path` is
+    /// the link, `share` the name its volume shows, and `why` says what keeps the direct connection,
+    /// which could act on the link itself, from being used.
+    LinkOnMount {
+        path: String,
+        volume_id: String,
+        share: String,
+        why: LinkDoubt,
+    },
+    /// The item is a link, and its server passes every change on to what the link leads to (Samba
+    /// 4.20 and 4.21, over Cmdr's own connection too), so the link and its target were both left
+    /// alone (`VolumeError::LinkActsOnTarget`). Only the server itself can change such a link.
+    /// Met at the item, so a delete of the folder holding it may have removed others by then.
+    LinkActsOnTarget {
         path: String,
     },
     /// The destination's file system refused to hold a symlink the copy carries (no link
@@ -406,6 +474,15 @@ pub enum WriteOperationError {
         /// when it didn't wait this time (a sign-in only a person can give, or
         /// a file that had already ridden out its share of outages).
         gave_up_after_secs: Option<u64>,
+    },
+    /// A person switched Cmdr's direct connection to a share this operation runs on off
+    /// (`VolumeError::DirectConnectionOff`, SMB-only), so the operation stopped, as after a
+    /// lost connection: what it had finished stays. Its own variant so the stopped state says
+    /// whose doing it was: ❌ never retried, and ❌ never carried on over the OS mount by itself.
+    DirectConnectionOff {
+        path: String,
+        /// The share, named as its volume names itself.
+        volume_name: String,
     },
     /// A delete waited out a dropped connection, and the item it was about to
     /// delete again no longer matches what its walk listed (another kind, or
@@ -643,6 +720,16 @@ pub enum WriteOperationError {
         landed_at: String,
         cause: Box<WriteOperationError>,
     },
+    /// A delete took everything it could, and the folder at `path` is still there: the first one
+    /// that wouldn't go, the deepest where several do. The rest of the delete ran to its end before
+    /// this was reported, which is what the message has to say beside why the folder stayed.
+    FolderStayed {
+        path: String,
+        /// The folder isn't empty: something arrived in it after the delete looked. Otherwise
+        /// `cause` says why, and keeps its own advice.
+        holds_items: bool,
+        cause: Box<WriteOperationError>,
+    },
     /// The operation failed, and on its way to stopping it kept new files the
     /// person has to know about: complete files waiting for their names until
     /// the destination is back, or ones saved under a ` (recovered)` name
@@ -680,6 +767,9 @@ pub enum WriteOperationError {
         codes: Option<String>,
         /// The OS's own words, for the technical-details disclosure ONLY.
         message: cmdr_fs::error_detail::ErrorDetail,
+        /// Every reason with its own count, `reason` first: a mixed batch says each one.
+        #[serde(default)]
+        by_reason: Vec<TrashRefusedReason>,
         /// At least one refused item is online-only (`SF_DATALESS`): its contents
         /// live on the provider's servers, which is the actual reason the trash
         /// wouldn't take it.
@@ -725,6 +815,7 @@ macro_rules! item_path_of {
             | WriteOperationError::ConnectionInterrupted { path }
             | WriteOperationError::LinkNeedsConsent { path, .. }
             | WriteOperationError::ServerConnectionLost { path, .. }
+            | WriteOperationError::DirectConnectionOff { path, .. }
             | WriteOperationError::ChangedWhileDisconnected { path, .. }
             | WriteOperationError::ReplySignatureRefused { path, .. }
             | WriteOperationError::SmbEncryptionRequired { path }
@@ -747,6 +838,13 @@ macro_rules! item_path_of {
             | WriteOperationError::HoldsProtected { path }
             | WriteOperationError::LandsProtected { path }
             | WriteOperationError::SharesItsName { path }
+            | WriteOperationError::ItemOutOfReach { path }
+            | WriteOperationError::FolderStayed { path, .. }
+            | WriteOperationError::NameOutOfReach { path }
+            | WriteOperationError::FoldersMayBeLinks { path, .. }
+            | WriteOperationError::LinkLeadsBack { path, .. }
+            | WriteOperationError::LinkOnMount { path, .. }
+            | WriteOperationError::LinkActsOnTarget { path }
             | WriteOperationError::SymlinkLoop { path } => Some(path),
             _ => None,
         }

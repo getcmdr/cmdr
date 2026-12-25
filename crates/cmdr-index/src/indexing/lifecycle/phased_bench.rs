@@ -55,6 +55,7 @@ use std::time::{Duration, Instant};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::pluralize::{pluralize, pluralize_with};
+use cmdr_fs::testing::test_volume_id;
 use rusqlite::Connection;
 
 use crate::NoopEventSink;
@@ -117,8 +118,12 @@ fn run_bulk(label: &'static str, full_sequence: bool) {
         root: PathBuf::from("/"),
         ..Default::default()
     };
-    let (_handle, thread) =
-        scan_volume(config, &bench.writer, VolumeWork::for_test("phased-bench")).expect("start the scan");
+    let (_handle, thread) = scan_volume(
+        config,
+        &bench.writer,
+        VolumeWork::for_test(&test_volume_id("phased-bench")),
+    )
+    .expect("start the scan");
     let summary = thread.join().expect("scan thread").expect("scan completed");
     if let Some(pump) = pump {
         pump.stop();
@@ -519,6 +524,7 @@ impl Bench {
                 modified_at: snapshot.modified_at,
                 inode: snapshot.inode,
                 nlink: snapshot.nlink,
+                tags: None,
             });
             send.expect("upsert a stitched child");
         }
@@ -693,7 +699,7 @@ impl Bench {
     fn cover_frontier_root(&self, root: &Path) {
         let started = Instant::now();
         let heartbeat = WalkHeartbeat::new();
-        let work = VolumeWork::for_test("phased-bench");
+        let work = VolumeWork::for_test(&test_volume_id("phased-bench"));
         let entries = match cover_subtree(root, &self.space, &self.writer, None, &work, &heartbeat) {
             Ok(summary) => summary.total_entries,
             Err(e) => {
@@ -1069,7 +1075,7 @@ fn open_listing(conn: &Connection, path: &Path) {
 fn search_shaped_walk(space: &IndexPathSpace, writer: &IndexWriter) {
     let root = Path::new(SEARCH_WALK_ROOT);
     let heartbeat = WalkHeartbeat::new();
-    let work = VolumeWork::for_test("phased-bench-search");
+    let work = VolumeWork::for_test(&test_volume_id("phased-bench-search"));
     let writer = writer.clone();
     let space = space.clone();
     std::thread::Builder::new()

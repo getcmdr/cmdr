@@ -30,9 +30,11 @@ use crate::network::saved_server_fields::{self, SavedServerOutcome};
 use crate::network::sftp_volume_wiring;
 use crate::network::webdav_volume_wiring;
 use crate::network::{
-    known_shares, manual_servers, nfs_known_places, s3_known_places, sftp_known_servers, webdav_known_servers,
+    known_shares, manual_servers, nfs_known_places, s3_known_places, server_places, sftp_known_servers,
+    webdav_known_servers,
 };
 use cmdr_sftp::SftpConnectionParams;
+use cmdr_sftp::auth::SignInWith;
 
 // Every core lives below `commands` (`saved_servers`), where Ask Cmdr reads and saves too.
 use crate::saved_servers::{
@@ -97,6 +99,10 @@ pub fn share_list_host(path: String) -> Option<crate::network::NetworkHost> {
 /// the account a field on it. SFTP and WebDAV ignore it, since their volume id IS
 /// the account.
 ///
+/// `ssh` is what the person picked on an SFTP place's sheet (a password, their agent's
+/// keys, a key file), and all that dial offers. `None` walks the saved server's whole
+/// ladder.
+///
 /// ❗ **One dial per place** (`saved_servers`): a second caller while a dial
 /// is out (a pane's Enter and Ask Cmdr's `connect_volume`) shares its outcome
 /// instead of dialing again, which would register a second volume.
@@ -107,8 +113,9 @@ pub async fn connect_saved_place(
     attempt_id: String,
     secret: Option<SecretOffer>,
     username: Option<String>,
+    ssh: Option<SignInWith>,
 ) -> Result<ServerConnectOutcome, SavedPlaceRefusal> {
-    crate::saved_servers::connect_saved_place(&volume_id, &attempt_id, secret, username).await
+    crate::saved_servers::sign_in_to_saved_place(&volume_id, &attempt_id, secret, username, ssh).await
 }
 
 /// The volume id of the saved NFS place an OS-mounted share comes from, or `None`
@@ -128,12 +135,17 @@ pub async fn saved_nfs_place_for_mount(
 ///
 /// A successful dial registers the volume AND saves the server, so the second
 /// use of it costs one keystroke.
+///
+/// `ssh` is set once the add sheet's secret field holds a key file's passphrase rather
+/// than a password, so an SFTP dial never sends one as the other. Every other protocol
+/// ignores it.
 #[tauri::command]
 #[specta::specta]
 pub async fn connect_server(
     target: ServerTarget,
     attempt_id: String,
     secret: Option<SecretOffer>,
+    ssh: Option<SignInWith>,
 ) -> ServerConnectOutcome {
     // Each dial is boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
     match target {
@@ -164,6 +176,7 @@ pub async fn connect_server(
                     params,
                     &attempt_id,
                     secret,
+                    ssh,
                 ))
                 .await,
             )
@@ -242,29 +255,7 @@ pub fn cancel_server_connect(attempt_id: String) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub async fn disconnect_place(volume_id: String) -> bool {
-    disconnect_place_inner(&volume_id).await
-}
-
-/// The body of [`disconnect_place`], so the eject path can drop a place's
-/// session without going through IPC.
-///
-/// ❗ The ONE way a place's session is dropped. Calling either wiring's
-/// `disconnect` directly skips the `VolumeUnmounted` event above, which is what
-/// sends a pane standing on the place home.
-pub(crate) async fn disconnect_place_inner(volume_id: &str) -> bool {
-    let root = crate::server_volumes::place_root(volume_id);
-    let dropped = sftp_volume_wiring::disconnect(volume_id).await
-        || webdav_volume_wiring::disconnect(volume_id).await
-        || s3_volume_wiring::disconnect(volume_id).await
-        || nfs_volume_wiring::disconnect(volume_id).await
-        // An in-app-only SMB share: no system mount to unmount, so its
-        // session drop is the disconnect (the wiring answers false for every
-        // SMB volume served beside a mount).
-        || crate::network::smb_in_app_only::disconnect_volume(volume_id).await;
-    if dropped {
-        crate::volume_broadcast::emit_volume_gone(volume_id, root.as_deref().unwrap_or_default());
-    }
-    dropped
+    server_places::disconnect_place_inner(&volume_id).await
 }
 
 // ============================================================================
@@ -355,7 +346,7 @@ pub async fn forget_server(id: String) -> bool {
     let Some(saved) = saved_by_id(&id) else {
         return false;
     };
-    let root = crate::server_volumes::place_root(&id);
+    let root = server_places::place_root(&id);
     let forgotten = match saved {
         SavedEntry::Sftp(entry) => sftp_known_servers::forget(&entry.host, entry.port, &entry.username),
         SavedEntry::Webdav(entry) => webdav_known_servers::forget(&entry.url, &entry.username),

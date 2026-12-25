@@ -35,7 +35,7 @@ impl Rig {
         path
     }
 
-    fn zip(&self, name: &str, bytes: &[u8]) -> String {
+    pub(in crate::write) fn zip(&self, name: &str, bytes: &[u8]) -> String {
         self.archive(name, bytes, ArchiveFormat::Zip)
     }
 
@@ -236,9 +236,33 @@ async fn an_archive_of_only_rejected_names_extracts_nothing() {
     let mut bytes = build_zip(&[stored("xxxxxxxxxxx", "escapes")]);
     patch_equal_len(&mut bytes, b"xxxxxxxxxxx", b"../evil.txt");
     let zip = rig.zip("hostile.zip", &bytes);
-    let (_, token, _) = refused(extract(&rig, &rig.extract(&zip, "out")).await);
+    let answer = extract(&rig, &rig.extract(&zip, "out")).await;
+    let message = answer.as_ref().expect_err("a refusal").message.clone();
+    let (_, token, data) = refused(answer);
     assert_eq!(token, "emptyArchive");
+    assert_eq!(data["archiveEntriesRejected"], 1, "it isn't called empty: {data}");
+    assert!(message.ends_with(REJECTED_NOTE), "nor in words: {message}");
     assert!(!rig.started());
+}
+
+/// The answer's number is the pane's and the completion's (`ArchiveIndex::unlisted_files`): files, a
+/// folder with a refused name not among them, and its note names every way one is left out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_rejected_count_is_the_files_the_window_counts() {
+    let rig = rig();
+    rig.dir("out");
+    let files = [
+        stored("a.txt", "a"),
+        stored("a.txt/below.txt", "beneath a file"),
+        stored("../up.txt", "up"),
+        dir("../up/"),
+    ];
+    let zip = rig.zip("odd.zip", &build_zip(&files));
+    let mut params = rig.extract(&zip, "out");
+    params["dryRun"] = json!(true);
+    let answer = extract(&rig, &params).await.expect("a plan");
+    assert_eq!(answer["archiveEntriesRejected"], 2, "{answer}");
+    assert_eq!(answer["archiveEntriesRejectedNote"], REJECTED_NOTE);
 }
 
 // ============================================================================
@@ -1071,6 +1095,8 @@ enum Member<'a> {
     File(&'a str, &'a str),
     /// A symbolic link at the name, pointing at the target.
     Link(&'a str, &'a str),
+    /// A hard link: the name, and the member it shares contents with.
+    HardLink(&'a str, &'a str),
 }
 
 /// A ustar archive by hand: 512-byte headers and padded bodies, so a link member needs no tool.
@@ -1080,6 +1106,7 @@ fn tar_of(members: &[Member<'_>]) -> Vec<u8> {
         let (name, body, kind, link) = match member {
             Member::File(name, body) => (*name, body.as_bytes(), b'0', ""),
             Member::Link(name, target) => (*name, &[][..], b'2', *target),
+            Member::HardLink(name, target) => (*name, &[][..], b'1', *target),
         };
         let mut header = [0u8; 512];
         header[..name.len()].copy_from_slice(name.as_bytes());

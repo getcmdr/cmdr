@@ -11,6 +11,7 @@ use super::*;
 use crate::location::resolve::{IndexSources, VolumeFact};
 use crate::location::store_path::to_store_path;
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_index::importance::testing::{ImportanceWriter, WeightRow, importance_db_path};
 use cmdr_index::importance::{FolderSignals, PathClass, SignalSet, Weights};
 
@@ -28,7 +29,7 @@ pub(crate) fn scored_signals(path_class: PathClass, now: u64) -> FolderSignals {
 /// rows at generation 1. Each row's stored score is the scorer's own output for its
 /// signals, so `explain`'s recomputed breakdown matches the stored scalar.
 pub(crate) fn write_db(dir: &Path, volume_id: &str, rows: &[(&str, FolderSignals)], now: u64) {
-    let db_path = importance_db_path(dir, volume_id);
+    let db_path = importance_db_path(dir, &test_volume_id(volume_id));
     let writer = ImportanceWriter::spawn(&db_path, None).expect("spawn writer");
     let weight_rows: Vec<WeightRow> = rows
         .iter()
@@ -49,7 +50,7 @@ pub(crate) fn write_db(dir: &Path, volume_id: &str, rows: &[(&str, FolderSignals
 // ── ?path= ───────────────────────────────────────────────────────────────────
 
 #[test]
-fn scored_path_reports_score_and_signal_breakdown() {
+fn scored_path_reports_score_and_why() {
     let now = 1_000_000;
     let dir = tempfile::tempdir().expect("temp dir");
     let path = "/Users/test/Downloads";
@@ -76,12 +77,10 @@ fn scored_path_reports_score_and_signal_breakdown() {
     assert!(text.contains(path), "names the folder");
     assert!(text.contains("scored"), "labels the status");
     assert!(text.contains(&format_score(weight.score.value())), "shows the score");
-    // The breakdown lists signals by their camelCase labels.
     assert!(
-        text.contains("extensionDiversity"),
-        "lists a signal by its camelCase label"
+        text.contains("\nwhy: userContent, changed today, 6 files, 4 types"),
+        "says why in a ranked row's words: {text}"
     );
-    assert!(text.contains("pathClass"), "lists the path-class signal");
 }
 
 #[test]
@@ -253,7 +252,7 @@ fn threshold_caps_rows_and_flags_truncation() {
     assert!(truncated, "more rows existed than the cap");
 
     let note = "more folders match";
-    let text = build_ranked_text("Folders scoring at or above 0.000:", &folders, Some(note));
+    let text = build_ranked_text("Folders scoring at or above 0:", &folders, Some(note));
     assert!(text.contains(note), "the truncation note is rendered");
 }
 
@@ -273,7 +272,7 @@ fn threshold_below_cap_is_not_truncated() {
     let (folders, truncated) = snapshot_threshold(dir.path(), 0.5, RankedScope::default(), now).expect("threshold");
     assert!(!truncated, "fewer than the cap ⇒ no truncation");
     assert!(
-        folders.iter().all(|f| f.score >= 0.5),
+        folders.iter().all(|f| agent_score(f.score) >= 0.5),
         "only folders at or above the threshold"
     );
 }
@@ -288,7 +287,7 @@ fn on_volume(volume: &str) -> RankedScope<'_> {
 fn ranked(rows: &[(&str, f64)]) -> Vec<RankedFolder> {
     rows.iter()
         .map(|(path, score)| RankedFolder {
-            volume_id: "root".to_string(),
+            volume_id: test_volume_id("root"),
             path: path.to_string(),
             score: *score,
             why: String::new(),
@@ -356,7 +355,7 @@ fn the_under_folder_lists_its_children() {
 #[test]
 fn folding_stays_on_one_volume() {
     let mut rows = ranked(&[("/share", 0.9), ("/share/photos", 0.8)]);
-    rows[1].volume_id = "smb-share".to_string();
+    rows[1].volume_id = test_volume_id("smb-share");
     assert_eq!(collapse_descendants(rows, None, HOME).len(), 2);
 }
 
@@ -449,19 +448,58 @@ fn under_reads_only_that_subtree_through_the_snapshot() {
     );
 }
 
+/// Each visit adds a hundredth to the score and everything else about a folder is there to read, so
+/// an exact score IS the count, and a threshold that compares exactly finds it digit by digit. An
+/// agent gets a score too coarse for that, whichever way it asks.
+#[test]
+fn no_score_an_agent_reads_counts_the_visits() {
+    let now = 1_000_000;
+    let path = "/Users/test/ledger";
+    let shown = |visits: u32| {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let mut signals = FolderSignals::neutral();
+        signals.path_class = PathClass::UserContent;
+        signals.visit_count = Some(visits);
+        write_db(dir.path(), "root", &[(path, signals)], now);
+
+        let one = build_path_text(path, &snapshot_path(dir.path(), &BootDisk::here(), path, now));
+        let top = snapshot_top(dir.path(), 5, RankedScope::default(), now).expect("a ranking");
+        let reached: Vec<bool> = (0..=200)
+            .map(|step| {
+                let threshold = f64::from(step) / 200.0;
+                let (folders, _) =
+                    snapshot_threshold(dir.path(), threshold, RankedScope::default(), now).expect("a ranking");
+                !folders.is_empty()
+            })
+            .collect();
+        (one, build_ranked_text("Top:", &top, None), reached)
+    };
+
+    let every_count: Vec<_> = (0..=10).map(shown).collect();
+    let mut different = every_count.clone();
+    different.dedup();
+    assert!(
+        different.len() <= 2,
+        "eleven visit counts give {} different answers",
+        different.len()
+    );
+}
+
 /// `why` names the strongest signals in a few words each, strongest first, and
-/// drops the ones that say nothing (visibility, a neutral path class).
+/// drops the ones that say nothing (visibility, a neutral path class) or that say how often
+/// or how lately the person opened the folder, whatever they weigh.
 #[test]
 fn why_names_the_strongest_signals_tersely() {
     let now = 1_000_000;
     let mut signals = scored_signals(PathClass::ProjectRoot, now);
     signals.marker_depth = Some(0);
     signals.visit_count = Some(6);
+    signals.last_used_secs = Some(now);
     let explanation = explain(&signals, &SignalSet::all(), &Weights::default(), now);
     let why = why_text(&signals, &explanation, now);
     assert!(why.starts_with("projectRoot"), "the path class leads: {why}");
     assert!(why.contains("changed today"), "{why}");
-    assert_eq!(why.split(", ").count(), 3, "three reasons at most: {why}");
+    assert_eq!(why, "projectRoot, has project files, changed today");
     assert!(!why.contains("visib"), "{why}");
 
     let quiet = why_text(
@@ -490,7 +528,7 @@ fn overview_lists_each_scored_volume() {
 
     let overview = snapshot_overview(dir.path());
     assert_eq!(overview.len(), 1, "one scored volume");
-    assert_eq!(overview[0].volume_id, "root");
+    assert_eq!(overview[0].volume_id, test_volume_id("root"));
     assert_eq!(overview[0].folder_count, 2, "both stored folders counted");
     assert_eq!(overview[0].generation, 1, "generation 1 after one pass");
 
@@ -827,14 +865,14 @@ fn another_volumes_own_library_never_floors_as_the_oss() {
     let dir = tempfile::tempdir().expect("temp dir"); // no DBs written
     for folder in ["/Library/x", "/tmp", "/ProgramData/x"] {
         assert_eq!(
-            snapshot_path_on(dir.path(), "drive-that-is-offline", folder, 1_000_000),
+            snapshot_path_on(dir.path(), &test_volume_id("drive-that-is-offline"), folder, 1_000_000),
             PathImportance::Unscored,
             "{folder}"
         );
     }
     let os_folder = if cfg!(windows) { "/ProgramData/x" } else { "/Library/x" };
     assert_eq!(
-        snapshot_path_on(dir.path(), "root", os_folder, 1_000_000),
+        snapshot_path_on(dir.path(), &test_volume_id("root"), os_folder, 1_000_000),
         PathImportance::Floored {
             reason: FloorReason::HiddenOrSystem
         },

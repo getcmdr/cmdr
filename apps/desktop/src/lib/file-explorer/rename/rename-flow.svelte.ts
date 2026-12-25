@@ -8,6 +8,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { pathInsideArchive } from '../pane/volume/archive-paths'
 import { rowIsServedByGitPortal } from '../pane/volume/row-capabilities'
 import { createRenameDialogAnswers } from './rename-dialog-answers.svelte'
+import { showRenameRefusal } from './rename-refusal-toast'
 import type { FileEntry } from '../types'
 import type { StartRenameOptions } from '../pane/types'
 import type { createRenameState, RenameSessionId, RenameTarget } from './rename-state.svelte'
@@ -460,7 +461,7 @@ export function createRenameFlow(deps: RenameFlowDeps) {
         restoreFocus()
         break
       case 'error':
-        addToast(result.message, { level: 'error' })
+        showRenameRefusal(deps.paneId, result.message)
         // After a click-away the editor is already blurred, so there's nothing to
         // shake and no focused field to fix the name in: end the session instead
         // of stranding an input the user has to hunt back to.

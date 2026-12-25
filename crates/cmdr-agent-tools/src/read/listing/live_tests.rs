@@ -81,6 +81,7 @@ fn target(root: &str, path: &str) -> LiveTarget {
         path: path.to_string(),
         others: Vec::new(),
         skips: scanner_policy(),
+        walked: WalkedPlaces::default(),
     }
 }
 

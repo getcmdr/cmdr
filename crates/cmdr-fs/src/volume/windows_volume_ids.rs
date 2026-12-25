@@ -271,8 +271,7 @@ pub struct WindowsDrive {
 impl WindowsDrive {
     /// The drive letter, for a drive root (`D:/` gives `D`); `None` for a folder mount or share.
     pub fn letter(&self) -> Option<char> {
-        let bytes = self.root.as_bytes();
-        (bytes.len() == 3 && bytes[0].is_ascii_alphabetic() && &bytes[1..] == b":/").then(|| char::from(bytes[0]))
+        is_letter_root(&self.root).then(|| self.root.chars().next()).flatten()
     }
 
     /// The name the switcher shows, the way Explorer's This PC reads (the words around it are
@@ -357,6 +356,19 @@ pub fn is_volume_root(candidate: &VolumeMountPath<'_>, mounts: &[VolumeMountPath
     !mounts
         .iter()
         .any(|other| volume(other) == own && rank(other) < own_rank)
+}
+
+/// Whether the app root `root` is a bare drive letter's (`Z:/`), ❌ not a folder mount's or a
+/// share's.
+pub fn is_letter_root(root: &str) -> bool {
+    let bytes = root.as_bytes();
+    bytes.len() == 3 && bytes[0].is_ascii_alphabetic() && &bytes[1..] == b":/"
+}
+
+/// Whether the app root `root` is one a mapped share answers at: a drive letter's or a UNC root.
+/// No macOS or Linux mount is, by its text.
+pub fn is_mapped_share_root(root: &str) -> bool {
+    is_letter_root(root) || root.starts_with("//")
 }
 
 /// Whether two app roots name one place: drive letters and folder names fold case on

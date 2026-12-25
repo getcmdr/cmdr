@@ -19,11 +19,13 @@ mod churn;
 #[cfg(test)]
 pub(super) mod gate;
 mod hold;
-// `cardinality`, `route`, and `throttle` are `pub(super)`: `reconciler.rs`
-// re-exports the sweep record from one, holds a `RescanThrottle` field of another,
+// `cardinality`, `due`, `route`, and `throttle` are `pub(super)`: `reconciler.rs`
+// re-exports the owed ground and the sweep record from two, holds a `RescanThrottle`
+// field of another,
 // and its routing tests name the cardinality threshold. The rest of the scheduler
 // is private to this module.
 pub(super) mod cardinality;
+pub(super) mod due;
 pub(super) mod route;
 mod settle;
 pub(super) mod throttle;
@@ -66,6 +68,7 @@ impl EventReconciler {
             pending: Arc::clone(&self.pending_rescans),
             active: Arc::clone(&self.rescan_active),
             active_path: Arc::clone(&self.active_rescan_path),
+            still_owed: Arc::clone(&self.still_owed),
             throttle: Arc::clone(&self.rescan_throttle),
             space: self.space.clone(),
             volume_id: self.volume_id.clone(),
@@ -181,6 +184,8 @@ impl EventReconciler {
             });
             return;
         }
+        // Uncounted, and the scan it asks for starts a moment later, or never does.
+        self.still_owed.lock_ignore_poison().until_rescanned(&anchor);
         // Stamp the TRIGGER time, not only the completion: `scan_completed_at`
         // moves only when a walk finishes, so without this an interrupted sweep
         // would leave the window looking permanently expired and we'd sweep on every
@@ -466,6 +471,7 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
         pending: pending_rescans,
         active: rescan_active,
         active_path: active_rescan_path,
+        still_owed,
         throttle: rescan_throttle,
         space,
         volume_id,
@@ -484,20 +490,22 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
                 // `pending` lock, and `picked` is already out of the set, so a
                 // concurrent sweep can't disagree about either.
                 adopt_picked_holds(&volume_id, &picked, &dropped);
+                // Retain the active path in a shared slot so the removal-storm drop rule can
+                // see the in-flight rescan (it's no longer in `pending_rescans`). Under the
+                // same lock, so `due::rescans_due` never finds the anchor in neither.
+                *active_rescan_path.lock_ignore_poison() = Some(picked.clone());
                 picked
             }
             None => return,
         }
     };
     rescan_active.store(true, Ordering::Relaxed);
-    // Retain the active path in a shared slot so the removal-storm drop rule can
-    // see the in-flight rescan (it's no longer in `pending_rescans`).
-    *active_rescan_path.lock_ignore_poison() = Some(path.clone());
 
     let writer = writer.clone();
     let pending_for_task = Arc::clone(&pending_rescans);
     let active_for_task = Arc::clone(&rescan_active);
     let active_path_for_task = Arc::clone(&active_rescan_path);
+    let owed_for_task = Arc::clone(&still_owed);
     let throttle_for_task = Arc::clone(&rescan_throttle);
     let space_for_task = space.clone();
     let volume_id_for_task = volume_id.clone();
@@ -514,6 +522,7 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
         pending: Arc::clone(&pending_rescans),
         active: Arc::clone(&rescan_active),
         active_path: Arc::clone(&active_rescan_path),
+        still_owed: Arc::clone(&still_owed),
         throttle: Arc::clone(&rescan_throttle),
         space: space.clone(),
         volume_id: volume_id.clone(),
@@ -557,6 +566,7 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
                     &throttle_for_task,
                     Instant::now(),
                 );
+                owed_for_task.lock_ignore_poison().until_rescanned(&path);
                 active_for_task.store(false, Ordering::Relaxed);
                 *active_path_for_task.lock_ignore_poison() = None;
                 // Try the next pending rescan even if this one failed
@@ -576,7 +586,7 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
         let cpu = cpu_before
             .zip(cmdr_fs::thread_cpu::current_thread_cpu_time())
             .map(|(before, after)| after.saturating_sub(before));
-        let (escalation, walk_cost) = match walked {
+        let (escalation, walk_cost, reread) = match walked {
             Ok(summary) => {
                 let (level, message) = reconcile_report(&path, &summary, cpu);
                 log::log!(level, "{message}");
@@ -585,7 +595,7 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
                 // Only a walk that finished is counted: a failed one measured
                 // nothing, so it would report as free churn.
                 churn::record_reconcile(&path, walk_cost, summary.added + summary.removed + summary.updated, cpu);
-                (summary.escalation, walk_cost)
+                (summary.escalation, walk_cost, !summary.cancelled)
             }
             Err(e) => {
                 log::warn!(
@@ -593,7 +603,7 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
                     LogPrivate::dir_path(&path)
                 );
                 // No measured walk, so the throttle falls back to its floor.
-                (None, Duration::ZERO)
+                (None, Duration::ZERO, false)
             }
         };
 
@@ -638,6 +648,17 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
             &writer,
         );
 
+        // The walk only queued its writes, so its ground is owed until they've landed. Before
+        // the active slot empties, so `due::rescans_due` finds the anchor in one or the other.
+        let landed = if reread { writer.when_landed() } else { None };
+        {
+            let mut owed = owed_for_task.lock_ignore_poison();
+            match landed {
+                Some(landed) => owed.until_written(&path, landed),
+                None => owed.until_rescanned(&path),
+            }
+        }
+
         DEBUG_STATS.record_rescan_completed();
         active_for_task.store(false, Ordering::Relaxed);
         *active_path_for_task.lock_ignore_poison() = None;
@@ -655,6 +676,7 @@ pub(super) fn start_next_rescan(drain: RescanDrain, writer: &IndexWriter) {
             "MustScanSubDirs: couldn't spawn rescan thread for {}: {e}",
             LogPrivate::dir_path(&path_for_spawn_failure)
         );
+        still_owed.lock_ignore_poison().until_rescanned(&path_for_spawn_failure);
         rescan_active.store(false, Ordering::Relaxed);
         *active_rescan_path.lock_ignore_poison() = None;
         release_rescan_hold(

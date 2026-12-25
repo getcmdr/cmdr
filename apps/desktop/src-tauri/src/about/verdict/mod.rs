@@ -4,8 +4,9 @@
 //! The order is the consent guarantee: the gate (setting, then slot) → the reuse and the
 //! start ceiling → the wait for the facts → the sensitive gate and the look inside → the
 //! prompt → the call. A refusal anywhere before the call reads nothing for a model and
-//! sends nothing. ❌ The verdict text is never stored and never logged: only its cost
-//! reaches `main.db`, on the reserved `about_this` row. Docs: `../DETAILS.md` § The
+//! sends nothing. ❌ The verdict text is never logged, and never stored by this module: only
+//! its cost reaches `main.db`, on the reserved `about_this` row. A person who continues in Ask
+//! Cmdr and sends stores it with their message (`../handoff.rs`). Docs: `../DETAILS.md` § The
 //! verdict.
 
 pub(crate) mod gate;
@@ -30,7 +31,7 @@ use crate::agent::llm::types::{AgentDelta, AgentLlmError};
 use gate::Ready;
 use limits::{CacheKey, Finished, Limits, StopsSeen};
 use peek::ReadFn;
-pub(crate) use watched::{Phase, Watched};
+pub(crate) use watched::{CardPlace, Phase, Watched};
 
 /// How long the verdict waits for the facts to settle before it goes with what's in. A
 /// slow row (a big repo's status walk, a search on a busy machine) mustn't hold it.

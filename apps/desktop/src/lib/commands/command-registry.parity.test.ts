@@ -143,6 +143,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'pane.copyPathLeftToRight': 'Copy path from left to right pane',
   'pane.copyPathRightToLeft': 'Copy path from right to left pane',
   'pane.quickFilter': 'Quick filter',
+  'pane.filterByTag': 'Filter by tag…',
   'pane.refresh': 'Refresh pane',
   'pane.moveDividerLeft': 'Move pane divider left',
   'pane.moveDividerRight': 'Move pane divider right',
@@ -367,6 +368,7 @@ const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
   'downloads.goToLatest': 'Opens ~/Downloads and selects the most recent file.',
   'pane.clone': 'Opens this pane’s folder in the other pane too.',
   'pane.quickFilter': 'Opens the badge with what you’ve typed so far. Press again to switch between Filter and Jump',
+  'pane.filterByTag': 'Show only the files that have any of the Finder tags you pick',
   'pane.focusControls':
     'Moves keyboard focus to the focused pane’s tabs, location bar, and sort buttons. Arrow keys move between them, and Escape takes you back to the files.',
   'app.focusNotifications':

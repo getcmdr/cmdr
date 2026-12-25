@@ -20,7 +20,8 @@ use crate::columns::{
 use crate::metrics::{FontMetrics, FontMetricsStore};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::unique_test_id;
-use cmdr_listing::testing::{TestEngine, TestListing, TestListingGuard};
+use cmdr_listing::ListingId;
+use cmdr_listing::testing::{TestEngine, TestListing, TestListingGuard, test_listing_id};
 
 static ENGINE: LazyLock<TestEngine> = LazyLock::new(TestEngine::new);
 static STORE: LazyLock<FontMetricsStore> = LazyLock::new(FontMetricsStore::new);
@@ -28,7 +29,7 @@ static STORE: LazyLock<FontMetricsStore> = LazyLock::new(FontMetricsStore::new);
 /// The crate's entry point over the shared engine and store, in the positional
 /// shape the cases below were written against.
 fn compute_brief_column_text_widths(
-    listing_id: &str,
+    listing_id: &ListingId,
     items_per_column: usize,
     has_parent: bool,
     font_id: &str,
@@ -69,7 +70,7 @@ fn seed_font(width_per_char: f32) -> String {
 /// cases that exercise unmeasured code points call
 /// `compute_brief_column_text_widths` directly.
 fn column_widths(
-    listing_id: &str,
+    listing_id: &ListingId,
     items_per_column: usize,
     has_parent: bool,
     font_id: &str,
@@ -111,7 +112,7 @@ fn every_backend_variant_keeps_its_own_wire_kind() {
         BriefColumnsErrorKind::InvalidItemsPerColumn
     );
     assert_eq!(
-        BriefColumnsIpcError::from(BriefColumnsError::ListingNotFound("listing-7".to_string())).kind,
+        BriefColumnsIpcError::from(BriefColumnsError::ListingNotFound(test_listing_id("listing-7"))).kind,
         BriefColumnsErrorKind::ListingNotFound
     );
     assert_eq!(
@@ -415,9 +416,9 @@ fn missing_font_id_returns_font_metrics_not_ready() {
 #[test]
 fn missing_listing_returns_listing_not_found() {
     let font = seed_font(5.0);
-    let absent = "bc_listing_definitely_not_there";
+    let absent = test_listing_id("bc_listing_definitely_not_there");
 
-    let result = compute_brief_column_text_widths(absent, 5, false, &font, false);
+    let result = compute_brief_column_text_widths(&absent, 5, false, &font, false);
     match result {
         Err(BriefColumnsError::ListingNotFound(id)) => {
             assert_eq!(id, absent);

@@ -72,6 +72,12 @@ export interface DirectConnectTarget {
    * backend can't name.
    */
   shareName: string
+  /**
+   * Runs once a direct session is installed, whichever step got there: the saved
+   * credentials, the password macOS saved, or the sign-in sheet long after this flow
+   * returned `askingForCredentials`.
+   */
+  onConnected?: () => void
 }
 
 /** Where the flow left the volume once it ran its course. */
@@ -115,7 +121,7 @@ export async function connectDirectly(target: DirectConnectTarget): Promise<Dire
     const result = await upgradeToSmbVolume(target.volumeId)
     dismissToast(connectingToastId)
 
-    if (result.status === 'success') return announceSuccess()
+    if (result.status === 'success') return announceSuccess(target)
     if (result.status === 'credentialsNeeded') {
       // Before asking anyone to type a password, see whether macOS/Finder already
       // saved one for this share (a prompt-free probe).
@@ -159,7 +165,7 @@ async function tryUseSavedPassword(
   try {
     const result = await upgradeToSmbVolumeUsingSavedPassword(target.volumeId)
     dismissToast(savedToastId)
-    if (result.status === 'success') return announceSuccess()
+    if (result.status === 'success') return announceSuccess(target)
     if (result.status === 'credentialsNeeded') {
       // The saved password was absent, denied, or wrong: fall to the sheet.
       return askForCredentials(result, target)
@@ -171,9 +177,10 @@ async function tryUseSavedPassword(
   }
 }
 
-function announceSuccess(): DirectConnectOutcome {
+function announceSuccess(target: DirectConnectTarget): DirectConnectOutcome {
   addToast(tString('fileExplorer.pane.connectedDirectlyToast'), { level: 'success' })
   requestVolumeRefresh()
+  target.onConnected?.()
   return 'connected'
 }
 
@@ -225,7 +232,7 @@ async function upgradeWithCredentials(
       answer.remember,
     )
     if (result.status === 'success') {
-      announceSuccess()
+      announceSuccess(target)
       return { kind: 'handed_off' }
     }
     if (result.status === 'credentialsNeeded') return { kind: 'refused', refusal: REFUSAL_FOR_REASON[result.reason] }
@@ -244,7 +251,8 @@ async function upgradeWithCredentials(
  * another press once it wakes, so that's an `error` and the volume is
  * `stillOnOsMount`. A share that's gone, or a volume that was never one, isn't
  * worth any press: nothing broke, there was just nothing left to connect, so
- * that's a `warn` and the volume is `gone`.
+ * that's a `warn` and the volume is `gone`. Direct connections switched off since the
+ * press are the person's own doing, so that one is an `info`.
  */
 function announceNoUpgrade(result: NoUpgrade, shareName: string): DirectConnectOutcome {
   if (result.status === 'networkError') {
@@ -256,6 +264,11 @@ function announceNoUpgrade(result: NoUpgrade, shareName: string): DirectConnectO
     } else {
       addToast(text, { level: 'error', report })
     }
+    return 'stillOnOsMount'
+  }
+  if (result.status === 'switchedOff') {
+    // Their own newer choice, so nothing broke: the toast only closes the loop on the press.
+    addToast(tString('fileExplorer.navigation.connectionTooltipSwitchedOff'), { level: 'info' })
     return 'stillOnOsMount'
   }
   if (result.status === 'mountNotResponding') {

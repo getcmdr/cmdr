@@ -22,7 +22,7 @@ use crate::agent::types::TurnOrigin;
 use crate::tools::error_codes::INVALID_PARAMS;
 use crate::tools::policy::{CallFacts, Refusal, Verdict, admit};
 use crate::tools::propose::evidence::EvidenceScope;
-use crate::tools::propose::rename::{RenameDispatchOutcome, RenameProposalSnapshot};
+use crate::tools::propose::rename::{Proposer, RenameDispatchOutcome, RenameProposalSnapshot};
 use crate::tools::{Access, Caller, ToolCtx, ToolError, execute_tool, meta, tool_access, validate_params};
 
 /// What a tool call knows about the turn it runs in: who started it, for the gate, and the
@@ -303,8 +303,11 @@ async fn route_call<R: Runtime>(
         let RenameDispatchOutcome { result, proposal } = crate::tools::propose::rename::dispatch(
             app,
             scope,
-            // The turn's own caller, as every other tool's context carries it.
-            Caller::Agent { origin: turn.origin }.initiator(),
+            // The turn's own caller, as every other tool's context carries it. No scope limits it.
+            Proposer {
+                initiator: Caller::Agent { origin: turn.origin }.initiator(),
+                reads_through_links: true,
+            },
             &call.call_id,
             &arguments,
         )
@@ -314,13 +317,7 @@ async fn route_call<R: Runtime>(
     // What a handler may want to know about this turn: which thread a proposal records, the origin
     // a server card checks, and the Stop that `list_dir` and `connect_volume` answer in their own
     // vocabulary.
-    let ctx = ToolCtx {
-        caller: Caller::Agent { origin: turn.origin },
-        cancel: turn.cancel.clone(),
-        conversation_id: scope.conversation_id(),
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_agent(turn.origin, turn.cancel.clone(), scope.conversation_id());
     let outcome = execute_tool(app, &ctx, call.tool.as_wire_name(), &call.arguments).await;
     let result = match outcome {
         Ok(content) => AgentToolResult {
@@ -497,13 +494,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn real_failures_from_a_typed_tool_split_the_same_way() {
         let app = tauri::test::mock_app();
-        let ctx = ToolCtx {
-            caller: Caller::External { direct: true },
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        };
+        let ctx = ToolCtx::for_test(Caller::External { direct: true }, CancellationToken::new());
         let run = |params: Value| {
             let app = app.handle().clone();
             let ctx = ctx.clone();

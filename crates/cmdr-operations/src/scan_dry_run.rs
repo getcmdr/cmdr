@@ -97,9 +97,14 @@ fn dry_run_scan_internal(
         // as conflicts would describe work the copy never does. Asked per
         // top-level source, the altitude the engines ask it at: every LEAF of a
         // same-folder folder copy is its own self-collision, and a per-leaf
-        // question would be answering about `docs/a.txt` instead of `docs/`.
-        let lands_on_itself = calculate_dest_path(source, source, destination)
-            .is_ok_and(|dest_path| super::validation::lands_on_itself(source, &dest_path));
+        // question would be answering about `docs/a.txt` instead of `docs/`. A move calls
+        // less "itself" (`validation::is_already_in_place`).
+        let itself = match operation_type {
+            WriteOperationType::Move => super::validation::is_already_in_place,
+            _ => super::validation::lands_on_itself,
+        };
+        let lands_on_itself =
+            calculate_dest_path(source, source, destination).is_ok_and(|dest_path| itself(source, &dest_path));
         dry_run_scan_recursive(
             source,
             source,

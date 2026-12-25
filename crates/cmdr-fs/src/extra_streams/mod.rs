@@ -2,9 +2,10 @@
 //! data streams, `report.docx:tags`), and whether a volume can hold them. FAT and exFAT can't, and
 //! Windows' own copy drops them there without a word (#1841).
 //!
-//! [`ZONE_IDENTIFIER`] doesn't count: it's Windows' mark on a downloaded file, not a person's or an
-//! app's data, and File Explorer drops it on a stick too. Every other named stream does, an empty
-//! one included: Cmdr can't know what another app keeps there.
+//! What Windows writes by itself doesn't count ([`is_windows_own`]): its marks on a downloaded file,
+//! not a person's or an app's data, which File Explorer drops on a stick too. Nor does a sync app's
+//! own note on a file it holds (`crate::metadata::is_sync_note`). Every other named stream does, an
+//! empty one included: Cmdr can't know what another app keeps there.
 //!
 //! macOS and Linux have no such streams, so there nothing is ever carried or dropped.
 
@@ -12,8 +13,22 @@ mod platform;
 
 use std::path::Path;
 
-/// The Mark of the Web's stream: which zone a downloaded file came from.
-pub const ZONE_IDENTIFIER: &str = "Zone.Identifier";
+/// The streams Windows writes by itself, which nobody would miss.
+const WINDOWS_OWN: [&str; 3] = [
+    // The Mark of the Web: which zone a downloaded file came from.
+    "Zone.Identifier",
+    // What SmartScreen made of a download, which Edge puts beside the mark (textslashplain.com,
+    // "Downloads and the Mark-of-the-Web", the note of March 2022; ❗ not seen on a real PC yet).
+    "SmartScreen",
+    // File Explorer's on each `Thumbs.db`, a cache it rebuilds ([MS-FSCC], the stream names the
+    // Windows Shell uses).
+    "encryptable",
+];
+
+/// Whether the stream called `name` is Windows' own, on a disk or as a server lists it.
+pub fn is_windows_own(name: &str) -> bool {
+    WINDOWS_OWN.iter().any(|own| name.eq_ignore_ascii_case(own))
+}
 
 /// Whether the open `file` holds an extra stream. One call on the handle, nothing opened;
 /// `false` when the filesystem can't say.
@@ -21,8 +36,18 @@ pub use platform::holds_extra_stream;
 
 /// [`holds_extra_stream`] for the item at `path` itself, a folder too, ❌ never a link's target.
 /// It opens for attributes alone, so it reads no bytes, blocks nobody, and downloads no
-/// online-only file. `false` for an item it can't open.
+/// online-only file. `false` for an item it can't open: right for a note, ❌ never for a delete,
+/// which asks [`try_holds_extra_stream_at`].
 pub use platform::holds_extra_stream_at;
+
+/// [`holds_extra_stream_at`] for whoever is about to delete the item: an item that can't be opened
+/// or whose streams don't list is an error, ❌ never "none". A drive that has no streams at all (FAT,
+/// exFAT) still answers `false`.
+///
+/// # Errors
+///
+/// When nothing could say.
+pub use platform::try_holds_extra_stream_at;
 
 /// Whether the volume the open `file` is on keeps extra streams; `None` when Windows can't say, and
 /// always on macOS and Linux.

@@ -22,6 +22,9 @@
  *   and hands that one outcome to the owner, which raises the prompt.
  * - **A completion** goes to the owner too, which raises a trash's Undo toast
  *   (the reason trash is offered here at all) and stays quiet for the rest.
+ * - **Where a file is that the person can't see anymore.** An operation stopped from the queue
+ *   window says which originals couldn't go back to their names, and a trash names what may be
+ *   deleted for good, however it ended.
  * - **Everything else is ambient**, as for any backgrounded job: the queue
  *   window and the corner chip show it, a retained failure raises the failure
  *   toast, and the file watcher updates the panes. No rename editor for a
@@ -32,7 +35,11 @@ import { untrack } from 'svelte'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { showQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
+import { completionPayload } from '#lib/file-operations/transfer/completion-payload.js'
 import { startTransferOperation } from '#lib/file-operations/transfer/transfer-dispatch.js'
+import { getForegroundOperationId } from '#lib/file-operations/foreground-operation.svelte.js'
+import { raiseCancelKeptToast } from '#lib/file-operations/transfer/cancel-rollback-toast.js'
+import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { getOperationSessions } from '#lib/file-operations/operation-session/window-operation-sessions.svelte.js'
 import type { OperationOutcome } from '#lib/file-operations/operation-session/operation-session.svelte.js'
 import { createTransferPaneEffects, type TransferPaneEffectsDeps } from './transfer-pane-effects'
@@ -62,9 +69,9 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
   const watched = new Set<string>()
 
   /**
-   * Holds `operationId`'s session until its outcome lands, then lets go. Only an
-   * archive-password stop is passed on; every other ending already has its
-   * ambient surface.
+   * Holds `operationId`'s session until its outcome lands, then lets go. An
+   * archive-password stop and a completion are passed on, and a file the person can't
+   * see anymore is named here; the rest of an ending has its ambient surface.
    */
   function watch(props: TransferProgressPropsData, operationId: string): void {
     const registry = getOperationSessions()
@@ -90,27 +97,13 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
       })
       if (outcome.kind === 'error' && outcome.event.error.type === 'archive_needs_password') {
         deps.onNeedsPassword(props, outcome.event.error, operationId)
+      } else if (outcome.kind === 'error') {
+        raiseMayBeDeletedToast(outcome.event.mayBeDeleted ?? null)
+      } else if (outcome.kind === 'cancelled') {
+        // A dialog that shows it says this itself, once its own alert is answered.
+        if (getForegroundOperationId() !== operationId) raiseCancelKeptToast(outcome.event)
       } else if (outcome.kind === 'complete') {
-        const event = outcome.event
-        deps.onCompleted(
-          props,
-          {
-            filesProcessed: event.filesProcessed,
-            filesSkipped: event.filesSkipped,
-            bytesProcessed: event.bytesProcessed,
-            appearedDuringMove: event.appearedDuringMove ?? null,
-            topLevelSkipped: event.topLevelSkipped ?? null,
-            refused: event.refused ?? null,
-            metadataLeftBehind: event.metadataLeftBehind ?? null,
-            lockedKept: event.lockedKept ?? null,
-            durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,
-            alreadyGone: event.alreadyGone ?? null,
-            attributeSkips: event.attributeSkips ?? null,
-            leftOut: event.leftOut ?? null,
-            skipReasons: event.skipReasons ?? [],
-          },
-          operationId,
-        )
+        deps.onCompleted(props, completionPayload(outcome.event), operationId)
       }
     }
 
@@ -147,7 +140,7 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
       deps.onStartRefused(props, result.error)
       return
     }
-    if (!keepsSelection) createTransferPaneEffects(deps, () => props).clearSourcePaneAfterTransfer()
+    if (!keepsSelection) createTransferPaneEffects(deps, () => props).dropSelectionAtBackgroundStart()
     showQueueHandoffToast(tString('fileOperations.backgroundStart.startedToast'), result.operationId)
     watch(props, result.operationId)
   }

@@ -16,11 +16,10 @@
 //! 3. Without one: the reach comes from the id's scheme alone ([`reach_without_row`]).
 
 use cmdr_fs::volume::app_paths::{path_is_under, rebase};
-use cmdr_fs::volume::{ConnectionState, DEFAULT_VOLUME_ID, DeviceReadiness, VolumeScheme, mtp_ids};
-
-use super::store::FavoriteVolume;
-use super::target::{DeviceBackend, FavoriteReach, OnDisk, UnpluggedKind};
-use crate::volume_listing::{LocationCategory, LocationInfo};
+use cmdr_fs::volume::{
+    ConnectionState, DEFAULT_VOLUME_ID, DeviceBackend, DeviceReadiness, FavoriteReach, FavoriteVolume,
+    LocationCategory, LocationInfo, OnDisk, UnpluggedKind, VolumeScheme, mtp_ids,
+};
 
 /// The two settings that decide whether an absent phone is unplugged or switched off. Both
 /// in-memory, read once per listing.
@@ -175,7 +174,9 @@ fn reach_of_row(row: &LocationInfo, on_disk: OnDisk) -> FavoriteReach {
             ConnectionState::Saved
             | ConnectionState::Disconnected
             | ConnectionState::NeedsSignIn
-            | ConnectionState::NeedsHostKeyApproval,
+            | ConnectionState::NeedsHostKeyApproval
+            // For the moment until the system mount serves it, or it's a saved row again.
+            | ConnectionState::SwitchedOff,
         ) => return FavoriteReach::Connects,
     }
     match on_disk {
@@ -226,7 +227,7 @@ fn phone_has_other_storage(volume_id: &str, volumes: &[LocationInfo]) -> bool {
     };
     volumes
         .iter()
-        .any(|volume| mtp_ids::device_id_of_volume(volume.id.as_str()) == Some(device))
+        .any(|volume| mtp_ids::device_id_of_volume(&volume.id) == Some(device))
 }
 
 #[cfg(test)]

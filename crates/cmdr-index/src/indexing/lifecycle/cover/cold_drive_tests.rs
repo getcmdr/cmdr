@@ -11,6 +11,8 @@ use crate::indexing::paths::app_text::native_text;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use cmdr_fs::volume::VolumeId;
+
 use super::test_support::drain;
 use super::*;
 use crate::indexing::lifecycle::rescan_request::RescanOutcome;
@@ -36,7 +38,7 @@ struct ColdDrive {
     events: Arc<crate::indexing::events::RecordingSink>,
     /// The host the drive is registered with, so a test can move it.
     volumes: Arc<crate::indexing::host::volumes::FakeVolumeProvider>,
-    volume_id: &'static str,
+    volume_id: VolumeId,
     /// No real FSEvents for this tree unless the test asks for them: most of these
     /// tests wait on what the database says, ❌ never on a delivery, and every real
     /// call queues on the one `fseventsd` the whole machine shares
@@ -50,21 +52,21 @@ impl ColdDrive {
     /// A local drive as the host reports one: readable through the local
     /// filesystem, no smb2 session, a local mount. Its contents come off the real
     /// temp tree, because the LOCAL walker reads the disk rather than the volume.
-    fn new(volume_id: &'static str) -> Self {
+    fn new(volume_id: VolumeId) -> Self {
         Self::with_volume(volume_id, |volume| volume.with_local_fs_access())
     }
 
     /// The same drive with drive indexing turned OFF in settings, which is the
     /// master switch's `false`. The handle's own guard puts the process-wide
     /// atomic back when the fixture drops.
-    fn with_indexing_disabled(volume_id: &'static str) -> Self {
+    fn with_indexing_disabled(volume_id: VolumeId) -> Self {
         Self::build(volume_id, |volume| volume.with_local_fs_access(), Some(false))
     }
 
     /// The same drive with the REAL FSEvents journal, for a test that asserts on a
     /// change the OS has to deliver. Each such test is in the `real-notify` nextest
     /// group, so the live streams don't multiply each other's starvation.
-    fn watched_for_real(volume_id: &'static str) -> Self {
+    fn watched_for_real(volume_id: VolumeId) -> Self {
         #[cfg(target_os = "macos")]
         {
             let mut drive = Self::new(volume_id);
@@ -79,14 +81,14 @@ impl ColdDrive {
     /// The same, with the registered volume shaped by `describe` — a share, a
     /// phone, whatever the refusal under test needs.
     fn with_volume(
-        volume_id: &'static str,
+        volume_id: VolumeId,
         describe: impl FnOnce(cmdr_fs::volume::InMemoryVolume) -> cmdr_fs::volume::InMemoryVolume,
     ) -> Self {
         Self::build(volume_id, describe, None)
     }
 
     fn build(
-        volume_id: &'static str,
+        volume_id: VolumeId,
         describe: impl FnOnce(cmdr_fs::volume::InMemoryVolume) -> cmdr_fs::volume::InMemoryVolume,
         indexing_enabled: Option<bool>,
     ) -> Self {
@@ -102,7 +104,7 @@ impl ColdDrive {
 
         let volumes = crate::indexing::host::volumes::FakeVolumeProvider::shared();
         volumes.register(
-            volume_id,
+            &volume_id,
             Arc::new(describe(
                 cmdr_fs::volume::InMemoryVolume::new("Cold").with_root(native_text(tree.path()).into_owned()),
             )),
@@ -143,7 +145,7 @@ impl ColdDrive {
     /// How many full scans this drive has announced.
     fn scans_started(&self) -> usize {
         self.events
-            .kinds_for(self.volume_id)
+            .kinds_for(&self.volume_id)
             .iter()
             .filter(|kind| **kind == crate::indexing::events::IndexEventKind::ScanStarted)
             .count()
@@ -200,7 +202,7 @@ impl ColdDrive {
 
     fn coverage(&self, path: &str) -> crate::indexing::read::coverage::CoverageMap {
         self.index
-            .coverage(self.volume_id, path, CoverageDimension::Listing)
+            .coverage(&self.volume_id, path, CoverageDimension::Listing)
             .expect("the volume answers for its own coverage")
     }
 
@@ -209,7 +211,7 @@ impl ColdDrive {
         let walk = self
             .index
             .cover(
-                self.volume_id,
+                &self.volume_id,
                 vec![scope.to_string()],
                 CoverageDimension::Listing,
                 CancellationToken::new(),
@@ -267,7 +269,7 @@ fn until_the_watcher_delivers(
 
 impl Drop for ColdDrive {
     fn drop(&mut self) {
-        let _ = self.index.forget_volume(self.volume_id);
+        let _ = self.index.forget_volume(&self.volume_id);
     }
 }
 
@@ -295,6 +297,10 @@ mod rescans;
 
 /// Turning a drive's indexing off and back on faster than a teardown finishes.
 mod toggles;
+
+/// Turning a drive's indexing off and back on while the walk the stop cancelled still
+/// holds the drive.
+mod off_on;
 
 /// Stopping a removable drive's index for an eject, whatever window it lands in.
 mod removals;

@@ -3,6 +3,7 @@
 //! after which the main window says so in a toast (`OpenRuleSetByMenu`). The submenu itself is
 //! `file_system/open_rules/platform/always.rs`'s rows, drawn in `platform/macos.rs`.
 
+use cmdr_listing::ListingId;
 use std::path::PathBuf;
 
 use tauri::AppHandle;
@@ -67,14 +68,19 @@ pub(crate) fn handle_always_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool 
     // Open first, so the click answers at once; the rule saves behind it, whether or not this
     // launch went ahead: the person chose the app for the type, and a launch that didn't go ahead
     // said why itself.
-    let _ = launch_with(app, &rows, OpenWithTarget::app(app_path.clone()), &listing_id);
+    let _ = launch_with(app, &rows, OpenWithTarget::app(app_path.clone()), listing_id.as_ref());
     save(app, extension, Some(app_path));
     true
 }
 
 /// Opens `rows` with the app the rule for `extension` names. Finding the app is LaunchServices, so
 /// it runs off the main thread, and the launch hops back to it like any Open with pick.
-fn open_with_rule_app(app: &AppHandle<tauri::Wry>, extension: String, rows: Vec<String>, listing_id: String) {
+fn open_with_rule_app(
+    app: &AppHandle<tauri::Wry>,
+    extension: String,
+    rows: Vec<String>,
+    listing_id: Option<ListingId>,
+) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let found = tauri::async_runtime::spawn_blocking(move || {
@@ -90,7 +96,7 @@ fn open_with_rule_app(app: &AppHandle<tauri::Wry>, extension: String, rows: Vec<
         let main = app.clone();
         if let Err(e) = app.run_on_main_thread(move || {
             // Nothing follows the launch, which says why itself when it doesn't go ahead.
-            let _ = launch_with(&main, &rows, OpenWithTarget::app(app_path), &listing_id);
+            let _ = launch_with(&main, &rows, OpenWithTarget::app(app_path), listing_id.as_ref());
         }) {
             log::warn!(target: LOG_TARGET, "Always open with: couldn't reach the main thread: {e}");
         }

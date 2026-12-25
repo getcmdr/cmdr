@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::IgnorePoison;
-use crate::file_system::volume::manager::{SfxProbeVerdict, get_volume_manager};
+use crate::volume_registry::{SfxProbeVerdict, get_volume_manager};
 
 /// What Enter does with an `.exe` after the probe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]

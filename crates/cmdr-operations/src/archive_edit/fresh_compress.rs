@@ -19,71 +19,36 @@ use super::super::scratch_dir::ScratchDir;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::volume_items_at;
 use super::super::transfer::StagedWrite;
+use super::super::transfer::retry::WaitBudget;
 use super::super::transfer::staged_write::announce_app_on;
 use super::super::transfer::volume::{failed_path_text, label_of};
 use super::super::transfer::volume_outage::StartedOn;
 use super::super::transfer_tree::{TreeLanding, TreeOrder, from_archive_plan};
 use super::super::types::{
-    CompressFormat, CompressSettings, ConflictResolution, WriteOperationError, WriteOperationStartResult,
-    WriteOperationType,
+    AskedAboutArchive, CompressFormat, CompressSettings, ConflictResolution, WriteOperationError,
+    WriteOperationStartResult, WriteOperationType,
 };
-use super::edit_error::EditError;
+use super::super::unopenable_archive::may_ask;
+use super::edit_error::{EditError, terminal_status};
 use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal};
+use super::fresh_listing::PlanProgress;
+use super::fresh_openable::{Asker, settle};
 use super::fresh_pipeline::{ProducerRuns, continue_unless, operation_cancelled, pipeline_failure, volume_write_error};
-use super::fresh_plan::{FreshPlan, PlanProgress, PlannedEntry, plan_sources, validate_aliases};
+use super::fresh_plan::{FreshPlan, PlannedEntry, plan_sources, validate_aliases};
 use super::fresh_publish::{Published, Target, publish_stage};
 use super::fresh_rows::CompressRows;
-use super::fresh_validate::{
-    ExpectedIndex, check_entry_names, check_readable_size, refuse_unholdable_folder_of, validate_stage,
-};
-use super::fresh_zip::HeldXattrs;
+use super::fresh_sidecars::{HeldXattrs, SidecarWork};
+use super::fresh_spool::PausableSpoolStream;
+use super::fresh_validate::{refuse_unholdable_folder_of, validate_stage};
 use super::left_out::LeftOut;
-use super::outage_wait::{Next, StepError, wait_out};
+use super::off_thread::off_thread;
+use super::outage_wait::{Next, StepError, clear_stage, first_or_again, wait_out};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
-    BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeReadStream,
-    WriteMode,
+    BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeId,
+    VolumeReadStream, WriteMode,
 };
 use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator};
-
-struct PausableSpoolStream {
-    inner: Box<dyn VolumeReadStream>,
-    state: Arc<WriteOperationState>,
-}
-
-impl VolumeReadStream for PausableSpoolStream {
-    fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
-        Box::pin(async move {
-            if self.state.stop_or_park_async().await {
-                return Some(Err(VolumeError::Cancelled("fresh ZIP upload cancelled".into())));
-            }
-            self.inner.next_chunk().await
-        })
-    }
-
-    fn total_size(&self) -> StreamLength {
-        self.inner.total_size()
-    }
-
-    fn bytes_read(&self) -> u64 {
-        self.inner.bytes_read()
-    }
-
-    /// This operation's own Cancel and pause, for a destination that buffers
-    /// ahead of this stream (S3).
-    fn stop_signal(&self) -> cmdr_fs::volume::ScanStop {
-        cmdr_fs::volume::ScanStop::new(Arc::clone(&self.state) as Arc<dyn cmdr_fs::volume::ScanStopSignal>)
-    }
-
-    fn modified_at(&self) -> Option<std::time::SystemTime> {
-        self.inner.modified_at()
-    }
-
-    /// The source's own metadata, so a destination that stores it keeps it.
-    fn metadata(&self, wanted: cmdr_fs::metadata::MetadataClasses) -> cmdr_fs::metadata::CarriedMetadata {
-        self.inner.metadata(wanted)
-    }
-}
 
 #[allow(
     clippy::too_many_arguments,
@@ -209,6 +174,7 @@ pub(super) async fn start(
             // What the source keeps warm for this transfer, held until it settles
             // (`Volume::hold_for_transfer`).
             let _source_hold = source_volume.hold_for_transfer();
+            let preview = ops.manager().claimed_preview_of(&op_id);
 
             if super::super::scan_bridge::await_claimed_preview(
                 &ops,
@@ -225,6 +191,7 @@ pub(super) async fn start(
                 return;
             }
 
+            let counted_before = preview.and_then(|id| files_the_dialog_counted(&state, &id, &source_paths));
             super::super::journal::open_compress_op(
                 state.scope(),
                 &op_id,
@@ -240,28 +207,36 @@ pub(super) async fn start(
                 WriteOperationType::Compress,
                 Duration::from_millis(progress_interval_ms),
             ));
+            if let Some(files) = counted_before {
+                hooks.counted_before(files);
+            }
+            let asker = Asker {
+                manager: Arc::clone(ops.manager()),
+                events: Arc::clone(&events),
+                state: Arc::clone(&state),
+                operation_id: op_id.to_string(),
+                may_ask: may_ask(&state, initiator),
+                moves_originals: settings.remember_originals_on.is_some(),
+            };
             let outcome = run(
                 Arc::clone(&source_volume),
                 source_paths,
-                Arc::clone(&dest_volume),
-                archive_path.clone(),
-                !net_new,
+                Target {
+                    volume: Arc::clone(&dest_volume),
+                    archive_path: archive_path.clone(),
+                    replace_existing: !net_new,
+                },
                 conflict,
-                Arc::clone(&state),
                 Arc::clone(&hooks),
                 settings,
-                events.as_ref(),
-                op_id.as_str(),
+                &asker,
             )
             .await;
-            let execution_status = match &outcome {
-                Ok(_) => ExecutionStatus::Done,
-                Err(EditError::Cancelled) => ExecutionStatus::Canceled,
-                Err(EditError::Op(_)) => ExecutionStatus::Failed,
-            };
-            let (left_out, packed, outcome) = match outcome {
-                Ok(Ran { left_out, packed }) => (left_out, packed, Ok(())),
-                Err(ended) => (LeftOut::default(), None, Err(ended)),
+            let execution_status = terminal_status(&outcome);
+            // A person who was asked may have settled for a zip under another name.
+            let (left_out, packed, asked, (archive_path, net_new), outcome) = match outcome {
+                Ok(ran) => (ran.left_out, ran.packed, ran.asked, ran.made, Ok(())),
+                Err(ended) => (LeftOut::default(), None, None, (archive_path, net_new), Err(ended)),
             };
             let final_progress = hooks.latest_progress();
             if execution_status == ExecutionStatus::Done {
@@ -272,7 +247,7 @@ pub(super) async fn start(
                 if let (Some(parent), Some(name)) = (parent, label_of(archive_app)) {
                     dest_volume
                         .notify_mutation(
-                            &parent_volume_id,
+                            &VolumeId::from_wire(parent_volume_id.as_str()),
                             &parent,
                             if net_new {
                                 MutationEvent::Created(name)
@@ -317,8 +292,11 @@ pub(super) async fn start(
                 op_id.as_str(),
                 WriteOperationType::Compress,
                 outcome,
-                left_out.count,
-                EditLeftovers::of(&state, &parent_volume_id, None).leaving_out(&left_out),
+                left_out.count + state.unreached_count(),
+                EditLeftovers::of(&state, &parent_volume_id, None)
+                    .leaving_out(&left_out)
+                    .without_reaching(&state, [])
+                    .having_asked(asked),
                 &final_progress,
             );
             task_guard.disarm();
@@ -332,24 +310,17 @@ pub(super) async fn start(
     })
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the coordinator owns both endpoints, lifecycle/progress, conflict dispatch, and producer settings"
-)]
 async fn run(
     source_volume: Arc<dyn Volume>,
     source_paths: Vec<AppPathBuf>,
-    dest_volume: Arc<dyn Volume>,
-    archive_path: AppPathBuf,
-    replace_existing: bool,
+    mut target: Target,
     conflict: ConflictResolution,
-    state: Arc<WriteOperationState>,
     hooks: Arc<MutatorHooks>,
-    settings: CompressSettings,
-    events: &dyn OperationEventSink,
-    operation_id: &str,
+    mut settings: CompressSettings,
+    asker: &Asker,
 ) -> Result<Ran, EditError> {
-    refuse_unholdable_folder_of(&archive_path, &dest_volume, &state).await?;
+    let state = Arc::clone(&asker.state);
+    refuse_unholdable_folder_of(&target.archive_path, &target.volume, &state).await?;
     let report_walk = |tick: PlanProgress<'_>| hooks.emit_scan_progress(tick, Some(tick.current_dir), false);
     let read_from = crate::rt::wall_now();
     let source_archive =
@@ -359,18 +330,27 @@ async fn run(
         &source_paths,
         conflict,
         &state,
-        events,
-        operation_id,
-        &archive_path,
+        &*asker.events,
+        &asker.operation_id,
+        &target.archive_path,
         &report_walk,
     )
     .await?;
-    // The size first: names would be checked again on the smaller selection anyway.
-    check_readable_size(&plan, settings.format, settings.read_limits).map_err(EditError::Op)?;
-    check_entry_names(&plan).map_err(EditError::Op)?;
+    let plan = Arc::new(plan);
+    let openable = settle(&plan, &mut settings, &mut target, asker).await?;
+    // Through the mount of a share, replacing a link writes over the archive it leads to.
+    if target.replace_existing {
+        let volume_id = state.dest_volume_id().unwrap_or(cmdr_fs::volume::DEFAULT_VOLUME_ID);
+        let replaced = std::slice::from_ref(&target.archive_path);
+        crate::share_links::refuse_picked_links(&state, volume_id, &*target.volume, replaced)
+            .await
+            .map_err(EditError::Op)?;
+    }
     // Before the packing, so a big list drains to the journal while the bytes stream. A
     // compress that replaces an archive is never undone, so its originals serve nobody.
-    if !replace_existing && let Some((source_volume_id, _)) = &state.journal_volumes {
+    if !target.replace_existing
+        && let Some((source_volume_id, _)) = &state.journal_volumes
+    {
         super::super::journal::record_packed_originals(
             state.scope(),
             source_volume_id,
@@ -381,13 +361,19 @@ async fn run(
     // relative to the selection's parent. Each entry's row pairs with the
     // entry index `produce` reports (`CompressRows`).
     // A tree bug builds none: no rows, and the compress runs as it would without them.
-    let (tree, entry_rows) = from_archive_plan(
-        plan.entries
-            .iter()
-            .map(|entry| (entry.name.as_str(), entry.is_directory, entry.size)),
-        &TreeOrder::active(state.scope().host()),
-    )
-    .unzip();
+    let (tree, entry_rows) = {
+        let (plan, order) = (Arc::clone(&plan), TreeOrder::active(state.scope().host()));
+        off_thread(&state, &target.archive_path, move |_| {
+            from_archive_plan(
+                plan.entries
+                    .iter()
+                    .map(|entry| (entry.name.as_str(), entry.is_directory, entry.size)),
+                &order,
+            )
+        })
+        .await?
+        .unzip()
+    };
     state.transfer_tree.install(tree, TreeLanding::nowhere());
     let rows = CompressRows::new(
         state.transfer_tree.reporter(),
@@ -403,7 +389,7 @@ async fn run(
             files: plan.entries.len() - planned_dirs,
             dirs: planned_dirs,
             bytes: plan.source_bytes,
-            current_dir: &archive_path,
+            current_dir: &target.archive_path,
         },
         None,
         true,
@@ -412,13 +398,14 @@ async fn run(
     // through the local spool, whatever the destination.
     let direct = settings.format == CompressFormat::Zip
         && matches!(
-            dest_volume.backend_kind(),
+            target.volume.backend_kind(),
             BackendKind::Local | BackendKind::Smb | BackendKind::Sftp | BackendKind::Adb
         )
-        && dest_volume.supports_unknown_length_writes();
+        && target.volume.supports_unknown_length_writes();
     if !direct {
         hooks.number_steps_as_zip_then_upload();
     }
+    let readers = settings.sidecars;
     let runs = ProducerRuns {
         state: Arc::clone(&state),
         hooks: Arc::clone(&hooks),
@@ -426,7 +413,12 @@ async fn run(
         total_entries: plan.entries.len(),
         total_bytes: plan.source_bytes,
         settings,
-        held: state.remembers_originals.then(HeldXattrs::default),
+        sidecars: SidecarWork {
+            readers,
+            names: openable.sidecar_names(),
+            held: (state.remembers_originals && !openable.made_anyway()).then(HeldXattrs::default),
+        },
+        openable,
     };
     MutationHooks::on_progress(
         &*hooks,
@@ -438,17 +430,14 @@ async fn run(
         },
     );
 
-    let target = Target {
-        volume: dest_volume,
-        archive_path,
-        replace_existing,
-    };
     if direct {
         produce_direct(&plan, &target, &state, &runs).await?;
     } else {
         produce_via_spool(&plan, &target, &state, &hooks, &runs).await?;
     }
-    let packed = runs.held.as_ref().map(|held| {
+    // Not when the sidecars put it past the limit on the way, either.
+    let held = runs.sidecars.held.as_ref().filter(|_| !runs.openable.made_anyway());
+    let packed = held.map(|held| {
         let held = held.lock_ignore_poison();
         PackedOriginals::of(
             &*source_volume,
@@ -462,16 +451,37 @@ async fn run(
         )
     });
     Ok(Ran {
-        left_out: plan.left_out,
+        left_out: plan.left_out.clone(),
         packed,
+        asked: runs.openable.asked(),
+        made: (target.archive_path, !target.replace_existing),
     })
+}
+
+/// How many files the dialog's count found, when it finished, and lets go of the rest of what it
+/// found: the walk reads everything again (`DETAILS.md` § "Compress"), and a big selection's
+/// count takes a lot of memory.
+fn files_the_dialog_counted(state: &WriteOperationState, preview_id: &str, source_paths: &[AppPathBuf]) -> Option<u64> {
+    let stores = state.scope().stores();
+    let counted = stores
+        .previews()
+        .take_cached_transfer_scan_at(preview_id, source_paths, state.os_junk)?;
+    let files = counted.file_count as u64;
+    // Freeing millions of rows takes a while too.
+    drop(state.scope().host().runtime().spawn_blocking(move || drop(counted)));
+    Some(files)
 }
 
 /// How a compress that published its archive went.
 struct Ran {
     left_out: LeftOut,
-    /// What it packed, when it will move its sources.
+    /// What it packed, when it will move its sources. ❗ `None` for an archive Cmdr can't open
+    /// too: nothing read it back in full, so a delete that names this compress keeps them all.
     packed: Option<PackedOriginals>,
+    /// How it went on after asking about its archive.
+    asked: Option<AskedAboutArchive>,
+    /// The archive it made, and whether that was a new one.
+    made: (AppPathBuf, bool),
 }
 
 /// Generates the archive straight into a tracked stage on the destination,
@@ -488,10 +498,9 @@ async fn produce_direct(
     state: &Arc<WriteOperationState>,
     runs: &ProducerRuns,
 ) -> Result<(), EditError> {
-    let expected = ExpectedIndex::of_plan(plan);
     let dest_volume = &target.volume;
     let volumes = [&plan.source_volume, dest_volume];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(&volumes);
         let stage = begin_stage(
@@ -512,7 +521,7 @@ async fn produce_direct(
                     &stage_path,
                     written,
                     *produced,
-                    &expected,
+                    runs.openable.reads_back_as(plan),
                     runs.read_back(),
                 )
                 .await
@@ -523,10 +532,10 @@ async fn produce_direct(
         let written = match checked {
             Ok(written) => written,
             Err(failed) => {
-                let next = wait_out(state, failed, &volumes, &started_on, &mut outages, &target.archive_path).await;
+                let next = wait_out(state, failed, &volumes, &started_on, &budget, &target.archive_path).await;
                 // The stage goes once the share can take the delete, so after
                 // the wait; one it can't take stays recorded for the sweep.
-                stage.abandon(dest_volume).await;
+                clear_stage(state, stage, dest_volume, &next).await;
                 match next {
                     Next::Again => continue,
                     Next::Stop(ended) => return Err(ended),
@@ -537,7 +546,7 @@ async fn produce_direct(
             stage.abandon(dest_volume).await;
             return Err(EditError::Cancelled);
         }
-        match publish_stage(stage, target, written, state, &mut outages).await {
+        match publish_stage(stage, target, written, state, &budget).await {
             Published::Yes => return Ok(()),
             Published::RunAgain => continue,
             Published::Ended(ended) => return Err(ended),
@@ -559,7 +568,6 @@ async fn produce_via_spool(
     hooks: &Arc<MutatorHooks>,
     runs: &ProducerRuns,
 ) -> Result<(), EditError> {
-    let expected = ExpectedIndex::of_plan(plan);
     let archive_path = &target.archive_path;
     let seven_z = runs.format() == CompressFormat::SevenZ;
     let scratch = ScratchDir::new("cmdr-fresh-zip").map_err(|error| io_write_error(archive_path, error))?;
@@ -579,7 +587,7 @@ async fn produce_via_spool(
         state.scope().host().volume_host().clone(),
     );
     let source_volumes = [&plan.source_volume];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     let produced = loop {
         let started_on = StartedOn::now(&source_volumes);
         // A run after an outage starts on an empty spool: the producer writes
@@ -602,7 +610,7 @@ async fn produce_via_spool(
                     &spool_path,
                     *written,
                     *produced,
-                    &expected,
+                    runs.openable.reads_back_as(plan),
                     runs.read_back(),
                 )
                 .await
@@ -613,7 +621,7 @@ async fn produce_via_spool(
             }
             _ => pipeline_failure(end, plan, &spool_path, state),
         };
-        match wait_out(state, failed, &source_volumes, &started_on, &mut outages, archive_path).await {
+        match wait_out(state, failed, &source_volumes, &started_on, &budget, archive_path).await {
             Next::Again => {}
             Next::Stop(ended) => return Err(ended),
         }
@@ -625,7 +633,7 @@ async fn produce_via_spool(
         let started_on = StartedOn::now(&dest_volumes);
         let stage = begin_stage(state, dest_volume.as_ref(), archive_path, target.replace_existing);
         let stage_path = stage.target_app().to_owned();
-        let checked = match upload_spool(
+        let uploading = upload_spool(
             &spool_volume,
             &spool_path,
             &stage,
@@ -634,15 +642,14 @@ async fn produce_via_spool(
             state,
             hooks,
             runs,
-        )
-        .await
-        {
+        );
+        let checked = match first_or_again(state, &budget, uploading).await? {
             Ok(uploaded) => validate_stage(
                 dest_volume,
                 &stage_path,
                 uploaded,
                 produced,
-                &expected,
+                runs.openable.reads_back_as(plan),
                 runs.read_back(),
             )
             .await
@@ -652,8 +659,8 @@ async fn produce_via_spool(
         let uploaded = match checked {
             Ok(uploaded) => uploaded,
             Err(failed) => {
-                let next = wait_out(state, failed, &dest_volumes, &started_on, &mut outages, archive_path).await;
-                stage.abandon(dest_volume).await;
+                let next = wait_out(state, failed, &dest_volumes, &started_on, &budget, archive_path).await;
+                clear_stage(state, stage, dest_volume, &next).await;
                 match next {
                     Next::Again => continue,
                     Next::Stop(ended) => return Err(ended),
@@ -664,7 +671,7 @@ async fn produce_via_spool(
             stage.abandon(dest_volume).await;
             return Err(EditError::Cancelled);
         }
-        match publish_stage(stage, target, uploaded, state, &mut outages).await {
+        match publish_stage(stage, target, uploaded, state, &budget).await {
             Published::Yes => return Ok(()),
             Published::RunAgain => continue,
             Published::Ended(ended) => return Err(ended),

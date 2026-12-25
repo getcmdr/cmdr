@@ -213,6 +213,7 @@ mod tests {
                 None,
                 None,
                 None,
+                &[],
             )
             .expect("insert dir");
         }

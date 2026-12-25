@@ -170,6 +170,19 @@ describe('createListingLoader — generation / drop-foreign token model', () => 
     expect(state.hiddenCount).toBe(0)
   })
 
+  it('takes the count of files the archive can’t show, and a new load clears it', async () => {
+    const { loader, state } = makeHarness()
+    await loader.loadDirectory({ path: '/a.zip' })
+
+    completeCb(0)({ listingId: state.listingId, totalCount: 1, hiddenCount: 0, unlistedCount: 2, volumeRoot: '/a.zip' })
+    await vi.waitFor(() => {
+      expect(state.unlistedCount).toBe(2)
+    })
+
+    await loader.loadDirectory({ path: '/b' })
+    expect(state.unlistedCount).toBe(0)
+  })
+
   it('lands the pane on the stored spelling a complete event reports', async () => {
     // The kernel mount's decomposed `fotók`, which the share stores composed.
     const asked = '/Volumes/testshare/fotók'
@@ -282,6 +295,7 @@ describe('createListingLoader — generation / drop-foreign token model', () => 
       listingId: 'swapped',
       totalCount: 0,
       hiddenCount: 0,
+      unlistedCount: 0,
       effectiveSortBy: null,
       cursorIndex: 0,
       selectedIndices: [],

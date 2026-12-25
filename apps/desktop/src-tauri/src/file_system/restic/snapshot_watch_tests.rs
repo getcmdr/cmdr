@@ -8,6 +8,7 @@
 #![cfg(test)]
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::test_volume_id;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -16,15 +17,15 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::restic_view::VIRTUAL_ENTRY_NAME;
 use cmdr_fs::volume::{DirectoryChange, UnlockOutcome, Volume};
 use cmdr_listing::ListingId;
-use cmdr_listing::testing::{read_to_end, request};
+use cmdr_listing::testing::{read_to_end, request, unique_listing_id};
 use cmdr_local::LocalVolume;
 use cmdr_restic::test_fixtures::{FixtureRepo, path_in_snapshot};
 
 use super::snapshot_watch;
 use crate::file_system::volume::InMemoryVolume;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::listing_host::listings;
 use crate::test_support::wait_until_async;
+use crate::volume_registry::get_volume_manager;
 
 const PASSWORD: &str = "restic-live";
 
@@ -67,10 +68,7 @@ impl Repo {
             .await;
 
         let volume_id = cmdr_fs::testing::unique_test_id(tag);
-        get_volume_manager().register(
-            &cmdr_fs::testing::test_volume_id(&volume_id),
-            Arc::clone(&drive) as Arc<dyn Volume>,
-        );
+        get_volume_manager().register(&test_volume_id(&volume_id), Arc::clone(&drive) as Arc<dyn Volume>);
         let latest_file = repo
             .join(VIRTUAL_ENTRY_NAME)
             .join("latest")
@@ -118,7 +116,7 @@ impl Repo {
 
     /// Opens `path` the way a pane does, answering the listing id to close with.
     async fn open(&self, path: &Path) -> ListingId {
-        let listing_id = uuid::Uuid::new_v4().to_string();
+        let listing_id = unique_listing_id("snapshot-watch");
         read_to_end(
             listings(),
             &request(
@@ -129,7 +127,7 @@ impl Repo {
         )
         .await
         .expect("the pane opens the listing");
-        ListingId::new(listing_id)
+        listing_id
     }
 
     /// A backup another app made: `restic backup` writes its files into the
@@ -279,7 +277,7 @@ async fn a_parents_own_change_report_relists_the_pane() {
 
     repo.back_up_again().await;
     crate::listing_host::directory_changed(
-        &repo.volume_id,
+        &test_volume_id(&repo.volume_id),
         &crate::test_support::native_app_path(repo.repo.join("snapshots")),
         DirectoryChange::FullRefresh,
     );
@@ -332,7 +330,11 @@ async fn only_a_pane_on_the_snapshots_root_arms_a_watch() {
 
 /// A change reported through the composer, as a share's own watcher reports it.
 fn report(volume_id: &str, parent: &Path, change: DirectoryChange) {
-    crate::listing_host::directory_changed(volume_id, &crate::test_support::native_app_path(parent), change);
+    crate::listing_host::directory_changed(
+        &test_volume_id(volume_id),
+        &crate::test_support::native_app_path(parent),
+        change,
+    );
 }
 
 fn entry_in(parent: &Path, name: &str, is_dir: bool) -> FileEntry {

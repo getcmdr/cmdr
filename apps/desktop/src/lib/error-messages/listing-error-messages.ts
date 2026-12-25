@@ -116,6 +116,7 @@ export type ListingErrorReason =
   | { reason: 'linkTargetUnreachable'; path: string }
   | { reason: 'linkNeedsConsent'; path: string; server: string; target: string }
   | { reason: 'smbEncryptionRequired'; path: string }
+  | { reason: 'smbDirectConnectionOff'; path: string }
   | { reason: 'smbNegotiationInvalid'; path: string }
   | { reason: 'smbEncryptionUnavailable'; path: string }
   // ── a server's share list (`smb://<server>`), worded by the share list's own words ──

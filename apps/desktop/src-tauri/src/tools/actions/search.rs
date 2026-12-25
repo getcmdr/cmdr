@@ -25,7 +25,7 @@ const FALLBACK_FLOOR: Duration = Duration::from_secs(2);
 /// Build a `SearchQuery` from a `TranslateResult`, merging in caller-provided scope
 /// and the LLM-suggested scope, then applying system directory exclusions.
 fn build_search_query_from_translate(
-    translate_result: &crate::commands::search::TranslateResult,
+    translate_result: &crate::ai::search_translation::TranslateResult,
     scope_str: Option<&str>,
     limit: u32,
 ) -> SearchQuery {
@@ -59,6 +59,7 @@ fn build_search_query_from_translate(
         modified_before: translate_result.query.modified_before,
         is_directory: translate_result.query.is_directory,
         include_path_ids: None,
+        tags: translate_result.query.tags.clone(),
         count_only: false,
         include_paths,
         exclude_dir_names,
@@ -129,7 +130,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
     let t = std::time::Instant::now();
     // MCP has no dialog type-toggle context; pass `None` (both files and folders).
     let translate_result =
-        match crate::commands::search::translate_search_query_with(app, natural_query.to_string(), None).await {
+        match crate::ai::search_translation::translate_search_query_with(app, natural_query.to_string(), None).await {
             Ok(tr) => {
                 log::info!(
                     "MCP ai_search: translate_search_query succeeded in {:.1}s",
@@ -156,7 +157,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
 
     log::debug!("MCP ai_search: running search...");
     let t = std::time::Instant::now();
-    let answer = run_search(&host, query.clone(), budget)
+    let searched = run_search(&host, query.clone(), budget)
         .await
         .map_err(crate::tools::hosted::tool_error)
         .inspect_err(|e| {
@@ -166,8 +167,8 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
     log::info!(
         "MCP ai_search: search completed in {:.1}s, {} results (match_count={})",
         t.elapsed().as_secs_f64(),
-        answer.entries.len(),
-        answer.match_count
+        searched.answer.entries.len(),
+        searched.answer.match_count
     );
 
     // ── Fallback: if 0 results and the LLM suggested searchPaths, retry without them ──
@@ -175,8 +176,8 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
     // answering, so widening the scope on it would trade a partial answer for a
     // second walk over even more ground.
     let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-    let (answer, query) = if answer.match_count == 0
-        && matches!(answer.ending, AnswerEnding::Settled(_))
+    let (searched, query) = if searched.answer.match_count == 0
+        && matches!(searched.answer.ending, AnswerEnding::Settled(_))
         && remaining >= FALLBACK_FLOOR
         && translate_result
             .query
@@ -193,7 +194,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
         fallback_query.include_paths = None;
         fallback_query.include_path_ids = None;
         let t = std::time::Instant::now();
-        let answer = run_search(&host, fallback_query.clone(), remaining)
+        let searched = run_search(&host, fallback_query.clone(), remaining)
             .await
             .map_err(crate::tools::hosted::tool_error)
             .inspect_err(|e| {
@@ -203,18 +204,18 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
         log::info!(
             "MCP ai_search: fallback full-drive search completed in {:.1}s, {} results",
             t.elapsed().as_secs_f64(),
-            answer.match_count
+            searched.answer.match_count
         );
-        (answer, fallback_query)
+        (searched, fallback_query)
     } else {
-        (answer, query)
+        (searched, query)
     };
 
-    let match_count = answer.match_count;
-    let returned = answer.entries.len();
+    let match_count = searched.answer.match_count;
+    let returned = searched.answer.entries.len();
     let result = shape_ai_search(
         &host,
-        answer,
+        searched,
         translate_result.query.exclude_system_dirs != Some(false),
         translate_result.caveat.as_deref(),
         summarize_query(&query),
@@ -236,6 +237,47 @@ fn translated_query_for_log(query: &SearchQuery) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// "PDFs tagged red" from an agent has to filter by the tag, as the dialog's own AI search does.
+    #[test]
+    fn the_tags_the_translator_named_reach_the_search() {
+        use crate::ai::search_translation::TranslateResult;
+        use cmdr_search::translate::{TranslateDisplay, TranslatedQuery};
+        let translated = TranslateResult {
+            query: TranslatedQuery {
+                name_pattern: None,
+                pattern_type: "glob".to_string(),
+                min_size: None,
+                max_size: None,
+                modified_after: None,
+                modified_before: None,
+                is_directory: None,
+                include_paths: None,
+                exclude_dir_names: None,
+                case_sensitive: None,
+                exclude_system_dirs: None,
+                tags: vec!["red".to_string(), "urgent".to_string()],
+            },
+            display: TranslateDisplay {
+                name_pattern: None,
+                pattern_type: None,
+                min_size: None,
+                max_size: None,
+                modified_after: None,
+                modified_before: None,
+                is_directory: None,
+                include_paths: None,
+                exclude_dir_names: None,
+                case_sensitive: None,
+            },
+            caveat: None,
+            label: None,
+        };
+        assert_eq!(
+            build_search_query_from_translate(&translated, None, 10).tags,
+            ["red", "urgent"]
+        );
+    }
 
     /// The translated query's words are the user's own; the log carries its shape and a scope
     /// the report redactor tokenizes, never the pattern text.

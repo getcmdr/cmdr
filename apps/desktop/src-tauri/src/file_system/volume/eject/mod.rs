@@ -8,7 +8,7 @@
 //!   has nothing to detach (`adb` has no per-client detach), so it retires the
 //!   volume and hides the device until it re-enumerates.
 //! - **Remote session** (`BackendKind::detaches_by_session_drop`: SFTP, WebDAV):
-//!   drops the session through `commands::servers::disconnect_place_inner`. The
+//!   drops the session through `network::server_places::disconnect_place_inner`. The
 //!   server stays SAVED; forgetting it is `forget_server`, a different act. ❗
 //!   Asked BEFORE the mount questions, since `is_ejectable` is a question about a
 //!   mount and a dialed server has no mount-table row to answer it.
@@ -65,6 +65,7 @@ use std::sync::Arc;
 
 use crate::device_volumes::DeviceVolumeProvider;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use unmount_tool::UnmountVerb;
 
 // The whole vocabulary, so a caller reaches `eject::EjectError` rather than
@@ -97,6 +98,13 @@ pub async fn eject(volume_id: &str) -> Result<EjectOutcome, EjectError> {
     eject_scoped(volume_id, EjectScope::Volume).await
 }
 
+/// [`eject`] from a control that showed the volume at `shown_root` (its row's path). Only a share
+/// on Windows reads it: one id can be on two drive letters, and the one the person saw goes.
+pub async fn eject_shown(volume_id: &str, shown_root: Option<String>) -> Result<EjectOutcome, EjectError> {
+    let owned_id = volume_id.to_string();
+    in_flight::join_or_start(volume_id, move || eject_now(owned_id, EjectScope::Volume, shown_root)).await
+}
+
 /// Ejects every volume on `volume_id`'s physical disk, and the disk. Anything no disk backs (a
 /// share, a phone, a server) has only itself to take down, so this is [`eject`] there.
 ///
@@ -110,14 +118,18 @@ pub async fn eject_all(volume_id: &str) -> Result<EjectOutcome, EjectError> {
 /// [`eject`] or [`eject_all`], which a caller holding a typed scope picks between.
 pub async fn eject_scoped(volume_id: &str, scope: EjectScope) -> Result<EjectOutcome, EjectError> {
     let owned_id = volume_id.to_string();
-    in_flight::join_or_start(volume_id, move || eject_now(owned_id, scope)).await
+    in_flight::join_or_start(volume_id, move || eject_now(owned_id, scope, None)).await
 }
 
 /// The eject itself. [`eject`] runs at most one of these per volume at a time.
-async fn eject_now(volume_id: String, scope: EjectScope) -> Result<EjectOutcome, EjectError> {
+async fn eject_now(
+    volume_id: String,
+    scope: EjectScope,
+    shown_root: Option<String>,
+) -> Result<EjectOutcome, EjectError> {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     let _ = scope;
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume_id = volume_id.as_str();
 
@@ -150,8 +162,13 @@ async fn eject_now(volume_id: String, scope: EjectScope) -> Result<EjectOutcome,
         {
             (String::new(), false, true)
         } else {
-            let mount_path =
+            let active =
                 crate::volumes::mount_text_of(volume.root()).ok_or_else(|| nothing_registered_under(volume_id))?;
+            let mount_path = if volume.backend_kind() == cmdr_fs::volume::BackendKind::Smb {
+                platform::share_root_to_unmount(volume_id, active, shown_root).await?
+            } else {
+                active
+            };
             // A drive whose eject just landed lingers in the switcher until
             // `volumes-changed` arrives, and a click there would read "not ejectable"
             // from `resolve_is_ejectable` on a path that's gone. Its goal is met.
@@ -283,7 +300,7 @@ fn is_busy(volume_id: &str) -> bool {
 /// common way to meet this (a pinned server sits in the switcher disconnected),
 /// and it deserves words about a server rather than about a drive.
 fn nothing_registered_under(volume_id: &str) -> EjectError {
-    if crate::server_volumes::place_root(volume_id).is_some() {
+    if crate::network::server_places::place_root(volume_id).is_some() {
         return EjectError::RemoteNotConnected {
             volume_id: volume_id.to_string(),
         };
@@ -300,7 +317,7 @@ fn nothing_registered_under(volume_id: &str) -> EjectError {
 /// `disconnect_place_inner`, which also emits the event that sends a pane
 /// standing on the place home.
 async fn disconnect_remote_session(volume_id: &str) -> Result<(), EjectError> {
-    if crate::commands::servers::disconnect_place_inner(volume_id).await {
+    if crate::network::server_places::disconnect_place_inner(volume_id).await {
         return Ok(());
     }
     Err(EjectError::RemoteNotConnected {
@@ -409,22 +426,25 @@ async fn run_teardown(volume_id: &str, teardown: Teardown<'_>) -> Result<(), Eje
             };
             #[cfg(target_os = "macos")]
             if let Some(disk) = disk {
-                let settled = unmount_tool::settle_with_retries(
-                    target,
-                    || {
-                        // ❗ Re-aimed per attempt: a partial unmount leaves the volume the
-                        // person clicked gone, and a retry aimed there proves nothing.
-                        let path = disk.aim(mount_path);
-                        async move { unmount_tool::run_keeping_abandoned(verb, &path, disk.abandoned()).await }
-                    },
-                    || disk.is_still_mounted(),
-                )
-                .await;
+                let settled =
+                    unmount_tool::settle_with_retries(
+                        target,
+                        || {
+                            // ❗ Re-aimed per attempt: a partial unmount leaves the volume the
+                            // person clicked gone, and a retry aimed there proves nothing.
+                            let path = disk.aim(mount_path);
+                            async move {
+                                unmount_tool::run_keeping_abandoned(volume_id, verb, &path, disk.abandoned()).await
+                            }
+                        },
+                        || disk.is_still_mounted(),
+                    )
+                    .await;
                 return name_the_holders(volume_id, settled, disk.captured(), deadlines::HOLDER_BUDGET).await;
             }
             let settled = unmount_tool::settle_with_retries(
                 target,
-                || unmount_tool::run(verb, mount_path),
+                || unmount_tool::run(volume_id, verb, mount_path),
                 || is_still_mounted(mount_path),
             )
             .await;
@@ -512,7 +532,7 @@ where
 /// The index stop an eject runs: the drive's own index, waiting for it to let go
 /// of the drive for as long as the eject waits for the stop.
 fn stop_removable_index(volume_id: &str) -> cmdr_index::RemovableStop {
-    crate::index_host::index().stop_removable_volume(volume_id, INDEX_STOP_DEADLINE)
+    crate::index_host::index().stop_removable_volume(&VolumeId::from_wire(volume_id), INDEX_STOP_DEADLINE)
 }
 
 /// How the pre-unmount index stop of a drive's volumes ended.
@@ -672,7 +692,7 @@ fn release_for_unmount(
 /// - [`EjectError::NotAnSmbVolume`] when the volume isn't SMB (a race or
 ///   automation caller; the UI only offers Disconnect for SMB volumes).
 pub async fn disconnect_smb(volume_id: &str) -> Result<(), EjectError> {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume = get_volume_manager()
         .get(volume_id)
@@ -691,7 +711,7 @@ pub async fn disconnect_smb(volume_id: &str) -> Result<(), EjectError> {
     // through `disconnect_place_inner` (which also sends panes home) is the
     // whole disconnect, on every platform.
     if crate::network::smb_in_app_only::is_in_app_root(&volume.root().wire()) {
-        crate::commands::servers::disconnect_place_inner(volume_id).await;
+        crate::network::server_places::disconnect_place_inner(volume_id).await;
         return Ok(());
     }
 

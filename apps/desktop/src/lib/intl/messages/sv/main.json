@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr anslöt inte, eftersom det inte går att använda proxyadressen i miljövariabeln {variable}. Moln-AI, uppdateringar och WebDAV- eller S3-servrar kanske inte fungerar förrän du rättar eller tar bort variabeln och startar om Cmdr.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr anslöt inte, eftersom det inte går att använda proxyservern som är inställd i {systemSettings} > Nätverk. Moln-AI, uppdateringar och WebDAV- eller S3-servrar kanske inte fungerar förrän du rättar eller tar bort proxyservern.} windows {Cmdr anslöt inte, eftersom det inte går att använda proxyservern som är inställd i Inställningar > Nätverk och Internet. Moln-AI, uppdateringar och WebDAV- eller S3-servrar kanske inte fungerar förrän du rättar eller tar bort proxyservern.} other {Cmdr anslöt inte, eftersom det inte går att använda proxyservern som är inställd i systemets nätverksinställningar. Moln-AI, uppdateringar och WebDAV- eller S3-servrar kanske inte fungerar förrän du rättar eller tar bort proxyservern.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "{opened, plural, one {Öppnade # mapp} other {Öppnade # mappar}}. {dropped} till fick inte plats, eftersom en panel rymmer högst {limit} flikar.",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"

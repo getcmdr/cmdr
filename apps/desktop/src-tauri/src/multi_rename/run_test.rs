@@ -1,6 +1,7 @@
 //! A session against a real folder: the pane's selection goes in, renamed files
 //! come out on disk, through the bulk-rename executor.
 
+use cmdr_fs::testing::test_volume_id;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -12,7 +13,7 @@ use super::transform::CaseChange;
 use crate::ignore_poison::IgnorePoison;
 use crate::test_support::{TestDir, wait_until_async};
 use cmdr_fs::volume::DirectoryChange;
-use cmdr_listing::testing::{TestListing, TestListingGuard};
+use cmdr_listing::testing::{TestListing, TestListingGuard, test_listing_id};
 use cmdr_local::reading::list_directory_core;
 use cmdr_operations::testing::CollectorEventSink;
 
@@ -43,7 +44,7 @@ pub(super) fn folder(tag: &str, names: &[&str]) -> (TestDir, TestListingGuard) {
     let listing = TestListing::new()
         .volume("root")
         .path(&*crate::test_support::native_app_path(&dir).wire())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
     (dir, listing)
 }
@@ -61,13 +62,13 @@ pub(super) fn names_on_disk(dir: &Path) -> Vec<String> {
 /// file. Every name a cell lands sorts before everything else, so it takes row 0.
 fn land_file_on_top(listing: &TestListingGuard, dir: &Path, name: &str) {
     std::fs::write(dir.join(name), b"x").expect("scratch dir is writable");
-    let entry = list_directory_core(dir, &crate::listing_host::backends::AppListings)
+    let entry = list_directory_core(dir, &crate::host_wiring::listing::backends::AppListings)
         .expect("the dir lists")
         .into_iter()
         .find(|e| e.name == name)
         .expect("the new file lists");
     listing.engine().directory_changed(
-        "root",
+        &test_volume_id("root"),
         &crate::test_support::native_app_path(dir),
         DirectoryChange::Added(entry),
     );
@@ -82,7 +83,7 @@ fn land_file_on_top(listing: &TestListingGuard, dir: &Path, name: &str) {
 fn remove_file(listing: &TestListingGuard, dir: &Path, name: &str) {
     std::fs::remove_file(dir.join(name)).expect("the file removes");
     listing.engine().directory_changed(
-        "root",
+        &test_volume_id("root"),
         &crate::test_support::native_app_path(dir),
         DirectoryChange::Removed(name.to_string()),
     );
@@ -212,7 +213,7 @@ async fn nothing_ready_starts_nothing() {
 #[test]
 fn a_gone_listing_is_refused() {
     assert!(matches!(
-        app_multi_rename().open("no-such-listing", true, None, 0),
+        app_multi_rename().open(&test_listing_id("no-such-listing"), true, None, 0),
         Err(MultiRenameError::Gone { .. })
     ));
 }
@@ -403,7 +404,9 @@ async fn a_batch_holding_a_dot_git_category_row_is_refused_as_read_only() {
     let listing = TestListing::new()
         .volume("root")
         .path(&*crate::test_support::native_app_path(&dot_git).wire())
-        .entries(list_directory_core(&dot_git, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(
+            list_directory_core(&dot_git, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"),
+        )
         .insert(crate::listing_host::listings(), "multi-rename-dot-git");
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
     let session = app_multi_rename()
@@ -445,7 +448,7 @@ fn listing_on(volume_id: &str, dir: &Path, tag: &str) -> TestListingGuard {
     TestListing::new()
         .volume(volume_id)
         .path(&*crate::test_support::native_app_path(dir).wire())
-        .entries(list_directory_core(dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag)
 }
 

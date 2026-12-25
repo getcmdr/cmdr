@@ -4,7 +4,7 @@
 //! (`gate.rs`) can name it without a cycle.
 
 use cmdr_fs::validation::{PlainLeafRefusal, ValidationError};
-use cmdr_operations::{MutationError, WriteOperationError};
+use cmdr_operations::{LinkDoubt, MutationError, WriteOperationError};
 use serde::Serialize;
 
 use super::intent::ReversibilityView;
@@ -123,6 +123,66 @@ pub(crate) enum TransferRefusal {
     NotUndoable { reversibility: ReversibilityView },
 }
 
+/// Why the engine wouldn't touch folders on a share that shows links as folders, and what the
+/// person can do about it: going on is theirs to choose, ❌ never an agent's.
+fn hidden_links_message(error: &WriteOperationError) -> Option<String> {
+    let WriteOperationError::FoldersMayBeLinks {
+        path,
+        share,
+        why,
+        same_as,
+        ..
+    } = error
+    else {
+        return None;
+    };
+    if let (LinkDoubt::SameFolder, Some(other)) = (why, same_as) {
+        return Some(format!(
+            "{path} and '{other}' beside it are the same folder on the share '{share}': one is a link to the other, and \
+             the server doesn't say which. Moving or removing one would take the files of both, so nothing happened. \
+             Ask the user to do this from Cmdr, which lets them go on anyway, or on the server itself."
+        ));
+    }
+    let reason = match why {
+        LinkDoubt::SwitchedOffForShare => "its direct connection is switched off",
+        LinkDoubt::SwitchedOffForAll => "direct connections are switched off for every share",
+        LinkDoubt::ServerTooOld => "its server is too old to say",
+        LinkDoubt::SameFolder => "it lists two folders as the same one",
+        LinkDoubt::SignInNeeded => "Cmdr would need to sign in to its server first",
+        LinkDoubt::NotReachable => "Cmdr couldn't connect to its server directly",
+    };
+    let way_out = if why.is_switched_off() {
+        "Ask the user to turn on the direct connection for this share, then try again."
+    } else {
+        "Ask the user to do this from Cmdr, which lets them connect directly or go on anyway."
+    };
+    Some(format!(
+        "On the share '{share}', a folder may be a link to another folder, and moving or removing it would take that \
+         folder's files too. Only the server can tell, and {reason}, so nothing happened. {way_out}"
+    ))
+}
+
+/// A link the engine left alone because the share's mount acts on what it leads to.
+fn link_on_mount_message(link: &str, share: &str, why: LinkDoubt) -> String {
+    let way_out = if why.is_switched_off() {
+        "Ask the user to turn on the direct connection for this share, then try again."
+    } else {
+        "Ask the user to connect to this share directly in Cmdr, then try again."
+    };
+    format!(
+        "{link} is a link on the share '{share}'. Without a direct connection, any change would reach the file or \
+         folder it leads to, so nothing happened. {way_out}"
+    )
+}
+
+/// A link no connection of Cmdr's can act on.
+fn link_acts_on_target_message(link: &str) -> String {
+    format!(
+        "{link} is a link that only the server itself can change: anything Cmdr did to it would reach the file or folder \
+         it leads to, so Cmdr left both alone. Ask the user to change or remove the link on the server itself."
+    )
+}
+
 impl WireRefusal for TransferRefusal {
     fn message(&self) -> String {
         match self {
@@ -142,12 +202,22 @@ impl WireRefusal for TransferRefusal {
             Self::NoTrashHere { path } => format!("{path} is on a place with no Trash (a network share, a phone, a server, or inside an archive), and Cmdr never deletes for good, so nothing happened. Tell the user, who can delete it themselves."),
             Self::NeedsPerson { .. } => "This takes protected ground along or merges into it, so it needs the person's yes, and nobody was asked. Nothing happened. Ask the user to run it from Cmdr.".into(),
             Self::ChangedWhileAsking => "This changed since the question that should have come first (a volume came online), and nobody agreed to what it is now, so nothing happened. Try again.".into(),
-            Self::EngineRefused { .. } => "Cmdr's engine refused to start it, so nothing happened. `error` says why.".into(),
+            Self::EngineRefused { error } if let WriteOperationError::LinkOnMount { path, share, why, .. } = &**error => {
+                link_on_mount_message(path, share, *why)
+            }
+            Self::EngineRefused { error } if let WriteOperationError::LinkActsOnTarget { path } = &**error => {
+                link_acts_on_target_message(path)
+            }
+            Self::EngineRefused { error } => hidden_links_message(error)
+                .unwrap_or_else(|| "Cmdr's engine refused to start it, so nothing happened. `error` says why.".into()),
             Self::NameNotPlain { name, .. } => format!("'{name}' isn't one plain, visible name (`why` says which rule it breaks), so nothing happened. Send one name, not a path."),
             Self::NameNotAllowed { .. } => "This volume doesn't take that name. `reason` says which rule it breaks. Nothing happened; send one name, not a path.".into(),
             Self::AlreadyExists { name } => format!("Something named '{name}' already exists there, or two renames would land on it. Nothing happened; pick another name."),
             Self::DestinationExists { path } => format!("Something already exists at {path}. Nothing was written; pick another archive name."),
             Self::SourceChanged { path } => format!("{path} changed after this was planned, so nothing happened. Look again, and ask again if it still makes sense."),
+            Self::MutationRefused { error } if let MutationError::LinkOnMount { path, share, why } = &**error => {
+                link_on_mount_message(path, share, *why)
+            }
             Self::MutationRefused { .. } => "The volume refused the rename, so nothing happened. `error` says why.".into(),
             Self::NotUndoable { .. } => "Undo can't reverse all of this (`reversibility` says why), and it only runs with a person's yes. Nothing happened. Ask the user to run it from Cmdr.".into(),
         }

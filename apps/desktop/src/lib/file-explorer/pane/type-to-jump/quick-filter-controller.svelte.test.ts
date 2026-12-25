@@ -6,7 +6,7 @@
  * - keystrokes that land mid-flight collapse into one follow-up call carrying
  *   the latest pattern (one call in flight, latest wins),
  * - a keystroke the backend refuses (nothing would match) is dropped,
- * - Backspace edits (never refused), `clear` sends `null`, and `reset` forgets without IPC,
+ * - Backspace edits (never refused), `clear` sends an empty filter, and `reset` forgets without IPC,
  * - an answer for a listing the pane has left is dropped.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -19,6 +19,7 @@ vi.mock('#lib/logging/logger.js', () => ({
 }))
 
 import { createQuickFilterController, type QuickFilterControllerDeps } from './quick-filter-controller.svelte'
+import type { PaneFilter } from '#lib/ipc/bindings.js'
 import { createListingUpdateQueue } from '../listing/listing-update-queue'
 
 function setup(over: Partial<QuickFilterControllerDeps> = {}) {
@@ -38,6 +39,9 @@ function setup(over: Partial<QuickFilterControllerDeps> = {}) {
   return { ctl: createQuickFilterController(deps), apply }
 }
 
+/** The filter a pattern with no tag in it sends. */
+const named = (name: string): PaneFilter => ({ name, tags: [], nameFallback: null })
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('createQuickFilterController', () => {
@@ -48,6 +52,8 @@ describe('createQuickFilterController', () => {
       totalCount: 2,
       newCursorIndex: 1,
       newSelectedIndices: [0],
+      unknownTags: [],
+      usedFallback: false,
       sequence: 7,
     })
   })
@@ -58,7 +64,7 @@ describe('createQuickFilterController', () => {
     await settle()
 
     // Frontend [0 (..), 2, 3] → backend [1, 2].
-    expect(ipc.setListingNameFilter).toHaveBeenCalledWith('listing-1', 'p', false, 'charlie.pdf', [1, 2], true)
+    expect(ipc.setListingNameFilter).toHaveBeenCalledWith('listing-1', named('p'), false, 'charlie.pdf', [1, 2], true)
     expect(apply).toHaveBeenCalledWith({ totalCount: 2, cursorIndex: 2, selectedIndices: [1], sequence: 7 })
     expect(ctl.pattern).toBe('p')
     expect(ctl.isActive()).toBe(true)
@@ -70,6 +76,8 @@ describe('createQuickFilterController', () => {
       totalCount: 3,
       newCursorIndex: null,
       newSelectedIndices: [],
+      unknownTags: [],
+      usedFallback: false,
     })
     const { ctl, apply } = setup()
     ctl.append('x')
@@ -83,6 +91,8 @@ describe('createQuickFilterController', () => {
       totalCount: 0,
       newCursorIndex: null,
       newSelectedIndices: [],
+      unknownTags: [],
+      usedFallback: false,
     })
     const { ctl, apply } = setup()
     ctl.append('z')
@@ -96,7 +106,15 @@ describe('createQuickFilterController', () => {
       () =>
         new Promise((resolve) => {
           release = () => {
-            resolve({ accepted: true, totalCount: 5, newCursorIndex: null, newSelectedIndices: [], sequence: 1 })
+            resolve({
+              accepted: true,
+              totalCount: 5,
+              newCursorIndex: null,
+              newSelectedIndices: [],
+              unknownTags: [],
+              usedFallback: false,
+              sequence: 1,
+            })
           }
         }),
     )
@@ -109,7 +127,7 @@ describe('createQuickFilterController', () => {
     await settle()
     await settle()
     expect(ipc.setListingNameFilter).toHaveBeenCalledTimes(2)
-    expect(ipc.setListingNameFilter.mock.calls[1][1]).toBe('rep')
+    expect(ipc.setListingNameFilter.mock.calls[1][1]).toEqual(named('rep'))
   })
 
   it('replace puts a whole pattern on, the way ⌃S brings it back from Jump', async () => {
@@ -117,7 +135,7 @@ describe('createQuickFilterController', () => {
     ctl.replace('re')
     await settle()
     expect(ctl.pattern).toBe('re')
-    expect(ipc.setListingNameFilter.mock.calls[0][1]).toBe('re')
+    expect(ipc.setListingNameFilter.mock.calls[0][1]).toEqual(named('re'))
   })
 
   it('replace does nothing where the pane has no listing to filter', async () => {
@@ -143,6 +161,8 @@ describe('createQuickFilterController', () => {
       totalCount: 1,
       newCursorIndex: 0,
       newSelectedIndices: [],
+      unknownTags: [],
+      usedFallback: false,
     })
     ctl.append('t')
     await settle()
@@ -157,14 +177,16 @@ describe('createQuickFilterController', () => {
     await settle()
     const answers: Array<() => void> = []
     ipc.setListingNameFilter.mockImplementation(
-      (_id: string, next: string) =>
+      (_id: string, { name: typed }: PaneFilter) =>
         new Promise((resolve) =>
           answers.push(() => {
             resolve({
-              accepted: ['one.txt', 'onet.txt', 'onets.txt'].some((name) => name.includes(next)),
+              accepted: ['one.txt', 'onet.txt', 'onets.txt'].some((name) => name.includes(typed)),
               totalCount: 1,
               newCursorIndex: 0,
               newSelectedIndices: [],
+              unknownTags: [],
+              usedFallback: false,
               sequence: 1,
             })
           }),
@@ -177,7 +199,7 @@ describe('createQuickFilterController', () => {
       await settle()
     }
     expect(ctl.pattern).toBe('onets')
-    expect(ipc.setListingNameFilter.mock.calls[2][1]).toBe('on' + suffix)
+    expect(ipc.setListingNameFilter.mock.calls[2][1]).toEqual(named('on' + suffix))
   })
 
   it.each(['clear', 'backspace', 'reset', 'navigate', 'append'] as const)(
@@ -189,14 +211,16 @@ describe('createQuickFilterController', () => {
       await settle()
       const answers: Array<() => void> = []
       ipc.setListingNameFilter.mockImplementation(
-        (_id: string, next: string | null) =>
+        (_id: string, { name }: PaneFilter) =>
           new Promise((resolve) =>
             answers.push(() => {
               resolve({
-                accepted: next === null || 'onets.txt'.includes(next),
+                accepted: 'onets.txt'.includes(name),
                 totalCount: 1,
                 newCursorIndex: 0,
                 newSelectedIndices: [],
+                unknownTags: [],
+                usedFallback: false,
                 sequence: 1,
               })
             }),
@@ -208,7 +232,7 @@ describe('createQuickFilterController', () => {
       await settle()
       answers.shift()?.() // refuse the batch, begin replaying "one"
       await settle()
-      expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toBe('one')
+      expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toEqual(named('one'))
       apply.mockClear()
       if (action === 'append') ctl.append('.')
       else if (action === 'navigate') {
@@ -238,7 +262,7 @@ describe('createQuickFilterController', () => {
     expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[5]).toBe(false)
   })
 
-  it('edits with backspace and clears with null', async () => {
+  it('edits with backspace and clears with an empty filter', async () => {
     const { ctl } = setup()
     ctl.append('a')
     await settle()
@@ -246,10 +270,10 @@ describe('createQuickFilterController', () => {
     await settle()
     ctl.backspace()
     await settle()
-    expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toBe('a')
+    expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toEqual(named('a'))
     ctl.clear()
     await settle()
-    expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toBeNull()
+    expect(ipc.setListingNameFilter.mock.calls.at(-1)?.[1]).toEqual(named(''))
     expect(ctl.isActive()).toBe(false)
   })
 
@@ -284,11 +308,19 @@ describe('createQuickFilterController', () => {
     for (const ch of '2030-') ctl.append(ch)
     expect(ctl.pattern).toBe('2030-')
 
-    const ok = { accepted: true, totalCount: 9, newCursorIndex: 0, newSelectedIndices: [], sequence: 1 }
+    const ok = {
+      accepted: true,
+      totalCount: 9,
+      newCursorIndex: 0,
+      newSelectedIndices: [],
+      unknownTags: [],
+      usedFallback: false,
+      sequence: 1,
+    }
     answers[0](ok)
     await settle()
     expect(ipc.setListingNameFilter).toHaveBeenCalledTimes(2)
-    expect(ipc.setListingNameFilter.mock.calls[1][1]).toBe('2030-')
+    expect(ipc.setListingNameFilter.mock.calls[1][1]).toEqual(named('2030-'))
     answers[1](ok)
     await settle()
     expect(ctl.pattern).toBe('2030-')
@@ -307,11 +339,183 @@ describe('createQuickFilterController', () => {
     )
     ctl.append('z') // "az" matches nothing, but the answer is slow
     ctl.clear() // Esc while it's on its way
-    refuse({ accepted: false, totalCount: 2, newCursorIndex: 0, newSelectedIndices: [], sequence: null })
+    refuse({
+      accepted: false,
+      totalCount: 2,
+      newCursorIndex: 0,
+      newSelectedIndices: [],
+      unknownTags: [],
+      usedFallback: false,
+      sequence: null,
+    })
     await settle()
 
     // The refusal of "az" must not bring "a" back: the clear goes out instead.
     expect(ctl.pattern).toBe('')
-    expect(ipc.setListingNameFilter).toHaveBeenLastCalledWith('listing-1', null, false, 'charlie.pdf', [1, 2], false)
+    expect(ipc.setListingNameFilter).toHaveBeenLastCalledWith(
+      'listing-1',
+      named(''),
+      false,
+      'charlie.pdf',
+      [1, 2],
+      false,
+    )
+  })
+
+  describe('with tags', () => {
+    const answer = (over: Record<string, unknown> = {}) => ({
+      accepted: true,
+      totalCount: 1,
+      hiddenCount: 0,
+      newCursorIndex: 0,
+      newSelectedIndices: [],
+      sequence: 1,
+      unknownTags: [],
+      usedFallback: false,
+      ...over,
+    })
+    const filters = () => ipc.setListingNameFilter.mock.calls.map((call) => call[1] as PaneFilter)
+
+    /** Tags whose read waits until `finish`, with the cancel its cover's Esc runs. */
+    function heldTags() {
+      let finish: (read: boolean) => void = () => {}
+      const ready = vi.fn(
+        (_onCancel: () => void) =>
+          new Promise<boolean>((resolve) => {
+            finish = resolve
+          }),
+      )
+      return {
+        tags: { canFilterByTag: () => true, ready },
+        finish: (read: boolean) => {
+          finish(read)
+        },
+        cancel: () => {
+          ready.mock.lastCall?.[0]()
+          finish(false)
+        },
+      }
+    }
+
+    beforeEach(() => {
+      ipc.setListingNameFilter.mockResolvedValue(answer())
+    })
+
+    it('sends the tags and the name apart, and says which tags filter', async () => {
+      ipc.setListingNameFilter.mockResolvedValue(answer({ unknownTags: ['teal'] }))
+      const { ctl } = setup({ tags: { canFilterByTag: () => true, ready: () => Promise.resolve(true) } })
+      ctl.replace('tag:Red,teal report')
+      await settle()
+      expect(filters()).toEqual([{ name: 'report', tags: ['Red', 'teal'], nameFallback: null }])
+      expect(ctl.filteringTagKeys).toEqual(['red'])
+    })
+
+    it('says whether anything narrows the rows, which a tag nobody has and a name nothing matched do not', async () => {
+      const { ctl } = setup({ tags: { canFilterByTag: () => true, ready: () => Promise.resolve(true) } })
+      ipc.setListingNameFilter.mockResolvedValueOnce(answer({ usedFallback: true }))
+      ctl.append('t')
+      await settle()
+      expect(ctl.isNarrowing).toBe(false)
+      ipc.setListingNameFilter.mockResolvedValueOnce(answer({ unknownTags: ['teal'] }))
+      ctl.replace('tag:teal')
+      await settle()
+      expect(ctl.isNarrowing).toBe(false)
+      ctl.replace('tag:red')
+      await settle()
+      expect(ctl.isNarrowing).toBe(true)
+      ctl.replace('report')
+      expect(ctl.isSettled).toBe(false)
+      await settle()
+      expect([ctl.isSettled, ctl.isNarrowing]).toEqual([true, true])
+      ctl.reset()
+      expect(ctl.isNarrowing).toBe(false)
+    })
+
+    it('takes `tag:` as a name where the drive holds no tags', async () => {
+      const ready = vi.fn()
+      const { ctl } = setup({ tags: { canFilterByTag: () => false, ready } })
+      ctl.replace('tag:"re')
+      await settle()
+      expect(filters()).toEqual([named('tag:"re')])
+      expect(ready).not.toHaveBeenCalled()
+      expect(ctl.isQuoteOpen()).toBe(false)
+    })
+
+    it('waits for the tags only once one is named', async () => {
+      const held = heldTags()
+      const { ctl } = setup({ tags: held.tags })
+      ctl.replace('tag:"To')
+      await settle()
+      expect(ctl.isQuoteOpen()).toBe(true)
+      expect(held.tags.ready).not.toHaveBeenCalled()
+
+      ctl.replace('tag:red')
+      await settle()
+      expect(held.tags.ready).toHaveBeenCalledTimes(1)
+      expect(filters().at(-1)?.tags).toEqual([])
+
+      held.finish(true)
+      await settle()
+      expect(filters().at(-1)?.tags).toEqual(['red'])
+    })
+
+    it('clears the filter when Esc ends the wait', async () => {
+      const held = heldTags()
+      const { ctl } = setup({ tags: held.tags })
+      ctl.replace('tag:red')
+      await settle()
+      held.cancel()
+      await settle()
+      expect(ctl.pattern).toBe('')
+      expect(ipc.setListingNameFilter).not.toHaveBeenCalled()
+    })
+
+    it('drops a wait the pane left behind, and filters the new listing', async () => {
+      let listingId = 'listing-1'
+      const held = heldTags()
+      const { ctl } = setup({ tags: held.tags, getListingId: () => listingId })
+      ctl.replace('tag:red')
+      await settle()
+      listingId = 'listing-2'
+      ctl.reset()
+      ctl.append('a')
+      held.finish(false)
+      await settle()
+      await settle()
+      expect(filters()).toEqual([named('a')])
+      expect(ctl.filteringTagKeys).toEqual([])
+    })
+
+    it('lets a pick empty the pane, where typing may not', async () => {
+      const { ctl } = setup({ tags: { canFilterByTag: () => true, ready: () => Promise.resolve(true) } })
+      ctl.append('x')
+      await settle()
+      ctl.pick('tag:green x')
+      await settle()
+      const refuses = ipc.setListingNameFilter.mock.calls.map((call) => call[5] as boolean)
+      expect(refuses).toEqual([true, false])
+      expect(ctl.pattern).toBe('tag:green x')
+    })
+
+    it('sends a pick before what was typed after it', async () => {
+      const { ctl } = setup({ tags: { canFilterByTag: () => true, ready: () => Promise.resolve(true) } })
+      ctl.pick('tag:red ')
+      ctl.append('a')
+      await settle()
+      await settle()
+      expect(filters().map((f) => f.name)).toEqual(['', 'a'])
+    })
+
+    it('says when no name held the letters `tag:` starts with, until the pattern goes on', async () => {
+      ipc.setListingNameFilter.mockResolvedValue(answer({ usedFallback: true }))
+      const { ctl } = setup({ tags: { canFilterByTag: () => true, ready: () => Promise.resolve(true) } })
+      ctl.append('t')
+      await settle()
+      expect(filters()).toEqual([{ name: 't', tags: [], nameFallback: '' }])
+      expect(ctl.usedFallback).toBe(true)
+      ipc.setListingNameFilter.mockReturnValue(new Promise(() => {}))
+      ctl.append('a')
+      expect(ctl.usedFallback).toBe(false)
+    })
   })
 })

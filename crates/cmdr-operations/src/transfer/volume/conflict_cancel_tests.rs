@@ -85,6 +85,7 @@ async fn a_cancel_landing_before_the_question_is_up_ends_the_operation() {
             Some(4),
             Some(4),
             Some(false),
+            None,
         ),
     )
     .await

@@ -15,22 +15,27 @@
           "payload": {
             "alreadyGone": null,
             "appearedDuringMove": null,
+            "askedAboutArchive": null,
             "attributeSkips": null,
             "bytesProcessed": 18,
             "durabilityUnconfirmed": null,
             "filesProcessed": 4,
             "filesSkipped": 1,
+            "keptAside": [],
             "leftOut": null,
             "lockedKept": null,
+            "mayBeDeleted": null,
             "metadataLeftBehind": null,
             "operationId": "<volatile>",
             "operationType": "copy",
+            "outOfReach": null,
             "refused": null,
             "skipReasons": [],
             "topLevelSkipped": {
               "files": 1,
               "folders": 0
-            }
+            },
+            "unlistedInArchive": 0
           }
         },
         {

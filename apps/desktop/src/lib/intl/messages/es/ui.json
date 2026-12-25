@@ -156,6 +156,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "Esto pasa porque estás filtrando por etiqueta.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "Leyendo etiquetas",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"
@@ -416,6 +420,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} se queda donde está.} one {{first} y {moreText} más se quedan donde están.} many {{first} y {moreText} más se quedan donde están.} other {{first} y {moreText} más se quedan donde están.}} En un movimiento así, los datos privados, los enlaces y parte del código que se ejecuta por su cuenta no se mueven.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} se queda donde está, y puede que haya más.} one {{first} y {moreText} más se quedan donde están, y puede que haya más.} many {{first} y {moreText} más se quedan donde están, y puede que haya más.} other {{first} y {moreText} más se quedan donde están, y puede que haya más.}} Cmdr no ha podido comprobarlo todo de antemano. En un movimiento así, los datos privados, los enlaces y parte del código que se ejecuta por su cuenta no se mueven.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Puede que algunos elementos se queden donde están. Cmdr no ha podido comprobarlo todo de antemano, y en un movimiento así, los datos privados, los enlaces y parte del código que se ejecuta por su cuenta no se mueven.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Una carpeta o un archivo cuyo nombre ya está ocupado ahí se queda donde está.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"
@@ -435,6 +451,34 @@
   "ui.toolAsk.pathWrite.undoUnknown": "Cmdr aún no sabe si esto se puede deshacer.",
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "¿Crear esta carpeta?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Esto crea una carpeta nueva, {name}, en {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "¿Crear este archivo?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Esto crea un archivo nuevo y vacío, {name}, en {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {¿Cambiar las etiquetas de este elemento?} many {¿Cambiar las etiquetas de estos elementos?} other {¿Cambiar las etiquetas de estos elementos?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Esto cambia las etiquetas de {countText} {count, plural, one {elemento} many {elementos} other {elementos}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr lo comprueba cuando lo permites.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
   },
   "ui.toolAsk.rollback.title": "¿Revertir una operación?",
   "@ui.toolAsk.rollback.title": {

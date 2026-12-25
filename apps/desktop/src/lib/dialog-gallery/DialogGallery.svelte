@@ -74,10 +74,14 @@
     import ViewerCopyDialogs from '../../routes/viewer/ViewerCopyDialogs.svelte'
     import RollbackConfirmDialog from '../file-operations/RollbackConfirmDialog.svelte'
     import type { RollbackConfirmFixture } from './fixtures/rollback'
+    import OpenManyDialog from '../file-explorer/pane/opening/OpenManyDialog.svelte'
+    import type { OpenManyFixture } from './fixtures/open-many'
     import SourcesGoneDialog from '../file-operations/SourcesGoneDialog.svelte'
     import type { SourcesGoneFixture } from './fixtures/sources-gone'
     import LockedSourcesDialog from '../file-operations/LockedSourcesDialog.svelte'
     import type { LockedSourcesFixture } from './fixtures/locked-sources'
+    import UnopenableArchiveDialog from '../file-operations/UnopenableArchiveDialog.svelte'
+    import type { UnopenableArchiveFixture } from './fixtures/unopenable-archive'
     import ChangeAttributesDialog from '../file-operations/attributes/ChangeAttributesDialog.svelte'
     import type { ChangeAttributesFixture } from './fixtures/attributes'
     import { getAppLogger } from '#lib/logging/logger.js'
@@ -128,6 +132,7 @@
         | { kind: 'tool-ask'; props: ToolAskFixture }
         | { kind: 'sources-gone'; props: SourcesGoneFixture }
         | { kind: 'locked-sources'; props: LockedSourcesFixture }
+        | { kind: 'unopenable-archive'; props: UnopenableArchiveFixture }
         | { kind: 'change-attributes'; props: ChangeAttributesFixture }
         | { kind: 'acknowledgements' }
         | { kind: 'commercial-reminder' }
@@ -154,6 +159,7 @@
         | { kind: 'delete-ai-model'; props: DeleteAiModelFixture }
         | { kind: 'forget-memory'; props: ForgetMemoryFixture }
         | { kind: 'smb-link-consent'; props: SmbLinkConsentFixture }
+        | { kind: 'open-many-files'; props: OpenManyFixture }
         | { kind: 'tag-rename'; props: TagRenameFixture }
         | { kind: 'delete-all-data'; props: DeleteAllDataFixture }
         | { kind: 'quit-confirmation'; props: QuitFixture }
@@ -262,6 +268,8 @@
             withFixture(fixtureRecords['forget-memory'][id], (f) => ({ kind: 'forget-memory', props: f })),
         'smb-link-consent': (id) =>
             withFixture(fixtureRecords['smb-link-consent'][id], (f) => ({ kind: 'smb-link-consent', props: f })),
+        'open-many-files': (id) =>
+            withFixture(fixtureRecords['open-many-files'][id], (f) => ({ kind: 'open-many-files', props: f })),
         'tag-rename': (id) => withFixture(fixtureRecords['tag-rename'][id], (f) => ({ kind: 'tag-rename', props: f })),
         'delete-all-data': (id) =>
             withFixture(fixtureRecords['delete-all-data'][id], (f) => ({ kind: 'delete-all-data', props: f })),
@@ -297,6 +305,11 @@
         'locked-sources': (id) =>
             withFixture(fixtureRecords['locked-sources'][id], (f) => ({
                 kind: 'locked-sources',
+                props: f,
+            })),
+        'unopenable-archive': (id) =>
+            withFixture(fixtureRecords['unopenable-archive'][id], (f) => ({
+                kind: 'unopenable-archive',
                 props: f,
             })),
         'change-attributes': (id) =>
@@ -486,6 +499,8 @@
             <ForgetMemoryDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'smb-link-consent'}
             <SmbLinkConsentDialog {...shown.props} onAllowed={closeGalleryDialog} onCancel={closeGalleryDialog} />
+        {:else if shown.kind === 'open-many-files'}
+            <OpenManyDialog {...shown.props} onOpen={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'tag-rename'}
             <TagRenameDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'delete-all-data'}
@@ -512,6 +527,14 @@
                 answering={false}
                 onMoveAnyway={closeGalleryDialog}
                 onSkip={closeGalleryDialog}
+                onCancel={closeGalleryDialog}
+            />
+        {:else if shown.kind === 'unopenable-archive'}
+            <UnopenableArchiveDialog
+                {...shown.props}
+                answering={false}
+                onMakeAnyway={closeGalleryDialog}
+                onMakeZip={closeGalleryDialog}
                 onCancel={closeGalleryDialog}
             />
         {:else if shown.kind === 'change-attributes'}

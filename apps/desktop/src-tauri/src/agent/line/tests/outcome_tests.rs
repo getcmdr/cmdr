@@ -548,3 +548,27 @@ fn a_tool_refused_in_the_background_says_so_and_a_never_tool_stays_unavailable()
         }
     );
 }
+
+/// An index that may have missed changes makes an answer incomplete without making its count a
+/// floor (#2152): on a busy Mac that's most searches, and "at least 12" would be wrong for each.
+#[test]
+fn missed_changes_alone_dont_make_a_search_count_a_lower_bound() {
+    let answered = |ground_covered: bool| {
+        let mut answer = fixtures::search(3, 3, true, false);
+        answer["coverage"]["complete"] = json!(false);
+        answer["coverage"]["missedChanges"] = json!("signalsLost");
+        answer["coverage"]["groundCovered"] = json!(ground_covered);
+        outcome(ToolId::Search, answer)
+    };
+    let matches = |lower_bound| ToolOutcome::Matches {
+        returned: 3,
+        match_count: 3,
+        lower_bound,
+    };
+    assert_eq!(answered(true), matches(false));
+    assert_eq!(
+        answered(false),
+        matches(true),
+        "ground nobody read still makes it a floor"
+    );
+}

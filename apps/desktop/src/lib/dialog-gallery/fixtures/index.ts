@@ -29,6 +29,7 @@ import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import { tagRenameFixtures } from './tag-rename'
 import { alertFixtures } from './alert'
 import { aboutThisFixtures } from './about-this'
+import { openManyFixtures } from './open-many'
 import { deleteAiModelFixtures, deleteAllDataFixtures, forgetMemoryFixtures, smbLinkConsentFixtures } from './ai-model'
 import { archivePasswordFixtures } from './archive-password'
 import { changeAttributesFixtures } from './attributes'
@@ -47,6 +48,7 @@ import { selectionAddFixtures, selectionRemoveFixtures } from './selection'
 import { serverSignInFixtures } from './servers'
 import { sourcesGoneFixtures } from './sources-gone'
 import { lockedSourcesFixtures } from './locked-sources'
+import { unopenableArchiveFixtures } from './unopenable-archive'
 import {
   bulkRenameFixtures,
   errorReportFixtures,
@@ -77,6 +79,7 @@ export const fixtureRecords = {
   feedback: feedbackFixtures,
   'forget-memory': forgetMemoryFixtures,
   'smb-link-consent': smbLinkConsentFixtures,
+  'open-many-files': openManyFixtures,
   'tag-rename': tagRenameFixtures,
   'go-to-path': goToPathFixtures,
   'mkdir-confirmation': mkdirFixtures,
@@ -96,6 +99,7 @@ export const fixtureRecords = {
   'sources-gone': sourcesGoneFixtures,
   'suggested-ops': suggestedOpsFixtures,
   'locked-sources': lockedSourcesFixtures,
+  'unopenable-archive': unopenableArchiveFixtures,
   'transfer-confirmation': transferFixtures,
   'transfer-error': transferErrorFixtures,
   'transfer-progress': transferProgressFixtures,

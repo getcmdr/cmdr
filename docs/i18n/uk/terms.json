@@ -94,10 +94,10 @@
   },
   "add": {
     "chosen": "Додати",
-    "accept": ["додати", "додава", "додан", "додає", "додай", "додал", "додас"],
+    "accept": ["додати", "додава", "додан", "додає", "додай", "додал", "додас", "додаю"],
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged RN21 (Add → Додати), N169.13 (Add to Dock → Додати в Dock); MS (Add → Додати); DC (Додати)",
-    "note": "«додай» covers the polite imperative «Додайте» (settings.mediaIndex.chosenFolders.empty); «додал» covers the plural past «Ми додали» (main.upgradeNudge.*); «додас» covers the future «додасть» (settings.theme.problem.reservedKey)."
+    "note": "«додай» covers the polite imperative «Додайте» (settings.mediaIndex.chosenFolders.empty); «додал» covers the plural past «Ми додали» (main.upgradeNudge.*); «додас» covers the future «додасть» (settings.theme.problem.reservedKey); «додаю» covers the user's own voice (suggestedOps.rejectWithReason.serverPlaceholder)."
   },
   "administrator": {
     "chosen": "адміністратор",
@@ -421,7 +421,7 @@
   },
   "back": {
     "chosen": "Назад",
-    "accept": ["назад", "повернутися", "поверта"],
+    "accept": ["назад", "повернутися", "поверта", "поверн"],
     "confidence": "high",
     "sources": "macOS Finder MenuBar 211.title (Back → Назад), SystemSettings (Go Back → Назад); MS (Back → Назад); Nautilus (Назад)"
   },
@@ -763,7 +763,10 @@
     "chosen": "Очистити",
     "accept": ["очист", "очищ"],
     "confidence": "high",
-    "sources": "macOS AppKit MenuCommands (Clear Menu → Очистити меню), live NotificationCenter (Clear → Очистити); MS (clear → очищати); DC (Clear → Очистити)"
+    "sources": "macOS AppKit MenuCommands (Clear Menu → Очистити меню), live NotificationCenter (Clear → Очистити); MS (clear → очищати); DC (Clear → Очистити)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter: «Скасувати вибір», like the deselect commands. «Очистити теги» would read as deleting the tags from the files. Tentative (2026-12-24, reference pile absent)."
+    }
   },
   "click": {
     "chosen": "клацнути",
@@ -1651,7 +1654,8 @@
     "chosen": "фільтр",
     "accept": ["фільтр"],
     "confidence": "high",
-    "sources": "macOS live CoreAudio (Filter → Фільтр), Feedback Assistant (Filters → Фільтри), Automator Filter Articles (Filter → Фільтрувати); MS (filter → фільтр); DC"
+    "sources": "macOS live CoreAudio (Filter → Фільтр), Feedback Assistant (Filters → Фільтри), Automator Filter Articles (Filter → Фільтрувати); MS (filter → фільтр); DC",
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): an item matches a filter → «відповідає фільтру» (fileExplorer.pane.tagFilterMatches, fileExplorer.list.noFilterMatch), like queryUi.recent.emptyMessage; no X match → «Немає відповідних X»."
   },
   "find-replace": {
     "chosen": "Знайти",
@@ -2963,7 +2967,12 @@
     "chosen": "оригінал",
     "accept": ["оригінал"],
     "confidence": "high",
-    "sources": "macOS live Books (Original → Оригінал), PhotosUI (ORIGINAL → ОРИГІНАЛ)"
+    "sources": "macOS live Books (Original → Оригінал), PhotosUI (ORIGINAL → ОРИГІНАЛ)",
+    "exceptions": {
+      "operationLog.skipReason.bothKept": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyInUse": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyStays": "“Its original place” is the everyday phrase for where it was, not the original file."
+    }
   },
   "outdated": {
     "chosen": "застарілий",
@@ -3047,7 +3056,8 @@
     "confidence": "high",
     "sources": "macOS AppKit Accessibility (path → шлях); Finder MenuBar TCC-xb-ldB (Copy as Pathname → Скопіювати як шлях); MS; Double Commander",
     "exceptions": {
-      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size",
+      "fileOperations.unopenableArchive.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
     }
   },
   "pattern": {
@@ -3516,7 +3526,11 @@
     ],
     "exceptions": {
       "main.cliCommand.adminPromptUninstall": "removing the installed command is uninstalling; the uninstall ruling says видалити and avoids Вилучити",
-      "main.cliCommand.takenByOther": "tells the user to delete a file in /usr/local/bin (Видаліть), not to take an entry off a list"
+      "main.cliCommand.takenByOther": "tells the user to delete a file in /usr/local/bin (Видаліть), not to take an entry off a list",
+      "operationLog.skipReason.movedCopyStays": "Cmdr couldn't delete a file, so the delete verb, not taking an entry off a list.",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Removing means deleting files here, not taking an entry off a list, so the delete word (видалити)",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Removing means deleting files here, not taking an entry off a list, so the delete word (видалити)",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Removing means deleting files here, not taking an entry off a list, so the delete word (видалити)"
     }
   },
   "rename": {
@@ -4439,8 +4453,10 @@
       }
     ],
     "exceptions": {
-      "aboutThis.imageContents.nothing": "The image index's recognized labels, not Finder color tags: «позначки», as aboutThis.imageContents.tags and ai.cloudConsent.aboutThis.item.imageIndex say."
-    }
+      "aboutThis.imageContents.nothing": "The image index's recognized labels, not Finder color tags: «позначки», as aboutThis.imageContents.tags and ai.cloudConsent.aboutThis.item.imageIndex say.",
+      "fileExplorer.tagFilter.clear": "The button only unchecks the picked tags, so it's «Скасувати вибір», like the deselect commands; naming the tags would read as taking them off the files. Tentative (2026-12-24, reference pile absent)."
+    },
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): filter by tag → «Фільтрувати за тегами», plural like commands.sortByTags.label «Сортувати за тегами»; same words in menu.view.filterByTag, commands.paneFilterByTag.label, and fileExplorer.tagFilter.title."
   },
   "tail": {
     "chosen": "стеження",
@@ -4866,7 +4882,7 @@
   },
   "username": {
     "chosen": "імʼя користувача",
-    "accept": ["імʼя користувача", "імені користувача", "іменем користувача"],
+    "accept": ["імʼя користувача", "імені користувача", "іменем користувача", "імена користувачів"],
     "confidence": "high",
     "sources": "macOS live Wi-Fi Username → «Імʼя користувача», Resources Schema user name → «імʼя користувача»",
     "note": "Added «іменем користувача» (b25): the instrumental «Увійти з іменем користувача й паролем» (servers.sheet.signInWithCredentials)."
@@ -5357,5 +5373,12 @@
     "confidence": "tentative",
     "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
     "accept": ["альтернативні потоки даних"]
+  },
+  "ssh-config": {
+    "chosen": "конфігурація SSH",
+    "accept": ["конфігурації SSH"],
+    "confidence": "high",
+    "sources": "Microsoft terminology: configuration file → файл конфігурації; the catalog's профіль конфігурації",
+    "forms": "у вашій конфігурації SSH; one name in it, as a subject → запис «{alias}»; proxy command → проксі-команда"
   }
 }

@@ -3,7 +3,7 @@
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::TagRef;
-use cmdr_fs::volume::{DirectoryChange, DirectoryRead};
+use cmdr_fs::volume::{DirectoryChange, DirectoryRead, VolumeId};
 
 use crate::ListingLookupError;
 use crate::index_sizes::IndexSizes;
@@ -28,14 +28,14 @@ impl Listings {
     /// Patches every pane listing `parent_path` on `volume_id` with `change`.
     /// Panes only: the host applies the change to its other subsystems (an
     /// index, file badges) BEFORE calling this, so the enrich here sees them.
-    pub fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
+    pub fn directory_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange) {
         self.inner.notify_directory_changed(volume_id, parent_path, change);
     }
 
     /// Dates a backend's own re-read of `parent_path` on `volume_id`, begun right
     /// before it reads, for the [`DirectoryChange::Replaced`] it hands back: the
     /// host's answer to `ListingHost::begin_directory_read`.
-    pub fn begin_directory_read(&self, volume_id: &str, parent_path: &AppPath) -> DirectoryRead {
+    pub fn begin_directory_read(&self, volume_id: &VolumeId, parent_path: &AppPath) -> DirectoryRead {
         self.inner.begin_directory_read(volume_id, parent_path)
     }
 
@@ -44,8 +44,8 @@ impl Listings {
     /// packages. See [`RowFacts`].
     pub fn apply_row_facts(&self, id: &ListingId, facts: RowFacts) {
         match facts {
-            RowFacts::Tags(updates) => self.inner.apply_tags_to_listing(id.as_str(), updates),
-            RowFacts::Packages(updates) => self.inner.apply_packages_to_listing(id.as_str(), updates),
+            RowFacts::Tags(updates) => self.inner.apply_tags_to_listing(id, updates),
+            RowFacts::Packages(updates) => self.inner.apply_packages_to_listing(id, updates),
         }
     }
 
@@ -58,23 +58,23 @@ impl Listings {
         id: &ListingId,
         sizes: &[(String, IndexSizes)],
     ) -> Result<usize, ListingLookupError> {
-        self.inner.update_index_sizes(id.as_str(), sizes)
+        self.inner.update_index_sizes(id, sizes)
     }
 
     /// Asks the host's index again about every folder of `id`, with no engine
     /// lock held while it answers.
     pub fn refresh_index_sizes(&self, id: &ListingId) {
-        self.inner.enrich_index_sizes(id.as_str());
+        self.inner.enrich_index_sizes(id);
     }
 
     /// Re-reads every listing on `volume_id` in the spelling its volume serves
     /// now (an SMB share whose backend changed).
-    pub fn respell_on_volume(&self, volume_id: &str) {
+    pub fn respell_on_volume(&self, volume_id: &VolumeId) {
         self.inner.respell_listings_on_volume(volume_id);
     }
 
     /// Fully re-reads every listing at or inside `archive_path` on `volume_id`.
-    pub async fn refresh_archive_listings(&self, volume_id: &str, archive_path: &AppPath) {
+    pub async fn refresh_archive_listings(&self, volume_id: &VolumeId, archive_path: &AppPath) {
         self.inner.refresh_archive_listings(volume_id, archive_path).await;
     }
 }

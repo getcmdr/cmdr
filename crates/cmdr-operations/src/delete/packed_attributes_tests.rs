@@ -254,6 +254,57 @@ async fn an_entry_of_a_zip_that_wears_attributes_stays_in_it() {
     assert_eq!(done.appeared_during_move.expect("news").not_held_count, 1);
 }
 
+/// No archive holds an alternate data stream: a tagger's or a sync client's own notes would be gone
+/// for good. The download mark is one too, and never counts (#2320).
+#[cfg(target_os = "windows")] // NTFS' alternate data streams; no other OS has them.
+#[tokio::test]
+async fn an_item_with_an_extra_data_stream_stays_beside_a_zip_and_a_7z() {
+    use cmdr_fs::os_junk_files::OsJunkFiles;
+
+    for archive in ["out.zip", "out.7z"] {
+        let cell = Cell::new();
+        for name in [
+            "docs/tagged.txt",
+            "docs/web.txt",
+            "docs/plain.txt",
+            "docs/sub/plain.txt",
+        ] {
+            cell.write(name, b"same");
+        }
+        for (name, stream) in [
+            ("docs/tagged.txt", "extra"),
+            ("docs/web.txt", "Zone.Identifier"),
+            ("docs/sub", "extra"),
+        ] {
+            let item = cell.local(name);
+            let mut path = item.as_os_str().to_owned();
+            path.push(":");
+            path.push(stream);
+            std::fs::write(path, "another app's data").expect("a named stream");
+            // Writing a stream moves the file's date.
+            if item.is_file() {
+                set_modified(&item, an_hour_ago());
+            }
+        }
+        let sources = [app_path_of(&cell.local("docs"))];
+        let packed_by = cell
+            .compress_as(archive, OsJunkFiles::Include, LOCAL, &sources, &ActOn::quiet())
+            .await;
+
+        let done = cell.delete(LOCAL, &sources, &packed_by).await;
+
+        for kept in ["docs/tagged.txt", "docs/sub"] {
+            assert!(cell.local(kept).exists(), "{archive}: must stay: {kept}");
+        }
+        for gone in ["docs/web.txt", "docs/plain.txt", "docs/sub/plain.txt"] {
+            assert!(!cell.local(gone).exists(), "{archive}: must go: {gone}");
+        }
+        let left = done.appeared_during_move.expect("what stayed is news");
+        assert_eq!(left.not_held_count, 2, "{archive}");
+        assert_eq!(counts(Some(left)), (0, 0, 0), "{archive}");
+    }
+}
+
 #[cfg(target_os = "macos")]
 mod on_this_mac {
     use std::path::Path;

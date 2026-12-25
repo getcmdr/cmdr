@@ -12,6 +12,7 @@ use cmdr_about::gather::{Job, Task};
 #[cfg(target_os = "macos")]
 use cmdr_about::provenance::{WebSite, WhereFrom};
 use cmdr_about::text::ItemText;
+use cmdr_agent_tools::place::VolumeKind;
 use tokio_util::sync::CancellationToken;
 
 use super::event::AboutUpdate;
@@ -20,7 +21,6 @@ use super::probe::{Probe, probe};
 use super::route::{Way, local_gathered, reach};
 use super::session::{AboutSink, Gathered, Submit, Timing, run};
 use crate::test_support::{TestDir, wait_until, wait_until_async};
-use crate::tools::resources::volumes::VolumeKind;
 
 /// Far longer than any step here takes.
 pub(super) const LONG: Duration = Duration::from_secs(10);
@@ -1129,7 +1129,7 @@ async fn a_slow_card_cant_starve_the_next_cards_rows() {
 #[cfg(unix)] // POSIX-only: `LocalPosixVolume` as the boot disk.
 #[tokio::test]
 async fn a_path_that_names_no_place_gets_no_card() {
-    crate::file_system::volume::manager::get_volume_manager().register_if_absent(
+    crate::volume_registry::get_volume_manager().register_if_absent(
         &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(cmdr_local::LocalPosixVolume::local_folder(
             "Test root",

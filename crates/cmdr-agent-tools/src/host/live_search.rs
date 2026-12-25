@@ -26,9 +26,14 @@ pub enum LiveSearchError {
 pub trait LiveSearch: Send + Sync {
     /// Run `query` and wait up to `budget` for its answer. `on_index` is the index a placement
     /// already chose (`None` routes by the query's scope). Blocking: call it on the runtime's
-    /// blocking pool. Returning doesn't stop the walk: its rows land in the index either way, so
-    /// the same search run again continues from where this one left off.
+    /// blocking pool. Returning doesn't stop the walk, and what it finds is kept for a while,
+    /// so the same search run again continues from where this one left off.
     fn run(&self, query: SearchQuery, on_index: Option<&str>, budget: Duration) -> Result<LiveAnswer, LiveSearchError>;
+
+    /// The volume whose index a [`run`](Self::run) of `query` would answer from, `None` when that
+    /// run would refuse. Asked before the run, so how the index stood when its rows were read is
+    /// known.
+    fn volume_of(&self, query: &SearchQuery, on_index: Option<&str>) -> Option<String>;
 
     /// This machine's home folder, as an app path: what `~` in a scope means.
     fn home_dir(&self) -> Option<String>;

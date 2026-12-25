@@ -344,9 +344,11 @@ async fn route_archive_rename_onto_an_existing_name_errors_without_building_a_te
     let to = zip.join("taken.txt");
     let err = route_archive_rename(
         &engine,
+        cmdr_operation_log::new_operation_id(),
         &crate::testing::app_path_of(&from),
         &crate::testing::app_path_of(&to),
         "root",
+        Initiator::User,
     )
     .await
     .expect_err("renaming onto an existing name must be refused");

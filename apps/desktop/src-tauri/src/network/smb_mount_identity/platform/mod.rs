@@ -10,7 +10,10 @@ mod imp;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod mount_source;
 
-const _: fn(&str) -> Option<MountIdentity> = identity_from_statfs;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&str) -> Option<MountIdentity> = identity_from_statfs;
+}
 
 /// Reads a mount's identity off the mount: `statfs` (macOS), `/proc/mounts` or a GVFS share
 /// folder's name (Linux), the drive table (Windows). `None` if the path isn't an SMB mount.

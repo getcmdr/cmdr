@@ -46,6 +46,8 @@ enum CachedAt {
 #[derive(Default)]
 pub struct ArchiveIndexCache {
     entries: Mutex<HashMap<CacheKey, Arc<ArchiveIndex>>>,
+    /// The index the latest lookup answered with.
+    latest: Mutex<Option<Arc<ArchiveIndex>>>,
 }
 
 impl ArchiveIndexCache {
@@ -175,14 +177,18 @@ impl ArchiveIndexCache {
         open: &dyn Fn() -> Result<Arc<dyn ArchiveByteSource>, ArchiveError>,
         later_parts: LaterParts,
     ) -> Result<Arc<ArchiveIndex>, ArchiveError> {
+        let answer = |index: Arc<ArchiveIndex>| {
+            *self.latest.lock_ignore_poison() = Some(Arc::clone(&index));
+            index
+        };
         let mut opened = None;
         if let Some(hit) = self.get(&key) {
             if later_parts == LaterParts::Trust || hit.later_parts().is_empty() {
-                return Ok(hit);
+                return Ok(answer(hit));
             }
             let first = open()?;
             if parts_unchanged(first.as_ref(), hit.later_parts())? {
-                return Ok(hit);
+                return Ok(answer(hit));
             }
             self.entries.lock_ignore_poison().remove(&key);
             opened = Some(first);
@@ -194,7 +200,13 @@ impl ArchiveIndexCache {
         let modified = unix_seconds(key.mtime_nanos);
         let index = Arc::new(ArchiveIndex::parse_named(source, format, password, name, modified)?);
         self.insert(key, Arc::clone(&index));
-        Ok(index)
+        Ok(answer(index))
+    }
+
+    /// The index the latest lookup answered with, unchecked: for a question whose answer
+    /// a read asks again anyway, where checking would cost a round trip.
+    pub(crate) fn latest(&self) -> Option<Arc<ArchiveIndex>> {
+        self.latest.lock_ignore_poison().clone()
     }
 
     /// The file names of every later part the cached indexes read (a
@@ -211,6 +223,7 @@ impl ArchiveIndexCache {
     /// Drops every cached index (e.g. on volume teardown).
     pub fn clear(&self) {
         self.entries.lock_ignore_poison().clear();
+        *self.latest.lock_ignore_poison() = None;
     }
 
     /// Number of cached indexes. For tests and diagnostics.

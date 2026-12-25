@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Fråga mer om det här…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Skicka meddelande",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -219,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "Förberedde ett serverförslag",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Kontrollerar namnen i din SSH-konfiguration",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "Kontrollerade namnen i din SSH-konfiguration",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Bedömer om det är värt att nämna",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -536,6 +548,10 @@
   "askCmdr.tool.outcome.connection.unreachable": "servern svarade inte",
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
+  },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "direktanslutningar är avstängda",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
   },
   "askCmdr.tool.outcome.connection.notSaved": "inte en sparad server",
   "@askCmdr.tool.outcome.connection.notSaved": {
@@ -896,6 +912,10 @@
   "askCmdr.error.repeatedToolCall": "Den här fastnade i samma uppslagning om och om igen. Försök fråga på ett annat sätt.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "Cmdr har inte kvar det här kortet, så ditt meddelande skickades inte. Texten ligger i meddelandefältet igen. Om du vill fråga med kortet öppnar du ”Berätta om det här” för objektet igen och fortsätter därifrån.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "Svaret blev inte klart. Försök igen?",
   "@askCmdr.error.unfinishedReply": {
@@ -1472,6 +1492,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} finns nu under båda namnen. Radera den du inte behöver.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} objekt finns nu under båda namnen. Radera det du inte behöver.} other {{countText} objekt finns nu under båda namnen. Radera dem du inte behöver.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr kunde inte ångra {countText} {count, plural, one {omgång} other {omgångar}}. Detaljerna finns i åtgärdsloggen.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1511,6 +1539,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr kunde inte nå leverantören {provider} i bakgrunden, så den tittar efter ändringar mer sällan. Kontrollera API-nyckeln eller modellen i Inställningar.} linuxGnome {Ask Cmdr kunde inte nå leverantören {provider} i bakgrunden, så den tittar efter ändringar mer sällan. Kontrollera API-nyckeln eller modellen i Inställningar.} linuxKde {Ask Cmdr kunde inte nå leverantören {provider} i bakgrunden, så den tittar efter ändringar mer sällan. Kontrollera API-nyckeln eller modellen i ”Anpassa Cmdr”.} other {Ask Cmdr kunde inte nå leverantören {provider} i bakgrunden, så den tittar efter ändringar mer sällan. Kontrollera API-nyckeln eller modellen i Inställningar.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "Vad är {name}?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Det här hittade Cmdr",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Uppgifter från <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Ofullständig",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Kopiera AI-texten",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Fortsätt utan kortet",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Det här har ändrats i {foldersText} {folders, plural, one {mapp} other {mappar}}",
   "@askCmdr.wakeDigest.summary": {

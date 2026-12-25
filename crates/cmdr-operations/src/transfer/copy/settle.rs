@@ -4,19 +4,25 @@
 //!
 //! The per-file bookkeeping `copy_single_item` (`single_item.rs`) calls at every
 //! exit, kept apart from the copy flow so the two landing branches (a symlink
-//! carried as-is, a regular file) settle through one door and can't drift.
+//! carried as-is, a regular file) settle through one door and can't drift. And how
+//! the whole copy closes out its ledger, one function per way it can end.
 
 use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::log_private::LogPrivate;
+use cmdr_operation_log::types::NotRollbackableReason;
+
 use crate::event_sinks::OperationEventSink;
 use crate::ledger::{CopyTransaction, WrittenFile};
 use crate::refused_name::{RefusedItem, RefusedNameAnswer, ask_blocking, refusal_reason};
 use crate::scan_source_tracker::FileVerdict;
+use crate::scope::OpScope;
 use crate::state::WriteOperationState;
+use crate::transfer::recovered_name::take_kept_originals;
 use crate::transfer_tree::TreeLeaf;
-use crate::types::{WriteOperationError, WriteOperationPhase, WriteOperationType};
+use crate::types::{RecoveredOriginal, WriteOperationError, WriteOperationPhase, WriteOperationType};
 
 /// Operation-wide context for the per-file milestone emit. Bundled into one
 /// struct so the six emit sites in `copy_single_item` don't each restate
@@ -269,4 +275,85 @@ pub(super) fn settle_landed_leaf(
         bytes_done,
         FileVerdict::CarriedOut,
     );
+}
+
+/// Close out the copy's ledger: journal the destination directories it created,
+/// then commit so the `Drop` safety net doesn't remove what the user keeps.
+///
+/// The dir rows land AFTER the leaf files (which recorded themselves as they
+/// landed), so a `seq DESC` reversal removes files before their dirs.
+///
+/// Every terminal path goes through here, not only the successful one: a
+/// canceled copy KEEPS the directories it created, and without their rows a
+/// reversal from history puts every file back and leaves the destination's empty
+/// skeleton standing. A rollback that was part of the cancel removed some of them
+/// again, and what it did goes onto these rows too, once the operation is
+/// finalized (`journal::record_own_rollback`).
+///
+/// Only the finished copy drops a file that a folder took the place of; the stopped and
+/// failing twins below keep it beside the folder. Once it's dropped, no undo can bring it
+/// back, and no row says so: each names a file in the folder.
+pub(super) fn commit_journaling_created_dirs(transaction: CopyTransaction, scope: &OpScope) {
+    crate::journal::record_created_dirs(scope, &transaction.created_dirs);
+    if transaction.holds_displaced() {
+        crate::journal::note_not_rollbackable(scope, NotRollbackableReason::Overwrote);
+    }
+    transaction.commit();
+}
+
+/// The STOPPED terminal path's close-out (a Cancel that keeps what landed): the
+/// same journaling, and the folder→file asides are kept the way a failure keeps
+/// them. A stop halfway through a folder that's replacing one of the user's files
+/// leaves that folder at the name with part of its subtree, so discarding the
+/// aside would delete the user's only copy for a folder they stopped. A Rollback
+/// ends here too: one the person stopped partway left the same half folder, and one
+/// that ran whole may have met an original something else held. Returns
+/// each fallback name for the cancellation event the user reads.
+pub(super) fn stop_keeping_displaced_aside(
+    transaction: CopyTransaction,
+    state: &WriteOperationState,
+    operation_id: &str,
+) -> Vec<RecoveredOriginal> {
+    crate::journal::record_created_dirs(state.scope(), &transaction.created_dirs);
+    let mut recovered = transaction.commit_keeping_displaced_aside();
+    recovered.extend(take_kept_originals(state));
+    for kept in &recovered {
+        log::warn!(
+            "copy_files_with_progress: op={} stopped, so the original at {} is kept at {}",
+            operation_id,
+            LogPrivate::path(&kept.path),
+            LogPrivate::path(&kept.kept_at)
+        );
+    }
+    recovered
+}
+
+/// The FAILING terminal path's close-out: same journaling, but the folder→file
+/// asides are kept for the user instead of discarded, and whatever failed is
+/// re-labelled so the dialog can name where each file went.
+///
+/// A failure keeps every file that landed, which includes a folder that took one
+/// of the user's filenames with only part of its subtree in it
+/// (`ledger::CopyTransaction::commit_keeping_displaced_aside`). Ordinary
+/// failures displace nothing, and those get their own error back untouched.
+pub(super) fn fail_keeping_displaced_aside(
+    transaction: CopyTransaction,
+    scope: &OpScope,
+    operation_id: &str,
+    error: WriteOperationError,
+) -> WriteOperationError {
+    crate::journal::record_created_dirs(scope, &transaction.created_dirs);
+    let recovered = transaction.commit_keeping_displaced_aside();
+    if recovered.is_empty() {
+        return error;
+    }
+    log::warn!(
+        "copy_files_with_progress: op={} kept {} displaced original(s) under a ` (recovered)` name",
+        operation_id,
+        recovered.len()
+    );
+    WriteOperationError::OriginalsKeptAside {
+        cause: Box::new(error),
+        recovered,
+    }
 }

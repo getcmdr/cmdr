@@ -27,8 +27,14 @@ pub mod nfs_volume_wiring;
 pub mod one_shot_credentials;
 pub mod s3_known_places;
 pub mod s3_volume_wiring;
+// Every saved server as the Servers list reads it, and the servers commands' wire types.
+pub(crate) mod saved_listing;
 pub mod saved_server_fields;
+// How a connect ended, in the one vocabulary every caller branches on.
+pub(crate) mod server_connect_outcome;
 pub mod server_guid;
+// Every server place the app knows, saved or live, and the one way its session is dropped.
+pub(crate) mod server_places;
 // The Servers list's rows, merged from memory, the stores, and the mount table: never a dial.
 pub(crate) mod servers_listing;
 // Keeps the Servers list current: one re-list per quiet burst of input changes, never a poll.
@@ -42,6 +48,8 @@ pub mod sftp_host_keys;
 pub mod sftp_known_servers;
 pub mod sftp_volume_wiring;
 pub mod smb_link_consents;
+// The aliases a person named in `~/.ssh/config`, read only.
+pub(crate) mod ssh_config;
 pub mod webdav_certificates;
 pub mod webdav_known_servers;
 pub mod webdav_volume_wiring;
@@ -112,11 +120,17 @@ mod smb_mount_identity;
 pub(crate) mod smb_connect_directly;
 // The per-share "Use Cmdr's fast direct connection" switch, and the pane-open upgrade.
 pub(crate) mod smb_direct_switch;
+// What a person switched off: which switch covers a share, and closing the sessions it covers.
+pub(crate) mod smb_direct_off;
 pub(crate) mod smb_pane_upgrade;
+// The same dial for a delete or move that has to tell a share's links from its folders.
+pub(crate) mod smb_link_doubt;
 // "Always require SMB encryption": the setting OR the policy, pushed into every SMB session.
 pub mod smb_encryption;
 // The same requirement on the kernel mount: an SMB share macOS mounted is browsed only once it proves encrypted.
 pub(crate) mod smb_mount_gate;
+// Where a share's move to a new address lands: its first mount there, which favorites and panes follow.
+pub(crate) mod smb_move_landing;
 // Saved SMB share places: recorded when Cmdr mounts a share, brought back by `connect_saved_place`.
 pub(crate) mod smb_saved_shares;
 // Which server each share is on (its NEGOTIATE GUID), so two addresses of one NAS prove one share.

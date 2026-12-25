@@ -28,6 +28,14 @@
 //!   that displaced it is provably complete, which for a file means a regular
 //!   file of exactly the recorded size; and in every other case it keeps the
 //!   bytes under a ` (recovered)` name beside where they belong.
+//! - A file **held for a folder** (`HeldForFolder`) is an aside whose replacement is
+//!   a folder that provably didn't finish: the run changes the record's kind once it
+//!   did. A folder at the name moves beside it as ` (unfinished)`, ❌ never removed,
+//!   and the file goes back, unless the folder holds all it was to hold by now:
+//!   somebody finished it. That, and anything else at the name, is the aside's rule.
+//! - A **parked item** is a whole file or folder a batch rename holds under a
+//!   name of ours while names swap. ❌ Never removed: it gets its old name back,
+//!   or its new one, or a ` (recovered)` one (`in_flight_sweep_parked.rs`).
 //! - A **staging directory** is a cross-filesystem move's half-built tree. It is
 //!   only ever `remove_dir`'d, ❌ never recursively: a destination that left
 //!   before Phase 3 leaves the whole staged tree in there, on a drive that comes
@@ -56,12 +64,10 @@ use std::borrow::{Borrow, Cow};
 use std::path::Path;
 use std::sync::Arc;
 
-use super::{ItemHome, ItemKind, Ledger, Record, RecordedTemp, SweepTally, TrackedItem, records};
+use super::{ItemHome, ItemKind, Ledger, Record, RecordPath, RecordedTemp, SweepTally, TrackedItem, records};
 use crate::host::EngineHost;
 use crate::transfer_sides::root_is_listed;
-use crate::types::{KeptLeftover, LeftoversKeptEvent};
-use crate::unique_name::RESCUE_NAME_ATTEMPTS;
-use cmdr_fs::app_path::{AppPath, Namer};
+use cmdr_fs::app_path::{AppPath, Namer, PathArithmetic};
 use cmdr_fs::log_private::{LogKind, LogPrivate};
 
 /// Settles the records an earlier run left that the local filesystem can answer
@@ -75,7 +81,7 @@ pub(super) fn persisted_orphans(ledger: &Ledger, host: &EngineHost, locals: &[Re
     // worker, so `block_on` parks nothing the app shares.
     let runtime = host.runtime();
     let mut tally = SweepTally::default();
-    for record in &without_superseded_temps(ledger, locals.to_vec()) {
+    for record in &without_superseded(ledger, locals.to_vec()) {
         runtime.block_on(settle_and_record(ledger, host, record, &mut tally));
     }
 
@@ -171,7 +177,7 @@ pub(super) fn settle_in_background(ledger: &Ledger, host: &Arc<EngineHost>, volu
 /// it over.
 async fn on_volume(ledger: &Ledger, host: &EngineHost, volume_id: &str, records: Vec<Record>) -> SweepTally {
     let mut tally = SweepTally::default();
-    let records = without_superseded_temps(ledger, records);
+    let records = without_superseded(ledger, records);
     // ❗ In the set's order: a landing before the aside its swap left
     // (`in_flight_records.rs::ItemKind`).
     for record in &records {
@@ -182,26 +188,27 @@ async fn on_volume(ledger: &Ledger, host: &EngineHost, volume_id: &str, records:
 }
 
 /// Retires every `Temp` record whose path the same batch also records under
-/// another kind, and answers the rest.
+/// another kind, and every `HeldForFolder` one whose path it also records as a
+/// `VolumeAside` (the folder was complete when that was written), and answers the rest.
 ///
 /// ❗ A kind change writes its new record BEFORE it retires the `Temp` one
 /// (`in_flight_temps::hold_for_landing`), so a crash between the two leaves
 /// both. The path is then settled once, by the kind that knows it may be the
 /// only copy: settled as a temp, it would be deleted. Not counted on its own:
 /// the tally counts paths, and the other record answers for this one.
-fn without_superseded_temps(ledger: &Ledger, records: Vec<Record>) -> Vec<Record> {
+fn without_superseded(ledger: &Ledger, records: Vec<Record>) -> Vec<Record> {
     let (superseded, kept): (Vec<Record>, Vec<Record>) = records.iter().cloned().partition(|record| {
-        let Record::Tracked(
-            temp @ TrackedItem {
-                kind: ItemKind::Temp, ..
-            },
-        ) = record
-        else {
+        let Record::Tracked(first) = record else {
             return false;
+        };
+        let replaced_by = |kind: &ItemKind| match first.kind {
+            ItemKind::Temp => !matches!(kind, ItemKind::Temp),
+            ItemKind::HeldForFolder { .. } => matches!(kind, ItemKind::VolumeAside { .. }),
+            _ => false,
         };
         records.iter().any(|other| {
             matches!(other, Record::Tracked(item)
-                if !matches!(item.kind, ItemKind::Temp) && item.home == temp.home && item.path == temp.path)
+                if replaced_by(&item.kind) && item.home == first.home && item.path == first.path)
         })
     });
     for record in &superseded {
@@ -212,7 +219,16 @@ fn without_superseded_temps(ledger: &Ledger, records: Vec<Record>) -> Vec<Record
 
 /// Settles one record and puts the ledger in step with what happened.
 async fn settle_and_record(ledger: &Ledger, host: &EngineHost, record: &Record, tally: &mut SweepTally) {
-    match settle(host, record).await {
+    let outcome = match record {
+        Record::Tracked(
+            item @ TrackedItem {
+                kind: ItemKind::Parked { .. },
+                ..
+            },
+        ) => parked::settle(ledger, host, item).await,
+        _ => settle(host, record).await,
+    };
+    match outcome {
         Outcome::Deferred => {
             ledger.defer(vec![record.clone()]);
             // A volume-homed record is counted once at the end, by what's still
@@ -367,6 +383,8 @@ struct At<S: Surface> {
     path: S::Owned,
     /// Where the thing belongs, for the kinds that displaced something.
     destination: Option<S::Owned>,
+    /// The other name it may go to, for the one kind with two.
+    onward: Option<S::Owned>,
     /// The drive's display name, for the one rule that says something out
     /// loud. `None` for a Mac-internal path, which names no drive.
     drive_name: Option<String>,
@@ -376,18 +394,19 @@ struct At<S: Surface> {
 async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
     match &item.home {
         ItemHome::Local => {
-            let (Some(path), Some(destination)) = (item.path.native(), native_destination(item)) else {
+            let (Some(path), Some([destination, onward])) = (item.path.native(), native_names(item)) else {
                 return Located::OutOfItsSpace;
             };
             Located::Local(At {
                 surface: LocalSurface,
                 path: path.to_path_buf(),
                 destination: destination.map(Path::to_path_buf),
+                onward: onward.map(Path::to_path_buf),
                 drive_name: None,
             })
         }
         ItemHome::Mount { volume_id } => {
-            let (Some(path), Some(destination)) = (item.path.native(), native_destination(item)) else {
+            let (Some(path), Some([destination, onward])) = (item.path.native(), native_names(item)) else {
                 return Located::OutOfItsSpace;
             };
             // Plain `get`: only the mount's root is read; the item is reached at `root.join(path)`.
@@ -412,6 +431,8 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
                 path: root.join(path),
                 // allowed-std-join: a local drive's ledger record, rebased on its native root
                 destination: destination.map(|d| root.join(d)),
+                // allowed-std-join: a local drive's ledger record, rebased on its native root
+                onward: onward.map(|o| root.join(o)),
                 drive_name: Some(volume.name().to_string()),
             })
         }
@@ -426,7 +447,7 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             } else {
                 Namer::HOST
             };
-            let (Some(path), Some(destination)) = (item.path.in_volume(namer), app_destination(item, namer)) else {
+            let (Some(path), Some([destination, onward])) = (item.path.in_volume(namer), app_names(item, namer)) else {
                 return Located::OutOfItsSpace;
             };
             let resolved = host.volumes().resolve(volume_id, &path).await;
@@ -434,29 +455,45 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             let Some(volume) = resolved.volume.filter(|_| !is_routed) else {
                 return Located::Unreachable;
             };
+            // An external drive that came back at another place (`/Volumes/Backup 1`), where this path
+            // leads nowhere: it waits for the drive to be back at its own.
+            if volume.local_path().is_some() && !resolved.path.starts_with(volume.root()) {
+                return Located::Unreachable;
+            }
+            // The share is on the OS's mount now, which would move or delete what the link leads to.
+            // Its direct connection announces itself once it's back.
+            if item.hidden_link && volume.local_path().is_some() {
+                return Located::Unreachable;
+            }
             let drive_name = Some(volume.name().to_string());
             Located::Volume(At {
                 surface: VolumeSurface(volume),
                 path: resolved.path,
                 destination: destination.map(Cow::into_owned),
+                onward: onward.map(Cow::into_owned),
                 drive_name,
             })
         }
     }
 }
 
-/// The item's destination as a native path: `Some(None)` for a kind with none, `None`
-/// when it isn't native.
-fn native_destination(item: &TrackedItem) -> Option<Option<&Path>> {
-    item.kind.destination().map_or(Some(None), |d| d.native().map(Some))
+/// The names an item may go to, its destination and the one onward, as native paths: `None`
+/// each for a kind without it, and `None` as a whole when one isn't native.
+fn native_names(item: &TrackedItem) -> Option<[Option<&Path>; 2]> {
+    names_of(item, RecordPath::native)
 }
 
-/// The item's destination as an app path in the volume `namer` spells, as
-/// [`native_destination`] answers.
-fn app_destination(item: &TrackedItem, namer: Namer) -> Option<Option<Cow<'_, AppPath>>> {
-    item.kind
-        .destination()
-        .map_or(Some(None), |d| d.in_volume(namer).map(Some))
+/// [`native_names`] as app paths in the volume `namer` spells.
+fn app_names(item: &TrackedItem, namer: Namer) -> Option<[Option<Cow<'_, AppPath>>; 2]> {
+    names_of(item, |name| name.in_volume(namer))
+}
+
+fn names_of<'a, T>(item: &'a TrackedItem, read: impl Fn(&'a RecordPath) -> Option<T>) -> Option<[Option<T>; 2]> {
+    let read = |name: Option<&'a RecordPath>| match name {
+        Some(name) => read(name).map(Some),
+        None => Some(None),
+    };
+    Some([read(item.kind.destination())?, read(item.kind.onward())?])
 }
 
 /// Whether the thing really wears the name its kind must wear.
@@ -473,9 +510,19 @@ fn name_matches_kind(kind: &ItemKind, name: Option<String>) -> bool {
         ItemKind::FileAside { .. }
         | ItemKind::DisplacedFile { .. }
         | ItemKind::DirOverwriteAside { .. }
-        | ItemKind::VolumeAside { .. } => name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER),
+        | ItemKind::VolumeAside { .. }
+        | ItemKind::HeldForFolder { .. } => name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER),
+        ItemKind::Parked { .. } => cmdr_fs::staging::is_bulk_rename_temp_name(&name),
         ItemKind::StagingDir => cmdr_fs::staging::is_staging_dir_name(&name),
     }
+}
+
+/// Whom the sweep tells what it kept, and the drive it names. `None` for a Mac-internal path, which
+/// names no drive.
+#[derive(Clone, Copy)]
+struct Tell<'a> {
+    host: &'a EngineHost,
+    drive_name: Option<&'a str>,
 }
 
 /// The rules themselves, one arm per kind.
@@ -487,7 +534,10 @@ async fn settle_kind<S: Surface>(
     destination: Option<&S::Path>,
     drive_name: Option<&str>,
 ) -> Outcome {
+    let tell = Tell { host, drive_name };
     match kind {
+        // `parked::settle` answers for it, with both its names. Here nothing may happen to it.
+        ItemKind::Parked { .. } => Outcome::Deferred,
         ItemKind::Temp => surface.remove_temp(path).await.into_outcome(),
         // ❌ Never a removal: from the moment it was recorded the way may have
         // been cleared, and then the temp is the destination's only copy. The
@@ -501,11 +551,11 @@ async fn settle_kind<S: Surface>(
                 Standing::Missing => Outcome::AlreadyGone,
                 Standing::Unknown => Outcome::Deferred,
                 Standing::File { size } if size == *expected_size => match surface.standing_at(destination).await {
-                    Standing::Missing => finish_landing(surface, path, destination).await,
+                    Standing::Missing => finish_landing(surface, path, destination, tell).await,
                     // What a crash before the clearing delete leaves: the name
                     // still holds what it held, and the temp is a spare copy.
                     Standing::File { .. } | Standing::Other => {
-                        recover(surface, path, destination, Rescued::Landing).await
+                        recover(surface, path, destination, Rescued::Landing, tell).await
                     }
                     Standing::Unknown => Outcome::Deferred,
                 },
@@ -546,7 +596,7 @@ async fn settle_kind<S: Surface>(
                 aside => aside,
             };
             match surface.standing_at(destination).await {
-                Standing::Missing => restore(surface, path, destination).await,
+                Standing::Missing => restore(surface, path, destination, tell).await,
                 // The one case where the aside is provably redundant: the
                 // replacement is a whole file of exactly the size it was
                 // supposed to reach.
@@ -557,9 +607,11 @@ async fn settle_kind<S: Surface>(
                     // they asked for — but removing a directory means recursing,
                     // and ❌ no sweep here recurses over something that was the
                     // user's. It gets a real name instead, and they decide.
-                    _ => recover(surface, path, destination, Rescued::Aside).await,
+                    _ => recover(surface, path, destination, Rescued::Aside, tell).await,
                 },
-                Standing::File { .. } | Standing::Other => recover(surface, path, destination, Rescued::Aside).await,
+                Standing::File { .. } | Standing::Other => {
+                    recover(surface, path, destination, Rescued::Aside, tell).await
+                }
                 Standing::Unknown => Outcome::Deferred,
             }
         }
@@ -569,193 +621,56 @@ async fn settle_kind<S: Surface>(
         // as a landing's temp is: one whose rename never happened (a rename
         // aside the transport cut off, recorded because it may have) retires
         // rather than deferring at every launch.
-        ItemKind::DisplacedFile { .. } | ItemKind::DirOverwriteAside { .. } | ItemKind::VolumeAside { .. } => {
+        ItemKind::DisplacedFile { .. }
+        | ItemKind::DirOverwriteAside { .. }
+        | ItemKind::VolumeAside { .. }
+        | ItemKind::HeldForFolder { .. } => {
             let Some(destination) = destination else {
                 return Outcome::LeftAlone;
             };
-            match surface.standing_at(path).await {
+            let aside = match surface.standing_at(path).await {
+                // A drive with no ID of its own goes by where it's mounted, so another one can answer
+                // for it. Forgetting the record then would leave the file under a scratch name.
+                Standing::Missing if drive_name.is_some() && surface.has_no_folder(path).await => {
+                    return Outcome::Deferred;
+                }
                 Standing::Missing => return Outcome::AlreadyGone,
                 Standing::Unknown => return Outcome::Deferred,
-                Standing::File { .. } | Standing::Other => {}
-            }
+                aside => aside,
+            };
             match surface.standing_at(destination).await {
-                Standing::Missing => restore(surface, path, destination).await,
+                Standing::Missing => restore(surface, path, destination, tell).await,
                 Standing::Unknown => Outcome::Deferred,
-                Standing::File { .. } | Standing::Other => recover(surface, path, destination, Rescued::Aside).await,
-            }
-        }
-    }
-}
-
-/// Puts an aside back at its own name, the destination having been free.
-async fn restore<S: Surface>(surface: &S, aside: &S::Path, destination: &S::Path) -> Outcome {
-    match surface.rename_no_replace(aside, destination).await {
-        Renaming::Renamed => {
-            log::info!(
-                target: "copy",
-                "put {} back at {}: the copy that was replacing it never finished",
-                LogPrivate::new(LogKind::Path, S::log_text(aside)),
-                LogPrivate::new(LogKind::Path, S::log_text(destination))
-            );
-            Outcome::Restored
-        }
-        // Something appeared between the read and the rename. The bytes are
-        // still the user's, so they go beside it rather than over it.
-        Renaming::Occupied => recover(surface, aside, destination, Rescued::Aside).await,
-        Renaming::Refused => Outcome::Deferred,
-    }
-}
-
-/// Gives a landing's temp the name it was on its way to, the destination having
-/// been free: the landing rename the crash (or the give-up) cut off.
-async fn finish_landing<S: Surface>(surface: &S, temp: &S::Path, destination: &S::Path) -> Outcome {
-    match surface.rename_no_replace(temp, destination).await {
-        Renaming::Renamed => {
-            log::info!(
-                target: "copy",
-                "landed {} at {}: its landing was cut off after the way was cleared",
-                LogPrivate::new(LogKind::FilePath, S::log_text(temp)),
-                LogPrivate::new(LogKind::FilePath, S::log_text(destination))
-            );
-            Outcome::Restored
-        }
-        // Something took the name between the read and the rename: the new
-        // bytes go beside it, ❌ never over it.
-        Renaming::Occupied => recover(surface, temp, destination, Rescued::Landing).await,
-        Renaming::Refused => Outcome::Deferred,
-    }
-}
-
-/// Whose bytes [`recover`] is keeping, for the line it logs.
-#[derive(Clone, Copy)]
-enum Rescued {
-    /// An aside: bytes that were already the user's.
-    Aside,
-    /// A landing's temp: the complete new bytes a transfer was putting there.
-    Landing,
-    /// A landing's temp that isn't the size it was recorded at.
-    UnprovenLanding,
-}
-
-/// Keeps an aside's (or a landing's) bytes under a ` (recovered)` name beside
-/// where they belong, because something else is standing at their own name.
-///
-/// The same convention `DisplacedEntry::keep_as_recovered_sibling` and the
-/// volume engine's rescue use, so a person meets one shape of rescued file
-/// rather than three.
-async fn recover<S: Surface>(surface: &S, aside: &S::Path, destination: &S::Path, rescued: Rescued) -> Outcome {
-    match keep_beside(surface, aside, destination, rescued).await {
-        Some(_) => Outcome::Recovered,
-        None => Outcome::Deferred,
-    }
-}
-
-/// [`recover`], answering the name the bytes are kept under, or `None` when
-/// they couldn't move and stay where they are (the record kept for a later try).
-///
-/// The names split and join as the surface's paths do (`Surface::recovered`): a
-/// volume's by the app path, so on Windows a POSIX server's `a\b.txt` stays one
-/// name (`std::path` read it as `b.txt` in `a`, and the rescue went into a
-/// folder `a`); the local disk's by the OS's own rules.
-async fn keep_beside<S: Surface>(
-    surface: &S,
-    aside: &S::Path,
-    destination: &S::Path,
-    rescued: Rescued,
-) -> Option<S::Owned> {
-    let recovered = S::recovered(destination)?;
-    let mut candidates = S::candidates(recovered.borrow());
-    // The bare ` (recovered)` name first; the candidates start at ` (1)`.
-    let mut candidate = recovered.clone();
-    loop {
-        match surface.rename_no_replace(aside, candidate.borrow()).await {
-            Renaming::Renamed => {
-                match rescued {
-                    Rescued::Aside => log::warn!(
-                        target: "copy",
-                        "{} was displaced by something that never finished landing, and its own name is taken, \
-                         so it's kept at {}",
-                        LogPrivate::new(LogKind::Path, S::log_text(destination)),
-                        LogPrivate::new(LogKind::Path, S::log_text(candidate.borrow()))
-                    ),
-                    Rescued::Landing => log::warn!(
-                        target: "copy",
-                        "the new bytes for {} never finished landing, and the name is taken, so they're kept at {}",
-                        LogPrivate::new(LogKind::FilePath, S::log_text(destination)),
-                        LogPrivate::new(LogKind::FilePath, S::log_text(candidate.borrow()))
-                    ),
-                    Rescued::UnprovenLanding => log::warn!(
-                        target: "copy",
-                        "an unfinished landing for {} isn't the size it was recorded at, so it's kept at {}",
-                        LogPrivate::new(LogKind::FilePath, S::log_text(destination)),
-                        LogPrivate::new(LogKind::FilePath, S::log_text(candidate.borrow()))
-                    ),
+                Standing::Other if let ItemKind::HeldForFolder { expected_size, .. } = kind => {
+                    match surface.holds_all(destination, *expected_size).await {
+                        // Somebody finished it since: it isn't the sweep's to take apart.
+                        Some(true) => return recover(surface, path, destination, Rescued::Aside, tell).await,
+                        Some(false) => {}
+                        None => return Outcome::Deferred,
+                    }
+                    let Some(kept) = surface.keep_unfinished(destination).await else {
+                        return recover(surface, path, destination, Rescued::Aside, tell).await;
+                    };
+                    let outcome = restore(surface, path, destination, tell).await;
+                    if matches!(outcome, Outcome::Restored) {
+                        announce_replacement_undone::<S>(host, drive_name, destination, kept.borrow());
+                    }
+                    outcome
                 }
-                return Some(candidate);
+                // A folder whose move aside stopped partway has files at both names. Where a
+                // folder moves whole, this changes nothing.
+                Standing::Other if matches!(aside, Standing::Other) => match surface.gather(path, destination).await {
+                    Renaming::Renamed => Outcome::Restored,
+                    Renaming::Occupied | Renaming::Refused => {
+                        recover(surface, path, destination, Rescued::Aside, tell).await
+                    }
+                },
+                Standing::File { .. } | Standing::Other => {
+                    recover(surface, path, destination, Rescued::Aside, tell).await
+                }
             }
-            Renaming::Occupied => {}
-            // A read-only destination or a dead mount refuses every candidate
-            // identically, so trying more of them buys nothing.
-            Renaming::Refused => return None,
         }
-        if candidates.attempts() >= RESCUE_NAME_ATTEMPTS {
-            log::warn!(
-                target: "copy",
-                "every ` (N)` variant of {} is taken, so {} keeps its scratch name for now",
-                LogPrivate::new(LogKind::Path, S::log_text(recovered.borrow())),
-                LogPrivate::new(LogKind::Path, S::log_text(aside))
-            );
-            return None;
-        }
-        candidate = candidates.next_name()?;
     }
-}
-
-/// Tells the frontend a staging folder is staying where it is, so the files
-/// inside it have a findable home rather than being a silent absence at the
-/// source.
-///
-/// The sweep runs off the launch thread and, later, inside a volume-arrival
-/// task, so it has no operation and no event sink to speak through: the notice
-/// is an engine-wide fact (`EngineEvents::leftovers_kept`).
-///
-/// Silent when the record doesn't name a drive: the copy names one, and a
-/// Mac-internal staging folder (a move whose destination is the boot volume)
-/// gets the `warn` alone. Its disk never goes away, so it meets this rule again
-/// at the next launch.
-fn announce_leftovers_kept<S: Surface>(host: &EngineHost, drive_name: Option<&str>, path: &S::Path) {
-    let Some(volume_name) = drive_name else {
-        return;
-    };
-    let Some(folder_name) = S::name_of(path) else {
-        return;
-    };
-    host.events().leftovers_kept(LeftoversKeptEvent {
-        volume_name: volume_name.to_string(),
-        kept: KeptLeftover::StagingFolder { folder_name },
-    });
-}
-
-/// Tells the frontend an unfinished landing it couldn't prove whole is kept
-/// under `kept`, beside `destination`, the way [`announce_leftovers_kept`]
-/// tells it about a staging folder (and silent for a Mac-internal path, which
-/// names no drive).
-fn announce_landing_kept<S: Surface>(
-    host: &EngineHost,
-    drive_name: Option<&str>,
-    destination: &S::Path,
-    kept: &S::Path,
-) {
-    let Some(volume_name) = drive_name else {
-        return;
-    };
-    let (Some(file_name), Some(kept_name)) = (S::name_of(destination), S::name_of(kept)) else {
-        return;
-    };
-    host.events().leftovers_kept(LeftoversKeptEvent {
-        volume_name: volume_name.to_string(),
-        kept: KeptLeftover::UnfinishedLanding { file_name, kept_name },
-    });
 }
 
 /// Says what the sweep did, so a leftover that survives leaves a trail.
@@ -771,9 +686,17 @@ fn report(tally: &SweepTally) {
     );
 }
 
+#[path = "in_flight_sweep_notices.rs"]
+mod notices;
+#[path = "in_flight_sweep_parked.rs"]
+mod parked;
+#[path = "in_flight_sweep_put_back.rs"]
+mod put_back;
 #[path = "in_flight_sweep_surface.rs"]
 mod surface;
-use surface::{LocalSurface, Removal, Renaming, RescueNames, Standing, Surface, VolumeSurface};
+use notices::{announce_landing_kept, announce_leftovers_kept, announce_replacement_undone};
+use put_back::{Rescued, finish_landing, keep_beside, recover, restore};
+use surface::{LocalSurface, Removal, Renaming, Standing, Surface, VolumeSurface};
 
 #[cfg(test)]
 #[path = "in_flight_sweep_tests.rs"]

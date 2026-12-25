@@ -1,7 +1,11 @@
 //! Opening a DB and recovering from a bad one: schema-version rebuilds,
 //! corruption vs contention vs read-only, and the pragmas every connection gets.
 
+use std::path::Path;
+
+use super::stored::StoredIndex;
 use super::*;
+use crate::indexing::read::enrichment::ReadPool;
 
 #[test]
 fn schema_creation_and_version() {
@@ -372,4 +376,92 @@ fn read_connections_get_a_smaller_page_cache_than_write_connections() {
 
     assert_eq!(page_cache_kib(&write), WRITE_PAGE_CACHE_KIB);
     assert_eq!(page_cache_kib(&read), READ_PAGE_CACHE_KIB);
+}
+
+/// An index as the build before tags left it, with one file in it.
+fn write_v16_index(db_path: &Path) -> i64 {
+    let store = IndexStore::open(db_path).unwrap();
+    let conn = IndexStore::open_write_connection(store.db_path()).unwrap();
+    let file = insert_entry(&conn, ROOT_ID, "kept.txt", false, Some(7));
+    IndexStore::update_meta(&conn, "scan_completed_at", "1").unwrap();
+    conn.execute_batch("DROP INDEX idx_tagged; ALTER TABLE entries DROP COLUMN tags;")
+        .unwrap();
+    IndexStore::update_meta(&conn, "schema_version", "16").unwrap();
+    file
+}
+
+/// A drive that hasn't been connected since the update has no live start to add the column, and a
+/// search or a "what did it hold" reads its index all the same.
+#[test]
+fn a_v16_index_of_a_drive_that_isnt_connected_still_answers() {
+    let dir = tempfile::tempdir().unwrap();
+
+    let searched = dir.path().join("searched.db");
+    let file = write_v16_index(&searched);
+    let pool = ReadPool::new(searched).expect("a pool over it");
+    pool.with_conn(|conn| {
+        assert_eq!(IndexStore::tags_by_ids(conn, &[file]).unwrap(), [vec![]]);
+        assert!(IndexStore::ids_by_tags(conn, |_| true).unwrap().is_empty());
+        assert!(!IndexStore::all_tags_read(conn).unwrap());
+    })
+    .expect("a connection");
+
+    let asked = dir.path().join("asked.db");
+    write_v16_index(&asked);
+    let facts = StoredIndex::open(&asked)
+        .expect("it opens")
+        .last_scan()
+        .expect("its meta reads");
+    assert_eq!(facts.scan_completed_at.as_deref(), Some("1"), "nothing is lost");
+}
+
+/// A search and a start can meet the same old index at the same moment.
+#[test]
+fn many_readers_opening_a_v16_index_at_once_all_get_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("v16.db");
+    write_v16_index(&db_path);
+    let together = std::sync::Barrier::new(8);
+    std::thread::scope(|scope| {
+        for n in 0..8 {
+            let (db_path, together) = (&db_path, &together);
+            scope.spawn(move || {
+                together.wait();
+                if n % 2 == 0 {
+                    IndexStore::open(db_path).expect("a live start");
+                } else {
+                    ReadPool::new(db_path.clone()).expect("a reader");
+                }
+            });
+        }
+    });
+    let status = IndexStore::open(&db_path).unwrap().get_index_status().unwrap();
+    assert!(status.scan_completed_at.is_some(), "nobody rebuilt it");
+}
+
+/// v17 only adds a column a background pass fills, so an index from before it keeps its rows: a
+/// full rescan of a big drive for that would cost its owner minutes.
+#[test]
+fn a_v16_index_gains_the_tags_column_and_keeps_its_rows() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("v16.db");
+    let file = write_v16_index(&db_path);
+
+    for _open in 0..2 {
+        let store = IndexStore::open(&db_path).unwrap();
+        let status = store.get_index_status().unwrap();
+        assert_eq!(status.schema_version.as_deref(), Some(SCHEMA_VERSION));
+        assert!(status.scan_completed_at.is_some(), "no rescan");
+    }
+    let conn = IndexStore::open_write_connection(&db_path).unwrap();
+    let kept = IndexStore::get_entry_by_id(&conn, file)
+        .unwrap()
+        .expect("the row stays");
+    assert_eq!((kept.name.as_str(), kept.logical_size), ("kept.txt", Some(7)));
+    assert!(kept.tags.is_empty());
+    assert_eq!(
+        IndexStore::tag_progress(&conn).unwrap(),
+        TagProgress::nothing_read(0),
+        "the pass still has every row to read"
+    );
 }

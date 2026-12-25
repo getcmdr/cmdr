@@ -12,12 +12,13 @@ pass bodies (`run_pass_blocking`, `run_network_pass_blocking`, `folder_scores`, 
 `coalescing_tests`); `lifecycle.rs` holds the scheduling/wiring layer (`start`, `kick_all_ready_passes_with`,
 `kick_network_pass`, `wire_volume`, `spawn_pass`, `local_should_enrich`, `local_dir_may_be_covered`, `pass_coverage`,
 `pass_gates`, `PassKind`); `enrich.rs` holds the walk + the shared enrich/GC core; `pool.rs` the parallel workers;
-`live.rs` the live-follow tick (with `live_tests.rs` and `live_bench.rs`, the `#[ignore]`d cost harness behind
-`docs/notes/performance/live-tick-cost-2026-08-21.md`); `reclaim.rs` the user-explicit prune. `kick_tests.rs` owns the
-shared test fixtures (`build_index`, the importance/media seeders, `reset_gate`) that `live_tests` and `reclaim_tests`
-reach for. The starting and kicking entry points are `MediaScheduler::{start, kick_all_ready_passes, kick_network_pass}`
-in `mod.rs`, one-liners over `lifecycle.rs`'s private halves, so a host holding the scheduler calls methods on it rather
-than passing it back into a module.
+`online_only.rs` asks which photos are only in the cloud and `left_out.rs` carries the answer to the pool
+(`../DETAILS.md` § Photos only in the cloud); `live.rs` the live-follow tick (with `live_tests.rs` and `live_bench.rs`,
+the `#[ignore]`d cost harness behind `docs/notes/performance/live-tick-cost-2026-08-21.md`); `reclaim.rs` the
+user-explicit prune. `kick_tests.rs` owns the shared test fixtures (`build_index`, the importance/media seeders,
+`reset_gate`) that `live_tests` and `reclaim_tests` reach for. The starting and kicking entry points are
+`MediaScheduler::{start, kick_all_ready_passes, kick_network_pass}` in `mod.rs`, one-liners over `lifecycle.rs`'s
+private halves, so a host holding the scheduler calls methods on it rather than passing it back into a module.
 
 ## The lifecycle bus
 
@@ -57,7 +58,7 @@ by construction (the CF confinement in `../backend/DETAILS.md`), so N-way parall
 own thread, stack, autoreleasepool, and request handlers — driven by N worker threads in `pool.rs`. Worker 0 rides the
 scheduler's long-lived backend; workers 1..N are built on demand from a `BackendFactory` and dropped when the pool
 shrinks, so a steady N=1 pass builds nothing extra and behaves byte-for-byte like the pre-M2 loop (the serial
-`enrich_and_gc_scoped` is now a thin wrapper over the pool at width 1, so every enrich test exercises the pool core).
+`enrich_serially` is a thin wrapper over the pool at width 1, so every enrich test exercises the pool core).
 
 **Why measured, not asserted.** The M2 spike (`../backend/vision/spike.rs`) measured throughput topping out at ~1.25x by
 N=2 on an M3 Max (verified 2026-07-23, decode-vs-full-analyze scaling at N ∈ {1,2,4,8} over 200 local images): the ANE
@@ -200,7 +201,7 @@ could enrich, and only then walks. It walks ONLY those dirs (`walk_image_entries
 via `store::resolve_path` from `ROOT_ID`, fetch the COMPLETE file-child set, run the sibling-aware `qualify_dir` —
 fetching only changed files would mis-qualify RAW+JPEG pairs and Live Photos; a dir gone from the index is skipped and
 its rows fall to the scoped GC). It then runs the SAME per-image enrich loop as the full pass through the shared
-`enrich_and_gc_scoped` core, honoring the coverage gates, the live exclusion veto, and the `(path, mtime, size)` + stamp
+`enrich_serially` core, honoring the coverage gates, the live exclusion veto, and the `(path, mtime, size)` + stamp
 staleness key.
 
 **The coverage filter, and why it is one set.** A walk costs ~20 µs per touched dir (a `resolve_path` per path component
@@ -232,7 +233,7 @@ nothing to find there.
 **The GC data-safety line.** `enrich_and_gc`'s GC is a whole-store set-difference against the walked set — correct for a
 full pass (whole index walked), CATASTROPHIC for a scoped walk (it would delete every stored row OUTSIDE the touched
 dirs). So the GC target set is a parameter: `GcScope::WholeStore` (the full pass / Fresh sweep, via `enrich_and_gc`) vs
-`GcScope::TouchedDirs` (the live tick, via `enrich_and_gc_scoped`), which GCs only rows whose parent dir is one the tick
+`GcScope::TouchedDirs` (the live tick, via `enrich_serially`), which GCs only rows whose parent dir is one the tick
 actually WALKED (its filtered set, never its raw touched set) AND absent from the scoped walk. This makes the live tick
 one of the four deletion paths that bypasses the completed-scan edge (`../DETAILS.md` § The GC safety argument). Unlike
 the user-explicit ones, the live tick's deletion is INDEX-CONFIRMED: a removal from the live index is a fact about the
@@ -326,6 +327,11 @@ defer, exclusion veto, index-confirmed GC, the two coverage-filter data-safety a
 `kick_tests.rs` the scheduler retro-delete (prunes a local folder, skips a volume the folder isn't under, maps a network
 folder into the volume's index space). `reclaim_tests.rs` covers the partition + prune arithmetic; `pool/tests.rs` the
 live width changes; `enrich_memory_tests.rs` the walk's allocation guards.
+
+`online_only_tests.rs` runs full passes and live ticks over `../backend/platform/cloud_folder.rs`, a stand-in disk that
+fails the test on any open of a photo whose bytes aren't there, read by an engine that opens files itself through the
+shipped read. It covers a pass, a tick, a photo freed between the ask and the read, "couldn't tell", one that comes
+down, a folder of only cloud photos, and an entry that outlives a full pass, a tick, a restart, and a model upgrade.
 
 The async wire-up (`ready_volumes_to_wire` sweep → `wire_volume` → `run_pass_blocking`) is covered indirectly by the
 reactive pieces (bus-edge consumption + coalescer + the enrich core); a full end-to-end async test needs the

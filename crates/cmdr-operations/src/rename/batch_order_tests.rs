@@ -22,6 +22,12 @@ use crate::testing::{TestOperationLog, TestOperations, app_path_of};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::WriteSourceItemDoneEvent;
 
+mod cut_off_tests;
+mod dying_drive;
+#[cfg(unix)] // `SIGKILL`; `cut_off_tests` covers the same steps everywhere
+mod killed_tests;
+mod stuck_undo_tests;
+
 const WAIT: Duration = Duration::from_secs(6);
 const DRIVE: &str = "batch-order-drive";
 
@@ -103,34 +109,64 @@ async fn rows(volume: &dyn Volume, renames: &[(&str, &str)]) -> Vec<BulkRenameRo
     rows
 }
 
+/// An engine and the journal it writes, as the app has them for as long as it's open. A test that
+/// runs many rounds one after another runs them all on one: each journal is a few files to make,
+/// open, and delete, and dozens per test, in tests side by side, took minutes on a slow Windows
+/// disk. Rounds that run at the same time need one each, since a relaunch
+/// (`reconcile_rolling_back_on_open`) settles every undo in its journal.
+#[derive(Clone)]
+struct Desk {
+    engine: Arc<TestOperations>,
+    log: Arc<TestOperationLog>,
+}
+
+impl Desk {
+    fn new() -> Self {
+        let log = TestOperationLog::opened("batch-order");
+        Self {
+            engine: Arc::new(TestOperations::journaling_into(&log)),
+            log: Arc::new(log),
+        }
+    }
+
+    /// Runs `renames` (names in `/d`) over `drive`, rows read before it's registered.
+    async fn run(&self, drive: Arc<dyn Volume>, renames: &[(&str, &str)]) -> Ran {
+        let rows = rows(drive.as_ref(), renames).await;
+        self.engine.volumes().register(DRIVE, drive);
+        self.run_rows(DRIVE, rows).await
+    }
+
+    /// Runs `rows` over the drive registered as `volume_id`.
+    async fn run_rows(&self, volume_id: &str, rows: Vec<BulkRenameRow>) -> Ran {
+        let events = Arc::new(CollectorEventSink::new());
+        let started = self
+            .engine
+            .start_renames(events.clone(), volume_id.to_string(), rows, Initiator::User, None)
+            .await
+            .expect("the batch starts");
+        settled(&events).await;
+        Ran {
+            engine: Arc::clone(&self.engine),
+            log: Arc::clone(&self.log),
+            events,
+            operation: started.operation.operation_id,
+            swaps_left_out: started.swaps_left_out,
+        }
+    }
+}
+
 /// A batch that ran to its end, and the engine and journal to undo it with.
 struct Ran {
-    engine: TestOperations,
-    log: TestOperationLog,
+    engine: Arc<TestOperations>,
+    log: Arc<TestOperationLog>,
     events: Arc<CollectorEventSink>,
     operation: String,
     swaps_left_out: usize,
 }
 
-/// Runs `renames` (names in `/d`) over `drive`, rows read before it's registered.
+/// [`Desk::run`] on a desk of its own.
 async fn run(drive: Arc<dyn Volume>, renames: &[(&str, &str)]) -> Ran {
-    let rows = rows(drive.as_ref(), renames).await;
-    let log = TestOperationLog::opened("batch-order");
-    let engine = TestOperations::journaling_into(&log);
-    engine.volumes().register(DRIVE, drive);
-    let events = Arc::new(CollectorEventSink::new());
-    let started = engine
-        .start_renames(events.clone(), DRIVE.to_string(), rows, Initiator::User, None)
-        .await
-        .expect("the batch starts");
-    settled(&events).await;
-    Ran {
-        engine,
-        log,
-        events,
-        operation: started.operation.operation_id,
-        swaps_left_out: started.swaps_left_out,
-    }
+    Desk::new().run(drive, renames).await
 }
 
 async fn settled(events: &Arc<CollectorEventSink>) {
@@ -211,6 +247,13 @@ const BATCHES: &[Batch] = &[
         swapped: 2,
     },
     Batch {
+        label: "a swap of two folders, which no row can tell apart",
+        before: &["a/", "b/", "x"],
+        renames: &[("a", "b"), ("b", "a"), ("x", "y")],
+        after: &["a=b", "b=a", "y=x"],
+        swapped: 2,
+    },
+    Batch {
         label: "a three-way cycle",
         before: &["a/", "b/", "c", "x"],
         renames: &[("a", "b"), ("b", "c"), ("c", "a"), ("x", "y")],
@@ -223,13 +266,14 @@ const BATCHES: &[Batch] = &[
 /// undo puts every name back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn names_that_depend_on_each_other_land_and_undo_puts_each_one_back() {
+    let desk = Desk::new();
     for renames in [Renames::InOneCall, Renames::ByCopying] {
         for batch in BATCHES {
             let what = format!("{renames:?}: {}", batch.label);
             let volume = seeded(renames, batch.before).await;
             let before = holds(&volume).await;
 
-            let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, batch.renames).await;
+            let ran = desk.run(Arc::clone(&volume) as Arc<dyn Volume>, batch.renames).await;
 
             assert!(ran.events.errors.lock_ignore_poison().is_empty(), "{what}");
             if renames == Renames::ByCopying && batch.swapped > 0 {
@@ -352,8 +396,8 @@ async fn a_chain_cancelled_partway_keeps_every_item_apart_and_undoes() {
         );
 
         let ran = Ran {
-            engine,
-            log,
+            engine: Arc::new(engine),
+            log: Arc::new(log),
             events,
             operation: started.operation.operation_id,
             swaps_left_out: 0,
@@ -377,53 +421,96 @@ async fn a_chain_cancelled_partway_keeps_every_item_apart_and_undoes() {
 }
 
 /// The same batches through the disk's own renames, undone too: the names a chain, a swap, or a
-/// cycle shares belong to real files and folders there.
+/// cycle shares belong to real files and folders there. On the startup disk, and on a drive or
+/// share mounted beside it, whose items a caller fingerprints the same way (`read_on`): the
+/// engine once re-read those another way, took every item for changed, and renamed nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn on_the_disk_names_that_depend_on_each_other_land_and_undo_puts_each_one_back() {
-    for batch in BATCHES {
+    let desk = Desk::new();
+    for (volume_id, batch) in ["root", "mounted-drive"]
+        .into_iter()
+        .flat_map(|id| BATCHES.iter().map(move |b| (id, b)))
+    {
+        let what = format!("{} on {volume_id}", batch.label);
         let dir = TestDir::new("batch_order_disk");
-        for name in batch.before {
-            match name.strip_suffix('/') {
-                Some(folder) => {
-                    std::fs::create_dir(dir.join(folder)).expect("seed");
-                    std::fs::write(dir.join(folder).join(format!("was {folder}")), folder).expect("seed");
-                }
-                None => std::fs::write(dir.join(name), name).expect("seed"),
-            }
-        }
+        seed_on_disk(&dir, batch.before);
         let before = held_on_disk(&dir);
-        let rows = batch
-            .renames
-            .iter()
-            .enumerate()
-            .map(|(index, (from, to))| BulkRenameRow {
-                row_id: index.to_string(),
-                expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
-                source: app_path_of(&dir.join(from)),
-                destination: app_path_of(&dir.join(to)),
-            })
-            .collect();
-        let log = TestOperationLog::opened("batch-order-disk");
-        let engine = TestOperations::journaling_into(&log);
-        engine.register_local_root();
+        let rows = rows_on_disk(&dir, batch.renames);
+        desk.engine
+            .volumes()
+            .register(volume_id, crate::host::testing::scratch_disk_root());
+        let ran = desk.run_rows(volume_id, rows).await;
+        assert_eq!(held_on_disk(&dir), batch.after, "{what}");
+
+        assert_eq!(ran.undo().await, 0, "{what}: undo left something");
+        assert_eq!(held_on_disk(&dir), before, "{what}: after undo");
+    }
+}
+
+/// ❗ A drive or share the OS mounted refuses what the startup disk refuses: an item saved over
+/// since the review, and a name taken since. The rest of the
+/// batch goes through, and the ending counts the ones that stayed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn on_the_disk_an_edited_item_and_a_taken_name_stay_and_are_counted() {
+    for volume_id in ["root", "mounted-drive"] {
+        let dir = TestDir::new("batch_refusals_disk");
+        for name in ["edited", "first", "fine"] {
+            std::fs::write(dir.join(name), name).expect("seed");
+        }
+        let rows = rows_on_disk(&dir, &[("edited", "edited 2"), ("first", "taken"), ("fine", "fine 2")]);
+        std::fs::write(dir.join("edited"), "saved over").expect("an edit");
+        std::fs::write(dir.join("taken"), "a newcomer").expect("a newcomer");
+        let engine = TestOperations::new();
+        engine
+            .volumes()
+            .register(volume_id, crate::host::testing::scratch_disk_root());
         let events = Arc::new(CollectorEventSink::new());
-        let started = engine
-            .start_renames(events.clone(), "root".to_string(), rows, Initiator::User, None)
+
+        engine
+            .start_renames(events.clone(), volume_id.to_string(), rows, Initiator::User, None)
             .await
             .expect("the batch starts");
         settled(&events).await;
-        assert_eq!(held_on_disk(&dir), batch.after, "{}", batch.label);
 
-        let ran = Ran {
-            engine,
-            log,
-            events,
-            operation: started.operation.operation_id,
-            swaps_left_out: started.swaps_left_out,
-        };
-        assert_eq!(ran.undo().await, 0, "{}: undo left something", batch.label);
-        assert_eq!(held_on_disk(&dir), before, "{}: after undo", batch.label);
+        assert_eq!(
+            held_on_disk(&dir),
+            ["edited=saved over", "fine 2=fine", "first=first", "taken=a newcomer"],
+            "{volume_id}"
+        );
+        let complete = events.complete.lock_ignore_poison();
+        assert_eq!(
+            (complete[0].files_processed, complete[0].files_skipped),
+            (3, 2),
+            "{volume_id}"
+        );
     }
+}
+
+/// [`seeded`]'s items in a folder on the disk.
+fn seed_on_disk(dir: &Path, items: &[&str]) {
+    for name in items {
+        match name.strip_suffix('/') {
+            Some(folder) => {
+                std::fs::create_dir(dir.join(folder)).expect("seed");
+                std::fs::write(dir.join(folder).join(format!("was {folder}")), folder).expect("seed");
+            }
+            None => std::fs::write(dir.join(name), name).expect("seed"),
+        }
+    }
+}
+
+/// [`rows`] for a folder on the disk.
+fn rows_on_disk(dir: &Path, renames: &[(&str, &str)]) -> Vec<BulkRenameRow> {
+    renames
+        .iter()
+        .enumerate()
+        .map(|(index, (from, to))| BulkRenameRow {
+            row_id: index.to_string(),
+            expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
+            source: app_path_of(&dir.join(from)),
+            destination: app_path_of(&dir.join(to)),
+        })
+        .collect()
 }
 
 /// [`holds`] for a folder on the disk.
@@ -479,4 +566,22 @@ async fn a_case_only_rename_onto_another_item_leaves_both() {
             );
         }
     }
+}
+
+/// ❗ An empty folder in a chain goes home on its own row, and first: it stands on the name the
+/// next link goes back to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_empty_folder_in_a_chain_goes_home_before_the_name_it_took_is_needed() {
+    let volume = seeded(Renames::ByCopying, &["b", "c/"]).await;
+    volume.create_directory(&at("/d/a")).await.expect("seed");
+
+    let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, CHAIN).await;
+
+    assert_eq!(names_in(volume.as_ref(), "/d").await, ["b", "c", "e"]);
+    assert_eq!(ran.undo().await, 0, "undo left something");
+    assert_eq!(names_in(volume.as_ref(), "/d").await, ["a", "b", "c"]);
+    assert!(volume.is_directory(&at("/d/a")).await.expect("a kind"));
+    assert_eq!(names_in(volume.as_ref(), "/d/a").await, Vec::<String>::new());
+    assert!(!volume.is_directory(&at("/d/b")).await.expect("a kind"));
+    assert_eq!(names_in(volume.as_ref(), "/d/c").await, ["was c"]);
 }

@@ -73,7 +73,7 @@ fn a_socks_address_without_a_version_means_socks5_with_the_proxy_resolving_names
             "socks5h://test_user_1:p%40ss@proxy.corp",
         ),
     ] {
-        assert_each_variable(value, proxy(expected));
+        assert_each_variable(value, |_| proxy(expected));
     }
     // Still held to the check every address passes.
     for value in [
@@ -81,7 +81,7 @@ fn a_socks_address_without_a_version_means_socks5_with_the_proxy_resolving_names
         "socks://::1:1080/",
         "socks://test_user_1:12/ss@proxy.corp:1080",
     ] {
-        assert_each_variable(value, UNREADABLE);
+        assert_each_variable(value, unreadable);
     }
 }
 
@@ -102,7 +102,7 @@ fn an_address_reqwest_can_use_is_kept_as_typed() {
         "SOCKS4A://proxy.corp",
         "socks5://[2001:db8::1]",
     ] {
-        assert_each_variable(value, proxy(value));
+        assert_each_variable(value, |_| proxy(value));
     }
     for value in [
         "proxy.corp",
@@ -110,7 +110,7 @@ fn an_address_reqwest_can_use_is_kept_as_typed() {
         "test_user_1:secret@[2001:db8::1]:3128",
         "LocalHost:3128",
     ] {
-        assert_each_variable(value, proxy(&format!("http://{value}")));
+        assert_each_variable(value, |_| proxy(&format!("http://{value}")));
     }
 }
 
@@ -124,17 +124,20 @@ const VARIABLES: [(&str, &[&str]); 6] = [
     ("all_proxy", &["http", "https"]),
 ];
 
-/// Holds each variable to `expected` for one value.
-fn assert_each_variable(value: &str, expected: Option<Route>) {
+/// Holds each variable to `expected`, given its name, for one value.
+fn assert_each_variable(value: &str, expected: impl Fn(&'static str) -> Option<Route>) {
     for (name, schemes) in VARIABLES {
         for scheme in schemes {
             let decided = route(&env(&[(name, value)]), &format!("{scheme}://example.com"));
-            assert_eq!(decided, expected, "{name}={value:?} for {scheme}");
+            assert_eq!(decided, expected(name), "{name}={value:?} for {scheme}");
         }
     }
 }
 
-const UNREADABLE: Option<Route> = Some(Route::Refused(Refusal::UnreadableProxy));
+/// The refusal that names `variable` as the one to fix.
+fn unreadable(variable: &'static str) -> Option<Route> {
+    Some(Route::Refused(Refusal::UnreadableVariable(variable)))
+}
 
 /// ❌ Never handed on: reqwest reads a proxy address it can't use as "no proxy", and goes direct.
 #[test]
@@ -155,7 +158,7 @@ fn an_address_reqwest_cant_use_is_refused_in_each_variable() {
         "ftp://proxy.corp:21",
         "htp://proxy.corp:3128",
     ] {
-        assert_each_variable(value, UNREADABLE);
+        assert_each_variable(value, unreadable);
     }
 }
 
@@ -165,7 +168,7 @@ fn a_password_with_special_characters_works_escaped() {
         "http://test_user_1:p%40ss%23%2F%3F%3A%25%5C%20word@proxy.corp:3128",
         "socks5h://test_user_1:p%40ss%23%2F%3F%3A%25%5C%20word@proxy.corp:1080",
     ] {
-        assert_each_variable(value, proxy(value));
+        assert_each_variable(value, |_| proxy(value));
     }
 }
 
@@ -181,20 +184,20 @@ fn an_unescaped_password_works_only_when_it_has_one_reading() {
         "http://CORP\\test_user_1:secret@proxy.corp:3128",
         "socks5://test_user_1:12#ss@proxy.corp:1080",
     ] {
-        assert_each_variable(value, UNREADABLE);
+        assert_each_variable(value, unreadable);
     }
     for value in [
         "http://test_user_1:p@s:s w%rd!&\"{}|^`[]<>'$@proxy.corp:3128",
         "socks5h://CORP\\test_user_1:p@s:s w%rd@proxy.corp:1080",
     ] {
-        assert_each_variable(value, proxy(value));
+        assert_each_variable(value, |_| proxy(value));
     }
 }
 
 #[test]
 fn an_empty_value_counts_as_unset_in_each_variable() {
     for value in ["", "  "] {
-        assert_each_variable(value, None);
+        assert_each_variable(value, |_| None);
     }
     // So the next variable in line decides.
     let env = env(&[("HTTPS_PROXY", ""), ("https_proxy", " "), ("ALL_PROXY", "p.corp:1")]);
@@ -210,7 +213,7 @@ fn a_broken_variable_doesnt_fall_through_to_the_next() {
         ("https_proxy", "http://lower:1"),
         ("ALL_PROXY", "http://all:2"),
     ]);
-    assert_eq!(route(&env, "https://example.com"), UNREADABLE);
+    assert_eq!(route(&env, "https://example.com"), unreadable("HTTPS_PROXY"));
     assert_eq!(route(&env, "http://example.com"), proxy("http://all:2"));
 }
 
@@ -218,7 +221,7 @@ fn a_broken_variable_doesnt_fall_through_to_the_next() {
 fn no_proxy_still_goes_direct_past_a_broken_variable() {
     let env = env(&[("ALL_PROXY", "proxy.corp:notaport"), ("NO_PROXY", "corp.example")]);
     assert_eq!(route(&env, "https://files.corp.example"), Some(Route::Direct));
-    assert_eq!(route(&env, "https://example.com"), UNREADABLE);
+    assert_eq!(route(&env, "https://example.com"), unreadable("ALL_PROXY"));
 }
 
 /// A Latin-1 password, say. `std::env::var` reports it as an error, which mustn't read as unset.
@@ -230,7 +233,7 @@ fn a_value_that_isnt_unicode_is_refused() {
     let env = EnvProxies::from_vars(|name| {
         (name == "ALL_PROXY").then(|| OsString::from_vec(b"http://test_user_1:p\xe4ss@proxy.corp:3128".to_vec()))
     });
-    assert_eq!(route(&env, "https://example.com"), UNREADABLE);
+    assert_eq!(route(&env, "https://example.com"), unreadable("ALL_PROXY"));
 }
 
 #[test]

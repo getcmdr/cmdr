@@ -35,6 +35,14 @@
 //! A relaunch already resumes the volume and settles it, so a stored window would
 //! buy no behavior — it would only describe a wait nobody is still waiting on.
 //!
+//! ## Ground somebody else holds doesn't wait for the clock
+//!
+//! A machine leaves ground another walk holds to that walk, and stops short when nothing
+//! else is left. Turning a drive off and straight back on during its first index does
+//! exactly that: the walk the stop cancelled still holds what the new machine wants. That
+//! ground has a moment it comes free, so [`wait_for_the_ground`] notes the volume and the
+//! walk's ending resumes it ([`the_ground_came_free`]), with the ladder still behind it.
+//!
 //! ## The rule that makes it safe
 //!
 //! **Two machines walking one volume is the failure the whole subsystem is built
@@ -49,9 +57,10 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use super::manager::PhaseResume;
-use super::{master, state};
+use super::{cover, master, state};
 
 /// How long to wait before each successive attempt. The last entry repeats
 /// forever; see the module docs for why each step is what it is.
@@ -68,6 +77,9 @@ struct RetryWindow {
     opened_at: u64,
     /// Index into [`BACKOFF`], saturated at its last entry.
     step: usize,
+    /// Whether the ground it stopped short of was another walk's, so that walk's ending
+    /// resumes it.
+    waits_for_ground: bool,
 }
 
 impl RetryWindow {
@@ -88,7 +100,7 @@ impl RetryWindow {
 
 /// The volumes waiting for another go, one window each. A volume that finished,
 /// or never stopped short, holds no entry.
-static WAITING: LazyLock<Mutex<HashMap<String, RetryWindow>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static WAITING: LazyLock<Mutex<HashMap<VolumeId, RetryWindow>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Note that this volume's machine stopped with ground still on its frontier, so
 /// something should offer it another pass.
@@ -98,14 +110,55 @@ static WAITING: LazyLock<Mutex<HashMap<String, RetryWindow>>> = LazyLock::new(||
 /// again (the writing is still going), and re-arming there would pin the ladder at
 /// one minute forever and retry a busy drive every minute for as long as somebody
 /// is writing to it.
-pub(in crate::indexing::lifecycle) fn arm(volume_id: &str, now: u64) {
+pub(in crate::indexing::lifecycle) fn arm(volume_id: &VolumeId, now: u64) {
     WAITING
         .lock_ignore_poison()
-        .entry(volume_id.to_string())
+        .entry(volume_id.clone())
         .or_insert(RetryWindow {
             opened_at: now,
             step: 0,
+            waits_for_ground: false,
         });
+}
+
+/// Have whoever holds any of `left` (a walk, or a whole-volume rebuild the last stop
+/// cancelled) resume this volume when it ends. Asked by a
+/// machine that just armed its ladder with `left` still to walk; a no-op when nobody holds
+/// it.
+pub(in crate::indexing::lifecycle) fn wait_for_the_ground(volume_id: &VolumeId, left: &[String]) {
+    let held = || cover::ground_is_held(volume_id, left);
+    if !held() {
+        return;
+    }
+    if let Some(window) = WAITING.lock_ignore_poison().get_mut(volume_id) {
+        window.waits_for_ground = true;
+    }
+    // The walk can end between the question and the note, and then nobody would answer it.
+    if !held() {
+        the_ground_came_free(volume_id);
+    }
+}
+
+/// A walk on this volume let its ground go: resume the first index that was waiting for it.
+///
+/// Spawned, like the owed rescan it runs beside (`rescan_request::run_if_owed`): the caller
+/// can be a walk's own thread, which still holds the volume. ❌ It never ends the ladder: a
+/// volume whose manager is out for a moment answers "nothing to cover", and the ladder is
+/// what comes back for it.
+pub(in crate::indexing::lifecycle) fn the_ground_came_free(volume_id: &VolumeId) {
+    let waited = WAITING
+        .lock_ignore_poison()
+        .get_mut(volume_id)
+        .is_some_and(|window| std::mem::take(&mut window.waits_for_ground));
+    if !waited || !master::master_enabled() {
+        return;
+    }
+    let volume_id = volume_id.clone();
+    crate::indexing::host::runtime::spawn(async move {
+        if state::resume_the_phases(&volume_id) == PhaseResume::Started {
+            log::info!("Completion retry: the walk in '{volume_id}'s way ended, so its phases pick the rest up now");
+        }
+    });
 }
 
 /// Take this volume's attempt if its window has elapsed.
@@ -114,7 +167,7 @@ pub(in crate::indexing::lifecycle) fn arm(volume_id: &str, now: u64) {
 /// that reads it, so nothing can take a second one out from under the first: a
 /// retry that then declines to run (a machine already working) has rescheduled
 /// itself for another window of the same length by having been claimed at all.
-fn claim_if_due(volume_id: &str, now: u64) -> bool {
+fn claim_if_due(volume_id: &VolumeId, now: u64) -> bool {
     let mut waiting = WAITING.lock_ignore_poison();
     let Some(window) = waiting.get_mut(volume_id) else {
         return false;
@@ -127,7 +180,7 @@ fn claim_if_due(volume_id: &str, now: u64) -> bool {
 }
 
 /// An attempt started, so the next wait is the longer one.
-fn note_it_ran(volume_id: &str, now: u64) {
+fn note_it_ran(volume_id: &VolumeId, now: u64) {
     if let Some(window) = WAITING.lock_ignore_poison().get_mut(volume_id) {
         window.opened_at = now;
         window.step = (window.step + 1).min(BACKOFF.len() - 1);
@@ -139,13 +192,13 @@ fn note_it_ran(volume_id: &str, now: u64) {
 /// The ladder resets here rather than growing forever, so a drive that finishes
 /// and is later written to hard again starts at a minute rather than a quarter of
 /// an hour.
-pub(in crate::indexing::lifecycle) fn forget(volume_id: &str) {
+pub(in crate::indexing::lifecycle) fn forget(volume_id: &VolumeId) {
     WAITING.lock_ignore_poison().remove(volume_id);
 }
 
 /// Whether this volume is waiting for another go, asked without spending it.
 #[cfg(test)]
-pub(in crate::indexing::lifecycle) fn is_waiting(volume_id: &str) -> bool {
+pub(in crate::indexing::lifecycle) fn is_waiting(volume_id: &VolumeId) -> bool {
     WAITING.lock_ignore_poison().contains_key(volume_id)
 }
 
@@ -155,13 +208,13 @@ pub(in crate::indexing::lifecycle) fn is_waiting(volume_id: &str) -> bool {
 /// A 30 s tick against windows of minutes: the granularity is the tick's, so an
 /// attempt lands up to half a minute late, which is a rounding error against the
 /// wait it ends. A volume with nothing waiting costs one map lookup.
-pub(in crate::indexing::lifecycle) fn nudge(volume_id: &str) {
+pub(in crate::indexing::lifecycle) fn nudge(volume_id: &VolumeId) {
     nudge_at(volume_id, crate::indexing::store::now_unix());
 }
 
 /// The attempt itself, at a given moment. [`nudge`] is the production door; this
 /// is what a test drives when it doesn't want to wait a minute for one.
-pub(in crate::indexing::lifecycle) fn nudge_at(volume_id: &str, now: u64) {
+pub(in crate::indexing::lifecycle) fn nudge_at(volume_id: &VolumeId, now: u64) {
     if !claim_if_due(volume_id, now) {
         return;
     }
@@ -194,6 +247,7 @@ pub(in crate::indexing::lifecycle) fn nudge_at(volume_id: &str, now: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     const MINUTE: u64 = 60;
 
@@ -202,20 +256,21 @@ mod tests {
     /// anybody relaunching the app.
     #[test]
     fn a_volume_that_stopped_short_waits_a_minute() {
-        forget("retry-first-step");
-        arm("retry-first-step", 1_000);
+        let volume_id = test_volume_id("retry-first-step");
+        forget(&volume_id);
+        arm(&volume_id, 1_000);
 
-        assert!(!claim_if_due("retry-first-step", 1_000 + MINUTE - 1), "not due yet");
-        assert!(claim_if_due("retry-first-step", 1_000 + MINUTE), "and then it is");
+        assert!(!claim_if_due(&volume_id, 1_000 + MINUTE - 1), "not due yet");
+        assert!(claim_if_due(&volume_id, 1_000 + MINUTE), "and then it is");
     }
 
     /// A volume nothing armed is never retried: the ladder exists only while a
     /// machine has actually stopped with ground left.
     #[test]
     fn a_volume_that_finished_is_never_retried() {
-        forget("retry-unarmed");
+        forget(&test_volume_id("retry-unarmed"));
 
-        assert!(!claim_if_due("retry-unarmed", 1_000_000));
+        assert!(!claim_if_due(&test_volume_id("retry-unarmed"), 1_000_000));
     }
 
     /// 1 → 5 → 15 → 15…, and ❌ never a give-up. Each step is only ever reached by
@@ -223,18 +278,19 @@ mod tests {
     /// losing the race" rather than "this drive was busy once".
     #[test]
     fn the_ladder_grows_to_a_quarter_of_an_hour_and_stays_there() {
-        forget("retry-ladder");
-        arm("retry-ladder", 0);
+        let volume_id = test_volume_id("retry-ladder");
+        forget(&volume_id);
+        arm(&volume_id, 0);
 
         let mut now = 0;
         for expected in [1, 5, 15, 15, 15] {
             let due = now + expected * MINUTE;
             assert!(
-                !claim_if_due("retry-ladder", due - 1),
+                !claim_if_due(&volume_id, due - 1),
                 "a {expected}-minute wait can't be due a second early"
             );
-            assert!(claim_if_due("retry-ladder", due), "a {expected}-minute wait ends");
-            note_it_ran("retry-ladder", due);
+            assert!(claim_if_due(&volume_id, due), "a {expected}-minute wait ends");
+            note_it_ran(&volume_id, due);
             now = due;
         }
     }
@@ -245,34 +301,36 @@ mod tests {
     /// minute all afternoon.
     #[test]
     fn stopping_short_again_doesnt_pin_the_ladder_at_a_minute() {
-        forget("retry-rearm");
-        arm("retry-rearm", 0);
-        assert!(claim_if_due("retry-rearm", MINUTE));
-        note_it_ran("retry-rearm", MINUTE);
+        let volume_id = test_volume_id("retry-rearm");
+        forget(&volume_id);
+        arm(&volume_id, 0);
+        assert!(claim_if_due(&volume_id, MINUTE));
+        note_it_ran(&volume_id, MINUTE);
 
-        arm("retry-rearm", MINUTE); // the attempt's machine stopped short too
+        arm(&volume_id, MINUTE); // the attempt's machine stopped short too
 
         assert!(
-            !claim_if_due("retry-rearm", MINUTE + MINUTE),
+            !claim_if_due(&volume_id, MINUTE + MINUTE),
             "a minute after the attempt is the FIRST step's wait, and this volume is past it"
         );
-        assert!(claim_if_due("retry-rearm", MINUTE + 5 * MINUTE), "five minutes is");
+        assert!(claim_if_due(&volume_id, MINUTE + 5 * MINUTE), "five minutes is");
     }
 
     /// Completing resets the ladder, so a drive that finishes and is written to
     /// hard again next week waits a minute rather than a quarter of an hour.
     #[test]
     fn completing_resets_the_ladder() {
-        forget("retry-reset");
-        arm("retry-reset", 0);
-        assert!(claim_if_due("retry-reset", MINUTE));
-        note_it_ran("retry-reset", MINUTE);
+        let volume_id = test_volume_id("retry-reset");
+        forget(&volume_id);
+        arm(&volume_id, 0);
+        assert!(claim_if_due(&volume_id, MINUTE));
+        note_it_ran(&volume_id, MINUTE);
 
-        forget("retry-reset"); // the drive completed
-        arm("retry-reset", 10_000);
+        forget(&volume_id); // the drive completed
+        arm(&volume_id, 10_000);
 
         assert!(
-            claim_if_due("retry-reset", 10_000 + MINUTE),
+            claim_if_due(&volume_id, 10_000 + MINUTE),
             "the next ladder starts at the first step"
         );
     }
@@ -282,38 +340,38 @@ mod tests {
     /// on one volume, which is the failure this subsystem is built to prevent.
     #[test]
     fn two_callers_in_the_same_moment_get_one_attempt() {
-        forget("retry-no-stacking");
-        arm("retry-no-stacking", 0);
+        let volume_id = test_volume_id("retry-no-stacking");
+        forget(&volume_id);
+        arm(&volume_id, 0);
 
-        assert!(claim_if_due("retry-no-stacking", MINUTE), "the first caller takes it");
-        assert!(
-            !claim_if_due("retry-no-stacking", MINUTE),
-            "and the second finds nothing due"
-        );
+        assert!(claim_if_due(&volume_id, MINUTE), "the first caller takes it");
+        assert!(!claim_if_due(&volume_id, MINUTE), "and the second finds nothing due");
     }
 
     /// Per volume, like every other invariant in the subsystem: one drive's wait
     /// says nothing about another's.
     #[test]
     fn two_volumes_back_off_independently() {
-        forget("retry-vol-one");
-        forget("retry-vol-two");
-        arm("retry-vol-one", 0);
+        let retry_vol_one = test_volume_id("retry-vol-one");
+        forget(&retry_vol_one);
+        forget(&test_volume_id("retry-vol-two"));
+        arm(&retry_vol_one, 0);
 
-        assert!(!claim_if_due("retry-vol-two", 10 * MINUTE), "nothing armed this one");
-        assert!(claim_if_due("retry-vol-one", MINUTE));
+        assert!(
+            !claim_if_due(&test_volume_id("retry-vol-two"), 10 * MINUTE),
+            "nothing armed this one"
+        );
+        assert!(claim_if_due(&retry_vol_one, MINUTE));
     }
 
     /// A clock that jumps backwards (a timezone-confused sleep, a corrected NTP
     /// step) must not park a drive's retries for years.
     #[test]
     fn a_backwards_clock_costs_one_early_attempt_rather_than_years_of_none() {
-        forget("retry-clock-jump");
-        arm("retry-clock-jump", 10_000);
+        let volume_id = test_volume_id("retry-clock-jump");
+        forget(&volume_id);
+        arm(&volume_id, 10_000);
 
-        assert!(
-            claim_if_due("retry-clock-jump", 5_000),
-            "a window that opened later is due now"
-        );
+        assert!(claim_if_due(&volume_id, 5_000), "a window that opened later is due now");
     }
 }

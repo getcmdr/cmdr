@@ -45,10 +45,10 @@ pub(super) async fn get() -> Option<InstallChannel> {
         .await
 }
 
-/// The `.app` bundle the running binary sits in. The updater owns that lookup, and it's macOS-only.
+/// The `.app` bundle the running binary sits in. `install_location` owns that lookup, and it's macOS-only.
 #[cfg(target_os = "macos")]
 fn running_bundle() -> Option<PathBuf> {
-    crate::updater::platform::installer::running_bundle().ok()
+    crate::install_location::running_bundle().ok()
 }
 
 /// No `.app` bundles off macOS, so the channel is unknown there (`get` short-circuits before this anyway).

@@ -152,6 +152,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Система Windows не сообщила, куда попал этот объект. Возможно, он удален безвозвратно. Посмотрите в Корзине.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Чтение объектов операции…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -232,9 +236,21 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr пропустил этот объект, потому что он заменил бы другой объект, который вы выбрали.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
+  "operationLog.skipReason.linkToDestination": "Cmdr пропустил этот объект: это символическая ссылка на то, что он заменил бы.",
+  "@operationLog.skipReason.linkToDestination": {
+    "sourceHash": "5430ec4"
+  },
   "operationLog.skipReason.brokenLink": "Cmdr пропустил этот объект из-за битой символической ссылки.",
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
+  },
+  "operationLog.skipReason.linkNotHeld": "Cmdr пропустил этот объект, потому что место назначения не может хранить ссылки.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
   },
   "operationLog.skipReason.alreadyGone": "Этот объект уже вернулся в прежнее состояние.",
   "@operationLog.skipReason.alreadyGone": {
@@ -267,6 +283,18 @@
   "operationLog.skipReason.inUse": "Этот объект использовался, возможно, другим приложением, поэтому Cmdr его оставил.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Этот объект снова на исходном месте, но перемещенная копия использовалась, поэтому она тоже осталась. Закройте приложение, которое ее использует, и откатите остальное.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Этот объект снова на исходном месте, но Cmdr не удалось убрать перемещенную копию, поэтому она тоже осталась. Проверьте, что вам разрешено ее удалять, и откатите остальное.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Этот объект снова на исходном месте, и перемещенная копия тоже осталась. Что-то из них с тех пор изменилось, или Cmdr не смог это проверить, поэтому оставил оба файла. Удалите тот, который вам не нужен.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr не удалось точно определить по журналу операций, где находится этот объект, поэтому он оставлен как есть.",
   "@operationLog.skipReason.unreadablePath": {
@@ -323,6 +351,14 @@
   "operationLog.summary.archiveEdit": "Изменен архив",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
+  },
+  "operationLog.summary.archiveEditCanceled": "Изменение архива отменено",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "Не удалось завершить изменение архива",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
   },
   "operationLog.summary.archiveExtract": "Распакован архив",
   "@operationLog.summary.archiveExtract": {
@@ -479,6 +515,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Система Windows не сообщила, куда именно в Корзине попали эти объекты, поэтому Cmdr не может вернуть их на место. Но вы можете сами восстановить их из Корзины.} other {Система не сообщила, куда именно в Корзине попали эти объекты, поэтому Cmdr не может вернуть их на место. Но вы можете сами восстановить их из Корзины.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Система Windows не сообщила, куда попали некоторые из этих объектов. Возможно, они удалены безвозвратно, и Cmdr не может вернуть их на место. Посмотрите в Корзине.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Подключите диск, с которым работала эта операция, и попробуйте еще раз.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

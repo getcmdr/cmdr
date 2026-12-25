@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPathBuf, RelativeAppPath};
+use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic, RelativeAppPath};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
@@ -23,7 +23,7 @@ pub(super) const WAIT: Duration = Duration::from_secs(10);
 /// Two folders on two volumes, on an engine journaling into its own log.
 pub(super) struct Rig {
     pub(super) engine: TestOperations,
-    pub(super) log: TestOperationLog,
+    pub(super) log: Arc<TestOperationLog>,
     pub(super) left: Arc<dyn Volume>,
     pub(super) right: Arc<dyn Volume>,
     pub(super) left_id: &'static str,
@@ -48,7 +48,12 @@ impl Rig {
 
     /// Two in-memory volumes built by the caller.
     pub(super) async fn with(left: InMemoryVolume, right: InMemoryVolume) -> Self {
-        let log = TestOperationLog::opened("synchronize");
+        Self::with_log(left, right, Arc::new(TestOperationLog::opened("synchronize"))).await
+    }
+
+    /// [`Self::with`], journaling into `log`: a cell with many runs shares one, since each is a
+    /// database of its own.
+    pub(super) async fn with_log(left: InMemoryVolume, right: InMemoryVolume, log: Arc<TestOperationLog>) -> Self {
         let engine = TestOperations::journaling_into(&log);
         let left: Arc<dyn Volume> = Arc::new(left);
         let right: Arc<dyn Volume> = Arc::new(right);
@@ -78,7 +83,7 @@ impl Rig {
 
     /// [`Self::local_mem`] with the right volume built by the caller.
     pub(super) async fn local_mem_with(right: InMemoryVolume) -> Self {
-        let log = TestOperationLog::opened("synchronize-local");
+        let log = Arc::new(TestOperationLog::opened("synchronize-local"));
         let engine = TestOperations::journaling_into(&log);
         let tmp = TestDir::new("synchronize_local");
         let left = crate::host::testing::scratch_disk_root();
@@ -215,6 +220,7 @@ impl Rig {
             steps,
             progress_interval_ms: 0,
             space_shortfall: SpaceShortfall::Refuse,
+            accept_hidden_links: false,
         }
     }
 
@@ -235,6 +241,26 @@ impl Rig {
         settled(&events).await;
         (events, started)
     }
+}
+
+/// Both sides on this machine's disk, the right one as a volume of its own (`apart`: a backup
+/// drive, which holds links) or on the left's (a copy inside one volume follows them).
+pub(super) async fn both_on_this_machine(apart: bool) -> Rig {
+    use SyncSide::Right;
+    let mut rig = Rig::local_mem().await;
+    let beside = rig.left_root.parent().expect("a scratch folder").to_owned();
+    rig.right_root = beside
+        .join(&AppName::from_listed_text("R").expect("a plain name"))
+        .expect("joins");
+    if apart {
+        rig.right = crate::host::testing::scratch_disk_root();
+        rig.engine.volumes().register("right", Arc::clone(&rig.right));
+    } else {
+        rig.right = Arc::clone(&rig.left);
+        rig.right_id = "root";
+    }
+    rig.mkdir(Right, "").await;
+    rig
 }
 
 /// `step` as a part of the type replacement at `key` (the replaced entry's path).

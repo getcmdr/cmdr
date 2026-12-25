@@ -1,7 +1,7 @@
 /**
  * The words under a suggestion whose approval refused to start, and which of the store's answers
  * are such a refusal (`isRefusalToStart`, `isServerRefusal`) or a decision that didn't happen
- * (`decisionNoticeFor`).
+ * (`decisionNoticeFor`), plus what a "no" left out of its reason (`reasonNoticeFor`).
  *
  * A refusal the write engine gave (a phone nobody connected, a drive that left, no space) is
  * the same `WriteOperationError` a clicked operation would have hit, so it reads through the
@@ -15,7 +15,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
-import type { ServerField, ServerProposalView } from '#lib/ipc/bindings.js'
+import type { ReasonLeftOut, ServerField, ServerProposalView } from '#lib/ipc/bindings.js'
 import type { ApprovalResultView, ServerApprovalResultView, SuggestedGroupView } from '#lib/tauri-commands/index.js'
 import { getUserFriendlyMessage } from '#lib/file-operations/transfer/transfer-error-messages.js'
 import { wordConnectRefusal, type RefusalSubject } from '#lib/servers/connect-refusals.js'
@@ -34,7 +34,7 @@ export type FileGroupRefusal = Extract<
 /** Why a server card's save gave it back: nothing was written. */
 export type ServerRefusal = Extract<
   ServerApprovalResultView,
-  { kind: 'refused' | 'addServer' | 'serverChanged' | 'alreadySaved' | 'nameTaken' }
+  { kind: 'refused' | 'addServer' | 'serverChanged' | 'sshConfigChanged' | 'alreadySaved' | 'nameTaken' }
 >
 
 /**
@@ -67,6 +67,7 @@ export function isServerRefusal(result: ServerApprovalResultView): result is Ser
     case 'refused':
     case 'addServer':
     case 'serverChanged':
+    case 'sshConfigChanged':
     case 'alreadySaved':
     case 'nameTaken':
       return true
@@ -76,6 +77,30 @@ export function isServerRefusal(result: ServerApprovalResultView): result is Ser
     case 'unknown':
       return false
   }
+}
+
+/** What the dialog says after a "no" whose typed reason wasn't kept whole. */
+export type ReasonNotice = Extract<MessageKey, 'suggestedOps.reasonPartLeftOut' | 'suggestedOps.reasonLeftOut'>
+
+/**
+ * Cmdr takes an address or a password out of a reason before remembering it
+ * (`agent/private_text.rs`), and the reason is never shown again, so this is where the person
+ * learns that what the AI remembers isn't what they typed.
+ */
+export function reasonNoticeFor(leftOut: ReasonLeftOut | null): ReasonNotice | null {
+  switch (leftOut) {
+    case 'part':
+      return 'suggestedOps.reasonPartLeftOut'
+    case 'all':
+      return 'suggestedOps.reasonLeftOut'
+    case null:
+      return null
+  }
+}
+
+/** Whether the notice only informs, rather than saying a decision didn't happen. */
+export function isReasonNotice(notice: DecisionNotice | ReasonNotice): notice is ReasonNotice {
+  return notice === 'suggestedOps.reasonPartLeftOut' || notice === 'suggestedOps.reasonLeftOut'
 }
 
 /** Only a dead approval worker leaves "did it start?" open. A store refusal happens before the
@@ -161,7 +186,7 @@ function couldNotStart(): RefusalReason {
 
 /**
  * A server card that came back unsaved. The save's own refusals read as the servers sheet says
- * them; the three only a suggestion meets (the server moved, it got saved, its name got taken,
+ * them; the four only a suggestion meets (the server moved, its SSH name did, it got saved, its name got taken,
  * all since the AI suggested it) have their own words.
  */
 function serverRefusalReason(answer: ServerRefusal, server: ServerProposalView | null): RefusalReason {
@@ -184,6 +209,11 @@ function serverRefusalReason(answer: ServerRefusal, server: ServerProposalView |
       return {
         message: tString('suggestedOps.refusal.serverChanged.message'),
         suggestion: tString('suggestedOps.refusal.serverChanged.suggestion'),
+      }
+    case 'sshConfigChanged':
+      return {
+        message: tString('suggestedOps.refusal.sshConfigChanged.message', { alias: escapeHtml(answer.alias) }),
+        suggestion: tString('suggestedOps.refusal.sshConfigChanged.suggestion'),
       }
     case 'alreadySaved':
       return {

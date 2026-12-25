@@ -43,6 +43,8 @@ use crate::agent::llm::types::{
 /// How an elided result describes itself. Structural and shape-agnostic, so this core keeps
 /// no per-tool knowledge.
 mod digest;
+// The handed-over card's rendering: see the module's own header.
+mod about_card;
 // The agent's memory part: see the module's own header.
 mod memory_notes;
 
@@ -724,6 +726,7 @@ fn estimate_tokens_of_message(message: &AgentMessage) -> usize {
             AgentPart::WakeDigest(digest) => estimate_tokens_str(&digest.render()),
             AgentPart::ProposalOutcomes(outcomes) => estimate_tokens_str(&outcomes.render()),
             AgentPart::MemoryNotes(notes) => estimate_tokens_str(&notes.render()),
+            AgentPart::AboutCard(card) => estimate_tokens_str(&card.render()),
             AgentPart::ToolCall(call) => {
                 estimate_tokens_str(call.tool.as_wire_name()) + estimate_tokens_of_value(&call.arguments)
             }
@@ -738,6 +741,8 @@ fn estimate_tokens_of_message(message: &AgentMessage) -> usize {
         .sum()
 }
 
+#[cfg(test)]
+mod about_card_tests;
 #[cfg(test)]
 mod compact_tests;
 #[cfg(test)]

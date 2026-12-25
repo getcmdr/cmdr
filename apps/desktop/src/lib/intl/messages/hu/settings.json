@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "A fájlméretek színezése a fájllistában méretkategória szerint. A Szivárvány zöldet, sárgát, narancsot, pirosat és lilát használ. Az App az appszín árnyalatait használja.",
+  "settings.appearance.sizeColors.description": "A fájlméretek színezése méretkategória szerint, mindenhol a Cmdrben. A Szivárvány zöldet, sárgát, narancsot, pirosat és lilát használ. Az App az appszín árnyalatait használja.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Nincs",
   "@settings.appearance.sizeColors.opt.none": {
@@ -274,9 +274,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "A módosítási dátumok színezése a fájllistában kor szerint. Az App a régebbi dátumokat az alapértelmezett szövegszín felé halványítja. A Hervadás zöld a friss fájloknál, sárga az öregedőknél, és barna a régieknél.",
+  "settings.appearance.dateColors.description": "A dátumok színezése kor szerint, mindenhol a Cmdrben. Az App a régebbi dátumokat az alapértelmezett szövegszín felé halványítja. A Hervadás zöld a friss fájloknál, sárga az öregedőknél, és barna a régieknél.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Nincs",
   "@settings.appearance.dateColors.opt.none": {
@@ -809,6 +809,18 @@
   "settings.openingFiles.card.enter": "Mit tesz az Enter",
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
+  },
+  "settings.behavior.enterOpensSelection.label": "Összes kijelölt fájl megnyitása",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Ha több fájl van kijelölve, az Enter mindet megnyitja, és minden app egyszerre kapja meg a saját fájljait. Ha ez ki van kapcsolva, vagy mappa is van kijelölve, az Enter a kurzor alatti elemre vonatkozik.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "több fájl, többszörös, tömeges, egyszerre, együtt, mind, kijelölés, indítás, elindítás, lejátszási lista, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
   },
   "settings.archives.zip.label": "Archívumok",
   "@settings.archives.zip.label": {
@@ -1653,9 +1665,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a Findernek és más appoknak.} windows {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszerkapcsolat megmarad a Fájlkezelőnek és más appoknak.} other {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a fájlkezelődnek és más appoknak.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a Findernek és más appoknak. Kikapcsoláskor a közvetlen kapcsolatok azonnal lezárulnak, még átvitel közben is.} windows {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszerkapcsolat megmarad a Fájlkezelőnek és más appoknak. Kikapcsoláskor a közvetlen kapcsolatok azonnal lezárulnak, még átvitel közben is.} other {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a fájlkezelődnek és más appoknak. Kikapcsoláskor a közvetlen kapcsolatok azonnal lezárulnak, még átvitel közben is.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "közvetlen, gyors, kapcsolat, kapcsolódás, csatlakozás, hálózat, teljesítmény, sebesség",
   "@settings.network.directSmbConnection.keywords": {
@@ -2794,6 +2806,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>A Cmdrt a Homebrew segítségével telepítetted, ezért kapcsold ki ezt, mielőtt lefuttatod a „brew uninstall” parancsot.</lead> A macOS továbbra is ide küldi a „Megjelenítés a Finderben” parancsot, és Cmdr nélkül ezek a kattintások csendben nem csinálnak semmit.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Helyezd át a Cmdr appot az Alkalmazások mappádba, hogy bekapcsolhasd. Onnan, ahol most fut, a Cmdr áthelyezése vagy törlése után minden „Megjelenítés a Finderben” kattintás a semmibe mutatna.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2953,6 +2969,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "szülőmappa, feljebb, gyökérmappa, buborék, értesítés, súgó, két pont, pont pont",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Az „Összes kijelölt fájl megnyitása” tippjének elnyomása",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Amikor először nyomod meg az Entert úgy, hogy több fájl van kijelölve, a Cmdr megmutatja, melyik beállítással nyithatod meg mindet. Kapcsold ezt ki, hogy még egyszer lásd a tippet.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "buborék, értesítés, súgó, figyelmeztetés, több fájl, többszörös, tömeges, egyszerre, együtt, kijelölés",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "szerver, rögzítés, feloldás, hálózat, kötetválasztó, lista, tipp, buborék",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3467,6 +3495,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Erre a beállításra mutató link másolása",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Erre a beállításra mutató link másolva.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "A vágólap nem fogadta el a linket. Megpróbálod újra?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Újraindítás szükséges",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3745,9 +3785,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Lista színezése",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Színek és csíkok",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Dátum és idő",
   "@settings.appearance.card.dateAndTime": {

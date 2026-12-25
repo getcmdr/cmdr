@@ -2,53 +2,31 @@
 //! blocking I/O before the app is up) and the server (`serve`, on the async runtime).
 
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
-use std::time::Duration;
 
 use tauri::{AppHandle, Wry};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
+use tokio::net::windows::named_pipe::ServerOptions;
 use windows_sys::Win32::Foundation::ERROR_PIPE_BUSY;
 use windows_sys::Win32::Storage::FileSystem::SECURITY_IDENTIFICATION;
 use windows_sys::Win32::System::Pipes::{GetNamedPipeServerProcessId, WaitNamedPipeW};
 use windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 
-use super::request::ShellRequest;
-use super::wire::{self, WireRefusal};
-use super::{Arrival, answering, dispatch};
+use super::super::handoff::{self, ACK_TIMEOUT, Sent};
+use super::super::wire::Launch;
+use super::{Arrival, dispatch};
 
 /// How long a sender waits for a free pipe instance when the server is between two
 /// connections. The server makes the next instance right after each connect.
 const BUSY_WAIT_MS: u32 = 1_000;
 
-/// How long a sender waits for the server's ack before starting as a Cmdr of its own (and
-/// meeting the instance lock).
-const ACK_TIMEOUT: Duration = Duration::from_secs(3);
-
-/// How long the server gives a connected sender to deliver its message.
-const READ_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// Sends `request` to the Cmdr listening on `name`. `true` once it acked; `false` when nobody
-/// listens, the pipe broke, or no ack came in time. Logs nothing: it runs before the logger.
-pub(super) fn send(name: &str, request: &ShellRequest) -> bool {
-    let Some(mut pipe) = connect(name) else {
-        return false;
+/// Sends `launch` to the Cmdr listening on `name`. Logs nothing: it runs before the logger.
+pub(super) fn send(name: &str, launch: &Launch) -> Sent {
+    let Some(pipe) = connect(name) else {
+        return Sent::Unanswered;
     };
     let_the_server_take_focus(&pipe);
-    if pipe.write_all(&wire::frame(request)).is_err() {
-        return false;
-    }
-    // A blocking read has no timeout of its own, and a server that never answers must not
-    // hold this launch: the read runs on a thread the timeout can walk away from.
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let mut ack = [0u8; 1];
-        // Best-effort: a receiver that timed out has stopped listening.
-        let _ = tx.send(pipe.read_exact(&mut ack).ok().map(|()| ack[0]));
-    });
-    wire::is_ack(rx.recv_timeout(ACK_TIMEOUT).ok().flatten())
+    handoff::exchange(pipe, launch, ACK_TIMEOUT)
 }
 
 /// Opens the client end, waiting out a busy server once. `None` when there's no pipe at all
@@ -118,50 +96,11 @@ pub(super) fn serve(app: AppHandle<Wry>, name: String) {
                 continue;
             }
             let app = app.clone();
-            tauri::async_runtime::spawn(async move { answer(&app, pipe).await });
+            tauri::async_runtime::spawn(async move {
+                if let Some(launch) = handoff::take_launch(pipe, handoff::answering).await {
+                    dispatch(&app, launch.request, Arrival::HandedOff);
+                }
+            });
         }
     });
-}
-
-/// Why a connected launch's message wasn't taken.
-#[derive(Debug, thiserror::Error)]
-enum ReadFailure {
-    #[error("the pipe broke: {0}")]
-    Io(#[from] std::io::Error),
-    #[error("{0}")]
-    Refused(#[from] WireRefusal),
-}
-
-async fn read_request(pipe: &mut NamedPipeServer) -> Result<ShellRequest, ReadFailure> {
-    let mut header = [0u8; 4];
-    pipe.read_exact(&mut header).await?;
-    let mut body = vec![0u8; wire::body_len(header)?];
-    pipe.read_exact(&mut body).await?;
-    Ok(wire::decode(&body)?)
-}
-
-/// Reads one launch's request, acks it, and acts on it. Past exit (`answering`), it's dropped
-/// unacked, so the launch starts as the next Cmdr.
-async fn answer(app: &AppHandle<Wry>, mut pipe: NamedPipeServer) {
-    let request = match tokio::time::timeout(READ_TIMEOUT, read_request(&mut pipe)).await {
-        Ok(Ok(request)) => request,
-        Ok(Err(failure)) => {
-            log::warn!(target: "shell_open", "Dropped a launch's message: {failure}");
-            return;
-        }
-        Err(_) => {
-            log::warn!(target: "shell_open", "Dropped a launch that sent nothing in time");
-            return;
-        }
-    };
-    if !answering() {
-        return;
-    }
-    if let Err(err) = pipe.write_all(&[wire::ACK]).await {
-        // The launch may still be waiting, or gone: either way it acts on its own (a new Cmdr
-        // meets the instance lock), so this one doesn't act twice.
-        log::warn!(target: "shell_open", "Couldn't ack a launch, leaving it to start on its own: {err}");
-        return;
-    }
-    dispatch(app, request, Arrival::HandedOff);
 }

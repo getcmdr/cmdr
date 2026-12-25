@@ -8,7 +8,10 @@ use crate::manager::{OperationDescriptor, OperationSummaryText, PauseOutcome};
 use crate::state::OperationIntent;
 use crate::test_support::placeholder_conflict;
 use crate::testing::{RegisteredOperation, TestOperations};
-use crate::types::{LifecycleStatus, TransferWaitReason, WriteOperationPhase, WriteOperationType};
+use crate::types::{
+    ArchiveReadLimit, LifecycleStatus, TransferWaitReason, WriteLockedSourcesEvent, WriteOperationPhase,
+    WriteOperationType, WriteUnopenableArchiveEvent,
+};
 use cmdr_fs::volume::LaneKey;
 use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
@@ -214,6 +217,44 @@ fn a_parked_operation_names_its_wait_on_a_status_read() {
     engine.status().unregister(id.as_str());
 }
 
+/// The questions that aren't a clash hold an operation just as still, with a slot of their own.
+#[test]
+fn every_question_a_running_operation_asks_names_its_wait() {
+    let engine = TestOperations::new();
+    let op = install_state(&engine, "parked-question", OperationIntent::Running);
+    let id = op.id().clone();
+    engine.status().register(id.as_str(), WriteOperationType::Move, vec![]);
+    let waiting_on = || {
+        let activity = engine.get_operation_status(&id).unwrap().activity;
+        activity.map(|activity| activity.waiting_on)
+    };
+
+    let _locked = op.state().locked_sources.arm(WriteLockedSourcesEvent {
+        operation_id: id.to_string(),
+        operation_type: WriteOperationType::Move,
+        locked_count: 1,
+        locked_sample: vec!["/fixture/locked.txt".to_string()],
+    });
+    assert_eq!(waiting_on(), Some(TransferWaitReason::Conflict));
+    op.state().locked_sources.abandon();
+    assert_eq!(waiting_on(), None, "and it's over with the question");
+
+    let _too_big = op.state().unopenable_archive.arm(WriteUnopenableArchiveEvent {
+        operation_id: id.to_string(),
+        operation_type: WriteOperationType::Compress,
+        archive_path: "/fixture/project.zip".to_string(),
+        limit: ArchiveReadLimit::Items,
+        max: 2,
+        can_make_zip: false,
+        originals_stay: false,
+    });
+    assert_eq!(waiting_on(), Some(TransferWaitReason::Conflict));
+    op.state().unopenable_archive.abandon();
+    assert_eq!(waiting_on(), None);
+
+    engine.status().unregister(id.as_str());
+}
+
 #[test]
 fn a_paused_operation_reads_as_paused_rather_than_stalled() {
     let engine = TestOperations::new();
@@ -354,6 +395,7 @@ impl EngineEvents for GatedBusyEvents {
     fn operations_changed(&self, _snapshot: crate::types::OperationsChanged) {}
     fn transfer_started(&self, _volume_ids: &[String]) {}
     fn transfer_finished(&self, _volume_ids: &[String]) {}
+    fn renamed_item_back(&self, _notice: crate::types::RenamedItemBack) {}
     fn leftovers_kept(&self, _notice: crate::types::LeftoversKeptEvent) {}
     fn instant_mutation_settled(&self, _fact: super::super::host::InstantMutationFact) {}
     fn rollback_settled(
@@ -429,7 +471,7 @@ enum Ending {
 /// ends: the engine's events hear one `transfer_started` while the handler
 /// runs, and exactly one `transfer_finished` by the time it settles. (The app
 /// turns the pair into indexing's "a transfer trumps me" gauge;
-/// `operations_host/events.rs` pins that.)
+/// `host_wiring/operations/events.rs` pins that.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_transfer_start_has_exactly_one_finish_however_the_op_ends() {
     use crate::types::WriteOperationError;
@@ -575,4 +617,29 @@ fn a_poisoned_cache_still_marks_a_running_transfers_volume_busy() {
 
     cache.unregister("poisoned-op");
     assert!(cache.busy_volume_ids().is_empty(), "until it's done");
+}
+
+/// A move that copies first ends on a stage counting the originals it removes, and no bytes. The
+/// history's row still says what it carried; the live status says what the stage is up to.
+#[test]
+fn a_moves_history_totals_are_what_it_carried_not_what_it_removed() {
+    let engine = TestOperations::new();
+    for (id, operation_type, kept) in [
+        ("totals-move", WriteOperationType::Move, (40, 1_000)),
+        ("totals-delete", WriteOperationType::Delete, (2, 0)),
+    ] {
+        let status = engine.status();
+        status.register(id, operation_type, vec![]);
+        status.update(id, WriteOperationPhase::Copying, None, 40, 40, 1_000, 1_000);
+        for done in 0..=2 {
+            status.update(id, WriteOperationPhase::Deleting, None, done, 2, 0, 0);
+        }
+
+        let totals = status.header_totals(id).expect("registered");
+        assert_eq!((totals.files_total, totals.bytes_total), kept, "{id}");
+        assert_eq!(totals.files_done, kept.0, "{id}");
+        let live = status.snapshot(id, None).expect("registered");
+        assert_eq!((live.files_done, live.files_total), (2, 2), "{id}");
+        status.unregister(id);
+    }
 }

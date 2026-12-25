@@ -30,6 +30,7 @@ const { ipc, manager, resolveValidPathSpy, addToastSpy } = vi.hoisted(() => ({
     cancel: vi.fn(),
     startCycle: vi.fn(),
     retryNow: vi.fn(),
+    servedByOsMount: vi.fn(),
   },
   resolveValidPathSpy: vi.fn().mockResolvedValue('/valid'),
   addToastSpy: vi.fn(),
@@ -95,6 +96,22 @@ describe('createSmbViewState', () => {
   afterEach(() => {
     dispose?.()
     dispose = undefined
+  })
+
+  it('ends the cycle of a share whose direct connection was switched off, once the system mount serves it', () => {
+    const share: VolumeInfo = {
+      id: 'smb-vol',
+      name: 'media',
+      path: '/Volumes/media',
+      category: 'network',
+      isEjectable: true,
+      connectionState: 'disconnected',
+    }
+    create({ volumeInfo: share })
+    expect(manager.servedByOsMount).not.toHaveBeenCalled()
+    dispose?.()
+    create({ volumeInfo: { ...share, connectionState: 'os_mount' } })
+    expect(manager.servedByOsMount).toHaveBeenCalledWith('smb-vol')
   })
 
   it('Cancel stops the cycle and leaves the volume for home, never back onto the dead one (ERR-VZ4CV)', () => {
@@ -303,6 +320,21 @@ describe('createSmbViewState', () => {
 
     await vi.waitFor(() => {
       expect(enter).toHaveBeenCalledWith({ volumeId: 'smb-vol', volumePath: '/smb-vol', targetPath: '/smb-vol/dir' })
+    })
+  })
+
+  it('goes to the place another account opened from the signed-out banner’s sheet', async () => {
+    manager.getState.mockReturnValue({ status: 'needs-auth', attemptIndex: 0, currentDelayMs: 0, waitStartedAt: 0 })
+    const { openSignInForPlace } = await import('#lib/servers/open-sign-in.js')
+    const root = 'sftp://test_user_2@testnas.local:22/'
+    vi.mocked(openSignInForPlace).mockResolvedValueOnce({ signedIn: false, instead: { volumeId: 'sftp-other', root } })
+    const { sub, enter } = create()
+    const state = sub.remoteConnectState
+    if (state?.kind !== 'signed_out') throw new Error('expected the signed-out banner')
+
+    state.signIn?.()
+    await vi.waitFor(() => {
+      expect(enter).toHaveBeenCalledWith({ volumeId: 'sftp-other', volumePath: root, targetPath: root })
     })
   })
 

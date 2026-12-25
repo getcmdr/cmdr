@@ -817,3 +817,51 @@ fn process_live_batch_rename_preserves_dir_stats_and_old_path_no_ops() {
 
     writer.shutdown();
 }
+
+/// FSEvents folds a rename and a tag change made together into one event, and the pre-pass takes
+/// that event out of the batch, so it has to carry the tags too.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_file_renamed_and_tagged_at_once_keeps_its_row_and_gets_its_tags() {
+    let fs_root = rename_test_tempdir();
+    let renamed = fs_root.path().join("new.txt");
+    std::fs::write(&renamed, "x").unwrap();
+    let red = vec![cmdr_fs::entry::TagRef {
+        name: "Red".to_string(),
+        color: 6,
+    }];
+    cmdr_fs::testing::metadata_fixture::set_finder_tags(&renamed, &red);
+    let inode = std::os::unix::fs::MetadataExt::ino(&std::fs::symlink_metadata(&renamed).expect("stat"));
+
+    let (writer, db_path, _db_dir) = rename_test_setup();
+    let parent_id = insert_path_chain(&db_path, fs_root.path(), &writer);
+    let conn = IndexStore::open_write_connection(&db_path).unwrap();
+    let id = IndexStore::insert_entry_v2(
+        &conn,
+        parent_id,
+        "old.txt",
+        false,
+        false,
+        Some(1),
+        Some(1),
+        None,
+        Some(inode),
+    )
+    .unwrap();
+
+    let path = native_text(&renamed).to_string();
+    let mut events = vec![(path.clone(), renamed_event(&path, 100))];
+    detect_renames_by_inode(
+        &mut events,
+        &IndexPathSpace::root(),
+        &conn,
+        &writer,
+        &mut HashSet::new(),
+        &mut 0,
+    );
+    writer.flush_blocking().unwrap();
+
+    let row = IndexStore::get_entry_by_id(&conn, id).unwrap().unwrap();
+    assert_eq!((row.name.as_str(), row.tags), ("new.txt", red));
+    writer.shutdown();
+}

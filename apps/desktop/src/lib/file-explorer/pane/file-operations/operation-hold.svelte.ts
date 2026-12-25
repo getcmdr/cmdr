@@ -5,15 +5,17 @@
  */
 
 /**
- * What an operation finds when it ends: the names it held, `'all'`, `'released'` when a tool's
- * selection took over (it isn't the operation's to clear), or `null` for no hold.
+ * What an operation finds when it ends: the names it held, `'all'`, `null` when it held the
+ * selection and its names were never read, or `'released'` when the selection isn't the operation's
+ * to clear or restore: a tool's took over, or the pane left the folder meanwhile, so what's selected
+ * was selected since (#2284). A tab switch rebuilds the pane, whose new hold never held a thing.
  */
 export type OperationHold = string[] | 'all' | 'released' | null
 
 /** `invalidateWork`: drops row lookups still out, which would write the old selection back. */
 export function createOperationHold({ invalidateWork }: { invalidateWork: () => void }) {
   let names = $state<string[] | 'all' | null>(null)
-  let phase: 'none' | 'held' | 'released' = 'none'
+  let held = false
 
   return {
     /** The held names, or `null` when nothing is held (or they aren't read yet). */
@@ -22,28 +24,28 @@ export function createOperationHold({ invalidateWork }: { invalidateWork: () => 
     },
     /** An operation starts. Its names follow by `fill`, once read. */
     begin(): void {
-      phase = 'held'
+      held = true
     },
-    fill(held: string[] | 'all' | null): void {
-      if (phase === 'held') names = held
+    fill(read: string[] | 'all' | null): void {
+      if (held) names = read
     },
     /** A tool selects in the pane: from now on the selection is the tool's. */
     release(): void {
-      if (phase === 'held') phase = 'released'
+      held = false
       names = null
       invalidateWork()
     },
     /** The operation ended. */
     end(): OperationHold {
-      const found = phase === 'released' ? 'released' : names
-      phase = 'none'
+      const found = held ? names : 'released'
+      held = false
       names = null
       invalidateWork()
       return found
     },
     /** The pane shows another listing, whose rows nothing holds. */
     drop(): void {
-      phase = 'none'
+      held = false
       names = null
     },
   }

@@ -4,7 +4,7 @@
 //! - **Noted** by `read_clipboard_files` when the clipboard says "cut" (`note_read`).
 //! - **Claimed** by the move that starts on exactly those paths (`claim_for_operation`, from
 //!   `move_between_volumes`, beside the drop-folder claim).
-//! - **Settled** by `operations_host::terminal_effects`: a move that completed with nothing
+//! - **Settled** by `host_wiring::operations::terminal_effects`: a move that completed with nothing
 //!   skipped hands back the native paths, and the OS arm tells the source
 //!   (`platform::after_cut_paste`); a cancel, a failure, or a skip just forgets it.
 //!

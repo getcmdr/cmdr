@@ -87,6 +87,7 @@ function row(opId: string, over: Partial<OperationRow> = {}): OperationRow {
     bytesTotal: 0,
     searchCoverage: 'full',
     searchCoverageReason: null,
+    agent: null,
     devSummary: null,
     ...over,
   }

@@ -163,14 +163,27 @@ cmdr-local = { path = "../cmdr-local", features = ["testing"] }
 cmdr-operation-log = { path = "../cmdr-operation-log", features = ["testing"] }
 # The metadata-loss matrix asserts each backend's real metadata capabilities.
 cmdr-adb = { path = "../cmdr-adb" }
-cmdr-s3 = { path = "../cmdr-s3" }
-cmdr-sftp = { path = "../cmdr-sftp" }
-cmdr-smb = { path = "../cmdr-smb" }
-cmdr-webdav = { path = "../cmdr-webdav" }
+# The backend suites (`tests/backend_suites/`) drive the engine over these, on the Docker
+# fixtures each one's `testing` dials. Dev-only on both sides: no backend knows the engine,
+# so nothing circles, and no build but this crate's tests carries them.
+cmdr-nfs = { path = "../cmdr-nfs", features = ["testing"] }
+cmdr-s3 = { path = "../cmdr-s3", features = ["testing"] }
+cmdr-sftp = { path = "../cmdr-sftp", features = ["testing"] }
+cmdr-smb = { path = "../cmdr-smb", features = ["testing"] }
+cmdr-webdav = { path = "../cmdr-webdav", features = ["testing"] }
+# Source and destination bytes, compared as hashes by the suites (a 20 MB diff helps nobody).
+blake3 = "1.8.8"
+sha2 = "0.11"
+# The soak loop's memory samples.
+sysinfo = { version = "0.40.4", default-features = false, features = ["system"] }
+# `RUST_LOG` for a suite run by hand.
+env_logger = "0.11.12"
 # A fresh zip's entry dates, read back in local time.
 jiff = "1.0.3"
 # The hot-path bench (`benches/transfer_benchmarks.rs`).
 criterion = { version = "0.8.1", features = ["html_reports"] }
+# Random source lists, for the lookups held to the search they replaced (`source_list_test_support.rs`).
+proptest = "1.12.0"
 # Reading a journal's rows back.
 rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
 # Tarball fixtures for the read-only archive cells.
@@ -186,6 +199,10 @@ unicode-normalization = "0.1"
 # Setting and reading back the xattrs the metadata cells check, on both Unixes.
 # `xattr` doesn't build for Windows.
 xattr = "1"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# The port of the fixture that keeps named streams, for the Finder tag cells (`smb_xattrs_test.rs`).
+smb2 = { version = "0.45.2", features = ["testing"] }
 
 [target.'cfg(target_os = "windows")'.dev-dependencies]
 # Turning the token's privileges off, so the write probe's cells run as a normal desktop

@@ -1,7 +1,6 @@
 //! The saved entry a place's volume id names, across every server store.
 
-use cmdr_webdav::WebdavConnectionParams;
-
+use crate::network::webdav_known_servers::webdav_params;
 use crate::network::{known_shares, nfs_known_places, s3_known_places, sftp_known_servers, webdav_known_servers};
 
 /// A saved entry, found by the id its place carries.
@@ -60,11 +59,4 @@ pub(crate) fn set_pinned(volume_id: &str, pinned: bool) -> bool {
         SavedEntry::Nfs(_) => nfs_known_places::set_pinned(volume_id, pinned),
         SavedEntry::Smb(_) => known_shares::set_share_pinned(volume_id, pinned),
     }
-}
-
-/// Connection params for a saved WebDAV entry, or `None` when its address isn't
-/// an `http`/`https` URL.
-pub(crate) fn webdav_params(url: &str, username: &str, remote_root: &str) -> Option<WebdavConnectionParams> {
-    let parsed = url::Url::parse(url.trim()).ok()?;
-    matches!(parsed.scheme(), "http" | "https").then(|| WebdavConnectionParams::new(parsed, username, remote_root))
 }

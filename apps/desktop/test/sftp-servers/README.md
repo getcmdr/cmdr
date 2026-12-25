@@ -1,7 +1,7 @@
 # The SFTP fixture stack
 
 Eleven real OpenSSH servers in Docker, one per thing that breaks an SFTP client, plus a twelfth nothing in CI touches.
-`crates/cmdr-sftp`'s Docker cells and the app's SFTP suites both talk to these.
+`crates/cmdr-sftp`'s Docker cells and the write engine's SFTP suites both talk to these.
 
 ```bash
 ./start.sh          # core: every server the integration lane uses
@@ -128,8 +128,7 @@ every key-auth cell fails, in every worktree at once, pointing at the backend ra
 server on loopback), but macOS empties `/tmp` on reboot while the containers come back on their own
 (`restart: unless-stopped`) holding the `authorized_keys` they wrote _before_ it. A server left naming a public key
 whose private half exists nowhere refuses every key-auth cell while `docker ps` and the `HEALTHCHECK` both call it
-healthy: `sftp-fixture-keyonly` answers `NeedsCredentials` (no rung left to try) and `sftp-fixture-passphrase` answers
-`AuthenticationRejected` (the ladder falls through to the password rung that server refuses). Two things keep that from
+healthy: `sftp-fixture-keyonly` and `sftp-fixture-passphrase` both answer `KeyFileUnreadable`. Two things keep that from
 being permanent:
 
 - **`provision_client_key` runs on every start**, not once. It byte-compares `/keys/id_ed25519.pub` against

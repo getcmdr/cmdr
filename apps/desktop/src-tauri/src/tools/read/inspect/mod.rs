@@ -101,7 +101,6 @@ use tauri::{AppHandle, Runtime};
 
 use cmdr_media_meta::PHOTO_HEAD_LEN;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_viewer::content_kind::{
     CLASSIFY_HEAD_LEN, ViewerContentKind, classify_viewer_content, looks_binary, media_mime,
 };
@@ -113,6 +112,7 @@ use crate::search::{format_local_date, format_local_datetime, format_size};
 use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop, PROTECTED_NOTE, Protected};
 use crate::tools::{ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
+use crate::volume_registry::get_volume_manager;
 
 pub use archive::ArchiveContent;
 use archive::{ExtractFn, Routed};
@@ -184,7 +184,8 @@ pub enum UnreadableReason {
     /// An archive whose parse found a damaged structure (the archive layer's `ArchiveDamaged`).
     Corrupt,
     /// An archive the archive layer can't serve: an unsupported codec, or a file that
-    /// isn't the archive its name claims (its `NotSupported`). Not a damaged file, so
+    /// isn't the archive its name claims (its `NotSupported`), or a link inside one, which
+    /// has no contents. Not a damaged file, so
     /// never reported as one.
     Unsupported,
     /// An archive past what Cmdr spends on reading one (its `ArchiveTooLarge`): it may be
@@ -477,7 +478,7 @@ fn inspect_routed_path(
     cancel: &AtomicBool,
     extract: ExtractFn,
 ) -> Option<FileRow> {
-    use crate::file_system::volume::manager::app_path_routes_over_its_parent;
+    use crate::volume_registry::app_path_routes_over_its_parent;
 
     if !app_path_routes_over_its_parent(at) {
         return None;
@@ -565,7 +566,7 @@ fn status_for(path: String, failure: ReadFailure) -> FileRow {
         },
         ReadFailure::Viewer(ViewerError::Cancelled) => FileRow::Unreachable { path },
         ReadFailure::Viewer(ViewerError::Archive {
-            failure: ArchiveFailureKind::Unsupported,
+            failure: ArchiveFailureKind::Unsupported | ArchiveFailureKind::Link,
             ..
         }) => FileRow::Unreadable {
             path,

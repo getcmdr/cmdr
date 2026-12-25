@@ -33,10 +33,13 @@ use super::error_classification::classify_io_error;
 use super::host::{Announced, AsideAttempt, OperationErrorReport};
 use super::in_flight_temps::{self, ItemKind, TrackedRecord};
 use super::mount_boundary::refuse_a_mount_inside;
+use super::put_back::{is_in_use, put_back_local};
+use super::share_links::FolderRemoval;
 use super::state::WriteOperationState;
-use super::types::WriteOperationError;
+use super::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
 use cmdr_fs::staging::StagingTemp;
 
+use super::displaced_entry::{DisplacedEntry, name_in_the_failure};
 pub(super) use super::displaced_entry::{displace_with_directory, rename_no_replace};
 
 /// What a write closure put at the staging path.
@@ -134,6 +137,7 @@ where
 {
     let dest = dest.path();
     replacing.then(|| refuse_a_mount_inside(dest)).transpose()?; // step 4 removes a replaced folder as a tree
+    let replaced_folder = replacing.then(|| FolderRemoval::of(state, dest)).transpose()?;
     // A Locked destination the OS would let step 2 carry aside (Windows' read-only file)
     // stays, refused before a byte is written, as macOS's own rename refusal keeps one.
     if replacing && crate::local_disk::locked_against_removal(dest) {
@@ -250,33 +254,15 @@ where
         //
         // Through the no-replace primitive, so putting the original back can't
         // itself destroy something that took the name while this write was in
-        // flight. That refusal lands in the `Err` arm below, which is already
-        // the right answer: the original keeps its record and the sweep gives
-        // it a real name.
-        if let Some(aside) = &aside {
-            match rename_no_replace(aside.path(), dest) {
-                Ok(()) => {
-                    if let Some(record) = &aside_record {
-                        in_flight_temps::retire(state, record);
-                    }
-                }
-                Err(restore_err) => {
-                    state
-                        .scope()
-                        .host()
-                        .events()
-                        .error_report(OperationErrorReport::AsideStranded {
-                            attempt: AsideAttempt::LandingRestore {
-                                original: dest.to_path_buf(),
-                            },
-                            aside: aside.path().to_path_buf(),
-                            error: restore_err.to_string(),
-                        });
-                    if let Some(record) = aside_record {
-                        in_flight_temps::keep_for_arrival(state, record);
-                    }
-                }
-            }
+        // flight: the original goes beside it then. One something else holds is
+        // tried again first (`put_back.rs`). Wherever it ends up but home, the
+        // person hears.
+        if let (Some(aside), Some(record)) = (aside, aside_record) {
+            let attempt = AsideAttempt::LandingRestore {
+                original: dest.to_path_buf(),
+            };
+            let kept = DisplacedEntry::new(aside, dest, record, state).restore_reporting(attempt);
+            name_in_the_failure(state, kept);
         }
         discard_temp(state, &temp_record);
         // A destination that appeared underneath a non-replacing write is a
@@ -314,7 +300,10 @@ where
     // exact-size rule then settles it against the file that took its place.
     if let Some(aside) = &aside {
         let removed = if fs::is_dir(aside.path()) {
-            cmdr_fs::dir_read::remove_dir_all(aside.path())
+            replaced_folder
+                .as_ref()
+                .unwrap_or(&FolderRemoval::OnDisk)
+                .remove(aside.path())
         } else {
             fs::remove_file(aside.path())
         };
@@ -401,6 +390,22 @@ where
     Ok(())
 }
 
+/// Makes a link on a `.cmdr-tmp-*` sibling of `dest` and takes it away again: whether the
+/// destination holds links, asked while what stands at `dest` is untouched. Tracked like any
+/// staged write, so a crash in between leaves a name the sweep clears.
+pub(super) fn try_out_link(
+    state: &Arc<WriteOperationState>,
+    dest: Announced<'_>,
+    make_link: impl FnOnce(&Path) -> Result<(), WriteOperationError>,
+) -> Result<(), WriteOperationError> {
+    let temp = StagingTemp::mint_with_uuid(dest.path(), cmdr_fs::staging::scratch_uuid(), state.liveness_token());
+    state.scope().host().announce(temp.path());
+    let temp_record = in_flight_temps::track(state, ItemKind::Temp, temp.path());
+    let made = make_link(temp.path());
+    discard_temp(state, &temp_record);
+    made
+}
+
 /// [`land_temp`], and when the TEMP refuses it (`uchg`, a `deny delete` ACL):
 /// clear those, retry once, and fold what was cleared into `landed` so it goes
 /// back on the landed file. The landing rename is the probe, so an ordinary
@@ -452,7 +457,8 @@ fn land_temp_clearing_blockers(
 fn discard_temp(state: &Arc<WriteOperationState>, temp: &TrackedRecord) {
     // A temp thrown away owes no sync.
     state.barriers.forget(temp.absolute());
-    let settled = match fs::remove_file(temp.absolute()) {
+    // `remove_leaf`, since the temp may be a link: Windows removes a folder link as a folder.
+    let settled = match crate::local_disk::platform::remove_leaf(temp.absolute()) {
         Ok(()) => true,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => !destination_has_left(state),
         Err(e) => {
@@ -535,6 +541,7 @@ where
     F: FnOnce(&Path) -> Result<(), WriteOperationError>,
 {
     refuse_a_mount_inside(dest)?; // step 3 removes a folder aside as a tree
+    let replaced_folder = FolderRemoval::of(state, dest)?;
     // The guard lives to the end of this function, keeping the aside out of the
     // pane for as long as it's on disk.
     let aside = StagingTemp::mint_aside(dest, cmdr_fs::staging::scratch_uuid(), None);
@@ -569,7 +576,7 @@ where
             // Step 3: Remove the aside. Best-effort; a leftover is recognizable
             // and keeps its record, so a sweep gives it a real name.
             let removed = if fs::is_dir(aside_path) {
-                cmdr_fs::dir_read::remove_dir_all(aside_path)
+                replaced_folder.remove(aside_path)
             } else {
                 fs::remove_file(aside_path)
             };
@@ -579,8 +586,21 @@ where
         Err(e) => {
             // Failure or cancellation: clean up whatever materialize created at
             // dest and rename the aside back.
-            let restored = restore_after_materialize_failure(aside_path, dest, |path| fs::symlink_metadata(path));
+            let restored =
+                restore_after_materialize_failure(state, aside_path, dest, |path| fs::symlink_metadata(path));
+            // Something took the name meanwhile: the original goes beside it.
+            if restored
+                .as_ref()
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::AlreadyExists)
+            {
+                let kept = DisplacedEntry::new(aside, dest, record, state).keep_as_recovered_sibling();
+                name_in_the_failure(state, Some(kept));
+                return Err(e);
+            }
             if let Err(restore_err) = &restored {
+                let kept =
+                    is_in_use(restore_err).then(|| RecoveredOriginal::new(dest, aside_path, KeptAsideReason::InUse));
+                name_in_the_failure(state, kept);
                 state
                     .scope()
                     .host()
@@ -610,6 +630,7 @@ where
 /// entry the filesystem would not describe. The exclusive rename closes the
 /// separate race in which something takes the name after cleanup.
 fn restore_after_materialize_failure(
+    state: &WriteOperationState,
     aside: &Path,
     dest: &Path,
     metadata: impl FnOnce(&Path) -> std::io::Result<fs::Metadata>,
@@ -620,7 +641,7 @@ fn restore_after_materialize_failure(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    rename_no_replace(aside, dest)
+    put_back_local(state, aside, dest)
 }
 
 /// Retires an aside's record when the thing that was meant to happen to it
@@ -658,3 +679,8 @@ pub(crate) mod aside_park;
 #[cfg(test)]
 #[path = "overwrite_tests.rs"]
 mod tests;
+
+/// What a landing sets aside or takes back when it's a link to a folder.
+#[cfg(test)]
+#[path = "overwrite_folder_link_tests.rs"]
+mod folder_link_tests;

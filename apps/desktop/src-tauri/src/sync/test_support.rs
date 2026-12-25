@@ -32,7 +32,7 @@ impl Disk {
     pub(crate) fn of(tag: &str, volume: InMemoryVolume) -> Self {
         let id = format!("sync-test-{tag}-{}", uuid::Uuid::new_v4());
         let volume = Arc::new(volume.with_space_info(10_000_000, 9_000_000).with_lane_key(&id));
-        crate::file_system::volume::manager::get_volume_manager().register(
+        crate::volume_registry::get_volume_manager().register(
             &cmdr_fs::testing::test_volume_id(&id),
             Arc::clone(&volume) as Arc<dyn Volume>,
         );
@@ -83,13 +83,13 @@ impl Disk {
 
 impl Drop for Disk {
     fn drop(&mut self) {
-        crate::file_system::volume::manager::get_volume_manager().unregister(&self.id);
+        crate::volume_registry::get_volume_manager().unregister(&self.id);
     }
 }
 
 /// `text` as an app path.
 pub(crate) fn app(text: &str) -> AppPathBuf {
-    crate::commands::wire_path::read_on_volume(text).expect("an app path")
+    crate::wire_path::read_on_volume(text).expect("an app path")
 }
 
 /// The events a session sent.

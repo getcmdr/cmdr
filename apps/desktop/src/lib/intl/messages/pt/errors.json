@@ -1377,6 +1377,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Algumas pastas aqui podem ser links para outras pastas",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "O compartilhamento “{share}” mostra links para outras pastas como pastas comuns, e só o servidor dele consegue diferenciar. O Cmdr não pode perguntar ao servidor enquanto a conexão direta está desativada, então parou antes de remover qualquer coisa.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "O compartilhamento “{share}” mostra links para outras pastas como pastas comuns, e o servidor dele é antigo demais para diferenciar. Se uma pasta que você escolheu for um link ou contiver um, continuar também vai remover os arquivos aos quais esse link leva.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "O compartilhamento “{share}” mostra links para outras pastas como pastas comuns, e o Cmdr precisa iniciar a sessão antes de poder perguntar ao servidor quais são links. Se uma pasta que você escolheu for um link ou contiver um, continuar também vai remover os arquivos aos quais esse link leva.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "O compartilhamento “{share}” mostra links para outras pastas como pastas comuns, e o Cmdr não conseguiu se conectar diretamente ao servidor para perguntar quais são links. Se uma pasta que você escolheu for um link ou contiver um, continuar também vai remover os arquivos aos quais esse link leva.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Ative a conexão direta para este compartilhamento, e o Cmdr traz você de volta à mesma pergunta.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "As conexões diretas estão desativadas para todos os compartilhamentos. Você pode ativar uma só para este compartilhamento, e o Cmdr traz você de volta à mesma pergunta.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Continue somente se você souber que não há links ali.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "Estas duas pastas são a mesma",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "“{name}” e “{other}” são a mesma pasta no servidor: uma é um link para a outra, e o Cmdr não consegue saber qual. Se você continuar, os arquivos vão sumir das duas.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Para manter os arquivos, cancele e remova o link no próprio servidor.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "O Cmdr não mexeu em um link",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "“{name}” é um link no compartilhamento “{share}”. Sem uma conexão direta, qualquer alteração atingiria o arquivo ou a pasta aos quais ele leva, então o Cmdr não mexeu em nenhum dos dois.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Conecte-se diretamente ao compartilhamento e tente novamente, ou altere o link no próprio servidor.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "“{name}” é um link que só o próprio servidor pode alterar. Qualquer coisa que o Cmdr fizesse com ele atingiria o arquivo ou a pasta aos quais ele leva, então o Cmdr não mexeu em nenhum dos dois.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Altere ou remova o link no próprio servidor e tente novamente.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "Um link aqui leva de volta à própria pasta",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Nada foi apagado. “{name}”, em “{folder}”, é um link que leva de volta a “{target}”, e só o servidor pode removê-lo.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Remova o link no próprio servidor e tente novamente.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Loop de link detectado",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1785,6 +1861,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "O zip mudou nesse meio-tempo",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "O zip em {path} mudou enquanto o Cmdr trabalhava nele, então o Cmdr não mexeu nele. Sua alteração não está lá.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "O zip não é mais o mesmo com que você começou. Veja o que há nele agora antes de alterá-lo de novo.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "O Cmdr não pode colocar um item dentro de um arquivo",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1796,6 +1884,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "Renomeie esse arquivo no zip, ou coloque o item em outro lugar, e depois tente de novo.",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "Não foi possível encontrar o item neste zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "O Cmdr não encontrou {name} em {path}. O zip pode ter mudado desde que o Cmdr mostrou o conteúdo dele. O Cmdr deixou o zip como estava.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Veja o que o zip contém agora e depois tente de novo.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "Nome de arquivo inválido",
   "@errors.write.invalidName.title": {
@@ -1840,6 +1940,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {A Lixeira não pode receber # item por causa do nome, por isso ele ficou onde estava.} many {A Lixeira não pode receber # itens por causa dos nomes, por isso eles ficaram onde estavam.} other {A Lixeira não pode receber # itens por causa dos nomes, por isso eles ficaram onde estavam.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# item é grande demais para a Lixeira, por isso ele ficou onde estava.} many {# itens são grandes demais para a Lixeira, por isso eles ficaram onde estavam.} other {# itens são grandes demais para a Lixeira, por isso eles ficaram onde estavam.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {A Lixeira desta unidade não aceitou # item, então o Cmdr o deixou onde estava.} many {A Lixeira desta unidade não aceitou # itens, então o Cmdr os deixou onde estavam.} other {A Lixeira desta unidade não aceitou # itens, então o Cmdr os deixou onde estavam.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# item está aberto em outro app, por isso ficou onde estava.} many {# itens estão abertos em outro app, por isso ficaram onde estavam.} other {# itens estão abertos em outro app, por isso ficaram onde estavam.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1888,6 +1996,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "O Windows confunde com outra coisa um nome que termina em ponto ou espaço, ou um nome reservado, como “aux”. Renomeie os itens primeiro ou apague-os com o comando “Apagar permanentemente”.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Aumente o limite nas Propriedades da Lixeira e tente de novo. Ou apague os itens permanentemente com {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Aumente o limite nas Propriedades da Lixeira e tente de novo. Ou apague os itens com o comando “Apagar permanentemente”.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "A Lixeira pode estar danificada. Esvazie-a no Windows e tente de novo. Se não adiantar, verifique a unidade: abra as Propriedades dela e selecione Ferramentas > Verificar. Se for uma pasta, algo dentro dela pode estar aberto em outro app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {O seu serviço de nuvem não deixou o Cmdr mover # item para o Lixo.} many {O seu serviço de nuvem não deixou o Cmdr mover # itens para o Lixo.} other {O seu serviço de nuvem não deixou o Cmdr mover # itens para o Lixo.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2429,9 +2549,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "O sistema de arquivos do destino não pode armazenar links simbólicos, então o Cmdr não colocou o link em {path}. Nada mudou ali.",
+  "errors.write.linksNotSupported.message": "O sistema de arquivos do destino não pode armazenar links, então o Cmdr não colocou este link em {path}. Nada mudou ali.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copie para um disco formatado como APFS ou Mac OS Expandido, ou deixe o link de fora do que você copia.} windows {Copie para uma unidade formatada como NTFS, ou deixe o link de fora do que você copia.} other {Copie para um disco com um sistema de arquivos do Linux, como ext4, ou deixe o link de fora do que você copia.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2485,6 +2605,50 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Este computador não consegue abrir esse item",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "O item {path} está lá, mas este computador não consegue abri-lo pelo nome: muitas vezes, há ali outro item com um nome que parece igual. Nada foi alterado.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Para acessar todos os itens de um compartilhamento de rede, conecte-se diretamente a ele no Cmdr ou renomeie o item no servidor.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Uma pasta continua lá",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "A pasta {path} continua lá porque não está vazia. Talvez algo tenha chegado nela enquanto o resto era apagado.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "A pasta {path} continua lá.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "O Cmdr apagou todo o resto que conseguiu.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Primeiro, olhe dentro da pasta. Se não precisar do que está nela, apague a pasta de novo.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "Este nome já está em uso",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "A pasta já tem um item chamado “{name}”. O nome parece igual, mas está armazenado de forma diferente, e o Cmdr não consegue acessar esse item por esta conexão, então nada foi alterado.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Escolha outro nome ou, se este for um compartilhamento de rede, conecte-se diretamente a ele no Cmdr para acessar esse item.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Seu arquivo novo ficou com outro nome",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"
@@ -2533,6 +2697,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Seu arquivo original estava em uso, talvez por outro app, então o Cmdr não conseguiu colocá-lo de volta em {path}. Ele está a salvo em {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# dos seus arquivos originais estava em uso, talvez por outro app, então o Cmdr não conseguiu colocá-lo de volta com o nome dele. Ele está a salvo; os detalhes técnicos abaixo dizem onde ele está.} many {# dos seus arquivos originais estavam em uso, talvez por outro app, então o Cmdr não conseguiu colocá-los de volta com os nomes deles. Eles estão a salvo; os detalhes técnicos abaixo listam todos eles.} other {# dos seus arquivos originais estavam em uso, talvez por outro app, então o Cmdr não conseguiu colocá-los de volta com os nomes deles. Eles estão a salvo; os detalhes técnicos abaixo listam todos eles.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Feche o app que está usando o arquivo. O Cmdr coloca seu arquivo de volta sozinho, no máximo na próxima vez que for iniciado. Para conferir agora, abra {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Feche o app que está usando os arquivos. O Cmdr coloca seus arquivos de volta sozinho, no máximo na próxima vez que for iniciado. Para conferir agora, veja nos detalhes técnicos abaixo onde está cada arquivo.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} está de volta, porque a substituição não foi concluída. A parte da pasta que já havia chegado agora está em {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "A substituição de {path} foi concluída. O que restou do item antigo agora está em {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "Outro item tem agora o nome {path}, então o que estava lá antes está em {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "A cópia chegou, mas o original continua lá",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2544,6 +2736,14 @@
   "errors.write.sourceNotRemoved.suggestion": "Para concluir a movimentação, apague o original por conta própria.",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "A conexão direta do Cmdr com {volumeName} foi desativada antes de a movimentação terminar.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Tudo chegou em {landedAt}. O zip em {path} mudou nesse meio-tempo, então o Cmdr não removeu nada dele.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "O arquivo {name} já está completo em {volumeName}, com um nome temporário, e recebe o próprio nome na próxima vez que o Cmdr se conectar a {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
@@ -2693,6 +2893,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "Este é um link que só o próprio servidor pode alterar, então o Cmdr não mexeu nele nem no item ao qual ele leva.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "O dispositivo reiniciou a conexão. Espere alguns segundos e tente de novo.",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2820,6 +3024,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {O macOS se recusou a mover este item para o Lixo.} windows {O Windows se recusou a mover este item para a Lixeira.} other {O Cmdr não conseguiu mover este item para a Lixeira.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Este item é grande demais para a Lixeira, por isso ficou onde estava. Aumente o limite nas Propriedades da Lixeira ou apague-o permanentemente.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "A Lixeira desta unidade não aceitou este item, então o Cmdr o deixou onde estava. A Lixeira pode estar danificada: esvazie-a no Windows e tente de novo.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "O Cmdr não conseguiu alcançar o próprio servidor. Verifique sua conexão com a internet e tente novamente.",
   "@errors.serverRequest.unreachable": {
@@ -3169,9 +3381,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Conexão direta desativada",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "As conexões diretas foram desativadas, então o Cmdr fechou a que estava usando para ler `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Abra esta pasta de novo para acessá-la sem uma conexão direta. Se o compartilhamento não estiver mais conectado, abra-o em **Servidores**, onde você pode reativar as conexões diretas.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "A conexão com este compartilhamento não pode ser criptografada, e o ajuste “Sempre exigir criptografia SMB” está ativado no Cmdr.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "As conexões diretas acabaram de ser desativadas, então o Cmdr não sabe se a alteração foi feita. Confira na pasta e, se não foi, tente de novo.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "O servidor não confirmou os ajustes de segurança que combinou com o Cmdr, então o Cmdr fechou a conexão.",
   "@errors.volume.negotiationInvalid": {
@@ -3192,6 +3420,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Entre com uma conta, não como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nas Configurações.} linuxGnome {Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nas Preferências.} linuxKde {Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” em Configurar Cmdr.} other {Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nos Ajustes.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "As conexões diretas foram desativadas",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "O Cmdr fechou a conexão direta com {volumeName}, então a operação parou no meio do caminho. O que já tinha sido feito continua feito, e nada mais foi alterado.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Para fazer o resto, inicie a operação de novo. Se o compartilhamento {volumeName} não estiver mais conectado, abra-o primeiro em Servidores.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "O servidor não confirmou esta conexão",
   "@errors.listing.smbNegotiationInvalid.title": {

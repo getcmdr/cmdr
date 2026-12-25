@@ -22,6 +22,7 @@ import type { IconName } from '#lib/ui/icons/icon-map.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { TranslationParams } from '#lib/intl/messages.svelte.js'
 import { requestPendingCommitCounts } from '../git/commit-count-fill'
+import { onlineOnlyLine, someIndexedLine } from '#lib/media-index/online-only.js'
 import { rowStatusBadge, type RowStatusBadge } from '../network/server-row-words'
 
 export type { RowStatusBadge } from '../network/server-row-words'
@@ -104,6 +105,9 @@ export function getImageIndexBadge(state: FileIndexState | undefined): ImageInde
       return { icon: 'circle-check', tooltipKey: 'fileExplorer.imageIndex.file.indexed' }
     case 'pending':
       return { icon: 'circle-dashed', tooltipKey: 'fileExplorer.imageIndex.file.pending' }
+    // Not in the queue, and the row's own cloud badge says where the photo is: the same quiet glyph.
+    case 'onlineOnly':
+      return { icon: 'circle-dashed', tooltipKey: 'fileExplorer.imageIndex.file.onlineOnly' }
     case 'indexing':
       return { icon: 'hourglass', tooltipKey: 'fileExplorer.imageIndex.file.indexing' }
     case 'stale':
@@ -123,7 +127,8 @@ export function getImageIndexBadge(state: FileIndexState | undefined): ImageInde
  * all-indexed (`accounted >= eligible`) → `circle-check`; some-pending
  * (`accounted < eligible`) → `circle-dot` (a distinct hollow-with-center glyph, quieter
  * than the file `pending` dashes). `eligible === 0` (nothing here is on the to-be-indexed
- * list) and an absent coverage both render nothing.
+ * list) and an absent coverage both render nothing. Photos left out because they're only in the
+ * cloud are named in the tooltip, and a folder with any never reads as all-indexed.
  *
  * The tooltip carries the subtree fraction, so it can't be a static i18n key: `t` is
  * passed in (kept pure/testable), and counts ride as preformatted `*Text` params with the
@@ -135,6 +140,10 @@ export function getFolderCoverageBadge(
 ): ImageIndexBadge | null {
   if (!coverage || coverage.eligible === 0) return null
   const { accounted, eligible } = coverage
+  const onlineOnly = onlineOnlyLine(coverage.onlineOnly, t)
+  if (onlineOnly !== null) {
+    return { icon: 'circle-dot', tooltip: someIndexedLine(Math.min(accounted, eligible), eligible, onlineOnly, t) }
+  }
   if (accounted >= eligible) {
     return {
       icon: 'circle-check',

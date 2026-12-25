@@ -2,11 +2,13 @@
   "release": {
     "name": "PLACEHOLDER_PARTNER_CENTER_PACKAGE_IDENTITY_NAME",
     "publisher": "PLACEHOLDER_PARTNER_CENTER_PACKAGE_IDENTITY_PUBLISHER",
-    "publisherDisplayName": "PLACEHOLDER_PARTNER_CENTER_PUBLISHER_DISPLAY_NAME"
+    "publisherDisplayName": "PLACEHOLDER_PARTNER_CENTER_PUBLISHER_DISPLAY_NAME",
+    "claimsLinks": true
   },
   "dev": {
     "name": "Rymd.Cmdr.Dev",
     "publisher": "CN=Cmdr Dev",
-    "publisherDisplayName": "Cmdr dev build"
+    "publisherDisplayName": "Cmdr dev build",
+    "claimsLinks": false
   }
 }

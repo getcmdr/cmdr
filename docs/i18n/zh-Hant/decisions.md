@@ -267,3 +267,8 @@ X of Y `{doneText}，共 {totalText}`, ❌ `/`. Section `區段`, ❌ `部分` (
 
 AI take `AI 看法`, labeled `由 AI 撰寫`. Standard folders quote Finder's names (`「使用者」` TW over HK `用户`).
 Notarization ticket `公證票證` (tentative).
+
+## 開啟多個選取的檔案（`fileExplorer.openSelection.*`）
+
+標題用 `沒有開啟` 而非 `無法開啟`：有些檔案是 Cmdr 刻意不開（程式、指令碼），有些之後仍可能開啟。`reason.*`
+省略受詞，下面列一個或多個檔名都通順。

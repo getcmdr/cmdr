@@ -38,14 +38,17 @@ var diskImageLaneTestAtoms = []string{
 	"file_system::index_provider::real_image::",
 	"transfer::real_image::",
 	"delete::real_image::",
+	"synchronize::real_image::",
+	"rename::real_image::",
 	"attributes::real_image::",
 	"indexing::tests::vanish_tests::",
 	"volumes::platform::imp::unmount_approver::real_image::",
 	"volumes::platform::imp::rename_real_image::",
-	// No image: a real `fseventsd` replay at a renamed directory, too slow under load
-	// for the default lane (`crates/cmdr-index/src/indexing/lifecycle/cover/DETAILS.md`
+	"tools::agent_path::scoped::real_image::",
+	// Real `fseventsd` round trips, too slow under load for the default lane (`crates/cmdr-index/src/indexing/lifecycle/cover/DETAILS.md`
 	// § "What the cold-drive cells pin about FSEvents").
 	"cold_drive_tests::moves::real_journal::",
+	"cold_drive_tests::off_on::real_journal::",
 	"mapped_file_faults::real_image::",
 	"fault_guard_real_image::",
 	"reading_parity_test::real_image::",

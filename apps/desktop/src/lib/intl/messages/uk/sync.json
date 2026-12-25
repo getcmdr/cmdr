@@ -372,6 +372,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "На одному з боків є елемент із такою назвою, який цей компʼютер не може відкрити, тож Cmdr лишає цей рядок як є",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "Диск {side, select, left {лівої} other {правої}} папки більше не підʼєднано.",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

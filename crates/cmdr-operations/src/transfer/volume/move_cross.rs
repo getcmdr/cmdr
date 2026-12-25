@@ -25,6 +25,7 @@ use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::locked_sources::plan_locked_on_volume;
 use super::super::super::refused_destination::hold_to_the_name_rules;
+use super::super::super::share_links::{WayIn, refuse_picked_links, way_into};
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::TreeLanding;
 use super::super::super::types::{
@@ -94,6 +95,30 @@ pub async fn move_volumes_with_progress(
     super::super::super::mount_boundary::refuse_moving_a_volume_mount(&*source_volume, source_paths, state)
         .await
         .map_err(WriteFailure::synthetic)?;
+
+    // Asked again now that the move has its lanes: off a mounted share, never through a link
+    // the mount hides (`share_links.rs`).
+    let source_volume = match (state.source_volume_id(), source_volume.local_path()) {
+        (Some(volume_id), Some(_)) => {
+            let host = state.scope().host();
+            match way_into(host, volume_id, source_paths, state.accepts_hidden_links())
+                .await
+                .map_err(WriteFailure::synthetic)?
+            {
+                WayIn::Direct { volume, .. } => volume,
+                WayIn::AsAsked => {
+                    refuse_picked_links(state, volume_id, &*source_volume, source_paths)
+                        .await
+                        .map_err(WriteFailure::synthetic)?;
+                    source_volume
+                }
+            }
+        }
+        _ => source_volume,
+    };
+
+    // Two volumes, so none of them can stand where another lands (`picked_items.rs`).
+    state.picked.start_on_volume(&[]);
 
     // Phase 0: Ensure the destination directory exists, creating it and any
     // missing ancestors on the dest volume (local, SMB, MTP, in-memory), so a
@@ -375,6 +400,7 @@ pub async fn move_volumes_with_progress(
             operation_id: operation_id_owned.clone(),
             op_probe: Some(Arc::clone(&op_probe)),
             displaced: Arc::clone(&displaced),
+            links: Arc::default(),
             log_label: "move_between_volumes",
         }
         .resolver(),
@@ -447,6 +473,7 @@ pub async fn move_volumes_with_progress(
                 } else {
                     super::strategy::LandingName::ExpectedFree
                 };
+                let dest_name_was_taken = ctx.dest_name_was_taken;
                 let bytes_done_so_far = ctx.bytes_done_so_far;
                 Box::pin(async move {
                     // Use the cached scan hint for type + size. A missing hint
@@ -535,6 +562,7 @@ pub async fn move_volumes_with_progress(
                         links: None,
                         // A move's copy phase reads each source the usual way.
                         batch: None,
+                        root_was_there: dest_name_was_taken,
                     };
                     // This driver streams the source ITSELF, so from here until
                     // the next iteration nothing else could be stuck: the phase
@@ -568,7 +596,7 @@ pub async fn move_volumes_with_progress(
                     let stamp_before = if source_is_dir || dest_name_refused {
                         None
                     } else {
-                        super::source_sweep::stamp_file(&source_volume, &source_path).await
+                        super::source_ledger::stamp_file(&source_volume, &source_path).await
                     };
                     let copied = if dest_name_refused {
                         Err(name_refused_at(&dest_item_path))
@@ -668,9 +696,9 @@ pub async fn move_volumes_with_progress(
                     // kept, ❌ never what's on disk now (`source_sweep.rs`).
                     held_sweeps.hold(super::held_sweeps::HeldSource {
                         carried: if source_is_dir {
-                            super::source_sweep::CarriedSource::Folder(created.take_source_ledger())
+                            super::source_ledger::CarriedSource::Folder(created.take_source_ledger())
                         } else {
-                            super::source_sweep::CarriedSource::File(stamp_before)
+                            super::source_ledger::CarriedSource::File(stamp_before)
                         },
                         source: source_path.clone(),
                         is_dir: source_is_dir,
@@ -681,6 +709,7 @@ pub async fn move_volumes_with_progress(
                         verdict,
                         created_files: std::mem::take(&mut *created.files.lock_ignore_poison()),
                         created_dirs: std::mem::take(&mut *created.dirs.lock_ignore_poison()),
+                        landed_from: created.take_landed_from(),
                         bytes,
                         source_modified: created.source_modified(),
                         overwrote: source_overwrote,
@@ -718,14 +747,14 @@ pub async fn move_volumes_with_progress(
     // retried, so what it reports stays true.
     match &outcome.intent {
         PostLoopIntent::Completed => {
-            if let Err(e) = held_sweeps.sweep_held().await {
+            if let Err(e) = held_sweeps.sweep_the_rest().await {
                 outcome.intent = PostLoopIntent::stopped_by(e);
             }
         }
         PostLoopIntent::Cancelled | PostLoopIntent::Failed(WriteOperationError::SourceNotRemoved { .. }) => {}
         PostLoopIntent::Failed(_) => {
             // The refusal itself is logged where it happened, path and all.
-            if held_sweeps.sweep_held().await.is_err() {
+            if held_sweeps.sweep_the_rest().await.is_err() {
                 log::warn!(
                     target: "move",
                     "move_between_volumes: {} landed sources stay in both places after the move failed",
@@ -783,8 +812,11 @@ pub async fn move_volumes_with_progress(
                 appeared_during_move: left_in_source.lock_ignore_poison().appeared_during_move(),
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 locked_kept: locked.kept(),
+                out_of_reach: state.out_of_reach(source_paths.iter().map(|source| failed_path_text(source))),
                 top_level_skipped: Some(state.skip_counts.take_top_level(&known_directory_paths)),
                 skip_reasons: state.skip_counts.take_reasons(),
+                kept_aside: Vec::new(),
+                unlisted_in_archive: source_volume.unlisted_files(),
                 ..WriteCompleteEvent::counted(
                     operation_id,
                     WriteOperationType::Move,
@@ -808,9 +840,8 @@ pub async fn move_volumes_with_progress(
             let mut rollback = CancelRollback::none()
                 .with_staged_leftovers(staged_leftovers)
                 .with_recovered(recovered);
-            let unswept = held_sweeps.unswept();
-            if unswept > 0 {
-                rollback = rollback.with_originals_still_in_place(u32::try_from(unswept).unwrap_or(u32::MAX));
+            if let Some(still_in_place) = held_sweeps.still_in_place(source_paths.len()) {
+                rollback = rollback.with_originals_still_in_place(u32::try_from(still_in_place).unwrap_or(u32::MAX));
             }
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
@@ -924,6 +955,11 @@ mod same_tests;
 #[cfg(test)]
 #[path = "move_source_drift_tests.rs"]
 mod source_drift_tests;
+/// A Cancel or a Pause while the source sweep is inside a folder, and the undo of a move it
+/// stopped there.
+#[cfg(test)]
+#[path = "move_sweep_stop_tests.rs"]
+mod sweep_stop_tests;
 #[cfg(test)]
 #[path = "move_test_support.rs"]
 mod test_support;

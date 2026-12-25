@@ -69,6 +69,10 @@ real-notify = { max-threads = 1 }
 # ones run in `pnpm check disk-images`, whose filter (`desktop-rust-disk-images.go`)
 # must name the same paths as their overrides; the FAT/exFAT ones stay hand-run.
 disk-image = { max-threads = 1 }
+# Windows tests that make, format, and detach a virtual disk with `diskpart`. A group apart from
+# `disk-image`, whose members have to match the macOS-only lane that runs them
+# (`scripts/check/checks/desktop-rust-disk-images.go`). These run in the default lane.
+windows-virtual-disk = { max-threads = 1 }
 # SMB streaming STRESS tests hammer the SHARED Docker Samba stack with heavy
 # concurrent I/O (hundreds of MB). Running them at once — or alongside each other
 # — self-contends on the one server. Serialize them.
@@ -86,7 +90,7 @@ sftp-bench = { max-threads = 1 }
 # load and ALL of them blow their cap together, which is what a cold `pnpm check`
 # looked like. Serialized, one test pays and the rest are free.
 vision-model = { max-threads = 1 }
-# Every S3 fixture cell (the app crate's `s3_integration_` ones and `cmdr-s3`'s own).
+# Every S3 fixture cell (the write engine's and the app's `s3_integration_` ones and `cmdr-s3`'s own).
 # They all talk to the one shared VersityGW + Garage stack, many move tens of MiB
 # (a 65 MiB download, a 1,005-object rename, a 70 MiB upload copied and moved),
 # and each lands in 1–5 s alone. Ninety-odd of them at full parallelism on a
@@ -221,6 +225,23 @@ test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# A synchronize overwrite across two spellings of one name, on a real HFS+ and a real APFS image
+# (`cmdr-operations`'s `synchronize::real_image`, macOS-only, `#[ignore]`d). Same group and 30 s cap.
+# allowed-unmatched-nextest-filter: macos-only, hdiutil and diskutil have no Linux counterpart
+filter = 'test(synchronize::real_image::)'
+test-group = 'disk-image'
+slow-timeout = { period = "30s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+# A drive pulled in the middle of a batch rename, on a real APFS image
+# (`cmdr-operations`'s `rename::real_image`, macOS-only, `#[ignore]`d). Same group; 60 s, since
+# the test attaches and detaches two images, with a remount each.
+# allowed-unmatched-nextest-filter: macos-only, hdiutil and diskutil have no Linux counterpart
+filter = 'test(rename::real_image::)'
+test-group = 'disk-image'
+slow-timeout = { period = "60s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # Change attributes' mount wall on a real APFS image (`cmdr-operations`'s `attributes::real_image`,
 # macOS-only, `#[ignore]`d): a recursive change of a folder holding a mounted drive changes the
 # folder's own items and never enters the drive. Same group and 30 s cap as the delete's.
@@ -255,14 +276,23 @@ test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
-# The real-journal rename pin (`cmdr-index`'s `cold_drive_tests::moves::real_journal`,
-# macOS-only, `#[ignore]`d): no image, but it runs in the disk-image lane because
-# that's the opt-in macOS lane for real-OS pins. It waits on a REAL `fseventsd`
-# replay (60 s budget) and a real delivery (60 s), after a 20 s first index; a busy
-# daemon took the replay past 30 s in 2026-10 (#418). 150 s keeps those budgets the
+# The agent grants' path door on a real APFS drive under `/Volumes` (`tools::agent_path::scoped::real_image`,
+# macOS-only, `#[ignore]`d). Same group and 30 s cap as the harness tests above.
+# allowed-unmatched-nextest-filter: macos-only, hdiutil and diskutil have no Linux counterpart
+filter = 'test(tools::agent_path::scoped::real_image::)'
+test-group = 'disk-image'
+slow-timeout = { period = "30s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+# The real-journal pins (`cmdr-index`'s `cold_drive_tests::moves::real_journal`, a renamed
+# drive on a folder and on real images, and `cold_drive_tests::off_on::real_journal`, a
+# drive turned off and on mid-rescan; macOS-only, `#[ignore]`d): in the disk-image lane
+# because that's the opt-in macOS lane for real-OS pins. The slowest waits on a REAL
+# `fseventsd` replay (60 s budget) and a real delivery (60 s), after a 20 s first index; a
+# busy daemon took the replay past 30 s in 2026-10 (#418). 150 s keeps those budgets the
 # authority. Measured 1.2 s at load 8 (macOS 27.0.1, 2026-10-19).
 # allowed-unmatched-nextest-filter: macos-only, the FSEvents journal has no Linux counterpart
-filter = 'test(cold_drive_tests::moves::real_journal::)'
+filter = 'test(cold_drive_tests::moves::real_journal::) | test(cold_drive_tests::off_on::real_journal::)'
 test-group = 'disk-image'
 slow-timeout = { period = "150s", terminate-after = 1 }
 
@@ -276,6 +306,17 @@ slow-timeout = { period = "150s", terminate-after = 1 }
 filter = 'test(mapped_file_faults::real_image::) | test(fault_guard_real_image::)'
 test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+# The same recovery on Windows (`mapped_file_faults::platform::windows`'s `on_a_pulled_drive`,
+# `cmdr-git`'s `fault_guard_pulled_drive`, and the crash reporter's page-error cell), and the
+# damaged Recycle Bin on a drive of its own (`cmdr-operations`' `trash`): `diskpart` makes,
+# formats, and detaches a virtual disk
+# (`cmdr_fs::testing::detachable_disk`), and only one `diskpart` runs at a time.
+# allowed-unmatched-nextest-filter: windows-only, diskpart has no Linux counterpart
+filter = 'test(on_a_pulled_drive::) | test(fault_guard_pulled_drive::) | test(a_page_error_in_a_view_the_recovery_didnt_make) | test(a_damaged_bin_is_refused_before_the_shell_can_ask_about_it)'
+test-group = 'windows-virtual-disk'
+slow-timeout = { period = "60s", terminate-after = 1 }
 
 [[profile.default.overrides]]
 # The local lister's real-image cells (`cmdr-local`'s `reading_parity_test::real_image`,
@@ -360,6 +401,14 @@ slow-timeout = { period = "75s", terminate-after = 1 }
 # Precedes the general block so it wins.
 filter = 'test(smb_outage_test::)'
 slow-timeout = { period = "120s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+# The silent-share cells (`smb_silent_server_test.rs`): the share says nothing for
+# 45 s, past smb2's own 30 s deadline, which a real client can't be hurried
+# through. Their own waits end within 120 s; nextest is the hang backstop.
+# Precedes the general block so it wins.
+filter = 'test(smb_silent_server_test::)'
+slow-timeout = { period = "150s", terminate-after = 1 }
 
 [[profile.default.overrides]]
 # SMB integration tests (`#[ignore]`-gated, only run by the
@@ -528,6 +577,13 @@ test-group = 'real-notify'
 slow-timeout = { period = "20s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# Dozens to hundreds of extracts onto a real disk per test, every format against every answer, and each
+# one waits for the disk to have its bytes. 2 s on an idle M1 (2026-12-24), 6.4 s with four of
+# them running at once, against the global 8 s cap. None of the runs hung.
+filter = 'test(links_last::)'
+slow-timeout = { period = "30s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # SELF-HEALING real-FSEvents tests — no retries. Each keeps producing the
 # observable mutation until the watch delivers, so neither the just-registered
 # arming window nor a lone coalesced/dropped event can starve it, all inside one
@@ -598,7 +654,17 @@ slow-timeout = { period = "20s", terminate-after = 1 }
 retries = 2
 
 [[profile.default.overrides]]
-# Every S3 fixture cell, the app crate's (`s3_integration_`) and `cmdr-s3`'s own
+# What each `notify` watch really answers, one `watch_answers_test` module per watcher
+# (`cmdr_fs::testing::watch_answers`): several real deliveries per cell, each read up to a
+# marker file, so nothing sleeps. About a second each on Linux. They're `#[ignore]`d on macOS,
+# ❌ never moved into its default lane: the notes above say why. 20 s sits over the 15 s a
+# starved wait takes to name what it heard.
+filter = 'test(watch_answers_test::)'
+test-group = 'real-notify'
+slow-timeout = { period = "20s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+# Every S3 fixture cell, the write engine's and the app's (`s3_integration_`) and `cmdr-s3`'s own
 # (named `…_on_versitygw` / `…_on_garage`, plus the connection-drop and reconnect
 # cells): queued four at a time on the `s3-fixture` group (see its note above),
 # with the `smb_integration_` block's 30 s hang backstop. The slowest by design:

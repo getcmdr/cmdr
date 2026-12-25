@@ -15,6 +15,11 @@
 //! **A running operation refuses `stillRunning`**: `queue` cancel stops it and keeps what it
 //! wrote, and then it can be rolled back. The window's own rollback dialog stays the window's.
 //!
+//! **One that just ended is waited for.** Its end is journaled and announced a moment before the
+//! engine takes it off its list, and `operation_status` calls it over from then on. So a rollback
+//! asked for in that moment waits up to [`LETTING_GO`] for the engine to let go, ❌ and never starts
+//! before it has: the operation may still hold its place in the queue.
+//!
 //! **The wait is bounded.** The undo runs on the host's runtime; the call waits up to
 //! [`WAIT`] for its tally, then answers `rollingBack` and lets it finish (`operation_status`
 //! reads where it stands), so a long reversal never outlives a client's call timeout.
@@ -24,19 +29,19 @@ use std::time::Duration;
 use cmdr_fs::rt;
 use cmdr_operation_log::query;
 use cmdr_operation_log::rollback::RollbackRefusal;
-use cmdr_operation_log::store::open_read_connection;
+use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{
     ArchiveSubkind, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole,
     SkipReason,
 };
-use cmdr_operations::LifecycleStatus;
+use cmdr_operations::{LifecycleStatus, Operations};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::ctx::{CallCtx, Caution, Consent, ToolAnswer, ToolFailure};
-use crate::host::{Host, WriteTargetRefusal};
+use crate::host::{Credited, Host, WriteTargetRefusal};
 use crate::json::{self, decode_request, failure_for, wire};
 use crate::shown::shown;
 use crate::tool::{Failure, Tool, WireRefusal};
@@ -44,6 +49,9 @@ use crate::tool::{Failure, Tool, WireRefusal};
 /// How long one call waits for the undo's tally before answering `rollingBack`: under the minute
 /// an MCP client's own call timeout commonly allows.
 const WAIT: Duration = Duration::from_secs(50);
+
+/// How long an operation that has ended gets to leave the engine's list. It takes milliseconds.
+const LETTING_GO: Duration = Duration::from_secs(1);
 
 /// `operations_rollback`'s request.
 #[derive(Deserialize, JsonSchema, Debug)]
@@ -147,7 +155,7 @@ impl WireRefusal for RollbackToolRefusal {
                 )
             }
             Self::StillRunning { operation_id } => format!(
-                "Operation {operation_id} is still running, so nothing happened. queue cancel stops it and keeps what it wrote; roll it back once it has settled."
+                "Operation {operation_id} is still running, so nothing happened. Roll it back once it has settled; if queue lists it, queue cancel stops it and keeps what it wrote."
             ),
             Self::WriteProtected { .. } => "Cmdr keeps agents from putting things there: restoring would put an entry back into Cmdr's own data. Nothing happened. Tell the user.".to_string(),
             Self::WriteTargetUnchecked { path } => format!("Cmdr couldn't prove where {path} is, so it refused to restore into it. Check that the volume answers, then retry."),
@@ -236,23 +244,50 @@ const MAX_ROWS_CHECKED: u32 = 20_000;
 const PAGE: u32 = 1_000;
 
 /// Read the journal for `operation_id` and answer what a rollback of it would be, or why it can't
-/// be, before anything is set or asked.
-async fn plan_for(host: &Host, operation_id: &str) -> Result<RollbackPlan, Failure<RollbackToolRefusal>> {
+/// be, before anything is set or asked. `cancel` ends the wait for an operation that just ended.
+async fn plan_for(
+    host: &Host,
+    operation_id: &str,
+    cancel: &CancellationToken,
+) -> Result<RollbackPlan, Failure<RollbackToolRefusal>> {
     let engine = host.engine().ok_or(Failure::Unavailable("engine"))?;
     // A running or queued operation has no ending to take back; its journal row may not even exist
     // yet. A retained failure is over.
-    let running = engine
-        .list_operations()
-        .iter()
-        .any(|op| op.operation_id == operation_id && op.status != LifecycleStatus::Failed);
-    if running {
+    let running = || {
+        engine
+            .list_operations()
+            .iter()
+            .any(|op| op.operation_id == operation_id && op.status != LifecycleStatus::Failed)
+    };
+    if running() && has_ended(host, engine, operation_id).await {
+        let id = OperationId::from_wire(operation_id);
+        // Out of time, or stopped, is no answer of its own: the list is asked again right below.
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => {}
+            _ = rt::time::timeout(LETTING_GO, engine.operation_left_the_list(&id)) => {}
+        }
+    }
+    if running() {
         return Err(Failure::Tool(RollbackToolRefusal::StillRunning {
             operation_id: operation_id.to_string(),
         }));
     }
-    let row = engine
-        .rollback_gate(&OperationId::from_wire(operation_id))
-        .map_err(refusal_of)?;
+    let row = match engine.rollback_gate(&OperationId::from_wire(operation_id)) {
+        Ok(row) => row,
+        // An operation has no undo until it ends, and the engine doesn't know every running one: the
+        // app's own tag edits are only in the journal.
+        Err(RollbackRefusal::NotRollbackable(_))
+            if journaled_status(host, engine, operation_id)
+                .await?
+                .is_some_and(is_going) =>
+        {
+            return Err(Failure::Tool(RollbackToolRefusal::StillRunning {
+                operation_id: operation_id.to_string(),
+            }));
+        }
+        Err(refusal) => return Err(refusal_of(refusal)),
+    };
     let cautions = restore_cautions(host, &row.op_id, row.kind).await?;
     Ok(RollbackPlan {
         operation_id: row.op_id,
@@ -265,6 +300,44 @@ async fn plan_for(host: &Host, operation_id: &str) -> Result<RollbackPlan, Failu
         cautions,
         items: row.items_done,
     })
+}
+
+/// Whether an operation that's still on the engine's list is over by every other account: the
+/// host's settled record, or the journal's row. A journal nobody can read says neither, so the
+/// engine's list stands.
+async fn has_ended(host: &Host, engine: &Operations, operation_id: &str) -> bool {
+    if host
+        .settled_ops()
+        .is_some_and(|settled| settled.settled(operation_id).is_some())
+    {
+        return true;
+    }
+    let journaled = journaled_status(host, engine, operation_id).await;
+    journaled.ok().flatten().is_some_and(|status| !is_going(status))
+}
+
+/// How the journal's row of `operation_id` stands, `None` without one.
+async fn journaled_status(
+    host: &Host,
+    engine: &Operations,
+    operation_id: &str,
+) -> Result<Option<ExecutionStatus>, Failure<RollbackToolRefusal>> {
+    let Some(writer) = engine.operation_log().writer() else {
+        return Ok(None);
+    };
+    let (db, id) = (writer.db_path().to_path_buf(), operation_id.to_string());
+    let row = host
+        .runtime()
+        .spawn_blocking(move || open_read_connection(&db).and_then(|conn| read_operation(&conn, &id)))
+        .await
+        .map_err(Failure::internal)?
+        .map_err(Failure::internal)?;
+    Ok(row.map(|row| row.execution_status))
+}
+
+/// Whether a row with this status has no ending yet.
+fn is_going(status: ExecutionStatus) -> bool {
+    matches!(status, ExecutionStatus::Queued | ExecutionStatus::Running)
 }
 
 /// The protected ground a rollback's restores would land in. A rollback is a write: a restore puts an
@@ -371,7 +444,8 @@ fn restore_targets(db: &std::path::Path, operation_id: &str) -> Result<Option<Ve
 /// May this call roll `plan` back? A person's yes to THIS operation and to the protected ground its
 /// restores land in, or nobody to ask (the debug door in a build that honors direct mode), no
 /// agent identified, the operation the caller's own kind's, and no protected ground to name.
-/// Socket agents always need a person until the journal records which agent started what.
+/// An identified agent always needs a person, also for its own operation: the journal says which
+/// agent started it (`OperationRow::agent`), and undoing it unasked comes with a grant.
 fn permitted(call: &CallCtx, plan: &RollbackPlan) -> Result<(), Failure<RollbackToolRefusal>> {
     let needs_person = || {
         Failure::Tool(RollbackToolRefusal::NeedsPerson {
@@ -418,7 +492,7 @@ impl Tool for RollbackOperation {
                 takes: Some("an operation id"),
             });
         }
-        let plan = plan_for(host, &request.operation_id).await?;
+        let plan = plan_for(host, &request.operation_id, &call.cancel).await?;
         if request.dry_run == Some(true) {
             let needs_person = permitted(call, &plan).is_err();
             return Ok(RollbackAnswer::DryRun { plan, needs_person });
@@ -431,9 +505,12 @@ impl Tool for RollbackOperation {
             .operation_sink()
             .ok_or(Failure::Unavailable("operationSink"))?;
         let (id, initiator) = (OperationId::from_wire(&plan.operation_id), call.initiator);
-        let mut undo = host
-            .runtime()
-            .spawn(async move { engine.undo_operations(&[id], initiator, sink).await });
+        let mut credit = Credited::later(host, call);
+        let mut undo = host.runtime().spawn(async move {
+            engine
+                .undo_operations_announced(&[id], initiator, sink, &mut credit)
+                .await
+        });
         let deadline = rt::time::now() + WAIT;
         let report = tokio::select! {
             biased;
@@ -567,7 +644,7 @@ pub async fn operations_rollback(host: &Host, ctx: &CallCtx, params: &Value) -> 
 pub async fn plan_rollback(
     host: &Host,
     params: &Value,
-    _cancel: &CancellationToken,
+    cancel: &CancellationToken,
 ) -> Result<RollbackPlan, ToolFailure> {
     let request = decode_request::<RollbackRequest>(params)?;
     if request.operation_id.is_empty() {
@@ -579,7 +656,7 @@ pub async fn plan_rollback(
             params,
         ));
     }
-    plan_for(host, &request.operation_id)
+    plan_for(host, &request.operation_id, cancel)
         .await
         .map_err(|failure| failure_for::<RollbackRequest, _>(failure, params))
 }

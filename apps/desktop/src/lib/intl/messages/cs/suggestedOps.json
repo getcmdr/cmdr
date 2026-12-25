@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Napište důvod a agent si ho zapamatuje. Jeho další návrhy se jím budou řídit, takže vám totéž znovu nenavrhne.",
+  "suggestedOps.rejectWithReason.info": "Napište důvod a Cmdr si ho zapamatuje. Jeho další návrhy se jím budou řídit, takže vám totéž znovu nenavrhne.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Proč uvést důvod",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Například: servery si přidávám po svém",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr si váš důvod přidá do poznámek o vás a s každou zprávou je odesílá vaší službě AI. Hesla do něj nepište.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Zrušit",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr vynechal část vašeho důvodu, protože vypadala jako adresa nebo heslo. Zbytek si pamatuje.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr si váš důvod neuložil, protože vypadal jako adresa nebo heslo. Návrh je i tak odmítnutý.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Odkud",
   "@suggestedOps.facts.from": {
@@ -318,7 +334,7 @@
   },
   "suggestedOps.rowGone": "Položka „{name}“ už tam není: od návrhu ji něco přesunulo nebo smazalo.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Přesunuto nebo smazáno",
   "@suggestedOps.fileMissing": {
@@ -428,6 +444,14 @@
   "@suggestedOps.refusal.serverChanged.suggestion": {
     "sourceHash": "b680856"
   },
+  "suggestedOps.refusal.sshConfigChanged.message": "Položka {alias} ve vaší konfiguraci SSH se od návrhu AI změnila, takže Cmdr nic neuložil.",
+  "@suggestedOps.refusal.sshConfigChanged.message": {
+    "sourceHash": "069a03d"
+  },
+  "suggestedOps.refusal.sshConfigChanged.suggestion": "Požádejte agenta, ať to navrhne znovu, nebo přidejte server v seznamu Servery.",
+  "@suggestedOps.refusal.sshConfigChanged.suggestion": {
+    "sourceHash": "b7cd38f"
+  },
   "suggestedOps.refusal.alreadySaved.message": "Tento server už je v seznamu vašich serverů, takže Cmdr nic neuložil.",
   "@suggestedOps.refusal.alreadySaved.message": {
     "sourceHash": "111276b"
@@ -485,6 +509,14 @@
   "suggestedOps.server.newAddressTooltip": "Na této adrese není žádný z vašich uložených serverů. Zkontrolujte, že je to ten, který myslíte.",
   "@suggestedOps.server.newAddressTooltip": {
     "sourceHash": "16d851c"
+  },
+  "suggestedOps.server.matchesSshHost": "Odpovídá položce {alias} ve vaší konfiguraci SSH",
+  "@suggestedOps.server.matchesSshHost": {
+    "sourceHash": "024ac8d"
+  },
+  "suggestedOps.server.asksHowToSignIn": "Při prvním připojení se Cmdr zeptá, jak se chcete přihlásit.",
+  "@suggestedOps.server.asksHowToSignIn": {
+    "sourceHash": "88e95b8"
   },
   "suggestedOps.server.sharesAffected": "Tato změna se týká {count, plural, one {{countText} uložené sdílené složky} few {{countText} uložených sdílených složek} many {{countText} uložené sdílené složky} other {{countText} uložených sdílených složek}} na tomto serveru.",
   "@suggestedOps.server.sharesAffected": {

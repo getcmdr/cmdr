@@ -99,7 +99,7 @@ vi.mock('#lib/utils/confirm-dialog.js', () => ({
 
 import { createServerRowActions, editServerRow, editServerInView } from './servers-list-actions'
 import type { ServerRow } from './server-row-of-entry'
-import type { VolumeContextActionKind } from '#lib/ipc/bindings.js'
+import type { KeptShare, VolumeContextActionKind } from '#lib/ipc/bindings.js'
 import type { ServerRowMenuEntry } from '../navigation/row-menu'
 
 const host: NetworkHost = { id: 'h1', name: 'Attic NAS', ipAddress: '10.0.0.4', port: 445, source: 'manual' }
@@ -352,31 +352,68 @@ describe('forget', () => {
     expect(order).toEqual(['unmount', 'forget'])
   })
 
-  it('keeps a host whose share won’t unmount, and says why', async () => {
+  /** macOS and Windows log a share that stayed rather than answer it, so an open file is the best guess. */
+  it('keeps a host whose share won’t unmount, with the likely way out where no reason is known', async () => {
     smbHostHasMounts.mockResolvedValue(true)
     await actions().forget(savedHostRow)
     expect(disconnectNetworkHost).toHaveBeenCalledOnce()
     expect(forgetSavedSmbHost).not.toHaveBeenCalled()
     expect(forgetSavedSmbHostPassword).not.toHaveBeenCalled()
-    expect(addToast).toHaveBeenCalledWith(
+    expect(addToast).toHaveBeenCalledExactlyOnceWith(
       'Some of Attic NAS’s shares are still mounted, so Cmdr kept it. Close what’s using them and try again.',
       { level: 'error' },
     )
   })
 
-  /** ❗ "Close what's using them" is no help with a share only an administrator can unmount. */
-  it('says which share kept a host, and why, where the system can tell', async () => {
+  const adminsShare: KeptShare = {
+    name: 'media',
+    error: { type: 'needsAdministrator', detail: 'umount: must be superuser to unmount' },
+  }
+  const shareInUse: KeptShare = {
+    name: 'photos',
+    error: {
+      type: 'unmountRefused',
+      holders: { type: 'complete', named: [{ pid: 4242, name: 'testapp', bundleId: null, kind: 'unclassified' }] },
+      detail: '',
+    },
+  }
+
+  /**
+   * ❗ #2344: "Close what's using them and try again" is no help with a share only an administrator
+   * can unmount, and says nothing new after a message that names the app.
+   */
+  it.each([
+    { stayed: 'needs an administrator', kept: [adminsShare], reasons: [/media: .*administrator/] },
+    { stayed: 'is in use', kept: [shareInUse], reasons: [/photos: .*testapp/] },
+    {
+      stayed: 'has a reason of its own',
+      kept: [adminsShare, shareInUse],
+      reasons: [/media: .*administrator/, /photos: .*testapp/],
+    },
+  ])('adds no advice of its own when each share that stayed $stayed', async ({ kept, reasons }) => {
     smbHostHasMounts.mockResolvedValue(true)
-    disconnectNetworkHost.mockResolvedValueOnce({
-      unmounted: [],
-      kept: [{ name: 'media', error: { type: 'needsAdministrator', detail: 'umount: must be superuser to unmount' } }],
-    })
+    disconnectNetworkHost.mockResolvedValueOnce({ unmounted: [], kept })
     await actions().forget(savedHostRow)
     expect(forgetSavedSmbHost).not.toHaveBeenCalled()
     const said = addToast.mock.calls.map(([text]) => String(text))
-    expect(said).toHaveLength(2)
-    expect(said[0]).toMatch(/media: .*administrator/)
-    expect(said[1]).toMatch(/so Cmdr kept it/)
+    expect(said).toEqual([
+      ...reasons.map((reason) => expect.stringMatching(reason) as string),
+      'Some of Attic NAS’s shares are still mounted, so Cmdr kept it.',
+    ])
+  })
+
+  /** ❗ "Cmdr couldn’t tell what" is no reason, and leaves the person nothing to do about it. */
+  it('keeps the likely way out when a share that stayed has no reason Cmdr could tell', async () => {
+    smbHostHasMounts.mockResolvedValue(true)
+    const noReason: KeptShare = { name: 'music', error: { type: 'unexpected', detail: 'gio mount -u: killed' } }
+    disconnectNetworkHost.mockResolvedValueOnce({ unmounted: [], kept: [adminsShare, noReason] })
+    await actions().forget(savedHostRow)
+    const said = addToast.mock.calls.map(([text]) => String(text))
+    expect(said).toEqual([
+      expect.stringMatching(/media: .*administrator/) as string,
+      expect.stringMatching(/music: .*couldn’t tell what/) as string,
+      'Some of Attic NAS’s shares are still mounted, so Cmdr kept it. Close what’s using them and try again.',
+    ])
   })
 
   it('unmounts nothing for a host nothing is mounted from, or when the person says no', async () => {

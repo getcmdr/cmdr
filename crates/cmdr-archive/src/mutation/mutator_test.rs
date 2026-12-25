@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use super::super::entry_times::with_entry_mtime_in;
 use super::*;
 use crate::test_fixtures::{build_zip, deflated, dir, stored};
 
@@ -863,7 +864,7 @@ struct StampedTimes {
 
 fn stamp_and_read_back(utc: (i16, i8, i8, i8, i8, i8), offset_hours: i8) -> StampedTimes {
     let (year, month, day, hour, minute, second) = utc;
-    let wall = DateTime::new(year, month, day, hour, minute, second, 0).expect("a real time");
+    let wall = jiff::civil::DateTime::new(year, month, day, hour, minute, second, 0).expect("a real time");
     let instant = jiff::tz::Offset::UTC.to_timestamp(wall).expect("a real instant");
     let modified = std::time::SystemTime::try_from(instant).expect("a SystemTime holds it");
     stamp_instant_and_read_back(modified, offset_hours)

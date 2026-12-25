@@ -20,7 +20,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::name_fold::differ_only_in_form;
 
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{Volume, VolumeError, VolumeId};
 
 use cmdr_fs::volume::host::listings::ListingHost;
 
@@ -203,7 +203,7 @@ pub(crate) struct ListedFolders<'v> {
     /// Where the panes' listings are, and `volume`'s registry id there, when
     /// the caller trusts a pane's listing over a read. See
     /// [`Self::with_pane_listings`].
-    pane_listings_of: Option<(&'v dyn ListingHost, &'v str)>,
+    pane_listings_of: Option<(&'v dyn ListingHost, VolumeId)>,
     listed: HashMap<AppPathBuf, Vec<FileEntry>>,
 }
 
@@ -228,7 +228,7 @@ impl<'v> ListedFolders<'v> {
         volume_id: &'v str,
     ) -> Self {
         Self {
-            pane_listings_of: Some((listings, volume_id)),
+            pane_listings_of: Some((listings, VolumeId::from_wire(volume_id))),
             ..Self::new(volume)
         }
     }
@@ -261,7 +261,7 @@ impl<'v> ListedFolders<'v> {
     /// risks only a missed twin: a second, look-alike entry, never an
     /// overwrite, since the volume holds the two spellings as two names.
     fn pane_listing(&self, dir: &AppPath) -> Option<Vec<FileEntry>> {
-        let (listings, volume_id) = self.pane_listings_of?;
+        let (listings, volume_id) = self.pane_listings_of.as_ref()?;
         let entries = listings.authoritative_listing(volume_id, dir)?;
         log::debug!(
             target: "look_alike",

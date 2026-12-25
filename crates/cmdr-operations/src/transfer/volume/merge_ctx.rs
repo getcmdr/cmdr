@@ -7,23 +7,26 @@
 //! bytes: these types are what `merge.rs`, both copy drivers, both moves,
 //! `naming.rs`, and `sequential_extract.rs` import.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
+use super::super::super::journal::{LandedFrom, TransferRoots};
 use super::super::super::ledger::WrittenFile;
 use super::super::super::locked_sources::LockedPlan;
 use super::super::super::state::WriteOperationState;
+use super::super::super::transfer_tree::NodeId;
 use super::super::super::types::VolumeCopyConfig;
 use super::super::transfer_probe::{OperationProbe, TaskRow};
 use super::displaced_destination::DisplacedLedger;
+use super::folder_metadata::FolderMetadata;
 use super::link_carry::LinkCarry;
 use super::piped_file::PipedFile;
 use super::preflight::SourceHint;
-use super::source_sweep::{SourceLedger, SourceStamp};
+use super::source_ledger::{SourceLedger, SourceStamp};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::SkipReason;
 
@@ -143,6 +146,10 @@ pub(super) struct MergeCtx<'a> {
     /// archive read from (`sequential_batch.rs`). Read only by a top-level FILE
     /// source; `None` wherever no batch formed.
     pub batch: Option<&'a super::sequential_batch::SequentialBatch>,
+    /// Whether the source's own destination was there when the driver looked, so the
+    /// resolver asked what it is. Otherwise a folder found there came since, and the walk
+    /// asks before it goes in.
+    pub root_was_there: bool,
 }
 
 /// The in-flight table as a merge walk sees it: the operation's probe, plus the
@@ -156,6 +163,18 @@ pub(super) struct MergeProbe {
     pub operation: Arc<OperationProbe>,
     /// The walker's own row. Every leaf of the subtree hangs off it.
     pub source_row: TaskRow,
+}
+
+/// A link the copy makes at the end.
+pub(super) struct WaitingLink {
+    pub(super) source: AppPathBuf,
+    /// Where it goes: its name in the folder the walk made or found for its own folder.
+    pub(super) dest: AppPathBuf,
+    /// What the scan counted for it, which the bars get however it ends.
+    pub(super) listed_size: u64,
+    pub(super) node: Option<NodeId>,
+    /// Its folder can't hold the name at all: `dest` is what the question shows.
+    pub(super) name_refused: bool,
 }
 
 /// Records exactly what a single `copy_single_path` call wrote to the
@@ -211,9 +230,62 @@ pub(super) struct CreatedPaths {
     // When a top-level FILE source was last modified, for its journal row. `files` lists
     // no top-level file (the caller owns that path's bookkeeping), so its date rides here.
     source_modified: Mutex<Option<u64>>,
+    // The folder walk in progress, by its two ends, and the originals of the files that
+    // landed under another name in it (`journal::LandedFrom`).
+    walk: Mutex<Option<(AppPathBuf, Namer, AppPathBuf)>>,
+    landed_from: Mutex<LandedFrom>,
+    // The links the walk met in a stranger's archive, which the copy makes after its last
+    // file and folder (`links_last.rs`), and the folders it made, dated only then.
+    waiting_links: Mutex<Vec<WaitingLink>>,
+    held_folders: Mutex<FolderMetadata>,
+    // Whether files landed that `files` no longer lists: the driver took them when it held
+    // this source for its links.
+    landed_files_before: std::sync::atomic::AtomicBool,
 }
 
 impl CreatedPaths {
+    /// Notes a link the copy makes at the end.
+    pub(super) fn wait_with(&self, link: WaitingLink) {
+        self.waiting_links.lock_ignore_poison().push(link);
+    }
+
+    /// Whether this source has links to wait for, so it isn't done yet.
+    pub(super) fn has_waiting_links(&self) -> bool {
+        !self.waiting_links.lock_ignore_poison().is_empty()
+    }
+
+    /// The links it waits for, in the order the walk met them.
+    pub(super) fn take_waiting_links(&self) -> Vec<WaitingLink> {
+        std::mem::take(&mut *self.waiting_links.lock_ignore_poison())
+    }
+
+    /// Keeps the folders the walk made undated until the links are in: making one bumps
+    /// its folder's date.
+    pub(super) fn hold_folders(&self, folders: FolderMetadata) {
+        *self.held_folders.lock_ignore_poison() = folders;
+    }
+
+    /// The folders [`Self::hold_folders`] kept.
+    pub(super) fn take_held_folders(&self) -> FolderMetadata {
+        std::mem::take(&mut *self.held_folders.lock_ignore_poison())
+    }
+
+    /// Hands over what landed so far, for a source held for its links: the driver records
+    /// it right away, so a stop before the links leaves nothing unrecorded.
+    pub(super) fn hand_over_landed(&self) -> Vec<WrittenFile<AppPathBuf>> {
+        let files = std::mem::take(&mut *self.files.lock_ignore_poison());
+        if !files.is_empty() {
+            self.landed_files_before
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        files
+    }
+
+    /// Whether [`Self::hand_over_landed`] handed over any file.
+    pub(super) fn landed_files_before(&self) -> bool {
+        self.landed_files_before.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// A ledger that also keeps the [`SourceLedger`] a move's source sweep reads.
     /// `os_junk` is what the walk leaves out, which the sweep then removes with
     /// a folder that holds nothing else.
@@ -240,6 +312,29 @@ impl CreatedPaths {
                 .lock_ignore_poison()
                 .record_carried_file(file.to_owned(), SourceStamp::of(listed));
         }
+    }
+
+    /// Notes the folder walk these paths come from: `source`, landing at `dest`.
+    pub(super) fn record_walk(&self, source: &AppPath, source_namer: Namer, dest: &AppPath) {
+        *self.walk.lock_ignore_poison() = Some((source.to_owned(), source_namer, dest.to_owned()));
+    }
+
+    /// Notes which original, a file or a folder, landed at `at`, for the history: the names can
+    /// differ. Only inside a walked folder; a picked file's own row has both ends already.
+    pub(super) fn record_landing(&self, original: &AppPath, at: &AppPath) {
+        if let Some((source, source_namer, dest)) = &*self.walk.lock_ignore_poison() {
+            let roots = TransferRoots {
+                source,
+                source_namer: *source_namer,
+                dest,
+            };
+            self.landed_from.lock_ignore_poison().note(roots, at, original);
+        }
+    }
+
+    /// The originals [`Self::record_landing`] noted, handed over whole.
+    pub(super) fn take_landed_from(&self) -> LandedFrom {
+        std::mem::take(&mut *self.landed_from.lock_ignore_poison())
     }
 
     /// Takes back a carried source file that never landed (a refused name the
@@ -289,7 +384,9 @@ impl CreatedPaths {
             .push(WrittenFile::volume_link(path, target));
     }
 
-    pub(super) fn record_dir(&self, path: AppPathBuf) {
+    /// Notes a folder the walk made at `path`, for the one it read at `source`.
+    pub(super) fn record_dir(&self, source: &AppPath, path: AppPathBuf) {
+        self.record_landing(source, &path);
         self.dirs.lock_ignore_poison().push(path);
     }
 
@@ -314,6 +411,13 @@ impl CreatedPaths {
         self.skipped_files.fetch_add(files, Ordering::Relaxed);
         self.skipped_bytes.fetch_add(bytes, Ordering::Relaxed);
         self.skipped_sources.lock_ignore_poison().push((source, reason));
+    }
+
+    /// Tallies `items` of a source folder that no path reaches (`unreached_rows.rs`). ❌ Never
+    /// under their paths: each names another item, which the move does carry and sweep.
+    pub(super) fn record_unreached(&self, items: usize) {
+        self.skipped_files
+            .fetch_add(items, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// The typed reason a folder left out whole was, or `None` when its skips

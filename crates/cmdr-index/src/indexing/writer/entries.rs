@@ -12,11 +12,14 @@ use crate::indexing::IndexFailureSignal;
 use crate::indexing::aggregator::AggregationPhase;
 use crate::indexing::events::{EventSink, IndexEvent};
 use crate::indexing::store::{DirStatsById, EntryRow, IndexStore, IndexStoreError};
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::log_private::{LogKind, LogPrivate};
 use cmdr_fs::pluralize::pluralize_with;
+use cmdr_fs::volume::VolumeId;
 
 use super::delta::{propagate_delta_by_id, propagate_min_subtree_epoch, propagate_recursive_has_symlinks};
 use super::repair::DeferredRepairs;
+use super::tag_ledger::TagLedger;
 use super::{AccumulatorMaps, MutationTracker};
 
 #[allow(
@@ -31,12 +34,14 @@ pub(super) fn handle_insert_entries_v2(
     // the maps (`WriteMessage::InsertSubtreeEntries`).
     mut accumulator: Option<&mut AccumulatorMaps>,
     events: &dyn EventSink,
-    volume_id: &str,
+    volume_id: &VolumeId,
     expected_total_entries: &AtomicU64,
     mutation_tracker: &MutationTracker,
+    tag_ledger: &TagLedger,
     signal: &IndexFailureSignal,
 ) {
     let count = entries.len();
+    let first_id = entries.iter().map(|entry| entry.id).min();
     let t = Instant::now();
     // Accumulate AFTER the DB commit succeeds. `insert_entries_v2_batch`
     // uses `INSERT OR IGNORE`, so a UNIQUE conflict on
@@ -55,6 +60,10 @@ pub(super) fn handle_insert_entries_v2(
     // `classify_skip_severity`.
     match IndexStore::insert_entries_v2_batch(conn, &entries) {
         Ok(inserted) => {
+            // No walk reads tags (`lifecycle/tag_pass.rs`), so every row here waits for the pass.
+            if let Some(first_id) = first_id {
+                tag_ledger.note_unread(conn, first_id, signal);
+            }
             let skipped_count = inserted.iter().filter(|landed| !**landed).count();
             if let Some(accumulator) = accumulator.as_deref_mut() {
                 if skipped_count == 0 {
@@ -107,7 +116,7 @@ pub(super) fn handle_insert_entries_v2(
         && expected > 0
     {
         events.emit(IndexEvent::AggregationProgress {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             phase: AggregationPhase::SavingEntries,
             current: accumulator.entries_inserted,
             total: expected,
@@ -130,10 +139,12 @@ pub(super) fn handle_upsert_entry_v2(
     modified_at: Option<u64>,
     inode: Option<u64>,
     nlink: Option<u64>,
+    tags: Option<Vec<TagRef>>,
     next_id: &AtomicI64,
     mutation_tracker: &MutationTracker,
     propagate_deltas: bool,
     repairs: &DeferredRepairs,
+    tag_ledger: &TagLedger,
     signal: &IndexFailureSignal,
 ) {
     // Hardlink dedup: if this file has nlink > 1, check whether another entry
@@ -176,10 +187,12 @@ pub(super) fn handle_upsert_entry_v2(
                     physical_size,
                     modified_at,
                     inode,
+                    tags,
                     should_dedup,
                     next_id,
                     propagate_deltas,
                     repairs,
+                    tag_ledger,
                     signal,
                 );
                 return;
@@ -195,6 +208,7 @@ pub(super) fn handle_upsert_entry_v2(
                 physical_size,
                 modified_at,
                 inode,
+                tags,
                 should_dedup,
                 old_entry,
                 propagate_deltas,
@@ -213,10 +227,12 @@ pub(super) fn handle_upsert_entry_v2(
                 physical_size,
                 modified_at,
                 inode,
+                tags,
                 should_dedup,
                 next_id,
                 propagate_deltas,
                 repairs,
+                tag_ledger,
                 signal,
             );
         }
@@ -242,6 +258,7 @@ fn upsert_update_existing(
     physical_size: Option<u64>,
     modified_at: Option<u64>,
     inode: Option<u64>,
+    tags: Option<Vec<TagRef>>,
     should_dedup: bool,
     old_entry: Option<EntryRow>,
     propagate_deltas: bool,
@@ -270,6 +287,7 @@ fn upsert_update_existing(
         physical_size,
         modified_at,
         inode,
+        tags.as_deref(),
     ) {
         signal.note(&e, &format!("update_entry id={existing_id}"));
     } else if let Some(old) = old_entry
@@ -306,10 +324,12 @@ fn upsert_insert_new(
     physical_size: Option<u64>,
     modified_at: Option<u64>,
     inode: Option<u64>,
+    tags: Option<Vec<TagRef>>,
     should_dedup: bool,
     next_id: &AtomicI64,
     propagate_deltas: bool,
     repairs: &DeferredRepairs,
+    tag_ledger: &TagLedger,
     signal: &IndexFailureSignal,
 ) {
     // Dedup: override sizes if another entry already has sizes for this inode
@@ -336,9 +356,13 @@ fn upsert_insert_new(
         physical_size,
         modified_at,
         inode,
+        tags.as_deref().unwrap_or_default(),
         next_id,
     ) {
         Ok(new_id) => {
+            if tags.is_none() {
+                tag_ledger.note_unread(conn, new_id, signal);
+            }
             let kind = if is_directory {
                 LogKind::DirName
             } else {
@@ -429,6 +453,7 @@ fn insert_with_allocated_id(
     physical_size: Option<u64>,
     modified_at: Option<u64>,
     inode: Option<u64>,
+    tags: &[TagRef],
     next_id: &AtomicI64,
 ) -> Result<i64, IndexStoreError> {
     let insert = |id: i64| {
@@ -443,6 +468,7 @@ fn insert_with_allocated_id(
             physical_size,
             modified_at,
             inode,
+            tags,
         )
     };
 
@@ -803,6 +829,7 @@ pub(super) fn handle_truncate_data(
     expected_total_entries: &AtomicU64,
     next_id: &AtomicI64,
     mutation_tracker: &MutationTracker,
+    tag_ledger: &TagLedger,
     signal: &IndexFailureSignal,
 ) {
     accumulator.clear();
@@ -820,6 +847,7 @@ pub(super) fn handle_truncate_data(
         Ok(()) => {
             // Root sentinel is id=1, so next assignable ID is 2
             next_id.store(2, Ordering::Relaxed);
+            tag_ledger.start_over(conn, signal);
             log::info!(
                 "Writer: truncated entries + dir_stats, dropped the replay point ({}ms)",
                 t.elapsed().as_millis(),

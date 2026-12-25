@@ -244,7 +244,7 @@ fn a_dos_time_reads_as_the_writers_wall_clock() {
     let zone = TimeZone::fixed(jiff::tz::offset(2));
     for level in [0, 1] {
         let bytes = lha_archive(level, &[LhaFixtureMember::file("a.txt", b"a", "-lh0-")]);
-        let entries = parse_in(&BytesSource::new(bytes), &zone).expect("parses");
+        let (entries, _) = parse_in(&BytesSource::new(bytes), &zone).expect("parses");
         assert_eq!(entries[0].0.modified, Some(1_704_157_446), "level {level}");
         // No mode was recorded, so none is claimed.
         assert_eq!(entries[0].0.mode, None, "level {level}");
@@ -513,7 +513,7 @@ fn the_header_walk_reads_small_members_through_one_window() {
     let bytes = lha_archive(2, &members);
     assert!(bytes.len() < HEADER_WINDOW);
     let source = Counting(bytes, std::sync::atomic::AtomicUsize::new(0));
-    assert_eq!(parse(&source).expect("parses").len(), 200);
+    assert_eq!(parse(&source).expect("parses").0.len(), 200);
     assert_eq!(
         source.1.load(std::sync::atomic::Ordering::Relaxed),
         1,

@@ -13,8 +13,8 @@ What a caller reaching a backend from the app still has to know. Trait shape, ca
   doesn't live in, and it becomes the place app-side tests drift to.
 - **A crate backend's app-side tests live beside the app code they assert on**, not here. The local backend's are in
   `listing_host/tests/` (they assert on the app's `AppListings`), with the SMB pane-close watcher and archive watch
-  cells; SMB's transfer and remote-archive suites and the shared `smb_test_support.rs` are in
-  `operations_host/backend_suites/`, and its index scan and media fetch cells in `file_system/volume/`. Which side a
+  cells; the transfer cells that need the app are in `operations_host/backend_suites/` (every other one is the write
+  engine's, `crates/cmdr-operations/tests/backend_suites/`), and SMB's index scan and media fetch cells in `file_system/volume/`. Which side a
   cell belongs on: `crates/cmdr-smb/DETAILS.md` § "Which side a test lives on".
 - The app-side tracker, provider, and connect wiring for ADB and MTP live in `src-tauri/src/adb/` and
   `src-tauri/src/mtp/`, not here.

@@ -29,7 +29,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 
 use crate::indexing::events::Diagnostic;
 
@@ -154,14 +154,14 @@ pub trait VolumeProvider: Send + Sync {
     ///
     /// `None` is a normal answer, not an error: volumes come and go while an index
     /// exists for them, and every caller has a defined behavior for the gap.
-    fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>>;
+    fn get(&self, volume_id: &VolumeId) -> Option<Arc<dyn Volume>>;
 
     /// Every registered volume id, in no particular order.
-    fn volume_ids(&self) -> Vec<String>;
+    fn volume_ids(&self) -> Vec<VolumeId>;
 
     /// The id of the volume whose mount point contains `path`, longest-mount-first,
     /// or `None` when no registered mount covers it.
-    fn mount_id_for_path(&self, path: &str) -> Option<String>;
+    fn mount_id_for_path(&self, path: &str) -> Option<VolumeId>;
 
     /// Probe the filesystem `path` sits on. **Blocking**: this can stall for
     /// minutes on a wedged network mount, so callers run it off the async runtime
@@ -203,7 +203,7 @@ pub trait VolumeProvider: Send + Sync {
     /// It's the SAME id the host registers the share under, so a listing beneath
     /// `/Volumes/<share>` resolves to that share's index rather than the local
     /// disk's.
-    fn smb_volume_id_for_path(&self, path: &str) -> Option<String>;
+    fn smb_volume_id_for_path(&self, path: &str) -> Option<VolumeId>;
 
     /// Bytes in use on the volume containing `path`, for the scan-ETA denominator.
     ///
@@ -219,7 +219,7 @@ pub trait VolumeProvider: Send + Sync {
     /// doesn't provide. Mounting, credentials, and session management are all the
     /// host's, so it does the upgrade and reports success or a typed refusal; on
     /// success the host has REPLACED the registered volume, so re-`get` it.
-    fn ensure_direct_smb(&self, volume_id: &str) -> EnsureDirectSmbFut<'_>;
+    fn ensure_direct_smb(&self, volume_id: &VolumeId) -> EnsureDirectSmbFut<'_>;
 
     /// Resolve a PTP object handle on `(device_id, storage_id)` to a path plus the
     /// metadata an index upsert needs.
@@ -315,13 +315,13 @@ impl Drop for TestProviderGuard {
 pub struct NoVolumes;
 
 impl VolumeProvider for NoVolumes {
-    fn get(&self, _volume_id: &str) -> Option<Arc<dyn Volume>> {
+    fn get(&self, _volume_id: &VolumeId) -> Option<Arc<dyn Volume>> {
         None
     }
-    fn volume_ids(&self) -> Vec<String> {
+    fn volume_ids(&self) -> Vec<VolumeId> {
         Vec::new()
     }
-    fn mount_id_for_path(&self, _path: &str) -> Option<String> {
+    fn mount_id_for_path(&self, _path: &str) -> Option<VolumeId> {
         None
     }
     fn mount_facts(&self, _path: &Path) -> MountFacts {
@@ -343,13 +343,13 @@ impl VolumeProvider for NoVolumes {
     fn mount_points(&self) -> Option<Vec<MountPoint>> {
         Some(Vec::new())
     }
-    fn smb_volume_id_for_path(&self, _path: &str) -> Option<String> {
+    fn smb_volume_id_for_path(&self, _path: &str) -> Option<VolumeId> {
         None
     }
     fn volume_used_bytes(&self, _path: &Path) -> Option<u64> {
         None
     }
-    fn ensure_direct_smb(&self, volume_id: &str) -> EnsureDirectSmbFut<'_> {
+    fn ensure_direct_smb(&self, volume_id: &VolumeId) -> EnsureDirectSmbFut<'_> {
         let reason = format!("no volume provider installed, so '{volume_id}' can't be upgraded");
         Box::pin(async move { Err(SmbUpgradeRefusal::Failed(Diagnostic::from(reason))) })
     }
@@ -368,7 +368,7 @@ impl VolumeProvider for NoVolumes {
 #[cfg(any(test, feature = "testing"))]
 #[derive(Default)]
 pub struct FakeVolumeProvider {
-    volumes: RwLock<std::collections::HashMap<String, Arc<dyn Volume>>>,
+    volumes: RwLock<std::collections::HashMap<VolumeId, Arc<dyn Volume>>>,
     network_mounts: RwLock<std::collections::HashSet<PathBuf>>,
     untrusted_inode_mounts: RwLock<std::collections::HashSet<PathBuf>>,
     mounts: RwLock<std::collections::HashMap<PathBuf, MountIdentity>>,
@@ -376,7 +376,17 @@ pub struct FakeVolumeProvider {
     mount_kinds: RwLock<std::collections::HashMap<PathBuf, FakeMountKind>>,
     /// Inverted so `Default` means a table that reads fine.
     table_unreadable: RwLock<bool>,
+    /// Runs on the next [`VolumeProvider::mount_identity`] read; see `on_identity_read`.
+    #[cfg(test)]
+    identity_hook: RwLock<Option<ReadHook>>,
+    /// Runs on the next [`VolumeProvider::volume_used_bytes`] read; see `on_space_read`.
+    #[cfg(test)]
+    space_hook: RwLock<Option<ReadHook>>,
 }
+
+/// What a test runs, once, when the index asks the host something.
+#[cfg(test)]
+type ReadHook = Box<dyn FnOnce() + Send + Sync>;
 
 /// A fake mount's `(source, fs_type)`, as [`FakeVolumeProvider::set_mount_kind`] set it.
 #[cfg(any(test, feature = "testing"))]
@@ -384,14 +394,28 @@ type FakeMountKind = (Option<String>, Option<String>);
 
 #[cfg(any(test, feature = "testing"))]
 impl FakeVolumeProvider {
+    /// Run `hook` the next time the index reads a mount's identity, which a start does
+    /// right before it takes the volume's slot: the one place a test can get in between.
+    #[cfg(test)]
+    pub(crate) fn on_identity_read(&self, hook: impl FnOnce() + Send + Sync + 'static) {
+        *self.identity_hook.write_ignore_poison() = Some(Box::new(hook));
+    }
+
+    /// Run `hook` the next time the index reads a volume's used space, which a scan start
+    /// does with the volume's manager out of the registry and its ground already taken.
+    #[cfg(test)]
+    pub(crate) fn on_space_read(&self, hook: impl FnOnce() + Send + Sync + 'static) {
+        *self.space_hook.write_ignore_poison() = Some(Box::new(hook));
+    }
+
     /// An empty host, wrapped for injection.
     pub fn shared() -> Arc<Self> {
         Arc::new(Self::default())
     }
 
     /// Mount `volume` under `volume_id`.
-    pub fn register(&self, volume_id: impl Into<String>, volume: Arc<dyn Volume>) -> &Self {
-        self.volumes.write_ignore_poison().insert(volume_id.into(), volume);
+    pub fn register(&self, volume_id: &VolumeId, volume: Arc<dyn Volume>) -> &Self {
+        self.volumes.write_ignore_poison().insert(volume_id.clone(), volume);
         self
     }
 
@@ -456,17 +480,26 @@ impl FakeVolumeProvider {
     }
 }
 
+/// Run a hook and disarm it, with its lock already released: the hook may read the host too.
+#[cfg(test)]
+fn run_once(slot: &RwLock<Option<ReadHook>>) {
+    let hook = slot.write_ignore_poison().take();
+    if let Some(hook) = hook {
+        hook();
+    }
+}
+
 #[cfg(any(test, feature = "testing"))]
 impl VolumeProvider for FakeVolumeProvider {
-    fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
+    fn get(&self, volume_id: &VolumeId) -> Option<Arc<dyn Volume>> {
         self.volumes.read_ignore_poison().get(volume_id).map(Arc::clone)
     }
 
-    fn volume_ids(&self) -> Vec<String> {
+    fn volume_ids(&self) -> Vec<VolumeId> {
         self.volumes.read_ignore_poison().keys().cloned().collect()
     }
 
-    fn mount_id_for_path(&self, path: &str) -> Option<String> {
+    fn mount_id_for_path(&self, path: &str) -> Option<VolumeId> {
         // Longest mount root wins, like the real registry: a drive mounted inside
         // another one must not resolve to its parent.
         use cmdr_fs::app_path::PathArithmetic as _;
@@ -490,6 +523,8 @@ impl VolumeProvider for FakeVolumeProvider {
     }
 
     fn mount_identity(&self, root: &Path) -> Option<MountIdentity> {
+        #[cfg(test)]
+        run_once(&self.identity_hook);
         self.mounts.read_ignore_poison().get(root).copied()
     }
 
@@ -526,15 +561,17 @@ impl VolumeProvider for FakeVolumeProvider {
         )
     }
 
-    fn smb_volume_id_for_path(&self, _path: &str) -> Option<String> {
+    fn smb_volume_id_for_path(&self, _path: &str) -> Option<VolumeId> {
         None
     }
 
     fn volume_used_bytes(&self, _path: &Path) -> Option<u64> {
+        #[cfg(test)]
+        run_once(&self.space_hook);
         None
     }
 
-    fn ensure_direct_smb(&self, volume_id: &str) -> EnsureDirectSmbFut<'_> {
+    fn ensure_direct_smb(&self, volume_id: &VolumeId) -> EnsureDirectSmbFut<'_> {
         let reason = format!("fake provider upgrades nothing ('{volume_id}')");
         Box::pin(async move { Err(SmbUpgradeRefusal::Failed(Diagnostic::from(reason))) })
     }
@@ -551,6 +588,7 @@ impl VolumeProvider for FakeVolumeProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_fs::volume::InMemoryVolume;
 
     /// With no provider installed, every lookup answers the way an ejected drive
@@ -563,7 +601,7 @@ mod tests {
         // fake drive a concurrent test had mounted at that instant.
         let _serialized = crate::indexing::handle::test_lock();
         let provider = current();
-        assert!(provider.get("root").is_none());
+        assert!(provider.get(&test_volume_id("root")).is_none());
         assert!(provider.volume_ids().is_empty());
         assert!(provider.mount_id_for_path("/Volumes/anything").is_none());
     }
@@ -573,18 +611,18 @@ mod tests {
     #[test]
     fn the_fake_resolves_the_longest_matching_mount() {
         let provider = FakeVolumeProvider::shared();
-        provider.register("root", Arc::new(InMemoryVolume::new("Root")));
+        provider.register(&test_volume_id("root"), Arc::new(InMemoryVolume::new("Root")));
         let nested: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Nested"));
-        provider.register("nested", Arc::clone(&nested));
+        provider.register(&test_volume_id("nested"), Arc::clone(&nested));
 
         // `InMemoryVolume` roots at `/`, so both match and the tie goes to neither
         // in particular; what matters is that a registered id comes back at all.
         assert!(provider.mount_id_for_path("/photos").is_some());
         assert_eq!(
-            provider.get("nested").map(|v| v.name().to_string()),
+            provider.get(&test_volume_id("nested")).map(|v| v.name().to_string()),
             Some("Nested".into())
         );
-        assert!(provider.get("absent").is_none());
+        assert!(provider.get(&test_volume_id("absent")).is_none());
     }
 
     /// The two mount facts have to come back as marked, or every test built on the

@@ -6,7 +6,7 @@
 //! scratch folder it removes. The check a person's Finder makes on what it wrote goes through
 //! a fresh mount, by hand: `docs/notes/smb-finder-tags-2026-10-31.md`.
 
-use super::tags_io::{TagWrites, clear_tags, toggle_color};
+use super::tags_io::{TagWrites, clear_tags, toggle_colors};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::volume::host::VolumeHost;
@@ -68,7 +68,7 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     assert!(!Path::new(NO_MOUNT).exists(), "the test needs a path no mount serves");
     volume.note_root_mount_gone();
     assert!(!volume.paths_are_os_visible());
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(&id, volume.clone());
 
     let folder = share_path(&format!("{NO_MOUNT}/_cmdr-tags-test-{}", std::process::id()));
@@ -96,34 +96,38 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     };
 
     // Toggling a color lands, and the sweep's read path shows it in the listing.
-    let outcome = toggle_color(
+    let outcome = toggle_colors(
         Some(id.as_str()),
         vec![path_of("red.txt")],
-        6,
-        &mut TagWrites::default(),
+        &[6],
+        &mut TagWrites::unrecorded(),
     )
     .await
     .unwrap();
     assert_eq!(outcome.updates, vec![(path_of("red.txt"), vec![tag("Red", 6)])]);
     let answer =
-        super::tags_io::enrich_listing(listing.id().to_string(), vec![path_of("red.txt"), path_of("plain.txt")]).await;
+        super::tags_io::enrich_listing(listing.id().clone(), vec![path_of("red.txt"), path_of("plain.txt")]).await;
     assert!(!answer.timed_out);
     assert_eq!(row_tags("red.txt"), vec![tag("Red", 6)]);
     assert_eq!(row_tags("plain.txt"), Vec::new());
 
     // Toggling it off, and clearing, leave macOS's empty array where a tag was, and no
     // attribute where none was.
-    toggle_color(
+    toggle_colors(
         Some(id.as_str()),
         vec![path_of("red.txt")],
-        6,
-        &mut TagWrites::default(),
+        &[6],
+        &mut TagWrites::unrecorded(),
     )
     .await
     .unwrap();
-    clear_tags(Some(id.as_str()), vec![path_of("plain.txt")], &mut TagWrites::default())
-        .await
-        .unwrap();
+    clear_tags(
+        Some(id.as_str()),
+        vec![path_of("plain.txt")],
+        &mut TagWrites::unrecorded(),
+    )
+    .await
+    .unwrap();
     let paths = [child(&folder, "red.txt"), child(&folder, "plain.txt")];
     let raw = volume
         .read_xattr_many(&paths, TAGS, cmdr_fs::volume::XattrReadMode::Verified)
@@ -153,7 +157,7 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
     let scratch = std::env::var("CMDR_TAGS_NAS_SCRATCH").expect("CMDR_TAGS_NAS_SCRATCH");
     assert!(!Path::new("/Volumes").join(&scratch).exists());
     volume.note_root_mount_gone();
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(&id, volume.clone());
 
     let folder = share_path(&format!("{NO_MOUNT}/{scratch}"));
@@ -165,26 +169,26 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
         .entries(entries)
         .insert(crate::listing_host::listings(), "nas-tags-no-mount");
 
-    let answer = super::tags_io::enrich_listing(listing.id().to_string(), paths).await;
+    let answer = super::tags_io::enrich_listing(listing.id().clone(), paths).await;
     assert!(!answer.timed_out);
     let shown = listing.entries();
     let red = shown.iter().filter(|entry| entry.tags == vec![tag("Red", 6)]).count();
     assert!(red > 50, "the seed's tagged rows show, got {red} of {}", shown.len());
 
     let path_of = |name: &str| child(&folder, name).wire().into_owned();
-    toggle_color(
+    toggle_colors(
         Some(id.as_str()),
         vec![path_of("file-00101.txt")],
-        4,
-        &mut TagWrites::default(),
+        &[4],
+        &mut TagWrites::unrecorded(),
     )
     .await
     .unwrap();
-    toggle_color(
+    toggle_colors(
         Some(id.as_str()),
         vec![path_of("file-00120.txt")],
-        6,
-        &mut TagWrites::default(),
+        &[6],
+        &mut TagWrites::unrecorded(),
     )
     .await
     .unwrap();

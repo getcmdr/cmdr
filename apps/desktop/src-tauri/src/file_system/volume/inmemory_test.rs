@@ -155,7 +155,7 @@ async fn test_volume_create_and_list_sequence() {
 
 #[tokio::test]
 async fn test_volume_manager_with_inmemory() {
-    use super::manager::VolumeManager;
+    use crate::volume_registry::VolumeManager;
     use std::sync::Arc;
 
     let manager = VolumeManager::new();

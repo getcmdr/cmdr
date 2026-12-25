@@ -2,6 +2,7 @@
 //! harness, no running search, no index.
 
 use super::*;
+use cmdr_search::TagCoverage;
 use cmdr_search::run::CoverageKind;
 use cmdr_search::translate::FixedZone;
 
@@ -19,12 +20,18 @@ fn calendar() -> Calendar {
 /// [`shape_answer`] on the pinned calendar and the test budget, with Full Disk Access offered
 /// only when a cell says so.
 fn shape_answer(answer: LiveAnswer, system_dirs_excluded: bool) -> SearchResult {
+    shape_missed(answer, system_dirs_excluded, None)
+}
+
+/// [`shape_answer`] over an index that may have missed changes, for the reason given.
+fn shape_missed(answer: LiveAnswer, system_dirs_excluded: bool, missed: Option<MissedChanges>) -> SearchResult {
     super::shape_answer(
         answer,
         system_dirs_excluded,
         &Shaping {
             calendar: calendar(),
             offer_full_disk_access: false,
+            missed,
         },
         TEST_RESULT_TOKENS,
     )
@@ -44,6 +51,7 @@ fn covered(volume: &str) -> SearchRunCoverage {
         abandoned_ground: false,
         abandoned_locations: 0,
         failed_roots: Vec::new(),
+        tag_coverage: TagCoverage::AllRead,
         capped: false,
         target_volume_id: volume.to_string(),
         hidden_by_excludes: 0,
@@ -112,6 +120,7 @@ fn rows(n: usize) -> Vec<SearchResultEntry> {
             size: Some(340_000 + i as u64),
             modified_at: Some(1_735_689_600),
             icon_id: "pdf".to_string(),
+            tags: Vec::new(),
             entry_id: i as i64,
             shown_size: Default::default(),
         })
@@ -174,6 +183,7 @@ fn a_hit_carries_both_the_raw_number_and_the_spoken_one() {
         size: Some(340_000),
         modified_at: Some(1_735_689_600),
         icon_id: "pdf".to_string(),
+        tags: Vec::new(),
         entry_id: 1,
         shown_size: Default::default(),
     }];
@@ -210,6 +220,7 @@ fn an_escaped_hit_reads_shown_and_unaddressable() {
         size: None,
         modified_at: None,
         icon_id: "file".to_string(),
+        tags: Vec::new(),
         entry_id: 3,
         shown_size: Default::default(),
     };
@@ -238,6 +249,7 @@ fn a_size_the_index_has_no_number_for_stays_absent() {
         size: None,
         modified_at: None,
         icon_id: "dir".to_string(),
+        tags: Vec::new(),
         entry_id: 2,
         shown_size: Default::default(),
     }];
@@ -558,6 +570,65 @@ fn a_walk_that_added_one_folder_says_folder_not_folders() {
     assert!(!joined(&result.notes).contains("1 folders"), "{:?}", result.notes);
 }
 
+// ── Changes the index may have missed (#2152) ────────────────────────────────
+
+/// An index that lost changes can list a file that's gone and lack a new one, so a covered answer
+/// isn't complete, its count is about right rather than a floor, and one sentence says why.
+#[test]
+fn missed_changes_make_a_covered_answer_incomplete_and_its_count_approximate() {
+    for (missed, token) in [
+        (MissedChanges::SignalsLost, "signalsLost"),
+        (MissedChanges::RescanDue, "rescanDue"),
+    ] {
+        let result = shape_missed(
+            LiveAnswer {
+                match_count: 1_240,
+                ..answer(settled(covered("root")), 0)
+            },
+            true,
+            Some(missed),
+        );
+        assert!(!result.coverage.complete, "{token}");
+        assert_eq!(result.coverage.ground_covered, Some(true), "{token}");
+        assert_eq!(result.match_count_human, "~ 1,240 matches", "{token}");
+        assert_eq!(result.notes, [format!("Note: {}", missed.note())], "{token}");
+        let json = serde_json::to_value(&result).expect("the result serializes");
+        assert_eq!(json["coverage"]["missedChanges"], serde_json::json!(token));
+    }
+}
+
+/// Ground nobody read moves a count one way and by any amount, so the floor is what it says.
+#[test]
+fn a_floor_outranks_missed_changes_in_the_count() {
+    let refused = SearchRunCoverage {
+        off_limits: vec!["/private/var/root".to_string()],
+        ..covered("root")
+    };
+    for ending in [settled(refused), AnswerEnding::StillWalking] {
+        let result = shape_missed(answer(ending, 0), true, Some(MissedChanges::SignalsLost));
+        assert_eq!(result.coverage.ground_covered, Some(false));
+        assert!(
+            result.match_count_human.starts_with('≥'),
+            "{}",
+            result.match_count_human
+        );
+    }
+    let capped = SearchRunCoverage {
+        capped: true,
+        ..covered("root")
+    };
+    let result = shape_missed(answer(settled(capped), 0), true, Some(MissedChanges::SignalsLost));
+    assert!(result.match_count_human.starts_with('≥'));
+}
+
+#[test]
+fn an_answer_that_missed_nothing_carries_neither_field() {
+    let result = shape_answer(answer(settled(covered("root")), 0), true);
+    let json = serde_json::to_value(&result).expect("the result serializes");
+    assert!(json["coverage"].get("missedChanges").is_none(), "{json}");
+    assert!(json["coverage"].get("groundCovered").is_none(), "{json}");
+}
+
 // ── The serialized shape ─────────────────────────────────────────────────────
 
 #[test]
@@ -613,4 +684,18 @@ fn an_ai_search_result_leads_with_what_the_translator_understood() {
     // Flattened, so an ai_search answer reads exactly like a search one below it.
     assert!(json.get("matchCountHuman").is_some(), "{json}");
     assert!(json["coverage"].get("complete").is_some(), "{json}");
+}
+
+#[test]
+fn a_search_by_tag_says_when_the_drives_tags_cant_answer_it() {
+    for tag_coverage in [TagCoverage::StillReading, TagCoverage::PartlyRead, TagCoverage::NotKept] {
+        let coverage = SearchRunCoverage {
+            tag_coverage,
+            ..covered("root")
+        };
+        let result = shape_answer(answer(settled(coverage), 0), true);
+        assert!(!result.coverage.complete);
+        assert_eq!(result.coverage.tag_coverage, Some(tag_coverage));
+        assert_eq!(result.notes.len(), 1);
+    }
 }

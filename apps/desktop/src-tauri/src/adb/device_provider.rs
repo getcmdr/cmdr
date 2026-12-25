@@ -9,7 +9,7 @@ use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::{DeviceReadiness, DeviceUnavailableReason, Volume};
 
 use crate::device_volumes::{DeviceVolumeEntry, DeviceVolumeProvider, ProviderFuture, notify_devices_changed};
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 /// What the app knows about ADB devices without asking the server: the list
 /// the tracker last pushed, and the volumes that have been dialed.
@@ -102,7 +102,7 @@ pub(crate) fn apply_device_list(devices: Vec<AdbDevice>) {
     for (serial, volume) in gone {
         log::info!(target: "volume", "adb device {serial} left; retiring its volume");
         volume.note_device_gone();
-        get_volume_manager().unregister(volume.volume_id().as_str());
+        get_volume_manager().unregister(volume.volume_id());
     }
     notify_devices_changed("adb");
 }

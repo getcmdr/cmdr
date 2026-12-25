@@ -7,7 +7,7 @@ import type { WriteOperationError } from '#lib/file-explorer/types.js'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
-import { formatByteSizeTiered } from '#lib/units/index.js'
+import { formatWholeByteSizeTiered } from '#lib/units/index.js'
 import { pathHtml } from './path-html.js'
 import { w, type FriendlyErrorMessage } from './transfer-error-catalog.js'
 
@@ -36,12 +36,13 @@ export function archiveEditMessage(error: WriteOperationError): FriendlyErrorMes
         suggestion: w('archiveEntryNamesCollide.suggestion'),
       }
     // The limit itself, so the person can tell how far over they are and split
-    // the selection to fit. Only the item count isn't a size.
+    // the selection to fit. Only the item count isn't a size, and the sizes are
+    // round ones, which round down in either kind of unit, so "more than" stays true.
     case 'archive_too_big_to_open':
       return {
         title: w('archiveTooBigToOpen.title'),
         message: w(`archiveTooBigToOpen.message.${error.limit}`, {
-          max: error.limit === 'items' ? formatInteger(error.max) : colorizeSize(formatByteSizeTiered(error.max)),
+          max: error.limit === 'items' ? formatInteger(error.max) : colorizeSize(formatWholeByteSizeTiered(error.max)),
         }),
         // Only a 7z's list has a memory limit, so the same items make a zip.
         suggestion: w(
@@ -80,6 +81,19 @@ export function archiveEditMessage(error: WriteOperationError): FriendlyErrorMes
           path: pathHtml(error.path),
         }),
         suggestion: w('archiveEntryUnderFile.suggestion'),
+      }
+    // Named, since one missing item of many stops the whole edit.
+    case 'archive_entry_not_found':
+      return {
+        title: w('archiveEntryNotFound.title'),
+        message: w('archiveEntryNotFound.message', { name: escapeHtml(error.name), path: pathHtml(error.path) }),
+        suggestion: w('archiveEntryNotFound.suggestion'),
+      }
+    case 'archive_changed_meanwhile':
+      return {
+        title: w('archiveChangedMeanwhile.title'),
+        message: w('archiveChangedMeanwhile.message', { path: pathHtml(error.path) }),
+        suggestion: w('archiveChangedMeanwhile.suggestion'),
       }
     default:
       return null

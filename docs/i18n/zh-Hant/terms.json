@@ -398,7 +398,11 @@
     "chosen": "返回",
     "confidence": "high",
     "forms": "a standalone back button → 返回; back to a view → 回到…; the wizard's back step → 上一步 (pairs with 下一步)",
-    "sources": "AP-TW = AP-HK SystemSettings accessibility labels; MS is useless here (BACK 鍵)"
+    "sources": "AP-TW = AP-HK SystemSettings accessibility labels; MS is useless here (BACK 鍵)",
+    "exceptions": {
+      "errors.write.linkLeadsBack.title": "A link leading back to a folder (指回), not going back in history",
+      "errors.write.linkLeadsBack.message": "A link leading back to a folder (指回), not going back in history"
+    }
   },
   "background": {
     "chosen": "背景",
@@ -660,7 +664,10 @@
     "chosen": "清除",
     "confidence": "high",
     "forms": "Clear search → 清除搜尋; Clear index → 清除索引; Clear filter → 清除篩選",
-    "sources": "macOS live zh_TW (Clear → 清除 101×); catalog (settings.sidebar.clearSearch, settings.fileSystemWatching.clearIndex, shortcuts.section.pressEscToClear)"
+    "sources": "macOS live zh_TW (Clear → 清除 101×); catalog (settings.sidebar.clearSearch, settings.fileSystemWatching.clearIndex, shortcuts.section.pressEscToClear)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags, never takes one off a file: 清除標籤 reads as removing the tags, so 取消選取標籤 (tentative, the reference pile was absent)."
+    }
   },
   "click": {
     "accept": ["按", "點擊"],
@@ -1271,10 +1278,7 @@
     "chosen": "下載",
     "confidence": "high",
     "forms": "the Downloads folder → 下載項目",
-    "sources": "AP-TW (12), AP-HK (11)",
-    "exceptions": {
-      "fileExplorer.dragOut.downloading": "The items come from a phone or a network server, not the internet: that is the fetch concept (取得), and a USB phone is not a download."
-    }
+    "sources": "AP-TW (12), AP-HK (11)"
   },
   "drag": {
     "accept": ["拖", "拖曳", "放開"],
@@ -1971,7 +1975,8 @@
     "sources": "composed: 主機 + the catalog's 金鑰; no Apple host-key string",
     "exceptions": {
       "ai.cloudConsent.askCmdr.protectedContents": "“SSH keys” are the user's own login keys, bare 金鑰 per the ruling's note."
-    }
+    },
+    "accept": ["SSH 金鑰"]
   },
   "hostname": {
     "chosen": "主機名稱",
@@ -3614,7 +3619,8 @@
     "decision": "Selection",
     "exceptions": {
       "viewer.copy.readTooLong": "A smaller selection of text: 選少一點.",
-      "viewer.saveAs.tooLong": "Same as viewer.copy.readTooLong: 選少一點."
+      "viewer.saveAs.tooLong": "Same as viewer.copy.readTooLong: 選少一點.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows prose: “select Tools > Check” presses a button in the drive's Properties, it doesn't mark files."
     },
     "forms": "select all → 全選; the selected files → 所選 / 選取的; the selection (the set) → 選取範圍; recent selections (past queries) → 最近的選取",
     "sources": "AP-TW (已選取^0個項目（共^1個）), MS"
@@ -4094,7 +4100,8 @@
     "chosen": "標籤",
     "confidence": "high",
     "forms": "Finder colours (TW = HK): 紅色, 橙色, 黃色, 綠色, 藍色, 紫色, 灰色; No Color → 沒有顏色; tag row → 標籤, 加入「{color}」, 移除「{color}」",
-    "sources": "AP-TW = AP-HK Finder Tags (TG_COLOR_0–7, TG5, TG6)"
+    "sources": "AP-TW = AP-HK Finder Tags (TG_COLOR_0–7, TG5, TG6)",
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): filter by tag → 依標籤篩選, on the frame of 依標籤排序 and 依類型篩選; same words in menu.view.filterByTag, commands.paneFilterByTag.label, and fileExplorer.tagFilter.title. Any of N tags → N 個標籤中的任一個."
   },
   "tap": {
     "avoid": [
@@ -4821,6 +4828,12 @@
     "windows": {
       "chosen": "內容",
       "note": "File Explorer's right-click command and window: 選取**內容**; its tabs 「安全性」 and 工具 > 檢查 (MS TBX Properties UI element → 內容, Security → 安全性)"
+    },
+    "exceptions": {
+      "errors.mutation.trashPastBinLimit": "Windows-only message: Windows' own word for Properties, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows-only message: Windows' own word for Properties, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Windows-only message: Windows' own word for Properties, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Windows-only message: Windows' own word for Properties, the ruling's windows form."
     }
   },
   "powershell": {
@@ -5260,5 +5273,17 @@
     "chosen": "替代資料流",
     "confidence": "tentative",
     "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it"
+  },
+  "ssh-config": {
+    "chosen": "SSH 設定檔",
+    "confidence": "high",
+    "sources": "Microsoft terminology and Double Commander: configuration file → 設定檔",
+    "forms": "你 SSH 設定檔裡的名稱; a proxy command → ProxyCommand 指令, the setting's own name (Microsoft keeps Proxy)",
+    "avoid": [
+      {
+        "form": "SSH 配置",
+        "why": "the Simplified word"
+      }
+    ]
   }
 }

@@ -41,6 +41,8 @@
 //!   that isn't in the arena; the live path applies the same policy against a walked
 //!   entry's own path instead.
 
+use cmdr_fs::entry::TagRef;
+use cmdr_fs::finder_tags::tag_key;
 use cmdr_scope::glob_to_regex;
 use regex::{Regex, RegexBuilder};
 
@@ -255,6 +257,7 @@ fn narrows(query: &SearchQuery) -> bool {
         || query.modified_after.is_some()
         || query.modified_before.is_some()
         || query.is_directory.is_some()
+        || !query.tags.is_empty()
 }
 
 /// Whether `evaluator` refuses a query that narrows nothing.
@@ -303,6 +306,28 @@ fn compile_pattern(pattern: &str, pattern_type: &PatternType, case_insensitive: 
         .case_insensitive(case_insensitive)
         .build()
         .map_err(|e| CompileError::InvalidPattern(e.to_string()))
+}
+
+/// The Finder tags a query asks for, ready to judge an entry's own.
+///
+/// Beside [`CompiledQuery`] rather than in it: reading a file's tags costs a disk or database read,
+/// so a source judges them last, for what passes everything else. ❗ Every evaluator has to ask it.
+/// A tag matches by its whole name the way Finder folds one, which is also a pane's `tag:` filter
+/// (`cmdr-listing`'s `row_filter.rs`).
+#[derive(Debug, Clone)]
+pub struct AskedTags(Vec<String>);
+
+impl AskedTags {
+    /// What `query` asks for, or `None` when it names no tag and every entry passes.
+    pub fn of(query: &SearchQuery) -> Option<Self> {
+        (!query.tags.is_empty()).then(|| Self(query.tags.iter().map(|name| tag_key(name).into_owned()).collect()))
+    }
+
+    /// Whether an entry with `tags` passes.
+    pub fn pass(&self, tags: &[TagRef]) -> bool {
+        tags.iter()
+            .any(|tag| self.0.iter().any(|asked| *asked == tag_key(&tag.name)))
+    }
 }
 
 #[cfg(test)]

@@ -3,8 +3,11 @@
  * what the next file keeps.
  */
 
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { imagesToRead, mergeOcrText, type OcrText } from './screenshot-ocr.ts'
+import { imagesToRead, mergeOcrText, refreshOcrText, type OcrText } from './screenshot-ocr.ts'
 
 const existing: OcrText = {
   'a.png': { sha256: 'aaa', lines: ['A'] },
@@ -33,5 +36,37 @@ describe('mergeOcrText', () => {
     expect(Object.keys(merged)).toEqual(['a.png', 'b.png'])
     expect(merged['a.png']).toEqual(existing['a.png'])
     expect(merged['b.png']).toEqual({ sha256: 'b2', lines: ['B2'] })
+  })
+})
+
+describe('refreshOcrText', () => {
+  it("keeps the developer's own addresses out of what it read", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cmdr-ocr-test-'))
+    try {
+      writeFileSync(join(dir, 'a.png'), 'image')
+      const engine = (paths: readonly string[]) =>
+        new Map(
+          paths.map((path) => [
+            path,
+            ['homeshare on 192.168.7.8', 'Google Drive (someone@mail.test)', 'photos on box', 'Copy'],
+          ]),
+        )
+      const text = refreshOcrText(
+        dir,
+        ['a.png'],
+        {},
+        () => {},
+        engine,
+        () => [{ shown: /photos on box/g, placeholder: 'testshare on testnas' }],
+      )
+      expect(text['a.png'].lines).toEqual([
+        'testshare on 192.168.50.10',
+        'Google Drive (test_user_1@example.com)',
+        'testshare on testnas',
+        'Copy',
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

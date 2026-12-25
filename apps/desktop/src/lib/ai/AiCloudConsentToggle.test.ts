@@ -131,11 +131,11 @@ describe('the notice for people whose earlier acceptance a new version outdated'
   const NOTICE = '[data-test="cloud-consent-changed"]'
   const documents = {
     title: 'Cloud AI is off because the terms had a slight change',
-    body: 'The terms are 99% the same as the version you agreed to earlier. The only update is that the agent may now look into spreadsheets, docs, and presentations, to help you better organize them, etc. If that’s OK with you, turn cloud AI back on.',
+    body: 'The terms are 99% the same as the version you agreed to earlier. Only four things are new. The agent may now look into spreadsheets, docs, and presentations, to help you better organize them, etc. If you continue from a “Tell me about this” card in Ask Cmdr, what the AI wrote on it goes along too. Ask Cmdr may look up the server names in your SSH config when you ask it to add one. And the list also names your CMDR.md file now, if you have one: Cmdr already sent it when you chatted, and will also send it when it starts a conversation on its own. If that’s OK with you, turn cloud AI back on.',
   }
   const fileFactsAndDocuments = {
     title: 'Cloud AI is off because of terms changes',
-    body: 'The terms are 99% the same as the version you agreed to earlier. The only update is that the agent may now look up info about your files, like where you downloaded them, who signed them, git status, and docs content. If that’s OK with you, turn cloud AI back on.',
+    body: 'The terms are 99% the same as the version you agreed to earlier. Only four things are new. The agent and “Tell me about this” may now look up info about your files, like where you downloaded them, who signed them, git status, and docs content. If you continue from a “Tell me about this” card in Ask Cmdr, what the AI wrote on it goes along too. Ask Cmdr may look up the server names in your SSH config when you ask it to add one. And the list also names your CMDR.md file now, if you have one: Cmdr already sent it when you chatted, and will also send it when it starts a conversation on its own. If that’s OK with you, turn cloud AI back on.',
   }
   const several = {
     title: 'Cloud AI is off because of terms changes',
@@ -194,10 +194,10 @@ describe('what "Tell me about this" sends', () => {
     }
   })
 
-  it('names the same facts under Ask Cmdr, without the look inside', async () => {
+  it('names the same facts under Ask Cmdr, without the look inside or a folder’s visits', async () => {
     const { target } = await mountToggle()
     expect(target.textContent).toContain(
-      'When Cmdr looks up what a file or folder is, the same facts Tell me about this sends, without the look inside',
+      'When Cmdr looks up what a file or folder is, the same facts Tell me about this sends, except the look inside and how often you open a folder in Cmdr. If you continue from its card in Ask Cmdr, what the AI wrote on the card goes along too, and that may mention both',
     )
     target.remove()
   })

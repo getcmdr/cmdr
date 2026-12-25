@@ -94,7 +94,7 @@ pub async fn stat_paths_kinds(paths: Vec<String>) -> TimedOut<Vec<Option<bool>>>
             let Ok(Some(app_path)) = crate::commands::wire_path::app_path(path) else {
                 continue;
             };
-            let resolved = crate::file_system::volume::manager::get_volume_manager()
+            let resolved = crate::volume_registry::get_volume_manager()
                 .resolve(crate::file_system::volume::DEFAULT_VOLUME_ID, &app_path)
                 .await;
             if let Some(volume) = resolved.volume
@@ -126,7 +126,7 @@ pub fn link_target_is_dir_blocking(path: &str) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub async fn link_target_is_dir(volume_id: String, path: String) -> bool {
-    let local = crate::file_system::volume::manager::get_volume_manager()
+    let local = crate::volume_registry::get_volume_manager()
         .get(&volume_id)
         .is_some_and(|volume| volume.local_path().is_some());
     local && blocking_with_timeout(LINK_TARGET_TIMEOUT, false, move || link_target_is_dir_blocking(&path)).await

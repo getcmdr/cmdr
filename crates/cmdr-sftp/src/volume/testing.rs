@@ -19,8 +19,9 @@ use cmdr_fs::volume::host::host_keys::InMemoryHostKeys;
 use cmdr_fs::volume::remote_paths::RemoteRoot;
 use tokio_util::sync::CancellationToken;
 
-use super::state::ConnectionState;
+use super::state::{ConnectionState, SignInStanding};
 use super::{AuthRungUsed, SftpConnectOutcome, SftpVolume, SftpVolumeInner, connect_sftp_volume};
+use crate::auth::AcceptedMethods;
 use crate::params::SftpConnectionParams;
 use crate::transport::HostKeyPromptKind;
 
@@ -69,11 +70,16 @@ pub fn offline_volume(name: &str, params: SftpConnectionParams, rung: AuthRungUs
         inner: Arc::new_cyclic(|me| SftpVolumeInner {
             volume_id: volume_id.clone(),
             params: std::sync::RwLock::new(params),
-            rung: std::sync::Mutex::new(rung),
+            standing: std::sync::Mutex::new(SignInStanding {
+                rung,
+                // What a server that never said takes: the rung alone decides.
+                accepts: AcceptedMethods::default(),
+                refused: None,
+            }),
             session: tokio::sync::RwLock::new(None),
             // A volume with no session behind it is one whose session went away,
             // which is what the reconnect cells are about.
-            connection: cmdr_fs::volume::ConnectionReporter::new(volume_id.as_str(), &host, ConnectionState::Connected),
+            connection: cmdr_fs::volume::ConnectionReporter::new(&volume_id, &host, ConnectionState::Connected),
             me: me.clone(),
             reconnect_lock: tokio::sync::Mutex::new(()),
             unmounted: AtomicBool::new(false),

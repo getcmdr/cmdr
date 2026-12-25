@@ -26,6 +26,7 @@
         getMatchIndicesForLabel,
         highlightMatches,
     } from '#lib/settings/settings-search.js'
+    import { settingAnchorId } from '#lib/settings/settings-window.js'
     import { groupAdvancedByCard, type AdvancedCardGroup } from './advanced-grouping'
     import { placeDescription } from '../components/description-placement'
     import { confirmDialog } from '#lib/utils/confirm-dialog.js'
@@ -214,9 +215,9 @@ Timestamp: ${info.timestamp}
                                 summary: setting.summary,
                                 searchQuery,
                             })}
-                            <div class="advanced-setting-row">
+                            <div class="advanced-setting-row" id={settingAnchorId(id)} data-setting-id={id}>
                 <div class="setting-info">
-                    <div class="setting-name type-field-label">
+                    <div class="setting-name type-field-label" data-setting-label>
                         {#if modified}
                             <span class="modified-dot">●</span>
                         {/if}

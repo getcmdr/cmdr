@@ -107,16 +107,17 @@ turned, nothing normalized), for the transfer destination, where a trailing sepa
 `pathRelativeTo`, and `samePath` take it as `{ caseSensitive }` and fold case (and Unicode form) only when it says
 `false`; without one they compare exactly.
 
-No call site passes it yet, on purpose. Every frontend path comparison today compares two spellings the BACKEND produced
-(a listing, a tab, a favorite, a volume root), and the backend spells one file one way, so the exact compare is right on
+Few call sites pass it, on purpose. Most frontend path comparisons compare two spellings the BACKEND produced (a
+listing, a tab, a favorite, a volume root), and the backend spells one file one way, so the exact compare is right on
 any volume. Where a person's typing meets a listing, the comparison is case-insensitive by design on every volume:
-type-to-jump (a search) and `validateConflict` (a case-only twin is worth a warning even where it's legal). The one
-typed-text-meets-volume site is the transfer dialog picking a destination volume (`transfer-target.ts`). It reads a
-typed path through the grammar (`typedSeparators`, `parsePath`): a drive or share path is always this machine's and
-keeps its root through the split, so `D:\backup\x` lands on `D:/` (#1118). A Windows local volume is a drive or share
-ROOT, and the grammar uppercases the drive letter, so membership there needs no fold. A volume mounted at a FOLDER on a
-case-insensitive disk would: its whole chain (`isPathOnVolume`, `toVolumeRelativePath`, `anchorOnVolume`) has to fold
-alike, or it picks a volume and then fails to slice its root off. That waits for such a volume to exist on Windows.
+type-to-jump (a search) and `validateConflict` (a case-only twin is worth a warning even where it's legal).
+
+Typed text meets a volume in one place, `listedOsVolumeHolding` (`file-explorer/pane/volume/volume-holding.ts`), which
+the transfer dialog and navigation both ask. A drive or share root needs no fold: the grammar uppercases the drive
+letter, so `d:\backup\x` lands on `D:/` (#1118). A volume mounted at a FOLDER (`C:/Mounts/Data`) does, and whether
+`c:\mounts\data` names that folder is up to the disk the folder is ON, ❌ never the mounted volume: a FAT stick folds,
+but at `/media/x/Data` on a Linux disk, `/media/x/data` is another folder. The match comes back spelled on the volume's
+own root, so everything after it (`isPathOnVolume`, `toVolumeRelativePath`, `anchorOnVolume`) compares exactly.
 
 ## The escape
 

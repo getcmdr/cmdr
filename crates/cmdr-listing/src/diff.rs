@@ -16,7 +16,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 #[cfg(test)]
-use super::name_filter::NameFilter;
+use super::row_filter::RowFilter;
 #[cfg(test)]
 use super::visible_rows::shows;
 use cmdr_fs::entry::FileEntry;
@@ -138,6 +138,9 @@ pub struct DirectoryDiffBatch {
     /// changes may exist for this alone: a dotfile came or went in a folder that
     /// looks empty.
     pub hidden_count: usize,
+    /// How many files the volume holds that no listing of it shows (`Volume::unlisted_files`):
+    /// an archive's. Like `hidden_count`, a batch with no changes may exist for this alone.
+    pub unlisted_count: usize,
     /// The row changes, in the order they apply.
     pub changes: Vec<DiffChange>,
     /// The column the rows are now ordered by, when this batch moved it: a
@@ -164,16 +167,16 @@ pub(crate) fn compute_diff(
     old: &[FileEntry],
     new: &[FileEntry],
     include_hidden: bool,
-    name_filter: Option<&NameFilter>,
+    row_filter: Option<&RowFilter>,
     visibility: crate::host::ScratchVisibility,
 ) -> Vec<DiffChange> {
     let old: Vec<&FileEntry> = old
         .iter()
-        .filter(|e| shows(e, include_hidden, name_filter, visibility))
+        .filter(|e| shows(e, include_hidden, row_filter, visibility))
         .collect();
     let new: Vec<&FileEntry> = new
         .iter()
-        .filter(|e| shows(e, include_hidden, name_filter, visibility))
+        .filter(|e| shows(e, include_hidden, row_filter, visibility))
         .collect();
     diff_rows(&old, &new, |_, _| false)
 }

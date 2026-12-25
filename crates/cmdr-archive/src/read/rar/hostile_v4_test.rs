@@ -11,9 +11,12 @@ use jiff::tz::{Offset, TimeZone};
 
 use super::super::error::ArchiveError;
 use super::super::index::ArchiveIndex;
+use super::super::links::LinkPointsAt;
 use super::super::source::{ArchiveByteSource, BytesSource};
+use super::entry::{Entry, Kind, Method};
 use super::golden::fixture_bytes;
 use super::hostile_test::CountingSource;
+use super::rar3_streams::lz_unknown_filter;
 use super::test_builder::{Builder4, File4, block4, file4_header};
 
 fn parse_in(bytes: Vec<u8>, zone: &TimeZone) -> Result<ArchiveIndex, ArchiveError> {
@@ -180,6 +183,77 @@ async fn a_solid_member_with_no_group_before_it_reads_corrupt() {
     assert!(is_corrupt(read(&bytes, "notes.txt").await));
 }
 
+/// Every compressed member RAR's own archives hold alone (LZ, PPMd, x86 filters), as
+/// its packed bytes, and the size and CRC they unpack to.
+fn packed_members() -> Vec<(String, Vec<u8>, (u32, u32))> {
+    let mut members = Vec::new();
+    for fixture in ["cmdr4_normal.rar", "cmdr4_ppmd.rar", "cmdr4_x86.rar"] {
+        let bytes = fixture_bytes(fixture);
+        let (_, parsed) = super::parse_in(&BytesSource::new(bytes.clone()), "", &TimeZone::UTC, None).expect("parse");
+        let compressed = |entry: &&Entry| entry.kind == Kind::File && entry.method != Method::Stored;
+        for entry in parsed.entries().iter().filter(compressed) {
+            let [segment] = &entry.segments[..] else {
+                panic!("in one part");
+            };
+            let packed = &bytes[segment.offset as usize..(segment.offset + segment.len) as usize];
+            let size = entry.size.expect("a size") as u32;
+            let crc = entry.checksums.crc32.expect("a CRC");
+            members.push((format!("{fixture} {}", entry.name), packed.to_vec(), (size, crc)));
+        }
+    }
+    assert!(members.len() >= 3, "one of each kind");
+    members
+}
+
+async fn read_packed(packed: &[u8], unpacked: (u32, u32)) -> Result<Vec<u8>, ArchiveError> {
+    let mut file = File4::stored("m", packed);
+    file.method = 0x33;
+    file.unpacked = Some(unpacked);
+    read(&Builder4::new().file(&file).end().build(), "m").await
+}
+
+/// Data that ends early, a size or a checksum that isn't the data's, and a damaged
+/// byte: ❌ never a file that looks finished.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn compressed_data_that_isnt_what_the_header_says_never_reads_as_a_file() {
+    for (name, packed, (size, crc)) in packed_members() {
+        let whole = read_packed(&packed, (size, crc)).await.expect("sound");
+        assert_eq!(whole.len(), size as usize, "{name}");
+        for (what, claimed) in [
+            ("a byte less", (size - 1, crc)),
+            ("a byte more", (size + 1, crc)),
+            ("far more", (u32::MAX, crc)),
+            ("another checksum", (size, crc ^ 1)),
+        ] {
+            let read = read_packed(&packed, claimed).await;
+            assert!(is_corrupt(read), "{name}: {what}");
+        }
+        for eighth in 0..8 {
+            let cut = &packed[..packed.len() * eighth / 8];
+            assert!(
+                is_corrupt(read_packed(cut, (size, crc)).await),
+                "{name}: {eighth}/8 of it"
+            );
+        }
+        for at in (0..packed.len()).step_by(packed.len() / 40 + 1) {
+            let mut damaged = packed.clone();
+            damaged[at] ^= 0x10;
+            // A bit nothing reads may differ (a PPMd coder's last bytes), no other.
+            if let Ok(read) = read_packed(&damaged, (size, crc)).await {
+                assert!(read == whole, "{name}: other bytes with byte {at} damaged");
+            }
+        }
+    }
+}
+
+/// A filter this reader has no program for: refused as unsupported, not run past.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unknown_filter_is_unsupported() {
+    let data = b"eight by";
+    let read = read_packed(&lz_unknown_filter(data), (8, crc32fast::hash(data))).await;
+    assert!(is_unsupported(read));
+}
+
 /// What this reader can't serve lists and refuses typed: a split file whose
 /// next part the archive never names (its main header isn't a volume's), data in
 /// RAR 2.0's cipher, and RAR 1.5 data.
@@ -219,10 +293,9 @@ fn many_small_files_list_in_a_few_reads() {
     assert!(reads <= 4, "{reads} reads for 2,000 headers");
 }
 
-/// A Unix symlink lists as a link and reads as nothing, though its data (the
-/// target) sits in the archive.
+/// A Unix symlink's data is its target, which is never served as a file's bytes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_unix_symlink_lists_as_a_link_and_reads_empty() {
+async fn a_unix_symlinks_data_is_its_target_and_no_file() {
     let mut link = File4::stored("link", b"notes.txt");
     link.attributes = 0o120_777;
     let bytes = Builder4::new().file(&link).end().build();
@@ -233,5 +306,32 @@ async fn a_unix_symlink_lists_as_a_link_and_reads_empty() {
             .expect("listed")
             .is_symlink
     );
-    assert_eq!(read(&bytes, "link").await.unwrap(), b"");
+    assert!(matches!(read(&bytes, "link").await, Err(ArchiveError::IsALink(_))));
+    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes.clone()));
+    let target = parse(bytes)
+        .expect("parse")
+        .link_target("link", source, None, &Runtime::current())
+        .await;
+    assert_eq!(target, Ok(Some(LinkPointsAt::Target("notes.txt".into()))));
+}
+
+/// Files of one solid group are planned together, ❌ never each from the group's start:
+/// for these that's two billion steps before the first byte, past the test runner's time
+/// limit, and nothing in them would see a cancel.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_solid_group_of_many_files_starts_right_away() {
+    let mut builder = Builder4::new();
+    for at in 0..60_000 {
+        let name = format!("f{at}");
+        let mut file = File4::stored(&name, b"");
+        file.method = 0x33;
+        file.flags = if at > 0 { 0x10 } else { 0 };
+        builder.file(&file);
+    }
+    let bytes = builder.end().build();
+    let index = parse(bytes.clone()).expect("parse");
+    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes));
+    let mut extract = index.open_subtree_extract("", source, None, &Runtime::current());
+    let first = extract.next_member().await.expect("no error").expect("a member");
+    assert_eq!(first.inner_path, "f0");
 }

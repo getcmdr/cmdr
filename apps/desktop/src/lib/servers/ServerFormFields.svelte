@@ -26,9 +26,7 @@
      * navigates above the root; opening the place lands on the start folder, which
      * has to be the root or under it. Empty means the root.
      */
-    // eslint-disable-next-line no-restricted-imports -- OS-only: the SFTP key file the backend reads off this disk. It stays native (`C:\…\id_ed25519` on Windows), the same text a person types into this field.
-    import { open as openFilePicker } from '@tauri-apps/plugin-dialog'
-    import { noticeIfPickerRefused } from '#lib/updates/picker-refused.js'
+    import { tick } from 'svelte'
     import Button from '#lib/ui/Button.svelte'
     import Checkbox from '#lib/ui/Checkbox.svelte'
     import InfoTip from '#lib/ui/InfoTip.svelte'
@@ -37,7 +35,11 @@
     import ToggleGroup, { type ToggleGroupOption } from '#lib/ui/ToggleGroup.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { getAppLogger } from '#lib/logging/logger.js'
-    import type { ServerProtocol } from '#lib/ipc/bindings.js'
+    import type { ServerProtocol, SshConfigHost } from '#lib/ipc/bindings.js'
+    import { listSshConfigHosts } from '#lib/tauri-commands/index.js'
+    import { pickKeyFile } from './pick-key-file'
+    import SftpAddressField from './SftpAddressField.svelte'
+    import { formPatchFromSshHost, sshHostNamed, sshHostProblem } from './ssh-hosts'
     import type { ServerForm } from './server-form'
     import type { S3FormFields } from './s3-form'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
@@ -59,6 +61,8 @@
         webdav: 'servers.sheet.addressHelpWebdav',
         nfs: 'servers.sheet.addressHelpNfs',
     }
+
+    const log = getAppLogger('servers')
 
     interface Props {
         form: ServerForm
@@ -113,6 +117,10 @@
         ejecting?: boolean
         /** The sentence under the secret field. */
         secretRefusal?: string
+        /** SFTP, once the server's answer said so: the secret field is for the key file's passphrase. */
+        secretIsPassphrase?: boolean
+        /** The sentence under the key file, for a server that wants a key. */
+        keyFileRefusal?: string
         /** Edit mode, over a stored secret: what an empty secret field keeps. */
         secretPlaceholder?: string
         /** The sentence under the root folder. */
@@ -152,6 +160,7 @@
         bucketInput?: HTMLInputElement
         /** NFS: the export's input. */
         exportInput?: HTMLInputElement
+        keyFileInput?: HTMLInputElement
     }
 
     /* eslint-disable prefer-const -- $bindable() requires `let` destructuring */
@@ -172,6 +181,8 @@
         onEjectAndSave,
         ejecting = false,
         secretRefusal,
+        secretIsPassphrase = false,
+        keyFileRefusal,
         secretPlaceholder,
         rootRefusal,
         startFolderRefusal,
@@ -192,9 +203,8 @@
         regionInput = $bindable(),
         bucketInput = $bindable(),
         exportInput = $bindable(),
+        keyFileInput = $bindable(),
     }: Props = $props()
-
-    const log = getAppLogger('servers')
 
     const protocolOptions: ToggleGroupOption[] = $derived([
         { value: 'smb', label: tString('servers.sheet.protocolSmb') },
@@ -214,26 +224,69 @@
     const asksForCredentials = $derived(form.protocol !== 'smb' && !isNfs)
     /** SMB keeps nothing Advanced would hold; an S3 account's one setting is each place's own switch. */
     const hasAdvanced = $derived(form.protocol !== 'smb' && s3EditScope !== 'account')
+    /** What the person's `~/.ssh/config` names, for the SFTP address. Empty until read, or with none. */
+    let sshHosts = $state<SshConfigHost[]>([])
+    const offersSshHosts = $derived(form.protocol === 'sftp' && identityEditable)
+
+    // ❗ Read only while an SFTP add is on screen, and afresh each time: Cmdr keeps no copy.
+    $effect(() => {
+        if (!offersSshHosts) return
+        let current = true
+        void listSshConfigHosts().then(
+            async (hosts) => {
+                if (!current) return
+                // The field becomes a combobox, a new element: someone already typing keeps the caret.
+                const typing = addressInput !== undefined && document.activeElement === addressInput
+                sshHosts = hosts
+                if (!typing) return
+                await tick()
+                addressInput?.focus()
+            },
+            (e: unknown) => {
+                log.warn('The SSH config hosts did not arrive: {error}', { error: e })
+            },
+        )
+        return () => {
+            current = false
+            sshHosts = []
+        }
+    })
+
+    /** The address is a name Cmdr can't connect yet: say why, before anyone presses Connect. */
+    const sshHostWarning = $derived.by(() => {
+        const named = offersSshHosts ? sshHostNamed(sshHosts, form.address) : undefined
+        return named && sshHostProblem(named)
+    })
+    const warning = $derived(addressWarning ?? sshHostWarning)
+    const addressHelpText = $derived.by(() => {
+        if (addressHelp !== undefined || form.protocol === 's3') return addressHelp
+        if (offersSshHosts && sshHosts.length > 0) return tString('servers.sheet.addressHelpSshNames')
+        return tString(ADDRESS_HELP_KEY[form.protocol])
+    })
+
+    function fillFromSshHost(host: SshConfigHost): void {
+        onChange(formPatchFromSshHost(host))
+        // The key file sits in Advanced: a field filled out of sight is one nobody checks.
+        if (host.keyFile !== null) advancedOpen = true
+    }
+
     /** Which sentence sits under the address: a refusal outranks a warning, which outranks the help line. */
     const addressDescribedBy = $derived.by(() => {
         if (addressRefusal) return addressRefusalHint ? 'server-address-refusal server-address-hint' : 'server-address-refusal'
-        if (addressWarning) return 'server-address-warning'
+        if (warning) return 'server-address-warning'
         return addressEditable ? 'server-address-help' : undefined
     })
     const isSftp = $derived(form.protocol === 'sftp')
+    const secretLabel = $derived.by(() => {
+        if (isS3) return tString('servers.sheet.secretAccessKey')
+        return secretIsPassphrase ? tString('servers.sheet.passphrase') : tString('servers.sheet.password')
+    })
     /** An empty start folder opens the root, so the root is what the empty field shows. */
     const startFolderPlaceholder = $derived(form.remoteRoot.trim() === '' ? '/' : form.remoteRoot.trim())
 
     async function browseForKeyFile() {
-        try {
-            const picked = await openFilePicker({ multiple: false, directory: false })
-            if (typeof picked === 'string') onChange({ keyFile: picked })
-            else await noticeIfPickerRefused()
-        } catch (e) {
-            // The picker not opening leaves the field exactly as it was, which is
-            // a path the user can still type. Nothing to put on screen.
-            log.warn('The key-file picker did not open: {error}', { error: e })
-        }
+        const picked = await pickKeyFile()
+        if (picked !== null) onChange({ keyFile: picked })
     }
 </script>
 
@@ -275,6 +328,20 @@
 {:else}
 <div class="field">
     <label for="server-address" class="field-label type-section-label">{tString('servers.sheet.address')}</label>
+    {#if offersSshHosts && sshHosts.length > 0}
+        <SftpAddressField
+            bind:inputElement={addressInput}
+            value={form.address}
+            hosts={sshHosts}
+            disabled={disabled || !addressEditable}
+            invalid={addressRefusal !== undefined}
+            describedBy={addressDescribedBy}
+            onTyped={(address: string) => {
+                onChange({ address })
+            }}
+            onHost={fillFromSshHost}
+        />
+    {:else}
     <TextInput
         id="server-address"
         bind:inputElement={addressInput}
@@ -290,6 +357,7 @@
         autocomplete="off"
         spellcheck={false}
     />
+    {/if}
     {#if addressRefusal}
         <p id="server-address-refusal" class="field-refusal type-caption" role="alert">{addressRefusal}</p>
         {#if addressRefusalHint}
@@ -333,12 +401,12 @@
                 <p id="server-eject-and-save-help" class="field-help type-hint">{tString('servers.sheet.ejectAndSaveHelp')}</p>
             </div>
         {/if}
-    {:else if addressWarning}
+    {:else if warning}
         <!-- `status`, ❌ not `alert`: it arrives while someone is typing, and it
              asks for a look, not an interruption. -->
-        <p id="server-address-warning" class="field-warning type-caption" role="status">{addressWarning}</p>
-    {:else if addressEditable && form.protocol !== 's3'}
-        <p id="server-address-help" class="field-help type-hint">{addressHelp ?? tString(ADDRESS_HELP_KEY[form.protocol])}</p>
+        <p id="server-address-warning" class="field-warning type-caption" role="status">{warning}</p>
+    {:else if addressEditable}
+        <p id="server-address-help" class="field-help type-hint">{addressHelpText}</p>
     {/if}
     <!-- ❗ No "paste whatever you have" line under a field nobody can type in. In edit
          mode SFTP's and WebDAV's address says what typing a new one does (`addressHelp`),
@@ -432,7 +500,7 @@
 
     <div class="field">
         <label for="server-secret" class="field-label type-section-label"
-            >{isS3 ? tString('servers.sheet.secretAccessKey') : tString('servers.sheet.password')}</label
+            >{secretLabel}</label
         >
         <TextInput
             id="server-secret"
@@ -446,7 +514,7 @@
             invalid={secretRefusal !== undefined}
             aria-describedby={secretRefusal ? 'server-secret-refusal' : undefined}
             placeholder={secretPlaceholder}
-            autocomplete={isS3 ? 'off' : 'current-password'}
+            autocomplete={isS3 || secretIsPassphrase ? 'off' : 'current-password'}
         />
         {#if secretRefusal}
             <p id="server-secret-refusal" class="field-refusal type-caption" role="alert">{secretRefusal}</p>
@@ -537,6 +605,9 @@
                     <div class="path-row">
                         <TextInput
                             id="server-key-file"
+                            bind:inputElement={keyFileInput}
+                            invalid={keyFileRefusal !== undefined}
+                            aria-describedby={keyFileRefusal ? 'server-key-file-refusal' : undefined}
                             value={form.keyFile}
                             oninput={(e: Event) => {
                                 onChange({ keyFile: (e.currentTarget as HTMLInputElement).value })
@@ -549,6 +620,9 @@
                             {tString('servers.sheet.browse')}
                         </Button>
                     </div>
+                    {#if keyFileRefusal}
+                        <p id="server-key-file-refusal" class="field-refusal type-caption" role="alert">{keyFileRefusal}</p>
+                    {/if}
                 </div>
 
                 <div class="field">

@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "启用并打开",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "断开连接",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -130,6 +134,30 @@
   "servers.refusal.authMethodUnsupported": "这台服务器用的登录方式，Cmdr 还不支持。",
   "@servers.refusal.authMethodUnsupported": {
     "sourceHash": "48b9b15"
+  },
+  "servers.refusal.sshKeysOnly": "这台服务器只接受 SSH 密钥。请选择密钥文件，或者开启“使用 ssh-agent”。",
+  "@servers.refusal.sshKeysOnly": {
+    "sourceHash": "98e1a00"
+  },
+  "servers.refusal.sshKeysRejected": "{host} 没有接受你用于 {username} 的 SSH 密钥。",
+  "@servers.refusal.sshKeysRejected": {
+    "sourceHash": "cf01d97"
+  },
+  "servers.refusal.sshAgentEmpty": "你的 ssh-agent 里没有密钥。请用 ssh-add 添加一个，或者选择密钥文件。",
+  "@servers.refusal.sshAgentEmpty": {
+    "sourceHash": "2ca2540"
+  },
+  "servers.refusal.sshKeyUnreadable": "Cmdr 无法从这个密钥文件中读取私钥。请选择其他文件。",
+  "@servers.refusal.sshKeyUnreadable": {
+    "sourceHash": "56c8bdf"
+  },
+  "servers.refusal.keyPassphraseNeeded": "这个密钥文件已锁定。请输入它的密码短语。",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "sourceHash": "d28c8eb"
+  },
+  "servers.refusal.keyPassphraseRejected": "这个密码短语无法解锁密钥文件。",
+  "@servers.refusal.keyPassphraseRejected": {
+    "sourceHash": "49e5ae1"
   },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {macOS 不信任这台服务器的证书。请在“钥匙串访问”中添加它，然后重试。} windows {Windows 不信任这台服务器的证书。请在“管理用户证书”中把它添加到受信任的证书，然后重试。} other {这台电脑不信任这台服务器的证书。请把它添加到你系统的受信任证书中，然后重试。}}",
   "@servers.refusal.certificateUntrusted": {
@@ -158,6 +186,14 @@
   "servers.refusal.unreachable": "Cmdr 连不上 {host}。",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "SMB 共享的直接连接已关闭，而“{share}”只在 Cmdr 内使用，所以没有别的方式可以打开它。",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "“{share}”的直接连接已关闭，而这个共享只在 Cmdr 内使用，所以没有别的方式可以打开它。",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "如果服务器开着，请确认已在“{localNetwork}”里允许 Cmdr。",
   "@servers.refusal.localNetworkHint": {
@@ -399,6 +435,18 @@
   "@servers.sheet.addressHelpSftp": {
     "sourceHash": "1e21d29"
   },
+  "servers.sheet.addressHelpSshNames": "你 SSH 配置里的名称、主机名，或者一整行 ssh 命令都行。",
+  "@servers.sheet.addressHelpSshNames": {
+    "sourceHash": "ed8a9d2"
+  },
+  "servers.sheet.sshHostThroughServer": "要经由 {host} 连接，Cmdr 还不支持这种方式",
+  "@servers.sheet.sshHostThroughServer": {
+    "sourceHash": "f8f041a"
+  },
+  "servers.sheet.sshHostThroughCommand": "要经由 ProxyCommand 命令连接，Cmdr 还不支持这种方式",
+  "@servers.sheet.sshHostThroughCommand": {
+    "sourceHash": "0b85e3c"
+  },
   "servers.sheet.addressHelpSmb": "主机名、IP 地址，或者你拷贝来的 smb:// 地址都行。",
   "@servers.sheet.addressHelpSmb": {
     "sourceHash": "4ab75e8"
@@ -542,6 +590,38 @@
   "servers.sheet.passphrase": "密钥密码短语",
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
+  },
+  "servers.sheet.sshKeysOnly": "这台服务器只接受 SSH 密钥。",
+  "@servers.sheet.sshKeysOnly": {
+    "sourceHash": "a92850b"
+  },
+  "servers.sheet.sshKeysHelp": "“使用我的 SSH 密钥”会把你 ssh-agent 里的所有密钥都提供给服务器。“选择密钥文件…”只提供你选的那个密钥。",
+  "@servers.sheet.sshKeysHelp": {
+    "sourceHash": "1b81010"
+  },
+  "servers.sheet.useSshAgent": "使用我的 SSH 密钥",
+  "@servers.sheet.useSshAgent": {
+    "sourceHash": "7db492b"
+  },
+  "servers.sheet.chooseKeyFile": "选择密钥文件…",
+  "@servers.sheet.chooseKeyFile": {
+    "sourceHash": "9a3961d"
+  },
+  "servers.sheet.useSshKey": "改用 SSH 密钥",
+  "@servers.sheet.useSshKey": {
+    "sourceHash": "d6de1a2"
+  },
+  "servers.sheet.useOtherSshKey": "改用其他密钥",
+  "@servers.sheet.useOtherSshKey": {
+    "sourceHash": "ad090bc"
+  },
+  "servers.sheet.usePassword": "改用密码",
+  "@servers.sheet.usePassword": {
+    "sourceHash": "cd40fe2"
+  },
+  "servers.sheet.differentAccount": "使用其他账户…",
+  "@servers.sheet.differentAccount": {
+    "sourceHash": "919a709"
   },
   "servers.sheet.remember": "{platform, select, macos {记住到钥匙串} windows {记住密码} linuxKde {记住到 KDE 密码库} other {记住到密钥环}}",
   "@servers.sheet.remember": {

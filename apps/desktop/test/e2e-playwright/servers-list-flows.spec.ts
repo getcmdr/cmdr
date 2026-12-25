@@ -19,7 +19,13 @@ import type { TauriPage, BrowserPageAdapter } from '@srsholmes/tauri-playwright'
 import { test, expect } from './fixtures.js'
 import { ensureAppReady, escapeOverlayUntilGone, expectAndDismissToast, focusPane, pressKey } from './helpers.js'
 import { defaultKey } from './helpers/registry-keys.js'
-import { initMcpClient, mcpCall, mcpReadResource, mcpSelectVolume } from '../e2e-shared/mcp-client.js'
+import {
+  initMcpClient,
+  mcpCall,
+  mcpMoveCursorToRow,
+  mcpReadResource,
+  mcpSelectVolume,
+} from '../e2e-shared/mcp-client.js'
 import { serverFixture, uniqueScratchDir, type ServerProtocol } from '../e2e-shared/server-fixtures.js'
 import {
   addServerThroughSheet,
@@ -146,7 +152,7 @@ async function openSmbServer(side: Side, name: string): Promise<PaneView> {
 
 /** `..` on a share list, by its index: `move_cursor` finds rows by name in the backend listing, which has no `..`. */
 async function goUpFromShareList(side: Side): Promise<void> {
-  await mcpCall('move_cursor', { pane: side, index: 0 })
+  await mcpMoveCursorToRow(side, 0)
   await mcpCall('open_under_cursor', {})
 }
 
@@ -321,7 +327,7 @@ function defineOnePlaceServerFlows(protocol: ServerProtocol): void {
 
       // `..` sits at index 0; `move_cursor` by name reads the backend listing, which has no `..`.
       await focusPane(tauriPage, 0)
-      await mcpCall('move_cursor', { pane: 'left', index: 0 })
+      await mcpMoveCursorToRow('left', 0)
       await mcpCall('open_under_cursor', {})
 
       await expect.poll(async () => serverUnderCursor('left'), { timeout: waitBudget(15000) }).toBe(name)

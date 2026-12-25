@@ -4,6 +4,7 @@
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::ledger::WrittenFile;
+use crate::reversal_test_support::WaitWatcher;
 use crate::testing::TestOperations;
 use crate::types::{CancelRollback, CancelRollbackOutcome};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -112,6 +113,40 @@ fn an_untouched_copy_reverses_completely() {
     assert_eq!(frames.last().unwrap().files_done, 0);
 }
 
+/// A link the copy made to a folder goes as the link, also a broken one, and so does the folder that
+/// held them. Windows removes such a link only as a folder.
+#[test]
+fn a_reversed_copy_takes_its_links_to_folders_along() {
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().unwrap();
+    let (dir, target, gone) = (
+        tmp.path().join("album"),
+        tmp.path().join("target"),
+        tmp.path().join("gone"),
+    );
+    for folder in [&dir, &target, &gone] {
+        fs::create_dir(folder).unwrap();
+    }
+    fs::write(target.join("keep.txt"), b"keep").unwrap();
+    let (link, broken) = (dir.join("link"), dir.join("broken"));
+    cmdr_fs::testing::symlink(&target, &link).unwrap();
+    cmdr_fs::testing::symlink(&gone, &broken).unwrap();
+    fs::remove_dir(&gone).unwrap();
+
+    let (_, report) = reverse(
+        &engine,
+        &dir,
+        vec![WrittenFile::local(link), WrittenFile::local(broken)],
+    );
+
+    assert_eq!(report.outcome, CancelRollbackOutcome::RolledBack, "{:?}", report.skips);
+    assert!(!dir.exists(), "the folder goes with its links");
+    assert_eq!(fs::read(target.join("keep.txt")).unwrap(), b"keep");
+}
+
 /// The host's rollback pace reaches a cancelled copy's own reversal, one pause per
 /// item, so an E2E run (and the marketing clip of a Rollback) can watch the bar
 /// drain instead of seeing it snap to zero.
@@ -209,11 +244,15 @@ impl HeldAlbum {
         album
     }
 
-    fn dir(&self) -> std::path::PathBuf {
+    fn dir(&self) -> PathBuf {
         self.tmp.path().join("album")
     }
 
     fn reverse(&self, removals: &dyn Removals) -> CancelRollback {
+        self.reverse_telling(removals, &CollectorEventSink::new())
+    }
+
+    fn reverse_telling(&self, removals: &dyn Removals, events: &dyn OperationEventSink) -> CancelRollback {
         let guard = self.engine.register("held");
         self.engine.cancel_write_operation(guard.id(), true);
         let mut transaction = CopyTransaction::new();
@@ -225,7 +264,7 @@ impl HeldAlbum {
         let tally = rollback_through(
             removals,
             &mut transaction,
-            &CollectorEventSink::new(),
+            events,
             guard.id().as_str(),
             &WindDown::of(guard.state()),
             WriteOperationType::Copy,
@@ -353,4 +392,36 @@ fn a_stop_ends_the_tries() {
     assert_eq!(report.skips.len(), 1);
     assert_eq!(report.skips[0].reason, SkipReason::InUse);
     assert!(album.dir().join("free.txt").exists(), "the stop keeps the rest");
+}
+
+/// Held past the half second, so a person reads its name until the wait is over. A shorter
+/// hold says nothing, on a machine as slow as it likes: only the waits count.
+#[test]
+fn a_file_in_use_for_longer_is_named_until_the_wait_is_over() {
+    for (tries, lines) in [(1, vec![]), (3, vec![]), (4, vec!["held.txt", "-"])] {
+        let album = HeldAlbum::new();
+        let events = WaitWatcher::new(|| {});
+
+        album.reverse_telling(&HeldBriefly::new("held.txt", tries, &|_, _| {}), &events);
+
+        assert_eq!(events.lines(), lines, "tries it was held for: {tries}");
+    }
+}
+
+/// Cancel, pressed the moment the line shows: the last try never comes.
+#[test]
+fn cancel_works_while_the_line_is_up() {
+    let album = HeldAlbum::new();
+    let removals = HeldBriefly::new("held.txt", usize::MAX, &|_, _| {});
+    let events = WaitWatcher::new(|| {
+        let id = cmdr_operation_log::types::OperationId::from_wire("held");
+        album.engine.cancel_write_operation(&id, false);
+    });
+
+    let report = album.reverse_telling(&removals, &events);
+
+    assert_eq!(events.lines(), ["held.txt", "-"]);
+    assert_eq!(removals.refused.get(), 4, "no last try after the stop");
+    assert_eq!(report.outcome, CancelRollbackOutcome::PartiallyRolledBack);
+    assert!(album.dir().join("held.txt").exists());
 }

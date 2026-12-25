@@ -19,6 +19,10 @@ const _: fn(&Path) -> io::Result<std::path::PathBuf> = long_path;
 const _: fn() -> std::path::PathBuf = scratch_root;
 const _: fn() -> std::path::PathBuf = system_drive_scratch_root;
 
+/// A drive a test can pull, on Windows only (macOS has `testing::disk_images`).
+#[cfg(target_os = "windows")]
+pub use imp::detachable_disk;
+
 /// Creates a symlink at `link` pointing at `target`, which may be relative (to `link`'s
 /// folder) and may not exist. Windows keeps file and folder links apart, so there the
 /// kind follows the target, and a dangling one gets a file link.

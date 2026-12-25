@@ -151,6 +151,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Windows 没有告知把这一项放到了哪里，所以它可能已被彻底删除。请到回收站里看看。",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "正在读取这项操作的项目…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -231,9 +235,21 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "这一项会替换你选择的另一个项目，所以 Cmdr 跳过了它。",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
+  "operationLog.skipReason.linkToDestination": "这个符号链接指向它本来要替换的内容，所以 Cmdr 跳过了这一项。",
+  "@operationLog.skipReason.linkToDestination": {
+    "sourceHash": "5430ec4"
+  },
   "operationLog.skipReason.brokenLink": "有个符号链接已失效，所以 Cmdr 跳过了这一项。",
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
+  },
+  "operationLog.skipReason.linkNotHeld": "目标位置无法存放链接，所以 Cmdr 跳过了这一项。",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
   },
   "operationLog.skipReason.alreadyGone": "这一项已经回到原来的样子了。",
   "@operationLog.skipReason.alreadyGone": {
@@ -266,6 +282,18 @@
   "operationLog.skipReason.inUse": "这一项当时正在使用中，可能是另一个 App 在用，所以 Cmdr 没有动它。",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "这一项已经回到原来的位置，但移动过去的副本当时正在使用中，所以也还在。请关闭正在使用它的 App，然后回滚其余项目。",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "这一项已经回到原来的位置，但 Cmdr 没能移除移动过去的副本，所以它也还在。请确认系统允许你删除它，然后回滚其余项目。",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "这一项已经回到原来的位置，移动过去的副本也还在。其中一份后来有了改动，或者 Cmdr 无法核对，所以两份都保留了下来。请删除你不需要的那份。",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr 无法从操作日志确定这一项的确切位置，所以没有动它。",
   "@operationLog.skipReason.unreadablePath": {
@@ -322,6 +350,14 @@
   "operationLog.summary.archiveEdit": "已编辑压缩文件",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
+  },
+  "operationLog.summary.archiveEditCanceled": "已取消编辑压缩文件",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "无法完成编辑压缩文件的操作",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
   },
   "operationLog.summary.archiveExtract": "已解压压缩文件",
   "@operationLog.summary.archiveExtract": {
@@ -478,6 +514,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows 没有告知这些项目被放到了回收站中的哪个位置，所以 Cmdr 无法把它们放回原处。你仍然可以自己从回收站中恢复它们。} other {系统没有告知这些项目被放到了废纸篓中的哪个位置，所以 Cmdr 无法把它们放回原处。你仍然可以自己从废纸篓中恢复它们。}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Windows 没有告知把其中一些项目放到了哪里，所以它们可能已被彻底删除，Cmdr 也无法把它们放回原处。请到回收站里看看。",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "请连接这项操作用过的驱动器，然后重试。",
   "@operationLog.rollback.refusalVolumeUnavailable": {

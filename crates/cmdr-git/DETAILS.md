@@ -16,8 +16,8 @@ so all of it verifies with `cargo check -p cmdr-git --all-targets` and no app in
 **What an app decides** stays out:
 
 - **Whether the portal is on at all** — a user setting, read by the route and by the overlay. This crate has no opinion.
-- **Which paths route here** (`file_system/volume/manager/git_routing.rs`) — the app owns its `VolumeManager`, so it
-  asks [`portal_route`](src/path.rs) the lexical question and does the routing itself.
+- **Which paths route here** (`volume_registry/git_routing.rs`) — the app owns its `VolumeManager`, so it asks
+  [`portal_route`](src/path.rs) the lexical question and does the routing itself.
 - **The `.git/` landing listing** (`file_system/git/overlay.rs`) — the six category rows reach a PANE and nothing else,
   which is a property of the app's listing pipeline. This crate only builds the rows, through
   `GitPortal::category_rows`.
@@ -42,9 +42,9 @@ methods are reachable but unmeasured, so what holds them is the list below rathe
 `GitPortalVolume`'s trait methods aren't counted. What IS counted serves one of four callers, and a new item should name
 which:
 
-- **Browsing** (`file_system/volume/manager/git_routing.rs`, `roots.rs`, `file_system/git/overlay.rs`): `GitPortal` (the
-  value the app parks, and everything a browse goes through), `GitPortalVolume` (a type the registry downcasts to, to
-  tell a routed volume from a mount), and `portal_route` (the lexical question `resolve` asks).
+- **Browsing** (`volume_registry/git_routing.rs`, `roots.rs`, `file_system/git/overlay.rs`): `GitPortal` (the value the
+  app parks, and everything a browse goes through), `GitPortalVolume` (a type the registry downcasts to, to tell a
+  routed volume from a mount), and `portal_route` (the lexical question `resolve` asks).
 - **The breadcrumb chip** (`commands/file_system/git.rs`): `RepoInfo`, which crosses IPC, `repo_info`, and `RepoHandle`,
   which is what `GitPortal::discover` answers with.
 - **The status column** (the same commands file): `EntryStatus` and `EntryStatusCode`, both crossing IPC, and
@@ -130,7 +130,7 @@ recompute whose snapshot equals that one AND lands less than `DEBOUNCE` after it
 
 **Why the window is not a heuristic.** An emission is never sooner than `DEBOUNCE` after the write behind it:
 `DebounceDataInner::debounced_events` expires an event only once `now - event.time >= timeout` (read in
-notify-debouncer-full 0.7.0, 2026-09-06), and notify's own delivery latency only adds to that. So a report landing less
+notify-debouncer-full 0.8.0, 2026-12-23), and notify's own delivery latency only adds to that. So a report landing less
 than `DEBOUNCE` after the previous one can only be about writes that preceded the previous report's own recompute, which
 means the snapshot it carried already reflects them. An identical snapshot inside the window therefore has provably no
 news in it, and one outside it may well have.
@@ -172,7 +172,8 @@ the two app-side subscription cells ran 0.35 s and 0.58 s; on the scripted backe
 and under a saturated `cargo nextest run --workspace` the difference is what decided whether they met the suite's 8 s
 cap at all (measured 2026-09-05).
 
-**Two cells in the repo take the real backend**, and each one is about something only an operating system does.
+**Two cells in the default macOS lane take the real backend**, and each one is about something only an operating system
+does.
 
 - `file_system::git::wiring_tests::a_burst_reports_its_end_state_and_the_watch_survives_for_the_next_one`: the debounce
   is `notify`'s own, and so is the watch surviving git's rename over `HEAD`, so a fake standing in for either would
@@ -181,6 +182,9 @@ cap at all (measured 2026-09-05).
   there goes through the same `burst_until_settled`.
 - `watcher_tests::a_deleted_repository_stops_reporting_and_still_gives_its_hold_back`: a scripted backend has no watches
   to LOSE, so only a real one can say what a repository's removal does to them.
+
+`watcher/watch_answers_test.rs` puts the real stream under every way git writes its state, on Linux and Windows; on
+macOS it's `#[ignore]`d and run by hand, so it isn't a third.
 
 ❌ Don't add a third for a property either of those already arms a watcher for: a new burst behavior belongs as another
 act inside the first, which is where its second burst came from, and a new teardown behavior inside the second.
@@ -216,8 +220,8 @@ dropping a watch whose inode is gone is fine.
 ONE watch: the gitdir, recursively, through a `NoCache` debouncer (the listing watcher's shape).
 
 ❗ **One path, ❌ never one per state directory.** On macOS `notify`'s `FsEventWatcher::watch` stops the FSEvents
-stream, joins its run-loop thread, and starts a new one for EVERY added path (read in notify 8.2.0, `fsevent.rs`
-`watch_inner`, 2026-10-05), and `notify_debouncer_full::Debouncer` exposes no batched `paths_mut`. The four directory
+stream, joins its run-loop thread, and starts a new one for every added path no other covers (read in notify 9.0.1,
+`fsevent.rs` `watch_inner`, 2026-12-23), and each path counts toward the process's cap (below). The four directory
 watches this replaced cost four restarts before the chip's handshake could run, which is what made the chip late on
 first entry and made the real-watcher cell the most-retried in the Rust lane. FSEvents watches a path's whole subtree in
 the kernel either way (`notify` emulates `NonRecursive` by filtering), so on macOS the recursive gitdir delivers nothing
@@ -256,15 +260,28 @@ rides in the same event and answers `true`. `watcher_tests::only_the_paths_a_sna
 the whole table. On Linux the recursive watch is one inotify watch per gitdir DIRECTORY (`objects/` fans out to at most
 256, plus any `modules/` or `lfs/` trees), the price of one code path for both platforms.
 
-❗ **A READ is dropped by KIND, and that is what keeps the watcher off its own tail.** Linux inotify asks for `IN_OPEN`
-(`notify` 8.2 sets it in `add_single_watch`), so every file a recompute OPENS — `HEAD`, `index`, `packed-refs`, a
-`refs/` directory — comes back as `Access(Open)` on a directory we watch, and the path allowlist accepts every one of
-them. Each report then became the trigger for the next: the debounce cell reported the same snapshot 48 times in 10 s
-and timed out, at one report per debounce window, with the test making no git calls at all after the first burst (CI run
-34001957865, `ubuntu-latest`, 2026-09-06). macOS stayed green throughout because FSEvents reports no reads.
-`watcher::is_repo_state_change` gates on kind BEFORE path and drops `Access(Open)`, `Access(Read)`, and
-`Access(Close(Read))`; a real write always arrives as `Modify`, `Create`, `Remove`, a rename, or `Access(Close(Write))`,
-so nothing is lost with them. `watcher_tests::the_watchers_own_reads_are_not_changes` pins both halves.
+❗ **`notify` caps the paths its FSEvents streams watch at a twelfth of the soft open-file limit, process-wide** (past
+it FSEvents closes a descriptor that isn't its own; `fsevents_path_budget`, notify 9.0.1), and refuses a watch over it.
+The app raises that limit to 10,240 at startup (`cmdr_fs::open_file_limit`), so 853 paths; a refused raise leaves the
+Dock's 256, so 21. Every `notify` watch on macOS spends one, or two for a theme behind a link: each open repository,
+viewed file, registered archive, and restic view, plus Downloads, the theme, and the managed policy. Panes and the index
+run their own streams and don't count.
+
+❗ **A READ is dropped by KIND, and that is what keeps the watcher off its own tail.** Linux inotify reports opens to
+whoever asks. The debouncer's config doesn't (`EventKindMask::CORE | ACCESS_CLOSE`), and the filter holds without it.
+Asked for, every file a recompute OPENS — `HEAD`, `index`, `packed-refs`, a `refs/` directory — comes back as
+`Access(Open)` on a directory we watch, and the path allowlist accepts every one of them. Each report then became the
+trigger for the next: the debounce cell reported the same snapshot 48 times in 10 s and timed out, at one report per
+debounce window, with the test making no git calls at all after the first burst (CI run 34001957865, `ubuntu-latest`,
+2026-09-06). macOS stayed green throughout because FSEvents reports no reads. `watcher::is_repo_state_change` gates on
+kind BEFORE path and drops `Access(Open)`, `Access(Read)`, and `Access(Close(Read))`; a real write always arrives as
+`Modify`, `Create`, `Remove`, a rename, or `Access(Close(Write))`, so nothing is lost with them.
+`watcher_tests::the_watchers_own_reads_are_not_changes` pins both halves.
+
+**Two events count with no state path.** A rescan (lost events) names no file. And the gitdir's own removal: the
+debouncer drops what it still held for everything under a folder that goes, and on macOS `notify` 9 says so for a gitdir
+that was REPLACED too, so its new `HEAD` can go unmentioned.
+`watcher_tests::lost_events_and_a_replaced_gitdir_are_worth_a_recompute`.
 
 ❌ **Don't reach for the report coalescing to close a loop like that.** A feedback loop runs at one cycle per debounce
 window plus the recompute, so its reports land just OUTSIDE the window the coalescing covers and it never sees them.
@@ -323,10 +340,9 @@ above after any change to the chip pipeline.
 
 `GitPortalVolume` (`volume.rs`) is a read-only `Volume` over one repo's virtual trees, the same shape `ArchiveVolume`
 has. The host's `VolumeManager::resolve` routes any path with a `.git/<category>/` segment to it
-(`apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Resolving a path: the three routes") and hands it the
-input path verbatim; the volume maps that path to `(repo, category, ref, tree path)` with `path::classify_in` and
-answers from the same `virtual_listing` / `log` / `tree` code `GitPortal::category_rows` calls for the host's `.git/`
-listing.
+(`apps/desktop/src-tauri/src/volume_registry/DETAILS.md` § "Resolving a path: the three routes") and hands it the input
+path verbatim; the volume maps that path to `(repo, category, ref, tree path)` with `path::classify_in` and answers from
+the same `virtual_listing` / `log` / `tree` code `GitPortal::category_rows` calls for the host's `.git/` listing.
 
 - **Its namespace is the six categories and what's under them, nothing else.** Listing its root (`<worktree>/.git`)
   answers the six category rows ALONE, via `virtual_listing::list_categories`. Real `.git/*` entries are the parent
@@ -431,22 +447,34 @@ so browsing such a repo would run its commands. Cmdr only reads, so a filter buy
 
 `gix` memory-maps pack files, their indexes, and the commit-graph, and has no switch to read them instead (GitHub #488).
 When the disk under an open repo goes away (a pulled USB cable, a forced eject, a network volume dropping), the next
-read of a non-resident page raises SIGBUS. The app's handler maps zeros over that page instead of crashing
-(`crates/cmdr-fs/DETAILS.md` § "Mapped-file faults: a dead page reads as zeros"), and `gix` carries on decoding zeros:
-without more, the user would read "This repo looks damaged" (`CorruptRepo`) about a healthy repo on a drive that left.
+read of a non-resident page raises SIGBUS (on Windows, an in-page error). The app's handler puts zeros there instead of
+crashing (`crates/cmdr-fs/DETAILS.md` § "Mapped-file faults: a dead page reads as zeros"), and `gix` carries on decoding
+zeros: without more, the user would read "This repo looks damaged" (`CorruptRepo`) about a healthy repo on a drive that
+left.
 
-**`fault_guard.rs` refuses the answer.** A `FaultWatch` reads the recovery's generation before an operation and again
-after; one that moved means some page read in between may have been zeros, so the operation answers
-`FriendlyGitErrorKind::VolumeGone` (the host words it as "the drive with this repo went away") and drops the repo's
-cached status. The watches sit at every entry point a host reaches, inside a `GuardedRead` (which also carries the stop
-flag of § "Letting go of a volume that's about to unmount"): `repo_info`, `list_status`'s walk, `path_status`, every
-`GitPortalVolume` call (its `blocking` wrapper), and `GitPortal::category_rows`; `commit_rows_with_counts` takes a bare
-watch (its rows then stay pending). The watcher's recompute and the chip's handshake go through `repo_info`.
+**`fault_guard.rs` refuses the answer.** A `FaultWatch` compares the recovery's generation from before the repo was
+opened with the one after the operation; one that moved means some page read may have been zeros, so the operation
+answers `FriendlyGitErrorKind::VolumeGone` (the host words it as "the drive with this repo went away", and a copy out of
+the repo as the drive's disconnect, `cmdr-operations`' `map_volume_error`) and drops the repo's cached status. The
+watches sit at every entry point a host reaches, inside a `GuardedRead` (which also carries the stop flag of § "Letting
+go of a volume that's about to unmount"): `repo_info`, `list_status`'s walk, `path_status`, every `GitPortalVolume` call
+(its `blocking` wrapper), and `GitPortal::category_rows`; `commit_rows_with_counts` takes a bare watch (its rows then
+stay pending). The watcher's recompute and the chip's handshake go through `repo_info`.
 
+- **❗ An operation handed a `RepoHandle` watches from that handle's open, ❌ not from its own start**
+  (`GuardedRead::over`). The zeros stay in the mapping for as long as the handle lives, and reading them again moves no
+  generation, so a watch started after the recovery would vouch for them. On Windows a whole pack is zeros then, 64 KiB
+  at a time. An operation that discovers the repo itself starts its watch first (`GuardedRead::begin`).
+- **A copy out of the repo names the disconnect only when the pull lands DURING a read** (`VolumeGone`). Between two
+  files the next one finds no repo and answers `NotFound`, so the dialog says the file "no longer exists". The volume
+  engine carries no `TransferSides` for a snapshot, whose volume has no mount of its own to ask the mount table about,
+  so nothing corrects it, and the disconnect it does say names no drive. What was copied is whole either way. (Seen on
+  Windows 10 22H2, a virtual disk detached under a running copy, 2026-12-24.)
 - **No memo stores what a watch refused.** The status cache and the snapshot-dates memo are content- or mtime-keyed and
   would otherwise serve zeros for good, so both skip the insert when the walk under them tripped.
-- **`RepoCache` forgets every handle once the generation moved** (`forget_all_after_a_fault`, at the next `discover`): a
-  handle with a dead pack mapping would fault on every later read, and nothing says which repo's disk went. Reopening a
+- **`RepoCache` never hands out a handle from before a recovery** (`RepoHandle::may_hold_zeros`), and drops them all at
+  the next `discover`: a handle with a dead pack mapping would fault on every later read, and nothing says which repo's
+  disk went. Each handle carries its own generation, since a slow open can cache one after the cleanup. Reopening a
   healthy repo costs ~10 ms, once per vanished disk.
 - **Address-free on purpose, with one cost.** The fault lands on whatever thread read the page, often one `gix` spawned
   (the status walk's), so nothing thread-local sees it, and nothing maps an address back to a repo. So an operation on a
@@ -454,7 +482,8 @@ watch (its rows then stay pending). The watcher's recompute and the chip's hands
 - **Evidence**: `fault_guard_real_image.rs` builds a repo with an 8 MiB packed blob on an HFS+ image, maps the pack,
   `detach -force`s the image, and reads the blob: the process lives, the watch tripped, and the read answers
   `VolumeGone`. Without the recovery handler it dies of SIGBUS; without the watch it answers `CorruptRepo` (Darwin
-  27.0.0 arm64, 2026-10-19, `pnpm check disk-images`).
+  27.0.0 arm64, 2026-10-19, `pnpm check disk-images`). `fault_guard_pulled_drive.rs` is its Windows twin, on a virtual
+  disk, and runs in the Windows lane.
 
 **Two things `RepoCache::discover` sets on every open, so fewer pages can fault at all:**
 

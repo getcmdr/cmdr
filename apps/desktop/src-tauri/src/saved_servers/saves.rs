@@ -2,9 +2,8 @@
 //! edit in place, or an edit that moves a server to a new address.
 
 use super::nfs_places::nfs_place;
-use super::s3_accounts::s3_place;
-use super::wire::ServerTarget;
-use super::{SavedEntry, saved_by_id};
+use super::s3_places::s3_place;
+use super::{SavedEntry, ServerTarget, saved_by_id};
 use crate::network::nfs_known_places::KnownNfsPlace;
 use crate::network::nfs_volume_wiring;
 use crate::network::s3_known_places::KnownS3Place;

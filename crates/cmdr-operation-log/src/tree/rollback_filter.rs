@@ -166,7 +166,13 @@ impl PageFilter<'_> {
     /// Whether the run acts on `row`. A row whose folder has no summary row means the
     /// summary disagrees with the rows, and an error here stops the run like a page
     /// it couldn't read: ❌ never guess a decision.
+    ///
+    /// ❗ A pending row is never one a person picked: the tree they picked from doesn't show it, and
+    /// its folder may have no summary row. So it stays for the undo that takes everything.
     pub(crate) fn admits(&mut self, row: &OperationItemRow) -> Result<bool, OperationLogStoreError> {
+        if !row.outcome.is_history() {
+            return Ok(false);
+        }
         let facts = RowFacts::from(row);
         let dir = facts.placement(self.reader.context.axis);
         if self.reader.dir(dir)?.is_none() {

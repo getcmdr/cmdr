@@ -33,6 +33,8 @@ const { ipc } = vi.hoisted(() => ({
   },
 }))
 vi.mock('#lib/tauri-commands/sync.js', () => ipc)
+const { connectDirectly } = vi.hoisted(() => ({ connectDirectly: vi.fn() }))
+vi.mock('#lib/file-explorer/network/direct-connect.js', () => ({ connectDirectly }))
 
 import { FILTER_DEBOUNCE_MS, actionFor, createSyncState } from './sync-state.svelte'
 import { nextCompareBy } from './sync-options'
@@ -425,6 +427,41 @@ describe('createSyncState', () => {
     expect(tool.notice).toContain('is empty')
   })
 
+  it('goes on past hidden links only once the person says so, and compares again once connected', async () => {
+    const doubt = {
+      type: 'folders_may_be_links' as const,
+      path: '/mnt/share/album',
+      volumeId: 'smb-1',
+      share: 'share',
+      why: 'notReachable' as const,
+    }
+    ipc.syncStart.mockResolvedValue({ ok: false, error: { type: 'couldntStart', error: doubt } })
+    const tool = make({ mode: 'mirrorRight' })
+    await tool.open()
+    await tool.goToReview()
+
+    expect(await tool.start()).toBeNull()
+    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, false)
+    expect(tool.hiddenLinks).toEqual(doubt)
+    expect(tool.notice).toContain('shows links to other folders as ordinary folders')
+
+    // The press connects, and only a connection reads the folders again.
+    const opened = ipc.syncOpen.mock.calls.length
+    tool.connectAndReviewAgain()
+    expect(connectDirectly).toHaveBeenCalledWith(expect.objectContaining({ volumeId: 'smb-1', shareName: 'share' }))
+    expect(ipc.syncOpen).toHaveBeenCalledTimes(opened)
+    const { onConnected } = connectDirectly.mock.lastCall?.[0] as { onConnected: () => void }
+    onConnected()
+    await vi.waitFor(() => {
+      expect(ipc.syncOpen).toHaveBeenCalledTimes(opened + 1)
+      expect(tool.step).toBe('review')
+    })
+    expect(tool.hiddenLinks).toBeNull()
+
+    await tool.start(true)
+    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, true)
+  })
+
   it('starts without naming who started it: the backend session decides', async () => {
     const started = { operationId: 'op-1', partOperationIds: [], changedSinceComparison: 0, heldBack: 0 }
     ipc.syncStart.mockResolvedValue({ ok: true, value: started })
@@ -433,10 +470,10 @@ describe('createSyncState', () => {
     await agent.open()
     expect(ipc.syncOpen).toHaveBeenLastCalledWith(request.left, request.right, 'mirrorRight', expect.anything(), null)
     await agent.start()
-    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200)
+    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, false)
     await agent.act('skip')
     await agent.start()
-    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200)
+    expect(ipc.syncStart).toHaveBeenLastCalledWith('s1', 200, false)
   })
 
   it('ends the session on close, cancelling first', async () => {

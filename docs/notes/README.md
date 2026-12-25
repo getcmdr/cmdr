@@ -34,11 +34,18 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Dated records:**
 
+- `finder-tags-in-the-index-2026-12-24.md`: what reading every file's Finder tags costs a full scan, four ways, why none
+  of them stays within 5%, and what the pass after the scan costs instead (#2162).
+- `links-on-fat-2026-12-23.md`: a folder with links copied, moved, and undone on Linux's real vfat and exfat drivers
+  (#1843), and how to run those cells again.
 - `fat-folder-names-on-linux-2026-12-23.md`: what Linux's vfat, exfat, and ntfs3 drivers make of a folder named `dir.`,
   and how to boot a kernel that has them where the machine's own doesn't (#2296).
+- `parked-rename-records-2026-12-23.md`: what writing down each item a batch rename parks costs: nothing for a batch
+  without a swap, less than 0.1 ms per swap.
 - `move-start-200k-2026-12-13.md`: a same-disk move of 200,000 files, engine start to first rename and a Cancel's
   landing, before and after the start's passes collapsed into one (#1952), then the per-item costs (rename loop and pass
-  profiles, batched events, bulk ACL reads, #1968), with the per-stage split and the harness to rerun it.
+  profiles, batched events, bulk ACL reads, #1968), with the per-stage split and the harness to rerun it. Then copy's
+  lookups that grew with the square of the selected items, before and after (#2462).
 - `smb-vs-macos-bench-2026-12-03.md`: Cmdr's SMB client against the macOS `smbfs` mount on a QNAP NAS (listing, walking,
   big and small copies both ways, copies within a share, a tree delete), cold, with the harness to rerun it. The one
   source for every public SMB speed claim.
@@ -101,6 +108,12 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Load-bearing for a decision that hasn't been made yet:**
 
+- `architecture-ranking-2026-12.md`: which architectural work is worth the most, ranked, with what #2051 and #417 are
+  worth beside it. Measured on 2026-12-23: two weeks of CI runs, rebuild times per crate, module tangles, and the bugs
+  of six weeks sorted by cause. Read it before starting a big refactor.
+- `removal-survey-2026-12.md`: every place in the write engine that removes or replaces a file, what proves each one
+  safe, and what happens when the check can't tell. Two ways to lose a file came out of it (fixed: #2436, #2437), and a
+  smaller design than the full "guarded door". Read it before touching a removal, an Overwrite, or an undo there.
 - `self-move-to-applications-2026-08-25.md` — whether Cmdr could move itself to Applications instead of only telling the
   user to, measured on macOS 26.5.2 rather than reasoned. **The FDA worry is answered: nothing in TCC records a path**,
   so a moved bundle keeps its grant, and the note carries the four measurements plus the one 30-second check that closes

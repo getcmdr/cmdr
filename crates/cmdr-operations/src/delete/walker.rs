@@ -2,6 +2,7 @@
 //! The volume-aware twin is `volume_walker.rs`.
 
 use cmdr_fs::disk as fs;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -11,13 +12,41 @@ use super::super::scan::scan_sources;
 use super::super::scan_source_tracker::{FileVerdict, SourceItemTracker};
 use super::super::state::WriteOperationState;
 use super::super::types::{
-    CancelRollback, DryRunResult, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig, WriteOperationError,
+    CancelRollback, DryRunResult, SourceItemOutcome, WriteCancelledEvent, WriteOperationConfig, WriteOperationError,
     WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
+
+use super::completed::emit_deleted;
+use super::folder_stayed::{folder_stayed, is_not_empty};
+use super::volume_loops::link_leads_back;
 
 // ============================================================================
 // Delete implementation
 // ============================================================================
+
+/// Refuses `leaf` where a folder on its way, up to the picked item, is a link that its mount gives
+/// away: the walk went through it, and `leaf` is a file of the folder it leads to. `sure` holds the
+/// folders asked about already, so each costs one `statfs`, and one small read on such a mount.
+fn refuse_below_a_given_link(
+    sources: &[PathBuf],
+    sure: &mut HashSet<PathBuf>,
+    leaf: &Path,
+) -> Result<(), WriteOperationError> {
+    let mut at = leaf;
+    while let Some(folder) = at.parent().filter(|_| !sources.iter().any(|source| source == at)) {
+        if sure.contains(folder) {
+            break;
+        }
+        if cmdr_fs::dir_read::hidden_loops::gives_away_a_link(folder) {
+            return Err(WriteOperationError::LinkActsOnTarget {
+                path: crate::wire_paths::engine_text(folder),
+            });
+        }
+        sure.insert(folder.to_path_buf());
+        at = folder;
+    }
+    Ok(())
+}
 
 /// Removes one leaf of a local delete (a file, or a link as itself) and journals it. An item
 /// already gone counts as done; a refusal is the delete's error.
@@ -77,6 +106,7 @@ pub(crate) fn delete_files_with_progress_inner(
     sources: &[PathBuf],
     config: &WriteOperationConfig,
 ) -> Result<(), WriteOperationError> {
+    crate::share_links::still_as_asked_on_disk(state, sources)?;
     // Phase 1: Scan (or reuse cached preview results)
     let scan_result = if let Some(preview_id) = &config.preview_id {
         // Volume scans cache aggregate stats with an empty `files` list; the
@@ -111,9 +141,7 @@ pub(crate) fn delete_files_with_progress_inner(
     // leads to, and that one isn't empty. Refused whole, before anything is
     // removed, ❌ never a delete that reports itself done with the folder still there.
     if let Some(link) = scan_result.loops_left_out.first() {
-        return Err(WriteOperationError::SymlinkLoop {
-            path: crate::wire_paths::engine_text(link),
-        });
+        return Err(link_leads_back(link));
     }
 
     // Handle dry-run mode (delete has no conflicts)
@@ -132,6 +160,9 @@ pub(crate) fn delete_files_with_progress_inner(
         });
         return Ok(());
     }
+
+    // What no path reaches stays, and every folder above it (`out_of_reach.rs`).
+    crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
 
     // The scan's per-directory mount test may have run in a preview, before a
     // drive was mounted inside the selection; the list would then name the
@@ -174,6 +205,7 @@ pub(crate) fn delete_files_with_progress_inner(
 
     let mut tracker = SourceItemTracker::new(&scan_result.files);
 
+    let mut sure = HashSet::new();
     // Delete files
     for file_info in &scan_result.files {
         // The cooperative boundary, between files in the destructive phase.
@@ -197,7 +229,10 @@ pub(crate) fn delete_files_with_progress_inner(
         // `ScanResult::dedup_bytes`.
         let progress_bytes = file_info.progress_bytes;
 
-        if let Err(error) = remove_one_leaf(state, operation_id, &file_info.path, progress_bytes) {
+        let removed = refuse_below_a_given_link(sources, &mut sure, &file_info.path)
+            .and_then(|()| remove_one_leaf(state, operation_id, &file_info.path, progress_bytes));
+        if let Err(error) = removed {
+            let error = crate::share_links::name_the_way_out_on_disk(state, error);
             // The status cache is what the `write-error` reads for `progress_at_stop`, and
             // progress frames reach it only every `progress_interval`: without this, a
             // refusal inside the first frame said nothing was deleted while files were
@@ -221,13 +256,19 @@ pub(crate) fn delete_files_with_progress_inner(
         // every file is a `CarriedOut` and the tracker's verdict is always
         // `Done`.
         if let Some(finished) = tracker.record(file_info, FileVerdict::CarriedOut) {
+            let source_path = crate::wire_paths::engine_text(&finished.source_path);
+            // Every file under this top-level item is unlinked, so what can keep it there is an
+            // item no path reaches.
+            let kept = state.stays_unreached_under(&source_path);
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
-                source_path: crate::wire_paths::engine_text(&finished.source_path),
-                // Every file under this top-level item is unlinked. Delete has no
-                // Skip, so there is no way for it to still be there.
-                source_removed: true,
-                outcome: finished.outcome,
+                source_path,
+                source_removed: !kept,
+                outcome: if kept {
+                    SourceItemOutcome::Skipped
+                } else {
+                    finished.outcome
+                },
                 skip_reason: None,
             });
         }
@@ -261,6 +302,8 @@ pub(crate) fn delete_files_with_progress_inner(
         }
     }
 
+    // The first folder that stayed for a reason nothing has told the person yet.
+    let mut first_kept: Option<(&PathBuf, std::io::Error)> = None;
     // Delete directories (in reverse order - deepest first)
     for dir in scan_result.dirs.iter().rev() {
         // The cooperative boundary (delete phase, between dirs).
@@ -278,7 +321,31 @@ pub(crate) fn delete_files_with_progress_inner(
 
         // Only remove if empty (files should already be deleted)
         state.scope().host().announce(dir);
-        let _ = fs::remove_dir(dir);
+        match fs::remove_dir(dir) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) if state.stays_unreached_under(&crate::wire_paths::engine_text(dir)) => {}
+            // The rest still goes; deepest first, so this one is the cause of any above it.
+            Err(error) => _ = first_kept.get_or_insert((dir, error)),
+        }
+    }
+
+    // A folder that's still there was never deleted, ❌ so this never ends as done: something
+    // arrived in it meanwhile, or the OS wouldn't let it go.
+    if let Some((dir, error)) = first_kept {
+        state.scope().status().update(
+            operation_id,
+            WriteOperationPhase::Deleting,
+            None,
+            files_done,
+            scan_result.file_count,
+            bytes_done,
+            scan_result.dedup_bytes,
+        );
+        let holds_items = is_not_empty(&error);
+        return Err::<(), _>(error)
+            .with_path(dir)
+            .map_err(|cause| folder_stayed(crate::wire_paths::engine_text(dir), holds_items, cause));
     }
 
     // No fsync after a delete: a non-durable delete fails annoyance-class (a
@@ -289,24 +356,7 @@ pub(crate) fn delete_files_with_progress_inner(
     // reduction of an already-weak fire-and-forget guarantee, not an accident.
     // See `CLAUDE.md` § "Durability".
 
-    // Emit completion
-    events.emit_complete(WriteCompleteEvent {
-        operation_id: operation_id.to_string(),
-        operation_type: WriteOperationType::Delete,
-        files_processed: files_done,
-        files_skipped: 0,
-        bytes_processed: bytes_done,
-        appeared_during_move: None,
-        top_level_skipped: None,
-        refused: None,
-        metadata_left_behind: None,
-        durability_unconfirmed: None,
-        locked_kept: None,
-        already_gone: None,
-        attribute_skips: None,
-        left_out: None,
-        skip_reasons: Vec::new(),
-    });
+    emit_deleted(events, operation_id, state, files_done, bytes_done);
 
     Ok(())
 }

@@ -8,7 +8,7 @@ an interest score, scores deadlines, and a wake turns what waits into one budget
 - **Pure core**: `coalesce.rs` (counters) → `interest.rs` (score, tier, delay) → `inbox.rs` (what waits, when) →
   `compact.rs` (the digest); `job.rs` runs one, `persist.rs` alone holds a `Connection`.
 - **Driver**: `writer.rs` owns the inbox (rows in `agent_inbox`, an `InboxSummary` in memory) and the timer, fed by `channel.rs`, gated by `readiness.rs` +
-  `snapshot.rs`, paced by `schedule.rs` + `spend.rs`, weighted by `importance.rs`, run by `runner.rs`, announced by
+  `snapshot.rs`, paced by `schedule.rs` + `spend.rs` (`lasting.rs`: said once), weighted by `importance.rs`, run by `runner.rs`, announced by
   `indicator.rs` + `staged.rs`.
 
 ## Must-knows
@@ -29,6 +29,8 @@ an interest score, scores deadlines, and a wake turns what waits into one budget
   a parallel FSEvents subscription.
 - **A wake reuses `ChatRuntime`** on its own thread (`ConversationOrigin::Notification`). Its first message is the
   digest as STRUCTURE, outliving every locale pass.
+- **Both background turns carry the user's `CMDR.md`**, and don't run when it's there and unreadable. `DETAILS.md` § The
+  person's own rules.
 - **The corner hears on its OWN event** (`indicator.rs`): ❌ clear it on every exit, or a stale spinner clicks into a
   deleted thread.
 - **`askCmdr.proactive` ships TRUE** (`settings.rs`). ⚠️ `settings.json` is sparse: spell defaults out, or

@@ -46,6 +46,25 @@ func TestEveryOtherBuildSignsWithNoEntitlements(t *testing.T) {
 	}
 }
 
+// The `cmdr://` claim enters a bundle through the same overlay, and a release without it would
+// ship links that do nothing.
+func TestTheReleaseOverlayClaimsTheLinkScheme(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot(t), ".github/workflows/release-pipeline.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow := string(raw)
+	overlay := stepBody(t, workflow, "- name: Write the bundle overlay")
+	for _, want := range []string{"Info.release.plist", "infoPlist:"} {
+		if !strings.Contains(overlay, want) {
+			t.Errorf("the overlay step doesn't mention %s", want)
+		}
+	}
+	if !strings.Contains(stepBody(t, workflow, "- name: Check the app claims cmdr links"), "CFBundleURLSchemes") {
+		t.Error("the link step doesn't read the bundle's CFBundleURLSchemes")
+	}
+}
+
 // The overlay is the one place the release plist and the profile enter a bundle, and this tool
 // must run on what it made.
 func TestTheReleaseOverlayAppliesAndIsChecked(t *testing.T) {

@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "{countText} {count, plural, one {fichier remis en place} many {fichiers remis en place} other {fichiers remis en place}}.",
+  "fileOperations.trash.undone": "{countText} {count, plural, one {élément remis en place} many {éléments remis en place} other {éléments remis en place}}.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {fichier remis en place} many {fichiers remis en place} other {fichiers remis en place}} ; {skippedText} {skipped, plural, one {élément est resté} many {éléments sont restés} other {éléments sont restés}} dans la Corbeille.} other {{restoredText} {restored, plural, one {fichier remis en place} many {fichiers remis en place} other {fichiers remis en place}} ; {skippedText} {skipped, plural, one {élément est resté} many {éléments sont restés} other {éléments sont restés}} dans la corbeille.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {élément remis en place} many {éléments remis en place} other {éléments remis en place}} ; {skippedText} {skipped, plural, one {élément est resté} many {éléments sont restés} other {éléments sont restés}} dans la Corbeille.} other {{restoredText} {restored, plural, one {élément remis en place} many {éléments remis en place} other {éléments remis en place}} ; {skippedText} {skipped, plural, one {élément est resté} many {éléments sont restés} other {éléments sont restés}} dans la corbeille.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Rien à remettre en place. Ces éléments sont peut-être déjà de retour, ou leur disque n’est pas connecté.",
   "@fileOperations.trash.undoUnavailable": {
@@ -95,6 +95,10 @@
   "fileOperations.trash.undoPartlyGone": "{platform, select, windows {{countText} {count, plural, one {élément n’était plus} many {éléments n’étaient plus} other {éléments n’étaient plus}} dans la Corbeille.} other {{countText} {count, plural, one {élément n’était plus} many {éléments n’étaient plus} other {éléments n’étaient plus}} dans la corbeille.}}",
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
+  },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows n’a pas indiqué où {names} a atterri. Il est peut-être supprimé définitivement. Regardez dans la Corbeille.} many {Windows n’a pas indiqué où {names} ont atterri. Ils sont peut-être supprimés définitivement. Regardez dans la Corbeille.} other {Windows n’a pas indiqué où {names} ont atterri. Ils sont peut-être supprimés définitivement. Regardez dans la Corbeille.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
   },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Ce lecteur n’a pas de Corbeille.} other {Ce disque n’a pas de corbeille.}}",
   "@fileOperations.trash.noTrashHere": {
@@ -608,6 +612,10 @@
   "@fileOperations.scanPhase.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.scanPhase.checkingFiles": "Vérification des fichiers : {doneText} sur {totalText}",
+  "@fileOperations.scanPhase.checkingFiles": {
+    "sourceHash": "d311e46"
+  },
   "fileOperations.transferProgress.scanTitleCopy": "Vérification avant la copie…",
   "@fileOperations.transferProgress.scanTitleCopy": {
     "sourceHash": "f641ae3"
@@ -664,9 +672,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Ici, le retour en arrière n’aurait rien à défaire. Cmdr réécrit l’archive en une seule fois à la fin, donc Annuler laisse l’archive exactement telle qu’elle était.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Ici, le retour en arrière n’aurait rien à défaire. Cmdr réécrit l’archive en une seule fois à la fin. D’ici là, Annuler laisse l’archive exactement telle qu’elle était.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Ici, le retour en arrière n’aurait rien à défaire. Cmdr ne supprime ces fichiers de l’archive qu’une fois qu’ils en sont tous sortis, donc Annuler laisse l’archive telle qu’elle était. Ce qui est déjà extrait reste à destination, sous forme de copie.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -728,9 +736,9 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Vous avez annulé cette copie. Les fichiers copiés jusqu’à présent restent là où ils sont.} move {Vous avez annulé ce déplacement. Les fichiers déplacés jusqu’à présent restent là où ils sont arrivés.} compress {Vous avez annulé cette compression.} delete {Vous avez annulé cette suppression. Les fichiers supprimés jusqu’à présent ont disparu et les autres sont toujours là.} sync {Vous avez annulé cette synchronisation. Les modifications effectuées jusqu’à présent restent telles quelles.} trash {Vous avez annulé ce déplacement vers la Corbeille. Les fichiers déjà déplacés vers la Corbeille y restent et les autres n’ont pas bougé.} attributes {Vous avez annulé cette modification. Les éléments modifiés jusqu’à présent gardent leurs nouveaux attributs et les autres n’ont pas changé.} other {Vous avez annulé cette opération.}}} other {{type, select, copy {Vous avez annulé cette copie. Les fichiers copiés jusqu’à présent restent là où ils sont.} move {Vous avez annulé ce déplacement. Les fichiers déplacés jusqu’à présent restent là où ils sont arrivés.} compress {Vous avez annulé cette compression.} delete {Vous avez annulé cette suppression. Les fichiers supprimés jusqu’à présent ont disparu et les autres sont toujours là.} sync {Vous avez annulé cette synchronisation. Les modifications effectuées jusqu’à présent restent telles quelles.} trash {Vous avez annulé ce placement dans la corbeille. Les fichiers déjà placés dans la corbeille y restent et les autres n’ont pas bougé.} attributes {Vous avez annulé cette modification. Les éléments modifiés jusqu’à présent gardent leurs nouveaux attributs et les autres n’ont pas changé.} other {Vous avez annulé cette opération.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Vous avez annulé cette copie. Les fichiers copiés jusqu’à présent restent là où ils sont.} move {Vous avez annulé ce déplacement. Tout élément déjà déplacé reste là où il est arrivé.} compress {Vous avez annulé cette compression.} delete {Vous avez annulé cette suppression. Les fichiers supprimés jusqu’à présent ont disparu et les autres sont toujours là.} sync {Vous avez annulé cette synchronisation. Les modifications effectuées jusqu’à présent restent telles quelles.} trash {Vous avez annulé ce déplacement vers la Corbeille. Les fichiers déjà déplacés vers la Corbeille y restent et les autres n’ont pas bougé.} attributes {Vous avez annulé cette modification. Les éléments modifiés jusqu’à présent gardent leurs nouveaux attributs et les autres n’ont pas changé.} other {Vous avez annulé cette opération.}}} other {{type, select, copy {Vous avez annulé cette copie. Les fichiers copiés jusqu’à présent restent là où ils sont.} move {Vous avez annulé ce déplacement. Tout élément déjà déplacé reste là où il est arrivé.} compress {Vous avez annulé cette compression.} delete {Vous avez annulé cette suppression. Les fichiers supprimés jusqu’à présent ont disparu et les autres sont toujours là.} sync {Vous avez annulé cette synchronisation. Les modifications effectuées jusqu’à présent restent telles quelles.} trash {Vous avez annulé ce placement dans la corbeille. Les fichiers déjà placés dans la corbeille y restent et les autres n’ont pas bougé.} attributes {Vous avez annulé cette modification. Les éléments modifiés jusqu’à présent gardent leurs nouveaux attributs et les autres n’ont pas changé.} other {Vous avez annulé cette opération.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "035cac8"
+    "sourceHash": "0ecb048"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Annulation… (nettoyage en cours)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -751,6 +759,14 @@
   "fileOperations.transferProgress.waitingForVolume": "En attente du retour de {volume}…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.waitingForItemInUse": "En attente : quelque chose utilise {name}…",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "sourceHash": "02e71db"
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "{count, plural, one {En attente : {countText} élément est utilisé…} many {En attente : {countText} éléments sont utilisés…} other {En attente : {countText} éléments sont utilisés…}}",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "sourceHash": "a4fb2c6"
   },
   "fileOperations.transferProgress.outgrewCount": "Plus que le premier décompte",
   "@fileOperations.transferProgress.outgrewCount": {
@@ -1116,6 +1132,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "Créer quand même cette archive ?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr ne pourrait pas ouvrir cette archive par la suite, mais d’autres apps le pourraient peut-être.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "fae8aea"
+  },
+  "fileOperations.unopenableArchive.items": "Elle contiendrait {maxText} éléments ou plus, dossiers compris.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "Les chemins qu’elle contient (dossiers et noms) totaliseraient plus de {maxText} environ.",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "Lister le contenu de cette archive 7z demanderait plus de {maxText} de mémoire environ.",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Cmdr pourrait ouvrir un zip contenant les mêmes éléments.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Si vous la créez quand même, les originaux restent à leur place. Cmdr ne les supprime qu’après avoir relu toute l’archive.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Créer un zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Créer quand même",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "Une compression a une question pour vous au sujet de son archive. Vous la verrez dès que la boîte de dialogue ouverte sera fermée.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Octets",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"
@@ -1249,6 +1305,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "Les originaux sont restés à leur place : Cmdr n’a pas pu confirmer que l’archive est bien enregistrée sur le disque.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "Les originaux sont restés à leur place : Cmdr ne peut pas ouvrir l’archive pour vérifier que tout y est.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "En arrière-plan",
   "@fileOperations.backgroundStart.background": {
@@ -1390,9 +1450,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr s’est arrêté pendant la suppression des originaux, mais tout ce qu’il a déplacé est déjà arrivé à destination et y reste. {count, plural, one {Un original est toujours à sa place d’origine.} many {{countText} originaux sont toujours à leur place d’origine.} other {{countText} originaux sont toujours à leur place d’origine.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr s’est arrêté avant d’avoir supprimé tous les originaux. Tout ce qu’il a déplacé est arrivé à destination et y reste. {count, plural, one {Un original est toujours à sa place d’origine, en totalité ou en partie.} many {{countText} originaux sont toujours à leur place d’origine, en totalité ou en partie.} other {{countText} originaux sont toujours à leur place d’origine, en totalité ou en partie.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr laisse de côté tout ce dont il n’est pas sûr, donc voici ce qui n’a pas bougé :",
   "@fileOperations.cancelRollback.leftBehind": {
@@ -1409,6 +1469,18 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr a conservé dans {keptAt} l’original provenant de {path}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "L’original provenant de {path} était utilisé, peut-être par une autre app, Cmdr l’a donc conservé dans {keptAt}. Cmdr le remet en place tout seul, au plus tard à son prochain démarrage.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
+  },
+  "fileOperations.replacement.unfinished": "{path} est de retour, car son remplacement n’a pas été terminé. La partie du dossier déjà arrivée se trouve maintenant dans {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "Le remplacement de {path} est terminé. Ce qui restait de l’ancien élément se trouve maintenant dans {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
   },
   "fileOperations.cancelRollback.reason.drift.named": "{name} laissé tel quel : il a changé depuis que Cmdr l’a mis là.",
   "@fileOperations.cancelRollback.reason.drift.named": {
@@ -1502,6 +1574,22 @@
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
   },
+  "fileOperations.leftovers.replacementUndone": "Cmdr a remis en place {name} sur {volumeName}, car son remplacement n’a pas été terminé. La partie du dossier déjà arrivée s’appelle maintenant {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
+  },
+  "fileOperations.leftovers.originalKept": "Un autre élément porte désormais le nom {name} sur {volumeName}, Cmdr a donc conservé celui d’avant sous le nom {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
+  "fileOperations.leftovers.renamedItemHasNewName": "{nameBefore} est de retour sous le nom {nameNow}, après un renommage qui s’était arrêté en cours de route et avait laissé l’élément caché.",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "{name} est de retour sous son propre nom, après un renommage qui s’était arrêté en cours de route et avait laissé l’élément caché.",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr a trouvé sur {volumeName} des fichiers issus d’un déplacement incomplet et les a laissés là où ils sont, dans un dossier caché nommé {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"
@@ -1529,6 +1617,18 @@
   "fileOperations.errorDialog.copyAnyway": "Copier quand même",
   "@fileOperations.errorDialog.copyAnyway": {
     "sourceHash": "f794181"
+  },
+  "fileOperations.errorDialog.turnOnDirectConnection": "Activer la connexion directe",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "sourceHash": "2cf6e6e"
+  },
+  "fileOperations.errorDialog.connectDirectly": "Se connecter directement",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "sourceHash": "367540b"
+  },
+  "fileOperations.errorDialog.goOnAnyway": "Continuer quand même",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "sourceHash": "3e04b07"
   },
   "fileOperations.errorDialog.close": "Fermer",
   "@fileOperations.errorDialog.close": {

@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use rayon::prelude::*;
 
-use super::arena::{ARENA_ROOT_ID, SearchIndex, reconstruct_path_from_index};
+use super::arena::{ARENA_ROOT_ID, RowSet, SearchIndex, reconstruct_path_from_index};
 use super::context::SearchContext;
 use super::excludes::{ExcludeRules, HiddenBy, HiddenMatches};
 use super::matcher::{Candidate, CompileError, CompiledQuery, Evaluator};
@@ -185,6 +185,17 @@ fn scope_rows(index: &SearchIndex, scope: &ResolvedScope) -> Option<Vec<usize>> 
     }
 }
 
+/// The rows of the `tagged` entries inside `scoped` (`None`: anywhere), ascending. A few tagged
+/// files on a drive of millions cost a few lookups this way, whatever else the query says.
+fn tagged_rows(index: &SearchIndex, tagged: &HashSet<i64>, scoped: Option<Vec<usize>>) -> Vec<usize> {
+    let mut rows: Vec<usize> = tagged.iter().filter_map(|&id| index.index_of_id(id)).collect();
+    rows.sort_unstable();
+    if let Some(scoped) = scoped {
+        rows.retain(|row| scoped.binary_search(row).is_ok());
+    }
+    rows
+}
+
 /// Pre-resolve the exclusion filter from the query.
 ///
 /// `case_insensitive` comes from the compiled query rather than being derived again:
@@ -233,6 +244,7 @@ pub fn search(
         uncovered_scopes: Vec::new(),
         unresolved_scopes: Vec::new(),
         target_volume_id: String::new(),
+        tag_coverage: super::types::TagCoverage::AllRead,
         hidden_by_excludes: ranked.hidden.by_excludes,
         hidden_in_system_dirs: ranked.hidden.in_system_dirs,
     })
@@ -285,6 +297,17 @@ pub struct Ranked {
     pub hidden: HiddenMatches,
 }
 
+/// Which of an arena's rows a search may answer with, beside its scope.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct RowLimits<'a> {
+    /// Rows another source answers for (`seam::SearchRows::left_out`): neither matched nor counted
+    /// as hidden.
+    pub(crate) left_out: Option<&'a RowSet>,
+    /// The entries carrying a tag the query names (`seam::SearchRows::tagged`), or `None` when it
+    /// names none.
+    pub(crate) tagged: Option<&'a HashSet<i64>>,
+}
+
 /// Execute a search against ONE volume's index and return the ranked, path-built
 /// results (best-first) plus the total match count.
 ///
@@ -303,6 +326,19 @@ pub fn search_ranked(
     path_prefix: &str,
     dir_sizes: Option<&DirSizes>,
 ) -> Result<Ranked, CompileError> {
+    search_ranked_within(index, RowLimits::default(), query, scope, ctx, path_prefix, dir_sizes)
+}
+
+/// [`search_ranked`] over the rows `limits` allow.
+pub(crate) fn search_ranked_within(
+    index: &SearchIndex,
+    limits: RowLimits<'_>,
+    query: &SearchQuery,
+    scope: &ResolvedScope,
+    ctx: &SearchContext<'_>,
+    path_prefix: &str,
+    dir_sizes: Option<&DirSizes>,
+) -> Result<Ranked, CompileError> {
     let t = cmdr_fs::rt::now();
 
     // The per-entry predicates, plus the broad-query guard this arena's size earns.
@@ -311,7 +347,11 @@ pub fn search_ranked(
 
     // Pre-resolve the exclusions, and the rows the scope covers.
     let scope_filter = prepare_scope_filter(query, case_insensitive, ctx, path_prefix)?;
-    let scoped_rows = scope_rows(index, scope);
+    let left_out = limits.left_out;
+    let scoped_rows = match limits.tagged {
+        None => scope_rows(index, scope),
+        Some(tagged) => Some(tagged_rows(index, tagged, scope_rows(index, scope))),
+    };
 
     // How many query-matching entries an exclusion rule dropped. Counted with a
     // relaxed atomic rather than a fold, because `collect()` preserves arena order
@@ -350,6 +390,9 @@ pub fn search_ranked(
 
                     // Skip root sentinel
                     if id == ARENA_ROOT_ID {
+                        return false;
+                    }
+                    if left_out.is_some_and(|rows| rows.contains(i)) {
                         return false;
                     }
 
@@ -587,6 +630,7 @@ fn build_result_entry(index: &SearchIndex, idx: usize, path_prefix: &str, home_d
         size: index.size(idx),
         modified_at: index.modified_at(idx),
         icon_id,
+        tags: Vec::new(),
         entry_id,
         shown_size: Default::default(),
     }

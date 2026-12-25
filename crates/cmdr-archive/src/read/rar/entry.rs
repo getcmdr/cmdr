@@ -2,6 +2,7 @@
 //! RAR 5 and RAR 4 headers both land here, so the store, the readers, and the
 //! one-pass producer never ask which version wrote an entry.
 
+use super::super::link_target::LinkTarget;
 use super::checksum::Expected;
 use super::v5::FileEncryption;
 
@@ -12,6 +13,8 @@ pub(super) struct Entry {
     /// applies, like every format's).
     pub name: String,
     pub kind: Kind,
+    /// Where a [`Kind::Symlink`] points; `None` for every other kind.
+    pub link_target: Option<LinkTarget>,
     /// The unpacked size, `None` when the header says it's unknown.
     pub size: Option<u64>,
     /// Where the entry's packed data lies: one segment per part it's stored
@@ -70,8 +73,8 @@ impl Segment {
 pub(super) enum Kind {
     File,
     Dir,
-    /// A Unix or Windows symlink or a junction: lists as a link, extracts to
-    /// nothing, and its data (if any) never reaches a reader.
+    /// A Unix or Windows symlink or a junction: lists as a link and has no bytes to
+    /// read. Its data (RAR 4) is its target, read only as one (`Entry::link_target`).
     Symlink,
     /// A hard link or file copy: lists as a file and reads the target's bytes.
     /// The target is an EARLIER regular file's entry index, resolved once at

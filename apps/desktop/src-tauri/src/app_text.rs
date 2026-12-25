@@ -1,5 +1,5 @@
 //! App-path TEXT read as the app path it spells, for any layer: a pane's row, a stored path, a
-//! path the frontend sent. The command edge's door (`commands::wire_path`) reads through here,
+//! path the frontend sent. The door for a sent path (`crate::wire_path`) reads through here,
 //! and so do the subsystems below it that get rows as `String`s (the sync-status badges, a
 //! favorite's folder), so there's one reading of app text, ❌ never a `Path::new` of it.
 //!
@@ -29,12 +29,6 @@ pub(crate) fn parse_posix(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
 /// As [`parse_posix`].
 pub(crate) fn parse_on_volume(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
     parse(text).or_else(|_| parse_posix(text))
-}
-
-/// Whether a ROUTE serves the place `text` names (inside an archive, a repo's `.git` trees, a
-/// snapshot), asked of its app path. Text that's no app path routes nowhere.
-pub(crate) fn routes_over_its_parent(text: &str) -> bool {
-    parse(text).is_ok_and(|path| crate::file_system::volume::manager::app_path_routes_over_its_parent(&path))
 }
 
 /// The last name of the app path `text` spells on any volume ([`parse_on_volume`]), `None` at

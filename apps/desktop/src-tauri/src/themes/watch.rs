@@ -22,7 +22,7 @@ use std::time::{Duration, Instant, SystemTime};
 use cmdr_fs::file_identity::{FileId, Follow};
 use cmdr_fs::log_private::LogPrivate;
 use notify_debouncer_full::notify::{EventKind, RecommendedWatcher, RecursiveMode};
-use notify_debouncer_full::{DebounceEventResult, Debouncer, NoCache, new_debouncer_opt};
+use notify_debouncer_full::{Config, DebounceEventResult, Debouncer, NoCache, new_debouncer_opt};
 
 use super::folder::locate;
 use super::selection::has_toml_extension;
@@ -65,15 +65,19 @@ impl WatchSpec {
         dirs
     }
 
-    /// The file names an event must name to count, lowercased.
+    /// The names an event must name to count, lowercased: the file's, its target's, and the
+    /// watched folders' own. The debouncer drops what it still held for a folder's children
+    /// when the folder goes, so a folder that was replaced says so only about itself.
     fn names(&self) -> Vec<String> {
-        let target = self
+        let beside = self
             .target
             .as_deref()
-            .and_then(Path::file_name)
-            .and_then(|name| name.to_str());
+            .into_iter()
+            .chain(self.dirs())
+            .filter_map(Path::file_name)
+            .filter_map(|name| name.to_str());
         std::iter::once(self.name.as_str())
-            .chain(target)
+            .chain(beside)
             .map(str::to_lowercase)
             .collect()
     }
@@ -168,11 +172,9 @@ impl Watch {
         let names = spec.names();
         let forward = signals.clone();
         let stream = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-            DEBOUNCE,
-            None,
+            Config::default().with_timeout(DEBOUNCE),
             move |result: DebounceEventResult| send(&forward, classify(&result, &names)),
             NoCache,
-            notify::Config::default(),
         );
         let mut stream = stream
             .map_err(|e| log::warn!(target: LOG_TARGET, "Couldn't watch the theme file: {e}"))

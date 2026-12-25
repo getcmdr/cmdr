@@ -13,6 +13,8 @@
 use crate::indexing::paths::app_text::native_text;
 use std::path::{Path, PathBuf};
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::test_fixtures::{self, MockChild, MockTree, dir, file, setup_writer};
 use super::*;
 use crate::indexing::IndexPathSpace;
@@ -126,7 +128,7 @@ fn a_cancelled_walk_leaves_durable_partial_coverage() {
     let c = b.join("C");
     seed_chain(&db_path, &a, &writer);
 
-    let work = VolumeWork::for_test("convergence-test");
+    let work = VolumeWork::for_test(&test_volume_id("convergence-test"));
     let cancel = work.cancel.clone();
     let reader = MockTree::new()
         .dir_at(a.clone(), level(Some("B")))
@@ -216,7 +218,7 @@ fn a_folder_the_walk_cannot_read_stops_re_entering_the_frontier() {
     let healthy = a.join("healthy");
     seed_chain(&db_path, &a, &writer);
 
-    let work = VolumeWork::for_test("convergence-test");
+    let work = VolumeWork::for_test(&test_volume_id("convergence-test"));
     let cancel = work.cancel.clone();
     let reader = MockTree::new()
         // `flaky` is declared as a child but has no listing, so its read fails
@@ -343,7 +345,7 @@ fn walk_a_wedged_dir_while(drive_is_there: bool) -> (Result<ScanSummary, ScanErr
     let wedged = a.join("wedged");
     seed_chain(&db_path, &a, &writer);
 
-    let work = VolumeWork::for_test_on("convergence-vanish", VANISH_DRIVE);
+    let work = VolumeWork::for_test_on(&test_volume_id("convergence-vanish"), VANISH_DRIVE);
     let cancel = work.cancel.clone();
     let reader = MockTree::new()
         .dir_at(a.clone(), {
@@ -416,7 +418,7 @@ fn marking_abandoned_ground_costs_no_coverage() {
     let wedged = b.join("wedged");
     seed_chain(&db_path, &a, &writer);
 
-    let work = VolumeWork::for_test("convergence-test");
+    let work = VolumeWork::for_test(&test_volume_id("convergence-test"));
     let cancel = work.cancel.clone();
     let reader = MockTree::new()
         .dir_at(a.clone(), level(Some("B")))
@@ -515,12 +517,13 @@ fn a_frontier_node_can_hold_a_listed_descendant() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: None,
         })
         .expect("upsert G");
     writer.flush_blocking().expect("flush");
 
     // … and then G itself gets walked and marked.
-    let work = VolumeWork::for_test("convergence-test");
+    let work = VolumeWork::for_test(&test_volume_id("convergence-test"));
     let cancel = work.cancel.clone();
     let reader = MockTree::new().dir_at(g.clone(), level(None)).reader(&cancel);
     cover_subtree_with_reader(&g, &IndexPathSpace::root(), &writer, None, &work, reader, None).expect("walk G");
@@ -576,11 +579,12 @@ fn covering_a_frontier_node_never_removes_a_row_it_did_not_write() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: None,
         })
         .expect("upsert G");
     writer.flush_blocking().expect("flush");
 
-    let work = VolumeWork::for_test("convergence-test");
+    let work = VolumeWork::for_test(&test_volume_id("convergence-test"));
     let cancel = work.cancel.clone();
     let reader = MockTree::new().dir_at(g.clone(), level(None)).reader(&cancel);
     cover_subtree_with_reader(&g, &IndexPathSpace::root(), &writer, None, &work, reader, None).expect("walk G");
@@ -592,7 +596,7 @@ fn covering_a_frontier_node_never_removes_a_row_it_did_not_write() {
     // Now cover F, the frontier node above it. G is unreadable this time round,
     // so anything the walk removes there is gone for good: a delete-then-rewalk
     // can't hide behind re-discovering the same names.
-    let work = VolumeWork::for_test("convergence-test");
+    let work = VolumeWork::for_test(&test_volume_id("convergence-test"));
     let cancel = work.cancel.clone();
     let reader = MockTree::new()
         .dir_at(f.clone(), level(Some("G")))

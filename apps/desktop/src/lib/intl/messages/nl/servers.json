@@ -112,6 +112,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Zet aan en open",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Verbreek",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -131,6 +135,30 @@
   "servers.refusal.authMethodUnsupported": "Deze server gebruikt een inlogmethode die Cmdr nog niet ondersteunt.",
   "@servers.refusal.authMethodUnsupported": {
     "sourceHash": "48b9b15"
+  },
+  "servers.refusal.sshKeysOnly": "Deze server accepteert alleen SSH-sleutels. Kies een sleutelbestand of zet ‘Gebruik ssh-agent’ aan.",
+  "@servers.refusal.sshKeysOnly": {
+    "sourceHash": "98e1a00"
+  },
+  "servers.refusal.sshKeysRejected": "{host} heeft je SSH-sleutels voor {username} niet geaccepteerd.",
+  "@servers.refusal.sshKeysRejected": {
+    "sourceHash": "cf01d97"
+  },
+  "servers.refusal.sshAgentEmpty": "Je ssh-agent bevat geen sleutels. Voeg er een toe met ssh-add of kies een sleutelbestand.",
+  "@servers.refusal.sshAgentEmpty": {
+    "sourceHash": "2ca2540"
+  },
+  "servers.refusal.sshKeyUnreadable": "Cmdr kan geen persoonlijke sleutel uit dit sleutelbestand lezen. Kies een ander bestand.",
+  "@servers.refusal.sshKeyUnreadable": {
+    "sourceHash": "56c8bdf"
+  },
+  "servers.refusal.keyPassphraseNeeded": "Dit sleutelbestand is beveiligd. Typ de wachtzin.",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "sourceHash": "d28c8eb"
+  },
+  "servers.refusal.keyPassphraseRejected": "Die wachtzin ontgrendelt het sleutelbestand niet.",
+  "@servers.refusal.keyPassphraseRejected": {
+    "sourceHash": "49e5ae1"
   },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {macOS vertrouwt het certificaat van deze server niet. Voeg het in Sleutelhangertoegang toe en probeer het opnieuw.} windows {Windows vertrouwt het certificaat van deze server niet. Voeg het toe aan je vertrouwde certificaten in ‘Gebruikerscertificaten beheren’ en probeer het opnieuw.} other {Deze computer vertrouwt het certificaat van deze server niet. Voeg het toe aan de vertrouwde certificaten van je systeem en probeer het opnieuw.}}",
   "@servers.refusal.certificateUntrusted": {
@@ -159,6 +187,14 @@
   "servers.refusal.unreachable": "Cmdr kon {host} niet bereiken.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "Directe verbindingen met SMB-shares staan uit en ‘{share}’ blijft alleen binnen Cmdr, dus de gedeelde map is niet op een andere manier te openen.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "De directe verbinding staat uit voor ‘{share}’ en deze gedeelde map blijft alleen binnen Cmdr, dus hij is niet op een andere manier te openen.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Als de server aanstaat, controleer dan of Cmdr onder {localNetwork} is toegestaan.",
   "@servers.refusal.localNetworkHint": {
@@ -401,6 +437,18 @@
   "@servers.sheet.addressHelpSftp": {
     "sourceHash": "1e21d29"
   },
+  "servers.sheet.addressHelpSshNames": "Een naam uit je SSH-configuratie, een hostnaam, of een hele ssh-regel.",
+  "@servers.sheet.addressHelpSshNames": {
+    "sourceHash": "ed8a9d2"
+  },
+  "servers.sheet.sshHostThroughServer": "Loopt via {host}, en dat ondersteunt Cmdr nog niet",
+  "@servers.sheet.sshHostThroughServer": {
+    "sourceHash": "f8f041a"
+  },
+  "servers.sheet.sshHostThroughCommand": "Loopt via een proxyopdracht, en dat ondersteunt Cmdr nog niet",
+  "@servers.sheet.sshHostThroughCommand": {
+    "sourceHash": "0b85e3c"
+  },
   "servers.sheet.addressHelpSmb": "Een hostnaam, een IP-adres, of een smb://-adres dat je hebt gekopieerd.",
   "@servers.sheet.addressHelpSmb": {
     "sourceHash": "4ab75e8"
@@ -545,6 +593,38 @@
   "servers.sheet.passphrase": "Sleutelwachtzin",
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
+  },
+  "servers.sheet.sshKeysOnly": "Deze server accepteert alleen SSH-sleutels.",
+  "@servers.sheet.sshKeysOnly": {
+    "sourceHash": "a92850b"
+  },
+  "servers.sheet.sshKeysHelp": "‘Gebruik mijn SSH-sleutels’ biedt de server alle sleutels in je ssh-agent aan. ‘Kies een sleutelbestand…’ biedt alleen die ene sleutel aan.",
+  "@servers.sheet.sshKeysHelp": {
+    "sourceHash": "1b81010"
+  },
+  "servers.sheet.useSshAgent": "Gebruik mijn SSH-sleutels",
+  "@servers.sheet.useSshAgent": {
+    "sourceHash": "7db492b"
+  },
+  "servers.sheet.chooseKeyFile": "Kies een sleutelbestand…",
+  "@servers.sheet.chooseKeyFile": {
+    "sourceHash": "9a3961d"
+  },
+  "servers.sheet.useSshKey": "Gebruik in plaats daarvan een SSH-sleutel",
+  "@servers.sheet.useSshKey": {
+    "sourceHash": "d6de1a2"
+  },
+  "servers.sheet.useOtherSshKey": "Gebruik in plaats daarvan een andere sleutel",
+  "@servers.sheet.useOtherSshKey": {
+    "sourceHash": "ad090bc"
+  },
+  "servers.sheet.usePassword": "Gebruik in plaats daarvan een wachtwoord",
+  "@servers.sheet.usePassword": {
+    "sourceHash": "cd40fe2"
+  },
+  "servers.sheet.differentAccount": "Gebruik een ander account…",
+  "@servers.sheet.differentAccount": {
+    "sourceHash": "919a709"
   },
   "servers.sheet.remember": "{platform, select, macos {Onthoud in Sleutelhanger} windows {Onthoud wachtwoord} linuxKde {Onthoud in KDE-portefeuille} other {Onthoud in sleutelhanger}}",
   "@servers.sheet.remember": {

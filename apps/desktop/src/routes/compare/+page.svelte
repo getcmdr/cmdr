@@ -124,11 +124,12 @@
         const loadingScreen = document.getElementById('loading-screen')
         if (loadingScreen) loadingScreen.style.display = 'none'
 
+        // Restricted path: this window has no store capability (`window-settings.ts`).
+        // First, since the accent reads `appearance.appColor` once and no change event follows.
+        await initWindowSettings()
         await initAccentColor()
         await initGlassMaterial()
         await initDisplayAccessibility()
-        // Restricted path: this window has no store capability (`window-settings.ts`).
-        await initWindowSettings()
         // This webview has its own i18n runtime; until the files open, the opener's title stays.
         unsubscribeLanguage = initWindowLanguageSync({
             title: () => (names ? tString('compare.window.title', { leftName: names.left, rightName: names.right }) : null),

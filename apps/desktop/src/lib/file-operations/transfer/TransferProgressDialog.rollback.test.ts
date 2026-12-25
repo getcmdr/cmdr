@@ -427,6 +427,17 @@ describe('TransferProgressDialog Rollback — while a move removes the originals
     expect(readTooltipOnFocus(rollback)).toBe(ALREADY_LANDED_TOOLTIP)
   })
 
+  it.each(['crossVolumeMove', 'archiveRewrite'] as const)(
+    'says so for a move that never could roll back too (%s): its own reason is about the time before',
+    async (support) => {
+      registry.rollbackSupport = support
+      const target = await sweeping()
+      const rollback = buttonByText(target, 'Rollback')
+      expect(rollback, 'Rollback button present').toBeTruthy()
+      if (rollback) expect(readTooltipOnFocus(rollback)).toBe(ALREADY_LANDED_TOOLTIP)
+    },
+  )
+
   it('leaves Cancel enabled, which is the button that still does something', async () => {
     const target = await sweeping()
     const cancel = buttonByText(target, 'Cancel')

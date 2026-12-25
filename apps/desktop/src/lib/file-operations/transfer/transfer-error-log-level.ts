@@ -16,6 +16,8 @@ import { getErrorDisplayMeta } from './transfer-error-messages'
  * `routes/viewer/viewer-open-failure.ts`.
  */
 export function logLevelFor(error: WriteOperationError): 'warn' | 'error' {
+  // A folder that isn't empty is nobody's defect; any other reason is its cause's to answer for.
+  if (error.type === 'folder_stayed' && !error.holdsItems) return logLevelFor(error.cause)
   if (error.type === 'originals_kept_aside' || error.type === 'source_not_removed' || error.type === 'new_files_kept') {
     return logLevelFor(error.cause)
   }

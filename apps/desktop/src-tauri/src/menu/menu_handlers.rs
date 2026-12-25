@@ -728,6 +728,13 @@ fn emit_command(app: &AppHandle<tauri::Wry>, command_id: &'static str, scope: Co
     .emit_to(app, "main");
 }
 
+/// "Add to favorites" on `path`.
+async fn add_to_favorites(path: String) {
+    if let Err(e) = crate::favorite_gate::add_favorite(path, None).await {
+        log::warn!(target: "favorites", "Add to favorites: {e}");
+    }
+}
+
 /// Runs a context-menu row's own lane. Every one acts on what the popup was opened over, which the
 /// `show_*` command stashed in `MenuState` (a path, a volume, a host row), or carries it in the id
 /// (a tab action, a date-sort pane).
@@ -745,10 +752,10 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
             }
         }
         // Favorites the right-clicked path (the folder for a folder row, the parent dir for `..`),
-        // never the focused pane's folder. ❗ Through the `add_favorite` COMMAND rather than
-        // `favorites::store::add`, so this surface meets the same add gate as the palette and the
+        // never the focused pane's folder. ❗ Through the add gate (`favorite_gate`) rather than
+        // `favorites::store::add`, so this surface meets the same checks as the palette and the
         // MCP tool; a `store::add` here would let a right-click inside an archive or on a phone
-        // store a favorite nothing can ever show. The command also owns the blocking pool, the
+        // store a favorite nothing can ever show. The gate also owns the blocking pool, the
         // timeout, and the `volumes-changed` re-emit.
         ContextClick::AddFavorite => {
             let path = context_path();
@@ -756,11 +763,7 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
                 log::warn!(target: "favorites", "Add to favorites: empty context path, ignoring");
                 return;
             }
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = crate::commands::favorites::add_favorite(path, None).await {
-                    log::warn!(target: "favorites", "Add to favorites: {e}");
-                }
-            });
+            tauri::async_runtime::spawn(add_to_favorites(path));
         }
         // The image-search pair act on the RIGHT-CLICKED folder and drive a frontend persist path
         // (the native menu can't write the frontend store): the frontend writes
@@ -803,6 +806,7 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
                 action: volume_action_kind(action),
                 volume_id: ctx.volume_id.clone(),
                 volume_name: ctx.volume_name.clone(),
+                volume_root: ctx.volume_root.clone(),
             }
             .emit_to(app, "main");
         }
@@ -1050,3 +1054,7 @@ mod search_result_reveal_tests {
         assert_eq!(search_result_reveal_path(&MenuContext::default()), None);
     }
 }
+
+#[cfg(test)]
+#[path = "add_to_favorites_test.rs"]
+mod add_to_favorites_tests;

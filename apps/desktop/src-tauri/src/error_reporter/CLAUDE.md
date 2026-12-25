@@ -5,7 +5,7 @@ Builds a redacted zip of recent logs plus a manifest for `POST /error-report`. F
 
 ## Module map
 
-- `mod.rs`: public types, `upload`, endpoint URLs. `log_error.rs`: `log_error!`.
+- `mod.rs`: public types, `upload`, endpoint URLs.
 - `bundle_builder.rs` / `bundle_capper.rs` / `tail_walker.rs`: ZIP pipelines, cap pass, and read-from-end walker.
 - `preview_file.rs`: the bundle as one text file for the File viewer.
 - `auto_dispatcher.rs`: Flow B. `auto_sent.rs`: what the last auto-send shipped, plus the amend call.
@@ -13,7 +13,7 @@ Builds a redacted zip of recent logs plus a manifest for `POST /error-report`. F
 
 ## Must-knows
 
-- **Use `log_error!` at every error-level site**, and downgrade a recoverable failure to `log::warn!`: the error level
+- **Use `log_error!` (`../logging/`) at every error-level site**, and downgrade a recoverable failure to `log::warn!`: the error level
   IS the auto-report threshold. `pnpm check log-error-macro` enforces the macro, not the judgment.
 - **No email leaves the machine without an explicit per-report user action.** Senders take an `AttachedEmail`, and
   `AttachedEmail::from_flow_a_dialog` is its only constructor, so a background path can't mint one. Amending from the

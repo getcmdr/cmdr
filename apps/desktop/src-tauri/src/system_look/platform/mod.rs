@@ -12,16 +12,19 @@ use crate::system_events::{DisplayAccessibility, SystemAccent};
 #[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
 mod imp;
 
-const _: fn() -> f32 = text_size_multiplier;
-const _: fn(AppHandle) = observe_changes;
-// An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
-// output its future resolves to.
-const _: fn(AppHandle) = |app| {
-    fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<SystemAccent, _>(accent_color(app.clone()));
-    resolves_to::<DisplayAccessibility, _>(display_accessibility(app));
-    resolves_to::<Option<f32>, _>(glass_tint_amount());
-};
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> f32 = text_size_multiplier;
+    let _: fn(AppHandle) = observe_changes;
+    // An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
+    // output its future resolves to.
+    let _: fn(AppHandle) = |app| {
+        fn resolves_to<T, F: Future<Output = T>>(_: F) {}
+        resolves_to::<SystemAccent, _>(accent_color(app.clone()));
+        resolves_to::<DisplayAccessibility, _>(display_accessibility(app));
+        resolves_to::<Option<f32>, _>(glass_tint_amount());
+    };
+}
 
 /// The system accent color as a `#rrggbb` hex string, or the brand gold when the OS has none,
 /// plus the shades the OS fills controls with where it names them (Windows).

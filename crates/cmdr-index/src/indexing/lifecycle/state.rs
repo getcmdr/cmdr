@@ -35,6 +35,7 @@
 //! `DETAILS.md` registry section.
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -45,7 +46,7 @@ use super::manager::{BranchWatchStart, IndexManager};
 use super::signals::VolumeSignals;
 use crate::indexing::hold::VolumeWork;
 use crate::indexing::store::{IndexFailure, IndexStore};
-use crate::indexing::volume::{IndexVolumeKind, VolumeId};
+use crate::indexing::volume::IndexVolumeKind;
 use crate::indexing::watch::branches::{self, AfterWalk, BranchWatch};
 
 mod auto_start;
@@ -57,12 +58,14 @@ mod scan_control;
 mod space_pause;
 mod startup;
 mod supervisor;
+mod sweep;
 mod teardown;
 mod walk_database;
 
 pub use auto_start::{should_auto_start, should_auto_start_indexing};
 pub(crate) use freshness_bridge::{apply_freshness_event, bump_current_epoch_for, get_freshness};
 pub(crate) use queries::registered_mtp_volume_ids_for_device;
+use queries::started_as;
 pub(in crate::indexing::lifecycle) use queries::stays_paused_for_space;
 pub(crate) use queries::{
     all_registered_volume_ids, awaits_its_first_scan, index_failure, is_active_and_staying, is_being_torn_down,
@@ -75,7 +78,9 @@ pub(crate) use relocation::follow_the_move;
 #[cfg(any(test, feature = "testing"))]
 pub use reservation::reserve_initializing_index_for_test;
 pub(crate) use reservation::{is_initializing_phase, try_reserve_initializing_phase};
-pub(in crate::indexing::lifecycle) use scan_control::{Handover, off_the_registry, resume_the_phases};
+pub(in crate::indexing::lifecycle) use scan_control::{
+    Handover, off_the_registry, resume_the_phases, run_the_owed_scan,
+};
 pub use scan_control::{force_scan, stop_scan, trigger_verification};
 #[cfg(test)]
 pub(crate) use scan_control::{rescan_with_phases_owed_for_test, set_ground_in_flux_for_test, while_detached_for_test};
@@ -93,9 +98,11 @@ pub(crate) use startup::{
 #[cfg(test)]
 pub(crate) use supervisor::fail_index_for_test;
 pub(crate) use supervisor::spawn_failure_supervisor;
+pub(crate) use sweep::stop_all_indexing;
+pub(in crate::indexing::lifecycle) use sweep::stop_all_indexing_while;
 pub(crate) use teardown::reset_to_not_indexed;
 pub use teardown::{RemovableStop, clear_every_index, disable_drive_index_persist_intent};
-pub(crate) use teardown::{clear_index, stop_all_indexing, stop_removable_volume};
+pub(crate) use teardown::{clear_index, stop_removable_volume};
 #[cfg(test)]
 pub(crate) use teardown::{stop_indexing, while_stopping_for_test};
 
@@ -424,7 +431,7 @@ pub fn init() {
 /// The on-disk path of a volume's index DB (`index-<volume_id>.db` under the
 /// configured drive-index dir). Single-sources the filename format shared by the
 /// indexer's open path and the on-connect resume probe.
-pub(crate) fn resolved_index_db_path(volume_id: &str) -> Result<PathBuf, String> {
+pub(crate) fn resolved_index_db_path(volume_id: &VolumeId) -> Result<PathBuf, String> {
     let dirs = crate::volume_files::StoreDirs::configured().map_err(|e| e.to_string())?;
     Ok(dirs.db_path(crate::volume_files::VolumeStore::Index, volume_id))
 }
@@ -452,7 +459,7 @@ pub(crate) fn resolved_index_db_path(volume_id: &str) -> Result<PathBuf, String>
 /// `ground_in_flux` flag — that flag flips true partway through `start_scan`, so a live
 /// apply in the gap would insert rows the `TruncateData` a few lines later blanks,
 /// or worse, rows that land after it with ids the walk is about to allocate.
-pub(crate) fn get_writer_and_flux_for(volume_id: &str) -> Option<(crate::indexing::writer::IndexWriter, bool)> {
+pub(crate) fn get_writer_and_flux_for(volume_id: &VolumeId) -> Option<(crate::indexing::writer::IndexWriter, bool)> {
     let reg = INDEX_REGISTRY.lock_ignore_poison();
     match reg.get(volume_id).map(|i| &i.phase) {
         Some(IndexPhase::Running(mgr)) => Some((mgr.writer.clone(), mgr.ground_in_flux.load(Ordering::Relaxed))),
@@ -489,7 +496,7 @@ pub(crate) fn get_writer_and_flux_for(volume_id: &str) -> Option<(crate::indexin
 /// (`VolumeWork::linked`). The hold table is a leaf lock, and the forwarding task
 /// `linked` spawns never touches the registry, so both are safe under it.
 pub(crate) fn cover_context_for(
-    volume_id: &str,
+    volume_id: &VolumeId,
     caller: &tokio_util::sync::CancellationToken,
     for_whom: crate::indexing::lifecycle::cover::WalkFor,
 ) -> Option<crate::indexing::lifecycle::cover::CoverContext> {
@@ -498,7 +505,7 @@ pub(crate) fn cover_context_for(
     match &instance.phase {
         IndexPhase::Running(mgr) if !mgr.ground_in_flux.load(Ordering::Relaxed) => {
             Some(crate::indexing::lifecycle::cover::CoverContext {
-                volume_id: volume_id.to_string(),
+                volume_id: volume_id.clone(),
                 writer: mgr.writer.clone(),
                 space: mgr.path_space(),
                 // Taken off the SAME instance the writer came from: it decides
@@ -517,6 +524,25 @@ pub(crate) fn cover_context_for(
     }
 }
 
+/// What reading ground on an indexing volume needs from it: how it's read, its path space, and work that
+/// both `caller` and the volume's own stop end. `None` in every phase [`cover_context_for`] refuses, a
+/// full scan's included.
+pub(crate) fn ground_context_for(
+    volume_id: &VolumeId,
+    caller: &tokio_util::sync::CancellationToken,
+) -> Option<(IndexVolumeKind, crate::indexing::IndexPathSpace, VolumeWork)> {
+    let reg = INDEX_REGISTRY.lock_ignore_poison();
+    let instance = reg.get(volume_id)?;
+    match &instance.phase {
+        IndexPhase::Running(mgr) if !mgr.ground_in_flux.load(Ordering::Relaxed) => Some((
+            mgr.kind,
+            mgr.path_space(),
+            VolumeWork::linked(caller, &instance.work, crate::indexing::hold::HoldKind::SearchCover),
+        )),
+        _ => None,
+    }
+}
+
 /// Tell a volume's watcher that a search walk is about to cover `paths`.
 ///
 /// Called on the thread that starts the walk, BEFORE it reads anything, so an
@@ -530,7 +556,7 @@ pub(crate) fn cover_context_for(
 /// land after a stop took the manager out of the registry, which writes nothing
 /// down, and a restart that found rows with no record behind them read them as an
 /// interrupted bulk build and threw the index away (#582).
-pub(crate) fn begin_branch_coverage(volume_id: &str, paths: &[String]) {
+pub(crate) fn begin_branch_coverage(volume_id: &VolumeId, paths: &[String]) {
     let mut planned = None;
     let mut record = None;
     with_running_manager(volume_id, |mgr| {
@@ -546,7 +572,7 @@ pub(crate) fn begin_branch_coverage(volume_id: &str, paths: &[String]) {
 
 /// Bring a volume's walk-covered branches under a watcher if they aren't yet,
 /// through the registry.
-pub(in crate::indexing::lifecycle) fn ensure_branch_watch(volume_id: &str, resuming: bool) {
+pub(in crate::indexing::lifecycle) fn ensure_branch_watch(volume_id: &VolumeId, resuming: bool) {
     let mut planned = None;
     with_running_manager(volume_id, |mgr| planned = mgr.plan_branch_watch(resuming));
     start_the_branch_watch(volume_id, planned);
@@ -570,7 +596,7 @@ pub(in crate::indexing::lifecycle) fn ensure_branch_watch(volume_id: &str, resum
 ///   (`scan_control::hand_the_manager_back`);
 /// - **a watcher came up meanwhile**: the install declines, and this one stops;
 /// - **indexing turned off for the drive**: a teardown, which is the first case.
-fn start_the_branch_watch(volume_id: &str, planned: Option<BranchWatchStart>) {
+fn start_the_branch_watch(volume_id: &VolumeId, planned: Option<BranchWatchStart>) {
     let Some(started) = planned.and_then(BranchWatchStart::start) else {
         return;
     };
@@ -604,7 +630,7 @@ fn start_the_branch_watch(volume_id: &str, planned: Option<BranchWatchStart>) {
 /// a lookup would then hand it the new instance's set (or mint the one the teardown
 /// just forgot) to release its old-mount-point ground into (#695). A set that isn't
 /// current any more takes the release and asks nobody what to write down.
-pub(crate) fn finish_branch_coverage(volume_id: &str, branches: &Arc<BranchWatch>, paths: &[String]) {
+pub(crate) fn finish_branch_coverage(volume_id: &VolumeId, branches: &Arc<BranchWatch>, paths: &[String]) {
     // What the volume wants remembered is still the manager's answer, when it has
     // one. A volume whose manager is momentarily out of the registry writes nothing
     // more down: `begin_branch_coverage` already recorded this ground, and the
@@ -628,7 +654,7 @@ pub(crate) fn finish_branch_coverage(volume_id: &str, branches: &Arc<BranchWatch
 /// none. Non-blocking work only — the registry lock is held throughout. ❌ That
 /// rules out every `fseventsd` call, a watcher's stop included (DETAILS § "Every
 /// `fseventsd` call runs off the registry").
-pub(in crate::indexing::lifecycle) fn with_running_manager(volume_id: &str, f: impl FnOnce(&mut IndexManager)) {
+pub(in crate::indexing::lifecycle) fn with_running_manager(volume_id: &VolumeId, f: impl FnOnce(&mut IndexManager)) {
     let mut reg = INDEX_REGISTRY.lock_ignore_poison();
     if let Some(IndexPhase::Running(mgr)) = reg.get_mut(volume_id).map(|i| &mut i.phase) {
         f(mgr);

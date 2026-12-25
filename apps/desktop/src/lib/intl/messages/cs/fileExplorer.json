@@ -60,6 +60,10 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} soubor v tomto archivu není v seznamu: jeho název nejde bezpečně zobrazit.} few {{countText} soubory v tomto archivu nejsou v seznamu: jejich názvy nejde bezpečně zobrazit.} many {{countText} souboru v tomto archivu není v seznamu: názvy nejde bezpečně zobrazit.} other {{countText} souborů v tomto archivu není v seznamu: jejich názvy nejde bezpečně zobrazit.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Nic není vybráno} one {Vybrána {countText} položka} few {Vybrány {countText} položky} many {Vybráno {countText} položky} other {Vybráno {countText} položek}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -67,6 +71,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {Žádný název neobsahuje „{pattern}“} one {„{pattern}“ obsahuje {countText} název} few {„{pattern}“ obsahují {countText} názvy} many {„{pattern}“ obsahuje {countText} názvu} other {„{pattern}“ obsahuje {countText} názvů}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Filtru „{pattern}“ tu nic neodpovídá} one {Filtru „{pattern}“ odpovídá {countText} položka} few {Filtru „{pattern}“ odpovídají {countText} položky} many {Filtru „{pattern}“ odpovídá {countText} položky} other {Filtru „{pattern}“ odpovídá {countText} položek}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Filtr vymazán} one {Filtr vymazán, {countText} název} few {Filtr vymazán, {countText} názvy} many {Filtr vymazán, {countText} názvu} other {Filtr vymazán, {countText} názvů}}",
   "@fileExplorer.pane.filterCleared": {
@@ -401,6 +409,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Otevírá se {countText} soubor…} few {Otevírají se {countText} soubory…} many {Otevírá se {countText} souboru…} other {Otevírá se {countText} souborů…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {Neotevřel se {countText} z celkem {totalText} souborů} few {Neotevřely se {countText} z celkem {totalText} souborů} many {Neotevřelo se {countText} z celkem {totalText} souborů} other {Neotevřelo se {countText} z celkem {totalText} souborů}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Mezitím přesunuto, přejmenováno nebo smazáno:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Není nastavená žádná aplikace, která by otevřela tento typ souboru:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Programy a skripty jde otevírat jen po jednom:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Podle vašich pravidel se soubory .{extension} otevírají v aplikaci {appName} a tato aplikace na tomto Macu není:} windows {Podle vašich pravidel se soubory .{extension} otevírají v aplikaci {appName} a tato aplikace na tomto počítači není:} other {Podle vašich pravidel se soubory .{extension} otevírají v aplikaci {appName} a tato aplikace na tomto počítači není:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Ostatní aplikace to zatím nedokážou otevřít, protože to na vašem Macu není uložené jako běžný soubor:} windows {Ostatní aplikace to zatím nedokážou otevřít, protože to na vašem počítači není uložené jako běžný soubor:} other {Ostatní aplikace to zatím nedokážou otevřít, protože to na vašem počítači není uložené jako běžný soubor:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Ostatní aplikace to nedokážou otevřít podle cesty. Cesta je příliš dlouhá, nebo některý název v ní končí tečkou či mezerou, případně je vyhrazený jako CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {Systému macOS se nepodařilo otevřít:} windows {Systému Windows se nepodařilo otevřít:} other {Nepodařilo se otevřít:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Odpověď nepřišla včas, takže se to ještě může otevřít:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr otevře najednou nejvýš {maxText} souborů. Vyberte jich méně a zkuste to znovu.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Otevřel se jen soubor pod kurzorem. Pokud chcete otevírat všechny vybrané soubory, zapněte to v Nastavení.} linuxGnome {Otevřel se jen soubor pod kurzorem. Pokud chcete otevírat všechny vybrané soubory, zapněte to v Předvolbách.} linuxKde {Otevřel se jen soubor pod kurzorem. Pokud chcete otevírat všechny vybrané soubory, zapněte to v okně Nastavit Cmdr.} other {Otevřel se jen soubor pod kurzorem. Pokud chcete otevírat všechny vybrané soubory, zapněte to v Nastavení.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Otevřít {countText} soubor?} few {Otevřít {countText} soubory?} many {Otevřít {countText} souboru?} other {Otevřít {countText} souborů?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "To je najednou hodně souborů a některé aplikace otevřou pro každý z nich vlastní okno.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Otevřít vše",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminál",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
@@ -496,6 +564,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže Cmdr tohoto hostitele ponechal. Zavřete, co je používá, a zkuste to znovu.} other {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže Cmdr tohoto hostitele ponechal. Zavřete, co je používá, a zkuste to znovu.}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže Cmdr tohoto hostitele ponechal.} other {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže Cmdr tohoto hostitele ponechal.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "Uložené heslo pro {hostName} bylo zapomenuto",
   "@fileExplorer.network.forgotPassword": {
@@ -1281,6 +1353,14 @@
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
   },
+  "fileExplorer.list.noFilterMatch": "Tomuto filtru tu nic neodpovídá",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Stiskněte <key></key> a znovu uvidíte všechny soubory",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
+  },
   "fileExplorer.list.hiddenItems": "{count, plural, one {V této složce je jedna skrytá položka.} few {V této složce jsou {countText} skryté položky.} many {V této složce je {countText} skryté položky.} other {V této složce je {countText} skrytých položek.}}",
   "@fileExplorer.list.hiddenItems": {
     "sourceHash": "78a4459"
@@ -1575,6 +1655,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Seznam se tu ještě aktualizuje, takže se výběr nezměnil. Zkuste to za chvíli znovu.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Seznam této složky se nestihl včas připravit, takže se výběr nezměnil. Otevřete složku znovu a zkuste to ještě jednou.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Vybráno",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1659,6 +1747,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Jen v cloudu, takže není zaindexováno",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Od indexování změněno, bude znovu zaindexováno",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1678,6 +1770,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "Zaindexováno {doneText} z {totalText} {total, plural, one {obrázku} few {obrázků} many {obrázku} other {obrázků}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} fotka je jen v cloudu, takže není zaindexovaná.} few {{countText} fotky jsou jen v cloudu, takže nejsou zaindexované.} many {{countText} fotky je jen v cloudu, takže nejsou zaindexované.} other {{countText} fotek je jen v cloudu, takže nejsou zaindexované.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "Zaindexováno {doneText} z {totalText} {total, plural, one {obrázku} few {obrázků} many {obrázku} other {obrázků}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Stav hledání obrázků na tomto disku",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2157,6 +2257,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Přímé připojení vypnuto",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Odpojit server {name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2453,7 +2557,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, one {Stahuje se {countText} položka…} few {Stahují se {countText} položky…} many {Stahuje se {countText} položky…} other {Stahuje se {countText} položek…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Položku „{name}“ se nepodařilo zkopírovat.} one {{countText} položku se nepodařilo zkopírovat.} few {{countText} položky se nepodařilo zkopírovat.} many {{countText} položky se nepodařilo zkopírovat.} other {{countText} položek se nepodařilo zkopírovat.}}",
   "@fileExplorer.dragOut.partial": {
@@ -2594,6 +2698,66 @@
   "fileExplorer.tags.skipped": "{count, plural, one {Značky jedné položky zůstaly beze změny, protože Cmdr nemohl přečíst značky, které už má. Zkontrolujte, že ji můžete otevřít, nebo ji označte ve Finderu.} few {Značky {countText} položek zůstaly beze změny, protože Cmdr nemohl přečíst značky, které už mají. Zkontrolujte, že je můžete otevřít, nebo je označte ve Finderu.} many {Značky {countText} položky zůstaly beze změny, protože Cmdr nemohl přečíst značky, které už mají. Zkontrolujte, že je můžete otevřít, nebo je označte ve Finderu.} other {Značky {countText} položek zůstaly beze změny, protože Cmdr nemohl přečíst značky, které už mají. Zkontrolujte, že je můžete otevřít, nebo je označte ve Finderu.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Filtrovat podle značek",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {{countText} značka, stačí jedna} few {{countText} značky, stačí jedna} many {{countText} značky, stačí jedna} other {{countText} značek, stačí jedna}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Najít značku",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Značky",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "Čtou se značky…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Žádné odpovídající značky",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "V této složce zatím nejsou žádné značky. Stisknutím <key></key> přidáte značku souboru pod kurzorem.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "V této složce zatím nejsou žádné značky.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Mezerník: vybrat, Esc: zavřít",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter: vybrat shodu",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Zrušit výběr značek",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Žádný název neodpovídá. Pro filtr podle značek napište <tag>tag:</tag>",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "V této složce nejsou žádné značky",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Napište značku, třeba {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "V této složce není značka „{name}“",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Značky",
   "@fileExplorer.tagEditor.title": {

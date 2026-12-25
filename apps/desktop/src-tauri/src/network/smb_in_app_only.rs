@@ -4,17 +4,19 @@
 //!
 //! What this module owns is the vocabulary: the root text, how to recognize
 //! it, the one decision every Cmdr-initiated connect asks before touching
-//! the OS mount machinery ([`should_connect_in_app_only`]), and the dial
+//! the OS mount machinery ([`way_in`]), and the dial
 //! itself ([`register_smb_volume_in_app_only`], over `smb_upgrade`'s shared
 //! lock, retry, and registration parts).
 //!
 //! ❗ Scope is Cmdr's OWN connects only (a share-list mount, a saved-share
 //! connect): a share Finder or macOS mounted is left exactly as it is, mount
-//! and all, and still adopts its direct session beside it as before. And a
-//! share the person switched off direct connections keeps the system mount:
-//! in-app-only is a way to connect directly, not a second switch past that one.
+//! and all, and still adopts its direct session beside it as before.
+//!
+//! With direct connections switched off, for every share or for this one, a share under this
+//! mode has no way in, and says so ([`WayIn::SwitchedOff`]).
 
 use crate::network::server_identity::SmbServer;
+use crate::network::smb_direct_off::{AskedBy, DirectOffScope, switched_off};
 use cmdr_fs::volume::VolumeId;
 
 /// The scheme every in-app-only root carries. Distinct from `smb://`, which
@@ -76,15 +78,32 @@ pub(crate) fn os_mount_exists(server: &str, port: u16, share: &str) -> bool {
     })
 }
 
-/// The one decision a Cmdr-initiated connect asks before dialing: in-app-only
-/// stands only when the person turned the mode on, direct connections are on
-/// (the mode IS one), the share's own switch allows it, and no system mount
-/// of the share is already up for Cmdr to adopt instead.
-pub(crate) fn should_connect_in_app_only(server: &str, share: &str, port: u16) -> bool {
-    crate::file_system::smb_in_app_only()
-        && crate::file_system::is_direct_smb_enabled()
-        && crate::network::known_shares::direct_connection_enabled(&[server], share)
-        && !os_mount_exists(server, port, share)
+/// How a connect Cmdr starts reaches a share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WayIn {
+    /// Its direct session alone, with no system mount ([`register_smb_volume_in_app_only`]).
+    InAppOnly,
+    /// A system mount, with the direct session beside it if the switches allow one.
+    SystemMount,
+    /// Not at all: the person keeps shares inside Cmdr only, and switched direct
+    /// connections off. ❗ The answer is to say so and offer the switch, ❌ never a system
+    /// mount, which the mode promises not to make.
+    SwitchedOff(DirectOffScope),
+}
+
+/// The one decision a Cmdr-initiated connect asks before touching the OS mount machinery.
+/// `servers` is every spelling the caller has for the server, the address first.
+///
+/// A share the system already has mounted goes through that mount whatever the mode, since
+/// Cmdr adopts it.
+pub(crate) fn way_in(servers: &[&str], share: &str, port: u16) -> WayIn {
+    if !crate::file_system::smb_in_app_only() || servers.iter().any(|server| os_mount_exists(server, port, share)) {
+        return WayIn::SystemMount;
+    }
+    match switched_off(servers, share) {
+        Some(scope) => WayIn::SwitchedOff(scope),
+        None => WayIn::InAppOnly,
+    }
 }
 
 /// Drops an in-app-only volume's session and takes it out of the registry:
@@ -99,7 +118,7 @@ pub(crate) fn should_connect_in_app_only(server: &str, share: &str, port: u16) -
 pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
     use crate::file_system::volume::BackendKind;
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let Some(volume) = manager.get(volume_id) else {
         return false;
     };
@@ -120,7 +139,7 @@ pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
 /// row names its server; matching goes through it by identity, never by the
 /// id's shape.
 pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<VolumeId> {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let hosts = crate::network::fresh_discovered_hosts();
     manager
         .list_volumes_with_handles()
@@ -146,7 +165,7 @@ pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<VolumeId> {
 /// sign-in ladder over it unchanged.
 ///
 /// The caller has already decided this door is the in-app-only one
-/// ([`should_connect_in_app_only`]): the mode on, direct connections on, no
+/// ([`WayIn::InAppOnly`]): the mode on, direct connections on, no
 /// system mount of the share already up. ❗ A share already OS-mounted never
 /// reaches here, so nothing this dials can strand a Finder mount: it adopts
 /// beside it through `register_smb_volume` as before.
@@ -170,7 +189,6 @@ pub(crate) async fn register_smb_volume_in_app_only(
     use crate::network::smb_server_address::{ServerAddress, dialable_name, resolve_server_address};
     use cmdr_fs::log_private::LogPrivate;
     use cmdr_smb::volume::connect_smb_volume;
-    use std::sync::Arc;
 
     let unreachable = || MountError::HostUnreachable {
         server: server.to_string(),
@@ -183,9 +201,20 @@ pub(crate) async fn register_smb_volume_in_app_only(
     };
     let volume_id = crate::file_system::volume::smb_volume_id(&resolved_server, port, share);
 
+    let servers = [server, resolved_server.as_str()];
+    let switched_off_now = |scope| MountError::DirectConnectionOff {
+        server: server.to_string(),
+        share: share.to_string(),
+        scope,
+    };
+
     let _upgrade_guard = crate::network::smb_upgrade::lock_volume_upgrade(volume_id.as_str()).await;
+    // Asked again under the lock: a switch flipped during the sign-in question still counts.
+    if let Some(scope) = switched_off(&servers, share) {
+        return Err(switched_off_now(scope));
+    }
     if crate::network::smb_upgrade::is_already_direct(volume_id.as_str())
-        && let Some(existing) = crate::file_system::volume::manager::get_volume_manager().get(volume_id.as_str())
+        && let Some(existing) = crate::volume_registry::get_volume_manager().get(&volume_id)
     {
         return Ok((volume_id, existing.root().wire().into_owned()));
     }
@@ -211,7 +240,15 @@ pub(crate) async fn register_smb_volume_in_app_only(
         Ok(volume) => {
             crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), share, username).await;
             let served_root = volume.root().wire().into_owned();
-            crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, Arc::new(volume)).await;
+            crate::network::smb_upgrade::register_session_unless_switched_off(
+                &volume_id,
+                volume,
+                AskedBy::Cmdr,
+                &servers,
+                share,
+            )
+            .await
+            .map_err(switched_off_now)?;
             log::info!(
                 "Registered in-app-only SmbVolume for share={} on server={} at {}",
                 LogPrivate::volume(share),
@@ -219,12 +256,12 @@ pub(crate) async fn register_smb_volume_in_app_only(
                 LogPrivate::dir_path(&served_root),
             );
             crate::network::os_mount_notice::clear_os_mount_notice(server);
-            crate::index_host::index().resume_after_reconnect(volume_id.to_string());
+            crate::index_host::index().resume_after_reconnect(volume_id.clone());
             // The root the registry serves may be an incumbent's (an OS mount
             // that won the seat in the race): answer that one, so the pane
             // lands where listing actually happens.
-            let served = crate::file_system::volume::manager::get_volume_manager()
-                .get(volume_id.as_str())
+            let served = crate::volume_registry::get_volume_manager()
+                .get(&volume_id)
                 .map(|v| v.root().wire().into_owned())
                 .unwrap_or(served_root);
             Ok((volume_id, served))

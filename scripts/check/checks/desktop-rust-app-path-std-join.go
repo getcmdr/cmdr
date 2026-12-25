@@ -15,7 +15,7 @@ import (
 // engine and its desktop host, the code that hands paths to POSIX volumes. On Windows
 // `Path::new("/share").join(name)` gives `/share\name`, which SFTP, SMB, MTP, or the in-memory
 // double reads as ONE name in `/`.
-var stdJoinRoots = []string{"crates/cmdr-operations/src/", "apps/desktop/src-tauri/src/operations_host/"}
+var stdJoinRoots = []string{"crates/cmdr-operations/src/", "crates/cmdr-operations/tests/", "apps/desktop/src-tauri/src/operations_host/", "apps/desktop/src-tauri/src/host_wiring/operations/"}
 
 // stdJoinDirective opts out a genuinely native local join (a tempdir, the in-flight ledger,
 // the local engine's own disk), on the join's line or the line above.

@@ -371,6 +371,13 @@ fn test_map_volume_error_cold_storage() {
 }
 
 #[test]
+fn a_link_its_server_acts_through_is_never_a_missing_permission() {
+    let refused = VolumeError::LinkActsOnTarget("album/cover.jpg".to_string());
+    let err = map_volume_error("/ctx", PathRole::Source, refused);
+    assert!(matches!(err, WriteOperationError::LinkActsOnTarget { path } if path == "/ctx"));
+}
+
+#[test]
 fn a_destination_that_cant_guard_a_taken_name_stays_typed_to_the_dialog() {
     // As a generic `IoError` the dialog would offer a Retry, which the same server
     // answers the same way.
@@ -458,6 +465,31 @@ fn a_missing_archive_part_maps_to_its_typed_copy_error() {
         err,
         WriteOperationError::ArchiveMissingPart { path, part } if path == "/ctx" && part == "backup.part2.rar"
     ));
+}
+
+/// A drive pulled while a commit's file was read off it: the repo's reader answers before the
+/// mount table notices, so the copy hears it from the answer's own kind. Nothing names the drive
+/// afterwards: a snapshot's volume has no mount of its own (`cmdr-git`'s `DETAILS.md` § "A disk that
+/// goes away mid-read"). As a plain I/O error the dialog said "Couldn't copy the file. Try again".
+/// Every other git refusal stays one.
+#[test]
+fn a_drive_that_left_under_a_repo_maps_to_a_disconnect() {
+    use cmdr_fs::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
+    let map = |kind| {
+        let refused = VolumeError::FriendlyGit(FriendlyGitError::new(kind, "W:/repo"));
+        map_volume_error("/ctx/big.bin", PathRole::Source, refused)
+    };
+
+    let gone = map(FriendlyGitErrorKind::VolumeGone);
+    assert!(
+        matches!(&gone, WriteOperationError::DeviceDisconnected { path, side: None } if path == "/ctx/big.bin"),
+        "got {gone:?}"
+    );
+    let damaged = map(FriendlyGitErrorKind::CorruptRepo);
+    assert!(
+        matches!(damaged, WriteOperationError::IoError { .. }),
+        "got {damaged:?}"
+    );
 }
 
 /// An archive entry whose bytes don't decode reaches the copy dialog typed,
@@ -598,6 +630,7 @@ fn a_server_connection_the_wait_gave_up_on_is_named_as_the_cause() {
         lost_at("/smb/share/photos/a.jpg").with_lost_connection(Some(LostConnection {
             volume_name: "Testnas".to_string(),
             gave_up_after: Some(std::time::Duration::from_secs(900)),
+            switched_off: false,
         })),
     );
 
@@ -631,6 +664,7 @@ fn where_the_new_data_is_outranks_a_lost_connection() {
     let mut error = lost_at("/smb/share/a.jpg").with_lost_connection(Some(LostConnection {
         volume_name: "Testnas".to_string(),
         gave_up_after: None,
+        switched_off: false,
     }));
     error.aftermath = Some(Box::new(LandingAftermath::NewDataKeptAt(
         cmdr_fs::app_path!("/smb/share/a (recovered).jpg").to_owned(),

@@ -89,9 +89,21 @@ describe('DeleteDialog over the home folder', () => {
     // Enter is a confirm everywhere else; here there's nothing to confirm.
     target
       .querySelector('[data-dialog-id="delete-confirmation"]')
-      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     for (let i = 0; i < 5; i++) await tick()
     expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('closes on Enter, its default button', async () => {
+    vi.mocked(commands.startScanPreview).mockResolvedValue({
+      refusal: { type: 'home_folder', path: '/Users/me', relation: 'isHome' },
+    })
+    const onCancel = vi.fn()
+    const target = await mountDialog('/Users/me', vi.fn(), onCancel)
+    target
+      .querySelector('[data-dialog-id="delete-confirmation"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(onCancel).toHaveBeenCalledOnce()
   })
 
   it('names a folder holding the home folder, as code', async () => {

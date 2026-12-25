@@ -20,16 +20,19 @@ import { popContextMenu } from './in-page-menus'
 import { withoutPicks } from '#lib/utils/display-path.js'
 
 export type {
+  ClosedFile,
   DriveItemLinks,
   EditorOpenOutcome,
   EditorOpenReport,
   GetInfoError,
   OpenInEditorError,
   OpenPathError,
+  OpenSelectionReport,
   OpenTerminalError,
   OpenTerminalOutcome,
   RetryOpenWithError,
   RevealError,
+  StayedClosed,
   TerminalApp,
   TerminalAppList,
   TextEditorApp,
@@ -81,6 +84,12 @@ export const openFileIgnoringRules = unwrapVoidIpc(
     throw new OpenPathFailure(err)
   },
 )
+
+/**
+ * Opens several files of one pane, each app started once with its files, in the order sent.
+ * Never refuses as a whole: the report names every file that stayed closed, and why.
+ */
+export const openSelection = forwardIpc(() => commands.openSelection)
 
 /**
  * Opens a URL in the system's default browser.
@@ -306,7 +315,7 @@ export const cloudRemoveDownload = unwrapVoidIpc(() => commands.cloudRemoveDownl
 /**
  * Shows the breadcrumb path bar's context menu, native or in-page by the platform (`popContextMenu`).
  *
- * Pass `ejectVolumeId` + `ejectVolumeName` when the breadcrumb represents an
+ * Pass `ejectVolumeId` + `ejectVolumeName` (and the volume's `path` as `ejectVolumeRoot`) when the breadcrumb represents an
  * ejectable volume — the menu will include an "Eject ({name})" item that emits
  * a `volume-context-action` event on click (subscribe via `onVolumeContextAction`).
  * Pass both or neither; one without the other is treated as no eject target.
@@ -315,18 +324,21 @@ export const cloudRemoveDownload = unwrapVoidIpc(() => commands.cloudRemoveDownl
  *                    reads its accelerator label out of it.
  * @param ejectVolumeId - Volume to eject when the user clicks the eject item.
  * @param ejectVolumeName - Display name for the "Eject ({name})" label.
+ * @param ejectVolumeRoot - The volume's root as the pane shows it, handed back with the click ({@link ejectVolume}).
  * @param offerEjectAll - Adds "Eject all", for a volume whose physical disk has others mounted.
  */
 export async function showBreadcrumbContextMenu(
   shortcuts: Record<string, string>,
   ejectVolumeId?: string,
   ejectVolumeName?: string,
+  ejectVolumeRoot?: string,
   offerEjectAll = false,
 ): Promise<void> {
   const args = {
     shortcuts,
     ejectVolumeId: ejectVolumeId ?? null,
     ejectVolumeName: ejectVolumeName ?? null,
+    ejectVolumeRoot: ejectVolumeRoot ?? null,
     offerEjectAll,
   }
   await popContextMenu({ menu: 'breadcrumb', ...args }, async () => {

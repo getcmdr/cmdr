@@ -571,9 +571,9 @@ fn resolve_calls(
         .collect()
 }
 
-/// A new user turn as it is sent AND persisted: the envelope it was sent with, rendered once,
-/// then the memory files that changed since the thread last carried them (if any), then the
-/// opener. Storing both is what lets every later call replay this turn byte for byte
+/// A new user turn as it is sent AND persisted: the card it continues from (if any), the envelope
+/// it was sent with, rendered once, then the memory files that changed since the thread last
+/// carried them (if any), then the opener. Storing them is what lets every later call replay this turn byte for byte
 /// (`context::build_messages`), so the provider's prompt cache holds across turns; re-rendering
 /// the envelope would also move with the clock offset and the envelope's own format.
 ///
@@ -581,10 +581,11 @@ fn resolve_calls(
 /// so that a note saved mid-chat moves only what comes after the last call
 /// (`context::memory_notes_for_turn`).
 fn user_parts(user: &UserTurn<'_>, params: &TurnParams<'_>, history: &[AgentMessage]) -> Vec<AgentPart> {
-    let mut parts = vec![AgentPart::Envelope(context::render_envelope(
+    let mut parts: Vec<AgentPart> = user.leading_part().into_iter().collect();
+    parts.push(AgentPart::Envelope(context::render_envelope(
         params.envelope,
         params.offset,
-    ))];
+    )));
     parts.extend(context::memory_notes_for_turn(history, params.memory).map(AgentPart::MemoryNotes));
     parts.push(user.part());
     parts

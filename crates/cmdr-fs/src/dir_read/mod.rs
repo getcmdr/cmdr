@@ -121,6 +121,16 @@ pub fn lstat_listed(path: &Path) -> io::Result<NodeStat> {
     NodeStat::lstat(path)
 }
 
+/// Whether the disk shows a folder at `path`, a link there not followed. ❗ On a mounted share a
+/// link to a folder shows as one ([`hidden_loops`]).
+pub fn shows_a_folder(path: &Path) -> bool {
+    #[cfg(any(test, feature = "testing"))]
+    if let Some(kind) = hidden_loops::played::listed_kind(path) {
+        return kind.is_dir();
+    }
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
+}
+
 /// Removes `path` and everything under it, like `std::fs::remove_dir_all`: a link at `path`
 /// is removed itself, a link inside is never followed, and a child that vanished meanwhile is
 /// fine. On macOS and Linux it walks by descriptor, so a folder swapped for a link mid-delete
@@ -131,12 +141,43 @@ pub fn lstat_listed(path: &Path) -> io::Result<NodeStat> {
 /// `OsErrorClass::LinkLoop`, with nothing removed, for a tree holding a link back up its own
 /// path that its mount calls a folder ([`hidden_loops`]): followed, it would take what's
 /// beside `path`. Only a mount whose listings may hide links is walked first.
+///
+/// [`crate::link_refusal::is_acts_on_target`] for a tree on a mount that gives links away, once
+/// everything but those links and the folders holding them is gone: what they lead to stays.
 pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
     let path = path.as_ref();
     if hidden_loops_below::holds_a_hidden_link_back_up(path)? {
         return Err(hidden_loops::too_deep_error());
     }
+    if hidden_loops::may_give_links_away(path) {
+        return remove_all_but_given_links(path);
+    }
+    #[cfg(any(test, feature = "testing"))]
+    if hidden_loops::played::hides_links(path) {
+        return hidden_loops::played::remove_as_mounted(path);
+    }
     platform::remove_dir_all(path)
+}
+
+/// [`remove_dir_all`] by path, each item asked about right before it goes.
+fn remove_all_but_given_links(path: &Path) -> io::Result<()> {
+    // Before the listing, which goes through a link to a folder.
+    hidden_loops::refuse_acting_through(path)?;
+    if !shows_a_folder(path) {
+        return crate::disk::remove_file(path);
+    }
+    let mut stays = None;
+    for child in read_dir(path)? {
+        match remove_all_but_given_links(&child?.path()) {
+            Err(error) if crate::link_refusal::is_acts_on_target(&error) => stays = Some(error),
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    match stays {
+        Some(error) => Err(error),
+        None => crate::disk::remove_dir(path),
+    }
 }
 
 /// [`read_dir`] with a chosen close, so a test can make the OS refuse it.
@@ -179,10 +220,20 @@ impl Iterator for ReadDir {
                 self.done = true;
                 Some(Err(e))
             }
-            Some(Ok(raw)) => Some(Ok(DirEntry {
-                root: Arc::clone(&self.root),
-                raw,
-            })),
+            Some(Ok(raw)) => {
+                #[cfg(any(test, feature = "testing"))]
+                let raw = {
+                    let mut raw = raw;
+                    if let Some(listed) = crate::testing::played_twin::listed_as(&self.root, &raw.name) {
+                        raw.name = listed;
+                    }
+                    raw
+                };
+                Some(Ok(DirEntry {
+                    root: Arc::clone(&self.root),
+                    raw,
+                }))
+            }
         }
     }
 }

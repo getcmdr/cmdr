@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "當 Cmdr 查詢某個檔案或資料夾是什麼時，送出和「告訴我這是什麼」相同的事實，但不查看裡面的內容",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "當 Cmdr 查詢某個檔案或資料夾是什麼時，送出和「告訴我這是什麼」相同的事實，但不查看裡面的內容，也不包含你多常在 Cmdr 裡開啟資料夾。如果你從它的卡片在 Ask Cmdr 中繼續，AI 在卡片上寫的內容也會一併送出，其中可能同時提到檔案裡面的內容，以及你多常開啟資料夾",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "重新命名用到照片和歌曲的資訊時，這些資訊本身：拍攝日期、相機、標題、演出者、專輯等等",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -194,6 +194,10 @@
   "ai.cloudConsent.askCmdr.item.appState": "Cmdr 正在做的事：進行中和過去的操作、開著的對話方塊、喜好項目、儲存的位置、磁碟機索引，以及哪些資料夾最重要",
   "@ai.cloudConsent.askCmdr.item.appState": {
     "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.sshNames": "當 Cmdr 要找一個伺服器來幫你加入時，送出你 SSH 設定檔裡的伺服器名稱。只有名稱，絕不包含名稱背後的位址、使用者名稱或金鑰",
+  "@ai.cloudConsent.askCmdr.item.sshNames": {
+    "sourceHash": "162d6fe"
   },
   "ai.cloudConsent.askCmdr.item.settings": "你的 Cmdr 設定和鍵盤快速鍵，包括你選來建立影像索引的資料夾，以及你的 AI 服務位址。任何看起來像密碼、金鑰或 token 的內容都會被遮蔽，你的電子郵件地址也一樣",
   "@ai.cloudConsent.askCmdr.item.settings": {
@@ -206,6 +210,10 @@
   "ai.cloudConsent.askCmdr.item.memory": "Cmdr 記下的關於你的筆記，每一則訊息都會再送一次",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
+  },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "你在自己的 CMDR.md 檔案裡寫的內容（如果有這個檔案），每一則訊息都會再送一次",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
   },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr 絕不會送出整個檔案、照片或縮圖。當它需要進一步了解某個檔案時，可能會讀取其中有限的一部分：幾行文字、PDF 的幾頁連同它的標題和作者、試算表的工作表名稱和其中幾列、辦公文件（像是 Word 檔案或簡報）裡的部分文字、封存檔裡的檔案列表，或是照片的相機資訊，包括拍攝地點。照片搜尋也是同樣的做法：Cmdr 在符合的照片裡辨識出的文字和標籤會送給你的提供者，好讓它找得到。",
   "@ai.cloudConsent.askCmdr.contentsRule": {
@@ -243,17 +251,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Cmdr 會送出的內容，和你之前同意的版本有 99% 一樣。唯一的更新是，代理程式現在可以查看試算表、文件和簡報裡的內容，好幫你把它們整理得更好等等。如果你覺得沒問題，就重新啟用雲端 AI 吧。",
+  "ai.cloudConsent.changed.documents.body": "Cmdr 會送出的內容，和你之前同意的版本有 99% 一樣。新的地方只有四個。代理程式現在可以查看試算表、文件和簡報裡的內容，好幫你把它們整理得更好等等。如果你從「告訴我這是什麼」的卡片在 Ask Cmdr 中繼續，AI 在卡片上寫的內容也會一併送出。你請 Ask Cmdr 加入伺服器時，它可以查詢你 SSH 設定檔裡的伺服器名稱。另外，下面的列表現在也列出了你的 CMDR.md 檔案（如果有這個檔案）：你聊天時 Cmdr 本來就會送出它，以後 Cmdr 主動開啟對話時也會送出。如果你覺得沒問題，就重新啟用雲端 AI 吧。",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "2c5ae68"
   },
   "ai.cloudConsent.changed.fileFacts.title": "雲端 AI 已關閉，因為 Cmdr 會送出的內容有改變",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Cmdr 會送出的內容，和你之前同意的版本有 99% 一樣。唯一的更新是，代理程式現在可以查詢你檔案的相關資訊，像是從哪裡下載的、由誰簽署、Git 狀態，還有文件裡的內容。如果你覺得沒問題，就重新啟用雲端 AI 吧。",
+  "ai.cloudConsent.changed.fileFacts.body": "Cmdr 會送出的內容，和你之前同意的版本有 99% 一樣。新的地方只有四個。代理程式和「告訴我這是什麼」現在可以查詢你檔案的相關資訊，像是從哪裡下載的、由誰簽署、Git 狀態，還有文件裡的內容。如果你從「告訴我這是什麼」的卡片在 Ask Cmdr 中繼續，AI 在卡片上寫的內容也會一併送出。你請 Ask Cmdr 加入伺服器時，它可以查詢你 SSH 設定檔裡的伺服器名稱。另外，下面的列表現在也列出了你的 CMDR.md 檔案（如果有這個檔案）：你聊天時 Cmdr 本來就會送出它，以後 Cmdr 主動開啟對話時也會送出。如果你覺得沒問題，就重新啟用雲端 AI 吧。",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "8d29e9e"
   },
   "ai.cloudConsent.changed.several.body": "從你之前同意的版本到現在，改變還不少。看一下下面的列表，如果你覺得沒問題，就重新啟用雲端 AI 吧。",
   "@ai.cloudConsent.changed.several.body": {

@@ -98,7 +98,7 @@ struct StoredPreview {
 }
 
 struct Session {
-    listing_id: String,
+    listing_id: ListingId,
     volume_id: String,
     /// The folder as its listing names it: what the rename rows join their names onto, what
     /// its media reads under, and the place a rename asks its route of.
@@ -207,18 +207,17 @@ impl MultiRename {
     /// ❗ Blocks for one local mount probe (`Operations::naming_in_folder`): call it off the async workers.
     pub fn open(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         include_hidden: bool,
         selected: Option<&[usize]>,
         expected_sequence: u64,
     ) -> Result<MultiRenameOpened, MultiRenameError> {
         let listings = &self.inner.listings;
-        let id = ListingId::new(listing_id);
         let gone = || MultiRenameError::Gone {
             listing_id: listing_id.to_string(),
         };
         let names = listings
-            .selection_names(&id, include_hidden, selected, expected_sequence)
+            .selection_names(listing_id, include_hidden, selected, expected_sequence)
             .map_err(|error| match error {
                 ListingLookupError::Gone { .. } => gone(),
                 // `Superseded` answers a waiting re-sort only; a selection read never waits.
@@ -228,8 +227,8 @@ impl MultiRename {
                     }
                 }
             })?;
-        let (volume_id, listed) = listings.location(&id).ok_or_else(gone)?;
-        let entries = listings.entries(&id).map_err(|_| gone())?;
+        let (volume_id, listed) = listings.location(listing_id).ok_or_else(gone)?;
+        let entries = listings.entries(listing_id).map_err(|_| gone())?;
         let count = names.len();
         let session_id = format!(
             "multi-rename-{}",
@@ -241,15 +240,15 @@ impl MultiRename {
             .host()
             .operations()
             .map_or((NameRules::POSIX, cmdr_fs::app_path::Namer::HOST), |engine| {
-                engine.naming_in_folder(&volume_id, Some(&listed))
+                engine.naming_in_folder(volume_id.as_str(), Some(&listed))
             });
         let mut sessions = self.inner.sessions.lock_ignore_poison();
         evict_to(&mut sessions, rt::now(), self.inner.max_sessions);
         sessions.insert(
             session_id.clone(),
             Session {
-                listing_id: listing_id.to_string(),
-                volume_id,
+                listing_id: listing_id.clone(),
+                volume_id: volume_id.into_unswept(),
                 folder: listed.clone(),
                 name_rules,
                 namer,
@@ -366,9 +365,9 @@ impl MultiRename {
         let siblings = self
             .inner
             .listings
-            .entries(&ListingId::new(inputs.listing_id.clone()))
+            .entries(&inputs.listing_id)
             .map_err(|_| MultiRenameError::Gone {
-                listing_id: inputs.listing_id.clone(),
+                listing_id: inputs.listing_id.to_string(),
             })?;
         let media = inputs.media.lookup();
         let rules = inputs.name_rules;
@@ -639,7 +638,7 @@ fn evict_to(sessions: &mut HashMap<String, Session>, now: Instant, cap: usize) {
 /// What a computation needs from a session, copied out so no lock is held while
 /// it runs.
 struct Inputs {
-    listing_id: String,
+    listing_id: ListingId,
     volume_id: String,
     folder: AppPathBuf,
     name_rules: NameRules,
@@ -709,7 +708,7 @@ mod tests {
 
     fn session(last_used: Instant) -> Session {
         Session {
-            listing_id: String::new(),
+            listing_id: cmdr_listing::testing::test_listing_id("no-listing"),
             volume_id: "root".to_string(),
             folder: cmdr_fs::app_path!("/").to_owned(),
             name_rules: NameRules::POSIX,

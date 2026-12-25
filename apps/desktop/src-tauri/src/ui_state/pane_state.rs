@@ -31,6 +31,21 @@ pub struct TabInfo {
     /// frontend's push) reads as [`ColumnTrack::DEFAULT_ORDER`].
     #[serde(default)]
     pub column_order: Vec<ColumnTrack>,
+    /// Where Back and Forward would take this tab: what lets an agent working under a grant be refused before
+    /// the pane moves. `None` from a frontend that didn't say, which no check may read as "nowhere". Never in
+    /// `cmdr://state`.
+    #[serde(default)]
+    pub history: Option<TabHistory>,
+}
+
+/// The two places a tab's history leads to from here.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TabHistory {
+    /// Where Back goes, `None` at the oldest entry.
+    pub back: Option<String>,
+    /// Where Forward goes, `None` at the newest.
+    pub forward: Option<String>,
 }
 
 fn default_visible_columns() -> FullColumnSet {
@@ -227,6 +242,12 @@ pub struct PaneState {
     /// as `totalFiles: 0` with no rows.
     #[serde(default)]
     pub listing: PaneListing,
+    /// Which rows `files` and every row number here belong to, or `None` when nobody can vouch
+    /// that they belong together (a folder that never held still). It changes when the rows do,
+    /// ❌ never for the cursor or the selection, and an agent passes it back with a row number
+    /// (`pane-row-state.ts` counts it).
+    #[serde(default)]
+    pub row_revision: Option<u64>,
 }
 
 impl PaneState {
@@ -524,6 +545,7 @@ mod tests {
             quick_filter: None,
             mount_error: None,
             listing: Default::default(),
+            row_revision: None,
         };
 
         store.set_left(state.clone());

@@ -250,9 +250,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Färglägg filstorlekar i fillistan efter nivå. Regnbåge använder grönt, gult, orange, rött och lila. App använder nyanser av appfärgen.",
+  "settings.appearance.sizeColors.description": "Färglägg filstorlekar efter nivå överallt i Cmdr. Regnbåge använder grönt, gult, orange, rött och lila. App använder nyanser av appfärgen.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Ingen",
   "@settings.appearance.sizeColors.opt.none": {
@@ -275,9 +275,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Färglägg ändringsdatum i fillistan efter ålder. App tonar äldre datum mot standardtextfärgen. Vissnande går grönt för färska filer, gult för åldrande och brunt för gamla.",
+  "settings.appearance.dateColors.description": "Färglägg datum efter ålder överallt i Cmdr. App tonar äldre datum mot standardtextfärgen. Vissnande går grönt för färska filer, gult för åldrande och brunt för gamla.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Ingen",
   "@settings.appearance.dateColors.opt.none": {
@@ -811,6 +811,18 @@
   "settings.openingFiles.card.enter": "Vad Retur gör",
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
+  },
+  "settings.behavior.enterOpensSelection.label": "Öppna alla markerade filer",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "När flera filer är markerade öppnar Retur alla, och varje app får sina filer på en gång. När det här är avstängt, eller när även en mapp är markerad, gäller Retur objektet under markören.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "fler, många, markering, markera, välja, starta, tillsammans, samtidigt, spellista, enter, returtangent",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
   },
   "settings.archives.zip.label": "Arkiv",
   "@settings.archives.zip.label": {
@@ -1655,9 +1667,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {När det är aktiverat ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemmonteringen finns kvar för Finder och andra appar.} windows {När det här är på ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemanslutningen finns kvar för Utforskaren och andra appar.} other {När det här är på ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemmonteringen finns kvar för din filhanterare och andra appar.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {När det är aktiverat ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemmonteringen finns kvar för Finder och andra appar. Om du stänger av det här stänger Cmdr genast direktanslutningarna, även mitt i en överföring.} windows {När det här är på ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemanslutningen finns kvar för Utforskaren och andra appar. Om du stänger av det här stänger Cmdr genast direktanslutningarna, även mitt i en överföring.} other {När det här är på ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemmonteringen finns kvar för din filhanterare och andra appar. Om du stänger av det här stänger Cmdr genast direktanslutningarna, även mitt i en överföring.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "direkt, snabb, anslutning, nätverk, prestanda",
   "@settings.network.directSmbConnection.keywords": {
@@ -2801,6 +2813,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Du installerade Cmdr med Homebrew, så stäng av det här innan du kör ”brew uninstall”.</lead> macOS fortsätter skicka ”Visa i Finder” hit, och utan Cmdr händer det ingenting alls när du klickar.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Flytta Cmdr till mappen Appar för att kunna slå på det här. Där appen körs nu skulle en flytt eller radering av Cmdr göra att varje klick på ”Visa i Finder” pekar på ingenting.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2960,6 +2976,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "nätverksresurs, servrar, överordnad mapp, upp, två punkter, notis, avisering, meddelande, visa igen",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Dölj tipset om ”Öppna alla markerade filer”",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Första gången du trycker på Retur med flera filer markerade tipsar Cmdr om inställningen som öppnar alla. Stäng av det här för att se tipset en gång till.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "avisering, meddelande, notis, många, markering, enter, returtangent, visa igen",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "server, servrar, fäst, lossa, lista, lång, avisering",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3474,6 +3502,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Kopiera länk till den här inställningen",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Kopierade länken till den här inställningen.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "Det gick inte att kopiera länken till urklipp. Försök igen?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Omstart krävs",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3752,9 +3792,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Listfärgläggning",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Färger och ränder",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Datum och tid",
   "@settings.appearance.card.dateAndTime": {

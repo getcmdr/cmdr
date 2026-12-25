@@ -14,17 +14,17 @@
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
-use cmdr_fs::volume::{BackendKind, ConnectionState, DeviceReadiness, MountClass};
+use cmdr_agent_tools::place::VolumeKind;
+use cmdr_fs::volume::{BackendKind, ConnectionState, DeviceReadiness, MountClass, VolumeId};
 
 use super::resolve::{IndexSources, RootSources, VolumeFact, VolumeFacts, volume_root};
 use super::share_identity::{ShareIdentity, from_stored};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 use crate::index_host::index;
 use crate::network::known_shares::KnownNetworkShare;
 use crate::network::server_guid::ServerGuid;
 use crate::network::smb_server_guid::LiveShare;
-use crate::tools::resources::volumes::VolumeKind;
+use crate::volume_registry::get_volume_manager;
 
 /// Every root each volume answered at this session, by volume id, oldest first.
 ///
@@ -87,13 +87,13 @@ pub(crate) fn start_root_history() {
     // shared in between is still heard.
     manager.on_identity_conflict(|id| super::last_roots::note_shared(id.as_str()));
     for (id, volume) in manager.list_volumes_with_handles() {
-        if manager.has_shared_identity(id.as_str()) {
+        if manager.has_shared_identity(&id) {
             super::last_roots::note_shared(id.as_str());
         }
         note_live_root(id.as_str(), volume.as_ref());
     }
     manager.on_volume_arrival(|id| {
-        if let Some(volume) = get_volume_manager().get(id.as_str()) {
+        if let Some(volume) = get_volume_manager().get(id) {
             note_live_root(id.as_str(), volume.as_ref());
         }
     });
@@ -155,7 +155,7 @@ pub(crate) async fn now() -> VolumeFacts {
         ));
     }
 
-    for place in crate::server_volumes::server_places() {
+    for place in crate::network::server_places::server_places() {
         if known(&volumes, place.id.as_str()) {
             continue;
         }
@@ -273,7 +273,11 @@ struct StoredScan {
 
 impl StoredScan {
     fn read(volume_id: &str) -> Self {
-        let Some(last) = index().status(volume_id).ok().and_then(|status| status.index_status) else {
+        let Some(last) = index()
+            .status(&VolumeId::from_wire(volume_id))
+            .ok()
+            .and_then(|status| status.index_status)
+        else {
             return Self::default();
         };
         Self {
@@ -335,13 +339,13 @@ fn fact(
     let index_id = if live {
         index().volume_id_for_path(&root)
     } else {
-        id.clone()
+        VolumeId::from_wire(id.as_str())
     };
     let index_sources = IndexSources {
         live: index().volume_status(&index_id).enabled,
-        stored: crate::search::volumes::has_searchable_index(&index_id),
+        stored: crate::search::volumes::has_searchable_index(index_id.as_str()),
         stored_as_of: stored.and_then(|stored| stored.completed_at),
-        volume_id: index_id,
+        volume_id: index_id.into_unswept(),
     };
     VolumeFact {
         earlier_roots: ROOT_HISTORY.earlier_roots(&id, &root),

@@ -49,6 +49,7 @@ use super::super::host::AnnouncedOnVolume;
 use super::super::in_flight_temps::{self, VolumeHome};
 use super::super::state::WriteOperationState;
 use super::leftover_cleanup::{LeftBehind, finish_in_background};
+use super::original_look::OriginalLook;
 #[cfg(test)]
 use super::recovered_name::FinalizeFailure;
 use super::staged_paths::Temp;
@@ -173,6 +174,10 @@ pub(crate) struct StagedWrite {
     /// tell a clash nobody answered from a name the caller itself claimed, and
     /// an original to replace from both.
     landing: LandingName,
+    /// The write saves an EDIT of the original ([`begin_over_original`](Self::begin_over_original)),
+    /// so where the name is a link, the file it leads to is the one to replace, as the local edit
+    /// does it (`cmdr-archive`'s `link_target`). Any other write replaces the link itself.
+    is_an_edit: bool,
     /// See [`write_mode`](Self::write_mode).
     write_mode: WriteMode,
     /// The volume whose path space the temp is recorded in: the operation's
@@ -180,6 +185,8 @@ pub(crate) struct StagedWrite {
     /// writing to more than one volume names
     /// ([`begin_over_original`](Self::begin_over_original)).
     home_volume: Option<String>,
+    /// See [`only_over`](Self::only_over).
+    only_over: Option<Box<OriginalLook>>,
     state: Arc<WriteOperationState>,
 }
 
@@ -233,12 +240,13 @@ impl StagedWrite {
         final_path: AnnouncedOnVolume<'_>,
         dest_volume_id: &str,
     ) -> Self {
-        let staged = Self::begin_recorded_in(
+        let mut staged = Self::begin_recorded_in(
             state,
             final_path.path(),
             WriteStaging::StageOverOriginal,
             Some(dest_volume_id.to_owned()),
         );
+        staged.is_an_edit = true;
         state.scope().host().announce_app_on(dest_volume, staged.target_app());
         staged
     }
@@ -281,6 +289,7 @@ impl StagedWrite {
                 WriteStaging::StageOverOriginal => LandingName::ReplacesOriginal,
                 WriteStaging::SingleShot(landing) => landing,
             },
+            is_an_edit: false,
             write_mode: match staging {
                 WriteStaging::SingleShot(LandingName::ExpectedFree) => WriteMode::CreateNew,
                 WriteStaging::SingleShot(LandingName::FreeInFreshFolder) => WriteMode::CreateNewInFreshFolder,
@@ -291,8 +300,18 @@ impl StagedWrite {
                 | WriteStaging::StageOverOriginal => WriteMode::CreateOrReplace,
             },
             home_volume,
+            only_over: None,
             state: Arc::clone(state),
         }
+    }
+
+    /// Lets the write replace the original only while that's still the file
+    /// `look` describes: the landing asks right before it touches the name, on
+    /// every try, and otherwise leaves the file there alone, takes the temp away,
+    /// and fails with [`LandingAftermath::OriginalChanged`](super::recovered_name::LandingAftermath).
+    pub(crate) fn only_over(mut self, look: OriginalLook) -> Self {
+        self.only_over = Some(Box::new(look));
+        self
     }
 
     /// Whether the bytes go to a `.cmdr-tmp-*` of this attempt's own, which is
@@ -317,7 +336,7 @@ impl StagedWrite {
     /// destination's own create has to, atomically (SMB's `FileCreate`). A
     /// replacing write there reported success with the other writer's file
     /// gone. Pinned on a live share by
-    /// `operations_host/backend_suites/smb_transfer_safety_test.rs::smb_integration_a_single_shot_upload_never_replaces_a_name_taken_mid_upload`.
+    /// `crates/cmdr-operations/tests/backend_suites/smb_transfer_safety_test.rs::smb_integration_a_single_shot_upload_never_replaces_a_name_taken_mid_upload`.
     ///
     /// Everything else may replace: our own freshly minted `.cmdr-tmp-*` (a
     /// retried attempt writes over its predecessor), a final name the caller
@@ -378,7 +397,9 @@ impl StagedWrite {
                 self.landing,
                 size,
                 self.home_volume.clone(),
-            ),
+            )
+            .saving_an_edit(self.is_an_edit)
+            .only_over(self.only_over),
         )
         .await
     }

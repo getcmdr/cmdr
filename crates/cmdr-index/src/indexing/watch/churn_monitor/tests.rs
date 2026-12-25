@@ -1,6 +1,8 @@
 //! Unit tests for the churn monitor's aggregation. Pure and clock-injected:
 //! no filesystem, no app, no real time.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::paths::app_text::native_name;
 
@@ -275,7 +277,7 @@ fn every_live_loop_owns_a_real_churn_observer() {
 #[test]
 fn an_idle_period_still_closes_so_the_time_series_has_no_holes() {
     let t0 = Instant::now();
-    let mut obs = ChurnObserver::enabled_for_test("root", Duration::from_secs(30), 10, t0);
+    let mut obs = ChurnObserver::enabled_for_test(&test_volume_id("root"), Duration::from_secs(30), 10, t0);
 
     // No paths at all for a whole period: the rollup must still fire, or a
     // subtree going quiet reads as missing data rather than as quiet.
@@ -287,7 +289,7 @@ fn an_idle_period_still_closes_so_the_time_series_has_no_holes() {
 #[test]
 fn raw_totals_are_diffed_from_the_loops_cumulative_counter() {
     let t0 = Instant::now();
-    let mut obs = ChurnObserver::enabled_for_test("root", Duration::from_secs(30), 10, t0);
+    let mut obs = ChurnObserver::enabled_for_test(&test_volume_id("root"), Duration::from_secs(30), 10, t0);
 
     obs.with_raw_total(100).observe(["/a/f.txt"].into_iter(), t0);
     obs.with_raw_total(250).observe(["/a/f.txt"].into_iter(), t0);
@@ -300,7 +302,7 @@ fn raw_totals_are_diffed_from_the_loops_cumulative_counter() {
 #[test]
 fn a_restarted_loop_counter_does_not_underflow() {
     let t0 = Instant::now();
-    let mut obs = ChurnObserver::enabled_for_test("root", Duration::from_secs(30), 10, t0);
+    let mut obs = ChurnObserver::enabled_for_test(&test_volume_id("root"), Duration::from_secs(30), 10, t0);
 
     obs.with_raw_total(500).observe(["/a/f.txt"].into_iter(), t0);
     // A counter that goes backwards contributes nothing rather than wrapping.

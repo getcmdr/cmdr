@@ -27,8 +27,9 @@ import type {
   ServerTarget,
   SftpHostKeyIdentity,
   SignInShape,
+  SignInWith,
 } from '#lib/ipc/bindings.js'
-import type { ConnectRefusalKind, RefusalHint } from './connect-refusals'
+import type { ConnectRefusalKind, DirectOffShare, RefusalHint } from './connect-refusals'
 
 /**
  * A server identity a person is asked to trust before a dial can go on: an SSH
@@ -69,7 +70,14 @@ export type AddIntent = 'open' | 'save' | 'save_unchecked'
  * whole server, sign-in mode answers a question about one that exists.
  */
 export type SignInSubmission =
-  | { mode: 'add'; target: ServerTarget; secret: SecretOffer | null; intent: AddIntent }
+  | {
+      mode: 'add'
+      target: ServerTarget
+      secret: SecretOffer | null
+      intent: AddIntent
+      /** Set once the secret field holds an SFTP key file's passphrase, so it's never sent as a password. */
+      ssh?: SignInWith
+    }
   /**
    * ❗ SMB's add path has no target: its connect is a share MOUNT rather than a
    * session, so the caller injects a manual host and opens its places, and no
@@ -103,6 +111,12 @@ export type SignInSubmission =
        * and a guest has no account to send.
        */
       username: string | null
+      /**
+       * SFTP only: what the person picked, which is all the round offers. Absent when they
+       * picked nothing (the round a freshly trusted host key runs), and the dial then walks
+       * everything the saved server has.
+       */
+      ssh?: SignInWith
     }
 
 /**
@@ -135,19 +149,29 @@ export type SignInAttemptOutcome =
   | { kind: 'host_key_revoked'; key: SftpHostKeyIdentity }
   /**
    * `hint`: a softer line under the refusal, for something besides the server worth checking. `region`:
-   * `region_mismatch` only, the region the server says the bucket lives in.
+   * `region_mismatch` only, the region the server says the bucket lives in. `directOff`:
+   * `direct_connection_off` only, the share to switch back on. `shape`: SFTP only, what the server
+   * just said it takes, which the sheet asks with from here on.
    */
-  | { kind: 'refused'; refusal: ConnectRefusalKind; hint?: RefusalHint; region?: string }
+  | {
+      kind: 'refused'
+      refusal: ConnectRefusalKind
+      hint?: RefusalHint
+      region?: string
+      directOff?: DirectOffShare
+      shape?: SignInShape
+    }
   /** The user pressed Cancel. ❗ Says nothing: they know. */
   | { kind: 'cancelled' }
 
 /**
  * One round-trip with the backend.
  *
- * ❗ It must arm its own cancel before it dials: a dial runs up to 30 s, and the
- * sheet's Cancel has nothing to aim at until the attempt id exists.
+ * ❗ `signal` aborts when the sheet closes mid-round, and an attempt that dials must call
+ * its dial off then: one left running would connect and save the server after the person
+ * said Cancel. It must arm that before it dials, which can take half a minute.
  */
-export type SignInAttempt = (submission: SignInSubmission) => Promise<SignInAttemptOutcome>
+export type SignInAttempt = (submission: SignInSubmission, signal: AbortSignal) => Promise<SignInAttemptOutcome>
 
 /** What the sheet was opened to do. */
 export type SignInSheetRequest =
@@ -224,6 +248,8 @@ export type SignInSheetResult =
   | { kind: 'handed_off' }
   /** Add mode: saved and not opened. The new server's saved id. */
   | { kind: 'added'; serverId: string }
+  /** "Use a different account…": the opener takes the person to the add sheet, at the same address. */
+  | { kind: 'different_account' }
   /** Edit mode: the changes are written. */
   | { kind: 'saved' }
   /** Escape, Cancel, or the × . ❗ Says nothing. */

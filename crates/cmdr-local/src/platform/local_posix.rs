@@ -11,6 +11,7 @@
 
 mod attributes;
 mod links;
+pub use links::refused_by_a_fat_driver;
 mod scan;
 mod xattrs;
 
@@ -24,6 +25,7 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::app_path::NativeRefusal;
 use cmdr_fs::app_path::PathArithmetic;
+use cmdr_fs::dir_read::hidden_loops::refuse_acting_through;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::file_identity::NodeStat;
 #[cfg(feature = "playwright-e2e")]
@@ -37,7 +39,8 @@ use cmdr_fs::volume::MountClass;
 use cmdr_fs::volume::Presence;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
-    CopyScanResult, ScanConflict, SourceItemInfo, SpaceInfo, Volume, VolumeError, VolumeReadStream, WatchCoverage,
+    CopyScanResult, ScanConflict, SourceItemInfo, SpaceInfo, Volume, VolumeError, VolumeId, VolumeReadStream,
+    WatchCoverage,
 };
 use cmdr_fs::volume::{
     EntryKind, ListingProgress, NodeIdentity, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates,
@@ -56,12 +59,14 @@ use tokio::task::spawn_blocking;
 /// The POSIX arm of `crate::rename_local_exclusive`: the kernel flag, degrading where a
 /// filesystem has none.
 pub fn rename_local_exclusive(source: &Path, destination: &Path) -> io::Result<()> {
+    refuse_acting_through(source)?;
     rename_exclusive_with(source, destination, rename_exclusive_syscall)
 }
 
 /// The POSIX arm of `crate::remove_leaf`: `unlink`, which removes a symlink itself, a link to
 /// a folder included.
 pub fn remove_leaf(path: &Path) -> io::Result<()> {
+    refuse_acting_through(path)?;
     std::fs::remove_file(path)
 }
 
@@ -716,9 +721,13 @@ impl Volume for LocalPosixVolume {
         })
     }
 
+    fn resolved_path<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<AppPathBuf>> + Send + 'a>> {
+        Box::pin(self.resolved_path_impl(path))
+    }
+
     fn notify_mutation<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: cmdr_fs::volume::MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
@@ -918,11 +927,10 @@ impl Volume for LocalPosixVolume {
                     );
                     VolumeError::from_io_at(&e, &abs_path)
                 })?;
-                let result = if metadata.is_dir() {
-                    std::fs::remove_dir(&abs_path)
-                } else {
-                    std::fs::remove_file(&abs_path)
-                };
+                let result = refuse_acting_through(&abs_path).and_then(|()| match metadata.is_dir() {
+                    true => std::fs::remove_dir(&abs_path),
+                    false => std::fs::remove_file(&abs_path),
+                });
                 result.map_err(|e| {
                     log::warn!(
                         target: "local_posix",
@@ -959,6 +967,9 @@ impl Volume for LocalPosixVolume {
                     rename_local_exclusive(&from_abs, &to_abs)
                         .map_err(|e| rename_volume_error(&e, &from_abs, &to_abs))?;
                 } else {
+                    for end in [&from_abs, &to_abs] {
+                        refuse_acting_through(end).map_err(|e| VolumeError::from_io_at(&e, end))?;
+                    }
                     std::fs::rename(&from_abs, &to_abs).map_err(|e| rename_volume_error(&e, &from_abs, &to_abs))?;
                 }
                 // A sync failure noted under the temp's name follows it, so

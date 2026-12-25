@@ -251,8 +251,8 @@ describe('characterization — id partition self-check', () => {
     for (const id of EXEMPT_IDS) expect(COMMAND_IDS).toContain(id)
   })
 
-  it('dispatchable set is exactly 174 ids', () => {
-    expect(DISPATCHABLE_IDS).toHaveLength(174)
+  it('dispatchable set is exactly 175 ids', () => {
+    expect(DISPATCHABLE_IDS).toHaveLength(175)
   })
 
   it('dispatchable ∪ exempt = COMMAND_IDS, disjoint', () => {
@@ -961,7 +961,7 @@ describe('characterization — await semantics (deferred-promise pins)', () => {
 
     const order: string[] = []
     const dispatchDone = tagOnResolve(
-      handleCommandExecute('cursor.moveTo', makeCtx(explorer), { pane: 'left', to: 3 }),
+      handleCommandExecute('cursor.moveTo', makeCtx(explorer), { pane: 'left', to: { index: 3, rowRevision: 7 } }),
       'dispatch',
       order,
     )
@@ -972,7 +972,7 @@ describe('characterization — await semantics (deferred-promise pins)', () => {
     d.resolve(undefined)
     await dispatchDone
     expect(order).toEqual(['dispatch'])
-    expect(explorer.moveCursor).toHaveBeenCalledExactlyOnceWith('left', 3, 'tool')
+    expect(explorer.moveCursor).toHaveBeenCalledExactlyOnceWith('left', { index: 3, rowRevision: 7 }, 'tool')
   })
 
   // Weaker "resolves" pins for the OTHER await arms: they don't gate an MCP ack,
@@ -1135,10 +1135,10 @@ describe('characterization — every dispatchable id dispatches without throwing
   const ARGS: Partial<Record<CommandId, unknown>> = {
     'view.setMode': { pane: 'left', mode: 'brief', fromMenu: true },
     'sort.set': { pane: 'left', column: 'name', order: 'asc' },
-    'selection.mcpSelect': { pane: 'left', start: 0, count: 'all', mode: 'replace' },
+    'selection.mcpSelect': { pane: 'left', rows: 'all', mode: 'replace' },
     'selection.mcpSelectByNames': { pane: 'left', names: ['a.txt'], mode: 'replace' },
-    'cursor.moveTo': { pane: 'left', to: 0 },
-    'cursor.scrollTo': { pane: 'left', index: 0 },
+    'cursor.moveTo': { pane: 'left', to: 'a.txt' },
+    'cursor.scrollTo': { pane: 'left', to: { index: 0, rowRevision: 7 } },
     'volume.selectByName': { pane: 'left', name: 'X' },
     'tab.mcpAction': { pane: 'left', action: 'activate', tabId: 't', pinned: false },
     'dialog.confirm': { type: 'delete-confirmation' },

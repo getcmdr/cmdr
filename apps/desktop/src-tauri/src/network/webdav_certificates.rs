@@ -26,8 +26,10 @@ use std::sync::{Mutex, OnceLock};
 
 use cmdr_fs::volume::host::certificates::TrustedCertificates;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::server_list_file;
+use super::server_list_file::{PersonEntry, PersonList};
 use crate::ignore_poison::IgnorePoison;
 use crate::state_recovery::StateFile;
 
@@ -53,6 +55,19 @@ pub struct TrustedCertificatesStore {
     /// Every certificate the user has pinned.
     #[serde(default, deserialize_with = "crate::state_recovery::lenient_entries")]
     pub trusted_certificates: Vec<TrustedCertificate>,
+}
+
+impl PersonList for TrustedCertificatesStore {
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        self.trusted_certificates
+            .iter()
+            .map(|entry| PersonEntry {
+                id: format!("{}:{}", entry.host, entry.port),
+                label: Some(entry.host.clone()),
+                set: json!(entry.fingerprint),
+            })
+            .collect()
+    }
 }
 
 /// In-memory mirror of the file, so a lookup during a handshake is not a disk

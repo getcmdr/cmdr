@@ -55,7 +55,7 @@ pub fn path_status(repo: &RepoHandle, relative: &str, is_folder: bool) -> Result
         .ok_or_else(|| FriendlyGitError::new(FriendlyGitErrorKind::BareRepo, ""))?
         .to_path_buf();
     let canonical_root = work_dir.canonicalize().unwrap_or(work_dir);
-    let read = GuardedRead::begin(&canonical_root);
+    let read = GuardedRead::over(repo, &canonical_root);
     let relative = relative.trim_matches('/');
     read.vouch(classify(&local, relative, is_folder, &read.stop_flag()))
 }

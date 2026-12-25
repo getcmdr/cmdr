@@ -13,7 +13,9 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
+use super::server_list_file::{PersonEntry, PersonList};
 use crate::ignore_poison::IgnorePoison;
 use crate::network::server_list_file;
 use crate::state_recovery::StateFile;
@@ -37,6 +39,19 @@ pub struct SmbLinkConsent {
 struct SmbLinkConsentsStore {
     #[serde(default, deserialize_with = "crate::state_recovery::lenient_entries")]
     consents: Vec<SmbLinkConsent>,
+}
+
+impl PersonList for SmbLinkConsentsStore {
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        self.consents
+            .iter()
+            .map(|entry| PersonEntry {
+                id: format!("{} {}", entry.server, entry.target),
+                label: Some(entry.target.clone()),
+                set: json!(null),
+            })
+            .collect()
+    }
 }
 
 static STORE: Mutex<SmbLinkConsentsStore> = Mutex::new(SmbLinkConsentsStore { consents: Vec::new() });

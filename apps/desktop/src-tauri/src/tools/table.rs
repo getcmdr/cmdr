@@ -79,8 +79,8 @@ mcp_tools! {
     },
     "scroll_to" => {
         id: ScrollTo,
-        brief: "Load the rows around an index in a large folder.",
-        desc: "Load the file window around an index in a large (paginated) directory so those rows appear in cmdr://state. Needed before move_cursor / select can reach a row outside the currently loaded range.",
+        brief: "Move the cursor to an index in a large folder and load the rows around it.",
+        desc: "Move the cursor to a row by index + rowRevision, which loads the rows around it into cmdr://state. move_cursor and select reach any row by name without it.",
         schema: schemas::scroll_to_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -92,8 +92,8 @@ mcp_tools! {
     // ── Cursor ──────────────────────────────────────────────────────────────
     "move_cursor" => {
         id: MoveCursor,
-        brief: "Move a pane's cursor to a row, by index or filename.",
-        desc: "Focus a pane and move its cursor to a row, by zero-based index or by filename (give one). Flushes pane state, so a following copy / move / delete / rename acts on this row. A missing filename or out-of-range index is an honest error, never a silent no-op.",
+        brief: "Move a pane's cursor to a row, by filename or index.",
+        desc: "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row, and so does a delete or compress with nothing selected.",
         schema: schemas::move_cursor_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -118,7 +118,7 @@ mcp_tools! {
     "select" => {
         id: Select,
         brief: "Select files in a pane by name, by index range, or all of them.",
-        desc: "Select files in a pane by names, by an index range (start + count), or all; count=0 clears. Focuses the pane and flushes state, so a following copy / move / delete / compress acts on this selection. names errors if any name isn't in the listing.",
+        desc: "Focus a pane and select files in it by names (safest), an index range (start + count + rowRevision), or all; count=0 clears. A following copy / move / delete / compress acts on this selection.",
         schema: schemas::select_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -282,7 +282,7 @@ mcp_tools! {
         schema: schemas::set_view_mode_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
-        reach: Reach::Nothing,
+        reach: Reach::Pane,
         load: Load::Deferred,
         run: app_params view::execute_set_view_mode
     },
@@ -293,7 +293,7 @@ mcp_tools! {
         schema: schemas::sort_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
-        reach: Reach::Nothing,
+        reach: Reach::Pane,
         load: Load::Deferred,
         run: app_params view::execute_sort
     },
@@ -417,7 +417,7 @@ mcp_tools! {
         schema: schemas::compare_folders_schema(),
         subject: SubjectSpec::None,
         access: Access::Read,
-        reach: Reach::Inputs,
+        reach: Reach::Unscoped("walks both trees whole, past the folders a grant leaves out"),
         load: Load::Deferred,
         run: ctx_params compare::execute_compare_folders
     },
@@ -526,7 +526,7 @@ mcp_tools! {
         schema: schemas::unlock_schema(),
         subject: SubjectSpec::Path("path"),
         access: Access::AppState,
-        reach: Reach::Inputs,
+        reach: Reach::Unscoped("its refusal names the archive that's asking, wherever that is"),
         load: Load::Deferred,
         run: app_params unlock::execute_unlock
     },
@@ -699,7 +699,7 @@ mcp_tools! {
     // ── Diagnostics ───────────────────────────────────────────────────────────
     // The one tool that answers a question about CMDR ITSELF rather than the user's files.
     // `access: Read` is the honest classification: every field is a byte count, a region count,
-    // or a fixed tag name (`commands/memory_diagnostics.rs` § Privacy).
+    // or a fixed tag name (`system_memory/platform/diagnostics.rs` § Privacy).
     "memory_diagnostics" => {
         id: MemoryDiagnostics,
         brief: "Show what Cmdr's own process holds in memory right now.",
@@ -812,7 +812,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Pane,
         load: Load::Core,
-        run: app_params crate::tools::read::pane_listing::execute_list_pane_files
+        run: ctx_params crate::tools::read::pane_listing::execute_list_pane_files
     },
     "important_folders" => {
         id: ImportantFolders,
@@ -828,7 +828,7 @@ mcp_tools! {
     "folder_importance" => {
         id: FolderImportance,
         brief: "Explain one folder's importance score.",
-        desc: "Explain one folder's importance: scored (0-1 score, signal breakdown, and whether it is stale since the latest scan), floored to zero by design (with the reason), or unscored. Works offline.",
+        desc: "Explain one folder's importance: scored (0-1 score, why, and whether it is stale since the latest scan), floored to zero by design (with the reason), or unscored. Works offline.",
         schema: crate::tools::read::importance::folder_importance_schema(),
         subject: SubjectSpec::Custom,
         access: Access::Read,
@@ -856,7 +856,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Unscoped("Cmdr's own sweep names places anywhere, unfiltered"),
         load: Load::Deferred,
-        run: app_params crate::tools::suggestions::execute_list_suggestions
+        run: ctx_params crate::tools::suggestions::execute_list_suggestions
     },
     "get_suggestion_group" => {
         id: GetSuggestionGroup,
@@ -867,7 +867,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Unscoped("Cmdr's own sweep names places anywhere, unfiltered"),
         load: Load::Deferred,
-        run: app_params crate::tools::suggestions::execute_get_suggestion_group
+        run: ctx_params crate::tools::suggestions::execute_get_suggestion_group
     },
     "propose_suggestions" => {
         id: ProposeSuggestions,
@@ -876,7 +876,7 @@ mcp_tools! {
         schema: crate::tools::suggestions::propose_suggestions_schema(),
         subject: SubjectSpec::Custom,
         access: Access::Propose,
-        reach: Reach::Inputs,
+        reach: Reach::Unscoped("a selector matches a whole tree, past the folders a grant leaves out"),
         load: Load::Core,
         run: ctx_params crate::tools::suggestions::execute_propose_suggestions
     },
@@ -887,9 +887,20 @@ mcp_tools! {
         schema: crate::tools::suggestions::propose_server_schema(),
         subject: SubjectSpec::Custom,
         access: Access::Propose,
-        reach: Reach::Nothing,
+        reach: Reach::Unscoped("says which servers are saved, and rewrites a waiting suggestion by its id"),
         load: Load::Deferred,
         run: ctx_params crate::tools::suggestions::execute_propose_server
+    },
+    "list_ssh_hosts" => {
+        id: ListSshHosts,
+        brief: "List the names in the user's SSH config, to suggest one as a server.",
+        desc: "List the host names in the user's own SSH config: names only. When the user asks to add a server by a name they use (\"my M1\"), find it here and send it as propose_server's sshHost. Only when the user asked.",
+        schema: crate::tools::ssh_hosts::list_ssh_hosts_schema(),
+        subject: SubjectSpec::None,
+        access: Access::AskCmdrOnly("the names of the user's servers come from a file outside agents don't get to read through Cmdr"),
+        reach: Reach::Unscoped("names servers from the user's SSH config"),
+        load: Load::Deferred,
+        run: params_only crate::tools::ssh_hosts::execute_list_ssh_hosts
     },
     "nothing_to_suggest" => {
         id: NothingToSuggest,
@@ -1058,7 +1069,7 @@ mcp_tools! {
     "move_items" => {
         id: MoveItems,
         brief: "Move items into a folder by path; a person confirms.",
-        desc: "Move up to 200 items (one volume) into a folder by path. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) leaves a taken name where it is; keepBoth lands it as 'name (1)'. Never overwrites or follows a link. A folder holding protected entries (credentials, .env) moves only with the person's yes, and Cmdr's own data never moves: outcome.leftOut lists what stayed (null: unknown); tell the user. operations_rollback can undo it. dryRun plans only.",
+        desc: "Move up to 200 items (one volume) into a folder by path. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) leaves a taken name; keepBoth lands it as 'name (1)'. Never overwrites or follows a link. Protected entries (credentials, .env) move only with a yes, and never between volumes or on S3 (leavesBehind); Cmdr's own data never. outcome.leftOut lists what stayed (null: unknown); tell the user. operations_rollback can undo it. dryRun plans only.",
         schema: cmdr_agent_tools::schemas::move_items(),
         subject: SubjectSpec::None,
         access: Access::Sensitive,

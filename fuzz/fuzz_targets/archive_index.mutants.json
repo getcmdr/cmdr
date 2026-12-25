@@ -26,6 +26,69 @@
       "replace": "if raw.len() == usize::MAX {",
       "input": "fuzz/large-seeds/archive_index/long-names.tar.bin.gz",
       "expect": "the tree lists a path past the length limit"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "the direct read of a plain tar's member stops halfway, and running out of its bytes passes for the file's end",
+      "file": "crates/cmdr-archive/src/read/tar.rs",
+      "find": "let range = SourceRangeReader::new(source, data.offset, stored);",
+      "replace": "let range = SourceRangeReader::new(source, data.offset, stored / 2);",
+      "input": "fuzz/seeds/archive_index/hard-links.tar.bin",
+      "expect": "a tar's file read to its end isn't as long as it's listed"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "the direct read of a plain tar's member starts one byte off, so it gives other bytes than the one-pass extract",
+      "file": "crates/cmdr-archive/src/read/tar.rs",
+      "find": "let range = SourceRangeReader::new(source, data.offset, stored);",
+      "replace": "let range = SourceRangeReader::new(source, data.offset + 1, stored);",
+      "input": "fuzz/seeds/archive_index/sparse.tar.bin",
+      "expect": "the one-pass extract gives a tar's file other bytes than reading it"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "a folder is listed as a link, so a copy would make a link where files go",
+      "file": "crates/cmdr-archive/src/read/index.rs",
+      "find": "            is_symlink: false,",
+      "replace": "            is_symlink: true,",
+      "input": "fuzz/seeds/archive_index/links.tar.bin",
+      "expect": "a link is a folder too, or holds something"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "a link opens like a file, so an extract writes its target's text",
+      "file": "crates/cmdr-archive/src/read/index.rs",
+      "find": "return Err(ArchiveError::IsALink(key.to_string()));",
+      "replace": "{}",
+      "input": "fuzz/seeds/archive_index/links.zip.bin",
+      "expect": "a link opens like a file"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "any target passes, so one longer than a link can hold, or one with a NUL, reaches the disk",
+      "file": "crates/cmdr-archive/src/read/link_target.rs",
+      "find": "!target.is_empty() && target.len() <= MAX_LINK_TARGET_BYTES && !target.contains(&0)",
+      "replace": "!target.is_empty()",
+      "input": "fuzz/seeds/archive_index/links.tar.bin",
+      "expect": "a link's target is one no link can hold"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "a link's target is lost, so a copy takes it for a file",
+      "file": "crates/cmdr-archive/src/read/links.rs",
+      "find": "if !node.is_symlink {",
+      "replace": "if node.is_symlink {",
+      "input": "fuzz/seeds/archive_index/links.tar.bin",
+      "expect": "a listed link says it's no link"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "the one-pass extract asks for links too, so their targets land as files",
+      "file": "crates/cmdr-archive/src/read/index.rs",
+      "find": "                if node.is_symlink {",
+      "replace": "                if false {",
+      "input": "fuzz/seeds/archive_index/links.7z.bin",
+      "expect": "the one-pass extract hands out a link or a folder as a file"
     }
   ]
 }

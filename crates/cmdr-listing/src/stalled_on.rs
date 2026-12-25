@@ -274,7 +274,7 @@ mod tests {
 
     /// The mount table answers lexically for the symlink-resolved path, and a
     /// local disk there reads as a drive. The host's real table is the app's
-    /// cell (`listing_host/mounts.rs`).
+    /// cell (`host_wiring/listing/mounts.rs`).
     #[test]
     fn a_folder_on_a_local_disk_reads_as_a_drive() {
         let mounts = crate::testing::FakeMountTable::default()

@@ -18,6 +18,8 @@ fn a_new_entry_in_a_credentials_folder_is_refused() {
         "/Users/someone/.ssh/authorized_keys",
         "/home/someone/.aws/config",
         "/Users/someone/.gnupg/new",
+        // A Mac's disk opens `.config` by this name too, ligature and all.
+        "/Users/someone/.con\u{fb01}g/gh/hosts.yml",
     ] {
         assert_eq!(
             refused(path, None),

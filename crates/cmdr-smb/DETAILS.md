@@ -191,14 +191,14 @@ on", not by watching a number.
   `random_reader` (one held-open `FileReader` read by offset, which the file viewer keeps for a whole session, #303, and
   a remote archive's byte source for one parse or entry read), `resume` (how a held handle waits for the session after
   the one it lost), `scan`, `scan_pool`, `transfer_session` (the extra session byte-moving calls ride), `dfs_links` (any
-  call through a DFS link inside the share), `link_watch` (a shown link's own watch), `watcher`, `foreground_yield`,
-  `links` (what a stat reads as through a link), `slow_calls` (the rolled-up `warn` for a metadata call the server held
-  over a second), `space_refusal` (§ "A share that refuses the space query"), `attributes` (Hidden and Locked by path),
-  `xattrs` (`Volume`'s xattr methods, over named streams), `apple_double` (a deleted file's `._` sidecar), and the
-  stateless `mapping`. Splitting further needs a responsibility you can name the same way; a line count is not one.
-  `e5ea10d02` reverted four splits invented to satisfy the counter, and every one of them had widened a visibility or
-  torn a struct from its trait impl to do it. These carry the same `pub(super)` the crate already used and leave no
-  module reaching into another's internals.
+  call through a DFS link inside the share), `link_watch` (a shown link's own watch), `switched_off` (§ "Switched off by
+  a person"), `watcher`, `foreground_yield`, `links` (what a stat reads as through a link), `slow_calls` (the rolled-up
+  `warn` for a metadata call the server held over a second), `space_refusal` (§ "A share that refuses the space query"),
+  `attributes` (Hidden and Locked by path), `xattrs` (`Volume`'s xattr methods, over named streams), `apple_double` (a
+  deleted file's `._` sidecar), and the stateless `mapping`. Splitting further needs a responsibility you can name the
+  same way; a line count is not one. `e5ea10d02` reverted four splits invented to satisfy the counter, and every one of
+  them had widened a visibility or torn a struct from its trait impl to do it. These carry the same `pub(super)` the
+  crate already used and leave no module reaching into another's internals.
 - **`volume/foreground_yield.rs` answers "should a background transfer stand aside?" from the WORK, not the transport.**
   MTP has an explicit holder for its single scarce USB pipe; SMB frames just interleave over a connection, so there is
   nothing on the transport to count. It survives the transfer session because the copy and the pane still share the link
@@ -218,14 +218,17 @@ The suites split by what a cell ASSERTS, never by what it connects to. Both side
 - **Here**, if the assertion is about this backend: the `Volume` contract against a real server, the byte path, the
   shared conformance promises, the retirement wiring, the watcher's archive-refresh routing, and every session-free unit
   case. § "The suites" below has the file-by-file map.
+- **In the write engine's crate**, if the assertion is about a transfer: `crates/cmdr-operations/tests/backend_suites/`
+  holds the transfer suites (`smb_transfer_safety_test.rs`, `smb_transfer_semantics_test.rs`,
+  `smb_full_concurrency_test.rs`, `smb_stress_test.rs`, `smb_soak_test.rs`), the remote-archive cells
+  (`smb_archive_integration_test.rs`), the local-source stream write (`smb_stream_write_integration_test.rs`), and the
+  fixture wiring they share (`smb_test_support.rs`).
 - **In the app**, if the assertion is about what the APP does with a share, and the cell sits beside the app code it
   asserts on rather than beside the backend. `apps/desktop/src-tauri/src/operations_host/backend_suites/` holds the
-  transfer suites (`smb_transfer_safety_test.rs`, `smb_transfer_semantics_test.rs`, `smb_full_concurrency_test.rs`,
-  `smb_stress_test.rs`, `smb_soak_test.rs`), the remote-archive cells (`smb_archive_integration_test.rs`), the
-  local-source stream write (`smb_stream_write_integration_test.rs`), and the fixture wiring they share
-  (`smb_test_support.rs`). `listing_host/tests/` holds the pane-close watcher regression
-  (`smb_pane_close_watch_integration_test.rs`), and `file_system/volume/` holds the two cells where the index crate
-  meets a real share (`smb_index_scan_test.rs`, `smb_media_fetch_integration_test.rs`).
+  transfer cells that need the registry's archive routing or the upgrade's hand-over
+  (`archive_routing_integration_test.rs`, `smb_replaced_volume_test.rs`). `listing_host/tests/` holds the pane-close
+  watcher regression (`smb_pane_close_watch_integration_test.rs`), and `file_system/volume/` holds the two cells where
+  the index crate meets a real share (`smb_index_scan_test.rs`, `smb_media_fetch_integration_test.rs`).
 
 **These are WHITE-BOX tests, and that is why they're here.** They build an `SmbVolumeInner` by struct literal, drive
 `do_attempt_reconnect` directly, and read the client, tree, and scan pool out of the session. ❌ Don't widen the
@@ -414,6 +417,28 @@ instance is RETIRED (the registry let it go; a registered one isn't a holder's t
 `unmounted`, leaving the instance exactly as `on_superseded` would: retired, so the watcher, the scan pool, the link
 watches, and the id's events stay off, but its own reconnect and transfer session work for its holders, on its OWN
 credentials, until the last `Arc` drops. Cells: `reconnect_test.rs` `an_unmounted_share_*`.
+
+### Switched off by a person
+
+`Volume::off_switch` hands the app the way to close this share's sessions for good when a person switches direct
+connections off (`switched_off.rs`; which sessions and when: `apps/desktop/src-tauri/src/network/DETAILS.md` § "Switched
+off closes at once"). It holds the share's inner weakly, so it reaches the session whichever instance is registered, and
+is spent once the last holder lets go.
+
+- **It isn't an unmount and isn't a drop.** The share may be fine, and served another way a moment later, so everything
+  on this one answers `VolumeError::DirectConnectionOff` and the state reads `ConnectionState::SwitchedOff`. That error
+  IS a transport fault, because what a cut-off call did is as unknown as after a drop and has to be settled the same
+  way; it's the one `TransportFault` that `may_pass` says no to, so nothing retries it or waits it out.
+- **Calls in flight end there** (`SmbVolume::guarded`, which every fallible trait method runs through): dropped where
+  they stand, ❌ never left to a server that may take its time answering. ❗ A new trait method that touches the wire
+  goes through it too.
+- **In this order**: the reason, then `unmounted` (which every reconnect, pool, and lease already asks), then the
+  connections, with no await before the last one reachable without a lock is dead. So whatever fails from there on is
+  named, and nothing dials in between.
+- **One-way.** `rejoin_as_superseded` refuses it, `attempt_reconnect` answers it, and a reconnect already dialing checks
+  again under the session lock before it installs anything.
+
+Pinned by `switched_off_test.rs` on the in-memory server.
 
 ### Carrying a handle across a reconnect
 
@@ -691,7 +716,7 @@ Why this is the whole fix, cheaply:
 Tests, split along the seam: the ROUTING (which events reach `refresh_archive_listings`, with what path) is
 `crates/cmdr-smb/src/volume/watcher/archive_refresh_test.rs`, a `RecordingListings` assertion with no archive and no
 filesystem in it; what a refresh DOES to the cache is
-`apps/desktop/src-tauri/src/listing_host/backends.rs::the_archive_refresh_re_reads_the_listings_under_its_path`.
+`apps/desktop/src-tauri/src/host_wiring/listing/backends.rs::the_archive_refresh_re_reads_the_listings_under_its_path`.
 
 ## SMB names are opaque bytes
 
@@ -740,7 +765,7 @@ case, so a look-alike twin is rare but not impossible.
 - **A name the share holds in another spelling is taken, never free**: a write that asked in the wrong spelling would
   stand a second, identical-looking entry beside it. The app's write layer finds it with one listing after a byte-exact
   miss (`crates/cmdr-operations/DETAILS.md` § "Look-alike names"). Docker-pinned by
-  `operations_host/backend_suites/smb_look_alike_test.rs`.
+  `crates/cmdr-operations/tests/backend_suites/smb_look_alike_test.rs`.
 
 ### Resolving a foreign path
 
@@ -1035,9 +1060,9 @@ The app's `network::smb_encryption` sets it to the setting OR the policy; nothin
 ## Re-rooting a share
 
 macOS mounts one share at several roots (`/Volumes/testshare` AND `/Volumes/testshare-1`) and they all derive one volume
-ID, so the registry tracks the SET of roots and promotes a survivor when the active one dies (`volume/DETAILS.md` § "A
-volume ID owns a set of mount roots"). `SmbVolume` implements `Volume::rerooted`, because the OS mount is only an
-addressing prefix here: Cmdr's own I/O rides the smb2 session.
+ID, so the registry tracks the SET of roots and promotes a survivor when the active one dies
+(`volume_registry/DETAILS.md` § "A volume ID owns a set of mount roots"). `SmbVolume` implements `Volume::rerooted`,
+because the OS mount is only an addressing prefix here: Cmdr's own I/O rides the smb2 session.
 
 **Shape**: `SmbVolume` is a thin instance over an `Arc<SmbVolumeInner>`. The instance holds what belongs to ONE mount
 root (`name`, `mount_path`, `mount_root_gone`); the inner holds the session and everything scoped to the SHARE (client,
@@ -1069,22 +1094,28 @@ A reconnect builds a whole new instance while the registry keeps the roots it al
 where the newcomer's own root sits). Both directions ship together because which instance survives is the registry's
 call. Without it, whichever one it keeps would refuse a promotion the other would have allowed.
 
+**A path at another root gets an instance of its own** (`Volume::addressed_at`): on Windows one pane can stand on `Z:/`
+and another on `//server/share/`, so the registry asks for the share at the root a path is spelled at. Same inner, same
+anchor lookup as a promotion, but the watcher stays with the active root, and the instance (`beside_the_active_root`)
+answers `WatchCoverage::None`, ❗ since a delete skips re-reading a listing that claims more.
+
 **The two instances overlap, briefly and by design.** For the moment between `rerooted` returning and the registry
 dropping the old one, both address the same live session — and whoever grabbed the old one earlier (a running transfer,
 an open viewer stream) keeps using it at the root it was handed, which is correct: its paths were built there. ❌ A
 promotion must therefore NEVER call `on_superseded` or `on_unmount` on the old instance. Both act on the SHARED inner:
 `on_superseded` stops the watcher and quiets the id, `on_unmount` drops the session outright — the teardown that once
-killed a live NAS copy (§ "Supersede vs. unmount"). `manager/roots.rs::promote_to_best_root` swaps the volume without
-either hook, which is what makes this safe.
+killed a live NAS copy (§ "Supersede vs. unmount"). `volume_registry/roots.rs::promote_to_best_root` swaps the volume
+without either hook, which is what makes this safe.
 
 **Honesty about the mount** (`mount_root_gone`): when the registry proves an instance's root is gone and has no live
-sibling to promote to, it calls `Volume::note_root_mount_gone` (`manager/roots.rs::tell_volume_if_its_root_is_dead`, run
-after every move of the active seat), and `paths_are_os_visible()` answers `false` from then on. Cmdr keeps browsing the
-share over smb2 — which is why the bug was invisible — but a `file://` URL under a dead mount opens nowhere, so the
-drag-out and Quick Look paths have to stop being told it does. A PUSH rather than a pull: the volume can't ask (nothing
-may probe a mount), and a backend reaching into the registry from a capability flag would invert the dependency and risk
-the registry's own lock. The flag lives on the INSTANCE, since it's a fact about one mount root, so a promotion onto a
-live root starts honest again. ❌ Still not the same question as `supports_local_fs_access()`; see the Decision below.
+sibling to promote to, it calls `Volume::note_root_mount_gone`
+(`volume_registry/roots.rs::tell_volume_if_its_root_is_dead`, run after every move of the active seat), and
+`paths_are_os_visible()` answers `false` from then on. Cmdr keeps browsing the share over smb2 — which is why the bug
+was invisible — but a `file://` URL under a dead mount opens nowhere, so the drag-out and Quick Look paths have to stop
+being told it does. A PUSH rather than a pull: the volume can't ask (nothing may probe a mount), and a backend reaching
+into the registry from a capability flag would invert the dependency and risk the registry's own lock. The flag lives on
+the INSTANCE, since it's a fact about one mount root, so a promotion onto a live root starts honest again. ❌ Still not
+the same question as `supports_local_fs_access()`; see the Decision below.
 
 **Known gap**: nothing detects a mount that dies WITHOUT an unmount event, and a NAS dropping off the network is exactly
 that (macOS leaves the mount wedged). Probing is banned, and a direct `SmbVolume`'s lost connection carries no errno
@@ -1179,8 +1210,8 @@ untouched (it ignores the DOS Hidden bit). Cell: `attributes_integration_test.rs
 - **Evidence** (verified on the Docker guest share, Samba 4.20.6, default `map readonly = no` and
   `store dos attributes = yes`, 2026-10-12): `attributes_integration_test.rs`, which pins Hidden on the write (one-frame
   and streamed), Read-only after it, the rename and the refused delete, the unlock, and the dotfile rule. Through the
-  app's pipeline: `apps/desktop/src-tauri/src/operations_host/backend_suites/smb_flags_test.rs` (onto and off the share,
-  and a rollback of Locked copies). The QNAP answer is unverified.
+  engine: `crates/cmdr-operations/tests/backend_suites/smb_flags_test.rs` (onto and off the share, and a rollback of
+  Locked copies). The QNAP answer is unverified.
 
 ## Changing attributes
 
@@ -1230,8 +1261,8 @@ attributes".
   `smb-dfs-root` container, `link.txt -> target.txt`: `read_attributes` on the link answered the target's node, and
   Hidden written there read back on `target.txt`, smb2 0.44.0, 2026-12-17). Accepted: the change is only the four DOS
   bits, stays inside the share by default, and History undoes it exactly (journaled with the target's before and after).
-  Nothing cheap tells such a server apart: SMB2 carries no server version, and a probe needs a known link to open. The
-  fix is the SMB3 POSIX extensions, which report the link as one (#2062; decided in #2067).
+  A link inside a folder is told apart now (`link_sense.rs`, through `entry_kind`), one picked itself isn't asked about.
+  The fix is the SMB3 POSIX extensions, which report the link as one (#2062; decided in #2067).
 - **Skips**: a refusal is `PermissionDenied` with no errno (SMB words its own), so the engine counts `NoAccess` (#2066);
   `ReadOnly` (a read-only share) counts as such.
 
@@ -1522,9 +1553,9 @@ cancel): `crates/cmdr-fs/DETAILS.md` § "Server-side work".
   pins a 33 MB copy byte-for-byte with under 512 KB on both volumes' wires (`testing::wire_bytes`), the same on the
   main-session fallback, one kept sibling tree across three files, cancel at a checkpoint leaving nothing, and the
   fallback: a share the session can't connect (`share_99`) answering `NotSupported` with the destination untouched. The
-  app's `apps/desktop/src-tauri/src/operations_host/backend_suites/smb_cross_share_test.rs` pins a folder MOVE between
-  two shares through the real engine with only control frames on the wire. Whether a QNAP allows copychunk across shares
-  is unverified; a refusal streams.
+  engine's `crates/cmdr-operations/tests/backend_suites/smb_cross_share_test.rs` pins a folder MOVE between two shares
+  through the real engine with only control frames on the wire. Whether a QNAP allows copychunk across shares is
+  unverified; a refusal streams.
 
 ## Copy concurrency and the credit window
 
@@ -1662,9 +1693,9 @@ date):
   a symlink to another folder in the share descended it and deleted the target's files (#613). So
   `BackendKind::Smb.listings_mark_links()` is `false`, and the volume delete walk asks `entry_kind` of every listed
   folder before descending it (`crates/cmdr-operations/src/delete/DETAILS.md` § "A link is a leaf"). SMB's `entry_kind`
-  is a bare `stat` (`query.rs::entry_kind_impl`), ❌ never `stat_through_link`: ONE compound frame per folder, `(1, 5)`,
-  link or not, where following a link would add two. A Windows share pays it too, since nothing tells the servers apart
-  up front. Every merge that reads a listing (a same-volume move's rename-merge, a copy onto the share) marks such links
+  is a bare `stat` (`query.rs::entry_kind_impl`), ❌ never `stat_through_link`: one compound frame per folder, link or
+  not, where following a link would add two, and beside it the questions a Samba needs more (§ "Which servers name a
+  link"). Every merge that reads a listing (a same-volume move's rename-merge, a copy onto the share) marks such links
   first (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Symlinks are opaque to a move"); the move's source sweep
   and `remove_tree` already asked `entry_kind` of every folder.
 - **4.23 honors `FILE_OPEN_REPARSE_POINT`**: a `stat` reports the link (`ReparseTag::SYMLINK`), so a SELECTED symlink is
@@ -1672,9 +1703,104 @@ date):
   (six bytes for `-> target`), so a copy streamed a selected folder symlink as a file and its READ failed with
   `STATUS_INVALID_DEVICE_REQUEST`; `stat_through_link` resolves it to its target.
 - **4.20 ignores the flag**: a stat follows the link, and deleting a link deletes its target, whatever the client sends.
-  Known gap, accepted for now: on 4.20 neither the per-folder `entry_kind` nor `delete_link` sees the link, so deleting
-  a folder that holds a symlink to another folder in the share still deletes that folder's files. Closing it would mean
-  detecting the old server and refusing a recursive delete that might cross a link nobody can see (#613, option b).
+  What removes something there asks about each path first (below).
+
+### Which servers name a link
+
+`Volume::tells_links_apart` (`link_sense.rs`) says whether this server can, once per session, in a few round trips.
+Measured with links to a folder elsewhere, a folder beside, a folder above, and a file, on real servers in containers
+(2026-12-23, `link_servers_integration_test.rs`). "Set" is the empty `FSCTL_SET_REPARSE_POINT` below:
+
+| Samba                    | `stat` names a link | Its name is  | A delete or rename acts on | Set              | `LinkSense`   |
+| ------------------------ | ------------------- | ------------ | -------------------------- | ---------------- | ------------- |
+| 4.22.3, 4.23.8           | yes                 | the link's   | the link                   | `ACCESS_DENIED`  | `Stat`        |
+| 4.21.4                   | no                  | the target's | **the target**             | `ACCESS_DENIED`  | `StatAndName` |
+| 4.20.4                   | no                  | the target's | **the target**             | buffer size      | `PerhapsName` |
+| 4.18.9, 4.19.5           | no                  | the link's   | the link                   | buffer size      | `PerhapsName` |
+| 4.12.2, 4.15.13, 4.16.10 | no                  | the link's   | the link                   | no reparse point | `Place`       |
+| any, with `wide links`   | **no**              | the link's   | the link                   | as above         | as above      |
+
+- ❗ **`wide links = yes` hides every link again**, on 4.23 too: smbd resolves them below everything a client can ask,
+  so a stat, the name, and `FSCTL_GET_REPARSE_POINT` all answer for a folder. Nothing on the wire says that a share has
+  it. NAS boxes offer it as "allow symbolic links between shared folders", so a share that has links often does.
+- **Where a folder sits gives a link away anyway, on every version and with `wide links`**: a listing opens with `.` and
+  `..`, with their file ids, and a link's `..` is the folder above its target. So `entry_kind` asks for those two rows
+  beside the stat (`dot_ids`, one frame, 220 bytes) and compares `..` with the id of the folder it was listed in, which
+  is kept from that folder's own question, for five seconds: a folder moved away and replaced leaves its old id behind,
+  and a link into it from the new one then has the right `..`. ❗ Ask for `*`: from 4.20 on, `..` as a pattern finds
+  nothing.
+- **A link to a folder BESIDE it has the right `..`.** Inside a picked folder it costs nothing, since both go. Picked
+  itself, it's the one its target would go for, so `Volume::undecided_folder` lists the folder it sits in and looks for
+  a second folder with its id; where neither is named as the link (`FolderTwins`), the person is asked, with both names.
+  ❗ Only where a folder is among the picked items (asked one by one, up to 256): a listing costs what the folder holds,
+  so a few photos picked out of a big folder would wait for all of its rows, twice. ❗ Picked under both names it goes
+  either way, but not for a synchronize, which deletes by path (`FoldersGo::InPart`): what goes under one name is gone
+  under the other, where it may be meant to stay.
+- **That's enough from 4.18 on** (`LinkSense::tells`): 4.18 to 4.20 name fewer links than later versions, but the place
+  gives every one away except a link to a folder beside it, and `undecided_folder` finds that one. So a plain folder
+  there goes without a question (#2439). A QNAP answers the same (QTS's Samba 4.20.0 with `wide links`, 2026-12-24).
+- **What nothing gives away, and nobody is asked about**: a picked link to a folder beside it that the share keeps out
+  of listings (`veto files`), with `wide links` on any version, and on 4.18 and 4.19 without. Going through it takes
+  that folder's files.
+- **What never counts as telling**: Samba before 4.18, and a server nobody measured. An operation there asks the person.
+  The same questions are asked all the same, so what the person agreed to rarely costs a file.
+- **`PerhapsName` and `StatAndName` act on a link's target**: `del link.txt` removed the target FILE, `rename` moved the
+  target folder away, and deleting a link to an empty folder removed that folder (4.20.4 and 4.21.4, any client that
+  opens by path). So there `delete` and `rename` ask about their own path first (`refuse_acting_through`), files too,
+  one more round trip each, and refuse a link with `LinkActsOnTarget`, whose words say that only the server can change
+  it. ❗ The OS's mount has no such door: deleting a link to a file there takes the file it leads to (seen through
+  `smbclient` and GVFS on 4.20.4, 4.21.4, 4.22.3, and 4.23.8, which only name a link to a client that asks for it).
+- ❗ **A forced rename (`ReplaceIfExists`) onto a link goes through it on 4.22 and later**, though a plain rename and a
+  delete of the link act on the link (4.23.8, 2026-12-24, Cmdr over a mounted share). 4.18.9 replaces the link, and 4.21
+  is refused by `refuse_acting_through`. The write engine asks first (`crates/cmdr-operations/DETAILS.md` § "Links a
+  share hides").
+- **macOS's own mount acts through a link, and worse for a file landing on one** (macOS 27.2, 4.20.6, 4.21.4, and
+  4.23.8, no `wide links`, 2026-12-24): a delete takes the target file, a rename takes the target away, and a rename
+  onto the link's name lands on the target. On a share that keeps attributes as named streams
+  (`vfs objects = fruit streams_xattr`), the OS's `com.apple.provenance` attribute, written to
+  `file.txt:com.apple.provenance`, then replaces the file's CONTENT, since Samba drops a stream's name behind a link.
+  4.18.9, 4.19.9, and every version with `wide links` act on the link itself.
+- **The same slip gives a link away, with no connection of ours**: reading an attribute nobody set answers with the
+  target's content for a link to a file (`ERANGE` where it doesn't fit the buffer), `EINVAL` for one to a folder, and
+  `ENOATTR` for anything that's no link, an item below a linked folder included. `gives_away_a_link`
+  (`crates/cmdr-fs/src/dir_read/hidden_loops/`) asks that way, and the write engine leaves such a link alone
+  (`crates/cmdr-operations/DETAILS.md` § "Links a share hides"). ❗ Only with a buffer: asking for the length alone says
+  `ENOATTR` for a link too. One small read, 1 to 10 ms over loopback, whatever the file's size.
+  - ❗ **Any answer with a length is a link**, whatever size the mount shows: that one can be stale (a target emptied a
+    moment ago). And only a top of the share that ANSWERS as a link clears the item: a top the person may not read
+    answers `EACCES`, and the link was missed for it (4.20.6 to 4.25.4, 2026-12-24).
+  - **It says nothing** on a share without named streams, where macOS keeps attributes in `._` files (Samba's own
+    default), though the mount acts through links there on 4.20 and later all the same. Nothing else does either (macOS
+    27.2.1 against 4.18.11, 4.20.6, 4.21.9, 4.22.10, and 4.25.4, 2026-12-24): the file ids in a listing and a stat are
+    the client's own, made from the PATH, so a link and its target never share one; and the link count, size, blocks,
+    mode, flags, parent id, `..`, `F_GETPATH`, and `readlink` are what a plain item's are.
+  - **Nor for a target the person may not read**: a link to one and a plain unreadable file both answer `EACCES`.
+  - **No false alarms were found**: folders on vfat, exfat, and tmpfs disks inside a share, 250-byte and mangled names,
+    empty and locked files, and `fruit` with its defaults all answer `ENOATTR`.
+- ❗ **A named stream never goes to a link** (`refuse_a_stream_behind`), over the direct connection on 4.23 and later
+  too, which act on the link itself in every other call: the stream's name is dropped there as well, so a Finder tag put
+  on a link REPLACED the content of the file it leads to, and taking one off DELETED that file, or an empty folder
+  (4.20.6 to 4.25.4, 2026-12-24). On 4.18, 4.19, and with `wide links` the stream is the target's, and nothing is lost.
+- ❗ **Through macOS' mount every change does that**, a `chmod` or a new date among them: the OS writes
+  `com.apple.provenance` along with it (4.22.10, 2026-12-24).
+- **No version is on the wire**, so the server's age is read off what it does. The requests are
+  `FSCTL_SET_REPARSE_POINT` and `FSCTL_DELETE_REPARSE_POINT` with no data, on a handle to the share's own folder that
+  may only read attributes: newer Samba checks the handle's access first, older ones the request. Neither can change
+  anything either way.
+- **`FILE_SUPPORTS_REPARSE_POINTS`** in the file system's attributes means Windows, whose stat names links (from the
+  spec, not run against a Windows server). Every Samba measured leaves it unset, with `vfs objects = offline` too.
+- **What was learned holds for one session.** A server can come back from a restart as another Samba. Where the new one
+  names fewer links, `entry_kind` refuses to call anything a folder while somebody may still work on the old answer
+  (`LinkSenseCell::broke_its_word`), until `tells_links_apart` is asked anew. The gap: an operation paused across such a
+  swap while another one asks.
+- **Any other answer reads as `Nothing`**: a server nobody measured, or one without file ids, gets the person asked, ❌
+  never a guess that it can.
+- **Cost**: 1,000 folders one after another over loopback took 1.2 to 1.6 s (debug build, 2026-12-23), a stat and the
+  two rows side by side.
+
+To measure a version, serve a folder `/share` from a container (`guest ok`, `read only = no`, and once more with
+`wide links = yes` and `unix extensions = no`), and run the ignored cells with `SMB_LINK_SERVERS=4420/pub,4420/wide`
+(host port and share name). Ubuntu's own images carry 4.15, 4.19, 4.20, and 4.22, and `crazymax/samba` the rest.
 
 **Windows** follows MS-SMB2 § 2.2.13 and MS-FSCC § 2.1.2.1 (spec-based, not run against a Windows server, 2026-10-20).
 No fixture serves a junction.
@@ -1709,7 +1835,8 @@ a `C:` name as a drive, so a share path went to the wrong place there. What each
 - A drive-rooted mount (Windows' mapped drive, `Z:/`) reads a drive-led path (`Z:/x`, `z:`) as absolute, its letter
   matched without case, and refuses another drive or a drive-relative `Z:x`. Only for such a mount, so a POSIX mount's
   reading is unchanged. Without it the pane's `Z:/` went to the server as a share path (real-Windows check, 2026-12-08:
-  "Path not found: Z://Z:/"). `to_display_path` joins with one `/` after a root that ends in its own.
+  "Path not found: Z://Z:/"). At the share's UNC root a drive-led path is `NotFound` too, for the same reason (#1905).
+  `to_display_path` joins with one `/` after a root that ends in its own.
 - `to_smb_path` reads an app path through SMB's own alphabet (`smb_spelling_of`, UTF-16 units) and `app_path_of` builds
   names through its inverse (`app_name_of`), `crates/cmdr-fs/DETAILS.md` § "App paths" (#1310): a name listed with an
   escape-range code point or an unpaired surrogate reaches the server as listed, and a byte escape (a Linux name that
@@ -1823,7 +1950,10 @@ pays nothing for it. ❌ **A missed probe is NOT evidence of death** and nothing
 drops probes precisely while it writes (measured 2026-08-02: 1 of 3 dropped under write load, 0 of 3 idle). The crate
 agrees — its only death verdict, `Error::ServerUnresponsive`, needs a request to burn its whole deadline AND the
 connection to have put nothing at all on the wire meanwhile, the bytes of a response still arriving counted as they land
-(0.23.0+).
+(0.23.0+). Since 0.45.2 a probe still in line behind our own data counts for nothing while that data keeps leaving, and
+the log line of a session given up on says what the verdict rested on (`SmbVolumeInner::why_unresponsive`): a probe
+unanswered with nothing left to send points at the server or the network, one stuck behind unsent megabytes at a server
+that may only be busy.
 
 **The handshake is the one place we pick a number** (`connection::HANDSHAKE_RESPONSE_TIMEOUT`, 10 s, via
 `connect_volume_client`, used by `build_session` and the watcher's session). smb2 bounds NEGOTIATE only through
@@ -2141,8 +2271,8 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   (the channel-backed read-stream consumer and the compound read's limit), `write_stream_test.rs` (the one-frame write's
   limit, the single-shot write promise, and which errors let the cleanup delete), `scan_test.rs` (the progress ticker),
   `resume_test.rs` (when a held handle gets a try at the next session, and when it stops), `retirement_test.rs`,
-  `watcher/archive_refresh_test.rs`, and the inline `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run
-  by default.
+  `watcher/archive_refresh_test.rs`, `switched_off_test.rs` (against the in-memory server below), and the inline
+  `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run by default.
 - `host_seam_test.rs` — the PACE of what this backend tells the listing seam, which no type can hold: one call per
   mutation, none per directory entry. Its server-free cells pin the addressing and that an un-stattable creation patches
   nothing; its Docker cell seeds a directory, walks it with a listing and a copy scan, and asserts
@@ -2221,12 +2351,20 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
     window", which the sized read and the slot clamp are the two halves of.
 - `links_integration_test.rs` — a Unix symlink made inside the guest container (`run_in_the_guest_container`): a stat
   reports it, deleting it leaves its target, a selected folder symlink scans and reads as its folder, Samba's listing
-  doesn't mark it, and `entry_kind` names it in one frame (§ "Junctions and symlinks").
+  doesn't mark it, and `entry_kind` names it without a wait (§ "Junctions and symlinks").
+- `link_servers_integration_test.rs` — the same on every Samba named in `SMB_LINK_SERVERS`, skipped without it: no link
+  called a folder where the server is said to tell, no target touched by a delete or a rename, and a server that comes
+  back older (§ "Which servers name a link").
 - `conformance_test.rs` — the `cmdr_fs::volume::conformance` promises, answered by a real server rather than an
-  in-process double (SMB has none): `STATUS_DIRECTORY_NOT_EMPTY`, `STATUS_OBJECT_NAME_COLLISION`,
-  `STATUS_OBJECT_NAME_NOT_FOUND`. That last one is the conflict scan's: `scan_for_conflicts_impl` keeps its own
-  cache-aware listing but reads a `NotFound` from it as an empty conflict list, which is the trait's contract for every
-  backend (`Volume::scan_for_conflicts`), so pasting into a folder the transfer is about to create isn't refused.
+  in-process double: `STATUS_DIRECTORY_NOT_EMPTY`, `STATUS_OBJECT_NAME_COLLISION`, `STATUS_OBJECT_NAME_NOT_FOUND`. That
+  last one is the conflict scan's: `scan_for_conflicts_impl` keeps its own cache-aware listing but reads a `NotFound`
+  from it as an empty conflict list, which is the trait's contract for every backend (`Volume::scan_for_conflicts`), so
+  pasting into a folder the transfer is about to create isn't refused.
+- `src/volume/testing/memory_server.rs`: `MemorySmbServer`, real SMB 2.1 frames on a loopback port over files in memory,
+  for what no container can do: stop at a chosen request, before or after performing it, for as long as a test needs
+  (`hold`), and say how many connections are open. No sleeps, no Docker. ❌ It decides nothing a real server decides
+  (signing, encryption, DFS, xattrs, change events), so a promise about those stays in the Docker suites. Behind the
+  `testing` feature, so the app's `apps/desktop/src-tauri/src/network/smb_switched_off_test.rs` drives it too.
 - `frame_proxy.rs`: a test-only SMB-aware TCP proxy that hands each message to a rewriter, for playing a server no
   fixture is (unsigned guest traffic only).
 - `credit_cap_proxy.rs`: a `frame_proxy.rs` that rewrites credit grants so a connection's credit window (unspent plus in

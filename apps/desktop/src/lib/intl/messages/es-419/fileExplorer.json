@@ -35,6 +35,30 @@
   "@fileExplorer.reveal.noPath": {
     "sourceHash": "b27a9fa"
   },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} de {totalText} archivos no se abrió} many {{countText} de {totalText} archivos no se abrieron} other {{countText} de {totalText} archivos no se abrieron}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "5e72613"
+  },
+  "fileExplorer.openSelection.reason.gone": "Lo que se movió, renombró o eliminó mientras tanto:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "ad4163f"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Tus reglas abren los archivos .{extension} con {appName}, y esa app no está en este Mac:} windows {Tus reglas abren los archivos .{extension} con {appName}, y esa app no está en este PC:} other {Tus reglas abren los archivos .{extension} con {appName}, y esa app no está en esta computadora:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "ace0fcf"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Otras apps aún no pueden abrir lo que no es un archivo normal de tu Mac:} windows {Otras apps aún no pueden abrir lo que no es un archivo normal de tu PC:} other {Otras apps aún no pueden abrir lo que no es un archivo normal de tu computadora:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "d14c3ea"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS no pudo abrir:} windows {Windows no pudo abrir:} other {No se pudo abrir:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "ffa7425"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Solo se abrió el archivo bajo el cursor. Para abrir todos los archivos que seleccionaste, activa esa opción en Configuración.} linuxGnome {Solo se abrió el archivo bajo el cursor. Para abrir todos los archivos que seleccionaste, activa esa opción en Preferencias.} linuxKde {Solo se abrió el archivo bajo el cursor. Para abrir todos los archivos que seleccionaste, activa esa opción en Configurar Cmdr.} other {Solo se abrió el archivo bajo el cursor. Para abrir todos los archivos que seleccionaste, activa esa opción en Configuración.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "27e48b3"
+  },
   "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {La red está desactivada, así que agrega tus servidores manualmente para verlos. Puedes activar la red cuando quieras en <settingsLink>Configuración</settingsLink>.} linuxGnome {La red está desactivada, así que agrega tus servidores manualmente para verlos. Puedes activar la red cuando quieras en <settingsLink>Preferencias</settingsLink>.} linuxKde {La red está desactivada, así que agrega tus servidores manualmente para verlos. Puedes activar la red cuando quieras en <settingsLink>Configurar Cmdr</settingsLink>.} other {La red está desactivada, así que agrega tus servidores manualmente para verlos. Puedes activar la red cuando quieras en <settingsLink>Configuración</settingsLink>.}}",
   "@fileExplorer.network.servers.networkOffNote": {
     "sourceHash": "15bfcf1"
@@ -59,9 +83,21 @@
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "d5778f7"
   },
+  "fileExplorer.list.noFilterMatchHowTo": "Presiona <key></key> para volver a ver todos los archivos",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "1e86e56"
+  },
   "fileExplorer.attributes.appendOnly": "Solo agregar",
   "@fileExplorer.attributes.appendOnly": {
     "sourceHash": "a13b066"
+  },
+  "fileExplorer.selection.stillUpdatingToast": "La lista de aquí todavía se está actualizando, así que tu selección no cambió. Inténtalo de nuevo en un momento.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "fc40c28"
+  },
+  "fileExplorer.selection.neverReadyToast": "La lista de esta carpeta no se preparó a tiempo, así que tu selección no cambió. Vuelve a abrir la carpeta e inténtalo de nuevo.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "2c7cd8a"
   },
   "fileExplorer.fileIcon.archiveBadge": "Esto es un archivo comprimido. Presiona {shortcut} para abrirlo como una carpeta.",
   "@fileExplorer.fileIcon.archiveBadge": {
@@ -534,6 +570,10 @@
   "fileExplorer.pane.ejectAllHeldToast": "No se expulsó nada de este disco: {message}",
   "@fileExplorer.pane.ejectAllHeldToast": {
     "sourceHash": "3011356"
+  },
+  "fileExplorer.tagFilter.none": "Aún no hay etiquetas en esta carpeta. Presiona <key></key> para etiquetar el archivo bajo el cursor.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "abd5659"
   },
   "fileExplorer.tagEditor.placeholder": "Agregar o buscar una etiqueta",
   "@fileExplorer.tagEditor.placeholder": {

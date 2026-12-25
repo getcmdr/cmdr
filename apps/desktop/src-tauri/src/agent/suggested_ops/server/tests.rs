@@ -22,6 +22,7 @@ use crate::agent::store::{
 use crate::agent::types::{ProposalOutcomeKind, ProposalStatus};
 use crate::ignore_poison::IgnorePoison;
 use crate::network::saved_server_fields::SavedServerOutcome;
+use crate::network::ssh_config::SshProxy;
 
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
@@ -36,6 +37,8 @@ struct FakeSaver {
     saved: SavedServers,
     answer: Option<SaveResult>,
     saves: Arc<Mutex<Vec<ServerSave>>>,
+    /// The SSH config at the click.
+    ssh: Vec<SshHost>,
 }
 
 impl FakeSaver {
@@ -48,6 +51,7 @@ impl FakeSaver {
             saved,
             answer,
             saves: Arc::default(),
+            ssh: vec![ssh_box()],
         }
     }
 
@@ -59,6 +63,10 @@ impl FakeSaver {
 impl ServerSaver for FakeSaver {
     fn saved(&self) -> SavedServers {
         self.saved.clone()
+    }
+
+    fn ssh_host(&self, alias: &str) -> Option<SshHost> {
+        self.ssh.iter().find(|host| host.alias == alias).cloned()
     }
 
     fn save(&self, save: ServerSave) -> BoxFuture<'static, SaveResult> {
@@ -77,6 +85,31 @@ fn new_sftp() -> ServerDraft {
         host: Some("render.lan".into()),
         port: Some(22),
         username: Some("test_user_13".into()),
+        remote_root: Some("/".into()),
+        ..ServerDraft::new(DraftProtocol::Sftp)
+    }
+}
+
+/// What `testbox` stands for in the SSH config.
+fn ssh_box() -> SshHost {
+    SshHost {
+        alias: "testbox".into(),
+        host: "box.example.com".into(),
+        port: 2222,
+        username: "test_user_1".into(),
+        key_file: Some("/keys/id_test".into()),
+        proxy: None,
+    }
+}
+
+/// The draft `propose_server` makes of it.
+fn from_ssh_box() -> ServerDraft {
+    ServerDraft {
+        host: Some("box.example.com".into()),
+        port: Some(2222),
+        username: Some("test_user_1".into()),
+        key_file: Some("/keys/id_test".into()),
+        ssh_host: Some("testbox".into()),
         remote_root: Some("/".into()),
         ..ServerDraft::new(DraftProtocol::Sftp)
     }
@@ -555,6 +588,104 @@ async fn an_s3_bucket_add_saves_under_its_saved_account() {
     assert!(volume_id.is_some());
 }
 
+// ── By a name in the SSH config ──────────────────────────────────────────────
+
+#[tokio::test]
+async fn an_add_by_ssh_name_saves_its_key_file_with_the_agent_off() {
+    let conn = migrated_conn();
+    let (group_id, _) = stage(&conn, from_ssh_box(), None);
+    let saver = FakeSaver::answering(SaveResult::Saved);
+
+    assert!(matches!(
+        approve(&conn, group_id, &saver).await,
+        ServerApprovalOutcome::Saved { .. }
+    ));
+    assert_eq!(
+        saver.saves(),
+        [ServerSave::Add(ServerTarget::Sftp {
+            display_name: String::new(),
+            host: "box.example.com".into(),
+            port: 2222,
+            username: "test_user_1".into(),
+            remote_root: "/".into(),
+            start_folder: None,
+            key_file: Some("/keys/id_test".into()),
+            use_agent: false,
+            auto_reconnect: true,
+        })]
+    );
+}
+
+/// ❗ **The name is resolved again at the click**: whatever about it moved, nothing is saved.
+#[tokio::test]
+async fn an_ssh_name_that_changed_since_refuses_and_saves_nothing() {
+    let now = |change: fn(&mut SshHost)| {
+        let mut host = ssh_box();
+        change(&mut host);
+        vec![host]
+    };
+    for (what, ssh) in [
+        ("the address", now(|host| host.host = "10.0.0.66".into())),
+        ("the port", now(|host| host.port = 22)),
+        ("the account", now(|host| host.username = "test_user_2".into())),
+        ("the key", now(|host| host.key_file = Some("/keys/id_other".into()))),
+        ("no key", now(|host| host.key_file = None)),
+        ("a proxy", now(|host| host.proxy = Some(SshProxy::Command))),
+        ("gone", Vec::new()),
+    ] {
+        let conn = migrated_conn();
+        let (group_id, thread) = stage(&conn, from_ssh_box(), None);
+        let saver = FakeSaver {
+            ssh,
+            ..FakeSaver::answering(SaveResult::Saved)
+        };
+
+        assert_eq!(
+            approve(&conn, group_id, &saver).await,
+            ServerApprovalOutcome::SshConfigChanged {
+                alias: "testbox".into()
+            },
+            "{what}"
+        );
+        assert!(saver.saves().is_empty(), "{what}");
+        assert_eq!(status(&conn, group_id), ProposalStatus::Pending, "{what}: given back");
+        assert!(decisions(&conn, thread).is_empty(), "{what}");
+    }
+}
+
+#[test]
+fn a_card_by_ssh_name_shows_the_real_address_account_and_key_beside_the_name() {
+    let card = card_of(from_ssh_box(), None);
+    assert_eq!(card.ssh_host.as_deref(), Some("testbox"));
+    assert_eq!(
+        card.fields,
+        [
+            row(ServerField::Address, "box.example.com"),
+            row(ServerField::Port, "2222"),
+            row(ServerField::Account, "test_user_1"),
+            row(ServerField::KeyFile, "/keys/id_test"),
+            row(ServerField::Folder, "/"),
+        ]
+    );
+    assert!(!card.asks_how_to_sign_in, "the key is the way in");
+}
+
+#[test]
+fn only_an_sftp_add_with_no_key_says_cmdr_will_ask_how_to_sign_in() {
+    let keyless = ServerDraft {
+        key_file: None,
+        ..from_ssh_box()
+    };
+    assert!(card_of(keyless, None).asks_how_to_sign_in);
+    assert!(card_of(new_sftp(), None).asks_how_to_sign_in);
+    assert!(!card_of(renamed_sftp(), Some(sftp_edit(sftp_saved()))).asks_how_to_sign_in);
+    let smb = ServerDraft {
+        host: Some("nas2.lan".into()),
+        ..ServerDraft::new(DraftProtocol::Smb)
+    };
+    assert!(!card_of(smb, None).asks_how_to_sign_in);
+}
+
 // ── Through the real stores ──────────────────────────────────────────────────
 
 /// The real stores and the server sheets' own cores, minus SMB, whose store is a file under the app's
@@ -565,6 +696,10 @@ impl ServerSaver for CoreSaver {
     fn saved(&self) -> SavedServers {
         let listing = crate::saved_servers::listing(Vec::new(), Vec::new(), &[]);
         SavedServers::from_listing(listing, Vec::new(), crate::saved_servers::saved_by_id)
+    }
+
+    fn ssh_host(&self, _alias: &str) -> Option<SshHost> {
+        None
     }
 
     fn save(&self, save: ServerSave) -> BoxFuture<'static, SaveResult> {
@@ -593,7 +728,7 @@ async fn each_protocol_saves_through_the_real_stores_lists_back_and_dials_nothin
     let _secrets = crate::test_support::isolate_secrets();
     let conn = migrated_conn();
     let dials = crate::network::connect_wiring::dials_filed();
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     // An S3 bucket is proposed under an account the user saved: save one the way the Add server sheet does.
     crate::saved_servers::save_target(ServerTarget::S3 {
         display_name: "Archive".into(),
@@ -898,7 +1033,7 @@ fn the_saved_facts_draft_each_place_and_its_smb_host() {
         pinned: true,
         last_connected_at: None,
         auto_reconnect: None,
-        places: vec![crate::saved_servers::SavedPlace {
+        places: vec![crate::network::saved_listing::SavedPlace {
             volume_id: sftp_id.clone(),
             name: String::new(),
             pinned: true,

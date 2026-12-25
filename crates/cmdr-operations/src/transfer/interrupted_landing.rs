@@ -8,7 +8,7 @@
 //! caller believed free refuses that as a clash nobody resolved
 //! (`staged_write.rs::land`): a copy that waited out the outage then failed with
 //! `DestinationExists` over the file it had just written. The live-SMB cell
-//! `operations_host/backend_suites/smb_outage_test.rs::smb_integration_a_copy_waits_out_a_dropped_network_and_finishes`
+//! `crates/cmdr-operations/tests/backend_suites/smb_outage_test.rs::smb_integration_a_copy_waits_out_a_dropped_network_and_finishes`
 //! hit it whenever the cut fell inside a landing. So the landing stops at the
 //! step the transport cut off (`staged_write::LandingError::CutOff`), and
 //! `CutOffLanding::resume` settles it from what the destination shows.
@@ -51,10 +51,15 @@
 //!
 //! **A compare races the work's stop.** Re-reading a multi-GB file on both
 //! sides takes minutes, so every byte compare here ends the moment
-//! `stop_work` fires (#577), answering [`CompareStopped`]: ❌ never "the bytes
-//! match", and ❌ never "they differ" either, which would run the file again
-//! or put a swap's original back. The caller ends as the stop it is, and what
-//! the landing left stays recorded for the volume's next arrival.
+//! `stop_work` fires (#577), answering [`CompareEnded::Stopped`]: ❌ never "the
+//! bytes match", and ❌ never "they differ" either, which would run the file
+//! again or put a swap's original back. The caller ends as the stop it is, and
+//! what the landing left stays recorded for the volume's next arrival.
+//!
+//! **A proof the transport cuts off is no answer either.** A server that just
+//! dropped one call often drops the next, so a stat or a compare that meets the
+//! transport says so ([`CompareEnded::CutOff`]), and the caller waits and settles
+//! again.
 //!
 //! **A write with no temp.** A SINGLE-SHOT write (`WriteMode::CreateNew` at the
 //! final name: SMB's compound CREATE+WRITE+FLUSH+CLOSE for a small file, an
@@ -74,6 +79,7 @@
 
 use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
+use std::time::Duration;
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::metadata::CarriedMetadata;
@@ -155,19 +161,25 @@ impl NameHeld {
     }
 }
 
-/// The work stopped (`WriteOperationState::stop_work`: a Cancel, or a
-/// sibling's failure) before a byte compare finished. A compare cut short
-/// proves nothing, so this is its own answer, ❌ never folded into "the bytes
-/// match": the caller ends without acting on it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct CompareStopped;
+/// Why a byte compare ended without an answer. Neither proves anything, so
+/// neither is ❌ ever folded into "the bytes match" or "they differ".
+#[derive(Clone, Debug)]
+pub(super) enum CompareEnded {
+    /// The work stopped (`WriteOperationState::stop_work`: a Cancel, or a
+    /// sibling's failure): the caller ends without acting on the compare.
+    Stopped,
+    /// The transport cut the compare off: the caller waits and asks again. Read
+    /// as "they differ", the file would run again and meet its own bytes at the
+    /// name as somebody else's file.
+    CutOff(VolumeError),
+}
 
 /// Settles a single-shot create of `size` bytes at `final_path` whose reply never
 /// came: `Some` only when the file there is exactly the source's bytes, with the
 /// [`WriteStamp`] the write may not have put on (its stamp is a later request,
 /// and the drop may have cut it off). `None` leaves the name alone, so a file
 /// that isn't provably ours meets the next attempt's `CreateNew` refusal.
-/// `Err` when `stop` fired first (see [`holds_the_source`]).
+/// `Err` when it ended without an answer.
 pub(super) async fn settle_unanswered_create(
     source_volume: &Arc<dyn Volume>,
     source_path: &AppPath,
@@ -175,23 +187,26 @@ pub(super) async fn settle_unanswered_create(
     dest_volume: &Arc<dyn Volume>,
     final_path: &AppPath,
     stop: &CancellationToken,
-) -> Result<Option<WriteStamp>, CompareStopped> {
+) -> Result<Option<WriteStamp>, CompareEnded> {
     unless_stopped(stop, async {
-        let (ours, at_the_name) = same_size_streams(source_volume, source_path, size, dest_volume, final_path).await?;
+        let streams = same_size_streams(source_volume, source_path, size, dest_volume, final_path).await?;
+        let Some((ours, at_the_name)) = streams else {
+            return Ok(None);
+        };
         // Read before the compare consumes the stream: the open already holds it.
         let stamp = WriteStamp::of(&*ours, &**dest_volume);
-        same_bytes(ours, at_the_name).await.then_some(stamp)
+        Ok(same_bytes(ours, at_the_name).await?.then_some(stamp))
     })
     .await
 }
 
 /// Whether `final_path` holds exactly the `size` bytes of `source_path`,
 /// compared in full by re-reading both: the proof a landing whose temp is gone
-/// after the way was cleared put our file there. A read that fails on either
-/// side is "can't prove it".
+/// after the way was cleared put our file there. A read either side refuses is
+/// "can't prove it"; one the transport cut off is no answer at all.
 ///
 /// ❗ Races `stop`: re-reading a multi-GB file twice takes minutes, and a Cancel
-/// must not wait for it (#577). `Err` when the work stopped first.
+/// must not wait for it (#577).
 pub(super) async fn holds_the_source(
     source_volume: &Arc<dyn Volume>,
     source_path: &AppPath,
@@ -199,24 +214,40 @@ pub(super) async fn holds_the_source(
     dest_volume: &Arc<dyn Volume>,
     final_path: &AppPath,
     stop: &CancellationToken,
-) -> Result<bool, CompareStopped> {
+) -> Result<bool, CompareEnded> {
     unless_stopped(stop, async {
-        match same_size_streams(source_volume, source_path, size, dest_volume, final_path).await {
+        match same_size_streams(source_volume, source_path, size, dest_volume, final_path).await? {
             Some((ours, at_the_name)) => same_bytes(ours, at_the_name).await,
-            None => false,
+            None => Ok(false),
         }
     })
     .await
 }
 
 /// `compare`, ended where it is the moment `stop` fires (its streams drop).
-async fn unless_stopped<T>(stop: &CancellationToken, compare: impl Future<Output = T>) -> Result<T, CompareStopped> {
+async fn unless_stopped<T>(
+    stop: &CancellationToken,
+    compare: impl Future<Output = Result<T, VolumeError>>,
+) -> Result<T, CompareEnded> {
     tokio::select! {
         biased;
-        () = stop.cancelled() => Err(CompareStopped),
-        answer = compare => Ok(answer),
+        () = stop.cancelled() => Err(CompareEnded::Stopped),
+        answer = compare => answer.map_err(CompareEnded::CutOff),
     }
 }
+
+/// `answer`, with a refusal read as `None` ("can't prove it") and only a
+/// transport fault, which is no answer, kept as the error.
+pub(super) fn unless_cut_off<T>(answer: Result<T, VolumeError>) -> Result<Option<T>, VolumeError> {
+    match answer {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error.transport_fault().is_some() => Err(error),
+        Err(_) => Ok(None),
+    }
+}
+
+/// The source's stream, then the one at the name.
+type BothStreams = (Box<dyn VolumeReadStream>, Box<dyn VolumeReadStream>);
 
 /// Both files open for a compare, when `final_path` is a file of exactly
 /// `size` bytes (the cheap check first).
@@ -226,58 +257,80 @@ async fn same_size_streams(
     size: u64,
     dest_volume: &Arc<dyn Volume>,
     final_path: &AppPath,
-) -> Option<(Box<dyn VolumeReadStream>, Box<dyn VolumeReadStream>)> {
+) -> Result<Option<BothStreams>, VolumeError> {
     let same_size = matches!(
-        dest_volume.get_metadata(final_path).await,
-        Ok(entry) if !entry.is_directory && !entry.is_symlink && entry.size == Some(size)
+        unless_cut_off(dest_volume.get_metadata(final_path).await)?,
+        Some(entry) if !entry.is_directory && !entry.is_symlink && entry.size == Some(size)
     );
     if !same_size {
-        return None;
+        return Ok(None);
     }
-    match (
-        source_volume.open_read_stream_with_hint(source_path, Some(size)).await,
-        dest_volume.open_read_stream(final_path).await,
-    ) {
-        (Ok(ours), Ok(at_the_name)) => Some((ours, at_the_name)),
-        _ => None,
+    let ours = unless_cut_off(source_volume.open_read_stream_with_hint(source_path, Some(size)).await)?;
+    let at_the_name = unless_cut_off(open_once_let_go(dest_volume, final_path).await)?;
+    Ok(ours.zip(at_the_name))
+}
+
+/// The waits between two tries at a file somebody still holds, eight seconds in all.
+const HELD_WAITS: [Duration; 6] = [
+    Duration::from_millis(100),
+    Duration::from_millis(250),
+    Duration::from_millis(500),
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+];
+
+/// Opens the file at `final_path`, asking again while it's in use. ❗ That's no answer yet: a server
+/// that fell silent keeps the session that wrote the file for a moment after Cmdr has a new one, with
+/// the file still open (Samba, 2026-12-24, `smb_silent_server_test.rs`). Read as "can't prove it", the
+/// file ran again and met its own bytes as somebody else's.
+async fn open_once_let_go(
+    dest_volume: &Arc<dyn Volume>,
+    final_path: &AppPath,
+) -> Result<Box<dyn VolumeReadStream>, VolumeError> {
+    for wait in HELD_WAITS {
+        match dest_volume.open_read_stream(final_path).await {
+            Err(held) if held.is_in_use() => crate::rt::time::sleep(wait).await,
+            opened => return opened,
+        }
     }
+    dest_volume.open_read_stream(final_path).await
 }
 
 /// Whether two streams yield the same bytes, whatever their chunking. A read
-/// error on either side is "can't prove it", so `false`.
-async fn same_bytes(mut a: Box<dyn VolumeReadStream>, mut b: Box<dyn VolumeReadStream>) -> bool {
+/// either side refuses is "can't prove it", so `false`.
+async fn same_bytes(mut a: Box<dyn VolumeReadStream>, mut b: Box<dyn VolumeReadStream>) -> Result<bool, VolumeError> {
     let (mut a_buf, mut a_at, mut b_buf, mut b_at) = (Vec::new(), 0, Vec::new(), 0);
     loop {
-        let Some(a_more) = refill(&mut *a, &mut a_buf, &mut a_at).await else {
-            return false;
+        let Some(a_more) = unless_cut_off(refill(&mut *a, &mut a_buf, &mut a_at).await)? else {
+            return Ok(false);
         };
-        let Some(b_more) = refill(&mut *b, &mut b_buf, &mut b_at).await else {
-            return false;
+        let Some(b_more) = unless_cut_off(refill(&mut *b, &mut b_buf, &mut b_at).await)? else {
+            return Ok(false);
         };
         if !a_more || !b_more {
-            return !a_more && !b_more;
+            return Ok(!a_more && !b_more);
         }
         let n = (a_buf.len() - a_at).min(b_buf.len() - b_at);
         if a_buf[a_at..a_at + n] != b_buf[b_at..b_at + n] {
-            return false;
+            return Ok(false);
         }
         a_at += n;
         b_at += n;
     }
 }
 
-/// Makes sure `buf[*at..]` holds unread bytes. `Some(false)` at the end of the
-/// stream, `None` on a read error.
-async fn refill(stream: &mut dyn VolumeReadStream, buf: &mut Vec<u8>, at: &mut usize) -> Option<bool> {
+/// Makes sure `buf[*at..]` holds unread bytes. `false` at the end of the stream.
+async fn refill(stream: &mut dyn VolumeReadStream, buf: &mut Vec<u8>, at: &mut usize) -> Result<bool, VolumeError> {
     while *at >= buf.len() {
         match stream.next_chunk().await {
             Some(Ok(chunk)) => {
                 *buf = chunk;
                 *at = 0;
             }
-            Some(Err(_)) => return None,
-            None => return Some(false),
+            Some(Err(error)) => return Err(error),
+            None => return Ok(false),
         }
     }
-    Some(true)
+    Ok(true)
 }

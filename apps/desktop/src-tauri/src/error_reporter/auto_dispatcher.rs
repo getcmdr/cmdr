@@ -1,9 +1,10 @@
 //! Auto-dispatcher for error reports (Flow B).
 //!
-//! When the user opts in to `updates.errorReports`, calls to [`crate::log_error!`] route
-//! through [`on_error_logged`]. The first error in a window starts a 60 s ± 10 s debounce
-//! timer; subsequent errors within the window only bump a counter (the first call's
-//! category and message are captured for the automatic note). When the timer fires, [`flush`] builds
+//! [`on_error_logged`] listens to [`crate::log_error!`] (`logging::listen_for_errors`, connected in
+//! `lib.rs`), and acts once the user opts in to `updates.errorReports`. The first error in a
+//! window starts a 60 s ± 10 s debounce timer; subsequent errors within the window only bump a
+//! counter (the first call's category and message are captured for the automatic note). When the
+//! timer fires, [`flush`] builds
 //! a 1 MB-tail bundle and uploads it via the same pipeline Flow A uses, records what it sent
 //! in [`super::auto_sent`], then emits an `error-report-auto-sent` Tauri event so the frontend
 //! can show a confirmation toast. The stash comes first: the toast offers to show the report
@@ -28,7 +29,8 @@
 //!
 //! The macro can't pass an `AppHandle` (it'd require every `log_error!` site to thread
 //! one in). We stash a `tauri::AppHandle<tauri::Wry>` in [`APP_HANDLE`] at startup via
-//! [`set_app_handle`], called from `lib.rs::setup`. If the handle isn't set yet (before
+//! [`set_app_handle`], called from `lib.rs::setup`, beside what to tell once a report landed
+//! (the crash reporter: this module doesn't know it). If the handle isn't set yet (before
 //! setup runs, or in unit tests), [`on_error_logged`] still bumps the counter and stores
 //! the debounce state, but skips the spawn (no handle to clone). The state's
 //! `flush_spawned` flag tracks this; when [`set_app_handle`] later runs, it picks up the
@@ -36,6 +38,7 @@
 //! has already elapsed, [`sleep_until`] is a no-op and `flush` runs immediately.
 
 use crate::error_reporter::{self, BundleKind, BundleScope, FLOW_B_BUNDLE_CAP_MB, auto_sent};
+use crate::logging::LoggedError;
 use jiff::Timestamp;
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
@@ -43,7 +46,7 @@ use std::sync::Mutex;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Runtime, Wry};
 use tauri_specta::Event as _;
 
 /// Debounce window: first error schedules a flush this far in the future, plus jitter.
@@ -73,8 +76,12 @@ pub struct ErrorReportAutoSent {
 /// ordering; no synchronization needed beyond "eventually visible to other threads".
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
-/// AppHandle stashed at startup so the macro doesn't have to thread one in.
-static APP_HANDLE: OnceLock<AppHandle<Wry>> = OnceLock::new();
+/// Told each time an automatic report landed on the server, ❗ never for one only tried.
+type OnDelivered = fn();
+
+/// AppHandle stashed at startup so the macro doesn't have to thread one in, and who hears of a
+/// delivery.
+static APP_HANDLE: OnceLock<(AppHandle<Wry>, OnDelivered)> = OnceLock::new();
 
 /// Per-window debounce state, captured on the first error in the window.
 struct DebounceState {
@@ -120,8 +127,8 @@ pub fn is_enabled() -> bool {
 /// If a debounce window is already active and never got its flush task (because an error
 /// fired before the handle was wired up), spawn one now. Compute the remaining time
 /// from `scheduled_send_at`; if it's already past, fire immediately.
-pub fn set_app_handle(handle: AppHandle<Wry>) {
-    if APP_HANDLE.set(handle.clone()).is_err() {
+pub fn set_app_handle(handle: AppHandle<Wry>, on_delivered: OnDelivered) {
+    if APP_HANDLE.set((handle.clone(), on_delivered)).is_err() {
         // Already set; nothing more to do. Tests reset the handle differently; in prod
         // setup runs once.
         return;
@@ -144,16 +151,8 @@ pub fn set_app_handle(handle: AppHandle<Wry>) {
     if let Some(deadline) = scheduled_at {
         tauri::async_runtime::spawn(async move {
             sleep_until(deadline).await;
-            flush(handle).await;
+            flush(handle, on_delivered, &error_reporter::error_report_url()).await;
         });
-    }
-}
-
-/// Ask the report-local history to capture typed state. It owns the 30-second throttle and
-/// bounded ring; no snapshot enters the log file or any other persisted store.
-fn capture_state_snapshot() {
-    if let Some(app) = APP_HANDLE.get().cloned() {
-        super::state_history::capture_if_due(app);
     }
 }
 
@@ -165,14 +164,14 @@ fn capture_state_snapshot() {
 /// Hot-path constraint: the disabled fast-path must do no work and no allocation. The
 /// `format!()` in the macro happens regardless (cheap for short error strings; the
 /// macro user controls the size), but everything past the `is_enabled()` check is gated.
-pub fn on_error_logged(category: &str, message: &str) {
+pub fn on_error_logged(LoggedError { target, message }: LoggedError<'_>) {
     // State capture fires regardless of the Flow B opt-in: a user who later runs the manual
-    // flow needs the history too. The collector is process-local and throttled internally.
-    capture_state_snapshot();
+    // flow needs the history too. It's process-local, throttled internally, and never in a log.
+    super::state_history::capture_if_due();
     if !ENABLED.load(Ordering::Relaxed) {
         return;
     }
-    let scheduled_send_at = match record_error(category, message) {
+    let scheduled_send_at = match record_error(target, message) {
         Some(t) => t,
         None => return, // Already had an active debounce; only the counter changed.
     };
@@ -181,7 +180,7 @@ pub fn on_error_logged(category: &str, message: &str) {
     // debounce state is preserved with `flush_spawned = false`; when `set_app_handle`
     // eventually runs, it'll spawn the task with the remaining time (or fire immediately
     // if the deadline has already passed).
-    let Some(app) = APP_HANDLE.get().cloned() else {
+    let Some((app, on_delivered)) = APP_HANDLE.get().cloned() else {
         return;
     };
     if !mark_flush_spawned() {
@@ -191,7 +190,7 @@ pub fn on_error_logged(category: &str, message: &str) {
     }
     tauri::async_runtime::spawn(async move {
         sleep_until(scheduled_send_at).await;
-        flush(app).await;
+        flush(app, on_delivered, &error_reporter::error_report_url()).await;
     });
 }
 
@@ -239,9 +238,9 @@ fn record_error(category: &str, message: &str) -> Option<Instant> {
     Some(scheduled_send_at)
 }
 
-/// Drain the debounce state and ship a single bundle. No-op if the state is empty (can
-/// happen if the test harness cleared it between scheduling and firing).
-async fn flush(app: AppHandle<Wry>) {
+/// Drain the debounce state and ship a single bundle to `report_url`. No-op if the state is empty
+/// (can happen if the test harness cleared it between scheduling and firing).
+async fn flush<R: Runtime>(app: AppHandle<R>, on_delivered: OnDelivered, report_url: &str) {
     let Some(state) = take_window_to_send().await else {
         return;
     };
@@ -279,7 +278,7 @@ async fn flush(app: AppHandle<Wry>) {
     // Bound to a `let` rather than awaited in the `match` scrutinee: the scrutinee's temporaries
     // (including the borrow of `bundle.manifest`) would outlive the arms, and the success arm
     // moves the manifest into the stash.
-    let uploaded = error_reporter::upload(capped, &bundle.manifest, &error_reporter::error_report_url()).await;
+    let uploaded = error_reporter::upload(capped, &bundle.manifest, report_url).await;
     match uploaded {
         Ok(result) => {
             log::info!(
@@ -304,7 +303,7 @@ async fn flush(app: AppHandle<Wry>) {
             // with it, and the next launch shouldn't offer the same panic a second time. THIS
             // line, not one higher up: everything above can fail, and only a landed upload means
             // the user actually heard about it. See `crash_reporter/survival.rs`.
-            crate::crash_reporter::note_in_session_report_delivered();
+            on_delivered();
             if let Err(e) = (ErrorReportAutoSent { id: result.id.clone() }).emit(&app) {
                 log::warn!(
                     target: "cmdr_lib::error_reporter",
@@ -398,8 +397,21 @@ pub async fn take_window_to_send_for_test() -> Option<usize> {
     take_window_to_send().await.map(|state| state.error_count)
 }
 
+/// The flush the timer runs, wired as the app wires it, against a server the test started.
+#[cfg(test)]
+pub async fn flush_for_test<R: Runtime>(app: &AppHandle<R>, report_url: &str) {
+    flush(
+        app.clone(),
+        crate::crash_reporter::note_in_session_report_delivered,
+        report_url,
+    )
+    .await;
+}
+
+/// A fresh dispatcher, hearing every `log_error!` as in the app.
 #[cfg(test)]
 pub fn reset_for_test() {
+    crate::logging::listen_for_errors(on_error_logged);
     let mut guard = match STATE.lock() {
         Ok(g) => g,
         Err(p) => p.into_inner(),

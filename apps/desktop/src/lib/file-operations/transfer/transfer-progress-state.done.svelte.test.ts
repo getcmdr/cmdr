@@ -44,12 +44,17 @@ const PAYLOAD = {
   topLevelSkipped: null,
   refused: null,
   metadataLeftBehind: null,
+  mayBeDeleted: null,
   lockedKept: null,
   durabilityUnconfirmed: null,
   alreadyGone: null,
   attributeSkips: null,
   leftOut: null,
   skipReasons: [],
+  outOfReach: null,
+  askedAboutArchive: null,
+  keptAside: [],
+  unlistedInArchive: 0,
 }
 
 function complete(): void {

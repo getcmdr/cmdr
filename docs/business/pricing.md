@@ -15,7 +15,10 @@ Two tiers, one of them paid.
   ("moves to", "is coming", a date): it's under consideration, not decided (`product-facts.md`).
 - **Commercial**: **$59, paid once**, per person, on as many of that person's own machines as they like. Every feature,
   Cmdr AI included. One year of updates is included; after that year, **$39/year** keeps new versions coming, and the
-  last version the buyer was entitled to stays theirs forever whether or not they renew.
+  last version the buyer was entitled to stays theirs forever whether or not they renew. A late renewal also pays for
+  the gap at $39 a year, for two years of it at most (David, 2026-12-23): the work that went into those versions gets
+  paid for. A new license at the normal price is always open to them too, even where it costs less. The rule has no
+  exception by purchase date.
 - **Organizations**: quoted by hand. ❌ **Nothing is published**: no price, no seat threshold, no list of inclusions.
   The page carries a "Buying for an organization?" block with one line pointing at `sales@getcmdr.com`, and the FAQ says
   a handful of people should just buy Commercial licenses one by one. Every number or promise on that block is something

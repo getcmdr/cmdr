@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { composeDragOutCompleteToast, type DragOutSessionComplete } from './drag-out-toast'
 
 function payload(over: Partial<DragOutSessionComplete>): DragOutSessionComplete {
-  return { sessionKey: 1, filesSucceeded: 0, foldersSucceeded: 0, failures: [], ...over }
+  return { sessionKey: 1, filesSucceeded: 0, foldersSucceeded: 0, failures: [], unlistedInArchive: 0, ...over }
 }
 
 describe('composeDragOutCompleteToast', () => {
@@ -21,6 +21,17 @@ describe('composeDragOutCompleteToast', () => {
   it('full success of folders only reads the folder count', () => {
     const { message } = composeDragOutCompleteToast(payload({ foldersSucceeded: 3 }))
     expect(message).toBe('Copied 3 folders.')
+  })
+
+  it('says what the archive still holds, and warns, landed whole or not', () => {
+    const still =
+      '2 files are still in the archive, because their names aren’t safe to use. Keep the archive so you don’t lose them.'
+    const whole = composeDragOutCompleteToast(payload({ filesSucceeded: 1, unlistedInArchive: 2 }))
+    expect(whole).toEqual({ message: `Copied 1 file. ${still}`, level: 'warn' })
+    const partial = composeDragOutCompleteToast(
+      payload({ filesSucceeded: 1, failures: ['a.jpg'], unlistedInArchive: 2 }),
+    )
+    expect(partial).toEqual({ message: `Copied 1 file. ${still} Couldn’t copy “a.jpg”.`, level: 'warn' })
   })
 
   it('partial success names a single failed file and warns', () => {

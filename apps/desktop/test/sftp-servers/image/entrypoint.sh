@@ -47,11 +47,9 @@ offers_key_auth() {
 # which macOS empties on reboot, while this container's own filesystem — the
 # `authorized_keys` and the `/etc/fixture-configured` guard below — survives it.
 # The server is then left naming a public key whose private half exists nowhere,
-# and it does that while `docker ps` and the HEALTHCHECK both call it healthy: no
-# rung answers, so `sftp-fixture-keyonly` reports `NeedsCredentials` and
-# `sftp-fixture-passphrase` falls through to the password rung it refuses and
-# reports `AuthenticationRejected`. Comparing the pair against `authorized_keys`
-# on every start is what lets a plain restart heal that.
+# and it does that while `docker ps` and the HEALTHCHECK both call it healthy:
+# every dial to a key-auth server answers `KeyFileUnreadable`. Comparing the pair
+# against `authorized_keys` on every start is what lets a plain restart heal that.
 provision_client_key() {
     authorized="/home/$USER_NAME/.ssh/authorized_keys"
     mkdir -p /keys "/home/$USER_NAME/.ssh"

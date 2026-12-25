@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::file_system::git;
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_operations::VolumeCopyConfig;
 use cmdr_operations::testing::{CollectorEventSink, copy_volumes_with_progress, new_operation_state};
 

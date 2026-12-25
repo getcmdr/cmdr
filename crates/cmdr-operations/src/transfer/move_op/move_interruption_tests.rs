@@ -10,7 +10,7 @@ use super::test_support::make_state;
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
-use crate::types::{WriteOperationPhase, WriteProgressEvent};
+use crate::types::{WriteOperationPhase, WriteProgressEvent, WriteSourceItemDoneEvent};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use std::fs;
 
@@ -251,6 +251,7 @@ fn a_paused_folder_merge_stops_renaming_its_children() {
             &mut MoveTransaction::new(),
             &mut skipped,
             &mut None,
+            None,
             &LockedPlan::none(),
         )
     });
@@ -662,4 +663,135 @@ fn the_sweeps_account_counts_a_skipped_source_as_still_in_place() {
         left.count, 3,
         "the Skipped original counts alongside the two the sweep never reached"
     );
+}
+
+/// Takes the staging folder out of the destination as the cancel is reported, leaves a link to it
+/// under its name, and locks the destination, so the one removal of the whole folder can take
+/// nothing. Any staged file that goes after that went by a second cleanup, file by file.
+#[cfg(unix)]
+struct SwapsTheStagingFolder<'a> {
+    inner: CollectorEventSink,
+    engine: &'a TestOperations,
+    staging: PathBuf,
+    aside: PathBuf,
+    /// Cancel as the first source is staged, instead of at the clash.
+    while_copying: bool,
+}
+
+#[cfg(unix)]
+impl SwapsTheStagingFolder<'_> {
+    fn cancel(&self, operation_id: &str) {
+        let id = cmdr_operation_log::types::OperationId::from_wire(operation_id);
+        self.engine.cancel_write_operation(&id, false);
+    }
+}
+
+#[cfg(unix)]
+impl crate::host::SinkDecorator for SwapsTheStagingFolder<'_> {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &self.inner
+    }
+    fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
+        if self.while_copying {
+            self.cancel(&event.operation_id);
+        }
+        self.inner.emit_source_item_done(event);
+    }
+    fn emit_conflict(&self, conflict: crate::ArmedConflict) {
+        self.cancel(&conflict.operation_id);
+    }
+    fn emit_cancelled(&self, event: crate::types::WriteCancelledEvent) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::rename(&self.staging, &self.aside).expect("the staging folder is still there");
+        std::os::unix::fs::symlink(&self.aside, &self.staging).expect("a link in its place");
+        let destination = self.staging.parent().expect("the destination");
+        fs::set_permissions(destination, fs::Permissions::from_mode(0o555)).expect("locked");
+        self.inner.emit_cancelled(event);
+    }
+}
+
+/// A canceled move cleans up once. Two cleanups at the same time, one of the whole staging folder
+/// and one of each file in it, met on a share macOS mounted: one deleted a file the other still had
+/// open, and an empty `.cmdr-staging-…` stayed in the person's folder for good.
+#[cfg(unix)]
+#[test]
+fn a_stopped_cross_fs_move_leaves_its_staged_files_to_the_one_removal_of_the_folder() {
+    use std::os::unix::fs::PermissionsExt;
+
+    for while_copying in [true, false] {
+        let engine = TestOperations::new();
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let path = |rel: &str| tmp.path().join(rel);
+        fs::create_dir_all(path("src")).unwrap();
+        fs::create_dir_all(path("dst")).unwrap();
+        fs::write(path("src/a.txt"), b"a").unwrap();
+        fs::write(path("src/b.txt"), b"b").unwrap();
+        fs::write(path("dst/a.txt"), b"the user's own").unwrap();
+        let state = make_state(&engine, 0);
+        let _registered = engine.register_state("op-one-cleanup", Arc::clone(&state));
+        let events = SwapsTheStagingFolder {
+            inner: CollectorEventSink::new(),
+            engine: &engine,
+            staging: path(&format!("dst/{}op-one-cleanup", cmdr_fs::staging::STAGING_DIR_PREFIX)),
+            aside: path("aside"),
+            while_copying,
+        };
+        let config = WriteOperationConfig {
+            conflict_resolution: crate::types::ConflictResolution::Stop,
+            ..Default::default()
+        };
+
+        let result = move_with_staging(
+            &events,
+            "op-one-cleanup",
+            &state,
+            &[path("src/a.txt"), path("src/b.txt")],
+            &path("dst"),
+            &config,
+            0,
+        );
+
+        fs::set_permissions(path("dst"), fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(
+            matches!(result, Err(WriteOperationError::Cancelled { .. })),
+            "{result:?}"
+        );
+        assert_eq!(
+            fs::read(path("aside/a.txt")).ok().as_deref(),
+            Some(&b"a"[..]),
+            "while_copying={while_copying}: a second cleanup took the staged file"
+        );
+    }
+}
+
+/// Another move staging into the same folder keeps everything when this one is canceled.
+#[test]
+fn a_stopped_cross_fs_move_leaves_another_moves_staging_folder_alone() {
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let path = |rel: &str| tmp.path().join(rel);
+    let neighbour = format!("dst/{}op-other", cmdr_fs::staging::STAGING_DIR_PREFIX);
+    fs::create_dir_all(path("src")).unwrap();
+    fs::create_dir_all(path(&neighbour)).unwrap();
+    fs::write(path(&neighbour).join("theirs.txt"), b"theirs").unwrap();
+    fs::write(path("src/a.txt"), b"a").unwrap();
+    let state = make_state(&engine, 0);
+    state.intent().set_for_test(crate::state::OperationIntent::Stopped);
+
+    let result = move_with_staging(
+        &CollectorEventSink::new(),
+        "op-mine",
+        &state,
+        &[path("src/a.txt")],
+        &path("dst"),
+        &WriteOperationConfig::default(),
+        0,
+    );
+
+    assert!(result.is_err(), "{result:?}");
+    let mine = path(&format!("dst/{}op-mine", cmdr_fs::staging::STAGING_DIR_PREFIX));
+    cmdr_fs::testing::wait_until(std::time::Duration::from_secs(5), "this move's folder to go", || {
+        !mine.exists()
+    });
+    assert_eq!(fs::read(path(&neighbour).join("theirs.txt")).unwrap(), b"theirs");
 }

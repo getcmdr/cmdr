@@ -30,7 +30,7 @@ Depth and rationale. `CLAUDE.md` holds the must-knows; the decision rationale an
   the grammar (`cmdr_fs::tilde`, #1109).
 - **A Windows 8.3 short name is spelled long** (#1337): a typed or pasted `C:\Users\LONGNA~1\…` would open under its
   short spelling while every listing, the index, watchers, and favorites name the folder by its long one.
-  `AppHost::resolve_typed` ends with `spelled_long`: for a local path holding a `~` on a Windows host only, the longest
+  `AppHost::resolve_typed` ends with `spelled_as_listed`: for a local path holding a `~` on a Windows host only, the longest
   EXISTING prefix goes through `GetLongPathNameW` (`cmdr_fs::app_path::expand_short_names`, which refuses a missing
   path) and the missing tail stays as typed (`long_names.rs`). It runs on the blocking pool inside the resolve's own
   deadline, since the call reads every folder on the way and can wait out a dead share; a miss keeps the typed

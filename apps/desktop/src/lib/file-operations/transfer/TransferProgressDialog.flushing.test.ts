@@ -107,7 +107,7 @@ async function flushPromises(): Promise<void> {
   }
 }
 
-type DialogOperationType = 'copy' | 'move' | 'delete' | 'compress'
+type DialogOperationType = 'copy' | 'move' | 'delete' | 'compress' | 'archive_edit'
 
 function flushingEvent(operationType: DialogOperationType): WriteProgressEvent {
   return {
@@ -292,6 +292,17 @@ describe("TransferProgressDialog: a cross-disk move's source sweep", () => {
 
     expect(target.textContent).toContain('Removing the originals…')
     expect(target.textContent).not.toContain('Moving...')
+    void unmount(component)
+  })
+
+  it('names it for a move into a zip too, which reports itself as an archive edit', async () => {
+    const { component, target } = await mountDialog('archive_edit')
+    if (!progressCb) throw new Error('subscriber never registered')
+
+    progressCb(sourceSweepEvent('archive_edit'))
+    await tick()
+    expect(target.textContent).toContain('Removing the originals…')
+    expect(target.textContent).toContain('items')
     void unmount(component)
   })
 

@@ -4,7 +4,8 @@
 //! The scheme is ❌ NOT registered with LaunchServices (no `CFBundleURLTypes`), on purpose: the
 //! script names our bundle with `open -a`, which delivers an unclaimed scheme just fine, while a
 //! web page or another app firing a bare `cmdr-cli://` link gets "no application knows how to
-//! open URL" from the OS. `DETAILS.md` § "The transport".
+//! open URL" from the OS. `DETAILS.md` § "The transport". The registered scheme is `cmdr`
+//! (`crate::settings_link`), which can only show Settings.
 //!
 //! Whatever arrives here is still untrusted input: it can only ever become a navigation, and it is
 //! validated hard before it gets that far.

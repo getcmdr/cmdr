@@ -181,7 +181,8 @@
     "confidence": "high",
     "decision": "Android over ADB",
     "exceptions": {
-      "fileOperations.validation.extensionChangeBlocked": "A rule, not a grant: Det går inte att ändra filtillägget."
+      "fileOperations.validation.extensionChangeBlocked": "A rule, not a grant: Det går inte att ändra filtillägget.",
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
     },
     "forms": "button Tillåt / Tillåt alla; switch label Tillåt moln-AI; Android's own button quoted bare: tryck på Tillåt",
     "sources": "macOS TCC.framework (REQUEST_ACCESS_ALLOW = Tillåt), MS terminology (allow → tillåta), AOSP SystemUI usb_debugging_allow = Tillåt",
@@ -622,7 +623,8 @@
     "confidence": "high",
     "exceptions": {
       "fileExplorer.navigation.favoriteShortcutAriaLabel": "Clearing one shortcut is ta bort den; rensa reads as emptying a list.",
-      "settings.mediaIndex.reclaim.alreadyCleared": "Index rows taken out of the image index are borttagna, the reclaim family's settled verb."
+      "settings.mediaIndex.reclaim.alreadyCleared": "Index rows taken out of the image index are borttagna, the reclaim family's settled verb.",
+      "fileExplorer.tagFilter.clear": "Clear tags only unchecks picks, so avmarkera (the catalog's uncheck verb); Rensa taggar could read as taking tags off files. Tentative: settled from the catalog, reference pile absent."
     },
     "forms": "Rensa sökning; emptying the trash → Töm papperskorgen",
     "sources": "macOS (Rensa, Töm papperskorgen)"
@@ -1775,7 +1777,7 @@
     "sources": "MS terminology (värddator)"
   },
   "host-key": {
-    "accept": ["nyckel", "värdnycklar"],
+    "accept": ["nyckel", "värdnycklar", "nycklar"],
     "chosen": "värdnyckel",
     "confidence": "tentative",
     "decision": "Servers: connect sheet",
@@ -2427,7 +2429,10 @@
     "confidence": "high",
     "decision": "Drive disconnected mid-work",
     "exceptions": {
-      "viewer.saveAs.savedInSourceEncoding": "English sense: “the file’s original encoding” is an adjective on teckenkodning, not the source files of a copy; Swedish says filens ursprungliga teckenkodning, and a compound originalteckenkodning would be clunky."
+      "viewer.saveAs.savedInSourceEncoding": "English sense: “the file’s original encoding” is an adjective on teckenkodning, not the source files of a copy; Swedish says filens ursprungliga teckenkodning, and a compound originalteckenkodning would be clunky.",
+      "operationLog.skipReason.bothKept": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyInUse": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyStays": "“Its original place” is the everyday phrase for where it was, not the original file."
     },
     "forms": "neuter, plural unchanged: originalet, originalen",
     "sources": "macOS Finder (originalet ligger i papperskorgen)"
@@ -2816,7 +2821,10 @@
     "confidence": "high",
     "exceptions": {
       "commands.queueToggleSelected.label": "Taking a row out of the selection is avmarkera, the pair of markera (catalog: Avmarkera allt).",
-      "main.cliCommand.takenByOther": "The user deletes someone else's file from /usr/local/bin, so it takes the delete verb radera (Radera det eller byt namn på det)."
+      "main.cliCommand.takenByOther": "The user deletes someone else's file from /usr/local/bin, so it takes the delete verb radera (Radera det eller byt namn på det).",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Same verb, split by its object: tas även filerna … bort",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Same verb, split by its object: tas även filerna … bort",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Same verb, split by its object: tas även filerna … bort"
     },
     "forms": "out of a list or collection; never deleting files from disk (that is radera)",
     "sources": "macOS Finder (Ta bort), GNOME"
@@ -3674,7 +3682,7 @@
     "sources": "macOS AppKit (Okänd), Nautilus and Thunar (Okänd / okänd); catalog ai.local.modelUnknown"
   },
   "unlock": {
-    "accept": ["låsa upp", "låser upp", "låste upp", "upplåst", "låste inte upp"],
+    "accept": ["låsa upp", "låser upp", "låste upp", "upplåst", "låste inte upp", "låser inte upp"],
     "chosen": "lås upp",
     "confidence": "high",
     "sources": "macOS AppKit (Lås upp)"
@@ -4582,5 +4590,11 @@
     "confidence": "tentative",
     "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
     "accept": ["alternativa dataströmmar"]
+  },
+  "ssh-config": {
+    "chosen": "SSH-konfiguration",
+    "confidence": "high",
+    "sources": "Microsoft terminology and GNOME: configuration → konfiguration; the catalog's konfigurationsprofil",
+    "forms": "namnen i din SSH-konfiguration; a proxy command → proxykommando (Microsoft and GNOME keep proxy)"
   }
 }

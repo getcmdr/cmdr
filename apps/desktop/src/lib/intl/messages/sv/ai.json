@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "När Cmdr tar reda på vad en fil eller mapp är: samma fakta som ”Berätta om det här” skickar, utan titten in i filen",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "När Cmdr tar reda på vad en fil eller mapp är: samma fakta som ”Berätta om det här” skickar, utom titten in i filen och hur ofta du öppnar en mapp i Cmdr. Om du fortsätter från kortet i Ask Cmdr skickas även det som AI:n skrev på kortet, och den texten kan nämna båda delarna: vad som finns i filen och hur ofta du öppnar mappen",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Uppgifter om bilder och låtar när ett namnbyte använder dem: tagningsdatum, kamera, titel, artist, album och liknande",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -194,6 +194,10 @@
   "ai.cloudConsent.askCmdr.item.appState": "Vad Cmdr håller på med: pågående och tidigare åtgärder, öppna dialoger, favoriter, sparade platser, enhetsindexering och vilka mappar som är viktigast",
   "@ai.cloudConsent.askCmdr.item.appState": {
     "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.sshNames": "Servernamnen i din SSH-konfiguration, när Cmdr letar efter en server att lägga till åt dig. Bara namnen, aldrig adresserna, användarnamnen eller nycklarna bakom dem",
+  "@ai.cloudConsent.askCmdr.item.sshNames": {
+    "sourceHash": "162d6fe"
   },
   "ai.cloudConsent.askCmdr.item.settings": "Dina Cmdr-inställningar och tangentbordsgenvägar, inklusive mappar du har valt för bildindexering och adressen till din AI-tjänst. Allt som ser ut som ett lösenord, en nyckel eller en token maskeras, och det gör din e-postadress också",
   "@ai.cloudConsent.askCmdr.item.settings": {
@@ -206,6 +210,10 @@
   "ai.cloudConsent.askCmdr.item.memory": "Anteckningarna som Cmdr för om dig, som skickas med igen vid varje meddelande",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
+  },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Det du har skrivit i din egen fil CMDR.md, om du har en, som skickas med igen vid varje meddelande",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
   },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr skickar aldrig hela filer, bilder eller miniatyrer. När Cmdr behöver veta mer om en fil kan Cmdr läsa en begränsad del av den: några rader text, några sidor ur en PDF tillsammans med dess titel och författare, namnen på bladen och några rader i ett kalkylblad, en del av texten i ett Office-dokument (som en Word-fil eller en presentation), vilka filer som finns i ett arkiv, eller en bilds kamerauppgifter, inklusive var den togs. Bildsökningen fungerar på samma sätt: texten som Cmdr känt igen i de matchande bilderna och deras taggar skickas till din leverantör så att den kan hitta dem.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
@@ -243,17 +251,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Listan ”Vad Cmdr skickar” är till 99 % samma som i versionen du godkände tidigare. Det enda nya är att agenten nu kan titta in i kalkylblad, dokument och presentationer, för att hjälpa dig att hålla bättre ordning på dem osv. Om det är okej för dig, slå på moln-AI igen.",
+  "ai.cloudConsent.changed.documents.body": "Listan ”Vad Cmdr skickar” är till 99 % samma som i versionen du godkände tidigare. Bara fyra saker är nya. Agenten kan nu titta in i kalkylblad, dokument och presentationer, för att hjälpa dig att hålla bättre ordning på dem osv. Om du fortsätter från ett kort i ”Berätta om det här” i Ask Cmdr skickas även det som AI:n skrev på kortet. Ask Cmdr kan slå upp servernamnen i din SSH-konfiguration när du ber om hjälp att lägga till en server. Och listan nämner nu också din fil CMDR.md, om du har en: Cmdr skickade den redan när du chattade, och kommer också att skicka den när Cmdr startar ett samtal på eget initiativ. Om det är okej för dig, slå på moln-AI igen.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "2c5ae68"
   },
   "ai.cloudConsent.changed.fileFacts.title": "Moln-AI är avstängt eftersom det har skett ändringar i vad Cmdr skickar",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Listan ”Vad Cmdr skickar” är till 99 % samma som i versionen du godkände tidigare. Det enda nya är att agenten nu kan slå upp info om dina filer, till exempel varifrån du hämtade dem, vem som signerade dem, deras git-status och vad som står i dokument. Om det är okej för dig, slå på moln-AI igen.",
+  "ai.cloudConsent.changed.fileFacts.body": "Listan ”Vad Cmdr skickar” är till 99 % samma som i versionen du godkände tidigare. Bara fyra saker är nya. Agenten och ”Berätta om det här” kan nu slå upp info om dina filer, till exempel varifrån du hämtade dem, vem som signerade dem, deras git-status och vad som står i dokument. Om du fortsätter från ett kort i ”Berätta om det här” i Ask Cmdr skickas även det som AI:n skrev på kortet. Ask Cmdr kan slå upp servernamnen i din SSH-konfiguration när du ber om hjälp att lägga till en server. Och listan nämner nu också din fil CMDR.md, om du har en: Cmdr skickade den redan när du chattade, och kommer också att skicka den när Cmdr startar ett samtal på eget initiativ. Om det är okej för dig, slå på moln-AI igen.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "8d29e9e"
   },
   "ai.cloudConsent.changed.several.body": "En hel del har ändrats sedan versionen du godkände tidigare. Ta en titt på listan nedan, och om den är okej för dig, slå på moln-AI igen.",
   "@ai.cloudConsent.changed.several.body": {

@@ -10,35 +10,16 @@
 //! consistent across files. Finder's tag registry only feeds the tag editor's
 //! suggestions (`tags_io::known_tags`), read-only.
 
-use cmdr_fs::entry::TagRef;
 #[cfg(target_os = "macos")]
-use std::path::Path;
+use cmdr_fs::entry::TagRef;
+/// What the tests here, and the agent's, read a file's tags back with.
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) use cmdr_fs::finder_tags::read_tags;
 
 /// The extended-attribute name Finder stores tags under. macOS-only: the only
 /// readers/writers are the macOS tag functions.
 #[cfg(target_os = "macos")]
 pub const TAGS_XATTR: &str = cmdr_fs::entry::FINDER_TAGS_XATTR;
-
-/// Reads and parses a LOCAL path's Finder tags through `getxattr`, for a caller that
-/// already works in OS paths (a custom folder's icon). Returns an empty vec when the
-/// xattr is absent, on any read error, or off macOS. ❌ A row in a pane goes through
-/// `tags_io` instead, which also works with no mount under it.
-#[cfg(target_os = "macos")]
-pub fn read_tags(path: &Path) -> Vec<TagRef> {
-    match xattr::get(path, TAGS_XATTR) {
-        Ok(Some(bytes)) => parse_tags_plist(&bytes),
-        // No xattr, or a read error: no tags. Purely additive — a file with
-        // unreadable tags simply shows none.
-        _ => Vec::new(),
-    }
-}
-
-/// Non-macOS: Finder tags don't exist, so always empty. Keeps `FileEntry.tags`
-/// cross-platform and the call sites `#[cfg]`-free.
-#[cfg(not(target_os = "macos"))]
-pub fn read_tags(_path: &std::path::Path) -> Vec<TagRef> {
-    Vec::new()
-}
 
 /// Decodes a raw `_kMDItemUserTags` value for display (`cmdr_fs::finder_tags::decode`):
 /// empty on any decode failure or a non-array root, never a panic.
@@ -107,7 +88,7 @@ pub(crate) fn system_color_name(color: u8) -> Option<&'static str> {
 
 /// For a (possibly multi-file) selection, which of the seven colors (index 1..=7)
 /// EVERY file already carries — the "applied" set that drives the context menu's
-/// checked circles and `toggle_color`'s all-have→remove decision. Pure, so it's
+/// checked circles and `toggle_colors`'s all-have→remove decision. Pure, so it's
 /// unit-testable without touching the filesystem. An empty selection → none applied.
 ///
 /// macOS-only: its sole caller builds the macOS file context menu.
@@ -134,7 +115,7 @@ pub fn encode_tags_plist(tags: &[TagRef]) -> std::io::Result<Vec<u8>> {
 /// One file's tags after a toggle. Adding appends the canonical system tag only when the
 /// file lacks the color (no duplicate, and a same-color custom tag is left intact);
 /// removing strips every tag of that color. "Has the color" means any tag of it, a custom
-/// tag included. Pure, so the rule is unit-testable. `tags_io::toggle_color` decides `add`.
+/// tag included. Pure, so the rule is unit-testable. `tags_io::toggle_colors` decides `add`.
 #[cfg(target_os = "macos")]
 pub(super) fn toggled_tags(tags: &[TagRef], color: u8, color_name: &str, add: bool) -> Vec<TagRef> {
     let mut new_tags = tags.to_vec();
@@ -192,7 +173,7 @@ pub struct TagSkip {
     pub reason: TagReadError,
 }
 
-/// Reports one tag toggle, PII-free. Called from `tags_io::toggle_color`'s single exit, so
+/// Reports one tag toggle, PII-free. Called from `tags_io::toggle_colors`'s single exit, so
 /// it covers all three triggers (the keyboard commands, the context-menu circles,
 /// and the MCP `tag` tool) without any of them having to remember.
 ///
@@ -539,5 +520,25 @@ mod macos_fs_tests {
         );
 
         let _ = cmdr_fs::dir_read::remove_dir_all(&dir);
+    }
+
+    /// The context menu's circles over a search result, whose menu has no listing to name the
+    /// volume: the file's own path finds what stores its tags. A listing that's gone reads the same.
+    #[test]
+    fn the_menu_circles_read_a_files_tags_with_no_listing() {
+        use crate::file_system::tags_io::applied_colors_blocking;
+
+        crate::test_support::ensure_scratch_root_volume();
+        let dir = temp_dir("circles_no_listing");
+        let file = dir.join("tagged.txt");
+        std::fs::write(&file, b"x").unwrap();
+        xattr::set(&file, TAGS_XATTR, RED_TAG_PLIST).expect("set tag xattr");
+        let paths = vec![file.to_string_lossy().into_owned()];
+
+        let mut only_red = [false; 8];
+        only_red[6] = true;
+        assert_eq!(applied_colors_blocking(None, paths.clone()), only_red);
+        let gone = cmdr_listing::testing::unique_listing_id("circles-gone");
+        assert_eq!(applied_colors_blocking(Some(gone), paths), only_red);
     }
 }

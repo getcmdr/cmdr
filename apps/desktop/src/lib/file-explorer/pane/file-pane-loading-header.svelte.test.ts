@@ -14,6 +14,13 @@ import FilePane from './FilePane.svelte'
 import { LISTING_LOADING_DELAY_MS } from './listing/listing-presentation.svelte'
 import { WAIT_REVEAL_AFTER_MS } from '#lib/ui/wait-reveal.js'
 import { waitForUpdates, useMountTarget, type ListenRecorder } from './integration-test-utils'
+import type { SearchResultEntry } from '#lib/ipc/bindings.js'
+import {
+  appendSnapshotEntries,
+  getOrCreate,
+  replaceSnapshotEntries,
+  type SearchSnapshot,
+} from '#lib/search/snapshot-store.svelte.js'
 import type { FilePaneAPI } from './types'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -205,6 +212,39 @@ describe('FilePane column header during a load', () => {
     })
   }
 
+  it('says how many files an archive leaves out in one line, and nothing for one that shows them all', async () => {
+    listDirectoryStartMock.mockImplementation((_v, _p, _h, _sb, _so, listingId: string) =>
+      Promise.resolve({ listingId, status: { status: 'loading' } }),
+    )
+    const props = $state({
+      initialPath: '/a.zip',
+      volumeId: 'root',
+      volumePath: '/',
+      isFocused: true,
+      showHiddenFiles: true,
+      viewMode: 'full' as const,
+    })
+    const component = mount(FilePane, { target: getTarget(), props })
+    const lands = async (unlistedCount: number) => {
+      await waitForUpdates()
+      const landed = { listingId: lastListingId(), totalCount: 1, hiddenCount: 0, unlistedCount, volumeRoot: '/a.zip' }
+      events.recorder?.fireListingEvent('listing-complete', landed)
+      await waitForUpdates()
+      return [...getTarget().querySelectorAll('[data-pane-note]')].map((note) => note.textContent.trim())
+    }
+    const line = '2 files in this archive aren’t listed: their names can’t be shown safely.'
+    expect(await lands(2)).toEqual([line])
+    // Spoken on arrival too: a screen reader sits in the list, below the line.
+    await vi.waitFor(() => {
+      expect(getTarget().querySelector('[data-pane-announcer]')?.textContent).toContain(line)
+    })
+
+    props.initialPath = '/b.zip'
+    flushSync()
+    expect(await lands(0)).toEqual([])
+    await unmount(component)
+  })
+
   it('shows the header from the very first load, with no settled rows yet', async () => {
     hangEveryLoad()
     const component = mount(FilePane, {
@@ -351,6 +391,31 @@ describe('FilePane when search results replace the folder', () => {
     diffs.send?.({ listingId: folderListing, batches: [batch] })
     await waitForUpdates()
     expect(pane.getSelectedIndices()).toEqual([1])
+    await unmount(component)
+  })
+
+  // #2284: an agent passes the revision back with a row number, and row 0 is another file after this.
+  it('gives the rows a new revision when a result on screen moves, and none for a cursor move or one more result', async () => {
+    const entry = (name: string): SearchResultEntry => ({
+      name,
+      path: `/${name}`,
+      parentPath: '/',
+      isDirectory: false,
+      size: 1,
+      modifiedAt: 1_700_000_000,
+      iconId: 'ext:txt',
+      shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
+    })
+    getOrCreate('sr-1', { id: 'sr-1', entries: [entry('a.txt')], totalCount: 1, label: 'x' } as SearchSnapshot)
+    const { component, pane } = await openResultsOverFolder(true)
+    const revision = () => pane.getRowState().getRevision()
+    const before = revision()
+    await pane.setCursorIndex(0)
+    pane.setSelectedIndices([0])
+    appendSnapshotEntries('sr-1', [entry('c.txt')], 2)
+    expect(revision()).toBe(before)
+    replaceSnapshotEntries('sr-1', [entry('b.txt'), entry('a.txt'), entry('c.txt')], 3)
+    expect(revision()).not.toBe(before)
     await unmount(component)
   })
 

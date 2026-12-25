@@ -519,6 +519,9 @@ describe('checkExitCode', () => {
     expect(isBreakingFinding(dead)).toBe(true)
     expect(isBreakingFinding({ kind: 'missingRuleTarget', prefix: 'x.', screenshot: 'a.png' })).toBe(true)
     expect(isBreakingFinding({ kind: 'unknownScreenshot', key: 'x.y', screenshot: 'a.png' })).toBe(true)
+    expect(isBreakingFinding({ kind: 'privateText', file: 'ocr-text.json', line: 1, what: 'an email address' })).toBe(
+      true,
+    )
   })
 
   it('exits clean, warn, or error by the worst finding', () => {

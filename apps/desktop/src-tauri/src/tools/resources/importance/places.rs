@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::ROOT_VOLUME_ID;
 use cmdr_index::importance::read::scored_volume_ids;
 
@@ -75,7 +76,7 @@ impl BootDisk {
 /// A folder on a volume other than the boot disk, as that volume's store keeps it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct OnAnotherDisk {
-    pub(super) volume_id: String,
+    pub(super) volume_id: VolumeId,
     pub(super) in_store: String,
 }
 
@@ -89,8 +90,8 @@ pub(super) fn on_another_disk(data_dir: &Path, facts: &VolumeFacts, app_path: &s
         path: app_path.to_string(),
     };
     let placed = resolve(facts, &input).ok()?;
-    let volume_id = placed.location.volume_id;
-    if volume_id == ROOT_VOLUME_ID || !scored_volume_ids(data_dir).contains(&volume_id) {
+    let volume_id = VolumeId::from_wire(placed.location.volume_id);
+    if volume_id.as_str() == ROOT_VOLUME_ID || !scored_volume_ids(data_dir).contains(&volume_id) {
         return None;
     }
     let in_store = to_store_path(&placed.location.path, &placed.root)?;

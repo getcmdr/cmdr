@@ -547,7 +547,7 @@ export function paneRowsAreOsVisible(kind: VolumeKind): boolean {
  * ❗ This is the AFFORDANCE half only: it decides whether the favorites menu's
  * "Add current folder to favorites" row is enabled and what its disabled
  * tooltip says. The authoritative rejection lives in Rust's `add_favorite`
- * (`commands/favorites.rs`: an exhaustive match over the BACKEND kind, the same
+ * (`favorite_gate.rs`: an exhaustive match over the BACKEND kind, the same
  * answer set from a different reading), which also covers the MCP tool and the
  * folder-row context menus. ❌ Don't "de-duplicate" the two: a frontend gate a
  * backend trusts is no gate. Change one, check the other.

@@ -21,6 +21,9 @@ pub mod ask;
 mod ask_plans;
 pub mod connect;
 pub mod error_codes;
+#[cfg(all(test, unix))]
+mod grant_rig;
+mod granted;
 pub(crate) mod hosted;
 pub mod memory;
 pub mod meta;
@@ -37,6 +40,7 @@ pub mod resources;
 mod rollback_ask_tests;
 mod schemas;
 pub mod sensitive;
+pub mod ssh_hosts;
 mod subject;
 pub mod suggestions;
 

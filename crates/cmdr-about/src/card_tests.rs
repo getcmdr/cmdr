@@ -692,3 +692,101 @@ fn a_plan_crosses_the_wire_in_camel_case() {
         })
     );
 }
+
+// ── Stored facts ────────────────────────────────────────────────────────────
+
+/// A card stored with an Ask Cmdr message reads back as it was written, every kind of
+/// fact included. The kinds are matched with no wildcard, so a new one has to be added.
+#[test]
+fn every_fact_reads_back_from_its_stored_form() {
+    use crate::digest::{AppData, ByteShare, FolderClass, FolderDigest, LibraryFolder, SizedChild};
+    use crate::owner::OwnerPlace;
+    use crate::payload::{
+        AppRef, Bundle, ExecutableCheck, GitContext, GitSnapshot, GitStatus, ImageContents, Importance, ImportanceBand,
+        NotCheckedWhy, Signature, Signer, SizeCoverage, SnapshotKind, StapledTicket, TrackedState,
+    };
+    use crate::provenance::{LandedBy, StartedBy};
+    use crate::test_support::{chrome_download, last_opened, owned_by_id, sniffed, total};
+
+    let sized = |name: &str| SizedChild {
+        name: text(name),
+        path: format!("/Users/test_user_1/code/{name}"),
+        is_folder: false,
+        size: Fact::Known(total(10, SizeCoverage::LowerBound)),
+    };
+    let known = |kind: FactKind| match kind {
+        K::Identity => identity("notes.txt", 12),
+        K::RealType => sniffed(b"%PDF-1.7", Some("pdf")),
+        K::Bundle => AboutFact::Bundle(Fact::Known(Bundle {
+            bundle_id: Some(text("com.example.tool")),
+            display_name: None,
+            version: Some(text("1.2")),
+        })),
+        K::Signature => AboutFact::Signature(Fact::Known(Signature::read(
+            Signer::DeveloperId {
+                team: text("TEAM123456"),
+                org: text("Example AB"),
+            },
+            StapledTicket::Absent,
+            ExecutableCheck::NotChecked(NotCheckedWhy::TimedOut),
+        ))),
+        K::Download => chrome_download("https://example.com/tool.dmg"),
+        K::CmdrOperation => AboutFact::CmdrOperation(Fact::Known(CmdrOperation {
+            kind: LandedBy::Extract,
+            at: 1_760_000_000,
+            initiator: StartedBy::You,
+            source_path: Some(text("/tmp/tool.zip")),
+            source_volume: None,
+            dates_changed: true,
+        })),
+        K::LastOpened => last_opened(1_760_000_000),
+        K::DefaultApp => AboutFact::DefaultApp(Fact::Known(AppRef {
+            name: text("TextEdit"),
+            id: None,
+        })),
+        K::Importance => AboutFact::Importance(Fact::Known(Importance {
+            band: ImportanceBand::High,
+            stale: false,
+            reasons: vec!["projectMarker".to_string()],
+            reasons_besides_visits: Vec::new(),
+            visits: None,
+        })),
+        K::Owner => owned_by_id(OwnerPlace::Containers, Some("Tool")),
+        K::Git => AboutFact::Git(Fact::Known(GitContext {
+            repo_root: text("/Users/test_user_1/code"),
+            branch: None,
+            status: Fact::Known(GitStatus::Tracked(TrackedState::Modified)),
+        })),
+        K::RecursiveSize => AboutFact::RecursiveSize(Fact::Known(total(10, SizeCoverage::Exact))),
+        K::FolderDigest => AboutFact::FolderDigest(Fact::Known(FolderDigest::of(
+            Fact::Known(vec![sized("a.rs"), sized("b.md")]),
+            Fact::Known(vec![sized("c.bin")]),
+            ByteShare::unchanged(5, true, &Fact::Known(total(10, SizeCoverage::Exact))),
+            FolderClass::Plain,
+        ))),
+        K::AppData => AboutFact::AppData(AppData::of(
+            vec![LibraryFolder {
+                name: text("com.example.tool"),
+                path: "/Users/test_user_1/Library/Caches/com.example.tool".to_string(),
+                place: OwnerPlace::Caches,
+                size: Fact::Known(total(10, SizeCoverage::Exact)),
+            }],
+            vec![OwnerPlace::Logs],
+        )),
+        K::GitSnapshot => AboutFact::GitSnapshot(Fact::Known(GitSnapshot {
+            repo_root: text("/Users/test_user_1/code"),
+            kind: SnapshotKind::Tag,
+            name: text("v1.0"),
+            last_changed: Some(1_760_000_000),
+        })),
+        K::ImageContents => AboutFact::ImageContents(Fact::Known(ImageContents::of(&[("dog", 0.9)], Some("EXIT")))),
+    };
+    for kind in FactKind::ALL {
+        for fact in [known(kind), AboutFact::unknown(kind, UnknownWhy::NoRecord)] {
+            assert_eq!(fact.kind(), kind);
+            let stored = serde_json::to_string(&fact).expect("a fact serializes");
+            let read: AboutFact = serde_json::from_str(&stored).unwrap_or_else(|why| panic!("{kind:?}: {why}"));
+            assert_eq!(read, fact);
+        }
+    }
+}

@@ -9,6 +9,7 @@ use serde::Serialize;
 use super::VolumeView;
 use crate::host::IndexVolumeFact;
 use crate::index_status::status_token;
+use crate::read::missed::MissedChanges;
 
 /// Where a listing's rows came from. Every answer names it, so a read from
 /// anywhere but the volume's live index can't pass for one.
@@ -29,7 +30,7 @@ pub(crate) enum ListSource {
 }
 
 /// The index's honesty for a read: where the rows came from, its freshness token,
-/// whether reads are authoritative (`fresh` only), and a plain-language caveat
+/// whether reads are authoritative (`fresh`, with no changes missed there), and a plain-language caveat
 /// when they aren't (or when the path isn't in the index).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,7 +38,8 @@ pub(crate) struct Coverage {
     pub source: ListSource,
     /// `fresh` / `scanning` / `stale` / `off`. The shared token every surface uses.
     pub index_status: String,
-    /// Reads are authoritative only when the index is `fresh` AND lists the folder.
+    /// Reads are authoritative only when the index is `fresh`, lists the folder, AND missed no
+    /// changes there (`read/missed.rs`): a `fresh` index can still have lost some.
     pub authoritative: bool,
     /// When an offline answer's index last finished a walk, spoken. Present only
     /// on `offlineIndex`, and absent there when that walk never finished.
@@ -66,26 +68,32 @@ pub(crate) enum IndexReach {
 /// [`VolumeView::reach`] says answered.
 pub(super) fn index_coverage(volume: &VolumeView, indexed: bool, days: &dyn LocalDays) -> Coverage {
     match &volume.reach {
-        IndexReach::Connected => coverage(volume.enabled, volume.freshness, indexed),
+        IndexReach::Connected => coverage(volume.enabled, volume.freshness, indexed, volume.missed),
         IndexReach::Offline { name, as_of } => offline_coverage(name, *as_of, days),
     }
 }
 
 /// Build the coverage block. `indexed` is whether the path actually resolved in a
 /// live index (so `false` distinguishes "not in the index" from an empty folder).
+/// `missed` is why a fresh index may be wrong here anyway.
 /// Reuses `status_token` + `Freshness::is_authoritative` so it can't drift from the
 /// rest of the app.
-pub(crate) fn coverage(enabled: bool, freshness: Option<Freshness>, indexed: bool) -> Coverage {
+pub(crate) fn coverage(
+    enabled: bool,
+    freshness: Option<Freshness>,
+    indexed: bool,
+    missed: Option<MissedChanges>,
+) -> Coverage {
     // A fresh index vouches only for the folders it lists: unlisted ground was read
     // by nobody, however fresh the volume.
-    let authoritative = indexed && freshness.is_some_and(|f| f.is_authoritative());
+    let current = indexed && freshness.is_some_and(|f| f.is_authoritative());
     let note = if !indexed {
         Some(if enabled {
             "This folder isn't in the drive index — it may be new, hidden, or outside the indexed area.".to_string()
         } else {
             "This volume isn't indexed, so I can't read it from the index.".to_string()
         })
-    } else if !authoritative {
+    } else if !current {
         Some(match freshness {
             Some(Freshness::Scanning) => "The index is still scanning, so this may be incomplete.".to_string(),
             Some(Freshness::Paused) => {
@@ -95,12 +103,12 @@ pub(crate) fn coverage(enabled: bool, freshness: Option<Freshness>, indexed: boo
             _ => "The index may have drifted since the last full scan, so treat this as best-effort.".to_string(),
         })
     } else {
-        None
+        missed.map(|missed| missed.note().to_string())
     };
     Coverage {
         source: ListSource::Index,
         index_status: status_token(enabled, freshness).to_string(),
-        authoritative,
+        authoritative: current && missed.is_none(),
         as_of: None,
         note,
     }
@@ -109,9 +117,10 @@ pub(crate) fn coverage(enabled: bool, freshness: Option<Freshness>, indexed: boo
 impl IndexVolumeFact {
     /// The `coverage` block `list_dir` words for a read of this index, for a host's own tool that
     /// reads the index (the app's `find_copies`), so the two can't disagree. `indexed`: whether
-    /// the index holds the ground asked about.
-    pub fn coverage(self, indexed: bool) -> impl Serialize {
-        coverage(self.enabled, self.freshness, indexed)
+    /// the index holds the ground asked about; `ground`: that ground's paths, `None` for the
+    /// whole volume.
+    pub fn coverage(&self, indexed: bool, ground: Option<&[String]>) -> impl Serialize + use<> {
+        coverage(self.enabled, self.freshness, indexed, self.missed_on(ground))
     }
 }
 

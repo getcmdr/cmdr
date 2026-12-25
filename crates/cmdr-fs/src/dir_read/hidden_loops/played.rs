@@ -29,6 +29,7 @@ struct Mount {
     root: PathBuf,
     ids: FolderIds,
     hides_links: bool,
+    gives_links_away: bool,
 }
 
 static PLAYED: Mutex<Vec<Mount>> = Mutex::new(Vec::new());
@@ -45,6 +46,7 @@ pub fn hide_links_under(root: &Path, ids: FolderIds) -> HiddenLinks {
         root: root.to_path_buf(),
         ids,
         hides_links: true,
+        gives_links_away: false,
     })
 }
 
@@ -55,6 +57,7 @@ pub fn mount_showing_links_under(root: &Path) -> HiddenLinks {
         root: root.to_path_buf(),
         ids: FolderIds::Kept,
         hides_links: false,
+        gives_links_away: false,
     })
 }
 
@@ -64,6 +67,17 @@ fn play(mount: Mount) -> HiddenLinks {
     played.push(mount);
     COUNT.store(played.len(), Ordering::Relaxed);
     HiddenLinks(root)
+}
+
+impl HiddenLinks {
+    /// From now on the share gives a link away to who asks for an attribute nobody set
+    /// ([`super::gives_away_a_link`]), as macOS' `smbfs` does on some Samba shares.
+    pub fn give_links_away(&self) {
+        let mut played = PLAYED.lock_ignore_poison();
+        if let Some(mount) = played.iter_mut().find(|mount| mount.root == self.0) {
+            mount.gives_links_away = true;
+        }
+    }
 }
 
 impl Drop for HiddenLinks {
@@ -90,7 +104,7 @@ fn mount_of(path: &Path) -> Option<Mount> {
 
 /// `path` without Windows' verbatim prefix: a test names its share plainly, and a volume over it
 /// opens the same folder as `\\?\C:\…`.
-fn plain(path: &Path) -> &Path {
+pub(crate) fn plain(path: &Path) -> &Path {
     path.to_str()
         .and_then(|text| text.strip_prefix(r"\\?\"))
         .map_or(path, Path::new)
@@ -100,11 +114,36 @@ pub(crate) fn plays(path: &Path) -> bool {
     mount_of(path).is_some()
 }
 
+/// Whether `path` is on a played share that lists its links as what they point at. One that shows
+/// them (NFS, `sshfs`) is walked and removed like a local disk.
+pub(crate) fn hides_links(path: &Path) -> bool {
+    mount_of(path).is_some_and(|mount| mount.hides_links)
+}
+
+/// Whether a played share gives the link at `path` away. Links on the way are followed, as a
+/// mount resolves them.
+pub(crate) fn gives_away_a_link(path: &Path) -> bool {
+    let gives = |path: &Path| mount_of(path).is_some_and(|mount| mount.gives_links_away);
+    let resolved = || {
+        let folder = std::fs::canonicalize(path.parent()?).ok()?;
+        // allowed-std-join: a test's own native path
+        Some(folder.join(path.file_name()?))
+    };
+    COUNT.load(Ordering::Relaxed) > 0
+        && (gives(path) || resolved().is_some_and(|path| gives(&path)))
+        && std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+/// Whether `path` is on a played share that gives its links away.
+pub(crate) fn gives_links_away(path: &Path) -> bool {
+    mount_of(path).is_some_and(|mount| mount.gives_links_away)
+}
+
 /// Whether a listing or an `lstat` of the link at `path` shows what it points at instead, on a
 /// played share. For the readers that ask the OS themselves (`cmdr-local`'s listers), so a
 /// volume over a played share hides its links in every listing call it has.
 pub fn hides_link_at(path: &Path) -> bool {
-    mount_of(path).is_some_and(|mount| mount.hides_links) && std::fs::metadata(path).is_ok()
+    hides_links(path) && std::fs::metadata(path).is_ok()
 }
 
 /// What a listing calls `path`, on a played share.
@@ -113,6 +152,21 @@ pub(crate) fn listed_kind(path: &Path) -> Option<FileType> {
         .then(|| std::fs::metadata(path).ok())
         .flatten()
         .map(|m| m.file_type().into())
+}
+
+/// `remove_dir_all` as it goes on a mounted share: a link lists as a folder, so what it points at
+/// goes, and the link itself stays, since the mount can't take it as the folder it calls it.
+pub(crate) fn remove_as_mounted(path: &Path) -> std::io::Result<()> {
+    for child in crate::dir_read::read_dir(path)? {
+        let child = child?;
+        if child.file_type()?.is_dir() {
+            remove_as_mounted(&child.path())?;
+        } else {
+            std::fs::remove_file(child.path())?;
+        }
+    }
+    let is_link = std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
+    if is_link { Ok(()) } else { std::fs::remove_dir(path) }
 }
 
 /// How a read of `path` itself treats a link there: a share has none to not follow.

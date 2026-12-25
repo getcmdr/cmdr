@@ -112,6 +112,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Activer et ouvrir",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Se déconnecter",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -131,6 +135,30 @@
   "servers.refusal.authMethodUnsupported": "Ce serveur utilise une méthode d’identification que Cmdr ne prend pas encore en charge.",
   "@servers.refusal.authMethodUnsupported": {
     "sourceHash": "48b9b15"
+  },
+  "servers.refusal.sshKeysOnly": "Ce serveur n’accepte que les clés SSH. Choisissez un fichier de clé ou activez « Utiliser ssh-agent ».",
+  "@servers.refusal.sshKeysOnly": {
+    "sourceHash": "98e1a00"
+  },
+  "servers.refusal.sshKeysRejected": "{host} n’a pas accepté vos clés SSH pour {username}.",
+  "@servers.refusal.sshKeysRejected": {
+    "sourceHash": "cf01d97"
+  },
+  "servers.refusal.sshAgentEmpty": "Votre ssh-agent ne contient aucune clé. Ajoutez-en une avec ssh-add ou choisissez un fichier de clé.",
+  "@servers.refusal.sshAgentEmpty": {
+    "sourceHash": "2ca2540"
+  },
+  "servers.refusal.sshKeyUnreadable": "Cmdr ne peut pas lire de clé privée dans ce fichier de clé. Choisissez-en un autre.",
+  "@servers.refusal.sshKeyUnreadable": {
+    "sourceHash": "56c8bdf"
+  },
+  "servers.refusal.keyPassphraseNeeded": "Ce fichier de clé est verrouillé. Saisissez sa phrase secrète.",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "sourceHash": "d28c8eb"
+  },
+  "servers.refusal.keyPassphraseRejected": "Cette phrase secrète ne déverrouille pas le fichier de clé.",
+  "@servers.refusal.keyPassphraseRejected": {
+    "sourceHash": "49e5ae1"
   },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {macOS n’approuve pas le certificat de ce serveur. Ajoutez-le dans Trousseaux d’accès, puis réessayez.} windows {Windows n’approuve pas le certificat de ce serveur. Ajoutez-le à vos certificats approuvés dans « Gérer les certificats utilisateur », puis réessayez.} other {Le certificat de ce serveur n’est pas approuvé sur cet ordinateur. Ajoutez-le aux certificats approuvés de votre système, puis réessayez.}}",
   "@servers.refusal.certificateUntrusted": {
@@ -159,6 +187,14 @@
   "servers.refusal.unreachable": "Cmdr n’a pas pu joindre {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "Les connexions directes aux partages SMB sont désactivées et le partage « {share} » est gardé uniquement dans Cmdr, il n’y a donc pas d’autre moyen de l’ouvrir.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "La connexion directe est désactivée pour « {share} » et ce partage est gardé uniquement dans Cmdr, il n’y a donc pas d’autre moyen de l’ouvrir.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Si le serveur est allumé, vérifiez que Cmdr est autorisé dans {localNetwork}.",
   "@servers.refusal.localNetworkHint": {
@@ -400,6 +436,18 @@
   "@servers.sheet.addressHelpSftp": {
     "sourceHash": "1e21d29"
   },
+  "servers.sheet.addressHelpSshNames": "Un nom de votre configuration SSH, un nom d’hôte ou toute une ligne ssh.",
+  "@servers.sheet.addressHelpSshNames": {
+    "sourceHash": "ed8a9d2"
+  },
+  "servers.sheet.sshHostThroughServer": "Passe par {host}, ce que Cmdr ne prend pas encore en charge",
+  "@servers.sheet.sshHostThroughServer": {
+    "sourceHash": "f8f041a"
+  },
+  "servers.sheet.sshHostThroughCommand": "Passe par une commande proxy, ce que Cmdr ne prend pas encore en charge",
+  "@servers.sheet.sshHostThroughCommand": {
+    "sourceHash": "0b85e3c"
+  },
   "servers.sheet.addressHelpSmb": "Un nom d’hôte, une adresse IP ou une adresse smb:// que vous avez copiée.",
   "@servers.sheet.addressHelpSmb": {
     "sourceHash": "4ab75e8"
@@ -543,6 +591,38 @@
   "servers.sheet.passphrase": "Phrase secrète de la clé",
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
+  },
+  "servers.sheet.sshKeysOnly": "Ce serveur n’accepte que les clés SSH.",
+  "@servers.sheet.sshKeysOnly": {
+    "sourceHash": "a92850b"
+  },
+  "servers.sheet.sshKeysHelp": "« Utiliser mes clés SSH » propose au serveur toutes les clés de votre ssh-agent. « Choisir un fichier de clé… » ne propose que cette clé.",
+  "@servers.sheet.sshKeysHelp": {
+    "sourceHash": "1b81010"
+  },
+  "servers.sheet.useSshAgent": "Utiliser mes clés SSH",
+  "@servers.sheet.useSshAgent": {
+    "sourceHash": "7db492b"
+  },
+  "servers.sheet.chooseKeyFile": "Choisir un fichier de clé…",
+  "@servers.sheet.chooseKeyFile": {
+    "sourceHash": "9a3961d"
+  },
+  "servers.sheet.useSshKey": "Utiliser une clé SSH à la place",
+  "@servers.sheet.useSshKey": {
+    "sourceHash": "d6de1a2"
+  },
+  "servers.sheet.useOtherSshKey": "Utiliser une autre clé à la place",
+  "@servers.sheet.useOtherSshKey": {
+    "sourceHash": "ad090bc"
+  },
+  "servers.sheet.usePassword": "Utiliser un mot de passe à la place",
+  "@servers.sheet.usePassword": {
+    "sourceHash": "cd40fe2"
+  },
+  "servers.sheet.differentAccount": "Utiliser un autre compte…",
+  "@servers.sheet.differentAccount": {
+    "sourceHash": "919a709"
   },
   "servers.sheet.remember": "{platform, select, macos {Mémoriser dans le trousseau} windows {Mémoriser le mot de passe} linuxKde {Mémoriser dans le portefeuille KDE} other {Mémoriser dans le trousseau}}",
   "@servers.sheet.remember": {

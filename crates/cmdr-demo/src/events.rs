@@ -1,5 +1,5 @@
 //! The engine's events as the frontend hears them: the same event names and
-//! payloads `apps/desktop/src-tauri/src/listing_host/events.rs` emits.
+//! payloads `apps/desktop/src-tauri/src/host_wiring/listing/events.rs` emits.
 //!
 //! The wire structs mirror that file's (they live in the app crate, which can't
 //! build for the browser). Kept in sync by `events_test.rs`, which pins each
@@ -69,6 +69,7 @@ pub(crate) struct ListingCompleteEvent<'a> {
     pub(crate) listing_id: &'a str,
     pub(crate) total_count: usize,
     pub(crate) hidden_count: usize,
+    pub(crate) unlisted_count: usize,
     pub(crate) volume_root: String,
     pub(crate) stored_path: Option<String>,
     pub(crate) effective_sort_by: SortColumn,
@@ -128,13 +129,13 @@ impl DemoEvents {
         }
     }
 
-    fn failed(&self, listing_id: &str, path: &AppPath, error: &VolumeError) {
+    fn failed(&self, id: &ListingId, path: &AppPath, error: &VolumeError) {
         let mut listing_error = listing_error_at(error, path);
         enrich_with_provider_at(&mut listing_error, path);
         self.send(
             "listing-error",
             ListingErrorEvent {
-                listing_id,
+                listing_id: id.as_str(),
                 message: error.to_string(),
                 error: Some(listing_error),
                 top_folder_parent: None,
@@ -195,6 +196,7 @@ impl ListingEvents for DemoEvents {
                 path,
                 total_count,
                 hidden_count,
+                unlisted_count,
                 volume_root,
                 at_volume_top,
                 stored_path,
@@ -224,6 +226,7 @@ impl ListingEvents for DemoEvents {
                         listing_id,
                         total_count,
                         hidden_count,
+                        unlisted_count,
                         volume_root: volume_root.wire().into_owned(),
                         stored_path: stored_path.map(|path| path.wire().into_owned()),
                         effective_sort_by,
@@ -235,7 +238,7 @@ impl ListingEvents for DemoEvents {
                 );
             }
             ListingEnd::Cancelled { .. } => self.send("listing-cancelled", ListingIdEvent { listing_id }),
-            ListingEnd::Failed { path, error, .. } => self.failed(listing_id, &path, &error),
+            ListingEnd::Failed { path, error, .. } => self.failed(id, &path, &error),
         }
     }
 

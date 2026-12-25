@@ -73,6 +73,8 @@ mod links_test;
 pub(crate) mod own_write_recorder;
 pub mod runtime;
 mod slot;
+#[cfg(test)]
+mod watch_answers_test;
 pub mod watcher;
 #[cfg(test)]
 mod watcher_test;

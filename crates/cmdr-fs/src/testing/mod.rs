@@ -26,14 +26,17 @@
 //! cells that pin a backend's walk entry by entry.
 //!
 //! [`tcp_proxy`] is the fourth: a proxy a network backend's test puts between
-//! its client and a shared Docker fixture, so it can cut the connection (closed
-//! or silent) without touching a container other runs are using.
+//! its client and a shared Docker fixture, so it can cut the connection (closed,
+//! silent, or silent for a while) without touching a container other runs are
+//! using.
 //!
 //! [`WedgedVolume`] is a volume that never answers: the fixture for every bound
 //! that exists to survive a wedged mount.
 //!
 //! [`hide_links_under`] makes a folder play an OS-mounted Samba share, whose listings call a
 //! link the folder it points to. [`mount_showing_links_under`] plays a mount that shows them.
+//!
+//! [`watch_answers`] reads what a live watch said about each change, up to a marker file.
 //!
 //! [`alloc_count`] counts heap allocations, for the cells that pin an allocation ceiling.
 #![allow(
@@ -49,9 +52,11 @@ pub mod disk_images;
 pub mod metadata_fixture;
 #[cfg(cmdr_host)]
 mod platform;
+pub(crate) mod played_twin;
 mod pretend_listing;
 pub mod scan_recording;
 pub mod tcp_proxy;
+pub mod watch_answers;
 mod wedged_volume;
 
 pub use crate::dir_read::hidden_loops::played::{
@@ -63,6 +68,7 @@ pub use app_paths::app_path_of_native;
 pub use app_paths::app_path_of_wire;
 #[cfg(cmdr_host)]
 pub use platform::*;
+pub use played_twin::{PlayedTwin, plays_twins_in};
 pub use pretend_listing::{PretendListing, pretend_names_in};
 pub use wedged_volume::WedgedVolume;
 

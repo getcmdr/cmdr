@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "{countText} {count, plural, one {Datei} other {Dateien}} zurückgelegt.",
+  "fileOperations.trash.undone": "{countText} {count, plural, one {Objekt} other {Objekte}} zurückgelegt.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {Datei} other {Dateien}} zurückgelegt; {skippedText} {skipped, plural, one {Objekt blieb} other {Objekte blieben}} im Papierkorb.} other {{restoredText} {restored, plural, one {Datei} other {Dateien}} zurückgelegt; {skippedText} {skipped, plural, one {Objekt blieb} other {Objekte blieben}} im Papierkorb.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {Objekt} other {Objekte}} zurückgelegt; {skippedText} {skipped, plural, one {Objekt blieb} other {Objekte blieben}} im Papierkorb.} other {{restoredText} {restored, plural, one {Objekt} other {Objekte}} zurückgelegt; {skippedText} {skipped, plural, one {Objekt blieb} other {Objekte blieben}} im Papierkorb.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Es gibt nichts zurückzulegen. Diese Objekte sind vielleicht schon zurück, oder ihr Laufwerk ist nicht verbunden.",
   "@fileOperations.trash.undoUnavailable": {
@@ -95,6 +95,10 @@
   "fileOperations.trash.undoPartlyGone": "{platform, select, windows {{countText} {count, plural, one {Objekt war} other {Objekte waren}} nicht mehr im Papierkorb.} other {{countText} {count, plural, one {Objekt war} other {Objekte waren}} nicht mehr im Papierkorb.}}",
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
+  },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows hat nicht mitgeteilt, wohin {names} gekommen ist. Vielleicht ist es endgültig gelöscht. Sieh im Papierkorb nach.} other {Windows hat nicht mitgeteilt, wohin {names} gekommen sind. Vielleicht sind sie endgültig gelöscht. Sieh im Papierkorb nach.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
   },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Dieses Laufwerk hat keinen Papierkorb.} other {Dieses Laufwerk hat keinen Papierkorb.}}",
   "@fileOperations.trash.noTrashHere": {
@@ -606,6 +610,10 @@
   "@fileOperations.scanPhase.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.scanPhase.checkingFiles": "Dateien werden geprüft: {doneText} von {totalText}",
+  "@fileOperations.scanPhase.checkingFiles": {
+    "sourceHash": "d311e46"
+  },
   "fileOperations.transferProgress.scanTitleCopy": "Prüfung vor dem Kopieren …",
   "@fileOperations.transferProgress.scanTitleCopy": {
     "sourceHash": "f641ae3"
@@ -662,9 +670,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Für ein Rollback gibt es hier nichts rückgängig zu machen. Cmdr schreibt das Archiv erst am Ende in einem Zug neu, daher bleibt das Archiv mit Abbrechen genau so, wie es war.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Für ein Rollback gibt es hier nichts rückgängig zu machen. Cmdr schreibt das Archiv erst am Ende in einem Zug neu. Bis dahin bleibt das Archiv mit Abbrechen genau so, wie es war.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Für ein Rollback gibt es hier nichts rückgängig zu machen. Cmdr entfernt die Dateien erst aus dem Archiv, wenn alle draußen sind, daher bleibt das Archiv mit Abbrechen, wie es war. Was schon entpackt ist, bleibt als Kopie am Ziel.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -726,9 +734,9 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Du hast das Kopieren abgebrochen. Die bisher kopierten Dateien bleiben, wo sie sind.} move {Du hast das Bewegen abgebrochen. Die bisher bewegten Dateien bleiben dort, wo sie gelandet sind.} compress {Du hast das Komprimieren abgebrochen.} delete {Du hast das Löschen abgebrochen. Die bisher gelöschten Dateien sind weg, die übrigen sind noch da.} sync {Du hast das Synchronisieren abgebrochen. Die bisherigen Änderungen bleiben, wie sie sind.} trash {Du hast das Bewegen in den Papierkorb abgebrochen. Die bisher bewegten Dateien bleiben im Papierkorb, die übrigen sind noch dort, wo sie waren.} attributes {Du hast das Ändern der Attribute abgebrochen. Die bisher geänderten Objekte behalten ihre neuen Attribute, die übrigen sind noch wie vorher.} other {Du hast diesen Vorgang abgebrochen.}}} other {{type, select, copy {Du hast das Kopieren abgebrochen. Die bisher kopierten Dateien bleiben, wo sie sind.} move {Du hast das Bewegen abgebrochen. Die bisher bewegten Dateien bleiben dort, wo sie gelandet sind.} compress {Du hast das Komprimieren abgebrochen.} delete {Du hast das Löschen abgebrochen. Die bisher gelöschten Dateien sind weg, die übrigen sind noch da.} sync {Du hast das Synchronisieren abgebrochen. Die bisherigen Änderungen bleiben, wie sie sind.} trash {Du hast das Bewegen in den Papierkorb abgebrochen. Die bisher bewegten Dateien bleiben im Papierkorb, die übrigen sind noch dort, wo sie waren.} attributes {Du hast das Ändern der Attribute abgebrochen. Die bisher geänderten Objekte behalten ihre neuen Attribute, die übrigen sind noch wie vorher.} other {Du hast diesen Vorgang abgebrochen.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Du hast das Kopieren abgebrochen. Die bisher kopierten Dateien bleiben, wo sie sind.} move {Du hast das Bewegen abgebrochen. Was schon bewegt wurde, bleibt dort, wo es gelandet ist.} compress {Du hast das Komprimieren abgebrochen.} delete {Du hast das Löschen abgebrochen. Die bisher gelöschten Dateien sind weg, die übrigen sind noch da.} sync {Du hast das Synchronisieren abgebrochen. Die bisherigen Änderungen bleiben, wie sie sind.} trash {Du hast das Bewegen in den Papierkorb abgebrochen. Die bisher bewegten Dateien bleiben im Papierkorb, die übrigen sind noch dort, wo sie waren.} attributes {Du hast das Ändern der Attribute abgebrochen. Die bisher geänderten Objekte behalten ihre neuen Attribute, die übrigen sind noch wie vorher.} other {Du hast diesen Vorgang abgebrochen.}}} other {{type, select, copy {Du hast das Kopieren abgebrochen. Die bisher kopierten Dateien bleiben, wo sie sind.} move {Du hast das Bewegen abgebrochen. Was schon bewegt wurde, bleibt dort, wo es gelandet ist.} compress {Du hast das Komprimieren abgebrochen.} delete {Du hast das Löschen abgebrochen. Die bisher gelöschten Dateien sind weg, die übrigen sind noch da.} sync {Du hast das Synchronisieren abgebrochen. Die bisherigen Änderungen bleiben, wie sie sind.} trash {Du hast das Bewegen in den Papierkorb abgebrochen. Die bisher bewegten Dateien bleiben im Papierkorb, die übrigen sind noch dort, wo sie waren.} attributes {Du hast das Ändern der Attribute abgebrochen. Die bisher geänderten Objekte behalten ihre neuen Attribute, die übrigen sind noch wie vorher.} other {Du hast diesen Vorgang abgebrochen.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "035cac8"
+    "sourceHash": "0ecb048"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Wird abgebrochen … (wird aufgeräumt)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -749,6 +757,14 @@
   "fileOperations.transferProgress.waitingForVolume": "Cmdr wartet, bis {volume} wieder erreichbar ist …",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.waitingForItemInUse": "Cmdr wartet: {name} wird gerade verwendet …",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "sourceHash": "02e71db"
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "{count, plural, one {Cmdr wartet: {countText} Objekt wird gerade verwendet …} other {Cmdr wartet: {countText} Objekte werden gerade verwendet …}}",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "sourceHash": "a4fb2c6"
   },
   "fileOperations.transferProgress.outgrewCount": "Mehr gefunden als zuerst gezählt",
   "@fileOperations.transferProgress.outgrewCount": {
@@ -1115,6 +1131,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "Dieses Archiv trotzdem erstellen?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr könnte dieses Archiv danach nicht öffnen, andere Apps vielleicht schon.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "fae8aea"
+  },
+  "fileOperations.unopenableArchive.items": "Es würde {maxText} oder mehr Objekte enthalten, Ordner mitgezählt.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "Die Pfade darin (Ordner und Namen) würden zusammen mehr als etwa {maxText} ergeben.",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "Um den Inhalt dieses 7z-Archivs aufzulisten, wären mehr als etwa {maxText} Arbeitsspeicher nötig.",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Ein Zip mit denselben Objekten könnte Cmdr öffnen.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Wenn du es trotzdem erstellst, bleiben die Originale, wo sie sind. Cmdr entfernt sie erst, wenn es das ganze Archiv zurückgelesen hat.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Zip erstellen",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Trotzdem erstellen",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "Beim Komprimieren ist eine Frage zum Archiv aufgekommen. Du siehst die Frage, sobald der offene Dialog geschlossen ist.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003",
@@ -1249,6 +1305,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "Die Originale sind geblieben, wo sie waren: Cmdr konnte nicht bestätigen, dass das Archiv sicher auf dem Laufwerk gespeichert ist.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "Die Originale sind geblieben, wo sie waren: Cmdr kann das Archiv nicht öffnen und deshalb nicht prüfen, ob alles darin ist.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "Im Hintergrund",
   "@fileOperations.backgroundStart.background": {
@@ -1390,9 +1450,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr hat beim Entfernen der Originale gestoppt, aber alles, was es bewegt hat, ist schon am Ziel und bleibt dort. {count, plural, one {Ein Original liegt noch an seinem alten Platz.} other {{countText} Originale liegen noch an ihrem alten Platz.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr hat gestoppt, bevor alle Originale entfernt waren. Alles, was es bewegt hat, ist am Ziel und bleibt dort. {count, plural, one {Ein Original liegt noch ganz oder teilweise am alten Ort.} other {{countText} Originale liegen noch ganz oder teilweise am alten Ort.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr überspringt alles, bei dem es sich nicht sicher ist. Das hier ist deshalb geblieben, wo es ist:",
   "@fileOperations.cancelRollback.leftBehind": {
@@ -1409,6 +1469,18 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr hat das Original von „{path}“ unter „{keptAt}“ behalten.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Das Original von „{path}“ war in Verwendung, vielleicht durch eine andere App, deshalb hat Cmdr es unter „{keptAt}“ behalten. Cmdr legt es von selbst zurück, spätestens beim nächsten Start.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
+  },
+  "fileOperations.replacement.unfinished": "{path} ist wieder da, weil der Ersatz nicht vollständig war. Was vom Ordner schon angekommen war, liegt jetzt unter {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "{path} ist ersetzt. Was vom alten Objekt übrig ist, liegt jetzt unter {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
   },
   "fileOperations.cancelRollback.reason.drift.named": "Habe {name} unverändert gelassen: das Objekt hat sich geändert, seit Cmdr es dort abgelegt hat.",
   "@fileOperations.cancelRollback.reason.drift.named": {
@@ -1502,6 +1574,22 @@
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
   },
+  "fileOperations.leftovers.replacementUndone": "Cmdr hat {name} auf {volumeName} zurückgelegt, weil der Ersatz nicht vollständig war. Was vom Ordner schon angekommen war, heißt jetzt {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
+  },
+  "fileOperations.leftovers.originalKept": "Den Namen {name} auf {volumeName} hat jetzt etwas anderes, deshalb hat Cmdr das bisherige Objekt als {keptName} behalten.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
+  "fileOperations.leftovers.renamedItemHasNewName": "{nameBefore} ist als {nameNow} wieder da, nachdem eine mittendrin gestoppte Umbenennung das Objekt verborgen zurückgelassen hatte.",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "{name} ist wieder unter dem eigenen Namen da, nachdem eine mittendrin gestoppte Umbenennung das Objekt verborgen zurückgelassen hatte.",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr hat auf {volumeName} Dateien aus einer nicht abgeschlossenen Bewegung gefunden und sie an ihrem Platz gelassen: in einem verborgenen Ordner namens {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"
@@ -1529,6 +1617,18 @@
   "fileOperations.errorDialog.copyAnyway": "Trotzdem kopieren",
   "@fileOperations.errorDialog.copyAnyway": {
     "sourceHash": "f794181"
+  },
+  "fileOperations.errorDialog.turnOnDirectConnection": "Direkte Verbindung einschalten",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "sourceHash": "2cf6e6e"
+  },
+  "fileOperations.errorDialog.connectDirectly": "Direkt verbinden",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "sourceHash": "367540b"
+  },
+  "fileOperations.errorDialog.goOnAnyway": "Trotzdem fortfahren",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "sourceHash": "3e04b07"
   },
   "fileOperations.errorDialog.close": "Schließen",
   "@fileOperations.errorDialog.close": {

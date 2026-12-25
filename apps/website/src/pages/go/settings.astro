@@ -1,0 +1,74 @@
+---
+/**
+ * Where a shared link to a setting lands: `/go/settings/<anything>/<settingId>` opens Cmdr's Settings at that
+ * setting, for people whose app would drop a `cmdr://` link. nginx answers every path below `/go/settings/` with this
+ * one page (`nginx.conf`), and `src/client/setting-link-page.ts` reads the address and fills it in. As built, it's the
+ * page for Settings itself, so it reads right with JavaScript off. DETAILS.md § Links to a setting.
+ *
+ * ❌ Never have it say that Cmdr opened, or that it didn't: a browser can't tell.
+ */
+import Layout from '../../layouts/Layout.astro'
+import Header from '../../components/Header.astro'
+import Footer from '../../components/Footer.astro'
+import DownloadButton from '../../components/DownloadButton.astro'
+---
+
+<Layout
+  title="Open Cmdr's Settings | Cmdr"
+  description="A link to a setting in Cmdr, the keyboard-first two-pane file manager."
+  noindex
+>
+  <Header />
+  <main class="mx-auto max-w-2xl px-6 pt-32 pb-24" data-setting-link-page>
+    <h1 class="mb-8 text-3xl font-bold tracking-tight text-text-primary md:text-4xl">Open Cmdr's Settings</h1>
+
+    <div class="rounded-2xl border border-border bg-surface p-6 sm:p-8">
+      <p class="mb-6 text-lg text-text-primary" data-setting-place>Settings</p>
+      <p class="mb-6 text-text-secondary" data-setting-unknown hidden>
+        This page doesn't know the setting in this link. It may have a new name by now, or be gone. You can look for it
+        in Settings.
+      </p>
+      <noscript>
+        <p class="mb-6 text-text-secondary">
+          The last part of this page's address says which setting the link is about. With JavaScript on, this page names
+          it and links straight to it.
+        </p>
+      </noscript>
+      <p class="mb-6 text-text-secondary" data-setting-other-device hidden>
+        Cmdr runs on computers, so open this link on yours.
+      </p>
+      <a
+        href="cmdr://settings"
+        data-setting-open
+        class="inline-block rounded-lg bg-accent px-6 py-3 font-medium text-accent-contrast transition-colors duration-200 hover:bg-accent-hover"
+      >
+        Open in Cmdr
+      </a>
+      <p class="mt-4 text-sm text-text-tertiary">Your browser may ask if it can open Cmdr.</p>
+    </div>
+
+    <h2 class="mt-12 mb-3 text-xl font-semibold text-text-primary">If nothing opens</h2>
+    <p class="text-text-secondary">
+      Links like this need a recent version of Cmdr. You can also get there by hand: in Cmdr, press <kbd>⌘,</kbd> (<kbd
+        >Ctrl+,</kbd
+      >
+      on Windows and Linux) to open Settings, then browse or search.
+    </p>
+
+    <h2 class="mt-12 mb-3 text-xl font-semibold text-text-primary">Don't have Cmdr yet?</h2>
+    <p class="mb-6 text-text-secondary">
+      It's a fast, keyboard-first file manager with two panes, free for personal use.
+      <a href="/features/" class="text-accent-text underline underline-offset-2 hover:text-accent-hover"
+        >See what Cmdr does</a
+      >.
+    </p>
+    <div class="max-w-xs">
+      <DownloadButton variant="card" class="w-full" />
+    </div>
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  import '../../client/setting-link-page'
+</script>

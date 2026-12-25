@@ -616,6 +616,14 @@
   "@commands.paneQuickFilter.description": {
     "sourceHash": "e531430"
   },
+  "commands.paneFilterByTag.label": "Filtrer par tag…",
+  "@commands.paneFilterByTag.label": {
+    "sourceHash": "ce78a9f"
+  },
+  "commands.paneFilterByTag.description": "Affiche uniquement les fichiers qui ont au moins un des tags du Finder que vous choisissez",
+  "@commands.paneFilterByTag.description": {
+    "sourceHash": "982f0f7"
+  },
   "commands.fileMultiRename.label": "Renommer par lot",
   "@commands.fileMultiRename.label": {
     "sourceHash": "5ceb1a2"

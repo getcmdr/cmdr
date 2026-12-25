@@ -16,6 +16,7 @@ describe('createListingPresentation', () => {
     listingId: string
     totalCount: number
     loading: boolean
+    unlistedCount?: number
     parentRow?: { hasParent: boolean; parentPath: string }
     effectiveSortBy?: SortColumn | null
     /** The pane's volume. */
@@ -28,6 +29,7 @@ describe('createListingPresentation', () => {
     let listingId = $state(initial.listingId)
     let totalCount = $state(initial.totalCount)
     let loading = $state(initial.loading)
+    let unlistedCount = $state(initial.unlistedCount ?? 0)
     let parentRow = $state(initial.parentRow ?? { hasParent: false, parentPath: '' })
     let effectiveSortBy = $state(initial.effectiveSortBy ?? null)
     let volumeId = $state(initial.volumeId ?? 'root')
@@ -39,6 +41,7 @@ describe('createListingPresentation', () => {
         getListingId: () => listingId,
         getTotalCount: () => totalCount,
         getHiddenCount: () => 0,
+        getUnlistedCount: () => unlistedCount,
         getLoading: () => loading,
         getParentRow: () => parentRow,
         getEffectiveSortBy: () => effectiveSortBy,
@@ -57,6 +60,7 @@ describe('createListingPresentation', () => {
         if (next.listingVolumeId !== undefined) listingVolumeId = next.listingVolumeId
         if (next.listingId !== undefined) listingId = next.listingId
         if (next.totalCount !== undefined) totalCount = next.totalCount
+        if (next.unlistedCount !== undefined) unlistedCount = next.unlistedCount
         if (next.loading !== undefined) loading = next.loading
         flushSync()
       },
@@ -149,6 +153,18 @@ describe('createListingPresentation', () => {
 
     set({ effectiveSortBy: 'added' })
     expect(presentation.effectiveSortBy).toBe('added')
+  })
+
+  // Every folder of an archive says it, so a load between two of them must not drop the line and
+  // jump the rows up and back.
+  it('keeps the count of files an archive can’t show through a load', () => {
+    const { presentation, set } = create({ listingId: 'old', totalCount: 9, unlistedCount: 2, loading: false })
+
+    set({ listingId: 'new', totalCount: 0, unlistedCount: 0, loading: true })
+    expect(presentation.unlistedCount).toBe(2)
+
+    set({ totalCount: 3, unlistedCount: 0, loading: false })
+    expect(presentation.unlistedCount).toBe(0)
   })
 
   // Regression: a Servers pick that started no load kept a share's rows under the

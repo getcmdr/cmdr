@@ -53,6 +53,11 @@ impl LockedSourcesSlot {
             .map(|asking| asking.question.clone())
     }
 
+    /// Whether the question stands unanswered.
+    pub(crate) fn is_awaiting(&self) -> bool {
+        self.asking.lock_ignore_poison().is_some()
+    }
+
     /// Drops the pending question, so the parked move's receiver returns `Err`
     /// and the move reads it as a cancel. What a cancel does.
     pub(crate) fn abandon(&self) {

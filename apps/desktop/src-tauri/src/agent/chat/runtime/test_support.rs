@@ -44,7 +44,7 @@ pub(super) use crate::agent::types::TurnOrigin;
 /// about origins takes the one its opener implies.
 pub(super) fn origin_of(user: Option<&UserTurn<'_>>) -> TurnOrigin {
     match user {
-        Some(UserTurn::Text(_)) => TurnOrigin::Text,
+        Some(UserTurn::Text(_) | UserTurn::TextAbout { .. }) => TurnOrigin::Text,
         Some(UserTurn::Wake(_)) => TurnOrigin::Wake,
         Some(UserTurn::Outcomes(_)) => TurnOrigin::Outcomes,
         None => TurnOrigin::Resume,

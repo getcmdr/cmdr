@@ -213,8 +213,10 @@ describe('stopStreaming', () => {
 
   /** The next send queues behind the stopped turn, so until that turn's terminal, every event
    *  is still the stopped turn's: its stats land on its own bubble, never on the new one. */
-  it("puts the stopped turn's stats on its own bubble even after a new send", () => {
+  it("puts the stopped turn's stats on its own bubble even after a new send", async () => {
     streamPastOneRound()
+    // The first send's answer, which names the thread: until it, no other send may start.
+    await flushMicrotasks()
     stopStreaming()
     sendMessage('next')
 

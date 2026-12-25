@@ -29,6 +29,12 @@ use std::process::Command;
 
 use super::TestDir;
 
+/// Gives the file or folder at `path` these Finder tags, the way Finder and `tag` do.
+pub fn set_finder_tags(path: &Path, tags: &[crate::entry::TagRef]) {
+    let value = crate::finder_tags::encode(tags).expect("encode the tags");
+    xattr::set(path, crate::entry::FINDER_TAGS_XATTR, &value).expect("set the tags attribute");
+}
+
 /// 2015-03-01 00:00:00 UTC: every item's birth (creation) time.
 pub const BIRTH_SECS: i64 = 1_425_168_000;
 /// 2020-06-15 00:00:00 UTC: every item's modification time, later than its birth.

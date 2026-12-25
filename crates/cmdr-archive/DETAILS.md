@@ -143,10 +143,11 @@ still gets the whole 4 MiB window. Pinned over the real watch by `crates/cmdr-li
 
 **`scan_for_copy`.** Counts and byte totals come straight from the central directory — no decompression during the scan.
 A single file is one entry at its uncompressed size; a directory walks the subtree via the index's per-dir child lists
-(the selected dir counts too, as in every backend: `CopyScanResult::dir_count`). `dedup_bytes == total_bytes`: a zip has
-no hardlinks. Sizes are the ones a read promises (`ArchiveIndex::copy_size`): a single compressed file whose header
-records only a first frame's size (`zstd -k`) lists it but counts as nothing, as a `.gz` does, since the copy adds such
-a file's work as it opens it and a header size on top left the bar short of full.
+(the selected dir counts too, as in every backend: `CopyScanResult::dir_count`). `dedup_bytes == total_bytes`: a copy
+writes every name as its own file, a tar's hard links included. Sizes are the ones a read promises
+(`ArchiveIndex::copy_size`): a single compressed file whose header records only a first frame's size (`zstd -k`) lists
+it but counts as nothing, as a `.gz` does, since the copy adds such a file's work as it opens it and a header size on
+top left the bar short of full.
 
 **Capability flags (set explicitly, not inherited).** `local_path = None` and `supports_local_fs_access = false` (inner
 paths aren't reachable via `std::fs`, so no `copyfile` fast path and the legacy synthetic-diff path is skipped);
@@ -213,7 +214,7 @@ cmdr-reports#142), a faulted byte source (`Io → IoError`, with the OS's errno)
 see below), an archive past one of our limits (`TooLarge`, `TooManyItems`, and `PathsTooLong` → `ArchiveTooLarge`), and
 the rejection family (`NotAnArchive` / `Unsupported` `→ NotSupported`). This is a **mid-browse backstop** (the archive
 was swapped or corrupted after navigation). The user-facing "damaged archive" copy is NOT produced here: the listing
-seam (`apps/desktop/src-tauri/src/listing_host/events.rs`) turns a failed `.zip` browse into
+seam (`apps/desktop/src-tauri/src/host_wiring/listing/events.rs`) turns a failed `.zip` browse into
 `ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the error (`NotSupported`, or
 `ENOTDIR` from a mislabeled file the sniff didn't route, on a path that targets a real archive file;
 `events.rs::reads_as_unreadable_archive`). Any other `IoError` is a read that failed, not the archive's fault, so it
@@ -362,8 +363,8 @@ All four are machine-readable.
 `cmdr_fs::archive_format::MAX_ARCHIVE_NESTING` (4) levels, the outermost included.
 
 - **Each level is an `ArchiveVolume` whose PARENT is the archive around it.** The host walks down after the outer
-  archive routes (`apps/desktop/src-tauri/src/file_system/volume/manager/archive_routing.rs::resolve_nested_archives`):
-  the next archive-named FILE below the current root (a stat through it, a cached index lookup) registers as
+  archive routes (`apps/desktop/src-tauri/src/volume_registry/archive_routing.rs::resolve_nested_archives`): the next
+  archive-named FILE below the current root (a stat through it, a cached index lookup) registers as
   `RoutedKind::NestedArchive`, keyed on the outer volume by identity, the way an archive in a snapshot keys on its view.
   An inner archive's own path stays a FILE in the one around it unless a listing enters it (`resolve_to_list`).
 - **It reads through a local copy.** An archive serves its entries as streams only (`Volume::reads_need_a_local_copy`),
@@ -420,7 +421,9 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   path's zero-I/O fast filter (no archive-extension component ⇒ no I/O at all). The host's `VolumeManager` keeps only
   what needs its registry (minting and registering the `ArchiveVolume`, the LRU, the content watch and its coverage
   probe, the archive-in-snapshot nesting, the route dispatcher); its `resolve` and both boundary predicates are thin
-  calls into these two functions. Tests: `src/confirmer_test.rs`, on `InMemoryVolume` parents.
+  calls into these two functions. A parent whose connection fails under the metadata question answers with its fault
+  (`VolumeError::transport_fault`), ❌ never "no archive": the host leaves that path undecided. Tests:
+  `src/confirmer_test.rs`, on `InMemoryVolume` parents.
   - **Refuse-typed when the primitive is missing.** If `read_range` is `NotSupported` (a backend without a positioned
     read) or hits a transient remote fault, we can't rule the file out, so we route it anyway. The archive layer then
     re-attempts the read while parsing and surfaces it typed (`NotSupported` → `ArchiveUnreadable`; a read fault stays
@@ -473,9 +476,9 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
 - **Write-routing reuses the same parent-aware confirm.** The write seams (delete / rename / create / copy-out-source)
   don't `resolve` — they need only a yes/no "is this archive-inner?" — so they call
   `VolumeManager::path_is_inside_archive` / `path_crosses_archive_boundary` (in
-  `apps/desktop/src-tauri/src/file_system/volume/manager/`), the async siblings of the `std::fs`-only `src/boundary.rs`
-  predicates, both over `ArchiveConfirmer::confirm_on_parent`. Without them a write inside a remote zip falls through to
-  the parent volume and errors; see `crates/cmdr-operations/DETAILS.md` for the "Reaching the edit driver: parent-aware
+  `apps/desktop/src-tauri/src/volume_registry/`), the async siblings of the `std::fs`-only `src/boundary.rs` predicates,
+  both over `ArchiveConfirmer::confirm_on_parent`. Without them a write inside a remote zip falls through to the parent
+  volume and errors; see `crates/cmdr-operations/DETAILS.md` for the "Reaching the edit driver: parent-aware
   write-routing" section.
 
 **resolve returns the FULL path, unchanged.** The decision (over returning a stripped inner path): `ArchiveVolume`
@@ -496,6 +499,17 @@ least-recently-resolved archive (its `ArchiveIndexCache` drops with the volume).
 site re-resolves: an evicted archive re-registers lazily on the next navigation (`ArchiveVolume::new_at` is cheap; the
 index re-parses on demand). No frontend refcount exists — the FE never holds an archive id, so there's nothing to
 refcount.
+
+**A registered archive is replaced when the volume it reads through left.** A share that drops and is mounted again is a
+new instance under the same volume id, and the old one stays disconnected for good. An `ArchiveVolume` holds the parent
+it was minted over, so `register_archive` mints it again when that one is no longer registered
+(`VolumeManager::still_serves`, `ArchiveVolume::reads_through`). The password entered for it goes too, so an encrypted
+archive asks again. Work already running keeps its own `Arc` of the old one.
+
+❗ The test is "still registered", ❌ never "the same volume as the asker's": the id names the file, and two live
+volumes reach one file (a zip in Dropbox or on a USB drive through that drive's id, and through `root`, which a paste
+asks), so the stricter test would drop the password on every change of asker. One exception, one way: an archive read
+through an OS mount moves to the share's direct connection.
 
 **Read-only write guards.** Because routing is path-based, the write seams that bypass `VolumeManager` guard themselves
 against an archive target: the local `copy`/`move`/`delete`/`trash` fast-paths and the cross-volume dest reject with

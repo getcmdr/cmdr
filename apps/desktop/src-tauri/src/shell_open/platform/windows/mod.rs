@@ -1,30 +1,31 @@
-//! Windows: the Explorer verb's and the jump list's launches, handed to the running Cmdr. This
-//! file is the glue startup, the drain, the menu rebuild, and exit call; `request.rs`,
-//! `wire.rs`, and `jump_list.rs` are pure (every host tests them), `pipe.rs` and `taskbar.rs`
-//! talk to Windows.
+//! Windows: the Explorer verb's, the jump list's, and a settings link's launches, handed to the
+//! running Cmdr. This file is the glue startup, the drain, the menu rebuild, and exit call;
+//! `jump_list.rs` and `native.rs` are pure (every host tests them), `pipe.rs` and `taskbar.rs`
+//! talk to Windows. What Linux shares is one level up.
 
 mod jump_list;
+mod native;
 mod pipe;
-mod request;
 mod taskbar;
-mod wire;
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Runtime, Wry};
 use tauri_specta::Event as _;
 
+use crate::background::WhenReady;
 use crate::ignore_poison::IgnorePoison;
-use crate::reveal::delivery::{RevealOrigin, RevealRequest, park_requests, raise_main_window, take_requests};
+use crate::reveal::delivery::{RevealOrigin, RevealRequest, park_requests, take_requests};
 use crate::tools::GoToTarget;
 
-use request::{JumpTask, ShellRequest, request_from_args, reveal_paths};
+use native::reveal_paths;
 
-/// Set once the app is exiting: from then on the pipe takes no request, so a launch that
-/// overlaps a quit (Tauri's restart starts the new process first) becomes the next Cmdr
-/// instead of handing its request to one that's leaving.
-static STOPPED: AtomicBool = AtomicBool::new(false);
+use super::handoff;
+// `self`: `jump_list.rs` names it through this module, as it does through `platform` elsewhere.
+use super::request::{self, JumpTask, ShellRequest, request_from_args};
+
+/// The app is exiting: take no more launches.
+pub(crate) use super::handoff::stop_answering;
 
 /// A task that arrived before the main window listened, and whether it listens yet. One
 /// lock for both, so a task can't slip between the check and the park.
@@ -39,25 +40,27 @@ struct TaskPark {
     parked: Option<JumpTask>,
 }
 
-/// The pipe on this app's data dir, the instance lock's own unit (`wire::pipe_name`). No data
+/// The pipe on this app's data dir, the instance lock's own unit (`native::pipe_name`). No data
 /// dir, no pipe: such a Cmdr runs without a lock either.
 pub(crate) fn hand_off<R: Runtime>(app: &AppHandle<R>) -> bool {
     let Ok(data_dir) = crate::config::resolved_app_data_dir(app) else {
         return false;
     };
-    let request = request_from_args(std::env::args_os());
-    pipe::send(&wire::pipe_name(&data_dir), &request)
+    let name = native::pipe_name(&data_dir);
+    handoff::hand_over(&request_from_args(std::env::args_os()), |request| {
+        pipe::send(&name, &request.clone().into())
+    })
 }
 
 /// Opens the pipe, then dispatches this process's own request as a cold launch.
 pub(crate) fn start(app: &AppHandle<Wry>) {
     match crate::config::resolved_app_data_dir(app) {
-        Ok(data_dir) => pipe::serve(app.clone(), wire::pipe_name(&data_dir)),
+        Ok(data_dir) => pipe::serve(app.clone(), native::pipe_name(&data_dir)),
         Err(err) => log::warn!(target: "shell_open", "No data dir, so later launches won't reach this Cmdr: {err}"),
     }
     match request_from_args(std::env::args_os()) {
         // A cold launch's window shows itself once it's ready; raising it now would show it early.
-        ShellRequest::Raise => {}
+        ShellRequest::Raise | ShellRequest::Background => {}
         request => dispatch(app, request, Arrival::ColdLaunch),
     }
 }
@@ -82,7 +85,7 @@ fn dispatch(app: &AppHandle<Wry>, request: ShellRequest, arrival: Arrival) {
             log::info!(target: "shell_open", "Open in Cmdr: {} path(s), {arrival:?}", paths.len());
             if paths.is_empty() {
                 if arrival == Arrival::HandedOff {
-                    raise_main_window(app);
+                    open_main_window(app);
                 }
                 return;
             }
@@ -99,8 +102,13 @@ fn dispatch(app: &AppHandle<Wry>, request: ShellRequest, arrival: Arrival) {
         }
         ShellRequest::Task { task } => {
             log::info!(target: "shell_open", "Jump list task {task:?}, {arrival:?}");
+            if crate::main_window_visibility::is_windowless() {
+                // No window hears it: rebuild one, and run the task once it listens.
+                crate::background::when_frontend_ready(app, WhenReady::Command(task.command_id()));
+                return;
+            }
             if arrival == Arrival::HandedOff {
-                raise_main_window(app);
+                open_main_window(app);
             }
             let ready = {
                 let mut park = TASKS.lock_ignore_poison();
@@ -113,18 +121,19 @@ fn dispatch(app: &AppHandle<Wry>, request: ShellRequest, arrival: Arrival) {
                 run_task(app, task);
             }
         }
-        ShellRequest::Raise => raise_main_window(app),
+        // The door parses, parks, and raises by itself, a cold launch included.
+        ShellRequest::Link { link } => crate::settings_link::open_settings_link(app, &link),
+        // Cmdr runs already, and this launch wanted no window.
+        ShellRequest::Background => {}
+        ShellRequest::Raise => open_main_window(app),
     }
 }
 
-/// Whether the pipe still takes requests (`STOPPED`).
-fn answering() -> bool {
-    !STOPPED.load(Ordering::Acquire)
-}
-
-/// The app is exiting: take no more requests (`STOPPED`).
-pub(crate) fn stop_answering() {
-    STOPPED.store(true, Ordering::Release);
+/// Brings the window forward, rebuilding it when a background close sent it away.
+fn open_main_window(app: &AppHandle<Wry>) {
+    if let Err(err) = crate::background::open_main_window(app) {
+        log::warn!(target: "shell_open", "Couldn't open the main window for a launch: {err}");
+    }
 }
 
 /// The main window listens now: run a parked task, and run later ones straight away. Called

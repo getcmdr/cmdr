@@ -8,7 +8,8 @@
  * `crates/cmdr-operations/src/transfer/transfer_probe.rs`.
  * ❌ Don't add a frontend timer over event arrivals: it can only see "nothing
  * lately", so it would call every deliberate pause and foreground yield a
- * stall, and a warning that cries wolf gets ignored.
+ * stall, and a warning that cries wolf gets ignored. (The speed and the time left do go by such a
+ * timer, `../operation-session/speed-freshness.ts`: that takes a number away, and accuses nobody.)
  *
  * This module owns the presentation decisions on top of that: how long to wait
  * before calling a transfer stalled, and what to say instead while bytes are
@@ -66,11 +67,13 @@ export function stallNoticeFor(activity: TransferActivity | null | undefined): S
   switch (activity.waitingOn) {
     // `reconnecting`: a volume that went away is a wait the backend knows the
     // reason for, and the wait line names it (`waitLineFor`); a "no progress"
-    // warning on top would be true and useless.
+    // warning on top would be true and useless. `inUse`, an undo giving a file a
+    // moment, is named there too.
     case 'moving':
     case 'paused':
     case 'conflict':
     case 'reconnecting':
+    case 'inUse':
       return null
     case 'destination':
     case 'source':
@@ -93,13 +96,17 @@ export function stallNoticeFor(activity: TransferActivity | null | undefined): S
  * What the time line says, in place of an ETA, while bytes are genuinely on
  * their way but none has landed: the first file still being opened, or a
  * response still arriving. Or while nothing CAN land: a volume the transfer
- * runs on went away, and the backend is waiting for it to come back.
+ * runs on went away, and the backend is waiting for it to come back. Or while
+ * an undo gives a file that's in use a moment.
  *
  * - `reconnecting`: the share or server named `volumeName` dropped, and the
  *   backend is reconnecting it on its own for a bounded time
  *   (`src-tauri/…/transfer/volume_outage.rs`). Shown straight away and for as
  *   long as it lasts; it outranks the other two, since nothing arrives from a
  *   volume that's gone.
+ * - `inUse`: an undo waits for `name`, or for `count` items once there was more
+ *   than one (`crates/cmdr-operation-log/src/rollback/wait_notice.rs`). Seconds
+ *   at most, and only past the first half second of waiting.
  * - `receiving`: the source's connection is receiving at `bytesPerSecond`
  *   while the byte counter stands still. Connection-wide and unverified, so it
  *   never reaches a bar; the backend only sends it while the counter is still.
@@ -110,6 +117,7 @@ export function stallNoticeFor(activity: TransferActivity | null | undefined): S
  */
 export type TransferWaitLine =
   | { kind: 'reconnecting'; volumeName: string }
+  | { kind: 'inUse'; name: string | null; count: number }
   | { kind: 'receiving'; bytesPerSecond: number }
   | { kind: 'opening'; forSeconds: number }
 
@@ -123,6 +131,10 @@ export function waitLineFor(activity: TransferActivity | null | undefined): Tran
     // The backend names the volume with the reason, always; an unnamed one
     // would be a backend bug, and the bare reason still beats a countdown.
     return { kind: 'reconnecting', volumeName: activity.reconnectingVolume ?? '' }
+  }
+  if (activity.waitingOn === 'inUse') {
+    // Like the volume's name, always there with the reason.
+    return activity.itemsInUse === null ? null : { kind: 'inUse', ...activity.itemsInUse }
   }
   if (isReceiving(activity)) {
     return { kind: 'receiving', bytesPerSecond: activity.sourceInboundBytesPerSecond ?? 0 }

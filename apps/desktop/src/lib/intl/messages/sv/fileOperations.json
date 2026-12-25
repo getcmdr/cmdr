@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "Lade tillbaka {countText} {count, plural, one {fil} other {filer}}.",
+  "fileOperations.trash.undone": "Lade tillbaka {countText} {count, plural, one {objekt} other {objekt}}.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {Lade tillbaka {restoredText} {restored, plural, one {fil} other {filer}}; {skippedText} {skipped, plural, one {objekt} other {objekt}} ligger kvar i Papperskorgen.} other {Lade tillbaka {restoredText} {restored, plural, one {fil} other {filer}}; {skippedText} {skipped, plural, one {objekt} other {objekt}} ligger kvar i papperskorgen.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Lade tillbaka {restoredText} {restored, plural, one {objekt} other {objekt}}; {skippedText} {skipped, plural, one {objekt} other {objekt}} ligger kvar i Papperskorgen.} other {Lade tillbaka {restoredText} {restored, plural, one {objekt} other {objekt}}; {skippedText} {skipped, plural, one {objekt} other {objekt}} ligger kvar i papperskorgen.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Det finns inget att lägga tillbaka. Objekten kan redan vara tillbaka, eller så är deras enhet inte ansluten.",
   "@fileOperations.trash.undoUnavailable": {
@@ -95,6 +95,10 @@
   "fileOperations.trash.undoPartlyGone": "{platform, select, windows {{countText} {count, plural, one {objekt} other {objekt}} fanns inte längre i Papperskorgen.} other {{countText} {count, plural, one {objekt} other {objekt}} fanns inte längre i papperskorgen.}}",
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
+  },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows talade inte om var {names} hamnade. Objektet kan vara raderat permanent. Titta i Papperskorgen.} other {Windows talade inte om var {names} hamnade. Objekten kan vara raderade permanent. Titta i Papperskorgen.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
   },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Den här enheten kan inte använda Papperskorgen.} other {Det finns ingen papperskorg på den här enheten.}}",
   "@fileOperations.trash.noTrashHere": {
@@ -606,6 +610,10 @@
   "@fileOperations.scanPhase.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.scanPhase.checkingFiles": "Kontrollerar filerna: {doneText} av {totalText}",
+  "@fileOperations.scanPhase.checkingFiles": {
+    "sourceHash": "d311e46"
+  },
   "fileOperations.transferProgress.scanTitleCopy": "Verifierar före kopiering…",
   "@fileOperations.transferProgress.scanTitleCopy": {
     "sourceHash": "f641ae3"
@@ -662,9 +670,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Här finns inget att ångra. Cmdr skriver om arkivet i ett svep i slutet, så Avbryt lämnar arkivet precis som det var.",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "Här finns inget att ångra. Cmdr skriver om arkivet i ett svep i slutet. Fram till dess lämnar Avbryt arkivet precis som det var.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Här finns inget att ångra. Cmdr tar bort filerna ur arkivet först när alla är ute, så Avbryt lämnar arkivet som det var. Det som redan har extraherats ligger kvar på målet som en kopia.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -726,9 +734,9 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Du har avbrutit den här kopieringen. Filerna som kopierats hittills ligger kvar där de är.} move {Du har avbrutit den här flytten. Filerna som flyttats hittills ligger kvar där de hamnade.} compress {Du har avbrutit den här komprimeringen.} delete {Du har avbrutit den här raderingen. Filerna som raderats hittills är borta och resten finns kvar.} sync {Du har avbrutit den här synkroniseringen. Ändringarna som gjorts hittills är kvar som de är.} trash {Du har avbrutit den här flytten till Papperskorgen. Filerna som flyttats hittills ligger kvar i Papperskorgen och resten ligger kvar där de var.} attributes {Du har avbrutit den här ändringen. Objekten som ändrats hittills behåller sina nya attribut och resten är som de var.} other {Du har avbrutit den här åtgärden.}}} other {{type, select, copy {Du har avbrutit den här kopieringen. Filerna som kopierats hittills ligger kvar där de är.} move {Du har avbrutit den här flytten. Filerna som flyttats hittills ligger kvar där de hamnade.} compress {Du har avbrutit den här komprimeringen.} delete {Du har avbrutit den här raderingen. Filerna som raderats hittills är borta och resten finns kvar.} sync {Du har avbrutit den här synkroniseringen. Ändringarna som gjorts hittills är kvar som de är.} trash {Du har avbrutit den här flytten till papperskorgen. Filerna som flyttats hittills ligger kvar i papperskorgen och resten ligger kvar där de var.} attributes {Du har avbrutit den här ändringen. Objekten som ändrats hittills behåller sina nya attribut och resten är som de var.} other {Du har avbrutit den här åtgärden.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Du har avbrutit den här kopieringen. Filerna som kopierats hittills ligger kvar där de är.} move {Du har avbrutit den här flytten. Det som redan har flyttats ligger kvar där det hamnade.} compress {Du har avbrutit den här komprimeringen.} delete {Du har avbrutit den här raderingen. Filerna som raderats hittills är borta och resten finns kvar.} sync {Du har avbrutit den här synkroniseringen. Ändringarna som gjorts hittills är kvar som de är.} trash {Du har avbrutit den här flytten till Papperskorgen. Filerna som flyttats hittills ligger kvar i Papperskorgen och resten ligger kvar där de var.} attributes {Du har avbrutit den här ändringen. Objekten som ändrats hittills behåller sina nya attribut och resten är som de var.} other {Du har avbrutit den här åtgärden.}}} other {{type, select, copy {Du har avbrutit den här kopieringen. Filerna som kopierats hittills ligger kvar där de är.} move {Du har avbrutit den här flytten. Det som redan har flyttats ligger kvar där det hamnade.} compress {Du har avbrutit den här komprimeringen.} delete {Du har avbrutit den här raderingen. Filerna som raderats hittills är borta och resten finns kvar.} sync {Du har avbrutit den här synkroniseringen. Ändringarna som gjorts hittills är kvar som de är.} trash {Du har avbrutit den här flytten till papperskorgen. Filerna som flyttats hittills ligger kvar i papperskorgen och resten ligger kvar där de var.} attributes {Du har avbrutit den här ändringen. Objekten som ändrats hittills behåller sina nya attribut och resten är som de var.} other {Du har avbrutit den här åtgärden.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "035cac8"
+    "sourceHash": "0ecb048"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Avbryter… (rensar upp)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -749,6 +757,14 @@
   "fileOperations.transferProgress.waitingForVolume": "Väntar på att {volume} ska komma tillbaka…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.waitingForItemInUse": "Väntar på {name}, som används…",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "sourceHash": "02e71db"
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "{count, plural, one {Väntar på {countText} objekt som används…} other {Väntar på {countText} objekt som används…}}",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "sourceHash": "a4fb2c6"
   },
   "fileOperations.transferProgress.outgrewCount": "Hittade mer än först räknat",
   "@fileOperations.transferProgress.outgrewCount": {
@@ -1114,6 +1130,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "Skapa det här arkivet ändå?",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "Cmdr skulle inte kunna öppna det här arkivet efteråt, men andra appar kanske kan det.",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "fae8aea"
+  },
+  "fileOperations.unopenableArchive.items": "Det skulle innehålla {maxText} objekt eller fler, mappar inräknade.",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "Sökvägarna i det (mappar och namn) skulle tillsammans bli längre än ungefär {maxText}.",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "Att lista innehållet i det här 7z-arkivet skulle kräva mer än ungefär {maxText} minne.",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "Cmdr skulle kunna öppna en zip med samma objekt.",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "Om du skapar det ändå ligger originalen kvar där de är. Cmdr tar bara bort dem efter att ha läst tillbaka hela arkivet.",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "Skapa en zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "Skapa ändå",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "En komprimering har en fråga till dig om sitt arkiv. Du ser den så fort den öppna dialogen stängs.",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "Byte",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"
@@ -1246,6 +1302,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "Originalen ligger kvar där de låg: Cmdr kunde inte bekräfta att arkivet är säkert sparat på disken.",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "Originalen ligger kvar där de låg: Cmdr kan inte öppna arkivet för att kontrollera att allt finns med.",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "I bakgrunden",
   "@fileOperations.backgroundStart.background": {
@@ -1387,9 +1447,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr stoppade mitt i borttagningen av originalen, men allt Cmdr flyttade finns redan på målet och stannar där. {count, plural, one {Ett original ligger kvar på sin gamla plats.} other {{countText} original ligger kvar på sina gamla platser.}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr stoppade innan alla original hade tagits bort. Allt Cmdr flyttade finns på målet och stannar där. {count, plural, one {Ett original ligger kvar på sin gamla plats, helt eller delvis.} other {{countText} original ligger kvar på sina gamla platser, helt eller delvis.}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr hoppar över allt som är osäkert, så det här blev kvar:",
   "@fileOperations.cancelRollback.leftBehind": {
@@ -1406,6 +1466,18 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr behöll originalet från {path} på {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Originalet från {path} användes, kanske av en annan app, så Cmdr behöll det på {keptAt}. Cmdr lägger tillbaka det automatiskt, senast nästa gång Cmdr startar.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
+  },
+  "fileOperations.replacement.unfinished": "{path} är tillbaka, eftersom ersättningen inte blev klar. Den del av mappen som hade kommit fram ligger nu på {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "{path} är ersatt. Det som blev kvar av det gamla objektet ligger nu på {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
   },
   "fileOperations.cancelRollback.reason.drift.named": "{name} lämnades som den är: den ändrades efter att Cmdr lade den där.",
   "@fileOperations.cancelRollback.reason.drift.named": {
@@ -1499,6 +1571,22 @@
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
   },
+  "fileOperations.leftovers.replacementUndone": "Cmdr lade tillbaka {name} på {volumeName}, eftersom ersättningen inte blev klar. Den del av mappen som hade kommit fram heter nu {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
+  },
+  "fileOperations.leftovers.originalKept": "Något annat har namnet {name} på {volumeName} nu, så Cmdr behöll det som låg där förut som {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
+  "fileOperations.leftovers.renamedItemHasNewName": "{nameBefore} är tillbaka som {nameNow}, efter att ett namnbyte stoppades halvvägs och lämnade objektet dolt.",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "{name} är tillbaka under sitt eget namn, efter att ett namnbyte stoppades halvvägs och lämnade objektet dolt.",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr hittade filer från en avbruten flytt på {volumeName} och lät dem ligga kvar, i en dold mapp som heter {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"
@@ -1526,6 +1614,18 @@
   "fileOperations.errorDialog.copyAnyway": "Kopiera ändå",
   "@fileOperations.errorDialog.copyAnyway": {
     "sourceHash": "f794181"
+  },
+  "fileOperations.errorDialog.turnOnDirectConnection": "Slå på direktanslutning",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "sourceHash": "2cf6e6e"
+  },
+  "fileOperations.errorDialog.connectDirectly": "Anslut direkt",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "sourceHash": "367540b"
+  },
+  "fileOperations.errorDialog.goOnAnyway": "Fortsätt ändå",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "sourceHash": "3e04b07"
   },
   "fileOperations.errorDialog.close": "Stäng",
   "@fileOperations.errorDialog.close": {

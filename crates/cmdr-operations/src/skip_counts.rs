@@ -8,7 +8,7 @@
 //! counts them for the person. A skip without a reason of its own (a clash that
 //! resolved to Skip) is counted here by nobody: it's the remainder.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
@@ -58,12 +58,26 @@ pub(crate) struct SkipCounts {
     /// The top-level sources that landed nothing. A set, since a source may be
     /// spoken of twice.
     sources: Mutex<HashSet<AppPathBuf>>,
+    /// Why a clash kept both sides though the answer was Overwrite, by source.
+    kept_both: Mutex<HashMap<AppPathBuf, SkipReason>>,
 }
 
 impl SkipCounts {
     /// `items` left out for `reason`, where the engine knows one.
     pub(crate) fn note(&self, reason: Option<SkipReason>, items: usize) {
         self.reasons.lock_ignore_poison().add(reason, items);
+    }
+
+    /// An Overwrite by `source` kept both sides for `reason`: one item left out, whose driver only
+    /// hears that it was skipped ([`Self::why_kept_both`]).
+    pub(crate) fn note_kept_both(&self, source: &AppPath, reason: SkipReason) {
+        self.note(Some(reason), 1);
+        self.kept_both.lock_ignore_poison().insert(source.to_owned(), reason);
+    }
+
+    /// Why an Overwrite by `source` kept both sides, already counted. `None` when none did.
+    pub(crate) fn why_kept_both(&self, source: &AppPath) -> Option<SkipReason> {
+        self.kept_both.lock_ignore_poison().get(source).copied()
     }
 
     /// The top-level `source` landed nothing at all.

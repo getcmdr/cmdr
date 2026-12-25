@@ -156,34 +156,14 @@ export function fileExists(fixtureRoot: string, relPath: string): boolean {
 
 // ── UI action helpers ────────────────────────────────────────────────────────
 
-/**
- * Reads the row index of every requested name from the focused pane in ONE
- * evaluate, so the indices are mutually consistent: a listing reload between
- * two per-name reads would otherwise hand back indices from two different
- * listings, and `select` would add the wrong rows. While the pane is missing any
- * of them it reports which ones instead of indices.
- */
-async function findIndicesInFocusedPane(
-  tauriPage: PageLike,
-  names: string[],
-): Promise<{ indices: number[] } | { missing: string[] }> {
-  const result = await tauriPage.evaluate<{ indices: number[] } | { missing: string[] }>(`(function() {
-        var wanted = ${JSON.stringify(names)};
+/** Which of `names` the focused pane doesn't list right now. */
+async function missingFromFocusedPane(tauriPage: PageLike, names: string[]): Promise<string[]> {
+  return tauriPage.evaluate<string[]>(`(function() {
         var pane = document.querySelector('.file-pane.is-focused');
-        if (!pane) return { missing: wanted };
-        var entries = pane.querySelectorAll('.file-entry');
-        var byName = {};
-        for (var i = 0; i < entries.length; i++) {
-            byName[entries[i].getAttribute('data-filename')] = i;
-        }
-        var indices = [], missing = [];
-        for (var j = 0; j < wanted.length; j++) {
-            if (byName[wanted[j]] === undefined) missing.push(wanted[j]);
-            else indices.push(byName[wanted[j]]);
-        }
-        return missing.length > 0 ? { missing: missing } : { indices: indices };
+        var listed = pane ? Array.from(pane.querySelectorAll('.file-entry')) : [];
+        var shown = new Set(listed.map(function (row) { return row.getAttribute('data-filename'); }));
+        return ${JSON.stringify(names)}.filter(function (name) { return !shown.has(name); });
     })()`)
-  return result
 }
 
 /** Reads the names of every selected row in the focused pane. */
@@ -200,26 +180,23 @@ async function selectedNamesInFocusedPane(tauriPage: PageLike): Promise<string[]
 
 /**
  * Selects exactly the named top-level items in the focused (left) pane via the
- * MCP `select` tool (`mode: add` per item). Use this instead of `selectAll`
- * for conflict matrix tests: `selectAll` also grabs the shared `bulk/` .dat
- * files and the standard fixture text files, so the op copies dozens of
- * unrelated files and the "Copy complete: copied N files" toast count balloons.
- * Selecting only the fixture's own items keeps the op scoped to the clash(es)
- * under test.
+ * MCP `select` tool, by name. Use this instead of `selectAll` for conflict matrix
+ * tests: `selectAll` also grabs the shared `bulk/` .dat files and the standard
+ * fixture text files, so the op copies dozens of unrelated files and the "Copy
+ * complete: copied N files" toast count balloons. Selecting only the fixture's
+ * own items keeps the op scoped to the clash(es) under test.
  *
- * Structurally race-free in three steps, because every conflict spec's
- * `recreateFixtures` (beforeEach) deletes then recreates `left/` on disk and the
- * watcher's debounced remove/create diffs can drain just AFTER `ensureAppReady`'s
- * files-present poll, briefly emptying the pane (the same window that made
- * `moveCursorToFile` poll instead of read once):
+ * Three steps, because every conflict spec's `recreateFixtures` (beforeEach)
+ * deletes then recreates `left/` on disk, and the watcher's debounced
+ * remove/create diffs can drain just AFTER `ensureAppReady`'s files-present poll,
+ * briefly emptying the pane (the same window that made `moveCursorToFile` poll
+ * instead of read once):
  *
- * 1. Wait for the pane to list ALL requested names, reading their indices in one
- *    snapshot so a reload can't interleave between two per-name reads.
- * 2. Issue the `select` calls.
+ * 1. Wait for the pane to list ALL requested names.
+ * 2. Select them by name, in one call: the app takes all of them or refuses.
  * 3. Assert the resulting selection is EXACTLY the requested set, retrying the
- *    whole cycle if a reload landed mid-selection. Without step 3 a listing that
- *    reloaded between the read and the select would silently copy the wrong
- *    files, and the spec would fail somewhere far downstream (or pass wrongly).
+ *    whole cycle if a reload took a row away meanwhile: the spec would otherwise
+ *    fail somewhere far downstream (or pass wrongly).
  *
  * A genuinely absent file still fails after the deadline, naming the file.
  */
@@ -232,30 +209,26 @@ export async function selectItemsByName(tauriPage: PageLike, names: string[]): P
   // Three attempts, each waiting up to 5 s for the pane to list every name.
   // 5 s is failure headroom, not an expected wait: a reload settles in well under
   // a second even on the Docker lane, so a green run returns on the first attempt.
-  // The retries exist only for a reload landing between the index read and the
-  // select; two of them is already one more than has ever been observed to be
-  // needed, and a genuinely wrong selection still fails.
+  // The retries exist only for a reload landing around the select; two of them is
+  // already one more than has ever been observed to be needed, and a genuinely
+  // wrong selection still fails.
   let lastFailure = 'no attempt completed'
   for (let attempt = 0; attempt < 3; attempt++) {
     const listed = await pollUntil(
       tauriPage,
-      async () => !('missing' in (await findIndicesInFocusedPane(tauriPage, names))),
+      async () => (await missingFromFocusedPane(tauriPage, names)).length === 0,
       waitBudget(5000),
     )
-    // Re-read rather than capture inside the poll: a `let` assigned from a
-    // callback defeats control-flow narrowing, and the re-read costs one extra
-    // `evaluate` on the happy path. If a reload slipped in between, this attempt
-    // reports it and the next one starts over.
-    const found = await findIndicesInFocusedPane(tauriPage, names)
-    if (!listed || 'missing' in found) {
-      const missing = 'missing' in found ? found.missing.map((name) => `'${name}'`).join(', ') : '(unknown)'
-      lastFailure = `pane never listed ${missing}`
+    if (!listed) {
+      const missing = await missingFromFocusedPane(tauriPage, names)
+      lastFailure = `pane never listed ${missing.length > 0 ? missing.join(', ') : 'every name in time'}`
       continue
     }
-
-    await mcpCall('select', { pane: 'left', count: 0 })
-    for (const index of found.indices) {
-      await mcpCall('select', { pane: 'left', start: index, count: 1, mode: 'add' })
+    try {
+      await mcpCall('select', { pane: 'left', names })
+    } catch (error) {
+      lastFailure = String(error)
+      continue
     }
 
     // The selection is what the op under test acts on, so confirm it landed

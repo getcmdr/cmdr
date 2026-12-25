@@ -5,9 +5,11 @@
 use std::sync::Arc;
 
 use super::destination::no_such_destination;
+use super::move_links;
 use super::{resolve_dest_path, source_volume_missing};
 use crate::event_sinks::OperationEventSink;
-use crate::routed_writes::{first_routed, routed_transfer_refusal};
+use crate::routed_writes::first_routed;
+use crate::share_links::{WayIn, may_hide_links, way_into};
 use crate::source_binding::ExpectedSources;
 use crate::target_names::{FolderClash, NotAName, TargetNames};
 use crate::twin_names::{refuse_shared_source_names, refuse_unreachable_look_alikes};
@@ -70,7 +72,11 @@ impl crate::Operations {
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let (typed_sources, names): (Vec<AppPathBuf>, Vec<String>) = renames.into_iter().unzip();
-        let dest_path = text_without_trailing_separators(dest_path);
+        // Each path at the root its share answers at now (`serving_root.rs`).
+        let root = self.serving_root(&volume_id);
+        let typed_sources = root.places(typed_sources);
+        let expected_sources = root.bound(expected_sources);
+        let dest_path = text_without_trailing_separators(root.place_text(dest_path));
         // Keyed by the source as the drivers carry it (`start_key`: `x/link/` names the
         // link, so its trailing `/` goes, its canonical twin), each
         // name read as ONE name by the app path's rules (a POSIX server's `a\b` too). A raw
@@ -98,8 +104,8 @@ impl crate::Operations {
         let dest_app = resolve_dest_path(&volume, &dest_path).map_err(|_| no_such_destination(&dest_path))?;
         // A rename runs on the drive itself, and a route (inside a `.zip`, or a repo's
         // `.git/<category>/` trees) serves these paths read-only (`routed_writes.rs`).
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &typed_sources).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Source));
+        if let Some(routed) = first_routed(self.host(), &volume_id, &typed_sources).await {
+            return Err(routed.transfer_refusal(ReadOnlySide::Source));
         }
         // Each target by the TYPED join under the destination, ❌ never `Path::join`: on
         // Windows that joins a POSIX volume's `/repo/a.zip` and `x` as `/repo/a.zip\x`, one
@@ -117,11 +123,28 @@ impl crate::Operations {
                     })
             })
             .collect::<Result<_, _>>()?;
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &targets).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Destination));
+        if let Some(routed) = first_routed(self.host(), &volume_id, &targets).await {
+            return Err(routed.transfer_refusal(ReadOnlySide::Destination));
         }
         refuse_shared_source_names(self.host(), &volume_id, &typed_sources).await?;
+        let names_given = names.clone();
         refuse_unreachable_look_alikes(self.host(), volume.as_ref(), &dest_app, names, &typed_sources).await?;
+        // A rename onto a folder already there merges, file by file, so it's asked like a move. Only
+        // where a link could hide: on S3 each look is a paid request the estimate doesn't count.
+        let new_names: std::collections::HashMap<_, _> = typed_sources.iter().zip(&names_given).collect();
+        let merging = match may_hide_links(volume.as_ref()) {
+            true => {
+                move_links::merging(&volume, &dest_app, typed_sources.clone(), |source| {
+                    new_names.get(&source.to_owned()).map(|name| (*name).clone())
+                })
+                .await
+            }
+            false => Vec::new(),
+        };
+        let volume = match way_into(self.host(), &volume_id, &merging, config.accept_hidden_links).await? {
+            WayIn::AsAsked => volume,
+            WayIn::Direct { volume, .. } => volume,
+        };
         self.move_between_volumes(
             events,
             volume_id.clone(),

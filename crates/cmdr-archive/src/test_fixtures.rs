@@ -12,8 +12,10 @@ use zip::{CompressionMethod, System, ZipWriter};
 
 mod cab;
 mod lha;
+mod links;
 pub use cab::*;
 pub use lha::*;
+pub use links::*;
 
 /// A file to write into a fixture zip.
 pub struct FixtureFile {
@@ -250,7 +252,8 @@ pub fn build_stored_rar(files: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 /// Builds a zip archive from the given entries and returns the raw bytes. A
-/// `name` ending in `/` is written as a directory entry.
+/// `name` ending in `/`, or in `\` as some Windows tools end one, is written as a
+/// directory entry.
 pub fn build_zip(entries: &[FixtureFile]) -> Vec<u8> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for entry in entries {
@@ -262,7 +265,7 @@ pub fn build_zip(entries: &[FixtureFile]) -> Vec<u8> {
             // reads back as the DOS stand-in.
             opts = opts.unix_permissions(mode).system(System::Unix);
         }
-        if entry.name.ends_with('/') {
+        if entry.name.ends_with(['/', '\\']) {
             writer
                 .add_directory(entry.name.trim_end_matches('/'), opts)
                 .expect("write a fixture directory entry");
@@ -548,6 +551,24 @@ pub fn build_tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
         .expect("finish the tar")
         .finish()
         .expect("finish the gzip")
+}
+
+/// A plain `.tar` of `files` whose names (100 bytes at most) are written as given, `../` ones
+/// included, which the `tar` crate's own builder refuses.
+pub fn build_raw_tar(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for (name, data) in files {
+        let mut header = tar::Header::new_ustar();
+        header.as_old_mut().name[..name.len()].copy_from_slice(name.as_bytes());
+        header.set_size(data.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        bytes.extend_from_slice(header.as_bytes());
+        bytes.extend_from_slice(data);
+        bytes.resize(bytes.len().next_multiple_of(512), 0);
+    }
+    bytes.resize(bytes.len() + 1024, 0);
+    bytes
 }
 
 /// `len` bytes no codec shrinks (a xorshift stream), so an archive of them stays that big.

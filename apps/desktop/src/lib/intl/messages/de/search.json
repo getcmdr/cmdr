@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Du hast diese Suche gestoppt, deshalb siehst du, was Cmdr bis dahin gefunden hatte. Alles auf dem Weg Gelesene ist gespeichert, eine erneute Suche macht dort weiter.",
+  "search.coverage.walk.cancelled": "Du hast diese Suche gestoppt, deshalb siehst du, was Cmdr bis dahin gefunden hatte. Suche erneut, um den Rest zu finden.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Diese Suche endete vorzeitig, auf {drive} kann es also mehr geben. Eine erneute Suche macht dort weiter, wo sie aufgehört hat.",
+  "search.coverage.walk.interrupted": "Diese Suche wurde vorzeitig gestoppt, auf {drive} kann es also mehr geben. Suche erneut, um den Rest zu finden.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Manche Ordner haben nicht mehr geantwortet, also ist Cmdr ohne sie weitergezogen und diese Liste ist womöglich unvollständig. Eine erneute Suche versucht es noch mal.",
   "@search.coverage.walk.abandoned": {
@@ -202,6 +202,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, one {Eine Stelle auf diesem Laufwerk hat nicht mehr geantwortet, also ist Cmdr ohne sie weitergegangen und diese Liste ist vielleicht kurz. Cmdr kommt später darauf zurück, und eine erneute Suche versucht es noch einmal.} other {{countText} Stellen auf diesem Laufwerk haben nicht mehr geantwortet, also ist Cmdr ohne sie weitergegangen und diese Liste ist vielleicht kurz. Cmdr kommt später darauf zurück, und eine erneute Suche versucht es noch einmal.}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "Cmdr liest die Tags für {drive} noch, deshalb können hier noch Dateien mit Tags fehlen.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "Cmdr kennt nicht alle Tags für {drive}, deshalb kann diese Suche dort Dateien mit Tags übersehen.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "Cmdr kennt die Tags für {drive} nicht, deshalb kann diese Suche dort keine Dateien mit Tags finden.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "Mit vollständigem Festplattenzugriff kann Cmdr auch solche Ordner durchsuchen.",
   "@search.coverage.deniedFullDiskAccess": {

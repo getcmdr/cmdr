@@ -14,11 +14,12 @@ use cmdr_fs::app_path;
 
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::host_keys::{HostKeyVerdict, HostKeys, InMemoryHostKeys};
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{SignInShape, SshAsk, Volume, VolumeError};
 use tokio_util::sync::CancellationToken;
 
 use super::testing::*;
 use super::{HostKeyApproval, SftpConnectOutcome, SftpVolume, connect_sftp_volume};
+use crate::auth::{SignInReason, SignInRefusal};
 use crate::transport::HostKeyPromptKind;
 
 const FIXTURE: &str = "sftp-servers/start.sh (sftp-fixture)";
@@ -132,10 +133,11 @@ async fn a_server_that_refuses_every_rung_says_so_typed() {
         CancellationToken::new(),
     )
     .await;
+    let refusal = refusal_of(refused);
+    assert_eq!(refusal.reason, SignInReason::PasswordRejected);
     assert!(
-        matches!(refused, Err(crate::SftpConnectError::AuthenticationRejected)),
-        "got {refused:?}",
-        refused = refused.map(|_| "a session")
+        refusal.accepts.password && refusal.accepts.public_key,
+        "a stock server takes both"
     );
 }
 
@@ -175,11 +177,25 @@ async fn a_ladder_with_nothing_behind_any_rung_asks_for_a_sign_in() {
         CancellationToken::new(),
     )
     .await;
-    assert!(
-        matches!(refused, Err(crate::SftpConnectError::NeedsCredentials)),
-        "got {refused:?}",
-        refused = refused.map(|_| "a session")
+    let refusal = refusal_of(refused);
+    assert_eq!(refusal.reason, SignInReason::NothingOffered);
+    assert_eq!(
+        refusal.shape(),
+        SignInShape::Ssh {
+            ask: SshAsk::Keys,
+            password_accepted: false
+        },
+        "❌ no password box over a server that takes only keys"
     );
+}
+
+/// Why a real server didn't let a dial in.
+fn refusal_of(outcome: Result<SftpConnectOutcome, crate::SftpConnectError>) -> SignInRefusal {
+    match outcome {
+        Err(crate::SftpConnectError::SignInRefused(refusal)) => refusal,
+        Err(other) => panic!("expected a refused sign-in, got {other:?}"),
+        Ok(_) => panic!("expected a refused sign-in, got in"),
+    }
 }
 
 // ── Host-key trust, against real keys ────────────────────────────────

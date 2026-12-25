@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr не может открыть этот архив, но другие приложения, возможно, смогут.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Это zip-архив: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {файл} few {файла} many {файлов} other {файла}} и {foldersText} {folders, plural, one {папка} few {папки} many {папок} other {папки}}} foldersOnly {{foldersText} {folders, plural, one {папка} few {папки} many {папок} other {папки}}} other {{filesText} {files, plural, one {файл} few {файла} many {файлов} other {файла}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"
@@ -63,21 +71,25 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "Во время перемещения в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}} {count, plural, one {появился {countText} объект, и он остался там} few {появились {countText} объекта, и они остались там} many {появилось {countText} объектов, и они остались там} other {появилось {countText} объекта, и они остались там}}.",
+  "transfer.appearedDuringMove": "В {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}} во время перемещения {count, plural, one {появился {countText} объект, и он остался там} few {появились {countText} объекта, и они остались там} many {появилось {countText} объектов, и они остались там} other {появилось {countText} объекта, и они остались там}}.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "Во время перемещения {count, plural, one {изменился {countText} объект, и он остался} few {изменились {countText} объекта, и они остались} many {изменилось {countText} объектов, и они остались} other {изменилось {countText} объекта, и они остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}.",
+  "transfer.changedDuringMove": "Во время перемещения {count, plural, one {изменился {countText} объект, и он остался} few {изменились {countText} объекта, и они остались} many {изменилось {countText} объектов, и они остались} other {изменилось {countText} объекта, и они остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}: Cmdr не удалось определить, {count, plural, one {изменился ли объект} few {изменились ли объекты} many {изменились ли объекты} other {изменились ли объекты}} во время перемещения.",
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}: Cmdr не удалось определить, {count, plural, one {изменился ли объект} few {изменились ли объекты} many {изменились ли объекты} other {изменились ли объекты}} во время перемещения.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}: в архиве нет {count, plural, one {тегов или других атрибутов этого объекта} few {тегов или других атрибутов этих объектов} many {тегов или других атрибутов этих объектов} other {тегов или других атрибутов этих объектов}}.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}: в архив не попали дополнительные данные других приложений (альтернативные потоки данных) или другие атрибуты {count, plural, one {этого объекта} few {этих объектов} many {этих объектов} other {этих объектов}}.} other {{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}: в архиве нет {count, plural, one {тегов или других атрибутов этого объекта} few {тегов или других атрибутов этих объектов} many {тегов или других атрибутов этих объектов} other {тегов или других атрибутов этих объектов}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "cb6a7dd"
+  },
+  "transfer.notHeldByDrive": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}: на целевом диске нельзя сохранить дополнительные данные других приложений (альтернативные потоки данных) {count, plural, one {этого объекта} few {этих объектов} many {этих объектов} other {этих объектов}}.",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "Cmdr не удалось подтвердить, что копии полностью записаны на диск {volumeName}. Если диск отсоединили или он выходит из строя, проверьте копии, прежде чем на них полагаться.",
   "@transfer.durabilityUnconfirmed": {
@@ -91,9 +103,17 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "В этом месте назначения нельзя сохранить некоторые сведения, поэтому у перемещенных объектов их больше нет: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} защищенный объект остался на месте.} few {{countText} защищенных объекта остались на месте.} many {{countText} защищенных объектов остались на месте.} other {{countText} защищенного объекта остались на месте.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
+  },
+  "transfer.unlistedInArchive": "{count, plural, =1 {{countText} файл остался в архиве, потому что его имя небезопасно использовать. Сохраните архив, чтобы не потерять этот файл.} one {{countText} файл остался в архиве, потому что имена таких файлов небезопасно использовать. Сохраните архив, чтобы не потерять эти файлы.} few {{countText} файла остались в архиве, потому что их имена небезопасно использовать. Сохраните архив, чтобы не потерять эти файлы.} many {{countText} файлов остались в архиве, потому что их имена небезопасно использовать. Сохраните архив, чтобы не потерять эти файлы.} other {{countText} файла остались в архиве, потому что их имена небезопасно использовать. Сохраните архив, чтобы не потерять эти файлы.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
   },
   "transfer.systemLockedKept": "{count, plural, one {{countText} объект защищен самой macOS, поэтому остался на месте.} few {{countText} объекта защищены самой macOS, поэтому остались на месте.} many {{countText} объектов защищены самой macOS, поэтому остались на месте.} other {{countText} объекта защищены самой macOS, поэтому остались на месте.}}",
   "@transfer.systemLockedKept": {
@@ -119,9 +139,45 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, =1 {Cmdr пропустил {countText} объект, потому что он заменил бы другой объект, который вы выбрали.} one {Cmdr пропустил {countText} объект, потому что они заменили бы другие объекты, которые вы выбрали.} few {Cmdr пропустил {countText} объекта, потому что они заменили бы другие объекты, которые вы выбрали.} many {Cmdr пропустил {countText} объектов, потому что они заменили бы другие объекты, которые вы выбрали.} other {Cmdr пропустил {countText} объекта, потому что они заменили бы другие объекты, которые вы выбрали.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {Cmdr пропустил {countText} объект из-за символической ссылки на то, что она заменила бы.} few {Cmdr пропустил {countText} объекта из-за символических ссылок на то, что они заменили бы.} many {Cmdr пропустил {countText} объектов из-за символических ссылок на то, что они заменили бы.} other {Cmdr пропустил {countText} объекта из-за символических ссылок на то, что они заменили бы.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {Cmdr пропустил {countText} объект из-за битой символической ссылки.} few {Cmdr пропустил {countText} объекта из-за битых символических ссылок.} many {Cmdr пропустил {countText} объектов из-за битых символических ссылок.} other {Cmdr пропустил {countText} объекта из-за битых символических ссылок.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr пропустил {countText} объект, потому что место назначения не может хранить ссылки.} few {Cmdr пропустил {countText} объекта, потому что место назначения не может хранить ссылки.} many {Cmdr пропустил {countText} объектов, потому что место назначения не может хранить ссылки.} other {Cmdr пропустил {countText} объекта, потому что место назначения не может хранить ссылки.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
+  "transfer.outOfReach.item": "«{name}» в папке «{folderName}»",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "еще {countText}",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} объект остался на месте вместе со своей папкой: {items}. Этот компьютер не может открыть такие объекты по имени: часто рядом лежит другой объект, имя которого выглядит так же.} few {{countText} объекта остались на месте вместе со своими папками: {items}. Этот компьютер не может открыть такие объекты по имени: часто рядом лежит другой объект, имя которого выглядит так же.} many {{countText} объектов остались на месте вместе со своими папками: {items}. Этот компьютер не может открыть такие объекты по имени: часто рядом лежит другой объект, имя которого выглядит так же.} other {{countText} объекта остались на месте вместе со своими папками: {items}. Этот компьютер не может открыть такие объекты по имени: часто рядом лежит другой объект, имя которого выглядит так же.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {Пропущен {countText} объект: {items}. Этот компьютер не может открыть такие объекты по имени: часто рядом лежит другой объект, имя которого выглядит так же.} few {Пропущены {countText} объекта: {items}. Этот компьютер не может открыть такие объекты по имени: часто рядом лежит другой объект, имя которого выглядит так же.} many {Пропущено {countText} объектов: {items}. Этот компьютер не может открыть такие объекты по имени: часто рядом лежит другой объект, имя которого выглядит так же.} other {Пропущено {countText} объекта: {items}. Этот компьютер не может открыть такие объекты по имени: часто рядом лежит другой объект, имя которого выглядит так же.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {Место уже занимает {countText} объект, имя которого выглядит так же: {items}. Поэтому все новое осталось там, где было. Открыть то, что занимает место, этот компьютер не может, поэтому и Cmdr не может это заменить.} few {Место уже занимают {countText} объекта, имена которых выглядят так же: {items}. Поэтому все новое осталось там, где было. Открыть то, что занимает место, этот компьютер не может, поэтому и Cmdr не может это заменить.} many {Место уже занимают {countText} объектов, имена которых выглядят так же: {items}. Поэтому все новое осталось там, где было. Открыть то, что занимает место, этот компьютер не может, поэтому и Cmdr не может это заменить.} other {Место уже занимают {countText} объекта, имена которых выглядят так же: {items}. Поэтому все новое осталось там, где было. Открыть то, что занимает место, этот компьютер не может, поэтому и Cmdr не может это заменить.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Чтобы работать со всеми объектами в общей папке в сети, подключитесь к ней в Cmdr напрямую или переименуйте объект на сервере.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
   },
   "transfer.metadataClass.creationDates": "даты создания",
   "@transfer.metadataClass.creationDates": {

@@ -18,7 +18,7 @@ use cmdr_local::LocalPosixVolume;
 use cmdr_operations::forward_volume_methods;
 use cmdr_restic::test_fixtures::FixtureRepo;
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 /// The fixture repo's password.
 pub(crate) const PASSWORD: &str = "restic-e2e";

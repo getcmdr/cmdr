@@ -7,7 +7,13 @@
 //! the selection (WebKitGTK put the text there), and GTK answers arboard's request from its main
 //! loop, so a read ON that thread would wait for itself.
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+
+/// Puts plain `text` on the clipboard, through the clipboard plugin.
+pub(crate) fn write_text<R: Runtime>(app: &AppHandle<R>, text: String) -> Result<(), String> {
+    app.clipboard().write_text(text).map_err(|e| e.to_string())
+}
 
 /// The plain text on the clipboard, or `None` when it holds none. Blocks until the OS answers.
 pub(crate) fn read_text(_app: AppHandle) -> Result<Option<String>, String> {

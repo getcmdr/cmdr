@@ -7,6 +7,7 @@
 //! keeps that clock from moving by itself, so time passes only where a test advances it, however
 //! slow the machine is.
 
+use crate::testing::unique_listing_id;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
@@ -127,13 +128,13 @@ impl Rig {
 
     /// Starts listing the archive's top; the guard owns the listing.
     fn list(&self) -> (TestListingGuard, tokio::task::JoinHandle<bool>) {
-        let guard = TestListingGuard::adopt(&self.engine, unique_test_id("stall-archive-listing"));
+        let guard = TestListingGuard::adopt(&self.engine, unique_listing_id("stall-archive-listing"));
         let state = Arc::new(StreamingListingState::with_stall_watch(StallWatch {
             policy: POLICY,
             reads: Arc::new(HungReads::new()),
         }));
         let engine = Listings::clone(&self.engine);
-        let (id, volume_id, path) = (guard.id().to_string(), self.volume_id.clone(), self.path.clone());
+        let (id, volume_id, path) = (guard.id().clone(), self.volume_id.clone(), self.path.clone());
         let task =
             tokio::spawn(async move { engine.read_with(&state, &request(&id, &volume_id, &path)).await.is_ok() });
         (guard, task)

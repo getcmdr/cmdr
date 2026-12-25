@@ -62,27 +62,46 @@ reaches it at the next folder.
 
 The write phase (`walk.rs`) goes depth first. A target folder is read when the walk reaches it: when its owner lacks `r`
 or `x` (`OWNER_ENTERS`), it's written FIRST and then, if the scan couldn't list it, listed now (its contents raise the
-totals, which `RaisedTotals` carries); otherwise it's written after its contents (a `Leave` step, re-read right before
-its write). A folder still closed after its own change counts `Unreadable` once.
+totals, which `RaisedTotals` carries); otherwise it's written after its contents (a `Leave` step). A folder still closed
+after its own change counts `Unreadable` once.
 
 **Why the owner's bits, and a pre-write read**: a fixed post-order strands nothing on a revoke (`u-rwx`), but can't
 reach inside a `000` tree being opened (`u+rwx`): the scan can't list it. Deciding per folder from what it IS (can its
 owner enter it now?) covers both, and a `r`↔`x` swap too, with no separate "grants" or "revokes" arithmetic. A process
 that isn't the owner (root, a group member) may enter anyway; the order is then merely unneeded, never wrong.
 
-**Why the undo needs nothing of its own**: each row is journaled right after its write, so `seq` is write order, and the
+**Why the undo needs nothing of its own**: the rows are recorded in write order, so `seq` is write order, and the
 rollback streams rows `seq DESC`: a revoked folder gets its access back before its contents, a granted one loses it
 after them. Pinned by `walk_order_tests.rs` against `TestVolume::access_checked`, which enforces folder access the way a
 POSIX kernel does for a non-root owner.
+
+## Recorded a chunk ahead
+
+The walk decides on up to 256 writes (`INTENDED_CHUNK`) before it makes one, records them in the history as intended,
+waits until they're committed, and only then writes (`walk.rs::write_intended`; the mechanism and its why:
+`crates/cmdr-operation-log/DETAILS.md` § "A metadata write is recorded before it happens"). So a crash leaves a row for
+every item it changed.
+
+- **Each item is read twice**: once to decide on its row, and again right before its write, from which the target is
+  computed anew. Decision/Why: a chunk over a slow share takes seconds, and a pause lasts as long as a person likes. A
+  write from the first read would undo what someone changed since, and its row would put back a value that's no longer
+  the prior one. It costs a round trip per item on a share.
+- **A folder written before its contents ends its chunk**: nothing in it can be read until its own change landed.
+- **A folder written after its contents keeps the read from the way in** for its row (`Step::Leave`).
+- **However the walk leaves a chunk, it settles it**: a cancel, a refusal, or a drive that left. What wasn't written
+  leaves no row, except the one write that was under way when the drive left (`Verdict::Fatal`): nobody knows whether it
+  landed, so its row stays for the undo to find out.
+
+Pinned by `crash_tests.rs`.
 
 ## Per item
 
 `read_attributes` → still the item the scan listed (same kind, and the same node where both the listing and the read
 name one; a link now is `Link`, anything else `Vanished`) → `change.restricted_to(model).target(current)` → an item
 already right, or a node this op already wrote (a hard link's other name, by `identity`), counts done with no row →
-`write_attributes` (the target carries the read's identity, so the volume refuses a node swapped in since) → journal
-`before` = the read, `after` = what the write RESULTED in → `notify_modified` on its folder. A result that differs from
-the target is journaled AND counted `NotFullyApplied`; a refusal with `resulted: Some` is journaled, then counted.
+`write_attributes` (the target carries the read's identity, so the volume refuses a node swapped in since) → its row
+gets `before` = the read, `after` = what the write RESULTED in → `notify_modified` on its folder. A result that differs
+from the target is journaled AND counted `NotFullyApplied`; a refusal with `resulted: Some` is journaled, then counted.
 
 **Accepted TOCTOU**: a concurrent change to an item between its read and its write is overwritten. The identity check
 and the backends' no-follow writes close the dangerous part (a link or another node swapped in under the name).
@@ -140,9 +159,12 @@ once (16, capped by `max_concurrent_ops`), each `read_attributes` (a link is cou
 
 - A backend whose listing names no node (SMB, SFTP) can't tell a swap between the scan and the read; the read's identity
   still guards the write.
-- On Samba 4.20 and older, a Unix symlink on a share reads as its target, so "never through a link" doesn't hold there:
-  a change to the link lands on its target, journaled and undoable. Waits for the SMB3 POSIX extensions (#2062);
-  evidence and why nothing cheaper tells it: `crates/cmdr-smb/DETAILS.md` § "Changing attributes".
+- **On a network share, "never through a link" doesn't always hold**, and the change then lands on what the link leads
+  to, journaled and undoable. On a share the OS mounted, without a direct connection, every link but one back up its own
+  path reads as its target, and the walk goes in. Over the direct connection a link inside a folder is told apart, but
+  one picked itself isn't on Samba before 4.22, nor any on a share with `wide links` that leads to the folder beside it.
+  Nobody is asked first, as a delete is (`../../DETAILS.md` § "Links a share hides"): nothing is removed here. The full
+  answer is the SMB3 POSIX extensions (#2062); evidence: `crates/cmdr-smb/DETAILS.md` § "Changing attributes".
 
 ## Tests
 

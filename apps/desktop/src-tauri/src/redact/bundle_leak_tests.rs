@@ -251,6 +251,7 @@ fn a_refused_trash_ships_no_part_of_the_name_its_os_sentence_repeats() {
         online_only: false,
         // The Finder offer's paths (cmdr-reports#164): a new key, so it must mark as a path too.
         finder_may_trash: vec![path.to_string()],
+        by_reason: Vec::new(),
     };
     let backend = format!(
         "WARN write_operations: op op-1 (Trash) failed: detail={:?}",
@@ -285,6 +286,7 @@ fn a_refused_trash_keeps_its_os_error_codes_under_the_report_cap() {
             path,
             ": the Trash refused it (TrashNotWritable): “access_and_usage_2026-11-24.csv” couldn’t be moved to the trash because you don’t have permission to access it.",
         ),
+        by_reason: Vec::new(),
         online_only: false,
         finder_may_trash: Vec::new(),
     };

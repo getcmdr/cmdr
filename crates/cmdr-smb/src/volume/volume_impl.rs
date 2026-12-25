@@ -26,7 +26,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{
     BatchScanResult, ConnectionLiveness, CopyScanResult, EntryKind, LaneKey, MutationEvent, ScanBoundary, ScanConflict,
     ServerCopyProgress, SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, Volume,
-    VolumeError, VolumeRandomReader, VolumeReadStream, WatchCoverage, WriteMode, XattrAnswer, XattrNames,
+    VolumeError, VolumeId, VolumeRandomReader, VolumeReadStream, WatchCoverage, WriteMode, XattrAnswer, XattrNames,
     XattrReadMode,
 };
 use cmdr_fs::volume::{ListingProgress, ListingWatch, Presence, Retirement};
@@ -68,6 +68,12 @@ impl SmbVolume {
     }
 }
 
+/// A mount root the registry holds, at the row door it holds it at: this share keys and
+/// re-addresses its roots natively (`MountAnchor`).
+fn native_root(root: &AppPath) -> Option<std::path::PathBuf> {
+    root.to_native_row().ok()
+}
+
 impl Volume for SmbVolume {
     fn name(&self) -> &str {
         &self.name
@@ -92,10 +98,13 @@ impl Volume for SmbVolume {
     /// so the overlap is transient by construction. `DETAILS.md` § "Re-rooting
     /// a share".
     fn rerooted(&self, new_root: &AppPath) -> Option<std::sync::Arc<dyn Volume>> {
-        // The registry promotes between OS mount points it holds at the row door, which
-        // this share keys and re-addresses natively (`MountAnchor`).
-        let new_root = new_root.to_native_row().ok()?;
-        Some(std::sync::Arc::new(self.instance_at_root(&new_root)?) as std::sync::Arc<dyn Volume>)
+        Some(std::sync::Arc::new(self.instance_at_root(&native_root(new_root)?)?) as std::sync::Arc<dyn Volume>)
+    }
+
+    fn addressed_at(&self, root: &AppPath) -> Option<std::sync::Arc<dyn Volume>> {
+        let mut aside = self.sibling_at(&native_root(root)?)?;
+        aside.beside_the_active_root = true;
+        Some(std::sync::Arc::new(aside) as std::sync::Arc<dyn Volume>)
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -114,7 +123,7 @@ impl Volume for SmbVolume {
         path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.list_directory_with_cancel_impl(path, on_progress, None).await })
+        self.guarded(async move { self.list_directory_with_cancel_impl(path, on_progress, None).await })
     }
 
     /// One server batch at a time: `on_progress` ticks per batch and `cancel`
@@ -125,7 +134,7 @@ impl Volume for SmbVolume {
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
         cancel: Option<&'a tokio_util::sync::CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.list_directory_with_cancel_impl(path, on_progress, cancel).await })
+        self.guarded(async move { self.list_directory_with_cancel_impl(path, on_progress, cancel).await })
     }
 
     /// Draws from the per-scan connection pool when one is active (`scan_pool.rs`), and stops between
@@ -136,7 +145,7 @@ impl Volume for SmbVolume {
         cancel: Option<&'a tokio_util::sync::CancellationToken>,
         _clock: &'a cmdr_fs::volume::ScanListingClock,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.list_directory_for_scan_impl(path, cancel).await })
+        self.guarded(async move { self.list_directory_for_scan_impl(path, cancel).await })
     }
 
     /// Walks a foreign path down against real listings, component by component
@@ -148,7 +157,7 @@ impl Volume for SmbVolume {
         path: &'a AppPath,
         cancel: Option<&'a tokio_util::sync::CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<Option<AppPathBuf>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.find_stored_spelling_impl(path, cancel).await })
+        self.guarded(async move { self.find_stored_spelling_impl(path, cancel).await })
     }
 
     fn begin_scan_session<'a>(&'a self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
@@ -181,7 +190,7 @@ impl Volume for SmbVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.get_metadata_impl(path).await })
+        self.guarded(async move { self.get_metadata_impl(path).await })
     }
 
     /// Kept rather than taken from the trait default: `presence_impl` is a raw
@@ -197,7 +206,7 @@ impl Volume for SmbVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.is_directory_impl(path).await })
+        self.guarded(async move { self.is_directory_impl(path).await })
     }
 
     /// A bare `stat`, one round trip: the trait default goes through
@@ -208,7 +217,19 @@ impl Volume for SmbVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<EntryKind, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.entry_kind_impl(path).await })
+        self.guarded(async move { self.entry_kind_impl(path).await })
+    }
+
+    fn tells_links_apart<'a>(&'a self) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        self.guarded(self.tells_links_apart_impl())
+    }
+
+    fn undecided_folder<'a>(
+        &'a self,
+        picked: &'a [AppPathBuf],
+        go: cmdr_fs::volume::FoldersGo,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<cmdr_fs::volume::FolderTwins>, VolumeError>> + Send + 'a>> {
+        self.guarded(self.undecided_folder_impl(picked, go))
     }
 
     fn reached_node<'a>(
@@ -247,7 +268,7 @@ impl Volume for SmbVolume {
         name: &'a str,
         value: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.write_xattr_impl(path, name, value).await })
+        self.guarded(async move { self.write_xattr_impl(path, name, value).await })
     }
 
     fn remove_xattr<'a>(
@@ -255,7 +276,7 @@ impl Volume for SmbVolume {
         path: &'a AppPath,
         name: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.remove_xattr_impl(path, name).await })
+        self.guarded(async move { self.remove_xattr_impl(path, name).await })
     }
 
     fn can_watch_listings(&self) -> bool {
@@ -363,6 +384,11 @@ impl Volume for SmbVolume {
     }
 
     fn listing_watch_coverage(&self, path: &AppPath) -> WatchCoverage {
+        // The share's one watcher patches the active root's listings alone, so nothing keeps
+        // a listing at this root fresh.
+        if self.beside_the_active_root {
+            return WatchCoverage::None;
+        }
         if let Some(behind_a_link) = self.link_watch_coverage(path) {
             return behind_a_link;
         }
@@ -387,7 +413,7 @@ impl Volume for SmbVolume {
 
     fn notify_mutation<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
@@ -395,7 +421,7 @@ impl Volume for SmbVolume {
     }
 
     fn get_space_info<'a>(&'a self) -> Pin<Box<dyn Future<Output = Result<SpaceInfo, VolumeError>> + Send + 'a>> {
-        Box::pin(self.get_space_info_impl())
+        self.guarded(self.get_space_info_impl())
     }
 
     fn space_poll_interval(&self) -> Option<Duration> {
@@ -407,14 +433,14 @@ impl Volume for SmbVolume {
         path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.create_file_impl(path, content).await })
+        self.guarded(async move { self.create_file_impl(path, content).await })
     }
 
     fn create_directory<'a>(
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.create_directory_impl(path).await })
+        self.guarded(async move { self.create_directory_impl(path).await })
     }
 
     /// The creation and modification dates and Hidden and Locked, in the one
@@ -453,7 +479,7 @@ impl Volume for SmbVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<AttributeState, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.read_attributes_impl(path).await })
+        self.guarded(async move { self.read_attributes_impl(path).await })
     }
 
     fn write_attributes<'a>(
@@ -469,11 +495,11 @@ impl Volume for SmbVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.leads_to_another_drive_impl(path).await })
+        self.guarded(async move { self.leads_to_another_drive_impl(path).await })
     }
 
     fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.delete_impl(path).await })
+        self.guarded(async move { self.delete_impl(path).await })
     }
 
     fn rename<'a>(
@@ -482,7 +508,7 @@ impl Volume for SmbVolume {
         to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.rename_impl(from, to, force).await })
+        self.guarded(async move { self.rename_impl(from, to, force).await })
     }
 
     /// A share is writable as a BACKEND: every mutation method above is really
@@ -520,7 +546,7 @@ impl Volume for SmbVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.scan_for_copy_impl(path).await })
+        self.guarded(async move { self.scan_for_copy_impl(path).await })
     }
 
     /// The scan preview's entry point. Reporting as the walk goes is what keeps
@@ -533,7 +559,7 @@ impl Volume for SmbVolume {
         paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.scan_for_copy_batch_impl(paths, boundary).await })
+        self.guarded(async move { self.scan_for_copy_batch_impl(paths, boundary).await })
     }
 
     fn scan_for_conflicts<'a>(
@@ -541,7 +567,7 @@ impl Volume for SmbVolume {
         source_items: &'a [SourceItemInfo],
         dest_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<ScanConflict>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.scan_for_conflicts_impl(source_items, dest_path).await })
+        self.guarded(async move { self.scan_for_conflicts_impl(source_items, dest_path).await })
     }
 
     fn supports_streaming(&self) -> bool {
@@ -564,7 +590,7 @@ impl Volume for SmbVolume {
         to: &'a AppPath,
         on_progress: &'a (dyn Fn(u64, u64) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
+        self.guarded(async move {
             self.copy_on_server_impl(self, from, to, &ProgressOnly(on_progress))
                 .await
                 .map(|written| written.bytes)
@@ -582,7 +608,7 @@ impl Volume for SmbVolume {
         mode: WriteMode,
         progress: &'a dyn ServerCopyProgress,
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
+        self.guarded(async move {
             if mode.refuses_occupied() {
                 return Err(VolumeError::NotSupported);
             }
@@ -613,7 +639,7 @@ impl Volume for SmbVolume {
         stream: Box<dyn VolumeReadStream>,
         on_progress: &'a (dyn Fn(u64) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
-        Box::pin(self.write_at_offset_impl(target, at, stream, on_progress))
+        self.guarded(self.write_at_offset_impl(target, at, stream, on_progress))
     }
 
     /// This share through any mount root, or a sibling share on the same server
@@ -661,7 +687,7 @@ impl Volume for SmbVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
+        self.guarded(async move {
             let smb_path = self.to_smb_path(path)?;
 
             debug!(
@@ -684,7 +710,7 @@ impl Volume for SmbVolume {
         path: &'a AppPath,
         size_hint: Option<u64>,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
+        self.guarded(async move {
             self.open_read_stream_with_hint_impl(path, size_hint, super::copy_xattrs::XattrAsk::Nothing)
                 .await
         })
@@ -698,7 +724,7 @@ impl Volume for SmbVolume {
         size_hint: Option<u64>,
         ask: cmdr_fs::metadata::MetadataAsk,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.open_read_stream_for_copy_impl(path, size_hint, ask).await })
+        self.guarded(async move { self.open_read_stream_for_copy_impl(path, size_hint, ask).await })
     }
 
     /// The streaming download again from `offset`, once smb2 proves the file
@@ -709,7 +735,7 @@ impl Volume for SmbVolume {
         version: &'a cmdr_fs::volume::SourceVersion,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.resume_read_stream_impl(path, version, offset).await })
+        self.guarded(async move { self.resume_read_stream_impl(path, version, offset).await })
     }
 
     fn open_read_stream_for_scan<'a>(
@@ -719,7 +745,7 @@ impl Volume for SmbVolume {
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         // Background bulk reads (media enrichment prefetch) draw small hinted files
         // from the scan-connection pool when one is active; see `scan_pool.rs`.
-        Box::pin(async move { self.open_read_stream_for_scan_impl(path, size_hint).await })
+        self.guarded(async move { self.open_read_stream_for_scan_impl(path, size_hint).await })
     }
 
     fn read_range<'a>(
@@ -728,7 +754,7 @@ impl Volume for SmbVolume {
         offset: u64,
         len: usize,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
+        self.guarded(async move {
             if len == 0 {
                 return Ok(Vec::new());
             }
@@ -770,7 +796,7 @@ impl Volume for SmbVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeRandomReader>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.open_random_reader_impl(path).await })
+        self.guarded(async move { self.open_random_reader_impl(path).await })
     }
 
     /// A write that fits one compound CREATE+WRITE+FLUSH+CLOSE frame is
@@ -793,7 +819,7 @@ impl Volume for SmbVolume {
         stream: Box<dyn VolumeReadStream>,
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
+        self.guarded(async move {
             self.write_from_stream_impl(dest, mode, length, stream, on_progress)
                 .await
         })
@@ -814,7 +840,7 @@ impl Volume for SmbVolume {
         stream: Box<dyn VolumeReadStream>,
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
+        self.guarded(async move {
             self.continue_write_from_stream_impl(target, at, length, stream, on_progress)
                 .await
         })
@@ -825,6 +851,9 @@ impl Volume for SmbVolume {
         // this value. The internal state machine is binary; the outer `OsMount`
         // variant is only attached by `enrich_from_volume_registry` for SMB
         // shares that have an OS mount but no Cmdr smb2 session at all.
+        if self.inner.is_switched_off() {
+            return Some(cmdr_fs::volume::ConnectionState::SwitchedOff);
+        }
         Some(match self.session_state() {
             ConnectionState::Direct => cmdr_fs::volume::ConnectionState::Direct,
             ConnectionState::Disconnected => cmdr_fs::volume::ConnectionState::Disconnected,
@@ -868,14 +897,14 @@ impl Volume for SmbVolume {
     }
 
     fn attempt_reconnect<'a>(&'a self) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.inner.do_attempt_reconnect())
+        self.guarded(self.inner.do_attempt_reconnect())
     }
 
     fn reconnect_with_credentials<'a>(
         &'a self,
         sign_in: cmdr_fs::volume::secret_store::SignIn,
     ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::volume::secret_store::SignedIn, VolumeError>> + Send + 'a>> {
-        Box::pin(self.inner.do_reconnect_with_credentials(sign_in))
+        self.guarded(self.inner.do_reconnect_with_credentials(sign_in))
     }
 
     fn remember_sign_in<'a>(
@@ -937,7 +966,7 @@ impl Volume for SmbVolume {
             .as_any()
             .downcast_ref::<SmbVolume>()
             .is_some_and(|successor| successor.inner.volume_id == self.inner.volume_id);
-        if !same_share || !self.inner.is_retired() {
+        if !same_share || !self.inner.is_retired() || self.inner.is_switched_off() {
             return false;
         }
         // The transfer session first, so the first reconnect let through finds
@@ -950,6 +979,10 @@ impl Volume for SmbVolume {
             );
         }
         true
+    }
+
+    fn off_switch(&self) -> Option<cmdr_fs::volume::OffSwitch> {
+        Some(self.off_switch_impl())
     }
 
     fn on_unmount(&self) {

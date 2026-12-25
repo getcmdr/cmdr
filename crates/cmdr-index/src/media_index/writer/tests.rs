@@ -2,9 +2,11 @@ use super::*;
 use crate::media_index::backend::Tag;
 use crate::media_index::predicate::MediaKind;
 use crate::media_index::store::{MediaStore, media_db_path, open_read_connection};
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 
 /// A fresh media store + writer over a scratch volume.
-fn writer(dir: &Path, volume_id: &str) -> MediaWriter {
+fn writer(dir: &Path, volume_id: &VolumeId) -> MediaWriter {
     let db_path = media_db_path(dir, volume_id);
     MediaStore::open(&db_path).expect("open media store");
     MediaWriter::spawn(&db_path, volume_id).expect("media writer")
@@ -66,8 +68,8 @@ fn wal_len(db_path: &Path) -> u64 {
 #[test]
 fn checkpoint_truncates_the_wal_at_rest() {
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
 
     // Committed enrichment upserts leave frames in the WAL; passive autocheckpoint
     // never truncates the file, so it sits non-empty on disk.
@@ -87,8 +89,8 @@ fn checkpoint_truncates_the_wal_at_rest() {
 #[test]
 fn checkpoint_tolerates_a_blocking_reader_without_erroring() {
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     seed(&w, "/photos/a.jpg");
     w.flush_blocking().expect("flush");
 
@@ -117,8 +119,8 @@ fn checkpoint_tolerates_a_blocking_reader_without_erroring() {
 #[test]
 fn prune_under_folder_deletes_rows_at_or_under_and_only_those() {
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     seed(&w, "/a/x.jpg");
     seed(&w, "/a/sub/y.jpg");
     seed(&w, "/b/z.jpg");
@@ -141,8 +143,8 @@ fn prune_under_folder_deletes_rows_at_or_under_and_only_those() {
 #[test]
 fn prune_all_clip_drops_embeddings_resets_stamps_and_keeps_vision() {
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     // Two fully-enriched images, each with a CLIP embedding + stamp on top.
     seed(&w, "/a/x.jpg");
     seed(&w, "/a/y.jpg");
@@ -184,10 +186,10 @@ fn prune_all_clip_drops_embeddings_resets_stamps_and_keeps_vision() {
 #[test]
 fn rename_moves_all_children_via_one_row_update_and_keeps_only_those() {
     let dir = tempfile::tempdir().expect("temp");
-    let vid = "writer-test-rename";
-    accounted::invalidate(vid);
-    let w = writer(dir.path(), vid);
-    let db_path = media_db_path(dir.path(), vid);
+    let vid = test_volume_id("writer-test-rename");
+    accounted::invalidate(&vid);
+    let w = writer(dir.path(), &vid);
+    let db_path = media_db_path(dir.path(), &vid);
     seed(&w, "/a/x.jpg");
     seed(&w, "/a/keep.jpg");
     // A CLIP embedding + stamp on the renamed image, so the rename must carry it too.
@@ -219,8 +221,8 @@ fn rename_moves_all_children_via_one_row_update_and_keeps_only_those() {
     assert_eq!(row_counts(&db_path, "/a/keep.jpg"), (1, 2, 1, 1), "sibling untouched");
 
     // Accounted moved from /a to /b (the rename crossed parent dirs).
-    assert_eq!(accounted(vid, "/a"), 1, "one row left in /a (the sibling)");
-    assert_eq!(accounted(vid, "/b"), 1, "the renamed row now counts under /b");
+    assert_eq!(accounted(&vid, "/a"), 1, "one row left in /a (the sibling)");
+    assert_eq!(accounted(&vid, "/b"), 1, "the renamed row now counts under /b");
 
     // A rename of a path with no row is a no-op; a rename onto a taken path is refused.
     assert!(!w.rename_path("/nope.jpg", "/z.jpg").expect("rename"), "no source row");
@@ -229,14 +231,14 @@ fn rename_moves_all_children_via_one_row_update_and_keeps_only_those() {
         "destination already enriched"
     );
     w.shutdown();
-    accounted::invalidate(vid);
+    accounted::invalidate(&vid);
 }
 
 #[test]
 fn prune_under_folder_is_trailing_slash_safe() {
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     seed(&w, "/Photos/a.jpg");
     seed(&w, "/Photos2/b.jpg");
     w.flush_blocking().expect("flush");
@@ -252,8 +254,8 @@ fn prune_under_folder_is_trailing_slash_safe() {
 #[test]
 fn prune_paths_deletes_only_the_explicit_set() {
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     seed(&w, "/p1.jpg");
     seed(&w, "/p2.jpg");
     seed(&w, "/p3.jpg");
@@ -274,8 +276,8 @@ fn prune_then_vacuum_round_trips() {
     // A smoke that VACUUM after a prune commits cleanly and the rows stay gone
     // (VACUUM can't run inside a transaction, so this guards the message ordering).
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     seed(&w, "/a/x.jpg");
     w.flush_blocking().expect("flush");
     assert_eq!(w.prune_under_folder("/a").expect("prune"), 1);
@@ -291,8 +293,8 @@ fn prune_under_folder_reaches_rows_across_normalization_and_case() {
     // and NFD forms, and a case-only difference, as the same folder.
     use unicode_normalization::UnicodeNormalization;
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     let nfd_path: String = "/Users/me/Útikönyv/scan.jpg".nfd().collect();
     seed(&w, &nfd_path);
     seed(&w, "/Users/me/IDS/passport.jpg");
@@ -324,8 +326,8 @@ fn a_prune_whose_delete_fails_reports_the_failure_and_keeps_the_rows() {
     // refuses the delete, answering `Ok(0)` reads as "there was nothing to delete", which
     // is how a full disk once told a user their entries were already cleared.
     let dir = tempfile::tempdir().expect("temp");
-    let w = writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let w = writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
     seed(&w, "/a/x.jpg");
     w.flush_blocking().expect("flush");
     crate::media_index::store::refuse_status_deletes(&db_path);
@@ -369,25 +371,25 @@ fn upsert_state(w: &MediaWriter, path: &str, mtime: u64, state: EnrichmentState)
 }
 
 /// The accounted subtree total for `dir` on `volume_id`.
-fn accounted(volume_id: &str, dir: &str) -> u64 {
+fn accounted(volume_id: &VolumeId, dir: &str) -> u64 {
     accounted::subtrees(volume_id, &[dir.to_string()])[0]
 }
 
 #[test]
 fn accounted_increments_only_on_a_genuinely_new_done_or_failed_row() {
     let dir = tempfile::tempdir().expect("temp");
-    let vid = "writer-test-accounted-increment";
-    accounted::invalidate(vid);
-    let w = writer(dir.path(), vid);
+    let vid = test_volume_id("writer-test-accounted-increment");
+    accounted::invalidate(&vid);
+    let w = writer(dir.path(), &vid);
 
     // A brand-new done row bumps its dir's accounted count.
     upsert_state(&w, "/photos/a.jpg", 1, EnrichmentState::Done);
-    assert_eq!(accounted(vid, "/photos"), 1, "a genuinely-new done row counts");
+    assert_eq!(accounted(&vid, "/photos"), 1, "a genuinely-new done row counts");
 
     // Re-enriching the SAME path (a later mtime, still done) must NOT double-count.
     upsert_state(&w, "/photos/a.jpg", 2, EnrichmentState::Done);
     assert_eq!(
-        accounted(vid, "/photos"),
+        accounted(&vid, "/photos"),
         1,
         "a re-enrich of an existing path adds nothing"
     );
@@ -395,46 +397,50 @@ fn accounted_increments_only_on_a_genuinely_new_done_or_failed_row() {
     // A done → failed transition on the existing path keeps accounted stable.
     upsert_state(&w, "/photos/a.jpg", 2, EnrichmentState::Failed);
     assert_eq!(
-        accounted(vid, "/photos"),
+        accounted(&vid, "/photos"),
         1,
         "done↔failed on an existing path is stable"
     );
 
     // A brand-new FAILED row DOES count (a corrupt file is accounted, not pending).
     upsert_state(&w, "/photos/b.jpg", 1, EnrichmentState::Failed);
-    assert_eq!(accounted(vid, "/photos"), 2, "a new failed row counts toward accounted");
+    assert_eq!(
+        accounted(&vid, "/photos"),
+        2,
+        "a new failed row counts toward accounted"
+    );
 
     w.shutdown();
-    accounted::invalidate(vid);
+    accounted::invalidate(&vid);
 }
 
 #[test]
 fn accounted_decrements_on_delete_and_never_goes_negative() {
     let dir = tempfile::tempdir().expect("temp");
-    let vid = "writer-test-accounted-decrement";
-    accounted::invalidate(vid);
-    let w = writer(dir.path(), vid);
+    let vid = test_volume_id("writer-test-accounted-decrement");
+    accounted::invalidate(&vid);
+    let w = writer(dir.path(), &vid);
 
     upsert_state(&w, "/p/a.jpg", 1, EnrichmentState::Done);
     upsert_state(&w, "/p/b.jpg", 1, EnrichmentState::Done);
-    assert_eq!(accounted(vid, "/p"), 2);
+    assert_eq!(accounted(&vid, "/p"), 2);
 
     // GC of one path drops the count by one.
     w.gc_paths(vec!["/p/a.jpg".to_string()]).expect("gc");
     w.flush_blocking().expect("flush");
-    assert_eq!(accounted(vid, "/p"), 1, "a GC'd row leaves the accounted count");
+    assert_eq!(accounted(&vid, "/p"), 1, "a GC'd row leaves the accounted count");
 
     // GC of a path with NO row moves nothing (no phantom decrement).
     w.gc_paths(vec!["/p/never.jpg".to_string()]).expect("gc");
     w.flush_blocking().expect("flush");
-    assert_eq!(accounted(vid, "/p"), 1, "GC of a non-existent row is a no-op");
+    assert_eq!(accounted(&vid, "/p"), 1, "GC of a non-existent row is a no-op");
 
     // An explicit prune of the last row drains it to zero.
     assert_eq!(w.prune_paths(vec!["/p/b.jpg".to_string()]).expect("prune"), 1);
-    assert_eq!(accounted(vid, "/p"), 0, "the folder drains to zero, never negative");
+    assert_eq!(accounted(&vid, "/p"), 0, "the folder drains to zero, never negative");
 
     w.shutdown();
-    accounted::invalidate(vid);
+    accounted::invalidate(&vid);
 }
 
 #[test]
@@ -443,38 +449,38 @@ fn accounted_is_seeded_from_existing_rows_when_a_writer_spawns() {
     // simulates a fresh launch over a populated `media.db`: the NEW writer's spawn
     // must seed accounted from the on-disk rows, not start at zero.
     let dir = tempfile::tempdir().expect("temp");
-    let vid = "writer-test-accounted-seed-on-spawn";
-    accounted::invalidate(vid);
-    let w1 = writer(dir.path(), vid);
+    let vid = test_volume_id("writer-test-accounted-seed-on-spawn");
+    accounted::invalidate(&vid);
+    let w1 = writer(dir.path(), &vid);
     upsert_state(&w1, "/seed/a.jpg", 1, EnrichmentState::Done);
     upsert_state(&w1, "/seed/b.jpg", 1, EnrichmentState::Failed);
     w1.shutdown();
 
     // Drop the in-memory aggregate, then spawn a fresh writer over the same DB.
-    accounted::invalidate(vid);
-    let w2 = writer(dir.path(), vid);
+    accounted::invalidate(&vid);
+    let w2 = writer(dir.path(), &vid);
     // A flush barrier guarantees the writer thread ran its seed (its first action).
     w2.flush_blocking().expect("flush");
-    assert_eq!(accounted(vid, "/seed"), 2, "the spawn seeded both stored rows");
+    assert_eq!(accounted(&vid, "/seed"), 2, "the spawn seeded both stored rows");
 
     w2.shutdown();
-    accounted::invalidate(vid);
+    accounted::invalidate(&vid);
 }
 
 #[test]
 fn purge_resets_the_accounted_aggregate() {
     let dir = tempfile::tempdir().expect("temp");
-    let vid = "writer-test-accounted-purge";
-    accounted::invalidate(vid);
-    let w = writer(dir.path(), vid);
+    let vid = test_volume_id("writer-test-accounted-purge");
+    accounted::invalidate(&vid);
+    let w = writer(dir.path(), &vid);
     upsert_state(&w, "/x/a.jpg", 1, EnrichmentState::Done);
     upsert_state(&w, "/y/b.jpg", 1, EnrichmentState::Done);
-    assert_eq!(accounted(vid, "/"), 2, "root rolls up both dirs");
+    assert_eq!(accounted(&vid, "/"), 2, "root rolls up both dirs");
 
     w.purge_volume().expect("purge");
     w.flush_blocking().expect("flush");
-    assert_eq!(accounted(vid, "/"), 0, "purge zeroes the whole aggregate");
+    assert_eq!(accounted(&vid, "/"), 0, "purge zeroes the whole aggregate");
 
     w.shutdown();
-    accounted::invalidate(vid);
+    accounted::invalidate(&vid);
 }

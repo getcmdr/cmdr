@@ -31,6 +31,7 @@ fn failed() -> WriteErrorEvent {
         operation_type: WriteOperationType::ArchiveEdit,
         error: WriteOperationError::Cancelled { message: "test".into() },
         progress_at_stop: None,
+        may_be_deleted: None,
     }
 }
 

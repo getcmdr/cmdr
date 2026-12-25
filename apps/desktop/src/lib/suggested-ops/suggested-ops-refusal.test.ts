@@ -60,6 +60,8 @@ describe('a server card’s refusal', () => {
     ],
     addressIsNew: true,
     sharesAffected: null,
+    sshHost: null,
+    asksHowToSignIn: false,
   }
   const reason = (answer: ServerRefusal) => refusalReason({ kind: 'server', answer }, 'addServer', card)
 
@@ -82,6 +84,9 @@ describe('a server card’s refusal', () => {
 
   it('has its own words for what only a suggested server meets', () => {
     expect(reason({ kind: 'serverChanged' }).message).toContain('changed since the AI suggested')
+    expect(reason({ kind: 'sshConfigChanged', alias: 'testbox' }).message).toBe(
+      'testbox in your SSH config changed since the AI suggested this, so Cmdr saved nothing.',
+    )
     expect(reason({ kind: 'alreadySaved', serverId: 'sftp-1' }).message).toContain('already in your servers')
     expect(reason({ kind: 'nameTaken', name: 'Testnas' }).message).toContain('Testnas')
   })
@@ -89,6 +94,7 @@ describe('a server card’s refusal', () => {
   // The message renders as HTML, the boundary the file refusals share: a name is text.
   it('escapes a name it says', () => {
     expect(reason({ kind: 'nameTaken', name: '<b>NAS</b>' }).message).toContain('&lt;b&gt;NAS&lt;/b&gt;')
+    expect(reason({ kind: 'sshConfigChanged', alias: '<b>box</b>' }).message).toContain('&lt;b&gt;box&lt;/b&gt;')
     expect(reason({ kind: 'refused', outcome: { outcome: 'share_mounted', name: '<i>x</i>' } }).message).toContain(
       '&lt;i&gt;x&lt;/i&gt;',
     )

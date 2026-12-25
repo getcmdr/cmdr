@@ -2,7 +2,8 @@
 //! with a real progress throttle, and one call-through per engine so a test can
 //! name the move kind it means.
 
-use super::cross_fs::move_with_staging;
+/// The staging engine itself, for a cell with a sink or a journal of its own.
+pub(in crate::transfer) use super::cross_fs::move_with_staging;
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
@@ -139,7 +140,7 @@ pub(crate) fn run_cross_fs_move_with(
 /// Runs one local move engine by name, for a suite outside `move_op`: the
 /// staging engine (`move_with_staging`) when `staged`, else the dispatcher, which
 /// renames within one temp folder's filesystem.
-pub(in crate::transfer) fn run_local_move_engine(
+pub(crate) fn run_local_move_engine(
     staged: bool,
     events: &dyn OperationEventSink,
     op_id: &str,
@@ -149,6 +150,8 @@ pub(in crate::transfer) fn run_local_move_engine(
     config: &WriteOperationConfig,
 ) -> Result<(), WriteOperationError> {
     if staged {
+        // The dispatcher's part, which this skips.
+        state.picked.start_local(sources, || false);
         move_with_staging(events, op_id, state, sources, dst_dir, config, 0)
     } else {
         move_files_with_progress_inner(events, op_id, state, sources, dst_dir, config)

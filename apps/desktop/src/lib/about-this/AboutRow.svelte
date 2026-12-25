@@ -58,9 +58,11 @@
          * item's place can't change attributes, so the line is plain text there.
          */
         onChangeAttributes?: () => void
+        /** The label goes above the answer: a host too narrow for the two side by side (Ask Cmdr's rail). */
+        stacked?: boolean
     }
 
-    const { row, target, settled, subjectPath, onGoTo, onChangeAttributes }: Props = $props()
+    const { row, target, settled, subjectPath, onGoTo, onChangeAttributes, stacked = false }: Props = $props()
 
     /** Lines a row's usual answer takes, reserved while the card fills. */
     const RESERVED_LINES: Partial<Record<RowView['kind'], number>> = {
@@ -124,7 +126,7 @@
     {@const isFolderLike = target === 'folder' || target === 'appBundle' || target === 'package'}
     {#if identity?.nameHid}
         <!-- Said once, first: the title and every row show the name without the hidden characters. -->
-        <div class="row" data-row-kind="name">
+        <div class="row" class:stacked data-row-kind="name">
             <dt>{t('aboutThis.label.name')}</dt>
             <dd>
                 <span class="notable"
@@ -136,7 +138,7 @@
         </div>
     {/if}
     {#if !isFolderLike}
-        <div class="row" aria-busy={pending} data-row-kind="size">
+        <div class="row" class:stacked aria-busy={pending} data-row-kind="size">
             <dt>{t('aboutThis.label.size')}</dt>
             <dd>
                 {#if identity}
@@ -152,7 +154,7 @@
             </dd>
         </div>
     {/if}
-    <div class="row" aria-busy={pending}>
+    <div class="row" class:stacked aria-busy={pending}>
         <dt>{t('aboutThis.label.modified')}</dt>
         <dd>
             {#if identity}
@@ -164,7 +166,7 @@
         </dd>
     </div>
     {#if !identity || identity.created !== null}
-        <div class="row" aria-busy={pending}>
+        <div class="row" class:stacked aria-busy={pending}>
             <dt>{t('aboutThis.label.created')}</dt>
             <dd>
                 {#if identity?.created != null}<DateLabel modifiedAt={identity.created} />{:else if pending}{@render bar()}{:else}{@render absence()}{/if}
@@ -174,7 +176,7 @@
     {#if identity && identity.mode !== null}
         {@const symbolic = symbolicOfMode(identity.mode)}
         {@const octal = octalOfMode(identity.mode)}
-        <div class="row" data-row-kind="permissions">
+        <div class="row" class:stacked data-row-kind="permissions">
             <dt>{t('aboutThis.label.permissions')}</dt>
             <dd>
                 {#if onChangeAttributes}
@@ -194,13 +196,13 @@
     {/if}
     {#if identity && identity.hardLinks !== null && identity.hardLinks > 1}
         {@const others = identity.hardLinks - 1}
-        <div class="row">
+        <div class="row" class:stacked>
             <dt>{t('aboutThis.label.otherNames')}</dt>
             <dd>{t('aboutThis.identity.otherNames', { count: others, countText: formatInteger(others) })}</dd>
         </div>
     {/if}
     {#if identity?.symlinkTarget}
-        <div class="row">
+        <div class="row" class:stacked>
             <dt>{t('aboutThis.label.pointsTo')}</dt>
             <dd class="with-copy">
                 <span class="line-text"><AboutPath path={identity.symlinkTarget} /></span><CopyButton
@@ -212,10 +214,10 @@
     {/if}
 {:else if row.fact?.kind === 'folderDigest' && row.fact.fact.state === 'known'}
     <!-- What's inside draws its own rows: the count, the biggest children, the largest files, the untouched share. -->
-    <AboutDigest digest={row.fact.fact.value} folderPath={subjectPath} {onGoTo} />
+    <AboutDigest digest={row.fact.fact.value} folderPath={subjectPath} {onGoTo} {stacked} />
 {:else}
     <div
-        class="row"
+        class="row" class:stacked
         aria-busy={pending}
         style:min-height={reservedHeight}
         data-row-kind={row.kind}
@@ -553,6 +555,11 @@
         display: grid;
         grid-template-columns: 8.5rem minmax(0, 1fr);
         column-gap: var(--spacing-md);
+    }
+
+    .row.stacked {
+        grid-template-columns: minmax(0, 1fr);
+        margin-bottom: var(--spacing-xxs);
     }
 
     dt {

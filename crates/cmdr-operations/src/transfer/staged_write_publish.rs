@@ -172,6 +172,16 @@ impl Publish {
         }
     }
 
+    /// Nothing proves the publish: the original goes back and the temp goes, and
+    /// it runs again, unless the original couldn't go back.
+    async fn unproven(self, dest_volume: &Arc<dyn Volume>, error: VolumeError) -> Republished {
+        let failure = self.refused(dest_volume, error).await;
+        match failure.recovered {
+            Some(_) => Republished::Failed(failure),
+            None => Republished::RunAgain,
+        }
+    }
+
     /// The publish is over without the bytes at the name: the original comes
     /// back from its aside, and the temp, a copy nobody needs (the output can
     /// be made again), goes. One the destination won't delete stays listed.
@@ -263,22 +273,22 @@ impl CutOffPublish {
             Ok(entry) if !entry.is_directory && !entry.is_symlink && entry.size == Some(publish.size) => {
                 publish.rename(dest_volume).await.into()
             }
-            Err(VolumeError::NotFound(_)) if holds_our_size(dest_volume, &publish.final_path, publish.size).await => {
-                log::info!(
-                    target: "copy",
-                    "publish: {} was published before the drop swallowed the reply; counting it done",
-                    LogPrivate::file_path(&publish.final_path),
-                );
-                publish.published(dest_volume).await;
-                Republished::Published
-            }
-            Ok(_) | Err(VolumeError::NotFound(_)) => {
-                let failure = publish.refused(dest_volume, error).await;
-                match failure.recovered {
-                    Some(_) => Republished::Failed(failure),
-                    None => Republished::RunAgain,
+            Err(VolumeError::NotFound(_)) => {
+                match holds_our_size(dest_volume, &publish.final_path, publish.size).await {
+                    Ok(true) => {
+                        log::info!(
+                            target: "copy",
+                            "publish: {} was published before the drop swallowed the reply; counting it done",
+                            LogPrivate::file_path(&publish.final_path),
+                        );
+                        publish.published(dest_volume).await;
+                        Republished::Published
+                    }
+                    Ok(false) => publish.unproven(dest_volume, error).await,
+                    Err(stat) => Republished::CutOff(Box::new(Self { publish, error: stat })),
                 }
             }
+            Ok(_) => publish.unproven(dest_volume, error).await,
             Err(stat) if stat.transport_fault().is_some() => {
                 Republished::CutOff(Box::new(Self { publish, error: stat }))
             }

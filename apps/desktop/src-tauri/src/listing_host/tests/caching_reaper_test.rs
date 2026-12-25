@@ -10,7 +10,7 @@ use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_listing::ListingId;
 use cmdr_listing::testing::TestListing;
 
-fn is_watched(id: &str) -> bool {
+fn is_watched(id: &ListingId) -> bool {
     WATCHER_MANAGER.read_ignore_poison().watches.contains_key(id)
 }
 
@@ -25,7 +25,7 @@ fn reaper_evicts_stale_listing_and_its_watcher_together() {
     start_watching(listing.id(), dir.path()).expect("start_watching should succeed on a real dir");
     assert!(is_watched(listing.id()), "precondition: watcher is attached");
 
-    listings().end(&ListingId::new(listing.id()));
+    listings().end(listing.id());
 
     assert!(!listing.is_cached(), "the end removes the cache entry");
     assert!(

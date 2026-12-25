@@ -123,6 +123,27 @@ push, a dispatch, and `run_all` never set it and test everything. Every uncertai
 computed and why it's safe: `scripts/check/checks/DETAILS.md` § "The Rust test scope". Its tests keep the Rust lane
 filters and the scope's rule table in step (every path the scope says a test reads starts a Rust lane).
 
+### The app's second copy
+
+The Linux jobs that build the workspace's tests run `scripts/check/leave-out-app-targets.sh Cmdr examples` right before
+the build. In the job's throwaway checkout it marks the app's executable `test = false` and turns the app's examples
+off, so cargo compiles the app crate once, as its test build, and not a second time as a plain library.
+
+- **Both halves are needed**: the executable's test build and an example each depend on the plain library, so leaving
+  out one alone saves its link and keeps the second compile (cargo's unit graph, 2026-12-24).
+- **What it saves**: 9.7 CPU minutes against 12.1 to rebuild after an edit in the app crate, 5.2 minutes against 6.6
+  (four cores, two compilers at a time, no incremental files, one try each, 2026-12-24).
+- **What's lost**: no test. The executable holds none, and the script fails once its `main.rs` has a test or a module of
+  its own. Cargo never runs an example's tests unless the manifest asks, and such an `[[example]]` stays in. clippy
+  (`--all-targets`) still checks both targets.
+- **A renamed target is red**: the script fails when it can't find the name (`leave_out_app_targets_test.go` beside it).
+- **The committed `Cargo.toml` keeps the executable's test build**: the macOS lane reads it for the framework floor
+  (`DesktopTestBinary` in `scripts/check/checks/rust-test-build.go`), and so does that flag on a Mac.
+- **The Windows shards call the same script** (§ Windows lane), with other targets.
+- ❗ **The step comes after the cache restore and the Rust test scope**: rust-cache hashes the app's manifest into its
+  key, so an earlier edit would miss the exact entry, and the scope would read it as a manifest change and run every
+  crate. `ci-upkeep.yml`'s warm job needs no such step, since an entry holds dependencies only.
+
 ### Browser engines for wasm
 
 `rust-lane.yml`'s `wasm` job builds the browser demo's engines for `wasm32` (`desktop-rust-demo-wasm`, with its Node
@@ -213,9 +234,9 @@ itself still reruns all.
   recognizes as packaging, which `ci.yml` is (its `docker push`); in `e2e-linux-lane.yml` it was a new Token-Permissions
   finding (scorecard v5.5.0, `pnpm check scorecard`, 2026-11-05).
 - **A lane file splits a long job across runners by handing artifacts between its own jobs** (artifacts are per run):
-  the Svelte lane's four Vitest slices pass blob reports to `coverage`, the E2E lane's `build` passes the binary to
-  three Playwright slices, and the website lane's `demo` passes the released demo bundle to `site`. § Critical path says
-  what each split buys.
+  the Svelte lane's four Vitest slices pass blob reports to `coverage`, the E2E lane's `build` passes the binary to four
+  Playwright slices, and the website lane's `demo` passes the released demo bundle to `site`. § Critical path says what
+  each split buys.
 - **The website's Lighthouse run serves on a fixed port, 4322** (`apps/website/lighthouserc.cjs`), against the house
   rule of a random high port per dev service. Accepted: it runs alone inside the lane's container, where nothing else
   binds that port; a local `lhci` run collides only with another preview on 4322.
@@ -497,14 +518,19 @@ runners, aiming at ~12 min:
 
 - **Svelte**: Vitest in four slices plus a coverage merge (`scripts/check/checks/DETAILS.md` § "Sharded Vitest in CI"),
   expected ~6 min a slice plus ~2.5 for the merge.
-- **Linux E2E**: one build job (~7–8 min warm, the Cargo + target cache) hands the binary to three Playwright slices (~5
-  min each: ~2 of setup, ~3 of tests), expected ~12–13 min, now the floor (`apps/desktop/test/e2e-linux/DETAILS.md` §
-  CI: build once, test in three slices).
-- **Rust**: the nextest filter coverage (2.7 min, compiling every test binary even when the PR's test scope is narrow)
-  moved to a sibling job, the suite itself (`tests`) runs beside the scanners, clippy, and rustdoc (`lane`), and the
-  wasm builds (~3.8 min) moved to a sibling job that builds only when the change reaches an engine (§ Browser engines
-  for wasm). `tests` took 10.6 min and `lane` 8.8 on a warm entry with every crate in scope (run 51027457750,
-  2026-12-22), where the one job they were took 17.5–22 (runs 50942835958, 50942037134, and 50950696152, the same day).
+- **Linux E2E**: one build job (~7–8 min warm, the Cargo + target cache) hands the binary to four Playwright slices (~2
+  min of setup each, plus ~4 of tests), now the floor (`apps/desktop/test/e2e-linux/DETAILS.md` § CI: build once, test
+  in four slices).
+- **Rust**: the suite itself (`tests`) runs beside the scanners, clippy, and rustdoc (`lane`), and the wasm builds (~3.8
+  min) moved to a sibling job that builds only when the change reaches an engine (§ Browser engines for wasm). `tests`
+  took 10.6 min and `lane` 8.8 on a warm entry with every crate in scope (run 51027457750, 2026-12-22), where the one
+  job they were took 17.5–22 (runs 50942835958, 50942037134, and 50950696152, the same day). `tests` also checks the
+  nextest filters, ~3 s off the build it already has; as a job of its own that took 7.2 min.
+- **`Rust tests` stays one job, tried in two slices from one build** (2026-12-24, on one tree, both green). One job took
+  11.3 min (4.6 of building, 4.7 of running, run 51473509302). A build job with two slices behind it took 16.2 from the
+  build's start to the last slice's end (same run). Part of that was a slow CPU, but with the one job's build speed it
+  still comes to 12 to 13.5: a slice pays ~2 min of setup and ~0.7 for fetching and unpacking the 1 GB archive to save 1
+  to 1.7 of running, and it queues for a runner of its own. The Linux E2E lane ends later anyway.
 - **Fixtures**: the Nextcloud cells (3.2 min) became a sibling job, which compiles its own test build on the shared
   entry; expected ~11 min for the Docker fixtures job.
 - **macOS**: ~7 min on a warm M1 slot, 32–46 min hosted (as of 2026-11-05, § The M1 runner). It stays one job on
@@ -514,14 +540,14 @@ runners, aiming at ~12 min:
 Numbers marked "expected" are estimates from the old jobs' step times.
 
 **The concurrent-job budget.** GitHub's free plan runs at most 20 jobs at once per account (five of them macOS), and a
-job over the cap queues. The splits made a land run wider: at its peak (the first few minutes) one runs about 19 Linux
-jobs (the light lane and `go-tools`; Rust `lane`, `tests`, `nextest-filters`, `module-cycles`, `kani`, `shuttle`;
-fixtures `lane` and `nextcloud`; Svelte `checks`, `eslint-typecheck`, and four Vitest slices; the E2E build; the
-website's `demo`; plus `changes` and the gate), four Windows jobs (which count toward the 20: clippy, two test shards,
-and the smoke), and one macOS job, and the three E2E slices start as the Vitest slices finish. Two land runs at once, or
-a land run beside a light run, queue some jobs; a Rust-touching light run is nearly as wide (no macOS or E2E), so
-several agents pushing Rust milestones at once queue too. If queueing eats the gain, shard Vitest three ways before
-anything else, since its slices are the shortest.
+job over the cap queues. The splits made a land run wider: at its peak (the first few minutes) one runs about 18 Linux
+jobs (the light lane and `go-tools`; Rust `lane`, `tests`, `module-cycles`, `kani`, `shuttle`; fixtures `lane` and
+`nextcloud`; Svelte `checks`, `eslint-typecheck`, and four Vitest slices; the E2E build; the website's `demo`; plus
+`changes` and the gate), four Windows jobs (which count toward the 20: clippy, two test shards, and the smoke), and one
+macOS job, and the four E2E slices start as the Vitest slices finish. Two land runs at once, or a land run beside a
+light run, queue some jobs; a Rust-touching light run is nearly as wide (no macOS or E2E), so several agents pushing
+Rust milestones at once queue too. If queueing eats the gain, shard Vitest three ways before anything else, since its
+slices are the shortest.
 
 What bounds that queue: a PR's runs share the `ci-pr-<n>` group with `cancel-in-progress`, so a newer push, and the
 `land` label's run, cancel that PR's older run (seen on PR #1328, 2026-11-21: each push cancelled the run before it). A
@@ -896,14 +922,13 @@ later PR happened to fix it.
   shard the scope leaves empty skips its build. Each shard records the scope in its artifact (`scope.txt` beside
   `junit.xml`), so the ratchet never reads an out-of-scope entry as "didn't run", in CI or later through `-run`. Pushes,
   dispatches, and the nightly test everything.
-- **What each shard builds**: `scripts/windows-test-baseline/shard-cargo-args.sh` prints its cargo arguments. Both mark
-  the app's executable `test = false` in the throwaway checkout: it holds no test, and only the macOS lane needs its
-  test build (the framework floor reads it, so the real `Cargo.toml` keeps it). `crates` keeps the whole workspace
-  selected and marks the app's library `test = false` in the throwaway checkout, because `--exclude cmdr` would resolve
-  other features for 200 dependencies; `app` is `--package cmdr`, which differs from the whole workspace in 24
-  dependency units, so the warm cache holds both. The build goes through `nextest list --list-type binaries-only` and
-  the run through `--binaries-metadata`, like the other lanes, so cargo is asked once: a second cargo call recompiled
-  the app crate, ~4 min a run.
+- **What each shard builds**: `scripts/windows-test-baseline/shard-cargo-args.sh` prints its cargo arguments. Both leave
+  the app's executable out through `leave-out-app-targets.sh` (§ The app's second copy). `crates` keeps the whole
+  workspace selected and marks the app's library `test = false` in the throwaway checkout, because `--exclude cmdr`
+  would resolve other features for 200 dependencies; `app` is `--package cmdr`, which differs from the whole workspace
+  in 24 dependency units, so the warm cache holds both. The build goes through `nextest list --list-type binaries-only`
+  and the run through `--binaries-metadata`, like the other lanes, so cargo is asked once: a second cargo call
+  recompiled the app crate, ~4 min a run.
 - **Why two shards by crate, and not one build with a partitioned run**: the app's test binary took ~5 min on its own
   after everything below it, while the run was ~5 min on four cores, so handing binaries to run-only shards would have
   saved about what the hand-off costs. Split by crate, neither runner compiles the other's tests.
@@ -1173,6 +1198,10 @@ through `CODEQL_EXTRACTOR_RUST_OPTION_*` env vars.
 - **Blocking**: `.github/codeql/filter-sarif.sh` drops the findings `accepted-findings.json` lists (rule + file, each
   with a reason), uploads the rest, and fails the run on anything at security-severity 7.0+ or level `error`. A false
   positive in shipped code goes in that list; ❌ don't dismiss it in GitHub's UI, which the run can't see.
+- **Name heuristic**: `rust/hard-coded-cryptographic-value` flags any literal passed to a parameter named exactly
+  `password`, `iv`, `nonce`, or `salt` (`HeuristicSinks` in `github/codeql`'s
+  `HardcodedCryptographicValueExtensions.qll`, read 2026-12-24), so give such a parameter in non-crypto code another
+  name, like the fuzz generator's `stream` in `cmdr-operations`' `fuzzing/local/world.rs`.
 - **Release gate**: `scripts/release-codeql-gate.sh` needs a green CodeQL run on the released commit AND no open high or
   critical CodeQL alert on `main` (which catches a Rust finding from an older run). `release.sh` dispatches that run on
   the release branch; the release's CI gate (`scripts/release-finish/ci.go`) calls the script on the commit whose full

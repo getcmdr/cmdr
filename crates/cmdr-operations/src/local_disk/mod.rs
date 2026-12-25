@@ -186,31 +186,34 @@ pub(crate) fn keeps_node_identity(path: &Path) -> bool {
 }
 
 /// Refuses the first of `sources` whose folder lists two files under its one name
-/// (`cmdr_local::TwinNames::first_ambiguous`, blocking). Nothing to refuse with no local disk.
+/// ([`shared_names`]).
 pub(crate) fn first_shared_name(sources: &[PathBuf]) -> Result<(), crate::types::WriteOperationError> {
+    match shared_names(sources)?.first() {
+        None => Ok(()),
+        Some(path) => Err(crate::types::WriteOperationError::SharesItsName {
+            path: crate::wire_paths::engine_text(path),
+        }),
+    }
+}
+
+/// Those of `paths` whose folder lists two files under their one name
+/// (`cmdr_local::TwinNames::ambiguous`, blocking). None with no local disk.
+pub(crate) fn shared_names(paths: &[PathBuf]) -> Result<Vec<&Path>, crate::types::WriteOperationError> {
     #[cfg(not(target_family = "wasm"))]
     {
-        use crate::types::WriteOperationError;
-        match cmdr_local::TwinNames::first_ambiguous(sources) {
-            Ok(None) => Ok(()),
-            Ok(Some(path)) => Err(WriteOperationError::SharesItsName {
-                path: crate::wire_paths::engine_text(path),
-            }),
-            Err((folder, error)) => Err(crate::error_classification::classify_io_error(
-                &error,
-                crate::wire_paths::engine_text(&folder),
-            )),
-        }
+        cmdr_local::TwinNames::ambiguous(paths).map_err(|(folder, error)| {
+            crate::error_classification::classify_io_error(&error, crate::wire_paths::engine_text(&folder))
+        })
     }
     #[cfg(target_family = "wasm")]
     {
-        let _ = sources;
-        Ok(())
+        let _ = paths;
+        Ok(Vec::new())
     }
 }
 
 /// Refuses the first of `names` that `dir` holds only as a look-alike no lookup reaches
-/// (`cmdr_local::TwinNames::first_out_of_reach`, blocking), as the taken name it is.
+/// (`cmdr_local::TwinNames::first_out_of_reach`, blocking).
 pub(crate) fn first_out_of_reach(
     dir: &Path,
     names: &[&str],
@@ -221,7 +224,7 @@ pub(crate) fn first_out_of_reach(
         use crate::types::WriteOperationError;
         match cmdr_local::TwinNames::first_out_of_reach(dir, names, leaving) {
             Ok(None) => Ok(()),
-            Ok(Some(name)) => Err(WriteOperationError::DestinationExists {
+            Ok(Some(name)) => Err(WriteOperationError::NameOutOfReach {
                 path: crate::wire_paths::engine_text(&dir.join(name)), // allowed-std-join: the local disk's own folder
             }),
             Err(error) => Err(crate::error_classification::classify_io_error(
@@ -237,11 +240,56 @@ pub(crate) fn first_out_of_reach(
     }
 }
 
+/// The non-ASCII names a folder lists.
+#[cfg(not(target_family = "wasm"))]
+pub(crate) use cmdr_local::TwinNames as ListedNames;
+
+/// No local disk, so no listing of one.
+#[cfg(target_family = "wasm")]
+#[derive(Debug)]
+pub(crate) struct ListedNames;
+
+#[cfg(target_family = "wasm")]
+impl ListedNames {
+    pub(crate) fn holds_look_alike(&self, _name: &str) -> bool {
+        false
+    }
+}
+
+/// The names `dir` lists, `None` where a listing can't mislead
+/// (`cmdr_local::TwinNames::listed_in`, blocking).
+pub(crate) fn listed_names(dir: &Path) -> std::io::Result<Option<ListedNames>> {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        cmdr_local::TwinNames::listed_in(dir)
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = dir;
+        Ok(None)
+    }
+}
+
+/// Whether `dir` lists a look-alike of `name` that no lookup reaches, read afresh
+/// (`cmdr_local::TwinNames::first_out_of_reach`, blocking).
+pub(crate) fn holds_out_of_reach(dir: &Path, name: &str) -> std::io::Result<bool> {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        cmdr_local::TwinNames::first_out_of_reach(dir, &[name], &[]).map(|found| found.is_some())
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = (dir, name);
+        Ok(false)
+    }
+}
+
 /// Tells the panes about a create on the local disk.
 pub(crate) fn patch_listings_after(listings: &dyn ListingHost, volume_id: &str, parent: &Path, event: MutationEvent) {
     #[cfg(not(target_family = "wasm"))]
     {
-        cmdr_local::mutation::patch_listing_after_local_mutation(listings, volume_id, parent, event);
+        let volume_id = cmdr_fs::volume::VolumeId::from_wire(volume_id);
+        cmdr_local::mutation::patch_listing_after_local_mutation(listings, &volume_id, parent, event);
     }
     #[cfg(target_family = "wasm")]
     {

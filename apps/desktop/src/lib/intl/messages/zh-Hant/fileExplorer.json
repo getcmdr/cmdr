@@ -59,6 +59,10 @@
   "@fileExplorer.pane.locationHiddenItems": {
     "sourceHash": "c357dc8"
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, other {這個封存檔裡有 {countText} 個檔案沒有列出：無法安全顯示檔案名稱。}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {未選取項目} other {已選取 {countText} 個項目}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -66,6 +70,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {沒有名稱包含「{pattern}」} other {有 {countText} 個名稱包含「{pattern}」}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {這裡沒有項目符合「{pattern}」} other {有 {countText} 個項目符合「{pattern}」}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {已清除篩選} other {已清除篩選，{countText} 個名稱}}",
   "@fileExplorer.pane.filterCleared": {
@@ -399,6 +407,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, other {正在開啟 {countText} 個檔案⋯}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, other {{totalText} 個檔案中有 {countText} 個沒有開啟}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "在這期間被移動、重新命名或刪除了：",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "沒有設定任何 App 來開啟這類檔案：",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "程式和指令碼只能逐一開啟：",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {你的規則會用 {appName} 開啟 .{extension} 檔案，但這部 Mac 上沒有這個 App：} windows {你的規則會用 {appName} 開啟 .{extension} 檔案，但這台電腦上沒有這個 App：} other {你的規則會用 {appName} 開啟 .{extension} 檔案，但這台電腦上沒有這個 App：}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {還不能用其他 App 開啟，因為不是你 Mac 上的一般檔案：} windows {還不能用其他 App 開啟，因為不是你電腦上的一般檔案：} other {還不能用其他 App 開啟，因為不是你電腦上的一般檔案：}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "其他 App 無法透過路徑開啟。路徑太長，或路徑中某個名稱以句點或空格結尾，或是 CON 這類保留名稱：",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS 無法開啟：} windows {Windows 無法開啟：} other {無法開啟：}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "沒有及時收到回應，所以之後可能還是會開啟：",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr 一次最多開啟 {maxText} 個檔案。請選取少一點的檔案，然後再試一次。",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {只開啟了游標所在的檔案。想把選取的檔案全部開啟，請到「設定」開啟這個選項。} linuxGnome {只開啟了游標所在的檔案。想把選取的檔案全部開啟，請到「偏好設定」開啟這個選項。} linuxKde {只開啟了游標所在的檔案。想把選取的檔案全部開啟，請到「設定 Cmdr」開啟這個選項。} other {只開啟了游標所在的檔案。想把選取的檔案全部開啟，請到「設定」開啟這個選項。}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, other {要開啟 {countText} 個檔案嗎？}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "這次要一起開啟的檔案很多，而且有些 App 會為每個檔案各開一個視窗。",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "全部開啟",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "終端機",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
@@ -494,6 +562,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {{hostName} 還有一些已連線的共享資料夾，所以 Cmdr 保留了這部主機。請關掉正在使用這些共享資料夾的東西，然後再試一次。} other {{hostName} 還有一些已裝載的共享資料夾，所以 Cmdr 保留了這部主機。請關掉正在使用這些共享資料夾的東西，然後再試一次。}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {{hostName} 還有一些已連線的共享資料夾，所以 Cmdr 保留了這部主機。} other {{hostName} 還有一些已裝載的共享資料夾，所以 Cmdr 保留了這部主機。}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "已忘記 {hostName} 儲存的密碼",
   "@fileExplorer.network.forgotPassword": {
@@ -1278,6 +1350,14 @@
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
   },
+  "fileExplorer.list.noFilterMatch": "這裡沒有項目符合這個篩選條件",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "按 <key></key> 就能再看到所有檔案",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
+  },
   "fileExplorer.list.hiddenItems": "{count, plural, other {這個資料夾裡有 {countText} 個隱藏項目。}}",
   "@fileExplorer.list.hiddenItems": {
     "sourceHash": "78a4459"
@@ -1571,6 +1651,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "這裡的列表還在更新，所以選取範圍沒有變動。請稍後再試一次。",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "這個資料夾的列表沒能及時準備好，所以選取範圍沒有變動。請重新開啟這個資料夾，然後再試一次。",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "已選取",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1655,6 +1743,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "只存放在雲端，所以沒有建立索引",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "建立索引後有改動，會重新建立索引",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1674,6 +1766,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{totalText} {total, plural, other {張影像}}中已建立索引 {doneText} 張",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, other {{countText} 張照片只存放在雲端，所以沒有建立索引。}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{totalText} {total, plural, other {張影像}}中已建立索引 {doneText} 張。",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "這個磁碟機的影像搜尋狀態",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2151,6 +2251,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "直接連線已關閉",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "中斷連線：{name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2445,7 +2549,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, other {正在取得 {countText} 個項目⋯}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary}{count, plural, =1 {無法複製「{name}」。} other {無法複製 {countText} 個項目。}}",
   "@fileExplorer.dragOut.partial": {
@@ -2586,6 +2690,66 @@
   "fileExplorer.tags.skipped": "{count, plural, other {Cmdr 讓 {countText} 個項目的標籤維持原樣，因為讀不到上面已有的標籤。確認一下你能開啟相關項目，或者改在 Finder 中加入標籤。}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "依標籤篩選",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, other {{countText} 個標籤中的任一個}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "尋找標籤",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "標籤",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "正在讀取標籤⋯",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "沒有相符的標籤",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "這個資料夾裡還沒有標籤。按 <key></key> 就能替游標所在的檔案加上標籤。",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "這個資料夾裡還沒有標籤。",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "按空白鍵選取，按 Esc 關閉",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "按 Enter 選相符的標籤",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "取消選取標籤",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "沒有相符的名稱。輸入 <tag>tag:</tag> 就能依標籤篩選",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "這個資料夾裡沒有標籤",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "輸入標籤，例如「{example}」",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "這個資料夾裡沒有「{name}」標籤",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "標籤",
   "@fileExplorer.tagEditor.title": {

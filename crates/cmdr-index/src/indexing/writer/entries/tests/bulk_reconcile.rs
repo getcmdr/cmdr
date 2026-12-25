@@ -49,6 +49,7 @@ fn bulk_reconcile_suppresses_per_entry_propagation_until_final_aggregate() {
                 modified_at: None,
                 inode: None,
                 nlink: None,
+                tags: None,
             })
             .unwrap();
     }
@@ -79,6 +80,7 @@ fn bulk_reconcile_suppresses_per_entry_propagation_until_final_aggregate() {
                     modified_at: None,
                     inode: None,
                     nlink: None,
+                    tags: None,
                 })
                 .unwrap();
         }

@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "O Cmdr não se conectou porque não consegue usar o endereço de proxy da variável de ambiente {variable}. A IA na nuvem, as atualizações e os servidores WebDAV ou S3 podem não funcionar até você corrigir ou remover essa variável e reiniciar o Cmdr.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {O Cmdr não se conectou porque não consegue usar o proxy definido em {systemSettings} > Rede. A IA na nuvem, as atualizações e os servidores WebDAV ou S3 podem não funcionar até você corrigir ou remover esse proxy.} windows {O Cmdr não se conectou porque não consegue usar o proxy definido em Configurações > Rede e Internet. A IA na nuvem, as atualizações e os servidores WebDAV ou S3 podem não funcionar até você corrigir ou remover esse proxy.} other {O Cmdr não se conectou porque não consegue usar o proxy definido nos ajustes de rede do seu sistema. A IA na nuvem, as atualizações e os servidores WebDAV ou S3 podem não funcionar até você corrigir ou remover esse proxy.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "{opened, plural, one {# pasta aberta} many {# pastas abertas} other {# pastas abertas}}. Não houve espaço para mais {dropped}, porque um painel comporta até {limit} abas.",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"

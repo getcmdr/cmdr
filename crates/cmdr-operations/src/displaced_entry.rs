@@ -8,11 +8,13 @@ use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::staging::StagingTemp;
 
 use super::host::{AsideAttempt, OperationErrorReport};
 use super::in_flight_temps::{self, ItemKind, TrackedRecord};
+use super::put_back::{is_in_use, put_back_local};
 use super::state::WriteOperationState;
 use super::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
 use super::unique_name::{NameCandidates, RESCUE_NAME_ATTEMPTS, recovered_sibling};
@@ -73,26 +75,65 @@ impl std::fmt::Debug for DisplacedEntry {
 }
 
 impl DisplacedEntry {
-    /// Puts the entry back at its own name. Best-effort: something else standing
-    /// there is left alone, and a failed rename leaves the aside on disk under
-    /// its recognizable name, with its RECORD, so the sweep answers for it.
-    pub(crate) fn restore(self) {
+    /// Takes over an entry already renamed from `original` to `aside`, with its `record`.
+    pub(super) fn new(
+        aside: StagingTemp,
+        original: &Path,
+        record: TrackedRecord,
+        state: &Arc<WriteOperationState>,
+    ) -> Self {
+        Self {
+            aside,
+            original: original.to_path_buf(),
+            record,
+            state: Arc::clone(state),
+        }
+    }
+
+    /// Puts the entry back at its own name, trying again while something else holds
+    /// it (`put_back.rs`). Something else standing there stays, and the entry goes
+    /// beside it under a ` (recovered)` name: a folder a Rollback had to keep, since
+    /// the person changed something in it, or a new file. Any other refusal leaves the
+    /// aside on disk under its recognizable name, with its RECORD, so the sweep
+    /// answers for it.
+    ///
+    /// ❗ `Some` says where the entry is whenever that isn't home, for the person to
+    /// read: a pane hides an aside. `None` when it's home, or no longer on the disk.
+    pub(crate) fn restore(self) -> Option<RecoveredOriginal> {
+        let attempt = AsideAttempt::DisplacedRestore {
+            original: self.original.clone(),
+        };
+        self.restore_reporting(attempt)
+    }
+
+    /// [`Self::restore`], where a refusal is reported as `attempt`.
+    pub(super) fn restore_reporting(self, attempt: AsideAttempt) -> Option<RecoveredOriginal> {
         let aside = self.aside.path();
-        match rename_no_replace(aside, &self.original) {
-            Ok(()) => in_flight_temps::retire(&self.state, &self.record),
+        match put_back_local(&self.state, aside, &self.original) {
+            Ok(()) => {
+                in_flight_temps::retire(&self.state, &self.record);
+                None
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Some(self.keep_as_recovered_sibling()),
             Err(e) => {
                 self.state
                     .scope()
                     .host()
                     .events()
                     .error_report(OperationErrorReport::AsideStranded {
-                        attempt: AsideAttempt::DisplacedRestore {
-                            original: self.original.clone(),
-                        },
+                        attempt,
                         aside: aside.to_path_buf(),
                         error: e.to_string(),
                     });
                 in_flight_temps::keep_for_arrival(&self.state, self.record.clone());
+                let reason = if is_in_use(&e) {
+                    KeptAsideReason::InUse
+                } else {
+                    KeptAsideReason::FolderTookName
+                };
+                fs::symlink_metadata(aside)
+                    .is_ok()
+                    .then(|| RecoveredOriginal::new(&self.original, aside, reason))
             }
         }
     }
@@ -113,14 +154,15 @@ impl DisplacedEntry {
     /// destination, a dead mount) would refuse each candidate identically. When
     /// nothing lands, the aside path is the honest answer and the caller reports
     /// THAT, the same shape the volume engine's rescue takes
-    /// (`transfer/recovered_name.rs::rescue_out_of_temp_space`).
+    /// (`transfer/recovered_name.rs::rescue_out_of_temp_space`). One something else
+    /// holds is tried again first (`put_back.rs`).
     pub(crate) fn keep_as_recovered_sibling(self) -> RecoveredOriginal {
         let recovered = recovered_sibling(&self.original);
         let mut candidates = NameCandidates::for_file(&recovered);
         // The bare ` (recovered)` name first; `NameCandidates` starts at ` (1)`.
         let mut candidate = recovered.clone();
         loop {
-            match rename_no_replace(self.aside.path(), &candidate) {
+            match put_back_local(&self.state, self.aside.path(), &candidate) {
                 Ok(()) => {
                     in_flight_temps::retire(&self.state, &self.record);
                     return RecoveredOriginal::new(&self.original, &candidate, KeptAsideReason::FolderTookName);
@@ -137,7 +179,12 @@ impl DisplacedEntry {
                             error: e.to_string(),
                         });
                     in_flight_temps::keep_for_arrival(&self.state, self.record.clone());
-                    return RecoveredOriginal::new(&self.original, self.aside.path(), KeptAsideReason::FolderTookName);
+                    let reason = if is_in_use(&e) {
+                        KeptAsideReason::InUse
+                    } else {
+                        KeptAsideReason::FolderTookName
+                    };
+                    return RecoveredOriginal::new(&self.original, self.aside.path(), reason);
                 }
             }
             if candidates.attempts() >= RESCUE_NAME_ATTEMPTS {
@@ -159,7 +206,8 @@ impl DisplacedEntry {
     pub(crate) fn discard(self) {
         let aside = self.aside.path();
         let removed = if fs::is_dir(aside) {
-            cmdr_fs::dir_read::remove_dir_all(aside)
+            // A file set aside can be a folder by now, and on a share a link to one.
+            crate::share_links::remove_folder_set_aside(&self.state, aside)
         } else {
             fs::remove_file(aside)
         };
@@ -206,14 +254,9 @@ pub(super) fn displace_with_directory(
             message: format!("Failed to set aside existing destination: {}", e).into(),
         });
     }
-    let displaced = DisplacedEntry {
-        aside,
-        original: dest.to_path_buf(),
-        record,
-        state: Arc::clone(state),
-    };
+    let displaced = DisplacedEntry::new(aside, dest, record, state);
     if let Err(e) = fs::create_dir(dest) {
-        displaced.restore();
+        name_in_the_failure(state, displaced.restore());
         return Err(WriteOperationError::IoError {
             path: crate::wire_paths::engine_text(dest),
             message: format!(
@@ -224,4 +267,18 @@ pub(super) fn displace_with_directory(
         });
     }
     Ok(displaced)
+}
+
+/// Notes where an original that didn't get home is, for the failure to name
+/// (`transfer_sides::transfer_stop_event`).
+///
+/// ❗ Only one that's in use, or beside whatever took its name: the failure's words say one of the
+/// two. One refused for another reason waits at its aside for the sweep, which its report says.
+pub(super) fn name_in_the_failure(state: &WriteOperationState, kept: Option<RecoveredOriginal>) {
+    let told = |kept: &RecoveredOriginal| {
+        kept.reason == KeptAsideReason::InUse || !kept.kept_at.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER)
+    };
+    if let Some(kept) = kept.filter(told) {
+        state.kept_originals.lock_ignore_poison().push(kept);
+    }
 }

@@ -3,14 +3,14 @@
 //! spelling, beside `path_exists`, which stays byte-exact.
 //!
 //! `InMemoryVolume` matches names byte for byte, like an SMB share. Real Samba:
-//! `operations_host/backend_suites/smb_look_alike_test.rs`.
+//! `operations_host/backend_suites/archive_routing_integration_test.rs`.
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{InMemoryVolume, Volume};
+use crate::volume_registry::get_volume_manager;
 
 use super::{destination_exists, path_exists};
 

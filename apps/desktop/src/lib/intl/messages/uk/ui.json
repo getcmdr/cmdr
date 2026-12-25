@@ -156,6 +156,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "Це тому, що ви фільтруєте за тегами.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "Читання тегів",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"
@@ -416,6 +420,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {«{first}» залишиться на місці.} one {«{first}» і ще {moreText} залишаться на місці.} few {«{first}» і ще {moreText} залишаться на місці.} many {«{first}» і ще {moreText} залишаться на місці.} other {«{first}» і ще {moreText} залишаться на місці.}} Під час такого переміщення приватні дані, посилання й частина коду, який запускається сам, залишаються на старому місці.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {«{first}» залишиться на місці, але таких елементів може бути більше.} one {«{first}» і ще {moreText} залишаться на місці, але таких елементів може бути більше.} few {«{first}» і ще {moreText} залишаться на місці, але таких елементів може бути більше.} many {«{first}» і ще {moreText} залишаться на місці, але таких елементів може бути більше.} other {«{first}» і ще {moreText} залишаться на місці, але таких елементів може бути більше.}} Cmdr не вдалося все перевірити заздалегідь. Під час такого переміщення приватні дані, посилання й частина коду, який запускається сам, залишаються на старому місці.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Деякі елементи можуть залишитися на місці. Cmdr не вдалося все перевірити заздалегідь, а під час такого переміщення приватні дані, посилання й частина коду, який запускається сам, залишаються на старому місці.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Якщо назву папки чи файлу там уже зайнято, елемент залишається на місці.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"
@@ -435,6 +451,34 @@
   "ui.toolAsk.pathWrite.undoUnknown": "Cmdr поки не може визначити, чи можна це відмінити.",
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "Створити цю папку?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "У папці «{folder}» буде створено нову папку «{name}».",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Створити цей файл?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "У папці «{folder}» буде створено новий порожній файл «{name}».",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, =1 {Змінити теги цього елемента?} one {Змінити теги цих елементів?} few {Змінити теги цих елементів?} many {Змінити теги цих елементів?} other {Змінити теги цих елементів?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Буде змінено теги у {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr перевірить це, коли ви дозволите.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
   },
   "ui.toolAsk.rollback.title": "Відкотити операцію?",
   "@ui.toolAsk.rollback.title": {

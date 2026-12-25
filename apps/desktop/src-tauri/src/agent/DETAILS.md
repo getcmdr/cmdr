@@ -129,6 +129,10 @@ having read the handler. It holds four names: `multi_rename`, `propose_rename_pl
 (a server to save, or a change to a saved one: no secret in either direction, no contact with any server, and only on a
 turn the user started; `../tools/suggestions/DETAILS.md` § Proposing a server).
 
+**The names in the user's SSH config** reach the provider when the model runs `list_ssh_hosts`, on a turn the user started:
+names only, and what they stand for stays home (`../tools/suggestions/DETAILS.md` § By a name in the SSH config). The
+disclosure names it.
+
 **Consent is unaffected.** Proposals flow agent → user, never to the provider. `Propose` adds no egress, so the
 provider-egress question and `CLOUD_AI_CONSENT_VERSION` are unchanged by this tier. Don't re-litigate it: only a change to
 what reaches the provider touches consent.

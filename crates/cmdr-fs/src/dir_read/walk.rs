@@ -10,8 +10,11 @@
 //! On a mount whose listings call a link the folder it points to, a folder the walk is already
 //! inside is left out, neither yielded nor walked ([`crate::dir_read::hidden_loops`]);
 //! [`Walk::loops_left_out`] says how many.
+//!
+//! It yields each path once. A mounted share can list two items under one name, and a folder no
+//! lookup finds ([`crate::listed_once`]); [`Walk::unreached`] names what it couldn't get to.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fmt::{self, Write as _};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -20,6 +23,7 @@ use super::platform::{SizedListing, list_with_sizes};
 use super::{FileType, ReadDir, lstat_listed};
 use crate::dir_read::hidden_loops::{Entering, FolderFacts, LoopGuard, Place, too_deep_error};
 use crate::file_identity::{NodeStat, SeenNodes, SizedNode};
+use crate::listed_once::{ListedOnce, is_out_of_reach, still_repeated};
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
 use crate::log_private::LogPrivate;
 
@@ -58,6 +62,7 @@ pub fn walk<P: AsRef<Path>>(root: P) -> Walk {
         with_sizes: None,
         guard: LoopGuard::default(),
         loops_left_out: 0,
+        unreached: Vec::new(),
     }
 }
 
@@ -76,6 +81,7 @@ pub struct Walk {
     with_sizes: Option<SizedLister>,
     guard: LoopGuard,
     loops_left_out: usize,
+    unreached: Vec<PathBuf>,
 }
 
 type Entries = Vec<Result<WalkEntry, WalkError>>;
@@ -134,6 +140,14 @@ impl Walk {
         self.loops_left_out
     }
 
+    /// The items the walk couldn't get to so far, by the path their row spells: a second row under
+    /// one name (that path opens the first), and a folder its own path doesn't find. A caller that
+    /// has to account for every item asks when the walk is done. A FILE no lookup finds is yielded,
+    /// and its metadata read fails.
+    pub fn unreached(&self) -> &[PathBuf] {
+        &self.unreached
+    }
+
     #[cfg(all(unix, test))]
     pub(super) fn opening_with(mut self, open: Opener) -> Self {
         self.open = open;
@@ -167,8 +181,8 @@ impl Walk {
         }
     }
 
-    /// Reads the pending folder whole. Its stream closes before this returns, a refused close
-    /// logged.
+    /// Reads the pending folder whole, each path once ([`Self::unreached`] keeps the rest). Its
+    /// stream closes before this returns, a refused close logged.
     fn read_level(&mut self, pending: Pending) -> Result<Level, WalkError> {
         let Pending { dir, depth, place } = pending;
         if let Some(entries) = self.level_with_sizes(&dir, depth) {
@@ -182,13 +196,21 @@ impl Walk {
             source,
         })?;
         let place = place.or_else(|| self.guard.start(&dir, listing.device()));
-        Ok(Level::of(Self::entries_of(listing, &dir, depth), place))
+        Ok(Level::of(self.entries_of(listing, &dir, depth), place))
     }
 
-    fn entries_of(listing: ReadDir, dir: &Path, depth: usize) -> Entries {
+    fn entries_of(&mut self, listing: ReadDir, dir: &Path, depth: usize) -> Entries {
         let child_depth = depth + 1;
         let mut out = Vec::new();
+        let mut rows = ListedOnce::default();
+        let mut repeated = Vec::new();
         for item in listing {
+            if let Ok(entry) = &item
+                && rows.repeats(entry.file_name_ref())
+            {
+                repeated.push(entry.file_name());
+                continue;
+            }
             out.push(match item {
                 Ok(entry) => match entry.file_type() {
                     Ok(file_type) => Ok(WalkEntry {
@@ -212,14 +234,21 @@ impl Walk {
                 }),
             });
         }
+        self.note_repeated(dir, repeated);
         out
+    }
+
+    /// Keeps the rows that name an item no path reaches ([`Self::unreached`]).
+    fn note_repeated(&mut self, dir: &Path, repeated: Vec<OsString>) {
+        let confirmed = still_repeated(dir, repeated);
+        self.unreached.extend(confirmed.into_iter().map(|name| dir.join(name)));
     }
 
     /// `dir` read whole off its bulk listing, or `None` when there's none to have: the ordinary
     /// listing then reads it from scratch and words any refusal.
     fn level_with_sizes(&mut self, dir: &Path, depth: usize) -> Option<Entries> {
         #[cfg(any(test, feature = "testing"))]
-        if crate::dir_read::hidden_loops::played::plays(dir) {
+        if crate::dir_read::hidden_loops::played::plays(dir) || crate::testing::plays_twins_in(dir) {
             return None;
         }
         let entries = match (self.with_sizes?)(dir) {
@@ -231,18 +260,27 @@ impl Walk {
                 return None;
             }
         };
-        let level = entries.into_iter().map(|entry| {
+        let mut rows = ListedOnce::default();
+        let mut repeated = Vec::new();
+        let mut level = Vec::with_capacity(entries.len());
+        for entry in entries {
+            if rows.repeats(&entry.name) {
+                repeated.push(entry.name);
+                continue;
+            }
+            let path = dir.join(&entry.name);
             let file_type = FileType(entry.kind);
-            Ok(WalkEntry {
-                path: dir.join(entry.name),
+            level.push(Ok(WalkEntry {
+                path,
                 depth: depth + 1,
                 file_type,
                 followed: false,
                 path_is_symlink: file_type.is_symlink(),
                 listed: Some(entry.node),
-            })
-        });
-        Some(level.collect())
+            }));
+        }
+        self.note_repeated(dir, repeated);
+        Some(level)
     }
 
     /// Whether `entry` may be walked, by where the folder listing it sits.
@@ -307,6 +345,9 @@ impl Iterator for Walk {
             if let Some(pending) = self.pending.take() {
                 match self.read_level(pending) {
                     Ok(level) => self.stack.push(level),
+                    Err(e) if e.depth > 0 && is_out_of_reach(&e.path, &e.source) => {
+                        self.unreached.push(e.path);
+                    }
                     Err(e) => return Some(Err(e)),
                 }
                 continue;
@@ -359,6 +400,11 @@ impl<P> FilterEntry<P> {
     /// As [`Walk::loops_left_out`].
     pub fn loops_left_out(&self) -> usize {
         self.walk.loops_left_out
+    }
+
+    /// As [`Walk::unreached`]. ❗ What `keep` would have refused is named too.
+    pub fn unreached(&self) -> &[PathBuf] {
+        self.walk.unreached()
     }
 }
 

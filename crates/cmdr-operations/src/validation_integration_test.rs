@@ -230,9 +230,9 @@ fn test_ensure_destination_dir_with_existing_dir() {
     let dest = temp_dir.join("dest");
     fs::create_dir_all(&dest).unwrap();
 
-    let result = ensure_destination_dir(&dest);
-    assert!(result.is_ok());
+    let made = ensure_destination_dir(&dest).unwrap();
     assert!(dest.is_dir());
+    assert!(made.is_empty(), "it was there, so it's nobody's to take back: {made:?}");
 }
 
 #[test]
@@ -256,9 +256,17 @@ fn test_ensure_destination_dir_creates_nested_missing_dirs() {
     let dest = temp_dir.join("a").join("b").join("c");
     assert!(!temp_dir.join("a").exists());
 
-    let result = ensure_destination_dir(&dest);
-    assert!(result.is_ok());
+    let made = ensure_destination_dir(&dest).unwrap();
     assert!(dest.is_dir(), "all missing ancestors should have been created");
+    let own = [dest.clone(), temp_dir.join("a").join("b"), temp_dir.join("a")];
+    assert_eq!(made, own, "what a cancelled copy may take back, deepest first");
+
+    let beside = temp_dir.join("a").join("d");
+    assert_eq!(
+        ensure_destination_dir(&beside).unwrap(),
+        [beside],
+        "`a` was there already"
+    );
 }
 
 #[test]
@@ -340,7 +348,7 @@ fn test_ensure_destination_dir_surfaces_create_failure() {
     let dest = parent.join("child");
     let result = ensure_destination_dir(&dest);
     assert!(result.is_err(), "a create failure must surface as an error");
-    assert_details_carry_the_os_sentence(&result);
+    assert_details_carry_the_os_sentence(&result.map(drop));
     assert!(!dest.exists());
 
     // Restore perms so cleanup can remove the tree.

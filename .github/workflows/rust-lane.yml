@@ -1,9 +1,9 @@
 name: Rust lane
 
 # The Linux Rust lane, called by `ci.yml` (`desktop-rust`): the platform-blind scanners, clippy,
-# and rustdoc in one job, and the suite, the nextest filter coverage, module cycles, the Kani proofs, the
-# Shuttle interleavings, and the browser engines for wasm (when the change reaches them) in parallel jobs of
-# their own.
+# and rustdoc in one job, and the suite (with the nextest filter coverage), module cycles, the Kani
+# proofs, the Shuttle interleavings, and the browser engines for wasm (when the change reaches them) in
+# parallel jobs of their own.
 # Its own file so an edit here reruns this lane alone (the `rust` filter in `ci.yml` lists it).
 # `docs/tooling/ci.md` § Lane files.
 on:
@@ -174,6 +174,9 @@ jobs:
       - name: Check tools-module-boundary
         run: ./scripts/check/check --check tools-module-boundary --ci
 
+      - name: Check module-pairs
+        run: ./scripts/check/check --check desktop-rust-module-pairs --ci
+
       - name: Check log-private-values
         run: ./scripts/check/check --check desktop-rust-log-private-values --ci
 
@@ -283,57 +286,20 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: ./.github/actions/rust-test-scope
 
+      # Last before the build, ❗ after the cache restore and the scope (the script says why).
+      - name: Leave out the app's second copy
+        run: ./scripts/check/leave-out-app-targets.sh Cmdr examples
+
       - name: Run Rust tests
+        id: suite
         run: ./scripts/check/check --check desktop-rust-tests --ci
 
-      - name: Report disk usage
-        if: always()
-        run: df -h /
-
-  # Every `.config/nextest.toml` override still selects a test: a filter that selects nothing
-  # drops its tests back to the global cap and full parallelism, silently. It lists (and so
-  # compiles) every test binary in the workspace, ~2.7 min the `tests` job's suite doesn't need on
-  # a PR whose Rust test scope is narrow, so it runs beside it on the same restored entry,
-  # saving nothing.
-  nextest-filters:
-    name: Nextest filter coverage
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Free disk space on a small runner
-        uses: ./.github/actions/free-disk-if-small
-
-      - name: Install mise
-        uses: ./.github/actions/install-mise
-        with:
-          # Saved from `main` only, so a PR reads `main`'s entry and adds none (`docs/tooling/ci.md` § Build caching).
-          cache_save: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Keep only the pinned Rust toolchain
-        uses: ./.github/actions/pinned-rust-toolchain
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          shared-key: desktop-rust
-          save-if: false
-
-      - name: Install Tauri dependencies (Linux)
-        uses: ./.github/actions/tauri-linux-deps
-        timeout-minutes: 20
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
+      # Every `.config/nextest.toml` override still selects a test: a filter that selects nothing drops
+      # its tests back to the global cap and full parallelism, silently. It lists every test in the
+      # workspace from the build above, whatever the Rust test scope ran, in seconds. A scope of `none`
+      # built nothing, so this builds then. After a red suite too, so one run names both problems.
       - name: Check nextest filter coverage
+        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
         run: ./scripts/check/check --check nextest-filter-coverage --ci
 
       - name: Report disk usage
@@ -551,11 +517,10 @@ jobs:
   # (`scripts/lane-markers/DETAILS.md`). `wasm` always runs, skipping only its own build steps.
   marker:
     name: Lane marker
-    needs: [lane, tests, nextest-filters, module-cycles, wasm, kani, shuttle]
+    needs: [lane, tests, module-cycles, wasm, kani, shuttle]
     if: >-
-      !cancelled() && needs.lane.result == 'success' && needs.tests.result == 'success' && needs.nextest-filters.result
-      == 'success' && needs.module-cycles.result == 'success' && needs.kani.result == 'success' && needs.shuttle.result
-      == 'success' && needs.wasm.result == 'success'
+      !cancelled() && needs.lane.result == 'success' && needs.tests.result == 'success' && needs.module-cycles.result ==
+      'success' && needs.kani.result == 'success' && needs.shuttle.result == 'success' && needs.wasm.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

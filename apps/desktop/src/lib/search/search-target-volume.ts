@@ -6,7 +6,7 @@
 //   - the readiness gate ("is this search's target index loaded, or is one still
 //     on its way?"),
 //   - the image-OCR grid (browsing the NAS surfaces its photos, browsing local
-//     surfaces local; the media-index volume id IS the pane's volume id),
+//     surfaces local),
 //   - the mount root, prepended to index-relative OCR hits to rebuild an openable
 //     OS path (`resolveMediaHitPath`),
 //   - and whether it's a network volume, which switches the coverage-honesty copy
@@ -15,6 +15,7 @@
 import type { VolumeInfo } from '#lib/file-explorer/types.js'
 import { volumeKindOf } from '#lib/file-explorer/pane/volume/volume-capabilities.js'
 import { ROOT_VOLUME_ID } from '#lib/indexing/index.js'
+import { volumeScheme } from '#lib/volume-scheme.js'
 
 /**
  * Whether a volume is a network share or a server, by its TYPED kind rather than
@@ -54,11 +55,13 @@ export interface SearchTargetVolume {
  * Falls back to the local root volume when the focused pane's volume isn't a real
  * filesystem volume in the list (a `search-results://` snapshot pane, or a volume
  * that has since unmounted): a virtual volume owns no index, so the local one is the
- * sensible default — the same fallback `resolveDefaultScope` makes for the scope.
+ * sensible default — the same fallback `resolveDefaultScope` makes for the scope. A cloud
+ * drive (iCloud Drive, a `~/Library/CloudStorage` provider) owns none either: it's a folder
+ * on the startup disk, whose index holds its files and photos.
  */
 export function resolveSearchTargetVolume(volumes: VolumeInfo[], focusedVolumeId: string): SearchTargetVolume {
   const info = volumes.find((v) => v.id === focusedVolumeId)
-  if (!info) {
+  if (!info || volumeScheme(info.id) === 'cloud') {
     return { volumeId: ROOT_VOLUME_ID, mountRoot: '/', isNetwork: false }
   }
   return {

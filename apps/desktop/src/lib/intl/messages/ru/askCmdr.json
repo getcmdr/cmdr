@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Спросите подробнее…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Отправить сообщение",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -219,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "Предложение о сервере подготовлено",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Проверка имен в вашей конфигурации SSH",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "Имена в вашей конфигурации SSH проверены",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Оценка, стоит ли об этом сообщать",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -536,6 +548,10 @@
   "askCmdr.tool.outcome.connection.unreachable": "сервер не ответил",
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
+  },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "прямые подключения выключены",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
   },
   "askCmdr.tool.outcome.connection.notSaved": "этот сервер не сохранен",
   "@askCmdr.tool.outcome.connection.notSaved": {
@@ -896,6 +912,10 @@
   "askCmdr.error.repeatedToolCall": "Один и тот же поиск повторялся без результата. Попробуйте спросить по-другому.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "У Cmdr больше нет этой карточки, поэтому ваше сообщение не отправлено. Оно снова в поле ввода. Чтобы задать вопрос с карточкой, еще раз откройте «Расскажите об этом» для этого объекта и продолжите оттуда.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "Ответ оборвался. Попробовать еще раз?",
   "@askCmdr.error.unfinishedReply": {
@@ -1470,6 +1490,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "Теперь есть под обоими именами: {name}. Удалите лишнее.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {Теперь под обоими именами есть {countText} объект. Удалите лишнее.} few {Теперь под обоими именами есть {countText} объекта. Удалите лишнее.} many {Теперь под обоими именами есть {countText} объектов. Удалите лишнее.} other {Теперь под обоими именами есть {countText} объекта. Удалите лишнее.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr не удалось отменить {countText} {count, plural, one {пакет} few {пакета} many {пакетов} other {пакета}}. Подробности в журнале операций.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1509,6 +1537,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr не удалось связаться с поставщиком {provider} в фоновом режиме, поэтому изменения теперь проверяются реже. Проверьте API-ключ или модель в параметрах.} linuxGnome {Ask Cmdr не удалось связаться с поставщиком {provider} в фоновом режиме, поэтому изменения теперь проверяются реже. Проверьте API-ключ или модель в параметрах.} linuxKde {Ask Cmdr не удалось связаться с поставщиком {provider} в фоновом режиме, поэтому изменения теперь проверяются реже. Проверьте API-ключ или модель в окне «Настроить Cmdr».} other {Ask Cmdr не удалось связаться с поставщиком {provider} в фоновом режиме, поэтому изменения теперь проверяются реже. Проверьте API-ключ или модель в настройках.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "Что такое {name}?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Что выяснил Cmdr",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Данные на <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Не завершено",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Скопировать текст ИИ",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Продолжить без карточки",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Изменения в {foldersText} {folders, plural, one {папке} few {папках} many {папках} other {папки}}",
   "@askCmdr.wakeDigest.summary": {

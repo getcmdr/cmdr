@@ -167,7 +167,7 @@ async fn a_saved_share_reads_the_store_once_hit_or_miss() {
 fn registered_in_app_volume(volume_id: &str, root: &str) {
     use crate::file_system::volume::{BackendKind, InMemoryVolume};
 
-    crate::file_system::volume::manager::get_volume_manager().register(
+    crate::volume_registry::get_volume_manager().register(
         &cmdr_fs::testing::test_volume_id(volume_id),
         std::sync::Arc::new(
             InMemoryVolume::new("MovedShare")
@@ -199,9 +199,7 @@ async fn an_in_app_dial_that_lands_after_its_place_moved_lets_its_session_go() {
             .is_none()
     );
     assert!(
-        crate::file_system::volume::manager::get_volume_manager()
-            .get(volume_id)
-            .is_none(),
+        crate::volume_registry::get_volume_manager().get(volume_id).is_none(),
         "the refused landing unregisters the session it dialed"
     );
 }
@@ -219,7 +217,7 @@ async fn an_in_app_dial_whose_place_stayed_put_keeps_its_session() {
     );
 
     let landing = land_in_app_only(&attempt, &cmdr_fs::testing::test_volume_id(volume_id)).await;
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let still_registered = manager.get(volume_id).is_some();
     drop(landing);
     manager.unregister(volume_id);

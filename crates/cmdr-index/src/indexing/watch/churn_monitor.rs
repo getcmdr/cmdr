@@ -21,6 +21,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::{Duration, Instant};
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 /// Default rollup period. Long enough that emission is negligible (a handful of
 /// lines per period), short enough to see a `cargo build` start and stop.
@@ -277,7 +278,7 @@ impl ChurnMonitor {
 /// future; opting out has to be spelled out as `ChurnObserver::disabled`.
 pub(in crate::indexing) struct ChurnObserver {
     monitor: Option<ChurnMonitor>,
-    volume_id: String,
+    volume_id: VolumeId,
     /// Cumulative raw events the owning loop had seen at the previous batch, so
     /// the per-period raw count is a diff of a counter the loop already keeps
     /// (no per-event work is added anywhere).
@@ -289,10 +290,10 @@ pub(in crate::indexing) struct ChurnObserver {
 impl ChurnObserver {
     /// An observer wired to the env-gated monitor. `None` inside (and free)
     /// unless `CMDR_CHURN_SPIKE` is truthy.
-    pub(in crate::indexing) fn from_env(volume_id: &str, now: Instant) -> Self {
+    pub(in crate::indexing) fn from_env(volume_id: &VolumeId, now: Instant) -> Self {
         Self {
             monitor: ChurnMonitor::from_env(now),
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             last_raw_total: 0,
             pending_raw: 0,
         }
@@ -304,7 +305,7 @@ impl ChurnObserver {
     pub(in crate::indexing) fn disabled() -> Self {
         Self {
             monitor: None,
-            volume_id: String::new(),
+            volume_id: cmdr_fs::testing::test_volume_id(""),
             last_raw_total: 0,
             pending_raw: 0,
         }
@@ -335,10 +336,10 @@ impl ChurnObserver {
     }
 
     #[cfg(test)]
-    fn enabled_for_test(volume_id: &str, period: Duration, top_n: usize, now: Instant) -> Self {
+    fn enabled_for_test(volume_id: &VolumeId, period: Duration, top_n: usize, now: Instant) -> Self {
         Self {
             monitor: Some(ChurnMonitor::new(period, top_n, now)),
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             last_raw_total: 0,
             pending_raw: 0,
         }
@@ -364,7 +365,7 @@ impl ChurnReport {
     /// `docs/notes/churn-observability-spike.md`; `path` stays LAST on the node
     /// line so a parser can take the rest of the line verbatim (paths contain
     /// spaces and `=`).
-    pub(in crate::indexing) fn log(&self, volume_id: &str) {
+    pub(in crate::indexing) fn log(&self, volume_id: &VolumeId) {
         let t_ms = jiff::Timestamp::now().as_millisecond();
         log::debug!(
             target: LOG_TARGET,

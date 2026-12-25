@@ -7,6 +7,10 @@
   "@ai.cloudConsent.aboutThis.item.appAndSigner": {
     "sourceHash": "d86a26f"
   },
+  "ai.cloudConsent.askCmdr.item.sshNames": "Los nombres de los servidores de tu configuración de SSH, cuando Cmdr busca ahí un servidor para agregarlo por ti. Solo los nombres, nunca las direcciones, los nombres de usuario ni las claves que hay detrás",
+  "@ai.cloudConsent.askCmdr.item.sshNames": {
+    "sourceHash": "200c3c3"
+  },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr nunca envía archivos completos, fotos ni miniaturas. Cuando necesita saber más sobre un archivo, puede leer una parte limitada de su contenido: algunas líneas de texto, unas pocas páginas de un PDF junto con su título y su autor, los nombres de las hojas y algunas filas de una hoja de cálculo, parte del texto de un documento ofimático (como un archivo de Word o una presentación), la lista de archivos que contiene un archivo comprimido o los datos de la cámara de una foto, incluido el lugar donde se tomó. La búsqueda de fotos funciona igual: el texto que Cmdr reconoció dentro de las fotos coincidentes y sus etiquetas se envían a tu proveedor para que pueda encontrarlas.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "93c40f5"
@@ -26,6 +30,14 @@
   "ai.cloudConsent.logsNote": "{platform, select, macos {Si activas “Registrar llamadas al modelo de IA” en Configuración avanzada, Cmdr también guarda cada solicitud y respuesta en una carpeta de tu Mac. Esos registros de llamadas son locales y nunca se envían a ningún lado.} windows {Si activas “Registrar llamadas al modelo de IA” en Configuración avanzada, Cmdr también guarda cada solicitud y respuesta en una carpeta de tu PC. Esos registros de llamadas son locales y nunca se envían a ningún lado.} other {Si activas “Registrar llamadas al modelo de IA” en Configuración avanzada, Cmdr también guarda cada solicitud y respuesta en una carpeta de tu computadora. Esos registros de llamadas son locales y nunca se envían a ningún lado.}}",
   "@ai.cloudConsent.logsNote": {
     "sourceHash": "4976784"
+  },
+  "ai.cloudConsent.changed.documents.body": "La lista de lo que envía Cmdr es un 99% igual a la versión que aceptaste antes. Solo hay cuatro cosas nuevas. Ahora el agente puede mirar dentro de hojas de cálculo, documentos y presentaciones, para ayudarte a organizarlos mejor, etc. Si continúas en Ask Cmdr desde una tarjeta de “Háblame de esto”, también se envía el texto de la tarjeta escrito por la IA. Ask Cmdr puede consultar los nombres de los servidores de tu configuración de SSH cuando le pides que agregue uno. Y la lista ahora también menciona tu archivo CMDR.md, si tienes uno: Cmdr ya lo enviaba cuando chateabas, y también lo enviará cuando abra una conversación por su cuenta. Si te parece bien, vuelve a activar la IA en la nube.",
+  "@ai.cloudConsent.changed.documents.body": {
+    "sourceHash": "a8d916d"
+  },
+  "ai.cloudConsent.changed.fileFacts.body": "La lista de lo que envía Cmdr es un 99% igual a la versión que aceptaste antes. Solo hay cuatro cosas nuevas. Ahora el agente y “Háblame de esto” pueden consultar información sobre tus archivos, como de dónde los descargaste, quién los firmó, su estado de Git y el contenido de los documentos. Si continúas en Ask Cmdr desde una tarjeta de “Háblame de esto”, también se envía el texto de la tarjeta escrito por la IA. Ask Cmdr puede consultar los nombres de los servidores de tu configuración de SSH cuando le pides que agregue uno. Y la lista ahora también menciona tu archivo CMDR.md, si tienes uno: Cmdr ya lo enviaba cuando chateabas, y también lo enviará cuando abra una conversación por su cuenta. Si te parece bien, vuelve a activar la IA en la nube.",
+  "@ai.cloudConsent.changed.fileFacts.body": {
+    "sourceHash": "314f58e"
   },
   "ai.cloudConsent.changed.several.body": "Cambiaron bastantes cosas desde la versión que aceptaste antes. Echa un vistazo a la lista de abajo y, si te parece bien, vuelve a activar la IA en la nube.",
   "@ai.cloudConsent.changed.several.body": {

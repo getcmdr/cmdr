@@ -21,6 +21,8 @@ pub(super) mod dest_name_index;
 mod interrupted_landing;
 pub(super) mod left_in_source;
 pub(super) mod leftover_cleanup;
+#[cfg(not(target_family = "wasm"))]
+mod links_left_out;
 #[cfg(target_os = "linux")]
 pub(super) mod linux_copy;
 #[cfg(target_os = "macos")]
@@ -28,6 +30,9 @@ pub(crate) mod macos_copy;
 #[cfg(not(target_family = "wasm"))]
 pub(super) mod move_op;
 mod named_destination;
+pub(super) mod original_look;
+/// The "Removing the originals…" stage every move that copies first ends on.
+pub(super) mod originals_progress;
 pub(super) mod recovered_name;
 pub(super) mod retry;
 mod staged_paths;
@@ -70,6 +75,10 @@ mod folder_over_file_rollback_tests;
 #[cfg(test)]
 mod hardlink_progress_tests;
 #[cfg(test)]
+mod link_over_its_file_tests;
+#[cfg(test)]
+mod links_left_out_tests;
+#[cfg(test)]
 pub(crate) mod liveness_test_support;
 #[cfg(test)]
 mod metadata_fork_tests;
@@ -93,7 +102,11 @@ mod named_leaves_engine_tests;
 )]
 pub(crate) mod outage_volume_test_support;
 #[cfg(test)]
+mod picked_items_tests;
+#[cfg(test)]
 mod self_collision_tests;
+#[cfg(test)]
+pub(crate) mod silent_server_test_support;
 #[cfg(test)]
 mod unknown_identity_tests;
 /// A local copy or move carries a Windows link as the same kind of link (#1376, #1394).

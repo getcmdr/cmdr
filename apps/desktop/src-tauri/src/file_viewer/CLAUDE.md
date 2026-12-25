@@ -10,7 +10,7 @@ The app's host for the viewer, whose core is `crates/cmdr-viewer` (read its `CLA
 - `media_protocol.rs`: the `cmdr-media://` scheme, over the core's `media_serve.rs`. `materialize.rs` (+
   `materialize_stream.rs`): pulling a file the OS can't open into a bounded temp, reused by "Open with"
   (`open_with_extract.rs`). `copy_cache.rs` + `source_stamp.rs`: the copies F3 and Quick Look share for two minutes,
-  and `SharedCopies::copy_out`, the one pull both go through; `platform/` sizes their budget. `pull_watch.rs`: the stall rule both share. `cloud_wait.rs`: a cloud-only file's open waits for its provider.
+  and `SharedCopies::copy_out`, the one pull both go through; `cmdr_local::space::budget_at` sizes their budget. `pull_watch.rs`: the stall rule both share. `cloud_wait.rs`: a cloud-only file's open waits for its provider.
   `markdown_image_fetch.rs`: a document's pictures. `analytics.rs`: `viewer_opened`; ❌ never a filename or extension.
 
 ## Must-knows
@@ -24,7 +24,8 @@ The app's host for the viewer, whose core is `crates/cmdr-viewer` (read its `CLA
   (a compare window's compare, `../commands/file_compare.rs`).
 - **The event structs keep their names and doc text** (`ViewerMediaLoad`, `ViewerPullProgress`): the event name and
   `bindings.ts` derive from them.
-- **Pulls stop between chunks, ❌ never by dropping an in-flight `next_chunk`** (that wedges MTP). Viewer pulls use a
+- **Pulls stop between chunks, ❌ never by dropping an in-flight `next_chunk`** (that wedges MTP), except an
+  archive's (`unless_stopped`). Viewer pulls use a
   45 s stall rule; `inspect_file` uses its five-second path budget. `DETAILS.md` § "Watching a pull".
 - **Never `std::fs`-open a path the OS can't open**: `COPIES.copy_out` is what the core's `pulls` seam reaches.
   ❌ Never an archive-only check, nor `supports_local_fs_access`.

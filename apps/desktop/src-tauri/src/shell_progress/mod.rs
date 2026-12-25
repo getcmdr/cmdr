@@ -1,7 +1,7 @@
 //! The app's operation progress as the OS shell shows it: a bar on the Dock
 //! tile (macOS), the taskbar button (Windows), or the launcher entry (Linux).
 //!
-//! `operations_host` feeds it the engine's facts (`note_*`), [`aggregate`]
+//! `host_wiring::operations` feeds it the engine's facts (`note_*`), [`aggregate`]
 //! folds the queue into one [`ShellProgress`], and a worker thread hands each
 //! change to the OS through the [`platform`] seam, throttled.
 
@@ -43,7 +43,7 @@ struct HubState {
 }
 
 /// Starts the shell progress: manages the hub and spawns its worker. Runs in
-/// `setup()` before `operations_host::install`, so no fact arrives before it.
+/// `setup()` before `host_wiring::operations::install`, so no fact arrives before it.
 pub(crate) fn install(app: &AppHandle) {
     let (wake, woken) = mpsc::channel();
     app.manage(ShellProgressHub {

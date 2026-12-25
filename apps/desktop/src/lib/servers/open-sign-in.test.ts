@@ -26,7 +26,7 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({ getVolumes: () => liveVol
 
 import { openAddServerSheet, openSignInForPlace } from './open-sign-in'
 import { closeSignInSheet, currentSignInRequest, dismissSignInForPlaces } from './sign-in-sheet-state.svelte'
-import type { SignInAttempt, SignInSheetRequest } from './sign-in-contract'
+import type { SignInSheetRequest, SignInSubmission } from './sign-in-contract'
 
 const VOLUME_ID = 'sftp-nas-local-22-test_user_1'
 
@@ -80,10 +80,11 @@ async function parkedRequest(): Promise<SignInSheetRequest> {
   return request
 }
 
-/** The attempt the parked request carries. */
-function attemptOf(request: SignInSheetRequest): SignInAttempt {
+/** The attempt the parked request carries, on a sheet that stays open unless `signal` says otherwise. */
+function attemptOf(request: SignInSheetRequest, signal = new AbortController().signal) {
   if (request.mode === 'edit') throw new Error('edit mode has no attempt')
-  return request.attempt
+  const { attempt } = request
+  return (submission: SignInSubmission) => attempt(submission, signal)
 }
 
 describe('a place that is asking, with nothing registered', () => {
@@ -270,6 +271,11 @@ describe('why the sheet opened', () => {
 })
 
 describe('a REGISTERED place whose session wants a credential', () => {
+  // The backend-neutral mend. SFTP has one of its own (`open-sign-in.ssh.test.ts`).
+  beforeEach(() => {
+    ipc.mock('list_saved_servers', () => [{ ...SAVED_SERVER, protocol: 'webdav' }])
+  })
+
   it('mends it and ❌ never dials', async () => {
     ipc.mock('reconnect_volume_with_credentials', () => ({ rememberRefused: false }))
     const seam = openSignInForPlace({ volumeId: VOLUME_ID, registered: true })
@@ -508,6 +514,11 @@ describe('add mode', () => {
  * back into the entry the user just declined.
  */
 describe('the Remember box in sign-in mode', () => {
+  // The backend-neutral mend. SFTP has one of its own (`open-sign-in.ssh.test.ts`).
+  beforeEach(() => {
+    ipc.mock('list_saved_servers', () => [{ ...SAVED_SERVER, protocol: 'webdav' }])
+  })
+
   /** Where a command first ran, so a cell can say which of two landed first. */
   const firstRan = (command: string) => ipc.calls.findIndex((call) => call.command === command)
 

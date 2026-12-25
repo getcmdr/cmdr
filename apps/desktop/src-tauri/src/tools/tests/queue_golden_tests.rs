@@ -24,13 +24,7 @@ const INVALID_PARAMS: i32 = crate::tools::error_codes::INVALID_PARAMS;
 /// tools: `queue` is `AppState`, `queue_move_locked` is `DevOnly`).
 async fn call(name: &str, params: Value) -> Value {
     let app = tauri::test::mock_app();
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: true },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(Caller::External { direct: true }, CancellationToken::new());
     shape(crate::tools::execute_tool(app.handle(), &ctx, name, &params).await)
 }
 

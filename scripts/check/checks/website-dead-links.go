@@ -53,6 +53,9 @@ type websitePageLink struct {
 // websiteDemoDir is where the site's build puts the browser demo, relative to `dist/`.
 const websiteDemoDir = "demo"
 
+// websiteSettingLinksDir is the page for links to a setting, relative to `dist/`.
+const websiteSettingLinksDir = "go/settings"
+
 // websiteLinkAttrs maps each element to the attribute holding the URL it loads or links to.
 var websiteLinkAttrs = map[string]string{"a": "href", "link": "href", "img": "src", "script": "src", "source": "src"}
 
@@ -234,6 +237,10 @@ func websiteResolvePath(distDir, fromPage, urlPath string) (string, string) {
 		}
 	}
 	clean := strings.TrimPrefix(path.Clean(resolved), "/")
+	// nginx answers every path below this one with its page (`nginx.conf`), so a link to a setting resolves there.
+	if strings.HasPrefix(clean, websiteSettingLinksDir+"/") {
+		clean = websiteSettingLinksDir
+	}
 	candidates := []string{clean, path.Join(clean, "index.html"), clean + ".html"}
 	if clean == "" || clean == "." {
 		candidates = []string{"index.html"}

@@ -26,7 +26,7 @@ use std::sync::Arc;
 use super::plan::{RenamePlanStep, build_execution_plan, spelled_destinations};
 use super::{BulkRenameRow, RenameStartError};
 use crate::event_sinks::OperationEventSink;
-use crate::routed_writes::{first_routed, routed_transfer_refusal};
+use crate::routed_writes::first_routed;
 use crate::source_binding::ExpectedSources;
 use crate::target_names::FolderClash;
 use crate::transfer::volume::label_of;
@@ -74,11 +74,13 @@ impl crate::Operations {
     ) -> Result<RenamesStarted, RenameStartError> {
         // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): a typed row read
         // from text has no trailing `/`, and a row-spelled value's goes here.
+        // Each path at the root its share answers at now (`serving_root.rs`).
+        let root = self.serving_root(&volume_id);
         let rows: Vec<BulkRenameRow> = rows
             .into_iter()
             .map(|row| BulkRenameRow {
-                source: crate::wire_paths::start_key(&row.source),
-                destination: crate::wire_paths::start_key(&row.destination),
+                source: root.place(crate::wire_paths::start_key(&row.source)),
+                destination: root.place(crate::wire_paths::start_key(&row.destination)),
                 ..row
             })
             .collect();
@@ -93,10 +95,17 @@ impl crate::Operations {
             return Err(RenameStartError::Engine { error });
         }
         let touched: Vec<&AppPath> = rows.iter().flat_map(|row| [&*row.source, &*row.destination]).collect();
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &touched).await {
+        if let Some(routed) = first_routed(self.host(), &volume_id, &touched).await {
             return Err(RenameStartError::Engine {
-                error: routed_transfer_refusal(&routed, ReadOnlySide::Source),
+                error: routed.transfer_refusal(ReadOnlySide::Source),
             });
+        }
+        // A picked link on a mounted share would send its target to the new name (`share_links.rs`).
+        self.host().volumes().connect_share_soon(&volume_id).await;
+        if let Some(volume) = self.host().volumes().get(&volume_id) {
+            crate::share_links::refuse_links_given_away(self.host(), &volume_id, &*volume, &sources, || false)
+                .await
+                .map_err(|error| RenameStartError::Engine { error })?;
         }
         // Never the other of two files one name shows, and never a look-alike beside a file no
         // replace reaches (`twin_names.rs`).

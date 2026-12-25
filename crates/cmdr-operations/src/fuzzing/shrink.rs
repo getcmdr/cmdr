@@ -9,8 +9,8 @@ use crate::transfer::volume::messages;
 
 /// A program that still fails, and the message it fails with.
 #[derive(Debug)]
-pub(crate) struct Shrunk {
-    pub(crate) program: Program,
+pub(crate) struct Shrunk<P = Program> {
+    pub(crate) program: P,
     pub(crate) message: String,
 }
 
@@ -32,6 +32,16 @@ pub(crate) fn failure_key(message: &str) -> &str {
 /// keeping each change whose failure has the original's [`failure_key`],
 /// until a whole pass keeps none. `None` when the original passes.
 pub(crate) fn shrink(program: &Program, fails: &dyn Fn(&Program) -> Option<String>) -> Option<Shrunk> {
+    shrink_through(program, &candidates, fails)
+}
+
+/// [`shrink`] over any kind of program: `candidates` lists every
+/// one-change-smaller one, the biggest cuts first.
+pub(crate) fn shrink_through<P: Clone>(
+    program: &P,
+    candidates: &dyn Fn(&P) -> Vec<P>,
+    fails: &dyn Fn(&P) -> Option<String>,
+) -> Option<Shrunk<P>> {
     let message = fails(program)?;
     let key = failure_key(&message).to_owned();
     let mut best = Shrunk {
@@ -59,16 +69,32 @@ pub(crate) fn shrink(program: &Program, fails: &dyn Fn(&Program) -> Option<Strin
     }
 }
 
+/// The candidates one program gives: each the whole with one change, in the
+/// order they were cut.
+pub(crate) struct Cuts<'a, P> {
+    whole: &'a P,
+    pub(crate) out: Vec<P>,
+}
+
+impl<'a, P: Clone + PartialEq> Cuts<'a, P> {
+    pub(crate) fn of(whole: &'a P) -> Self {
+        Self { whole, out: Vec::new() }
+    }
+
+    /// Adds the program `change` makes, unless it changes nothing.
+    pub(crate) fn cut(&mut self, change: impl FnOnce(&mut P)) {
+        let mut candidate = self.whole.clone();
+        change(&mut candidate);
+        if candidate != *self.whole {
+            self.out.push(candidate);
+        }
+    }
+}
+
 /// Every one-change-smaller program, the biggest cuts first.
 fn candidates(program: &Program) -> Vec<Program> {
-    let mut out = Vec::new();
-    let mut with = |change: &dyn Fn(&mut Program)| {
-        let mut candidate = program.clone();
-        change(&mut candidate);
-        if candidate != *program {
-            out.push(candidate);
-        }
-    };
+    let mut cuts = Cuts::of(program);
+    let mut with = |change: &dyn Fn(&mut Program)| cuts.cut(change);
     for at in (0..program.steps.len()).rev() {
         with(&|p| {
             p.steps.remove(at);
@@ -106,7 +132,7 @@ fn candidates(program: &Program) -> Vec<Program> {
         with(&|p| p.world.files -= 1);
     }
     with(&|p| p.world.seed = 0);
-    out
+    cuts.out
 }
 
 #[cfg(test)]

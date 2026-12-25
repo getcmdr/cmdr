@@ -37,7 +37,7 @@ export async function runDetach(volume: VolumeInfo, action: DetachAction): Promi
  */
 export async function detachVolume(volume: VolumeInfo): Promise<void> {
   if (isVolumeBusy(volume.id) || isVolumeEjecting(volume.id)) return
-  await ejectAndSay(volume.id, volume.name)
+  await ejectAndSay({ volumeId: volume.id, volumeName: volume.name, shownRoot: volume.path })
 }
 
 /** The volume menu's "Eject all", with the same guards as {@link detachVolume}. */
@@ -49,10 +49,21 @@ export async function detachAllOnDisk(volume: VolumeInfo): Promise<void> {
 /**
  * Ejects one volume and says what the person needs to hear. A drive that stays attached is the one
  * success with words: the row leaving the list would otherwise read as "safe to unplug".
+ *
+ * `shownRoot` is the root the pressed control showed. A Windows share can sit on two drive letters under one
+ * volume ID, and the eject takes the one the person saw.
  */
-export async function ejectAndSay(volumeId: string, volumeName: string): Promise<void> {
+export async function ejectAndSay({
+  volumeId,
+  volumeName,
+  shownRoot,
+}: {
+  volumeId: string
+  volumeName: string
+  shownRoot: string | null
+}): Promise<void> {
   try {
-    const outcome = await ejectVolume(volumeId)
+    const outcome = await ejectVolume(volumeId, shownRoot)
     if (outcome === 'volumeEjectedDiskStays') {
       addToast(tString('fileExplorer.pane.ejectedDriveStaysToast', { volumeName }), { level: 'info' })
     }

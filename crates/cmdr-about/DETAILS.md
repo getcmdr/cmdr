@@ -41,6 +41,16 @@ Modules import downward only, which is what keeps `module-cycles` green:
   `Unknown(NotInStatus)` in `GitContext::status`, ❌ never `Clean`: `Tracked(Clean)` is what lets the removal row say
   git can restore it. The host reads `cmdr_git::path_status`.
 
+### Reading a stored fact back
+
+"Continue in Ask Cmdr" stores a card's facts with the person's message (`apps/desktop/src-tauri/src/about/DETAILS.md` §
+Continue in Ask Cmdr), so `AboutFact` and everything under it derives `Deserialize`. That's the only reader: ❌ never
+take one as an IPC argument, or the frontend could author a fact. Two types read back by hand, so the invariants their
+constructors hold survive a tampered or old row: `Unknown` reads only its reason and takes today's prominence, and
+`ItemText` sanitizes again (a text already cut reads back unchanged). The types stay strict, so a fact with a value this
+build doesn't know fails whole; the reader (`apps/desktop/src-tauri/src/agent/llm/types/about_card.rs`) parses facts one
+by one and drops that one. `Importance::reasons_besides_visits` is never written, so it reads back empty.
+
 ## Text from the item: `ItemText`
 
 `shown_text` is the one sanitizer for text someone else wrote, and `model_text` builds on it (one line, the middle
@@ -395,8 +405,8 @@ reaches it.
 ## The model's projection
 
 `model::for_model(card, path, protected, speak)` (`model.rs`) is everything a model may read about an item: the
-verdict's prompt and the agent tool's result both go through it, and the app's one caller is `about::model::for_model`,
-which answers the sensitive gate and the words. Each row keeps its coverage
+verdict's prompt, the agent tool's result, and a card continued in Ask Cmdr all go through it, and the app's one caller
+is `about::model::for_model`, which answers the sensitive gate and the words. Each row keeps its coverage
 (`{ "state": "unknown", "value": "timedOut" }`); the card's prominence stays home. Numbers carry `*Human` twins with any
 uncertainty inside the string (`≥ 2.3 GB` over a lower bound), as every tool result does
 (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Numbers arrive already spoken). The removal row comes along, derived
@@ -426,6 +436,12 @@ the JSON is the cheapest nudge there is; the agent tool's description asks for i
   stay; every other planned row answers `Unknown(Protected)`, and the removal row is derived from that trimmed card, so
   it can't carry the download host the row dropped. `contentsStayHome` names the reason; `unresolved` is the host's gate
   failing closed (it couldn't follow the path's links in time).
+
+**Ask Cmdr gets no visits** (its lookup and a continued card, the app's `about::model::for_agent`, before this
+projection): no count, and `Importance::reasons_besides_visits` in place of `reasons`. ❗ That list is picked without
+`visitActivity` and `lastUsed`, ❌ never filtered after the cut to three: a list that came out short said they had been
+on it. The verdict keeps both, because its consent line names them. The promise: `docs/security.md` § Folder-importance
+visit signal.
 
 How a silent widening is made impossible (each one a compile error, not a review):
 

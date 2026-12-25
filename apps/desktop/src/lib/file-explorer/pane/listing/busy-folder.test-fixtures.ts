@@ -66,7 +66,13 @@ export function createBusyFolder(options: {
     backend.rows =
       'insert' in what ? [...backend.rows, what.insert].sort() : backend.rows.filter((name) => name !== what.remove)
     backend.sequence++
-    const batch = { fromSequence, sequence: backend.sequence, totalCount: backend.rows.length, changes: [] }
+    const batch = {
+      fromSequence,
+      sequence: backend.sequence,
+      totalCount: backend.rows.length,
+      changes: [{ type: 'insert' in what ? 'add' : 'remove' }],
+      effectiveSortBy: null,
+    }
     undelivered.push({ batch: batch as unknown as DirectoryDiffBatch, rows: [...backend.rows] })
     if (options.paneHears !== 'afterRefusal') deliver()
   }
@@ -115,7 +121,8 @@ export function createBusyFolder(options: {
         request: () =>
           new Promise<{ sequence: number }>((resolve) =>
             setTimeout(() => {
-              resolve({ sequence: backend.sequence })
+              // As the real one: a re-sort counts up, whatever the new order.
+              resolve({ sequence: ++backend.sequence })
             }, ms),
           ),
         install: () => {
@@ -125,6 +132,8 @@ export function createBusyFolder(options: {
         },
       })
     },
+    /** One change, now, with the pane told at once unless it lags. */
+    change,
     /** The pane walks to another folder. */
     leave(): void {
       listingId = 'listing-elsewhere'
@@ -142,6 +151,8 @@ export function createBusyFolder(options: {
       getCurrentPath: () => '/busy',
       hasParentEntry: () => offset === 1,
       getEffectiveTotalCount: () => paneRows.length + offset,
+      getCursorRowCount: () => paneRows.length + offset,
+      setPendingCursorName: () => {},
       getRowState: () => rowState,
       getSelectedIndices: () => [...selected],
       releaseSelectionFromOperation: () => null,

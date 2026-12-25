@@ -812,10 +812,10 @@ folder holding `.env` and `.ssh` (the zip holds neither; `operation_status` `lef
   (the transfer closure, so a folder born after the resolver's look skips too), and `cross_fs.rs`' phase 3. The skip
   list names the source with a `conflict` / `folder` cause. The per-leaf cross-volume move still merges its folders'
   files: that is a copy's rows, rollbackable, and the plan's file list never touched it.
-- **Retraction** is `OpJournal::retract_source` (writer message `RetractSource`, journal buffer sweep, rows plus issued
-  counts plus tree summary in one transaction; a retracted DIR row marks the summary unbuilt instead, since a delta
-  can't unset a folder's `self_seq`). It's keyed by source (the item and everything under it), not by a row id, because
-  the journal assigns `seq`. Its API stays inside the op-log's public-item ceiling.
+- **Retraction** is `OpJournal::retract_sources` (writer message `RetractSources`, journal buffer sweep, rows plus
+  issued counts plus tree summary in one transaction; a retracted DIR row marks the summary unbuilt instead, since a
+  delta can't unset a folder's `self_seq`). It's keyed by source (the item and everything under it), not by a row id,
+  because the journal assigns `seq`. Its API stays inside the op-log's public-item ceiling.
 - **`requires_rollbackable`** acts at: phase 3 of a staged move (a Skip retracts and stays rollbackable; any other clash
   is skipped instead of renamed aside or overwritten), `staged_write_landing::land` (a swap refuses), and
   `archive_edit/remote.rs` (refuses before the pull). Left alone on purpose: `journal.rs`' `TrashLocationUnknown`

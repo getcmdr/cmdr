@@ -29,11 +29,12 @@
 use rusqlite::Connection;
 
 use super::chat::stream::{AskCmdrStreamEvent, emit_turn_event};
-use super::memory::MemoryStore;
+use super::memory::{LessonWeight, MemoryStore};
+use super::private_text::{about_a_server, about_files};
 use super::store::AgentStoreError;
 use super::store::proposals::{
-    ProposalGroup, ThreadLine, count_ops, decision_of, get_group, get_sweep, open_running_line, read_server_proposal,
-    rewrite_line, running_lines, settle_line,
+    ProposalGroup, ServerDraft, ThreadLine, count_ops, decision_of, get_group, get_sweep, open_running_line,
+    read_server_proposal, rewrite_line, running_lines, settle_line,
 };
 use super::types::{OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalStatus};
 use super::wake::{WakeControl, send_control};
@@ -92,6 +93,89 @@ impl RejectReason {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The reason with its private parts taken out (`private_text.rs`), and how much went. `None`
+    /// when nothing worth keeping is left, so it's a plain rejection, ❌ never a lesson that only
+    /// says something was left out.
+    ///
+    /// Taken out before anything stores it, so the row, the thread line, the follow-up turn, and
+    /// the lesson all read the same cleaned words. A marker is longer than what it stands for, so
+    /// the result can pass [`REJECT_REASON_MAX_CHARS`]: cutting again would cost the person's last
+    /// words, or leave half a marker.
+    pub fn without_private_parts(&self, about: RejectedCard<'_>) -> (Option<Self>, Option<ReasonLeftOut>) {
+        let cleaned = match about {
+            RejectedCard::Files => about_files(&self.0),
+            RejectedCard::Server(draft) => {
+                about_a_server(&self.0, &draft.map(names_of_the_address).unwrap_or_default())
+            }
+        };
+        if cleaned.text.is_empty() {
+            return (None, Some(ReasonLeftOut::All));
+        }
+        (
+            Some(Self(cleaned.text)),
+            cleaned.left_out.then_some(ReasonLeftOut::Part),
+        )
+    }
+}
+
+/// What kind of card a reason is about: a dotted name is a file on one and an address on the other.
+#[derive(Debug, Clone, Copy)]
+pub enum RejectedCard<'a> {
+    Files,
+    /// The card's own draft, for an address no shape gives away; `None` when it won't read.
+    Server(Option<&'a ServerDraft>),
+}
+
+/// How much of a typed reason was kept back as private, for the review to say so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ReasonLeftOut {
+    /// An address or a password, and the rest of the reason is remembered.
+    Part,
+    /// Nothing worth remembering was left, so the rejection has no reason.
+    All,
+}
+
+/// What a server card holds as its address.
+fn known_addresses(draft: &ServerDraft) -> Vec<String> {
+    [
+        draft.host.clone(),
+        draft.url.clone(),
+        url_host(draft),
+        draft.bucket.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Every way a person might write a card's address: [`known_addresses`], and the short name of a
+/// dotted host ("nas2" for "nas2.lan"). That one only where a digit or a hyphen says it's a name,
+/// or "my photos" would lose a word to `photos.example.com`.
+fn names_of_the_address(draft: &ServerDraft) -> Vec<String> {
+    let mut names = known_addresses(draft);
+    let short = [draft.host.clone(), url_host(draft)]
+        .into_iter()
+        .flatten()
+        .filter(|host| host.parse::<std::net::IpAddr>().is_err())
+        .filter_map(|host| host.split_once('.').map(|(first, _)| first.to_string()))
+        .filter(|first| first.contains(|c: char| c.is_ascii_digit() || matches!(c, '-' | '_')));
+    names.extend(short);
+    names
+}
+
+/// The host a card's URL names, without the user or the port around it.
+fn url_host(draft: &ServerDraft) -> Option<String> {
+    let url = draft.url.as_deref()?;
+    let after_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = after_scheme.split(['/', '?', '#']).next()?;
+    let host = authority.rsplit('@').next()?;
+    let bare = match host.strip_prefix('[') {
+        Some(ipv6) => ipv6.split(']').next()?,
+        None => host.split(':').next()?,
+    };
+    Some(bare.to_string())
 }
 
 /// Record a rejection on both channels and ask for the follow-up turn.
@@ -259,7 +343,9 @@ fn record(
     follow_up: bool,
 ) {
     if let Some(memory) = memory {
-        memory.record_outcome(&format!("{} {}", day_of(now), decision.render()));
+        let lesson = lesson_of(conn, group, &decision);
+        let weight = LessonWeight::of(&lesson);
+        memory.record_outcome(&format!("{} {}", day_of(now), lesson.render()), weight);
     }
     if let Some(conversation_id) = thread_of(conn, group.set_id) {
         record_in_thread(conn, group.id, conversation_id, decision, now);
@@ -269,6 +355,26 @@ fn record(
         // coalesces per sweep and owns every gate; nothing here decides whether a turn runs.
         send_control(WakeControl::SweepRejected { set_id: group.set_id });
     }
+}
+
+/// The decision as the memory ring keeps it: the thread's own, minus a server's address.
+///
+/// An unnamed card is titled by its address (`tools/suggestions/server_plan.rs`), and a card's
+/// name is the AI's, so the lesson names the server only when nothing in that name reads as an
+/// address or a password. The thread line keeps the title: it never leaves with a later chat.
+/// A draft that won't read can't say what the address is, so then the name goes too.
+fn lesson_of(conn: &Connection, group: &ProposalGroup, decision: &ProposalDecision) -> ProposalDecision {
+    let mut lesson = decision.clone();
+    if group.verb.is_server() {
+        let named = read_server_proposal(conn, group.id)
+            .ok()
+            .flatten()
+            .is_some_and(|proposal| !about_a_server(&lesson.what, &known_addresses(&proposal.draft)).left_out);
+        if !named {
+            lesson.what = String::new();
+        }
+    }
+    lesson
 }
 
 /// The thread a sweep came out of. Nullable, and NULLed when a thread is deleted, so a sweep

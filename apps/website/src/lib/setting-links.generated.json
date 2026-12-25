@@ -1,0 +1,218 @@
+{
+  "Advanced": {
+    "developer.verboseLogging": "Verbose console output (developer)",
+    "updates.attachEmailToReports": "Attach my email to reports by default",
+    "advanced.logLlmCalls": "Log AI model calls",
+    "advanced.prefetchBufferSize": "Prefetch buffer size",
+    "advanced.virtualizationBufferRows": "Virtualization buffer (rows)",
+    "advanced.virtualizationBufferColumns": "Virtualization buffer (columns)",
+    "advanced.fileWatcherDebounce": "File watcher debounce",
+    "advanced.diskSpaceChangeThreshold": "Disk space change threshold (MB)",
+    "advanced.indexPauseFreeSpacePercent": "Pause indexing when free space is below (%)",
+    "fileViewer.suppressBinaryWarning": "Suppress the raw-view warning for binary files",
+    "fileExplorer.suppressQuickLookHint": "Suppress the Space-key Quick Look hint",
+    "fileExplorer.quickFilterTypingHintSeen": "Suppress the quick filter typing hint",
+    "suggestedOps.suppressApprovalNotice": "Suppress the approval note in AI suggestions",
+    "fileOperations.showAlreadyGoneToast": "Show a notice when a deleted item was already gone",
+    "fileExplorer.quickFilterIntroSeen": "Suppress the quick filter explainer",
+    "behavior.doubleClickOnPaneNotificationSeen": "Suppress the double-click-to-go-up hint",
+    "behavior.backgroundCloseSheetShown": "Suppress the “keeps running” note",
+    "advanced.exitFullScreenOnEscapeHintShown": "Suppress the Escape full-screen hint",
+    "behavior.serversPinHintSeen": "Suppress the long Network group hint",
+    "behavior.shareParentRowHintSeen": "Suppress the “..” in share top folders hint",
+    "behavior.adbHintDismissed": "Suppress the USB debugging hint",
+    "aboutThis.aiHintDismissed": "Suppress the AI hint on “Tell me about this”",
+    "fileExplorer.git.portalIntroSeen": "Suppress the git folder intro",
+    "indexing.firstStaleDialogShown": "Suppress the out-of-date index explainer",
+    "behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged": "Don’t ask about the latest-download shortcut again",
+    "behavior.enterOpensSelectionHintSeen": "Suppress the “open all selected files” hint",
+    "behavior.textEditorHintSeen": "Suppress the text editor hint",
+    "behavior.openTerminalHereToastSeen": "Suppress the Open terminal here hint",
+    "behavior.revealActivationNoticeSeen": "Suppress the “Show in Finder” notice",
+    "fileExplorer.tabs.closedTabHistorySize": "Number of closed tabs to remember per pane",
+    "advanced.dragThreshold": "Drag threshold",
+    "advanced.exitFullScreenOnEscape": "Exit full screen on Escape",
+    "fileExplorer.typeToJump.resetDelay": "Type-to-jump reset delay",
+    "fileExplorer.quickFilter.typingWindow": "Quick filter typing window",
+    "fileOperations.trashThroughFinder": "Ask Finder to delete what a cloud drive won’t let Cmdr move to the trash",
+    "fileOperations.maxConflictsToShow": "Maximum conflicts to show",
+    "fileOperations.progressUpdateInterval": "Progress update interval",
+    "sync.noTrashTarget": {
+      "label": "When a synced folder has no trash",
+      "windows": "When a synced folder has no Recycle Bin"
+    },
+    "sync.maxRemovalPercent": "Most a sync may delete (%)",
+    "advanced.maxLogStorageMb": "Maximum disk space for log files (MB)",
+    "advanced.mountTimeout": "Mount timeout",
+    "advanced.showStagingTempFiles": "Show Cmdr’s temporary files",
+    "advanced.showSafeSaveFiles": "Show other apps’ temporary files",
+    "advanced.serviceResolveTimeout": "Service resolve timeout",
+    "network.smbConcurrency": "Concurrent operations per SMB connection",
+    "search.recentSearches.maxCount": "Recent searches to remember",
+    "advanced.quickLookSizeLimitMb": "Quick Look size limit for archives, phones, and servers (MB)",
+    "selection.recentSelections.maxCount": "Recent selections to remember",
+    "advanced.updateCheckInterval": "Update check interval",
+    "askCmdr.toolGroupsOnAnswer": "Tool groups when the answer arrives"
+  },
+  "AI > Provider": {
+    "ai.provider": "Provider",
+    "ai.cloudProvider": "Service",
+    "ai.cloudProviderConfigs": "Provider configurations",
+    "ai.reasoningEfforts": "Thinking level",
+    "ai.localContextSize": "Context window",
+    "ai.localUnloadWhenIdle": "Unload the model when idle",
+    "aboutThis.aiVerdict": "AI take in “Tell me about this”"
+  },
+  "AI > Ask Cmdr": {
+    "askCmdr.enabled": "Ask Cmdr",
+    "askCmdr.interactiveModel": "Ask Cmdr model",
+    "askCmdr.chatMemorySize": "Chat memory size",
+    "askCmdr.spendPause": "Check in when an answer costs over",
+    "askCmdr.proactive": "Let Cmdr start conversations",
+    "askCmdr.wakeDelay": "How soon Cmdr looks",
+    "askCmdr.wakeToast": "Show a notice when a suggestion appears"
+  },
+  "AI > MCP server": {
+    "agents.enabled": "Let agents use Cmdr"
+  },
+  "Appearance > Colors and formats": {
+    "appearance.language": "Language",
+    "theme.mode": "Light or dark mode",
+    "theme.active": "Theme",
+    "appearance.appColor": "App color",
+    "appearance.sizeColors": "Size colors",
+    "appearance.dateColors": "Date colors",
+    "appearance.dateTimeFormat": "Date and time format",
+    "appearance.customDateTimeFormat": "Custom date/time format",
+    "listing.stripedRows": "Striped rows",
+    "appearance.tintLocal": "Tint local-volume panes",
+    "appearance.tintSmb": "Tint server panes (SMB, SFTP, WebDAV, S3)",
+    "appearance.tintMtp": "Tint device panes (MTP, ADB)"
+  },
+  "Appearance > Zoom and density": {
+    "appearance.textSize": "Text size",
+    "appearance.uiDensity": "UI density",
+    "appearance.menuBar": "Show menu bar",
+    "appearance.showFunctionKeyBar": "Show function key bar"
+  },
+  "Appearance > File and folder sizes": {
+    "listing.sizeDisplay": "Size display",
+    "listing.sizeUnit": "Size unit",
+    "appearance.fileSizeFormat": "File size format",
+    "listing.sizeMismatchWarning": "Size mismatch warning"
+  },
+  "Appearance > Listing": {
+    "appearance.useAppIconsForDocuments": "Use app icons for documents",
+    "listing.showExtensionInName": "Show file extensions in the name column",
+    "listing.showTags": "Show tags",
+    "listing.showHiddenFiles": "Show hidden files",
+    "listing.foldersFirst": "Show folders first",
+    "listing.directorySortMode": "Sort folders",
+    "listing.briefColumnWidthMode": "Maximum column width in Brief mode",
+    "listing.briefColumnWidthMaxPx": "Brief column width limit"
+  },
+  "Behavior > Navigation & file ops": {
+    "behavior.doubleClickPaneNavigatesToParent": "Double-click the pane background to go up a folder",
+    "fileExplorer.typeToJump.mode": "When you type in a pane",
+    "listing.spaceCalculatesFolderSize": "Calculate folder size with Space",
+    "fileOperations.allowFileExtensionChanges": "Allow file extension changes",
+    "fileOperations.pasteClipboardAsFile": "Paste clipboard content as a file",
+    "fileOperations.osJunkFiles": "Skip system clutter files",
+    "fileOperations.skipConfirmation": {
+      "label": "Skip confirmation for copy, move, and trash",
+      "windows": "Skip confirmation for copy, move, and delete"
+    },
+    "fileOperations.useTrash": {
+      "label": "Use the trash",
+      "windows": "Use the Recycle Bin"
+    },
+    "fileOperations.defaultConflictPolicy": "When files already exist",
+    "fileOperations.keepProgressOpenWhenDone": "Keep the progress window open when a file operation finishes",
+    "behavior.textEditorApp": "Edit files in",
+    "behavior.openTerminalHereApp": "Open terminal here uses",
+    "operationLog.enabled": "Record file operations",
+    "operationLog.maxAge": "Keep history for",
+    "operationLog.maxSize": "Maximum size"
+  },
+  "Behavior > Opening files": {
+    "behavior.enterOpensSelection": "Open all selected files",
+    "behavior.archiveEnter.zip": "Archives",
+    "behavior.archiveEnter.ooxml": "Documents and packages",
+    "behavior.archiveEnter.bundle": "App bundles",
+    "behavior.archiveExtensions.zip": "Archive extensions",
+    "behavior.archiveExtensions.ooxml": "Document and package extensions",
+    "behavior.archiveExtensions.bundle": "App bundle extensions"
+  },
+  "Behavior > Archives": {
+    "behavior.archiveCompressionLevel": "Compression level",
+    "behavior.archiveCompressFormat": "Archive format"
+  },
+  "Behavior > Notifications": {
+    "behavior.notifications.keepUntilClosed": "Keep notifications until I close them",
+    "behavior.notifications.operationDone": "Show a notification when a copy, move, or delete finishes",
+    "behavior.fileSystemWatching.downloadsNotifications": "Notify on downloads",
+    "behavior.fileSystemWatching.globalGoToLatestShortcut.enabled": "Go to latest download",
+    "behavior.fileSystemWatching.lowDiskSpaceNotifications": "Low disk space warning",
+    "behavior.fileSystemWatching.lowDiskSpaceThresholdPercent": "Warning threshold"
+  },
+  "Behavior > Search": {
+    "search.autoApply": "Auto-apply searches"
+  },
+  "Behavior > Background": {
+    "behavior.keepRunningInBackground": "Keep Cmdr running when you close the window"
+  },
+  "File systems > SMB/Network shares": {
+    "network.enabled": {
+      "label": "Enable networking",
+      "windows": "Turn on networking"
+    },
+    "network.directSmbConnection": "Connect directly to SMB shares",
+    "network.smbInAppOnly": "Keep SMB shares inside Cmdr only",
+    "network.requireSmbEncryption": "Always require SMB encryption",
+    "network.shareCacheDuration": "Share cache duration",
+    "network.showShareParentRow": "Show “..” in each share’s top folder",
+    "network.timeout": "Network timeout"
+  },
+  "File systems > Servers (SFTP, WebDAV, NFS, S3)": {
+    "network.showServerParentRow": "Show “..” in each server’s top folder"
+  },
+  "File systems > MTP (Android/Kindle/cameras)": {
+    "fileOperations.mtpEnabled": "Android/Kindle/camera support (PTP and MTP)",
+    "fileOperations.mtpConnectionWarning": "Warn when a device connects"
+  },
+  "File systems > Android (ADB)": {
+    "fileOperations.adbEnabled": "Android file access over ADB",
+    "fileOperations.adbBinaryPath": "Location of adb"
+  },
+  "File systems > Git": {
+    "fileExplorer.git.showRepoChip": "Show repository chip",
+    "fileExplorer.git.showStatusColumn": "Show git status column",
+    "fileExplorer.git.showVirtualGitPortal": "Show virtual git portal"
+  },
+  "Indexing > Drive indexing": {
+    "indexing.enabled": "Drive indexing",
+    "indexing.askForEachDrive": "Ask for each drive",
+    "indexing.staleNotify": "Notify me if any external drive index goes stale"
+  },
+  "Indexing > Image indexing": {
+    "mediaIndex.enabled": "Index image contents",
+    "mediaIndex.showFileStatusIcons": "Show status badges on image files",
+    "mediaIndex.showInSearch": "Show image results in Search"
+  },
+  "Keyboard shortcuts": {
+    "keyboard.standardFunctionKeys": "Use F1, F2, and the rest as F-keys in Cmdr"
+  },
+  "Updates & privacy": {
+    "updates.autoCheck": "Automatically check for updates",
+    "whatsNew.showOnUpdate": "Show what’s new after updates",
+    "analytics.enabled": "Send usage stats",
+    "analytics.email": "Beta contact email",
+    "updates.crashReports": "Send crash reports",
+    "updates.errorReports": "Send error reports automatically",
+    "securityLog.enabled": "Record security events"
+  },
+  "Viewer": {
+    "viewer.wordWrap": "Word wrap",
+    "viewer.showTextCursor": "Show text cursor"
+  }
+}

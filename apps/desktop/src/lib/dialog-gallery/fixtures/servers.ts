@@ -86,6 +86,73 @@ export const serverSignInFixtures: Record<string, SignInSheetFixture | undefined
       attempt: answering({ kind: 'refused', refusal: 'authentication_rejected' }),
     },
   },
+  'sign-in-ssh-keys-only': {
+    request: {
+      mode: 'sign-in',
+      remembered: false,
+      endpoint,
+      shape: { kind: 'ssh', ask: 'keys', passwordAccepted: false },
+      attempt: answering({
+        kind: 'refused',
+        refusal: 'ssh_keys_rejected',
+        shape: { kind: 'ssh', ask: 'keys', passwordAccepted: false },
+      }),
+    },
+  },
+  'sign-in-ssh-agent-empty': {
+    request: {
+      mode: 'sign-in',
+      remembered: false,
+      endpoint,
+      shape: { kind: 'ssh', ask: 'keys', passwordAccepted: false },
+      refusal: 'ssh_agent_empty',
+      attempt: answering({
+        kind: 'refused',
+        refusal: 'ssh_agent_empty',
+        shape: { kind: 'ssh', ask: 'keys', passwordAccepted: false },
+      }),
+    },
+  },
+  'sign-in-ssh-key-unreadable': {
+    request: {
+      mode: 'sign-in',
+      remembered: false,
+      endpoint,
+      shape: { kind: 'ssh', ask: 'keys', passwordAccepted: true },
+      refusal: 'ssh_key_unreadable',
+      attempt: answering({
+        kind: 'refused',
+        refusal: 'ssh_key_unreadable',
+        shape: { kind: 'ssh', ask: 'keys', passwordAccepted: true },
+      }),
+    },
+  },
+  'sign-in-ssh-both': {
+    request: {
+      mode: 'sign-in',
+      remembered: false,
+      endpoint,
+      shape: { kind: 'ssh', ask: 'password', passwordAccepted: true },
+      attempt: answering({
+        kind: 'refused',
+        refusal: 'authentication_rejected',
+        shape: { kind: 'ssh', ask: 'password', passwordAccepted: true },
+      }),
+    },
+  },
+  'sign-in-ssh-passphrase': {
+    request: {
+      mode: 'sign-in',
+      remembered: false,
+      endpoint,
+      shape: { kind: 'ssh', ask: 'key_passphrase', passwordAccepted: false },
+      attempt: answering({
+        kind: 'refused',
+        refusal: 'key_passphrase_rejected',
+        shape: { kind: 'ssh', ask: 'key_passphrase', passwordAccepted: false },
+      }),
+    },
+  },
   'sign-in-guest': {
     request: {
       mode: 'sign-in',

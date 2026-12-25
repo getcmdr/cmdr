@@ -21,6 +21,7 @@ use std::path::PathBuf;
 use cmdr_operation_log::store::{
     OperationItemRow, open_read_connection, read_operation_items, recent_operations, reconstruct_dir_path,
 };
+use cmdr_operation_log::types::OperationAgent;
 use rusqlite::Connection;
 
 fn main() {
@@ -85,6 +86,9 @@ fn main() {
             op.bytes_total,
             coverage,
         );
+        if let Some(agent) = &op.agent {
+            println!("  {}", agent_line(agent));
+        }
         if let Some(rolls_back) = &op.rolls_back_op_id {
             println!("  rolls back: {rolls_back}");
         }
@@ -101,6 +105,17 @@ fn main() {
             Err(e) => println!("  (couldn't read items: {e})"),
         }
     }
+}
+
+/// Which agent did it. The trust word comes first and both names are quoted: an unsigned program's
+/// name is its file name, so one called `Claude (verified)` must not read as our own word for it.
+fn agent_line(agent: &OperationAgent) -> String {
+    let trust = if agent.verified { "verified" } else { "unverified" };
+    let claim = agent
+        .client_name
+        .as_ref()
+        .map_or_else(|| "nothing".to_string(), |claim| format!("{claim:?}"));
+    format!("agent ({trust}): {:?} {}  calls itself: {claim}", agent.name, agent.id)
 }
 
 fn print_item(conn: &Connection, item: &OperationItemRow) {
@@ -136,5 +151,25 @@ fn join_path(dir: &str, name: &str) -> String {
         format!("{dir}{name}")
     } else {
         format!("{dir}/{name}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_named_after_our_own_words_still_reads_as_unverified() {
+        let line = agent_line(&OperationAgent {
+            id: "00000000000000000000000000000001".into(),
+            name: "Test agent (verified)".into(),
+            verified: false,
+            client_name: Some("agent (verified): \"Test\"".into()),
+        });
+        assert_eq!(
+            line,
+            "agent (unverified): \"Test agent (verified)\" 00000000000000000000000000000001  \
+             calls itself: \"agent (verified): \\\"Test\\\"\""
+        );
     }
 }

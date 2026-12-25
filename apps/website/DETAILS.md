@@ -258,6 +258,34 @@ was deleted.)
   it. The Windows registry policy path is `windowsPolicyKey` in `src/lib/trust-mdm.ts`, the one place the page names it;
   it mirrors `POLICY_KEY` in the app's `managed_policy/platform/windows/mod.rs` by hand.
 
+## Links to a setting
+
+`getcmdr.com/go/settings/<decoration>/<settingId>` is the shareable form of the app's `cmdr://settings/…` link, for mail
+apps and sites that drop a custom scheme. The contract and its security rules: getcmdr/cmdr issue #2420. The last path
+segment is the setting's ID and alone decides; everything before it is free text that may be wrong.
+
+- **One static page** (`src/pages/go/settings.astro`) answers every path below `/go/settings/`, through a fallback per
+  server: `nginx.conf`'s `location ^~ /go/settings/` in production (probed by `website-docker-build`),
+  `src/plugins/setting-links-dev.ts` in `astro dev`, and `e2e/serve.json` in the E2E. `website-dead-links` knows the
+  rule too, so our own pages can link a setting; it doesn't check that the ID exists.
+- **The address is untrusted.** `src/lib/setting-links.ts` tests the raw segment against the ID pattern and builds the
+  app link from that alone. The page shows names from our generated file only, so a crafted link can't put its words on
+  getcmdr.com, and an ID the page doesn't know is never shown either. It still goes into the app link when it's
+  well-formed: the app may know it, and opens Settings if it doesn't.
+- **Names come from the app**: `src/lib/setting-links.generated.json`, written by `pnpm settings:links` in
+  `apps/desktop/` (`apps/desktop/scripts/DETAILS.md` § Setting link names) and held fresh by `setting-links-fresh`. Only
+  this page's script bundles it (about 12 KB before compression). The site deploys from `main`, so it can name a setting
+  before a release ships it.
+- **One try** (`src/client/setting-link-page.ts`), after the page has loaded: not on Back or Forward, and only where
+  `triesAppByItself` allows it: not on a phone or tablet, and not in Safari, which is known to answer a scheme no app
+  claims with an alert (not re-tested here). There, the button opens the app. ❌ The page never says Cmdr opened or
+  didn't, since a browser can't tell. The try is a top-level navigation, which no CSP directive of ours governs. ❌ Not
+  a hidden iframe: `frame-src` blocks it, and each block alerts through the CSP reports.
+- **JavaScript off**: the built page is the one for Settings itself, plus a `<noscript>` line on where the ID is.
+- **Analytics**: Umami and PostHog record the path like any page's. Setting IDs name parts of the app and say nothing
+  about a person, so they're fine there, and they show which settings people get linked to. Nothing else is recorded or
+  stored. The page is `noindex` and out of the sitemap.
+
 ## Download platforms
 
 Every download button, the blog's inline dropdown, the download section (`src/components/Download.astro`), the pricing

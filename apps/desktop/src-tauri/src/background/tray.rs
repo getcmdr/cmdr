@@ -11,7 +11,7 @@
 //! 5. Quit Cmdr, through the quit gate. With work the gate asks about, it opens the window first,
 //!    so the question has somewhere to show.
 //!
-//! Fed like `shell_progress`: `operations_host` hands every snapshot and tick to `note_*`, which
+//! Fed like `shell_progress`: `host_wiring::operations` hands every snapshot and tick to `note_*`, which
 //! fold into `rows::Transfers`, and a worker thread redraws at most every [`MIN_UPDATE_GAP`],
 //! woken only when the rows changed. No polling. With no item up (the mode off and a window open), the
 //! fold is all a tick costs.
@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use cmdr_operations::{OperationSnapshot, WriteProgressEvent};
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Manager, Runtime, Wry};
 
 use super::rows::{TransferRows, Transfers, transfer_label};
 use super::{LOG_TARGET, WhenReady};
@@ -91,9 +91,22 @@ struct Drawn {
 
 static DRAWN: Mutex<Option<Drawn>> = Mutex::new(None);
 
-/// Manages the hub and starts its worker. Runs in `setup()` before `operations_host::install`,
+/// Manages the hub and starts its worker. Runs in `setup()` before `host_wiring::operations::install`,
 /// so no fact arrives before it, whether or not the mode is on.
 pub(crate) fn install(app: &AppHandle<Wry>) {
+    let woken = connect(app);
+    let worker_app = app.clone();
+    if let Err(e) = thread::Builder::new()
+        .name("background-tray".into())
+        .spawn(move || run_worker(&worker_app, &woken))
+    {
+        log::warn!(target: LOG_TARGET, "couldn't start the menu bar item's worker, so its transfer rows won't move: {e}");
+    }
+}
+
+/// Manages the hub, has it hear every license change, and answers its worker's end: one message per
+/// wake-up.
+fn connect<R: Runtime>(app: &AppHandle<R>) -> Receiver<()> {
     let (wake, woken) = mpsc::channel();
     app.manage(TrayHub {
         state: Mutex::new(HubState {
@@ -102,13 +115,10 @@ pub(crate) fn install(app: &AppHandle<Wry>) {
         }),
         wake,
     });
-    let worker_app = app.clone();
-    if let Err(e) = thread::Builder::new()
-        .name("background-tray".into())
-        .spawn(move || run_worker(&worker_app, &woken))
-    {
-        log::warn!(target: LOG_TARGET, "couldn't start the menu bar item's worker, so its transfer rows won't move: {e}");
-    }
+    // The first row and the tooltip name the license. Before anything in `setup` can change it.
+    let listening_app = app.clone();
+    crate::licensing::on_status_changed(move || refresh(&listening_app));
+    woken
 }
 
 /// An `operations-changed` snapshot.
@@ -140,7 +150,9 @@ fn update(app: &AppHandle<Wry>, apply: impl FnOnce(&mut Transfers)) {
 }
 
 /// Redraws on demand (the license changed, the window came or went).
-pub(crate) fn refresh(app: &AppHandle<Wry>) {
+pub(crate) fn refresh<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(test)]
+    crate::test_support::note_effect("menu bar item refreshed");
     if let Some(hub) = app.try_state::<TrayHub>() {
         let _ = hub.wake.send(());
     }
@@ -358,9 +370,13 @@ fn on_menu_click(app: &AppHandle<Wry>, id: &str) {
 /// first and ask once it can show the question: a held quit with nowhere to ask would quit by
 /// itself 15 s later, unasked.
 fn quit(app: &AppHandle<Wry>) {
-    if super::is_windowless() && crate::quit::would_hold() {
+    if crate::main_window_visibility::is_windowless() && crate::quit::would_hold() {
         super::when_frontend_ready(app, WhenReady::Quit);
     } else {
-        let _held = crate::app_lifecycle::quit_through_gate(app);
+        super::quit_through_gate(app);
     }
 }
+
+#[cfg(test)]
+#[path = "tray_license_test.rs"]
+mod license_tests;

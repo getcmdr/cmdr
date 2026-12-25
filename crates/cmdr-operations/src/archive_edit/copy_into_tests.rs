@@ -81,7 +81,7 @@ async fn copy_into_adds_a_local_directory_tree_and_skips_conflicts() {
 
 /// Runs a non-interactive copy/move INTO `archive` of local dir `src_rel` under a
 /// pre-resolved `policy`, landing at the archive root. Returns the collector.
-async fn run_policy_copy_into(
+pub(super) async fn run_policy_copy_into(
     engine: &TestOperations,
     archive: &Path,
     src_root: &Path,
@@ -918,6 +918,7 @@ async fn a_named_copy_into_zip_uses_the_requested_leaf_and_preserves_existing_en
                 None,
                 super::super::journal::ArchiveProvenance::edit(cmdr_operation_log::types::Initiator::User),
                 crate::types::TransferLeaves::single("renamed.txt"),
+                false,
             )
             .await
             .unwrap();
@@ -974,6 +975,7 @@ async fn a_named_move_into_zip_deletes_only_the_source_that_landed() {
                 None,
                 super::super::journal::ArchiveProvenance::edit(cmdr_operation_log::types::Initiator::User),
                 crate::types::TransferLeaves::single("renamed.txt"),
+                false,
             )
             .await
             .unwrap();
@@ -1024,6 +1026,7 @@ async fn a_running_copy_into_a_zip_is_journaled_as_an_edit() {
             None,
             super::super::journal::ArchiveProvenance::edit(Initiator::User),
             crate::types::TransferLeaves::default(),
+            false,
         )
         .await
         .expect("start the copy");

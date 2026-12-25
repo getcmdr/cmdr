@@ -3,6 +3,10 @@
     export interface ComboboxItem {
         value: string
         label: string
+        /** A quieter second line: what the person should know before picking it. */
+        description?: string
+        /** Listed but not pickable. Say why in `description`. */
+        disabled?: boolean
     }
 </script>
 
@@ -33,6 +37,11 @@
      * in-field spinner overlay (Ark has no loading prop). The open popup portals out of the field's
      * subtree (`portal-target.ts`), so no ancestor clip or stacking context can bury it. No entrance
      * animation by default.
+     *
+     * `filterAsTyped` is for a field where most typing isn't about the list (a server address that
+     * may be a known name): the list narrows to what matches, and steps aside when nothing does.
+     * There the popup's open state is Ark's wish AND something to show, so `open` is controlled, but
+     * only ever by Ark's own open and close events, ❌ never by focus.
      */
     import { Combobox, createListCollection } from '@ark-ui/svelte/combobox'
     import { Portal } from '@ark-ui/svelte/portal'
@@ -53,9 +62,21 @@
         ariaLabel: string
         /** Shown in the popup when there are no suggestions (cold start or no match). */
         emptyText?: string
+        /** The input's id, for a `<label for>`. */
+        id?: string
+        invalid?: boolean
+        /** The input's `aria-describedby`. */
+        describedBy?: string
+        /** Show only the rows whose label holds the typed text, and no popup when none does. */
+        filterAsTyped?: boolean
+        /** Take a picked row's `value` here, and leave the text to the consumer. Without it, a pick
+         *  arrives through `onInputValueChange`. */
+        onPick?: (value: string) => void
+        inputElement?: HTMLInputElement
     }
 
-    const {
+    /* eslint-disable prefer-const -- $bindable() requires `let` destructuring */
+    let {
         items,
         inputValue,
         onInputValueChange,
@@ -64,31 +85,62 @@
         placeholder,
         ariaLabel,
         emptyText,
+        id,
+        invalid = false,
+        describedBy,
+        filterAsTyped = false,
+        onPick,
+        inputElement = $bindable(),
     }: Props = $props()
 
     const resolvedEmptyText = $derived(emptyText ?? tString('ui.combobox.emptyText'))
 
     const portalTarget = usePortalTarget()
 
+    /** Whether the text is something typed since the popup last opened by hand, so it filters. */
+    let typing = $state(false)
+    let wantsOpen = $state(false)
+
+    const shown = $derived.by(() => {
+        const text = inputValue.trim().toLowerCase()
+        if (!filterAsTyped || !typing || text === '') return items
+        return items.filter((item) => item.label.toLowerCase().includes(text))
+    })
+    const open = $derived(filterAsTyped ? wantsOpen && shown.length > 0 : undefined)
+
     const collection = $derived(
         createListCollection({
-            items,
+            items: shown,
+            isItemDisabled: (item: ComboboxItem) => item.disabled ?? false,
             itemToString: (item: ComboboxItem) => item.label,
             itemToValue: (item: ComboboxItem) => item.value,
         }),
     )
 
     function handleInputValueChange(details: { inputValue: string }): void {
+        typing = true
         onInputValueChange(details.inputValue)
+    }
+
+    // Opened by a click or an arrow key, the list is there to browse, so it shows whole.
+    function handleOpenChange(details: { open: boolean; reason?: string }): void {
+        wantsOpen = details.open
+        if (details.open && details.reason !== 'input-change') typing = false
     }
 
     // Bridge a list selection into the displayed text. `selectionBehavior="preserve"` deliberately
     // leaves the input untouched on select, so without this a click would never reach the consumer.
     function handleValueChange(details: { value: string[] }): void {
         const selected = details.value.at(0)
-        if (selected !== undefined) {
+        if (selected !== undefined && !onPick) {
             onInputValueChange(selected)
         }
+    }
+
+    // Ark's per-pick event: `onValueChange` stays silent when the same row is picked twice, and a
+    // consumer that rewrote the text needs the second one too.
+    function handleSelect(details: { itemValue: string }): void {
+        onPick?.(details.itemValue)
     }
 </script>
 
@@ -97,15 +149,26 @@
         {collection}
         {inputValue}
         {disabled}
+        {invalid}
+        {open}
+        ids={id ? { input: id } : undefined}
         openOnClick
         positioning={{ gutter: 2 }}
         selectionBehavior="preserve"
         allowCustomValue
         onInputValueChange={handleInputValueChange}
         onValueChange={handleValueChange}
+        onSelect={handleSelect}
+        onOpenChange={handleOpenChange}
     >
         <Combobox.Control class="combobox-control">
-            <Combobox.Input class="combobox-input" {placeholder} aria-label={ariaLabel} />
+            <Combobox.Input
+                class="combobox-input"
+                {placeholder}
+                aria-label={ariaLabel}
+                aria-describedby={describedBy}
+                bind:ref={() => inputElement ?? null, (node) => (inputElement = node ?? undefined)}
+            />
             {#if loading}
                 <span class="combobox-spinner">
                     <Spinner size="sm" label={tString('ui.combobox.loadingSuggestions')} />
@@ -125,13 +188,18 @@
                         if (e.key === 'Escape') e.stopPropagation()
                     }}
                 >
-                    {#each items as item (item.value)}
+                    {#each shown as item (item.value)}
                         <Combobox.Item {item} class="combobox-item">
-                            <Combobox.ItemText>{item.label}</Combobox.ItemText>
+                            <span class="combobox-item-body">
+                                <Combobox.ItemText>{item.label}</Combobox.ItemText>
+                                {#if item.description}
+                                    <span class="type-caption">{item.description}</span>
+                                {/if}
+                            </span>
                             <Combobox.ItemIndicator class="combobox-item-indicator"><Icon name="check" size={14} aria-hidden="true" /></Combobox.ItemIndicator>
                         </Combobox.Item>
                     {/each}
-                    {#if items.length === 0}
+                    {#if shown.length === 0}
                         <!-- A non-actionable `option` so the `role="listbox"` content satisfies axe's
                              `aria-required-children` on a cold-start / no-match empty list, instead of an
                              empty listbox (axe flags that even when hidden). Reads as a "no matches" row. -->
@@ -282,6 +350,20 @@
     :global(.combobox-item[data-highlighted]:hover),
     :global(.combobox-item[data-state='checked']:hover) {
         background: var(--color-combobox-item-bg-highlighted-hover);
+    }
+
+    .combobox-item-body {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    :global(.combobox-item[data-disabled]) {
+        color: var(--color-text-secondary);
+    }
+
+    :global(.combobox-control[data-invalid]) {
+        border-color: var(--color-error);
     }
 
     :global(.combobox-item-indicator) {

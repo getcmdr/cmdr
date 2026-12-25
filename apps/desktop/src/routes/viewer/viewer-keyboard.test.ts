@@ -630,7 +630,7 @@ describe('createViewerKeyboard over a real scroll composable: the phantom traili
       setTotalRows: () => {},
       getEstimatedRows: () => totalRows,
       getBackendType: () => 'lineIndex',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })

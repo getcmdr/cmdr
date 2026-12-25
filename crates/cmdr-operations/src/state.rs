@@ -22,6 +22,7 @@ use super::types::{
     ConflictId, ConflictResolution, ConflictResolutionOutcome, TransferActivity, TransferWaitReason,
     WriteConflictEvent, WriteProgressEvent,
 };
+use super::unopenable_archive_slot::UnopenableArchiveSlot;
 
 // The conflict slot lives in its own module: arbitrating one answer per conflict
 // is a state machine, and it's the whole reason a second surface can be told it
@@ -103,6 +104,9 @@ pub struct WriteOperationState {
     /// `locked_sources.rs`, answered by `answer_locked_sources`, and abandoned by
     /// a cancel like [`sources_gone`](Self::sources_gone).
     pub(super) locked_sources: LockedSourcesSlot,
+    /// The question a compress asks when Cmdr couldn't open its archive afterwards
+    /// (`unopenable_archive.rs`), abandoned by a cancel like the two above.
+    pub(super) unopenable_archive: UnopenableArchiveSlot,
     /// Set by the manager when this operation's registration couldn't admit it,
     /// so it sat `Queued` behind another operation's lanes. Only an operation
     /// that waited checks its sources on admission: one admitted at once runs
@@ -145,6 +149,9 @@ pub struct WriteOperationState {
     /// say "waiting for the NAS" rather than "stalled". Drives
     /// [`human_wait`](Self::human_wait) from its own edges, like a pause does.
     pub outage: Arc<OutageSlot>,
+    /// What this operation's undo is giving a moment because something else holds
+    /// it, once that has taken long enough to say (`state/activity.rs`).
+    in_use: std::sync::Mutex<Option<cmdr_operation_log::rollback::ItemsInUse>>,
     /// How patient this operation's outage waits are. Always the default in the
     /// app; a test shrinks it through
     /// `with_outage_policy` (test builds only).
@@ -260,6 +267,9 @@ pub struct WriteOperationState {
     /// moved still holds. `Include` for everything but a copy, move, or
     /// compress the person asked to skip them.
     pub(crate) os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// The person chose to go on where nobody can tell links from folders on a share
+    /// (`WriteOperationConfig::accept_hidden_links`, `../share_links.rs`).
+    accepts_hidden_links: AtomicBool,
     /// Whether this is a compress that will move its sources, so its plan looks at each
     /// one closely ([`super::packed_originals`]).
     pub(crate) remembers_originals: bool,
@@ -322,6 +332,10 @@ pub struct WriteOperationState {
     /// `in_flight_temps` welds the two and `transfer_sides` into one module
     /// cycle.
     pub(super) in_flight_ledger: Option<super::in_flight_temps::Ledger>,
+    /// The volumes it names, as they were when it was registered, which is what tells an
+    /// engine that looks one up later that a person switched it off since
+    /// ([`Self::volume`]).
+    pub(crate) held_volumes: super::held_volumes::HeldVolumes,
     /// The newest `write-progress` this operation emitted, kept so whoever has
     /// to speak for it while it stands still can re-send it
     /// ([`announce_human_wait`](Self::announce_human_wait), and the transfer
@@ -331,6 +345,9 @@ pub struct WriteOperationState {
     /// Cloning one event per emit is cheap next to the IPC hop it is already
     /// making.
     last_progress: std::sync::Mutex<Option<WriteProgressEvent>>,
+    /// The waiting it may still do for an original it set aside and something else holds:
+    /// [`super::put_back`]. Shared with a synchronize run's parts.
+    pub(crate) put_back_waits: Arc<super::put_back_waits::PutBackWaits>,
     /// How far each total had to be raised to stay at or above what's done:
     /// [`super::raised_totals`].
     raised_totals: super::raised_totals::RaisedTotals,
@@ -339,9 +356,14 @@ pub struct WriteOperationState {
     /// What it put at its destination itself, which no later item of it may
     /// replace: [`super::placed_entries::PlacedEntries`].
     pub(crate) placed: super::placed_entries::PlacedEntries,
+    /// What the person picked for the run in hand, which no other item of it may
+    /// replace: [`super::picked_items::PickedItems`].
+    pub(crate) picked: super::picked_items::PickedItems,
     /// What this operation couldn't carry of its sources' metadata, per class,
     /// for the note on its completion: [`super::metadata_losses`].
     pub(crate) metadata_losses: super::metadata_losses::MetadataLosses,
+    /// What it met that no path reaches, for its completion to name: [`super::out_of_reach`].
+    pub(crate) out_of_reach: Arc<super::out_of_reach::UnreachedItems>,
     /// The device barriers the files this operation's local engine handed to
     /// their drive still owe: run on an interval while it copies and by the
     /// closing flush (`durability.rs`), never one per file.
@@ -370,6 +392,16 @@ pub struct WriteOperationState {
 }
 
 impl WriteOperationState {
+    /// The volume serving `volume_id`, for an engine that looks it up once its turn came
+    /// or part-way: the registry's, unless a person switched the direct connection this
+    /// operation started on off since. Then it's that one, whose every call answers so,
+    /// ❌ never the OS mount that took its place (`held_volumes.rs`).
+    pub(crate) fn volume(&self, volume_id: &str) -> Option<Arc<dyn cmdr_fs::volume::Volume>> {
+        self.held_volumes
+            .switched_off(volume_id)
+            .or_else(|| self.scope.host().volumes().get(volume_id))
+    }
+
     /// A fresh state for a new operation that reaches its engine through
     /// `scope`. Keeps the field list out of every call site so adding new state
     /// members (like the estimator) is one-line.
@@ -392,6 +424,7 @@ impl WriteOperationState {
             destination_streams: crate::stream_losses::DestinationStreams::default(),
             sources_gone: SourcesGoneSlot::default(),
             locked_sources: LockedSourcesSlot::new(Arc::clone(&human_wait)),
+            unopenable_archive: UnopenableArchiveSlot::new(Arc::clone(&human_wait)),
             waited_in_queue: AtomicBool::new(false),
             estimator: std::sync::Mutex::new(EtaEstimator::new()),
             skipped_files: AtomicUsize::new(0),
@@ -402,6 +435,7 @@ impl WriteOperationState {
             stop_work,
             pause_gate: Arc::new(PauseGate::new(Arc::clone(&human_wait))),
             outage: Arc::new(OutageSlot::new(Arc::clone(&human_wait))),
+            in_use: std::sync::Mutex::new(None),
             outage_policy: OutagePolicy::default(),
             cleanup_policy: CleanupPolicy::default(),
             born: crate::rt::now(),
@@ -412,6 +446,7 @@ impl WriteOperationState {
             expected_targets: None,
             conflict_policy: super::conflict_policy_cell::ConflictPolicyCell::default(),
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            accepts_hidden_links: AtomicBool::new(false),
             remembers_originals: false,
             answers: None,
             budget: None,
@@ -424,12 +459,16 @@ impl WriteOperationState {
             rescued_landings: std::sync::Mutex::new(Vec::new()),
             kept_originals: std::sync::Mutex::new(Vec::new()),
             in_flight_ledger: None,
+            held_volumes: super::held_volumes::HeldVolumes::default(),
             last_progress: std::sync::Mutex::new(None),
+            put_back_waits: Arc::default(),
             raised_totals: super::raised_totals::RaisedTotals::default(),
             liveness: std::sync::Mutex::new(Some(Arc::new(()))),
             claimed_names: super::unique_name::ClaimedNames::default(),
             placed: super::placed_entries::PlacedEntries::default(),
+            picked: super::picked_items::PickedItems::default(),
             metadata_losses: super::metadata_losses::MetadataLosses::default(),
+            out_of_reach: Arc::default(),
             barriers,
             extract_quarantine: std::sync::OnceLock::new(),
             transfer_tree: super::transfer_tree::TransferTreeSlot::new(tree_events),
@@ -611,6 +650,16 @@ impl WriteOperationState {
         self
     }
 
+    /// The person's answer about a share nobody can tell links from folders on.
+    pub(crate) fn note_hidden_links_accepted(&self, accepted: bool) {
+        self.accepts_hidden_links.store(accepted, Ordering::Relaxed);
+    }
+
+    /// Whether the person chose to go on where nobody can tell links from folders.
+    pub(crate) fn accepts_hidden_links(&self) -> bool {
+        self.accepts_hidden_links.load(Ordering::Relaxed)
+    }
+
     /// Look closely at what this compress packs, for the delete of its originals.
     /// Chained before wrapping the state in an `Arc`.
     pub(crate) fn remembering_originals(mut self, remembers: bool) -> Self {
@@ -649,16 +698,25 @@ impl WriteOperationState {
 
     /// A person's Stop or Rollback, atomically against any other stop. Returns
     /// the intent it moved from, or the one that refused. See [`IntentCell`].
+    ///
+    /// One that finds the operation winding down already ends its waiting for held originals
+    /// too ([`super::put_back`]): the person asked twice.
     pub(super) fn request_stop(&self, request: StopRequest) -> Result<OperationIntent, OperationIntent> {
-        self.intent.request_stop(request, || {
+        let answer = self.intent.request_stop(request, || {
             #[cfg(test)]
             self.pass_intent_write_gap();
-        })
+        });
+        if answer != Ok(OperationIntent::Running) {
+            self.put_back_waits.end();
+        }
+        answer
     }
 
     /// A teardown's stop: `Stopped`, keeping partials. Returns the intent it
-    /// moved from, or `Stopped` when the operation already was.
+    /// moved from, or `Stopped` when the operation already was. Held originals aren't
+    /// waited for: the next launch puts them back.
     pub(super) fn stop_for_teardown(&self) -> Result<OperationIntent, OperationIntent> {
+        self.put_back_waits.end();
         self.intent.stop_for_teardown(|| {
             #[cfg(test)]
             self.pass_intent_write_gap();
@@ -705,6 +763,12 @@ impl WriteOperationState {
     /// the tests that build a bare state.
     pub(super) fn dest_volume_id(&self) -> Option<&str> {
         self.journal_volumes.as_ref().map(|(_, dest)| dest.as_str())
+    }
+
+    /// The volume a transfer reads from, `None` for an operation that never named one, as
+    /// [`dest_volume_id`](Self::dest_volume_id) says.
+    pub(super) fn source_volume_id(&self) -> Option<&str> {
+        self.journal_volumes.as_ref().map(|(source, _)| source.as_str())
     }
 
     /// Records that `files` files worth `bytes` were credited to the progress
@@ -768,11 +832,22 @@ impl WriteOperationState {
             files_done: event.files_done.saturating_sub(skipped_files),
             files_total: event.files_total.saturating_sub(skipped_files),
         });
-        event.bytes_per_second = Some(stats.bytes_per_second);
-        event.files_per_second = Some(stats.files_per_second);
+        // Nothing moves while the operation waits for a server, and the estimator
+        // leaves that time out, so its last speed and countdown would stand frozen
+        // beside "Waiting for {server}".
+        let waits_for_a_server = event
+            .activity
+            .as_ref()
+            .is_some_and(|activity| activity.waiting_on == TransferWaitReason::Reconnecting);
+        event.bytes_per_second = (!waits_for_a_server).then_some(stats.bytes_per_second);
+        event.files_per_second = (!waits_for_a_server).then_some(stats.files_per_second);
         // Work past its count has no end to count down to: raised totals put
         // the remaining work at zero, which read as "0s left" while the copy ran on.
-        event.eta_seconds = if event.outgrew_totals { None } else { stats.eta_seconds };
+        event.eta_seconds = if event.outgrew_totals || waits_for_a_server {
+            None
+        } else {
+            stats.eta_seconds
+        };
         event.bottleneck = Some(stats.bottleneck);
 
         // Stash the finished event: see [`last_progress`](Self::last_progress).

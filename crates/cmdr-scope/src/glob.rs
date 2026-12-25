@@ -91,6 +91,30 @@ pub(crate) fn path_regex(segments: &[Segment], floating: bool, form: Form) -> St
     regex
 }
 
+/// The regex of the folders an anchored path glob could still match something in: the ones along the
+/// way to what it names, any folder past a `**` included. What the glob itself names isn't one.
+pub(crate) fn above_regex(segments: &[Segment], form: Form) -> String {
+    let mut regex = String::from("(?s)^");
+    let mut open = 0;
+    for (at, segment) in segments.iter().enumerate() {
+        match segment {
+            Segment::AnyDepth => {
+                regex.push_str("(?:/.*)?");
+                break;
+            }
+            Segment::Name(_) if at + 1 == segments.len() => break,
+            Segment::Name(tokens) => {
+                regex.push_str("(?:/");
+                push_tokens(&mut regex, in_form(tokens, form).into_iter(), "[^/]*", "[^/]");
+                open += 1;
+            }
+        }
+    }
+    regex.push_str(&")?".repeat(open));
+    regex.push('$');
+    regex
+}
+
 /// `tokens` with their literal text in `form`. The wildcards stay where they are: they're ASCII, so
 /// no form composes across one.
 pub(crate) fn in_form(tokens: &[Token], form: Form) -> Vec<Token> {

@@ -7,12 +7,14 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
+
 use super::clear_index;
 use crate::indexing::scanner::ExclusionTier;
 use crate::indexing::store::IndexStore;
 
 /// Which exclusion rules `volume_id`'s rows were written under.
-fn tier_of(volume_id: &str) -> ExclusionTier {
+fn tier_of(volume_id: &VolumeId) -> ExclusionTier {
     crate::indexing::paths::routing::exclusion_scope_for_volume(volume_id).tier()
 }
 
@@ -43,7 +45,7 @@ fn tier_of(volume_id: &str) -> ExclusionTier {
 ///
 /// Best-effort: a database it can't read, or can't delete, is left standing and
 /// behaves exactly as it did before this existed.
-pub(super) fn evict_an_index_no_walk_can_trust(volume_id: &str, db_path: &Path) {
+pub(super) fn evict_an_index_no_walk_can_trust(volume_id: &VolumeId, db_path: &Path) {
     if !db_path.exists() {
         return;
     }
@@ -95,7 +97,11 @@ pub(super) fn evict_an_index_no_walk_can_trust(volume_id: &str, db_path: &Path) 
 ///
 /// Best-effort throughout: a failure costs coverage claims, never correctness, so
 /// it's logged rather than propagated into a refusal to walk at all.
-pub(super) fn prepare_database_for_a_walk(volume_id: &str, db_path: &Path, volume_root: &cmdr_fs::app_path::AppPath) {
+pub(super) fn prepare_database_for_a_walk(
+    volume_id: &VolumeId,
+    db_path: &Path,
+    volume_root: &cmdr_fs::app_path::AppPath,
+) {
     let conn = match IndexStore::open_write_connection(db_path) {
         Ok(conn) => conn,
         Err(e) => {

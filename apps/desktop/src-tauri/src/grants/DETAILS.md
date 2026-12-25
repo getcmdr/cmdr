@@ -1,5 +1,55 @@
 # Agent grants: details
 
+## Which agent did it
+
+Every operation a socket agent's tool starts is credited to it twice: in the history, for good
+(`crates/cmdr-operation-log/DETAILS.md` § "Which agent did it"), and in `AgentOps` (`agent_ops.rs`), in memory, while
+it's live.
+
+- **The path**: the tool makes a `Credited` (`crates/cmdr-agent-tools/src/host/operation_credit.rs`) → the seam's app
+  half (`apps/desktop/src-tauri/src/tools/hosted/operation_credit.rs`) → `AgentOps::credit` and the log's writer. The
+  pane `tag` tool, which starts its operation in the app, calls `credit_to_caller`. A pane tool that opens a dialog
+  starts nothing itself: what the person then starts is credited to no agent until #1994's sealed stamp (G5b).
+- **Why a map beside the journal**: a queued operation has no row until it runs, and with history off none comes, yet
+  "is this operation mine?" has to hold from the start.
+- **When an entry goes**: once the queue no longer holds the operation AND the journal stored its credit, so whoever
+  misses the entry finds the row. The engine's `operations-changed` drives it (`host_wiring/operations/events.rs`), and the
+  call checks once itself when it's done starting, for one that ended before anyone looked. While the call is still
+  starting it (`Stage::Starting`), an operation's absence from the queue means nothing. A failed operation the queue
+  keeps listing is over. The event runs inside the queue's announcement, so letting go never waits for the journal: when
+  its writer is too far behind to be asked, the entry stays and the next change asks again.
+- **Bounded at 1,024** (`MAX_LIVE`): past it an operation is credited in the history alone, and `agent_of` answers
+  `None`, which a reader takes as "ask the journal", ❌ never as "nobody's".
+- **`AgentRef.verified`** is a `Strong` identity. Anything else is stored as unverified, also a signed app started from
+  a terminal: its name is sealed, but not who's driving it.
+
+## The host's places
+
+`scope.rs` turns this computer's facts into what a grant is resolved against, from one snapshot: `read_ground` answers a
+`HostPlaces` (home, the lent folders, the carve-outs, the mounted volumes) and the `Ground` (which volume a native place is
+on, and whether its links are this computer's). `AgentScope` pairs a `ResolvedScope` with its `Ground`. How a call uses it:
+`../tools/DETAILS.md` § Scopes.
+
+- **Reading them touches nothing a scope leaves out**: the volume facts, the mount table, and the host's own folders.
+- **A missing fact is no ground, so no scope**: no real home, no mount table, or two volumes under one id.
+- **Lent folders** (`lent_folders`): a Mac's sit at fixed places; Windows and Linux people move theirs, so the OS's own
+  answer counts there (known folders, `user-dirs.dirs`). A lent folder that's a link is held by both its name in home and
+  its real place, so neither way in goes around an unticked row. One that isn't strictly inside home (a disabled XDG
+  folder is home itself) is no part of the Home row.
+- **Carve-outs** (`carve_outs`, macOS): `~/Library` and `~/.Trash`, whole. The probe that has to back this on a Mac, and
+  whether it ran: `docs/notes/agent-access/home-row-without-full-disk-access.md`.
+- **A mount inside home is its own volume**, whichever folder it's under. One in the mount table that no registered volume
+  covers is a stranger's: inside nothing, never the disk below it. A cloud drive's folder is the boot disk's.
+- **Names compare exactly on Linux and on every volume but the boot one, folded on a Mac's and Windows' boot disk.** Exact
+  on a folding drive can only refuse a spelling, never let one in; the boot disk has to fold because an unticked
+  `documents` is Documents. On a case-sensitive boot disk that refuses an odd twin, which costs nothing.
+- **The way to a drive leads through the boot disk** (`/Volumes`, `/media`), which no rule names there, so
+  `AgentScope::leads_inside` also lets a walk pass a folder that a granted volume is mounted below. It passes through:
+  the folder itself, and everything else in it, stays outside.
+- **A path spelled through `/System/Volumes/Data`, or a picked `/private/tmp` folder spelled `/tmp`, reads as outside**
+  although it's inside: the walk goes name by name, and `/System` or `/tmp` leads nowhere allowed. It fails closed.
+- **Never grantable** isn't decided here: `../tools/sensitive/never.rs` hands in the answer.
+
 ## The store (G2a)
 
 - **Facts, then a pure pick.** `store/select.rs` takes `Facts` (OS, entitlement fact, `E2E_HONORED`, Secret Service

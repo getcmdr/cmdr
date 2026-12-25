@@ -20,6 +20,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::super::conflict::ApplyToAll;
+use super::super::super::ending_said::EndingSaid;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal;
 use super::super::super::manager;
@@ -50,7 +51,7 @@ use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, RenameWork, Volume, VolumeError};
-use cmdr_operation_log::types::OpKind;
+use cmdr_operation_log::types::{NotRollbackableReason, OpKind};
 
 /// One item's rename landed: its row is done, and its verdict says whether the
 /// source is gone. The caller answers that: a plain rename that returned `Ok`
@@ -113,6 +114,7 @@ impl crate::Operations {
                 .answering(config.answers.clone())
                 .leaving_out_protected(),
         );
+        state.note_hidden_links_accepted(config.accept_hidden_links);
         let journal_volume_id = volume_id.clone();
 
         // Same-volume move: a single lane (the volume's own).
@@ -143,7 +145,7 @@ impl crate::Operations {
         let state_for_op = Arc::clone(&state);
         let deferred = move |ops: crate::Operations| -> Pin<Box<dyn Future<Output = ()> + Send>> {
             Box::pin(async move {
-                let events = events_for_op;
+                let (events, ending) = EndingSaid::over(events_for_op);
                 let op_id = op_id_outer;
                 let state = state_for_op;
                 let task_guard = manager::ManagedTaskGuard::new(ops.manager(), op_id.clone());
@@ -198,16 +200,28 @@ impl crate::Operations {
                 let result: Result<(), WriteOperationError> = match bound {
                     Err(ended) => ended.outcome(),
                     Ok(source_paths) => {
-                        move_within_same_volume_with_progress(
-                            Arc::clone(&events),
-                            op_id.as_str(),
+                        // A picked link its mount gives away: a rename there takes what it leads to.
+                        let links = crate::share_links::refuse_picked_links(
                             &state,
-                            volume,
+                            &journal_volume_id,
+                            &*volume,
                             &source_paths,
-                            &dest_path,
-                            &config,
-                        )
-                        .await
+                        );
+                        match links.await {
+                            Err(refusal) => Err(refusal),
+                            Ok(()) => {
+                                move_within_same_volume_with_progress(
+                                    Arc::clone(&events),
+                                    op_id.as_str(),
+                                    &state,
+                                    volume,
+                                    &source_paths,
+                                    &dest_path,
+                                    &config,
+                                )
+                                .await
+                            }
+                        }
                     }
                 };
 
@@ -221,6 +235,7 @@ impl crate::Operations {
                     Ok(()) => {}
                     Err(ref e) if matches!(e, WriteOperationError::Cancelled { .. }) => {
                         log::info!("move_within_same_volume: operation {} cancelled", op_id);
+                        ending.say_cancelled(op_id.as_str(), WriteOperationType::Move);
                     }
                     Err(e) => {
                         log::warn!(target: "move", "move operation {} failed: detail={:?}", op_id, e.log_detail());
@@ -338,6 +353,9 @@ pub async fn move_within_same_volume_with_progress(
         .await
         .map_err(|failure| failure.error)?;
 
+    // None of them may be replaced by another (`picked_items.rs`).
+    state.picked.start_on_volume(source_paths);
+
     // Dest-inside-source guard: the rename-merge is recursive, so moving `/A`
     // into `/A/sub` would re-discover and re-rename the content it just moved.
     // Shared with copy, and fail-closed (`preflight::refuse_destination_inside_source`).
@@ -431,7 +449,7 @@ pub async fn move_within_same_volume_with_progress(
             "move_within_same_volume: volumeName={:?} renames by copy, so op={operation_id} copies then deletes", // allowed-pluralize-noun: `{:?}` is the volume's name, and "renames" is a verb
             LogPrivate::volume(volume.name())
         );
-        return super::move_cross::move_volumes_with_progress(
+        return Box::pin(super::move_cross::move_volumes_with_progress(
             events,
             operation_id,
             state,
@@ -440,7 +458,7 @@ pub async fn move_within_same_volume_with_progress(
             Arc::clone(&volume),
             dest_app,
             config,
-        )
+        ))
         .await
         .map_err(|failure| failure.error);
     }
@@ -600,6 +618,7 @@ pub async fn move_within_same_volume_with_progress(
                             source_size_hint,
                             dest_size_hint,
                             source_is_directory_hint,
+                            None,
                         )
                         .await;
                         let resolved = resolved.map_err(|e| e.into_write_error())?;
@@ -793,6 +812,7 @@ pub async fn move_within_same_volume_with_progress(
                             });
                         }
                         if source_is_dir && dest_item_is_dir {
+                            let moved_any = std::sync::atomic::AtomicBool::new(false);
                             let merge_ctx = RenameMergeCtx {
                                 volume: &volume,
                                 events: &*events,
@@ -801,6 +821,7 @@ pub async fn move_within_same_volume_with_progress(
                                 state: &state,
                                 apply_to_all: &apply_to_all,
                                 overwrote: &merge_overwrote,
+                                moved_any: &moved_any,
                             };
                             // Register both halves of every deep child rename with
                             // the downloads watcher's ignore set. No-ops on
@@ -809,7 +830,13 @@ pub async fn move_within_same_volume_with_progress(
                                 state.scope().host().announce_app_on(&*volume, from);
                                 state.scope().host().announce_app_on(&*volume, to);
                             };
-                            rename_merge_directory(&merge_ctx, &source_app, &dest_item_app, &note).await?;
+                            let merged = rename_merge_directory(&merge_ctx, &source_app, &dest_item_app, &note).await;
+                            // One that stopped partway moved children no row names. As the local
+                            // twin in `move_op/same_fs.rs`.
+                            if merged.is_err() && moved_any.load(std::sync::atomic::Ordering::Relaxed) {
+                                journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
+                            }
+                            merged?;
                             // The row below names the PRE-EXISTING destination folder,
                             // which also holds files this operation never touched, so
                             // renaming it back would carry them off to the source. The
@@ -818,10 +845,7 @@ pub async fn move_within_same_volume_with_progress(
                             // same way. Mirrors the local path in `move_op.rs`;
                             // rationale in `crates/cmdr-operation-log/DETAILS.md` § "Why a
                             // directory merge isn't reversible".
-                            journal::note_not_rollbackable(
-                                state.scope(),
-                                cmdr_operation_log::types::NotRollbackableReason::DirectoryMerge,
-                            );
+                            journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
                             journal_same_volume_moved_item(
                                 state.scope(),
                                 journal_volumes.as_ref(),
@@ -937,6 +961,7 @@ pub async fn move_within_same_volume_with_progress(
                 appeared_during_move: None,
                 top_level_skipped: None,
                 refused: None,
+                may_be_deleted: None,
                 metadata_left_behind: None,
                 durability_unconfirmed: None,
                 locked_kept: None,
@@ -944,6 +969,10 @@ pub async fn move_within_same_volume_with_progress(
                 attribute_skips: None,
                 left_out: None,
                 skip_reasons: state.skip_counts.take_reasons(),
+                out_of_reach: None,
+                asked_about_archive: None,
+                kept_aside: Vec::new(),
+                unlisted_in_archive: 0,
             });
             Ok(())
         }

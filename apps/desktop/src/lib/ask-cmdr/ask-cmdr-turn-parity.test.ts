@@ -103,6 +103,7 @@ function thread(messages: MessageView[]): ConversationDetailView {
     turnInFlightSinceSeq: null,
     turnInFlightRun: null,
     spendQuestion: null,
+    unsentCard: null,
   }
 }
 

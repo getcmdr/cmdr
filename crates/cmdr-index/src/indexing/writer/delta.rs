@@ -475,6 +475,7 @@ mod tests {
                 modified_at: None,
                 inode: None,
                 nlink: None,
+                tags: None,
             })
             .unwrap();
         writer.flush_blocking().unwrap();
@@ -537,6 +538,7 @@ mod tests {
                 modified_at: None,
                 inode: None,
                 nlink: None,
+                tags: None,
             })
             .unwrap();
         writer.flush_blocking().unwrap();

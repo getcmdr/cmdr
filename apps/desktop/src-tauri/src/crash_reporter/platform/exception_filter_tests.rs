@@ -10,6 +10,7 @@ use crate::crash_reporter::{CRASH_FILE_NAME, RAW_CRASH_FILE_NAME, read_crash_rep
 
 const CHILD_DIR_ENV: &str = "CMDR_TEST_NATIVE_CRASH_CHILD_DIR";
 const CHILD_KIND_ENV: &str = "CMDR_TEST_NATIVE_CRASH_KIND";
+const CHILD_FILE_ENV: &str = "CMDR_TEST_NATIVE_CRASH_FILE";
 const CHILD_TEST_PATH: &str = "crash_reporter::platform::exception_filter_tests::native_crash_child";
 /// What a waiting child prints once its filter is in.
 const READY_LINE: &str = "cmdr-test-native-crash-child-ready";
@@ -59,6 +60,30 @@ fn native_crash_child() {
             // SAFETY: none: reading address 0x10 is the crash under test.
             let byte = unsafe { std::ptr::read_volatile(std::ptr::without_provenance::<u8>(0x10)) };
             std::hint::black_box(byte);
+        }
+        "write_to_a_recoverable_view" => {
+            let file = std::fs::File::open(std::env::current_exe().expect("this test binary")).expect("open it");
+            // SAFETY: nothing writes to a running program's file.
+            let map = unsafe { memmap2::MmapOptions::new().map(&file) }.expect("map it");
+            // SAFETY: none: writing to a read-only view is the crash under test.
+            unsafe { std::ptr::write_volatile(map.as_ptr().cast_mut(), 1) };
+        }
+        // A view the mapped-file recovery didn't make, whose drive the parent pulls.
+        "read_an_ordinary_view_of_a_pulled_drive" => {
+            use std::io::{BufRead, Write};
+            let path = crate::native_text::env_path(CHILD_FILE_ENV).expect("the parent names the file");
+            let file = std::fs::File::open(path).expect("open it");
+            // An offset keeps the map from the recovery's views (`vendor/memmap2/CMDR-PATCH.md`).
+            // SAFETY: the test's own file, which nothing writes to.
+            let map = unsafe { memmap2::MmapOptions::new().offset(64 * 1024).map(&file) }.expect("map it");
+            let mut out = std::io::stdout();
+            writeln!(out, "{READY_LINE}").expect("tell the parent");
+            out.flush().expect("flush");
+            std::io::stdin()
+                .lock()
+                .read_line(&mut String::new())
+                .expect("wait for the parent");
+            std::hint::black_box(map.iter().map(|byte| u64::from(*byte)).sum::<u64>());
         }
         "stack_overflow" => {
             std::hint::black_box(recurse(0));
@@ -268,6 +293,65 @@ fn an_access_violation_leaves_a_record_the_next_launch_offers() {
     );
     assert_eq!(report.os_frames, frames, "the frames ship as the record named them");
     assert!(report.image_base.is_some());
+}
+
+/// The mapped-file recovery sees every exception first, and answers only a read whose drive went
+/// away. Even inside one of its own views, anything else is recorded.
+#[test]
+fn a_write_to_a_view_the_recovery_made_is_recorded_as_the_crash_it_is() {
+    let dir = crash_in_child("write_to_a_recoverable_view");
+    let record = read_record(dir.path());
+    assert_eq!(record.signal(), "EXCEPTION_ACCESS_VIOLATION");
+    assert_eq!(record.header.params[0], 1, "a write");
+}
+
+/// A page the recovery can't answer for reaches the filter untouched: which address was read, and
+/// why the drive didn't.
+#[test]
+fn a_page_error_in_a_view_the_recovery_didnt_make_is_recorded_with_its_details() {
+    use std::io::BufRead;
+
+    let Some(mut disk) = cmdr_fs::testing::detachable_disk::DetachableDisk::attach_or_skip() else {
+        return;
+    };
+    let file = disk.root().join("mapped.bin");
+    std::fs::write(&file, vec![0xA5; 1024 * 1024]).expect("write the file");
+    disk.forget_cached(&file);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut child = std::process::Command::new(std::env::current_exe().expect("current test binary"))
+        .args([
+            "--exact",
+            CHILD_TEST_PATH,
+            "--ignored",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env(CHILD_DIR_ENV, dir.path())
+        .env(CHILD_KIND_ENV, "read_an_ordinary_view_of_a_pulled_drive")
+        .env(CHILD_FILE_ENV, &file)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("launch the child");
+    let mut lines = std::io::BufReader::new(child.stdout.take().expect("piped")).lines();
+    assert!(
+        lines.any(|line| line.expect("read the child").contains(READY_LINE)),
+        "the child ended before it was ready"
+    );
+    disk.pull();
+    drop(child.stdin.take());
+    assert!(!child.wait().expect("the child ends").success(), "the child crashed");
+
+    let record = read_record(dir.path());
+    assert_eq!(record.signal(), "EXCEPTION_IN_PAGE_ERROR");
+    assert_eq!(record.header.param_count, 3);
+    let [operation, address, status, ..] = record.header.params;
+    assert_eq!(operation, 0, "a read");
+    assert!(address != 0);
+    assert!(
+        status >= 0xC000_0000,
+        "why the read failed, an NTSTATUS error: {status:#x}"
+    );
 }
 
 #[test]

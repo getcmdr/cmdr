@@ -45,6 +45,14 @@ fn each_approval_outcome_maps_to_the_answer_the_dialog_acts_on() {
             ServerApprovalResultView::ServerChanged,
         ),
         (
+            ServerApprovalOutcome::SshConfigChanged {
+                alias: "testbox".into(),
+            },
+            ServerApprovalResultView::SshConfigChanged {
+                alias: "testbox".into(),
+            },
+        ),
+        (
             ServerApprovalOutcome::AlreadySaved {
                 server_id: "sftp-1".into(),
             },

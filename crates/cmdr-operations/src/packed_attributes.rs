@@ -1,14 +1,21 @@
 //! Whether an original that isn't on a local disk wears something its archive doesn't hold. A
 //! compress writes no sidecar for one (`archive_edit/fresh_zip.rs`), so anything a person would
-//! miss (`would_be_missed`) keeps it. A local one is judged beside its `lstat` (`packed_originals.rs`).
+//! miss (`would_be_missed`) keeps it ([`are_plain`]). A move into a zip does write one, off the copy
+//! it pulled, so there the values are compared ([`are_held`]). A local one is judged beside its
+//! `lstat` (`packed_originals.rs`).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::ffi::OsString;
 use std::time::Duration;
 
-use cmdr_archive::mutator::{FINDER_INFO_XATTR, apple_double_would_be_missed, may_be_missed, would_be_missed};
+use cmdr_archive::mutator::{
+    AttributesPrint, FINDER_INFO_XATTR, RESOURCE_FORK_XATTR, apple_double_would_be_missed, archive_holds_xattrs,
+    may_be_missed,
+};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
+use cmdr_fs::metadata::Xattr;
 use cmdr_fs::volume::{Volume, VolumeError, XattrReadMode};
 
 /// How many items one ask covers: enough that a slow server answers them together, few enough
@@ -24,38 +31,84 @@ const LONGEST_SIDECAR: u64 = 16 * 1024 * 1024;
 ///
 /// When the volume went away or the operation stopped: ask again, ❌ never read as an answer.
 pub(crate) async fn are_plain(volume: &dyn Volume, paths: &[AppPathBuf]) -> Result<Vec<bool>, VolumeError> {
-    let mut plain = Vec::with_capacity(paths.len());
-    // An item whose only candidate is its Finder Info, which mostly says nothing.
-    let mut unsure = Vec::new();
+    are_held(volume, paths, &|_| None).await
+}
+
+/// What an archive holds of an original's xattrs; `None` for one it holds none of.
+pub(crate) type HeldOf<'a> = &'a (dyn Fn(&AppPath) -> Option<AttributesPrint> + Sync);
+
+/// Whether an archive, which holds `held_of` each of `paths`, holds everything a person would miss of
+/// it, in order: the values compared, for a zip that did get a server's attributes. Everything else
+/// as in [`are_plain`]. Values are read only where the names leave a doubt.
+///
+/// # Errors
+///
+/// As [`are_plain`].
+pub(crate) async fn are_held(
+    volume: &dyn Volume,
+    paths: &[AppPathBuf],
+    held_of: HeldOf<'_>,
+) -> Result<Vec<bool>, VolumeError> {
+    let mut held = Vec::with_capacity(paths.len());
+    // By name, so one read covers every item that has it. A `BTreeMap` for a steady order.
+    let mut to_read: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut doubts: BTreeMap<usize, (Option<AttributesPrint>, Vec<Xattr>)> = BTreeMap::new();
     for (index, names) in volume.list_xattrs_many(paths).await.into_iter().enumerate() {
         let names = match names {
             Ok(names) => names,
             Err(error) => {
                 // One that's gone has nothing left to lose; its delete finds that out.
-                plain.push(matches!(settle(error)?, VolumeError::NotFound(_)));
+                held.push(matches!(settle(error)?, VolumeError::NotFound(_)));
                 continue;
             }
         };
-        let mut worth = names.iter().filter(|name| may_be_missed(name)).peekable();
-        let only_finder_info = worth.peek().is_some() && worth.all(|name| name == FINDER_INFO_XATTR);
-        if only_finder_info {
-            unsure.push(index);
+        let worth: Vec<String> = names.into_iter().filter(|name| may_be_missed(name)).collect();
+        held.push(worth.is_empty());
+        let in_archive = held_of(&paths[index]);
+        // Finder Info mostly says nothing. Anything else that the archive has none of is missing.
+        if worth.is_empty() || (in_archive.is_none() && worth.iter().any(|name| name != FINDER_INFO_XATTR)) {
+            continue;
         }
-        plain.push(!names.iter().any(|name| may_be_missed(name)));
-    }
-    let asked: Vec<AppPathBuf> = unsure.iter().map(|index| paths[*index].clone()).collect();
-    if !asked.is_empty() {
-        let infos = volume
-            .read_xattr_many(&asked, FINDER_INFO_XATTR, XattrReadMode::Verified)
-            .await;
-        for (index, info) in unsure.into_iter().zip(infos) {
-            plain[index] = match info {
-                Ok(info) => info.is_none_or(|info| !would_be_missed(FINDER_INFO_XATTR, &info)),
-                Err(error) => matches!(settle(error)?, VolumeError::NotFound(_)),
-            };
+        doubts.insert(index, (in_archive, Vec::with_capacity(worth.len())));
+        for name in worth {
+            to_read.entry(name).or_default().push(index);
         }
     }
-    Ok(plain)
+    for (name, indexes) in to_read {
+        // A resource fork can be many MB, so ❌ never more than one of those in memory.
+        let together = if name == RESOURCE_FORK_XATTR { 1 } else { ASKED_TOGETHER };
+        for asked in indexes.chunks(together) {
+            let asked: Vec<usize> = asked
+                .iter()
+                .copied()
+                .filter(|index| doubts.contains_key(index))
+                .collect();
+            let of: Vec<AppPathBuf> = asked.iter().map(|index| paths[*index].clone()).collect();
+            let values = volume.read_xattr_many(&of, &name, XattrReadMode::Verified).await;
+            for (index, value) in asked.into_iter().zip(values) {
+                match value {
+                    Ok(None) => {}
+                    Ok(Some(value)) => {
+                        if let Some((_, xattrs)) = doubts.get_mut(&index) {
+                            xattrs.push(Xattr {
+                                // allowed-native-text: an xattr key, not a path
+                                name: OsString::from(&name),
+                                value,
+                            });
+                        }
+                    }
+                    Err(error) => {
+                        held[index] = matches!(settle(error)?, VolumeError::NotFound(_));
+                        doubts.remove(&index);
+                    }
+                }
+            }
+        }
+    }
+    for (index, (in_archive, xattrs)) in doubts {
+        held[index] = archive_holds_xattrs(&xattrs, in_archive.as_ref());
+    }
+    Ok(held)
 }
 
 /// An error that's an answer about one path, or the `Err` that ends the ask.
@@ -102,43 +155,48 @@ pub(crate) async fn is_plain_sidecar(
 // DEFAULT-OK: nothing asked yet
 #[derive(Default)]
 pub(crate) struct Answers {
-    plain: HashMap<AppPathBuf, bool>,
+    held: HashMap<AppPathBuf, bool>,
     asked_at: Option<crate::rt::Instant>,
     took: Duration,
 }
 
 impl Answers {
-    /// Whether `file` is without anything a person would miss. Asks about the files `with_later` names
+    /// Whether the archive holds everything a person would miss of `file` ([`are_held`]). Asks about the files `with_later` names
     /// in the same go (`file` first, [`ASKED_TOGETHER`] at most), and again once the answers are
     /// over `fresh` old (ten times what an ask takes, for a slow server).
     ///
     /// # Errors
     ///
     /// As [`are_plain`].
-    pub(crate) async fn is_plain(
+    pub(crate) async fn is_held(
         &mut self,
         volume: &dyn Volume,
         file: &AppPath,
+        held_of: HeldOf<'_>,
         with_later: impl FnOnce(usize) -> Vec<AppPathBuf>,
         fresh: Duration,
     ) -> Result<bool, VolumeError> {
         let stale = self
             .asked_at
             .is_none_or(|at| crate::rt::since(at) > fresh.max(self.took * 10));
-        if !stale && let Some(plain) = self.plain.remove(file) {
-            return Ok(plain);
+        if !stale && let Some(held) = self.held.remove(file) {
+            return Ok(held);
         }
         let asked = with_later(ASKED_TOGETHER);
         let asked_at = crate::rt::now();
-        let answers = are_plain(volume, &asked).await?;
+        let answers = are_held(volume, &asked, held_of).await?;
         self.took = crate::rt::since(asked_at);
         self.asked_at = Some(asked_at);
-        self.plain = asked.into_iter().zip(answers).collect();
-        Ok(self.plain.remove(file).unwrap_or(false))
+        self.held = asked.into_iter().zip(answers).collect();
+        Ok(self.held.remove(file).unwrap_or(false))
     }
 
     /// Lets go of every answer: the server went away since.
     pub(crate) fn forget(&mut self) {
-        self.plain.clear();
+        self.held.clear();
     }
 }
+
+#[cfg(test)]
+#[path = "packed_attributes_tests.rs"]
+mod tests;

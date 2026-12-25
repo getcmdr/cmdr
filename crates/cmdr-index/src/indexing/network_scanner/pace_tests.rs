@@ -12,6 +12,7 @@
 //! `scan_pace::tests::app_wide_activity_alone_does_not_throttle_a_quiet_share`.
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -123,8 +124,12 @@ async fn a_volume_ceiling_caps_the_scan_below_the_full_budget() {
         },
         ceiling: 3,
     };
-    let pacer = ScanPacer::with_policy("test://network_scanner/ceiling", LONG_WINDOW, FakeHostPolicy::shared())
-        .capped_at(vol.max_concurrent_scan_listings());
+    let pacer = ScanPacer::with_policy(
+        test_volume_id("test://network_scanner/ceiling"),
+        LONG_WINDOW,
+        FakeHostPolicy::shared(),
+    )
+    .capped_at(vol.max_concurrent_scan_listings());
 
     scan(Arc::new(vol), &writer, pacer).await;
     writer.shutdown();
@@ -149,7 +154,7 @@ async fn browsing_the_share_throttles_the_scan_to_one_listing_in_flight() {
 
     let host = FakeHostPolicy::shared();
     host.note_foreground_activity();
-    let pacer = ScanPacer::with_policy("test://network_scanner/browsed", LONG_WINDOW, host);
+    let pacer = ScanPacer::with_policy(test_volume_id("test://network_scanner/browsed"), LONG_WINDOW, host);
 
     scan(vol, &writer, pacer).await;
     writer.shutdown();
@@ -172,7 +177,7 @@ async fn a_clear_host_leaves_the_scan_at_full_speed() {
     let vol = tracking_wide_tree(FULL_LISTING_BUDGET * 2, &max_in_flight);
 
     let pacer = ScanPacer::with_policy(
-        "test://network_scanner/untouched",
+        test_volume_id("test://network_scanner/untouched"),
         LONG_WINDOW,
         FakeHostPolicy::shared(),
     );
@@ -201,7 +206,11 @@ async fn a_transfer_on_the_share_throttles_the_scan_to_one_listing_in_flight() {
     // A copy off this share is running for the whole scan; nobody is browsing.
     let host = FakeHostPolicy::shared();
     host.note_transfer_started();
-    let pacer = ScanPacer::with_policy("test://network_scanner/transfer_busy", LONG_WINDOW, host);
+    let pacer = ScanPacer::with_policy(
+        test_volume_id("test://network_scanner/transfer_busy"),
+        LONG_WINDOW,
+        host,
+    );
 
     scan(vol, &writer, pacer).await;
     writer.shutdown();
@@ -232,7 +241,7 @@ async fn a_continuously_browsed_share_still_finishes_its_scan() {
     // never once reports it clear, at any top-up.
     let host = FakeHostPolicy::shared();
     host.note_foreground_activity();
-    let pacer = ScanPacer::with_policy("test://network_scanner/never_quiet", LONG_WINDOW, host);
+    let pacer = ScanPacer::with_policy(test_volume_id("test://network_scanner/never_quiet"), LONG_WINDOW, host);
 
     let summary = scan(vol, &writer, pacer).await;
     writer.shutdown();
@@ -280,7 +289,11 @@ async fn the_policy_is_consulted_per_listing_not_per_entry() {
     let vol: Arc<dyn Volume> = Arc::new(InMemoryVolume::with_entries("Test", entries));
 
     let host = FakeHostPolicy::shared();
-    let pacer = ScanPacer::with_policy("test://network_scanner/cadence", LONG_WINDOW, host.clone());
+    let pacer = ScanPacer::with_policy(
+        test_volume_id("test://network_scanner/cadence"),
+        LONG_WINDOW,
+        host.clone(),
+    );
 
     let summary = scan(vol, &writer, pacer).await;
     writer.shutdown();

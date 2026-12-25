@@ -27,6 +27,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use cmdr_archive::mutator::{AttributesPrint, FINDER_INFO_XATTR};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::{FileEntry, ListedNode};
+use cmdr_fs::extra_streams::try_holds_extra_stream_at;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::metadata::{CarriedMetadata, DosAttributes, ListedFlags, UserFlags, XattrValue, read_xattr_at};
 use cmdr_fs::os_error::OsErrorClass;
@@ -269,7 +270,7 @@ pub(crate) enum Verdict {
     /// Nothing shows a change, and nothing could have.
     Unproven,
     /// It is, but it wears something a person would miss that the archive doesn't hold: tags, a
-    /// comment, a resource fork, a flag.
+    /// comment, a resource fork, a flag, an extra data stream.
     NotHeld,
     /// Nothing is there any more.
     Gone,
@@ -460,7 +461,7 @@ pub(crate) async fn look_at_archive_holding_the_sources(
     }
     let (archive, _) = crate::archive_edit::archive_and_inner(first)?;
     // Plain `get`: the `.zip` file itself is a plain file on its parent drive.
-    let parent = volumes.get(volume_id)?;
+    let parent = state.volume(volume_id)?;
     let look = look_at_source_archive(state, &*parent, &archive).await;
     Some((archive, look))
 }
@@ -514,21 +515,37 @@ fn judge_local(stamp: &Stamp, held: Option<&AttributesPrint>, file: &Path) -> Ve
 }
 
 /// Whether the archive, which holds `held` of the xattrs of the local item at `path`, holds
-/// everything a person would miss of what it wears.
+/// everything a person would miss of what it wears. ❗ The one rule for both ways of moving into an
+/// archive: a compress's originals, and a move into a zip (`held_by_archive.rs`).
 fn archive_holds(path: &Path, flags: UserFlags, held: Option<&AttributesPrint>) -> bool {
     let name = path.file_name().unwrap_or_default();
-    let mut flags = missed_flags(name.as_encoded_bytes(), flags);
+    let mut flags = missed_flags(&name.to_string_lossy(), flags);
     // Its Finder Info goes into a sidecar like any xattr, so the comparison below answers for it.
     if flags.contains(UserFlags::HIDDEN) && is_hidden_by_finder_info(path) {
         flags = flags.without(UserFlags::HIDDEN);
     }
-    flags.is_empty() && cmdr_archive::mutator::archive_holds_xattrs_at(path, held)
+    flags.is_empty()
+        && holds_no_extra_stream(try_holds_extra_stream_at(path))
+        && cmdr_archive::mutator::archive_holds_xattrs_at(path, held)
+}
+
+/// Whether the item that answered `asked` is without an extra data stream (Windows). No archive has
+/// a place for one, so there's nothing to compare, and an item that couldn't say isn't without.
+fn holds_no_extra_stream(asked: std::io::Result<bool>) -> bool {
+    match asked {
+        Ok(holds) => !holds,
+        Err(error) => {
+            log::debug!(target: "delete", "an original's data streams didn't list: {error}");
+            false
+        }
+    }
 }
 
 /// The `flags` of an item named `name` that a person would miss. Not Hidden on a dot file: its
-/// name hides it already, and Samba marks every one of them.
-fn missed_flags(name: &[u8], flags: UserFlags) -> UserFlags {
-    if name.starts_with(b".") {
+/// name hides it already, and Samba marks every one of them. ❌ Nor on a file the OS made for itself:
+/// Explorer hides every `Thumbs.db`, and one of those would keep a whole folder of photos.
+fn missed_flags(name: &str, flags: UserFlags) -> UserFlags {
+    if name.starts_with('.') || OsJunkFiles::Skip.leaves_out_str(name, false) {
         flags.without(UserFlags::HIDDEN)
     } else {
         flags
@@ -553,7 +570,7 @@ pub(crate) fn missed_listed_flags(row: &FileEntry) -> UserFlags {
             flags
         }
     };
-    missed_flags(row.name.wire().as_bytes(), flags)
+    missed_flags(&row.name.wire(), flags)
 }
 
 /// Whether the local item at `path` is hidden because its Finder Info says so, as the `Icon\r` of
@@ -576,15 +593,24 @@ pub(crate) async fn holds_local_folder(
     folder: &AppPath,
     native: PathBuf,
 ) -> bool {
-    let held = packed.held.get(folder).copied();
+    holds_local_item(state, packed.held.get(folder).copied(), native).await
+}
+
+/// Whether the archive, which holds `held` of its xattrs, holds everything a person would miss of
+/// what the local item at `native` wears, asked right now. `false` for any doubt; an item that's gone
+/// has nothing left to lose, which its delete finds out.
+pub(crate) async fn holds_local_item(
+    state: &WriteOperationState,
+    held: Option<AttributesPrint>,
+    native: PathBuf,
+) -> bool {
     state
         .scope()
         .host()
         .runtime()
-        .spawn_blocking(move || {
-            cmdr_fs::disk::symlink_metadata(&native).is_ok_and(|metadata| {
-                archive_holds(&native, CarriedMetadata::of_local_stat(&metadata).flags, held.as_ref())
-            })
+        .spawn_blocking(move || match cmdr_fs::disk::symlink_metadata(&native) {
+            Ok(metadata) => archive_holds(&native, CarriedMetadata::of_local_stat(&metadata).flags, held.as_ref()),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
         })
         .await
         .unwrap_or(false)

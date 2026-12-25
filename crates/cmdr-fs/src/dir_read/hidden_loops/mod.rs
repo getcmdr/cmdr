@@ -177,12 +177,60 @@ impl LoopGuard {
     }
 }
 
-pub(super) fn may_hide_links(folder: &Path) -> bool {
+/// Whether the mount holding `folder`, links on the way followed, may list a link as a folder:
+/// any but a known local disk. One `statfs`, which a share that left can hold for long.
+pub fn may_hide_links(folder: &Path) -> bool {
     #[cfg(any(test, feature = "testing"))]
-    if played::plays(folder) {
+    if played::plays(folder) || std::fs::canonicalize(folder).is_ok_and(|real| played::plays(&real)) {
         return true;
     }
     platform::may_hide_links(folder)
+}
+
+/// Whether `path` is a link its mount shows as the file or folder it leads to, and gives away all
+/// the same. ❗ `false` is ❌ never "no link": most mounts keep it to themselves.
+///
+/// Only macOS' `smbfs` gives one away, on a Samba share that keeps attributes as named streams
+/// (`crates/cmdr-smb/DETAILS.md` § "Which servers name a link"). There a delete, a rename, or a
+/// replace of `path` lands on what the link leads to, so nothing can act on the link itself. Costs
+/// one small read on such a mount, whatever the file's size, and one `statfs` anywhere else.
+pub fn gives_away_a_link(path: &Path) -> bool {
+    asks_for_a_link(path).unwrap_or(false)
+}
+
+fn asks_for_a_link(path: &Path) -> io::Result<bool> {
+    #[cfg(any(test, feature = "testing"))]
+    if played::gives_away_a_link(path) {
+        return Ok(true);
+    }
+    platform::asks_for_a_link(path)
+}
+
+/// Right before a call that removes, moves, or changes `path`: refuses it where it's a link that its
+/// mount gives away ([`gives_away_a_link`]), since the call would land on what it leads to.
+///
+/// ❗ The door every such call goes through (`crate::disk`, `cmdr-local`'s volume), so only one round
+/// trip lies between the question and the act. An operation asks earlier as well, to say so before
+/// it touches anything.
+///
+/// # Errors
+///
+/// [`crate::link_refusal::is_acts_on_target`], or the lost connection that kept the server from
+/// answering. Nothing was done.
+pub fn refuse_acting_through(path: &Path) -> io::Result<()> {
+    match asks_for_a_link(path)? {
+        true => Err(crate::link_refusal::acts_on_target()),
+        false => Ok(()),
+    }
+}
+
+/// Whether `folder`'s mount is of the kind that gives links away ([`gives_away_a_link`]).
+pub(super) fn may_give_links_away(folder: &Path) -> bool {
+    #[cfg(any(test, feature = "testing"))]
+    if played::gives_links_away(folder) {
+        return true;
+    }
+    platform::may_give_links_away(folder)
 }
 
 fn log_left_out(folder: &Path) {

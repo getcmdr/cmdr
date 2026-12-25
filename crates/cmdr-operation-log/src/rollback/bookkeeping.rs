@@ -10,11 +10,40 @@ use cmdr_fs::metadata::AttributesChange;
 
 use super::super::capture::compute_eligibility;
 use super::super::store::{OperationRow, RollbackUnit};
-use super::super::types::{EntryType, ExecutionStatus, ItemOutcome, OpKind, OperationId, RowRole, SearchCoverage};
+use super::super::types::{
+    EntryType, ExecutionStatus, ItemOutcome, OpKind, OperationId, RowRole, SearchCoverage, SkipReason,
+};
 use super::super::writer::{FinalizeOperation, ItemOutcomeUpdate, JournalItem, OperationLogWriter};
-use super::ItemResult;
 use super::skips::SkipTally;
 use super::target::{StoredPath, removal_target, stored_leaf, stored_split};
+use super::{ItemResult, RollbackReport, untouched_state};
+
+/// End a run that never streamed a row: the inverse op is `failed`, and the original
+/// goes back to how it was, since nothing was reversed.
+pub(super) fn abandon_run(
+    writer: &OperationLogWriter,
+    original: &OperationRow,
+    inverse_op_id: &OperationId,
+    inv_kind: OpKind,
+) -> RollbackReport {
+    finalize_inverse(
+        writer,
+        inverse_op_id,
+        inv_kind,
+        ExecutionStatus::Failed,
+        InverseTotals::default(),
+    );
+    let final_state = untouched_state(original.rollback_state);
+    let _ = writer.set_rollback_state(&original.operation_id(), final_state, None);
+    RollbackReport {
+        reversed: 0,
+        skipped: 0,
+        left_out: 0,
+        skips: Vec::new(),
+        canceled: false,
+        final_state,
+    }
+}
 
 /// Accumulates a rollback run's tally + the two journal side-effects (the inverse
 /// op's item rows, and the original op's per-item outcome updates), so the driver
@@ -27,9 +56,15 @@ pub(super) struct RunAcc {
     files_reversed: u64,
     inverse_items: Vec<JournalItem>,
     original_outcomes: Vec<ItemOutcomeUpdate>,
+    /// The original's rows whose write never happened, by `seq`, on their way out of the history.
+    forgotten: Vec<i64>,
+    /// How many of those the run met.
+    pub(super) never_happened: u64,
+    /// Rows in doubt that were an item after all: the original's own count never had them.
+    in_doubt: u64,
     next_inverse_seq: i64,
     /// The per-reason breakdown of what was left alone. Grows by at most one entry per
-    /// [`SkipReason`](super::super::types::SkipReason), so it stays bounded across a
+    /// [`SkipReason`], so it stays bounded across a
     /// 1M-item stream.
     pub(super) skips: SkipTally,
 }
@@ -38,7 +73,7 @@ impl RunAcc {
     /// What this run did in the original operation's user-facing count units.
     pub(super) fn totals(&self, original: &OperationRow) -> InverseTotals {
         let walked = self.reversed + self.skipped;
-        let item_count = inverse_planned_item_count(original).min(walked);
+        let item_count = (inverse_planned_item_count(original) + self.in_doubt).min(walked);
         let file_slots = self.files_walked.min(item_count);
         let dir_slots = item_count - file_slots;
         let dirs_reversed = self.reversed - self.files_reversed;
@@ -48,15 +83,17 @@ impl RunAcc {
         }
     }
 
+    /// Books one item: the tally, the report, and the journal.
     pub(super) fn record<P: StoredPath>(&mut self, unit: &RollbackUnit<P>, result: ItemResult) {
-        // A skip that counts as reversed (`AlreadyGone` — the end state already holds)
-        // is NOT a skip, so it reports no reason: the column explains items the undo
-        // left behind, and an idempotent no-op left nothing behind.
-        let (original_outcome, skip_reason) = match &result {
-            ItemResult::Reversed => (ItemOutcome::RolledBack, None),
-            ItemResult::Skipped(r) if r.counts_as_reversed() => (ItemOutcome::RolledBack, None),
-            ItemResult::Skipped(reason) => (ItemOutcome::Skipped, Some(*reason)),
-        };
+        if never_happened(unit, &result) {
+            self.forgotten.push(unit.seq);
+            self.never_happened += 1;
+            return;
+        }
+        if unit.outcome == ItemOutcome::Pending {
+            self.in_doubt += 1;
+        }
+        let (original_outcome, skip_reason) = self.journal(unit, &result);
         if original_outcome == ItemOutcome::RolledBack {
             self.reversed += 1;
         } else {
@@ -74,17 +111,30 @@ impl RunAcc {
             self.skips
                 .record_named(reason, stored_leaf(removal_target(unit).1).unwrap_or_default());
         }
-        self.original_outcomes.push(ItemOutcomeUpdate {
-            seq: unit.seq,
-            outcome: original_outcome,
-            skip_reason,
-        });
+    }
+
+    /// Books a row that's a second step of an item [`Self::record`] counts: only the journal
+    /// hears of it, so a report counts items, ❌ never steps.
+    pub(super) fn record_uncounted<P: StoredPath>(&mut self, unit: &RollbackUnit<P>, result: ItemResult) {
+        self.journal(unit, &result);
+    }
+
+    /// Queues what the journal hears of `result`, the original row's outcome and the inverse
+    /// op's row, and answers that outcome with its reason.
+    fn journal<P: StoredPath>(
+        &mut self,
+        unit: &RollbackUnit<P>,
+        result: &ItemResult,
+    ) -> (ItemOutcome, Option<SkipReason>) {
+        let (original_outcome, skip_reason) = result.on_the_original();
+        self.original_outcomes.push(update_of(unit, result));
         // Journal what the inverse op did to this item: reversed ⇒ Done, skipped ⇒
         // Skipped, so reconcile can read "did anything durably reverse" off the
         // inverse op's rows.
         self.inverse_items
-            .push(inverse_item_row(self.next_inverse_seq, unit, &result));
+            .push(inverse_item_row(self.next_inverse_seq, unit, result));
         self.next_inverse_seq += 1;
+        (original_outcome, skip_reason)
     }
 
     /// Persist and clear the batched side-effects: the inverse op's item rows and
@@ -108,6 +158,43 @@ impl RunAcc {
         {
             log::warn!(target: "operation_log", "rollback: set original item outcomes failed: {e}");
         }
+        if !self.forgotten.is_empty()
+            && let Err(e) = writer.settle_items(original_op_id, Vec::new(), std::mem::take(&mut self.forgotten))
+        {
+            log::warn!(target: "operation_log", "rollback: forgetting what never happened failed: {e}");
+        }
+    }
+}
+
+/// Whether the undo found a pending row's item just as it was before its write: the write never
+/// happened, so there's nothing to undo and nothing to tell. The row goes, as if the operation had
+/// said so itself, and no count or report hears of it.
+fn never_happened<P>(unit: &RollbackUnit<P>, result: &ItemResult) -> bool {
+    unit.outcome == ItemOutcome::Pending && matches!(result, ItemResult::Skipped(SkipReason::AlreadyGone))
+}
+
+/// The original's row as `result` leaves it.
+fn update_of<P>(unit: &RollbackUnit<P>, result: &ItemResult) -> ItemOutcomeUpdate {
+    let (outcome, skip_reason) = result.on_the_original();
+    ItemOutcomeUpdate {
+        seq: unit.seq,
+        outcome,
+        skip_reason,
+        came_home: skip_reason.and(unit.came_home),
+    }
+}
+
+/// Writes `result` down on the original's row right now, ❌ not with the page: what a half-done
+/// move back brought home. An app that quit before that would take its own file for somebody
+/// else's and leave the moved copy for good. The books hear of the item later, as of any.
+pub(super) fn write_down_now(
+    writer: &OperationLogWriter,
+    original_op_id: &OperationId,
+    unit: &RollbackUnit,
+    result: &ItemResult,
+) {
+    if let Err(e) = writer.set_item_outcomes(original_op_id, vec![update_of(unit, result)]) {
+        log::warn!(target: "operation_log", "rollback: writing down what came home failed: {e}");
     }
 }
 

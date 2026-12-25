@@ -247,7 +247,7 @@ Why the line exists at all: `../../suggested_ops/DETAILS.md` § What the user's 
 
 ## A destination a route serves is unrepresentable
 
-`WritableDestination` wraps the `Location` that `Move`, `Copy`, `Extract`, and `Compress` bind, and refuses one a ROUTE serves: a path continuing inside an archive, or one inside a repo's virtual `.git` trees. It asks `volume::manager::path_routes_over_its_parent`, so the check and the routing split at exactly the same place — they must agree, or the executor fence fires on a group this layer allowed.
+`WritableDestination` wraps the `Location` that `Move`, `Copy`, `Extract`, and `Compress` bind, and refuses one a ROUTE serves: a path continuing inside an archive, or one inside a repo's virtual `.git` trees. It asks `volume_registry::app_path_routes_over_its_parent`, so the check and the routing split at exactly the same place — they must agree, or the executor fence fires on a group this layer allowed.
 
 A stored destination is TYPED both ways (`typed_place`): `WritableDestination::new` refuses text no app path is made of (relative, a `..`, which the MCP path door `tools/agent_path.rs` answers before a group is built) and keeps the app path's own text, a trailing `/` gone; `ProposalGroup.destination` reads it back as an `AppPathBuf`. A row an older build stored with a `..` reads as no destination, so its approval refuses as `TargetMissing`: only its volume could say what that `..` meant, ❌ never a lexical guess. Each refusal is its own `UnwritableDestination` (`Routed`, `NotAPath`), so the agent hears `destinationTakesNoWrites` or `destinationNotAPath`. A destination holding an escape (a folder whose name isn't Unicode text) is a place like any other: the starts decode it at `to_native`.
 

@@ -1,11 +1,11 @@
 //! Windows: no Dock, the tray's own click convention (left opens the window, right the menu),
 //! and the login entry passes `--background` itself.
 
-use tauri::{AppHandle, RunEvent, WebviewWindow, Wry};
+use tauri::{AppHandle, RunEvent, Runtime, WebviewWindow, Wry};
 
 use super::TrayStyle;
 
-pub(crate) fn leave_dock(_app: &AppHandle<Wry>) {}
+pub(crate) fn leave_dock<R: Runtime>(_app: &AppHandle<R>) {}
 
 pub(crate) fn enter_dock(_app: &AppHandle<Wry>) {}
 
@@ -24,8 +24,4 @@ pub(crate) fn tray_style() -> TrayStyle {
         menu_on_left_click: false,
         left_click_opens_window: true,
     }
-}
-
-pub(crate) fn forget_parked_reveals() {
-    crate::reveal::delivery::forget_frontend();
 }

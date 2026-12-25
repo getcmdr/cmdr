@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use crate::rt::Runtime;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{SupportedDates, UnicodeForms, Volume};
+use cmdr_fs::volume::{SupportedDates, UnicodeForms, Volume, VolumeId};
 
 use crate::Inner;
 use crate::host::ListingOverlay;
@@ -76,6 +76,8 @@ pub(crate) struct ListedFacts {
     pub(crate) dates: ListedDates,
     pub(crate) tags: ListedTags,
     pub(crate) forms: ListedForms,
+    /// `Volume::unlisted_files`, or `None` when no volume read these, so the listing keeps its count.
+    pub(crate) unlisted_files: Option<usize>,
 }
 
 impl ListedFacts {
@@ -84,6 +86,7 @@ impl ListedFacts {
         dates: ListedDates::Unchanged,
         tags: ListedTags::Unchanged,
         forms: ListedForms::Unchanged,
+        unlisted_files: None,
     };
 }
 
@@ -127,6 +130,7 @@ impl Prepared {
                 dates: ListedDates::Claimed(SupportedDates::ALL),
                 tags: ListedTags::Claimed(TagReads::Readable),
                 forms: ListedForms::Claimed(UnicodeForms::TwoNames),
+                unlisted_files: Some(0),
             },
             indexed: true,
         }
@@ -167,7 +171,7 @@ impl Inner {
     pub(crate) async fn prepare(
         &self,
         read_by: ReadBy<'_>,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &AppPath,
         mut entries: Vec<FileEntry>,
     ) -> Prepared {
@@ -187,7 +191,12 @@ impl Inner {
                 Prepared {
                     entries,
                     overlay_rows,
-                    facts: ListedFacts { dates, tags, forms },
+                    facts: ListedFacts {
+                        dates,
+                        tags,
+                        forms,
+                        unlisted_files: Some(volume.unlisted_files()),
+                    },
                     indexed: !routed,
                 }
             }
@@ -214,7 +223,7 @@ impl Inner {
     /// instead, dropping these entries rather than half-applying them.
     pub(crate) fn prepare_handed_over(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &AppPath,
         mut entries: Vec<FileEntry>,
     ) -> Option<Prepared> {
@@ -262,7 +271,7 @@ impl Inner {
     /// order.
     pub(super) async fn decorate(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         volume: &Arc<dyn Volume>,
         path: &AppPath,
         entries: &mut Vec<FileEntry>,
@@ -275,7 +284,7 @@ impl Inner {
         let contributed = gather(
             &self.runtime,
             applicable,
-            volume_id.to_string(),
+            volume_id.clone(),
             Arc::clone(volume),
             path.to_owned(),
         )
@@ -303,7 +312,7 @@ impl Inner {
 async fn gather(
     runtime: &Runtime,
     overlays: Vec<Arc<dyn ListingOverlay>>,
-    volume_id: String,
+    volume_id: VolumeId,
     volume: Arc<dyn Volume>,
     path: AppPathBuf,
 ) -> Vec<FileEntry> {

@@ -61,8 +61,9 @@ row binds to with `bindOperationSession(() => snapshot.operationId)`:
 
 - `session.etaSecondsDisplay`, the backend's ETA through the one smoother this operation has in this window. It stays on
   a parked row: how much longer this has to run doesn't stop being true because somebody is deciding something.
-- `session.bytesPerSecondDisplay` / `filesPerSecondDisplay`, the backend's rates, dropped while a person is deciding (a
-  row that isn't moving has no speed to report).
+- `session.bytesPerSecondDisplay` / `filesPerSecondDisplay`, the backend's rates, dropped while a person is deciding or
+  a dropped server is awaited (a row that isn't moving has no speed to report). At a standstill all three go, and
+  `session.fadedNumbers` is what fades out in their places.
 - `session.scan`, the walk's files/s and bytes/s, which the backend doesn't emit while it counts.
 
 Two estimators fed identical samples from identical starting points would agree; the divergence comes from one starting
@@ -196,8 +197,8 @@ its `progress.phase` is still `scanning`.
   row offers it during the scan exactly as it does during the write, and offers Resume on a scan paused from "Pause all"
   — without that, such a row's only way back was Cancel. A scanning operation has written nothing to reverse, so
   Rollback stays away; `rollbackSupport` stays `'supported'` throughout, since it is a promise about the OPERATION and
-  the phase is what decides which controls make sense now. A PAUSED scanning row drops `ScanPhaseBody`'s spinner and its
-  rates: the spinner is the claim that the walk is moving.
+  the phase is what decides which controls make sense now. A PAUSED scanning row, or one waiting for an answer, drops
+  `ScanPhaseBody`'s spinner and its rates: the spinner is the claim that the walk is moving.
 - **The status column still says "Running"**, and that is deliberate. `queue.row.status` is a `select` over the
   LIFECYCLE status, which genuinely is `running`; the readout names the activity, and the scan-phase line already says
   "Counting…" in the user's language. A "Scanning" arm would mix two axes into one column and would need a `phase` input
@@ -235,9 +236,10 @@ them isn't moving.
 
 **Where it comes from.** `session.awaitingAnswer` — the backend's own classification
 (`activity.waitingOn === 'conflict'`), reaching every operation including a local copy, which keeps no in-flight table
-(`crates/cmdr-operations/DETAILS.md` § "Parking on a person"). ❌ Never the row's own `progress.activity` test and ❌
-never `session.conflict`: the first would let two views word the same wait differently, and the second is this window's
-own copy of a prompt it may never have been sent.
+(`crates/cmdr-operations/DETAILS.md` § "Parking on a person"), and every question a running operation asks: a move's
+Locked items and a compress's unopenable archive read the same as a clash. ❌ Never the row's own `progress.activity`
+test and ❌ never `session.conflict`: the first would let two views word the same wait differently, and the second is
+this window's own copy of a prompt it may never have been sent.
 
 **The tooltip says where to answer** (`queue.row.awaitingAnswerTooltip`), because the prompt is in the MAIN window and
 this row is in another one, quite possibly on top of it. A pause needs none of this: it changes the lifecycle status, so

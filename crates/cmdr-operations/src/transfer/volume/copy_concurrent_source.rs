@@ -109,6 +109,7 @@ impl ConcurrentCopy<'_> {
             dest_item_path = landing_path;
             existing_dest
         };
+        let dest_name_was_taken = existing_dest.is_some();
         if let Some(dest_meta) = existing_dest {
             // The type and size come from the scan (or the one probe above),
             // never a re-stat: an MTP `scan_for_copy` lists the parent dir,
@@ -188,6 +189,7 @@ impl ConcurrentCopy<'_> {
             replaces,
             dest_name_claimed,
             dest_name_refused,
+            dest_name_was_taken,
             window: self.file_window.clone(),
             displaced: Arc::clone(&self.cells.displaced),
             links: Arc::clone(&self.cells.links),
@@ -330,6 +332,7 @@ impl ConcurrentCopy<'_> {
             source_size_hint,
             dest_size_hint,
             Some(source_is_dir),
+            self.cells.links.selected_target(source_path),
         )
         .await
         .map_err(WriteFailure::from);
@@ -358,7 +361,7 @@ impl ConcurrentCopy<'_> {
             &*self.events,
             self.operation_id,
             source_path,
-            SourceVerdict::Skipped(reason),
+            SourceVerdict::Skipped(reason.or_else(|| self.state.skip_counts.why_kept_both(source_path))),
             false,
         );
     }

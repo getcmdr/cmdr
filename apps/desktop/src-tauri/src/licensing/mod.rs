@@ -8,6 +8,7 @@ mod device_id;
 mod key_storage;
 mod license_key;
 mod offline_policy;
+mod status_listeners;
 mod validation_client;
 mod verification;
 
@@ -18,6 +19,7 @@ pub use app_status::{
 };
 pub use key_storage::move_license_key_into_secret_store;
 pub use license_key::{LicenseInfo, VerifyResult, get_license_info, verify_license_async};
+pub use status_listeners::on_status_changed;
 pub use verification::LicenseActivationError;
 
 use serde::{Deserialize, Serialize};

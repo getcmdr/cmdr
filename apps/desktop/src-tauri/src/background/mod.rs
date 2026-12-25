@@ -28,13 +28,15 @@ pub(crate) mod tray;
 mod window;
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, Runtime, Wry};
 use tauri_specta::Event as _;
 
 use crate::ignore_poison::IgnorePoison;
+use crate::main_window_visibility::{is_windowless, set_windowless, take_windowless};
+use crate::quit::QuitOutcome;
 use crate::window_events::{CommandRoad, ExecuteCommand};
 
 pub(crate) use window::open_main_window;
@@ -59,15 +61,32 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 static AGENTS: AtomicBool = AtomicBool::new(false);
 /// Whether the first-close sheet has been shown, as `settings.json` last said.
 static CLOSE_SHEET_SHOWN: AtomicBool = AtomicBool::new(false);
-/// True from the moment a background close starts until a rebuilt main window's frontend says
-/// it's ready: no main window, or one that can't act yet. Tools and pending clicks read it.
-static WINDOWLESS: AtomicBool = AtomicBool::new(false);
+/// How many main windows a background close has sent away.
+static SENT_AWAY: AtomicU32 = AtomicU32::new(0);
 /// The first-close sheet is being asked about (the event went out, no answer yet).
 static CLOSE_SHEET_ASKING: AtomicBool = AtomicBool::new(false);
 /// The frontend said the first-close sheet is up, so the ack timer stands down.
 static CLOSE_SHEET_ACKED: AtomicBool = AtomicBool::new(false);
 /// What the menu bar item (or the Dock) asked a window to do before one was ready.
 static PENDING: Mutex<Vec<WhenReady>> = Mutex::new(Vec::new());
+
+/// The one way out past the quit gate, as the app hands it to [`init`]
+/// (`app_lifecycle::quit_through_gate`). It answers what the gate decided.
+pub(crate) type GatedQuit<R> = fn(&AppHandle<R>) -> QuitOutcome;
+
+/// The [`GatedQuit`] in Tauri's managed state, from [`init`] on.
+struct QuitRoad<R: Runtime>(GatedQuit<R>);
+
+/// Quits through the gate: the menu bar item's Quit, the first-close sheet's, and the one that
+/// waited for a window. All of them can only come after [`init`]; without it Cmdr keeps running,
+/// ❌ never an ungated exit.
+fn quit_through_gate<R: Runtime>(app: &AppHandle<R>) {
+    let Some(road) = app.try_state::<QuitRoad<R>>() else {
+        log::warn!(target: LOG_TARGET, "asked to quit before background mode was set up; ignoring");
+        return;
+    };
+    let _held = (road.0)(app);
+}
 
 /// The settings background mode reads, from `settings.json`'s text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -82,16 +101,16 @@ pub(crate) struct BackgroundSettings {
 }
 
 impl BackgroundSettings {
-    /// Whether agents can reach this Cmdr (`mcp::config::agents_enabled`, the rule the socket's
+    /// Whether agents can reach this Cmdr (`settings::agent_access::agents_enabled`, the rule the socket's
     /// own start follows): the stored switch, the old one carried over, or the build's default.
     pub(crate) fn agents_on(&self) -> bool {
-        crate::mcp::config::agents_enabled(self.agents, self.legacy_http)
+        crate::settings::agent_access::agents_enabled(self.agents, self.legacy_http)
     }
 
-    /// Whether the person stored agents as on (`mcp::config::agents_stored_on`): what keeps Cmdr
+    /// Whether the person stored agents as on (`settings::agent_access::agents_stored_on`): what keeps Cmdr
     /// running with the window closed. Never the debug default and never `CMDR_MCP_ENABLED`.
     pub(crate) fn agents_stored_on(&self) -> bool {
-        crate::mcp::config::agents_stored_on_now(self.agents, self.legacy_http)
+        crate::settings::agent_access::agents_stored_on_now(self.agents, self.legacy_http)
     }
 }
 
@@ -110,7 +129,7 @@ pub(crate) fn parse_settings(contents: &str) -> BackgroundSettings {
         enabled: flag(SETTING_ENABLED),
         close_sheet_shown: flag(SETTING_CLOSE_SHEET_SHOWN),
         agents: stored.get("agents.enabled").and_then(serde_json::Value::as_bool),
-        legacy_http: crate::mcp::config::legacy_carry_over(
+        legacy_http: crate::settings::agent_access::legacy_carry_over(
             stored.get("_schemaVersion").and_then(serde_json::Value::as_u64),
             stored.get("developer.mcpEnabled").and_then(serde_json::Value::as_bool),
         ),
@@ -144,11 +163,10 @@ pub(crate) fn is_enabled() -> bool {
     ENABLED.load(Ordering::Acquire)
 }
 
-/// Whether Cmdr runs with no window that can act: none at all, or a rebuilt one whose frontend
-/// isn't ready yet. With background mode off, only a launch `cmdr` woke for an agent sets it
-/// (`launch.rs`).
-pub(crate) fn is_windowless() -> bool {
-    WINDOWLESS.load(Ordering::Acquire)
+/// How many main windows a background close has sent away so far, counted as each close starts. A
+/// caller that remembers it can tell the window it knew from the one rebuilt after.
+pub(crate) fn windows_sent_away() -> u32 {
+    SENT_AWAY.load(Ordering::Acquire)
 }
 
 /// Background mode as the agent sees it (`cmdr://state`).
@@ -183,7 +201,10 @@ fn item_after_close(mode_on: bool) -> bool {
 /// Whether agents can reach this Cmdr (the agent socket starts this launch) comes from the same
 /// settings. Runs at the end of `setup`, after the main window's per-window steps and the settings
 /// watcher.
-pub(crate) fn init(app: &AppHandle<Wry>) {
+///
+/// `gated_quit` is what every Quit here runs. It comes in first, before anything can offer one.
+pub(crate) fn init(app: &AppHandle<Wry>, gated_quit: GatedQuit<Wry>) {
+    app.manage(QuitRoad(gated_quit));
     let settings = read_settings(app);
     ENABLED.store(settings.enabled, Ordering::Release);
     AGENTS.store(settings.agents_stored_on(), Ordering::Release);
@@ -269,7 +290,7 @@ fn close_sheet_answered(app: &AppHandle<Wry>, quit: bool) {
     CLOSE_SHEET_ASKING.store(false, Ordering::Release);
     if quit {
         // The one way out past the gate, the same function the close button used before.
-        let _held = crate::app_lifecycle::quit_through_gate(app);
+        quit_through_gate(app);
     } else {
         go_windowless(app);
     }
@@ -279,7 +300,8 @@ fn close_sheet_answered(app: &AppHandle<Wry>, quit: bool) {
 /// always does, and the main window is destroyed off this call's stack (destroying a window
 /// inside its own `CloseRequested` is the reentrancy `child_window_lifecycle` avoids).
 fn go_windowless(app: &AppHandle<Wry>) {
-    WINDOWLESS.store(true, Ordering::Release);
+    set_windowless(true);
+    SENT_AWAY.fetch_add(1, Ordering::AcqRel);
     for label in app.webview_windows().into_keys() {
         if crate::child_window_lifecycle::is_child_window(&label) {
             crate::child_window_lifecycle::close(app, &label);
@@ -308,7 +330,11 @@ fn go_windowless(app: &AppHandle<Wry>) {
 /// (each with an FSEvents watcher that would keep re-reading a folder nobody shows, and a
 /// rebuilt window opens fresh ones). Searches and "Tell me about this" cards lived in the
 /// window, so their work stops too.
-pub(crate) fn on_main_destroyed(app: &AppHandle<Wry>) -> bool {
+///
+/// `forget_window` is the caller's part of that, for the modules above this one: the open
+/// questions, the reveals, and the searches. ❗ It runs here, on this thread, between the prompts
+/// and the cards: the order is fixed (`../app_lifecycle_test.rs`).
+pub(crate) fn on_main_destroyed<R: Runtime>(app: &AppHandle<R>, forget_window: impl FnOnce(&AppHandle<R>)) -> bool {
     if !is_windowless() {
         return false;
     }
@@ -319,9 +345,7 @@ pub(crate) fn on_main_destroyed(app: &AppHandle<Wry>) -> bool {
     if let Some(store) = app.try_state::<crate::ui_state::ArchivePasswordPromptStore>() {
         store.clear();
     }
-    crate::tools::ask::window_reloaded(app);
-    platform::forget_parked_reveals();
-    crate::search::cancel_all_live_runs();
+    forget_window(app);
     crate::about::cancel_all();
     crate::main_window_visibility::set_visible(false);
     platform::leave_dock(app);
@@ -372,7 +396,7 @@ pub(crate) fn when_frontend_ready(app: &AppHandle<Wry>, action: WhenReady) {
 /// The rebuilt main window's frontend is up and listening: tools may act again, and what was
 /// asked meanwhile runs.
 fn main_ready(app: &AppHandle<Wry>) {
-    if !WINDOWLESS.swap(false, Ordering::AcqRel) {
+    if !take_windowless() {
         return;
     }
     log::info!(target: LOG_TARGET, "the main window is back");
@@ -394,9 +418,7 @@ fn run(app: &AppHandle<Wry>, action: WhenReady) {
                 log::warn!(target: LOG_TARGET, "couldn't send `{command_id}` to the main window: {e}");
             }
         }
-        WhenReady::Quit => {
-            let _held = crate::app_lifecycle::quit_through_gate(app);
-        }
+        WhenReady::Quit => quit_through_gate(app),
     }
 }
 

@@ -198,6 +198,7 @@ pub use pasteboard::{
 #[cfg(all(target_os = "macos", feature = "playwright-e2e"))]
 pub use mock::{
     read_file_urls_from_clipboard, read_pasteboard_data, read_text_from_clipboard, write_file_urls_to_clipboard,
+    write_text_to_clipboard,
 };
 
 /// E2E-only admin surface: returns a snapshot of the in-process clipboard

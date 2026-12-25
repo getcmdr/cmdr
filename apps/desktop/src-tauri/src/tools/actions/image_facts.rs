@@ -23,6 +23,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
@@ -71,7 +72,7 @@ pub enum FactsState {
     /// nothing. `text`/`tags` may still be empty (nothing found).
     Analyzed,
     /// Image indexing is off and Cmdr couldn't look: gone, not an image format it reads,
-    /// unreadable, or the look ran out of time.
+    /// unreadable, only in the cloud (the row's `note` says so), or the look ran out of time.
     Unreadable,
     /// The user excluded the image's folder from image search, so Cmdr didn't look.
     Excluded,
@@ -108,7 +109,7 @@ pub struct FileFacts {
     /// Why a `protected` row carries nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<Protected>,
-    /// What to tell the user about a `protected` row.
+    /// What to tell the user about a row that carries nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<&'static str>,
 }
@@ -292,7 +293,7 @@ pub async fn execute_image_facts<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, 
     // Per-volume coverage from `media_index`'s own derivation (one source of truth).
     let mut coverage = Vec::new();
     for vid in &volumes {
-        if let Ok(state) = crate::commands::media_index::volume_state(app, vid).await {
+        if let Ok(state) = crate::media_index_state::volume_state(app, &VolumeId::from_wire(vid)).await {
             coverage.push(derive_coverage(vid, &state));
         }
     }
@@ -349,7 +350,7 @@ fn run_lookup(data_dir: &Path, volumes: &[String], paths: &[String]) -> Vec<File
         if out.iter().all(|f| f.state != FactsState::NotIndexed) {
             break;
         }
-        let facts = MediaIndex::open(data_dir, vid)
+        let facts = MediaIndex::open(data_dir, &VolumeId::from_wire(vid))
             .facts_for_paths(&refs)
             .unwrap_or_default();
         merge_volume(&mut out, vid, facts, MAX_TEXT_CHARS);
@@ -361,6 +362,7 @@ fn run_lookup(data_dir: &Path, volumes: &[String], paths: &[String]) -> Vec<File
 mod tests {
     use super::*;
     use crate::test_support::TestDir;
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_index::media_index::testing::seed_ocr_row;
     use serde_json::json;
 
@@ -470,7 +472,7 @@ mod tests {
     fn a_protected_path_answers_a_protected_row_with_nothing_in_it() {
         let dir = TestDir::new("image-facts-protected");
         let path = "/Volumes/testshare/backup/home/.ssh/key.png";
-        seed_ocr_row(&dir, "root", path, "secret words");
+        seed_ocr_row(&dir, &test_volume_id("root"), path, "secret words");
 
         let rows = run_lookup(&dir, &["root".to_string()], &[path.to_string()]);
 
@@ -495,8 +497,8 @@ mod tests {
             "{} -----BEGIN OPENSSH PRIVATE KEY-----",
             "words ".repeat(MAX_TEXT_CHARS)
         );
-        seed_ocr_row(&dir, "root", plain, "total 42");
-        seed_ocr_row(&dir, "root", keyed, &long);
+        seed_ocr_row(&dir, &test_volume_id("root"), plain, "total 42");
+        seed_ocr_row(&dir, &test_volume_id("root"), keyed, &long);
 
         let rows = run_lookup(&dir, &["root".to_string()], &[plain.to_string(), keyed.to_string()]);
 

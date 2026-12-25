@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Zeptejte se na víc…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Odeslat zprávu",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -219,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "Návrh serveru připraven",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Kontrolují se názvy ve vaší konfiguraci SSH",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "Názvy ve vaší konfiguraci SSH zkontrolovány",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Zvažuje se, jestli to stojí za zmínku",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -536,6 +548,10 @@
   "askCmdr.tool.outcome.connection.unreachable": "server neodpověděl",
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
+  },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "přímá připojení jsou vypnutá",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
   },
   "askCmdr.tool.outcome.connection.notSaved": "není mezi uloženými servery",
   "@askCmdr.tool.outcome.connection.notSaved": {
@@ -896,6 +912,10 @@
   "askCmdr.error.repeatedToolCall": "Tahle odpověď pořád opakovala stejné vyhledávání a nikam se nedostala. Zkuste se zeptat jinak.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "Cmdr už tuto kartu nemá, takže se vaše zpráva neodeslala. Text je zpátky v poli pro zprávu. Pokud se chcete zeptat s kartou, otevřete u položky znovu „Povězte mi o tom“ a pokračujte odtamtud.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "Odpověď se nedokončila. Zkusíte to znovu?",
   "@askCmdr.error.unfinishedReply": {
@@ -1470,6 +1490,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "Položka „{name}“ je teď pod oběma názvy. Smažte tu, kterou nepotřebujete.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} položka je teď pod oběma názvy. Smažte tu, kterou nepotřebujete.} few {{countText} položky jsou teď pod oběma názvy. Smažte ty, které nepotřebujete.} many {{countText} položky je teď pod oběma názvy. Smažte ty, které nepotřebujete.} other {{countText} položek je teď pod oběma názvy. Smažte ty, které nepotřebujete.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr nemohl odvolat {countText} {count, plural, one {dávku} few {dávky} many {dávky} other {dávek}}. Podrobnosti najdete v historii operací.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1509,6 +1537,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Poskytovatel {provider} byl pro Ask Cmdr na pozadí nedostupný, a tak teď Ask Cmdr kontroluje změny méně často. Zkontrolujte klíč API nebo model v Nastavení.} linuxGnome {Poskytovatel {provider} byl pro Ask Cmdr na pozadí nedostupný, a tak teď Ask Cmdr kontroluje změny méně často. Zkontrolujte klíč API nebo model v Předvolbách.} linuxKde {Poskytovatel {provider} byl pro Ask Cmdr na pozadí nedostupný, a tak teď Ask Cmdr kontroluje změny méně často. Zkontrolujte klíč API nebo model v okně Nastavit Cmdr.} other {Poskytovatel {provider} byl pro Ask Cmdr na pozadí nedostupný, a tak teď Ask Cmdr kontroluje změny méně často. Zkontrolujte klíč API nebo model v Nastavení.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "Co je {name}?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Co Cmdr zjistil",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Stav k <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Nedokončeno",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Zkopírovat text od AI",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Pokračovat bez karty",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Co se změnilo: {foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}",
   "@askCmdr.wakeDigest.summary": {

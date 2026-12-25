@@ -53,6 +53,7 @@
     import { actionWords, deviationText, isSideProblem, problemText } from './sync-labels'
     import SyncGrid from './SyncGrid.svelte'
     import SyncReview from './SyncReview.svelte'
+    import { connectingMayHelp, isSwitchedOff } from '#lib/file-operations/transfer/transfer-error-messages.js'
     import PresetsControl from '#lib/presets/PresetsControl.svelte'
     import { syncPresetsHost } from './presets-host'
     import SyncStatusSlot from './SyncStatusSlot.svelte'
@@ -333,9 +334,9 @@
         }
     }
 
-    async function start(): Promise<void> {
+    async function start(acceptHiddenLinks = false): Promise<void> {
         if (!canStart) return
-        const answer = await tool.start()
+        const answer = await tool.start(acceptHiddenLinks)
         if (answer === null) {
             if (tool.notice !== null) announcer?.announce(tool.notice)
             return
@@ -537,6 +538,25 @@
 
         {#if onReview && tool.notice !== null}
             <p class="review-notice type-caption" role="alert">{tool.notice}</p>
+            {#if tool.hiddenLinks !== null}
+                {@const why = tool.hiddenLinks.why}
+                <div class="hidden-links-choices">
+                    {#if !isSwitchedOff(why)}
+                        <Button size="mini" onclick={() => { void start(true) }}
+                            >{tString('fileOperations.errorDialog.goOnAnyway')}</Button
+                        >
+                    {/if}
+                    {#if connectingMayHelp(why)}
+                        <Button size="mini" onclick={() => { tool.connectAndReviewAgain() }}
+                            >{tString(
+                                isSwitchedOff(why)
+                                    ? 'fileOperations.errorDialog.turnOnDirectConnection'
+                                    : 'fileOperations.errorDialog.connectDirectly',
+                            )}</Button
+                        >
+                    {/if}
+                </div>
+            {/if}
         {/if}
 
         {#if onReview && tool.review !== null}
@@ -716,6 +736,11 @@
 
     .show-gap {
         width: var(--spacing-sm);
+    }
+
+    .hidden-links-choices {
+        display: flex;
+        gap: var(--spacing-sm);
     }
 
     .review-notice {

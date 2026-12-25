@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Colore os tamanhos dos arquivos na lista por faixa. Arco-íris usa verde, amarelo, laranja, vermelho e roxo. App usa tons da cor do app.",
+  "settings.appearance.sizeColors.description": "Colore os tamanhos dos arquivos por faixa em todo o Cmdr. Arco-íris usa verde, amarelo, laranja, vermelho e roxo. App usa tons da cor do app.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Nenhuma",
   "@settings.appearance.sizeColors.opt.none": {
@@ -274,9 +274,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Colore as datas de modificação na lista por idade. App desbota datas mais antigas em direção à cor padrão do texto. Murchar fica verde para arquivos recentes, amarelo para os que envelhecem e marrom para os antigos.",
+  "settings.appearance.dateColors.description": "Colore as datas por idade em todo o Cmdr. App desbota datas mais antigas em direção à cor padrão do texto. Murchar fica verde para arquivos recentes, amarelo para os que envelhecem e marrom para os antigos.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Nenhuma",
   "@settings.appearance.dateColors.opt.none": {
@@ -810,6 +810,18 @@
   "settings.openingFiles.card.enter": "O que o Enter faz",
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
+  },
+  "settings.behavior.enterOpensSelection.label": "Abrir todos os arquivos selecionados",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Com vários arquivos selecionados, o Enter abre todos e passa a cada app os arquivos dele de uma só vez. Se esta opção está desativada, ou se também há uma pasta selecionada, o Enter age no item sob o cursor.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "vários, múltiplos, seleção, iniciar, juntos, ao mesmo tempo, playlist, lista de reprodução, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
   },
   "settings.archives.zip.label": "Arquivos compactados",
   "@settings.archives.zip.label": {
@@ -1654,9 +1666,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua disponível para o Finder e outros apps.} windows {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A conexão do sistema continua disponível para o Explorador de Arquivos e outros apps.} other {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua disponível para o seu gerenciador de arquivos e outros apps.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua disponível para o Finder e outros apps. Desativar esta opção fecha as conexões diretas na hora, mesmo durante uma transferência.} windows {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A conexão do sistema continua disponível para o Explorador de Arquivos e outros apps. Desativar esta opção fecha as conexões diretas na hora, mesmo durante uma transferência.} other {Com isto ativado, o Cmdr se conecta diretamente a compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua disponível para o seu gerenciador de arquivos e outros apps. Desativar esta opção fecha as conexões diretas na hora, mesmo durante uma transferência.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "direto, direta, rápido, conexão, conectar, rede, desempenho, compartilhamento",
   "@settings.network.directSmbConnection.keywords": {
@@ -2795,6 +2807,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Você instalou o Cmdr pelo Homebrew, então desative isto antes de executar “brew uninstall”.</lead> O macOS continua enviando o “Mostrar no Finder” para cá, e sem o Cmdr esses cliques simplesmente não fazem nada.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Mova o Cmdr para a sua pasta Aplicativos para poder ativar isto. De onde ele está rodando agora, mover ou apagar o Cmdr deixaria cada clique em “Mostrar no Finder” apontando para o nada.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2954,6 +2970,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "dica, aviso, notificação, servidor, pasta superior, subir, rede",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Ocultar a dica de “Abrir todos os arquivos selecionados”",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Na primeira vez que você pressiona Enter com vários arquivos selecionados, o Cmdr indica o ajuste que abre todos. Desative isto para ver a dica de novo.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "aviso, sugestão, notificação, vários, múltiplos, seleção, return",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "servidor, servidores, fixar, desafixar, rede, seletor, lista, dica",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3467,6 +3495,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Copiar link para este ajuste",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Link para este ajuste copiado.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "A área de transferência não aceitou o link. Tentar de novo?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Reinício necessário",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3745,9 +3785,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Cores da lista",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Cores e listras",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Data e hora",
   "@settings.appearance.card.dateAndTime": {

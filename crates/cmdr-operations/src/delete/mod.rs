@@ -8,9 +8,13 @@
 //! See `CLAUDE.md` in this directory for delete walker semantics, the
 //! oracle-aware fast path, trash, and the volume-delete preview-reuse path.
 
+mod after_a_wait;
 pub(crate) mod already_gone;
+mod checked_file;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod cloud_trash;
+mod completed;
+mod folder_stayed;
 mod outage;
 mod packed_sweep;
 #[cfg(not(target_family = "wasm"))]
@@ -23,6 +27,7 @@ mod volume_walker;
 #[cfg(not(target_family = "wasm"))]
 mod walker;
 
+pub(crate) use checked_file::{delete_checked_file, first_locked_path};
 pub(crate) use volume_walker::delete_volume_files_with_progress_inner;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) use walker::delete_files_with_progress_inner;

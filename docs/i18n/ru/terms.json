@@ -886,7 +886,8 @@
     "exceptions": {
       "settings.mediaIndex.reclaim.alreadyCleared": "Index entries are deleted, not a field or list being emptied; «записи уже удалены» matches the sibling reclaim strings.",
       "fileExplorer.quickFilter.clear": "The × lifts the quick filter: macOS says Clear Filter → Снять фильтр (one exact hit), the idiomatic verb for removing a filter.",
-      "compare.entry.tooMany": "Clearing the file selection is the deselect command, «снять выделение» (Total Commander), never «очистить»."
+      "compare.entry.tooMany": "Clearing the file selection is the deselect command, «снять выделение» (Total Commander), never «очистить».",
+      "fileExplorer.tagFilter.clear": "The button unchecks picks and never touches files: «Снять выбор», like commands.operationLogDeselectAll.label. «Очистить теги» or «Снять теги» would read as taking tags off files."
     }
   },
   "click": {
@@ -2651,7 +2652,7 @@
   },
   "key-file": {
     "chosen": "файл ключа",
-    "accept": ["файл ключа", "кодов"],
+    "accept": ["файл ключа", "кодов", "файла ключа"],
     "forms": "Key passphrase → Кодовая фраза ключа",
     "avoid": [
       {
@@ -2793,7 +2794,8 @@
     "accept": ["строк", "построчн"],
     "exceptions": {
       "errorReporter.dialog.noLogLines": "A log line is a log record → «записей журнала».",
-      "servers.sheet.addressHelpSftp": "A whole ssh line is a command → «полная команда ssh»."
+      "servers.sheet.addressHelpSftp": "A whole ssh line is a command → «полная команда ssh».",
+      "servers.sheet.addressHelpSshNames": "A whole ssh line is a command → «полная команда ssh», as in servers.sheet.addressHelpSftp."
     },
     "avoid": [
       {
@@ -3619,7 +3621,8 @@
     "confidence": "high",
     "sources": "macOS Finder MenuBar TCC-xb-ldB.title → «Скопировать путь»; Total Commander 702 «Сетевой путь»",
     "exceptions": {
-      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size",
+      "fileOperations.unopenableArchive.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
     }
   },
   "pattern": {
@@ -3857,7 +3860,7 @@
   },
   "put-back": {
     "chosen": "Восстановить",
-    "accept": ["восстан", "возвращ", "вернут", "верни"],
+    "accept": ["восстан", "возвращ", "вернул", "вернут", "верни"],
     "forms": "Put back N files → Восстановлено: N файлов; Nothing to put back → Нечего восстанавливать",
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged N153.1 Put Back → «Восстановить»; macOS live Put Back → «Восстановить»"
@@ -4622,7 +4625,8 @@
       "fileOperations.delete.symlinkNoticeMany": "«В выделенном» refers to the marked files (the base ruling «выделение»), not to picking a menu row, which is what the windows form «выбрать» covers.",
       "operationLog.dialog.checkedCount": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked). «Выбрано: {selectedText} из {selectableText}», like `queue.toolbar.selectedCount`.",
       "fileOperations.rollbackConfirm.bodyUndoByRestoringAttributesSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
-      "operationLog.rollback.rollbackableNoticeAttributesBack": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked)."
+      "operationLog.rollback.rollbackableNoticeAttributesBack": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows prose: “select Tools > Check” presses a button in the drive's Properties, it doesn't mark files."
     },
     "decision": "Selection: выделение",
     "windows": {
@@ -5434,7 +5438,7 @@
   "tag": {
     "chosen": "Тег",
     "accept": ["тег"],
-    "forms": "pl. теги; sort item «по тегам»; «красный тег»",
+    "forms": "pl. теги; sort item «по тегам»; «красный тег»; Filter by tag → Фильтровать по тегам (tentative)",
     "avoid": [
       {
         "form": "Метка",
@@ -5442,7 +5446,11 @@
       }
     ],
     "confidence": "high",
-    "sources": "Finder LocalizableMerged.json GT10: Tags → Теги; Finder ArrangeByMenu: Tags → по тегам; AppKit: tag → тег; Dolphin: Tags → Метки"
+    "sources": "Finder LocalizableMerged.json GT10: Tags → Теги; Finder ArrangeByMenu: Tags → по тегам; AppKit: tag → тег; Dolphin: Tags → Метки",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Names the picks, not the tags: a verb plus «теги» would read as taking tags off files."
+    },
+    "note": "Filter by tag is a verb phrase after «Сортировать по тегам» (commands.sortByTags.label); settled from the shipped catalog, the reference pile was absent. «Любой из N тегов» means at least one."
   },
   "tail": {
     "chosen": "Следить",
@@ -6014,7 +6022,7 @@
   },
   "username": {
     "chosen": "имя пользователя",
-    "accept": ["имя пользователя", "имени пользователя", "именем пользователя"],
+    "accept": ["имя пользователя", "имени пользователя", "именем пользователя", "имена пользователей"],
     "forms": "field «Имя пользователя»; «Войти с именем пользователя и паролем»",
     "avoid": [
       {
@@ -6800,5 +6808,12 @@
     "confidence": "tentative",
     "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
     "accept": ["альтернативные потоки данных"]
+  },
+  "ssh-config": {
+    "chosen": "конфигурация SSH",
+    "accept": ["конфигурации SSH"],
+    "confidence": "high",
+    "sources": "Microsoft terminology and GNOME: configuration → конфигурация; macOS System Settings: Профиль конфигурации",
+    "forms": "в вашей конфигурации SSH; one name in it, as a subject → запись {alias}; proxy command → прокси-команда (no pile hit; proxy plus the команда ruling)"
   }
 }

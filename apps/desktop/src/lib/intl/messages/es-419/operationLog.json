@@ -7,6 +7,10 @@
   "@operationLog.dialog.loadError": {
     "sourceHash": "e8f023d"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr omitió esto porque iba a reemplazar otro elemento que elegiste.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "79558f5"
+  },
   "operationLog.skipReason.archiveUnverifiable": "Cmdr no pudo confirmar que todo lo que metió en este archivo comprimido siga en su lugar y sin cambios, así que lo conservó.",
   "@operationLog.skipReason.archiveUnverifiable": {
     "sourceHash": "dbdfbcc"
@@ -14,6 +18,10 @@
   "operationLog.summary.trash": "{platform, select, windows {{count, plural, one {Se movió {countText} elemento a la Papelera de reciclaje} many {Se movieron {countText} elementos a la Papelera de reciclaje} other {Se movieron {countText} elementos a la Papelera de reciclaje}}} other {{count, plural, one {Se movió {countText} elemento al basurero} many {Se movieron {countText} elementos al basurero} other {Se movieron {countText} elementos al basurero}}}}",
   "@operationLog.summary.trash": {
     "sourceHash": "4da0100"
+  },
+  "operationLog.summary.archiveEditStopped": "No se pudo completar la edición de un archivo comprimido",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f24553d"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr revirtió lo que pudo y dejó el resto como estaba. Si reviertes el resto, Cmdr repasa la operación otra vez y vuelve a omitir todo aquello de lo que sigue sin estar seguro.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

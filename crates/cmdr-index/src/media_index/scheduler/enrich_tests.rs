@@ -5,6 +5,9 @@
 
 use std::collections::{HashMap, HashSet};
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
+
 use super::enrich::{
     EnrichGates, GcScope, ImageEntry, PassHooks, enrich_and_gc, enrich_and_gc_scoped, enrichable_totals, gc_targets,
     load_statuses, prioritized, walk_image_entries, walk_image_entries_in_dirs,
@@ -44,7 +47,7 @@ pub(super) fn build_index(path: &std::path::Path, files: &[(&str, &str, u64, u64
         let parent_id = ensure_dir(conn, &parent.unwrap_or_default(), path_to_id, next_id);
         let id = *next_id;
         *next_id += 1;
-        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None)
+        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None, &[])
             .expect("insert dir");
         path_to_id.insert(dir.to_string(), id);
         id
@@ -65,13 +68,14 @@ pub(super) fn build_index(path: &std::path::Path, files: &[(&str, &str, u64, u64
             Some(*size),
             Some(*mtime),
             None,
+            &[],
         )
         .expect("insert file");
     }
 }
 
 /// Open a fresh media store + writer for a scratch volume.
-pub(super) fn media_writer(dir: &std::path::Path, volume_id: &str) -> MediaWriter {
+pub(super) fn media_writer(dir: &std::path::Path, volume_id: &VolumeId) -> MediaWriter {
     let db_path = media_db_path(dir, volume_id);
     MediaStore::open(&db_path).expect("open media store");
     MediaWriter::spawn(&db_path, volume_id).expect("media writer")
@@ -230,6 +234,7 @@ fn counting_an_empty_index_is_zero_not_an_error() {
 
 #[test]
 fn enrich_over_fake_backend_populates_ocr_for_images_only() {
+    let volume_id = test_volume_id("root");
     let dir = tempfile::tempdir().expect("temp");
     let index_path = dir.path().join("index-root.db");
     build_index(
@@ -240,7 +245,7 @@ fn enrich_over_fake_backend_populates_ocr_for_images_only() {
     let images = walk_image_entries(store.read_conn()).expect("walk");
 
     let backend = FakeVisionBackend::new().with_text("/photos/beach.jpg", "a sunny beach with waves");
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
     let summary = enrich_and_gc(
         &images,
         &HashMap::new(),
@@ -256,13 +261,13 @@ fn enrich_over_fake_backend_populates_ocr_for_images_only() {
     .expect("pass");
     assert_eq!(summary.enriched, 1);
 
-    let index = MediaIndex::open(dir.path(), "root");
+    let index = MediaIndex::open(dir.path(), &volume_id);
     let hits = index.search_ocr("beach", 10).expect("search");
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].path, "/photos/beach.jpg");
     // A second pass over the loaded statuses re-enriches nothing (path-keyed
     // staleness: same mtime/size/engine ⇒ fresh).
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let again = enrich_and_gc(
         &images,
         &statuses,
@@ -305,7 +310,7 @@ fn prioritized_orders_high_importance_folders_first() {
 #[test]
 fn enrich_defers_below_threshold_folder_but_keeps_it_for_gc() {
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &test_volume_id("root"));
     let backend = FakeVisionBackend::new();
 
     // Two folders: /keep qualifies (should_enrich true), /skip is below threshold
@@ -328,7 +333,7 @@ fn enrich_defers_below_threshold_folder_but_keeps_it_for_gc() {
     assert_eq!(summary.enriched, 1, "only the qualifying folder enriches");
     assert_eq!(summary.gc_count, 0, "the deferred image is present, so it is NOT GC'd");
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &test_volume_id("root"))).expect("reopen");
     assert!(
         store.status_for("/keep/a.jpg").expect("read").is_some(),
         "qualifying enriched"
@@ -343,7 +348,7 @@ fn enrich_defers_below_threshold_folder_but_keeps_it_for_gc() {
 #[test]
 fn override_enriches_a_folder_the_threshold_would_defer() {
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &test_volume_id("root"));
     let backend = FakeVisionBackend::new();
 
     // The whole tree is below threshold, but /archive is override-covered ⇒ it
@@ -365,7 +370,7 @@ fn override_enriches_a_folder_the_threshold_would_defer() {
     .expect("pass");
     assert_eq!(summary.enriched, 1);
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &test_volume_id("root"))).expect("reopen");
     assert!(
         store.status_for("/archive/a.jpg").expect("read").is_some(),
         "override enriches"
@@ -384,7 +389,7 @@ fn exclusion_vetoes_even_an_override_covered_image() {
     // The hard privacy veto beats coverage: even an override-covered folder
     // (`should_enrich` true) is skipped when `is_excluded` says so, and no row lands.
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &test_volume_id("root"));
     let backend = FakeVisionBackend::new();
 
     let images = [image("/secret/a.jpg")];
@@ -408,7 +413,7 @@ fn exclusion_vetoes_even_an_override_covered_image() {
         "an excluded image never enriches, even when covered"
     );
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &test_volume_id("root"))).expect("reopen");
     assert!(
         store.status_for("/secret/a.jpg").expect("read").is_none(),
         "no row is written for an excluded image"
@@ -423,7 +428,7 @@ fn exclusion_landing_during_analyze_writes_no_row() {
     // (the SECOND `is_excluded` call) must return true and skip the upsert. Modeled by
     // a stateful veto that flips false → true across its two calls for the image.
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &test_volume_id("root"));
     let backend = FakeVisionBackend::new();
 
     let images = [image("/mid/a.jpg")];
@@ -454,7 +459,7 @@ fn exclusion_landing_during_analyze_writes_no_row() {
         "the veto is re-checked before the upsert, not only up front"
     );
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &test_volume_id("root"))).expect("reopen");
     assert!(
         store.status_for("/mid/a.jpg").expect("read").is_none(),
         "nothing is persisted for the mid-analyze exclusion"
@@ -488,8 +493,9 @@ fn gc_over_an_empty_index_would_delete_everything_which_is_why_it_gates_on_compl
 
 #[test]
 fn a_completed_pass_gcs_a_vanished_known_entry() {
+    let volume_id = test_volume_id("root");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
 
     // Pre-seed two enriched images.
     for path in ["/photos/keep.jpg", "/photos/gone.jpg"] {
@@ -517,7 +523,7 @@ fn a_completed_pass_gcs_a_vanished_known_entry() {
         size: Some(2),
         kind: MediaKind::Image,
     }];
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let backend = FakeVisionBackend::new();
     let summary = enrich_and_gc(
         &images,
@@ -531,7 +537,7 @@ fn a_completed_pass_gcs_a_vanished_known_entry() {
     .expect("pass");
     assert_eq!(summary.gc_count, 1);
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     assert!(store.status_for("/photos/keep.jpg").expect("read").is_some(), "kept");
     assert!(store.status_for("/photos/gone.jpg").expect("read").is_none(), "GC'd");
     writer.shutdown();
@@ -543,9 +549,9 @@ fn gc_fires_on_a_completed_edge_never_a_retained_poll() {
     // `watch`'s retained `Completed` across a new scan's truncate window can't
     // re-trigger a pass (and its GC). Assert exactly ONE edge is observed.
     use crate::indexing::lifecycle::lifecycle_bus::{ScanState, publish_scan_completed, subscribe};
-    let vid = "media-edge-test";
-    let mut rx = subscribe(vid);
-    publish_scan_completed(vid);
+    let vid = test_volume_id("media-edge-test");
+    let mut rx = subscribe(&vid);
+    publish_scan_completed(&vid);
 
     // First consumption sees the edge.
     assert!(rx.has_changed().expect("sender alive"), "a new completion is a change");
@@ -564,8 +570,9 @@ fn gc_fires_on_a_completed_edge_never_a_retained_poll() {
 
 #[test]
 fn a_cancelled_pass_enriches_nothing_and_skips_gc() {
+    let volume_id = test_volume_id("root");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
     // Seed a row that a naive GC (empty current set) would delete.
     writer
         .upsert(
@@ -589,7 +596,7 @@ fn a_cancelled_pass_enriches_nothing_and_skips_gc() {
         size: Some(6),
         kind: MediaKind::Image,
     }];
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let backend = FakeVisionBackend::new();
     // Cancel returns true immediately ⇒ no enrichment, and GC is skipped (yield
     // fully), so the pre-existing row survives even though it's absent from `images`.
@@ -610,7 +617,7 @@ fn a_cancelled_pass_enriches_nothing_and_skips_gc() {
     assert_eq!(summary.gc_count, 0, "a cancelled pass skips GC");
     assert!(summary.cancelled, "the pass reports it was cancelled");
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     assert!(
         store.status_for("/survivor.jpg").expect("read").is_some(),
         "a cancelled pass never GCs"
@@ -622,6 +629,7 @@ fn a_cancelled_pass_enriches_nothing_and_skips_gc() {
 fn disabling_the_master_toggle_stops_a_running_pass_and_keeps_rows() {
     use crate::media_index::gate;
 
+    let volume_id = test_volume_id("root");
     // Turning "Index image contents" OFF must stop an IN-FLIGHT pass promptly, not only
     // prevent future passes. Every pass's cancel hook is `gate::should_stop`, which yields
     // when the master toggle flips off (as well as on the watchdog's emergency stop). A
@@ -634,7 +642,7 @@ fn disabling_the_master_toggle_stops_a_running_pass_and_keeps_rows() {
     gate::set_enabled(true); // is_enabled = true, and clears any prior emergency-stop
 
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
     // A pre-existing enriched row ABSENT from this pass's walk: a full-pass GC would
     // delete it. A stopped pass must keep it (GC skipped), proving disable never deletes.
     writer
@@ -669,7 +677,7 @@ fn disabling_the_master_toggle_stops_a_running_pass_and_keeps_rows() {
             kind: MediaKind::Image,
         },
     ];
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let backend = FakeVisionBackend::new();
 
     // The cancel hook is wired to the production predicate `gate::should_stop`. Between the
@@ -709,7 +717,7 @@ fn disabling_the_master_toggle_stops_a_running_pass_and_keeps_rows() {
         "a stopped pass skips GC — disabling is not a deletion"
     );
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     assert!(
         store.status_for("/photos/a.jpg").expect("read").is_some(),
         "the first image was enriched and kept"
@@ -768,6 +776,7 @@ fn enrichable_totals_excludes_deferred_and_excluded_images() {
 
 #[test]
 fn a_vanished_image_still_completes_the_pass_at_done_equals_total() {
+    let volume_id = test_volume_id("root");
     // The enrichable subset is /keep/a.jpg + /keep/gone.jpg (both covered); /skip/b.jpg
     // is below threshold, so it's NOT in `total`. /keep/gone.jpg reads ENOENT (vanished),
     // so it writes NO row but STILL counts as processed — the bar reaches done == total,
@@ -784,8 +793,8 @@ fn a_vanished_image_still_completes_the_pass_at_done_equals_total() {
     );
     let store = IndexStore::open(&index_path).expect("reopen");
     let images = walk_image_entries(store.read_conn()).expect("walk");
-    let statuses = load_statuses(dir.path(), "root");
-    let writer = media_writer(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
+    let writer = media_writer(dir.path(), &volume_id);
     // The vanished source: analyze returns `VisionError::Missing`.
     let backend = FakeVisionBackend::new().missing_for("/keep/gone.jpg");
 
@@ -818,7 +827,7 @@ fn a_vanished_image_still_completes_the_pass_at_done_equals_total() {
     );
     assert_eq!(last.bytes_total, 150, "bytes denominator is the covered subset only");
 
-    let media = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen media");
+    let media = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen media");
     assert!(
         media.status_for("/keep/a.jpg").expect("read").is_some(),
         "the readable image has a row"
@@ -891,6 +900,7 @@ fn walk_in_dirs_skips_a_dir_absent_from_the_index() {
 
 #[test]
 fn scoped_gc_spares_rows_in_untouched_dirs() {
+    let volume_id = test_volume_id("root");
     // The scoped-GC data-safety regression: a live tick walks only /a, so its GC deletes a
     // vanished row UNDER /a but must NEVER touch the untouched-dir /b row — even though /b's
     // row is absent from the scoped walk. A whole-store GC over the scoped walk would delete
@@ -903,12 +913,12 @@ fn scoped_gc_spares_rows_in_untouched_dirs() {
     let touched_a = touched(&["/a"]);
     let (walked_a, images) = walk_image_entries_in_dirs(store.read_conn(), &touched_a).expect("walk");
 
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
     for path in ["/a/keep.jpg", "/a/gone.jpg", "/b/survivor.jpg"] {
         seed_media(&writer, path);
     }
     writer.flush_blocking().expect("flush");
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let backend = FakeVisionBackend::new();
 
     let summary = enrich_and_gc_scoped(
@@ -927,7 +937,7 @@ fn scoped_gc_spares_rows_in_untouched_dirs() {
     .expect("pass");
     assert_eq!(summary.gc_count, 1, "only the vanished /a/gone.jpg is GC'd");
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen media");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen media");
     assert!(
         store.status_for("/a/keep.jpg").expect("read").is_some(),
         "present /a row kept"
@@ -945,6 +955,7 @@ fn scoped_gc_spares_rows_in_untouched_dirs() {
 
 #[test]
 fn whole_store_gc_over_a_scoped_walk_would_wipe_untouched_dirs() {
+    let volume_id = test_volume_id("root");
     // The hazard scoped GC defends against (cf. `gc_over_an_empty_index_would_delete_...`):
     // running the full-pass WholeStore GC against a SCOPED walk targets every stored row
     // outside the touched dirs. This is exactly why a live tick uses `TouchedDirs`, never
@@ -956,12 +967,12 @@ fn whole_store_gc_over_a_scoped_walk_would_wipe_untouched_dirs() {
     let touched_a = touched(&["/a"]);
     let (_walked_a, images) = walk_image_entries_in_dirs(store.read_conn(), &touched_a).expect("walk");
 
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
     for path in ["/a/keep.jpg", "/b/survivor.jpg"] {
         seed_media(&writer, path);
     }
     writer.flush_blocking().expect("flush");
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let backend = FakeVisionBackend::new();
 
     // The whole-store entry point (`enrich_and_gc`) over a SCOPED walk — the trap.
@@ -979,7 +990,7 @@ fn whole_store_gc_over_a_scoped_walk_would_wipe_untouched_dirs() {
         summary.gc_count, 1,
         "WholeStore over a scoped walk wrongly targets the untouched /b row"
     );
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen media");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen media");
     assert!(
         store.status_for("/b/survivor.jpg").expect("read").is_none(),
         "the trap deletes the untouched row — which scoped GC prevents"
@@ -989,6 +1000,7 @@ fn whole_store_gc_over_a_scoped_walk_would_wipe_untouched_dirs() {
 
 #[test]
 fn a_scoped_tick_promotes_a_lone_raw_and_gcs_the_deleted_jpg() {
+    let volume_id = test_volume_id("root");
     // The sibling re-qualify edge: /photos held raw.cr2 + raw.jpg (the RAW deferred to its
     // cheaper JPEG sibling). The JPEG is deleted, so /photos now holds only raw.cr2 — a LONE
     // RAW that NOW qualifies. Because the scoped walk fetches the COMPLETE dir (not just the
@@ -1006,10 +1018,10 @@ fn a_scoped_tick_promotes_a_lone_raw_and_gcs_the_deleted_jpg() {
         "the lone RAW now qualifies"
     );
 
-    let writer = media_writer(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
     seed_media(&writer, "/photos/raw.jpg"); // the old JPEG's stored row
     writer.flush_blocking().expect("flush");
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let backend = FakeVisionBackend::new();
 
     let summary = enrich_and_gc_scoped(
@@ -1029,7 +1041,7 @@ fn a_scoped_tick_promotes_a_lone_raw_and_gcs_the_deleted_jpg() {
     assert_eq!(summary.enriched, 1, "the promoted lone RAW enriches");
     assert_eq!(summary.gc_count, 1, "the deleted JPEG's row GCs");
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "root")).expect("reopen media");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen media");
     assert!(
         store.status_for("/photos/raw.cr2").expect("read").is_some(),
         "lone RAW enriched"
@@ -1098,8 +1110,8 @@ fn model_absent_is_vision_only_no_clip_embedding() {
     let store = IndexStore::open(&index_path).expect("reopen");
     let images = walk_image_entries(store.read_conn()).expect("walk");
     let backend = FakeVisionBackend::new();
-    let writer = media_writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let writer = media_writer(dir.path(), &test_volume_id("root"));
+    let db_path = media_db_path(dir.path(), &test_volume_id("root"));
 
     let summary = clip_pass(&images, &HashMap::new(), &backend, &writer, None);
     writer.flush_blocking().expect("flush");
@@ -1112,6 +1124,7 @@ fn model_absent_is_vision_only_no_clip_embedding() {
 
 #[test]
 fn installing_clip_embeds_without_re_running_vision() {
+    let volume_id = test_volume_id("root");
     // The data-safety-relevant case (plan M3 Q5): a Vision-enriched image, then CLIP is
     // installed. The next pass must embed CLIP WITHOUT re-running OCR/tags — proven by
     // scripting a DIFFERENT OCR text on the second backend and asserting the stored OCR
@@ -1121,8 +1134,8 @@ fn installing_clip_embeds_without_re_running_vision() {
     build_index(&index_path, &[("/p", "beach.jpg", 1, 10)]);
     let store = IndexStore::open(&index_path).expect("reopen");
     let images = walk_image_entries(store.read_conn()).expect("walk");
-    let writer = media_writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
+    let db_path = media_db_path(dir.path(), &volume_id);
 
     // Pass 1: Vision only (no model). OCR text = "original beach".
     let backend1 = FakeVisionBackend::new().with_text("/p/beach.jpg", "original beach");
@@ -1133,7 +1146,7 @@ fn installing_clip_embeds_without_re_running_vision() {
     // different OCR if Vision re-ran. Vision is current (same mtime/size/engine), so only
     // CLIP should run.
     let backend2 = FakeVisionBackend::new().with_text("/p/beach.jpg", "CHANGED text");
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let summary = clip_pass(&images, &statuses, &backend2, &writer, Some("clip-v1"));
     writer.flush_blocking().expect("flush");
     assert_eq!(summary.enriched, 1, "the CLIP-only work counts as enriched");
@@ -1144,7 +1157,7 @@ fn installing_clip_embeds_without_re_running_vision() {
     assert_eq!(stamp, "clip-v1", "clip_stamp stamped to the installed model");
 
     // Vision was NOT re-run: the OCR text is still the original, not "CHANGED text".
-    let index = MediaIndex::open(dir.path(), "root");
+    let index = MediaIndex::open(dir.path(), &volume_id);
     assert_eq!(
         index.search_ocr("original", 10).expect("s").len(),
         1,
@@ -1157,7 +1170,7 @@ fn installing_clip_embeds_without_re_running_vision() {
     );
 
     // Pass 3: nothing stale now (Vision current, CLIP current) ⇒ no work.
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let again = clip_pass(&images, &statuses, &backend2, &writer, Some("clip-v1"));
     assert_eq!(again.enriched, 0, "both sides current ⇒ nothing re-enriched");
     writer.shutdown();
@@ -1165,6 +1178,7 @@ fn installing_clip_embeds_without_re_running_vision() {
 
 #[test]
 fn a_clip_model_bump_re_embeds_without_touching_vision() {
+    let volume_id = test_volume_id("root");
     // A CLIP model/OS change bumps clip_stamp, so a fresh CLIP embedding is written while
     // the Vision side (unchanged engine) is left alone.
     let dir = tempfile::tempdir().expect("temp");
@@ -1173,15 +1187,15 @@ fn a_clip_model_bump_re_embeds_without_touching_vision() {
     let store = IndexStore::open(&index_path).expect("reopen");
     let images = walk_image_entries(store.read_conn()).expect("walk");
     let backend = FakeVisionBackend::new();
-    let writer = media_writer(dir.path(), "root");
-    let db_path = media_db_path(dir.path(), "root");
+    let writer = media_writer(dir.path(), &volume_id);
+    let db_path = media_db_path(dir.path(), &volume_id);
 
     clip_pass(&images, &HashMap::new(), &backend, &writer, Some("clip-v1"));
     writer.flush_blocking().expect("flush");
     assert_eq!(clip_state(&db_path, "/p/beach.jpg").1, "clip-v1");
 
     // Bump the CLIP stamp ⇒ re-embed.
-    let statuses = load_statuses(dir.path(), "root");
+    let statuses = load_statuses(dir.path(), &volume_id);
     let summary = clip_pass(&images, &statuses, &backend, &writer, Some("clip-v2"));
     writer.flush_blocking().expect("flush");
     assert_eq!(summary.enriched, 1, "the model bump re-embeds CLIP");
@@ -1196,7 +1210,7 @@ fn delete_clip_model_reports_a_prune_that_did_not_land() {
     let dir = tempfile::tempdir().expect("temp");
     let data_dir = dir.path();
     for vid in ["root", "testshare"] {
-        let writer = media_writer(data_dir, vid);
+        let writer = media_writer(data_dir, &test_volume_id(vid));
         writer
             .upsert(
                 MediaStatusRow {
@@ -1217,7 +1231,7 @@ fn delete_clip_model_reports_a_prune_that_did_not_land() {
         writer.flush_blocking().expect("flush");
         writer.shutdown();
     }
-    let refused_db = media_db_path(data_dir, "testshare");
+    let refused_db = media_db_path(data_dir, &test_volume_id("testshare"));
     crate::media_index::store::open_write_connection(&refused_db)
         .expect("open media.db to install the fault")
         .execute_batch(
@@ -1241,7 +1255,7 @@ fn delete_clip_model_reports_a_prune_that_did_not_land() {
         "the refused volume still holds its embedding"
     );
     assert_eq!(
-        clip_state(&media_db_path(data_dir, "root"), "/p/beach.jpg"),
+        clip_state(&media_db_path(data_dir, &test_volume_id("root")), "/p/beach.jpg"),
         (0, String::new()),
         "the other volume's prune still landed"
     );
@@ -1256,7 +1270,7 @@ fn delete_clip_model_removes_the_model_and_every_volumes_embeddings() {
     let dir = tempfile::tempdir().expect("temp");
     let data_dir = dir.path();
     for vid in ["root", "testshare"] {
-        let writer = media_writer(data_dir, vid);
+        let writer = media_writer(data_dir, &test_volume_id(vid));
         writer
             .upsert(
                 MediaStatusRow {
@@ -1304,13 +1318,13 @@ fn delete_clip_model_removes_the_model_and_every_volumes_embeddings() {
     );
     // Every volume's CLIP rows are gone and stamps reset, Vision kept.
     for vid in ["root", "testshare"] {
-        let db_path = media_db_path(data_dir, vid);
+        let db_path = media_db_path(data_dir, &test_volume_id(vid));
         assert_eq!(
             clip_state(&db_path, "/p/beach.jpg"),
             (0, String::new()),
             "{vid}: clip embedding gone + stamp reset (re-install re-embeds)"
         );
-        let index = MediaIndex::open(data_dir, vid);
+        let index = MediaIndex::open(data_dir, &test_volume_id(vid));
         assert_eq!(
             index.search_ocr("beach", 10).expect("ocr").len(),
             1,

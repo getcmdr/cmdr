@@ -7,6 +7,7 @@
 #![cfg(unix)] // `LocalPosixVolume` / `LocalVolume` sources; the non-UTF-8 cells are Linux-only.
 
 use super::test_support::*;
+use crate::types::ArchiveNameRefusal;
 use cmdr_archive::{ArchiveFormat, ArchiveVolume};
 use cmdr_fs::app_path::AppNameBuf;
 use cmdr_fs::volume::InMemoryVolume;
@@ -18,6 +19,24 @@ use cmdr_fs::volume::host::VolumeHost;
 const LITERAL_NAME: &str = "x\u{10FEE9}.txt";
 
 async fn copy_into(
+    engine: &TestOperations,
+    archive: &Path,
+    src_root: &Path,
+    sources: Vec<PathBuf>,
+    policy: ConflictResolution,
+    is_move: bool,
+) -> Arc<CollectorEventSink> {
+    let events = settled_copy_into(engine, archive, src_root, sources, policy, is_move).await;
+    assert!(
+        events.errors.lock_ignore_poison().is_empty(),
+        "the copy-into completes: {:?}",
+        events.errors.lock_ignore_poison()
+    );
+    events
+}
+
+/// [`copy_into`], whatever comes of it.
+async fn settled_copy_into(
     engine: &TestOperations,
     archive: &Path,
     src_root: &Path,
@@ -52,11 +71,6 @@ async fn copy_into(
         !events.complete.lock_ignore_poison().is_empty() || !events.errors.lock_ignore_poison().is_empty()
     })
     .await;
-    assert!(
-        events.errors.lock_ignore_poison().is_empty(),
-        "the copy-into completes: {:?}",
-        events.errors.lock_ignore_poison()
-    );
     events
 }
 
@@ -126,6 +140,40 @@ async fn read_row(volume: &ArchiveVolume, row: &cmdr_fs::entry::FileEntry) -> Ve
         bytes.extend_from_slice(&chunk.expect("a chunk"));
     }
     bytes
+}
+
+/// `..\notes.txt` is an ordinary macOS name, and in a zip it would read as `../notes.txt`, which no
+/// list shows. The move is refused by that name, as a compress is, so every original stays.
+#[tokio::test]
+async fn moving_in_a_name_the_archive_reader_would_hide_is_refused_and_keeps_every_original() {
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("a.zip");
+    write_multi_zip(&archive, &[("keep.txt", b"k")]);
+    let before = std::fs::read(&archive).expect("read the zip");
+    let src_root = tmp.path().join("src");
+    std::fs::create_dir_all(&src_root).expect("mkdir src");
+    let sources: Vec<PathBuf> = ["fine.txt", r"..\notes.txt"].map(|name| src_root.join(name)).into();
+    for source in &sources {
+        std::fs::write(source, b"the only copy").expect("write a source");
+    }
+
+    let policy = ConflictResolution::Overwrite;
+    let events = settled_copy_into(&engine, &archive, &src_root, sources.clone(), policy, true).await;
+
+    let errors = events.errors.lock_ignore_poison();
+    assert!(
+        matches!(
+            &errors[0].error,
+            WriteOperationError::ArchiveEntryNameRefused { entry, reason: ArchiveNameRefusal::ParentTraversal }
+                if entry == r"..\notes.txt"
+        ),
+        "{errors:?}"
+    );
+    assert_eq!(std::fs::read(&archive).expect("reread the zip"), before);
+    for source in &sources {
+        assert_eq!(std::fs::read(source).expect("the original stays"), b"the only copy");
+    }
 }
 
 /// The round trip: a local name copied in lists as the very row the local disk lists it as,

@@ -19,7 +19,7 @@
      * closed between rounds would lose what was typed; one that armed Cancel
      * afterwards would leave a person watching a spinner they can't stop.
      */
-    import { onMount, tick, untrack } from 'svelte'
+    import { onDestroy, onMount, tick, untrack } from 'svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import { focusFirstField } from '#lib/ui/focus-trap.js'
     import { mayBeToolRaised } from '#lib/ui/tool-raised.js'
@@ -82,7 +82,9 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { getAppLogger } from '#lib/logging/logger.js'
-    import type { SavedServer, ServerTarget } from '#lib/ipc/bindings.js'
+    import type { SavedServer, ServerTarget, SignInShape, SignInWith, SshAsk } from '#lib/ipc/bindings.js'
+    import SshKeyButtons from './SshKeyButtons.svelte'
+    import { createSshQuestion } from './ssh-question.svelte'
 
     interface Props {
         request: SignInSheetRequest
@@ -141,6 +143,13 @@
         remember: false,
         guest: request.mode === 'sign-in' && request.shape.kind === 'username_password' && request.shape.guestAllowed,
     })
+    /** What sign-in mode asks, and SFTP's switching between a password, a passphrase, and a key. */
+    const question = createSshQuestion(untrack(() => request))
+    const shape = $derived(question.shape)
+    /** Add mode: the server's last answer was about the key file's passphrase, so that's what the field takes. */
+    let secretIsPassphrase = $state(false)
+    /** The round out right now, which closing the sheet calls off. Plain, not `$state`: nothing renders it. */
+    let running: AbortController | null = null
     /** Edit mode's warning, when the backend says unattended reconnect can't work as things stand. */
     let storedSecretWarning = $state<string | null>(null)
     /** What Remember said when the sheet opened, so a flip can be written once, deliberately. */
@@ -171,10 +180,20 @@
     let regionInput = $state<HTMLInputElement | undefined>()
     let bucketInput = $state<HTMLInputElement | undefined>()
     let exportInput = $state<HTMLInputElement | undefined>()
+    let keyFileInput = $state<HTMLInputElement | undefined>()
 
     const isEdit = $derived(request.mode === 'edit')
-    /** `nothing` never opens the sheet, so a shape that reaches here always asks something. */
-    const shape = $derived(request.mode === 'sign-in' ? request.shape : null)
+    /** Picking a key is two buttons and no field, so nothing here waits for typing. */
+    const picksAKey = $derived(question.ask === 'keys')
+    /**
+     * Whether another account can be added from here: where the account is part of what names
+     * the place, so this sheet can't change it.
+     */
+    const offersDifferentAccount = $derived(
+        request.mode === 'sign-in' &&
+            (request.endpoint.protocol === 'sftp' || request.endpoint.protocol === 'webdav') &&
+            request.endpoint.username !== undefined,
+    )
     /** Edit mode has nothing to try: Save writes and closes. */
     const attempt = $derived(request.mode === 'edit' ? null : request.attempt)
     /** Whether the alternative round ran, which retires its button. */
@@ -393,7 +412,7 @@
 
     const canSubmit = $derived.by(() => {
         if (busy) return false
-        if (request.mode === 'sign-in') return credentials.guest || credentials.secret !== ''
+        if (request.mode === 'sign-in') return !picksAKey && (credentials.guest || credentials.secret !== '')
         // S3 can't dial without a key and the one field its preset makes the endpoint from
         // (GCS needs none: one global endpoint).
         if (form.protocol === 's3') {
@@ -423,6 +442,9 @@
     onMount(() => {
         void seed()
     })
+
+    // ❗ However the sheet goes (Cancel, or another sheet opening over it), its round goes with it.
+    onDestroy(() => running?.abort())
 
     /** What the sheet has to ask the backend before it can render honestly. */
     async function seed() {
@@ -511,6 +533,7 @@
      */
     function cancel() {
         if (ejectAttempt) void cancelServerConnect(ejectAttempt)
+        running?.abort()
         // ❗ A round that connected already happened: leaving says so, ❌ never "cancelled".
         close(connectedUnremembered ? { kind: 'connected', volumeId: connectedUnremembered } : { kind: 'cancelled' })
     }
@@ -565,6 +588,7 @@
                 // guest has none to send.
                 username:
                     shape?.kind === 'username_password' && !credentials.guest ? credentials.username.trim() : null,
+                ssh: question.wayFor(credentials.secret),
             }
         }
         if (form.protocol === 'smb') {
@@ -583,7 +607,21 @@
             target,
             secret: form.secret === '' ? null : { secret: form.secret, remember: form.remember },
             intent,
+            ...(secretIsPassphrase && form.secret !== '' && { ssh: { kind: 'key_passphrase' as const } }),
         }
+    }
+
+    /** Switches the SSH question. What was typed goes: a password is no passphrase. */
+    function askSsh(ask: SshAsk) {
+        if (question.switchTo(ask)) credentials.secret = ''
+        refusal = null
+        void tick().then(() => secretInput?.focus())
+    }
+
+    /** One round with a key, which is all it offers. */
+    async function signInWithKey(ssh: SignInWith) {
+        if (ssh.kind === 'key_file') question.offering(ssh.path)
+        await run({ mode: 'sign-in', secret: null, username: null, ssh })
     }
 
     /** An account field's value, or `null` when nothing was typed. */
@@ -597,7 +635,7 @@
         if (!attempt) return
         pendingSubmission = submission
         roundUsername = submission.mode === 'sign-in' ? submission.username : null
-        await round(() => attempt(submission))
+        await round((signal) => attempt(submission, signal))
     }
 
     /** The request's other way to answer, as a round of its own, once: what it tried had its answer. */
@@ -609,20 +647,25 @@
         await round(go)
     }
 
-    async function round(go: () => Promise<SignInAttemptOutcome>) {
+    async function round(go: (signal: AbortSignal) => Promise<SignInAttemptOutcome>) {
+        const calledOff = new AbortController()
+        running = calledOff
         busy = true
         refusal = null
         hinted = null
         refusalRegion = null
         let outcome: SignInAttemptOutcome = { kind: 'refused', refusal: 'unreachable' }
         try {
-            outcome = await go()
+            outcome = await go(calledOff.signal)
         } catch (e) {
             // ❗ An attempt promises an outcome. One that throws anyway (a broken
             // IPC bridge) must not leave the sheet disabled behind a spinner
             // nothing will stop, so it reads as the connection that didn't happen.
             log.warn('A sign-in round broke down instead of answering: {error}', { error: e })
         }
+        running = null
+        // The sheet closed on this round, and has answered its caller.
+        if (calledOff.signal.aborted) return
         busy = false
         await applyOutcome(outcome)
     }
@@ -665,9 +708,17 @@
             case 'refused':
                 hinted = outcome.hint ? { refusal: outcome.refusal, hint: outcome.hint } : null
                 refusalRegion = outcome.region ?? null
+                if (outcome.shape) reshape(outcome.shape)
                 await refuse(outcome.refusal)
                 return
         }
+    }
+
+    /** Takes up what an SFTP server just said it takes, in the question that answer is about. */
+    function reshape(next: SignInShape) {
+        if (request.mode === 'add') secretIsPassphrase = next.kind === 'ssh' && next.ask === 'key_passphrase'
+        // A password typed into the box this replaces is no passphrase.
+        else if (question.serverSaid(next)) credentials.secret = ''
     }
 
     /**
@@ -678,10 +729,13 @@
      * opens it first: a sentence under a collapsed field is one nobody reads.
      */
     async function refuse(kind: ConnectRefusalKind) {
-        refusal = kind
+        // ❗ In sign-in mode the form itself says these ("Key passphrase", "only accepts SSH keys"),
+        // so they aren't news in red about something the person did.
+        const saidByTheForm = request.mode === 'sign-in' && shape?.kind === 'ssh'
+        refusal = saidByTheForm ? refusalShownOnOpen(kind) : kind
         step = 'form'
         const where = refusalField(kind)
-        if (where === 'root' || where === 'start_folder') advancedOpen = true
+        if (where === 'root' || where === 'start_folder' || where === 'key_file') advancedOpen = true
         await tick()
         focusField(where)
     }
@@ -696,6 +750,7 @@
             region: regionInput ?? addressInput,
             bucket: bucketInput,
             export: exportInput,
+            key_file: keyFileInput,
             form: undefined,
         }
         inputs[where]?.focus()
@@ -961,7 +1016,8 @@
     const toolRaised = untrack(() => request.mode === 'sign-in') && mayBeToolRaised()
 
     function handleKeydown(event: KeyboardEvent) {
-        if (event.key === 'Enter' && canSubmit && step === 'form') {
+        // Return on a suggestion picks it, which the combobox marks as handled.
+        if (event.key === 'Enter' && !event.defaultPrevented && canSubmit && step === 'form') {
             event.preventDefault()
             void submit()
         }
@@ -991,6 +1047,13 @@
             {/if}
             <SignInCredentialFields
                 {shape}
+                sshAsk={question.ask}
+                onSshAsk={askSsh}
+                onDifferentAccount={offersDifferentAccount
+                    ? () => {
+                          close({ kind: 'different_account' })
+                      }
+                    : undefined}
                 accountLabel={request.endpoint.username ?? request.endpoint.address}
                 username={credentials.username}
                 secret={credentials.secret}
@@ -1047,6 +1110,9 @@
                     : undefined}
                 secretRefusal={refusalWhere === 'secret' ? refusalText : undefined}
                 {secretPlaceholder}
+                {secretIsPassphrase}
+                keyFileRefusal={refusalWhere === 'key_file' ? refusalText : undefined}
+                bind:keyFileInput
                 rootRefusal={refusalWhere === 'root' ? refusalText : undefined}
                 startFolderRefusal={startFolderRefusalText}
                 storedSecretWarning={storedSecretWarning ?? undefined}
@@ -1067,6 +1133,10 @@
                     // would otherwise leave that sentence on screen accusing a
                     // host Cmdr never contacted, so the edit retires it.
                     refusal = null
+                    // Another server or another key file is another question.
+                    if (patch.address !== undefined || patch.protocol !== undefined || patch.keyFile !== undefined) {
+                        secretIsPassphrase = false
+                    }
                     // The account and the SFTP root follow the address, and follow
                     // the toggle too, since whether a path is a root depends on it.
                     // ❌ The toggle itself never follows the address. ❗ Add mode only:
@@ -1104,7 +1174,9 @@
                 {alternative.label}
             </Button>
         {/if}
-        {#if step === 'form'}
+        {#if step === 'form' && picksAKey}
+            <SshKeyButtons {busy} describedby="sign-in-keys-help" onPick={(way: SignInWith) => void signInWithKey(way)} />
+        {:else if step === 'form'}
             <Button variant="primary" isDefault onclick={() => void submit()} disabled={!canSubmit}>
                 <!-- "Eject and save" shows its own progress on its own button. -->
                 {#if busy && !ejectAttempt}

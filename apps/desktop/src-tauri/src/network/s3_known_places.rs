@@ -24,9 +24,11 @@ use std::sync::{Mutex, OnceLock};
 
 use cmdr_s3::{InvalidProvider, S3ConnectionParams, S3Provider};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::saved_server_fields::{self, Relocation};
 use super::server_list_file;
+use super::server_list_file::{PersonEntry, PersonList};
 use crate::state_recovery::StateFile;
 
 use crate::ignore_poison::IgnorePoison;
@@ -223,6 +225,26 @@ pub struct KnownS3PlacesStore {
     /// Every named account, one record each.
     #[serde(default)]
     pub known_s3_accounts: Vec<KnownS3Account>,
+}
+
+impl PersonList for KnownS3PlacesStore {
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        let name = |place: &KnownS3Place| {
+            self.known_s3_accounts
+                .iter()
+                .find(|account| account.provider == place.provider && account.access_key_id == place.access_key_id)
+                .map(|account| account.display_name.clone())
+                .filter(|name| saved_server_fields::is_named(name))
+        };
+        self.known_s3_places
+            .iter()
+            .map(|place| PersonEntry {
+                id: json!([place.provider, place.access_key_id, place.bucket]).to_string(),
+                label: place.bucket.clone().or_else(|| name(place)),
+                set: json!([name(place), place.auto_reconnect, place.pinned]),
+            })
+            .collect()
+    }
 }
 
 /// The store as a file may hold it: the current shape, or one whose places

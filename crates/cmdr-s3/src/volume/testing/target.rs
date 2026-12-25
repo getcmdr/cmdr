@@ -1,7 +1,7 @@
 //! One S3 server a suite runs against: a Docker fixture or a real account.
 //!
 //! A scenario written against [`S3Target`] runs unchanged on both, which is
-//! what lets the app's engine suites (`backend_suites/s3_*`) check the same
+//! what lets the write engine's suites (`backend_suites/s3_*`) check the same
 //! claims on VersityGW and Garage in the lane and on R2, GCS, AWS, and the rest
 //! by hand (`apps/desktop/test/s3-servers/live-engine.sh`).
 //!

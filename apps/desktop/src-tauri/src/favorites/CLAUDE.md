@@ -13,9 +13,9 @@ each favorite row tells the frontend about where it points. Full depth in `DETAI
   `store.rs` (that edge was a module cycle).
 - `platform/`: which folders a first launch seeds and what each OS calls them (Windows' first row
   is "User folder", ❌ never "Home").
-- `target.rs`: what a favorite row publishes (`FavoriteTarget`, `FavoriteReach`) and discovery's
-  side of it (`on_disk`). `reach.rs`: the listing's reach pass, rebase, and legacy claims.
-- IPC lives in `commands/favorites.rs`: the pass-throughs plus THE add gate. No `list_favorites`;
+- `target.rs`: what a favorite row publishes and discovery's side of it (`on_disk`). The types
+  (`FavoriteTarget`, `FavoriteReach`, `FavoriteVolume`) are `cmdr_fs::volume`'s. `reach.rs`: the listing's reach pass, rebase, and legacy claims.
+- IPC lives in `commands/favorites.rs`, thin pass-throughs; THE add gate, and the edits the agent tool shares, are `../favorite_gate.rs`. No `list_favorites`;
   listing rides `list_volumes` / `volumes-changed`.
 
 ## Must-knows
@@ -26,7 +26,7 @@ each favorite row tells the frontend about where it points. Full depth in `DETAI
   absent-vs-empty distinction is the whole contract.
 - **No schema bump for additive fields**: a mismatch QUARANTINES, so a downgrader would lose the
   whole list. `volume` is serde-defaulted, like `shortcut`.
-- **Every add goes through `commands::favorites::add_favorite`, ❌ never `store::add`.** Only the
+- **Every add goes through `favorite_gate::add_favorite`, ❌ never `store::add`.** Only the
   gate names the volume a favorite lives on (registered, containing the path, an exhaustively
   admitted backend) and saves an unsaved SMB share, unpinned. A folder on a connected share answers
   from the cached mount table + registry, ❌ never a `statfs` that waits on a slow server.

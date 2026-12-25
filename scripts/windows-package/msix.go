@@ -34,6 +34,14 @@ const (
 	placeholderPrefix = "PLACEHOLDER_"
 )
 
+// linkScheme and linkParameters are the package's claim on settings links
+// (`apps/desktop/src-tauri/src/settings_link/`). ❗ The link goes last, after the flag that ends
+// Cmdr's reading of its arguments: a web page writes it, and Windows pastes it in as is.
+const (
+	linkScheme     = "cmdr"
+	linkParameters = `--link "%1"`
+)
+
 // handlerExports are the two functions COM asks a handler DLL for.
 var handlerExports = []string{"DllGetClassObject", "DllCanUnloadNow"}
 
@@ -63,6 +71,9 @@ type identity struct {
 	Name                 string `json:"name"`
 	Publisher            string `json:"publisher"`
 	PublisherDisplayName string `json:"publisherDisplayName"`
+	// ClaimsLinks: the package registers the link scheme. The release identity's does; a dev
+	// package beside an installed Cmdr would compete with it for the person's links.
+	ClaimsLinks bool `json:"claimsLinks"`
 }
 
 // errPlaceholderIdentity: an identity field still holds the `PLACEHOLDER_` value Partner Center's
@@ -270,8 +281,9 @@ func renderManifest(root string, id identity, version string) ([]byte, error) {
 		return b.String()
 	}
 	var b bytes.Buffer
-	err = tmpl.Execute(&b, map[string]string{
+	err = tmpl.Execute(&b, map[string]any{
 		"Name": esc(id.Name), "Publisher": esc(id.Publisher), "PublisherDisplayName": esc(id.PublisherDisplayName), "Version": version,
+		"ClaimsLinks": id.ClaimsLinks,
 	})
 	return b.Bytes(), err
 }
@@ -319,7 +331,8 @@ type appxManifest struct {
 	} `xml:"Applications"`
 }
 
-// manifestExtension is one `Extension`: the COM classes it declares, or the Explorer menu items.
+// manifestExtension is one `Extension`: the COM classes it declares, the Explorer menu items, or the
+// URL schemes.
 type manifestExtension struct {
 	Classes []struct {
 		ID   string `xml:"Id,attr"`
@@ -331,6 +344,10 @@ type manifestExtension struct {
 			Clsid string `xml:"Clsid,attr"`
 		} `xml:"Verb"`
 	} `xml:"FileExplorerContextMenus>ItemType"`
+	Protocols []struct {
+		Name       string `xml:"Name,attr"`
+		Parameters string `xml:"Parameters,attr"`
+	} `xml:"Protocol"`
 }
 
 // msixPackage is a built package's files, by lowercased `/`-separated name.
@@ -407,6 +424,7 @@ func manifestProblems(raw []byte, id identity, version string) ([]string, error)
 		problems = append(problems, "it should hold one application, running "+exeName)
 	}
 	problems = append(problems, handlerDeclarationProblems(m)...)
+	problems = append(problems, linkClaimProblems(m, id)...)
 	if strings.Contains(string(raw), `\Policies\`) {
 		problems = append(problems, "its manifest names a Policies registry path")
 	}
@@ -449,6 +467,27 @@ func handlerDeclarationProblems(m appxManifest) []string {
 		}
 	}
 	return problems
+}
+
+// linkClaimProblems holds the package to its identity's claim: exactly the link scheme, handed over
+// as `linkParameters`, or no scheme at all.
+func linkClaimProblems(m appxManifest, id identity) []string {
+	var claims []string
+	for _, app := range m.Applications.Application {
+		for _, extension := range app.Extensions.Extension {
+			for _, protocol := range extension.Protocols {
+				claims = append(claims, protocol.Name+" "+protocol.Parameters)
+			}
+		}
+	}
+	var want []string
+	if id.ClaimsLinks {
+		want = []string{linkScheme + " " + linkParameters}
+	}
+	if !slices.Equal(claims, want) {
+		return []string{fmt.Sprintf("it claims the URL schemes %q, want %q for this identity", claims, want)}
+	}
+	return nil
 }
 
 // handlerProblems checks the packed handler DLL: x64, answering COM, and needing no library Windows

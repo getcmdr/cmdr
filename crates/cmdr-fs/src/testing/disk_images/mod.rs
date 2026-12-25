@@ -334,6 +334,8 @@ fn host_node(path: &Path) -> Option<String> {
 pub enum ImageSpec {
     /// One APFS volume.
     Apfs,
+    /// One APFS volume that tells names apart by capitals.
+    ApfsCaseSensitive,
     /// Two APFS volumes in one container. A 1.1 GB image: `addVolume` answers
     /// -69493 on a small container (APFS scales its volume cap with the container).
     ApfsTwoVolumes,
@@ -381,6 +383,10 @@ impl DiskImage {
             ImageSpec::Apfs => {
                 let name = session.unique_volume_name();
                 Self::create_and_attach(session, CreateFs::Apfs, CreateLayout::Gpt, "64m", &name)
+            }
+            ImageSpec::ApfsCaseSensitive => {
+                let name = session.unique_volume_name();
+                Self::create_and_attach(session, CreateFs::ApfsCaseSensitive, CreateLayout::Gpt, "64m", &name)
             }
             ImageSpec::Hfs => {
                 let name = session.unique_volume_name();

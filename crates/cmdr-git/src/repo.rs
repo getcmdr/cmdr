@@ -11,7 +11,7 @@
 //! [`GitPortal`]: crate::portal::GitPortal
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::Instant;
 
@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use cmdr_fs::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
 
 use crate::fault_guard::{GuardedRead, volume_gone};
+pub use crate::repo_handle::RepoHandle;
 
 /// Snapshot of mutable repo state for the breadcrumb chip.
 ///
@@ -50,20 +51,13 @@ pub struct RepoInfo {
     pub is_dirty: bool,
 }
 
-/// Thread-safe repo handle suitable for short-lived calls.
-///
-/// We hand out clones of `Arc<gix::ThreadSafeRepository>`; per call site we
-/// turn it into a `gix::Repository` via `.to_thread_local()`. This matches
-/// gix's recommended pattern for repos shared across tasks.
-pub type RepoHandle = Arc<gix::ThreadSafeRepository>;
-
 /// Computes branch / detached / dirty / ahead-behind for a discovered repo.
 ///
 /// Answers `VolumeGone` when the repo's disk went away while it was read, or
 /// its volume stopped the dirty walk because it's about to unmount
 /// (`fault_guard.rs`).
 pub fn repo_info(handle: &RepoHandle, repo_root: &Path) -> Result<RepoInfo, FriendlyGitError> {
-    let read = GuardedRead::begin(repo_root);
+    let read = GuardedRead::over(handle, repo_root);
     read.vouch(read_repo_info(handle, repo_root, &read.stop_flag()))
 }
 
@@ -382,10 +376,6 @@ fn has_dot_git_below(path: &Path, root: &Path) -> bool {
 /// own without reaching a global.
 pub struct RepoCache {
     inner: RwLock<std::collections::HashMap<PathBuf, RepoHandle>>,
-    /// The mapped-file recovery generation the cached handles were opened under.
-    /// When it moved, a disk went away under SOME mapping, and every handle may
-    /// be holding a dead one, so the whole cache is dropped.
-    opened_at_fault_generation: AtomicU64,
     /// Volumes about to unmount (`let_go_under`), each with when its refusal ends.
     /// No repo under one is opened or cached meanwhile.
     leaving: Mutex<Vec<(PathBuf, Instant)>>,
@@ -395,7 +385,6 @@ impl RepoCache {
     pub fn new() -> Self {
         Self {
             inner: RwLock::new(std::collections::HashMap::new()),
-            opened_at_fault_generation: AtomicU64::new(mapped_file_faults::generation()),
             leaving: Mutex::new(Vec::new()),
         }
     }
@@ -405,7 +394,7 @@ impl RepoCache {
     /// there's nothing for the file manager to anchor on. A repo on a volume
     /// that's about to unmount is refused as `VolumeGone`.
     pub fn discover(&self, path: &Path) -> Result<(RepoHandle, PathBuf), FriendlyGitError> {
-        self.forget_all_after_a_fault();
+        self.forget_what_a_fault_reached();
         if self.is_leaving(path) {
             return Err(volume_gone(path));
         }
@@ -413,6 +402,8 @@ impl RepoCache {
             return Ok((handle, root));
         }
 
+        // Before the open, which may map files already.
+        let opened_at_fault_generation = mapped_file_faults::generation();
         let opened = gix::ThreadSafeRepository::discover_opts(path, Default::default(), |options, trust| {
             open_options(options, trust, system_config())
         })
@@ -435,7 +426,7 @@ impl RepoCache {
             .ok_or_else(|| FriendlyGitError::new(FriendlyGitErrorKind::BareRepo, path.display().to_string()))?
             .to_path_buf();
         let canonical_root = root.canonicalize().unwrap_or(root.clone());
-        let handle: RepoHandle = Arc::new(repo);
+        let handle = RepoHandle::new(repo, opened_at_fault_generation);
         self.insert(canonical_root.clone(), handle.clone());
         Ok((handle, canonical_root))
     }
@@ -450,7 +441,8 @@ impl RepoCache {
         // return parent or child.
         let mut best: Option<(&PathBuf, &RepoHandle)> = None;
         for (root, handle) in inner.iter() {
-            if !canonical.starts_with(root) {
+            // A slow open can put a handle from before a recovery in after the cleanup.
+            if !canonical.starts_with(root) || handle.may_hold_zeros() {
                 continue;
             }
             match best {
@@ -469,7 +461,7 @@ impl RepoCache {
         Some((handle.clone(), root.clone()))
     }
 
-    fn insert(&self, root: PathBuf, handle: RepoHandle) {
+    pub(crate) fn insert(&self, root: PathBuf, handle: RepoHandle) {
         // An open that started before its volume began leaving finishes, but
         // its handle isn't kept past the read that asked for it.
         if self.is_leaving(&root) {
@@ -525,19 +517,19 @@ impl RepoCache {
         }
     }
 
-    /// Drops every cached handle once a mapped page anywhere was recovered since
-    /// they were opened.
+    /// Drops every cached handle a mapped page anywhere was recovered since the
+    /// opening of.
     ///
     /// Address-free, like the rest of the recovery (`fault_guard.rs`): nothing
     /// says WHICH repo's disk went away, and a handle whose pack mapping is dead
     /// would fault on every later read. Reopening a healthy repo costs ~10 ms,
     /// and a recovery happens only when a disk vanishes.
-    fn forget_all_after_a_fault(&self) {
-        let now = mapped_file_faults::generation();
-        if self.opened_at_fault_generation.swap(now, Ordering::SeqCst) == now {
-            return;
+    fn forget_what_a_fault_reached(&self) {
+        if self.inner.read_ignore_poison().values().any(RepoHandle::may_hold_zeros) {
+            self.inner
+                .write_ignore_poison()
+                .retain(|_, handle| !handle.may_hold_zeros());
         }
-        self.inner.write_ignore_poison().clear();
     }
 
     /// How many repositories have an open handle. For the cells that prove a

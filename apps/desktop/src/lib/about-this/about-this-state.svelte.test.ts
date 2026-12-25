@@ -19,6 +19,7 @@ const { started, tracked } = vi.hoisted(() => ({
     onEvent: (event: AboutEvent) => void
     cancel: ReturnType<typeof vi.fn>
     stopVerdict: ReturnType<typeof vi.fn>
+    handOff: ReturnType<typeof vi.fn>
   }[],
 }))
 
@@ -29,6 +30,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
       onEvent,
       cancel: vi.fn(() => Promise.resolve()),
       stopVerdict: vi.fn(() => Promise.resolve()),
+      handOff: vi.fn(() => Promise.resolve<unknown>(null)),
     }
     started.push(handle)
     return handle
@@ -274,6 +276,7 @@ describe('the open card', () => {
     const seen: { open: boolean; type: string; path: string }[] = []
     openAboutThis(subject, {
       goTo: vi.fn(),
+      continueInAskCmdr: vi.fn(),
       act: (action, about) => {
         seen.push({ open: aboutThisState.card !== null, type: action.type, path: about.path })
       },
@@ -294,6 +297,41 @@ describe('the open card', () => {
   })
 })
 
+describe('Continue in Ask Cmdr', () => {
+  beforeEach(() => {
+    closeAboutThis()
+    started.length = 0
+    tracked.length = 0
+  })
+
+  it.each([[{ handoffId: 'handoff-1' }], [null]])(
+    'takes the card at once off the screen, keeps it before cancelling, and hands %j to the opener',
+    async (kept) => {
+      const continued = vi.fn()
+      openAboutThis(
+        subject,
+        { goTo: vi.fn(), act: vi.fn(), continueInAskCmdr: continued },
+        { trigger: 'palette', volumeKind: 'local' },
+      )
+      const [run] = started
+      let answer: (value: unknown) => void = () => {}
+      run.handOff.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+      actFromCard({ type: 'continueInAskCmdr' })
+      expect(run.handOff).toHaveBeenCalledOnce()
+      expect(aboutThisState.card).toBeNull()
+      // ❗ A cancelled card can't be kept, so the cancel waits for the answer.
+      expect(run.cancel).not.toHaveBeenCalled()
+      expect(continued).not.toHaveBeenCalled()
+      answer(kept)
+      await vi.waitFor(() => {
+        expect(continued).toHaveBeenCalledExactlyOnceWith({ subject, handOff: kept })
+      })
+      expect(run.cancel).toHaveBeenCalledOnce()
+      expect(tracked[0].props).toMatchObject({ action: 'continueInAskCmdr', continued: true })
+    },
+  )
+})
+
 describe('the Permissions line', () => {
   beforeEach(() => {
     closeAboutThis()
@@ -301,9 +339,9 @@ describe('the Permissions line', () => {
   })
 
   it('offers Change attributes only when the opener can do it', () => {
-    openAboutThis(subject, { goTo: vi.fn(), act: vi.fn() })
+    openAboutThis(subject, { goTo: vi.fn(), act: vi.fn(), continueInAskCmdr: vi.fn() })
     expect(aboutThisState.changesAttributes).toBe(false)
-    openAboutThis(subject, { goTo: vi.fn(), act: vi.fn(), changeAttributes: vi.fn() })
+    openAboutThis(subject, { goTo: vi.fn(), act: vi.fn(), continueInAskCmdr: vi.fn(), changeAttributes: vi.fn() })
     expect(aboutThisState.changesAttributes).toBe(true)
     closeAboutThis()
     expect(aboutThisState.changesAttributes).toBe(false)
@@ -316,6 +354,7 @@ describe('the Permissions line', () => {
       {
         goTo: vi.fn(),
         act: vi.fn(),
+        continueInAskCmdr: vi.fn(),
         changeAttributes: () => {
           seen.push(aboutThisState.card !== null)
         },
@@ -345,7 +384,11 @@ describe('the usage event', () => {
   })
 
   it('reports each card once, at its close, with the action that left it', () => {
-    openAboutThis(subject, { goTo: vi.fn(), act: vi.fn() }, { trigger: 'palette', volumeKind: 'local' })
+    openAboutThis(
+      subject,
+      { goTo: vi.fn(), act: vi.fn(), continueInAskCmdr: vi.fn() },
+      { trigger: 'palette', volumeKind: 'local' },
+    )
     const [run] = started.slice(-1)
     run.onEvent(planned(run.requestId))
     actFromCard({ type: 'moveToTrash' })

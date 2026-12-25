@@ -17,6 +17,8 @@
 
 use std::collections::HashSet;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::kick_tests::{
     build_index, config_with, fake_backend, reset_gate, seed_importance_full_pass, seed_media_row, use_automatic_scope,
 };
@@ -52,18 +54,19 @@ proptest::proptest! {
         volume_override in proptest::bool::ANY,
         unscored in proptest::bool::ANY,
     ) {
+        let volume_id = test_volume_id(ROOT);
         let config = NetworkEnrichConfig {
             opted_in_volumes: Default::default(),
-            always_index_volumes: if volume_override { [ROOT.to_string()].into_iter().collect() } else { Default::default() },
+            always_index_volumes: if volume_override { [volume_id.clone()].into_iter().collect() } else { Default::default() },
             always_index_folders: always.iter().map(|s| s.to_string()).collect(),
             excluded_folders: Default::default(),
         };
         let scores: FolderScores = scored.iter().map(|s| (*s, 0.9)).collect();
         let scores = if unscored { None } else { Some(&scores) };
         let path = if dir == "/" { format!("/{name}") } else { format!("{dir}/{name}") };
-        if local_should_enrich(&path, scores, &config, ROOT) {
+        if local_should_enrich(&path, scores, &config, &volume_id) {
             proptest::prop_assert!(
-                lifecycle::local_dir_may_be_covered(dir, scores, &config, ROOT),
+                lifecycle::local_dir_may_be_covered(dir, scores, &config, &volume_id),
                 "the gate enriches {path} but the filter drops {dir}"
             );
         }
@@ -95,10 +98,12 @@ fn a_live_tick_re_enriches_a_modified_covered_image() {
     seed_media_row(dir.path(), "/keep/a.jpg"); // stored mtime 10 ≠ index mtime 1 ⇒ stale
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    let n = sched.run_live_tick_blocking(ROOT, &touched(&["/keep"])).expect("tick");
+    let n = sched
+        .run_live_tick_blocking(&test_volume_id(ROOT), &touched(&["/keep"]))
+        .expect("tick");
     assert_eq!(n, 1, "the modified covered image re-enriches on a live tick");
 
-    let store = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open");
+    let store = MediaStore::open(&media_db_path(dir.path(), &test_volume_id(ROOT))).expect("open");
     let row = store.status_for("/keep/a.jpg").expect("read").expect("row present");
     assert_eq!(
         row.mtime,
@@ -127,10 +132,12 @@ fn a_live_tick_defers_a_below_threshold_folder() {
     seed_importance_full_pass(dir.path(), &[("/keep", 0.9)]);
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    let n = sched.run_live_tick_blocking(ROOT, &touched(&["/skip"])).expect("tick");
+    let n = sched
+        .run_live_tick_blocking(&test_volume_id(ROOT), &touched(&["/skip"]))
+        .expect("tick");
     assert_eq!(n, 0, "a below-threshold folder defers on a live tick");
     assert!(
-        MediaStore::open(&media_db_path(dir.path(), ROOT))
+        MediaStore::open(&media_db_path(dir.path(), &test_volume_id(ROOT)))
             .expect("open")
             .status_for("/skip/a.jpg")
             .expect("read")
@@ -160,11 +167,11 @@ fn a_live_tick_never_enriches_an_excluded_folder() {
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     let n = sched
-        .run_live_tick_blocking(ROOT, &touched(&["/secret"]))
+        .run_live_tick_blocking(&test_volume_id(ROOT), &touched(&["/secret"]))
         .expect("tick");
     assert_eq!(n, 0, "an excluded folder never enriches on a live tick");
     assert!(
-        MediaStore::open(&media_db_path(dir.path(), ROOT))
+        MediaStore::open(&media_db_path(dir.path(), &test_volume_id(ROOT)))
             .expect("open")
             .status_for("/secret/a.jpg")
             .expect("read")
@@ -198,10 +205,10 @@ fn a_live_tick_gcs_an_index_confirmed_removal() {
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     sched
-        .run_live_tick_blocking(ROOT, &touched(&["/photos"]))
+        .run_live_tick_blocking(&test_volume_id(ROOT), &touched(&["/photos"]))
         .expect("tick");
 
-    let store = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open");
+    let store = MediaStore::open(&media_db_path(dir.path(), &test_volume_id(ROOT))).expect("open");
     assert!(
         store.status_for("/photos/keep.jpg").expect("read").is_some(),
         "present kept"
@@ -244,10 +251,10 @@ fn a_live_tick_keeps_every_row_in_a_dir_its_coverage_filter_dropped() {
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     sched
-        .run_live_tick_blocking(ROOT, &touched(&["/covered", "/uncovered"]))
+        .run_live_tick_blocking(&test_volume_id(ROOT), &touched(&["/covered", "/uncovered"]))
         .expect("tick");
 
-    let store = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open");
+    let store = MediaStore::open(&media_db_path(dir.path(), &test_volume_id(ROOT))).expect("open");
     assert!(
         store.status_for("/uncovered/kept.jpg").expect("read").is_some(),
         "a row in a filtered-out dir is NEVER a GC candidate — its dir was never walked"
@@ -263,6 +270,7 @@ fn a_live_tick_keeps_every_row_in_a_dir_its_coverage_filter_dropped() {
 
 #[test]
 fn a_live_tick_leaves_the_cached_counts_of_a_dir_it_filtered_out_alone() {
+    let volume_id = test_volume_id(ROOT);
     // The third consumer of the filtered set, and the third way to get it wrong: the
     // eligible-counts patch replaces each dir it's handed with a fresh count taken from
     // the walk. Hand it the UNFILTERED dirs against a filtered walk and every dropped
@@ -279,7 +287,7 @@ fn a_live_tick_leaves_the_cached_counts_of_a_dir_it_filtered_out_alone() {
     seed_importance_full_pass(dir.path(), &[("/covered", 0.9)]);
     // A warm counts cache, as a completed pass would leave it.
     crate::media_index::coverage::replace_from_entries(
-        ROOT,
+        &volume_id,
         &[image_entry("/covered/a.jpg"), image_entry("/uncovered/b.jpg")],
     );
 
@@ -288,12 +296,12 @@ fn a_live_tick_leaves_the_cached_counts_of_a_dir_it_filtered_out_alone() {
     // something).
     assert_eq!(
         sched
-            .run_live_tick_blocking(ROOT, &touched(&["/covered", "/uncovered"]))
+            .run_live_tick_blocking(&volume_id, &touched(&["/covered", "/uncovered"]))
             .expect("tick"),
         1
     );
 
-    let counts = crate::media_index::coverage::cached(ROOT).expect("counts stayed cached");
+    let counts = crate::media_index::coverage::cached(&volume_id).expect("counts stayed cached");
     assert_eq!(
         counts.per_folder.get("/uncovered"),
         Some(&1),
@@ -306,7 +314,7 @@ fn a_live_tick_leaves_the_cached_counts_of_a_dir_it_filtered_out_alone() {
     );
     assert_eq!(counts.total, 2, "so the volume total doesn't lose the dropped dir");
 
-    crate::media_index::coverage::invalidate(ROOT);
+    crate::media_index::coverage::invalidate(&volume_id);
     crate::test_uninstall_root_read_pool();
     reset_gate();
 }
@@ -336,11 +344,11 @@ fn an_unmounted_volume_live_tick_deletes_nothing() {
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
     let n = sched
-        .run_live_tick_blocking(ROOT, &touched(&["/photos"]))
+        .run_live_tick_blocking(&test_volume_id(ROOT), &touched(&["/photos"]))
         .expect("tick");
     assert_eq!(n, 0, "no read pool ⇒ the tick no-ops");
 
-    let store = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open");
+    let store = MediaStore::open(&media_db_path(dir.path(), &test_volume_id(ROOT))).expect("open");
     assert!(
         store.status_for("/photos/keep.jpg").expect("read").is_some(),
         "row kept"

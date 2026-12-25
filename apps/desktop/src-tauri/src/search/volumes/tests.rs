@@ -5,6 +5,7 @@
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_index::store::{IndexStore, ROOT_ID};
 
 use super::*;
@@ -38,7 +39,7 @@ fn make_index_db(data_dir: &Path, volume_id: &str, volume_path: &str) {
 pub(crate) fn make_importance_db(data_dir: &Path, volume_id: &str, rows: &[(&str, f64)]) {
     use cmdr_index::importance::testing::importance_db_path;
     use cmdr_index::importance::testing::{ImportanceWriter, WeightRow};
-    let db_path = importance_db_path(data_dir, volume_id);
+    let db_path = importance_db_path(data_dir, &test_volume_id(volume_id));
     let writer = ImportanceWriter::spawn(&db_path, None).expect("spawn writer");
     let weight_rows: Vec<WeightRow> = rows
         .iter()
@@ -124,6 +125,7 @@ fn volume_without_importance_db_degrades_to_empty_weights() {
 /// Write an index DB with entries but WITHOUT the `volume_path` meta — the shape a
 /// real SMB index has (older DBs never wrote it). Mount root must then come from the
 /// live volume registry.
+#[cfg(unix)]
 fn make_index_db_without_volume_path(data_dir: &Path, volume_id: &str) {
     let db_path = data_dir.join(format!("index-{volume_id}.db"));
     let _store = IndexStore::open(&db_path).expect("open store");
@@ -138,7 +140,7 @@ fn make_index_db_without_volume_path(data_dir: &Path, volume_id: &str) {
 #[cfg(unix)] // POSIX mount roots under `/Volumes`; a Windows share is a drive or UNC root (task 34).
 #[test]
 fn mount_root_falls_back_to_the_volume_registry() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalVolume;
     use std::sync::Arc;
 
@@ -149,7 +151,7 @@ fn mount_root_falls_back_to_the_volume_registry() {
 
     let manager = get_volume_manager();
     manager.register(
-        &cmdr_fs::testing::test_volume_id(vid),
+        &test_volume_id(vid),
         Arc::new(LocalVolume::local_folder("Fallback", root, crate::volume_host::host())),
     );
 
@@ -176,7 +178,7 @@ fn mount_root_falls_back_to_the_volume_registry() {
 #[cfg(unix)] // POSIX mount roots under `/Volumes`; a Windows share is a drive or UNC root (task 34).
 #[test]
 fn a_live_volumes_root_beats_the_root_its_last_scan_recorded() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalVolume;
     use std::sync::Arc;
 
@@ -187,7 +189,7 @@ fn a_live_volumes_root_beats_the_root_its_last_scan_recorded() {
 
     let manager = get_volume_manager();
     manager.register(
-        &cmdr_fs::testing::test_volume_id(vid),
+        &test_volume_id(vid),
         Arc::new(LocalVolume::local_folder(
             "Remounted",
             live_root,

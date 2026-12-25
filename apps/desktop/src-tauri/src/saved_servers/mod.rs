@@ -4,23 +4,26 @@
 //! functions. Module map and must-knows: `CLAUDE.md`.
 
 mod dial;
-mod listing;
 pub(crate) mod nfs_places;
-pub(crate) mod outcome;
-mod s3_accounts;
+mod s3_places;
 mod saved;
 mod saves;
 pub(crate) mod smb_hosts;
 pub(crate) mod target_ids;
-mod wire;
 
 #[cfg(test)]
 pub(crate) mod test_fixtures;
 
-pub(crate) use dial::{SavedPlaceDial, cancel_connect, connect_saved_place};
-pub(crate) use listing::{listing, saved_now};
-pub use outcome::{SavedPlaceRefusal, ServerConnectOutcome};
-pub(crate) use outcome::{outcome_from_nfs, outcome_from_s3, outcome_from_sftp, outcome_from_webdav};
-pub(crate) use saved::{SavedEntry, saved_by_id, set_pinned, webdav_params};
+pub(crate) use dial::{SavedPlaceDial, cancel_connect, connect_saved_place, sign_in_to_saved_place};
+pub(crate) use saved::{SavedEntry, saved_by_id, set_pinned};
 pub(crate) use saves::{PlaceEdit, save_edit, save_place_edit, save_target};
-pub use wire::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol, ServerTarget};
+
+// What `network` needs too, so it lives there: the listing with its wire types, and how a
+// connect ended.
+pub use crate::network::saved_listing::{SavedServer, ServerNameSource, ServerProtocol, ServerTarget};
+pub(crate) use crate::network::saved_listing::{listing, saved_now};
+pub use crate::network::server_connect_outcome::{SavedPlaceRefusal, ServerConnectOutcome};
+pub(crate) use crate::network::server_connect_outcome::{
+    outcome_from_nfs, outcome_from_s3, outcome_from_sftp, outcome_from_webdav,
+};
+pub(crate) use crate::network::webdav_known_servers::webdav_params;

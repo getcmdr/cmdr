@@ -78,6 +78,8 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
 
 import SectionSummary from './SectionSummary.svelte'
 import SettingCheckbox from './SettingCheckbox.svelte'
+import SettingLinkMenu from './SettingLinkMenu.svelte'
+import SettingLinkMenuFixture from '../../../../test/fixtures/setting-link-menu-fixture.svelte'
 import SettingColorSwatchPicker from './SettingColorSwatchPicker.svelte'
 import SettingNumberInput from './SettingNumberInput.svelte'
 import SettingPasswordInput from './SettingPasswordInput.svelte'
@@ -743,5 +745,32 @@ describe('SettingsSidebar a11y', () => {
     })
     await tick()
     await expectNoA11yViolations(target)
+  })
+})
+
+/** Tier 3 a11y tests for `SettingLinkMenu.svelte`: its rows at rest, a disabled row's Tab stop, and the open menu. */
+describe('SettingLinkMenu a11y', () => {
+  beforeEach(() => {
+    stubs.settingDefinition = (id) => ({ id, label: 'Ask for each drive', description: '', section: ['Indexing'] })
+  })
+
+  it('with no rows has no a11y violations', async () => {
+    const target = container()
+    mount(SettingLinkMenu, { target, props: { children: createRawSnippet(() => ({ render: () => '<p>Text</p>' })) } })
+    await tick()
+    await expectNoA11yViolations(target)
+  })
+
+  it.each([false, true])('with rows (disabled: %s) has no a11y violations, menu closed and open', async (disabled) => {
+    const target = container()
+    mount(SettingLinkMenuFixture, { target, props: { disabled } })
+    await tick()
+    await expectNoA11yViolations(target)
+
+    target.querySelector('.setting-label')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-menu] [role="menuitem"]')).not.toBeNull()
+    })
+    await expectNoA11yViolations(document.body)
   })
 })

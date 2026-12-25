@@ -627,3 +627,70 @@ mod spelling_tests {
         assert_eq!(strip_folded(Path::new("/h/other"), Path::new("/h/Cafe\u{301}")), None);
     }
 }
+
+/// The evidence behind the Home folder row of an agent's grant: with `~/Library`, the Trash, and the
+/// folders macOS asks about one by one left out, nothing in home is held back from a program without
+/// Full Disk Access. The app's `grants::scope` leaves out what `LEFT_OUT` lists.
+#[cfg(all(test, target_os = "macos"))]
+mod home_row_probe {
+    use super::*;
+
+    const LEFT_OUT: &[&str] = &[
+        "Library",
+        ".Trash",
+        "Desktop",
+        "Documents",
+        "Downloads",
+        "Pictures",
+        "Movies",
+        "Music",
+    ];
+    /// Deep enough for what macOS guards by name, which sits near the top of a home folder.
+    const LEVELS: usize = 4;
+
+    /// macOS's own refusal is `EPERM`; a folder's permission bits answer `EACCES`.
+    fn held_back(dir: &Path) -> bool {
+        let refused = |error: &std::io::Error| error.raw_os_error() == Some(1);
+        match crate::dir_read::read_dir(dir) {
+            Err(error) => refused(&error),
+            Ok(mut entries) => matches!(entries.next(), Some(Err(error)) if refused(&error)),
+        }
+    }
+
+    fn folders_in(dir: &Path) -> Vec<PathBuf> {
+        let Ok(entries) = crate::dir_read::read_dir(dir) else {
+            return Vec::new();
+        };
+        entries
+            .flatten()
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .map(|entry| entry.path())
+            .collect()
+    }
+
+    /// How to run it, and what came out: `docs/notes/agent-access/home-row-without-full-disk-access.md`.
+    #[test]
+    #[ignore = "reads the real home folder, from a terminal without Full Disk Access"]
+    fn nothing_in_the_home_row_is_held_back_without_full_disk_access() {
+        let home = home_dir().expect("a home folder");
+        // The Mac's own, which is always there: an account nobody ever opened a window in has none in its home.
+        assert!(
+            held_back(Path::new("/Library/Application Support/com.apple.TCC")),
+            "this terminal has Full Disk Access, so the probe can't tell: run it from one without"
+        );
+        let mut level: Vec<PathBuf> = folders_in(home)
+            .into_iter()
+            .filter(|dir| {
+                !LEFT_OUT
+                    .iter()
+                    .any(|name| strip_folded(dir, &home.join(name)).is_some())
+            })
+            .collect();
+        let mut shut = Vec::new();
+        for _ in 0..LEVELS {
+            shut.extend(level.iter().filter(|dir| held_back(dir)).cloned());
+            level = level.iter().flat_map(|dir| folders_in(dir)).collect();
+        }
+        assert!(shut.is_empty(), "the Home row has to leave these out too: {shut:?}");
+    }
+}

@@ -31,6 +31,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use super::super::super::event_sinks::OperationEventSink;
+use super::super::super::out_of_reach::or_picked_out_of_reach;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{TreeModel, TreeOrder, TreeRecorder, from_per_path, sort_sources};
 use super::super::super::types::{
@@ -404,30 +405,34 @@ pub(super) async fn scan_volume_sources(
     // it points at would count (and reserve room for) a tree this copy never writes.
     let to_walk: Vec<AppPathBuf> = source_paths
         .iter()
-        .filter(|path| links.selected_target(path).is_none() && !staying.contains(*path))
+        .filter(|path| !links.is_selected(path) && !staying.contains(*path))
         .cloned()
         .collect();
-    let batch = volume
-        .scan_for_copy_batch_with_boundary(&to_walk, &boundary)
-        .await
-        .map_err(|e| {
+    let scanned = volume.scan_for_copy_batch_with_boundary(&to_walk, &boundary).await;
+    let batch = match scanned {
+        Ok(batch) => batch,
+        Err(e) => {
             // ❗ A stopped scan takes the operation's own cancel exit, so the
             // frontend gets the one `write-cancelled` it closes its dialog on.
             // Reported as a failure instead, it would reach the user as an error
             // about a share that was fine, over their own click.
             if matches!(e, VolumeError::Cancelled(_)) {
-                return cancelled_failure(events, operation_id, operation_type);
+                return Err(cancelled_failure(events, operation_id, operation_type));
             }
             // A wait that ended without the share: the connection is the
             // cause, the folder it was listing the context.
             if let Some((path, lost)) = outages.lost_connection() {
-                return WriteFailure::synthetic(map_failure_after_wait(&path, PathRole::Source, e, Some(lost)));
+                let error = map_failure_after_wait(&path, PathRole::Source, e, Some(lost));
+                return Err(WriteFailure::synthetic(error));
             }
-            match source_paths.first() {
+            let mut failure = match source_paths.first() {
                 Some(path) => WriteFailure::from_volume(path, PathRole::Source, e),
                 None => WriteFailure::synthetic(map_volume_error("", PathRole::Source, e)),
-            }
-        })?;
+            };
+            failure.error = or_picked_out_of_reach(state, volume.as_ref(), &to_walk, failure.error).await;
+            return Err(failure);
+        }
+    };
 
     for link in links.selected() {
         recorder.file(link, 0);

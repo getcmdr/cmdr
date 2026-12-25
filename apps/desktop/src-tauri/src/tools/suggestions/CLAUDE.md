@@ -18,13 +18,12 @@ does. Depth: `DETAILS.md`.
   `propose_rename_plan`'s too).
 - `server.rs` (+ `server_plan.rs`): `propose_server` and its checks. The saved servers they read, and the checks the
   approval re-runs, are `../../agent/suggested_ops/server/`'s.
-- `list.rs` / `group.rs`: the two reads and their pure shapers.
+- `list.rs` / `group.rs`: the two reads and their pure shapers. `audience.rs`: what outsiders may see.
 - `tests/`: one file per concern (input contract, write path, read shapers), fixtures in `mod.rs`.
 
 ## Must-knows
 
-- **Validation runs to completion before the first write.** One bad group stages none of them, because a half-applied
-  sweep leaves the user reading a mix of what the agent meant and what it managed. A refusal names every bad group at
+- **Validation runs to completion before the first write.** One bad group stages none of them. A refusal names every bad group at
   once.
 - **A proposal names only places that can run now.** Every place resolves first (`plan_sweep`); a miss refuses the
   whole call in the read tools' miss shape, and a dead volume's signed-in live sibling takes the group, stored there
@@ -35,8 +34,7 @@ does. Depth: `DETAILS.md`.
   index reads a sleeping share member's index on disk, read-only, re-addressed (`DETAILS.md` § Where a proposal may
   point).
 - **There is no last-opened predicate, and adding one needs an access-time source first.** The drive index has size,
-  mtime, and inode; importance's visits (`visits-{id}.db`) are per-FOLDER. A predicate that silently matched nothing would be worse
-  than its absence. The prompt tells the model to say when a file last CHANGED instead.
+  mtime, and inode, and a predicate that silently matched nothing would be worse than its absence. 
 - **The planned shapes are the validation.** `SourceShape` carries each verb's target and `PlannedSources` carries the
   naming a hand-listed group needs (a selector supplies its own), so a trash group with a destination, or a rename built
   from a pattern, can't reach the store. Add a verb by adding a variant.
@@ -45,6 +43,8 @@ does. Depth: `DETAILS.md`.
 - **`propose_server` refuses on a turn the user didn't start, in its own handler** (❌ not in `admit`), and an edit
   can't change where a server is or which account it signs in as: the app's edit would MOVE the stored password there.
   `DETAILS.md` § Proposing a server.
+- **What an `sshHost` stands for never goes back to the model**: ❌ not in an answer, a refusal, a title, or `list.rs`'s
+  reads. `DETAILS.md` § By a name in the SSH config.
 - **A schema here is prefix** (it rides every cached turn): keep it terse, and say the rest once, in the registry line
   or the system prompt.
 

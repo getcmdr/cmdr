@@ -329,7 +329,7 @@ impl S3Volume {
             root: place.root,
             app_root: place.app,
             inner: Arc::new_cyclic(|me| S3VolumeInner {
-                session: HttpSession::new(me, volume_id.as_str(), &host, Some(client), auto_reconnect),
+                session: HttpSession::new(me, volume_id, &host, Some(client), auto_reconnect),
                 volume_id: volume_id.clone(),
                 params: std::sync::RwLock::new(params),
                 host,

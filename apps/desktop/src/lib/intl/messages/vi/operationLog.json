@@ -152,6 +152,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Windows không cho biết đã đặt mục này ở đâu, nên có thể nó đã bị xóa vĩnh viễn. Hãy xem trong Thùng rác.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Đang đọc các mục của thao tác này…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -232,9 +236,21 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr đã bỏ qua mục này vì nó sẽ thay thế một mục khác bạn đã chọn.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
+  "operationLog.skipReason.linkToDestination": "Cmdr đã bỏ qua mục này vì đây là liên kết mềm trỏ đến chính thứ mà nó sẽ thay thế.",
+  "@operationLog.skipReason.linkToDestination": {
+    "sourceHash": "5430ec4"
+  },
   "operationLog.skipReason.brokenLink": "Cmdr đã bỏ qua mục này vì một liên kết mềm bị hỏng.",
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
+  },
+  "operationLog.skipReason.linkNotHeld": "Cmdr đã bỏ qua mục này vì đích không chứa được liên kết.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
   },
   "operationLog.skipReason.alreadyGone": "Mục này đã trở lại như cũ rồi.",
   "@operationLog.skipReason.alreadyGone": {
@@ -267,6 +283,18 @@
   "operationLog.skipReason.inUse": "Mục này đang được sử dụng, có thể bởi một ứng dụng khác, nên Cmdr giữ nguyên nó.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Mục này đã về lại vị trí gốc, nhưng bản sao đã di chuyển đang được sử dụng nên vẫn còn ở đó. Hãy đóng ứng dụng đang dùng nó, rồi hoàn tác phần còn lại.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Mục này đã về lại vị trí gốc, nhưng Cmdr không thể gỡ bỏ bản sao đã di chuyển nên nó vẫn còn ở đó. Hãy kiểm tra xem bạn có quyền xóa nó không, rồi hoàn tác phần còn lại.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Mục này đã về lại vị trí gốc, và bản sao đã di chuyển cũng vẫn còn ở đó. Một trong hai đã thay đổi kể từ đó, hoặc Cmdr không kiểm tra được, nên Cmdr giữ lại cả hai. Hãy xóa bản bạn không cần.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr không xác định được chính xác vị trí của mục này từ nhật ký thao tác, nên giữ nguyên mục này.",
   "@operationLog.skipReason.unreadablePath": {
@@ -323,6 +351,14 @@
   "operationLog.summary.archiveEdit": "Đã chỉnh sửa một tệp nén",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
+  },
+  "operationLog.summary.archiveEditCanceled": "Đã hủy thao tác chỉnh sửa một tệp nén",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "Chưa hoàn tất được thao tác chỉnh sửa một tệp nén",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
   },
   "operationLog.summary.archiveExtract": "Đã giải nén một tệp nén",
   "@operationLog.summary.archiveExtract": {
@@ -479,6 +515,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows không cho biết các mục này đã nằm ở đâu trong Thùng rác, nên Cmdr không thể đưa chúng trở lại. Bạn vẫn có thể tự khôi phục chúng từ Thùng rác.} other {Hệ thống không cho biết các mục này đã nằm ở đâu trong thùng rác, nên Cmdr không thể đưa chúng trở lại. Bạn vẫn có thể tự khôi phục chúng từ thùng rác.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Windows không cho biết đã đặt một số mục này ở đâu, nên có thể chúng đã bị xóa vĩnh viễn và Cmdr không thể đưa chúng trở lại. Hãy xem trong Thùng rác.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Hãy kết nối ổ đĩa mà thao tác này đã dùng, rồi thử lại.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

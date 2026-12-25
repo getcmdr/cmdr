@@ -6,12 +6,15 @@
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn() -> bool = check_full_disk_access_quiet;
-const _: fn() -> bool = check_full_disk_access;
-const _: fn() -> u32 = os_major_version;
-const _: fn() -> Result<(), String> = open_privacy_settings;
-const _: fn() -> Result<(), String> = open_appearance_settings;
-const _: fn(String) -> Result<(), String> = open_system_settings_url;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> bool = check_full_disk_access_quiet;
+    let _: fn() -> bool = check_full_disk_access;
+    let _: fn() -> u32 = os_major_version;
+    let _: fn() -> Result<(), String> = open_privacy_settings;
+    let _: fn() -> Result<(), String> = open_appearance_settings;
+    let _: fn(String) -> Result<(), String> = open_system_settings_url;
+}
 
 /// Whether the app may read everything the user can, with no side effects: safe to poll.
 pub(super) use imp::check_full_disk_access_quiet;

@@ -89,7 +89,7 @@ fn owned(row: FileRow, owner: &dyn Fn(&str) -> Option<String>) -> InspectRow {
 /// The volume registry's owner of `path`: the deepest registered root over it,
 /// else the boot disk for a plain path. In memory, no syscall.
 pub(crate) fn registry_owner(path: &str) -> Option<String> {
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .mount_id_for_path(path)
         .map(cmdr_fs::volume::VolumeId::into_unswept)
         .or_else(|| (!crate::tools::is_virtual_path(path)).then(|| cmdr_index::ROOT_VOLUME_ID.to_string()))

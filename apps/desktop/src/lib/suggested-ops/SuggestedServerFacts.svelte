@@ -25,6 +25,7 @@
         account: 'suggestedOps.server.field.account',
         share: 'suggestedOps.server.field.share',
         folder: 'servers.sheet.rootFolder',
+        keyFile: 'servers.sheet.keyFile',
         export: 'servers.sheet.nfsExport',
         bucket: 'suggestedOps.server.field.bucket',
         startFolder: 'servers.sheet.startFolder',

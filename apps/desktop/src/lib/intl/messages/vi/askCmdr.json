@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Hỏi thêm về mục này…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Gửi tin nhắn",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -219,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "Đã chuẩn bị đề xuất về máy chủ",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Đang kiểm tra các tên trong cấu hình SSH của bạn",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "Đã kiểm tra các tên trong cấu hình SSH của bạn",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Đang cân nhắc có nên nhắc đến không",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -536,6 +548,10 @@
   "askCmdr.tool.outcome.connection.unreachable": "máy chủ không phản hồi",
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
+  },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "kết nối trực tiếp đang tắt",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
   },
   "askCmdr.tool.outcome.connection.notSaved": "không phải máy chủ đã lưu",
   "@askCmdr.tool.outcome.connection.notSaved": {
@@ -896,6 +912,10 @@
   "askCmdr.error.repeatedToolCall": "Câu hỏi này cứ lặp lại cùng một lần tra cứu mà không tiến triển. Hãy thử hỏi theo cách khác.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "Cmdr không còn giữ bảng thông tin này nữa, nên tin nhắn của bạn chưa được gửi. Tin nhắn đã trở lại ô nhập. Để hỏi kèm bảng thông tin, hãy mở lại “Cho tôi biết về mục này” trên mục này rồi tiếp tục từ đó.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "Câu trả lời chưa hoàn tất được. Thử lại?",
   "@askCmdr.error.unfinishedReply": {
@@ -1471,6 +1491,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} hiện có dưới cả hai tên. Hãy xóa bản bạn không cần.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{countText} {count, plural, other {mục}} hiện có dưới cả hai tên. Hãy xóa những bản bạn không cần.",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr không hoàn tác được {countText} {count, plural, other {lô}}. Chi tiết nằm trong nhật ký thao tác.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1510,6 +1538,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr không kết nối được tới nhà cung cấp {provider} ở chế độ nền, nên giờ sẽ kiểm tra thay đổi thưa hơn. Hãy kiểm tra khóa API hoặc mô hình trong Cài đặt.} linuxGnome {Ask Cmdr không kết nối được tới nhà cung cấp {provider} ở chế độ nền, nên giờ sẽ kiểm tra thay đổi thưa hơn. Hãy kiểm tra khóa API hoặc mô hình trong Tùy thích.} linuxKde {Ask Cmdr không kết nối được tới nhà cung cấp {provider} ở chế độ nền, nên giờ sẽ kiểm tra thay đổi thưa hơn. Hãy kiểm tra khóa API hoặc mô hình trong Cấu hình Cmdr.} other {Ask Cmdr không kết nối được tới nhà cung cấp {provider} ở chế độ nền, nên giờ sẽ kiểm tra thay đổi thưa hơn. Hãy kiểm tra khóa API hoặc mô hình trong Cài đặt.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "{name} là gì?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Những gì Cmdr tìm thấy",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Tính đến <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Chưa hoàn chỉnh",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Sao chép văn bản của AI",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Tiếp tục không kèm bảng thông tin",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Những thay đổi trong {foldersText} {folders, plural, other {thư mục}}",
   "@askCmdr.wakeDigest.summary": {

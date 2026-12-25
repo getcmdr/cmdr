@@ -14,6 +14,11 @@
 //! dropped share) stays in the batch for the engine, whose typed error says what
 //! really happened. "We couldn't look" is not "it's gone".
 //!
+//! ❗ On a mounted share or a USB stick `NotFound` isn't absence by itself: a file whose own
+//! lookup finds nothing can still be there. Its folder's listing tells the two apart, and it's
+//! kept out of the batch as unreached (`crate::out_of_reach`), ❌ never counted as done. A folder
+//! that doesn't answer leaves it in the batch.
+//!
 //! It runs BEFORE the source binding and the queue check, so a queued delete
 //! whose items left meanwhile completes instead of asking "delete the rest?"
 //! about items whose absence is the goal. The scan wait before it steps past a
@@ -26,10 +31,13 @@ use std::path::{Path, PathBuf};
 use cmdr_fs::app_path::AppPathBuf;
 
 use super::super::event_sinks::{OperationEventSink, SinkDecorator};
+use super::super::out_of_reach::out_of_reach_on;
 use super::super::source_entry::SourceEntry;
+use super::super::state::WriteOperationState;
 use super::super::types::{
     AlreadyGone, SourceItemOutcome, WriteCompleteEvent, WriteOperationType, WriteSourceItemDoneEvent,
 };
+use cmdr_fs::listed_once::out_of_reach;
 use cmdr_fs::log_private::{LogPrivate, LogText};
 use cmdr_fs::volume::{Volume, VolumeError};
 
@@ -43,6 +51,29 @@ pub(crate) struct GoneSplit {
     pub kept: Vec<usize>,
     /// What the completion event reports, or `None` when nothing was gone.
     pub already_gone: Option<AlreadyGone>,
+}
+
+/// What one probe of a source answered.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Probed {
+    /// There, or nothing could tell: the engine's to handle.
+    Kept,
+    /// Positively absent.
+    Gone,
+    /// Its folder lists it, and no lookup finds it.
+    Unreached,
+}
+
+impl Probed {
+    /// A source whose lookup found nothing, once its folder was asked. A folder that didn't answer
+    /// says nothing, so the item is the engine's, whose own word it is then.
+    fn missing(listed: std::io::Result<bool>) -> Self {
+        match listed {
+            Ok(true) => Self::Unreached,
+            Ok(false) => Self::Gone,
+            Err(_) => Self::Kept,
+        }
+    }
 }
 
 impl GoneSplit {
@@ -59,17 +90,23 @@ impl GoneSplit {
 /// Splits a LOCAL batch, announcing each gone source as it goes. `entries` is the
 /// start's one read of each source (`preflight.rs`), in `sources` order.
 pub(crate) fn split_local(
+    state: &WriteOperationState,
     events: &dyn OperationEventSink,
     operation_id: &str,
     sources: &[PathBuf],
     entries: &[SourceEntry],
 ) -> GoneSplit {
-    let gone: Vec<bool> = entries.iter().map(SourceEntry::is_gone).collect();
+    let probed: Vec<Probed> = (sources.iter().zip(entries))
+        .map(|(source, entry)| match entry.is_gone() {
+            false => Probed::Kept,
+            true => Probed::missing(out_of_reach(source)),
+        })
+        .collect();
     let named = |source: &PathBuf| GoneName {
         shown: crate::wire_paths::engine_text(source),
         name: display_name(source),
     };
-    finish_split(events, operation_id, sources, &gone, named)
+    finish_split(state, events, operation_id, sources, &probed, named)
 }
 
 /// A volume batch's split, plus what the probe learned of each source still
@@ -86,20 +123,24 @@ pub(super) struct VolumeGoneSplit {
 /// one request), and the walk reuses the answer. A second probe per item cost
 /// an object store a HEAD (a folder, a listing too) its estimate never counts.
 pub(super) async fn split_on(
+    state: &WriteOperationState,
     volume: &dyn Volume,
     events: &dyn OperationEventSink,
     operation_id: &str,
     sources: &[AppPathBuf],
 ) -> VolumeGoneSplit {
-    let mut gone = Vec::with_capacity(sources.len());
+    let mut answers = Vec::with_capacity(sources.len());
     let mut probed = HashMap::new();
     for source in sources {
         match top_level_entry(volume, source).await {
             Ok(listed) => {
                 probed.insert(source.clone(), listed);
-                gone.push(false);
+                answers.push(Probed::Kept);
             }
-            Err(error) => gone.push(matches!(error, VolumeError::NotFound(_))),
+            Err(VolumeError::NotFound(_)) => {
+                answers.push(Probed::missing(out_of_reach_on(state, volume, source).await));
+            }
+            Err(_) => answers.push(Probed::Kept),
         }
     }
     let named = |source: &AppPathBuf| GoneName {
@@ -107,7 +148,7 @@ pub(super) async fn split_on(
         name: label_of(source).unwrap_or_else(|| failed_path_text(source)),
     };
     VolumeGoneSplit {
-        split: finish_split(events, operation_id, sources, &gone, named),
+        split: finish_split(state, events, operation_id, sources, &answers, named),
         probed,
     }
 }
@@ -120,19 +161,27 @@ struct GoneName {
 }
 
 fn finish_split<P: LogText>(
+    state: &WriteOperationState,
     events: &dyn OperationEventSink,
     operation_id: &str,
     sources: &[P],
-    gone: &[bool],
+    probed: &[Probed],
     named: impl Fn(&P) -> GoneName,
 ) -> GoneSplit {
-    let kept: Vec<usize> = (0..sources.len()).filter(|position| !gone[*position]).collect();
-    let gone_sources: Vec<&P> = sources
-        .iter()
-        .zip(gone)
-        .filter(|(_, gone)| **gone)
-        .map(|(s, _)| s)
-        .collect();
+    let at = |answer: Probed| (0..sources.len()).filter(move |position| probed[*position] == answer);
+    let kept: Vec<usize> = at(Probed::Kept).collect();
+    for source in at(Probed::Unreached).map(|position| &sources[position]) {
+        let source_path = named(source).shown;
+        state.note_unreached(source_path.clone(), 1);
+        events.emit_source_item_done(WriteSourceItemDoneEvent {
+            operation_id: operation_id.to_string(),
+            source_path,
+            source_removed: false,
+            outcome: SourceItemOutcome::Skipped,
+            skip_reason: None,
+        });
+    }
+    let gone_sources: Vec<&P> = at(Probed::Gone).map(|position| &sources[position]).collect();
     if gone_sources.is_empty() {
         return GoneSplit {
             kept,
@@ -178,16 +227,18 @@ fn display_name(path: &Path) -> String {
     )
 }
 
-/// The terminal event for a batch whose every item was already gone: it
-/// completed, with nothing to do.
+/// The terminal event for a batch with nothing left to do: every item was already gone, or is one
+/// no path reaches.
 pub(crate) fn complete_all_gone(
+    state: &WriteOperationState,
     events: &dyn OperationEventSink,
     operation_id: &str,
     operation_type: WriteOperationType,
-    already_gone: AlreadyGone,
+    already_gone: Option<AlreadyGone>,
 ) {
     let mut complete = WriteCompleteEvent::all_skipped(operation_id, operation_type, 0);
-    complete.already_gone = Some(already_gone);
+    complete.already_gone = already_gone;
+    complete.out_of_reach = state.out_of_reach([]);
     events.emit_complete(complete);
 }
 

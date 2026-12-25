@@ -172,6 +172,7 @@ the write; any refusal writes nothing.
 - **An approved SFTP add saves with the SSH agent OFF** (`useAgent: false`), the one default it doesn't take. On, the
   first connect to the host would offer every key in the user's agent to it, and the AI picked that host: a host an
   injected filename chose would learn which public keys the user holds, and could be one that logs or relays them.
+  An add by `sshHost` saves the config's own key file, so only that one key is offered.
   The user turns the agent on in the edit server sheet when they trust the host. The card lists no switches, so it shows
   none for this either.
 - **The field map** (a field outside its row is `unboundField`; an add without a required one is `missingField`;
@@ -220,6 +221,29 @@ the write; any refusal writes nothing.
     form's own no-contact fallback, so the card shows the identity the click saves.
 - **The report** is `propose_suggestions`' `ProposeReport` with one `opCount: 0` group; the rail line counts the card,
   not its ops (`../../agent/line/DETAILS.md`).
+
+### By a name in the SSH config
+
+`sshHost` adds an SFTP server by its alias in the user's `~/.ssh/config`, so "add my M1" needs no address from anyone. It's for an
+SFTP add alone, and in place of `host`, `port`, and `username` (one beside it is `unboundField`). `with_ssh_host` resolves it
+in the handler (`../../network/DETAILS.md` § SSH config aliases), and the draft stores the resolved address, account, and
+`keyFile` beside the alias. A model-supplied `keyFile` is still `secretRefused`.
+
+- ❗ **The model hears the alias and nothing it stands for.** The names go to the AI provider, the rest stays home (the cloud AI
+  disclosure promises it). So the group's title is the name or the alias, `list_suggestions` and `get_suggestion_group` drop the
+  resolved fields (`list.rs::as_the_model_reads_it`), and no refusal quotes one. `alreadySaved` comes without its
+  `serverId` here: `list_volumes` would turn the id into an address. Once the user saves the server it's a saved place like
+  any other, and its address reads as theirs do.
+- **Refusals**: `unknownSshHost`; `sshHostProxied` (a `ProxyJump` or `ProxyCommand`, without saying which or through what);
+  `sshHostUnusable` (the config's address, account, or key path isn't one plain visible thing, the rule every typed value meets).
+- **Ask Cmdr's alone.** An outside client's `sshHost` is `unboundField` whether or not the name exists, and nothing reads the
+  config for it. Its schema doesn't list the property (`../DETAILS.md` § The rule).
+- ❗ **A card holding an alias doesn't exist for an outside agent** (David, 2026-12-25: outside agents get no alias names from Cmdr).
+  The alias is in its `sshHost`, its title, and maybe its rationale, so `audience.rs` withholds the whole group, whatever its status:
+  dropped before `list_suggestions` counts anything, `found: false` by id, and `unknownGroup` for an amend, checked ahead of its
+  sweep and status. A sweep holding nothing else is `unknownSweep`. So every answer is the one an id nobody ever had gets. Only
+  `Initiator::Agent` reads as Ask Cmdr. `cmdr://state` names the review dialog and none of its cards. What can still hint: a gap in the
+  group ids, and once the user approves, the saved server under whatever name it has.
 
 ## The selector schema, and the one predicate that isn't there
 

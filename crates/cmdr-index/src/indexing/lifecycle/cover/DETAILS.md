@@ -10,11 +10,15 @@ or advising. What the registry and the phase machine owe a walk, and what a walk
 volume's real index through its ONE writer (Decision 2 of `docs/specs/unindexed-search-plan.md`), so the work outlives
 the search that paid for it and the next search over the same ground walks less.
 
-**The walk is deliberately caller-agnostic**, and search is the first caller rather than the only one. Getting a
-folder's recursive size on demand (pressing Space on it) is the same question over the same frontier, so it wants a
-trigger and a consumer for the batches, ❌ never a second scoped-walk primitive beside this one. That is why the API is
-"give me a frontier, take batches and an outcome" rather than anything search-shaped, and why nothing here knows what a
-query is.
+**The app's search doesn't take this walk.** It reads uncovered folders with `Index::read_ground`
+(`../../ground_read/DETAILS.md`), which writes nothing. The phase machine is the walk's one caller in the app;
+`Index::cover`, `WalkFor::TheUser`, and `Activation::WriterOnly` are reached by this crate's tests, and by databases
+such walks left behind. Where the docs below say "a search's walk", they mean that door.
+
+**The walk is deliberately caller-agnostic.** Getting a folder's recursive size on demand (pressing Space on it) is the
+same question over the same frontier, so it wants a trigger and a consumer for the batches, ❌ never a second
+scoped-walk primitive beside this one. That is why the API is "give me a frontier, take batches and an outcome" rather
+than anything search-shaped, and why nothing here knows what a query is.
 
 **Which ground, and which walk reads it** (`Ground`). Every volume kind falls in one of two halves, and that is the ONE
 per-kind branch in the whole coverage concept: a local filesystem is read by the guarded walker, and everything else — a
@@ -42,8 +46,7 @@ updated row was already in the arena, and sending it would double it in the resu
 The pulse is a separate obligation from the rows, and skipping it costs two different things. `foldersFound` and the
 dialog's "N folders scanned" are read off `WalkHeartbeat::dirs_scanned`, never off the entries, so a pulseless repair
 fills a list while claiming it walked nothing. And a SECOND run waiting on this ground judges the walk by that same
-number (`search/execute/live_run.rs`'s `OTHER_WALK_STALL`, 30 s), so it reads the unmoving zero as a stall and answers
-with a lower bound rather than waiting for a walk that is working.
+number (`CoverageMap::walk_pulse`), so it reads the unmoving zero as a stall.
 
 Handing back `(None, Covered)` instead is a silent wrong answer, not a missing nicety: search a folder, then search its
 parent, and the parent's frontier root is exactly this case — the second search returned only the first one's rows,
@@ -289,7 +292,7 @@ pays for a whole fixture it doesn't use.
 
 A `ColdDrive` is on the SCRIPTED journal by default (`../../watch/watcher/fake_journal.rs`): a change reaches it because
 the test recorded it, delivered live or replayed from a stored id, so the default lane pins the index's own logic and
-never waits on `fseventsd`. Two OS facts that logic rests on are pinned on the REAL journal instead, one cell each:
+never waits on `fseventsd`. The OS facts that logic rests on are pinned on the REAL journal instead:
 
 - **A live stream on a walked branch delivers.** `cold_drive_tests/branches.rs`'s
   `a_change_inside_a_walked_branch_reaches_the_index_...`, the one real-delivery cell in the default lane (`real-notify`
@@ -301,4 +304,12 @@ never waits on `fseventsd`. Two OS facts that logic rests on are pinned on the R
   the opt-in macOS disk-image lane (verified on macOS 27.0.1, that cell, 1.2 s at load 8, 2026-10-19). It was a
   default-lane cell until a busy `fseventsd` pushed the replay past its 30 s wait 19 times in 2026-10 (#418).
 
-❌ Don't move either back to the scripted journal: it can only replay what a test tells it, so it would assert the fake.
+- **A renamed volume's old mount point reports itself renamed and is gone at once.** `moves.rs`'s
+  `real_journal::a_renamed_*_volume_leaves_nothing_at_its_old_mount_point`, on real APFS and HFS+ images, same lane
+  (`../../reconcile/DETAILS.md` § "The delete gates").
+- **A drive turned off and on during a rescan ends current.** `off_on.rs`'s
+  `real_journal::off_and_on_during_a_rescan_ends_with_a_drive_fsevents_keeps_current`, same lane: what changed while
+  nothing listened is in the index, a deleted file is out of it, and a later change arrives live.
+
+❌ Don't move any of these back to the scripted journal: it can only replay what a test tells it, so it would assert the
+fake.

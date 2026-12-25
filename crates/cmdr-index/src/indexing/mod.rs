@@ -19,6 +19,7 @@
 pub(crate) mod aggregator;
 mod deletes;
 pub(crate) mod events;
+pub(crate) mod ground_read;
 pub mod handle;
 mod hold;
 /// What the index asks its host for, as traits and values a host implements.

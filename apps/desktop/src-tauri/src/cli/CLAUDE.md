@@ -19,14 +19,15 @@ module is the app's half. macOS-only, gated in `lib.rs`.
 
 - **The `cmdr-cli` scheme is deliberately NOT registered** (no `CFBundleURLTypes`). The script names our bundle with
   `open -a`, which delivers an unclaimed scheme; a bare link from a web page or another app gets "no application knows
-  how to open URL". ❌ Don't register it. Even so, treat the URL as hostile: it may only ever navigate.
+  how to open URL". ❌ Don't register it, and ❌ never teach the registered `cmdr://` (`../settings_link/`) to open a
+  path. Even so, treat the URL as hostile: it may only ever navigate.
 - **A terminal open must never emit `RevealDelivered`** (it would spend the once-ever Finder notice). The origin rides
   `RevealRequest.origin`.
 - **The install state reads through to the filesystem, ❌ never a stored setting**: `rm`, `brew install`, or a moved
   Cmdr all change it from outside.
 - **Never touch someone else's `cmdr`.** Install is a plain `ln -s` (fails rather than replaces); uninstall removes only
   a link into a Cmdr bundle, and its root step re-checks the target right before `rm`. Homebrew's link is `brew`'s.
-- **Same build gate as the reveal handler** (`own_bundle_id`): a dev build changes nothing in either direction, and a
+- **Same build gate as the reveal handler** (`prod_instance`'s `own_bundle_id`): a dev build changes nothing in either direction, and a
   copy outside Applications may not install (but may always uninstall).
 - **The admin prompt is a spawned `osascript`**, ❌ never in-process `NSAppleScript` (main thread only: it would freeze
   the app while the password dialog is up). Its reply is a number we print, ❌ never parsed message text.

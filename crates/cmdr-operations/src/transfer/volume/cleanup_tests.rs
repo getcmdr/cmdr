@@ -14,6 +14,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::in_flight_temps::{self, Ledger, VolumeHome};
 use crate::outage_slot::{CleanupPolicy, OutagePolicy};
+use crate::reversal_test_support::WaitWatcher;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::OutageVolume;
 use crate::types::{CancelRollback, CancelRollbackOutcome, StagedLeftoverFate, StagedLeftovers};
@@ -115,18 +116,28 @@ async fn roll_back(
 async fn roll_back_ledger(
     engine: &TestOperations,
     volume: &Arc<dyn Volume>,
+    ledger: Vec<WrittenFile<AppPathBuf>>,
+    created_dirs: &[AppPathBuf],
+) -> CancelRollback {
+    let (state, events) = (make_state(engine), CollectorEventSink::new());
+    roll_back_telling(&state, &events, volume, ledger, created_dirs).await
+}
+
+/// [`roll_back_ledger`] for the operation behind `state`, telling `events`.
+async fn roll_back_telling(
+    state: &Arc<WriteOperationState>,
+    events: &dyn OperationEventSink,
+    volume: &Arc<dyn Volume>,
     mut ledger: Vec<WrittenFile<AppPathBuf>>,
     created_dirs: &[AppPathBuf],
 ) -> CancelRollback {
-    let events = CollectorEventSink::new();
-    let state = make_state(engine);
     volume_rollback_with_progress(
         volume,
         &mut ledger,
         created_dirs,
-        &events,
+        events,
         "cleanup-tests-op",
-        &WindDown::of(&state),
+        &WindDown::of(state),
         1,
         1,
         1,
@@ -336,6 +347,53 @@ async fn reverse_held_album(engine: &TestOperations, volume: Arc<HeldVolume>) ->
     let volume: Arc<dyn Volume> = volume;
     let ledger = [app_path!("/album/free.jpg"), app_path!("/album/held.jpg")].map(five_bytes_at);
     roll_back_ledger(engine, &volume, ledger.to_vec(), &[app_path!("/album").to_owned()]).await
+}
+
+/// A file held past the half second is named until the wait is over, and a shorter hold says
+/// nothing.
+#[tokio::test(start_paused = true)]
+async fn a_volume_file_in_use_for_longer_is_named_until_the_wait_is_over() {
+    let engine = TestOperations::new();
+    for (tries, lines) in [(1, vec![]), (3, vec![]), (4, vec!["held.jpg", "-"])] {
+        let inner = held_album().await;
+        let volume: Arc<dyn Volume> =
+            Arc::new(HeldVolume::over(&inner).holding("/album/held.jpg", tries, busy_error()));
+        let ledger = [app_path!("/album/free.jpg"), app_path!("/album/held.jpg")].map(five_bytes_at);
+        let (state, events) = (make_state(&engine), WaitWatcher::new(|| {}));
+
+        roll_back_telling(&state, &events, &volume, ledger.to_vec(), &[]).await;
+
+        assert_eq!(events.lines(), lines, "tries it was held for: {tries}");
+    }
+}
+
+/// Cancel, pressed the moment the line shows: the undo stops there and then, not when the
+/// wait would have been over.
+#[tokio::test(start_paused = true)]
+async fn cancel_works_while_a_volume_file_in_use_is_named() {
+    let engine = TestOperations::new();
+    let inner = held_album().await;
+    let held = Arc::new(HeldVolume::over(&inner).holding_for_good("/album/held.jpg"));
+    let volume = Arc::clone(&held) as Arc<dyn Volume>;
+    let ledger = [app_path!("/album/free.jpg"), app_path!("/album/held.jpg")].map(five_bytes_at);
+    let state = make_state(&engine);
+    let pressed_at = std::sync::Mutex::new(None);
+    let events = WaitWatcher::new(|| {
+        pressed_at
+            .lock_ignore_poison()
+            .get_or_insert_with(tokio::time::Instant::now);
+        state
+            .intent()
+            .set_for_test(crate::operation_intent::OperationIntent::Stopped);
+    });
+
+    let report = roll_back_telling(&state, &events, &volume, ledger.to_vec(), &[]).await;
+
+    let pressed_at = pressed_at.lock_ignore_poison().expect("the line came up");
+    assert!(pressed_at.elapsed() <= Duration::from_millis(25), "stopped at once");
+    assert_eq!(events.lines(), ["held.jpg", "-"]);
+    assert_eq!(held.tries_at("/album/held.jpg"), 4, "no last try after the stop");
+    assert_eq!(report.outcome, CancelRollbackOutcome::PartiallyRolledBack);
 }
 
 /// Every way a volume says "in use", freed by the next try or only by the last one, after

@@ -28,6 +28,8 @@
 #[cfg(any(test, all(feature = "playwright-e2e", target_os = "linux")))]
 pub(crate) mod fake;
 
+pub(crate) mod platform;
+
 #[cfg(target_os = "macos")]
 pub mod vision;
 
@@ -38,8 +40,8 @@ use crate::media_index::predicate::MediaKind;
 ///
 /// `bytes` is the byte-source seam that lets the SAME backend serve local and
 /// network volumes (media_index Decision 6, network enrichment):
-/// - `None` — the backend reads `path` itself via `std::fs::read` (the local case;
-///   `path` is a real on-disk filesystem path).
+/// - `None` — the backend reads `path` itself through `platform/local_read.rs`, which never
+///   downloads a cloud file (the local case; `path` is a real on-disk filesystem path).
 /// - `Some(bytes)` — the caller ALREADY fetched the compressed image bytes (the
 ///   network case: the enrich layer reads them off the SMB mount under a timeout,
 ///   OFF the serialized OCR thread, so a hung mount can't wedge OCR). The backend
@@ -111,11 +113,17 @@ pub struct MediaAnalysis {
 /// a caller branches on the variant, not the message.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum VisionError {
+    /// The source's bytes are only in the cloud, so nothing opened it: a read would have made
+    /// its provider download it. Neither a failure nor a wait: the enrich core writes no row,
+    /// keeps the one it has, counts the photo, and enriches it once its bytes are here.
+    #[error("image is only in the cloud: {0}")]
+    OnlineOnly(String),
     /// The source file was gone at read time (an ENOENT-class read failure) — a file
     /// deleted between the index walk and its analyze, or an orphaned index row that
     /// reconstructs to a path that can never read. The enrich core skips it
     /// QUIETLY (DEBUG, not WARN): it writes no row (the file is gone, so a later
-    /// completed pass's GC collects any stale row) and counts it as processed. Distinct
+    /// completed pass's GC collects any stale row) and counts it as processed. A file that's
+    /// there but whose bytes nothing can place lands here too, and isn't opened. Distinct
     /// from [`Decode`](VisionError::Decode), which is a present-but-bad file.
     #[error("image source vanished: {0}")]
     Missing(String),

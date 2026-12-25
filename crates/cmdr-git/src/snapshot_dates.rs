@@ -123,6 +123,13 @@ pub(crate) fn clear_cache() {
     }
 }
 
+/// Whether the memo holds `(commit_id, dir_path)`.
+#[cfg(test)]
+pub(crate) fn is_remembered(commit_id: ObjectId, dir_path: &str) -> bool {
+    let key: CacheKey = (commit_id, dir_path.to_string());
+    cache().lock().is_ok_and(|mut c| c.get(&key).is_some())
+}
+
 /// Decodes the per-file Modified date for every visible top-level entry
 /// under `dir_path` inside the tree at `commit_id`.
 ///
@@ -144,7 +151,7 @@ pub fn decode_per_file_dates(
         return Ok(hit);
     }
 
-    let watch = crate::fault_guard::FaultWatch::start();
+    let watch = crate::fault_guard::FaultWatch::over(handle);
     let computed = compute_dates(handle, commit_id, &normalized)?;
     // ❗ Dates read while a mapped page went away may be zeros, and a memo keyed by
     // content would serve them for good. The caller's own watch refuses the listing.

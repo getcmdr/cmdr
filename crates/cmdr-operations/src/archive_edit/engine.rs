@@ -1,15 +1,16 @@
 //! The shared apply engine: the single chokepoint that runs a plan+apply closure
 //! against an archive (LOCAL in place, or REMOTE pull-apply-upload-swap), the
 //! mutator control-seam [`MutatorHooks`] (cancel/pause/progress/downloads-ignore,
-//! plus E2E pacing), the mutator-error mapping, and the post-commit source
-//! deletion for an into-archive move. The cancel-vs-fault split every stage
-//! returns is [`EditError`], in its own leaf so `remote` can name it too.
+//! plus E2E pacing), and the post-commit source deletion for an into-archive move.
+//! The cancel-vs-fault split every stage returns is [`EditError`], in a leaf of its own
+//! so `remote` can name it too.
 
 use crate::rt::Instant;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use super::super::OperationEventSink;
@@ -19,35 +20,37 @@ use super::super::state::WriteOperationState;
 use super::super::transfer::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::transfer::recovered_name::{KeptNewData, take_kept_originals, with_originals_kept};
 use super::super::types::{
-    AppearedDuringMove, CancelRollback, LeftOutOfArchive, ProgressStep, RecoveredOriginal, StagedLeftoverFate,
-    StagedLeftovers, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
-    WriteOperationPhase, WriteOperationType, WriteProgressEvent,
+    AppearedDuringMove, AskedAboutArchive, CancelRollback, LeftOutOfArchive, OutOfReach, ProgressStep,
+    RecoveredOriginal, StagedLeftoverFate, StagedLeftovers, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent,
+    WriteErrorEvent, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
 };
 use super::edit_error::EditError;
 use super::left_out::LeftOut;
 use super::remote::pull_apply_upload_swap;
 use super::remote_tail::{LandedNote, RemoteCommit, RemoteCommitProgress, RemoteProgressObserver};
-use cmdr_archive::mutator::{MutationError, MutationHooks, MutationProgress, TailRewrite};
+use cmdr_archive::mutator::{
+    AddSource, AttributesPrint, Changeset, MutationHooks, MutationProgress, TailRewrite, sidecar_holds,
+};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{ConnectionState, Volume};
+use cmdr_fs::volume::{ConnectionState, Volume, VolumeId};
 
 /// Runs a plan+apply closure against an archive, transparently LOCAL or REMOTE.
 ///
-/// The closure is exactly the blocking plan+apply the local path always ran (it
-/// plans against, and mutates, the path it's handed). For a LOCAL parent this is
-/// byte-identical to before — the closure runs on the real archive file via
-/// `spawn_blocking`, and the mutator's own temp+rename commits the edit. For a
-/// REMOTE parent (direct SMB / MTP) it routes through [`pull_apply_upload_swap`]:
-/// pull the `.zip` to a local temp, run the closure there, upload the result
-/// under a remote temp name, and swap. The remote original is untouched until that final swap; a
-/// cancel or fault anywhere before it leaves the original intact.
+/// The closure plans against, and mutates, the path it's handed. For a LOCAL parent
+/// that's the archive itself, on the blocking pool, and the mutator's temp+rename
+/// commits the edit. For a REMOTE parent (direct SMB / MTP) it's a local copy
+/// ([`pull_apply_upload_swap`]): pull the `.zip`, run the closure there, upload the
+/// result under a remote temp name, and swap. The remote original is untouched until
+/// that swap; a cancel or fault anywhere before it leaves it intact.
 ///
 /// `parent_volume_id` is the drive holding the `.zip` (`"root"` for a local disk);
 /// an unregistered id falls back to the local path (a plain-file edit that will
 /// surface its own not-found).
 ///
 /// A committed edit then refreshes every pane open inside the archive, before
-/// the caller emits its terminal event: see [`show_the_edit`].
+/// the caller emits its terminal event: see [`show_the_edit`]. So does one that
+/// didn't find its item there, or found another zip at the end: that pane shows an
+/// archive that has changed.
 pub(super) async fn run_managed_edit<T, F>(
     parent_volume_id: &str,
     archive_path: AppPathBuf,
@@ -60,8 +63,21 @@ where
     T: Send + 'static,
 {
     let scope = state.shared_scope();
+    // Through a share's mount, saving over a link destroys the archive it leads to.
+    if let Some(parent) = state.volume(parent_volume_id) {
+        let saved = std::slice::from_ref(&archive_path);
+        let links = crate::share_links::refuse_picked_links(&state, parent_volume_id, &*parent, saved);
+        links.await.map_err(EditError::Op)?;
+    }
     let result = apply_local_or_remote(parent_volume_id, archive_path.clone(), state, commit, plan_and_apply).await;
-    if result.is_ok() {
+    let list_is_stale = matches!(
+        result,
+        Ok(_)
+            | Err(EditError::Op(
+                WriteOperationError::ArchiveEntryNotFound { .. } | WriteOperationError::ArchiveChangedMeanwhile { .. }
+            ))
+    );
+    if list_is_stale {
         show_the_edit(scope.host(), parent_volume_id, &archive_path).await;
     }
     result
@@ -79,7 +95,7 @@ where
 async fn show_the_edit(host: &EngineHost, parent_volume_id: &str, archive: &AppPath) {
     host.volumes().forget_archive_index(archive);
     host.listings()
-        .refresh_archive_listings(parent_volume_id, archive)
+        .refresh_archive_listings(&VolumeId::from_wire(parent_volume_id), archive)
         .await;
 }
 
@@ -97,7 +113,7 @@ where
     T: Send + 'static,
 {
     // Plain `get`: the `.zip` file itself is a plain file on its parent drive.
-    let parent = state.scope().host().volumes().get(parent_volume_id);
+    let parent = state.volume(parent_volume_id);
     let is_remote = parent.as_ref().is_some_and(|p| !p.supports_local_fs_access());
 
     if !is_remote {
@@ -123,39 +139,14 @@ where
     pull_apply_upload_swap(parent, parent_volume_id, archive_path, state, commit, plan_and_apply).await
 }
 
-/// Maps a mutator failure onto the typed `WriteOperationError` the FE renders.
-/// `Cancelled` never reaches here (it's handled as a `write-cancelled`).
-pub(super) fn to_write_error(archive_path: &Path, err: MutationError) -> WriteOperationError {
-    let path = crate::wire_paths::engine_text(archive_path);
-    match err {
-        MutationError::Cancelled => WriteOperationError::Cancelled {
-            message: "the archive edit was cancelled".into(),
-        },
-        MutationError::OpenOriginal(io) | MutationError::Io(io) => {
-            super::super::error_classification::classify_io_error(&io, path)
-        }
-        MutationError::Zip(zip_err) => WriteOperationError::WriteError {
-            path,
-            message: zip_err.to_string().into(),
-        },
-        MutationError::EncryptedEntryRetained { name } => WriteOperationError::ArchiveEncryptedEntry { path, name },
-        MutationError::DuplicateEntryName { name } => WriteOperationError::ArchiveDuplicateEntryName { path, name },
-        MutationError::EntryUnderFile { entry, file } => {
-            WriteOperationError::ArchiveEntryUnderFile { path, entry, file }
-        }
-        MutationError::ReadSource { inner_path, source } => WriteOperationError::ReadError {
-            path: inner_path,
-            message: cmdr_fs::error_detail::ErrorDetail::from_io(&source),
-        },
-    }
-}
-
-/// What an archive edit left behind for its terminal event to name, besides
-/// its outcome.
+/// What an archive edit left behind, which its terminal event names beside its outcome.
 pub(super) struct EditLeftovers {
-    /// What a move INTO an archive left in its source (`copy_into.rs`); `None`
-    /// for every other edit.
+    /// What a move INTO an archive left in its source (`copy_into.rs`), `None` otherwise.
     appeared_during_move: Option<AppearedDuringMove>,
+    /// How many originals a move INTO an archive hadn't removed when it was
+    /// cancelled, the archive written by then. `write-cancelled` counts them, which
+    /// is what tells the person the archive isn't as it was.
+    still_in_place: Option<u32>,
     /// Complete archives a remote edit's swap, or a compress's publish, kept
     /// when it stopped after the way was cleared: left recorded for the drive's
     /// next arrival, or saved under a ` (recovered)` name (`KeptNewData`).
@@ -178,6 +169,12 @@ pub(super) struct EditLeftovers {
     left_out: Option<LeftOutOfArchive>,
     /// Which of the items the person picked those are; `None` for every other edit.
     top_level_skipped: Option<TopLevelSkipped>,
+    /// What it couldn't take along because no path reaches it (`crate::out_of_reach`).
+    out_of_reach: Option<OutOfReach>,
+    /// How a compress that asked about its archive went on; `None` for every other edit.
+    asked_about_archive: Option<AskedAboutArchive>,
+    /// What the archive its sources came from holds that no listing shows (`Volume::unlisted_files`).
+    unlisted_in_source: usize,
 }
 
 impl EditLeftovers {
@@ -188,10 +185,20 @@ impl EditLeftovers {
         self
     }
 
+    /// Adds how a compress that asked about its archive went on.
+    pub(super) fn having_asked(mut self, asked: Option<AskedAboutArchive>) -> Self {
+        self.asked_about_archive = asked;
+        self
+    }
+
     /// What a `write-cancelled` names: the temps it couldn't delete and the
     /// new archives it kept.
     pub(super) fn on_cancel(self) -> CancelRollback {
-        CancelRollback::none()
+        let mut rollback = CancelRollback::none();
+        if let Some(count) = self.still_in_place {
+            rollback = rollback.with_originals_still_in_place(count);
+        }
+        rollback
             .with_staged_leftovers(
                 self.scratch
                     .into_iter()
@@ -199,6 +206,12 @@ impl EditLeftovers {
                     .collect(),
             )
             .with_recovered(self.originals)
+    }
+
+    /// These, with the originals a cancelled move into an archive left in place.
+    pub(super) fn with_originals(mut self, still_in_place: Option<u32>) -> Self {
+        self.still_in_place = still_in_place;
+        self
     }
 
     /// `failure`, naming around it the originals it left at their asides
@@ -222,7 +235,7 @@ impl EditLeftovers {
     ) -> Self {
         let kept = KeptNewData::take(state);
         let originals = take_kept_originals(state);
-        let volume = state.scope().host().volumes().get(parent_volume_id);
+        let volume = state.volume(parent_volume_id);
         let volume_name = volume
             .as_ref()
             .map_or(parent_volume_id, |volume| volume.name())
@@ -230,12 +243,35 @@ impl EditLeftovers {
         let scratch = hand_off_temps(state, parent_volume_id, volume.as_ref(), &volume_name);
         Self {
             appeared_during_move,
+            still_in_place: None,
             kept,
             originals,
             scratch,
             volume_name,
             left_out: None,
             top_level_skipped: None,
+            asked_about_archive: None,
+            out_of_reach: None,
+            unlisted_in_source: 0,
+        }
+    }
+
+    /// Carries what an archive the sources came from holds that no listing shows.
+    pub(super) fn with_unlisted_in_source(mut self, count: usize) -> Self {
+        self.unlisted_in_source = count;
+        self
+    }
+
+    /// Carries what the edit couldn't take along. `moved_folders`: the folders a move into the
+    /// archive was asked for, as text (`WriteOperationState::out_of_reach`).
+    pub(super) fn without_reaching(
+        self,
+        state: &WriteOperationState,
+        moved_folders: impl IntoIterator<Item = String>,
+    ) -> Self {
+        Self {
+            out_of_reach: state.out_of_reach(moved_folders),
+            ..self
         }
     }
 }
@@ -328,12 +364,16 @@ pub(super) fn emit_archive_terminal(
         Ok(()) => events.emit_complete(WriteCompleteEvent {
             operation_id: op_id.to_string(),
             operation_type,
-            files_processed: final_progress.entries_changed,
+            // What no path reaches counts as processed and skipped, as in every other operation;
+            // no other skip of an archive edit is in `entries_changed`.
+            files_processed: final_progress.entries_changed
+                + left.out_of_reach.as_ref().map_or(0, |items| items.skipped_files),
             files_skipped: skipped_count,
             bytes_processed: final_progress.bytes_total,
             appeared_during_move: left.appeared_during_move,
             top_level_skipped: left.top_level_skipped,
             refused: None,
+            may_be_deleted: None,
             metadata_left_behind: None,
             durability_unconfirmed: None,
             locked_kept: None,
@@ -341,6 +381,10 @@ pub(super) fn emit_archive_terminal(
             attribute_skips: None,
             left_out: left.left_out,
             skip_reasons: Vec::new(),
+            out_of_reach: left.out_of_reach,
+            asked_about_archive: left.asked_about_archive,
+            kept_aside: Vec::new(),
+            unlisted_in_archive: left.unlisted_in_source,
         }),
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),
@@ -375,6 +419,20 @@ fn sleep_unless_cancelled(total: Duration, cancelled: impl Fn() -> bool) {
     }
 }
 
+/// What the dialog counted, for the walk that reads it again.
+struct CountedBefore {
+    files: u64,
+    reading_since: Instant,
+}
+
+/// How long that walk only counts, before it says how much there is: an ordinary selection is
+/// read by then, and its total would only flash by.
+const TOTAL_SHOWS_AFTER: Duration = if cfg!(test) {
+    Duration::ZERO
+} else {
+    Duration::from_secs(1)
+};
+
 /// Bridges the mutator's control seam to the operation's live state: cancel from
 /// `OperationIntent`, pause from the `PauseGate`, throttled progress events, the
 /// downloads-watcher ignore registration for the temp + final paths, and the E2E
@@ -397,6 +455,7 @@ pub(super) struct MutatorHooks {
     /// Last scanning tick a fresh compress's planning walk emitted; its own
     /// clock, so a throttled walk never swallows the first compression tick.
     last_scan_emit: Mutex<Option<Instant>>,
+    counted_before: OnceLock<CountedBefore>,
     /// Latest progress snapshot, read by the driver for the terminal event's totals.
     latest: Mutex<MutationProgress>,
     /// The last `entries_done` the E2E pacing slept for, so it sleeps once per entry
@@ -407,6 +466,9 @@ pub(super) struct MutatorHooks {
     zip_then_upload: AtomicBool,
     /// What the mutator's applies landed as, for a remote edit's lean commit.
     landed: LandedNote,
+    /// What each new item's sidecar gives back, by the item's inner path. `Some` for an edit whose
+    /// originals go afterwards ([`Self::noting_sidecars`]).
+    sidecars: Option<Mutex<HashMap<String, AttributesPrint>>>,
 }
 
 impl MutatorHooks {
@@ -428,11 +490,37 @@ impl MutatorHooks {
             last_emit: Mutex::new(None),
             last_remote_emit: Mutex::new(None),
             last_scan_emit: Mutex::new(None),
+            counted_before: OnceLock::new(),
             latest: Mutex::new(MutationProgress::default()),
             paced_entries: AtomicUsize::new(usize::MAX),
             zip_then_upload: AtomicBool::new(false),
             landed: LandedNote::default(),
+            sidecars: None,
         }
+    }
+
+    /// Keeps what each new item's sidecar gives back, for a move that removes the originals once
+    /// they're in the zip.
+    pub(super) fn noting_sidecars(mut self) -> Self {
+        self.sidecars = Some(Mutex::default());
+        self
+    }
+
+    /// What the zip got of the xattrs of each item `changeset` put in it, by where the item was
+    /// read. One that isn't here got none.
+    pub(super) fn held_by_source(&self, changeset: &Changeset) -> HashMap<PathBuf, AttributesPrint> {
+        let Some(sidecars) = &self.sidecars else {
+            return HashMap::new();
+        };
+        let sidecars = sidecars.lock_ignore_poison();
+        let files = changeset.adds.iter().filter_map(|add| match &add.source {
+            AddSource::LocalPath(path) => Some((&add.inner_path, path)),
+            AddSource::Bytes(_) => None,
+        });
+        files
+            .chain(&changeset.mkdir_sources)
+            .filter_map(|(inner, path)| Some((path.clone(), *sidecars.get(inner)?)))
+            .collect()
     }
 
     /// Reports a planning walk as the indeterminate `Scanning` phase: what it has
@@ -440,7 +528,7 @@ impl MutatorHooks {
     /// unless `force` (the walk's final tally).
     pub(super) fn emit_scan_progress(
         &self,
-        tally: super::fresh_plan::PlanProgress<'_>,
+        tally: super::fresh_listing::PlanProgress<'_>,
         current_dir: Option<&AppPath>,
         force: bool,
     ) {
@@ -452,7 +540,7 @@ impl MutatorHooks {
             }
             *last = Some(now);
         }
-        let event = WriteProgressEvent::new(
+        let mut event = WriteProgressEvent::new(
             self.operation_id.clone(),
             self.operation_type,
             WriteOperationPhase::Scanning,
@@ -467,7 +555,23 @@ impl MutatorHooks {
             tally.dirs,
             None,
         );
+        if let Some(before) = self.counted_before.get()
+            && tally.files as u64 <= before.files
+            && crate::rt::now().duration_since(before.reading_since) >= TOTAL_SHOWS_AFTER
+        {
+            event = event.of_files_counted_before(before.files);
+        }
         self.emit(event);
+    }
+
+    /// The walk that starts now reads what the dialog counted before, `files` in all, so its
+    /// progress has a total. ❌ Not past it: when more turn up, the progress is a plain count
+    /// again, so the bar never stands at its end.
+    pub(super) fn counted_before(&self, files: u64) {
+        let _ = self.counted_before.set(CountedBefore {
+            files,
+            reading_since: crate::rt::now(),
+        });
     }
 
     /// Emits one `write-progress` AND mirrors it into the status cache, the pair
@@ -529,13 +633,14 @@ impl MutatorHooks {
         RemoteCommit {
             progress: Some(self.remote_progress_observer()),
             landed: self.landed.clone(),
+            since: None,
         }
     }
 
     /// Tells a remote edit's commit that there was nothing to change, so it uploads nothing
     /// (`LandedNote::record_unchanged`).
-    pub(super) fn note_unchanged(&self) {
-        self.landed.record_unchanged();
+    pub(super) fn note_unchanged(&self, for_originals: bool) {
+        self.landed.record_unchanged(for_originals);
     }
 
     fn emit_remote_progress(&self, progress: RemoteCommitProgress) {
@@ -655,6 +760,14 @@ impl MutationHooks for MutatorHooks {
 
     fn note_pending(&self, path: &Path) {
         self.state.scope().host().announce(path);
+    }
+
+    fn on_sidecar(&self, inner: &str, sidecar: &[u8]) {
+        if let Some(sidecars) = &self.sidecars
+            && let Some(print) = sidecar_holds(sidecar)
+        {
+            sidecars.lock_ignore_poison().insert(inner.to_string(), print);
+        }
     }
 
     fn on_landed(&self, rewrite: Option<TailRewrite>) {

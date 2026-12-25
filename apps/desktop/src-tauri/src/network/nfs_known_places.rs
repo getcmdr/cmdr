@@ -4,7 +4,7 @@
 //! places, one per export, and each is its own volume with its own id
 //! (`cmdr_fs::volume::nfs_volume_id`), pin, switch, uid, and groups, so each is its
 //! own entry; the servers listing groups them back under their server
-//! (`saved_servers/nfs_places.rs`).
+//! (`saved_listing/nfs_servers.rs`).
 //!
 //! ❗ **The NAME is the server's, ❌ never a place's**, the S3 store's rule
 //! (`s3_known_places.rs`): a person names the server (host plus port), and an
@@ -24,9 +24,11 @@ use std::sync::{Mutex, OnceLock};
 
 use cmdr_nfs::{NfsConnectionParams, NfsIdentity, NfsServer};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::saved_server_fields;
 use super::server_list_file;
+use super::server_list_file::{PersonEntry, PersonList};
 use crate::state_recovery::StateFile;
 
 use crate::ignore_poison::IgnorePoison;
@@ -165,6 +167,34 @@ pub struct KnownNfsPlacesStore {
     /// Every named server, one record each.
     #[serde(default, deserialize_with = "crate::state_recovery::lenient_entries")]
     pub known_nfs_servers: Vec<KnownNfsServer>,
+}
+
+impl PersonList for KnownNfsPlacesStore {
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        let name = |place: &KnownNfsPlace| {
+            let id = place.server_id();
+            self.known_nfs_servers
+                .iter()
+                .find(|server| server.id() == id)
+                .map_or("", |server| server.display_name.as_str())
+        };
+        self.known_nfs_places
+            .iter()
+            .map(|place| PersonEntry {
+                id: format!("{} {}", place.server_id().as_str(), place.export),
+                label: Some(place_label_named(name(place), place)),
+                set: json!([
+                    name(place),
+                    place.uid,
+                    place.gid,
+                    place.other_gids,
+                    place.start_folder,
+                    place.auto_reconnect,
+                    place.pinned
+                ]),
+            })
+            .collect()
+    }
 }
 
 static KNOWN: OnceLock<Mutex<KnownNfsPlacesStore>> = OnceLock::new();

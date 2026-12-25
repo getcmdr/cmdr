@@ -30,6 +30,17 @@ pub fn write_paths(paths: &[PathBuf]) {
     *guard = Some(entry);
 }
 
+/// Replaces the store with plain text and no files, as a text copy replaces what was on the
+/// pasteboard.
+#[cfg(any(test, feature = "playwright-e2e"))]
+pub fn write_text(text: String) {
+    let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
+    *guard = Some(ClipboardEntry {
+        paths: Vec::new(),
+        text,
+    });
+}
+
 /// Returns the stored file URLs, or an empty Vec when the store is empty.
 pub fn read_paths() -> Vec<PathBuf> {
     let guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
@@ -129,6 +140,16 @@ mod tests {
         write_paths(&[PathBuf::from("/tmp/a")]);
         write_paths(&[PathBuf::from("/tmp/b"), PathBuf::from("/tmp/c")]);
         assert_eq!(read_paths(), vec![PathBuf::from("/tmp/b"), PathBuf::from("/tmp/c")]);
+    }
+
+    #[test]
+    fn a_text_copy_replaces_copied_files() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        write_paths(&[PathBuf::from("/tmp/a")]);
+        write_text("a link".to_string());
+        assert_eq!(read_text().as_deref(), Some("a link"));
+        assert!(read_paths().is_empty());
     }
 
     #[test]

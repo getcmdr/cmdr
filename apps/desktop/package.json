@@ -49,6 +49,7 @@
     "i18n:pile-fetch": "node scripts/i18n-pile-fetch.ts",
     "i18n:values": "node scripts/i18n-values.ts",
     "analytics:defaults": "node scripts/gen-analytics-defaults.ts",
+    "settings:links": "node scripts/gen-setting-links.ts",
     "marketing:shots": "node scripts/marketing-shots.ts",
     "marketing:clips": "node scripts/marketing-clips.ts",
     "about:fixtures": "node test/e2e-shared/about-fixtures.ts",

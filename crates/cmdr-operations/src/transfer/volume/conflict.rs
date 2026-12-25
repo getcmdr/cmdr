@@ -23,6 +23,7 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
+use std::path::Path;
 use std::sync::Arc;
 
 use super::super::super::conflict::{
@@ -40,9 +41,12 @@ use super::super::super::types::{
 };
 use super::super::staged_write::Replaces;
 use super::super::volume_outage::through_outages;
+use crate::share_links::refuse_picked_links;
+
 use super::displaced_destination::{DisplacedDestination, displace_destination};
-use super::item_identity::is_the_same_item;
+use super::item_identity::{is_the_same_item, is_this_runs_own};
 use super::naming::find_unique_volume_name;
+use super::replaced_by_link::overwrite_keeps_both;
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::{LogKind, LogPrivate};
@@ -114,6 +118,10 @@ pub(super) async fn resolve_volume_conflict(
     // acquisition) on the conflict-emit critical path, paid per conflict.
     // `None` falls back to the trait call for callers without the hint.
     source_is_directory_hint: Option<bool>,
+    // The target of a link this copy lands AS the link, read where it lands when it comes from
+    // another server, a backup, or an archive (`replaced_by_link.rs`). `None` for everything
+    // else, a link that's followed or renamed included.
+    lands_with_target: Option<&Path>,
 ) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
     let mut destination_seen = None;
     let resolved = decide_volume_conflict(
@@ -129,6 +137,7 @@ pub(super) async fn resolve_volume_conflict(
         source_size_hint,
         dest_size_hint,
         source_is_directory_hint,
+        lands_with_target,
         &mut destination_seen,
     )
     .await;
@@ -165,8 +174,10 @@ async fn decide_volume_conflict(
     source_size_hint: Option<u64>,
     dest_size_hint: Option<u64>,
     source_is_directory_hint: Option<bool>,
+    lands_with_target: Option<&Path>,
     destination_seen: &mut Option<SkipCause>,
 ) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
+    let incoming = (source_volume, source_app, lands_with_target);
     // Classify the clash up front so the per-shape latch lookup and store stay
     // consistent. ❌ Neither probe may fall back to `false`: `ClashKind::of`
     // below reads both sides, so a guessed `false` on the SOURCE files a folder
@@ -255,9 +266,11 @@ async fn decide_volume_conflict(
     // answered for this very shape does. `resolution_for_clash` holds the why.
     let latched = apply_to_all_effective(&apply_to_all.lock_ignore_poison(), kind);
     let resolution = resolution_for_clash(latched, config.conflict_resolution, kind, LogPrivate::path(dest_app));
-    // An entry this operation placed itself is never replaced by a later item of
-    // it, and nobody is asked (`resolution_onto_own_landing`, #1691).
-    let resolution = if state.placed.holds_app(dest_app) {
+    // An entry this operation placed itself, or was asked to carry, is never replaced by
+    // another item of it, and nobody is asked (`resolution_onto_own_landing`, #1691).
+    let (from, to) = ((source_volume, source_app), (dest_volume, dest_app));
+    let keeps = is_this_runs_own(state, resolution, from, to).await?;
+    let resolution = if keeps {
         resolution_onto_own_landing(resolution, LogPrivate::path(dest_app))
     } else {
         resolution
@@ -269,7 +282,6 @@ async fn decide_volume_conflict(
         Some(targets) => targets.gate_on(&**dest_volume, dest_app, resolution).await,
         None => resolution,
     };
-
     let resolution = without_a_person(state, resolution);
 
     match resolution {
@@ -317,13 +329,14 @@ async fn decide_volume_conflict(
                     dest_size_hint,
                 )
                 .await?;
-                return apply_volume_conflict_resolution(
+                return enact(
                     effective,
-                    dest_volume,
-                    dest_app,
+                    incoming,
+                    (dest_volume, dest_app),
                     source_is_directory,
                     DestinationType::AskAgain,
                     state,
+                    destination_seen,
                 )
                 .await;
             }
@@ -478,13 +491,14 @@ async fn decide_volume_conflict(
                         dest_size,
                     )
                     .await?;
-                    apply_volume_conflict_resolution(
+                    enact(
                         effective,
-                        dest_volume,
-                        dest_app,
+                        incoming,
+                        (dest_volume, dest_app),
                         source_is_directory,
                         DestinationType::AskAgain,
                         state,
+                        destination_seen,
                     )
                     .await
                 }
@@ -495,28 +509,30 @@ async fn decide_volume_conflict(
         }
         ConflictResolution::Skip => Ok(None),
         ConflictResolution::Overwrite => {
-            apply_volume_conflict_resolution(
+            enact(
                 ConflictResolution::Overwrite,
-                dest_volume,
-                dest_app,
+                incoming,
+                (dest_volume, dest_app),
                 source_is_directory,
                 DestinationType::JustAsked {
                     is_directory: destination_is_directory,
                 },
                 state,
+                destination_seen,
             )
             .await
         }
         ConflictResolution::Rename => {
-            apply_volume_conflict_resolution(
+            enact(
                 ConflictResolution::Rename,
-                dest_volume,
-                dest_app,
+                incoming,
+                (dest_volume, dest_app),
                 source_is_directory,
                 DestinationType::JustAsked {
                     is_directory: destination_is_directory,
                 },
                 state,
+                destination_seen,
             )
             .await
         }
@@ -532,15 +548,16 @@ async fn decide_volume_conflict(
                 dest_size_hint,
             )
             .await?;
-            apply_volume_conflict_resolution(
+            enact(
                 effective,
-                dest_volume,
-                dest_app,
+                incoming,
+                (dest_volume, dest_app),
                 source_is_directory,
                 DestinationType::JustAsked {
                     is_directory: destination_is_directory,
                 },
                 state,
+                destination_seen,
             )
             .await
         }
@@ -727,6 +744,26 @@ enum DestinationType {
     AskAgain,
 }
 
+/// [`apply_volume_conflict_resolution`], once an Overwrite is known not to destroy what the incoming
+/// link leads to. One that would is a skip, and `skipped_for` says why.
+async fn enact(
+    resolution: ConflictResolution,
+    source: (&Arc<dyn Volume>, &AppPath, Option<&Path>),
+    dest: (&Arc<dyn Volume>, &AppPath),
+    source_is_directory: bool,
+    destination_type: DestinationType,
+    state: &Arc<WriteOperationState>,
+    skipped_for: &mut Option<SkipCause>,
+) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
+    if resolution == ConflictResolution::Overwrite
+        && let Some(cause) = overwrite_keeps_both(state, source, dest).await?
+    {
+        *skipped_for = Some(cause);
+        return Ok(None);
+    }
+    apply_volume_conflict_resolution(resolution, dest.0, dest.1, source_is_directory, destination_type, state).await
+}
+
 /// Applies a specific conflict resolution for volume copy.
 /// Returns `None` for Skip, or `Some(ResolvedConflict)` describing where to
 /// write, whether a post-write safe-replace finalize is needed, and what was set
@@ -792,6 +829,15 @@ async fn apply_volume_conflict_resolution(
                 DestinationType::JustAsked { is_directory } => is_directory,
                 DestinationType::AskAgain => resolve_dest_is_directory(state, dest_volume, dest_app).await?,
             };
+
+            // Through the mount of a share, replacing a link writes over what it leads to. Asked
+            // before a byte is written. A folder that meets a folder replaces nothing.
+            if !(dest_is_dir && source_is_directory) {
+                let volume_id = state.dest_volume_id().unwrap_or(cmdr_fs::volume::DEFAULT_VOLUME_ID);
+                refuse_picked_links(state, volume_id, &**dest_volume, &[dest_app.to_owned()])
+                    .await
+                    .map_err(|refusal| PathedVolumeError::refused(dest_app, refusal))?;
+            }
 
             if !dest_is_dir && !source_is_directory {
                 // file→file: in place where the destination publishes whole,

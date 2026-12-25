@@ -60,7 +60,8 @@ struct Counting {
 impl Volume for Counting {
     forward_volume_methods!(inner =>
         name, root, list_directory, get_metadata, exists, is_directory, get_space_info, supports_streaming,
-        max_concurrent_ops, scan_for_copy, scan_for_copy_batch, metadata_caps, folder_metadata,
+        max_concurrent_ops, scan_for_copy, scan_for_copy_batch, metadata_caps, folder_metadata, entry_kind,
+        links_land_last, read_link_target,
     );
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -351,10 +352,9 @@ async fn a_folder_with_an_entry_of_unknown_size_reads_that_one_alone() {
     assert!(streams >= 1, "story.txt read alone");
 }
 
-/// A folder holding RAR symlinks copies whole. A RAR symlink extracts to
-/// nothing, so it must list the zero bytes its read delivers: listed at its
-/// target's length, the one-pass write declared 8 bytes, got none, and failed
-/// the whole copy `SourceChanged`.
+/// A folder holding RAR symlinks copies whole, though the one pass has nothing to give for
+/// them: they're made after it (`links_last.rs`), and here, where the destination holds no
+/// links, they're left out.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_folder_holding_rar_symlinks_copies_whole() {
     let dir = TestDir::new("seq-batch-symlink");
@@ -364,6 +364,7 @@ async fn a_folder_holding_rar_symlinks_copies_whole() {
     let fixture = fixture_over(dir, archive, ArchiveFormat::Rar);
     let dest = copy_out(&fixture, &[""]).await;
     assert_eq!(read(&dest, "/links.rar/file.txt").await.len(), 5);
+    assert!(!dest.exists(cmdr_fs::app_path!("/links.rar/dirlink")).await);
 }
 
 /// F5 on two files of a solid RAR whose member BETWEEN them is damaged: the
@@ -465,4 +466,177 @@ async fn a_file_skipped_on_a_conflict_is_seeked_past_not_decoded() {
         read_during < BIG / 4,
         "the skipped file was read through; bytes read: {read_during}"
     );
+}
+
+/// A tar of `files`, then hard links (name and target), packed as `codec` says.
+fn tar_with_links(codec: TarCodec, files: &[(&str, &[u8])], links: &[(&str, &str)]) -> Fixture {
+    let mut builder = ::tar::Builder::new(Vec::new());
+    for (name, data) in files {
+        let mut header = ::tar::Header::new_ustar();
+        header.set_size(data.len() as u64);
+        header.set_mode(0o644);
+        builder.append_data(&mut header, name, *data).expect("append");
+    }
+    for (name, target) in links {
+        let mut header = ::tar::Header::new_ustar();
+        header.set_entry_type(::tar::EntryType::Link);
+        header.set_size(0);
+        header.set_mode(0o644);
+        builder.append_link(&mut header, name, target).expect("append a link");
+    }
+    let plain = builder.into_inner().expect("tar");
+    let bytes = if codec == TarCodec::Plain {
+        plain
+    } else {
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(&plain).expect("gzip");
+        gz.finish().expect("gzip")
+    };
+    let dir = TestDir::new("tar-hard-links");
+    let archive = dir.join("bundle.archive");
+    std::fs::write(&archive, bytes).expect("write");
+    fixture_over(dir, archive, ArchiveFormat::Tar(codec))
+}
+
+/// Hard links leave a tar as files of their own with their target's bytes: alone,
+/// next to it, and in a folder without it (getcmdr/cmdr#2313).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tars_hard_links_copy_out_as_whole_files() {
+    for codec in [TarCodec::Plain, TarCodec::Gzip] {
+        let fixture = tar_with_links(
+            codec,
+            &[("a/one.txt", b"contents"), ("b/plain.txt", b"plain")],
+            &[("b/two.txt", "a/one.txt"), ("three.txt", "b/two.txt")],
+        );
+        for (selected, landed) in [
+            (vec!["three.txt"], vec!["/three.txt"]),
+            (vec!["a", "three.txt"], vec!["/a/one.txt", "/three.txt"]),
+            (vec!["b"], vec!["/b/two.txt"]),
+        ] {
+            let dest = copy_out(&fixture, &selected).await;
+            for path in landed {
+                assert_eq!(read(&dest, path).await, b"contents", "{codec:?} {selected:?} {path}");
+            }
+        }
+    }
+}
+
+/// On a real disk they're separate files: editing one leaves the other alone, and
+/// no archive decides that two names are one file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tars_hard_links_are_never_links_on_disk() {
+    use std::os::unix::fs::MetadataExt;
+
+    let fixture = tar_with_links(TarCodec::Gzip, &[("d/one", b"contents")], &[("d/two", "d/one")]);
+    let out = TestDir::new("tar-hard-links-out");
+    let dest: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+        "Dest",
+        out.to_str().expect("a UTF-8 path"),
+        crate::host::testing::pane_order_host(),
+    ));
+    let events = Arc::new(CollectorEventSink::new());
+    copy_into(&fixture, &["d"], &dest, &VolumeCopyConfig::default(), events)
+        .await
+        .expect("the copy succeeds");
+    for name in ["one", "two"] {
+        let landed = out.join("d").join(name);
+        assert_eq!(std::fs::read(&landed).expect("read"), b"contents");
+        assert_eq!(std::fs::metadata(&landed).expect("stat").nlink(), 1, "{name}");
+    }
+}
+
+/// A link whose target isn't in the archive fails its copy, and no empty file
+/// takes its name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_hard_link_that_leads_nowhere_fails_the_copy_and_lands_nothing() {
+    use crate::types::WriteOperationError;
+    use cmdr_fs::app_path;
+
+    for codec in [TarCodec::Plain, TarCodec::Gzip] {
+        let fixture = tar_with_links(codec, &[("d/ok", b"fine")], &[("d/lost", "nope")]);
+        for (selected, lost) in [("d", app_path!("/d/lost")), ("d/lost", app_path!("/lost"))] {
+            let (dest, copied) = try_copy_out(&fixture, &[selected]).await;
+            let failure = copied.expect_err("the copy says so");
+            assert!(
+                matches!(&failure.error, WriteOperationError::ArchiveEntryDamaged { path, .. } if path.ends_with("d/lost")),
+                "{codec:?} {selected}: {failure:?}"
+            );
+            assert!(!dest.exists(lost).await, "{codec:?} {selected}: nothing at its name");
+        }
+    }
+}
+
+/// Every name takes its size on the destination, so links to one file can't slip
+/// past the space check.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hard_links_count_at_their_full_size_against_the_free_space() {
+    use crate::types::WriteOperationError;
+
+    let big = vec![1u8; 4_000];
+    let fixture = tar_with_links(
+        TarCodec::Gzip,
+        &[("d/0", &big)],
+        &[("d/1", "d/0"), ("d/2", "d/0"), ("d/3", "d/0")],
+    );
+    let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest").with_space_info(10_000, 10_000));
+    let events = Arc::new(CollectorEventSink::new());
+    let failure = copy_into(&fixture, &["d"], &dest, &VolumeCopyConfig::default(), events)
+        .await
+        .expect_err("16,000 bytes don't fit in 10,000");
+    assert!(
+        matches!(
+            failure.error,
+            WriteOperationError::InsufficientSpace { required: 16_000, .. }
+        ),
+        "{failure:?}"
+    );
+}
+
+/// A sparse file takes its whole size on the destination, holes included, and a
+/// small hostile tar can claim any: four names of 2^62 bytes each add up to 2^64,
+/// which a sum that wrapped round would take for nothing at all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sparse_files_count_with_their_holes_against_the_free_space() {
+    use crate::types::WriteOperationError;
+
+    const HUGE: u64 = 1 << 62;
+    let mut builder = ::tar::Builder::new(Vec::new());
+    builder
+        .append_pax_extensions([
+            ("GNU.sparse.size", HUGE.to_string().as_bytes()),
+            ("GNU.sparse.map", format!("0,8,{HUGE},0").as_bytes()),
+        ])
+        .expect("append the map");
+    let mut header = ::tar::Header::new_ustar();
+    header.set_size(8);
+    header.set_mode(0o644);
+    builder
+        .append_data(&mut header, "d/0", b"contents".as_slice())
+        .expect("append");
+    for name in ["d/1", "d/2", "d/3"] {
+        let mut header = ::tar::Header::new_ustar();
+        header.set_entry_type(::tar::EntryType::Link);
+        header.set_size(0);
+        header.set_mode(0o644);
+        builder.append_link(&mut header, name, "d/0").expect("append a link");
+    }
+    let dir = TestDir::new("tar-sparse");
+    let archive = dir.join("bundle.archive");
+    std::fs::write(&archive, builder.into_inner().expect("tar")).expect("write");
+    let fixture = fixture_over(dir, archive, ArchiveFormat::Tar(TarCodec::Plain));
+
+    for selected in [vec!["d"], vec!["d/0", "d/1", "d/2", "d/3"]] {
+        let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest").with_space_info(10_000, 10_000));
+        let events = Arc::new(CollectorEventSink::new());
+        let failure = copy_into(&fixture, &selected, &dest, &VolumeCopyConfig::default(), events)
+            .await
+            .expect_err("that doesn't fit in 10,000 bytes");
+        assert!(
+            matches!(
+                failure.error,
+                WriteOperationError::InsufficientSpace { required: u64::MAX, .. }
+            ),
+            "{selected:?}: {failure:?}"
+        );
+    }
 }

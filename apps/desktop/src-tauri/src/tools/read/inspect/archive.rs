@@ -25,10 +25,10 @@ use super::photo_dates::{self, PhotoDates};
 use super::spreadsheet;
 use super::{Ask, Content, FileRow, ReadFailure, TextAsk, UnreadableReason, ok_row, status_for};
 use crate::file_system::volume::RoutedKind;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{Volume, VolumeError};
 use crate::file_viewer::ViewerError;
 use crate::file_viewer::materialize::MaterializedFile;
+use crate::volume_registry::get_volume_manager;
 use cmdr_archive::ArchiveNode;
 use cmdr_archive::ArchiveVolume;
 use cmdr_fs::archive_format::{ArchiveFormat, archive_boundary_candidate_at};
@@ -126,7 +126,7 @@ impl ArchiveRoute {
 pub(super) fn resolve_archive(path: &str, volume_id: &str) -> Option<ArchiveRoute> {
     // The dispatch's path door already answered every `..` (`tools/agent_path.rs`), so the
     // text reads as the app path it is; text that isn't one has no archive to route through.
-    let Ok(Some(app_path)) = crate::commands::wire_path::app_path(path) else {
+    let Ok(Some(app_path)) = crate::wire_path::app_path(path) else {
         return None;
     };
     // The one inner-path parser (`archive_format.rs`): the archive file, and the path inside

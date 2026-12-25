@@ -157,6 +157,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "C’est parce que vous filtrez par tag.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "Lecture des tags",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"
@@ -417,6 +421,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} reste à sa place.} one {{first} et {moreText} autre restent à leur place.} many {{first} et {moreText} autres restent à leur place.} other {{first} et {moreText} autres restent à leur place.}} Un déplacement comme celui-ci laisse sur place les données privées, les liens et une partie du code qui se lance automatiquement.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} reste à sa place, et il y en a peut-être d’autres.} one {{first} et {moreText} autre restent à leur place, et il y en a peut-être d’autres.} many {{first} et {moreText} autres restent à leur place, et il y en a peut-être d’autres.} other {{first} et {moreText} autres restent à leur place, et il y en a peut-être d’autres.}} Cmdr n’a pas pu tout vérifier à l’avance. Un déplacement comme celui-ci laisse sur place les données privées, les liens et une partie du code qui se lance automatiquement.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Certains éléments resteront peut-être à leur place. Cmdr n’a pas pu tout vérifier à l’avance, et un déplacement comme celui-ci laisse sur place les données privées, les liens et une partie du code qui se lance automatiquement.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Un dossier ou un fichier dont le nom est déjà pris à cet endroit reste où il est.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"
@@ -436,6 +452,34 @@
   "ui.toolAsk.pathWrite.undoUnknown": "Cmdr ne sait pas encore si cette opération est réversible.",
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "Créer ce dossier ?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Ceci crée un nouveau dossier, {name}, dans {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Créer ce fichier ?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Ceci crée un nouveau fichier vide, {name}, dans {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Modifier les tags de cet élément ?} many {Modifier les tags de ces éléments ?} other {Modifier les tags de ces éléments ?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Ceci modifie les tags de {countText} {count, plural, one {élément} many {éléments} other {éléments}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr le vérifie une fois que vous l’autorisez.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
   },
   "ui.toolAsk.rollback.title": "Revenir en arrière sur une opération ?",
   "@ui.toolAsk.rollback.title": {

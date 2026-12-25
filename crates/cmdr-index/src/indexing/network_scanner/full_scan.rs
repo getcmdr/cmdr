@@ -333,6 +333,7 @@ pub async fn scan_volume_via_trait(
                 physical_size,
                 modified_at: entry.modified_at,
                 inode: entry.inode,
+                tags: Vec::new(),
             });
 
             if batch.len() >= BATCH_SIZE {

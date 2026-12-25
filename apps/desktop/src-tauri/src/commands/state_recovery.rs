@@ -1,4 +1,4 @@
-//! The recovery notice's queue and the unsaved-list notice's queue and retry. Pass-throughs to
+//! The recovery notice's queue, and the unsaved-list notice's lists and retry. Pass-throughs to
 //! `crate::state_recovery` and `crate::state_recovery::unsaved`.
 
 use std::time::Duration;
@@ -16,12 +16,12 @@ pub fn take_state_recoveries() -> Vec<StateRecovery> {
     crate::state_recovery::take_queued()
 }
 
-/// Every list whose save didn't land since the last call, one per list. The main
-/// window calls it at start and on each `unsaved-list-queued` nudge; the queue drains.
+/// Every list with a change that isn't on disk. The main window shows exactly these, asking at
+/// start and on each `unsaved-lists-changed`.
 #[tauri::command]
 #[specta::specta]
-pub fn take_unsaved_lists() -> Vec<UnsavedList> {
-    unsaved::take_queued()
+pub fn get_unsaved_lists() -> Vec<UnsavedList> {
+    unsaved::unsaved_lists()
 }
 
 /// Writes `list`'s pending change again: the unsaved-list notice's "Try again". The write can

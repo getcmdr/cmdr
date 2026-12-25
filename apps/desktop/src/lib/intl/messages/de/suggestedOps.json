@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Sag, warum, und der Agent merkt sich das. Die nächsten Vorschläge richten sich dann nach deinem Grund, sodass derselbe Vorschlag nicht noch einmal kommt.",
+  "suggestedOps.rejectWithReason.info": "Sag, warum, und Cmdr merkt sich das. Die nächsten Vorschläge richten sich dann nach deinem Grund, sodass derselbe Vorschlag nicht noch einmal kommt.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Warum einen Grund angeben",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Zum Beispiel: Server füge ich selbst hinzu",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr fügt deinen Grund zu den Notizen über dich hinzu und sendet sie mit jeder Nachricht an deinen KI-Dienst. Lass Passwörter weg.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Abbrechen",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr hat einen Teil deines Grundes weggelassen, weil er wie eine Adresse oder ein Passwort aussah. Den Rest merkt es sich.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr hat sich deinen Grund nicht gemerkt, weil er wie eine Adresse oder ein Passwort aussah. Der Vorschlag ist trotzdem abgelehnt.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Von",
   "@suggestedOps.facts.from": {
@@ -319,7 +335,7 @@
   },
   "suggestedOps.rowGone": "„{name}“ ist nicht mehr da: Seit dem Vorschlag hat etwas das Objekt bewegt oder gelöscht.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Bewegt oder gelöscht",
   "@suggestedOps.fileMissing": {
@@ -429,6 +445,14 @@
   "@suggestedOps.refusal.serverChanged.suggestion": {
     "sourceHash": "b680856"
   },
+  "suggestedOps.refusal.sshConfigChanged.message": "{alias} in deiner SSH-Konfiguration wurde geändert, nachdem die KI das vorgeschlagen hat, deshalb hat Cmdr nichts gesichert.",
+  "@suggestedOps.refusal.sshConfigChanged.message": {
+    "sourceHash": "069a03d"
+  },
+  "suggestedOps.refusal.sshConfigChanged.suggestion": "Bitte den Agenten, das noch einmal vorzuschlagen, oder füge den Server in der Liste „Server“ hinzu.",
+  "@suggestedOps.refusal.sshConfigChanged.suggestion": {
+    "sourceHash": "b7cd38f"
+  },
   "suggestedOps.refusal.alreadySaved.message": "Dieser Server ist schon in deiner Liste „Server“, deshalb hat Cmdr nichts gesichert.",
   "@suggestedOps.refusal.alreadySaved.message": {
     "sourceHash": "111276b"
@@ -486,6 +510,14 @@
   "suggestedOps.server.newAddressTooltip": "Keiner deiner gespeicherten Server hat diese Adresse. Prüfe, ob du diese Adresse meinst.",
   "@suggestedOps.server.newAddressTooltip": {
     "sourceHash": "16d851c"
+  },
+  "suggestedOps.server.matchesSshHost": "Entspricht {alias} in deiner SSH-Konfiguration",
+  "@suggestedOps.server.matchesSshHost": {
+    "sourceHash": "024ac8d"
+  },
+  "suggestedOps.server.asksHowToSignIn": "Cmdr fragt beim ersten Verbinden, wie du dich anmelden möchtest.",
+  "@suggestedOps.server.asksHowToSignIn": {
+    "sourceHash": "88e95b8"
   },
   "suggestedOps.server.sharesAffected": "Das ändert {countText} gespeicherte {count, plural, one {Freigabe} other {Freigaben}} auf diesem Server.",
   "@suggestedOps.server.sharesAffected": {

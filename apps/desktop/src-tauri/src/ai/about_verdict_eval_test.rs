@@ -103,21 +103,31 @@ async fn every_card_builds_through_the_shipped_projection() {
             "{}: no removal line in {projection}",
             card.id
         );
-        let job = run_test::Job {
-            card: card.id.to_string(),
-            lang: "en".to_string(),
-            class: Class::Haiku,
-            variant: Variant::With,
-            peek: true,
-            run: 1,
+        let message = |peek| {
+            let job = run_test::Job {
+                card: card.id.to_string(),
+                lang: "en".to_string(),
+                class: Class::Haiku,
+                variant: Variant::With,
+                peek,
+                run: 1,
+            };
+            run_test::message_text(card, &job)
         };
-        let text = run_test::message_text(card, &job);
-        assert_eq!(
-            text.matches(crate::about::verdict::prompt::FACTS_END).count(),
-            1,
-            "{}: the content closed the fence",
-            card.id
-        );
+        for text in [message(true), message(false)] {
+            for marker in [
+                crate::about::verdict::prompt::FACTS_BEGIN,
+                crate::about::verdict::prompt::FACTS_END,
+            ] {
+                assert_eq!(
+                    text.matches(marker).count(),
+                    1,
+                    "{}: the content wrote a fence marker",
+                    card.id
+                );
+            }
+        }
+        let text = message(true);
         // A card that carries raw text the sanitizer drops: the shipped message holds
         // none of it (the eval's regression arm puts it back on purpose).
         if let Some((_, raw)) = &card.unsanitized {

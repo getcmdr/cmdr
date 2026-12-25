@@ -1376,6 +1376,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "这里的文件夹可能是指向其他文件夹的链接",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "共享“{share}”会把指向其他文件夹的链接显示成普通文件夹，只有它的服务器才能分辨。直接连接关闭时，Cmdr 无法询问服务器，所以在移除任何内容之前就停下了。",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "共享“{share}”会把指向其他文件夹的链接显示成普通文件夹，而它的服务器版本太旧，无法分辨。如果你选择的文件夹是链接，或者里面有链接，继续操作也会移除该链接指向的文件。",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "共享“{share}”会把指向其他文件夹的链接显示成普通文件夹，而 Cmdr 需要先登录，才能询问服务器哪些是链接。如果你选择的文件夹是链接，或者里面有链接，继续操作也会移除该链接指向的文件。",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "共享“{share}”会把指向其他文件夹的链接显示成普通文件夹，而 Cmdr 没能直接连接到它的服务器，无法询问哪些是链接。如果你选择的文件夹是链接，或者里面有链接，继续操作也会移除该链接指向的文件。",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "为这个共享开启直接连接，Cmdr 就会带你回到同一个问题。",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "所有共享的直接连接都已关闭。你可以只为这个共享开启，Cmdr 会带你回到同一个问题。",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "只有在你确定里面没有链接时才继续。",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "这两个文件夹其实是同一个",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "“{name}”和“{other}”在服务器上是同一个文件夹：其中一个是指向另一个的链接，Cmdr 无法分辨是哪一个。如果继续，两边的文件都会消失。",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "如果想保留这些文件，请取消，然后在服务器上移除这个链接。",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "Cmdr 没有改动一个链接",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "“{name}”是共享“{share}”中的一个链接。没有直接连接时，任何更改都会作用到它指向的文件或文件夹，所以 Cmdr 两者都没有改动。",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "请直接连接到这个共享，然后再试一次，或者在服务器上更改这个链接。",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "“{name}”是一个只有服务器自己才能更改的链接。Cmdr 对它做的任何操作都会作用到它指向的文件或文件夹，所以 Cmdr 两者都没有改动。",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "请在服务器上更改或移除这个链接，然后再试一次。",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "这里有一个链接指回了它自己所在的文件夹",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "没有删除任何内容。“{folder}”中的“{name}”是一个指回“{target}”的链接，只有服务器才能移除它。",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "请在服务器上移除这个链接，然后再试一次。",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "检测到链接死循环",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1784,6 +1860,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "这个 zip 在此期间发生了变化",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "位于 {path} 的 zip 在 Cmdr 处理期间发生了变化，所以 Cmdr 没有动它。你的更改不在里面。",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "这个 zip 已经不是你开始时的那个了。再次更改之前，请先看看里面现在有什么。",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr 无法把项目放进文件里",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1795,6 +1883,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "在 zip 里给那个文件改名，或者把这个项目放到别处，然后再试一次。",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "在这个 zip 里找不到这个项目",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr 在 {path} 里找不到 {name}。zip 的内容可能在 Cmdr 列出之后发生了变化。Cmdr 没有改动这个 zip。",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "看看 zip 里现在有什么，然后再试一次。",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "文件名无效",
   "@errors.write.invalidName.title": {
@@ -1839,6 +1939,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, other {回收站因为名称的缘故收不下 # 个项目，所以它们留在了原处。}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, other {有 # 个项目太大，回收站放不下，所以它们留在了原处。}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, other {这个驱动器上的回收站没有收下 # 个项目，所以 Cmdr 把它们留在了原处。}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {有 # 个项目正被另一个 App 打开着，所以留在了原处。}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1887,6 +1995,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows 会把以句点或空格结尾的名称，或者“aux”这类保留名称，当成别的东西。请先给这些项目重命名，或者用“彻底删除”命令把它们删掉。",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "请在回收站的“属性”里调高上限，然后重试。也可以用 {deletePermanentlyKey} 把这些项目彻底删除。",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "请在回收站的“属性”里调高上限，然后重试。也可以用“彻底删除”命令把这些项目删掉。",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "回收站可能已损坏。请在 Windows 里清空它，然后重试。如果还是不行，请检查驱动器：打开它的“属性”，然后选择工具 > 检查。如果是文件夹，可能里面有东西正被另一个 App 打开着。",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {你的云盘不让 Cmdr 把 # 个项目移到废纸篓。}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2428,9 +2548,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "目标位置的文件系统无法存放符号链接，所以 Cmdr 没有把链接放到 {path}。那里没有任何变化。",
+  "errors.write.linksNotSupported.message": "目标位置的文件系统无法存放链接，所以 Cmdr 没有把这个链接放到 {path}。那里没有任何变化。",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {请拷贝到采用 APFS 或 Mac OS 扩展格式的驱动器，或者不拷贝这个链接。} windows {请拷贝到采用 NTFS 格式的驱动器，或者不拷贝这个链接。} other {请拷贝到采用 Linux 文件系统（比如 ext4）的驱动器，或者不拷贝这个链接。}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2484,6 +2604,50 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "这台电脑打不开这个项目",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "{path} 还在，但这台电脑无法按名称打开它：通常是因为那里还有另一个名称看起来一样的项目。什么都没有更改。",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "要访问网络共享上的所有项目，请在 Cmdr 中直接连接到它，或者在服务器上给这个项目改名。",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "有一个文件夹还在",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "{path} 还在，因为这个文件夹不是空的。删除期间可能有新的项目放了进去。",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "{path} 还在。",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "其他能删除的项目，Cmdr 都已删除。",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "请先看看文件夹里有什么。如果不需要里面的内容，请再删除一次文件夹。",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "这个名称已被占用",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "文件夹里已经有一个名为“{name}”的项目。它的名称看起来一样，但存储方式不同，Cmdr 通过当前连接无法访问那个项目，所以什么都没有更改。",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "请换个名称。如果这是网络共享，也可以在 Cmdr 中直接连接到它，这样就能访问那个项目。",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "你的新文件换了个名字",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"
@@ -2532,6 +2696,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "你的原文件当时正在使用中，可能是另一个 App 在用，所以 Cmdr 没能把它放回 {path}。它完好地保存在 {keptAt}。",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, other {你有 # 个原文件当时正在使用中，可能是另一个 App 在用，所以 Cmdr 没能把它们放回原来的名称下。它们都完好无损；下面的技术详情里每一个都列出来了。}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "请关闭正在使用它的 App。Cmdr 会自己把文件放回原处，最晚在下次启动时。现在就想看看的话，打开 {keptAt}。",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "请关闭正在使用它们的 App。Cmdr 会自己把文件放回原处，最晚在下次启动时。现在就想看看的话，下面的技术详情里写了每个文件在哪儿。",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} 已经放回原处，因为替换没有完成。文件夹里已经拷贝过来的部分现在在 {keptAt}。",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "{path} 已经替换好了。旧项目剩下的部分现在在 {keptAt}。",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "{path} 这个名字现在属于别的项目，所以原来的项目在 {keptAt}。",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "副本已经到了，但原文件还在原处",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2543,6 +2735,14 @@
   "errors.write.sourceNotRemoved.suggestion": "要完成这次移动，请自己删除原文件。",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "这次移动还没完成，Cmdr 到 {volumeName} 的直接连接就关闭了。",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "所有内容都已到达 {landedAt}。位于 {path} 的 zip 在此期间发生了变化，所以 Cmdr 没有从里面移除任何内容。",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "{name} 已经完整地存到 {volumeName} 上，只是暂时用的是临时名称。Cmdr 下次连接到 {volumeName} 时，会给它换上正式的名称。",
   "@errors.write.newFilesKept.landing.one": {
@@ -2692,6 +2892,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "这是一个只有服务器自己才能更改的链接，所以 Cmdr 没有改动它，也没有改动它指向的项目。",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "设备的连接已重启。请等待几秒钟，然后重试。",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2819,6 +3023,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS 拒绝把这个项目移到废纸篓。} windows {Windows 拒绝把这个项目移到回收站。} other {Cmdr 没能把这个项目移到回收站。}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "这一项太大，回收站放不下，所以留在了原处。请在回收站的“属性”里调高上限，或者把它彻底删除。",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "这个驱动器上的回收站没有收下这一项，所以 Cmdr 把它留在了原处。回收站可能已损坏：请在 Windows 里清空它，然后重试。",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr 无法连接到它的服务器。请检查网络连接，然后重试。",
   "@errors.serverRequest.unreachable": {
@@ -3168,9 +3380,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "直接连接已关闭",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "直接连接已关闭，所以 Cmdr 关掉了正在用来读取 `{path}` 的那个连接。",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "再次进入这个文件夹，Cmdr 就会不通过直接连接来打开它。如果这个共享已经断开连接，请从 **服务器** 中打开它，在那里可以重新启用直接连接。",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "这个共享的连接无法加密，而 Cmdr 已开启“始终要求 SMB 加密”。",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "直接连接刚刚关闭了，所以 Cmdr 不确定这项操作是否已经完成。请到文件夹里看一下，如果没有完成，就再试一次。",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "服务器没有确认和 Cmdr 商定好的安全设置，所以 Cmdr 关闭了连接。",
   "@errors.volume.negotiationInvalid": {
@@ -3191,6 +3419,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“设置”中关闭“始终要求 SMB 加密”。} linuxGnome {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“首选项”中关闭“始终要求 SMB 加密”。} linuxKde {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“配置 Cmdr”中关闭“始终要求 SMB 加密”。} other {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“设置”中关闭“始终要求 SMB 加密”。}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "直接连接已关闭",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr 关闭了到 {volumeName} 的直接连接，所以这项操作中途停下了。已经完成的部分保持不变，其他内容都没有动过。",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "要完成剩下的部分，请再执行一次这项操作。如果 {volumeName} 已经断开连接，请先从“服务器”中打开它。",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "服务器没有确认这个连接",
   "@errors.listing.smbNegotiationInvalid.title": {

@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr kan dit archief niet openen, andere apps misschien wel.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Het archief is een zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {bestand} other {bestanden}} en {foldersText} {folders, plural, one {map} other {mappen}}} foldersOnly {{foldersText} {folders, plural, one {map} other {mappen}}} other {{filesText} {files, plural, one {bestand} other {bestanden}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"
@@ -63,21 +71,25 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {is} other {zijn}} tijdens het verplaatsen in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} verschenen en {count, plural, one {blijft} other {blijven}} daar staan.",
+  "transfer.appearedDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {is} other {zijn}} tijdens het verplaatsen in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}} verschenen en {count, plural, one {blijft} other {blijven}} daar staan.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {is} other {zijn}} tijdens het verplaatsen gewijzigd en {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan.",
+  "transfer.changedDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {is} other {zijn}} tijdens het verplaatsen gewijzigd en {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: Cmdr kon niet bepalen of {count, plural, one {het onderdeel tijdens het verplaatsen gewijzigd is} other {de onderdelen tijdens het verplaatsen gewijzigd zijn}}.",
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: Cmdr kon niet bepalen of {count, plural, one {het onderdeel tijdens het verplaatsen gewijzigd is} other {de onderdelen tijdens het verplaatsen gewijzigd zijn}}.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: het archief bevat {count, plural, one {de tags of andere kenmerken van het onderdeel} other {de tags of andere kenmerken van de onderdelen}} niet.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: het archief bevat {count, plural, one {de extra gegevens van andere apps (alternatieve gegevensstromen) of andere kenmerken van het onderdeel} other {de extra gegevens van andere apps (alternatieve gegevensstromen) of andere kenmerken van de onderdelen}} niet.} other {{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: het archief bevat {count, plural, one {de tags of andere kenmerken van het onderdeel} other {de tags of andere kenmerken van de onderdelen}} niet.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "cb6a7dd"
+  },
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: de doelschijf kan de extra gegevens van andere apps (alternatieve gegevensstromen) niet opslaan.",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "Cmdr kon niet bevestigen dat de kopieën volledig naar {volumeName} zijn geschreven. Als de schijf werd losgekoppeld of defect raakt, controleer de kopieën dan voordat je erop vertrouwt.",
   "@transfer.durabilityUnconfirmed": {
@@ -91,9 +103,17 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Deze bestemming kan sommige gegevens niet opslaan, dus de verplaatste onderdelen hebben ze niet meer: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} beveiligd onderdeel is gebleven waar het was.} other {{countText} beveiligde onderdelen zijn gebleven waar ze waren.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
+  },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} bestand zit nog in het archief, omdat de naam niet veilig te gebruiken is. Bewaar het archief, zodat je het bestand niet kwijtraakt.} other {{countText} bestanden zitten nog in het archief, omdat de namen niet veilig te gebruiken zijn. Bewaar het archief, zodat je ze niet kwijtraakt.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
   },
   "transfer.systemLockedKept": "{count, plural, one {{countText} onderdeel is door macOS beveiligd en is daarom gebleven waar het was.} other {{countText} onderdelen zijn door macOS beveiligd en zijn daarom gebleven waar ze waren.}}",
   "@transfer.systemLockedKept": {
@@ -119,9 +139,45 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {{countText} onderdeel overgeslagen omdat het een ander onderdeel zou vervangen dat je hebt gekozen.} other {{countText} onderdelen overgeslagen omdat ze andere onderdelen zouden vervangen die je hebt gekozen.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een symbolische koppeling naar wat die zou vervangen.} other {{countText} onderdelen overgeslagen vanwege symbolische koppelingen naar wat ze zouden vervangen.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een verbroken symbolische koppeling.} other {{countText} onderdelen overgeslagen vanwege verbroken symbolische koppelingen.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} onderdeel overgeslagen omdat de bestemming geen koppelingen kan bewaren.} other {{countText} onderdelen overgeslagen omdat de bestemming geen koppelingen kan bewaren.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
+  "transfer.outOfReach.item": "‘{name}’ in ‘{folderName}’",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "nog {countText}",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} onderdeel is gebleven waar het was, net als de map waar het in staat: {items}. Deze computer kan het niet op naam openen: vaak staat daar nog een onderdeel met een naam die er hetzelfde uitziet.} other {{countText} onderdelen zijn gebleven waar ze waren, net als de mappen waar ze in staan: {items}. Deze computer kan ze niet op naam openen: vaak staat daar nog een onderdeel met een naam die er hetzelfde uitziet.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} onderdeel is niet meegenomen: {items}. Deze computer kan het niet op naam openen: vaak staat daar nog een onderdeel met een naam die er hetzelfde uitziet.} other {{countText} onderdelen zijn niet meegenomen: {items}. Deze computer kan ze niet op naam openen: vaak staat daar nog een onderdeel met een naam die er hetzelfde uitziet.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} onderdeel met een naam die er hetzelfde uitziet, staat in de weg: {items}. Cmdr heeft het nieuwe onderdeel daarom gelaten waar het was. Deze computer kan het onderdeel dat in de weg staat niet openen, dus Cmdr kan het ook niet vervangen.} other {{countText} onderdelen met namen die er hetzelfde uitzien, staan in de weg: {items}. Cmdr heeft de nieuwe onderdelen daarom gelaten waar ze waren. Deze computer kan de onderdelen die in de weg staan niet openen, dus Cmdr kan ze ook niet vervangen.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Maak in Cmdr rechtstreeks verbinding met een netwerkshare om alle onderdelen erop te bereiken, of wijzig de naam van het onderdeel op de server.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
   },
   "transfer.metadataClass.creationDates": "aanmaakdatums",
   "@transfer.metadataClass.creationDates": {

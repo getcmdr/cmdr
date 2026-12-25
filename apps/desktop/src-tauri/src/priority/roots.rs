@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::ROOT_VOLUME_ID;
 
 use crate::ignore_poison::IgnorePoison;
@@ -71,8 +72,8 @@ const LIBRARY_DIR: &str = "Library";
 /// Only the boot volume gets an answer: every signal behind the ranking (tabs,
 /// favorites, home) describes where the user keeps files on their own machine, and a
 /// share must not inherit it. A share's own order is a question for whoever needs it.
-pub fn priority_roots(volume_id: &str) -> Vec<PathBuf> {
-    if volume_id != ROOT_VOLUME_ID {
+pub fn priority_roots(volume_id: &VolumeId) -> Vec<PathBuf> {
+    if volume_id.as_str() != ROOT_VOLUME_ID {
         return Vec::new();
     }
     cached_roots()
@@ -150,7 +151,7 @@ fn is_on_another_volume(path: &Path) -> bool {
     // The walker's native folder as the app path a mount root is compared with; a name
     // that isn't Unicode text stays on the boot volume's walk, as no app path names it.
     cmdr_fs::app_path::AppPathBuf::from_native(path).is_ok_and(|app| {
-        crate::file_system::volume::manager::get_volume_manager()
+        crate::volume_registry::get_volume_manager()
             .mount_id_for_path(&app.wire())
             .is_some()
     })

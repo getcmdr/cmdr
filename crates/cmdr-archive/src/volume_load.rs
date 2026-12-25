@@ -226,6 +226,43 @@ impl ArchiveVolume {
 }
 
 impl ArchiveVolume {
+    /// How many entries the archive lists, folders and `__MACOSX` ones included, with no tree
+    /// built and none of a parse's limits. ❌ Only for an archive this app just wrote, which is
+    /// how Compress checks one that [`index`](Self::index) would turn down for its size
+    /// (`read/count.rs`). `sevenz_memory_kib` is what reading a 7z's header may take.
+    ///
+    /// # Errors
+    ///
+    /// A directory that isn't whole reads as a damaged archive's, and a refused read as the
+    /// parent volume's own error.
+    pub async fn count_entries(&self, sevenz_memory_kib: usize) -> Result<u64, VolumeError> {
+        let format = self.format;
+        let password = self.password_snapshot();
+        let runtime = self.host.runtime();
+        let count = move |source| {
+            crate::read::count_entries(
+                source,
+                format,
+                password.as_deref().map(String::as_str),
+                sevenz_memory_kib,
+            )
+            .map_err(to_volume_error)
+        };
+        if let Some(native) = self.local_backing(None).await? {
+            let archive_path = self.archive_path.clone();
+            return parse_blocking(&runtime, move || {
+                let file =
+                    LocalArchiveFile::open(&archive_path, &native).map_err(|e| VolumeError::from_io_at(&e, &native))?;
+                count(Arc::new(file))
+            })
+            .await;
+        }
+        let RemoteSource { source, lease, .. } = self.open_remote_source().await?;
+        let counted = parse_blocking(&runtime, move || count(source)).await;
+        lease.close().await;
+        counted
+    }
+
     /// What the probe finds in this volume's `.exe`: where an appended RAR archive starts
     /// (`offset`, `None` for a plain file) and what the look cost. `None` when the file
     /// can't be opened or stat'ed just now. The probe behind Enter on an

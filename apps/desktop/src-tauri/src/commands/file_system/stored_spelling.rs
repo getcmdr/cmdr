@@ -25,7 +25,7 @@ const STORED_SPELLINGS_TIMEOUT: Duration = Duration::from_secs(10);
 #[specta::specta]
 pub async fn stored_spellings(volume_id: String, paths: Vec<String>) -> TimedOut<Vec<String>> {
     let as_given = paths.clone();
-    let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(&volume_id) else {
+    let Some(volume) = crate::volume_registry::get_volume_manager().get(&volume_id) else {
         return TimedOut {
             data: as_given,
             timed_out: false,

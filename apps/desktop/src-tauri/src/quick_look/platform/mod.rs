@@ -15,18 +15,21 @@ mod imp;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod unsupported;
 
-const _: fn() -> QuickLookState = init_state;
-const _: fn(u64) = set_size_limit_mb;
-const _: fn(Option<u64>) = apply_saved_limit;
-const _: fn(&AppHandle) = release_shown_copy;
-// An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
-// output its future resolves to.
-const _: fn(AppHandle) = |app| {
-    fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<Result<QuickLookOutcome, String>, _>(open(app.clone(), String::new(), String::new()));
-    resolves_to::<Result<QuickLookOutcome, String>, _>(set_path(app.clone(), String::new(), String::new()));
-    resolves_to::<Result<(), String>, _>(close(app));
-};
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> QuickLookState = init_state;
+    let _: fn(u64) = set_size_limit_mb;
+    let _: fn(Option<u64>) = apply_saved_limit;
+    let _: fn(&AppHandle) = release_shown_copy;
+    // An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
+    // output its future resolves to.
+    let _: fn(AppHandle) = |app| {
+        fn resolves_to<T, F: Future<Output = T>>(_: F) {}
+        resolves_to::<Result<QuickLookOutcome, String>, _>(open(app.clone(), String::new(), String::new()));
+        resolves_to::<Result<QuickLookOutcome, String>, _>(set_path(app.clone(), String::new(), String::new()));
+        resolves_to::<Result<(), String>, _>(close(app));
+    };
+}
 
 /// The state the panel keeps between commands, managed once at setup: the controller on macOS,
 /// `()` where there's no panel, so the same `app.manage(...)` call site compiles everywhere.

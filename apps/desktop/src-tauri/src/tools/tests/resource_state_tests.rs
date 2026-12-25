@@ -6,9 +6,14 @@ use crate::search::{format_local_datetime, format_size};
 use crate::tools::resources::panes::{
     build_pane_yaml_with_options, format_file_compact, format_tab_compact, tags_marker,
 };
-use crate::tools::resources::{StateOptions, build_recent_errors_yaml, parse_state_options, split_uri};
+use crate::tools::resources::{
+    StateOptions, build_listings_yaml, build_recent_errors_yaml, parse_state_options, split_uri,
+};
 use crate::ui_state::listing_errors::RecentListingError;
 use crate::ui_state::pane_state::{DisplayedDate, MountErrorInfo, PaneFileEntry, PaneListing, PaneState, TabInfo};
+use cmdr_fs::app_path::AppPath;
+use cmdr_listing::ListingSummary;
+use cmdr_listing::testing::test_listing_id;
 
 /// 2024-01-15 12:00 UTC.
 const JAN_15_NOON: u64 = 1_705_320_000;
@@ -60,7 +65,7 @@ fn recent_listing_errors_redact_remote_references_and_identities_with_bare_token
     let errors = [
         RecentListingError {
             at_unix_ms: 1_789_000_000_001,
-            listing_id: "listing-private-server".to_string(),
+            listing_id: test_listing_id("listing-private-server"),
             volume_id: "smb-nas-private-445-client-0123456789abcdef".to_string(),
             path: "sftp://test_user_1:secret@files.example.test:2222/home/test_user_1/report.pdf?token=secret#customer".to_string(),
             message: r#"host="Client Nimbus" share="Private Vault" source=https://10.24.8.3/acme?owner=test_user_1@example.test#customer"#.to_string(),
@@ -69,7 +74,7 @@ fn recent_listing_errors_redact_remote_references_and_identities_with_bare_token
         },
         RecentListingError {
             at_unix_ms: 1_789_000_000_002,
-            listing_id: "listing-webdav".to_string(),
+            listing_id: test_listing_id("listing-webdav"),
             volume_id: "manual-192-168-40-9-1445".to_string(),
             path: "webdav://testnas.local/dav/test_user_1/report.json?owner=test_user_1@example.test#customer".to_string(),
             message: r"Could not list \\testnas.local\Finance\Downloads\report.pdf".to_string(),
@@ -94,6 +99,55 @@ fn recent_listing_errors_redact_remote_references_and_identities_with_bare_token
             "    message: \"Could not list \\\\\\\\<host>.local\\\\<share>\\\\<dir>\\\\<file>.pdf\"\n",
         )
     );
+}
+
+/// A folder that refused to open says so without its name: someone opened it, at that time.
+#[test]
+fn a_recent_error_names_no_folder_someone_opened() {
+    let errors = [RecentListingError {
+        at_unix_ms: 1_789_000_000_001,
+        listing_id: test_listing_id("a-listing"),
+        volume_id: "root".to_string(),
+        path: "/Users/test_user_8/Documents".to_string(),
+        message: "Permission denied: /Users/test_user_8/Documents (os error 13)".to_string(),
+        reason: None,
+        category: None,
+    }];
+
+    let yaml = build_recent_errors_yaml(&errors);
+    assert!(yaml.contains("path: \"<dir>\""), "{yaml}");
+    assert!(yaml.contains("message: \"Permission denied: <dir>"), "{yaml}");
+}
+
+/// What's open is there to read, and not since when: neither as an age, nor as the order of the rows,
+/// nor as an id that the log's own lines date.
+#[test]
+fn an_open_listing_doesnt_say_when_it_was_opened() {
+    let opened = |id: &str, path: &str, age_ms: u128| ListingSummary {
+        listing_id: test_listing_id(id),
+        volume_id: cmdr_fs::testing::test_volume_id("root"),
+        path: AppPath::from_normalized(path).expect("an app path").to_owned(),
+        entry_count: 3,
+        age_ms,
+    };
+    let first = [opened("one", "/work", 48_211), opened("two", "/home", 7)];
+    let then = [opened("three", "/home", 173_000), opened("four", "/work", 2)];
+
+    let yaml = build_listings_yaml(&first);
+    assert_eq!(yaml, build_listings_yaml(&then));
+    assert_eq!(
+        yaml,
+        concat!(
+            "listings:\n",
+            "  - volumeId: root\n",
+            "    path: \"/home\"\n",
+            "    entries: 3\n",
+            "  - volumeId: root\n",
+            "    path: \"/work\"\n",
+            "    entries: 3\n",
+        )
+    );
+    assert_eq!(build_listings_yaml(&[]), "listings: []\n");
 }
 
 #[test]
@@ -310,6 +364,7 @@ fn test_build_pane_yaml() {
                 manual_column_widths: false,
                 visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
                 column_order: Vec::new(),
+                history: None,
             },
             TabInfo {
                 id: "tab-2".to_string(),
@@ -319,12 +374,14 @@ fn test_build_pane_yaml() {
                 manual_column_widths: false,
                 visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
                 column_order: Vec::new(),
+                history: None,
             },
         ],
         type_to_jump: None,
         quick_filter: None,
         mount_error: None,
         listing: Default::default(),
+        row_revision: None,
     };
 
     let yaml = build_pane_yaml_with_options(&state, "  ", &StateOptions::default());
@@ -369,6 +426,7 @@ fn an_escaped_pane_reads_shown_and_marked_unaddressable() {
             manual_column_widths: false,
             visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
             column_order: Vec::new(),
+            history: None,
         }],
         ..Default::default()
     };
@@ -444,6 +502,7 @@ fn test_brief_cursor_detail_respects_loaded_window() {
         quick_filter: None,
         mount_error: None,
         listing: Default::default(),
+        row_revision: None,
     };
 
     let yaml = build_pane_yaml_with_options(&state, "  ", &StateOptions::default());
@@ -476,6 +535,7 @@ fn test_format_tab_compact_active() {
         manual_column_widths: false,
         visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
         column_order: Vec::new(),
+        history: None,
     };
     assert_eq!(
         format_tab_compact(&tab, 0),
@@ -493,6 +553,7 @@ fn test_format_tab_compact_pinned() {
         manual_column_widths: false,
         visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
         column_order: Vec::new(),
+        history: None,
     };
     assert_eq!(
         format_tab_compact(&tab, 1),
@@ -510,6 +571,7 @@ fn test_format_tab_compact_active_and_pinned() {
         manual_column_widths: false,
         visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
         column_order: Vec::new(),
+        history: None,
     };
     assert_eq!(
         format_tab_compact(&tab, 2),
@@ -527,6 +589,7 @@ fn test_format_tab_compact_manual_columns() {
         manual_column_widths: true,
         visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
         column_order: Vec::new(),
+        history: None,
     };
     assert_eq!(
         format_tab_compact(&tab, 0),
@@ -545,6 +608,7 @@ fn test_format_tab_compact_names_columns_only_off_the_default() {
         manual_column_widths: false,
         visible_columns: [FullColumn::Tags, FullColumn::Date].into_iter().collect(),
         column_order: Vec::new(),
+        history: None,
     };
     assert_eq!(
         format_tab_compact(&tab, 1),
@@ -578,6 +642,7 @@ fn test_format_tab_compact_adds_a_custom_column_order() {
             ColumnTrack::Tags,
             ColumnTrack::Attributes,
         ],
+        history: None,
     };
     assert_eq!(
         format_tab_compact(&tab, 0),
@@ -604,6 +669,7 @@ fn test_format_tab_compact_plain() {
         manual_column_widths: false,
         visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
         column_order: Vec::new(),
+        history: None,
     };
     assert_eq!(format_tab_compact(&tab, 3), "i:3 id:t4 Desktop (/Users/foo/Desktop)");
 }
@@ -618,6 +684,7 @@ fn test_format_tab_compact_root_path() {
         manual_column_widths: false,
         visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
         column_order: Vec::new(),
+        history: None,
     };
     // Root path has no non-empty segment after splitting by '/', so falls back to full path
     assert_eq!(format_tab_compact(&tab, 0), "i:0 id:t5 [active] / (/)");
@@ -1095,4 +1162,30 @@ fn a_filtered_pane_names_its_quick_filter() {
     };
     let yaml = build_pane_yaml_with_options(&plain, "  ", &StateOptions::default());
     assert!(!yaml.contains("quickFilter"));
+}
+
+/// An agent hands the revision back with a row number (#2284), so the pane says which rows it lists.
+/// A compact read lists none: a fresh revision there would vouch for numbers from an older read.
+#[test]
+fn a_pane_shows_its_row_revision_beside_its_rows_only() {
+    let mut state = PaneState {
+        path: "/x".to_string(),
+        row_revision: Some(1_798_023_180_123),
+        ..Default::default()
+    };
+    let yaml = |state: &PaneState, compact: bool| {
+        build_pane_yaml_with_options(
+            state,
+            "  ",
+            &StateOptions {
+                compact,
+                ..Default::default()
+            },
+        )
+    };
+    assert!(yaml(&state, false).contains("\n  rowRevision: 1798023180123\n"));
+    assert!(!yaml(&state, true).contains("rowRevision"));
+
+    state.row_revision = None;
+    assert!(yaml(&state, false).contains("\n  rowRevision: none (name files instead)\n"));
 }

@@ -164,6 +164,20 @@
       "name": "The name of the file that wasn't there, for example report.pdf."
     }
   },
+  "main.refusedProxy.variable": "Cmdr didn’t connect, because it can’t use the proxy address in the {variable} environment variable. Cloud AI, updates, and WebDAV or S3 servers may not work until you fix or remove that variable and restart Cmdr.",
+  "@main.refusedProxy.variable": {
+    "description": "A notice (toast) that stays until the person closes it, at most once per launch. A proxy is a computer on the network that a company may route all web traffic through, and its address can be set in an environment variable. The address in there has a typo or isn’t one Cmdr can use, so Cmdr doesn’t connect to anything meant for that proxy, rather than going around it. Without this notice, the services listed look like they’re down. The restart matters: Cmdr reads the variable only when it starts. Calm and practical, no blame.",
+    "placeholders": {
+      "variable": "the variable’s name, always one of HTTPS_PROXY, HTTP_PROXY, or ALL_PROXY, or the same in lowercase. Never translated"
+    }
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr didn’t connect, because it can’t use the proxy set in {systemSettings} > Network. Cloud AI, updates, and WebDAV or S3 servers may not work until you fix or remove that proxy.} windows {Cmdr didn’t connect, because it can’t use the proxy set in Settings > Network & internet. Cloud AI, updates, and WebDAV or S3 servers may not work until you fix or remove that proxy.} other {Cmdr didn’t connect, because it can’t use the proxy set in your system’s network settings. Cloud AI, updates, and WebDAV or S3 servers may not work until you fix or remove that proxy.}}",
+  "@main.refusedProxy.systemSettings": {
+    "description": "The same notice as main.refusedProxy.variable, for a proxy set in the system’s own network settings: word both alike. No restart is needed here, since Cmdr picks up a change by itself. The macOS branch names the Network pane of System Settings, and the Windows branch the “Network & internet” page of Windows Settings: use the names your language’s macOS and Windows show, as errors.listing.networkDown.suggestion does. The Linux branch says it in words.",
+    "placeholders": {
+      "systemSettings": "the name of macOS’s System Settings app, already in the system’s language"
+    }
+  },
   "main.revealTabsDropped": "Opened {opened, plural, one {# folder} other {# folders}}. {dropped} more didn’t fit, since a pane holds up to {limit} tabs.",
   "@main.revealTabsDropped": {
     "description": "Brief notification after the user chose “Open in Cmdr” on more folders than the pane has room for, so Cmdr opened some of them and left out the rest. A \"pane\" is one of Cmdr's two side-by-side file lists; use the word the rest of this locale's Cmdr uses for it. It disappears on its own. Must not use the words \"error\" or \"failed\".",

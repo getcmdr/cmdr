@@ -7,10 +7,10 @@
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::host::events::VolumeConnection;
-use cmdr_fs::volume::{CellState, ReportedState, Retirement, Retires, SelfHandle};
+use cmdr_fs::volume::{CellState, ReportedState, Retirement, Retires, SelfHandle, SignInShape};
 
 use super::SftpVolumeInner;
-use crate::auth::AuthRungUsed;
+use crate::auth::{AcceptedMethods, AuthRungUsed, SignInRefusal, shape_of_rung};
 
 /// How this volume's session stands.
 ///
@@ -88,13 +88,48 @@ impl SftpVolumeInner {
 
     /// Which credential built the live session.
     pub(super) fn auth_rung(&self) -> AuthRungUsed {
-        *self.rung.lock_ignore_poison()
+        self.standing.lock_ignore_poison().rung
     }
 
-    /// Records the rung a fresh session came up on.
-    pub(super) fn set_auth_rung(&self, rung: AuthRungUsed) {
-        *self.rung.lock_ignore_poison() = rung;
+    /// Records how a fresh session came up. Whatever an earlier dial was refused for
+    /// is over.
+    pub(super) fn signed_in(&self, rung: AuthRungUsed, accepts: AcceptedMethods) {
+        *self.standing.lock_ignore_poison() = SignInStanding {
+            rung,
+            accepts,
+            refused: None,
+        };
     }
+
+    /// Records why the last dial wasn't let in, which is what a sign-in asks about.
+    pub(super) fn sign_in_refused(&self, refusal: SignInRefusal) {
+        self.standing.lock_ignore_poison().refused = Some(refusal);
+    }
+
+    /// What a sign-in on this volume asks for, right now.
+    pub(super) fn sign_in_shape(&self) -> SignInShape {
+        let standing = *self.standing.lock_ignore_poison();
+        match standing.refused {
+            Some(refusal) => refusal.shape(),
+            None => shape_of_rung(standing.rung, standing.accepts),
+        }
+    }
+}
+
+/// What the server and this account last made of each other.
+///
+/// ❗ The LAST dial's answer wins over the rung the session was built on: a session
+/// the agent built says "nothing to ask" until a redial finds the agent empty, and from
+/// then on that server needs a person who can be asked for something.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct SignInStanding {
+    /// Which rung built the LIVE session, which is what decides whether a dropped
+    /// one may rebuild itself (`crate::auth::reconnect_policy`).
+    pub(super) rung: AuthRungUsed,
+    /// What the server said it takes when that session came up.
+    pub(super) accepts: AcceptedMethods,
+    /// Why a later dial wasn't let in, until one is.
+    pub(super) refused: Option<SignInRefusal>,
 }
 
 #[cfg(test)]

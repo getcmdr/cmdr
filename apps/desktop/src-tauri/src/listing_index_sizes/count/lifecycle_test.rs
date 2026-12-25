@@ -108,7 +108,7 @@ async fn cancelled_backend_finishes_cooperatively_without_overwriting_a_replacem
         inner: InMemoryVolume::new("old"),
         gate: Arc::clone(&gate),
     });
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let requested = plan(&id, false, None, |_| false).expect("cached");
     let counting = tokio::spawn(async move { count_with(&id, requested, old, &|_| {}).await });
     gate.entered.notified().await;
@@ -136,7 +136,7 @@ async fn cancellation_during_pending_resolution_completes_the_ui_without_droppin
         .insert(crate::listing_host::listings(), "lifecycle-resolving");
     let gate = Arc::new(Gate::default());
     let resolving_gate = Arc::clone(&gate);
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let requested = plan(&id, false, None, |_| false).expect("cached");
     let counting = tokio::spawn(async move {
         count_resolving(
@@ -205,7 +205,7 @@ async fn unreadable_and_quickly_cancelled_retries_preserve_a_manual_partial() {
     );
     let requested = plan(listing.id(), false, None, |_| true).expect("still retryable");
     assert_eq!(requested.folders.len(), 1);
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let outcome = count_resolving(
         listing.id(),
         requested,

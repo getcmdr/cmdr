@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "说明原因，代理就会记住。之后的建议会参考你的原因，不会再给出同样的建议。",
+  "suggestedOps.rejectWithReason.info": "说明原因，Cmdr 就会记住。之后的建议会参考你的原因，不会再给出同样的建议。",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "为什么要说明原因",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "例如：服务器我会自己添加",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr 会把你的原因加进关于你的笔记，并随每条消息发送给你的 AI 服务。请不要写密码。",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "取消",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "你的原因里有一部分看起来像地址或密码，Cmdr 没有保留。其余的它会记住。",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "你的原因看起来像地址或密码，Cmdr 没有保留。这条建议仍然已拒绝。",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "来源",
   "@suggestedOps.facts.from": {
@@ -316,9 +332,9 @@
   "@suggestedOps.factChangedTooltip": {
     "sourceHash": "8bf4166"
   },
-  "suggestedOps.rowGone": "“{name}”已经不在那里了：建议提出后，它已被移走或删除。",
+  "suggestedOps.rowGone": "项目“{name}”已经不在那里了：建议提出后，它已被移走或删除。",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "已被移走或删除",
   "@suggestedOps.fileMissing": {
@@ -428,6 +444,14 @@
   "@suggestedOps.refusal.serverChanged.suggestion": {
     "sourceHash": "b680856"
   },
+  "suggestedOps.refusal.sshConfigChanged.message": "AI 提出这条建议后，你 SSH 配置里的 {alias} 有了改动，所以 Cmdr 什么都没保存。",
+  "@suggestedOps.refusal.sshConfigChanged.message": {
+    "sourceHash": "069a03d"
+  },
+  "suggestedOps.refusal.sshConfigChanged.suggestion": "请让代理再建议一次，或者在“服务器”中添加这台服务器。",
+  "@suggestedOps.refusal.sshConfigChanged.suggestion": {
+    "sourceHash": "b7cd38f"
+  },
   "suggestedOps.refusal.alreadySaved.message": "这台服务器已经在你的“服务器”列表里了，所以 Cmdr 什么都没保存。",
   "@suggestedOps.refusal.alreadySaved.message": {
     "sourceHash": "111276b"
@@ -483,6 +507,14 @@
   "suggestedOps.server.newAddressTooltip": "你保存的服务器都不在这个地址。请确认这就是你要的那一台。",
   "@suggestedOps.server.newAddressTooltip": {
     "sourceHash": "16d851c"
+  },
+  "suggestedOps.server.matchesSshHost": "与你 SSH 配置里的 {alias} 一致",
+  "@suggestedOps.server.matchesSshHost": {
+    "sourceHash": "024ac8d"
+  },
+  "suggestedOps.server.asksHowToSignIn": "你第一次连接时，Cmdr 会问你怎么登录。",
+  "@suggestedOps.server.asksHowToSignIn": {
+    "sourceHash": "88e95b8"
   },
   "suggestedOps.server.sharesAffected": "这项更改会影响这台服务器上已保存的 {countText} 个{count, plural, other {共享}}。",
   "@suggestedOps.server.sharesAffected": {

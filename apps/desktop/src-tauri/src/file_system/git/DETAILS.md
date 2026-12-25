@@ -19,13 +19,13 @@ Three files, and each is one of the app's answers:
 - **`overlay.rs`** — the `ListingOverlay` contributor that puts the six category rows into a repo's `.git/` listing, for
   a PANE and nothing else (`crates/cmdr-listing/src/host/overlays.rs`). It asks the crate for the rows and does nothing else.
 - **`wiring.rs`** — the parked `GitPortal` (`install_git_portal` at startup, `portal()` with a detached-sink fallback so
-  a test binary that never runs `setup()` still browses), the toggle both seams consult, `volume_holds_real_repos`, the
+  a test binary that never runs `setup()` still browses), the toggle both seams consult, the
   `GitStateChangedPayload` event and the sink that emits it, and the listing re-reads a repo change or a toggle drives.
 - **`arming.rs`** — the `ListingObserver` (`crates/cmdr-listing/src/host/observers.rs`) that keeps a repo's `.git/*` watcher
   armed while a pane is showing one of its virtual listings. § "Who arms the repo watcher".
 - **`mod.rs`** — the module declarations and the `cmdr_git` re-exports the IPC commands import.
 
-The route itself lives with the registry that owns it: `file_system/volume/manager/git_routing.rs`.
+The route itself lives with the registry that owns it: `volume_registry/git_routing.rs`.
 
 ## A virtual listing is unwatchable by type, and `.git/` itself is watched
 
@@ -51,7 +51,7 @@ to move on something `RepoInfo` doesn't carry is exactly what that window protec
 
 ## Who arms the repo watcher
 
-**The OPEN LISTINGS do, ❌ not the frontend's subscription.** `arming.rs` builds a `ListingObserver` that `listing_host::install` hands the engine; the
+**The OPEN LISTINGS do, ❌ not the frontend's subscription.** `arming.rs` builds a `ListingObserver` that `host_wiring::listing::install` hands the engine; the
 listing pipeline calls it when a listing enters the cache and when it leaves, and the observer takes and gives back one
 subscriber on `wiring::portal()`. Two listing shapes arm: a path inside one of the six virtual trees, and the repo's own
 `.git/` (its category rows carry live counts). The refcount is the watcher registry's own, so a working-tree pane and a
@@ -112,20 +112,20 @@ guard there once refused the REAL `.git/config` alongside the virtual folders, w
 
 1. **The route.** `VolumeManager::resolve` sends any `.git/<category>/…` path to the read-only `GitPortalVolume`. Read
    only by trait default, unwatchable by `can_watch_listings() == false`, invisible to `mount_id_for_path` by type.
-   `volume/DETAILS.md` § "Resolving a path: the three routes".
+   `volume_registry/DETAILS.md` § "Resolving a path: the three routes".
 2. **The overlay.** `git::overlay::GitPortalOverlay` contributes the six category rows to a repo's `.git/` listing, run
    by the listing engine's read pipeline (`crates/cmdr-listing/src/pipeline.rs`, on every read that builds or replaces a
    listing) after the volume's entries arrive and before the cache insert. Pane-only by construction:
    `crates/cmdr-listing/src/host/overlays.rs`.
 
 Both consult ONE app-side switch, `git::wiring::is_virtual_portal_enabled()`, so the toggle is "no route" plus "no
-contribution". Both also ask `wiring::volume_holds_real_repos`, which is `local_path().is_some()`: `gix` can't open a
+contribution". Both also ask `volume_registry::volume_holds_real_repos`, which is `local_path().is_some()`: `gix` can't open a
 path only a protocol can reach, so a `.git/branches` on a direct-SMB share stays an ordinary folder.
 
 **The overlay's predicate**: the listed directory's last segment is `.git`, the volume answers `local_path().is_some()`
 (so `gix` can open its paths), and the portal is on. ❗ Cheap and zero-I/O, because it runs on every listing in the app;
 "is there a repository here?" is answered when the rows are built, not when the predicate is asked. The route asks the
-volume half of the same question (`git::overlay::volume_holds_real_repos`), so the portal appears in exactly one set of
+volume half of the same question (`volume_registry::volume_holds_real_repos`), so the portal appears in exactly one set of
 places.
 
 **A `.git` inside a repo's working tree that isn't that repo's gitdir gets nothing.** `gix` discovery walks UP, so a

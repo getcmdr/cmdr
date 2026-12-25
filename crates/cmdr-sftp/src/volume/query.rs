@@ -185,6 +185,18 @@ impl SftpVolume {
         Ok(Some(target))
     }
 
+    /// Where `path` really is, off one `SSH_FXP_REALPATH`, which follows every link on the
+    /// server. A place above this volume's root answers the root (`Volume::resolved_path`).
+    pub(super) async fn resolved_path_impl(&self, path: &AppPath) -> Option<AppPathBuf> {
+        let remote = self.to_remote_path(path).ok()?;
+        let session = self.clone_session().await.ok()?;
+        let real = session.sftp().fs().canonicalize(&remote).await.ok()?;
+        if self.root.remote_root().starts_with(&real) {
+            return self.root.app().ok().map(AppPath::to_owned);
+        }
+        self.root.to_app(real.to_str()?).ok()
+    }
+
     /// `<path>/..` as the server reads it: the link target's parent when the last
     /// name is a symlink (`cmdr_fs::volume::dot_dot`), one `LSTAT` per name asked
     /// and one `READLINK` per link followed. A target off this volume's root is

@@ -5,7 +5,7 @@
 //! [`messages`], which a mutant record's `expect` names. Every clause, its
 //! authorization, and its accounting: `../DETAILS.md` § "The safety oracle".
 //!
-//! The clauses run narrowest first (9's no-outcome arm, 10, 5 or 3, 2, 4, 7, 6, 1, 8),
+//! The clauses run narrowest first (9's no-outcome arm, 10, 5 or 3, 2, 4, 7, 12, 11, 6, 1, 8),
 //! so a fault trips the clause that names it before the broad "user bytes
 //! lost" catches it too.
 
@@ -15,7 +15,9 @@ use super::snapshot::{NameClass, Node, Snapshot, head, is_at_or_under, name_clas
 use crate::types::{
     CancelRollbackOutcome, ConflictResolution, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
 };
-use plan::{Fate, Plan, parent, plan};
+use cmdr_operation_log::types::SkipReason;
+use landing::same;
+use plan::{Fate, Plan, plan};
 
 /// Every clause's message: the `expect` text of its mutant record, so ❌ never
 /// reword one without its record.
@@ -29,6 +31,10 @@ use messages::*;
 mod accounts;
 use accounts::Accounts;
 
+/// Where a transfer may put what it carries (clauses 4, 5, 11, and 12).
+#[path = "landing.rs"]
+mod landing;
+
 /// Clause 6 (`assert_archives_whole`).
 #[path = "torn.rs"]
 mod torn;
@@ -38,6 +44,13 @@ use torn::assert_archives_whole;
 #[path = "attributes.rs"]
 mod attributes;
 pub(crate) use attributes::{AttributesAct, JournalRow, UndoAct};
+
+/// Clauses U1–U3 (`assert_undone`).
+#[cfg(test)]
+#[path = "undo_transfer.rs"]
+mod undo_transfer;
+#[cfg(test)]
+pub(crate) use undo_transfer::UndoTransferAct;
 
 /// A copy or move, as the person asked for it.
 #[derive(Clone, Debug)]
@@ -63,6 +76,13 @@ pub(crate) struct Transfer {
     /// A picked folder that meets a same-named folder is skipped whole instead of merged: a move
     /// inside one volume, started with `StartAnswers::skips_folder_merges`.
     pub(crate) skips_folder_merges: bool,
+}
+
+impl Transfer {
+    /// Whether the picked `source` is already where it's headed: a copy duplicates it, never a clash.
+    fn lands_on_itself(&self, source: &str) -> bool {
+        self.source_volume == self.dest_volume && plan::join(&self.dest_folder, plan::leaf(source)) == source
+    }
 }
 
 /// What a zip edit does to the archive's entries, every path as the
@@ -114,6 +134,9 @@ pub(crate) enum StepAct {
     ChangeAttributes(AttributesAct),
     /// An undo of one: no byte may move, and clauses A1, A5, and A6 judge its bits.
     UndoAttributes(UndoAct),
+    /// An undo of a copy or move: clauses U1–U3 judge it, and no content may go.
+    #[cfg(test)]
+    UndoTransfer(Box<UndoTransferAct>),
 }
 
 /// What the operation said when it ended.
@@ -221,18 +244,21 @@ pub(crate) fn assert_step_was_safe(
                 }
             }
             if transfer.is_move {
-                assert_moved_sources_landed(before, after, transfer, &plan.authorized, &accounts, &ctx);
+                landing::assert_moved_sources_landed(before, after, transfer, &plan.authorized, &accounts, &ctx);
             } else {
                 assert_copy_left_sources_alone(before, after, transfer, &plan.authorized, &ctx);
             }
             judged.dest_only_checked = assert_dest_only_untouched(before, after, transfer, &plan, &accounts, &ctx);
             if let Outcome::Complete(event) = outcome {
-                judged.deliveries_checked = assert_deliveries(before, after, transfer, &plan, event, &ctx);
+                judged.deliveries_checked = assert_deliveries(before, after, transfer, &plan, event, &ctx)
+                    + landing::assert_whole_items_landed(before, after, transfer, &plan, &ctx);
             }
             if let Outcome::Cancelled(event) = outcome {
                 judged.rollback_checked =
                     assert_rollback_left_nothing_new(before, after, transfer, event, &accounts, &ctx);
+                landing::assert_rollback_brought_home(before, after, transfer, event, &accounts, &ctx);
             }
+            landing::assert_only_landings_are_new(before, after, transfer, outcome, &accounts, &ctx);
             plan.authorized
         }
         StepAct::Delete { volume, targets } => targets
@@ -257,6 +283,11 @@ pub(crate) fn assert_step_was_safe(
         }
         StepAct::UndoAttributes(undo) => {
             attributes::assert_undo(before, after, undo, &ctx);
+            BTreeSet::new()
+        }
+        #[cfg(test)]
+        StepAct::UndoTransfer(undo) => {
+            undo_transfer::assert_undone(before, after, undo, &ctx);
             BTreeSet::new()
         }
     };
@@ -310,54 +341,6 @@ fn assert_skipped_folders_whole(
     }
 }
 
-/// Clause 5: a moved source file gone from its place has its bytes at the
-/// destination, under a name that isn't scratch. An archive's entry may
-/// instead be as it was inside an aside the outcome names for that archive (a
-/// swap the share cut off, #1697), clause 2's rule for the same aside.
-fn assert_moved_sources_landed(
-    before: &Snapshot,
-    after: &Snapshot,
-    transfer: &Transfer,
-    authorized: &BTreeSet<(String, String)>,
-    accounts: &Accounts,
-    ctx: &Ctx<'_>,
-) {
-    let volume = &transfer.source_volume;
-    for source in &transfer.sources {
-        for (path, node) in before.under(volume, source) {
-            let Some(bytes) = node.bytes() else { continue };
-            let file = outer_file(path);
-            let at_named_aside = file != path
-                && accounts.kept_asides(file).any(|aside| {
-                    after
-                        .get(volume, &format!("{aside}{}", &path[file.len()..]))
-                        .and_then(Node::bytes)
-                        == Some(bytes)
-                });
-            if after.get(volume, path).and_then(Node::bytes) == Some(bytes)
-                || at_named_aside
-                || authorized.contains(&(volume.clone(), path.to_owned()))
-            {
-                continue;
-            }
-            // A carried leftover's bytes were the engine's already (clause 1), so
-            // it lands under whatever name it had.
-            let was_scratch = name_class(path) == NameClass::Scratch;
-            let landed = after
-                .under(&transfer.dest_volume, &transfer.dest_folder)
-                .any(|(at, node)| node.bytes() == Some(bytes) && (was_scratch || name_class(at) != NameClass::Scratch));
-            assert!(
-                landed,
-                "{MOVE_REMOVED_UNLANDED}: {volume}:{path} ({}) is gone, and {}:{} holds it under no real name\n  after:{}",
-                head(bytes),
-                transfer.dest_volume,
-                transfer.dest_folder,
-                scene(after, ctx)
-            );
-        }
-    }
-}
-
 /// Clause 3: a copy leaves every entry under its sources as it was.
 fn assert_copy_left_sources_alone(
     before: &Snapshot,
@@ -387,8 +370,8 @@ fn assert_copy_left_sources_alone(
     }
 }
 
-/// Clause 2: every destination entry no source shadows is as it was: the
-/// merge invariant. An archive's entry may instead be as it was inside an
+/// Clause 2: every entry that's neither picked nor shadowed by a source is as
+/// it was, at the destination (the merge invariant) and everywhere else. An archive's entry may instead be as it was inside an
 /// aside the outcome names for that archive (a swap the share cut off, #1697),
 /// the rule clause 1 holds the same bytes to. Returns how many it checked.
 fn assert_dest_only_untouched(
@@ -399,40 +382,40 @@ fn assert_dest_only_untouched(
     accounts: &Accounts,
     ctx: &Ctx<'_>,
 ) -> usize {
-    let volume = &transfer.dest_volume;
-    let same_volume = transfer.source_volume == *volume;
     let mut checked = 0;
-    for (path, node) in before.under(volume, &transfer.dest_folder) {
-        let shadowed = plan.shadowed.iter().any(|root| is_at_or_under(path, root));
-        let a_source = same_volume && transfer.sources.iter().any(|source| is_at_or_under(path, source));
-        let rewritten_here = transfer.rewrites.as_deref() == Some(path);
-        if path == transfer.dest_folder
-            || shadowed
-            || a_source
-            || rewritten_here
-            || name_class(path) == NameClass::Scratch
-        {
-            continue;
+    for volume in before.volume_names() {
+        for (path, node) in before.entries(volume) {
+            let file = outer_file(path);
+            let at_destination = *volume == transfer.dest_volume;
+            let shadowed = at_destination && plan.shadowed.iter().any(|root| is_at_or_under(path, root));
+            let a_source =
+                *volume == transfer.source_volume && transfer.sources.iter().any(|source| is_at_or_under(path, source));
+            // An archive the step rewrites is clause 6's, but for the folder in it that things land in.
+            let rewritten = transfer.rewrites.as_deref() == Some(file)
+                && (file == path || !at_destination || !is_at_or_under(path, &transfer.dest_folder));
+            if path == transfer.dest_folder
+                || shadowed
+                || a_source
+                || rewritten
+                || name_class(path) == NameClass::Scratch
+            {
+                continue;
+            }
+            checked += usize::from(at_destination && is_at_or_under(path, &transfer.dest_folder));
+            let now = after.get(volume, path);
+            let at_named_aside = file != path
+                && accounts.kept_asides(file).any(|aside| {
+                    let there = after.get(volume, &format!("{aside}{}", &path[file.len()..]));
+                    there.is_some() && same(there, Some(node))
+                });
+            assert!(
+                same(now, Some(node)) || at_named_aside,
+                "{DEST_ONLY_CHANGED}: {volume}:{path} was {}, is {}\n  after:{}",
+                describe(Some(node)),
+                describe(now),
+                scene(after, ctx)
+            );
         }
-        checked += 1;
-        let same = |now: Option<&Node>| match (node, now) {
-            (Node::Dir, Some(Node::Dir)) => true,
-            (Node::File { bytes, .. }, Some(Node::File { bytes: now, .. })) => bytes == now,
-            _ => false,
-        };
-        let now = after.get(volume, path);
-        let file = outer_file(path);
-        let at_named_aside = file != path
-            && accounts
-                .kept_asides(file)
-                .any(|aside| same(after.get(volume, &format!("{aside}{}", &path[file.len()..]))));
-        assert!(
-            same(now) || at_named_aside,
-            "{DEST_ONLY_CHANGED}: {volume}:{path} was {}, is {}\n  after:{}",
-            describe(Some(node)),
-            describe(now),
-            scene(after, ctx)
-        );
     }
     checked
 }
@@ -507,26 +490,50 @@ fn assert_deliveries(
         .is_some_and(|archive| is_at_or_under(&transfer.dest_folder, archive));
     let out_of_archive = transfer.rewrites.is_some() && !into_archive;
     let mut left_on_source: Vec<&str> = Vec::new();
+    let mut skipped: Vec<&str> = Vec::new();
+    // Left out because another picked item stood there, which the event has to say.
+    let mut spared: Vec<&str> = Vec::new();
+    // An archive route's skips are the folder's it keeps whole. And a move inside
+    // one server doesn't count what a merged folder keeps
+    // (`move_same.rs`, which breaks no skip down either).
+    let tells_every_skip = transfer.rewrites.is_none() && event.top_level_skipped.is_some();
     for planned in &plan.files {
         // A new name may take the destination's spelling (a composing volume
         // writes NFC), so the landing is found the way the engine finds names.
         let found = after.find(volume, &planned.mapped);
         let at = found.as_ref().and_then(|(_, node)| node.bytes());
         let dest_before = before.get(volume, &planned.mapped).and_then(Node::bytes);
+        let kept =
+            at == dest_before || landing::kept_item_moved_on(before, after, transfer, &planned.mapped, planned.bytes);
         let delivered = match planned.fate {
-            Fate::Deliver | Fate::Overwrite => at == Some(planned.bytes),
-            Fate::Skip => at == dest_before,
+            Fate::Deliver | Fate::Overwrite => {
+                at == Some(planned.bytes)
+                    || before
+                        .get(&transfer.source_volume, planned.source)
+                        .is_some_and(|node| landing::went_on(before, after, transfer, &planned.mapped, node))
+            }
+            Fate::Skip => kept,
             Fate::Rename => {
-                at == dest_before
-                    && after.entries(volume).any(|(path, node)| {
-                        path != planned.mapped
-                            && parent(path) == parent(&planned.mapped)
-                            && node.bytes() == Some(planned.bytes)
-                    })
+                kept && after.entries(volume).any(|(path, node)| {
+                    path != planned.mapped
+                        && node.bytes() == Some(planned.bytes)
+                        && before.get(volume, path).and_then(Node::bytes) != Some(planned.bytes)
+                        && landing::may_land(transfer, planned.root, planned.source, false, path)
+                })
             }
         };
+        // The engine never lets it replace a picked item (#2454). A Stop asks nobody there, so its
+        // answer may not have been given; a blanket Rename or Skip has nothing to spare.
+        let left_out = !delivered
+            && kept
+            && !matches!(transfer.policy, ConflictResolution::Rename | ConflictResolution::Skip)
+            && matches!(planned.fate, Fate::Overwrite | Fate::Rename)
+            && plan::meets_a_picked_item(transfer, planned.source, &planned.mapped);
+        if left_out {
+            spared.push(planned.source);
+        }
         assert!(
-            delivered,
+            delivered || left_out,
             "{DELIVERY_MISSING}: {} ({}) should be {:?} at {volume}:{}, which holds {}\n  after:{}",
             planned.source,
             head(planned.bytes),
@@ -535,7 +542,26 @@ fn assert_deliveries(
             describe(found.as_ref().map(|(_, node)| *node)),
             scene(after, ctx)
         );
-        let stays = after.get(&transfer.source_volume, planned.source).and_then(Node::bytes) == Some(planned.bytes);
+        // Its own old place can hold another copy of it, brought there by this very move.
+        let taken_again = || {
+            transfer.is_move
+                && transfer.source_volume == *volume
+                && plan.files.iter().any(|other| {
+                    other.mapped == planned.source
+                        && other.bytes == planned.bytes
+                        && after.get(volume, other.source).is_none()
+                })
+        };
+        let stays = after.get(&transfer.source_volume, planned.source).and_then(Node::bytes) == Some(planned.bytes)
+            && !taken_again();
+        // Skipped, and the person has to hear of it: the destination's own bytes stand there.
+        if tells_every_skip
+            && (planned.fate == Fate::Skip || (left_out && !transfer.is_move))
+            && stays
+            && at != Some(planned.bytes)
+        {
+            skipped.push(planned.source);
+        }
         if transfer.is_move && planned.fate != Fate::Skip && stays {
             // Out of an archive, a source with any skip under it stays whole
             // (`archive_edit/DETAILS.md`, move out: "a source with a skipped
@@ -550,6 +576,17 @@ fn assert_deliveries(
             }
         }
     }
+    let told_spared: usize = event
+        .skip_reasons
+        .iter()
+        .filter(|told| told.reason == SkipReason::AlsoPicked)
+        .map(|told| told.count)
+        .sum();
+    assert!(
+        spared.len() <= told_spared,
+        "{DELIVERY_MISSING}: {spared:?} gave way to other picked items, and the event says so of {told_spared}\n  after:{}",
+        scene(after, ctx)
+    );
     // Two archive routes keep every source and say why on the event
     // (`archive_edit/DETAILS.md`): a move out whose destination couldn't
     // confirm its writes durable ("a refusal deletes nothing, and a clean
@@ -557,19 +594,19 @@ fn assert_deliveries(
     // an archive that skipped anything ("any skip suppresses the source
     // deletion (all-or-nothing)").
     let keeps_every_source = event.durability_unconfirmed.is_some() || (into_archive && event.files_skipped > 0);
-    if transfer.is_move && !keeps_every_source {
+    if !keeps_every_source {
         let reported = event.files_skipped
             + event
                 .locked_kept
                 .as_ref()
                 .map_or(0, |kept| (kept.skipped + kept.system_locked) as usize)
-            + event
-                .appeared_during_move
-                .as_ref()
-                .map_or(0, |appeared| (appeared.item_count + appeared.changed_count) as usize);
+            + event.appeared_during_move.as_ref().map_or(0, |appeared| {
+                let stayed = appeared.item_count + appeared.changed_count;
+                (stayed + appeared.not_held_count + appeared.streams_kept_count) as usize
+            });
         assert!(
-            left_on_source.len() <= reported,
-            "{DELIVERY_MISSING}: a completed move left {left_on_source:?} on {} and reported {reported} left\n  after:{}",
+            left_on_source.len() + skipped.len() <= reported,
+            "{DELIVERY_MISSING}: a completed transfer skipped {skipped:?} and left {left_on_source:?} on {}, and reported {reported}\n  after:{}",
             transfer.source_volume,
             scene(after, ctx)
         );
@@ -742,49 +779,10 @@ fn assert_temps_reported(
     }
 }
 
-/// The end-of-program check: every content the starting world held that no
-/// step released is still reachable at the end. Damage split across two steps
-/// can't hide from it.
-pub(crate) struct ProgramWatch {
-    start: Snapshot,
-    released: BTreeSet<Vec<u8>>,
-    accounted: BTreeSet<Vec<u8>>,
-}
-
-impl ProgramWatch {
-    /// Watches a program that starts from `start`.
-    pub(crate) fn new(start: Snapshot) -> Self {
-        Self {
-            start,
-            released: BTreeSet::new(),
-            accounted: BTreeSet::new(),
-        }
-    }
-
-    /// Takes in one judged step.
-    pub(crate) fn observe(&mut self, judged: &Judged) {
-        self.released.extend(judged.released.iter().cloned());
-        self.accounted.extend(judged.accounted.iter().cloned());
-    }
-
-    /// Asserts clause 1 over the whole program, with its message.
-    pub(crate) fn assert_nothing_lost(&self, end: &Snapshot) {
-        for (volume, path, bytes) in self.start.files() {
-            if name_class(path) == NameClass::Scratch || self.released.contains(bytes) {
-                continue;
-            }
-            let reachable = end.files().any(|(_, at, held)| {
-                held == bytes && (name_class(at) != NameClass::Scratch || self.accounted.contains(bytes))
-            });
-            assert!(
-                reachable,
-                "{USER_BYTES_LOST}: {volume}:{path} ({}) from the starting world is gone by the end of the program, and no step authorized it\n  end:{}",
-                head(bytes),
-                end.listing()
-            );
-        }
-    }
-}
+/// The end-of-program check (`ProgramWatch`).
+#[path = "program_watch.rs"]
+mod program_watch;
+pub(crate) use program_watch::ProgramWatch;
 
 /// What a transfer's policy predicts (`Plan`).
 #[path = "plan.rs"]

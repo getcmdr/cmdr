@@ -66,7 +66,9 @@ export default defineConfig({
     // the run after the last test until CI's timeout (verified on pnpm 11.27.1, macOS and the CI
     // container, 2026-09-24). The shim `exec`s node, so `serve` stays the process Playwright started.
     // Bound to 127.0.0.1 only, never every interface.
-    command: `./node_modules/.bin/serve dist -l tcp://127.0.0.1:${port}`,
+    // `serve.json` holds the one fallback the site's pages rely on (nginx's `/go/settings/`); `serve` resolves its
+    // path from `dist`.
+    command: `./node_modules/.bin/serve dist -c ../e2e/serve.json -l tcp://127.0.0.1:${port}`,
     url: baseURL,
     // ❗ Never reuse a server already on the port: anything listening there (a stray `astro dev`, a
     // desktop E2E app) would get tested in place of `dist`, and the run fails on a dozen unrelated

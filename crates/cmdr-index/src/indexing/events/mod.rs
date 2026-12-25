@@ -16,6 +16,7 @@
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
 
 use super::store::{IndexFailure, IndexStatus};
@@ -199,7 +200,9 @@ fn is_at_or_under(path: &str, ancestor: &str) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct VolumeIndexStatus {
     /// The volume this status describes (`"root"`, `smb-…`, `mtp-…`).
-    pub volume_id: String,
+    #[serde(with = "cmdr_fs::volume::stored_volume_id")]
+    #[specta(type = String)]
+    pub volume_id: VolumeId,
     /// Whether an index is registered (and thus being kept live) for this
     /// volume. `false` ⇒ gray / not-indexed.
     ///
@@ -238,6 +241,13 @@ pub struct VolumeIndexStatus {
     /// Deliberately NOT a lifetime total, which would only measure how long the
     /// app has been installed.
     pub coalesced_signals_since_sweep: u32,
+    /// The ground a rescan is queued or running for, or hasn't caught up on, as absolute
+    /// app paths: the OS lost track of changes there and the index doesn't hold them yet, so an answer about
+    /// a folder at, under, or above one may be wrong. The deep-anchor half of what
+    /// `coalesced_signals_since_sweep` counts for the whole volume. Rust-only: no badge
+    /// says it, so it never crosses IPC.
+    #[serde(skip)]
+    pub rescans_due: Vec<String>,
     /// How many PLACES a COMPLETED index holds no rows for: directories a walk was
     /// refused, ones Cmdr declines to read at all, and ones that stopped
     /// answering, grouped by parent. `0` while a volume is still being indexed,
@@ -507,10 +517,10 @@ fn wall_clock_stamp() -> String {
 /// journal, and the frontend's per-volume step checklist learns which drive
 /// changed to which phase. Fire-and-forget (a missed UI update is harmless; the
 /// next transition or a status query reconciles it).
-pub(super) fn set_phase_for(events: &dyn EventSink, volume_id: &str, phase: ActivityPhase, trigger: &str) {
+pub(super) fn set_phase_for(events: &dyn EventSink, volume_id: &VolumeId, phase: ActivityPhase, trigger: &str) {
     DEBUG_STATS.set_phase(phase.clone(), trigger);
     events.emit(IndexEvent::PhaseChanged {
-        volume_id: volume_id.to_string(),
+        volume_id: volume_id.clone(),
         phase,
     });
 }
@@ -520,10 +530,15 @@ pub(super) fn set_phase_for(events: &dyn EventSink, volume_id: &str, phase: Acti
 /// The log line stays here (it's the diagnostic the scan path wants at the moment
 /// it decides); the event carries the typed reason plus the same details for the
 /// host to ship on.
-pub(super) fn emit_rescan_notification(events: &dyn EventSink, volume_id: &str, reason: RescanReason, details: String) {
+pub(super) fn emit_rescan_notification(
+    events: &dyn EventSink,
+    volume_id: &VolumeId,
+    reason: RescanReason,
+    details: String,
+) {
     log::info!("Index rescan triggered ({reason:?}): {details}");
     events.emit(IndexEvent::RescanScheduled {
-        volume_id: volume_id.to_string(),
+        volume_id: volume_id.clone(),
         reason,
         details: Diagnostic(details),
     });
@@ -544,9 +559,9 @@ pub(super) fn emit_rescan_notification(events: &dyn EventSink, volume_id: &str, 
 /// it's being rebuilt. ❌ There is no matching end to remember here: the host
 /// closes a volume's open ground on the run's terminal event, which is what
 /// makes this safe on the paths that abort rather than complete.
-pub(super) fn announce_whole_volume_walk(events: &dyn EventSink, volume_id: &str, volume_root: String) {
+pub(super) fn announce_whole_volume_walk(events: &dyn EventSink, volume_id: &VolumeId, volume_root: String) {
     events.emit(IndexEvent::CoverageBranchStarted {
-        volume_id: volume_id.to_string(),
+        volume_id: volume_id.clone(),
         roots: vec![volume_root],
     });
 }

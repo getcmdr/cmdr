@@ -7,7 +7,7 @@
 //! name it without reaching into the app.
 
 use super::Volume;
-use crate::app_path::{AppPath, AppPathBuf};
+use crate::app_path::{AppName, AppPath, AppPathBuf};
 use std::sync::Arc;
 
 /// Which route swapped the volume in, when one did.
@@ -123,5 +123,28 @@ impl ResolvedVolume {
     /// no writes, and both of those follow from being routed at all.
     pub fn is_routed(&self) -> bool {
         self.routed.is_some()
+    }
+}
+
+/// Whether a route could serve the paths right in one folder, as far as the folder alone can say:
+/// a host's lexical route question asked once per folder rather than once per path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderRoutes {
+    /// Yes, whatever the name: the folder lies inside a route itself.
+    EveryName,
+    /// Yes for exactly these names, no for any other.
+    Named(&'static [&'static str]),
+    /// The folder can't say: ask for each path.
+    AskEach,
+}
+
+impl FolderRoutes {
+    /// The answer for `name` in this folder, `None` when its path has to be asked.
+    pub fn answer(self, name: &AppName) -> Option<bool> {
+        match self {
+            Self::EveryName => Some(true),
+            Self::Named(names) => Some(names.iter().any(|routed| name == *routed)),
+            Self::AskEach => None,
+        }
     }
 }

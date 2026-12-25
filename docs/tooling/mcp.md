@@ -193,6 +193,26 @@ What this means for automation:
 
 Architecture details: `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "Ack contract".
 
+## Selecting or moving to a row by number
+
+Prefer names: a name can't become another file. A row number can, the moment a file comes or goes or the pane re-sorts,
+so `select` with `start` and `count`, `move_cursor` with `index`, and `scroll_to` need the `rowRevision` that
+`cmdr://state` shows in that pane's block, from the same read as the number:
+
+```bash
+./scripts/mcp-call.sh --read-resource 'cmdr://state'
+#   rowRevision: 1798023180123
+#   files:
+#     - "i:12 f list.txt"
+./scripts/mcp-call.sh select '{"pane":"left","start":12,"count":1,"rowRevision":1798023180123}'
+```
+
+It changes when the rows do (another folder, a file added or removed, a sort, a filter, hidden files), never for the
+cursor, the selection, a file growing in place, or a search that finds more at the end. Without it the call answers
+`data.refusal: "invalidParams"`, with an old one `"rowsChanged"`: nothing happened either way, so read the state again
+and find the row again. ❌ Don't pair an old row number with a new revision. `none` means the folder keeps changing, so
+name the files. `names`, `filename`, `all`, and `count: 0` need no revision.
+
 ## Why isn't this operation moving?
 
 A `running` row with counters that never move has four very different causes, and `waitingOn` on the row tells them
@@ -202,15 +222,19 @@ apart without subscribing to anything:
 - `paused`: somebody paused it. `queue resume` starts it again.
 - `destination` / `source`: every in-flight file is parked waiting on that side. `stillForSeconds` says for how long,
   `inFlight` how many files are open. A busy share recovers; a dead mount doesn't.
-- `conflict`: the operation is parked on a name clash. The `pendingConflict` block on the same row carries the
-  `conflictId` to answer with (next section).
+- `conflict`: the operation is parked on an unanswered question, nearly always a name clash. The `pendingConflict` block
+  on the same row carries the `conflictId` to answer with (next section); without one, look for the
+  `pendingLockedSources` or `pendingUnopenableArchive` block below.
 - `unknown`: nothing is moving and nothing explains it. This is the wedge shape, and the one worth escalating on.
 
 A row carrying a `pendingSourcesGone` block is a queued operation that found some of its sources gone (moved or deleted)
 when its turn came, and waits for an answer: `queue` with `continue_without_gone` carries on with the rest, `cancel`
 ends it. A row carrying a `pendingLockedSources` block is a move that found the user's Locked items among what it moves,
 waiting before any byte moves: `queue_move_locked` (direct mode) unlocks them for the move (they end up Locked where
-they land), `skip_locked` leaves them where they are and moves the rest, `cancel` ends it.
+they land), `skip_locked` leaves them where they are and moves the rest, `cancel` ends it. A row carrying a
+`pendingUnopenableArchive` block is a person's compress whose archive would be too big for Cmdr to open: only the person
+can say yes, in Cmdr's window, and `cancel` ends it. (A compress that a tool started never asks: it stops with
+`archive_too_big_to_open`.)
 
 A row with no `waitingOn` at all means the backend can't classify itself (a local copy keeps no in-flight table). Read
 that as "can't tell", never as "it's fine".

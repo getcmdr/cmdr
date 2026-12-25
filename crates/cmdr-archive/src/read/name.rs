@@ -27,6 +27,9 @@
 //!   as a depth bomb (see the constant's docs), and so is one longer than
 //!   [`MAX_ENTRY_PATH_BYTES`].
 
+use std::borrow::Cow;
+use std::ops::Range;
+
 /// Maximum number of path components (nesting depth) an accepted entry may have.
 ///
 /// The synthetic-tree builder materializes one node per ancestor prefix of every
@@ -95,6 +98,48 @@ pub fn sanitize_entry_name(raw: &str) -> SanitizedName {
         Ok(()) => SanitizedName::Accepted(inner),
         Err(reason) => SanitizedName::Quarantined(reason),
     }
+}
+
+/// `raw` as a path to compare with one the tree shows: [`sanitize_entry_name`]'s
+/// path for every name it accepts, and the same cleaning for one it refuses, `..`
+/// kept as a component, so an edit of a folder finds what's stored beneath it
+/// whichever way it's spelled. ❌ Never a path to place or extract an entry at:
+/// this one can climb.
+pub(crate) fn cleaned_entry_name(raw: &str) -> Cow<'_, str> {
+    let trimmed = raw.trim_end_matches('/');
+    let is_clean = !trimmed.contains('\\') && trimmed.split('/').all(|part| !matches!(part, "" | "."));
+    if is_clean {
+        return Cow::Borrowed(trimmed);
+    }
+    Cow::Owned(kept_parts(raw).map(|range| &raw[range]).collect::<Vec<_>>().join("/"))
+}
+
+/// Where each part of `raw` that [`cleaned_entry_name`] keeps sits in it.
+fn kept_parts(raw: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+    let mut start = 0;
+    raw.split(['/', '\\'])
+        .map(move |part| {
+            let range = start..start + part.len();
+            start = range.end + 1;
+            range
+        })
+        .filter(|range| !matches!(&raw[range.clone()], "" | "."))
+}
+
+/// The stored name `raw` of an entry at or under `from`, as it reads once `from`
+/// is renamed to `to`. Only the parts that differ change: the separators and the
+/// rest stay as stored, so two spellings of one path stay two names.
+pub(crate) fn renamed_entry_name(raw: &str, from: &str, to: &str) -> String {
+    let from: Vec<&str> = from.split('/').collect();
+    let to: Vec<&str> = to.split('/').collect();
+    let same = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let same = same.min(from.len() - 1).min(to.len() - 1);
+    let mut parts = kept_parts(raw).skip(same).take(from.len() - same);
+    let Some(first) = parts.next() else {
+        return to.join("/");
+    };
+    let end = parts.last().map_or(first.end, |last| last.end);
+    format!("{}{}{}", &raw[..first.start], to[same..].join("/"), &raw[end..])
 }
 
 /// The sanitizer's whole decision: calls `keep` with each component `raw`
@@ -298,6 +343,56 @@ mod tests {
                     "inner {inner:?} has an unsafe component"
                 );
             }
+        }
+    }
+
+    /// An edit finds an entry by the path the tree shows, so for every name the
+    /// tree takes, both cleanings answer the same path.
+    #[test]
+    fn a_cleaned_name_is_the_sanitized_one_and_keeps_what_climbs() {
+        let symbols = ["a", ".", "/", "\\", "é"];
+        let mut names = vec![String::new()];
+        for _ in 0..5 {
+            let longer: Vec<String> = names
+                .iter()
+                .flat_map(|name| symbols.iter().map(move |symbol| format!("{name}{symbol}")))
+                .collect();
+            names.extend(longer);
+            names.sort();
+            names.dedup();
+        }
+        for name in names {
+            match sanitize_entry_name(&name) {
+                SanitizedName::Accepted(path) => assert_eq!(cleaned_entry_name(&name), path, "{name:?}"),
+                SanitizedName::Quarantined(QuarantineReason::Empty) => {
+                    assert_eq!(cleaned_entry_name(&name), "", "{name:?}");
+                }
+                SanitizedName::Quarantined(_) => {
+                    let cleaned = cleaned_entry_name(&name);
+                    assert!(cleaned.split('/').any(|part| part == ".."), "{name:?}");
+                    assert_eq!(cleaned_entry_name(&cleaned), cleaned, "{name:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_renamed_name_keeps_the_rest_as_stored() {
+        for (raw, from, to, renamed) in [
+            ("a.txt", "a.txt", "b.txt", "b.txt"),
+            (r"dir\a.txt", "dir/a.txt", "dir/b.txt", r"dir\b.txt"),
+            (r".\dir\\a.txt", "dir/a.txt", "dir/b.txt", r".\dir\\b.txt"),
+            (r"dir\sub/", "dir", "new", r"new\sub/"),
+            ("dir/", "dir", "new", "new/"),
+            (r"dir\..\x", "dir", "new", r"new\..\x"),
+            // A move to another folder, and one up or down the same path.
+            (r"a\b\c", "a/b", "x/y/z", r"x/y/z\c"),
+            (r"a\b", "a/b", "a", "a"),
+            (r"a\b", "a", "a/c", r"a/c\b"),
+            // The same name changes nothing.
+            (r"dir\a.txt", "dir/a.txt", "dir/a.txt", r"dir\a.txt"),
+        ] {
+            assert_eq!(renamed_entry_name(raw, from, to), renamed, "{raw}: {from} to {to}");
         }
     }
 }

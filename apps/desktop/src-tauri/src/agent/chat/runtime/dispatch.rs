@@ -90,9 +90,15 @@ pub(super) async fn dispatch_until_stopped(
 /// question comes down on the turn's token (`tools/ask.rs`), and a yes lets the handler finish.
 fn stop_may_abandon(access: Option<Access>) -> bool {
     match access {
-        Some(Access::Read | Access::ReadContents | Access::Session | Access::AppState | Access::DevOnly(_)) | None => {
-            true
-        }
+        Some(
+            Access::Read
+            | Access::ReadContents
+            | Access::AskCmdrOnly(_)
+            | Access::Session
+            | Access::AppState
+            | Access::DevOnly(_),
+        )
+        | None => true,
         Some(
             Access::Propose
             | Access::Memory

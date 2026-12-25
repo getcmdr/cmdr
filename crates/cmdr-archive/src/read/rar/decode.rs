@@ -6,15 +6,14 @@
 //!
 //! compcol is young and breaks in minors, and its `Error` is `#[non_exhaustive]`,
 //! so the compiler can't flag a variant a bump adds: [`map_error`] names every
-//! variant of 0.8.0 and sends the rest to `Corrupt`. Re-read `compcol::Error`, and
+//! variant of 0.8.3 and sends the rest to `Corrupt`. Re-read `compcol::Error`, and
 //! the decoders' constructors and memory notes, on every compcol bump.
 //!
 //! - RAR 5 (compression version 0, or version 1's dictionary over version 0's
 //!   algorithm): `compcol::rar5`. Streams; its window is ours to size.
 //! - RAR 2.9–4.x (`UNP_VER` 29 and 36): `compcol::rar3`, LZ plus PPMd plus the
-//!   standard VM filters. Holds the whole compressed member before it decodes, so
-//!   [`RAR3_MAX_BUFFERED_INPUT`] caps it; its PPMd model is sized by a byte in the
-//!   stream (up to 256 MiB), the one allocation we can't cap from here.
+//!   standard VM filters. Streams, fixed 4 MiB dictionary; its PPMd model is sized
+//!   by a byte in the stream, up to [`RAR3_PPMD_MEMORY_LIMIT`].
 //! - RAR 2.x (`UNP_VER` 20 and 26): `compcol::rar2`. Streams, fixed 1 MiB window.
 //! - Refused by name, `Unsupported`: RAR 7's large-dictionary algorithm (version 1)
 //!   and RAR 1.5 data (`UNP_VER` 15; compcol's `rar1` isn't license-clean).
@@ -22,7 +21,7 @@
 use compcol::{Decoder as _, Status};
 
 use super::super::error::ArchiveError;
-use super::super::format::{RAR3_MAX_BUFFERED_INPUT, RAR5_WINDOW_LIMIT};
+use super::super::format::{RAR3_PPMD_MEMORY_LIMIT, RAR5_WINDOW_LIMIT};
 use super::super::reader::CHUNK_SIZE;
 use super::entry::Method;
 use super::vint::corrupt;
@@ -41,6 +40,19 @@ const V1_DICTIONARY_V0_ALGORITHM: u64 = 0x10_0000;
 /// Calls in a row that move nothing before a decoder counts as stuck. compcol's
 /// decoders always progress or fail, so this is a backstop against a loop.
 const MAX_IDLE_CALLS: u32 = 64;
+/// How many packed bytes one call hands compcol's `rar3`, so a call stays short and
+/// a closed reader stops soon, whatever the blocks in them cost to decode. The worst
+/// they can hold is 32 PPMd blocks that each start a new model.
+const RAR3_PIECE: usize = 256;
+/// How many zeros follow a RAR 3 member's packed bytes, in pieces like them. compcol
+/// decodes a member's last 16 KiB (`PPMD_SYMBOL_MARGIN`) only once it has as much
+/// behind them, else all in ONE `finish` call: two thousand new PPMd models, over a
+/// minute nobody could stop. A sound member never reads them, and one that ends too
+/// early fails its checksum on them, which every RAR 4 file has.
+const RAR3_TRAILER: usize = 17 * 1024;
+/// A RAR 3 block header's first byte: a PPMd block (the top bit) that starts a new
+/// model, whose size in MiB (minus one) is the next byte.
+const PPMD_NEW_MODEL: u8 = 0xa0;
 
 /// The decoder an entry's data needs, validated (and its window sized) before
 /// anything allocates.
@@ -55,19 +67,19 @@ pub(super) enum Codec {
 }
 
 /// The codec for a RUN of members one decoder unpacks in turn: a solid group's
-/// members from its start, each `(method, packed size)`, unpacking to `total`
-/// bytes together. A lone entry is a run of one; `None` for its stored data.
+/// members from its start, unpacking to `total` bytes together. A lone entry is a run
+/// of one; `None` for its stored data.
 /// Every refusal is typed and happens here, before a read.
 ///
 /// A RAR 5 window serves the whole run, so it's sized for the LARGEST dictionary
 /// any member declares and the run's total (libarchive never shrinks a solid
 /// window either: `rar5_solid_window_grow` and `_shrink` pin both directions).
 /// Every member is checked, since each header names its own algorithm.
-pub(super) fn codec_for_run(members: &[(Method, u64)], total: u64) -> Result<Option<Codec>, ArchiveError> {
-    let Some(&(first, _)) = members.first() else {
+pub(super) fn codec_for_run(members: &[Method], total: u64) -> Result<Option<Codec>, ArchiveError> {
+    let Some(&first) = members.first() else {
         return Err(corrupt("a decode of no members"));
     };
-    if members.len() > 1 && members.iter().any(|(method, _)| *method == Method::Stored) {
+    if members.len() > 1 && members.contains(&Method::Stored) {
         // Whether a stored member's bytes join the solid dictionary is nowhere
         // documented, and no RAR writer we know makes one.
         return Err(unsupported("a stored member in a RAR solid group"));
@@ -76,7 +88,7 @@ pub(super) fn codec_for_run(members: &[(Method, u64)], total: u64) -> Result<Opt
         Method::Stored => Ok(None),
         Method::Rar5(_) => {
             let mut dictionary = 0;
-            for &(method, _) in members {
+            for &method in members {
                 let Method::Rar5(info) = method else {
                     return Err(unsupported("a RAR solid group mixing methods"));
                 };
@@ -91,11 +103,11 @@ pub(super) fn codec_for_run(members: &[(Method, u64)], total: u64) -> Result<Opt
         }
         Method::Rar4 { .. } => {
             let mut codec = None;
-            for &(method, packed_size) in members {
+            for &method in members {
                 let Method::Rar4 { unp_ver } = method else {
                     return Err(unsupported("a RAR solid group mixing methods"));
                 };
-                let this = rar4_codec(unp_ver, packed_size)?;
+                let this = rar4_codec(unp_ver)?;
                 if codec.is_some_and(|codec| codec != this) {
                     return Err(unsupported("a RAR solid group mixing algorithms"));
                 }
@@ -110,16 +122,11 @@ pub(super) fn codec_for_run(members: &[(Method, u64)], total: u64) -> Result<Opt
     }
 }
 
-/// The decoder RAR 4's `UNP_VER` asks for, refused by name or over the cap.
-fn rar4_codec(unp_ver: u8, packed_size: u64) -> Result<Codec, ArchiveError> {
+/// The decoder RAR 4's `UNP_VER` asks for, or a refusal by name.
+fn rar4_codec(unp_ver: u8) -> Result<Codec, ArchiveError> {
     match unp_ver {
         15 => Err(unsupported("RAR 1.5")),
         20 | 26 => Ok(Codec::Rar2),
-        // compcol buffers each member whole, so the cap is per member.
-        29 | 36 if packed_size > RAR3_MAX_BUFFERED_INPUT => Err(ArchiveError::TooLarge(format!(
-            "a RAR 4 compressed member over the {} MiB the decoder holds in memory",
-            RAR3_MAX_BUFFERED_INPUT >> 20
-        ))),
         29 | 36 => Ok(Codec::Rar3),
         _ => Err(unsupported("an unknown RAR 4 unpack version")),
     }
@@ -190,6 +197,9 @@ pub(super) struct Unpacker<'a> {
     /// The member the next [`Self::next_member`] call unpacks.
     next: usize,
     read: PackedReader<'a>,
+    /// Whether the consumer left, asked before every decoder call: a stream can take
+    /// packed bytes without end and unpack to nothing, so no failed `emit` would tell.
+    gone: &'a dyn Fn() -> bool,
     /// The member whose packed bytes the feed comes from.
     packed_member: usize,
     /// The packed input ran out: the whole run's (RAR 5) or this member's.
@@ -199,6 +209,10 @@ pub(super) struct Unpacker<'a> {
     feed: Vec<u8>,
     start: usize,
     end: usize,
+    /// The first bytes of the current RAR 3 member's packed data, up to two.
+    opening: Vec<u8>,
+    /// How much of the current RAR 3 member's [`RAR3_TRAILER`] is still to come.
+    trailer: usize,
     /// Which members' packed data is padded past their compressed stream (AES
     /// works in whole blocks), and where the current one's stream ends.
     padded: Vec<bool>,
@@ -302,7 +316,8 @@ impl<'a> Unpacker<'a> {
             }
             Codec::Rar3 => {
                 let first = sizes.first().copied().unwrap_or(0);
-                let mut decoder = compcol::rar3::Decoder::with_unpack_size(first);
+                let mut decoder =
+                    compcol::rar3::Decoder::with_unpack_size(first).with_max_ppmd_memory(RAR3_PPMD_MEMORY_LIMIT);
                 if sizes.len() > 1 {
                     decoder = decoder.with_solid();
                 }
@@ -318,11 +333,14 @@ impl<'a> Unpacker<'a> {
             sizes,
             next: 0,
             read,
+            gone: &|| false,
             packed_member: 0,
             packed_ended: false,
             feed: Vec::new(),
             start: 0,
             end: 0,
+            opening: Vec::new(),
+            trailer: RAR3_TRAILER,
             padded: padded.to_vec(),
             frame: BlockFrame::default(),
             ceiling: None,
@@ -350,6 +368,13 @@ impl<'a> Unpacker<'a> {
         Ok(unpacker)
     }
 
+    /// The same decoder, stopping before its next call once `gone` says the
+    /// consumer left.
+    pub(super) fn stopping_once(mut self, gone: &'a dyn Fn() -> bool) -> Self {
+        self.gone = gone;
+        self
+    }
+
     /// The same decoder fed `feed_size` bytes at a time, so a test can watch the
     /// feeding discipline over a small archive.
     #[cfg(test)]
@@ -373,7 +398,7 @@ impl<'a> Unpacker<'a> {
             Some(input) => decoder.decode(input, output),
             None => decoder.finish(output),
         }
-        .map_err(map_error)?;
+        .map_err(|err| self.refusal(err))?;
         let step = Step {
             consumed: progress.consumed,
             written: progress.written,
@@ -382,8 +407,24 @@ impl<'a> Unpacker<'a> {
         Ok((step, status))
     }
 
+    /// `err`, naming a PPMd model over the limit. compcol answers `Unsupported` both
+    /// for that and for a feature it lacks, so the block header at the member's start
+    /// tells them apart. One further in can't be found from out here and stays
+    /// `Unsupported`; no RAR writer asks for such a model, so only a crafted archive
+    /// gets there.
+    fn refusal(&self, err: compcol::Error) -> ArchiveError {
+        if matches!((&self.inner, err), (Inner::Rar3(_), compcol::Error::Unsupported))
+            && let [flags, mebibytes] = self.opening[..]
+            && flags & PPMD_NEW_MODEL == PPMD_NEW_MODEL
+            && (usize::from(mebibytes) + 1) << 20 > RAR3_PPMD_MEMORY_LIMIT
+        {
+            return ArchiveError::TooLarge(format!("a RAR 4 PPMd model over {} MiB", RAR3_PPMD_MEMORY_LIMIT >> 20));
+        }
+        map_error(err)
+    }
+
     /// Unpacks the run's next member, handing its bytes to `emit` in ≤
-    /// [`CHUNK_SIZE`] chunks. `Ok(false)` when `emit` reported the consumer gone.
+    /// [`CHUNK_SIZE`] chunks. `Ok(false)` when the consumer is gone.
     /// A stream that ends short of the member's size is `Corrupt`; the decoders
     /// never go past it.
     ///
@@ -432,12 +473,15 @@ impl<'a> Unpacker<'a> {
         self.packed_member = member;
         self.packed_ended = false;
         (self.start, self.end) = (0, 0);
+        self.opening.clear();
+        self.trailer = RAR3_TRAILER;
         Ok(())
     }
 
     /// The next feed of packed bytes, crossing into the next member's data where
     /// the run is one stream (RAR 5), and leaving out a padded member's padding
-    /// there. `0` once the input ran out.
+    /// there; a RAR 3 member's are followed by its [`RAR3_TRAILER`]. `0` once the
+    /// input ran out.
     fn refill(&mut self, feed: &mut [u8]) -> Result<usize, ArchiveError> {
         let one_stream = matches!(self.inner, Inner::Rar5(_));
         loop {
@@ -451,6 +495,12 @@ impl<'a> Unpacker<'a> {
                     0 => continue,
                     kept => return Ok(kept),
                 }
+            }
+            if matches!(self.inner, Inner::Rar3(_)) {
+                let zeros = self.trailer.min(feed.len());
+                feed[..zeros].fill(0);
+                self.trailer -= zeros;
+                return Ok(zeros);
             }
             if !one_stream || self.packed_member + 1 >= self.sizes.len() {
                 return Ok(0);
@@ -470,8 +520,16 @@ impl<'a> Unpacker<'a> {
         let mut out = chunk_for(size);
         let mut filled = 0;
         let mut idle = 0;
+        let piece = match self.inner {
+            Inner::Rar3(_) => RAR3_PIECE,
+            Inner::Rar5(_) | Inner::Rar2(_) => usize::MAX,
+        };
         while produced < size {
-            let input = (!self.packed_ended || self.start < self.end).then(|| &feed[self.start..self.end]);
+            if (self.gone)() {
+                return Ok(false);
+            }
+            let piece_end = self.end.min(self.start.saturating_add(piece));
+            let input = (!self.packed_ended || self.start < self.end).then(|| &feed[self.start..piece_end]);
             let (step, status) = self.step(input, &mut out[filled..])?;
             self.start += step.consumed;
             filled += step.written;
@@ -501,6 +559,8 @@ impl<'a> Unpacker<'a> {
             if status == Status::InputEmpty && self.start == self.end && !self.packed_ended {
                 self.start = 0;
                 self.end = self.refill(feed)?;
+                let missing = 2 - self.opening.len();
+                self.opening.extend(feed[..self.end].iter().take(missing));
                 self.packed_ended = self.end == 0;
                 continue;
             }
@@ -530,13 +590,13 @@ fn unsupported(what: &str) -> ArchiveError {
     ArchiveError::Unsupported(what.to_string())
 }
 
-/// compcol's error as ours. Every 0.8.0 variant is named, so a bump that adds one
+/// compcol's error as ours. Every 0.8.3 variant is named, so a bump that adds one
 /// lands in the `_` arm (`Corrupt`) until someone reads it.
 fn map_error(err: compcol::Error) -> ArchiveError {
     use compcol::Error as E;
     match err {
         // A filter or program this decoder lacks (RAR 5's ARM filter, a custom
-        // RAR 3 VM program), or a PPMd model it couldn't allocate.
+        // RAR 3 VM program), or a PPMd model over the limit or that it couldn't allocate.
         E::Unsupported => unsupported("RAR data this decoder can't unpack"),
         E::OutputLimitExceeded => corrupt("compressed data unpacking past its declared size"),
         E::Corrupt
@@ -601,18 +661,16 @@ mod tests {
 
     #[test]
     fn rar4_versions_pick_their_decoder_or_refuse_by_name() {
-        let rar4 = |unp_ver| codec_for_run(&[(Method::Rar4 { unp_ver }, 100)], 100);
+        let rar4 = |unp_ver| codec_for_run(&[Method::Rar4 { unp_ver }], 100);
         assert_eq!(rar4(29).unwrap(), Some(Codec::Rar3));
         assert_eq!(rar4(36).unwrap(), Some(Codec::Rar3));
         assert_eq!(rar4(20).unwrap(), Some(Codec::Rar2));
         assert_eq!(rar4(26).unwrap(), Some(Codec::Rar2));
         assert!(matches!(rar4(15), Err(ArchiveError::Unsupported(_))));
         assert!(matches!(rar4(99), Err(ArchiveError::Unsupported(_))));
-        let huge = codec_for_run(&[(Method::Rar4 { unp_ver: 29 }, RAR3_MAX_BUFFERED_INPUT + 1)], 1);
-        assert!(matches!(huge, Err(ArchiveError::TooLarge(_))));
-        assert_eq!(codec_for_run(&[(Method::Stored, 5)], 5).unwrap(), None);
+        assert_eq!(codec_for_run(&[Method::Stored], 5).unwrap(), None);
         assert!(matches!(
-            codec_for_run(&[(Method::Rar5(6 << 7), 5)], 5),
+            codec_for_run(&[Method::Rar5(6 << 7)], 5),
             Err(ArchiveError::Unsupported(_))
         ));
     }

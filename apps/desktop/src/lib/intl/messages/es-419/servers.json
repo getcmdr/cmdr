@@ -7,6 +7,18 @@
   "@servers.refusal.authenticationRejected": {
     "sourceHash": "e9cdb01"
   },
+  "servers.refusal.sshKeysRejected": "{host} no aceptó tus claves SSH para {username}.",
+  "@servers.refusal.sshKeysRejected": {
+    "sourceHash": "8a410ad"
+  },
+  "servers.refusal.sshAgentEmpty": "Tu ssh-agent no tiene ninguna clave. Agrega una con ssh-add o elige un archivo de clave.",
+  "@servers.refusal.sshAgentEmpty": {
+    "sourceHash": "2855bb8"
+  },
+  "servers.refusal.keyPassphraseNeeded": "Este archivo de clave está bloqueado. Ingresa la contraseña de la clave.",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "sourceHash": "9844dd8"
+  },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {macOS no confía en el certificado de este servidor. Agrégalo en Acceso a Llaveros y vuelve a intentarlo.} windows {Windows no confía en el certificado de este servidor. Agrégalo a tus certificados de confianza en “Administrar certificados de usuario” y vuelve a intentarlo.} other {El certificado de este servidor no es de confianza en esta computadora. Agrégalo a los certificados de confianza de tu sistema y vuelve a intentarlo.}}",
   "@servers.refusal.certificateUntrusted": {
     "sourceHash": "c1c394d"

@@ -14,7 +14,7 @@
       "reason": "TODO: move the in-container test run (the ~170-line `bash -c` string from the node_modules install to `exit \"$playwright_status\"`) into `e2e-linux-in-container.sh`, run inside the container by path, like the sourced `e2e-linux-fixtures.sh` on the host side. That also lifts the apostrophe-free-comment rule the single-quoted string imposes."
     },
     "apps/desktop/src-tauri/src/lib.rs": {
-      "lines": 886,
+      "lines": 980,
       "reason": "TODO: `setup()` wires every OS observer as a `#[cfg]` pair (accent color, reduce transparency, Liquid Glass tint, text size); moving those pairs into one `os_appearance::observe(app)` helper beside `system_events.rs` would bring the file back under 800 and give them one home."
     },
     "apps/desktop/src-tauri/src/menu/menu_handlers.rs": {
@@ -28,14 +28,6 @@
     "apps/desktop/src-tauri/src/network/share_list_volume_test.rs": {
       "lines": 1216,
       "reason": "TODO: split by concern: the hidden-share listing cells (smb2 0.43.3 `include_hidden`) can move to a sibling `share_list_volume_hidden_test.rs` beside the existing listing, sign-in, and refresh cells"
-    },
-    "apps/desktop/src-tauri/src/operations_host/backend_suites/copy_concurrency_bench.rs": {
-      "lines": 823,
-      "reason": "This is one `#[ignore]`d measurement harness with a single entry point, `concurrency_bench_sweep_window_against_wall_clock`, and the file-length check gives it the 800-line source budget only because its name ends in `_bench.rs` rather than `_tests.rs`. About 90 lines are the runbook module doc (how to run it against Docker or the NAS, the nine environment knobs, and why the numbers are shaped the way they are), and about 100 more are the `Volume` trait boilerplate for `FixedConcurrencySource`, the wrapper that sweeps the window by reporting a fixed `max_concurrent_ops`. The rest is fixtures nothing else uses (`Corpus`, `build_corpus`, `Shape`, `DestMode`, `bench_content`, `timed_copy`, `connect_target`, `serial_precheck_floor`, `median`), so splitting would scatter them for no reader's benefit."
-    },
-    "apps/desktop/src-tauri/src/operations_host/backend_suites/network_transfer_test_support.rs": {
-      "lines": 834,
-      "reason": "Test support that the file-length check budgets as source only because its name ends in `_test_support.rs`: the backend-blind transfer scenarios every network backend runs, plus the one copy driver they share (`RunningCopy`, `start_copy` / `run_copy` and their `_on` twins for a cell on an engine of its own). The scenarios and the driver change together, and the cells in the backend files reach both. TODO: move the copy driver (`RunningCopy` and the start/run functions) into its own `network_copy_driver_test_support.rs` if the scenarios grow further."
     },
     "apps/desktop/src-tauri/src/redact/tests.rs": {
       "lines": 1215,
@@ -101,6 +93,10 @@
       "lines": 1887,
       "reason": "Bumped 2026-12-19 for resizable columns (#804): the `columnWidthsState` / `onColumnWidthsStateChange` props, the `createFullListColumns` wiring, the sideways-scroll offset the header mirrors, and the manual-widths CSS; the logic itself lives in `full-list-columns.svelte.ts`, `full-list-column-resize.svelte.ts`, and `full-list-column-widths.ts`. Earlier bumped 2026-11-26 for the generic trailing action row (`trailingRow` / `onActivateTrailingRow` props, its row count, and its `TrailingActionRow` mount), which is already its own component and helper (`trailing-row.ts`). TODO: The script (about 635 lines) is already down to wiring since `full-list-cache.svelte.ts`, `full-list-git-column.svelte.ts`, `full-list-mouse.ts`, and `measure-column-widths.ts` left, and about 130 of it is the `Props` interface, which can't move. The remaining bulk is the Size cell: one `col-size` span spanning about 90 markup lines over five nested branches (`sizeOverride`, the `dir` and `scanning` placeholders, the lower-bound prefix, the size triads, the hourglass, the mismatch warning) plus about 60 lines of `.col-size` and `.size-*` style. Pull it into a `FullListSizeCell.svelte` taking `file`, `sizeOverride`, `dirDisplaySize`, `fileDisplaySize`, `sizeFormatOpts`, `isSizeUpdating`, and `showSizeMismatchWarning`; it keeps importing `getDirSizeDisplayState` and `pickSizeDisplay` from `full-list-utils.ts`, so the renderer-and-measurer single-source contract that `views/CLAUDE.md` pins stays intact. That is roughly 150 lines out and leaves the row template readable."
     },
+    "apps/desktop/src/lib/file-operations/delete/DeleteDialog.svelte": {
+      "lines": 863,
+      "reason": "TODO: the dialog's two \"instead of the usual body\" states (the home folder's refusal, and folders that may be links on a share) and the links warning carry about 90 lines of markup and style. Move them into a `DeleteRefusal.svelte` and a `HiddenLinksWarning.svelte` beside it, leaving the confirm UI here."
+    },
     "apps/desktop/src/lib/file-operations/queue/QueueRow.svelte": {
       "lines": 989,
       "reason": "One ARIA grid row: every cell (status, the actions and their keyboard exports, the reason, scan, readout, and live-tree lines) reads the same handful of derived facts about the operation (lifecycle status, phase, the bound session, the reversal variant), and the page's keys reach through `show` / `cancelOrDismiss` / `focusControl` into the buttons. A cell component would take most of those as props and give no new boundary. The logic already lives outside (`row-tree.ts`, `failure-reason.ts`, `reversal-wording.ts`, `transfer-stall.ts`, the session, and the drag in `queue-drag.svelte.ts`); what's left is markup plus the dense rationale comments the row's data-safety calls lean on, and the drag-to-reorder look (grip, lifted card, drop line), which styles the row's own box and so can't move out."
@@ -114,8 +110,8 @@
       "reason": "TODO: one dialog with three modes (running, a clash, and the done state of #484), and most of its length is the markup's own why-comments. The cleanest split is per mode: the running footer (Pause/Resume, Queue/Background, Cancel, the cancel-time Close, `TransferRollbackControls`, ~70 lines with their comments) into a `TransferRunningActions.svelte` taking `progress` and `rollback`, and the done mode's footer plus its Undo question into a `TransferDoneActions.svelte` taking `progress` and `doneUndo`. Both only render and call methods on the two controllers, so nothing would have to be threaded back. Change attributes (#2055) added its scan title, its Undo, its change prop, and the item-only scan tally. The compress's `compressMovesSources` prop, threaded like `compressEncryptFilenames`, adds to it too; the split above is still the fix."
     },
     "apps/desktop/src/lib/file-operations/transfer/transfer-error-messages.parity.test.ts": {
-      "lines": 1673,
-      "reason": "One table: every `WriteOperationError` variant's en wording per operation, pinned case by case so a copy edit lands in the catalog AND here. It grows by one case per new refusal wording; splitting by variant would scatter the table a reviewer reads top to bottom."
+      "lines": 2041,
+      "reason": "One table: every `WriteOperationError` variant's en wording per operation, pinned case by case so a copy edit lands in the catalog AND here. It grows by one case per new refusal wording (the last ones: a zip that changed during its edit, #2437, and the links a share acts through, #2438); splitting by variant would scatter the table a reviewer reads top to bottom."
     },
     "apps/desktop/src/lib/file-operations/transfer/transfer-error-messages.ts": {
       "lines": 1094,
@@ -138,8 +134,8 @@
       "reason": "TODO: the status bar is its own widget: move its markup (the `.status-bar` block with the live run's progress strip, stop button, and the throttled `aria-live` span), its `statusText` / `announcement` derivations, and its `.status-bar*` styles into `QueryStatusBar.svelte`, about 120 lines out. `QueryResults` keeps the state gates, the `ColumnList` and its cells, and the combobox accessors (`isListShown`, `cursorOptionId`)."
     },
     "apps/desktop/src/lib/servers/SignInSheet.svelte": {
-      "lines": 1049,
-      "reason": "TODO: split it, because most of its lines are script and the markup is small. (Bumped for SMB's Eject and save, which joined the edit save path below as `ejectAndSave` / `settleSmbSave` / `cancel`.) The round machinery (`run`, `applyOutcome`, `refuse`, `focusField`, the refusal and hint state, `refusalSubject`) is pure state with no markup dependency beyond the field refs, and belongs in a `sign-in-sheet-rounds.svelte.ts` the component drives, the pattern `sign-in-sheet-state.svelte.ts` already sets beside it. Edit mode's save path (`save`, `saveTarget`, `saveS3Account`, `saveSmbHost`, `ejectAndSave`, `settleSmbSave`, `writeRememberFlip`, `writeTypedSecret`, `s3EditScope` / `storeId`) is the second seam: it reads the form and the opened-with flags and writes through `saved-server-io.ts`, so it fits a `sign-in-sheet-edit.ts` beside it. The sheet then sits near 500 lines."
+      "lines": 1220,
+      "reason": "TODO: split it, because most of its lines are script and the markup is small. (Bumped for SMB's Eject and save, which joined the edit save path below as `ejectAndSave` / `settleSmbSave` / `cancel`, and for SFTP's keys, whose state is `ssh-question.svelte.ts` and whose buttons are `SshKeyButtons.svelte`; what's here is the wiring and the round's cancel.) The round machinery (`run`, `applyOutcome`, `refuse`, `focusField`, the refusal and hint state, `refusalSubject`) is pure state with no markup dependency beyond the field refs, and belongs in a `sign-in-sheet-rounds.svelte.ts` the component drives, the pattern `sign-in-sheet-state.svelte.ts` already sets beside it. Edit mode's save path (`save`, `saveTarget`, `saveS3Account`, `saveSmbHost`, `ejectAndSave`, `settleSmbSave`, `writeRememberFlip`, `writeTypedSecret`, `s3EditScope` / `storeId`) is the second seam: it reads the form and the opened-with flags and writes through `saved-server-io.ts`, so it fits a `sign-in-sheet-edit.ts` beside it. The sheet then sits near 500 lines."
     },
     "apps/desktop/src/lib/settings/definitions/advanced.ts": {
       "lines": 938,
@@ -148,6 +144,10 @@
     "apps/desktop/src/lib/settings/types.ts": {
       "lines": 974,
       "reason": "TODO: two concerns share the file. Move `SettingsValues` (the stored-value map, one line per setting, about 370 lines) and the value unions it uses (`UiDensity` through `LanguageSetting`) into `settings-values.ts`, re-exported from here, so this file keeps only the registry's definition, constraint, and search shapes."
+    },
+    "apps/desktop/src/lib/sync/sync-state.svelte.ts": {
+      "lines": 818,
+      "reason": "One cohesive job: the session behind the Synchronize dialog, a single closure over about twenty pieces of state (rows, filters, review, notice, hidden links) that its methods share. The start's answers are its newest part; a file of their own would take the whole closure as parameters."
     },
     "apps/desktop/src/lib/tauri-commands/index.ts": {
       "lines": 1393,
@@ -202,12 +202,12 @@
       "reason": "TODO: move the standard-folder rules (`StandardFolder`, `DiskLayout`, `HomeFolders`, `standard_folder`, about 170 lines) into their own module beside `owner.rs`; they're one concern `OwnerQuestion::of` asks first"
     },
     "crates/cmdr-archive/src/read/index.rs": {
-      "lines": 961,
-      "reason": "the tree's query surface plus `EntryStore`, the ONE per-format dispatcher, which grows an arm per format (a single compressed file added one) and a method per question every format answers (`stream_position`, #1584). TODO: move the pure tree builder (`build_tree` and its helpers, about 170 lines) into `read/tree.rs` once the RAR branch, which also edits this file, has landed."
+      "lines": 1130,
+      "reason": "the tree's query surface plus `EntryStore`, the ONE per-format dispatcher, which grows an arm per format (a single compressed file added one) and a method per question every format answers (`stream_positions`, #1584 and #2313; a link's target, #2314, whose reading is in `links.rs`). TODO: move the pure tree builder (`build_tree` and its helpers, about 170 lines) into `read/tree.rs` once the backslash branch (#2379), which also edits this file, has landed."
     },
     "crates/cmdr-archive/src/volume.rs": {
-      "lines": 930,
-      "reason": "the archive's one `Volume` impl, one short method per trait call over the cached index; the stream adapters already live in `volume_streams.rs` and the AppleDouble pairing in `read/sidecars.rs`, so a further split would only scatter the trait impl The trait's flip to app paths added a two-line bridge prelude to most methods, which go once this crate speaks app paths internally."
+      "lines": 1045,
+      "reason": "the archive's one `Volume` impl, one short method per trait call over the cached index; the stream adapters already live in `volume_streams.rs` and the AppleDouble pairing in `read/sidecars.rs`, so a further split would only scatter the trait impl The trait's flip to app paths added a two-line bridge prelude to most methods, which go once this crate speaks app paths internally. The links of an archive added three short trait methods (#2314)."
     },
     "crates/cmdr-fs/src/volume/in_memory.rs": {
       "lines": 946,
@@ -229,6 +229,10 @@
       "lines": 810,
       "reason": "TODO: the handle's methods already sit in six labeled groups. Move \"Turning volumes on and off\" (the start, stop, removable-stop, and resume family, about 300 lines) into `handle/lifecycle.rs` as a second `impl Index` block; `mod.rs` keeps the type, the builder wiring, and the read-side groups. One type over two files keeps the surface count unchanged."
     },
+    "crates/cmdr-index/src/indexing/lifecycle/manager.rs": {
+      "lines": 808,
+      "reason": "TODO: split; what a start decides (`resume_or_scan`, `resume_or_scan_network`, and the grounds they check first) reads the manager and returns, so it can move to `start.rs` as a second `impl IndexManager`, which leaves the struct, its construction, and its shutdown here."
+    },
     "crates/cmdr-index/src/indexing/lifecycle/phased_bench.rs": {
       "lines": 1415,
       "reason": "A throwaway measurement harness behind `#[cfg(all(test, target_os = \"macos\"))]`, whose eight `#[ignore]`d arms exist to attribute one wall-clock difference to a cause, and every one of them runs over the same `Bench` fixture (`stitch_dir`, `run_phase`, `cover_frontier_root`, `frontier_under`, `drain`), its three instruments (`Sampler`, `Pump`, `Browser`), and the one `Report::print` whose output `docs/notes/phased-vs-bulk-index-2026-08-14.md` quotes. Splitting the arms off would leave each of them importing a sibling's private struct, and the inline `mod tests` that guards the harness against reporting a fast wrong number is only 168 lines, so moving it to a sibling would still leave the file over the test budget."
@@ -246,7 +250,7 @@
       "reason": "It sits three lines over the 800-line budget, and it is one `impl IndexStore` block of SQL accessors over the one `entries` table: the child-listing and `for_each_*` readers, the id / inode / component lookups, the insert family, `update_entry` / `rename_entry` / `move_entry`, and the post-order subtree delete (`delete_descendants_inner`, `delete_batched`, `child_ids_of`, `delete_rows_by_id`) that the store `CLAUDE.md` pins as a data-safety invariant. The store is already split per concern into `paths.rs`, `dir_tree.rs`, `dir_stats.rs`, `meta.rs`, `schema.rs`, `connection.rs`, and `collation.rs`, with the tests under `tests/`, and 246 of the lines are doc comments, including the `ERR-AYVM4` rationale behind `inode_to_sql` and `size_to_sql`."
     },
     "crates/cmdr-index/src/indexing/tests/integration_tests.rs": {
-      "lines": 1227,
+      "lines": 1366,
       "reason": "TODO: split by fixture family; the three groups share nothing but the file, and each serializes on a different mutex. Move the `ReadPool` group (`setup_db_for_pool`, `enrichment_under_contention`, `enrichment_under_contention_non_root`, and the five `read_pool_*` tests, all on `READ_POOL_TEST_MUTEX`) to a sibling `read_pool_tests.rs` at roughly 300 lines, and the registry group (`reset_indexing_for_test`, `root_is_registered`, `reserve_initializing_for`, `install_initializing_phase`, the three `should_auto_start_indexing_*`, `try_reserve_initializing_succeeds_only_from_disabled`, the two `stop_indexing_*`, `clear_index_from_initializing_removes_instance_and_deletes_db`, and the two `shutdown_*`, all on the `INDEX_REGISTRY` guard mutex) to `lifecycle_phase_tests.rs` at roughly 335 lines; what stays is the enrichment end-to-end path with `open_temp_store` and `make_file_entry`, roughly 635 lines. `tests/mod.rs` already declares six sibling test modules, so this is the directory's own shape."
     },
     "crates/cmdr-index/src/indexing/tests/stress_tests_concurrency.rs": {
@@ -258,7 +262,7 @@
       "reason": "TODO: the move handler is its own concern. Move `handle_move_entry_v2` (about 190 lines: the self-subtree guard, the replace-at-destination branch, and the delta propagation it runs) into an `entries/moves.rs` child, beside the `entries/tests` it already has, leaving insert, upsert, delete, and truncate here at about 620 lines. It crossed 800 when its log lines started marking every name for error reports."
     },
     "crates/cmdr-index/src/indexing/writer/mod.rs": {
-      "lines": 1813,
+      "lines": 2043,
       "reason": "TODO: split; the area already runs 12 one-job siblings and `mod.rs` carries four things that aren't the loop. Move `WriteMessage` + `AggSource` + `WRITER_CHANNEL_CAPACITY` (roughly 280 lines, mostly per-variant rationale) to `message.rs`, `MutationTracker` + `WRITER_GENERATION` (roughly 130) to `mutation_tracker.rs`, the `IndexWriter` handle with `spawn` / `spawn_for` / the test-observable accessors / `flush_blocking` / `shutdown` (roughly 405) to `handle.rs`, and `WriterStats` + `StatsSnapshot` + `AccumulatorMaps` (roughly 195) to `stats.rs`. That leaves `writer_loop` and `process_message`, the one state machine whose ambient locals (`batch`, `repairs`, `rollups`, `probe`, `heal_latch`, `propagate_deltas`) are genuinely shared, at roughly 630 lines."
     },
     "crates/cmdr-index/src/media_index/scheduler/enrich_tests.rs": {
@@ -270,7 +274,7 @@
       "reason": "Grew when every method started refusing a canonical path with no POSIX spelling typed (each body's `os_path` answers a `Result`). TODO: the `impl Volume for LocalPosixVolume` block plus the query and mutation bodies it can't spread across files. `scan` and `streams` already moved to `local_posix/`; the mutation bodies (create, delete, rename, `apply_metadata`) should follow into `local_posix/mutations.rs` as `pub(crate)` inherent methods with one-line delegators here, the shape `cmdr-sftp` and `cmdr-smb` use. (The crate-root `mutation.rs` is the listing patch, a different concern.) Moved here from the crate root when `LocalWindowsVolume` became its sibling under `platform/`."
     },
     "crates/cmdr-local/src/platform/local_windows.rs": {
-      "lines": 812,
+      "lines": 901,
       "reason": "TODO: the `impl Volume for LocalWindowsVolume` block, the Windows twin of `local_posix.rs`. Split it the same way: the mutation bodies (create, delete, rename, `apply_metadata`) into a `local_windows/mutations.rs` as `pub(crate)` inherent methods with one-line delegators here, as `links`, `paths`, and `rename` already are."
     },
     "crates/cmdr-mtp/src/connection/directory_ops.rs": {
@@ -285,6 +289,10 @@
       "lines": 806,
       "reason": "TODO: the one `impl Volume` block can't span files, but `rename`'s body (about 120 lines: the no-clobber `exists` probe, the twin-aware handle resolution, and the forced-rename path) is real logic, not dispatch. Move it into a `pub(super)` inherent `rename_impl` in a new `volume/rename.rs`, leaving a one-line delegator, the shape `cmdr-smb`'s `volume_impl.rs` and `cmdr-local`'s `local_posix.rs` already follow; that leaves about 690 lines of dispatch and capability answers."
     },
+    "crates/cmdr-operation-log/src/rollback.rs": {
+      "lines": 803,
+      "reason": "Just over: three changes to the undo's one loop met in batch 10 (the wait for a file in use, an item that came home first, the folders the operation made). TODO: move the page loop's per-item body into its own `rollback/` child next time this file grows"
+    },
     "crates/cmdr-operations/src/archive_edit/remote_tests.rs": {
       "lines": 1223,
       "reason": "TODO: split by theme: the stale-temp reap cells (and their hostile-listing double) into their own `remote_reap_tests.rs` beside the swap and outage cells, sharing the zip fixtures through a small test-support module"
@@ -295,23 +303,23 @@
     },
     "crates/cmdr-operations/src/manager.rs": {
       "lines": 1108,
-      "reason": "TODO: the admission state machine is still buried under code that never touches its lock (the wire types already live in `manager/wire.rs`, and reordering in `manager/reorder.rs`). Move the two RAII guards (`ManagedTaskGuard`, `InstantTaskGuard`, about 85 lines), the retained-failure block (`FAILURE_CAPACITY`, `record_failure`, `dismiss_failure`, `dismiss_all_failures`, about 110 lines, whose out-of-band lifetime is the one piece of manager state that outlives a record), and the thin free-function facade at the bottom (`list_operations` through `dismiss_all_failed_operations`, about 95 lines) into children of the existing `manager/` directory. That leaves roughly 750 lines: `ManagerInner`, `OpRecord`, and the `spawn_managed` / `run_admission_pass` / `on_settled` / `free_and_remove` / `cancel_if_queued` machinery that genuinely has to share one `Mutex`."
+      "reason": "TODO: the admission state machine is still buried under code that never touches its lock (the wire types already live in `manager/wire.rs`, reordering in `manager/reorder.rs`, and the RAII guards in `manager/guards.rs`). Move the retained-failure block (`FAILURE_CAPACITY`, `record_failure`, `dismiss_failure`, `dismiss_all_failures`, about 110 lines, whose out-of-band lifetime is the one piece of manager state that outlives a record), and the thin free-function facade at the bottom (`list_operations` through `dismiss_all_failed_operations`, about 95 lines) into children of the existing `manager/` directory. That leaves roughly 750 lines: `ManagerInner`, `OpRecord`, and the `spawn_managed` / `run_admission_pass` / `on_settled` / `free_and_remove` / `cancel_if_queued` machinery that genuinely has to share one `Mutex`."
     },
     "crates/cmdr-operations/src/routing.rs": {
       "lines": 804,
       "reason": "TODO: crossed 800 by the own-archive refusal both transfer routes ask, and grew by the look-alike refusals each start asks (#2229). Move the free landing helpers at the top (`landing_parent`, `validate_leaves_for_route`, `transfer_would_land_on_its_source`, about 80 lines with their docs) into a `routing/landing.rs` child beside `destination.rs`, leaving the source-volume resolution and the three routed starts here."
     },
     "crates/cmdr-operations/src/state.rs": {
-      "lines": 859,
-      "reason": "Just over: `WriteOperationState` is one struct of per-operation state (each field documented where it's declared) plus the one constructor that lists them all, and the device-barrier tracker (#1145) and an agent's start answers (#1993) tipped it past 800. Its behavior already lives in `state/` children (`activity.rs`, `answers.rs`); what's left is the field list and its initializer, which read worse split."
-    },
-    "crates/cmdr-operations/src/transfer/copy/mod.rs": {
-      "lines": 802,
-      "reason": "TODO: the local copy driver plus the helpers its terminal paths share (committing a transaction with its created dirs journaled, keeping a displaced original on stop or failure). Move `commit_journaling_created_dirs`, `stop_keeping_displaced_aside`, and `fail_keeping_displaced_aside` into `copy/settle.rs`, about 80 lines out."
+      "lines": 950,
+      "reason": "Just over: `WriteOperationState` is one struct of per-operation state (each field documented where it's declared) plus the one constructor that lists them all, and the device-barrier tracker (#1145) and an agent's start answers (#1993) tipped it past 800. Bumped 2026-12-24 for the hidden-links answer (#2298), with what batches 6 to 9 added. Its behavior already lives in `state/` children (`activity.rs`, `answers.rs`); what's left is the field list and its initializer, which read worse split."
     },
     "crates/cmdr-operations/src/transfer/move_op/cross_fs.rs": {
       "lines": 800,
       "reason": "TODO: at the limit after the typed app path crossings and 36d's same-file refusal met in one merge; move the post-move source sweep (the carried-link removal and its helpers) into a `cross_fs/sweep.rs` child next time this file grows"
+    },
+    "crates/cmdr-operations/src/transfer/move_op/mod.rs": {
+      "lines": 817,
+      "reason": "TODO: the folder merge both local moves share crossed 800 when it learned to leave items no path reaches (#2283). Move `merge_move_directory`, `LocalMerge`, and `MergingDir` (about 270 lines) into a `move_op/local_merge.rs` sibling, leaving the transaction and the landing helpers here."
     },
     "crates/cmdr-operations/src/transfer/transfer_driver_async_tests.rs": {
       "lines": 1289,
@@ -326,8 +334,8 @@
       "reason": "TODO: the managed entry point and the engine are two jobs. Move `copy_between_volumes` (volume-capability validation, the both-local shortcut that converts a `VolumeCopyConfig` and delegates to the local pipeline, and the `spawn_managed` wiring, about 285 lines) and `scan_for_volume_copy` (the dialog's preview scan, about 95 lines) into a `copy_start.rs` sibling, mirroring `delete/volume_start.rs`, which exists for exactly this reason. What remains is about 930 lines including roughly 80 lines of `#[cfg(test)] #[path]` declarations for 24 suites, and it holds together: `copy_volumes_with_progress` is one phase runner from the dest-inside-source guard through Phase 0.5 create, temp reaping, `DestNameIndex` build, preflight scan, space check, bulk skip, driver call, and the rollback-or-cancel tail, threading about 25 locals end to end. Its two drivers already left for `copy_concurrent.rs` and `copy_serial.rs` behind 25-field and 20-field context structs, so carving out the terminal tail as well would mean a third such struct and read worse than what is there."
     },
     "crates/cmdr-operations/src/transfer/volume/merge.rs": {
-      "lines": 1080,
-      "reason": "One merge level's create-list-decide-dispatch loop, kept together because every child decision reads the level's creation fact (fresh vs merged), the destination index built beside it, and the names the level already handed out (a source listing one name twice); the remaining helpers (`backend_create_directory_detects_collisions`, the resolver call) are already out in `landing.rs` and `merge_ctx.rs`. The `copy_leaf` arm that counts a `NoContent` child (a link or special file in a backup) as one skipped item belongs in that same dispatch, beside the other per-child outcomes. The refused-name walker half (a leaf's `LeafEnd::Refused`, `LeafPool::settle_refused`, `skip_if_folder_refused`) grew it past 1,000. The Mac-only leave-out (#314) filters the level's source listing right where it lands, beside the tree sort that reads it. The walk keeping its depth on the heap (#1541: `Walk`, `Frame`, `Level`, and the `ChildFolder` each level's end hands its parent) grew it to about 1,590; `LeafPool`, its leaves, and the refused-name half then moved to `merge_leaves.rs` (#1541), which left the walk and its per-child dispatch here."
+      "lines": 1258,
+      "reason": "One merge level's create-list-decide-dispatch loop, kept together because every child decision reads the level's creation fact (fresh vs merged), the destination index built beside it, and the names the level already handed out (a source listing one name twice); the remaining helpers (`backend_create_directory_detects_collisions`, the resolver call) are already out in `landing.rs` and `merge_ctx.rs`. The `copy_leaf` arm that counts a `NoContent` child (a link or special file in a backup) as one skipped item belongs in that same dispatch, beside the other per-child outcomes. The refused-name walker half (a leaf's `LeafEnd::Refused`, `LeafPool::settle_refused`, `skip_if_folder_refused`) grew it past 1,000. The Mac-only leave-out (#314) filters the level's source listing right where it lands, beside the tree sort that reads it. The walk keeping its depth on the heap (#1541: `Walk`, `Frame`, `Level`, and the `ChildFolder` each level's end hands its parent) grew it to about 1,590; `LeafPool`, its leaves, and the refused-name half then moved to `merge_leaves.rs` (#1541), which left the walk and its per-child dispatch here. Two more per-child outcomes sit in that dispatch: rows no path reaches, and a name such a row holds (#2283); telling them apart is `unreached_rows.rs`. Where the walk sets an archive's link aside (#2314) sits in the same per-child dispatch; making it is in `links_last.rs`."
     },
     "crates/cmdr-operations/src/transfer/volume/move_cross.rs": {
       "lines": 902,
@@ -346,19 +354,19 @@
       "reason": "TODO: the engine's wire vocabulary in one file, crossing 800 by the `WriteOperationType::Tag` arm. Move the conflict answers (`ConflictResolution`, `ConflictId`, `ConflictResolutionOutcome`, `LockedSourcesAnswerOutcome`, `SourcesGoneAnswerOutcome`, about 130 lines) into `types/conflict.rs`, leaving the operation, phase, lifecycle, and config types here."
     },
     "crates/cmdr-operations/src/types/errors.rs": {
-      "lines": 802,
+      "lines": 920,
       "reason": "TODO: `WriteOperationError` is one wire enum (every variant reaches `bindings.ts`), crossing 800 by the `LandsOnItsOwnArchive` variant. Move its accessors (`item_path_of!`, `item_path`, `on_item_instead`, `with_new_files_kept`, and the other `impl WriteOperationError` helpers below the enum, about 150 lines) into `types/errors/accessors.rs` beside `payloads.rs`, leaving the enum and its docs here."
     },
     "crates/cmdr-operations/src/types/events.rs": {
-      "lines": 1057,
-      "reason": "Every payload the backend broadcasts about a write operation, plus the enums only those payloads carry, by the rule in its own header: one place to read the whole wire vocabulary the frontend listens to. Splitting by event would scatter that vocabulary without making any one payload easier to find."
+      "lines": 1163,
+      "reason": "Every payload the backend broadcasts about a write operation, plus the enums only those payloads carry, by the rule in its own header: one place to read the whole wire vocabulary the frontend listens to. Splitting by event would scatter that vocabulary without making any one payload easier to find. Grown by what a finished operation now says: each skip reason counted (#2287), what no path reaches (#2283), and which originals a cancelled move left (#2276)."
     },
     "crates/cmdr-s3/src/volume/server_copy.rs": {
       "lines": 800,
       "reason": "One cohesive job: the server-side copy (one `CopyObject`, or an `UploadPartCopy` multipart with its retry window and abort). It reached the limit when its log lines started marking every key by kind (one value per line); splitting the retry window from the part sender would cut the one loop that owns both."
     },
     "crates/cmdr-sftp/src/transport.rs": {
-      "lines": 1040,
+      "lines": 857,
       "reason": "The crate's headline invariant is that `russh` is named in exactly one module so a breaking minor stays one file's problem (eight breaking minors in eight months), stated in the module doc and again in `crates/cmdr-sftp/CLAUDE.md`; everything russh-free has already been pushed out to `auth.rs`, `trust.rs`, `known_hosts.rs`, `extensions.rs`, and `errors.rs`, so what remains is one dial conversation (`open_session` to `authenticate` to `hello`) plus the `PendingEngine` teardown guard and the two `Handler` impls, under a 57-line module doc for the three abort hazards the shape defends against. The per-OS agent connect sits in its `transport/platform/` seam, still inside this module."
     },
     "crates/cmdr-smb/src/volume/volume_impl.rs": {
@@ -378,8 +386,8 @@
       "reason": "TODO: split it, because 62 tests in five barely-overlapping groups sit 760 lines over the test budget (1,933 lines on `main` before #264 against a stale 1,777 entry; #264 added 30 when every `session::get_lines` call gained an explicit cancel flag; the viewer becoming a value added ~170 more as rustfmt wrapped each `viewer().` call). Move the search tests (`search_start_and_poll` through `test_regex_search_returns_matches`, including the watchdog and invalid-query ones) to `session_search_test.rs` (~400 lines), the tail-mode and watcher tests (`tail_mode_toggle_persists_on_session` through `test_session_close_stops_watcher`) to `session_tail_test.rs` (~440 lines), and the encoding tests (`get_encoding_options_returns_detected_and_all`, both `set_encoding_*`, `test_append_during_encoding_rebuild_not_dropped`, `test_set_encoding_during_rebuild_serialization`, `test_set_encoding_ascii_compatible_is_instant`) to `session_encoding_test.rs` (~290 lines). The ~70 lines of shared helpers (`create_test_dir`, `write_test_file`, `append_test_file`, `wait_for_watcher_subscribed`, `upgraded_to_line_index`, `literal_mode`) go to a `session_test_support.rs`, the convention the sibling `search_cancel_test_support.rs` already sets, so no fixture scatters."
     },
     "scripts/check/checks/index-crate-isolation-ceilings.go": {
-      "lines": 1228,
-      "reason": "data, one entry per isolated crate with its ceilings and the dated reason behind each raise (the audit trail the check asks for); length tracks how often a surface grew, not logic. Splitting by crate would only scatter one table. Bumped 2026-12-05 for the compare-by-content raises to `cmdr-viewer`'s ceilings, each with its dated reason line. Bumped 2026-12-09 for `cmdr-theme`'s entry. Bumped 2026-12-19 for `cmdr-agent-tools`' entry (#1993) and `cmdr-operation-log`'s raise for the activity view (#198). Bumped 2026-12-20 for `cmdr-agent-tools`' M8b2 entry (#1993: `copy_items`, `Consent`, `SkipList`). Bumped 2026-12-20 for `cmdr-grants`' entry (#1994)"
+      "lines": 1431,
+      "reason": "data, one entry per isolated crate with its ceilings and the dated reason behind each raise (the audit trail the check asks for); length tracks how often a surface grew, not logic. Splitting by crate would only scatter one table. Bumped 2026-12-05 for the compare-by-content raises to `cmdr-viewer`'s ceilings, each with its dated reason line. Bumped 2026-12-09 for `cmdr-theme`'s entry. Bumped 2026-12-19 for `cmdr-agent-tools`' entry (#1993) and `cmdr-operation-log`'s raise for the activity view (#198). Bumped 2026-12-20 for `cmdr-agent-tools`' M8b2 entry (#1993: `copy_items`, `Consent`, `SkipList`). Bumped 2026-12-20 for `cmdr-grants`' entry (#1994). Bumped 2026-12-24 for `cmdr-operations`' raises: the unopenable archive (#2306), items Windows may have deleted (#2301), hidden links (#2298), an undo's waits (#2349), agent credit (#1994), an item a batch rename left hidden (#2377), and the raises on `cmdr-index`, `cmdr-search`, and `cmdr-scope` when a search stopped writing to the index (#2150); and for `would_journal` and the agent path door (#1994)"
     },
     "scripts/check/checks/lock-poison.go": {
       "lines": 890,

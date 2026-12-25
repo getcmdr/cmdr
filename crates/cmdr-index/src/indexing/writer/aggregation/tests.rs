@@ -39,6 +39,7 @@ pub(super) fn dir_row(id: i64, parent_id: i64, name: &str) -> EntryRow {
         physical_size: None,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }
 }
 
@@ -53,6 +54,7 @@ pub(super) fn file_row(id: i64, parent_id: i64, name: &str, size: u64) -> EntryR
         physical_size: Some(size),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }
 }
 

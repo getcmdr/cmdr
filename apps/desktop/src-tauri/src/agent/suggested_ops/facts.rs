@@ -72,6 +72,8 @@ pub enum SourceStat {
         /// A folder, as the volume says. Its own field because `size: None` also means a file
         /// whose volume reports no size, and a rename plan must refuse a folder for certain.
         is_directory: bool,
+        /// A link, whatever it leads to: `is_directory` then says what's behind it.
+        is_link: bool,
     },
     /// The volume says there's nothing at that path.
     Missing,
@@ -141,7 +143,7 @@ async fn stat_one(budget: Arc<Semaphore>, volume: Arc<dyn Volume>, path: String,
             }
             // A stored source that names no app path has nothing to stat: unknown, ❌ never
             // missing (the stat didn't say so).
-            let Ok(path) = crate::commands::wire_path::read_on_volume(&path) else {
+            let Ok(path) = cmdr_fs::app_path::app_text::read_on_volume(&path) else {
                 return SourceStat::Unknown;
             };
             runtime.block_on(async move { classify(volume.get_metadata(&path).await) })
@@ -174,6 +176,7 @@ fn classify(answer: Result<cmdr_fs::entry::FileEntry, VolumeError>) -> SourceSta
             modified: entry.modified_at.map(|at| at as i64),
             inode: entry.inode,
             is_directory: entry.is_directory,
+            is_link: entry.is_symlink,
         },
         Err(VolumeError::NotFound(_)) => SourceStat::Missing,
         Err(e) => {
@@ -216,7 +219,7 @@ pub fn runs_as(verb: ProposalVerb, source: Option<&dyn Volume>) -> Option<RunsAs
 /// [`runs_as`] for a stored group, against the volume registered under its source id.
 /// No I/O: a registry lookup and a predicate, so every read can ask it per group.
 pub fn source_runs_as(verb: ProposalVerb, source_volume_id: &str) -> Option<RunsAs> {
-    let source = crate::file_system::volume::manager::get_volume_manager().get(source_volume_id);
+    let source = crate::volume_registry::get_volume_manager().get(source_volume_id);
     runs_as(verb, source.as_deref())
 }
 

@@ -19,6 +19,7 @@ import type { MountError } from '#lib/ipc/bindings.js'
 import { getMessage } from '#lib/intl/messages.svelte.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { wordDirectConnectionOff } from '#lib/servers/connect-refusals.js'
 
 /**
  * Fills `{token}` placeholders in ONE pass, so a share literally named
@@ -59,6 +60,8 @@ const MOUNT_MESSAGE: {
   gvfs_missing: () => raw('errors.mount.gvfsMissing'),
   signed_in_as_another: (_e, server) => raw('errors.mount.signedInAsAnother', { server }),
   port_not_supported: (e, server) => raw('errors.mount.portNotSupported', { server, port: String(e.port) }),
+  // The same words a saved share's pane says, since it's the same refusal.
+  direct_connection_off: (e) => wordDirectConnectionOff(e),
   unexpected: (e, server) => raw('errors.mount.unexpected', { server, share: e.share }),
 }
 

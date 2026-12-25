@@ -132,6 +132,13 @@ risk.
     the token to the HTTP door), work the app, read Cmdr's own views and what it shows, and open dialogs a person
     confirms. It can't read file contents or confirm a dialog itself. Direct mode, which can, exists only in debug and
     `playwright-e2e` builds (`docs/security.md` § MCP direct mode).
+  - Agent grants (getcmdr/cmdr#1994) will narrow that per agent. The part that judges a call against a grant is in
+    (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes), and no build can make a grant yet. What it will leave
+    open: a same-user program that swaps a folder for a link between Cmdr's check and the read can make one listing show
+    names from elsewhere, and can move a create the same way; a pane action is judged by where the window says it is
+    when it's asked, so a person navigating in that moment can put one step in another folder (a write there refuses);
+    and how long a refusal takes isn't hidden beyond never looking outside. Any of these needs code already running as
+    the person, or the person's own hand.
   - `llama-server` has no API key, so any local process or user can run inference on it. It holds no user data beyond
     the current request. Low.
   - Keychain items use the default access control, so the user's other processes are trusted the way macOS trusts them.
@@ -153,8 +160,17 @@ risk.
     `pdf-extract`/`lopdf`, `image` headers only, `kamadak-exif`, `gix`). Heavy decoding of images and previews runs in
     Apple frameworks, and Quick Look and Vision run out of process.
   - **Archive paths**: one choke point sanitizes every entry name when the archive is indexed (no `..`, absolute paths
-    clamped, depth capped), entry counts are capped, symlinks and hardlinks are never recreated as links, setuid bits
-    are stripped, and decompression streams in small chunks (`crates/cmdr-archive/CLAUDE.md`).
+    clamped, depth capped), entry counts are capped, setuid bits are stripped, and decompression streams in small chunks
+    (`crates/cmdr-archive/CLAUDE.md`).
+  - **Links in an archive** come out as links, exactly as stored, wherever they point: a link does harm only when
+    something goes through it. So Cmdr makes an archive's links after every file and folder of the operation, never in
+    place of a folder and never in place of anything the same extract wrote, asks again that every folder on the way is
+    a real one before a link is made in it or its date is set, sets no date, mode, or quarantine mark on a link, treats
+    one already at the destination as a leaf, looks at the folders again before each further part of a synchronize run
+    or a drag, and takes links away by themselves on a stop or an undo. One that can't be made is left out and named,
+    never replaced by a stand-in file. A tar's hard link lands as a file of its own, never as a second name. The rules,
+    each route, and their tests: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "An archive's links land
+    last". An agent's copy, extract, or move makes no links at all.
   - **PDF parsing** in `inspect_file` runs under panic containment with size and time caps (`docs/security.md` § Cloud
     AI egress, the `inspect_file` item).
   - **Copy and delete** don't descend into symlinks, copy a link as a link, and write through temp+rename
@@ -170,15 +186,22 @@ risk.
     "verified" (`crates/cmdr-about/DETAILS.md`). The signature is read through the Security framework on a bounded pool
     thread, and its one check covers the main executable only (`apps/desktop/src-tauri/src/about/DETAILS.md` § The code
     signature).
-  - **Fuzzing**: fuzz targets cover archive names and indexes, PDF, image headers, the card's quarantine and WhereFroms
-    decoders, and the S3, WebDAV, NFS, and ADB wire parsers, on demand (`pnpm check fuzz`) and in the slow CI lane
-    nightly (`fuzz/DETAILS.md`, which also lists the findings and the one open upstream issue).
+  - **Fuzzing**: fuzz targets cover archive names, indexes, and links, PDF, image headers, the card's quarantine and
+    WhereFroms decoders, and the S3, WebDAV, NFS, and ADB wire parsers, on demand (`pnpm check fuzz`) and in the slow CI
+    lane nightly (`fuzz/DETAILS.md`, which also lists the findings and the one open upstream issue).
 - **Residual risk**:
   - **Parsers run in Cmdr's process, unsandboxed, with Full Disk Access.** A memory-safety bug in a native dependency or
     Apple framework (ImageIO is a classic target) reached through a downloaded file would run with the user's full file
     access. Low likelihood, high impact; the main mitigation is staying current on macOS and dependencies. Accepted for
     the CRA (2026-10-16): only ImageIO (in the image index, off by default) and the zstd decoder for zip entries parse
     untrusted bytes natively, the rest is Rust, and the viewer renders images and PDFs in WebKit's sandboxed process.
+  - **A link from an archive stays on the disk after the extract**, as with every other tool. It can point anywhere, so
+    a program that later writes to a path under it (an extractor that follows links, a script) writes where it leads.
+    Cmdr's own later copies and extracts don't. Accepted: it's what the archive says, and an app doesn't open without
+    its links.
+  - **A local process that swaps a folder for a link in the instant between Cmdr's look and its write** isn't seen: the
+    write opens by path. It already runs as the user. Another extract of Cmdr's can't do it, since no link takes a
+    folder's place. Low.
   - **Decompression bombs** are bounded by disk space and cancelation, not by a ratio cap. Low impact.
   - **Filenames aren't stripped of control and bidi characters**, so a name can look like something else in a log line
     or a confirmation. Low.
@@ -348,8 +371,9 @@ risk.
 - **Entry points**: the user's configured provider and base URL; every untrusted string that reaches the model
   (filenames, `inspect_file` text, PDF pages, archive entry names, EXIF, OCR text, and a "Tell me about this" card's
   facts: a download host and the downloading app's name, an `Info.plist`'s name, id, and version, a signer's name and
-  team id, a branch name, a folder's child names, a picture's image index tags and recognized text); the model's
-  replies, tool calls, and memory writes.
+  team id, a branch name, a folder's child names, a picture's image index tags and recognized text; when the user
+  continues from that card, the AI take a model wrote about the item too); the model's replies, tool calls, and memory
+  writes.
 - **Threats**: data sent to a third party (disclosure); a key harvested by a malicious base URL; injected instructions
   steering the agent to start or propose harmful operations, to read and send sensitive content, or to plant persistent
   instructions in its memory.
@@ -386,10 +410,10 @@ risk.
       process that swaps an intermediate folder for a link after the scan has `open` follow it.
     - **A server's place carries no identity** (`PlaceIdentity::Named`): a server-side swap on SFTP or SMB between the
       question and the start isn't seen; the place's text is pinned, and the volume's own refusals hold.
-    - **A link a server won't name**: Samba before 4.23 answers even a stat through a Unix symlink, so nothing marks it
-      and an agent's copy off such a share reads what it points at (inside the share, by Samba's default
-      `wide links = no`). 4.23+ and every other backend mark their links (`crates/cmdr-smb/DETAILS.md` § "Junctions and
-      symlinks").
+    - **A link a server won't name**: a link to a FILE on Samba before 4.20, or on any Samba share with `wide links`
+      (which can lead outside the share), and one to a folder beside it, read as what they point at, so an agent's copy
+      off such a share reads that. Every other link is told apart (`crates/cmdr-smb/DETAILS.md` § "Which servers name a
+      link").
     - **A selected remote link**: a top-level source on a server is judged by its name, and the copy materializes what
       it points at, as for a person; only links INSIDE a tree are left out.
     - **A person's Retry of an agent's failed copy**: the queue window's Retry re-runs the operation with its original
@@ -482,9 +506,10 @@ risk.
     that claims the group without our team's profile, and one that doesn't claim it gets "a required entitlement is not
     present" (`docs/notes/agent-access/unforgeable-grants-macos.md` § Closing the untested half). It's the one place
     same-user code can't touch; elsewhere the grant promise says less (`docs/security.md` § The agent socket).
-- **Mitigations**: as above, and none of this is transmitted (`docs/security.md` § Folder-importance visit signal, §
-  Operation log). Time Machine skips `~/Library/Caches`, so the drive index never reaches a backup (verified with
-  `tmutil isexcluded`, macOS 27.0.1, 2026-10-16).
+- **Mitigations**: as above, and none of this is transmitted, apart from what the user turns on cloud AI for: one
+  folder's visit count with "Tell me about this", and what Ask Cmdr sends (`docs/security.md` § Folder-importance visit
+  signal, § Cloud AI egress). Time Machine skips `~/Library/Caches`, so the drive index never reaches a backup (verified
+  with `tmutil isexcluded`, macOS 27.0.1, 2026-10-16).
 - **Residual risk**:
   - **A Mac without FileVault**: anyone with the disk reads everything in plain text. The user's choice, and the same
     for every file they own.

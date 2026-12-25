@@ -25,6 +25,7 @@ describe('progressCountKind', () => {
     // (`remove_dir_all` takes a whole subtree in one call), so its denominator
     // is the selection rather than the leaf count the copy stage counted.
     expect(progressCountKind('move', 'deleting')).toBe('items')
+    expect(progressCountKind('archiveEdit', 'deleting')).toBe('items')
   })
 
   it('counts items through a Change attributes run, whose bar counts folders too', () => {

@@ -86,7 +86,7 @@ pub fn get_all_resources() -> Vec<Resource> {
             uri: "cmdr://importance".to_string(),
             name: "Folder importance".to_string(),
             description: "Folder-importance scores (which folders matter), offline-capable so it answers about \
-                          unmounted drives. `?path=<abs-path>` gives one folder's score with its signal breakdown, \
+                          unmounted drives. `?path=<abs-path>` gives one folder's score and why, \
                           or why it floors; `?top=<n>&volume=<id>` the top-N folders (volume optional); \
                           `?threshold=<f>` folders scoring at or above `f`. No query returns usage plus a \
                           per-volume overview. `~` expands to home."
@@ -105,7 +105,8 @@ pub fn get_all_resources() -> Vec<Resource> {
             description:
                 "Tail of the live cmdr.log file. Query: `?since=<unix-ms-or-iso>&filter=<substring>&limit=<n>`. \
                           `limit` defaults to 100, cap 1000. `filter` is a case-sensitive substring match against \
-                          the redacted lines, so a raw path or name matches nothing. \
+                          the redacted lines, so a raw path or name matches nothing. A path that ends at a \
+                          folder reads `<dir>`, one that ends at a file keeps its shape. \
                           `since` drops lines whose timestamp is <= the given moment. Lines come back oldest-first, \
                           one per line, in the same format the on-disk log uses."
                     .to_string(),
@@ -266,7 +267,7 @@ async fn resource_round_trip<R: Runtime>(
     mut payload: Value,
 ) -> Result<String, String> {
     // With no window there's no frontend to build the answer.
-    if crate::background::is_windowless() {
+    if crate::main_window_visibility::is_windowless() {
         return Err("Cmdr has no window open".to_string());
     }
     let request_id = uuid::Uuid::new_v4().to_string();
@@ -467,18 +468,7 @@ async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOpt
     }
 
     if opts.includes("listings") {
-        let listings = crate::listing_host::listings().summaries();
-        if listings.is_empty() {
-            yaml.push_str("listings: []\n");
-        } else {
-            yaml.push_str("listings:\n");
-            for l in &listings {
-                yaml.push_str(&format!(
-                    "  - id: {}\n    volumeId: {}\n    path: {:?}\n    entries: {}\n    ageMs: {}\n",
-                    l.listing_id, l.volume_id, l.path, l.entry_count, l.age_ms
-                ));
-            }
-        }
+        yaml.push_str(&build_listings_yaml(&crate::listing_host::listings().summaries()));
     }
 
     if let Some((rows, timed_out)) = listing.as_ref().filter(|_| opts.includes("favorites")) {
@@ -504,8 +494,31 @@ async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOpt
     Ok(yaml)
 }
 
+/// Pure YAML builder for the `listings:` section: the folders open right now, by path. ❌ Never since
+/// when, which is how recently someone opened them (`docs/security.md` § Folder-importance visit signal):
+/// no age, no order by it, and no listing id, since the log dates every id it names.
+pub(crate) fn build_listings_yaml(listings: &[cmdr_listing::ListingSummary]) -> String {
+    if listings.is_empty() {
+        return "listings: []\n".to_string();
+    }
+    let mut rows: Vec<String> = listings
+        .iter()
+        .map(|open| {
+            format!(
+                "  - volumeId: {}\n    path: {:?}\n    entries: {}\n",
+                open.volume_id,
+                open.path.wire(),
+                open.entry_count
+            )
+        })
+        .collect();
+    rows.sort();
+    format!("listings:\n{}", rows.concat())
+}
+
 /// Pure YAML builder for the `recentErrors:` section. The identifiers remain functional
-/// MCP values; only the path and diagnostic prose pass through the redactor.
+/// MCP values; only the path and diagnostic prose pass through the redactor, and as in the log view a
+/// folder in them reads `<dir>`: a listing that failed is a folder someone opened, at that time.
 pub(crate) fn build_recent_errors_yaml(errors: &[crate::ui_state::listing_errors::RecentListingError]) -> String {
     if errors.is_empty() {
         return "recentErrors: []\n".to_string();
@@ -516,7 +529,9 @@ pub(crate) fn build_recent_errors_yaml(errors: &[crate::ui_state::listing_errors
         // `path` / `message` come from failed directory listings and can carry SMB URIs or
         // home paths the user never saw rendered. Unsalted: bare tokens, no report-local key.
         let path = crate::redact::redact_line(&error.path);
+        let path = logs::without_folders(&path);
         let message = crate::redact::redact_line(&error.message);
+        let message = logs::without_folders(&message);
         yaml.push_str(&format!(
             "  - atUnixMs: {}\n    listingId: {}\n    volumeId: {}\n    path: {:?}\n    message: {:?}\n",
             error.at_unix_ms, error.listing_id, error.volume_id, path, message

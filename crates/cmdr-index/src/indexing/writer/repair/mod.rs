@@ -247,6 +247,7 @@ mod tests {
     use crate::indexing::writer::entry_fixtures::{dir_entry, file_entry, symlink_entry};
     use crate::indexing::writer::tests::setup_db;
     use crate::indexing::writer::{AggSource, IndexWriter, WriteMessage};
+    use cmdr_fs::testing::test_volume_id;
 
     // ── The incident fingerprint: negative-delta escalation ──────────
 
@@ -694,7 +695,7 @@ mod tests {
             &db_path,
             crate::NoopEventSink::shared(),
             false,
-            "smb-share-42".to_string(),
+            test_volume_id("smb-share-42"),
         )
         .unwrap();
 

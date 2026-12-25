@@ -1,5 +1,6 @@
 //! The chain of destination levels a copied file lands under, and the one
-//! question the copy asks of it: is every level a directory in its own right?
+//! question the copy asks of it: is every level a directory in its own right? And back from a
+//! level to the source folder that lands there.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -60,4 +61,27 @@ pub(in crate::transfer) fn leaf_in_the_way(
         }
     }
     Ok(None)
+}
+
+/// The source folder that lands at `blocking`, the file standing where a
+/// folder→file clash needs a directory.
+///
+/// `blocking` is an ancestor of `dest_path`, and everything below it mirrors the
+/// source tree (a `dir_remap` redirect only ever swaps a prefix ABOVE it, since
+/// the redirected root is a directory the walk stops at). So the folder is
+/// `source` with as many trailing components dropped as `dest_path` has below
+/// `blocking`. Counting components rather than comparing names keeps it right
+/// for a copy that lands under a different top-level name.
+pub(super) fn incoming_folder_for(source: &Path, dest_path: &Path, blocking: &Path) -> PathBuf {
+    dest_path
+        .strip_prefix(blocking)
+        .ok()
+        .and_then(|below| source.ancestors().nth(below.components().count()))
+        .map_or_else(
+            // Can't happen (the walk that found `blocking` started under it).
+            // The blocking path still names the clash, and the prompt keeps
+            // calling the incoming side a folder: that comes from the caller.
+            || blocking.to_path_buf(),
+            Path::to_path_buf,
+        )
 }

@@ -94,8 +94,8 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
   that can't be emptied whole (a row the person kept, entries the walk left out: `acts_whole` false) is held back with
   its removal, never half-removed, and counted (`heldBack`); so is a copy that would land under an entry of another
   kind that stays, and a replacement with no copy left. A plain delete of a conflict's file side still lands the
-  copies beneath it, as a unit. `bind_sources` drops a unit's removal when every copy into it changed at its source;
-  the engine checks the same again right before (`crates/cmdr-operations/DETAILS.md` § "Synchronize").
+  copies beneath it, as a unit. `bind_sources` leaves a unit out whole when any copy into it changed at its source, since
+  the engine would take the rest for a complete replacement; it checks each again right before (`crates/cmdr-operations/DETAILS.md` § "Synchronize").
 - **No step a plan never makes**: `steps::mode_takes` refuses a write in compare-only and a DEFAULT action outside the
   mode's promise (a planner bug; a person's change may go past it), beside the guards; a draft that meets one counts it
   and the start refuses (`guardRefused`, `ActionOutsideMode`).
@@ -110,7 +110,12 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
   landing takes the target's path of the nearest row it holds, then the source's names below that. Under the source's
   spelling, a case-sensitive target (SFTP, Samba) would grow a second `Photos/`, and the next mirror would plan
   deletes of everything in `photos/`. The engine refuses a landing that doesn't fold to `rel_path` name by name, so the
-  field can only respell, never redirect.
+  field can only respell, never redirect. The last name counts too: the engine hands the copy the target's own name for
+  each file (`synchronize/start.rs`, `CopyItem::landing_name`). Under the source's, a share macOS mounted (it lists every
+  accent decomposed) skipped each changed `café.txt` as "changed since the review", and a server that tells cases apart
+  got a second `Notes.txt` beside `notes.txt`. Pinned on real HFS+ and APFS disks by
+  `crates/cmdr-operations/src/synchronize/real_image.rs`; `an_overwrite_never_takes_the_planned_files_look_alike`
+  (`synchronize/tests.rs`) holds that it lands on the planned file when a look-alike sits beside it.
 - **Space**: the run refuses a shortfall (`space_shortfall` default); the engine's `SpaceShortfall` isn't public yet,
   so there's no "copy anyway".
 

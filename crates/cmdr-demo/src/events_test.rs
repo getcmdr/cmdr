@@ -1,6 +1,6 @@
 //! The drift guard: every event this crate sends carries exactly the keys the
 //! generated `bindings.ts` declares for it. The wire structs mirror the app's
-//! (`listing_host/events.rs`), so a field added there fails here until the
+//! (`host_wiring/listing/events.rs`), so a field added there fails here until the
 //! mirror catches up.
 
 use std::collections::BTreeSet;
@@ -102,6 +102,7 @@ fn every_event_matches_the_generated_bindings() {
         listing_id,
         total_count: 1,
         hidden_count: 0,
+        unlisted_count: 0,
         volume_root: "/".into(),
         stored_path: None,
         effective_sort_by: SortColumn::Name,
@@ -159,6 +160,7 @@ fn every_write_event_name_matches_the_generated_bindings() {
         (wire::WRITE_SOURCE_ITEMS_DONE, "WriteSourceItemsDoneEvent"),
         (wire::WRITE_SOURCES_GONE, "WriteSourcesGoneEvent"),
         (wire::WRITE_LOCKED_SOURCES, "WriteLockedSourcesEvent"),
+        (wire::WRITE_UNOPENABLE_ARCHIVE, "WriteUnopenableArchiveEvent"),
         (wire::SCAN_PROGRESS, "ScanProgressEvent"),
         (wire::SCAN_CONFLICT, "ConflictInfo"),
         (wire::DRY_RUN_COMPLETE, "DryRunResult"),

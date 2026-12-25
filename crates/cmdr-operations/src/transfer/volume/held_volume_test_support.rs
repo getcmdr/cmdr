@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::metadata::MetadataAsk;
 use cmdr_fs::os_error::OsErrorClass;
-use cmdr_fs::volume::{InMemoryVolume, VolumeError};
+use cmdr_fs::volume::{InMemoryVolume, VolumeError, VolumeReadStream};
 use tokio_util::sync::CancellationToken;
 
 /// What a volume answers for a path the OS calls busy (`EBUSY`, `ERROR_BUSY`).
@@ -31,15 +32,35 @@ pub(crate) struct HeldVolume {
     /// Every try to remove or rename a path, held or not, in order.
     tries: Mutex<Vec<String>>,
     on_refusal: Option<OnRefusal>,
+    /// What opening any file to read is refused with.
+    unreadable: Mutex<Option<VolumeError>>,
+    /// Called once, right after the next file was opened to read.
+    once_opened: Mutex<Option<OnceOpened>>,
 }
 
+/// What a cell does behind a read that has its bytes already.
+type OnceOpened = Box<dyn FnOnce() + Send>;
+
 impl HeldVolume {
+    /// Run `act` right after the next file is opened to read, whose bytes are the ones from
+    /// before it.
+    pub(crate) fn once_opened(&self, act: impl FnOnce() + Send + 'static) {
+        *self.once_opened.lock_ignore_poison() = Some(Box::new(act));
+    }
+
+    /// Refuse every read with `error` from now on, or none.
+    pub(crate) fn refuse_reads(&self, error: Option<VolumeError>) {
+        *self.unreadable.lock_ignore_poison() = error;
+    }
+
     pub(crate) fn over(inner: &Arc<InMemoryVolume>) -> Self {
         Self {
             inner: Arc::clone(inner),
             held: Mutex::new(HashMap::new()),
             tries: Mutex::new(Vec::new()),
             on_refusal: None,
+            unreadable: Mutex::new(None),
+            once_opened: Mutex::new(None),
         }
     }
 
@@ -54,9 +75,35 @@ impl HeldVolume {
         self.holding(path, usize::MAX, busy_error())
     }
 
+    /// [`Self::holding_for_good`] from now on, for a path the cell used before.
+    pub(crate) fn hold_for_good(&self, path: &str) {
+        self.held
+            .lock_ignore_poison()
+            .insert(path.to_string(), (usize::MAX, busy_error()));
+    }
+
+    /// Refuse the next `tries` tries on `path` as in use, from now on.
+    pub(crate) fn hold_times(&self, path: &str, tries: usize) {
+        self.held
+            .lock_ignore_poison()
+            .insert(path.to_string(), (tries, busy_error()));
+    }
+
+    /// Whatever held `path` lets it go.
+    pub(crate) fn let_go(&self, path: &str) {
+        self.held.lock_ignore_poison().remove(path);
+    }
+
     pub(crate) fn on_refusal(mut self, act: impl Fn(&InMemoryVolume, usize) + Send + Sync + 'static) -> Self {
         self.on_refusal = Some(Box::new(act));
         self
+    }
+
+    /// [`Self::holding`], for a path a cell learns only while it runs.
+    pub(crate) fn hold(&self, path: &AppPath, tries: usize, error: VolumeError) {
+        self.held
+            .lock_ignore_poison()
+            .insert(path.wire().to_string(), (tries, error));
     }
 
     /// How often `path` was tried.
@@ -89,6 +136,7 @@ impl HeldVolume {
     }
 }
 
+type Opened<'a> = Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>>;
 type Answer<'a> = Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>>;
 
 crate::forward_volume_methods!(impl Volume for HeldVolume, inner => every_other_method {
@@ -108,6 +156,32 @@ crate::forward_volume_methods!(impl Volume for HeldVolume, inner => every_other_
             Some(e) => Box::pin(async move { Err(e) }),
             None => self.inner.delete_directory(path, cancel),
         }
+    }
+
+    fn open_read_stream<'a>(&'a self, path: &'a AppPath) -> Opened<'a> {
+        Box::pin(async move {
+            if let Some(refused) = self.unreadable.lock_ignore_poison().clone() {
+                return Err(refused);
+            }
+            let stream = self.inner.open_read_stream(path).await;
+            if let Some(act) = self.once_opened.lock_ignore_poison().take() {
+                act();
+            }
+            stream
+        })
+    }
+
+    fn open_read_stream_with_hint<'a>(&'a self, path: &'a AppPath, _size_hint: Option<u64>) -> Opened<'a> {
+        self.open_read_stream(path)
+    }
+
+    fn open_read_stream_for_copy<'a>(
+        &'a self,
+        path: &'a AppPath,
+        _size_hint: Option<u64>,
+        _ask: MetadataAsk,
+    ) -> Opened<'a> {
+        self.open_read_stream(path)
     }
 
     fn rename<'a>(&'a self, from: &'a AppPath, to: &'a AppPath, force: bool) -> Answer<'a> {

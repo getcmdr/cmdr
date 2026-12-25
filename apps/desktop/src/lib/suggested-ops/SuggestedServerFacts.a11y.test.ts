@@ -40,6 +40,8 @@ const addServer: ServerProposalView = {
   ],
   addressIsNew: true,
   sharesAffected: null,
+  sshHost: null,
+  asksHowToSignIn: false,
 }
 
 const editServer: ServerProposalView = {
@@ -52,6 +54,8 @@ const editServer: ServerProposalView = {
   ],
   addressIsNew: false,
   sharesAffected: 3,
+  sshHost: null,
+  asksHowToSignIn: false,
 }
 
 /** Mounts the facts into a `<dl>`, the parent the group gives them. */
@@ -61,6 +65,42 @@ function mountFacts(server: ServerProposalView): HTMLDListElement {
   mount(SuggestedServerFacts, { target: list, props: { server } })
   flushSync()
   return list
+}
+
+/** Mounts a whole card around `server`, as the dialog does. */
+async function mountGroup(server: ServerProposalView): Promise<HTMLElement> {
+  const SuggestedOpsGroup = (await import('./SuggestedOpsGroup.svelte')).default
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  mount(SuggestedOpsGroup, {
+    target: host,
+    props: {
+      group: {
+        groupId: 7,
+        sweepId: 1,
+        verb: 'addServer',
+        status: 'pending',
+        displayName: 'Build box',
+        rationale: 'You SSH into this box every day.',
+        reversible: 'serverSettings',
+        runsAs: null,
+        destination: null,
+        destinationVolumeName: null,
+        destinationState: 'notApplicable',
+        destinationLandsOn: null,
+        sourceFolder: null,
+        liveOpCount: 0,
+        totalOpCount: 0,
+        retiredOpCount: 0,
+        fromSelector: false,
+        server,
+      } as never,
+      actionLabels: [],
+      revealPath: () => Promise.resolve(),
+    },
+  })
+  flushSync()
+  return host
 }
 
 /** Each row as a screen reader reads it: the label, then the value's text with hidden parts dropped. */
@@ -135,40 +175,47 @@ describe('an edit card', () => {
   })
 })
 
+describe('an add by a name in the SSH config', () => {
+  const bySshName: ServerProposalView = {
+    ...addServer,
+    fields: [
+      { field: 'address', value: 'box.example.com', changed: false, previous: null },
+      { field: 'account', value: 'test_user_1', changed: false, previous: null },
+      { field: 'keyFile', value: '/keys/id_test', changed: false, previous: null },
+    ],
+    sshHost: 'testbox',
+  }
+
+  it('shows the real address, account, and key file, and which name they match', async () => {
+    const host = await mountGroup(bySshName)
+
+    expect(spokenRows(host.querySelector<HTMLElement>('dl.facts') as HTMLElement)).toEqual([
+      ['Type', 'SFTP'],
+      ['Address', 'box.example.com A new address'],
+      ['Account', 'test_user_1'],
+      ['Key file', '/keys/id_test'],
+    ])
+    expect(host.querySelector('[data-test="server-ssh-host"]')?.textContent.trim()).toBe(
+      'Matches testbox in your SSH config',
+    )
+    expect(host.querySelector('[data-test="server-asks-sign-in"]')).toBeNull()
+    await expectNoA11yViolations(host)
+  })
+
+  it('says Cmdr will ask how to sign in when nothing it saves could', async () => {
+    const host = await mountGroup({ ...addServer, asksHowToSignIn: true })
+
+    expect(host.querySelector('[data-test="server-ssh-host"]')).toBeNull()
+    expect(host.querySelector('[data-test="server-asks-sign-in"]')?.textContent.trim()).toBe(
+      'Cmdr will ask how to sign in when you first connect.',
+    )
+  })
+})
+
 describe('a refused card', () => {
   it('keeps its facts readable beside the alert that says why, with no violations', async () => {
     store.state.refusals = new Map([[7, { kind: 'server', answer: { kind: 'nameTaken', name: 'Testnas' } }]])
-    const SuggestedOpsGroup = (await import('./SuggestedOpsGroup.svelte')).default
-    const host = document.createElement('div')
-    document.body.appendChild(host)
-    mount(SuggestedOpsGroup, {
-      target: host,
-      props: {
-        group: {
-          groupId: 7,
-          sweepId: 1,
-          verb: 'addServer',
-          status: 'pending',
-          displayName: 'Build box',
-          rationale: 'You SSH into this box every day.',
-          reversible: 'serverSettings',
-          runsAs: null,
-          destination: null,
-          destinationVolumeName: null,
-          destinationState: 'notApplicable',
-          destinationLandsOn: null,
-          sourceFolder: null,
-          liveOpCount: 0,
-          totalOpCount: 0,
-          retiredOpCount: 0,
-          fromSelector: false,
-          server: addServer,
-        } as never,
-        actionLabels: [],
-        revealPath: () => Promise.resolve(),
-      },
-    })
-    flushSync()
+    const host = await mountGroup(addServer)
 
     const refusal = host.querySelector('.refusal')
     expect(refusal?.getAttribute('role')).toBe('alert')

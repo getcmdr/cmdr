@@ -18,6 +18,7 @@ use super::super::transfer_driver::{ConflictDecision, ConflictDecisionInput, Res
 use super::super::transfer_probe::{DriverPhase, OperationProbe};
 use super::conflict::resolve_volume_conflict;
 use super::displaced_destination::DisplacedLedger;
+use super::link_carry::LinkCarry;
 use super::preflight::SourceHint;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
@@ -41,6 +42,8 @@ pub(super) struct TopLevelConflicts {
     /// Where a cross-type Overwrite's renamed-aside entry is held until the
     /// operation settles it (`displaced_destination.rs`).
     pub displaced: Arc<DisplacedLedger>,
+    /// Which selected links land as links. A move follows them all, so it carries none.
+    pub links: Arc<LinkCarry>,
     /// The driver's name in the log lines.
     pub log_label: &'static str,
 }
@@ -97,6 +100,7 @@ impl TopLevelConflicts {
             source_size_hint,
             dest_size_hint,
             source_is_directory_hint,
+            self.links.selected_target(&source_path),
         )
         .await
         .map_err(|e| e.into_write_error())?;

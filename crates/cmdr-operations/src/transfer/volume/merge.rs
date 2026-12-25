@@ -27,10 +27,12 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::Arc;
 
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{NodeId, TreeLevel, TreeOrder};
+use super::super::super::twin_names::lands_beside_unreached;
 use super::super::super::types::SkipCause;
 use super::super::dest_name_index::DestNameIndex;
 use super::super::transfer_driver::SourceProgress;
@@ -39,19 +41,23 @@ use super::super::volume_outage::through_outages;
 use super::conflict::{ResolvedConflict, resolve_volume_conflict};
 use super::folder_metadata::SourceFolderDates;
 use super::landing::{DestFolder, NewName, destination_refuses_name, where_it_lands};
+use super::link_carry::ListedLink;
 use super::link_cycle::{Descending, RootLinks, WalkPath, descend_into, skip_link_back_up, walk_root};
 use super::listed_name::{ListedName, listed_path, shown_under};
-use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx};
+use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, WaitingLink};
 use super::merge_leaves::{
-    LeafPool, LeafRow, RefusedChild, RefusedFolder, copy_leaf, copy_link_leaf, refuse_child, skip_if_folder_refused,
+    LeafPool, LeafRow, RefusedChild, RefusedFolder, copy_leaf, copy_link_leaf, leave_out_link, refuse_child,
+    skip_if_folder_refused,
 };
 use super::preflight::SourceFileFacts;
 use super::rename_merge::merges_as_a_directory;
 use super::strategy::Replaces;
 use super::strategy::{LandingName, staging_for};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
+use super::unreached_rows::take_out_unreached;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{DirectoryCreation, Volume, VolumeError};
+use cmdr_fs::volume::{DirectoryCreation, EntryKind, Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
 
 /// Copies (merges) a directory tree from source to destination, streaming each
 /// file through `write_from_stream`. Cancellation is checked between entries.
@@ -132,6 +138,7 @@ pub(super) async fn copy_directory_streaming(
 ) -> Result<u64, PathedVolumeError> {
     // ONE pool for this whole subtree, so a file at depth 5 shares the window
     // with a file at depth 1 instead of opening one of its own per level.
+    created.record_walk(source_path, source_volume.namer(), dest_path);
     let mut pool = LeafPool::new(
         merge.map_or_else(FileWindow::serial, |ctx| ctx.window.clone()),
         merge.and_then(|ctx| ctx.probe.clone()),
@@ -157,6 +164,7 @@ pub(super) async fn copy_directory_streaming(
                 // The walk starts at the source's own row and looks every child
                 // up under it, level by level.
                 folder: progress.node(),
+                found_as_a_folder: merge.is_some_and(|ctx| ctx.root_was_there),
                 path: walk_root(source_volume.as_ref(), source_path).await,
             },
         )
@@ -187,6 +195,8 @@ pub(super) async fn copy_directory_streaming(
         // PLAN MODE wrote no file yet: the data pass dates the folders once its
         // decode lands every member.
         Some(plan) => plan.hold_folder_metadata(folders),
+        // Links are still to come, and making one bumps its folder's date.
+        None if created.has_waiting_links() => created.hold_folders(folders),
         None => folders.stamp(source_volume, dest_volume, state).await,
     }
     Ok(pool.bytes)
@@ -229,6 +239,9 @@ struct LevelAt {
     /// Observation only: whether it's `None`, or what the tree makes of a child,
     /// changes nothing below.
     folder: Option<NodeId>,
+    /// Whether the folder above listed a real folder at `dest`. Without that, one that
+    /// turns out to be there is asked what it is before the walk goes in.
+    found_as_a_folder: bool,
     /// The folders above it by node, and the links followed to reach it: what a
     /// child folder is checked against before the walk descends into it.
     path: WalkPath,
@@ -409,7 +422,7 @@ impl<'a> Walk<'a, '_> {
                         let level_pre_existed = if backend_create_directory_detects_collisions(dest_volume) {
                             match dest_volume.create_directory(dest_path_app).await {
                                 Ok(()) => {
-                                    created.record_dir(dest_path_app.to_owned());
+                                    created.record_dir(source_path, dest_path_app.to_owned());
                                     state.placed.note_app(dest_path_app);
                                     // Made here, so it is the extract's to quarantine, now rather than
                                     // in a pass a cancel or failure would skip (`extract_quarantine.rs`).
@@ -439,7 +452,7 @@ impl<'a> Walk<'a, '_> {
                             } else {
                                 match dest_volume.create_directory(dest_path_app).await {
                                     Ok(()) => {
-                                        created.record_dir(dest_path_app.to_owned());
+                                        created.record_dir(source_path, dest_path_app.to_owned());
                                         state.placed.note_app(dest_path_app);
                                         // Made here, so it is the extract's to quarantine, now rather than
                                         // in a pass a cancel or failure would skip (`extract_quarantine.rs`).
@@ -461,6 +474,17 @@ impl<'a> Walk<'a, '_> {
                             }
                         };
 
+                        // ❗ Something is there that no listing showed as a folder: it came
+                        // since (another extract's link), or the disk calls two names one.
+                        // A link here leads out of the folder the person picked, so it's
+                        // refused, ❌ never entered. A stranger's archive has even a listed
+                        // folder asked again, right before the walk goes in.
+                        if level_pre_existed
+                            && (!at.found_as_a_folder || source_volume.links_land_last())
+                            && dest_volume.entry_kind(dest_path_app).await? != EntryKind::Directory
+                        {
+                            return Err(VolumeError::AlreadyExists(failed_path_text(dest_path_app)));
+                        }
                         // A level we created ourselves holds nothing, so there is no index to
                         // build and no name to look up: `None` is the answer for every child.
                         // A link the destination listing hid is marked, so nothing merges
@@ -493,6 +517,15 @@ impl<'a> Walk<'a, '_> {
             ))
             .await?;
         let ((dest_index, made_here), mut entries) = level;
+        // What no path reaches stays where it is; the scan counted each as one entry.
+        let unreached = take_out_unreached(state, source_volume, &mut entries).await;
+        if !unreached.is_empty() {
+            unreached.note(state);
+            created.record_unreached(unreached.len());
+            state.note_unreached_skips(unreached.len());
+            // No typed reason: the completion's own field says why (`out_of_reach.rs`).
+            progress.skip_leaves(unreached.len(), 0, None, None);
+        }
         // An OS junk file the person asked to leave out is no part of the transfer:
         // never copied, and never in the tree or the totals the scan already left
         // it out of. A move's sweep removes it with its folder (`source_sweep.rs`).
@@ -662,6 +695,57 @@ impl<'a> Walk<'a, '_> {
                     continue;
                 }
             }
+            // A name the folder lists for an item no lookup finds: taken, and nothing can replace it,
+            // so the child stays out, ❌ never a second one that looks the same.
+            if !level_made_here
+                && pool
+                    .drive(lands_beside_unreached(state, dest_volume.as_ref(), join_dir, &name.app))
+                    .await
+                    .at_destination(dest_path_app)?
+            {
+                let is_folder = merges_as_a_directory(entry);
+                let child_row = tree_level.child(&name_text, is_folder, entry.size.unwrap_or(0));
+                state.note_name_taken_out_of_reach(failed_path_text(&child_source), &failed_path_text(join_dir));
+                state.note_out_of_reach_skips(1);
+                let skipped_bytes = if is_folder { 0 } else { entry.size.unwrap_or(0) };
+                created.record_skip(child_source, skipped_bytes);
+                progress.skip_leaf(skipped_bytes, child_row);
+                continue;
+            }
+            // A stranger's archive: its link is made once everything else is in place, so
+            // nothing of this copy can go through it (`links_last.rs`). Nothing is asked of
+            // the destination yet: what has the name is settled then.
+            if entry.is_symlink && source_volume.links_land_last() {
+                let child_row = tree_level.child(&name_text, false, entry.size.unwrap_or(0));
+                let listed_size = entry.size.unwrap_or(0);
+                if state.is_an_agents() {
+                    leave_out(
+                        state,
+                        created,
+                        progress,
+                        entry,
+                        &child_source,
+                        child_row,
+                        SkipCause::Link,
+                    );
+                } else if merge.is_some_and(|ctx| ctx.links.is_some())
+                    && let Ok(dest) = name.under(join_dir)
+                {
+                    created.wait_with(WaitingLink {
+                        source: child_source,
+                        dest,
+                        listed_size,
+                        node: child_row,
+                        name_refused: false,
+                    });
+                } else {
+                    // A route that makes no links (into another archive): one counted skip.
+                    let reason = Some(SkipReason::NoContent);
+                    created.record_skipped_subtree(child_source, 1, listed_size, reason);
+                    progress.skip_leaves(1, listed_size, child_row, reason);
+                }
+                continue;
+            }
             let (child_dest, dest_hit) = pool
                 .drive(where_it_lands(
                     dest_volume,
@@ -716,17 +800,25 @@ impl<'a> Walk<'a, '_> {
 
             // A link this copy lands as a link is a leaf, whatever it points at; any
             // other link takes the listing's word (`link_carry.rs`).
-            let link_target = match merge.and_then(|ctx| ctx.links) {
+            let carried = match merge.and_then(|ctx| ctx.links) {
                 Some(links) if entry.is_symlink && plan.is_none() => {
                     pool.drive(through_outages(state, &[source_volume, dest_volume], || async {
                         links
-                            .target_of_listed(state, source_volume, dest_volume, &child_source)
+                            .listed(state, source_volume, dest_volume, &child_source)
                             .await
                             .at_source(&*child_source)
                     }))
                     .await?
                 }
-                _ => None,
+                _ => ListedLink::Followed,
+            };
+            let link_target = match carried {
+                ListedLink::Lands(target) => Some(target),
+                ListedLink::Followed => None,
+                ListedLink::LeftOut => {
+                    leave_out_link(state, created, progress, entry, &child_source, child_row);
+                    continue;
+                }
             };
             // An agent's transfer never dereferences a link inside a tree: one this copy can't land
             // as a link (a source that can't read its target, a destination that can't hold or
@@ -799,6 +891,7 @@ impl<'a> Walk<'a, '_> {
                             source: child_source,
                             dest: child_dest,
                             folder: child_row,
+                            found_as_a_folder: dest_hit.is_some(),
                             path: path.clone(),
                         },
                         OnEnd {
@@ -837,6 +930,7 @@ impl<'a> Walk<'a, '_> {
                         &child_source,
                         entry,
                         descends,
+                        link_target.as_deref(),
                         dest_volume,
                         &child_dest,
                         hit,
@@ -892,6 +986,7 @@ impl<'a> Walk<'a, '_> {
                         source: child_source,
                         dest: write_dest,
                         folder: child_row,
+                        found_as_a_folder: false,
                         path,
                     },
                     OnEnd {
@@ -1114,6 +1209,8 @@ async fn resolve_merge_child(
     entry: &FileEntry,
     // Whether the child is a folder to THIS walk: a link it carries isn't.
     source_is_directory: bool,
+    // The target of a link it carries.
+    link_target: Option<&Path>,
     dest_volume: &Arc<dyn Volume>,
     child_dest: &AppPath,
     dest_hit: &FileEntry,
@@ -1146,6 +1243,7 @@ async fn resolve_merge_child(
         source_size_hint,
         dest_size_hint,
         source_is_directory_hint,
+        link_target,
     )
     .await;
 

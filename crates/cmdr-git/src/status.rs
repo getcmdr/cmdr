@@ -152,7 +152,7 @@ pub fn list_status(repo: &RepoHandle, dir_in_worktree: &Path) -> Result<Vec<Entr
 
     // Cache miss or stale: run a full-repo walk. One a mapped page went away
     // under, or that its leaving volume stopped, is never cached.
-    let read = GuardedRead::begin(&canonical_root);
+    let read = GuardedRead::over(repo, &canonical_root);
     let entries = read.vouch(run_full_repo_status(repo, &read.stop_flag()))?;
     let sliced = slice_entries(&entries, &work_dir, dir_in_worktree);
 

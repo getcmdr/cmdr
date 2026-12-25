@@ -533,6 +533,20 @@ fn non_utf8_name_is_decoded_best_effort() {
     );
 }
 
+/// 7-Zip writes a name in the machine's old code page when that has every letter,
+/// and as flagged UTF-8 when it doesn't, so one zip holds both. The flagged name is
+/// UTF-8 whatever the others are: read as theirs, `é.txt` listed as `├⌐.txt`.
+#[test]
+fn a_name_flagged_utf8_reads_as_utf8_beside_legacy_ones() {
+    let mut zip = build_zip(&[stored("é.txt", "flagged"), stored("x_.txt", "CP437")]);
+    patch_equal_len(&mut zip, b"x_.txt", b"x\x81.txt");
+
+    let index = parse(&zip).unwrap();
+
+    let names: Vec<String> = index.list("").unwrap().into_iter().map(|node| node.name).collect();
+    assert_eq!(names, ["xü.txt", "é.txt"]);
+}
+
 // ---- Hostile scale + structural edge cases ---------------------------------
 
 #[test]

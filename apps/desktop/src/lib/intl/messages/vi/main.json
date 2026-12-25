@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr chưa kết nối vì không dùng được địa chỉ proxy trong biến môi trường {variable}. AI đám mây, cập nhật và các máy chủ WebDAV hoặc S3 có thể không hoạt động cho đến khi bạn sửa hoặc gỡ bỏ biến đó rồi khởi động lại Cmdr.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr chưa kết nối vì không dùng được proxy đã đặt trong {systemSettings} > Mạng. AI đám mây, cập nhật và các máy chủ WebDAV hoặc S3 có thể không hoạt động cho đến khi bạn sửa hoặc gỡ bỏ proxy đó.} windows {Cmdr chưa kết nối vì không dùng được proxy đã đặt trong Cài đặt > Mạng & Internet. AI đám mây, cập nhật và các máy chủ WebDAV hoặc S3 có thể không hoạt động cho đến khi bạn sửa hoặc gỡ bỏ proxy đó.} other {Cmdr chưa kết nối vì không dùng được proxy đã đặt trong phần cài đặt mạng của hệ thống. AI đám mây, cập nhật và các máy chủ WebDAV hoặc S3 có thể không hoạt động cho đến khi bạn sửa hoặc gỡ bỏ proxy đó.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "Đã mở {opened, plural, other {# thư mục}}. Còn {dropped} thư mục nữa không vừa, vì mỗi khung chỉ chứa được tối đa {limit} tab.",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"

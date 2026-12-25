@@ -12,13 +12,12 @@
 //! Each backend keeps its own in-memory mirror and its own `OnceLock<PathBuf>`;
 //! what lives here is only the file handling they have in common.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::state_recovery::StateFile;
+pub use crate::state_recovery::person_list::{PersonEntry, PersonList};
 pub use crate::state_recovery::unsaved::{SavedList, UnsavedReason};
 
 /// Reads `file_name` out of the app data dir into `T`, and hands back the path
@@ -42,15 +41,10 @@ pub fn load<R: tauri::Runtime, T: Default + DeserializeOwned>(
 /// notice). When the set-aside can't happen, [`save`] refuses to write over it for
 /// the session.
 ///
-/// ❗ A `.tmp` left by a crash mid-write is swept first: `write_state_file`
-/// writes there and renames, so one still sitting beside the file is a write
-/// that never landed and would otherwise be picked up by nothing and cleaned by
-/// no one.
+/// ❗ Touches nothing beside the file: a save may be running, and its `.json.tmp`
+/// is its own until the rename. Launch sweeps leftovers
+/// (`crate::state_recovery::sweep_leftover_temps`).
 pub fn read<T: Default + DeserializeOwned>(path: &Path, file: StateFile) -> T {
-    let tmp = path.with_extension("json.tmp");
-    if tmp.exists() {
-        let _ = fs::remove_file(&tmp);
-    }
     crate::state_recovery::read_state_file(path, file, |bytes| {
         serde_json::from_slice(bytes).map_err(|e| e.to_string())
     })
@@ -60,11 +54,11 @@ pub fn read<T: Default + DeserializeOwned>(path: &Path, file: StateFile) -> T {
 
 /// Writes `store` back to `path` as `list`, durably (temp + rename).
 ///
-/// A write that doesn't land reaches the person: it's kept as `list`'s pending
-/// save and the main window shows the unsaved-change notice with "Try again"
+/// A write that doesn't land reaches the person when it holds a change they made:
+/// it's kept as `list`'s pending save and the main window shows the notice with "Try again"
 /// (`crate::state_recovery::unsaved`). The answer is for a caller whose own
 /// logic depends on the write; ❌ never show it to the person a second time.
-pub fn save<T: Serialize>(path: &Path, list: SavedList, store: &T) -> Result<(), UnsavedReason> {
+pub fn save<T: PersonList>(path: &Path, list: SavedList, store: &T) -> Result<(), UnsavedReason> {
     crate::state_recovery::unsaved::save_list(path, list, store)
 }
 

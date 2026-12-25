@@ -1,12 +1,12 @@
 //! The ChangingAttributes phase: each item read, its exact target computed from its own
-//! state, written, and journaled right after its write, in ACCESS order.
+//! state, and written, in ACCESS order, a chunk of them in the history before the first is.
 //!
 //! ❗ A folder its owner can't enter (no `r` or no `x`) is written BEFORE its contents (and
 //! only then listed, if the scan couldn't), every other folder AFTER them. So a change that
 //! revokes access never strands the folder's contents, and one that grants it opens the
-//! folder first. Each row is journaled right after its write, so `seq` is write order and
-//! the undo, which streams rows `seq DESC`, is access-safe both ways. ❌ Never collect rows
-//! and journal them at the end. `DETAILS.md` § "Access order".
+//! folder first. The rows go to the history in write order, so the undo, which streams them
+//! `seq DESC`, is access-safe both ways. ❌ Never collect rows and journal them at the end.
+//! `DETAILS.md` § "Access order" and § "Recorded a chunk ahead".
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -17,10 +17,12 @@ use cmdr_fs::file_identity::FileId;
 use cmdr_fs::metadata::{AttributeChange, AttributeModel, AttributeState, AttributesChange};
 use cmdr_fs::volume::{EntryKind, Volume};
 use cmdr_operation_log::types::EntryType;
+use cmdr_operation_log::writer::JournalItem;
 
 use super::AttributesInside;
 use super::skips::{Skip, Verdict, verdict_for, write_verdict};
 use crate::event_sinks::OperationEventSink;
+use crate::journal::{INTENDED_CHUNK, InPlaceChange, IntendedWrites, in_place_row};
 use crate::metadata_walk::emit_changing_attributes_progress;
 use crate::rt::Instant;
 use crate::state::WriteOperationState;
@@ -69,8 +71,8 @@ pub(super) struct Node {
 /// One step of the depth-first write.
 enum Step {
     Enter(usize),
-    /// A folder written after its contents.
-    Leave(usize),
+    /// A folder written after its contents, as it read when the walk went in.
+    Leave(usize, AttributeState),
 }
 
 /// One Change attributes operation's walk: its context, the tree it reached, and its counts.
@@ -94,6 +96,8 @@ pub(super) struct Walker<'a> {
     folders_listed: usize,
     /// The nodes this walk wrote: a hard link's other name is the same node, written once.
     written: HashSet<FileId>,
+    /// The next chunk's writes, in the order they'll happen: each item, with its row.
+    intended: Vec<(usize, JournalItem)>,
     last_emit: Instant,
 }
 
@@ -122,6 +126,7 @@ impl<'a> Walker<'a> {
             skipped_items: 0,
             folders_listed: 0,
             written: HashSet::new(),
+            intended: Vec::new(),
             last_emit: crate::rt::now(),
         }
     }
@@ -145,7 +150,7 @@ impl<'a> Walker<'a> {
                 Step::Enter(i) if self.nodes[i].kind != EntryKind::Directory && !self.nodes[i].target => {}
                 Step::Enter(i) if self.nodes[i].kind != EntryKind::Directory => {
                     if let Ok(before) = self.read_item(i).await? {
-                        self.write_item(i, before).await?;
+                        self.intend(i, &before).await?;
                     }
                 }
                 Step::Enter(i) => {
@@ -161,10 +166,12 @@ impl<'a> Walker<'a> {
                             }
                         };
                         if before.mode.is_some_and(|mode| mode & OWNER_ENTERS != OWNER_ENTERS) {
-                            self.write_item(i, before).await?;
+                            self.intend(i, &before).await?;
+                            // Its contents can't be read before its change lands.
+                            self.write_intended().await?;
                             written_first = true;
                         } else {
-                            steps.push(Step::Leave(i));
+                            steps.push(Step::Leave(i, before));
                         }
                     }
                     if self.nodes[i].enters {
@@ -174,13 +181,10 @@ impl<'a> Walker<'a> {
                         }
                     }
                 }
-                Step::Leave(i) => {
-                    if let Ok(before) = self.read_item(i).await? {
-                        self.write_item(i, before).await?;
-                    }
-                }
+                Step::Leave(i, before) => self.intend(i, &before).await?,
             }
         }
+        self.write_intended().await?;
         self.emit_progress(None, true);
         Ok(())
     }
@@ -247,52 +251,98 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// Lands node `i`'s exact target and journals what RESULTED, right away. An item the
-    /// change leaves as it is, or a node this walk already wrote (a hard link's other name),
-    /// journals nothing.
-    async fn write_item(&mut self, i: usize, before: AttributeState) -> Result<(), Stop> {
-        let node = &self.nodes[i];
-        let target = self.change.restricted_to(&node.model).target(&before);
-        let already_written = before.identity.is_some_and(|id| self.written.contains(&id));
-        if already_written || target.same_attributes(&before) {
+    /// Puts node `i` in the next chunk of writes, and makes the chunk once it's full. An item the
+    /// change leaves as it is, or a node this walk already wrote (a hard link's other name), is done
+    /// with no write.
+    async fn intend(&mut self, i: usize, before: &AttributeState) -> Result<(), Stop> {
+        let Some(target) = self.target_of(i, before) else {
             return self.item_done(i, None);
+        };
+        self.intended.push((i, self.row(i, before, &target)));
+        if self.intended.len() == INTENDED_CHUNK {
+            self.write_intended().await?;
         }
-        let path = node.path.clone();
+        Ok(())
+    }
+
+    /// Records the chunk, then writes it. However the walk ends in it, each row then says what
+    /// became of its item.
+    async fn write_intended(&mut self) -> Result<(), Stop> {
+        let (items, rows): (Vec<usize>, Vec<JournalItem>) = std::mem::take(&mut self.intended).into_iter().unzip();
+        let mut chunk = IntendedWrites::record(self.state.scope(), rows).await;
+        let mut walked = Ok(());
+        for (at, i) in items.into_iter().enumerate() {
+            walked = self.write_item(i, at, &mut chunk).await;
+            if walked.is_err() {
+                break;
+            }
+        }
+        chunk.settle();
+        walked
+    }
+
+    /// Node `i`'s exact target from the state it's in, `None` when there's nothing to write.
+    fn target_of(&self, i: usize, before: &AttributeState) -> Option<AttributeState> {
+        let target = self.change.restricted_to(&self.nodes[i].model).target(before);
+        let already_written = before.identity.is_some_and(|id| self.written.contains(&id));
+        (!already_written && !target.same_attributes(before)).then_some(target)
+    }
+
+    /// The journal's row for node `i` going from `before` to `after`.
+    fn row(&self, i: usize, before: &AttributeState, after: &AttributeState) -> JournalItem {
+        let node = &self.nodes[i];
         let entry_type = match node.kind {
             EntryKind::Directory => EntryType::Dir,
             EntryKind::File | EntryKind::Symlink => EntryType::File,
         };
+        let change = InPlaceChange::Attributes(AttributesChange {
+            before: before.values(),
+            after: after.values(),
+        });
+        in_place_row(entry_type, self.volume_id, &node.path, change)
+    }
+
+    /// Lands node `i`'s exact target, row `at` of `chunk`, and tells the chunk what RESULTED. ❗ The
+    /// target comes from the item read AGAIN: the rest of the chunk, or a pause, may sit between
+    /// this write and the read that intended it.
+    async fn write_item(&mut self, i: usize, at: usize, chunk: &mut IntendedWrites) -> Result<(), Stop> {
+        let Ok(before) = self.read_item(i).await? else {
+            return Ok(());
+        };
+        let Some(target) = self.target_of(i, &before) else {
+            return self.item_done(i, None);
+        };
+        let path = self.nodes[i].path.clone();
         let verdict = match self.volume.write_attributes(&path, &target).await {
             Ok(resulted) => {
-                self.landed(&path, entry_type, &before, &resulted).await;
+                chunk.wrote(at, self.row(i, &before, &resulted));
+                self.landed(&path, &before).await;
                 (!resulted.same_attributes(&target)).then_some(Verdict::Skip(Skip::NotFullyApplied))
             }
             Err(refused) => {
-                if let Some(resulted) = &refused.resulted {
-                    self.landed(&path, entry_type, &before, resulted).await;
+                let resulted = refused.resulted;
+                let verdict = write_verdict(refused.refusal, &before, &target);
+                match (&resulted, &verdict) {
+                    (Some(resulted), _) => {
+                        chunk.wrote(at, self.row(i, &before, resulted));
+                        self.landed(&path, &before).await;
+                    }
+                    // The volume left, or was told to stop: the write may have landed all the same.
+                    (None, Verdict::Fatal(_) | Verdict::Cancelled) => chunk.in_doubt(at),
+                    (None, Verdict::Skip(_)) => {}
                 }
-                Some(write_verdict(refused.refusal, &before, &target))
+                Some(verdict)
             }
         };
         self.item_done(i, verdict)
     }
 
-    /// A write changed the item at `path`: journal it (before, and what the item reads now),
-    /// then tell the panes showing its folder, since the volume's write doesn't.
-    async fn landed(&mut self, path: &AppPath, entry_type: EntryType, before: &AttributeState, after: &AttributeState) {
+    /// A write changed the item at `path`: tell the panes showing its folder, since the volume's
+    /// write doesn't.
+    async fn landed(&mut self, path: &AppPath, before: &AttributeState) {
         if let Some(id) = before.identity {
             self.written.insert(id);
         }
-        crate::journal::record_in_place_change(
-            self.state.scope(),
-            entry_type,
-            self.volume_id,
-            path,
-            crate::journal::InPlaceChange::Attributes(AttributesChange {
-                before: before.values(),
-                after: after.values(),
-            }),
-        );
         crate::rollback::notify_modified(&**self.volume, self.volume_id, path).await;
     }
 

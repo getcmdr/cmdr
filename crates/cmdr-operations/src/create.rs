@@ -34,7 +34,7 @@ use super::instant_outage::{InstantWait, instant_announce};
 use super::look_alike::{NewEntry, place_new_entry};
 use super::manager::{OperationDescriptor, OperationSummaryText};
 use super::mutation_error::MutationError;
-use super::routed_writes::{route_serving, routed_mutation_refusal};
+use super::routed_writes::route_serving;
 use super::twin_names::refuse_unreachable_look_alike;
 use super::types::{ReadOnlySide, WriteOperationType};
 use cmdr_archive::mutator::{AddEntry, AddSource, Changeset};
@@ -97,7 +97,7 @@ async fn refuse_routed_create(
     let new_path = ListedFolder::new(parent).join(&name).ok()?;
     route_serving(host, volume_id.unwrap_or("root"), &new_path)
         .await
-        .map(|_| routed_mutation_refusal(&new_path))
+        .map(|routed| routed.mutation_refusal())
 }
 
 impl Operations {
@@ -203,6 +203,11 @@ async fn create_directory_managed_inner(
     name: String,
     initiator: cmdr_operation_log::types::Initiator,
 ) -> (Result<CreateOutcome, MutationError>, InstantTarget) {
+    // At the root its share answers at now (`serving_root.rs`).
+    let parent = match volume_id.as_deref() {
+        Some(volume_id) => engine.serving_root(volume_id).place(parent),
+        None => parent,
+    };
     // A parent that crosses into a `.zip` means the new folder lands INSIDE the
     // archive: route to the managed archive-edit driver (an O(archive) rewrite
     // with a real progress bar), not the instant path. Returns the operation id
@@ -211,7 +216,7 @@ async fn create_directory_managed_inner(
     // (direct SMB / MTP) routes too.
     if parent_crosses_archive_boundary(engine.host(), volume_id.as_deref(), &parent).await {
         return (
-            route_archive_create(engine, &parent, &name, ArchiveEntryKind::Dir, volume_id)
+            route_archive_create(engine, &parent, &name, ArchiveEntryKind::Dir, volume_id, initiator)
                 .await
                 .map(CreateOutcome::ArchiveEditStarted),
             InstantTarget::Archive,
@@ -311,12 +316,17 @@ async fn create_file_managed_inner(
     name: String,
     initiator: cmdr_operation_log::types::Initiator,
 ) -> (Result<CreateOutcome, MutationError>, InstantTarget) {
+    // At the root its share answers at now (`serving_root.rs`).
+    let parent = match volume_id.as_deref() {
+        Some(volume_id) => engine.serving_root(volume_id).place(parent),
+        None => parent,
+    };
     // See `create_directory_managed`: a `.zip`-crossing parent routes the new
     // (empty) file into the archive via the managed edit driver (parent-aware, so
     // a REMOTE zip routes too).
     if parent_crosses_archive_boundary(engine.host(), volume_id.as_deref(), &parent).await {
         return (
-            route_archive_create(engine, &parent, &name, ArchiveEntryKind::File, volume_id)
+            route_archive_create(engine, &parent, &name, ArchiveEntryKind::File, volume_id, initiator)
                 .await
                 .map(CreateOutcome::ArchiveEditStarted),
             InstantTarget::Archive,
@@ -414,6 +424,7 @@ async fn route_archive_create(
     name: &str,
     kind: ArchiveEntryKind,
     volume_id: Option<String>,
+    initiator: cmdr_operation_log::types::Initiator,
 ) -> Result<String, MutationError> {
     // Confirmation happened at the routing site (parent-aware
     // `path_crosses_archive_boundary`), so a pure string split suffices — and it
@@ -474,6 +485,7 @@ async fn route_archive_create(
         // No scan preview: nothing walked a tree to plan this edit.
         preview_id: None,
         packed_by: None,
+        initiator,
     };
     let started =
         engine

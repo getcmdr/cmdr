@@ -373,6 +373,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "Na jedné straně je položka s tímto názvem, kterou tento počítač nedokáže otevřít, takže Cmdr nechává tento řádek, jak je",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "Disk {side, select, left {levé} other {pravé}} složky už není připojený.",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

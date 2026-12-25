@@ -429,6 +429,7 @@ fn v8_migration_leaves_an_older_compress_with_no_claim_about_its_originals() {
     run_migrations(&conn, &MIGRATIONS[..8]).expect("migrate to v8");
 
     assert_eq!(read_schema_version(&conn).expect("version"), 8);
+    run_migrations(&conn, MIGRATIONS).expect("migrate to current");
     let op = read_operation(&conn, "op").expect("read").expect("the row survives");
     assert_eq!(op.rollback_state, RollbackState::Rollbackable);
     assert_eq!(originals::read_originals_total(&conn, "op").expect("read"), None);
@@ -577,6 +578,134 @@ fn v9_migration_survives_a_crash_halfway_and_an_older_app() {
     run_migrations(&conn, MIGRATIONS).expect("the newer app opens it again");
     let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
     assert_eq!((units[0].mtime, units[0].source_mtime), (Some(7), Some(6)));
+}
+
+/// The v10 step records nothing for a row an older build held back, so its undo is what it
+/// always was; and an older app refuses the newer file.
+#[test]
+fn v10_migration_leaves_older_rows_with_no_word_of_a_file_that_came_home() {
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
+    seed_a_v8_copy(&conn);
+    run_migrations(&conn, &MIGRATIONS[..9]).expect("migrate to v9");
+    conn.execute_batch("UPDATE operation_items SET outcome = 'skipped', rollback_skip_reason = 'in_use';")
+        .expect("an older build's undo met a holder");
+
+    run_migrations(&conn, &MIGRATIONS[..10]).expect("migrate to v10");
+
+    assert_eq!(read_schema_version(&conn).expect("version"), 10);
+    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    assert_eq!(units.len(), 1, "it still awaits its undo");
+    assert_eq!(
+        (units[0].rollback_skip_reason, units[0].came_home),
+        (Some(SkipReason::InUse), None)
+    );
+    // Text nothing here writes proves nothing either.
+    conn.execute_batch("UPDATE operation_items SET came_home = '{\"home\":true}';")
+        .expect("damage");
+    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    assert_eq!(units[0].came_home, None);
+    assert!(matches!(
+        run_migrations(&conn, &MIGRATIONS[..9]),
+        Err(OperationLogStoreError::SchemaDowngrade { expected: 9, .. })
+    ));
+}
+
+/// The step that lets a row wait for its write changes no older row, and an older build refuses the
+/// file from there on, with every row left as it was.
+#[test]
+fn the_pending_outcome_leaves_older_rows_alone_and_an_older_build_refuses_the_file() {
+    let step = MIGRATIONS
+        .iter()
+        .position(|step| step.description.contains("pending"))
+        .expect("the step is on the ladder");
+    let (older, up_to_it) = (&MIGRATIONS[..step], &MIGRATIONS[..=step]);
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
+    seed_a_v8_copy(&conn);
+    run_migrations(&conn, older).expect("migrate to the version before");
+    let before = read_operation_items(&conn, "op", 10).expect("rows");
+
+    run_migrations(&conn, up_to_it).expect("the step");
+
+    let version = MIGRATIONS[step].version;
+    assert_eq!(read_schema_version(&conn).expect("version"), version);
+    assert!(!before.is_empty());
+    assert_eq!(read_operation_items(&conn, "op", 10).expect("rows"), before);
+
+    conn.execute_batch("UPDATE operation_items SET outcome = 'pending';")
+        .expect("this build waits on a write");
+    assert!(matches!(
+        run_migrations(&conn, older),
+        Err(OperationLogStoreError::SchemaDowngrade { found, .. }) if found == version
+    ));
+    assert_eq!(
+        read_schema_version(&conn).expect("version"),
+        version,
+        "refused, and untouched"
+    );
+    let after = read_operation_items(&conn, "op", 10).expect("rows");
+    assert_eq!(after.len(), before.len());
+    assert!(after.iter().all(|row| row.outcome == ItemOutcome::Pending));
+}
+
+/// A quit in the middle of the pending step leaves the version before it, which the next launch
+/// migrates; and an older app that opens the newer file leaves every
+/// byte of it as it is, a write in doubt included.
+#[test]
+fn the_pending_step_survives_a_crash_halfway_and_an_older_app() {
+    let step = MIGRATIONS
+        .iter()
+        .position(|step| step.description.contains("pending"))
+        .expect("the step is on the ladder");
+    let (older, version) = (&MIGRATIONS[..step], MIGRATIONS[step].version);
+    let dir = tempfile::tempdir().expect("temp dir");
+    let live = operation_log_db_path(dir.path());
+    let conn = cmdr_fs::sqlite_util::open(&live).expect("open");
+    conn.execute_batch("PRAGMA journal_mode = WAL;").expect("wal");
+    seed_a_v8_copy(&conn);
+    run_migrations(&conn, older).expect("migrate to the version before");
+
+    // The disk as a crash finds it: the step ran and stamped its version, its commit never came.
+    let crashed_dir = tempfile::tempdir().expect("temp dir");
+    let crashed = operation_log_db_path(crashed_dir.path());
+    let tx = conn.unchecked_transaction().expect("begin");
+    (MIGRATIONS[step].up)(&tx).expect("run the step");
+    tx.execute(
+        "UPDATE meta SET value = ?1 WHERE key = 'schema_version'",
+        [version.to_string()],
+    )
+    .expect("stamp");
+    for suffix in ["", "-wal"] {
+        let beside = |path: &Path| PathBuf::from(format!("{}{suffix}", path.display()));
+        std::fs::copy(beside(&live), beside(&crashed)).expect("copy the crash's files");
+    }
+    drop(tx);
+
+    let conn = cmdr_fs::sqlite_util::open(&crashed).expect("the next launch opens it");
+    assert_eq!(
+        read_schema_version(&conn).expect("version"),
+        MIGRATIONS[step - 1].version
+    );
+    run_migrations(&conn, &MIGRATIONS[..=step]).expect("migrate again");
+    conn.execute_batch("UPDATE operation_items SET outcome = 'pending';")
+        .expect("a newer app records a write ahead");
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+        .expect("checkpoint");
+    let before = std::fs::read(&crashed).expect("the newer file");
+
+    assert!(matches!(
+        run_migrations(&conn, older),
+        Err(OperationLogStoreError::SchemaDowngrade { found, .. }) if found == version
+    ));
+
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+        .expect("checkpoint");
+    assert!(
+        std::fs::read(&crashed).expect("the refused file") == before,
+        "the older app changes nothing in the file"
+    );
+    run_migrations(&conn, MIGRATIONS).expect("the newer app opens it again");
+    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    assert_eq!(units[0].outcome, ItemOutcome::Pending, "still there for the undo");
 }
 
 /// The startup reconcile's two reads never scan a table: the original's rows come off

@@ -16,8 +16,19 @@ stable across the swap, so no re-arming is needed — and filters the directory'
 (`event_path_targets_archive`), plus a multi-volume RAR's later parts by the names the cached index read
 (`event_path_targets_set`, `ArchiveIndexCache::later_part_names`). The filter compares on the firmlink-normalized forms
 (`indexing::paths::firmlinks::normalize_path`), the same rebasing `file_system::watcher` does, because FSEvents reports
-canonical `/private/tmp/…` paths while the archive path is the user-navigated `/tmp/…` form. This mirrors the local
-listing watcher's own parent-directory-non-recursive shape.
+canonical `/private/tmp/…` paths (`notify` 9 respells them as the watched folder was given, `notify` 8 didn't) while the
+archive path is the user-navigated `/tmp/…` form. This mirrors the local listing watcher's own
+parent-directory-non-recursive shape.
+
+**Two events count without naming the archive** (`event_targets_set`): a rescan, which says events were lost and names
+no file, and the removal of the folder around it. The debouncer drops what it still held for a folder's children when
+the folder goes, and on macOS `notify` 9 says so for a folder that was REPLACED too, so the archive's own create can go
+unmentioned. A watcher error counts too: on Windows it's a deleted folder's other answer (its CI, 1 of 4 runs,
+2026-12-24).
+
+**❌ Opens never count.** The refresh reads the archive and inotify reports opens to whoever asks, so counting them
+re-read an open archive every 200 ms on Linux. The config asks for `CORE | ACCESS_CLOSE`: the close of a writer stays,
+since a program writing through a memory map reports nothing else.
 
 ## Notification identity: parent drive id + full path, never the archive id
 
@@ -133,6 +144,10 @@ Both are gated on `any(test, feature = "testing")`, because the app's test build
 (`apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Tests arm no OS stream"): the app's LRU-eviction cell armed a
 real stream only to assert bookkeeping, and needed a 20 s cap for `fseventsd`'s arm and teardown under load. The two
 rewrite cells below are the only ones that opt in.
+
+`watch_answers_test.rs` puts the real stream under each kind of change (create, change, swap, move in and out, delete,
+both at once, the folder going, a read) and asks which count, on Linux and Windows. On macOS it's `#[ignore]`d and run
+by hand.
 
 `host_seam_test.rs` owns everything that depends on FSEvents: a real on-disk rewrite reaching
 `host.listings().refresh_archive_listings` with the PARENT drive id and the archive path, the same across a temp+rename

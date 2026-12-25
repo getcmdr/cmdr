@@ -6,6 +6,7 @@
 //! place to the copy: "the original" is then the copy itself, at the same size and date, and
 //! the undo would delete the only bytes there are.
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
@@ -27,6 +28,8 @@ pub(super) struct LinksSinceCopy {
     copied_at: i64,
     to_originals: Option<Checked>,
     to_copies: Option<Checked>,
+    /// The folders the operation made, so far as the undo has read their rows.
+    made: HashSet<AppPathBuf>,
 }
 
 /// The folder whose whole way was checked last. An operation's rows come folder by folder, so
@@ -42,7 +45,27 @@ impl LinksSinceCopy {
             copied_at,
             to_originals: None,
             to_copies: None,
+            made: HashSet::new(),
         }
+    }
+
+    /// `Ok` when there's no link at all, however old, at `path` on `volume` or on the way to it.
+    ///
+    /// For a file whose volume can't say which node it is: only the links tell then that the
+    /// path doesn't lead to another file by now, and a link's date is a weak word for that. One
+    /// moved into place keeps its old date, and a server's clock isn't this computer's.
+    pub(super) async fn none_leads_to(volume: &dyn Volume, path: &AppPath) -> Result<(), SkipReason> {
+        let any = Self::new(i64::MIN);
+        any.made_before(volume, path, SkipReason::Drift).await?;
+        any.way_made_before(volume, path, None, SkipReason::Drift)
+            .await
+            .map(|_way| ())
+    }
+
+    /// Notes a folder the operation made: a link there now is newer than the operation, whatever
+    /// its date says (one moved into place keeps its own).
+    pub(super) fn note_made(&mut self, folder: &AppPath) {
+        self.made.insert(folder.to_owned());
     }
 
     /// When the copy started, in Unix seconds.
@@ -89,6 +112,29 @@ impl LinksSinceCopy {
         Ok(())
     }
 
+    /// `Ok` when the path at `folder` still leads to the folder the operation made there: a
+    /// folder, with no link made since on the way to it. An empty folder says nothing else
+    /// about itself, so without this one of the same name somewhere else would pass for it.
+    pub(super) async fn reach_the_folder_made(
+        &mut self,
+        volume: &dyn Volume,
+        folder: &AppPath,
+    ) -> Result<(), SkipReason> {
+        if !can_lead_to(volume, volume) {
+            return Ok(());
+        }
+        match volume.entry_kind(folder).await {
+            // The operation made a folder, so a link here is newer whatever its date says.
+            Ok(EntryKind::Symlink) => return Err(SkipReason::Drift),
+            Ok(_) | Err(VolumeError::NotFound(_)) => {}
+            Err(_) => return Err(SkipReason::UnverifiablePrecondition),
+        }
+        self.to_copies = self
+            .way_made_before(volume, folder, self.to_copies.as_ref(), SkipReason::Drift)
+            .await?;
+        Ok(())
+    }
+
     /// Checks every folder above `path`, up to the volume's root or to one under `known`, and
     /// answers what's known now.
     async fn way_made_before(
@@ -122,6 +168,7 @@ impl LinksSinceCopy {
     /// `Ok` unless `path` is a link made since the copy (`newer`), or one that can't be told.
     async fn made_before(&self, volume: &dyn Volume, path: &AppPath, newer: SkipReason) -> Result<(), SkipReason> {
         match volume.entry_kind(path).await {
+            Ok(EntryKind::Symlink) if self.made.contains(path) => return Err(newer),
             Ok(EntryKind::Symlink) => {}
             // What's below it answered, so a folder the volume has no row for is no link.
             Ok(_) | Err(VolumeError::NotFound(_)) => return Ok(()),
@@ -155,7 +202,7 @@ async fn link_modified(volume: &dyn Volume, path: &AppPath) -> Result<Option<u64
 /// Whether a link on `from` could lead to something on `to` at all, so that an undo asks only
 /// where it matters: a disk's link reaches anything mounted, a server's or a phone's only what's
 /// on it, ❌ never this computer's disk, and the rest keep no links.
-fn can_lead_to(from: &dyn Volume, to: &dyn Volume) -> bool {
+pub(super) fn can_lead_to(from: &dyn Volume, to: &dyn Volume) -> bool {
     match from.backend_kind() {
         BackendKind::Local => true,
         BackendKind::Smb | BackendKind::Sftp | BackendKind::Nfs | BackendKind::Adb => to.local_path().is_none(),

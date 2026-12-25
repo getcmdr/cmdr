@@ -10,10 +10,11 @@
 //! reports "0.4 files/s, 409h 39m left" over a transfer that is running fine.
 //!
 //! ❌ Only a wait that is NOT the transfer's speed belongs here: a person
-//! deciding, or a volume that's gone altogether while the transfer waits for it
-//! to come back (`transfer/volume_outage.rs`, which the UI names as a wait of its
-//! own). A slow SMB read, a busy device, a retry backoff are all the operation
-//! being slow, and the ETA has to say so.
+//! deciding, or a volume the whole transfer stands still for: one that's gone, or
+//! a server that stopped answering while every file waits to run again
+//! (`transfer/volume_outage.rs`, which the UI names as a wait of its own). A slow
+//! SMB read, a busy device, or one file's wait while others move are the
+//! operation being slow, and the ETA has to say so.
 //!
 //! ## Why a clock rather than two predicates
 //!
@@ -54,6 +55,9 @@ pub enum HumanWaitSource {
     /// access to control Finder" prompt is up until the person answers it
     /// (`delete/trash/platform/macos/finder.rs`, cmdr-reports#164).
     FinderPrompt,
+    /// A compress is asking whether to make an archive Cmdr couldn't open
+    /// (`super::unopenable_archive`).
+    UnopenableArchive,
 }
 
 impl HumanWaitSource {
@@ -64,6 +68,7 @@ impl HumanWaitSource {
             Self::VolumeOutage => 2,
             Self::LockedQuestion => 3,
             Self::FinderPrompt => 4,
+            Self::UnopenableArchive => 5,
         }
     }
 }
@@ -71,11 +76,13 @@ impl HumanWaitSource {
 #[derive(Debug)]
 struct ClockState {
     /// Which sources are waiting right now, indexed by [`HumanWaitSource::index`].
-    waiting: [bool; 5],
+    waiting: [bool; 6],
     /// When the current union interval opened, or `None` while nobody waits.
     since: Option<Instant>,
     /// Every closed interval, added up.
     total: Duration,
+    /// How many pauses have ended ([`HumanWaitClock::pauses_ended`]).
+    pauses_ended: u64,
 }
 
 /// One operation's human-wait accounting. Monotonic: the total only grows.
@@ -88,9 +95,10 @@ impl HumanWaitClock {
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(ClockState {
-                waiting: [false; 5],
+                waiting: [false; 6],
                 since: None,
                 total: Duration::ZERO,
+                pauses_ended: 0,
             }),
         }
     }
@@ -111,6 +119,9 @@ impl HumanWaitClock {
     /// synthetic timeline.
     pub fn set_at(&self, source: HumanWaitSource, waiting: bool, now: Instant) {
         let mut inner = self.inner.lock_ignore_poison();
+        if source == HumanWaitSource::Pause && inner.waiting[source.index()] && !waiting {
+            inner.pauses_ended += 1;
+        }
         inner.waiting[source.index()] = waiting;
         let any = inner.waiting.iter().any(|w| *w);
         match (any, inner.since) {
@@ -124,6 +135,13 @@ impl HumanWaitClock {
             // Still waiting on someone, or still waiting on nobody.
             (true, Some(_)) | (false, None) => {}
         }
+    }
+
+    /// How many pauses have ended so far. A Resume is a person's fresh go-ahead,
+    /// so a wait for a server starts its budget over when this has moved since it
+    /// last looked (`transfer/retry.rs`), whichever step the pause fell in.
+    pub(crate) fn pauses_ended(&self) -> u64 {
+        self.inner.lock_ignore_poison().pauses_ended
     }
 
     /// Total time this operation has spent waiting on a person, counting an

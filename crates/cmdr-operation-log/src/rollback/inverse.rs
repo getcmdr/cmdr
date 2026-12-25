@@ -9,10 +9,11 @@
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
-use super::super::store::RollbackUnit;
+use super::super::store::{CameHome, RollbackUnit};
 use super::super::types::{EntryType, OpKind, SkipReason};
+use super::came_home::{End, moved_copy_stays, remove_moved_copy};
 use super::copy_links::LinksSinceCopy;
 use super::last_try::LastTry;
 use super::originals::{OriginalChecks, PackedOriginals, original_stays};
@@ -50,8 +51,8 @@ pub(super) async fn reverse_item(
             let redundant = Redundant::WhileEveryOriginalStays(originals.packed);
             remove_file_if_unchanged(volumes, runner, unit, redundant, last_try).await
         }
-        InverseAction::RemoveDirIfEmpty => remove_dir_if_empty(volumes, runner, unit).await,
-        InverseAction::RestoreMove => restore_move(volumes, runner, unit).await,
+        InverseAction::RemoveDirIfEmpty => remove_dir_if_empty(volumes, runner, unit, &mut originals.links).await,
+        InverseAction::RestoreMove => restore_move(volumes, runner, kind, unit, &mut originals.links, last_try).await,
         InverseAction::RestoreTags => restore_tags(volumes, runner, unit).await,
         InverseAction::RestoreAttributes => restore_attributes(volumes, runner, unit).await,
     }
@@ -144,8 +145,9 @@ fn removal_verdict(removed: Result<(), ActRefusal>, volume: &dyn Volume, path: &
         Ok(()) => ItemResult::Reversed,
         Err(ActRefusal::Volume(VolumeError::NotFound(_))) => missing_item(&[(volume, path)]),
         Err(ActRefusal::Locked) => ItemResult::Skipped(SkipReason::Locked),
-        // Only an attributes write answers it; a removal that did would have changed nothing.
-        Err(ActRefusal::NotTheCheckedItem) => ItemResult::Skipped(SkipReason::Drift),
+        // Only an attributes write or a move back answers these; a removal that did would
+        // have changed nothing.
+        Err(ActRefusal::NotTheCheckedItem | ActRefusal::MovedCopyStays(_)) => ItemResult::Skipped(SkipReason::Drift),
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
     }
 }
@@ -154,6 +156,7 @@ async fn remove_dir_if_empty(
     volumes: &dyn VolumeLookup,
     runner: &dyn RollbackRunner,
     unit: &RollbackUnit,
+    links: &mut LinksSinceCopy,
 ) -> ItemResult {
     let (vol_id, app) = removal_target(unit);
     let Some(volume) = volumes.get(vol_id) else {
@@ -165,6 +168,9 @@ async fn remove_dir_if_empty(
         return missing_item(&[(&*volume, app)]);
     }
     if let Err(skip) = landed_node_holds(&*volume, app, unit).await {
+        return ItemResult::Skipped(skip);
+    }
+    if let Err(skip) = links.reach_the_folder_made(&*volume, app).await {
         return ItemResult::Skipped(skip);
     }
     // Only remove a directory the undo created if it's still empty — a file added
@@ -206,7 +212,37 @@ async fn landed_node_holds(volume: &dyn Volume, path: &AppPath, unit: &RollbackU
     }
 }
 
-async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, unit: &RollbackUnit) -> ItemResult {
+/// The verdict on an item to move back that isn't where the op left it (`sides`: there, then
+/// home).
+async fn gone_from_where_it_landed(sides: [(&dyn Volume, &AppPath); 2]) -> ItemResult {
+    let [_, (home, home_path)] = sides;
+    match home.get_metadata(home_path).await {
+        Ok(_) => missing_item(&sides),
+        Err(VolumeError::NotFound(_)) => vanished_item(&sides),
+        Err(e) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
+    }
+}
+
+/// [`gone_from_where_it_landed`] for an item whose new name the undo already gave back to the
+/// batch's item that had it first (`store::name_given_back`), whatever sits there.
+pub(super) async fn moved_on(volumes: &dyn VolumeLookup, unit: &RollbackUnit) -> ItemResult {
+    let (Some(from_id), Some(from_path)) = (&unit.dest_volume_id, &unit.dest_path) else {
+        return ItemResult::Skipped(SkipReason::Failed);
+    };
+    let (Some(from), Some(to)) = (volumes.get(from_id), volumes.get(&unit.source_volume_id)) else {
+        return ItemResult::Skipped(SkipReason::Failed);
+    };
+    gone_from_where_it_landed([(&*from, from_path), (&*to, &unit.source_path)]).await
+}
+
+async fn restore_move(
+    volumes: &dyn VolumeLookup,
+    runner: &dyn RollbackRunner,
+    kind: OpKind,
+    unit: &RollbackUnit,
+    links: &mut LinksSinceCopy,
+    last_try: &mut LastTry,
+) -> ItemResult {
     if !unit.awaits_reversal() {
         return ItemResult::Skipped(SkipReason::Failed);
     }
@@ -237,15 +273,25 @@ async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, u
         // back home (an earlier undo, Finder's Put Back) is the end state we wanted; absent
         // from home too (trash emptied, deleted since) means nothing came back, and the
         // undo must say so rather than credit a restore that never happened.
-        Err(VolumeError::NotFound(_)) => {
-            return match to_volume.get_metadata(to_app).await {
-                Ok(_) => missing_item(&sides),
-                Err(VolumeError::NotFound(_)) => vanished_item(&sides),
-                Err(e) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
-            };
-        }
+        Err(VolumeError::NotFound(_)) => return gone_from_where_it_landed(sides).await,
         Err(e) => return ItemResult::Skipped(SkipReason::of_refusal(&e)),
     };
+    // An earlier try brought the file home and couldn't remove this copy. With nothing at home
+    // any more, this copy is the only one left, so the whole move runs again.
+    if let Some(record) = last_try.came_home.or(unit.came_home)
+        && !matches!(to_volume.get_metadata(to_app).await, Err(VolumeError::NotFound(_)))
+    {
+        let [moved, home] = [(&from_volume, from_app), (&to_volume, to_app)].map(|(volume, path)| End { volume, path });
+        let unchanged = landed_node_holds(&*from_volume, from_app, unit).await.is_ok()
+            && verify_snapshot(unit.size, unit.mtime, from_entry.size, from_entry.modified_at)
+                == SnapshotVerdict::Match;
+        if !unchanged {
+            return ItemResult::Skipped(SkipReason::BothKept);
+        }
+        // A record of this very try's own round: the retry comes right behind the copy home.
+        let on_the_spot = last_try.came_home.is_some();
+        return remove_moved_copy(runner, unit, &record, moved, home, on_the_spot).await;
+    }
     // It must be the very node the op left there, when the op recorded which: the
     // Trash gives a freed name to the next item trashed under it, and a folder's
     // recheck below is existence alone.
@@ -270,20 +316,31 @@ async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, u
     // lets the same-entry rename land where the volume reports the target "exists".
     let same_volume = from_vol_id == to_vol_id;
     let mut force = false;
+    // Where one rename carries a folder, the one that landed is the item itself. Elsewhere the
+    // move made it, empty, and it comes home by being made there again.
+    let is_directory = unit.entry_type == EntryType::Dir;
+    let remade = is_directory && !(same_volume && runner.one_rename_carries(&from_volume, from_app, to_app).await);
     if let Ok(occupant) = to_volume.get_metadata(to_app).await {
         if is_self_collision(&*to_volume, same_volume, from_app, to_app, &from_entry, &occupant).await {
             force = true;
+        } else if kind == OpKind::Move && remade {
+            let [moved, home] =
+                [(&from_volume, from_app), (&to_volume, to_app)].map(|(volume, path)| End { volume, path });
+            return give_way_to_home(runner, unit, moved, home, links).await;
         } else {
             return ItemResult::Skipped(SkipReason::RestoreTargetOccupied);
         }
     }
 
-    // A cross-volume restore is always per-leaf (directories are recorded per file,
-    // and cross-volume can't be a self-collision, so the target is clear); a
-    // directory row reaching the streaming path would be a journal-shape bug, so
-    // refuse it here rather than asking the executor to guess.
-    if !same_volume && from_entry.is_directory {
+    // A folder where a FILE landed is somebody else's. A listing calls a link to a folder one too.
+    if !same_volume && from_entry.is_directory && !from_entry.is_symlink && !is_directory {
         return ItemResult::Skipped(SkipReason::Failed);
+    }
+    // Only an EMPTY folder is remade on a row of its own; one with files comes home with them,
+    // each on its own row. So one with something in it now holds something this operation didn't
+    // put there, and it stays. Asked before the act, which makes the folders above its home.
+    if remade && let Err(reason) = still_the_empty_folder(&*from_volume, from_app, unit, links).await {
+        return ItemResult::Skipped(reason);
     }
     match runner
         .perform(InverseAct::Restore {
@@ -293,10 +350,21 @@ async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, u
             to_path: to_app,
             same_volume,
             force,
+            is_directory,
         })
         .await
     {
         Ok(()) => ItemResult::Reversed,
+        // The bytes are home; only the copy they came from stayed. Remembered, so that a
+        // retry or the next undo removes only that.
+        Err(ActRefusal::MovedCopyStays(half)) => {
+            last_try.came_home = Some(CameHome {
+                home: half.landed,
+                moved: half.source,
+                at: super::super::now_secs(),
+            });
+            ItemResult::Skipped(half.refused.as_ref().map_or(SkipReason::BothKept, moved_copy_stays))
+        }
         Err(ActRefusal::Volume(VolumeError::AlreadyExists(_))) => {
             ItemResult::Skipped(SkipReason::RestoreTargetOccupied)
         }
@@ -304,4 +372,55 @@ async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, u
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
         Err(ActRefusal::Locked | ActRefusal::NotTheCheckedItem) => ItemResult::Skipped(SkipReason::Failed),
     }
+}
+
+/// `Ok` while the folder at `path` is the one `unit`'s move landed, with nothing in it.
+async fn still_the_empty_folder(
+    volume: &dyn Volume,
+    path: &AppPath,
+    unit: &RollbackUnit,
+    links: &mut LinksSinceCopy,
+) -> Result<(), SkipReason> {
+    // A row that names its node was checked against it already.
+    if unit.dest_identity.is_none() {
+        links.reach_the_folder_made(volume, path).await?;
+    }
+    match volume.list_directory(path, None).await {
+        Ok(entries) if entries.is_empty() => Ok(()),
+        Ok(_) => Err(SkipReason::DirNotEmpty),
+        Err(e) => Err(SkipReason::of_refusal(&e)),
+    }
+}
+
+/// A folder a move made, whose home is taken. By a folder, which a file's undo made on its way in, or the
+/// person did: then an empty one here has nothing left to bring, and goes. Anything else at home,
+/// or a folder here with something in it, leaves both as they are.
+async fn give_way_to_home(
+    runner: &dyn RollbackRunner,
+    unit: &RollbackUnit,
+    moved: End<'_>,
+    home: End<'_>,
+    links: &mut LinksSinceCopy,
+) -> ItemResult {
+    let occupied = ItemResult::Skipped(SkipReason::RestoreTargetOccupied);
+    if !matches!(home.volume.entry_kind(home.path).await, Ok(EntryKind::Directory)) {
+        return occupied;
+    }
+    // A link made since can lead home to this very folder.
+    let node = moved.volume.node_identity(moved.path).await.ok().flatten();
+    if node.is_some() && node == home.volume.node_identity(home.path).await.ok().flatten() {
+        return occupied;
+    }
+    match still_the_empty_folder(&**moved.volume, moved.path, unit, links).await {
+        Ok(()) => {}
+        Err(SkipReason::DirNotEmpty) => return occupied,
+        Err(reason) => return ItemResult::Skipped(reason),
+    }
+    let removed = runner
+        .perform(InverseAct::RemoveDir {
+            volume: moved.volume,
+            path: moved.path,
+        })
+        .await;
+    removal_verdict(removed, &**moved.volume, moved.path)
 }

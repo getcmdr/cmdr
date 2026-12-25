@@ -130,6 +130,8 @@ pub(super) struct StoredItem {
     kind: ItemKind<PathBuf>,
     home: ItemHome,
     path: PathBuf,
+    #[serde(default)]
+    hidden_link: bool,
 }
 
 impl TrackedItem {
@@ -138,16 +140,25 @@ impl TrackedItem {
         Self::from_stored(serde_json::from_str(json).ok()?, spelling).ok()
     }
 
-    fn from_stored(StoredItem { kind, home, path }: StoredItem, spelling: LineSpelling) -> Result<Self, NotAnAppPath> {
+    fn from_stored(stored: StoredItem, spelling: LineSpelling) -> Result<Self, NotAnAppPath> {
+        let StoredItem {
+            kind,
+            home,
+            path,
+            hidden_link,
+        } = stored;
         let in_home = |path: &Path| match home {
             ItemHome::VolumeSpace { .. } => stored_volume_path(path, spelling),
             ItemHome::Local | ItemHome::Mount { .. } => Ok(RecordPath::Native(path.to_path_buf())),
         };
-        let destination = kind.destination().map(|d| in_home(d)).transpose()?;
+        let kind = kind.try_map_destination(|name| in_home(&name))?;
         let path = in_home(&path)?;
-        // `map_destination` asks exactly the kinds `destination` answers for.
-        let kind = kind.map_destination(move |_| destination.expect("a kind with a destination"));
-        Ok(Self { kind, home, path })
+        Ok(Self {
+            kind,
+            home,
+            path,
+            hidden_link,
+        })
     }
 }
 

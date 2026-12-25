@@ -1060,3 +1060,15 @@ fn a_name_the_other_alphabet_spells_is_the_same_name() {
         );
     }
 }
+
+/// Sizes an archive or a server claims can add up past 2^64, and a sum that wrapped
+/// round to a small one would pass every space check.
+#[tokio::test]
+async fn sizes_that_add_up_past_what_a_number_holds_never_wrap_round() {
+    const HALF: u64 = 1 << 63;
+    let tree = FakeTree::new().with_dir("/top", &[("a", false, HALF), ("b", false, HALF)]);
+    let scan = scan_tree(&tree, crate::app_path!("/top"), &ScanBoundary::silent())
+        .await
+        .expect("scans");
+    assert_eq!((scan.total_bytes, scan.dedup_bytes), (u64::MAX, u64::MAX));
+}

@@ -18,7 +18,7 @@
     import { createTransferDestNameRules } from './transfer-dest-name-rules.svelte'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { namePortabilitySummary } from './transfer-name-portability'
-    import { createTransferLeftBehindStreams } from './transfer-left-behind-streams.svelte'
+    import { createNoticedLine, createTransferLeftBehindStreams } from './transfer-left-behind-streams.svelte'
     import { conflictPolicyFromMcpName } from './conflict-policy'
     import {
         dispatchedConflictPolicy,
@@ -83,8 +83,8 @@
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import Trans from '#lib/intl/Trans.svelte'
     import { t, tString } from '#lib/intl/messages.svelte.js'
-    import { isRenameInPlace, resolveTransferTarget, spaceFolderOf } from './transfer-target'
-    import { joinPath } from '#lib/path/grammar.js'
+    import { isRenameInPlace, resolveTransferFolder, resolveTransferTarget, spaceFolderOf } from './transfer-target'
+    import { joinPath, typedSeparators } from '#lib/path/grammar.js'
     import { paneOffersTrash } from '#lib/file-explorer/pane/file-operations/trash-availability.js'
     import { paneLetsItemsGo } from '#lib/file-explorer/pane/file-operations/items-can-leave.js'
     import { DestinationBox } from './destination-box.svelte'
@@ -203,7 +203,7 @@
     const suggestedName = new SuggestedArchiveName(box, () => pathInputRef)
     if (initialOperationType === 'compress') suggestedName.suggest(initialFolderOrTarget, currentVolumeId)
     /** Rename mode's path box, split back into the folder it lands in and the new name. */
-    const renameTarget = $derived(splitPathLeaf(editedPath))
+    const renameTarget = $derived(splitPathLeaf(typedSeparators(editedPath)))
     log.debug(
         'Initial path resolution: destinationPath={destinationPath}, current {volumeId}, initialVolumePath={initialVolumePath}, editedPath={editedPath}',
         {
@@ -275,12 +275,16 @@
     const namedTarget = $derived(singleTransfer ? resolveTransferTarget({
         enteredPath: editedPath, sourceFolderPath, sourcePath: sourcePaths[0], sourceVolumeId, selectedVolumeId, volumes, homePath: userHomePath,
     }) : null)
-    const targetVolumeId = $derived(namedTarget?.volumeId ?? selectedVolumeId)
+    // Several items' folder, or a compress's archive.
+    const folderTarget = $derived(
+        singleTransfer || isRenameMode ? null : resolveTransferFolder({ enteredPath: editedPath, selectedVolumeId, volumes }),
+    )
+    const targetVolumeId = $derived((namedTarget ?? folderTarget)?.volumeId ?? selectedVolumeId)
     const selectedVolume = $derived(actualVolumes.find((v) => v.id === targetVolumeId))
     const volumeItems = $derived<SelectItem[]>(
         volumePickerItems(actualVolumes, volumes, { volumeId: targetVolumeId, path: namedTarget?.fullPath ?? editedPath }),
     )
-    const targetPath = $derived(isRenameMode ? renameTarget.folder : (namedTarget?.path ?? editedPath))
+    const targetPath = $derived(isRenameMode ? renameTarget.folder : ((namedTarget ?? folderTarget)?.path ?? editedPath))
     // Which names the destination takes and warns about, for the leaf checks and the
     // upfront "won't work on Windows" line. A compress's target is the zip, so its folder
     // answers (a folder still to be created answers for the disk it'll be created on).
@@ -337,7 +341,7 @@
         const nextOperationType = next as TransferOperationType
         const volumeId = targetVolumeId
         const nextPath = editedPathAfterOperationChange({
-            operationType: activeOperationType, nextOperationType, editedPath, targetParent: namedTarget?.parent,
+            operationType: activeOperationType, nextOperationType, editedPath: folderTarget?.path ?? editedPath, targetParent: namedTarget?.parent,
             volumePath: volumes.find((v) => v.id === volumeId)?.path ?? '/', sourcePaths, sourceFolderPath,
             compressFormat: compress.format,
         })
@@ -610,6 +614,11 @@
     } as const
     const targetRefusal = $derived(pathError || !destExists.refusal ? null : tString(REFUSAL_KEY[destExists.refusal]))
 
+    /** The line about extra data the destination can't store, as it's on screen. */
+    const streamsLine = $derived(pathError || targetRefusal ? null : leftBehindStreams.warning)
+    /** What the person was told a move loses. A copy's line says nothing about losing anything. */
+    const toldOfLoss = createNoticedLine(() => (activeOperationType === 'move' ? streamsLine : null))
+
     // Inline path warning beneath the box (red path error always wins). Copy/move:
     // "folder will be created" (backend auto-creates via `create_directory_all`),
     // unless the folder takes no writes, where that would be a promise the transfer
@@ -796,11 +805,13 @@
     }
 
     /** Resolves `true` once the press reached `onConfirm`, `false` when a guard
-     *  stopped it (an MCP `dialog_confirm` answers the agent from that). */
-    async function handleConfirm({
-        startInBackground = false,
-        mcpRequestId: confirmRequestId,
-    }: ConfirmOptions = {}): Promise<boolean> {
+     *  stopped it (an MCP `dialog_confirm` answers the agent from that).
+     *  `warnedBy`: the `streamsLine` of a move the PERSON confirmed under it. Without one, the
+     *  move keeps every original that would lose something. */
+    async function handleConfirm(
+        { startInBackground = false, mcpRequestId: confirmRequestId }: ConfirmOptions = {},
+        warnedBy: typeof streamsLine = null,
+    ): Promise<boolean> {
         // A refused source can't be read, so there's nothing to confirm. A confirm that
         // beats the refusal (MCP `dialog_confirm`) reaches the backend, which refuses it typed.
         // The password gate is here, not only on the buttons, so an MCP `dialog_confirm` can't
@@ -831,7 +842,7 @@
         if (isSameVolumeMove) {
             scan.cancelPreview()
             dispatched = true
-            confirmTransfer({ previewId: null, startInBackground, confirmRequestId, compressFields })
+            confirmTransfer({ previewId: null, startInBackground, confirmRequestId, compressFields, warnedBy: null })
             return true
         }
         // Wait for `startScanPreview` so `previewId` is non-null on a fast
@@ -855,7 +866,7 @@
         // ❌ Never dispatch past this line after a cancel: the preview is freed and the person said no.
         if (backedOut()) return false
         dispatched = true
-        confirmTransfer({ previewId: scan.previewId, startInBackground, confirmRequestId, compressFields })
+        confirmTransfer({ previewId: scan.previewId, startInBackground, confirmRequestId, compressFields, warnedBy })
         return true
     }
 
@@ -864,12 +875,15 @@
         startInBackground,
         confirmRequestId,
         compressFields,
+        warnedBy,
     }: {
         previewId: string | null
         startInBackground: boolean
         confirmRequestId: string | undefined
         /** The password (and 7z filename choice) as the gate saw them; empty for an unprotected compress or any other op. */
         compressFields: ReturnType<CompressOptions['forConfirm']>
+        /** `handleConfirm`'s. */
+        warnedBy: typeof streamsLine
     }) {
         onConfirm({
             destination: targetPath,
@@ -882,6 +896,10 @@
             // Rename mode shows no toggle: a rename leaves nothing out, whatever the default.
             osJunkFiles: isRenameMode ? 'include' : osJunkFilesFor(skipOsJunkFiles),
             ...compressFields,
+            // Only while it's still the same warning: the box may have settled on another drive.
+            ...(activeOperationType === 'move' && warnedBy !== null && warnedBy === streamsLine
+                ? { warnedOfLostStreams: true }
+                : {}),
             ...(isRenameMode ? { newName: renameTarget.leaf } : {}),
             ...(activeOperationType === 'move' &&
             isRenameInPlace({ target: namedTarget, sourcePath: sourcePaths[0], sourceVolumeId })
@@ -931,7 +949,8 @@
      */
     function confirmFromUser(options: ConfirmOptions = {}) {
         if (targetRefusal) return
-        void handleConfirm(options)
+        // Taken at the press: a line that shows up while the confirm waits warned nobody.
+        void handleConfirm(options, toldOfLoss.current)
     }
 
     function handleKeydown(event: KeyboardEvent) {
@@ -1088,11 +1107,11 @@
                             })}
                         </p>
                     {/if}
-                    {#if !pathError && !targetRefusal && leftBehindStreams.example !== null}
+                    {#if streamsLine}
                         <p class="path-warning type-small" role="status" data-left-behind-streams>
                             {tString('fileOperations.transferDialog.streamsLeftBehind', {
                                 verb: activeOperationType,
-                                example: leftBehindStreams.example,
+                                example: streamsLine.example,
                             })}
                         </p>
                     {/if}

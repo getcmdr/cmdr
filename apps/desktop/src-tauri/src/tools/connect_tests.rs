@@ -2,6 +2,7 @@
 //! standing allows (only a saved place is dialed), the reconnect wait, Stop, and
 //! every dial outcome in the model's vocabulary.
 
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -354,7 +355,7 @@ async fn stop_ends_a_reconnect_wait_and_answers_cancelled() {
 
 fn news(volume_id: &str, connection: VolumeConnection) -> ConnectionNews {
     ConnectionNews {
-        volume_id: volume_id.to_string(),
+        volume_id: test_volume_id(volume_id),
         connection,
     }
 }
@@ -423,7 +424,7 @@ fn every_dial_outcome_maps_to_the_models_vocabulary() {
         fingerprint: "AB:CD".to_string(),
         kind: cmdr_fs::volume::tls::CertificatePromptKind::Unknown,
     };
-    let revoked = crate::saved_servers::outcome::SftpHostKeyIdentity {
+    let revoked = crate::network::server_connect_outcome::SftpHostKeyIdentity {
         algorithm: "ssh-ed25519".to_string(),
         fingerprint: "SHA256:abc".to_string(),
     };

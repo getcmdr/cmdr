@@ -9,7 +9,7 @@ use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::dir_read::hidden_loops::{Entering, Place};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::metadata::AttributeModelAnswer;
-use cmdr_fs::volume::{EntryKind, VolumeError};
+use cmdr_fs::volume::{EntryKind, VolumeError, VolumeId};
 
 use super::skips::{Skip, Verdict, verdict_for};
 use super::walk::{Listing, Node, Stop, Walker};
@@ -202,7 +202,7 @@ impl Walker<'_> {
             .scope()
             .host()
             .listings()
-            .authoritative_listing(self.volume_id, path)
+            .authoritative_listing(&VolumeId::from_wire(self.volume_id), path)
         {
             return Ok(cached);
         }

@@ -57,18 +57,13 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   - Unverified on a real desktop: Quick Look and Spotlight on a lean-appended zip (the spike's headless session couldn't
     run either; both read the central directory, like Archive Utility, which passed). Check by hand before relying on
     it.
-- **Entry names: plan by what the reader shows, write unchanged names as stored.** A zip from a Japanese, Chinese, or
-  Russian Windows tool stores Shift-JIS, GBK, or CP866 names without the UTF-8 flag. rc-zip (the reader) detects
-  Shift-JIS; the `zip` crate reads every such name as CP437. So `apply` matches deletes and renames against rc-zip's
-  name for each entry (`shown_names`, keyed by local header offset, which both crates agree on even behind an SFX stub
-  and unlike the ordinal, which `zip` shifts when it collapses a duplicate name), falling back to `zip`'s `name()` for
-  an entry rc-zip didn't list. Entries sharing an offset (a hostile zip can point two central records at one local
-  header) pair in directory order (`ByHeaderOffset`); keyed by offset alone, both took the later name, so deleting one
-  took its twin and deleting the other took nothing. An entry the edit doesn't rename goes through `raw_copy_file`,
-  which writes its `name_raw()` under its own UTF-8 flag; a renamed one gets its new name (the user's text, or a renamed
-  folder's prefix plus the shown rest) as flagged UTF-8 via `raw_copy_file_rename`. Upstream 9.0.1's `raw_copy_file`
-  re-encoded the CP437 reading as flagged UTF-8, garbling every non-ASCII name on any edit (#514); upstream fixed it in
-  9.1.0 (`zip-rs/zip2` #1124). Pinned by `mutator_raw_names_test.rs`.
+- **Entry names: write unchanged names as stored.** A zip from a Japanese, Chinese, or Russian Windows tool stores
+  Shift-JIS, GBK, or CP866 names without the UTF-8 flag. rc-zip (the reader) detects Shift-JIS; the `zip` crate reads
+  every such name as CP437. An entry the edit doesn't rename goes through `raw_copy_file`, which writes its `name_raw()`
+  under its own UTF-8 flag; a renamed one gets its new name as flagged UTF-8 via `raw_copy_file_rename`. Upstream
+  9.0.1's `raw_copy_file` re-encoded the CP437 reading as flagged UTF-8, garbling every non-ASCII name on any edit
+  (#514); upstream fixed it in 9.1.0 (`zip-rs/zip2` #1124). Pinned by `mutator_raw_names_test.rs`. Which entry an edit
+  means is a question of its own: § "Which entry an edit picks".
 - **Known limit: a kept entry's COMMENT re-encodes as UTF-8.** The `zip` reader keeps no raw comment bytes, so a raw
   copy writes the decoded text, and a non-ASCII CP437 comment under a clear UTF-8 flag reads back garbled. Entry
   comments are rare. `zip` 9.6.0 exposes the stored bytes (`ZipFile::comment_raw`, `zip-rs/zip2` #1289), the way to
@@ -137,22 +132,17 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   `flistxattr`. A blank resource fork and Windows' mark of the web aren't either. A written sidecar carries the
   quarantine and the last-used date too. What a DELETE of the original asks is narrower (`would_be_missed`,
   `crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"). macOS only. The host's fresh-ZIP
-  producer calls the same two functions. Never into a document (§ Documents).
+  producer calls the same two functions. Never into a document (§ Documents). Each sidecar written is handed to
+  `MutationHooks::on_sidecar`, so a move that then deletes its originals knows what the zip got of each.
 - **A resource fork is read through `cmdr_fs::metadata`'s strict readers**, ❌ never the `xattr` crate: that hands back
   the first 4 KiB of a longer fork as if it were all of it, so every zip lost the rest (found 2026-12-23, macOS 27.2).
-- **Every delete and rename takes the item's sidecars along** (`plan.rs`: `with_sidecar_deletes` /
-  `with_sidecar_renames`): its own and, for a folder, every one under `__MACOSX/<folder>/`. So F8, F2, and a move OUT of
-  a zip leave no orphan. Every add and sourced mkdir also drops any sidecar already at its name: the new item writes its
-  own or has none, and two entries at one name make the `zip` writer fail the whole edit. Sidecars never count toward
-  `entries_changed`.
+- **Every delete and rename takes the item's sidecars along** (`pick.rs`): its own and, for a folder, every one under
+  `__MACOSX/<folder>/`, however each is spelled. So F8, F2, and a move OUT of a zip leave no orphan. Every add and
+  sourced mkdir also drops any sidecar already at its name: the new item writes its own or has none, and two entries at
+  one name make the `zip` writer fail the whole edit. Sidecars never count toward `entries_changed`.
 - **A Locked or `deny delete` archive can't be edited.** The swap replaces the original, which means removing it, and
   `uchg` refuses that (`EPERM`) as does the ACL (`EACCES`). Both guard the very file the edit would remove, so the edit
   refuses and the original stays byte-identical. The temp never wears the ACL, so its cleanup can remove it.
-- **External replacement of the `.zip` between planning and the final rename is last-writer-wins.** The changeset is
-  planned against the archive as parsed at plan time; if an outside process rewrites the same `.zip` before the
-  mutator's atomic rename, that outside write is simply overwritten by our temp (and vice-versa — a rename that lands
-  after ours wins). This is acceptable for the single-user local model Cmdr targets; there's no cross-process lock. It's
-  stated here so a future multi-writer scenario revisits it deliberately rather than assuming a guard exists.
 - **Encrypted entries: a kept one raw-copies and still decrypts with its password (#592).** An edit never needs an
   encrypted entry's plaintext: a kept entry, renamed or not, is a raw copy, and an overwrite deletes it. So the copy
   only has to keep what a reader decrypts with, and `zip` 9.5.1 makes it (Cmdr's fix, upstreamed as `zip-rs/zip2`
@@ -192,14 +182,26 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   crate's reader AND writer to stop keying by name, a structural patch (upstream `zip-rs/zip2` #841 asks for the reader
   half), so refusal is the answer until upstream moves. The host maps it to
   `WriteOperationError::ArchiveDuplicateEntryName`.
-- **Decision: refuse an edit that would write an entry under a FILE entry (`EntryUnderFile`).** Every reader (Cmdr's
-  index, `unzip`) drops an entry whose parent is a file, so `notes/a.txt` beside a file `notes` sits in the zip unseen
-  and unextractable. The host's copy-into planner asks about that clash first; `plan.rs`'s
-  `refuse_an_entry_under_a_file` is the backstop, run before any temp exists. It checks only what the edit WRITES (adds,
-  mkdirs, renamed kept entries), both ways round (a new entry under a file, a new file over kept entries), so a zip that
-  already holds such an entry stays editable. A kept entry is a folder by its trailing slash or its recorded mode (Unix
-  `S_IFDIR` or the DOS directory bit), as the reader decides, so a slashless folder entry never reads as a file. The
-  host maps it to `WriteOperationError::ArchiveEntryUnderFile`.
+- **Decision: refuse an edit after which something would be in the zip and nowhere to be seen**
+  (`plan.rs::refuse_what_wouldnt_show`, before any temp exists). It walks what the edit leaves, in the order it's
+  written, the way the reader's tree fills up: of a file and a folder at one path the first wins, the last of two files.
+  Then everything the edit writes has to show, everything that showed and stays has to show still, and a new file may
+  not land on one that's out of sight. What was out of sight may stay there, so a zip that holds such an entry stays
+  editable.
+  - `EntryUnderFile`: `notes/a.txt` beside a file `notes` is in no list. The host's copy-into planner asks about that
+    clash first, so this is the backstop. The host maps it to `WriteOperationError::ArchiveEntryUnderFile`.
+  - `DuplicateEntryName`: two files at one path, the later one new. A macOS file `a\b.txt` copied in beside `a/b.txt`
+    would take that one out of the list.
+  - ❗ The order decides, ❌ never the names alone. Of `a/x` and then a file `a`, the list shows the folder, so new
+    items in it are fine; a rule that asked only whether the zip has a file `a` refused each of them, and told the
+    person that `a` is a file.
+  - An entry is a folder by its trailing slash or its recorded mode (Unix `S_IFDIR` or the DOS directory bit), as the
+    reader decides, so a slashless folder entry never reads as a file.
+- **Decision: refuse to write a name the reader refuses** (`EntryNameRefused`,
+  `plan.rs::refuse_a_name_nobody_would_see`): one that climbs out once `\` counts as a separator (a macOS
+  `..\notes.txt`), or is over 256 folders deep. It would be in the zip and in no list, and a move would have removed its
+  original. The host maps it to `WriteOperationError::ArchiveEntryNameRefused`, a compress's refusal for the same names.
+  Pinned with the rule above by `mutator_out_of_sight_test.rs`.
 - **Leftover policy — no startup reaper.** A leftover `foo.zip.cmdr-tmp-*` is always an ABANDONED build (the original is
   intact), so it's harmless. `apply` reaps siblings of the target at the START of the next edit of that archive (before
   building its own fresh-uuid temp), which is sufficient; a cancel/error removes its own temp immediately via an RAII
@@ -211,27 +213,145 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   `crates/cmdr-operations/src/archive_edit/remote.rs` (`reap_remote_temps`) and
   `crates/cmdr-operations/src/archive_edit/DETAILS.md` § "Remote edit" for why the remote side needs the age gate.
 - **Deletes/renames reshape the retained set.** A delete drops a file or a whole subtree (component-wise match, so `foo`
-  never catches `foobar`); a rename rewrites a subtree prefix. Both are computed per original entry in one pass
-  (`plan.rs`, `is_deleted` then `renamed_name`); deletes win over renames.
-- **`Changeset::deletes_spare_hidden` (a move out) matches an item by where the reader's TREE shows it**, not by its raw
-  name. `read::shown_entry_paths` lists every entry's header offset, with its tree path when the tree shows it: a file
-  node's own entry, and an explicit folder entry at a folder node. An entry missing there (quarantined for `..` or
-  depth, a file under a file, a file at a folder's path) never extracted, so it stays; one whose raw name differs from
-  its tree path (`dir\a.txt`, `./dir/a.txt`) is matched by the tree path it extracted from. Sidecars aren't in the tree,
-  so they still go by raw name with their item. If the tree can't be built the edit stops (`OpenOriginal`), since
-  there's no telling what extracted. Without the flag (F8, a folder an Overwrite replaces) a FOLDER delete takes the raw
-  subtree, hidden entries included.
+  never catches `foobar`); a rename rewrites a subtree's prefix. `plan.rs` asks `Picks::fate` per original entry in one
+  pass; deletes win over renames.
+- **`Changeset::deletes_spare_hidden` (a move out) takes only what the reader's TREE shows.** An entry the tree hides
+  (quarantined for `..` or depth, a file under a file, a file at a folder's path, the earlier of two files at one path)
+  never extracted, so it stays. Without the flag (F8, a folder an Overwrite replaces) a FOLDER delete takes hidden
+  entries too, by their cleaned names, less what the next rule keeps.
+- **Decision: no edit ever deletes, replaces, or renames a file the pane counts as not listed**
+  (`ArchiveIndex::leaves_out`, `pick.rs`'s `Seen::left_out`): one whose name the reader refuses (`..`, no name, 257
+  folders deep), one beneath a file or at a folder's path, and a real file in `__MACOSX`. **Why**: the pane has said
+  that such files exist, and not where they are, so someone who deletes `dir` can't know that one goes with it, and it
+  may be the only copy (#2240). It keeps its stored name, its bytes, and its sidecar.
+  - What the deleted or renamed folder blocked shows afterwards, so `dir` can still be there after an F8 of `dir`, with
+    the file nobody could see in it. That's the point: now they can.
+  - A FILE replacing such a folder would hide it again, or meet it at its own name, so that edit is refused
+    (`EntryUnderFile`, `DuplicateEntryName`). A refused name has no place in the tree, so it's never a clash.
+  - It holds for what goes along with a FOLDER. A file somebody picked by its own path goes even where the list hides
+    it, which takes a copy-into whose folder replaces the file above it: the planner showed that view and asked.
+  - An older version of a file under another spelling (`dir//a.txt`) isn't counted, and goes with its folder.
+  - Pinned by `every_edit_keeps_the_entries_whose_names_the_reader_refuses` and
+    `an_edit_of_a_folder_leaves_every_file_the_pane_didnt_show`, and on random zips by `mutator_random_zips_test.rs`.
 - **Decision: a delete or Overwrite of a FILE takes that entry alone, ❌ never what's stored beneath it.** A file holds
   nothing, so an entry named under one is one every reader hides (a hand-made or damaged zip), and a raw-subtree delete
-  would remove it without anyone having seen it. `plan.rs::removals` moves each `deletes` target the reader's tree shows
-  as a file into the `replaced_files` set an Overwrite fills (an unreadable tree stops the edit, `OpenOriginal`). After
-  an F8 or a move out, what the file hid shows as a folder of that name. A folder replacing the file shows those entries
-  (they merge like any folder's contents; the planner plans against that view, `ArchiveIndex::zip_without_files`), and a
-  file replacing it keeps them exactly as hidden as they were: the `EntryUnderFile` backstop lets kept entries beneath a
-  replaced name through, since the edit makes nothing newly unseen. The replaced file's own sidecar goes; the sidecars
-  of what it hid stay with their entries. Pinned by `mutator_archive_shape_test.rs`
-  (`a_folder_replacing_a_file_keeps_the_entries_hidden_under_it`, `deleting_a_file_keeps_the_entries_hidden_under_it`,
-  and their siblings), end to end by `cmdr-operations`' `copy_into_clash_tests.rs` (#591).
+  would remove it without anyone having seen it. `Picks::find` asks the reader's tree whether each `deletes` target is a
+  file or a folder (an unreadable tree stops the edit, `OpenOriginal`). After an F8 or a move out, what the file hid
+  shows as a folder of that name. A folder replacing the file shows those entries (they merge like any folder's
+  contents; the planner plans against that view, `ArchiveIndex::zip_without_files`), and a file replacing it keeps them
+  exactly as hidden as they were: `refuse_what_wouldnt_show` lets kept entries beneath a replaced name through, since
+  the edit makes nothing newly unseen. The replaced file's own sidecar goes; the sidecars of what it hid stay with their
+  entries. Pinned by `mutator_archive_shape_test.rs` (`a_folder_replacing_a_file_keeps_the_entries_hidden_under_it`,
+  `deleting_a_file_keeps_the_entries_hidden_under_it`, and their siblings), end to end by `cmdr-operations`'
+  `copy_into_clash_tests.rs` (#591).
+
+## Which entry an edit picks
+
+A person picks a row of the list, and the list isn't the zip's stored names. The reader cuts at `\` as well as `/` (some
+Windows tools store `dir\a.txt`; older .NET versions did), drops `.` and empty parts, decodes legacy code pages, and
+shows one row where two entries land on one path. Matching stored names therefore missed: a delete in a `\` zip finished
+as if all went well and changed nothing, an Overwrite left the old file behind the new one, and with `dir/a.txt` and
+`dir\a.txt` in one zip a delete took the one nobody saw (#2379).
+
+- **The lookup is the reader's own tree** (`pick.rs`, over `read::zip_listing`: one parse, the tree plus every entry
+  with the path it shows at). A picked FILE is one entry, by its place in the central directory (`ZipHandle::ordinal`).
+  A picked FOLDER is every entry shown at or under it, plus, unless `deletes_spare_hidden`, the hidden ones whose
+  cleaned name (`read::cleaned_entry_name`) is, less the files the pane counts as not listed. Where the tree puts an
+  entry is the index's business alone, so a change there (a numbered row for a clash, say) needs none here.
+- **The `zip` crate's entries pair with the reader's by local header offset** (`ByHeaderOffset`), the one thing both
+  agree on even behind an SFX stub; the ordinal alone shifts when `zip` folds a duplicate name. Entries sharing an
+  offset (a hostile zip can point two central records at one local header) pair in directory order: by offset alone both
+  took the later name, so deleting one took its twin and deleting the other took nothing.
+- **Decision: a pick that isn't there refuses the whole edit (`EntryNotFound`), even when the others are.** The zip
+  isn't what the person was looking at, so nothing about the rest is certain either, and one untouched zip is easier to
+  understand than a half-done edit. The host maps it to `WriteOperationError::ArchiveEntryNotFound` and has the panes
+  read the zip again. `Picks::check_all_met` holds the writer to it too: a pick with no entry on the `zip` crate's side
+  fails the edit.
+- **A file hidden at the picked one's path stays, and shows once that one is gone.** Nobody saw it, so nobody picked it.
+  It keeps its own sidecar: the picked one takes only the sidecar the tree paired it with (`zip_sidecar_of`).
+- **An Overwrite's new file goes into the replaced one's place in the entry order** (`Replacement::before`), so it shows
+  exactly as that one did. ❌ Not behind the kept entries: of a file and a folder at one path the first wins, so behind
+  an entry stored beneath its name (`notes/hidden.txt`) the new `notes` showed nowhere, while a move into the zip had
+  already removed the original. The archive-root `mimetype` still goes first.
+- **It takes the plain `/` name, unless a hidden file has it.** No two entries can share a stored name here, so the new
+  file then takes the replaced one's name (`plan.rs::name_replacements`), and the hidden one is as hidden as it was. A
+  FOLDER replacing such a file is refused (`DuplicateEntryName`), since the hidden file would outrank it, and so are the
+  archive-root `mimetype` and a folder whose own entry that file hid. The hidden file's sidecar does go in an Overwrite:
+  the tree reads the last sidecar at a path, so it would dress the new file in the hidden one's xattrs.
+- **An edit that would let a hidden file hide a folder's items is refused** (`EntryUnderFile`,
+  `plan.rs::refuse_what_wouldnt_show`). Of `dir/a.txt`, a file `dir`, and `dir/b.txt`, the list shows the folder with
+  both. With `dir/a.txt` gone the file comes first, and `dir/b.txt`, which nobody picked, would vanish from every list.
+- **A rename clears the sidecars left behind at its new name**, as an add does: nothing is listed there, so they lost
+  their item, and the renamed one would wear them, or fail the edit when it brings its own.
+- **A rename changes the parts that differ and nothing else** (`read::renamed_entry_name`): `dir\a.txt` becomes
+  `new\a.txt`. So two spellings of one path stay two names under a renamed folder, and a `\` zip stays one.
+- **A path under a replaced file is looked up with that file gone**, since the copy-into planner plans against that view
+  (`ArchiveIndex::zip_without_files`). ❌ Not under a deleted one: nobody saw what's beneath it.
+- **Cost** (100,000 stored entries, 4-core Linux VM, tmpfs, release build, medians, 2026-12-23): deleting a file 1.4 s
+  (1.5 to 1.8 s by names), moving one out 1.4 s (2.3 to 2.6 s), deleting 2,000 files 1.5 s (4.4 s; the old match
+  compared every entry with every pick). Renaming or overwriting one file takes 1.4 to 1.5 s, about 0.2 s more than
+  before: those two never read the tree until they had to. An edit that only adds still reads no tree.
+
+Pinned by `mutator_backslash_test.rs` (every pair of spellings in both orders, each result read by `unzip -t` and
+Python's `zipfile`), by `mutator_random_zips_test.rs` (random edits of random zips against a model of what a reader
+shows and of what the edit has to make of the zip, entry for entry; a refusal has to have a reason in the model too).
+`CMDR_RANDOM_ZIPS=20000 cargo test -p cmdr-archive --lib random_edit` tries that many zips per test instead of 100,
+worth a run after any change to `pick.rs` or `plan.rs`. End to end by `cmdr-operations`' `backslash_zip_tests.rs`.
+
+## Another app saves the zip during an edit
+
+A sync app or a colleague can save the zip while an edit runs. Theirs stays, byte for byte, the build goes, and the edit
+ends with `ChangedMeanwhile` (#2437).
+
+- **One handle** (`original.rs`, `HeldZip`): the edit reads all of the zip through one handle, the `zip` crate, rc-zip,
+  the stub ahead of the entries, the kept bytes, the old directory, and the metadata alike. So a file put at the name
+  can't get mixed in, and the open handle keeps its node's number from being reused. ❗ The readers share ONE position:
+  each seeks before it reads, and none stops half way through while another runs. Not positioned-io's
+  `RandomAccessFile`, whose random-access hint on Linux would slow the big sequential copies.
+- **A host that plans first opens first**: `OriginalZip::open`, then the plan, then `apply_to`. A plan can wait hours
+  for the person's answer about a clash, which is about an entry of the zip as it was. On macOS and Linux the zip stays
+  open all that time; on Windows only how it looked is kept (`OriginalZip::pinned`), and `apply_to` looks before its
+  first read, since an open file there can refuse the other app's save.
+- **The look** (`ensure_unchanged`): the node's number, the size, and the date of what a new open at the path finds,
+  compared with the handle's at the start. ❗ The one that counts is the last thing before the rename. The lean append
+  looks once more before its first new byte: `clonefile` goes by path, so it may have cloned the other app's file.
+- **"Can't tell" is a change** (`Verdict`): nothing at the name, a link there, an open that fails, a date that can't be
+  read, or a number no longer given. No number to begin with leaves it to size and date.
+- **A number that changes by itself decides nothing** (`ZipLook::keep_a_steady_number`): the zip is opened twice to
+  begin with, and a disk that numbers it anew each time leaves it to size and date. No such disk is known; without this
+  one would refuse every edit.
+- **A date given back coarser is the same date** (`is_one_date`), since an app that syncs a folder may put the date its
+  server keeps on a file it uploaded, maybe right after Cmdr's own last edit. Ticks: 100 ns, 1 µs, 1 ms, one second, and
+  FAT's two. Two whole seconds are never one, so a disk that keeps only those still tells a save a second later.
+- **A failed build looks too**: a zip saved in place reads as damaged or cut short half way through, and the truth is
+  that it changed. ❗ Only a proven change speaks over the build's own failure: with a drive pulled out, the disk can't
+  tell, and the drive is the reason.
+- **An edit that needs no rewrite** and still lets originals go asks by itself (`OriginalZip::ensure_unchanged`).
+
+**The lean append never writes into the zip itself**: it builds in the temp like the full rewrite, so the one look
+before the rename covers both, and no save can leave a zip half Cmdr's.
+
+What it can't see:
+
+- **A save between the look and the rename** is lost. No filesystem renames "only if it's still that file", so nothing
+  but closing the zip goes between the two calls (`HeldZip::into_unchanged_path`). That close can't go: `std`'s rename
+  onto an open file works through Windows' POSIX renames, which NTFS has and FAT, exFAT, and network drives don't (from
+  Microsoft's docs and `std`'s source, not tried on such a drive), so an open handle would refuse Cmdr's own swap there.
+- **An app that keeps writing into the zip it opened before the swap** writes on into the replaced file.
+- **A save in place that keeps the size and lands on the same date**: a tool that puts the old date back (or a coarser
+  one), or a second save within one tick of the disk's clock (two seconds on FAT). Its bytes may be half read by then,
+  so this is the one way left to a damaged entry. The change time isn't asked, since a tag or a permission set meanwhile
+  moves it too, and those are kept.
+- **On Windows, a save by an app that still holds the zip open** may show its new date only once it closes it. The size
+  shows at once.
+
+On Windows an app that opened the zip without sharing makes the look or the swap fail, which leaves its zip there too.
+The other way round, Cmdr's handle shares everything, and still stands in the way of an app that wants the zip to itself
+or renames onto it: that app's save is refused while Cmdr builds and lands the new zip, ❌ not while a plan waits for an
+answer.
+
+Pinned by `mutator_changed_meanwhile_test.rs`: both edit shapes, a save at every step the hooks name, shorter, longer,
+and the same size, renamed over the zip and written in place.
 
 ## Documents
 

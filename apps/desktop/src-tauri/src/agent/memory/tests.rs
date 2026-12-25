@@ -395,7 +395,10 @@ fn forgetting_an_empty_folder_reports_nothing_and_succeeds() {
 #[test]
 fn forgetting_takes_the_decision_log_with_it() {
     let (_dir, store) = store();
-    store.record_outcome("2026-08-23 rejected: move 12 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 rejected: move 12 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     store.forget_all().expect("forget");
 
@@ -404,7 +407,7 @@ fn forgetting_takes_the_decision_log_with_it() {
 
 // ── The decision ring ─────────────────────────────────────────────────────────
 
-/// ⚠️ **The reserve is the whole safety property of the mechanical path.** A decision is
+/// ⚠️ **A budget of its own is the whole safety property of the mechanical path.** A decision is
 /// recorded with no model turn to hand a `DirectoryFull` refusal to, so the model filling its
 /// own notes must never be able to silence the channel that teaches it what the user wants.
 #[test]
@@ -418,10 +421,77 @@ fn a_full_memory_folder_still_takes_a_decision() {
         "the model has no room left"
     );
 
-    store.record_outcome("2026-08-23 rejected: move 12 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 rejected: move 12 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let log = std::fs::read_to_string(store.root().join(OUTCOMES_FILE)).expect("the ring landed anyway");
     assert!(log.contains("rejected: move 12 files"));
+}
+
+/// ⚠️ The two budgets never touch. When the ring counted against the notes, every lesson took room
+/// the agent had been told it could fill, and an agent near its cap couldn't even prune.
+#[test]
+fn a_full_ring_takes_no_room_from_the_notes() {
+    let (_dir, store) = store();
+    let line = "- 2026-08-23 approved: trash 3 files under /Users/x/Downloads\n";
+    std::fs::create_dir_all(store.root()).expect("the folder");
+    std::fs::write(store.root().join(OUTCOMES_FILE), line.repeat(200)).expect("an overfull ring");
+    store.record_outcome("2026-08-23 approved: trash 4 files", LessonWeight::Plain);
+
+    let written = store
+        .write(HUB_FILE, &"a".repeat(MEMORY_MODEL_MAX_BYTES as usize))
+        .expect("the notes get all of their own cap");
+    assert_eq!(written.remaining_bytes, 0);
+
+    let refusal = store.write("more.md", "one more byte").expect_err("and no more");
+    assert_eq!(
+        refusal,
+        MemoryRefusal::DirectoryFull {
+            used: MEMORY_MODEL_MAX_BYTES,
+            cap: MEMORY_MODEL_MAX_BYTES,
+            wanted: MEMORY_MODEL_MAX_BYTES + 13,
+        },
+        "the numbers the agent prunes by are the notes' alone"
+    );
+}
+
+/// The agent may prune the ring like any note, but the ring's room is no place to grow into: not
+/// for a second hub, and not under another spelling of the name.
+#[test]
+fn the_tools_cannot_write_the_ring_past_its_own_cap() {
+    let (_dir, store) = store();
+    for name in [OUTCOMES_FILE, "Outcomes.md"] {
+        let refusal = store
+            .write(name, &"a".repeat(OUTCOMES_MAX_BYTES + 1))
+            .expect_err("over the ring's cap");
+        assert!(
+            matches!(refusal, MemoryRefusal::DirectoryFull { cap, .. } if cap == OUTCOMES_MAX_BYTES as u64),
+            "got {refusal:?}"
+        );
+    }
+    // A note that only shares the name counts with the notes.
+    store
+        .write("people/outcomes.md", &"a".repeat(OUTCOMES_MAX_BYTES + 1))
+        .expect("a note like any other");
+}
+
+/// A person can put more in this folder than the cap. A lesson still lands, the agent can prune its
+/// way back, and it can't add.
+#[test]
+fn a_folder_a_person_filled_by_hand_still_learns_and_can_be_pruned() {
+    let (_dir, store) = store();
+    std::fs::create_dir_all(store.root()).expect("the folder");
+    let theirs = format!("{}stale", "a".repeat(MEMORY_DIR_MAX_BYTES as usize * 2));
+    std::fs::write(store.root().join("mine.md"), &theirs).expect("a big note of their own");
+
+    store.record_outcome("2026-08-23 approved: trash 4 files", LessonWeight::Plain);
+    let log = std::fs::read_to_string(store.root().join(OUTCOMES_FILE)).expect("the lesson landed");
+    assert!(log.contains("trash 4 files"));
+
+    store.edit("mine.md", "stale", "").expect("an edit that prunes lands");
+    assert!(store.write(HUB_FILE, "one more note").is_err(), "adding waits for room");
 }
 
 /// ⚠️ The first decision usually lands before the agent has ever written a note, so the folder
@@ -432,7 +502,10 @@ fn the_first_decision_lands_before_the_folder_exists() {
     let dir = tempfile::tempdir().expect("temp dir");
     let store = MemoryStore::new(dir.path().join("ai").join("memory"));
 
-    store.record_outcome("2026-08-23 turned down: trash 12 item(s) under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 turned down: trash 12 item(s) under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let log = std::fs::read_to_string(store.root().join(OUTCOMES_FILE)).expect("the ring");
     assert!(log.contains("turned down: trash"));
@@ -441,7 +514,7 @@ fn the_first_decision_lands_before_the_folder_exists() {
 /// The ring is capped like everything else here, so a decade of decisions cannot walk the
 /// folder past its disk cap.
 #[test]
-fn the_decision_ring_stays_inside_its_reserve() {
+fn the_decision_ring_stays_inside_its_budget() {
     let (_dir, store) = store();
 
     // A ring far past both caps, seeded in one plain write. Recording 300 decisions one by one
@@ -455,7 +528,10 @@ fn the_decision_ring_stays_inside_its_reserve() {
         .collect();
     std::fs::write(store.root().join(OUTCOMES_FILE), backlog).expect("seed the ring");
 
-    store.record_outcome("2026-08-23 approved: trash 299 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 approved: trash 299 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let log = std::fs::read_to_string(store.root().join(OUTCOMES_FILE)).expect("the ring");
     assert!(log.len() <= OUTCOMES_MAX_BYTES, "the ring reached {} bytes", log.len());
@@ -469,7 +545,10 @@ fn the_decision_ring_stays_inside_its_reserve() {
 fn a_turn_carries_the_hub_and_the_decisions_together() {
     let (_dir, store) = store();
     store.write(HUB_FILE, "Prefers ISO dates.").expect("the hub");
-    store.record_outcome("2026-08-23 rejected: move 12 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 rejected: move 12 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let carried = carried(&store, 4_096).expect("something to carry");
 
@@ -483,7 +562,10 @@ fn a_turn_carries_the_hub_and_the_decisions_together() {
 fn a_turn_carries_one_entry_per_file_hub_first() {
     let (_dir, store) = store();
     store.write(HUB_FILE, "Prefers ISO dates.").expect("the hub");
-    store.record_outcome("2026-08-23 rejected: move 12 files under /Users/x/Downloads");
+    store.record_outcome(
+        "2026-08-23 rejected: move 12 files under /Users/x/Downloads",
+        LessonWeight::Plain,
+    );
 
     let files: Vec<String> = store.read_for_prompt(4_096).into_iter().map(|note| note.file).collect();
 

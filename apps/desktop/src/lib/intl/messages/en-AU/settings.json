@@ -55,9 +55,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Colour file sizes in the file list by tier. Rainbow uses green, yellow, orange, red, and purple. App uses shades of the app colour.",
+  "settings.appearance.sizeColors.description": "Colour file sizes by tier, everywhere in Cmdr. Rainbow uses green, yellow, orange, red, and purple. App uses shades of the app colour.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.keywords": "size, color, colour, tier, rainbow, app color, app colour, accent, shades, highlight",
   "@settings.appearance.sizeColors.keywords": {
@@ -67,9 +67,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Colour modified dates in the file list by age. App fades older dates towards the default text colour. Wilting goes green for fresh files, yellow for ageing, and brown for old.",
+  "settings.appearance.dateColors.description": "Colour dates by age, everywhere in Cmdr. App fades older dates towards the default text colour. Wilting goes green for fresh files, yellow for ageing, and brown for old.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.keywords": "date, color, colour, age, modified, wilting, app color, app colour, accent, fade, fresh, old",
   "@settings.appearance.dateColors.keywords": {
@@ -211,9 +211,9 @@
   "@settings.appearance.tintColorsAria": {
     "sourceHash": "c649cd7"
   },
-  "settings.appearance.card.listColoring": "List colouring",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Colours and stripes",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.advanced.warningBanner": "These settings are for advanced users. Incorrect values may cause performance issues or unexpected behaviour.",
   "@settings.advanced.warningBanner": {

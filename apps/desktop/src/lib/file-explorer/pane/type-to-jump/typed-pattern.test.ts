@@ -5,8 +5,8 @@ function jump(buffer: string) {
   return { buffer, clearJumpState: vi.fn() }
 }
 
-function filter(pattern: string) {
-  return { pattern, isActive: () => pattern !== '' }
+function filter(name: string, tags = '') {
+  return { split: () => ({ tags, name }) }
 }
 
 /**
@@ -27,6 +27,11 @@ describe('takeTypedPattern', () => {
     const j = jump('rep')
     expect(takeTypedPattern(filter(''), j)).toBe('rep')
     expect(j.clearJumpState).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the tags behind, which a search cannot ask for', () => {
+    expect(takeTypedPattern(filter('rep', 'tag:red '), jump(''))).toBe('rep')
+    expect(takeTypedPattern(filter('', 'tag:red '), jump('pe'))).toBe('pe')
   })
 
   it('answers empty when nothing was typed', () => {

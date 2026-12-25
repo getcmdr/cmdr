@@ -44,7 +44,7 @@ pub(crate) fn cmdr_operation(history: &History, path: &str, node: Option<NodeIde
 /// A registered volume's display name. A lookup in the registry, which never
 /// dials or touches the volume.
 fn registered_volume_name(volume_id: &str) -> Option<String> {
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .get(volume_id)
         .map(|volume| volume.name().to_string())
 }

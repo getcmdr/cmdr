@@ -1,10 +1,10 @@
 //! Throwing away an answer read through a mapped page that went away.
 //!
 //! `gix` memory-maps pack files, their indexes, and the commit-graph. When the disk under a repo
-//! goes away mid-read, the app's SIGBUS handler maps zeros over the dead page instead of crashing
+//! goes away mid-read, the app's fault handler puts zeros in the dead page's place instead of crashing
 //! (`cmdr_fs::mapped_file_faults`), and the decoder that read them carries on with corrupt bytes.
-//! [`FaultWatch`] is the other half: it reads the recovery's generation before an operation and
-//! again after, and an operation that straddled a recovery answers
+//! [`FaultWatch`] is the other half: it compares the recovery's generation from before the repo was
+//! opened with the one after the operation, and one a recovery came between answers
 //! [`FriendlyGitErrorKind::VolumeGone`] whatever it computed.
 //!
 //! **Address-free on purpose.** The fault can land on a thread `gix` spawned itself (the status
@@ -24,18 +24,27 @@ use cmdr_fs::mapped_file_faults;
 use cmdr_fs::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
 
 use crate::releasing::ReadLease;
+use crate::repo_handle::RepoHandle;
 
-/// The recovery generation an operation started at.
+/// The recovery generation an operation's sources were sound at.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct FaultWatch(u64);
 
 impl FaultWatch {
-    /// Starts watching. Take it BEFORE the first `gix` read.
+    /// Starts watching, for an operation that opens its repo itself: take it BEFORE that, and before
+    /// the first `gix` read. The cache hands out nothing from before a recovery
+    /// (`RepoCache::discover`).
     pub(crate) fn start() -> Self {
         Self(mapped_file_faults::generation())
     }
 
-    /// Whether a mapped page was recovered since [`start`](Self::start).
+    /// Watches from before `handle`'s repo was opened, for an operation that was handed one. ❗ Not
+    /// from now: zeros a recovery put in its mappings stay there, and reading them moves nothing.
+    pub(crate) fn over(handle: &RepoHandle) -> Self {
+        Self(handle.opened_at_fault_generation())
+    }
+
+    /// Whether a mapped page was recovered since the watch began.
     pub(crate) fn tripped(&self) -> bool {
         mapped_file_faults::generation() != self.0
     }
@@ -53,7 +62,7 @@ impl FaultWatch {
     }
 
     /// The `VolumeGone` an operation on `root` answers instead of its own answer, or `None`
-    /// when no mapped page was recovered since [`start`](Self::start). Drops `root`'s cached
+    /// when no mapped page was recovered since the watch began. Drops `root`'s cached
     /// status when it refuses.
     pub(crate) fn refusal(&self, root: &Path) -> Option<FriendlyGitError> {
         if !self.tripped() {
@@ -78,11 +87,21 @@ pub(crate) struct GuardedRead {
 }
 
 impl GuardedRead {
-    /// Starts a read on the repo whose worktree root is `root`. Take it BEFORE the first `gix`
-    /// read, and keep it until the answer is out.
+    /// Starts a read that opens the repo at `root`, its worktree root, itself. Take it BEFORE that,
+    /// and keep it until the answer is out.
     pub(crate) fn begin(root: &Path) -> Self {
+        Self::watched_by(FaultWatch::start(), root)
+    }
+
+    /// Starts a read of a repo that's open already, whose worktree root is `root`. Take it BEFORE
+    /// the first `gix` read, and keep it until the answer is out.
+    pub(crate) fn over(handle: &RepoHandle, root: &Path) -> Self {
+        Self::watched_by(FaultWatch::over(handle), root)
+    }
+
+    fn watched_by(watch: FaultWatch, root: &Path) -> Self {
         Self {
-            watch: FaultWatch::start(),
+            watch,
             lease: ReadLease::take(root),
             root: root.to_path_buf(),
         }

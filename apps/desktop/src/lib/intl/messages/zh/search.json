@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "你停止了这次搜索，所以这里是 Cmdr 到那时为止找到的内容。一路上读过的内容都已保存，再搜一次会从那里接着来。",
+  "search.coverage.walk.cancelled": "你停止了这次搜索，所以这里是 Cmdr 到那时为止找到的内容。再搜一次可找到其余内容。",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "这次搜索提前结束了，所以 {drive} 上可能还有更多。再搜一次会从上次停下的地方继续。",
+  "search.coverage.walk.interrupted": "这次搜索提前停止了，所以 {drive} 上可能还有更多。再搜一次可找到其余内容。",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "有些文件夹没再响应，Cmdr 就跳过它们继续了，所以这个列表可能不全。再搜一次会重新试试它们。",
   "@search.coverage.walk.abandoned": {
@@ -202,6 +202,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, other {这个驱动器上有 {countText} 处不再响应，Cmdr 就先跳过继续了，所以这个列表可能不全。Cmdr 稍后会回来处理，再搜一次也会重新试一遍。}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "Cmdr 还在读取 {drive} 上的标签，所以有些带标签的文件可能还没显示在这里。",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "Cmdr 不知道 {drive} 上的全部标签，所以这次搜索可能会漏掉那里带标签的文件。",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "Cmdr 不知道 {drive} 上有哪些标签，所以这次搜索找不到那里带标签的文件。",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "开启完全磁盘访问权限后，Cmdr 就能搜索这类文件夹。",
   "@search.coverage.deniedFullDiskAccess": {

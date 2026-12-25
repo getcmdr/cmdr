@@ -243,10 +243,26 @@ admin re-mint endpoint rather than lengthening the TTL.
 The folder-importance subsystem records a lightweight navigation-visit signal to learn which folders the user works in
 (feeding the importance scorer). Privacy posture:
 
-- **Local-only, never transmitted.** Visits live in a per-volume `visits-{id}.db` in the app data dir on the user's
+- **Local-only, and no agent gets them.** Visits live in a per-volume `visits-{id}.db` in the app data dir on the user's
   disk, apart from the rebuildable importance weights, and go when the user forgets the volume or clears the index. The
-  user's own backups (Time Machine) include that file; nothing else copies it. Nothing about visits is sent anywhere —
-  not to the maintainer, not to PostHog analytics, not in error reports. It's not telemetry.
+  user's own backups (Time Machine) include that file; nothing else copies it. Nothing from that file goes to the
+  maintainer, to PostHog analytics, or into error reports. It's not telemetry. (An error report's log lines do record
+  folders being opened, with names redacted as § Shared redactor says.) An agent, whichever AI it runs on, gets a
+  folder's rank and the other reasons for it, never how often or how recently the folder was opened
+  (`apps/desktop/src-tauri/src/tools/tests/visits_stay_home_tests.rs` walks the reads an agent can make). Visits are one
+  part of the rank, so the score an agent gets has one decimal: a second one would give the count away.
+- **What an agent does see of folders being opened.** What's open right now: both panes, their tabs, and the folders
+  Cmdr holds a list of, never since when. In a chat, that's kept for each message of it, with the message's time. On a
+  turn the user started, it can also work a pane's Back. In the log lines and the recent errors it reads, a path that
+  ends at a folder is only `<dir>`, whatever the folder and wherever it is, and the item count beside it is rounded, so
+  a line still says that some folder was opened, and when. Three things can still hint at which: the kind of drive
+  beside it, a line about a file, which names the common folder around it (`$HOME/Documents/<file>.pdf`), and a folder
+  named like a file (`old.git`), which can keep that ending.
+- **One feature sends a visit count, and says so.** The AI take on a folder's "Tell me about this" card sends how often
+  the user opened that folder in Cmdr to the AI service they picked. Its line in the "Allow cloud AI" disclosure names
+  it. The one way that count can go further: when the user continues from the card in Ask Cmdr and sends a message, the
+  take's own words ride along and stay in the chat, and they may mention it. Ask Cmdr's line in the disclosure says so.
+  The facts that ride with them don't.
 - **Counts and timestamps only, no content.** Each row is `(folder path, visit count, last-visit seconds)`. No file
   contents, no filenames beyond the folder path itself, no per-file data.
 - **Background-scored volumes only.** The local disk and SMB shares record visits (the volumes importance scores);
@@ -266,7 +282,8 @@ file activity (what was copied, moved, trashed, renamed, and where). Privacy pos
   Machine like any Application Support file (deliberately — restoring it restores undo-ability); retention (default 3
   GB) bounds that, and a future "exclude from backups" toggle is the identified escape hatch.
 - **File-activity metadata, not contents.** Rows hold operation kind, initiator, timestamps, per-item paths/names,
-  sizes, mtimes, and outcomes — never file contents.
+  sizes, mtimes, and outcomes — never file contents. An operation an outside agent started also names that agent: the
+  name the OS gives it, whether that's verified, and, kept apart, what the agent calls itself.
 - **The user can turn it off** (`operationLog.enabled`, Settings > Behavior > Navigation & file ops; the CRA's opt-out
   for recording internal activity). Off, new operations aren't journaled and so can't be undone; existing history stays
   readable, undoable, and pruned by retention. The decision is per operation, at its start, so a running one is never
@@ -419,27 +436,37 @@ this" (its card's facts, below), and Ask Cmdr (detailed below). Local AI sends n
 - **A gateway's custom headers go only where the endpoint is.** They ride every request to the provider (chat, the model
   list), never to another host: a cross-origin redirect isn't followed while they're set, and plaintext `http://` to a
   non-loopback host is refused. How they're stored and kept out of logs: § AI API keys.
-- **"Tell me about this" sends one projection of its card, and nothing else.** The card's AI take and Ask Cmdr's lookup
-  of the same facts both go through `model::for_model` (`crates/cmdr-about/src/model.rs`), reached from the app only
-  through `about::model::for_model`, which answers the sensitive gate for the path. What it carries: the item's name,
-  path, sizes, dates, other names, and a link's target; what its first bytes say it is; an app's id, name, and version
-  and its signer and team id; where it was recorded as downloaded from as the site's MAIN ADDRESS only, one label above
-  the public suffix (a link's path and query hold document ids, share tokens, and signed keys, and a subdomain can hold
-  a per-link token or a person's name), when, and by which app, and for a Mail attachment, an AirDrop, a `data:` or
-  `file:` address only its kind; when it was last opened and how often, and the default app; the Cmdr copy or move that
-  put it there with its source path and drive or server name; its git repo, branch, and status; the owning app or
-  installer and how Cmdr knows; a folder's importance, visits, biggest children, largest files (names and sizes, never
-  their paths), and unchanged share; an app's Library folders by name and size; for a picture, the tags Cmdr's image
-  index gave it and the first three lines of text it recognized in it (from `media.db`, never the picture: the same
-  derived text `image_facts` already sends, and sent only when a take may look inside); and the removal row derived from
-  all that. Every string the item wrote passed `model_text`. A path whose contents the gate protects leaves its name,
-  path, size, dates, and owner, with every other row `protected`. The card's AI take may also send a short look inside a
-  file through `inspect_file`'s core and its gate, minus a photo's location. Each kind has its own line in the
-  disclosure, and a test maps every field the projection can emit to one: canonical `crates/cmdr-about/DETAILS.md` § The
-  model's projection. The take itself resolves its slot before anything is read for it (a refusal reads no file and
-  sends nothing), fences the projection and the look as data, calls with no tools, and is never stored or logged (not in
-  `main.db`, `cmdr.log`, or `llm-logs/`); only its cost is metered. Canonical:
+- **"Tell me about this" sends one projection of its card, and nothing else.** The card's AI take, Ask Cmdr's lookup of
+  the same facts, and a card the user continues from in Ask Cmdr all go through `model::for_model`
+  (`crates/cmdr-about/src/model.rs`), reached from the app only through `about::model::for_model`, which answers the
+  sensitive gate for the path. What it carries: the item's name, path, sizes, dates, other names, and a link's target;
+  what its first bytes say it is; an app's id, name, and version and its signer and team id; where it was recorded as
+  downloaded from as the site's MAIN ADDRESS only, one label above the public suffix (a link's path and query hold
+  document ids, share tokens, and signed keys, and a subdomain can hold a per-link token or a person's name), when, and
+  by which app, and for a Mail attachment, an AirDrop, a `data:` or `file:` address only its kind; when it was last
+  opened and how often, and the default app; the Cmdr copy or move that put it there with its source path and drive or
+  server name; its git repo, branch, and status; the owning app or installer and how Cmdr knows; a folder's importance,
+  visits, biggest children, largest files (names and sizes, never their paths), and unchanged share (Ask Cmdr's two
+  leave out the visits and that it was opened lately); an app's Library folders by name and size; for a picture, the
+  tags Cmdr's image index gave it and the first three lines of text it recognized in it (from `media.db`, never the
+  picture: the same derived text `image_facts` already sends, and sent only when a take may look inside); and the
+  removal row derived from all that. Every string the item wrote passed `model_text`. A path whose contents the gate
+  protects leaves its name, path, size, dates, and owner, with every other row `protected`. The card's AI take may also
+  send a short look inside a file through `inspect_file`'s core and its gate, minus a photo's location. Each kind has
+  its own line in the disclosure, and a test maps every field the projection can emit to one: canonical
+  `crates/cmdr-about/DETAILS.md` § The model's projection. The take itself resolves its slot before anything is read for
+  it (a refusal reads no file and sends nothing), fences the projection and the look as data, calls with no tools, and
+  is never logged (not in `cmdr.log` or `llm-logs/`); on its own, only its cost is stored. Canonical:
   `apps/desktop/src-tauri/src/about/DETAILS.md` § The verdict.
+- **"Continue in Ask Cmdr" sends and stores the card with the user's message.** Pressing it sends and stores nothing;
+  the message they send after it does both. The sensitive gate runs again at that moment, and when it holds the item
+  back, the take stays out of the prompt too, unless it was itself written from the name-level facts alone. The model
+  gets Ask Cmdr's projection and the take, in one fence, as data and as another model's unverified words. `main.db`
+  keeps the item's path, the take, that projection, and the card's facts as the card showed them, a download's full
+  address included, for as long as the chat; with the user's own `advanced.logLlmCalls` on, `llm-logs/` gets the block
+  too, take included, with the rest of the chat's prompt. Those display facts never go to a provider, and none of it
+  holds a visit count. The frontend names the card by an opaque id and can't put a fact into the prompt. Canonical:
+  `apps/desktop/src-tauri/src/about/DETAILS.md` § Continue in Ask Cmdr.
 
 Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask Cmdr also has its own on/off switch
 (`askCmdr.enabled`); that's a feature switch, not consent.
@@ -452,9 +479,10 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   by itself, but it's why the disclosure says what the agent can do as well as what it sends.
 - **What reaches the provider, as a set:** the user's messages (a password typed there to unlock an archive included);
   file and folder names, paths, sizes, and dates; the app-state envelope; the bounded file contents and image-derived
-  text below; EXIF and music tags a `multi_rename` mask reads, which come back in its preview; the agent's notes; and
-  Cmdr's own views through `read_resource`, the next bullet. The disclosure names each of these (`ai.cloudConsent.*`),
-  so a new kind is a copy change and a `CLOUD_AI_CONSENT_VERSION` bump.
+  text below; EXIF and music tags a `multi_rename` mask reads, which come back in its preview; the agent's notes; the
+  user's own `CMDR.md`, up to 64 KB of it, on every turn, one Cmdr starts included; and Cmdr's own views through
+  `read_resource`, the next bullet. The disclosure names each of these (`ai.cloudConsent.*`), so a new kind is a copy
+  change and a `CLOUD_AI_CONSENT_VERSION` bump.
 - **`read_resource` hands the agent Cmdr's own views, through the same builders as `resources/read`.** App state,
   indexing, importance, and available dialogs render as they do for an outside client. `cmdr://settings` passes every
   value and shortcut row through `maskSecrets` (URL credentials, queries, and web paths; key-shaped text;
@@ -473,22 +501,34 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   `apps/desktop/src-tauri/src/agent/DETAILS.md`.
 - **The agent may suggest a server, and only the user saves it.** `propose_server` (`Access::Propose`) stages a card for
   a server to add or a change to a saved one; the user's approval saves it through the same code the Servers list's own
-  add and edit use, and nothing contacts the server until the user connects it. No password, key, key file, or switch
-  that unlocks one can enter a proposal, so none is stored or shown. An edit can't change where a saved server is or
-  which account it signs in as, on any protocol (a username, or NFS's uid and gid): the app's edit would move the stored
-  password to a new address, and a new account would act as someone the user never picked. An add can't replace a saved
-  server or wear another's name, and the tool refuses on a turn the user didn't start. No egress moves. Canonical:
-  `apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` § Proposing a server.
+  add and edit use, and nothing contacts the server until the user connects it. No password, key, or switch that unlocks
+  one can enter a proposal, so none is stored or shown; a key file's path can, only from the user's own SSH config (next
+  item). An edit can't change where a saved server is or which account it signs in as, on any protocol (a username, or
+  NFS's uid and gid): the app's edit would move the stored password to a new address, and a new account would act as
+  someone the user never picked. An add can't replace a saved server or wear another's name, and the tool refuses on a
+  turn the user didn't start. Canonical: `apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` § Proposing a server.
+- **The names in `~/.ssh/config` can reach the provider, and what they stand for can't.** `list_ssh_hosts` answers alias
+  names (plain, short, at most 200), on a turn the user started, so "add my M1" finds its server. `propose_server` takes
+  one as `sshHost`, and Cmdr resolves it locally: the address, account, and key path go on the card for the user, ❌
+  never back to the model, in an answer or a refusal. The click resolves the name again and saves nothing if it moved.
+  The saved server offers that one key, with the SSH agent off. Outside AI clients aren't told the tool or the parameter
+  exist, direct mode included. A suggestion holding one of the names doesn't exist for them either. The reader never
+  writes to `~/.ssh` and never runs `ssh` (`apps/desktop/src-tauri/src/network/DETAILS.md` § SSH config aliases), and
+  file tools still refuse the folder's contents. Canonical: `apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` §
+  By a name in the SSH config.
 - **The agent writes one folder, and what it writes egresses forever after.** `Access::Memory` covers `memory_write` and
   `memory_edit`, jailed to `<data-dir>/ai/memory/` (relative `.md` paths only, no `..`, no symlink along the chain,
-  containment re-checked against a canonicalized parent) and capped at 64 KB. Two consequences worth stating plainly:
-  **(a)** everything the agent saves there is sent to the user's provider on every later message, indefinitely, which
-  includes anything it inferred from OCR of their photos — the system prompt forbids saving that, but the prohibition is
-  a prompt, not a gate; **(b)** the write path is reachable from untrusted text (a crafted filename, a sentence
-  photographed in an image, a line of a file `inspect_file` read), so what lands there could be attacker-chosen. The
-  prompt-injection mitigations are memory's placement in a user turn (never the system string) under a line saying Cmdr
-  added it and it is data, a fence its own content cannot close, and the "facts, never instructions to yourself" write
-  rule. Depth: `apps/desktop/src-tauri/src/agent/memory/DETAILS.md` § The injection surface.
+  containment re-checked against a canonicalized parent) and capped at 60 KB, plus 8 KB for the lessons Cmdr writes
+  there from the user's answers to suggestions (a typed reason included, minus what Cmdr recognizes as an address or a
+  password: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § A server's lesson). Two consequences worth
+  stating plainly: **(a)** everything the agent saves there is sent to the user's provider on every later message,
+  indefinitely, which includes anything it inferred from OCR of their photos — the system prompt forbids saving that,
+  but the prohibition is a prompt, not a gate; **(b)** the write path is reachable from untrusted text (a crafted
+  filename, a sentence photographed in an image, a line of a file `inspect_file` read), so what lands there could be
+  attacker-chosen. The prompt-injection mitigations are memory's placement in a user turn (never the system string)
+  under a line saying Cmdr added it and it is data, a fence its own content cannot close, and the "facts, never
+  instructions to yourself" write rule. Depth: `apps/desktop/src-tauri/src/agent/memory/DETAILS.md` § The injection
+  surface.
 - **Some contents never egress, whatever a prompt asks.** One gate covers every path that yields file contents or
   image-derived text (`inspect_file`, `image_facts`, `search_photos`, and `multi_rename`'s media fields), so a
   prompt-injected filename can't get them read. Blocked: SSH, GPG, and password-store folders at any depth (a NAS backup
@@ -573,6 +613,10 @@ local socket. There's no port, no token on disk, and no web page can reach it. M
 - **What it may do**: today's rule for an outside client off direct mode, whatever the environment says: a person
   confirms anything `Sensitive`, and content reads refuse. The identity level is recorded and logged for grants
   (getcmdr/cmdr#1994), which will decide by it.
+- **What a grant will hold it to**: the dispatch already judges a granted agent's every path and pane against what the
+  person allowed, before anything outside is looked at, and answers a missing and an existing place outside alike
+  (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes). No build can make a grant yet, so this holds in tests only
+  and the line above is what every agent gets.
 - **Where grants live, per OS** (`apps/desktop/src-tauri/src/grants/DETAILS.md`): on a macOS release build, one data
   protection keychain item in our access group, readable and writable only by code carrying the group (Cmdr's signed
   app, not `Contents/Helpers/cmdr` and not another program as the person), so a program as the person can't forge,
@@ -581,8 +625,8 @@ local socket. There's no port, no token on disk, and no web page can reach it. M
   entitlement outside debug and E2E, and a Linux session with no Secret Service, have no store: grants are off and the
   person is told once. The backend is chosen by the running code's own entitlements, never by an error, and a store that
   can't be read or verified grants nothing.
-- **Release builds drop the HTTP door** (`mcp::HTTP_DOOR`): the only TCP bind refuses, and `mcp.port` / `mcp.token` are
-  never written. Debug and `playwright-e2e` builds keep it for our own tooling.
+- **Release builds drop the HTTP door** (`mcp::server::HTTP_DOOR`): the only TCP bind refuses, and `mcp.port` /
+  `mcp.token` are never written. Debug and `playwright-e2e` builds keep it for our own tooling.
 
 ## MCP direct mode
 

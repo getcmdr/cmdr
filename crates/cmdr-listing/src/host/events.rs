@@ -5,12 +5,12 @@
 //! category: it says "this listing finished, here's how", and the host decides
 //! that a refused read becomes a `listing-error` with a typed classification, a
 //! TCC bookkeeping call, and an entry in the MCP ring. Cmdr's answer is
-//! `TauriListingEvents`, in the app's `listing_host::events`.
+//! `TauriListingEvents`, in the app's `host_wiring::listing::events`.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use cmdr_fs::cloud_files::OnlineOnlyFile;
-use cmdr_fs::volume::{ListingProgress, VolumeError};
+use cmdr_fs::volume::{ListingProgress, VolumeError, VolumeId};
 use serde::{Deserialize, Serialize};
 
 use crate::DirectoryDiffBatch;
@@ -23,7 +23,7 @@ pub enum ListingEnd {
     /// The listing is in the cache and the pane can fetch its rows.
     Complete {
         /// The volume the pane asked for, which keys the listing.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The directory as its volume spells it: the path the listing is keyed on.
         path: AppPathBuf,
         /// How many rows the pane shows, from the same filter every later fetch uses.
@@ -31,6 +31,9 @@ pub enum ListingEnd {
         /// How many hidden items revealing hidden files would add, counted only
         /// when `total_count` is zero (`CachedListing::hidden_count`).
         hidden_count: usize,
+        /// How many files the serving volume holds that no listing of it shows
+        /// (`Volume::unlisted_files`): an archive's.
+        unlisted_count: usize,
         /// The serving volume's root. For a path inside an archive, the archive file.
         volume_root: AppPathBuf,
         /// The directory is the root of the volume the pane asked for: `volume_id`'s top
@@ -53,14 +56,14 @@ pub enum ListingEnd {
     /// The pane moved on before the listing landed. Nothing was cached.
     Cancelled {
         /// The volume the pane asked for.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The directory as the pane asked for it.
         path: AppPathBuf,
     },
     /// The read failed. Nothing was cached.
     Failed {
         /// The volume the pane asked for.
-        volume_id: String,
+        volume_id: VolumeId,
         /// The directory as the pane asked for it.
         path: AppPathBuf,
         /// What the volume answered.
@@ -70,7 +73,7 @@ pub enum ListingEnd {
 
 impl ListingEnd {
     /// The volume the pane asked for.
-    pub fn volume_id(&self) -> &str {
+    pub fn volume_id(&self) -> &VolumeId {
         match self {
             Self::Complete { volume_id, .. } | Self::Cancelled { volume_id, .. } | Self::Failed { volume_id, .. } => {
                 volume_id

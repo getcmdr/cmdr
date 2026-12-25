@@ -6,10 +6,12 @@
 //! `InMemoryVolume`.
 #![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
+use super::rollback::rollback_with_progress;
 use super::*;
 use crate::Operations;
 use crate::event_sinks::CollectorEventSink;
 use crate::ledger::{WrittenFile, WrittenIdentity};
+use crate::state::WindDown;
 use crate::testing::TestOperations;
 use crate::transfer_tree::TreeLeaf;
 use cmdr_operation_log::types::OperationId;
@@ -575,6 +577,7 @@ fn copy_one_file_knowing(
         &mut HashSet::new(),
         &mut HashSet::new(),
         None,
+        &mut LinksLeftOut::new(&[], &[]),
         &TreeLeaf::detached(),
     )
     .expect("the copy should land");
@@ -1125,6 +1128,7 @@ fn copy_onto_a_refused_name(
         &mut HashSet::new(),
         &mut HashSet::new(),
         None,
+        &mut LinksLeftOut::new(&[], &[]),
         &TreeLeaf::detached(),
     );
     let prompts = events.inner.conflicts.lock().unwrap();

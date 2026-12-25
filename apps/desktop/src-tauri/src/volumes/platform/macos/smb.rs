@@ -23,9 +23,9 @@ use super::{ConnectionState, LocationInfo, SmbMountInfo, is_smb_fs_type};
 /// `cmdr://state` resource — all three need the same enrichment, so it lives in
 /// one place. Add new enrichment fields here, not at each call site.
 pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     for vol in volumes.iter_mut() {
-        if let Some(registered) = manager.get(vol.id.as_str()) {
+        if let Some(registered) = manager.get(&vol.id) {
             vol.capabilities = Some(registered.capabilities());
             vol.connection_state = registered.connection_state();
         }
@@ -288,7 +288,7 @@ mod mount_source_tests {
 #[cfg(test)]
 mod enrichment_tests {
     use super::*;
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_fs::volume::InMemoryVolume;
     use std::sync::Arc;
 

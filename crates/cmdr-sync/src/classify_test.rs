@@ -6,7 +6,7 @@ use crate::model::{
     CompareBy, CompareOptions, ContentOutcome, NameFilter, NodeKind, PlanAction, SyncMode, SyncNode, SyncSide, Verdict,
 };
 use crate::plan::plan;
-use crate::test_trees::{d, entry, f, hiding, link, locked, row_at, tree, unreadable_root, verdicts};
+use crate::test_trees::{d, entry, f, hiding, link, locked, row_at, tree, unreached, unreadable_root, verdicts};
 
 use Verdict::{ContentPending, Differs, Equal, LeftNewer, LeftOnly, RightNewer, RightOnly, TypeConflict, Unknown};
 
@@ -301,6 +301,68 @@ fn a_type_conflict_whose_folder_held_entries_the_walk_left_out_is_unknown() {
             ("deep/inner", Unknown),
         ])
     );
+}
+
+/// Two rows of one name on a mounted share: the file its name opens pairs, in any Unicode form, and
+/// the other is a row of its own that no plan acts on.
+#[test]
+fn an_item_no_path_reaches_pairs_with_nothing_and_is_never_deleted() {
+    let row = "cafe\u{301}.txt";
+    let share = tree(vec![d(
+        "old",
+        vec![f(row, 1, 1), unreached(f(row, 1, 1)), f("plain", 1, 1)],
+    )]);
+    for other_form in [row, "caf\u{e9}.txt"] {
+        let there = tree(vec![d("old", vec![f(other_form, 1, 1), f("plain", 1, 1)])]);
+        let mut pairs = classify(&there, &share, &CompareOptions::default());
+        assert_eq!(
+            verdicts(&pairs, &there, &share),
+            owned(&[
+                ("old", Equal),
+                (&format!("old/{other_form}"), Equal),
+                ("old/plain", Equal),
+                (&format!("old/{row}"), Unknown),
+            ])
+        );
+        plan(&mut pairs, SyncMode::MirrorRight);
+        let writes = |action| !matches!(action, PlanAction::Nothing | PlanAction::Undecided | PlanAction::Skip);
+        assert!(
+            !pairs.iter().any(|(_, row)| writes(row.action)),
+            "a mirror leaves both files alone"
+        );
+    }
+}
+
+/// The other side's file of that name may be the copy of the one no path reaches, so a mirror can't
+/// tell it's extra: both stay.
+#[test]
+fn the_other_sides_copy_of_an_item_no_path_reaches_is_never_deleted() {
+    let row = "cafe\u{301}.txt";
+    let writes = |action| !matches!(action, PlanAction::Nothing | PlanAction::Undecided | PlanAction::Skip);
+    // Alone under its name, beside the one its name opens, and against a folder.
+    let cases = [
+        (vec![unreached(f(row, 1, 1))], vec![f("caf\u{e9}.txt", 1, 1)]),
+        (
+            vec![f(row, 1, 1), unreached(f(row, 1, 1))],
+            vec![f(row, 1, 1), f("caf\u{e9}.txt", 1, 1)],
+        ),
+        (
+            vec![unreached(f(row, 1, 1))],
+            vec![f(row, 1, 1), f("caf\u{e9}.txt", 1, 1)],
+        ),
+        (vec![unreached(f(row, 1, 1))], vec![d(row, vec![f("inside", 1, 1)])]),
+    ];
+    for (at, (share, there)) in cases.into_iter().enumerate() {
+        let (share, there) = (tree(share), tree(there));
+        for (left, right) in [(&share, &there), (&there, &share)] {
+            for mode in [SyncMode::BothWays, SyncMode::MirrorRight] {
+                let mut pairs = classify(left, right, &CompareOptions::default());
+                plan(&mut pairs, mode);
+                let written: Vec<_> = pairs.iter().filter(|(_, row)| writes(row.action)).collect();
+                assert!(written.is_empty(), "case {at}, {mode:?}: {written:?}");
+            }
+        }
+    }
 }
 
 #[test]

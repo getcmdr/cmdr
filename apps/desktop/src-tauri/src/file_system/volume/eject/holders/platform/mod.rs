@@ -16,8 +16,11 @@ mod imp;
 /// Takes each pid's kind as it lands.
 type RecordKind<'a> = &'a mut dyn FnMut(u32, Classified);
 
-const _: fn(&Path) -> PathScan = scan_path;
-const _: fn(&[u32], &Surroundings, Instant, RecordKind<'_>) = name_the_kinds;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&Path) -> PathScan = scan_path;
+    let _: fn(&[u32], &Surroundings, Instant, RecordKind<'_>) = name_the_kinds;
+}
 
 /// Every process holding the volume mounted at a path, by its executable's name. Blocking, and can
 /// hang on a wedged drive: only for the scan's own abandonable thread.

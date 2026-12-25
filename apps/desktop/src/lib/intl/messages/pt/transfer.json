@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "O Cmdr não consegue abrir este arquivo compactado, mas outros apps talvez consigam.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "O arquivo compactado é um zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {arquivo} many {arquivos} other {arquivos}} e {foldersText} {folders, plural, one {pasta} many {pastas} other {pastas}}} foldersOnly {{foldersText} {folders, plural, one {pasta} many {pastas} other {pastas}}} other {{filesText} {files, plural, one {arquivo} many {arquivos} other {arquivos}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"
@@ -63,21 +71,25 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{count, plural, one {{countText} item apareceu} many {{countText} itens apareceram} other {{countText} itens apareceram}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}} durante a movimentação e {count, plural, one {continua} many {continuam} other {continuam}} lá.",
+  "transfer.appearedDuringMove": "{count, plural, one {{countText} item apareceu} many {{countText} itens apareceram} other {{countText} itens apareceram}} em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}} durante a movimentação e {count, plural, one {continua} many {continuam} other {continuam}} lá.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{count, plural, one {{countText} item mudou durante a movimentação e continua} many {{countText} itens mudaram durante a movimentação e continuam} other {{countText} itens mudaram durante a movimentação e continuam}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{count, plural, one {{countText} item mudou durante a movimentação e continua onde está} many {{countText} itens mudaram durante a movimentação e continuam onde estão} other {{countText} itens mudaram durante a movimentação e continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{count, plural, one {{countText} item continua} many {{countText} itens continuam} other {{countText} itens continuam}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}}: o Cmdr não conseguiu saber se {count, plural, one {o item mudou} many {os itens mudaram} other {os itens mudaram}} durante a movimentação.",
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} item continua onde está} many {{countText} itens continuam onde estão} other {{countText} itens continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}: o Cmdr não conseguiu saber se {count, plural, one {o item mudou} many {os itens mudaram} other {os itens mudaram}} durante a movimentação.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} item continua} many {{countText} itens continuam} other {{countText} itens continuam}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}}: o arquivo compactado não guarda {count, plural, one {as etiquetas nem outros atributos do item} many {as etiquetas nem outros atributos dos itens} other {as etiquetas nem outros atributos dos itens}}.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{count, plural, one {{countText} item continua onde está} many {{countText} itens continuam onde estão} other {{countText} itens continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}: o arquivo compactado não guarda {count, plural, one {os dados extras de outros apps (fluxos de dados alternativos) nem outros atributos do item} many {os dados extras de outros apps (fluxos de dados alternativos) nem outros atributos dos itens} other {os dados extras de outros apps (fluxos de dados alternativos) nem outros atributos dos itens}}.} other {{count, plural, one {{countText} item continua onde está} many {{countText} itens continuam onde estão} other {{countText} itens continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}: o arquivo compactado não guarda {count, plural, one {as etiquetas nem outros atributos do item} many {as etiquetas nem outros atributos dos itens} other {as etiquetas nem outros atributos dos itens}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "cb6a7dd"
+  },
+  "transfer.notHeldByDrive": "{count, plural, one {{countText} item continua onde está} many {{countText} itens continuam onde estão} other {{countText} itens continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}: o disco de destino não consegue armazenar os dados extras de outros apps (fluxos de dados alternativos) {count, plural, one {do item} many {dos itens} other {dos itens}}.",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "O Cmdr não conseguiu confirmar que as cópias foram totalmente gravadas no disco {volumeName}. Se o disco foi desconectado ou está com problemas, confira as cópias antes de contar com elas.",
   "@transfer.durabilityUnconfirmed": {
@@ -91,9 +103,17 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Este destino não consegue armazenar alguns detalhes, então os itens movidos não os têm mais: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} item bloqueado ficou onde estava.} many {{countText} itens bloqueados ficaram onde estavam.} other {{countText} itens bloqueados ficaram onde estavam.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
+  },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} arquivo ainda está no arquivo compactado, porque não é seguro usar o nome dele. Mantenha o arquivo compactado para não perder esse arquivo.} many {{countText} arquivos ainda estão no arquivo compactado, porque não é seguro usar os nomes deles. Mantenha o arquivo compactado para não perdê-los.} other {{countText} arquivos ainda estão no arquivo compactado, porque não é seguro usar os nomes deles. Mantenha o arquivo compactado para não perdê-los.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
   },
   "transfer.systemLockedKept": "{count, plural, one {{countText} item está bloqueado pelo macOS, então ficou onde estava.} many {{countText} itens estão bloqueados pelo macOS, então ficaram onde estavam.} other {{countText} itens estão bloqueados pelo macOS, então ficaram onde estavam.}}",
   "@transfer.systemLockedKept": {
@@ -119,9 +139,45 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {O Cmdr ignorou {countText} item porque ele substituiria outro item que você escolheu.} many {O Cmdr ignorou {countText} itens porque eles substituiriam outros itens que você escolheu.} other {O Cmdr ignorou {countText} itens porque eles substituiriam outros itens que você escolheu.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {O Cmdr ignorou {countText} item por causa de um link simbólico para o que ele substituiria.} many {O Cmdr ignorou {countText} itens por causa de links simbólicos para o que eles substituiriam.} other {O Cmdr ignorou {countText} itens por causa de links simbólicos para o que eles substituiriam.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {O Cmdr ignorou {countText} item por causa de um link simbólico quebrado.} many {O Cmdr ignorou {countText} itens por causa de links simbólicos quebrados.} other {O Cmdr ignorou {countText} itens por causa de links simbólicos quebrados.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {O Cmdr ignorou {countText} item porque o destino não pode armazenar links.} many {O Cmdr ignorou {countText} itens porque o destino não pode armazenar links.} other {O Cmdr ignorou {countText} itens porque o destino não pode armazenar links.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
+  "transfer.outOfReach.item": "“{name}” em “{folderName}”",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "mais {countText}",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} item ficou onde estava, assim como a pasta em que está: {items}. Este computador não consegue abri-lo pelo nome: muitas vezes, há ali outro item com um nome que parece igual.} many {{countText} itens ficaram onde estavam, assim como as pastas em que estão: {items}. Este computador não consegue abri-los pelo nome: muitas vezes, há ali outro item com um nome que parece igual.} other {{countText} itens ficaram onde estavam, assim como as pastas em que estão: {items}. Este computador não consegue abri-los pelo nome: muitas vezes, há ali outro item com um nome que parece igual.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} item ficou de fora: {items}. Este computador não consegue abri-lo pelo nome: muitas vezes, há ali outro item com um nome que parece igual.} many {{countText} itens ficaram de fora: {items}. Este computador não consegue abri-los pelo nome: muitas vezes, há ali outro item com um nome que parece igual.} other {{countText} itens ficaram de fora: {items}. Este computador não consegue abri-los pelo nome: muitas vezes, há ali outro item com um nome que parece igual.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} item com um nome que parece igual já ocupa o lugar: {items}. Por isso, o Cmdr deixou o novo onde estava. Este computador não consegue abrir o que ocupa o lugar, então o Cmdr também não consegue substituí-lo.} many {{countText} itens com nomes que parecem iguais já ocupam o lugar: {items}. Por isso, o Cmdr deixou os novos onde estavam. Este computador não consegue abrir os que ocupam o lugar, então o Cmdr também não consegue substituí-los.} other {{countText} itens com nomes que parecem iguais já ocupam o lugar: {items}. Por isso, o Cmdr deixou os novos onde estavam. Este computador não consegue abrir os que ocupam o lugar, então o Cmdr também não consegue substituí-los.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Para acessar todos os itens de um compartilhamento de rede, conecte-se diretamente a ele no Cmdr ou renomeie o item no servidor.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
   },
   "transfer.metadataClass.creationDates": "datas de criação",
   "@transfer.metadataClass.creationDates": {

@@ -70,7 +70,7 @@ describe('createViewerScroll fraction seek', () => {
       setTotalRows: () => {},
       getEstimatedRows: () => estimate,
       getBackendType: () => 'byteSeek',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })
@@ -103,7 +103,7 @@ describe('createViewerScroll range after the line count shrinks', () => {
       },
       getEstimatedRows: () => 20_000,
       getBackendType: () => 'byteSeek',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })
@@ -140,7 +140,7 @@ describe('createViewerScroll.ensureRowVisible', () => {
       setTotalRows: () => {},
       getEstimatedRows: () => 1000,
       getBackendType: () => 'byteSeek',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })
@@ -182,7 +182,7 @@ describe('createViewerScroll.renderedRowText', () => {
       setTotalRows: () => {},
       getEstimatedRows: () => totalRows,
       getBackendType: () => 'lineIndex',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })
@@ -220,7 +220,7 @@ describe('createViewerScroll.visibleRows', () => {
       setTotalRows: () => {},
       getEstimatedRows: () => totalRows,
       getBackendType: () => 'lineIndex',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })
@@ -359,7 +359,7 @@ describe('createViewerScroll cache growth over a long scroll', () => {
       setTotalRows: () => {},
       getEstimatedRows: () => 100_000,
       getBackendType: () => 'lineIndex',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })
@@ -386,7 +386,7 @@ describe('createViewerScroll cache growth over a long scroll', () => {
       setTotalRows: () => {},
       getEstimatedRows: () => lines,
       getBackendType: () => 'fullLoad',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })
@@ -436,7 +436,7 @@ describe('createViewerScroll when the backend answers with fewer lines than aske
       setTotalRows: () => {},
       getEstimatedRows: () => totalRows,
       getBackendType: () => 'lineIndex',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })
@@ -513,46 +513,49 @@ describe("createViewerScroll a read that didn't come back", () => {
     installIpcMock().mock('viewer_get_lines', () => {
       throw viewerError
     })
-    const onTimeoutError = vi.fn()
+    const onReadStopped = vi.fn()
     const scroll = createViewerScroll({
       getSessionId: () => 'sess-1',
       getTotalRows: () => 100,
       setTotalRows: () => {},
       getEstimatedRows: () => 100,
       getBackendType: () => 'lineIndex',
-      onTimeoutError,
+      onReadStopped,
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })
-    return { scroll, onTimeoutError }
+    return { scroll, onReadStopped }
   }
 
-  it('logs a timed-out read at warn, since the window shows the timeout with Retry', async () => {
-    // At error level each one filed an error report of its own.
-    const warn = vi.spyOn(getAppLogger('viewer'), 'warn')
-    const error = vi.spyOn(getAppLogger('viewer'), 'error')
-    const { scroll, onTimeoutError } = wireFailingRead({ kind: 'timedOut' })
+  it.each(['timedOut', 'directConnectionOff'] as const)(
+    'logs a %s read at warn, since the window shows it with Retry',
+    async (kind) => {
+      // At error level each one filed an error report of its own.
+      const warn = vi.spyOn(getAppLogger('viewer'), 'warn')
+      const error = vi.spyOn(getAppLogger('viewer'), 'error')
+      const { scroll, onReadStopped } = wireFailingRead({ kind })
 
-    scroll.fetchVisibleNow()
-    await vi.waitFor(() => {
-      expect(onTimeoutError).toHaveBeenCalledTimes(1)
-    })
+      scroll.fetchVisibleNow()
+      await vi.waitFor(() => {
+        expect(onReadStopped).toHaveBeenCalledExactlyOnceWith(kind)
+      })
 
-    expect(error).not.toHaveBeenCalled()
-    expect(warn).toHaveBeenCalledTimes(1)
-  })
+      expect(error).not.toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it('keeps a read that failed any other way at error, since nothing on screen says so', async () => {
     const warn = vi.spyOn(getAppLogger('viewer'), 'warn')
     const error = vi.spyOn(getAppLogger('viewer'), 'error')
-    const { scroll, onTimeoutError } = wireFailingRead({ kind: 'io', message: 'boom' })
+    const { scroll, onReadStopped } = wireFailingRead({ kind: 'io', message: 'boom' })
 
     scroll.fetchVisibleNow()
     await vi.waitFor(() => {
       expect(error).toHaveBeenCalledTimes(1)
     })
 
-    expect(onTimeoutError).not.toHaveBeenCalled()
+    expect(onReadStopped).not.toHaveBeenCalled()
     expect(warn).not.toHaveBeenCalled()
   })
 })
@@ -596,7 +599,7 @@ describe('createViewerScroll on a backend that owns the row numbering', () => {
       setTotalRows: () => {},
       getEstimatedRows: () => estimated,
       getBackendType: () => 'byteSeek',
-      onTimeoutError: () => {},
+      onReadStopped: () => {},
       getAllRowTexts: () => null,
       getTextWidth: () => 0,
     })

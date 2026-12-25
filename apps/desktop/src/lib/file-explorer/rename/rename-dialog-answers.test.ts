@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { RenameValidityResult } from '#lib/tauri-commands/index.js'
+import type { MayBeDeletedItems } from '#lib/ipc/bindings.js'
 import type { RenameTarget } from './rename-state.svelte'
 
-const { moveToTrashSpy, refreshListingSpy, performRenameSpy, addToastSpy, getVolumesSpy } = vi.hoisted(() => ({
-  moveToTrashSpy: vi.fn<(path: string, initiator: RenameTarget['initiator']) => Promise<void>>(),
-  refreshListingSpy: vi.fn(),
-  performRenameSpy: vi.fn<() => Promise<unknown>>(),
-  addToastSpy: vi.fn(),
-  getVolumesSpy: vi.fn(() => [{ id: 'root', supportsTrash: true }]),
-}))
+const { moveToTrashSpy, refreshListingSpy, performRenameSpy, addToastSpy, raiseMayBeDeletedSpy, getVolumesSpy } =
+  vi.hoisted(() => ({
+    moveToTrashSpy: vi.fn<(path: string, initiator: RenameTarget['initiator']) => Promise<MayBeDeletedItems | null>>(),
+    refreshListingSpy: vi.fn(),
+    performRenameSpy: vi.fn<() => Promise<unknown>>(),
+    addToastSpy: vi.fn(),
+    raiseMayBeDeletedSpy: vi.fn(),
+    getVolumesSpy: vi.fn(() => [{ id: 'root', supportsTrash: true }]),
+  }))
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   moveToTrash: moveToTrashSpy,
@@ -23,6 +26,7 @@ vi.mock('#lib/file-operations/mutation-error.js', () => ({
 vi.mock('#lib/file-operations/mutation-error-messages.js', () => ({
   renderMutationError: (failure: { type: string }, noun: string) => `${failure.type} (${noun})`,
 }))
+vi.mock('#lib/file-operations/delete/may-be-deleted-toast.js', () => ({ raiseMayBeDeletedToast: raiseMayBeDeletedSpy }))
 vi.mock('#lib/ui/toast/index.js', () => ({ addToastForPane: addToastSpy }))
 vi.mock('#lib/intl/messages.svelte.js', () => ({ tString: (k: string) => k }))
 vi.mock('#lib/stores/volume-store.svelte.js', () => ({ getVolumes: getVolumesSpy }))
@@ -156,7 +160,7 @@ describe('the conflict question', () => {
 
   it('"Move to Trash and replace" trashes the other file first, then renames over it', async () => {
     const { answers, deps } = setup()
-    moveToTrashSpy.mockResolvedValueOnce(undefined)
+    moveToTrashSpy.mockResolvedValueOnce(null)
     performRenameSpy.mockResolvedValueOnce({ type: 'success', newName: 'taken.txt' })
     askTaken(answers)
     answers.resolveConflict('overwrite-trash')
@@ -165,6 +169,19 @@ describe('the conflict question', () => {
     })
     expect(moveToTrashSpy).toHaveBeenCalledWith('/dir/taken.txt', 'user')
     expect(moveToTrashSpy.mock.invocationCallOrder[0]).toBeLessThan(performRenameSpy.mock.invocationCallOrder[0])
+  })
+
+  it('says when Windows may have deleted the replaced file for good, and still renames', async () => {
+    const { answers, deps } = setup()
+    const gone = { itemCount: 1, paths: ['/dir/taken.txt'] }
+    moveToTrashSpy.mockResolvedValueOnce(gone)
+    performRenameSpy.mockResolvedValueOnce({ type: 'success', newName: 'taken.txt' })
+    askTaken(answers)
+    answers.resolveConflict('overwrite-trash')
+    await vi.waitFor(() => {
+      expect(deps.land).toHaveBeenCalledOnce()
+    })
+    expect(raiseMayBeDeletedSpy).toHaveBeenCalledExactlyOnceWith(gone)
   })
 
   it('a Trash that never confirmed warns that it may still land, tops the listing up, and ends the session', async () => {
@@ -191,7 +208,7 @@ describe('the conflict question', () => {
     await vi.waitFor(() => {
       expect(deps.closeAndRefocus).toHaveBeenCalledOnce()
     })
-    expect(addToastSpy).toHaveBeenCalledWith('left', 'permissionDenied (file)', { level: 'error' })
+    expect(addToastSpy).toHaveBeenCalledWith('left', 'permissionDenied (file)', { level: 'error', timeoutMs: 4000 })
     expect(performRenameSpy).not.toHaveBeenCalled()
   })
 
@@ -208,7 +225,7 @@ describe('the conflict question', () => {
     rename.activate({ ...TARGET, path: '/dir/other.txt', originalName: 'other.txt' })
     refuse(new Error('not a typed failure'))
     await vi.waitFor(() => {
-      expect(addToastSpy).toHaveBeenCalledWith('left', 'unexpected (file)', { level: 'error' })
+      expect(addToastSpy).toHaveBeenCalledWith('left', 'unexpected (file)', { level: 'error', timeoutMs: 4000 })
     })
     expect(deps.closeAndRefocus).not.toHaveBeenCalled()
   })

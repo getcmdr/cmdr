@@ -78,6 +78,10 @@ jobs:
           sudo modprobe nfsd
           sudo sysctl -w net.ipv4.ip_unprivileged_port_start=600
 
+      # Last before the build, ❗ after the cache restore and the scope (the script says why).
+      - name: Leave out the app's second copy
+        run: ./scripts/check/leave-out-app-targets.sh Cmdr examples
+
       - name: Run the Docker fixture integration tests (SMB, SFTP, WebDAV, S3, and NFS)
         run: ./scripts/check/check --check desktop-rust-integration-tests --ci
 
@@ -138,6 +142,10 @@ jobs:
       - name: Scope the Rust tests to the crates this change can affect
         if: github.event_name == 'pull_request'
         uses: ./.github/actions/rust-test-scope
+
+      # Last before the build, ❗ after the cache restore and the scope (the script says why).
+      - name: Leave out the app's second copy
+        run: ./scripts/check/leave-out-app-targets.sh Cmdr examples
 
       - name: Run the WebDAV cells against a real Nextcloud (sabre/dav)
         run: ./scripts/check/check --check desktop-rust-webdav-nextcloud --ci

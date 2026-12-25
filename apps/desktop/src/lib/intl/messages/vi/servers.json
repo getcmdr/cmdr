@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Bật và mở",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Ngắt kết nối",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -130,6 +134,30 @@
   "servers.refusal.authMethodUnsupported": "Máy chủ này dùng một cách đăng nhập mà Cmdr chưa hỗ trợ.",
   "@servers.refusal.authMethodUnsupported": {
     "sourceHash": "48b9b15"
+  },
+  "servers.refusal.sshKeysOnly": "Máy chủ này chỉ chấp nhận khóa SSH. Hãy chọn một tệp khóa hoặc bật “Dùng ssh-agent”.",
+  "@servers.refusal.sshKeysOnly": {
+    "sourceHash": "98e1a00"
+  },
+  "servers.refusal.sshKeysRejected": "{host} không chấp nhận khóa SSH của bạn cho tài khoản {username}.",
+  "@servers.refusal.sshKeysRejected": {
+    "sourceHash": "cf01d97"
+  },
+  "servers.refusal.sshAgentEmpty": "ssh-agent của bạn không có khóa nào. Hãy thêm một khóa bằng ssh-add hoặc chọn một tệp khóa.",
+  "@servers.refusal.sshAgentEmpty": {
+    "sourceHash": "2ca2540"
+  },
+  "servers.refusal.sshKeyUnreadable": "Cmdr không đọc được khóa riêng tư nào từ tệp khóa này. Hãy chọn một tệp khác.",
+  "@servers.refusal.sshKeyUnreadable": {
+    "sourceHash": "56c8bdf"
+  },
+  "servers.refusal.keyPassphraseNeeded": "Tệp khóa này đang bị khóa. Hãy nhập cụm từ mật khẩu của khóa.",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "sourceHash": "d28c8eb"
+  },
+  "servers.refusal.keyPassphraseRejected": "Cụm từ mật khẩu đó không mở khóa được tệp khóa.",
+  "@servers.refusal.keyPassphraseRejected": {
+    "sourceHash": "49e5ae1"
   },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {macOS không tin cậy chứng nhận của máy chủ này. Hãy thêm chứng nhận đó trong Truy cập chuỗi khóa rồi thử lại.} windows {Windows không tin cậy chứng nhận của máy chủ này. Hãy thêm chứng nhận đó vào các chứng nhận tin cậy của bạn trong “Quản lý chứng chỉ người dùng”, rồi thử lại.} other {Chứng nhận của máy chủ này không được tin cậy trên máy tính này. Hãy thêm chứng nhận đó vào các chứng nhận tin cậy của hệ thống, rồi thử lại.}}",
   "@servers.refusal.certificateUntrusted": {
@@ -158,6 +186,14 @@
   "servers.refusal.unreachable": "Cmdr không kết nối được tới {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "Kết nối trực tiếp tới các mục chia sẻ SMB đang tắt, và “{share}” chỉ được giữ trong Cmdr, nên không có cách nào khác để mở.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "Kết nối trực tiếp tới “{share}” đang tắt, và mục chia sẻ này chỉ được giữ trong Cmdr, nên không có cách nào khác để mở.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Nếu máy chủ đang bật, hãy kiểm tra xem Cmdr có được phép trong {localNetwork} không.",
   "@servers.refusal.localNetworkHint": {
@@ -399,6 +435,18 @@
   "@servers.sheet.addressHelpSftp": {
     "sourceHash": "1e21d29"
   },
+  "servers.sheet.addressHelpSshNames": "Một tên từ cấu hình SSH của bạn, một tên máy chủ, hoặc cả một dòng lệnh ssh.",
+  "@servers.sheet.addressHelpSshNames": {
+    "sourceHash": "ed8a9d2"
+  },
+  "servers.sheet.sshHostThroughServer": "Đi qua {host}, điều mà Cmdr chưa hỗ trợ",
+  "@servers.sheet.sshHostThroughServer": {
+    "sourceHash": "f8f041a"
+  },
+  "servers.sheet.sshHostThroughCommand": "Đi qua một lệnh proxy, điều mà Cmdr chưa hỗ trợ",
+  "@servers.sheet.sshHostThroughCommand": {
+    "sourceHash": "0b85e3c"
+  },
   "servers.sheet.addressHelpSmb": "Một tên máy chủ, một địa chỉ IP, hoặc một địa chỉ smb:// bạn đã sao chép.",
   "@servers.sheet.addressHelpSmb": {
     "sourceHash": "4ab75e8"
@@ -542,6 +590,38 @@
   "servers.sheet.passphrase": "Cụm từ mật khẩu của khóa",
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
+  },
+  "servers.sheet.sshKeysOnly": "Máy chủ này chỉ chấp nhận khóa SSH.",
+  "@servers.sheet.sshKeysOnly": {
+    "sourceHash": "a92850b"
+  },
+  "servers.sheet.sshKeysHelp": "“Dùng khóa SSH của tôi” đưa cho máy chủ mọi khóa trong ssh-agent của bạn. “Chọn một tệp khóa…” chỉ đưa khóa đó.",
+  "@servers.sheet.sshKeysHelp": {
+    "sourceHash": "1b81010"
+  },
+  "servers.sheet.useSshAgent": "Dùng khóa SSH của tôi",
+  "@servers.sheet.useSshAgent": {
+    "sourceHash": "7db492b"
+  },
+  "servers.sheet.chooseKeyFile": "Chọn một tệp khóa…",
+  "@servers.sheet.chooseKeyFile": {
+    "sourceHash": "9a3961d"
+  },
+  "servers.sheet.useSshKey": "Dùng khóa SSH thay vào đó",
+  "@servers.sheet.useSshKey": {
+    "sourceHash": "d6de1a2"
+  },
+  "servers.sheet.useOtherSshKey": "Dùng khóa khác thay vào đó",
+  "@servers.sheet.useOtherSshKey": {
+    "sourceHash": "ad090bc"
+  },
+  "servers.sheet.usePassword": "Dùng mật khẩu thay vào đó",
+  "@servers.sheet.usePassword": {
+    "sourceHash": "cd40fe2"
+  },
+  "servers.sheet.differentAccount": "Dùng tài khoản khác…",
+  "@servers.sheet.differentAccount": {
+    "sourceHash": "919a709"
   },
   "servers.sheet.remember": "{platform, select, macos {Ghi nhớ trong chuỗi khóa} windows {Ghi nhớ mật khẩu} linuxKde {Ghi nhớ trong Ví KDE} other {Ghi nhớ trong kho khóa}}",
   "@servers.sheet.remember": {

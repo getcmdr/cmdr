@@ -11,6 +11,8 @@
 
 use std::path::PathBuf;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::toggles::{an_indexed_drive, turn_on};
 use super::*;
 use crate::indexing::lifecycle::state;
@@ -43,7 +45,7 @@ fn rename_the_drive(drive: &ColdDrive) -> (PathBuf, PutBack) {
     let new_root = old_root.with_file_name(name);
     std::fs::rename(&old_root, &new_root).expect("rename the drive's mount point");
     drive.volumes.register(
-        drive.volume_id,
+        &drive.volume_id,
         Arc::new(
             cmdr_fs::volume::InMemoryVolume::new("Renamed")
                 .with_root(native_text(&new_root).into_owned())
@@ -111,7 +113,7 @@ const LANDS_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
 /// watcher, and nothing the index held before the rename goes missing.
 #[test]
 fn a_drive_renamed_while_it_indexes_keeps_indexing_at_its_new_mount_point() {
-    let drive = an_indexed_drive("cover-move-renamed-drive-test");
+    let drive = an_indexed_drive(test_volume_id("cover-move-renamed-drive-test"));
     the_drive_keeps_indexing_at_its_new_mount_point(&drive, LANDS_WITHIN);
 }
 
@@ -121,7 +123,7 @@ fn the_drive_keeps_indexing_at_its_new_mount_point(drive: &ColdDrive, patience: 
     let (new_root, _put_back) = rename_the_drive(drive);
     create_a_file(drive, &new_root.join("scope/in-the-gap.txt"));
 
-    let followed = drive.index.follow_volume_move(drive.volume_id);
+    let followed = drive.index.follow_volume_move(&drive.volume_id);
     assert!(holds(drive, PROOF), "following the move deletes nothing it held");
 
     // No redo possible: the gap file has to predate the move. The drive's first
@@ -140,7 +142,7 @@ fn the_drive_keeps_indexing_at_its_new_mount_point(drive: &ColdDrive, patience: 
         holds(drive, PROOF),
         "and what it held before the rename is all still there"
     );
-    assert!(state::is_active(drive.volume_id), "and the drive is still indexing");
+    assert!(state::is_active(&drive.volume_id), "and the drive is still indexing");
 }
 
 /// A rename landing after a walk wrote its rows but before it told the branch set
@@ -152,12 +154,12 @@ fn the_drive_keeps_indexing_at_its_new_mount_point(drive: &ColdDrive, patience: 
 /// partial and threw the whole index away (#582).
 #[test]
 fn a_rename_between_a_walks_last_row_and_its_release_keeps_the_index() {
-    let drive = ColdDrive::new("cover-move-before-the-release-test");
+    let drive = ColdDrive::new(test_volume_id("cover-move-before-the-release-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join(PROOF), "x").expect("file");
     let unannounced = drive.tree.path().join("scope/gone-unannounced.txt");
     std::fs::write(&unannounced, "x").expect("file");
-    let gate = finish_gate::arm(drive.volume_id);
+    let gate = finish_gate::arm(&drive.volume_id);
     turn_on(&drive);
     gate.wait_until_parked();
     cmdr_fs::testing::wait_until(LANDS_WITHIN, "the walk's rows and marks to land", || {
@@ -170,7 +172,7 @@ fn a_rename_between_a_walks_last_row_and_its_release_keeps_the_index() {
     #[cfg(target_os = "macos")]
     create_a_file(&drive, &new_root.join("scope/in-the-gap.txt"));
     assert!(
-        drive.index.follow_volume_move(drive.volume_id),
+        drive.index.follow_volume_move(&drive.volume_id),
         "the index follows the drive"
     );
     gate.release();
@@ -203,18 +205,18 @@ fn a_rename_between_a_walks_last_row_and_its_release_keeps_the_index() {
 /// delivered again.
 #[test]
 fn a_first_index_finishing_after_a_rename_leaves_no_branch_at_the_old_mount_point() {
-    let drive = ColdDrive::new("cover-move-stale-branch-test");
+    let drive = ColdDrive::new(test_volume_id("cover-move-stale-branch-test"));
     std::fs::create_dir_all(drive.tree.path().join("scope")).expect("dirs");
     std::fs::write(drive.tree.path().join(PROOF), "x").expect("file");
     let old_root = drive.tree.path().to_path_buf();
-    let ended_before = crate::indexing::lifecycle::phases::exits::count(drive.volume_id);
-    let gate = finish_gate::arm(drive.volume_id);
+    let ended_before = crate::indexing::lifecycle::phases::exits::count(&drive.volume_id);
+    let gate = finish_gate::arm(&drive.volume_id);
     turn_on(&drive);
     gate.wait_until_parked();
 
     let (_new_root, _put_back) = rename_the_drive(&drive);
     assert!(
-        drive.index.follow_volume_move(drive.volume_id),
+        drive.index.follow_volume_move(&drive.volume_id),
         "the index follows the drive"
     );
     gate.release();
@@ -222,9 +224,9 @@ fn a_first_index_finishing_after_a_rename_leaves_no_branch_at_the_old_mount_poin
     // Both machines have to be done: the old one's tail is what this pins, and the
     // new one's own collapse has to have landed for the set to be worth reading.
     cmdr_fs::testing::wait_until(LANDS_WITHIN, "the old and the new phase machine to end", || {
-        crate::indexing::lifecycle::phases::exits::count(drive.volume_id) >= ended_before + 2
+        crate::indexing::lifecycle::phases::exits::count(&drive.volume_id) >= ended_before + 2
     });
-    let at_the_old_root: Vec<String> = crate::indexing::watch::branches::live_for(drive.volume_id)
+    let at_the_old_root: Vec<String> = crate::indexing::watch::branches::live_for(&drive.volume_id)
         .branch_paths()
         .into_iter()
         .filter(|path| crate::indexing::paths::app_text::local_path(path).is_some_and(|at| at.starts_with(&old_root)))
@@ -256,31 +258,31 @@ fn assert_live_at(drive: &ColdDrive, root: &Path, stem: &str, patience: std::tim
 /// index that's running, ❌ never one the user's last word stopped.
 #[test]
 fn a_drive_turned_off_before_its_rename_stays_off() {
-    let drive = an_indexed_drive("cover-move-turned-off-test");
-    drive.index.disable_volume(drive.volume_id).expect("the drive stops");
+    let drive = an_indexed_drive(test_volume_id("cover-move-turned-off-test"));
+    drive.index.disable_volume(&drive.volume_id).expect("the drive stops");
     let (_new_root, _put_back) = rename_the_drive(&drive);
 
     assert!(
-        !drive.index.follow_volume_move(drive.volume_id),
+        !drive.index.follow_volume_move(&drive.volume_id),
         "nothing is indexing, so there's nothing to follow"
     );
-    assert!(!state::is_active(drive.volume_id), "and the drive stays off");
+    assert!(!state::is_active(&drive.volume_id), "and the drive stays off");
 }
 
 /// A rename landing while a toggle's restart waits out a drain moves THAT restart:
 /// the drive comes back at its new root, where the old one no longer exists.
 #[test]
 fn a_rename_inside_a_drain_window_moves_the_start_that_window_carries() {
-    let drive = an_indexed_drive("cover-move-inside-the-drain-test");
+    let drive = an_indexed_drive(test_volume_id("cover-move-inside-the-drain-test"));
     let mut new_root = None;
     let mut put_back = None;
 
-    state::while_stopping_for_test(drive.volume_id, || {
+    state::while_stopping_for_test(&drive.volume_id, || {
         // Recorded at the OLD root: the host still reports it there.
         turn_on(&drive);
         let (root, guard) = rename_the_drive(&drive);
         assert!(
-            drive.index.follow_volume_move(drive.volume_id),
+            drive.index.follow_volume_move(&drive.volume_id),
             "the start the drain carries follows the drive"
         );
         new_root = Some(root);
@@ -288,7 +290,7 @@ fn a_rename_inside_a_drain_window_moves_the_start_that_window_carries() {
     });
 
     let new_root = new_root.expect("the drive was renamed");
-    assert!(state::is_active(drive.volume_id), "the toggle's start ran");
+    assert!(state::is_active(&drive.volume_id), "the toggle's start ran");
     assert_live_at(&drive, &new_root, "after-the-drain", LANDS_WITHIN);
     drop(put_back);
 }
@@ -298,14 +300,14 @@ fn a_rename_inside_a_drain_window_moves_the_start_that_window_carries() {
 /// root, so the handback drains it and the restart brings it up at the new one.
 #[test]
 fn a_rename_while_a_scan_starts_restarts_the_drive_at_the_handback() {
-    let drive = an_indexed_drive("cover-move-while-detached-test");
+    let drive = an_indexed_drive(test_volume_id("cover-move-while-detached-test"));
     let mut new_root = None;
     let mut put_back = None;
 
-    state::while_detached_for_test(drive.volume_id, || {
+    state::while_detached_for_test(&drive.volume_id, || {
         let (root, guard) = rename_the_drive(&drive);
         assert!(
-            drive.index.follow_volume_move(drive.volume_id),
+            drive.index.follow_volume_move(&drive.volume_id),
             "the detached drive records the move"
         );
         new_root = Some(root);
@@ -314,7 +316,7 @@ fn a_rename_while_a_scan_starts_restarts_the_drive_at_the_handback() {
 
     let new_root = new_root.expect("the drive was renamed");
     assert_live_at(&drive, &new_root, "after-the-handback", LANDS_WITHIN);
-    assert!(state::is_active(drive.volume_id), "and the drive is indexing");
+    assert!(state::is_active(&drive.volume_id), "and the drive is indexing");
     drop(put_back);
 }
 
@@ -336,7 +338,93 @@ mod real_journal {
     fn fsevents_replays_a_renamed_drives_journal_from_the_id_stored_at_the_old_path() {
         // ❌ Not `indexed`, which waits for the completion marker: a completed drive
         // restarts by LISTING its new root, and the replay is what this pins.
-        let drive = with_its_proof_row(ColdDrive::watched_for_real("cover-move-real-journal-test"));
+        let drive = with_its_proof_row(ColdDrive::watched_for_real(test_volume_id(
+            "cover-move-real-journal-test",
+        )));
         the_drive_keeps_indexing_at_its_new_mount_point(&drive, std::time::Duration::from_secs(60));
+    }
+
+    /// What a REAL volume rename delivers to the stream still watching the old mount point,
+    /// and what is left there: the two facts the event gate's "is the root still there"
+    /// question rests on (`reconcile/DETAILS.md` § "The delete gates").
+    fn rename_a_real_volume(spec: cmdr_fs::testing::disk_images::ImageSpec) {
+        use crate::indexing::watch::watcher::DriveWatcher;
+        use cmdr_fs::testing::disk_images::{DiskImage, DiskImageSession};
+
+        let session = DiskImageSession::acquire();
+        let mut image = DiskImage::attach(&session, spec).expect("attach the image");
+        let old_root = image.volumes()[0].mount_point.clone();
+        std::fs::write(old_root.join("one.txt"), "x").expect("a file on the volume");
+
+        let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
+        let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+        let _entered = runtime.enter();
+        let mut watcher = DriveWatcher::start(&old_root, 0, sender).expect("watch the volume");
+        let mut seen = Vec::new();
+        let mut collect = |budget: std::time::Duration, done: &dyn Fn(&str) -> bool| {
+            let deadline = std::time::Instant::now() + budget;
+            loop {
+                while let Ok(event) = events.try_recv() {
+                    let hit = done(&event.path);
+                    seen.push(event);
+                    if hit {
+                        return true;
+                    }
+                }
+                if std::time::Instant::now() > deadline {
+                    return false;
+                }
+                // allowed-test-sleep: polls a real OS watcher's delivery, which has no event to await.
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+        };
+        // The stream is live once it delivers a change of ours; a lone early one can be lost.
+        let live = (0..20).any(|n| {
+            let name = format!("live-{n}.txt");
+            std::fs::write(old_root.join(&name), "x").expect("a change to deliver");
+            collect(std::time::Duration::from_secs(1), &|path| path.contains("live-"))
+        });
+        assert!(live, "precondition: the stream delivers before the rename");
+
+        let new_root = image.rename_volume(0).expect("rename the volume").mount_point.clone();
+        assert_ne!(new_root, old_root);
+        let old_after = std::fs::symlink_metadata(&old_root);
+        std::fs::remove_file(new_root.join("one.txt")).expect("delete at the new root");
+        std::fs::write(new_root.join("after.txt"), "x").expect("create at the new root");
+        let old_text = native_text(&old_root).into_owned();
+        assert!(
+            collect(std::time::Duration::from_secs(20), &|path| path == old_text),
+            "the old mount point's own event arrives"
+        );
+        // And what comes right behind it, which would hold the two changes above.
+        collect(std::time::Duration::from_secs(2), &|_| false);
+        watcher.stop();
+
+        assert!(
+            matches!(&old_after, Err(e) if e.kind() == std::io::ErrorKind::NotFound),
+            "the old mount point is gone the moment the rename returns: {old_after:?}"
+        );
+        let new_text = native_text(&new_root).into_owned();
+        let root_event = seen.iter().find(|event| event.path == old_text).expect("just seen");
+        assert!(
+            root_event.flags.item_renamed && root_event.flags.item_is_dir,
+            "it says the folder was renamed: {root_event:?}"
+        );
+        assert!(
+            !seen.iter().any(|event| event.path.starts_with(&new_text)),
+            "and the old watch hears nothing at the new name: {seen:?}"
+        );
+    }
+
+    #[test]
+    #[ignore = "attaches a real disk image; runs in the opt-in macOS disk-image lane"]
+    fn a_renamed_apfs_volume_leaves_nothing_at_its_old_mount_point() {
+        rename_a_real_volume(cmdr_fs::testing::disk_images::ImageSpec::Apfs);
+    }
+
+    #[test]
+    #[ignore = "attaches a real disk image; runs in the opt-in macOS disk-image lane"]
+    fn a_renamed_hfs_volume_leaves_nothing_at_its_old_mount_point() {
+        rename_a_real_volume(cmdr_fs::testing::disk_images::ImageSpec::Hfs);
     }
 }

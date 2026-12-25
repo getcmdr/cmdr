@@ -11,12 +11,12 @@ use std::sync::Arc;
 
 use super::super::state::WriteOperationState;
 use super::super::transfer::StagedWrite;
-use super::super::transfer::retry::after_a_cut_off_landing_wait;
+use super::super::transfer::retry::WaitBudget;
 use super::super::transfer::staged_write::{
     CutOffLanding, CutOffPublish, LandingError, PublishError, Republished, Resumed,
 };
 use super::super::transfer::volume_outage::{
-    LostConnection, OutageEnd, StartedOn, lost_connection, wait_after_failure,
+    LostConnection, OutageEnd, StartedOn, last_look, lost_connection, run_again, wait_to_run_again,
 };
 use super::edit_error::EditError;
 use super::outage_wait::{landing_failure, publish_failure};
@@ -42,14 +42,14 @@ pub(super) enum Published {
 /// Publishes the validated stage, in the mode the destination allows: a plain
 /// landing for a new archive, one atomic replace, or the original set aside
 /// for the rename. A step the transport cut off waits for the share
-/// (`outages` is the compress's cap), then settles what the server did.
+/// (within the compress's `budget`), then settles what the server did.
 pub(super) async fn publish_stage(
     stage: StagedWrite,
     target: &Target,
     // The archive's size, as the validation just confirmed it.
     size: u64,
     state: &Arc<WriteOperationState>,
-    outages: &mut u32,
+    budget: &WaitBudget,
 ) -> Published {
     let dest_volume = &target.volume;
     let archive_path = &target.archive_path;
@@ -57,7 +57,11 @@ pub(super) async fn publish_stage(
     let mut started_on = StartedOn::now(&volumes);
     let first = if !target.replace_existing {
         Settled::of_landing(stage.commit(dest_volume, size).await, archive_path)
-    } else if dest_volume.supports_atomic_replace_rename() {
+    } else if crate::hidden_links::replaces_in_one_step(dest_volume.as_ref(), archive_path)
+        .await
+        // The set-aside path waits for a share that dropped by itself.
+        .unwrap_or(false)
+    {
         Settled::of_publish(stage.commit_atomic_replace(dest_volume, size).await, archive_path)
     } else {
         Settled::of_publish(
@@ -69,18 +73,25 @@ pub(super) async fn publish_stage(
         Settled::Done(published) => return published,
         Settled::CutOff(cut_off) => cut_off,
     };
-    let mut attempt = 1;
     loop {
-        let ended = wait_after_failure(state, cut_off.error(), &volumes, &started_on, outages).await;
-        let ended = after_a_cut_off_landing_wait(ended, cut_off.error(), &mut attempt, state).await;
+        let ended = wait_to_run_again(state, &volumes, cut_off.error(), &volumes, &started_on, budget).await;
         if ended != OutageEnd::Back {
-            let lost = lost_connection(ended, cut_off.error(), &volumes);
-            return cut_off
-                .give_up(dest_volume, archive_path, ended == OutageEnd::Cancelled, lost)
-                .await;
+            let cancelled = ended == OutageEnd::Cancelled;
+            let error = cut_off.error().clone();
+            let lost = lost_connection(ended, &error, &volumes);
+            let given_up = cut_off.give_up(dest_volume, archive_path, cancelled, lost.clone());
+            // Dropped, what's in the balance stays recorded for the share's next arrival.
+            return match last_look(state, ended, given_up).await {
+                Some(published) => published,
+                None if cancelled => Published::Ended(EditError::Cancelled),
+                None => Published::Ended(landing_failure(archive_path, error.into(), lost)),
+            };
         }
         started_on = StartedOn::now(&volumes);
-        match cut_off.resume(dest_volume, archive_path).await {
+        let Some(settled) = run_again(state, cut_off.resume(dest_volume, archive_path)).await else {
+            return Published::Ended(EditError::Cancelled);
+        };
+        match settled {
             Settled::Done(published) => return published,
             Settled::CutOff(again) => cut_off = again,
         }

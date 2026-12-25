@@ -406,8 +406,8 @@ folder edited on a connected place moves the live params (`NfsVolume::set_start_
   "Reaching /secure" there).
 - `volume::testing` (`testing` feature, also re-exported at the root): the fixture's server, params, `connect_insecure`,
   `app_path` (a typed path under the root, joined by the app path's own arithmetic), `scratch_dir_at`, and `clean_deep`,
-  for this crate's cells and the app's suites (`nfs_transfer_*` in
-  `apps/desktop/src-tauri/src/operations_host/backend_suites/`). Those suites read the typed dir at
+  for this crate's cells and the write engine's suites (`nfs_transfer_*` in
+  `crates/cmdr-operations/tests/backend_suites/`). Those suites read the typed dir at
   `cmdr_operations::testing::std_view` where they still build `std::path` values.
 - **Scratch folders share the export root with the seeded tree**, and every worktree on the machine shares the stack, so
   a cell that lists the root skips `SCRATCH_PREFIX` names: another run's cell can be mid-flight there, and a cell that

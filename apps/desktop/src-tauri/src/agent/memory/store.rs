@@ -16,23 +16,19 @@ const LOG_TARGET: &str = "agent::memory";
 /// rides in the cached prefix of every turn, the rail's included.
 pub const HUB_FILE: &str = "AGENTS.md";
 
-/// The most the whole memory folder may hold, across every `.md` in it.
+/// The most the whole memory folder may hold, across every `.md` in it: the notes' cap plus the
+/// decision ring's. A sum of two caps that never look at each other ([`Budget`]), ❌ never a third
+/// one to check a write against: the ring would grow into the notes' room, or a full folder would
+/// refuse the ring.
 ///
 /// ⚠️ **This cap protects DISK, and it is not the one that protects the prompt.** A turn feeds
 /// a slice sized as a share of the resolved prompt budget (`chat::budget::memory_slice_bytes`),
 /// which is a different number for a different reason. Conflating them is how a byte cap ends
 /// up sized for a 16k window and starving a 60k one, or the other way round.
-pub const MEMORY_DIR_MAX_BYTES: u64 = 64 * 1024;
+pub const MEMORY_DIR_MAX_BYTES: u64 = MEMORY_MODEL_MAX_BYTES + super::outcomes::OUTCOMES_MAX_BYTES as u64;
 
-/// What the two TOOLS may claim of [`MEMORY_DIR_MAX_BYTES`]: whatever the decision ring
-/// reserves is held back from them.
-///
-/// ⚠️ **A reserve, not just a second cap.** `outcomes.md` is written mechanically, once per
-/// decided proposal, with no model turn to hand a [`MemoryRefusal::DirectoryFull`] to
-/// (`outcomes.rs`). If the model's own notes could fill the folder, the first thing to stop
-/// working would be the channel that teaches it what the user actually wants — silently, and
-/// worst for the user who uses the agent most.
-pub const MEMORY_MODEL_MAX_BYTES: u64 = MEMORY_DIR_MAX_BYTES - super::outcomes::OUTCOMES_MAX_BYTES as u64;
+/// The most the agent's own notes may hold: every `.md` but the decision ring.
+pub const MEMORY_MODEL_MAX_BYTES: u64 = 60 * 1024;
 
 /// How much of a turn's memory slice the decision ring may claim, as a divisor. The rest is the
 /// hub's: what the agent worked out about the person outranks the raw log of what they clicked.
@@ -51,8 +47,34 @@ pub struct MemoryWritten {
     pub path: String,
     /// What the file holds now.
     pub bytes: usize,
-    /// What the folder has left against [`MEMORY_MODEL_MAX_BYTES`].
+    /// What is left of the cap this file counts against ([`Budget`]).
     pub remaining_bytes: u64,
+}
+
+/// Which cap a file counts against, told by the file alone, so a tool's write and the app's own
+/// are priced the same.
+///
+/// ⚠️ **Two budgets that never touch.** `outcomes.md` is written mechanically, once per decided
+/// proposal, with no model turn to hand a [`MemoryRefusal::DirectoryFull`] to (`outcomes.rs`). If
+/// notes could fill its room (the agent's, or a big one the user dropped in by hand), the first
+/// thing to stop working would be the channel that teaches the agent what the user wants,
+/// silently. And if the ring counted against the notes, each lesson would shrink what the agent
+/// may keep, until it couldn't even prune.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Budget {
+    /// Every `.md` but the ring, up to [`MEMORY_MODEL_MAX_BYTES`].
+    Notes,
+    /// `outcomes.md` alone, up to [`OUTCOMES_MAX_BYTES`](super::OUTCOMES_MAX_BYTES).
+    Ring,
+}
+
+impl Budget {
+    fn cap(self) -> u64 {
+        match self {
+            Budget::Notes => MEMORY_MODEL_MAX_BYTES,
+            Budget::Ring => super::OUTCOMES_MAX_BYTES as u64,
+        }
+    }
 }
 
 /// The agent's memory folder, rooted at `<data-dir>/ai/memory/`.
@@ -135,19 +157,6 @@ impl MemoryStore {
         self.store(requested, &path, content)
     }
 
-    /// Land a file priced against a cap of the caller's choosing, jailed exactly as a tool
-    /// write is. Only the decision ring passes anything but [`MEMORY_MODEL_MAX_BYTES`], and
-    /// only because it is what reserved the difference.
-    pub(super) fn store_capped(
-        &self,
-        requested: &str,
-        content: &str,
-        cap: u64,
-    ) -> Result<MemoryWritten, MemoryRefusal> {
-        let path = jail::resolve(&self.root, requested)?;
-        self.store_against(requested, &path, content, cap)
-    }
-
     /// Replace one exact, unique occurrence inside one memory file.
     pub fn edit(&self, requested: &str, old: &str, new: &str) -> Result<MemoryWritten, MemoryRefusal> {
         let path = jail::resolve(&self.root, requested)?;
@@ -165,23 +174,18 @@ impl MemoryStore {
         self.store(requested, &path, &text.replacen(old, new, 1))
     }
 
-    /// The shared tail of both tools: price the write against the folder cap, then land it
+    /// The shared tail of every write: price it against the file's own [`Budget`], then land it
     /// durably.
+    ///
+    /// A write that makes its file smaller always lands. A person can put more in this folder than
+    /// the cap by hand, and refusing the edit that prunes it leaves no way back under.
     fn store(&self, requested: &str, path: &Path, content: &str) -> Result<MemoryWritten, MemoryRefusal> {
-        self.store_against(requested, path, content, MEMORY_MODEL_MAX_BYTES)
-    }
-
-    fn store_against(
-        &self,
-        requested: &str,
-        path: &Path,
-        content: &str,
-        cap: u64,
-    ) -> Result<MemoryWritten, MemoryRefusal> {
-        let used = self.used_bytes();
+        let budget = self.budget_of(path);
+        let cap = budget.cap();
+        let used = self.used_bytes(budget);
         let replaced = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
         let wanted = used.saturating_sub(replaced).saturating_add(content.len() as u64);
-        if wanted > cap {
+        if wanted > cap && content.len() as u64 > replaced {
             return Err(MemoryRefusal::DirectoryFull { used, cap, wanted });
         }
 
@@ -240,10 +244,27 @@ impl MemoryStore {
         Ok(forgotten)
     }
 
-    /// What every `.md` under the root adds up to. Anything else in the folder (a stale temp,
-    /// something the user dropped in) is deliberately not counted: the cap exists to bound
-    /// what the AGENT can write, and counting a stray file would jam it with no way out.
-    fn used_bytes(&self) -> u64 {
+    /// The budget a jailed path counts against. The name is compared without case, since a Mac's
+    /// and a PC's disk open the ring under any spelling of it.
+    fn budget_of(&self, path: &Path) -> Budget {
+        let at_the_root = path
+            .parent()
+            .is_some_and(|parent| parent == self.root || self.root.canonicalize().is_ok_and(|root| parent == root));
+        let is_ring = path
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case(super::OUTCOMES_FILE));
+        if at_the_root && is_ring {
+            Budget::Ring
+        } else {
+            Budget::Notes
+        }
+    }
+
+    /// What every `.md` under the root that counts against `budget` adds up to. Anything else in
+    /// the folder (a stale temp, something the user dropped in) is deliberately not counted: the
+    /// cap exists to bound what the AGENT can write, and counting a stray file would jam it with
+    /// no way out.
+    fn used_bytes(&self, budget: Budget) -> u64 {
         let mut total = 0;
         let mut folders = vec![self.root.clone()];
         while let Some(folder) = folders.pop() {
@@ -254,7 +275,7 @@ impl MemoryStore {
                 let Ok(kind) = entry.file_type() else { continue };
                 if kind.is_dir() {
                     folders.push(entry.path());
-                } else if kind.is_file() && is_markdown(&entry.path()) {
+                } else if kind.is_file() && is_markdown(&entry.path()) && self.budget_of(&entry.path()) == budget {
                     total += entry.metadata().map(|meta| meta.len()).unwrap_or(0);
                 }
             }

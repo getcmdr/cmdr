@@ -10,6 +10,24 @@ use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 
 use super::request::{JumpTask, OPEN_FLAG, TASK_FLAG};
 
+impl JumpTask {
+    /// The command id the main window runs (`execute-command`, `cmdr_menu::ids`).
+    pub(crate) fn command_id(self) -> &'static str {
+        match self {
+            Self::Settings => "app.settings",
+            Self::LatestDownload => "downloads.goToLatest",
+        }
+    }
+
+    /// The label, from the menu bar's own catalog key, so the task reads like the menu item.
+    pub(crate) fn label_key(self) -> &'static str {
+        match self {
+            Self::Settings => "menu.app.settings",
+            Self::LatestDownload => "menu.go.goToLatestDownload",
+        }
+    }
+}
+
 /// The most recent paths the category lists. Windows shows 10 by default
 /// (`ICustomDestinationList::BeginList`'s slot count) and the recents list keeps 10.
 pub(crate) const MAX_RECENT_ITEMS: usize = 10;

@@ -147,53 +147,53 @@
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
   },
-  "stateRecovery.unsaved.favorites.title": "Cmdr kon je wijziging aan je favorieten niet bewaren",
-  "@stateRecovery.unsaved.favorites.title": {
-    "sourceHash": "deec3f4"
+  "stateRecovery.unsaved.favorites.headline": "{change, select, added {Cmdr kon ‘{name}’ niet aan je favorieten toevoegen} removed {Cmdr kon ‘{name}’ niet uit je favorieten verwijderen} changed {Cmdr kon je wijziging aan ‘{name}’ in je favorieten niet bewaren} other {Cmdr kon je wijzigingen aan je favorieten niet bewaren}}",
+  "@stateRecovery.unsaved.favorites.headline": {
+    "sourceHash": "dcab5af"
   },
-  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr kon je wijziging aan je voorinstellingen van ‘Wijzig meerdere namen’ niet bewaren",
-  "@stateRecovery.unsaved.multiRenamePresets.title": {
-    "sourceHash": "46216c4"
+  "stateRecovery.unsaved.multiRenamePresets.headline": "{change, select, added {Cmdr kon ‘{name}’ niet aan je voorinstellingen van ‘Wijzig meerdere namen’ toevoegen} removed {Cmdr kon ‘{name}’ niet uit je voorinstellingen van ‘Wijzig meerdere namen’ verwijderen} changed {Cmdr kon je wijziging aan ‘{name}’ in je voorinstellingen van ‘Wijzig meerdere namen’ niet bewaren} other {Cmdr kon je wijzigingen aan je voorinstellingen van ‘Wijzig meerdere namen’ niet bewaren}}",
+  "@stateRecovery.unsaved.multiRenamePresets.headline": {
+    "sourceHash": "0ebd8b9"
   },
-  "stateRecovery.unsaved.syncPresets.title": "Cmdr kon je wijziging aan je voorinstellingen van ‘Synchroniseer mappen’ niet bewaren",
-  "@stateRecovery.unsaved.syncPresets.title": {
-    "sourceHash": "4b80fd8"
+  "stateRecovery.unsaved.syncPresets.headline": "{change, select, added {Cmdr kon ‘{name}’ niet aan je voorinstellingen van ‘Synchroniseer mappen’ toevoegen} removed {Cmdr kon ‘{name}’ niet uit je voorinstellingen van ‘Synchroniseer mappen’ verwijderen} changed {Cmdr kon je wijziging aan ‘{name}’ in je voorinstellingen van ‘Synchroniseer mappen’ niet bewaren} other {Cmdr kon je wijzigingen aan je voorinstellingen van ‘Synchroniseer mappen’ niet bewaren}}",
+  "@stateRecovery.unsaved.syncPresets.headline": {
+    "sourceHash": "d5300ae"
   },
-  "stateRecovery.unsaved.s3Places.title": "Cmdr kon je wijziging aan je S3-locaties niet bewaren",
-  "@stateRecovery.unsaved.s3Places.title": {
-    "sourceHash": "70dbf6f"
+  "stateRecovery.unsaved.s3Places.headline": "{change, select, added {Cmdr kon ‘{name}’ niet aan je S3-locaties toevoegen} removed {Cmdr kon ‘{name}’ niet uit je S3-locaties verwijderen} changed {Cmdr kon je wijziging aan ‘{name}’ bij je S3-locaties niet bewaren} other {Cmdr kon je wijzigingen aan je S3-locaties niet bewaren}}",
+  "@stateRecovery.unsaved.s3Places.headline": {
+    "sourceHash": "77a88f4"
   },
-  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr kon je wijziging aan je NFS-servers niet bewaren",
-  "@stateRecovery.unsaved.nfsPlaces.title": {
-    "sourceHash": "bc2fa8b"
+  "stateRecovery.unsaved.nfsPlaces.headline": "{change, select, added {Cmdr kon ‘{name}’ niet aan je NFS-servers toevoegen} removed {Cmdr kon ‘{name}’ niet uit je NFS-servers verwijderen} changed {Cmdr kon je wijziging aan ‘{name}’ bij je NFS-servers niet bewaren} other {Cmdr kon je wijzigingen aan je NFS-servers niet bewaren}}",
+  "@stateRecovery.unsaved.nfsPlaces.headline": {
+    "sourceHash": "5ba15ce"
   },
-  "stateRecovery.unsaved.sftpServers.title": "Cmdr kon je wijziging aan je SFTP-servers niet bewaren",
-  "@stateRecovery.unsaved.sftpServers.title": {
-    "sourceHash": "61adce9"
+  "stateRecovery.unsaved.sftpServers.headline": "{change, select, added {Cmdr kon ‘{name}’ niet aan je SFTP-servers toevoegen} removed {Cmdr kon ‘{name}’ niet uit je SFTP-servers verwijderen} changed {Cmdr kon je wijziging aan ‘{name}’ bij je SFTP-servers niet bewaren} other {Cmdr kon je wijzigingen aan je SFTP-servers niet bewaren}}",
+  "@stateRecovery.unsaved.sftpServers.headline": {
+    "sourceHash": "2014d01"
   },
-  "stateRecovery.unsaved.webdavServers.title": "Cmdr kon je wijziging aan je WebDAV-servers niet bewaren",
-  "@stateRecovery.unsaved.webdavServers.title": {
-    "sourceHash": "a322508"
+  "stateRecovery.unsaved.webdavServers.headline": "{change, select, added {Cmdr kon ‘{name}’ niet aan je WebDAV-servers toevoegen} removed {Cmdr kon ‘{name}’ niet uit je WebDAV-servers verwijderen} changed {Cmdr kon je wijziging aan ‘{name}’ bij je WebDAV-servers niet bewaren} other {Cmdr kon je wijzigingen aan je WebDAV-servers niet bewaren}}",
+  "@stateRecovery.unsaved.webdavServers.headline": {
+    "sourceHash": "2f9c05e"
   },
-  "stateRecovery.unsaved.smbShares.title": "Cmdr kon je wijziging aan je SMB-shares niet bewaren",
-  "@stateRecovery.unsaved.smbShares.title": {
-    "sourceHash": "b478f35"
+  "stateRecovery.unsaved.smbShares.headline": "{change, select, added {Cmdr kon ‘{name}’ niet aan je SMB-shares toevoegen} removed {Cmdr kon ‘{name}’ niet uit je SMB-shares verwijderen} changed {Cmdr kon je wijziging aan ‘{name}’ bij je SMB-shares niet bewaren} other {Cmdr kon je wijzigingen aan je SMB-shares niet bewaren}}",
+  "@stateRecovery.unsaved.smbShares.headline": {
+    "sourceHash": "044c32a"
   },
-  "stateRecovery.unsaved.smbServers.title": "Cmdr kon je wijziging niet bewaren aan de servers die je via hun adres hebt toegevoegd",
-  "@stateRecovery.unsaved.smbServers.title": {
-    "sourceHash": "0dc1967"
+  "stateRecovery.unsaved.smbServers.headline": "{change, select, added {Cmdr kon ‘{name}’ niet aan je lijst Servers toevoegen} removed {Cmdr kon ‘{name}’ niet uit je lijst Servers verwijderen} changed {Cmdr kon je wijziging aan ‘{name}’ in je lijst Servers niet bewaren} other {Cmdr kon je wijzigingen aan je lijst Servers niet bewaren}}",
+  "@stateRecovery.unsaved.smbServers.headline": {
+    "sourceHash": "e706e45"
   },
-  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr kon je wijziging niet bewaren aan de SFTP-servers die je vertrouwt",
-  "@stateRecovery.unsaved.sftpHostKeys.title": {
-    "sourceHash": "43213e9"
+  "stateRecovery.unsaved.sftpHostKeys.headline": "{change, select, added {Cmdr kon ‘{name}’ niet toevoegen aan de SFTP-servers die je vertrouwt} removed {Cmdr kon ‘{name}’ niet verwijderen uit de SFTP-servers die je vertrouwt} changed {Cmdr kon je wijziging aan ‘{name}’ niet bewaren bij de SFTP-servers die je vertrouwt} other {Cmdr kon je wijzigingen aan de SFTP-servers die je vertrouwt niet bewaren}}",
+  "@stateRecovery.unsaved.sftpHostKeys.headline": {
+    "sourceHash": "4ad9845"
   },
-  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr kon je wijziging niet bewaren aan de servers waar je SMB-links liet inloggen",
-  "@stateRecovery.unsaved.smbLinkConsents.title": {
-    "sourceHash": "eb8d1d8"
+  "stateRecovery.unsaved.smbLinkConsents.headline": "{change, select, added {Cmdr kon ‘{name}’ niet toevoegen aan de servers waar SMB-links mogen inloggen} removed {Cmdr kon ‘{name}’ niet verwijderen uit de servers waar SMB-links mogen inloggen} changed {Cmdr kon je wijziging aan ‘{name}’ niet bewaren bij de servers waar SMB-links mogen inloggen} other {Cmdr kon je wijzigingen aan de servers waar SMB-links mogen inloggen niet bewaren}}",
+  "@stateRecovery.unsaved.smbLinkConsents.headline": {
+    "sourceHash": "63f4dfb"
   },
-  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr kon je wijziging niet bewaren aan de servercertificaten die je vertrouwt",
-  "@stateRecovery.unsaved.webdavCertificates.title": {
-    "sourceHash": "284ca09"
+  "stateRecovery.unsaved.webdavCertificates.headline": "{change, select, added {Cmdr kon ‘{name}’ niet toevoegen aan de servers waarvan je het certificaat vertrouwt} removed {Cmdr kon ‘{name}’ niet verwijderen uit de servers waarvan je het certificaat vertrouwt} changed {Cmdr kon je wijziging aan ‘{name}’ niet bewaren bij de servers waarvan je het certificaat vertrouwt} other {Cmdr kon je wijzigingen aan de servercertificaten die je vertrouwt niet bewaren}}",
+  "@stateRecovery.unsaved.webdavCertificates.headline": {
+    "sourceHash": "61c0141"
   },
   "stateRecovery.unsaved.blocked": "{platform, select, windows {Misschien gebruikte een andere app, zoals een virusscanner of back-uptool, het bestand net. Je wijziging blijft gelden tot je Cmdr afsluit. Probeer het zo meteen opnieuw om die te bewaren.} other {Cmdr mag niet naar het bestand schrijven. Je wijziging blijft gelden tot je Cmdr stopt. Probeer het opnieuw om die te bewaren.}}",
   "@stateRecovery.unsaved.blocked": {

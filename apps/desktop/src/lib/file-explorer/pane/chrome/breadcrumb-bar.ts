@@ -164,6 +164,7 @@ export function createBreadcrumbHandlers(deps: BreadcrumbHandlerDeps): Breadcrum
       boundShortcuts(),
       ejectable ? v.id : undefined,
       ejectable ? v.name : undefined,
+      ejectable ? v.path : undefined,
       ejectable === true && v.sharesDiskWithOthers === true,
     )
   }

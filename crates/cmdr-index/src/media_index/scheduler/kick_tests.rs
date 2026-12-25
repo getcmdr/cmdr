@@ -27,8 +27,9 @@ use crate::media_index::network::config::NetworkEnrichConfig;
 use crate::media_index::predicate::MediaKind;
 use crate::media_index::store::{EnrichmentState, MediaStatusRow, MediaStore, media_db_path};
 use crate::media_index::writer::MediaWriter;
-use cmdr_fs::testing::TestDir;
 use cmdr_fs::testing::wait_until;
+use cmdr_fs::testing::{TestDir, test_volume_id};
+use cmdr_fs::volume::VolumeId;
 use tokio_util::sync::CancellationToken;
 
 const ROOT: &str = "root";
@@ -58,11 +59,11 @@ fn unscored_local_defers_the_gated_remainder_but_honors_overrides() {
     // for everything (enrich-all), which over-indexed the whole volume permanently.
     let config = config_with(&["/archive"], &[]);
     assert!(
-        !local_should_enrich("/photos/a.jpg", None, &config, ROOT),
+        !local_should_enrich("/photos/a.jpg", None, &config, &test_volume_id(ROOT)),
         "an unscored, non-overridden folder must DEFER, not enrich-all"
     );
     assert!(
-        local_should_enrich("/archive/b.jpg", None, &config, ROOT),
+        local_should_enrich("/archive/b.jpg", None, &config, &test_volume_id(ROOT)),
         "an always-index override still enriches even while importance is unscored"
     );
 }
@@ -78,11 +79,11 @@ fn scored_local_enriches_folders_in_the_map_and_defers_the_rest() {
     // `scores` holds only the above-threshold folders (already filtered by the caller).
     let scores: FolderScores = [("/keep", 0.8)].into_iter().collect();
     assert!(
-        local_should_enrich("/keep/a.jpg", Some(&scores), &config, ROOT),
+        local_should_enrich("/keep/a.jpg", Some(&scores), &config, &test_volume_id(ROOT)),
         "in-map folder enriches"
     );
     assert!(
-        !local_should_enrich("/skip/b.jpg", Some(&scores), &config, ROOT),
+        !local_should_enrich("/skip/b.jpg", Some(&scores), &config, &test_volume_id(ROOT)),
         "a folder absent from the threshold-filtered map defers"
     );
 }
@@ -91,19 +92,20 @@ fn scored_local_enriches_folders_in_the_map_and_defers_the_rest() {
 
 #[test]
 fn deferred_flag_is_read_once_per_deferral() {
+    let volume_id = test_volume_id(ROOT);
     let root = TestDir::new("media_sched_deferred");
     let sched = MediaScheduler::new(root.to_path_buf(), fake_backend());
     // Not deferred yet.
-    assert!(!sched.take_deferred_for_importance(ROOT));
+    assert!(!sched.take_deferred_for_importance(&volume_id));
     // A pass deferred ⇒ the bridge consumes it exactly once (so a later incremental
     // bump doesn't re-kick).
-    sched.mark_deferred_for_importance(ROOT);
+    sched.mark_deferred_for_importance(&volume_id);
     assert!(
-        sched.take_deferred_for_importance(ROOT),
+        sched.take_deferred_for_importance(&volume_id),
         "the deferral is observed once"
     );
     assert!(
-        !sched.take_deferred_for_importance(ROOT),
+        !sched.take_deferred_for_importance(&volume_id),
         "and cleared, so a later bump won't re-kick"
     );
 }
@@ -134,7 +136,7 @@ pub(super) fn build_index(path: &std::path::Path, files: &[(&str, &str)]) {
         let parent_id = ensure_dir(conn, &parent.unwrap_or_default(), path_to_id, next_id);
         let id = *next_id;
         *next_id += 1;
-        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None)
+        IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None, &[])
             .expect("insert dir");
         path_to_id.insert(dir.to_string(), id);
         id
@@ -155,6 +157,7 @@ pub(super) fn build_index(path: &std::path::Path, files: &[(&str, &str)]) {
             Some(10),
             Some(1),
             None,
+            &[],
         )
         .expect("insert file");
     }
@@ -163,7 +166,7 @@ pub(super) fn build_index(path: &std::path::Path, files: &[(&str, &str)]) {
 /// Seed a FULL-pass importance store (generation stamped, so `folder_scores` reads it
 /// as scored the normal way).
 pub(super) fn seed_importance_full_pass(data_dir: &std::path::Path, rows: &[(&str, f64)]) {
-    let path = importance_db_path(data_dir, ROOT);
+    let path = importance_db_path(data_dir, &test_volume_id(ROOT));
     ImportanceStore::open(&path).expect("open importance store");
     let writer = ImportanceWriter::spawn(&path, None).expect("importance writer");
     let rows = rows
@@ -183,7 +186,7 @@ pub(super) fn seed_importance_full_pass(data_dir: &std::path::Path, rows: &[(&st
 /// stamped (the incremental path never bumps it) — the exact shape of the dev
 /// `importance-root.db` that broke detection (233k rows, generation 0).
 fn seed_importance_incremental_only(data_dir: &std::path::Path, rows: &[(&str, f64)]) {
-    let path = importance_db_path(data_dir, ROOT);
+    let path = importance_db_path(data_dir, &test_volume_id(ROOT));
     ImportanceStore::open(&path).expect("open importance store");
     let writer = ImportanceWriter::spawn(&path, None).expect("importance writer");
     let rows = rows
@@ -204,7 +207,7 @@ fn seed_importance_incremental_only(data_dir: &std::path::Path, rows: &[(&str, f
 
 /// A scratch media writer over the scheduler's data dir, to pre-seed a `media.db` row
 /// for `volume_id` at `path`.
-fn seed_media_row_for(data_dir: &std::path::Path, volume_id: &str, path: &str) {
+fn seed_media_row_for(data_dir: &std::path::Path, volume_id: &VolumeId, path: &str) {
     let db_path = media_db_path(data_dir, volume_id);
     MediaStore::open(&db_path).expect("open media store");
     let writer = MediaWriter::spawn(&db_path, volume_id).expect("media writer");
@@ -228,9 +231,9 @@ fn seed_media_row_for(data_dir: &std::path::Path, volume_id: &str, path: &str) {
 
 /// A scratch media writer over the scheduler's data dir, to pre-seed `media.db` rows.
 pub(super) fn seed_media_row(data_dir: &std::path::Path, path: &str) {
-    let db_path = media_db_path(data_dir, ROOT);
+    let db_path = media_db_path(data_dir, &test_volume_id(ROOT));
     MediaStore::open(&db_path).expect("open media store");
-    let writer = MediaWriter::spawn(&db_path, ROOT).expect("media writer");
+    let writer = MediaWriter::spawn(&db_path, &test_volume_id(ROOT)).expect("media writer");
     writer
         .upsert(
             MediaStatusRow {
@@ -307,7 +310,7 @@ fn never_within_a_second(mut cond: impl FnMut() -> bool) -> bool {
 /// with the row silently dropped, so the wait could never succeed (caught via
 /// `RUST_LOG=media_index=trace`: "upsert failed for '/keep/a.jpg': … database is
 /// locked"). A read-only WAL connection never blocks or is blocked by the writer.
-fn has_enriched_row(data_dir: &std::path::Path, volume_id: &str, path: &str) -> bool {
+fn has_enriched_row(data_dir: &std::path::Path, volume_id: &VolumeId, path: &str) -> bool {
     use crate::media_index::store::open_read_connection;
     let db = media_db_path(data_dir, volume_id);
     if !db.exists() {
@@ -339,10 +342,11 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
     const ON_THE_LIFECYCLE_BUSES: usize = 3;
     /// The unscored → scored bridge.
     const ON_THE_RECOMPUTE_BUS: usize = 1;
+    let volume_id = test_volume_id(VOLUME_ID);
     let listening = || {
         (
-            crate::indexing::lifecycle::lifecycle_bus::subscriber_count_for_test(VOLUME_ID),
-            crate::importance::read::subscriber_count_for_test(VOLUME_ID),
+            crate::indexing::lifecycle::lifecycle_bus::subscriber_count_for_test(&volume_id),
+            crate::importance::read::subscriber_count_for_test(&volume_id),
         )
     };
 
@@ -355,7 +359,7 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
 
     wire_volume(
         Arc::clone(&sched),
-        VOLUME_ID.to_string(),
+        volume_id.clone(),
         IndexVolumeKind::Local,
         volume_root.child_token(),
     );
@@ -376,7 +380,7 @@ fn a_volumes_listeners_end_when_the_volume_stops() {
     // It starts again, which wires it again: one set of listeners, not two.
     wire_volume(
         Arc::clone(&sched),
-        VOLUME_ID.to_string(),
+        volume_id.clone(),
         IndexVolumeKind::Local,
         CancellationToken::new(),
     );
@@ -410,7 +414,7 @@ fn wire_volume_kicks_an_initial_pass_for_a_fresh_at_launch_volume() {
     // never publish a ScanCompleted) — the Fresh-at-launch shape the race hits.
     wire_volume(
         Arc::clone(&sched),
-        ROOT.to_string(),
+        test_volume_id(ROOT),
         IndexVolumeKind::Local,
         CancellationToken::new(),
     );
@@ -418,7 +422,7 @@ fn wire_volume_kicks_an_initial_pass_for_a_fresh_at_launch_volume() {
     wait_until(
         PASS_LANDS_WITHIN,
         "wire_volume to kick an initial pass for a Fresh-at-launch volume (the restart race)",
-        || has_enriched_row(dir.path(), ROOT, "/keep/a.jpg"),
+        || has_enriched_row(dir.path(), &test_volume_id(ROOT), "/keep/a.jpg"),
     );
 
     crate::test_uninstall_root_read_pool();
@@ -427,6 +431,7 @@ fn wire_volume_kicks_an_initial_pass_for_a_fresh_at_launch_volume() {
 
 #[test]
 fn kick_runs_a_pass_for_a_ready_volume_only_when_enabled() {
+    let volume_id = test_volume_id(ROOT);
     // The dead-start end to end through the kick core (item 2a): a ready Local volume
     // with the master toggle ON gets a real enrichment pass; with it OFF the spawned
     // pass self-gates and enriches nothing; and an MTP entry in the ready list is never
@@ -447,15 +452,15 @@ fn kick_runs_a_pass_for_a_ready_volume_only_when_enabled() {
     // A ready Local root plus an MTP volume that must never be kicked.
     let ready = || {
         vec![
-            (ROOT.to_string(), IndexVolumeKind::Local),
-            ("phone-mtp".to_string(), IndexVolumeKind::Mtp),
+            (volume_id.clone(), IndexVolumeKind::Local),
+            (test_volume_id("phone-mtp"), IndexVolumeKind::Mtp),
         ]
     };
 
     // Gate OFF: kicking still spawns the passes, but each self-gates ⇒ nothing enriches.
     kick_ready_passes_from(&sched, ready());
     assert!(
-        never_within_a_second(|| has_enriched_row(dir.path(), ROOT, "/keep/a.jpg")),
+        never_within_a_second(|| has_enriched_row(dir.path(), &volume_id, "/keep/a.jpg")),
         "a disabled kick enriches nothing (the pass self-gates on the master toggle)"
     );
 
@@ -465,10 +470,10 @@ fn kick_runs_a_pass_for_a_ready_volume_only_when_enabled() {
     wait_until(
         PASS_LANDS_WITHIN,
         "an enabled kick to run the ready volume's pass (the dead-start fix)",
-        || has_enriched_row(dir.path(), ROOT, "/keep/a.jpg"),
+        || has_enriched_row(dir.path(), &volume_id, "/keep/a.jpg"),
     );
     assert!(
-        !media_db_path(dir.path(), "phone-mtp").exists(),
+        !media_db_path(dir.path(), &test_volume_id("phone-mtp")).exists(),
         "MTP is never kicked, so no media.db is created for it"
     );
 
@@ -480,6 +485,7 @@ fn kick_runs_a_pass_for_a_ready_volume_only_when_enabled() {
 
 #[test]
 fn a_pass_no_ops_while_disabled_and_enriches_once_enabled() {
+    let volume_id = test_volume_id(ROOT);
     // The dead-start regression at the pass level: with the master toggle OFF a pass
     // does nothing (returns Ok(0)); flipping it on (what the toggle kick does) makes
     // the same pass enrich. Importance is seeded scored so nothing defers.
@@ -498,12 +504,12 @@ fn a_pass_no_ops_while_disabled_and_enriches_once_enabled() {
 
     // Disabled ⇒ no-op.
     assert_eq!(
-        sched.run_pass_blocking(ROOT).expect("pass"),
+        sched.run_pass_blocking(&volume_id).expect("pass"),
         0,
         "a disabled pass enriches nothing"
     );
     assert!(
-        MediaStore::open(&media_db_path(dir.path(), ROOT))
+        MediaStore::open(&media_db_path(dir.path(), &volume_id))
             .expect("open")
             .status_for("/keep/a.jpg")
             .expect("read")
@@ -514,12 +520,12 @@ fn a_pass_no_ops_while_disabled_and_enriches_once_enabled() {
     // Enabled ⇒ the pass enriches (the dead-start the toggle kick fixes).
     gate::set_enabled(true);
     assert_eq!(
-        sched.run_pass_blocking(ROOT).expect("pass"),
+        sched.run_pass_blocking(&volume_id).expect("pass"),
         1,
         "an enabled pass enriches"
     );
     assert!(
-        MediaStore::open(&media_db_path(dir.path(), ROOT))
+        MediaStore::open(&media_db_path(dir.path(), &volume_id))
             .expect("open")
             .status_for("/keep/a.jpg")
             .expect("read")
@@ -533,6 +539,7 @@ fn a_pass_no_ops_while_disabled_and_enriches_once_enabled() {
 
 #[test]
 fn the_narrow_scope_enriches_only_the_chosen_folder_end_to_end() {
+    let volume_id = test_volume_id(ROOT);
     // The feature's whole promise, through a real pass: with the scope at its default,
     // a high-importance folder nobody chose stays unindexed while the chosen one
     // enriches — at the BROADEST slider position (0.0), so the threshold is provably not
@@ -551,8 +558,12 @@ fn the_narrow_scope_enriches_only_the_chosen_folder_end_to_end() {
     network::config::set_config(config_with(&["/chosen"], &[]));
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    assert_eq!(sched.run_pass_blocking(ROOT).expect("pass"), 1, "one image enriched");
-    let store = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open");
+    assert_eq!(
+        sched.run_pass_blocking(&volume_id).expect("pass"),
+        1,
+        "one image enriched"
+    );
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("open");
     assert!(
         store.status_for("/chosen/a.jpg").expect("read").is_some(),
         "the folder the user chose is indexed"
@@ -562,18 +573,18 @@ fn the_narrow_scope_enriches_only_the_chosen_folder_end_to_end() {
         "a folder nobody chose stays unindexed, however important it scores"
     );
     assert!(
-        !sched.take_deferred_for_importance(ROOT),
+        !sched.take_deferred_for_importance(&volume_id),
         "nothing is deferred on importance: this scope isn't waiting for it"
     );
 
     // Same setup, the other scope: now importance broadens coverage to both.
     use_automatic_scope();
     assert_eq!(
-        sched.run_pass_blocking(ROOT).expect("pass"),
+        sched.run_pass_blocking(&volume_id).expect("pass"),
         1,
         "the importance-covered folder enriches once the scope allows it"
     );
-    let store = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("open");
     assert!(
         store.status_for("/important/b.jpg").expect("read").is_some(),
         "the automatic scope picks it up"
@@ -585,6 +596,7 @@ fn the_narrow_scope_enriches_only_the_chosen_folder_end_to_end() {
 
 #[test]
 fn defers_until_importance_scores_then_enriches_at_the_threshold() {
+    let volume_id = test_volume_id(ROOT);
     // The slider-integrity regression, end to end. Seed a GENUINELY EMPTY importance
     // store (no weights, no generation) so `folder_scores` is `None` and the volume
     // truly defers — with any weights present the `scored_folder_count > 0` fallback
@@ -609,11 +621,11 @@ fn defers_until_importance_scores_then_enriches_at_the_threshold() {
 
     // Phase 1: importance unscored ⇒ /keep defers, /archive (override) enriches.
     assert_eq!(
-        sched.run_pass_blocking(ROOT).expect("pass 1"),
+        sched.run_pass_blocking(&volume_id).expect("pass 1"),
         1,
         "only the override enriches while unscored"
     );
-    let store = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("open");
     assert!(
         store.status_for("/archive/b.jpg").expect("read").is_some(),
         "override enriched"
@@ -623,7 +635,7 @@ fn defers_until_importance_scores_then_enriches_at_the_threshold() {
         "gated folder deferred"
     );
     assert!(
-        sched.take_deferred_for_importance(ROOT),
+        sched.take_deferred_for_importance(&volume_id),
         "the pass recorded that it deferred on importance (the bridge would re-kick)"
     );
 
@@ -631,11 +643,11 @@ fn defers_until_importance_scores_then_enriches_at_the_threshold() {
     // it at the threshold (what the unscored → scored bridge triggers in production).
     seed_importance_full_pass(dir.path(), &[("/keep", 0.9)]);
     assert_eq!(
-        sched.run_pass_blocking(ROOT).expect("pass 2"),
+        sched.run_pass_blocking(&volume_id).expect("pass 2"),
         1,
         "the deferred folder now enriches"
     );
-    let store = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("open");
     assert!(
         store.status_for("/keep/a.jpg").expect("read").is_some(),
         "gated folder enriched after scoring"
@@ -664,9 +676,9 @@ fn a_kicked_pass_gcs_a_vanished_row_against_the_walked_set() {
     seed_media_row(dir.path(), "/photos/gone.jpg");
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    sched.run_pass_blocking(ROOT).expect("pass");
+    sched.run_pass_blocking(&test_volume_id(ROOT)).expect("pass");
 
-    let store = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open");
+    let store = MediaStore::open(&media_db_path(dir.path(), &test_volume_id(ROOT))).expect("open");
     assert!(
         store.status_for("/photos/keep.jpg").expect("read").is_some(),
         "present file kept"
@@ -692,7 +704,7 @@ fn folder_scores_reads_an_incremental_only_store_as_scored() {
     seed_importance_incremental_only(dir.path(), &[("/photos", 0.8)]);
 
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    let scores = sched.folder_scores(ROOT, 0.0);
+    let scores = sched.folder_scores(&test_volume_id(ROOT), 0.0);
     assert!(
         scores.is_some(),
         "incremental-only weights (generation 0) read as scored"
@@ -705,22 +717,27 @@ fn folder_scores_is_none_for_a_genuinely_empty_store() {
     // No importance.db at all ⇒ genuinely unscored ⇒ `None` (so the local pass defers).
     let dir = tempfile::tempdir().expect("temp");
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    assert!(sched.folder_scores(ROOT, 0.0).is_none(), "a missing store is unscored");
+    assert!(
+        sched.folder_scores(&test_volume_id(ROOT), 0.0).is_none(),
+        "a missing store is unscored"
+    );
 }
 
 // ── Privacy retro-delete: across path spaces, and only reachable volumes ──
 
 #[test]
 fn retro_delete_prunes_a_local_folder_and_skips_volumes_it_isnt_under() {
+    let volume_id = test_volume_id(ROOT);
+    let smb_vol = test_volume_id("smb-vol");
     // Excluding an OS folder deletes its rows on the local volume (index path == OS
     // path) and does NOT touch a NAS the folder isn't under (its index space is
     // different).
     let _guard = crate::test_read_pool_lock();
     let dir = tempfile::tempdir().expect("temp");
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    seed_media_row_for(dir.path(), ROOT, "/secret/id.jpg");
-    seed_media_row_for(dir.path(), ROOT, "/keep/a.jpg");
-    seed_media_row_for(dir.path(), "smb-vol", "/Photos/p.jpg");
+    seed_media_row_for(dir.path(), &volume_id, "/secret/id.jpg");
+    seed_media_row_for(dir.path(), &volume_id, "/keep/a.jpg");
+    seed_media_row_for(dir.path(), &smb_vol, "/Photos/p.jpg");
     // The veto is live before the purge, as the command sets it; a purge only runs for a
     // folder that's still excluded when it settles.
     network::config::set_config(config_with(&[], &["/secret"]));
@@ -728,8 +745,8 @@ fn retro_delete_prunes_a_local_folder_and_skips_volumes_it_isnt_under() {
     let outcome = sched.retro_delete_excluded_folder(
         "/secret",
         &[
-            (ROOT.to_string(), "/".to_string()),
-            ("smb-vol".to_string(), "/Volumes/testshare".to_string()),
+            (volume_id.clone(), "/".to_string()),
+            (smb_vol.clone(), "/Volumes/testshare".to_string()),
         ],
     );
     assert_eq!(
@@ -738,13 +755,13 @@ fn retro_delete_prunes_a_local_folder_and_skips_volumes_it_isnt_under() {
         "only the local /secret row goes; /secret isn't under the NAS mount"
     );
 
-    let root = MediaStore::open(&media_db_path(dir.path(), ROOT)).expect("open root");
+    let root = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("open root");
     assert!(
         root.status_for("/secret/id.jpg").expect("read").is_none(),
         "excluded gone"
     );
     assert!(root.status_for("/keep/a.jpg").expect("read").is_some(), "sibling kept");
-    let smb = MediaStore::open(&media_db_path(dir.path(), "smb-vol")).expect("open smb");
+    let smb = MediaStore::open(&media_db_path(dir.path(), &smb_vol)).expect("open smb");
     assert!(
         smb.status_for("/Photos/p.jpg").expect("read").is_some(),
         "the NAS row is untouched (the folder isn't under its mount)"
@@ -754,22 +771,23 @@ fn retro_delete_prunes_a_local_folder_and_skips_volumes_it_isnt_under() {
 
 #[test]
 fn retro_delete_maps_a_network_folder_into_the_volumes_index_space() {
+    let volume_id = test_volume_id("smb-vol");
     // Excluding an OS-mount folder on a NAS strips the mount root to reach the stored
     // (index-relative) rows.
     let _guard = crate::test_read_pool_lock();
     let dir = tempfile::tempdir().expect("temp");
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    seed_media_row_for(dir.path(), "smb-vol", "/Photos/p.jpg");
-    seed_media_row_for(dir.path(), "smb-vol", "/Docs/d.jpg");
+    seed_media_row_for(dir.path(), &volume_id, "/Photos/p.jpg");
+    seed_media_row_for(dir.path(), &volume_id, "/Docs/d.jpg");
     network::config::set_config(config_with(&[], &["/Volumes/testshare/Photos"]));
 
     let outcome = sched.retro_delete_excluded_folder(
         "/Volumes/testshare/Photos",
-        &[("smb-vol".to_string(), "/Volumes/testshare".to_string())],
+        &[(test_volume_id("smb-vol"), "/Volumes/testshare".to_string())],
     );
     assert_eq!(outcome, purge::PurgeOutcome::Settled { deleted_rows: 1 });
 
-    let smb = MediaStore::open(&media_db_path(dir.path(), "smb-vol")).expect("open smb");
+    let smb = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("open smb");
     assert!(
         smb.status_for("/Photos/p.jpg").expect("read").is_none(),
         "mapped + pruned"
@@ -783,23 +801,24 @@ fn retro_delete_maps_a_network_folder_into_the_volumes_index_space() {
 
 #[test]
 fn retro_delete_reaches_a_remounted_share_through_the_root_it_was_indexed_under() {
+    let volume_id = test_volume_id("smb-vol");
     // The folder was excluded at /Volumes/testshare/Photos, but the share is mounted at
     // /Volumes/testshare-1 today. The root it was indexed under still places the folder in its
     // index space, so the purge lands instead of skipping the volume.
     let _guard = crate::test_read_pool_lock();
     let dir = tempfile::tempdir().expect("temp");
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
-    seed_media_row_for(dir.path(), "smb-vol", "/Photos/p.jpg");
-    seed_media_row_for(dir.path(), "smb-vol", "/Docs/d.jpg");
-    crate::media_index::store::seed_mount_root(&media_db_path(dir.path(), "smb-vol"), "/Volumes/testshare");
+    seed_media_row_for(dir.path(), &volume_id, "/Photos/p.jpg");
+    seed_media_row_for(dir.path(), &volume_id, "/Docs/d.jpg");
+    crate::media_index::store::seed_mount_root(&media_db_path(dir.path(), &volume_id), "/Volumes/testshare");
     network::config::set_config(config_with(&[], &["/Volumes/testshare/Photos"]));
 
     let outcome = sched.retro_delete_excluded_folder(
         "/Volumes/testshare/Photos",
-        &[("smb-vol".to_string(), "/Volumes/testshare-1".to_string())],
+        &[(test_volume_id("smb-vol"), "/Volumes/testshare-1".to_string())],
     );
     assert_eq!(outcome, purge::PurgeOutcome::Settled { deleted_rows: 1 });
-    let smb = MediaStore::open(&media_db_path(dir.path(), "smb-vol")).expect("open smb");
+    let smb = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("open smb");
     assert!(smb.status_for("/Photos/p.jpg").expect("read").is_none(), "purged");
     assert!(
         smb.status_for("/Docs/d.jpg").expect("read").is_some(),
@@ -810,6 +829,7 @@ fn retro_delete_reaches_a_remounted_share_through_the_root_it_was_indexed_under(
 
 #[test]
 fn a_retro_delete_that_does_not_land_is_retried_by_the_next_pass() {
+    let volume_id = test_volume_id(ROOT);
     // The exclusion is set and live, but SQLite refuses the purge (a full disk, a locked
     // database). Nothing may give up on it: once the fault clears, the volume's next pass
     // purges the rows before it does anything else. Without the retry, GC never collects
@@ -820,13 +840,13 @@ fn a_retro_delete_that_does_not_land_is_retried_by_the_next_pass() {
     let index_path = dir.path().join("index-root.db");
     build_index(&index_path, &[("/secret", "id.jpg"), ("/keep", "a.jpg")]);
     crate::test_install_root_read_pool(index_path).expect("install pool");
-    seed_media_row_for(dir.path(), ROOT, "/secret/id.jpg");
-    let db_path = media_db_path(dir.path(), ROOT);
+    seed_media_row_for(dir.path(), &volume_id, "/secret/id.jpg");
+    let db_path = media_db_path(dir.path(), &volume_id);
     network::config::set_config(config_with(&[], &["/secret"]));
     let sched = MediaScheduler::new(dir.path().to_path_buf(), fake_backend());
 
     crate::media_index::store::refuse_status_deletes(&db_path);
-    let outcome = sched.retro_delete_excluded_folder("/secret", &[(ROOT.to_string(), "/".to_string())]);
+    let outcome = sched.retro_delete_excluded_folder("/secret", &[(test_volume_id(ROOT), "/".to_string())]);
     assert_eq!(
         outcome,
         purge::PurgeOutcome::Pending { deleted_rows: 0 },
@@ -843,7 +863,7 @@ fn a_retro_delete_that_does_not_land_is_retried_by_the_next_pass() {
 
     crate::media_index::store::allow_status_deletes(&db_path);
     gate::set_enabled(true);
-    sched.run_pass_blocking(ROOT).expect("pass");
+    sched.run_pass_blocking(&volume_id).expect("pass");
     assert!(
         !stored("/secret/id.jpg"),
         "the next pass finished the purge the exclusion asked for"

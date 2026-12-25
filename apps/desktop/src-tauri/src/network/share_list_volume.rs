@@ -295,7 +295,7 @@ impl SmbServerVolume {
         // The i18n capture's seam: a person's listing refused as the test said, with no lookup or dial.
         #[cfg(feature = "playwright-e2e")]
         if !matches!(reader, Reader::Other)
-            && let Some(error) = crate::commands::e2e::stubbed_share_list_refusal()
+            && let Some(error) = crate::test_mode::stubbed_ipc::stubbed_share_list_refusal()
         {
             return Err(VolumeError::ShareListRefused(Box::new(ShareListRefusal {
                 server: address.key,
@@ -509,13 +509,13 @@ impl ServerShares for AppServerShares {
 
     fn server_sources(&self) -> ServerSources {
         let hosts = crate::network::fresh_discovered_hosts();
-        let saved = crate::saved_servers::listing(
+        let saved = crate::network::saved_listing::listing(
             crate::network::manual_servers::all(&self.app),
             crate::network::known_shares::get_all_known_shares(),
             &hosts,
         );
         // Each saved place's standing in the registry, the switcher's own read.
-        let volume_states = crate::server_volumes::server_places()
+        let volume_states = crate::network::server_places::server_places()
             .into_iter()
             .map(|place| (place.id.into_unswept(), place.state))
             .collect();
@@ -573,7 +573,7 @@ pub(crate) fn listed_account(volume_id: &str, path: &AppPath) -> Option<ShareLis
     if volume_id != NETWORK_VOLUME_ID {
         return None;
     }
-    let volume = crate::file_system::volume::manager::get_volume_manager().get(volume_id)?;
+    let volume = crate::volume_registry::get_volume_manager().get(volume_id)?;
     volume.as_any().downcast_ref::<SmbServerVolume>()?.listed_account(path)
 }
 
@@ -581,7 +581,7 @@ pub(crate) fn listed_account(volume_id: &str, path: &AppPath) -> Option<ShareLis
 /// for the frontend's sign-in to a server it holds no host for (one saved without contact,
 /// which discovery never lists). Memory and the stores only.
 pub(crate) fn share_list_host(path: &str) -> Option<NetworkHost> {
-    let volume = crate::file_system::volume::manager::get_volume_manager().get(NETWORK_VOLUME_ID)?;
+    let volume = crate::volume_registry::get_volume_manager().get(NETWORK_VOLUME_ID)?;
     volume.as_any().downcast_ref::<SmbServerVolume>()?.share_list_host(path)
 }
 
@@ -589,7 +589,7 @@ pub(crate) fn share_list_host(path: &str) -> Option<NetworkHost> {
 /// ([`SmbServerVolume::forget_server_share_lists`]). Call it while the row is still listed:
 /// before Forget takes its store rows. Memory only.
 pub(crate) fn forget_server_share_lists(row_id: &str) {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     match manager
         .get(NETWORK_VOLUME_ID)
         .as_ref()
@@ -604,7 +604,7 @@ pub(crate) fn forget_server_share_lists(row_id: &str) {
 /// The path of the Servers row that stands for the server the share list at `path` lists
 /// ([`SmbServerVolume::servers_row_path`]). Memory, the stores, and the mount table only.
 pub(crate) fn servers_row_path(path: &str) -> Option<String> {
-    let volume = crate::file_system::volume::manager::get_volume_manager().get(NETWORK_VOLUME_ID)?;
+    let volume = crate::volume_registry::get_volume_manager().get(NETWORK_VOLUME_ID)?;
     volume
         .as_any()
         .downcast_ref::<SmbServerVolume>()?
@@ -614,7 +614,7 @@ pub(crate) fn servers_row_path(path: &str) -> Option<String> {
 /// The Servers list's rows now ([`SmbServerVolume::server_rows`]), or `None` before the
 /// `network` volume is registered. Memory, the stores, and the mount table only.
 pub(crate) fn server_rows_now() -> Option<Vec<ServerRow>> {
-    let volume = crate::file_system::volume::manager::get_volume_manager().get(NETWORK_VOLUME_ID)?;
+    let volume = crate::volume_registry::get_volume_manager().get(NETWORK_VOLUME_ID)?;
     Some(volume.as_any().downcast_ref::<SmbServerVolume>()?.server_rows())
 }
 
@@ -634,7 +634,7 @@ pub(crate) fn saved_server_of_share_list(app: &tauri::AppHandle, path: &str) -> 
 /// nothing until a pane shows the Servers list.
 pub(crate) fn register(app: &tauri::AppHandle) {
     let shares = Arc::new(AppServerShares { app: app.clone() });
-    crate::file_system::volume::manager::get_volume_manager().register(
+    crate::volume_registry::get_volume_manager().register(
         &cmdr_fs::volume::network_volume_id(),
         Arc::new(SmbServerVolume::new(shares)),
     );

@@ -146,7 +146,7 @@ pub(super) async fn destination_state(group: &ProposalGroup) -> DestinationState
         .destination_volume_id
         .as_deref()
         .unwrap_or(group.source_volume_id.as_str());
-    let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(volume_id) else {
+    let Some(volume) = crate::volume_registry::get_volume_manager().get(volume_id) else {
         // A `saved` share or server row is published only while its volume ISN'T registered, so
         // this is the branch every such destination lands in. Asking never dials.
         return match crate::unregistered_volumes::why_unregistered(volume_id).await {

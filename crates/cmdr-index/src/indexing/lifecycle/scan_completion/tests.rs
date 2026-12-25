@@ -6,6 +6,8 @@ use super::*;
 use crate::indexing::events::{IndexEventKind, RecordingSink};
 use crate::indexing::hold;
 use crate::indexing::lifecycle::freshness::Freshness;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 
 /// Everything `run_scan_completion` needs, with a real writer over a real DB
 /// and a `RecordingSink` in place of the app, so the assertions can read the
@@ -22,7 +24,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(volume_id: &str) -> Self {
+    fn new(volume_id: &VolumeId) -> Self {
         let dir = tempfile::tempdir().expect("temp dir");
         let db_path = dir.path().join(format!("{volume_id}.db"));
         IndexStore::open(&db_path).expect("open store");
@@ -42,7 +44,7 @@ impl Fixture {
     }
 
     /// Build the handler's inputs around a walk thread that resolves to `result`.
-    fn completion(&mut self, volume_id: &str, result: Result<ScanSummary, ScanError>) -> ScanCompletion {
+    fn completion(&mut self, volume_id: &VolumeId, result: Result<ScanSummary, ScanError>) -> ScanCompletion {
         ScanCompletion {
             join_handle: std::thread::spawn(move || result),
             scan_done: Arc::new(AtomicBool::new(false)),
@@ -53,7 +55,7 @@ impl Fixture {
             event_rx: self.event_rx.take().expect("one completion per fixture"),
             watcher_overflow_flag: None,
             watch_ended_flag: None,
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             space: IndexPathSpace::root(),
             events: Arc::clone(&self.events) as Arc<dyn EventSink>,
             writer: self.writer.clone(),
@@ -90,8 +92,8 @@ fn summary(entries: u64) -> ScanSummary {
 /// loads the index instead of rescanning the whole volume.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_completed_scan_writes_the_completion_marker() {
-    let mut fx = Fixture::new("done-clean");
-    let params = fx.completion("done-clean", Ok(summary(42)));
+    let mut fx = Fixture::new(&test_volume_id("done-clean"));
+    let params = fx.completion(&test_volume_id("done-clean"), Ok(summary(42)));
     run_scan_completion(params).await;
 
     assert!(
@@ -119,18 +121,26 @@ async fn the_volume_ground_comes_back_when_the_scan_ends() {
         ("ground-cancelled", Err(ScanError::Cancelled(summary(7)))),
         ("ground-failed", Err(ScanError::RootUnlistable)),
     ] {
-        let mut fx = Fixture::new(volume_id);
-        let params = fx.completion(volume_id, result);
+        let mut fx = Fixture::new(&test_volume_id(volume_id));
+        let params = fx.completion(&test_volume_id(volume_id), result);
         assert!(
-            cover::Claim::take(volume_id, vec!["/".to_string()], cover::Holder::Rewriting)
-                .mine()
-                .is_empty(),
+            cover::Claim::take(
+                &test_volume_id(volume_id),
+                vec!["/".to_string()],
+                cover::Holder::Rewriting
+            )
+            .mine()
+            .is_empty(),
             "precondition: the scan holds '{volume_id}' while it runs"
         );
 
         run_scan_completion(params).await;
 
-        let next = cover::Claim::take(volume_id, vec!["/".to_string()], cover::Holder::Rewriting);
+        let next = cover::Claim::take(
+            &test_volume_id(volume_id),
+            vec!["/".to_string()],
+            cover::Holder::Rewriting,
+        );
         assert_eq!(next.mine(), ["/"], "'{volume_id}' is walkable again");
     }
 }
@@ -142,9 +152,10 @@ async fn the_volume_ground_comes_back_when_the_scan_ends() {
 /// pressed "Rescan now" mid-scan is promised a walk that never comes.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_rescan_queued_behind_a_scan_runs_when_the_scan_ends() {
-    let mut fx = Fixture::new("owed-after-scan");
-    let params = fx.completion("owed-after-scan", Ok(summary(42)));
-    cover::remember_rescan("owed-after-scan");
+    let volume_id = test_volume_id("owed-after-scan");
+    let mut fx = Fixture::new(&volume_id);
+    let params = fx.completion(&volume_id, Ok(summary(42)));
+    cover::remember_rescan(&volume_id);
 
     run_scan_completion(params).await;
 
@@ -154,7 +165,7 @@ async fn a_rescan_queued_behind_a_scan_runs_when_the_scan_ends() {
     cmdr_fs::testing::wait_until(
         std::time::Duration::from_secs(10),
         "the queued rescan to be taken up",
-        || !cover::a_rescan_can_start("owed-after-scan"),
+        || !cover::a_rescan_can_start(&volume_id),
     );
 }
 
@@ -167,9 +178,10 @@ async fn a_rescan_queued_behind_a_scan_runs_when_the_scan_ends() {
 /// whole handoff runs with the request still waiting.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_handoff_finishes_before_the_queued_rescan_may_truncate() {
-    let mut fx = Fixture::new("owed-ordering");
-    let params = fx.completion("owed-ordering", Ok(summary(42)));
-    cover::remember_rescan("owed-ordering");
+    let volume_id = test_volume_id("owed-ordering");
+    let mut fx = Fixture::new(&volume_id);
+    let params = fx.completion(&volume_id, Ok(summary(42)));
+    cover::remember_rescan(&volume_id);
 
     finish_the_scan(params).await;
 
@@ -178,7 +190,7 @@ async fn the_handoff_finishes_before_the_queued_rescan_may_truncate() {
         "precondition: the handoff wrote the marker"
     );
     assert!(
-        cover::take_rescan("owed-ordering"),
+        cover::take_rescan(&volume_id),
         "and the request was still waiting while it did, so nothing could truncate under it"
     );
 }
@@ -188,8 +200,8 @@ async fn the_handoff_finishes_before_the_queued_rescan_may_truncate() {
 /// the healing rescan and serve a permanently half-built index.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_scan_writes_no_completion_marker() {
-    let mut fx = Fixture::new("done-cancelled");
-    let params = fx.completion("done-cancelled", Err(ScanError::Cancelled(summary(7))));
+    let mut fx = Fixture::new(&test_volume_id("done-cancelled"));
+    let params = fx.completion(&test_volume_id("done-cancelled"), Err(ScanError::Cancelled(summary(7))));
     run_scan_completion(params).await;
 
     assert_eq!(
@@ -205,14 +217,14 @@ async fn a_cancelled_scan_writes_no_completion_marker() {
 /// of the post-walk flush is the save step.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_completed_scan_remembers_its_step_durations() {
-    let mut fx = Fixture::new("steps-clean");
+    let mut fx = Fixture::new(&test_volume_id("steps-clean"));
     // What a real walk queues as its last act: the full aggregate.
     fx.writer
         .send(WriteMessage::ComputeAllAggregates {
             source: crate::indexing::writer::AggSource::Sql,
         })
         .expect("queue the aggregate");
-    let params = fx.completion("steps-clean", Ok(summary(42)));
+    let params = fx.completion(&test_volume_id("steps-clean"), Ok(summary(42)));
     run_scan_completion(params).await;
 
     fx.writer.flush().await.expect("flush the writer");
@@ -241,13 +253,16 @@ async fn a_completed_scan_remembers_its_step_durations() {
 /// them would undersell the next full run.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_scan_remembers_no_step_durations() {
-    let mut fx = Fixture::new("steps-cancelled");
+    let mut fx = Fixture::new(&test_volume_id("steps-cancelled"));
     fx.writer
         .send(WriteMessage::ComputeAllAggregates {
             source: crate::indexing::writer::AggSource::Sql,
         })
         .expect("queue the aggregate");
-    let params = fx.completion("steps-cancelled", Err(ScanError::Cancelled(summary(7))));
+    let params = fx.completion(
+        &test_volume_id("steps-cancelled"),
+        Err(ScanError::Cancelled(summary(7))),
+    );
     run_scan_completion(params).await;
 
     fx.writer.flush().await.expect("flush the writer");
@@ -283,11 +298,12 @@ fn the_post_walk_wait_splits_into_save_and_compute() {
 /// runs so the rows the walk did write are reconciled and served.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_scan_is_neither_a_completion_nor_a_failure() {
-    let mut fx = Fixture::new("cancel-not-fail");
-    let params = fx.completion("cancel-not-fail", Err(ScanError::Cancelled(summary(7))));
+    let volume_id = test_volume_id("cancel-not-fail");
+    let mut fx = Fixture::new(&volume_id);
+    let params = fx.completion(&volume_id, Err(ScanError::Cancelled(summary(7))));
     run_scan_completion(params).await;
 
-    let kinds = fx.events.kinds_for("cancel-not-fail");
+    let kinds = fx.events.kinds_for(&volume_id);
     assert!(
         !kinds.contains(&IndexEventKind::ScanAborted),
         "a user-stopped scan must not look like a vanished volume: {kinds:?}"
@@ -309,8 +325,9 @@ async fn a_cancelled_scan_is_neither_a_completion_nor_a_failure() {
 /// Stale so the badge offers a rescan instead of spinning forever.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_scan_writes_no_marker_and_reports_stale() {
-    let mut fx = Fixture::new("done-failed");
-    let params = fx.completion("done-failed", Err(ScanError::RootUnlistable));
+    let volume_id = test_volume_id("done-failed");
+    let mut fx = Fixture::new(&volume_id);
+    let params = fx.completion(&volume_id, Err(ScanError::RootUnlistable));
     run_scan_completion(params).await;
 
     assert_eq!(
@@ -324,9 +341,7 @@ async fn a_failed_scan_writes_no_marker_and_reports_stale() {
         "a failed scan is honest about being stale"
     );
     assert!(
-        fx.events
-            .kinds_for("done-failed")
-            .contains(&IndexEventKind::ScanAborted),
+        fx.events.kinds_for(&volume_id).contains(&IndexEventKind::ScanAborted),
         "a vanished root clears the stuck scanning row"
     );
 }
@@ -335,8 +350,9 @@ async fn a_failed_scan_writes_no_marker_and_reports_stale() {
 /// marker, so a stop is recoverable rather than a permanent state.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_rescan_after_a_cancelled_scan_writes_the_marker() {
-    let mut fx = Fixture::new("cancel-then-rescan");
-    let cancelled = fx.completion("cancel-then-rescan", Err(ScanError::Cancelled(summary(7))));
+    let volume_id = test_volume_id("cancel-then-rescan");
+    let mut fx = Fixture::new(&volume_id);
+    let cancelled = fx.completion(&volume_id, Err(ScanError::Cancelled(summary(7))));
     run_scan_completion(cancelled).await;
     assert_eq!(
         fx.completion_marker().await,
@@ -346,7 +362,7 @@ async fn a_rescan_after_a_cancelled_scan_writes_the_marker() {
 
     let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
     fx.event_rx = Some(rx);
-    let rescan = fx.completion("cancel-then-rescan", Ok(summary(42)));
+    let rescan = fx.completion(&volume_id, Ok(summary(42)));
     run_scan_completion(rescan).await;
 
     assert!(
@@ -360,11 +376,11 @@ async fn a_rescan_after_a_cancelled_scan_writes_the_marker() {
 /// the drain never joins the task, and waits on the loop for only five seconds.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_completion_task_and_its_live_loop_hold_the_volume() {
-    let volume_id = "done-holds";
-    let mut fx = Fixture::new(volume_id);
+    let volume_id = test_volume_id("done-holds");
+    let mut fx = Fixture::new(&volume_id);
     let (finish_the_walk, the_walk_finishes) = std::sync::mpsc::channel::<()>();
-    let volume = VolumeWork::for_test(volume_id);
-    let mut params = fx.completion(volume_id, Ok(summary(1)));
+    let volume = VolumeWork::for_test(&volume_id);
+    let mut params = fx.completion(&volume_id, Ok(summary(1)));
     params.join_handle = std::thread::spawn(move || {
         let _ = the_walk_finishes.recv();
         Ok(summary(1))
@@ -375,7 +391,7 @@ async fn the_completion_task_and_its_live_loop_hold_the_volume() {
     let completion = crate::indexing::host::runtime::spawn(run_scan_completion(params));
     drop(volume);
     assert_eq!(
-        hold::wait_until_released(volume_id, std::time::Duration::ZERO),
+        hold::wait_until_released(&volume_id, std::time::Duration::ZERO),
         hold::Release::StillHeld(vec![(HoldKind::ScanCompletion, 1)]),
         "the task holds the drive while it waits on the walk"
     );
@@ -383,7 +399,7 @@ async fn the_completion_task_and_its_live_loop_hold_the_volume() {
     finish_the_walk.send(()).expect("the walk is still waiting");
     completion.await.expect("the completion task");
     assert_eq!(
-        hold::wait_until_released(volume_id, std::time::Duration::ZERO),
+        hold::wait_until_released(&volume_id, std::time::Duration::ZERO),
         hold::Release::StillHeld(vec![(HoldKind::LiveLoop, 1)]),
         "and the live loop it started holds it from there"
     );
@@ -400,7 +416,7 @@ async fn the_completion_task_and_its_live_loop_hold_the_volume() {
     drop(watcher_end);
     live.await.expect("the live loop ends once its channel closes");
     assert_eq!(
-        hold::wait_until_released(volume_id, std::time::Duration::from_secs(5)),
+        hold::wait_until_released(&volume_id, std::time::Duration::from_secs(5)),
         hold::Release::Released,
         "and lets go as it ends"
     );
@@ -412,9 +428,9 @@ async fn the_completion_task_and_its_live_loop_hold_the_volume() {
 /// drain the loop.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_stopped_volume_gets_no_replay_and_no_live_loop() {
-    let volume_id = "done-stopped";
-    let mut fx = Fixture::new(volume_id);
-    let params = fx.completion(volume_id, Ok(summary(42)));
+    let volume_id = test_volume_id("done-stopped");
+    let mut fx = Fixture::new(&volume_id);
+    let params = fx.completion(&volume_id, Ok(summary(42)));
     let slot = Arc::clone(&params.live_event_task_slot);
     params.work.cancel.cancel();
 
@@ -435,7 +451,7 @@ async fn a_stopped_volume_gets_no_replay_and_no_live_loop() {
         "and it never went live"
     );
     assert_eq!(
-        hold::wait_until_released(volume_id, std::time::Duration::ZERO),
+        hold::wait_until_released(&volume_id, std::time::Duration::ZERO),
         hold::Release::Released,
         "so nothing holds the drive"
     );
@@ -461,12 +477,12 @@ async fn a_scan_whose_drive_left_stamps_nothing_and_reports_the_vanish() {
     provider.mount("/Volumes/CompletionVanish", drive);
     let _installed = crate::indexing::host::volumes::install_for_test(Arc::clone(&provider) as _);
 
-    let volume_id = "done-vanished";
-    let mut fx = Fixture::new(volume_id);
-    let mut params = fx.completion(volume_id, Ok(summary(42)));
+    let volume_id = test_volume_id("done-vanished");
+    let mut fx = Fixture::new(&volume_id);
+    let mut params = fx.completion(&volume_id, Ok(summary(42)));
     // The walk's own generation, captured the way a real `LocalExternal` start
     // captures it — and then the drive goes.
-    params.work = VolumeWork::for_test_on(volume_id, drive);
+    params.work = VolumeWork::for_test_on(&volume_id, drive);
     provider.mark_unmounted("/Volumes/CompletionVanish");
 
     run_scan_completion(params).await;
@@ -481,7 +497,7 @@ async fn a_scan_whose_drive_left_stamps_nothing_and_reports_the_vanish() {
         Some(Freshness::Stale),
         "and say so, rather than claiming the index is authoritative"
     );
-    let kinds = fx.events.kinds_for(volume_id);
+    let kinds = fx.events.kinds_for(&volume_id);
     assert!(
         kinds.contains(&IndexEventKind::ScanAborted),
         "the stuck scanning row comes off something other than a completion: {kinds:?}"

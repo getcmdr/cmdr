@@ -25,6 +25,8 @@ pub(crate) mod index_provider;
 /// Cmdr's own "open with this app" rules. Ungated: the wire types cross IPC on every platform;
 /// only macOS offers rules today.
 pub mod open_rules;
+/// Enter on a selection: each app started once with its files.
+pub mod open_selection;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod open_with;
 /// Asking macOS which visible dotted folders are packages.
@@ -47,7 +49,6 @@ pub mod tags_io;
 pub mod tags_io;
 #[cfg(all(test, target_os = "macos"))] // Finder tags are a macOS xattr
 mod tags_io_integration_test;
-/// A tag write's entry in the operation log, so the history can undo it.
 #[cfg(target_os = "macos")]
 pub mod tags_journal;
 /// "Open terminal here": macOS and Windows carry a terminal table; Linux has none yet.
@@ -60,11 +61,9 @@ pub(crate) mod watcher;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 // Re-export volume types (some not used externally yet)
-#[allow(unused_imports, reason = "Public API re-exports for future use")]
-pub use volume::manager::VolumeManager;
 #[allow(unused_imports, reason = "Public API re-exports for future use")]
 pub use volume::{
     BatchScanResult, CopyScanResult, InMemoryVolume, MutationEvent, ScanConflict, SourceItemInfo, SpaceInfo, Volume,
@@ -95,7 +94,7 @@ static SMB_CONCURRENCY: std::sync::atomic::AtomicUsize = std::sync::atomic::Atom
 /// Sets the direct SMB connection preference. Call from app setup after loading settings.
 ///
 /// ❗ Only stores it. A person's flip goes through `smb_direct_switch::set_direct_connections_enabled`,
-/// which also hands the shares on a direct session back to the OS mount.
+/// which also closes the direct connections there are.
 pub fn set_direct_smb_enabled(enabled: bool) {
     DIRECT_SMB_ENABLED.store(enabled, Ordering::Relaxed);
 }

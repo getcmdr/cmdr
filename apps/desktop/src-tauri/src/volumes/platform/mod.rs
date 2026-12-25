@@ -1,9 +1,6 @@
 //! How each OS finds its volumes: the locations it lists, the mount a path sits on, its SMB
 //! mounts, and the watcher that notices a mount come and go. A platform seam
 //! (`docs/guides/platform-seams.md`).
-// Windows: overrides the crate-wide `expect(dead_code)` (`lib.rs`) here, so a seam function no
-// caller reaches warns on every OS. #1481 was a drive watcher nothing started.
-#![warn(dead_code)]
 
 use std::path::Path;
 use std::sync::Arc;
@@ -26,43 +23,39 @@ mod lifecycle;
 #[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
 mod imp;
 
-/// `(mount point, fs type, mount source)`.
-type MountPointFacts = Option<(String, String, String)>;
-/// `(mount point, mount source, fs type)` per row.
-type MountRows = Option<Vec<(String, String, String)>>;
-/// `(mount point, what its source says)` per SMB mount.
-type SmbMounts = Option<Vec<(String, SmbMountInfo)>>;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    // `(mount point, fs type, mount source)`.
+    type MountPointFacts = Option<(String, String, String)>;
+    // `(mount point, mount source, fs type)` per row.
+    type MountRows = Option<Vec<(String, String, String)>>;
+    // `(mount point, what its source says)` per SMB mount.
+    type SmbMounts = Option<Vec<(String, SmbMountInfo)>>;
 
-const _: fn() -> Vec<LocationInfo> = list_locations;
-const _: fn(&str) -> Option<VolumeInfo> = resolve_path_volume_fast;
-const _: fn(&Path) -> Option<NetworkMount> = network_mount_under;
-const _: fn(&mut [LocationInfo]) = enrich_from_volume_registry;
-const _: fn(&str) -> Option<SmbMountInfo> = get_smb_mount_info;
-const _: fn(&str) = let_go_if_unmounted;
-const _: fn(fn()) = once_late_shares_are_known;
-const _: fn(&str) -> Option<SmbMountInfo> = smb_mount_info_at;
-const _: fn() -> SmbMounts = smb_mounts;
-const _: fn() -> MountRows = mount_rows;
-const _: fn() -> Option<Vec<String>> = registrable_mount_roots;
-const _: fn(&str) -> MountPointFacts = get_mount_point;
-const _: fn(&str) -> VolumeId = volume_id_for_mount;
-const _: fn(&str) -> VolumeId = local_volume_id_for_path;
-const _: fn(&str) -> Option<u64> = mount_identity_at;
-const _: fn(u64) -> Option<bool> = has_mount_identity;
-const _: fn(&Path) -> Option<(String, String)> = mount_type_and_source_for;
-const _: fn(&str) -> Option<SpaceInfo> = live_volume_space;
-/// The watcher's start and stop, pinned like the rest but in an `_`-named fn: rustc counts a
-/// `const _: fn(..) = f;` as a use of `f`, which would keep a watcher nobody starts from ever
-/// warning; an `_`-named fn pins the signature without being one (verified with rustc 1.100,
-/// 2026-11-25).
-fn _startup_signatures() {
+    let _: fn() -> Vec<LocationInfo> = list_locations;
+    let _: fn(&str) -> Option<VolumeInfo> = resolve_path_volume_fast;
+    let _: fn(&Path) -> Option<NetworkMount> = network_mount_under;
+    let _: fn(&mut [LocationInfo]) = enrich_from_volume_registry;
+    let _: fn(&str) -> Option<SmbMountInfo> = get_smb_mount_info;
+    let _: fn(&str) = let_go_if_unmounted;
+    let _: fn(fn()) = once_late_shares_are_known;
+    let _: fn(&str) -> Option<SmbMountInfo> = smb_mount_info_at;
+    let _: fn() -> SmbMounts = smb_mounts;
+    let _: fn() -> MountRows = mount_rows;
+    let _: fn() -> Option<Vec<String>> = registrable_mount_roots;
+    let _: fn(&str) -> MountPointFacts = get_mount_point;
+    let _: fn(&str) -> VolumeId = volume_id_for_mount;
+    let _: fn(&str) -> VolumeId = local_volume_id_for_path;
+    let _: fn(&str) -> Option<u64> = mount_identity_at;
+    let _: fn(u64) -> Option<bool> = has_mount_identity;
+    let _: fn(&Path) -> Option<(String, String)> = mount_type_and_source_for;
+    let _: fn(&str) -> Option<SpaceInfo> = live_volume_space;
     let _: fn(&AppHandle) = start_volume_watcher;
     let _: fn() = stop_volume_watcher;
+    let _: fn() -> Arc<dyn Volume> = root_volume;
+    let _: &str = NETWORK_FS_TYPE;
+    let _: bool = LOCAL_DISK_CASE_SENSITIVE;
 }
-
-const _: fn() -> Arc<dyn Volume> = root_volume;
-const _: &str = NETWORK_FS_TYPE;
-const _: bool = LOCAL_DISK_CASE_SENSITIVE;
 
 /// The host's local volume the registry serves as `DEFAULT_VOLUME_ID` ("root"), the default
 /// pane's volume: the whole filesystem at `/` on macOS and Linux, the system drive on Windows,
@@ -203,8 +196,9 @@ pub(crate) use imp::{
 // the drive watcher's let-go and take-back around it (`file_system/volume/eject/platform/drive_flight.rs`).
 #[cfg(target_os = "windows")]
 pub(crate) use imp::{
+    check_share_letter,
     device_tree::UnitKey,
-    eject_target, storage,
+    eject_target, forget_drive_table, share_eject_root, storage,
     watcher::{let_go_for_eject, take_back_after_eject},
 };
 
@@ -219,7 +213,7 @@ pub(crate) fn let_go_of_share_root(root: &str) {
 
 // What only Linux has: GVFS's shares, which never reach the mount table.
 #[cfg(target_os = "linux")]
-pub(crate) use imp::{gvfs_shares, is_gvfs_share};
+pub(crate) use imp::{gvfs_shares, gvfs_tracker, is_gvfs_share};
 
 /// Whether a row's `fs_type` names an SMB share, and whether it names a network filesystem that
 /// can hang. macOS reads `statfs` type names, Linux `/proc/mounts` ones; Windows tags every

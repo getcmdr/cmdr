@@ -103,6 +103,7 @@ fn make_test_volume_from(
         mount_path: MountRoot::new(mount_path.clone()),
         share_root: share_root.clone(),
         mount_root_gone: AtomicBool::new(false),
+        beside_the_active_root: false,
         inner: Arc::new_cyclic(|me| SmbVolumeInner {
             share_root_by_mount: StdRwLock::new(std::collections::HashMap::from([(mount_path.clone(), share_root)])),
             share_name,
@@ -113,8 +114,10 @@ fn make_test_volume_from(
             watcher_cancel: std::sync::Mutex::new(None),
             retired_watcher_session: std::sync::Mutex::new(None),
             stores_xattrs: AtomicBool::new(true),
+            link_sense: link_sense::LinkSenseCell::default(),
             reconnect_lock: Arc::new(tokio::sync::Mutex::new(())),
             unmounted: Arc::new(AtomicBool::new(false)),
+            switched_off: tokio_util::sync::CancellationToken::new(),
             retirement: Arc::new(Retirement::new()),
             me: me.clone(),
             scan_pool: tokio::sync::RwLock::new(None),
@@ -191,13 +194,16 @@ pub(super) async fn request_counts(vol: &SmbVolume) -> (u64, u64) {
 /// A share's watcher stats every change it hears about over the MAIN session, and
 /// the fixture's share is everyone's: another suite's writes alongside landed in a
 /// count as extra `(1, 5)` frames, up to 20 of them in one window (#638).
+///
+/// The server is already asked how it treats links (`link_sense.rs`), once per session, so a
+/// count holds a call's own frames.
 pub(super) async fn make_counting_volume() -> SmbVolume {
     let params = docker_guest_params();
     let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", params.port, "public");
     let (client, tree) = build_session(&params, None)
         .await
         .unwrap_or_else(|e| panic!("Couldn't connect to the Docker SMB container. Is it running? ({e:?})"));
-    SmbVolume::new(
+    let volume = SmbVolume::new(
         "public",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
         &volume_id,
@@ -205,7 +211,9 @@ pub(super) async fn make_counting_volume() -> SmbVolume {
         client,
         tree,
         VolumeHost::detached(),
-    )
+    );
+    volume.tells_links_apart().await.expect("the server answers");
+    volume
 }
 
 /// Runs `command` inside the guest fixture container, as root, against the
@@ -225,7 +233,7 @@ pub(super) fn run_in_the_guest_container(command: &[&str]) -> String {
 }
 
 /// One `docker` invocation, or a panic naming what could not be run.
-fn docker(args: &[&str]) -> String {
+pub(super) fn docker(args: &[&str]) -> String {
     let out = std::process::Command::new("docker")
         .args(args)
         .output()

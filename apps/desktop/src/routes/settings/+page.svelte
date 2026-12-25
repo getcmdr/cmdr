@@ -29,9 +29,9 @@
     import { isSettingsSection } from '#lib/settings/settings-section-lookup.js'
     import {
         CONTENT_FADE_BAND_PX,
-        contentScrollTopFor,
         findSectionElements,
         flashElements,
+        scrollToAndHold,
     } from '#lib/settings/settings-navigation.js'
     import { loadLastSettingsSection, saveLastSettingsSection } from '#lib/app-status-store.js'
     import { getAppLogger } from '#lib/logging/logger.js'
@@ -148,10 +148,17 @@
 
     /** Bumped by each jump, so one still waiting on a render gives way to a newer one. */
     let latestJump = 0
+    /** Ends the last jump's hold on its target, which a newer jump must not fight. */
+    let letGoOfLastJump: (() => void) | undefined
+
+    function startJump(): number {
+        letGoOfLastJump?.()
+        return ++latestJump
+    }
 
     /** Scroll the content wrapper directly: `scrollIntoView` would drag the window's layout along. */
     function jumpTo(scroller: HTMLElement, targets: HTMLElement[]) {
-        scroller.scrollTo({ top: contentScrollTopFor(scroller, targets[0]), behavior: scrollBehavior() })
+        letGoOfLastJump = scrollToAndHold(scroller, targets[0], scrollBehavior())
         flashElements(targets)
     }
 
@@ -161,7 +168,7 @@
      * to scroll. Otherwise the pick replaces the page, which starts at the top with no flash.
      */
     async function showSelectedSection(sectionPath: string[]) {
-        const jump = ++latestJump
+        const jump = startJump()
         await tick()
         if (jump !== latestJump || !contentElement) return
         if (!searchQuery.trim()) {
@@ -187,7 +194,7 @@
      * rAF. `docs/testing.md` § "rAF in unfocused windows".
      */
     async function landDeepLink(section: string[], anchorId: string | null) {
-        const jump = ++latestJump
+        const jump = startJump()
         const shortcutCommandId = anchorId === null ? null : commandIdFromShortcutAnchor(anchorId)
         if (shortcutCommandId !== null) resetShortcutFilters()
         await tick()
@@ -420,6 +427,7 @@
         log.debug('Settings page destroying, flushing pending saves')
         // Fire and forget - we can't await in onDestroy
         void Promise.all([flushSettingsChanges(), flushShortcutsSave()])
+        letGoOfLastJump?.()
         // Clean up event listeners
         unlistenFocusSearch?.()
         unlistenNavigate?.()

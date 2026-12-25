@@ -460,7 +460,11 @@ fn parse_open_response(payload: &str, expected_id: &str) -> Option<Result<OpenAc
 fn open_gate_payload(ctx: &ToolCtx) -> Value {
     match &ctx.asked {
         Some(AskFacts::OpenFile { path, .. }) => json!({ "gate": { "expectedPath": path } }),
-        _ if ctx.caller.guarded() => json!({ "gate": { "mayLaunch": false } }),
+        // Under a grant, only the entry that was judged: the cursor can have moved onto one that leads outside.
+        _ if ctx.held().is_some() => {
+            json!({ "gate": { "mayLaunch": false, "onlyPath": ctx.held().and_then(|held| held.items().first()) } })
+        }
+        _ if ctx.caller().guarded() => json!({ "gate": { "mayLaunch": false } }),
         _ => json!({}),
     }
 }
@@ -557,7 +561,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
             }
             // No `..` reaches here: the dispatch's path door (`tools/agent_path.rs`) answered
             // it as the volume does, so the pane never stands on a path holding one (rows
-            // under it would refuse every delete as a sender bug, `commands/wire_path.rs`).
+            // under it would refuse every delete as a sender bug, `wire_path.rs`).
 
             // Virtual paths (mtp://, smb://) skip the local check; local paths are
             // probed on the blocking pool under a timeout.
@@ -589,43 +593,27 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
             let index_param = params.get("index");
             let filename_param = params.get("filename");
 
-            let to = match (index_param, filename_param) {
-                (Some(_), Some(_)) => {
-                    return Err(ToolError::invalid_params(
-                        "Provide either 'index' or 'filename', not both",
-                    ));
-                }
-                (None, None) => {
-                    return Err(ToolError::invalid_params("Provide either 'index' or 'filename'"));
-                }
-                (Some(idx), None) => {
-                    let index = idx
-                        .as_i64()
-                        .ok_or_else(|| ToolError::invalid_params("'index' must be an integer"))?;
-                    if index < 0 {
-                        return Err(ToolError::invalid_params("index must be >= 0"));
-                    }
-                    json!(index)
+            match (index_param, filename_param) {
+                (Some(_), Some(_)) => Err(ToolError::invalid_params(
+                    "Provide either 'index' or 'filename', not both",
+                )),
+                (None, None) => Err(ToolError::invalid_params("Provide either 'index' or 'filename'")),
+                (Some(index), None) => {
+                    let done = format!("OK: Moved cursor in {pane} pane to {index}");
+                    move_to_row(app, "mcp-move-cursor", pane, params, done).await
                 }
                 (None, Some(name)) => {
                     let filename = name
                         .as_str()
                         .ok_or_else(|| ToolError::invalid_params("'filename' must be a string"))?;
-                    json!(filename)
+                    if let Some(store) = app.try_state::<PaneStateStore>() {
+                        store.set_focused_pane(pane.to_string());
+                    }
+                    let payload = json!({"pane": pane, "to": filename});
+                    let done = format!("OK: Moved cursor in {pane} pane to {name}");
+                    mcp_round_trip(app, "mcp-move-cursor", payload, done).await
                 }
-            };
-
-            if let Some(store) = app.try_state::<PaneStateStore>() {
-                store.set_focused_pane(pane.to_string());
             }
-
-            mcp_round_trip(
-                app,
-                "mcp-move-cursor",
-                json!({"pane": pane, "to": to}),
-                format!("OK: Moved cursor in {pane} pane to {to}"),
-            )
-            .await
         }
         "scroll_to" => {
             let pane = params
@@ -634,25 +622,43 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
                 .ok_or_else(|| ToolError::invalid_params("Missing 'pane' parameter"))?;
             let index = params
                 .get("index")
-                .and_then(|v| v.as_i64())
                 .ok_or_else(|| ToolError::invalid_params("Missing 'index' parameter"))?;
 
             if !["left", "right"].contains(&pane) {
                 return Err(ToolError::invalid_params("pane must be 'left' or 'right'"));
             }
-            if index < 0 {
-                return Err(ToolError::invalid_params("index must be >= 0"));
-            }
 
-            if let Some(store) = app.try_state::<PaneStateStore>() {
-                store.set_focused_pane(pane.to_string());
-            }
-
-            app.emit("mcp-scroll-to", json!({"pane": pane, "index": index}))?;
-            Ok(json!(format!("OK: Scrolled {pane} pane to index {index}")))
+            let done = format!("OK: Scrolled {pane} pane to index {index}, and moved its cursor there");
+            move_to_row(app, "mcp-scroll-to", pane, params, done).await
         }
         _ => Err(ToolError::invalid_params(format!("Unknown nav command: {name}"))),
     }
+}
+
+/// Puts `pane`'s cursor on the row `params` numbers, which the window checks against the
+/// `rowRevision` beside it. A refused number moves nothing, the focus included, so the focused-pane
+/// store follows the answer.
+async fn move_to_row<R: Runtime>(
+    app: &AppHandle<R>,
+    event: &str,
+    pane: &str,
+    params: &Value,
+    done: String,
+) -> ToolResult {
+    let index = params
+        .get("index")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| ToolError::invalid_params("'index' must be an integer"))?;
+    if index < 0 {
+        return Err(ToolError::invalid_params("index must be >= 0"));
+    }
+    let row_revision = super::row_revision_param(params, "index")?;
+    let payload = json!({"pane": pane, "to": index, "rowRevision": row_revision});
+    let answer = mcp_round_trip(app, event, payload, done).await?;
+    if let Some(store) = app.try_state::<PaneStateStore>() {
+        store.set_focused_pane(pane.to_string());
+    }
+    Ok(answer)
 }
 
 #[cfg(test)]
@@ -664,13 +670,7 @@ mod open_gate_tests {
     use crate::tools::Caller;
 
     fn ctx(caller: Caller, asked: Option<AskFacts>) -> ToolCtx {
-        ToolCtx {
-            caller,
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked,
-            agent: None,
-        }
+        ToolCtx::for_test(caller, CancellationToken::new()).having_asked(asked)
     }
 
     const GUARDED: Caller = Caller::External { direct: false };
@@ -696,6 +696,23 @@ mod open_gate_tests {
         assert_eq!(
             open_gate_payload(&ctx(GUARDED, None)),
             json!({ "gate": { "mayLaunch": false } })
+        );
+    }
+
+    #[test]
+    fn an_agent_under_a_grant_opens_only_the_entry_it_was_judged_by() {
+        use crate::tools::policy::HeldPane;
+        let held = |items: &[&str]| {
+            let items = items.iter().map(ToString::to_string).collect();
+            ctx(GUARDED, None).holding(Some(HeldPane::new("/a".into(), items)))
+        };
+        assert_eq!(
+            open_gate_payload(&held(&["/a/b"])),
+            json!({ "gate": { "mayLaunch": false, "onlyPath": "/a/b" } })
+        );
+        assert_eq!(
+            open_gate_payload(&held(&[])),
+            json!({ "gate": { "mayLaunch": false, "onlyPath": null } })
         );
     }
 

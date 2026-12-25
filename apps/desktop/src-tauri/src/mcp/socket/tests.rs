@@ -318,8 +318,8 @@ async fn the_start_door_refuses_under_the_policy() {
     assert!(!cmdr_cli::address::socket_path(data.path()).exists());
 }
 
-/// A policy that arrives while the socket listens stops it through `apply_change`, and a change that
-/// leaves access alone doesn't. Deleting the stop call from `apply_change` fails this.
+/// A policy that arrives while the socket listens stops it through `policy_effects`, and a change
+/// that leaves access alone doesn't. Deleting the stop call from `policy_effects` fails this.
 #[tokio::test]
 async fn a_policy_change_stops_a_listening_socket_and_a_quiet_one_leaves_it() {
     use crate::managed_policy::ManagedPolicy;

@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
 
+use crate::read::QuarantineReason;
+
 /// Where an added entry's bytes come from.
 pub enum AddSource {
     /// Stream from a local file (a copy/move INTO the archive). Never whole-buffered.
@@ -45,7 +47,9 @@ pub struct Changeset {
     /// sidecar (see `mutator::local_folder_sidecar`). A mkdir with no entry here has
     /// no source to carry.
     pub mkdir_sources: HashMap<String, PathBuf>,
-    /// Inner paths to drop. A directory target drops its whole subtree. A
+    /// Inner paths to drop, as the list shows them, like every path below that
+    /// names an item of the zip: one the zip doesn't list fails the edit
+    /// ([`MutationError::EntryNotFound`]). A directory target drops its whole subtree. A
     /// target the reader's tree shows as a FILE drops that entry alone, like a
     /// `replaced_files` one: what's stored beneath it was hidden from everyone,
     /// so it stays, and shows as a folder of that name afterwards.
@@ -54,8 +58,9 @@ pub struct Changeset {
     /// shows, by where it shows them, which are exactly the ones the extract
     /// wrote out. What the tree hides under a moved folder (a `..` component, a
     /// file under a file, a file at a folder's path) never landed anywhere, so
-    /// it stays. `false` (an F8) takes a folder's whole raw subtree, hidden
-    /// entries included, since the user asked for the folder gone.
+    /// it stays. `false` (an F8) takes a folder's stored subtree, less the files
+    /// the pane says it doesn't list: those stay whatever the edit
+    /// (`ArchiveIndex::leaves_out`, `pick.rs`).
     pub deletes_spare_hidden: bool,
     /// FILE entries an Overwrite replaces (with a folder or a file of the same
     /// name): each drops exactly the entry at that name, plus its own sidecar,
@@ -112,6 +117,10 @@ pub enum MutationError {
     OpenOriginal(io::Error),
     /// The `zip` crate rejected the original or a write into the temp.
     Zip(zip::result::ZipError),
+    /// The zip at the path isn't provably the one the edit read any more: another
+    /// app saved, moved, or deleted it meanwhile. It stays as it is, and the
+    /// temp was removed.
+    ChangedMeanwhile,
     /// The archive holds an encrypted entry the edit would have to keep, in a
     /// scheme the raw copy can't carry intact: PKWARE Strong Encryption, masked
     /// headers, or a time-checked ZipCrypto entry whose DOS time the `zip` crate
@@ -144,6 +153,25 @@ pub enum MutationError {
         /// The file entry it would sit under.
         file: String,
     },
+    /// The edit would write an entry under a name the reader refuses (a macOS
+    /// `..\notes.txt` reads as `../notes.txt`, or it's more than 256 folders deep),
+    /// so it would be in the zip and nowhere to be seen. Refused before any temp
+    /// exists, the original untouched.
+    EntryNameRefused {
+        /// The name the entry would take.
+        name: String,
+        /// Why the reader refuses it.
+        reason: QuarantineReason,
+    },
+    /// The archive doesn't list an item the edit was asked to delete, rename, or
+    /// replace: it changed since it was listed, or the path never was in it.
+    /// Refused before any temp exists, the original untouched, even when the
+    /// edit's other items are there: an edit does what was asked, or says that
+    /// it couldn't.
+    EntryNotFound {
+        /// The missing item's inner path, as the edit named it.
+        name: String,
+    },
     /// An added entry's source bytes couldn't be read.
     ReadSource {
         /// Where the entry would have landed in the archive.
@@ -168,6 +196,7 @@ impl ErrorLogText for MutationError {
         match self {
             MutationError::Cancelled => write!(out, "the archive edit was cancelled"),
             MutationError::OpenOriginal(e) => write!(out, "couldn't open the archive: {e}"),
+            MutationError::ChangedMeanwhile => write!(out, "the archive changed while it was being edited"),
             MutationError::Zip(e) => write!(out, "the archive couldn't be rewritten: {e}"),
             MutationError::EncryptedEntryRetained { name } => {
                 out.write_str("the archive can't be edited because it contains an encrypted entry ('")?;
@@ -190,6 +219,16 @@ impl ErrorLogText for MutationError {
                 out.value(LogPrivate::path(entry))?;
                 out.write_str("' would sit under the file '")?;
                 out.value(LogPrivate::path(file))?;
+                out.write_str("'")
+            }
+            MutationError::EntryNameRefused { name, reason } => {
+                out.write_str("the archive can't be edited because no reader would show an entry named '")?;
+                out.value(LogPrivate::path(name))?;
+                write!(out, "' ({reason:?})")
+            }
+            MutationError::EntryNotFound { name } => {
+                out.write_str("the archive can't be edited because it doesn't list '")?;
+                out.value(LogPrivate::path(name))?;
                 out.write_str("'")
             }
             MutationError::ReadSource { inner_path, source } => {

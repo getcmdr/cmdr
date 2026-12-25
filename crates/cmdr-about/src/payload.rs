@@ -6,13 +6,13 @@
 //! record has none" (each says which); where Cmdr might not know, the field is a
 //! [`Fact`].
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::fact::{Fact, UnknownWhy};
 use crate::text::{HiddenInName, ItemText};
 
 /// The item itself, as its volume describes it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Identity {
     /// Its name.
@@ -46,7 +46,7 @@ pub struct Identity {
 
 /// What a bundle's `Info.plist` says about it. Every string is the bundle's own
 /// claim.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Bundle {
     /// `CFBundleIdentifier`. `None`: the plist names none.
@@ -63,7 +63,7 @@ pub struct Bundle {
 /// tampered binary, and the bundle's resources are never hashed. Unless
 /// [`Signature::checked`] is [`ExecutableCheck::ExecutableMatches`], the card says
 /// "carries a signature from".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Signature {
     /// Who the signature names.
@@ -94,7 +94,7 @@ impl Signature {
 }
 
 /// Who a signature names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Signer {
     /// No signature at all.
@@ -118,7 +118,7 @@ pub enum Signer {
 
 /// Whether a notarization ticket is stapled to the item. An absent ticket doesn't
 /// say the item was never notarized: macOS can also ask Apple online.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum StapledTicket {
     /// A ticket is stapled.
@@ -135,7 +135,7 @@ pub enum StapledTicket {
 }
 
 /// Whether the main executable was compared against the signature it carries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type", content = "why", rename_all = "camelCase")]
 pub enum ExecutableCheck {
     /// The executable matches its signature. Resources weren't hashed.
@@ -147,7 +147,7 @@ pub enum ExecutableCheck {
 }
 
 /// Why a signature went unchecked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum NotCheckedWhy {
     /// The check didn't finish inside its budget. ❌ Never a pass.
@@ -162,7 +162,7 @@ pub enum NotCheckedWhy {
 }
 
 /// What Spotlight recorded about the item's use.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
     /// When it was last opened.
@@ -199,7 +199,7 @@ pub fn usage_fact(last_used: Option<i64>, use_count: Option<u64>, modified: Opti
 }
 
 /// An app, as the OS names it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AppRef {
     /// Its display name.
@@ -209,7 +209,7 @@ pub struct AppRef {
 }
 
 /// How much a folder matters, by Cmdr's own scoring.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Importance {
     /// Where the folder's score falls.
@@ -222,13 +222,18 @@ pub struct Importance {
     /// class (`projectRoot`, `userContent`), or for a floored folder why it floors
     /// (`nameDenylisted`, `hiddenOrSystem`, `underFlooredAncestor`).
     pub reasons: Vec<String>,
+    /// [`Self::reasons`] as if nobody ever opened the folder: what an agent's lookup
+    /// gets instead. ❌ Never on the wire, where the person's own card has no use for it.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub reasons_besides_visits: Vec<String>,
     /// How many times a Cmdr pane visited the folder. `None`: the score keeps no
     /// visit count.
     pub visits: Option<u64>,
 }
 
 /// Where a folder's importance score falls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ImportanceBand {
     /// Among the folders that matter most.
@@ -258,7 +263,7 @@ impl ImportanceBand {
 }
 
 /// The git repo around an item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GitContext {
     /// The repo's root folder.
@@ -276,7 +281,7 @@ pub struct GitContext {
 /// the entry there.
 ///
 /// No author: naming one needs a per-entry read `cmdr-git` doesn't offer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GitSnapshot {
     /// The repo whose history holds it.
@@ -292,7 +297,7 @@ pub struct GitSnapshot {
 }
 
 /// Which part of git's history a portal path names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum SnapshotKind {
     /// A branch's latest commit.
@@ -306,7 +311,7 @@ pub enum SnapshotKind {
 }
 
 /// An item's status in its repo.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type", content = "state", rename_all = "camelCase")]
 pub enum GitStatus {
     /// Git tracks it.
@@ -318,7 +323,7 @@ pub enum GitStatus {
 }
 
 /// A tracked item's state against the last commit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum TrackedState {
     /// Identical to the last commit.
@@ -329,7 +334,7 @@ pub enum TrackedState {
 
 /// A folder's whole size from the drive index, with the index's own coverage
 /// flags verbatim.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RecursiveSize {
     /// Logical bytes over the whole subtree.
@@ -364,7 +369,7 @@ impl RecursiveSize {
 }
 
 /// How much of a subtree a size covers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum SizeCoverage {
     /// Every folder in the subtree was listed, at the volume's current epoch.
@@ -383,7 +388,7 @@ pub enum SizeCoverage {
 /// Labels, ❌ never a description: `dog` and `beach` don't say a dog is on a
 /// beach. The recognized text is whatever the picture shows, so it's the item's
 /// own claim, sanitized like a name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageContents {
     /// The classifier's labels at or above [`SHOWN_TAG_SCORE`], most confident

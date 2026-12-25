@@ -1,51 +1,28 @@
-//! This app, acting as the write engine's host.
+//! The app's one write engine.
 //!
-//! The mirror of `cmdr_operations::host`: that module declares
-//! what the engine needs from the app around it, and this is where the app
-//! answers, once, in `setup()`, by building the app's one engine
-//! ([`operations`]).
-//!
-//! - runtime — the volume host's (`volume_host::host()`), which is the app's own
-//!   tokio runtime, so an admitted operation never runs on a caller's
-//! - the journal — the app's one `OperationLog`, handed in by `install`
-//! - volumes — [`volumes::AppOperationVolumes`], the volume registry asked per
-//!   call
-//! - engine-wide events — [`events::TauriEngineEvents`]
-//! - own writes — [`own_writes::AppOwnWrites`], the downloads watcher's ignore
-//!   set
-//! - the drive index — [`index::AppOperationIndex`], `index_host::index()` asked
-//!   per call
-//! - E2E pacing — [`pacing::AppPacing`], `test_mode`'s throttles
-//! - name order — [`name_order::AppNameOrder`], the panes' collator
-//! - one operation's or preview's events — [`TauriEventSink`] and
-//!   [`TauriScanPreviewSink`] (`sinks.rs`), built at the IPC edge; a terminal
-//!   event's app side effects ride along (`terminal_effects.rs`)
-//! - the wire — `wire.rs` wraps each engine payload as the Tauri event it
-//!   travels as
+//! This is what everyone calls: [`operations`] hands out the engine,
+//! [`event_sink`] what one operation reports to. What the engine asks of the app
+//! (volumes, events, the index, pacing, …), and the launch step that builds it, are
+//! `host_wiring/operations/`, which knows the rest of the app so this module
+//! doesn't. What both sides speak sits here: the engine's payloads as Tauri events
+//! (`wire.rs`), the panes' name order, and the queues the frontend and the listing
+//! command reach.
 
-mod analytics;
 // Every backend's cells through the app's real engine, and the scenarios they
 // share: the Docker fixtures, virtual MTP, and the ADB fake need the app.
 #[cfg(test)]
 pub(crate) mod backend_suites;
-mod events;
-mod index;
-pub(crate) mod name_order;
-mod own_writes;
-mod pacing;
-mod sinks;
-mod source_item_batch;
-pub(crate) mod terminal_effects;
-mod volumes;
-// Which app side effects each terminal event fires, and in what order around its emit.
 #[cfg(test)]
 mod copy_snapshot_out_tests;
+pub(crate) mod folder_listeners;
 #[cfg(test)]
 mod log_redaction_tests;
+pub(crate) mod name_order;
 #[cfg(test)]
 mod portal_rename_tests;
 #[cfg(test)]
 mod registry_routing_tests;
+pub(crate) mod renamed_items_back;
 #[cfg(test)]
 mod restic_archive_tests;
 #[cfg(test)]
@@ -54,22 +31,27 @@ mod restic_copy_out_tests;
 mod restic_guard_tests;
 #[cfg(test)]
 mod scan_preview_routing_tests;
+mod scan_preview_sink;
 #[cfg(test)]
-mod terminal_effects_tests;
+mod source_routes_tests;
 #[cfg(test)]
 mod trash_routing_tests;
 pub(crate) mod wire;
 
 use std::sync::{Arc, OnceLock};
 
-use cmdr_operation_log::OperationLog;
-use tauri::AppHandle;
+use cmdr_operations::{OperationEventSink, Operations};
 
-use cmdr_operations::host::ProtectedEntries;
-use cmdr_operations::{OperationEventSink, Operations, OperationsBuilder};
-pub(crate) use events::VolumesBusyChanged;
-pub use sinks::{TauriEventSink, TauriScanPreviewSink};
-pub(crate) use volumes::{AppOperationVolumes, announce_folder_listed};
+pub(crate) use folder_listeners::announce_folder_listed;
+pub(crate) use renamed_items_back::{RenamedItemsBackQueued, take_queued as take_renamed_items_back};
+pub(crate) use scan_preview_sink::TauriScanPreviewSink;
+pub(crate) use wire::VolumesBusyChanged;
+
+// A cell that needs the app's answers on an engine of its own builds one of these.
+#[cfg(test)]
+pub(crate) use crate::host_wiring::operations::{test_engine, test_engine_journaling_into};
+#[cfg(all(test, unix))]
+pub(crate) use crate::host_wiring::operations::{test_engine_journaling_protecting, test_engine_protecting};
 
 /// The app's write engine, once [`install`] built it.
 static OPERATIONS: OnceLock<Operations> = OnceLock::new();
@@ -81,25 +63,9 @@ static OPERATIONS: OnceLock<Operations> = OnceLock::new();
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct NotInstalled;
 
-/// Builds the app's write engine, wired to this app, journaling into
-/// `operation_log` (the handle `operation_log_host::install` returned, never a
-/// second `operation_log()` read).
-///
-/// Call once, in `setup()`, unconditionally: after `volume_host::install` (the
-/// engine's runtime is the volume host's) and `operation_log_host::install`, and
-/// before the leftover sweep, `init_volume_manager`, or anything that can start
-/// an operation. A second call keeps the first engine.
-///
-/// `protected` is what an agent's copy or compress leaves out of a folder
-/// (`tools::hosted::content_gate::protected_entries`). The caller hands it in:
-/// this module can't import the tools that answer it without closing a cycle.
-pub fn install(app: &AppHandle, operation_log: OperationLog, protected: Arc<dyn ProtectedEntries>) {
-    let sink_app = app.clone();
-    let engine = app_answers(Some(app.clone()), operation_log, Some(protected))
-        .operation_sinks(Box::new(move || {
-            Arc::new(TauriEventSink::new(sink_app.clone())) as Arc<dyn OperationEventSink>
-        }))
-        .build();
+/// Keeps the engine `host_wiring::operations::install` built, the only caller. A
+/// second call keeps the first engine.
+pub(crate) fn install(engine: Operations) {
     if OPERATIONS.set(engine).is_err() {
         crate::log_error!(target: "op_manager", "the write engine was installed twice; keeping the first");
     }
@@ -116,6 +82,14 @@ pub fn install(app: &AppHandle, operation_log: OperationLog, protected: Arc<dyn 
 /// read builds `test_engine`, which every app-side cell then shares.
 pub(crate) fn operations() -> Result<&'static Operations, NotInstalled> {
     operations_in(&OPERATIONS)
+}
+
+/// What one operation the IPC edge starts reports to: a sink of its own from the
+/// factory the engine was installed with (`TauriEventSink`, with the app side effects
+/// its terminal events carry). `Err(NotInstalled)` as [`operations`] answers it.
+pub(crate) fn event_sink() -> Result<Arc<dyn OperationEventSink>, NotInstalled> {
+    // An installed engine always has the factory; only a test binary's has none.
+    operations()?.host().operation_sink().ok_or(NotInstalled)
 }
 
 /// The app's one engine in a test binary, which an app-side cell drives the
@@ -201,130 +175,12 @@ pub(crate) fn refuse_scan_preview_not_installed(
     cmdr_operations::ScanPreviewStartResult { preview_id }
 }
 
-/// The engine a test binary shares, since nothing there calls [`install`]: the
-/// app's answers with no frontend behind them (the real indexing gauge,
-/// analytics client, and error reporter), the test binary's shared operation
-/// log, and no sink factory. A cell that needs the app's registry on an engine
-/// of its own builds one per cell, too.
-#[cfg(test)]
-pub(crate) fn test_engine() -> Operations {
-    app_answers(None, crate::operation_log_host::operation_log().clone(), None).build()
-}
-
-/// [`test_engine`] whose copies and compresses leave out what `protected` names, and whose
-/// operations report to `sink`: an app-side cell that drives an agent's start end to end.
-#[cfg(all(test, unix))]
-pub(crate) fn test_engine_protecting(
-    protected: Arc<dyn ProtectedEntries>,
-    sink: Arc<dyn OperationEventSink>,
-) -> Operations {
-    app_answers(
-        None,
-        crate::operation_log_host::operation_log().clone(),
-        Some(protected),
-    )
-    .operation_sinks(Box::new(move || Arc::clone(&sink)))
-    .build()
-}
-
-/// [`test_engine_protecting`] journaling into `log`: an app-side cell that starts an agent's write and
-/// then rolls it back, through the journal it recorded into.
-#[cfg(all(test, unix))]
-pub(crate) fn test_engine_journaling_protecting(
-    log: &cmdr_operations::testing::TestOperationLog,
-    protected: Arc<dyn ProtectedEntries>,
-    sink: Arc<dyn OperationEventSink>,
-) -> Operations {
-    app_answers(None, log.log().clone(), Some(protected))
-        .operation_sinks(Box::new(move || Arc::clone(&sink)))
-        .build()
-}
-
-/// [`test_engine`], journaling into `log`: an app-side cell that reads back
-/// what its operations recorded runs them on an engine of its own.
-#[cfg(test)]
-pub(crate) fn test_engine_journaling_into(log: &cmdr_operations::testing::TestOperationLog) -> Operations {
-    app_answers(None, log.log().clone(), None).build()
-}
-
-/// Every seam the app answers the same with or without a frontend; `app` is
-/// where the engine-wide events go out, if anywhere, and `operation_log` the
-/// journal it records into.
-fn app_answers(
-    app: Option<AppHandle>,
-    operation_log: OperationLog,
-    protected: Option<Arc<dyn ProtectedEntries>>,
-) -> OperationsBuilder {
-    let builder = Operations::builder(
-        Arc::new(AppOperationVolumes),
-        Arc::new(events::TauriEngineEvents::new(app)),
-    )
-    .volume_host(crate::volume_host::host())
-    .operation_log(operation_log)
-    .own_writes(Arc::new(own_writes::AppOwnWrites))
-    .index(Arc::new(index::AppOperationIndex))
-    .pacing(Arc::new(pacing::AppPacing))
-    .name_order(Arc::new(name_order::AppNameOrder));
-    let builder = match protected {
-        Some(protected) => builder.protected_entries(protected),
-        None => builder,
-    };
-    // The person's own home folder, which no delete or trash may remove
-    // (`cmdr-operations`' `home_folder.rs`). No home answer guards nothing,
-    // the same as before the guard existed.
-    match dirs::home_dir() {
-        Some(home) => builder.home_folder(home),
-        None => builder,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
-    use cmdr_fs::ignore_poison::IgnorePoison;
-    use cmdr_operation_log::OperationLog;
-    use cmdr_operation_log::capture::CapturingJournal;
-    use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
-    use cmdr_operation_log::writer::OpenOperation;
-
     use cmdr_operations::Operations;
     use cmdr_operations::host::testing::{FakeVolumes, RecordingEngineEvents};
-
-    fn header(op_id: &str) -> OpenOperation {
-        OpenOperation {
-            op_id: OperationId::from_wire(op_id),
-            kind: OpKind::Copy,
-            archive_subkind: None,
-            initiator: Initiator::User,
-            source_volume_id: None,
-            dest_volume_id: None,
-            item_count: 1,
-            started_at: 0,
-            rolls_back_op_id: None,
-            execution_status: ExecutionStatus::Running,
-        }
-    }
-
-    /// Whether `engine` journals into `log`: an operation opened on the engine is
-    /// heard by a journal installed on `log`, so the two are one handle.
-    fn journals_into(engine: &Operations, log: &OperationLog) -> bool {
-        let journal = Arc::new(CapturingJournal::new());
-        log.set_journal(Some(journal.clone()));
-        drop(engine.operation_log().journal_open(header("same-log-probe")));
-        let heard = journal.opens.lock_ignore_poison().len() == 1;
-        log.set_journal(None);
-        heard
-    }
-
-    /// The engine `install` builds journals into the very handle
-    /// `operation_log_host::install` returned, never a second one.
-    #[test]
-    fn the_installed_engine_journals_into_the_log_it_was_handed() {
-        let log = OperationLog::detached();
-        let engine = super::app_answers(None, log.clone(), None).build();
-        assert!(journals_into(&engine, &log));
-    }
 
     /// The app claims the installed engine's leftover ledger, and only once: a
     /// second claim is refused and leaves the ledger file as the first left it.
@@ -356,26 +212,5 @@ mod tests {
             Some(cmdr_operations::AlreadyClaimed),
             "the claim was the installed engine's"
         );
-    }
-
-    /// The app's engine paces each rollback item by `test_mode`'s throttle: the
-    /// window an E2E spec presses Cancel in. The engine's half (the item loop
-    /// asks its host's `Pacing`) is
-    /// `rollback::planner_tests::tests::the_e2e_throttle_hook_paces_the_item_loop`.
-    #[tokio::test]
-    async fn the_app_engine_paces_rollbacks_from_test_mode() {
-        let _pacing = crate::test_mode::pace_rollback_for_test(25).await;
-        assert_eq!(
-            super::test_engine().host().pacing().rollback_pace(),
-            Some(std::time::Duration::from_millis(25))
-        );
-    }
-
-    /// The test binary's shared engine journals into `operation_log()`, the app's
-    /// one log, as the installed engine journals into the one `install` handed it.
-    #[test]
-    fn the_shared_test_engine_journals_into_operation_log() {
-        let engine = super::operations().expect("a test binary always has its engine");
-        assert!(journals_into(engine, crate::operation_log_host::operation_log()));
     }
 }

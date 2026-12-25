@@ -5,6 +5,9 @@
     "linux": {
       "deb": {
         "desktopTemplate": "linux/cmdr.desktop.hbs"
+      },
+      "rpm": {
+        "desktopTemplate": "linux/cmdr.desktop.hbs"
       }
     }
   }

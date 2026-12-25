@@ -77,8 +77,11 @@ as the share list at the saved address does, ❌ never as the twin or as a host 
   secret they share (written FIRST, while a place still names the entry), and a host only mDNS knows about gets the
   "Can't remove discovered hosts" toast. ❗ An SMB server with a share still mounted offers "Disconnect and forget":
   Cmdr saves a mounted share's server right back (`src-tauri/src/network/DETAILS.md` § "Servers behind mounted shares"),
-  and a share that won't unmount keeps the host, named with its reason where the backend tells (Linux). Nothing is
-  unmounted unasked. The password box shows only where one may be stored, known without a Keychain read.
+  and a share that won't unmount keeps the host, named with its reason where the backend tells (Linux). When each one
+  had a reason, the last toast only says the host was kept (`hostKept`); with a share nobody knows the reason for (an
+  `unexpected` refusal, or no answer at all), it adds the likely way out, closing what's using the shares
+  (`hostStillMounted`). Nothing is unmounted unasked. The password box shows only where one may be stored, known without
+  a Keychain read.
 - **F2 / ⌘E / the palette's Edit server** open the sheet on the row's saved entry (`editServerRow`); on a share list, on
   the saved server whose Servers row opens it (Rust's `saved_server_of_share_list`, the list's own match). A row with
   nothing saved says why, ❌ never nothing.
@@ -301,8 +304,9 @@ decisions (David, 2026-11-26):
 - **With networking off, one line tops the Servers list** in both views (`../pane/servers/NetworkOffNote.svelte`):
   "Networking is off, so Cmdr isn’t looking for servers nearby. Turn it on in Settings.", the link deep-linking to the
   "Enable networking" switch. **Why**: the footer says THAT it's off, nothing said how to turn it back on. It's pane
-  chrome above the list (beside `AdbHint`, sharing its look), ❌ not a view row, and it has no ×: it's state, gone once
-  networking is on. No command toggles networking, so it links to Settings rather than showing a shortcut.
+  chrome above the list (a `../pane/chrome/PaneNote.svelte`, beside `AdbHint`), ❌ not a view row, and it has no ×: it's
+  state, gone once networking is on. No command toggles networking, so it links to Settings rather than showing a
+  shortcut.
 - **Order is the pane's sort** (Name by default; Last used for recency). The old fixed order (connected, then asking,
   then by use, nearby last) went.
 - **⌘R on a share list that lists shows nothing extra** when nothing changed, like a folder; ⌘R on its refused or
@@ -447,6 +451,9 @@ The sequence, and who speaks at each step:
    "Use saved password", `upgradeToSmbVolumeUsingSavedPassword` reads consent → direct smb2 → copies the password into
    Cmdr's store.
 5. Anything still short of a session goes to the one sign-in sheet.
+
+A caller with something to do next passes `onConnected`: it runs once a session is up, whichever step got there, the
+sign-in sheet included, and never otherwise.
 
 Three properties callers rely on:
 
@@ -598,6 +605,13 @@ it mounted by. `mountNetworkShare` throws the typed value as a `MountFailure` (`
 that isn't one (the IPC call itself broke) reads as `unexpected`, its text going to the log. The MCP mirror carries the
 same sentence plus the typed `reason`. Why the variants are cut the way they are: `src-tauri/src/network/DETAILS.md` §
 "A mount refusal is data, and the frontend words it".
+
+**A share kept shut by a switch offers the switch.** With shares kept inside Cmdr only and direct connections switched
+off, opening one answers `direct_connection_off`, from the share list (`MountError`) and for a saved place
+(`ServerConnectOutcome`) alike. Both panes say which switch it is (`wordDirectConnectionOff`) and put "Switch on and
+open" where Try again would be, which would only be refused again. `allow-direct-connection.ts` is that button: the
+share's own switch, plus the setting when it's off too, and the backend has both before the pane opens the share again.
+Why there's no way in: `src-tauri/src/network/DETAILS.md` § "Keeping an SMB share inside Cmdr only".
 
 ## A mount that waits
 

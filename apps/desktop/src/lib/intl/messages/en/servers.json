@@ -148,6 +148,12 @@
     "screenshot": "servers-hub.png",
     "screenshotNote": "Shown inside a file pane while it connects to a server: \"Connecting…\", \"Signed out\", a changed host key, or a \"Reconnecting…\" state with a countdown and Retry/Cancel controls. This shows the servers list those connections start from; your string appears in the pane, in the same network context."
   },
+  "servers.paneState.switchOnDirect": "Switch on and open",
+  "@servers.paneState.switchOnDirect": {
+    "description": "Button under servers.refusal.directConnectionOffForAll and servers.refusal.directConnectionOffForShare. It switches Cmdr's direct connections back on (the setting, the share's own switch, or both, whichever is off) and opens the share. VERB phrase, imperative.",
+    "screenshot": "servers-hub.png",
+    "screenshotNote": "Shown inside a file pane while it connects to a server: \"Connecting…\", \"Signed out\", a changed host key, or a \"Reconnecting…\" state with a countdown and Retry/Cancel controls. This shows the servers list those connections start from; your string appears in the pane, in the same network context."
+  },
   "servers.paneState.disconnect": "Disconnect",
   "@servers.paneState.disconnect": {
     "description": "Button that drops the server’s session and leaves the pane. VERB, imperative. A server has nothing to unplug, so it says Disconnect rather than Eject.",
@@ -183,6 +189,34 @@
     "description": "Shown in the pane when the server challenged with an authentication scheme Cmdr doesn’t speak. The secret was never sent, so nothing about it is known to be wrong. ❌ Don’t name the scheme: it means nothing to the reader.",
     "screenshot": "server-sign-in-refused-local-network.png",
     "screenshotNote": "The server sheet, pictured here turning down a connection with a different message. Your string is a line like that one, under a field or above the sheet’s buttons."
+  },
+  "servers.refusal.sshKeysOnly": "This server only accepts SSH keys. Choose a key file, or turn on “Use ssh-agent”.",
+  "@servers.refusal.sshKeysOnly": {
+    "description": "Shown under the Key file field of the Add server sheet when the SFTP server doesn’t take passwords at all and the user offered no key. ❗ NOT a rejection: nothing was offered. The quoted label is the checkbox right below the field: it must match servers.sheet.useAgent word for word. “SSH” is a technical name; keep it."
+  },
+  "servers.refusal.sshKeysRejected": "{host} didn’t accept your SSH keys for {username}.",
+  "@servers.refusal.sshKeysRejected": {
+    "description": "Shown in the sign-in and Add server sheets when the SFTP server turned down every SSH key Cmdr offered: one key file, or all the keys in the user’s ssh-agent. Usually the server doesn’t have the user’s public key for that account. Factual, not accusing. “SSH” is a technical name; keep it.",
+    "placeholders": {
+      "host": "the server’s hostname or address, like \"testnas.local\"",
+      "username": "the account name on the server, like \"test_user_1\""
+    }
+  },
+  "servers.refusal.sshAgentEmpty": "Your ssh-agent holds no keys. Add one with ssh-add, or choose a key file.",
+  "@servers.refusal.sshAgentEmpty": {
+    "description": "Shown in the sign-in and Add server sheets when the user asked Cmdr to sign in with the keys in their ssh-agent (a small program that holds a person’s unlocked SSH keys), but it isn’t running or has no keys in it. “ssh-agent” and “ssh-add” are command names: keep them lowercase and untranslated. “Choose a key file” matches the button servers.sheet.chooseKeyFile."
+  },
+  "servers.refusal.sshKeyUnreadable": "Cmdr can’t read a private key from this key file. Choose another one.",
+  "@servers.refusal.sshKeyUnreadable": {
+    "description": "Shown in the sign-in and Add server sheets when the SSH key file is missing, isn’t readable by the user, or isn’t a private key (picking the public “.pub” file is the usual slip). Nothing was sent to the server. “Private key” is the SSH term."
+  },
+  "servers.refusal.keyPassphraseNeeded": "This key file is locked. Type its passphrase.",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "description": "Shown under the passphrase field in the Add server sheet when the user’s SSH key file is encrypted and Cmdr has no passphrase for it yet. ❗ NOT a rejection: nobody typed one. “Passphrase” is what unlocks the key file, not the account’s password: use the same word as servers.sheet.passphrase."
+  },
+  "servers.refusal.keyPassphraseRejected": "That passphrase doesn’t unlock the key file.",
+  "@servers.refusal.keyPassphraseRejected": {
+    "description": "Shown under the Key passphrase field when the typed passphrase is wrong. The server was never asked: this is only about the user’s own key file. Use the same word for “passphrase” as servers.sheet.passphrase."
   },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {macOS doesn’t trust this server’s certificate. Add it in Keychain Access, then try again.} windows {Windows doesn’t trust this server’s certificate. Add it to your trusted certificates in “Manage user certificates”, then try again.} other {This server’s certificate isn’t trusted on this computer. Add it to your system’s trusted certificates, then try again.}}",
   "@servers.refusal.certificateUntrusted": {
@@ -233,6 +267,24 @@
       "host": "the server’s hostname or address, like \"testnas.local\""
     },
     "screenshot": "server-sign-in-refused-local-network.png"
+  },
+  "servers.refusal.directConnectionOffForAll": "Direct connections to SMB shares are switched off, and Cmdr keeps “{share}” to itself, so there’s no other way to open it.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "description": "Shown inside a file pane when someone opens a network share (SMB) while two of Cmdr's settings together leave no way to: \"Connect directly to SMB shares\" (settings.network.directSmbConnection.label) is off, and \"Keep SMB shares inside Cmdr only\" (settings.network.smbInAppOnly.label) is on, so Cmdr won't ask the system to connect the share either. \"Keeps … to itself\" is that second setting. A button right below switches direct connections on and opens the share (servers.paneState.switchOnDirect). Also what AI tools connected to Cmdr read about the pane. Calm: nothing is broken. Plain text. \"SMB\" and \"Cmdr\" are names; keep them.",
+    "placeholders": {
+      "share": "the share’s name, like \"media\""
+    },
+    "screenshot": "server-sign-in-refused-local-network.png",
+    "screenshotNote": "The server sheet, pictured here turning down a connection with a different message. Your string is a line like that one, under a field or above the sheet’s buttons."
+  },
+  "servers.refusal.directConnectionOffForShare": "The direct connection is switched off for “{share}”, and Cmdr keeps this share to itself, so there’s no other way to open it.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "description": "The same as servers.refusal.directConnectionOffForAll, but the person switched the direct connection off for this one share only (\"Use Cmdr's fast direct connection\" in the share's menu, fileExplorer.navigation.useDirectConnection).",
+    "placeholders": {
+      "share": "the share’s name, like \"media\""
+    },
+    "screenshot": "server-sign-in-refused-local-network.png",
+    "screenshotNote": "The server sheet, pictured here turning down a connection with a different message. Your string is a line like that one, under a field or above the sheet’s buttons."
   },
   "servers.refusal.localNetworkHint": "If the server is on, check that Cmdr is allowed under {localNetwork}.",
   "@servers.refusal.localNetworkHint": {
@@ -622,6 +674,21 @@
     "screenshot": "server-sign-in-refused-local-network.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
+  "servers.sheet.addressHelpSshNames": "A name from your SSH config, a hostname, or a whole ssh line.",
+  "@servers.sheet.addressHelpSshNames": {
+    "description": "One line under the address field of the add-server form while SFTP is the selected protocol and the person has an SSH config file (~/.ssh/config) that names servers. The field then offers those names in a list. It takes the place of servers.sheet.addressHelpSftp, so keep the two alike. “SSH config” is the file's everyday name among people who use it; “ssh” at the end is a command name: keep it lowercase and untranslated."
+  },
+  "servers.sheet.sshHostThroughServer": "Goes through {host}, which Cmdr doesn’t support yet",
+  "@servers.sheet.sshHostThroughServer": {
+    "description": "Why a name from the person's SSH config can't be picked in the add-server form: the config says to reach that server by way of another one (ssh's ProxyJump), and Cmdr can't do that yet. Shown as the quieter second line of its row in the address field's list, and as a warning under the field when the person types that name. No final period.",
+    "placeholders": {
+      "host": "the server in between, as the SSH config names it, like bastion; never translated"
+    }
+  },
+  "servers.sheet.sshHostThroughCommand": "Goes through a proxy command, which Cmdr doesn’t support yet",
+  "@servers.sheet.sshHostThroughCommand": {
+    "description": "Like servers.sheet.sshHostThroughServer, for a name whose SSH config runs a program to carry the connection (ssh's ProxyCommand setting) instead of naming another server. “Proxy command” is ssh's own term: use the one SSH documentation uses in your language, or keep the English. No final period."
+  },
   "servers.sheet.addressHelpSmb": "A hostname, an IP address, or an smb:// address you copied.",
   "@servers.sheet.addressHelpSmb": {
     "description": "One line under the address field while SMB is the selected protocol, telling the user what they can type or paste. “smb://” is a URL scheme, keep it as-is.",
@@ -786,6 +853,38 @@
   "servers.sheet.passphrase": "Key passphrase",
   "@servers.sheet.passphrase": {
     "description": "Label of the field for the passphrase that unlocks an SSH key FILE, which is not the account's password. Two words."
+  },
+  "servers.sheet.sshKeysOnly": "This server only accepts SSH keys.",
+  "@servers.sheet.sshKeysOnly": {
+    "description": "First line in the sign-in sheet for an SFTP server that doesn’t take passwords at all, so the sheet shows no password field, only buttons to pick a key. Neutral information, not a problem. “SSH” is a technical name; keep it."
+  },
+  "servers.sheet.sshKeysHelp": "“Use my SSH keys” offers the server every key in your ssh-agent. “Choose a key file…” offers only that key.",
+  "@servers.sheet.sshKeysHelp": {
+    "description": "Hint in the sign-in sheet for an SFTP server, above the two buttons it explains, so the user knows what each one shows to the server before pressing it. The two labels in quotation marks must match servers.sheet.useSshAgent and servers.sheet.chooseKeyFile word for word. “ssh-agent” is the name of the program that holds a person’s unlocked SSH keys; keep it lowercase and untranslated."
+  },
+  "servers.sheet.useSshAgent": "Use my SSH keys",
+  "@servers.sheet.useSshAgent": {
+    "description": "Main button of the sign-in sheet for an SFTP server that accepts SSH keys: signs in with the keys in the user’s ssh-agent. “My” is the user speaking. Quoted in servers.sheet.sshKeysHelp. VERB phrase."
+  },
+  "servers.sheet.chooseKeyFile": "Choose a key file…",
+  "@servers.sheet.chooseKeyFile": {
+    "description": "Button beside “Use my SSH keys” in the sign-in sheet for an SFTP server: opens the system’s file picker for an SSH private key file, then signs in with it. Keep the trailing ellipsis, in your locale’s ellipsis glyph. Quoted in servers.sheet.sshKeysHelp. VERB phrase."
+  },
+  "servers.sheet.useSshKey": "Use an SSH key instead",
+  "@servers.sheet.useSshKey": {
+    "description": "Link under the password field in the sign-in sheet, for an SFTP server that accepts both passwords and SSH keys: swaps the password field for the key buttons. VERB phrase."
+  },
+  "servers.sheet.useOtherSshKey": "Use a different key instead",
+  "@servers.sheet.useOtherSshKey": {
+    "description": "Link under the Key passphrase field in the sign-in sheet for an SFTP server: goes back to the buttons for picking an SSH key, for someone who’d rather not unlock this one. VERB phrase."
+  },
+  "servers.sheet.usePassword": "Use a password instead",
+  "@servers.sheet.usePassword": {
+    "description": "Link in the sign-in sheet for an SFTP server that accepts both SSH keys and passwords: swaps the key buttons for the password field. VERB phrase. Pairs with servers.sheet.useSshKey."
+  },
+  "servers.sheet.differentAccount": "Use a different account…",
+  "@servers.sheet.differentAccount": {
+    "description": "Link under the account name in the sign-in sheet of a saved SFTP or WebDAV server, whose account can’t be changed there. It closes this sheet and opens the Add server sheet with the same address and an empty username; the saved server stays as it is. Keep the trailing ellipsis, in your locale’s ellipsis glyph. VERB phrase."
   },
   "servers.sheet.remember": "{platform, select, macos {Remember in Keychain} windows {Remember password} linuxKde {Remember in KDE Wallet} other {Remember in keyring}}",
   "@servers.sheet.remember": {

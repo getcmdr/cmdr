@@ -82,10 +82,11 @@ use std::time::{Duration, Instant};
 
 use super::handles::VolumeHandles;
 use crate::indexing::paths::path_prefix;
-#[cfg(test)]
-use crate::indexing::volume::ROOT_VOLUME_ID;
 use cmdr_fs::firmlinks;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
+#[cfg(test)]
+use cmdr_fs::volume::root_volume_id;
 
 /// How long a folder has to stay pending before the hourglass shows. Below it, an update is a blip
 /// the size column absorbs silently: the writer caught up before anyone could read the hourglass.
@@ -326,29 +327,30 @@ pub(crate) static PENDING_SIZES_TEST_MUTEX: LazyLock<Mutex<()>> = LazyLock::new(
 /// Clone the root tracker `Arc`, if installed.
 #[cfg(test)]
 pub(crate) fn get_pending_sizes() -> Option<Arc<PendingSizes>> {
-    get_pending_sizes_for(ROOT_VOLUME_ID)
+    get_pending_sizes_for(&root_volume_id())
 }
 
 /// Clone a specific volume's tracker. `None` means the volume isn't indexed.
-pub(crate) fn get_pending_sizes_for(volume_id: &str) -> Option<Arc<PendingSizes>> {
+pub(crate) fn get_pending_sizes_for(volume_id: &VolumeId) -> Option<Arc<PendingSizes>> {
     PENDING_SIZES.get(volume_id)
 }
 
 /// Publish a volume's tracker, alongside its read pool, as lifecycle reserves the
 /// volume's registry slot.
-pub(crate) fn install_pending_sizes(volume_id: &str, tracker: Arc<PendingSizes>) {
+pub(crate) fn install_pending_sizes(volume_id: &VolumeId, tracker: Arc<PendingSizes>) {
     PENDING_SIZES.install(volume_id, tracker);
 }
 
 /// Withdraw a volume's tracker on stop / clear / failure. Afterwards the hourglass
 /// reads "not pending" for that volume, which is the truth once it stops indexing.
-pub(crate) fn uninstall_pending_sizes(volume_id: &str) {
+pub(crate) fn uninstall_pending_sizes(volume_id: &VolumeId) {
     PENDING_SIZES.uninstall(volume_id);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     // Use synthetic paths under `/aaa` that `firmlinks::normalize_path` leaves
     // unchanged on both macOS and Linux (not `/tmp|/var|/etc`, not under
@@ -585,48 +587,49 @@ mod tests {
 
     #[test]
     fn get_pending_sizes_for_routes_per_volume() {
+        let smb_writes_its_own = test_volume_id("smb://writes-its-own");
         // Pins the cross-volume routing the writer-drain clear and hold/release
         // rely on: a non-root volume id must NOT resolve to the root tracker.
         let _guard = PENDING_SIZES_TEST_MUTEX.lock().unwrap();
         let root_tracker = Arc::new(PendingSizes::new());
-        install_pending_sizes(ROOT_VOLUME_ID, Arc::clone(&root_tracker));
+        install_pending_sizes(&root_volume_id(), Arc::clone(&root_tracker));
         // Root id routes to the installed root tracker.
-        let via_root = get_pending_sizes_for(ROOT_VOLUME_ID).expect("root tracker installed");
+        let via_root = get_pending_sizes_for(&root_volume_id()).expect("root tracker installed");
         assert!(Arc::ptr_eq(&via_root, &root_tracker));
         // A non-root id with nothing installed resolves to None, never to root.
         assert!(
-            get_pending_sizes_for("smb://no-such-volume").is_none(),
+            get_pending_sizes_for(&test_volume_id("smb://no-such-volume")).is_none(),
             "a non-root id must not fall through to the root tracker"
         );
         // An installed non-root id routes to its OWN tracker.
         let smb_tracker = Arc::new(PendingSizes::new());
-        install_pending_sizes("smb://writes-its-own", Arc::clone(&smb_tracker));
-        let via_smb = get_pending_sizes_for("smb://writes-its-own").expect("smb tracker installed");
+        install_pending_sizes(&smb_writes_its_own, Arc::clone(&smb_tracker));
+        let via_smb = get_pending_sizes_for(&smb_writes_its_own).expect("smb tracker installed");
         assert!(Arc::ptr_eq(&via_smb, &smb_tracker));
         assert!(
             !Arc::ptr_eq(&via_smb, &root_tracker),
             "a non-root volume must not share root's tracker"
         );
-        uninstall_pending_sizes("smb://writes-its-own");
-        assert!(get_pending_sizes_for("smb://writes-its-own").is_none());
-        uninstall_pending_sizes(ROOT_VOLUME_ID);
+        uninstall_pending_sizes(&smb_writes_its_own);
+        assert!(get_pending_sizes_for(&smb_writes_its_own).is_none());
+        uninstall_pending_sizes(&root_volume_id());
     }
 
     #[test]
     fn global_get_returns_none_when_uninstalled() {
         let _guard = PENDING_SIZES_TEST_MUTEX.lock().unwrap();
-        uninstall_pending_sizes(ROOT_VOLUME_ID);
+        uninstall_pending_sizes(&root_volume_id());
         assert!(get_pending_sizes().is_none());
     }
 
     #[test]
     fn global_install_and_clear_roundtrip() {
         let _guard = PENDING_SIZES_TEST_MUTEX.lock().unwrap();
-        install_pending_sizes(ROOT_VOLUME_ID, Arc::new(PendingSizes::new()));
+        install_pending_sizes(&root_volume_id(), Arc::new(PendingSizes::new()));
         let tracker = get_pending_sizes().expect("installed");
         tracker.mark("/aaa/bbb");
         assert!(tracker.is_pending("/aaa/bbb"));
-        uninstall_pending_sizes(ROOT_VOLUME_ID);
+        uninstall_pending_sizes(&root_volume_id());
         assert!(get_pending_sizes().is_none());
     }
 }

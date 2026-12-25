@@ -1,7 +1,7 @@
 // "Tell me about this": the card's stream, its cancel, and its verdict's stop.
 
 import { Channel, invoke } from '@tauri-apps/api/core'
-import { commands, type AboutEvent } from '#lib/ipc/bindings.js'
+import { commands, type AboutEvent, type AboutHandOff } from '#lib/ipc/bindings.js'
 
 /** One card's request: its id (minted here) and how to stop it. */
 export interface AboutRequestHandle {
@@ -14,6 +14,12 @@ export interface AboutRequestHandle {
    * no-op with no verdict in flight.
    */
   stopVerdict: () => Promise<void>
+  /**
+   * Keeps the card as it stands for a new Ask Cmdr chat ("Continue in Ask Cmdr"), and answers its id and the view to
+   * draw. ❗ Wait for the answer before `cancel`: the backend can only keep a card that's still open. `null`: nothing to
+   * keep (the card never got its plan). Never rejects.
+   */
+  handOff: () => Promise<AboutHandOff | null>
 }
 
 /**
@@ -51,5 +57,13 @@ export function startAbout(
       // Idempotent: the verdict may already have ended.
     }
   }
-  return { requestId, cancel, stopVerdict }
+  const handOff = async (): Promise<AboutHandOff | null> => {
+    try {
+      return await commands.aboutHandOff(requestId)
+    } catch {
+      // The same as a card with nothing to keep: the chat opens on the item alone.
+      return null
+    }
+  }
+  return { requestId, cancel, stopVerdict, handOff }
 }

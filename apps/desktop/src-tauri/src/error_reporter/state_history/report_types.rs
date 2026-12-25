@@ -2,9 +2,9 @@
 //! arrive here already transformed with the report's context; everything else is a closed enum
 //! or a count, and an unknown value maps to absent.
 
-use crate::file_system::volume::friendly_error::ErrorCategory;
-use crate::file_system::volume::{BackendKind, ConnectionState};
-use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::VolumeKind;
+use cmdr_fs::volume::friendly_error::ErrorCategory;
+use cmdr_fs::volume::{BackendKind, ConnectionState};
 use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
 use serde::{Deserialize, Serialize};
 
@@ -109,7 +109,7 @@ pub enum PaneSide {
 }
 
 impl PaneSide {
-    pub(super) fn parse(value: &str) -> Option<Self> {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "left" => Some(Self::Left),
             "right" => Some(Self::Right),
@@ -133,7 +133,7 @@ pub enum PaneView {
 }
 
 impl PaneView {
-    pub(super) fn parse(value: &str) -> Option<Self> {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "brief" => Some(Self::Brief),
             "full" => Some(Self::Full),
@@ -153,7 +153,7 @@ pub enum PaneSortField {
 }
 
 impl PaneSortField {
-    pub(super) fn parse(value: &str) -> Option<Self> {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "name" => Some(Self::Name),
             "extension" => Some(Self::Extension),
@@ -173,7 +173,7 @@ pub enum PaneSortOrder {
 }
 
 impl PaneSortOrder {
-    pub(super) fn parse(value: &str) -> Option<Self> {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "asc" => Some(Self::Ascending),
             "desc" => Some(Self::Descending),
@@ -227,6 +227,7 @@ pub enum ReportConnectionState {
     NeedsSignIn,
     NeedsHostKeyApproval,
     Saved,
+    SwitchedOff,
 }
 
 impl From<ConnectionState> for ReportConnectionState {
@@ -238,6 +239,7 @@ impl From<ConnectionState> for ReportConnectionState {
             ConnectionState::NeedsSignIn => Self::NeedsSignIn,
             ConnectionState::NeedsHostKeyApproval => Self::NeedsHostKeyApproval,
             ConnectionState::Saved => Self::Saved,
+            ConnectionState::SwitchedOff => Self::SwitchedOff,
         }
     }
 }
@@ -245,7 +247,7 @@ impl From<ConnectionState> for ReportConnectionState {
 impl ReportConnectionState {
     /// Read back the `cmdr://state` wire word (`tools::resources::volumes::connection_state_token`).
     /// An unknown word maps to absent.
-    pub(super) fn from_token(token: &str) -> Option<Self> {
+    pub(crate) fn from_token(token: &str) -> Option<Self> {
         match token {
             "direct" => Some(Self::Direct),
             "os_mount" => Some(Self::OsMount),
@@ -253,6 +255,7 @@ impl ReportConnectionState {
             "needs_sign_in" => Some(Self::NeedsSignIn),
             "needs_host_key_approval" => Some(Self::NeedsHostKeyApproval),
             "saved" => Some(Self::Saved),
+            "switched_off" => Some(Self::SwitchedOff),
             _ => None,
         }
     }
@@ -301,7 +304,7 @@ pub enum ReportDeviceReadiness {
 impl ReportDeviceReadiness {
     /// Read back the `cmdr://state` wire word (`tools::resources::volumes::device_readiness_token`).
     /// An unknown word maps to absent.
-    pub(super) fn from_token(token: &str) -> Option<Self> {
+    pub(crate) fn from_token(token: &str) -> Option<Self> {
         match token {
             "ready" => Some(Self::Ready),
             "waiting_for_authorization" => Some(Self::WaitingForAuthorization),

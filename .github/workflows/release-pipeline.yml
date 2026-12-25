@@ -779,13 +779,16 @@ jobs:
       # `tauri.macos.conf.json` points every other macOS build at the empty `Entitlements.plist`,
       # since AMFI kills a bundle at launch that claims the release keys without the profile
       # (`Entitlements.release.plist` says what they're for). `files` merges with the base config's.
+      # `Info.release.plist` merges over `Info.plist` and claims `cmdr://` links, which only a
+      # published build may do (`apps/desktop/src-tauri/src/settings_link/DETAILS.md`).
       - name: Write the bundle overlay
         run: |
           set -euo pipefail
           jq -n --arg appex "$RUNNER_TEMP/finder-extension/CmdrFinderExtension.appex" --arg cli "$RUNNER_TEMP/cmdr-cli/cmdr" \
             --arg ents "$GITHUB_WORKSPACE/apps/desktop/src-tauri/Entitlements.release.plist" \
             --arg profile "$GITHUB_WORKSPACE/apps/desktop/src-tauri/macos/embedded.provisionprofile" \
-            '{bundle: {macOS: {entitlements: $ents, files: {"PlugIns/CmdrFinderExtension.appex": $appex, "Helpers/cmdr": $cli, "embedded.provisionprofile": $profile}}}}' \
+            --arg plist "$GITHUB_WORKSPACE/apps/desktop/src-tauri/Info.release.plist" \
+            '{bundle: {macOS: {entitlements: $ents, infoPlist: $plist, files: {"PlugIns/CmdrFinderExtension.appex": $appex, "Helpers/cmdr": $cli, "embedded.provisionprofile": $profile}}}}' \
             > "$RUNNER_TEMP/finder-extension/tauri.overlay.json"
 
       - name: Bundle, sign, and notarize
@@ -949,6 +952,20 @@ jobs:
           APP="$GITHUB_WORKSPACE/target/$TARGET/release/bundle/macos/Cmdr.app"
           cd scripts/macos-entitlements
           go run . -app "$APP" -profile "$GITHUB_WORKSPACE/apps/desktop/src-tauri/macos/embedded.provisionprofile"
+
+      # Without the claim, every published `cmdr://settings/…` link does nothing on macOS, and nothing
+      # else would say so. Exactly the one scheme: `cmdr-cli` opens paths, so it must never be claimed.
+      - name: Check the app claims cmdr links
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          APP="$GITHUB_WORKSPACE/target/$TARGET/release/bundle/macos/Cmdr.app"
+          CLAIMED="$(plutil -extract CFBundleURLTypes json -o - "$APP/Contents/Info.plist" | jq -c '[.[].CFBundleURLSchemes[]]')"
+          if [ "$CLAIMED" != '["cmdr"]' ]; then
+            echo "::error::The app claims the URL schemes $CLAIMED, expected [\"cmdr\"] (Info.release.plist)."
+            exit 1
+          fi
 
       # Fails the release unless the app people get launches. The checks above read the
       # signature; only exec shows what AMFI decides about it, and an app AMFI kills at launch

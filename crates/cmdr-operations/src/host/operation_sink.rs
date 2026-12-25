@@ -4,13 +4,13 @@ use super::super::conflict_slot::ArmedConflict;
 use super::super::types::{
     ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent,
     WriteErrorEvent, WriteLockedSourcesEvent, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
-    WriteSourcesGoneEvent,
+    WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
 
 /// Abstraction for emitting write operation events.
 ///
 /// Decouples the copy/move/delete pipeline from `tauri::AppHandle`. The app
-/// provides `TauriEventSink` (`operations_host::sinks`, calls `app.emit`). Tests
+/// provides `TauriEventSink` (`host_wiring::operations::sinks`, calls `app.emit`). Tests
 /// use `CollectorEventSink` (stores events in a `Vec` for assertions).
 pub trait OperationEventSink: Send + Sync {
     /// A progress frame.
@@ -41,6 +41,10 @@ pub trait OperationEventSink: Send + Sync {
     /// (`locked_sources.rs`). Default no-op like [`emit_sources_gone`](Self::emit_sources_gone),
     /// and ❗ for the same reason a sink that WRAPS another must forward it.
     fn emit_locked_sources(&self, _event: WriteLockedSourcesEvent) {}
+    /// A compress found that Cmdr couldn't open its archive afterwards, and asks whether to make
+    /// it anyway (`unopenable_archive.rs`). Default no-op, and ❗ forwarded by a wrapping sink,
+    /// like [`emit_sources_gone`](Self::emit_sources_gone).
+    fn emit_unopenable_archive(&self, _event: WriteUnopenableArchiveEvent) {}
     /// Per-iteration progress during dry-run scanning (separate from `write-progress`).
     fn emit_scan_progress(&self, event: ScanProgressEvent);
     /// One `ConflictInfo` per conflicting file during dry-run scanning.
@@ -105,6 +109,10 @@ pub(crate) trait SinkDecorator: Send + Sync {
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         self.inner().emit_locked_sources(event);
     }
+    /// [`OperationEventSink::emit_unopenable_archive`], forwarded unless overridden.
+    fn emit_unopenable_archive(&self, event: WriteUnopenableArchiveEvent) {
+        self.inner().emit_unopenable_archive(event);
+    }
     /// [`OperationEventSink::emit_scan_progress`], forwarded unless overridden.
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         self.inner().emit_scan_progress(event);
@@ -154,6 +162,9 @@ impl<T: SinkDecorator> OperationEventSink for T {
     }
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         SinkDecorator::emit_locked_sources(self, event);
+    }
+    fn emit_unopenable_archive(&self, event: WriteUnopenableArchiveEvent) {
+        SinkDecorator::emit_unopenable_archive(self, event);
     }
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         SinkDecorator::emit_scan_progress(self, event);

@@ -16,11 +16,14 @@ const pathOnlyTypes = new Set<WriteOperationError['type']>([
   'source_no_longer_connected',
   'destination_exists',
   'symlink_loop',
+  'link_acts_on_target',
   'links_not_supported',
   'links_need_developer_mode',
   'holds_protected',
   'lands_protected',
   'shares_its_name',
+  'item_out_of_reach',
+  'name_out_of_reach',
   'file_locked',
   'trash_not_supported',
   'connection_interrupted',
@@ -88,6 +91,14 @@ const variantDetailFormatters: VariantDetailFormatters = {
   destination_inside_source: (error) => [`Source: ${error.source}`, `Destination: ${error.destination}`],
   lands_on_its_own_archive: (error) => [`Source: ${error.source}`, `Archive: ${error.archive}`],
   mounted_volume_inside: (error) => [`Mount point: ${error.mountPoint}`],
+  folders_may_be_links: (error) => [
+    `Path: ${error.path}`,
+    ...(error.sameAs ? [`Same as: ${error.sameAs}`] : []),
+    `Share: ${error.volumeId}`,
+    `Reason: ${error.why}`,
+  ],
+  link_on_mount: (error) => [`Link: ${error.path}`, `Share: ${error.volumeId}`, `Reason: ${error.why}`],
+  link_leads_back: (error) => [`Link: ${error.path}`, `Leads to: ${error.leadsTo}`],
   home_folder: (error) => [`Path: ${error.path}`, `Relation: ${error.relation}`, `Action: ${error.action}`],
   duplicate_source_names: (error) => [`Name: ${error.name}`, `First: ${error.first}`, `Second: ${error.second}`],
   named_leaves_refused: (error) => [`Path: ${error.path}`, `Reason: ${error.reason}`],
@@ -103,7 +114,9 @@ const variantDetailFormatters: VariantDetailFormatters = {
   // Every renamed file, because the message only names one of them, and the
   // details block is the only place a user with several can find the rest.
   originals_kept_aside: (error) => [
-    ...error.recovered.map((entry) => `Kept ${entry.path} at: ${entry.keptAt}`),
+    ...error.recovered.map(
+      ({ path, keptAt, reason }) => `Kept ${reason === 'replacementUnfinished' ? 'part of ' : ''}${path} at: ${keptAt}`,
+    ),
     ...causeLines(error.cause),
   ],
   // Every group of kept files with its count, since the message names only one
@@ -121,6 +134,7 @@ const variantDetailFormatters: VariantDetailFormatters = {
     `Copy landed at: ${error.landedAt}`,
     ...causeLines(error.cause),
   ],
+  folder_stayed: (error) => [`Folder still there: ${error.path}`, ...causeLines(error.cause)],
   cancelled: (error) => (error.message ? [`Details: ${error.message}`] : []),
   // A volume that went away: the drive's identity is the thing worth having here.
   // The volume list has already dropped it, so this block is the only place its
@@ -137,6 +151,7 @@ const variantDetailFormatters: VariantDetailFormatters = {
     `Server: ${error.volumeName}`,
     `Waited: ${error.gaveUpAfterSecs === null ? 'no' : `${String(error.gaveUpAfterSecs)} s`}`,
   ],
+  direct_connection_off: (error) => [`Path: ${error.path}`, `Share: ${error.volumeName}`],
   changed_while_disconnected: (error) => [`Path: ${error.path}`, `Volume: ${error.volumeName}`],
   source_already_at_destination: (error) => [`Path: ${error.path}`, `Destination: ${error.destination}`],
   move_not_confirmed: (error) => [

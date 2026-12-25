@@ -33,6 +33,7 @@ restic backup's snapshots: the overlay row, the parked hub, and the write guards
 - `file_provider_actions/`: every provider's own File Provider actions in the file context menu (Dropbox, Google Drive,
   MacDroid, any provider).
 - `default_app.rs`: Enter's open in the default app (§ "Default app").
+- `open_selection/`: Enter on several selected files, each app started once with its own (§ "Opening a selection").
 - `open_with.rs`: the "Open with" candidate apps (macOS's half in `open_with_macos.rs`). `send_to/`: the apps "Open
   with" remembers (§ "Send to"). `share.rs`: the `Share` submenu's services.
 - `open_rules/`: Cmdr's own per-extension "open with this app" rules (§ "Open rules").
@@ -74,8 +75,8 @@ startup wiring that legitimately needs to know every backend (`init_volume_manag
 `upgrade_existing_smb_mounts`, the direct-SMB and SMB-concurrency settings).
 
 What it deliberately does NOT own is the volume registry itself. The singleton and `get_volume_manager()` live in
-`volume/manager.rs` beside the type, and call sites import them from there. Reasons, and why a `pub use` shim back into
-this module is the thing to resist: `volume/DETAILS.md` § "Key decisions".
+`volume_registry/`, and call sites import them from there. Reasons, and why a `pub use` shim back into this module is
+the thing to resist: `volume_registry/DETAILS.md` § "Key decisions".
 
 ## Hiding transient scratch (`cmdr_fs::staging`)
 
@@ -336,7 +337,7 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
 ### Open with on Windows (`open_with_windows.rs`)
 
 - **The list is File Explorer's**: `SHAssocEnumHandlers(".ext", ASSOC_FILTER_RECOMMENDED)` through
-  `../platform/windows/assoc.rs`, each handler named by `IAssocHandler::GetUIName` and drawn from `GetIconLocation`
+  `shell_handlers_windows.rs`, each handler named by `IAssocHandler::GetUIName` and drawn from `GetIconLocation`
   (a classic `file,index` through `SHDefExtractIconW`, a packaged app's `@{…}` resource through `SHLoadIndirectString`
   to its PNG; `../icons/platform/windows/shell_image.rs::app_icon_at`).
 - **A candidate's `bundle_id` and `app_path` both carry the handler's id** (`GetName`: a program path for a classic
@@ -360,8 +361,8 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
   launch is fire-and-forget and logs its answer, a dismissed dialog quietly. After `Invoke` or the dialog the thread
   serves its apartment's messages for `shell::HANDOFF_LINGER` (3 s) before leaving: neither has a `SEE_MASK_NOASYNC`,
   and a DDE or asynchronous handler takes the files through those messages.
-- **A broken lookup is not "no apps"**: `assoc::handlers` answers a typed refusal, so the menu caches nothing and asks
-  again next time, and F4 never reads it as "the chosen editor is gone".
+- **A broken lookup is not "no apps"**: `shell_handlers_windows::handlers` answers a typed refusal, so the menu caches
+  nothing and asks again next time, and F4 never reads it as "the chosen editor is gone".
 - **"Choose another app" isn't offered over a program, script, or shortcut** (`windows_assoc_rules::runs_when_opened`:
   the default `PATHEXT`, `.ps1`, `.msi`, `.lnk`, `.scr`, `.reg`, …): its "Always use this app" would re-associate a
   type Windows runs.
@@ -438,9 +439,9 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
   to tell them apart: the wording is the OS's. A spawn failure is `LaunchRefused { errno }`, the deadline `TimedOut`.
 - Why it waits: a spawned-and-forgotten `open` hides every refusal, and Enter on a stranded share did nothing at all
   (ERR-NHM5T).
-- Windows has no opener program: `ShellExecuteExW`'s default verb (`../platform/windows/shell.rs`) runs on its own 8 MB
-  thread in a COM apartment (`on_shell_thread`, which logs an answer that lands after the deadline), under the same
-  15 s deadline, with `SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI`. The item is pinned ONCE as an ID list
+- Windows has no opener program: `ShellExecuteExW`'s default verb (`../platform/windows/shell.rs::open_with_default_app`,
+  called by the Windows `launch` in `default_app.rs`) runs on its own 8 MB thread in a COM apartment (`on_shell_thread`,
+  which logs an answer that lands after the deadline), under the same 15 s deadline, with `SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI`. The item is pinned ONCE as an ID list
   (`SHParseDisplayName`, then `SEE_MASK_INVOKEIDLIST`): a path handed on as text gets searched, so an extensionless
   `report` that vanished could start `report.exe` beside it. It starts in the item's own folder (`lpDirectory`), as
   File Explorer does, so a `.bat` or `.exe` doesn't run in Cmdr's working folder. The Win32 error code is
@@ -455,6 +456,51 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
   the menu knows the pane's listing, not its volume, and announces a refusal as `OpenWithNotOnThisMac`. Rows that need
   extraction (an archive's insides, a `.git` snapshot, a backup) skip it: the copy is what the app opens.
 - The `playwright-e2e` build asks the volume the same way, then records into `crate::open_mock` instead of launching.
+
+## Opening a selection (`open_selection/`)
+
+`open_selection(paths, volume_id)` opens several files of one pane, in its order, each app started once with its files
+(#2192). It never refuses as a whole: `OpenSelectionReport` names every file that stayed closed and why
+(`StayedClosed`), and the frontend words it as one message. The frontend decides whether a selection comes here at all
+(`apps/desktop/src/lib/file-explorer/pane/DETAILS.md` § "Enter on a selection").
+
+- **Plan, then launch.** `plan.rs` is pure over the `Desktop` trait: per file, is it still there, which open rule names
+  it, which app is its default, would opening it run it. Files with one app become one group, in the order of each
+  app's first file. Only then does anything start, so a slow lookup can't start an app twice. The plan runs under 15 s
+  plus 100 ms a file; past it nothing opens.
+- **The open rules hold as for one file** (§ "Open rules"): a rule's app comes first, shares a launch with the files
+  that go to it by default, and when it's gone its files stay closed (`RuleAppMissing`) while the rest open. ❌ Never the
+  default app in its place.
+- **A program never starts from here** (`programs.rs` and `open_selection/platform/windows_programs.rs`, pure): one
+  started by a slip is one thing, twenty are another, and each has its own Gatekeeper, SmartScreen, or UAC question. On
+  macOS that includes anything whose app runs what it's handed (a terminal for an executable with no extension or a
+  `.command`, Python Launcher for a `.py`), and on Windows a script whose default app is its script host (`.js` with
+  `wscript.exe`), while the same script set to open in an editor is a document. An open rule makes a script a document
+  too, unless its app is a terminal.
+  - **A link counts as what it leads to** (`Desktop::link_target`): a symbolic link, or a Finder alias, can be called
+    anything, and the OS follows it.
+  - **On Linux a file only `xdg-open` can place is looked at** (`xdg_mime::holds_a_program`), since it goes by content
+    there: an AppImage called `Editor-2.1` would start.
+- **A file that only lives in the cloud** is looked at, ❌ never read, by the plan (a `stat`, LaunchServices' metadata);
+  the app that opens it brings it down, as for one file. Linux reads the first 4 KB of a file whose name says nothing
+  about its type.
+- **At most four launches wait at once**, in order, each under Enter's 15 s deadline.
+- **macOS**: LaunchServices is asked per FILE (`URLForApplicationToOpenURL:`), ❌ never per extension, because Get
+  Info's "Open with" can give one file its own app, then `open -a <app> <files…>`. One `open` carries at most 512 KB of
+  paths (macOS takes 1 MB of arguments and environment); a second one brings the rest to the app now running. Its exit
+  code answers for the whole group.
+- **Windows**: the type's default handler (`shell_handlers_windows::type_default`), then one `IAssocHandler::Invoke` on a data object of
+  all the files, as "Open with" does. An app registered for one file at a time is started once per file by the Shell,
+  as File Explorer does. A default no handler stands for goes through the default verb, file by file. A type with no app
+  is reported: the "How do you want to open this file?" picker, which Enter shows for one file, would come up once per
+  file. A path with no plain spelling is found while planning, or it would hold back its whole group.
+- **Linux**: `xdg-open` takes one file, so the app's own desktop entry is started
+  (`apps/desktop/src-tauri/src/platform/xdg_mime/exec_line.rs`): once with every file for `%F` or `%U`, once per file for
+  `%f` or `%u`, as the Desktop Entry spec has it. The default app is remembered per MIME type, ❌ never per extension:
+  `a.tar.gz` and `a.gz` are two types. What no command here can start (`Terminal=true`, D-Bus only, no app the globs
+  know, a `%f` inside a quoted argument, where `sh -c` would read a file's name as code) goes to `xdg-open` file by
+  file, and so does an app's only file, so the desktop's opener keeps the last word. A started app that quits right away isn't noticed: nothing waits for it.
+- The `playwright-e2e` build plans for real, then records each file in `crate::open_mock`.
 
 ## Open rules (`open_rules/`)
 
@@ -565,7 +611,7 @@ more yes on top of it: a non-empty enumeration.
 
 Layout: `terminal/mod.rs` is the shared core (the wire types, the generic `KnownTerminal<R>` / `TerminalChoice<R>`, the
 fallback rule `resolve_choice`, and the volume refusal); `terminal/platform/` is a seam with a macOS and a Windows arm,
-pinned by `const _` signatures; `terminal/platform/windows_table.rs` is Windows' pure half (table, setting parse, `launch_plan`),
+with pinned signatures; `terminal/platform/windows_table.rs` is Windows' pure half (table, setting parse, `launch_plan`),
 compiled into every OS's test build so its tests run on a Mac. No Linux arm: the module and its three commands are gated
 on macOS and Windows, and the `open_terminal_here` capability hides every surface on Linux.
 
@@ -718,9 +764,9 @@ Which app F4 opens a file in: the regular pane, the search-results pane, and the
 
 ### Text editor on Windows (`text_editor/platform/windows.rs`)
 
-- **The list is the Shell's plain-text handlers** (`assoc::apps_for("txt")`, what File Explorer's "Open with" offers for
-  a `.txt`); its marked default is the "System default (…)" row. `system` opens the file in that default whatever the
-  file's own type, as `open -t` does; with no plain-text handler at all, the file's own default app.
+- **The list is the Shell's plain-text handlers** (`shell_handlers_windows::apps_for("txt")`, what File Explorer's
+  "Open with" offers for a `.txt`); its marked default is the "System default (…)" row. `system` opens the file in that
+  default whatever the file's own type, as `open -t` does; with no plain-text handler at all, the file's own default app.
 - **Three shapes in one string, decided in `text_editor/platform/windows_rules.rs`** (pure, tested everywhere): the sentinel, a
   listed handler's id, or an absolute program path from "Choose an app…". A listed id wins, since a classic handler's
   id IS its program's path, so a pick of a listed program stores the handler. A choice naming nothing any more (an
@@ -741,11 +787,11 @@ Which app F4 opens a file in: the regular pane, the search-results pane, and the
 What a tag is, why reading them is deferred, and how the listing carries them forward across a re-stat:
 `crates/cmdr-listing/DETAILS.md` § "Finder tags". This is the app's half: reading and writing the xattr.
 
-**Split.** `tags.rs` is pure (the plist both ways, the toggle rule, the applied-colors rule, the skip vocabulary). `tags_io.rs` is the I/O, through `Volume::read_xattr_many` / `write_xattr`, so a direct SMB share reads over smb2 and works with its macOS mount gone. It's macOS only: elsewhere `tags_io_off_macos.rs` takes the module's name and its commands answer "nothing to do", so callers stay `#[cfg]`-free. ❌ `tags::read_tags` (a local `getxattr`) is for a caller already in OS paths, a custom folder's icon, and never for a row.
+**Split.** `tags.rs` is pure (the plist both ways, the toggle rule, the applied-colors rule, the skip vocabulary). `tags_io.rs` is the I/O, through `Volume::read_xattr_many` / `write_xattr`, so a direct SMB share reads over smb2 and works with its macOS mount gone. It's macOS only: elsewhere `tags_io_off_macos.rs` takes the module's name and its commands answer "nothing to do", so callers stay `#[cfg]`-free. ❌ `cmdr_fs::finder_tags::read_tags` (a local `getxattr`) is for a caller already in OS paths, a custom folder's icon, and never for a row.
 
 **Which volume.** `tag_store_for` asks `VolumeManager::resolve` about the row's PARENT with the listing's volume id: `photos.zip` is a file on the drive, and resolving the row itself would route to the archive inside it. A routed or undecided parent (an archive's insides, the `.git` portal, a restic view) stores nothing, and neither does a backend without xattrs. With no listing to ask (a search hit), the registered volume with the longest root over the path answers. A batch resolves each folder once.
 
-**Timeouts.** Every wait is on the reply, ❌ never the work (`timeout_detached_typed`): the read or write lands behind a reply that gave up, and it's the work that patches the listing. The wait is `io_budget(state, tier)`: the 2 s read and 5 s write tiers on a disk or an OS mount, at least 10 s on a live session, whose transport tells slow from dead. All reads share `TAG_READS`, a `BlockingBudget` of four (the listing engine's sweep reads through `read_chunk`, one permit per 500-path chunk, via the `TagReader` seam in `apps/desktop/src-tauri/src/listing_host/tags.rs`; there is no frontend sweep), so a sweep chunk that outran its reply keeps its place and a slow share slows the sweep down rather than piling up behind it.
+**Timeouts.** Every wait is on the reply, ❌ never the work (`timeout_detached_typed`): the read or write lands behind a reply that gave up, and it's the work that patches the listing. The wait is `io_budget(state, tier)`: the 2 s read and 5 s write tiers on a disk or an OS mount, at least 10 s on a live session, whose transport tells slow from dead. All reads share `TAG_READS`, a `BlockingBudget` of four (the listing engine's sweep reads through `read_chunk`, one permit per 500-path chunk, via the `TagReader` seam in `apps/desktop/src-tauri/src/host_wiring/listing/tags.rs`; there is no frontend sweep), so a sweep chunk that outran its reply keeps its place and a slow share slows the sweep down rather than piling up behind it.
 
 **Reading for display.** Paths a listing just named, so `XattrReadMode::AssumePathsExist`. Decision/Why: a steady cost whatever share of the folder is tagged: about 10% slower than `Verified` at 5% tagged, about twice as fast when every file is, with a tighter p99 under load, and a row gone since the listing is the same answer ("no tags"). Numbers: `docs/notes/smb-finder-tags-2026-10-31.md`; a whole-folder sweep on a direct share spreads over extra sessions (about 2× on a QNAP): `docs/notes/smb-finder-tags-2026-12-20.md`. ❌ A failed read leaves its path out of the update rather than reading as empty: the listing replaces unconditionally, so a dropped connection would otherwise blank every dot in the pane.
 
@@ -758,14 +804,14 @@ What a tag is, why reading them is deferred, and how the listing carries them fo
 **Two readers.** `parse_tags_plist` is lenient, for display: a bad plist or a non-array root reads as no tags, and non-string elements are dropped. `tags_io::read_for_merge` is the write path's: `XattrReadMode::Verified`, so a missing file is an error, then `parse_tags_plist_strict`, and a typed `TagReadError` (`Unreadable(VolumeError)` / `Undecodable`) otherwise. Decision/Why: a
 read-modify-write that took "couldn't read" for "untagged" replaced every tag on the file with the one being toggled
 (#541; reachable through write-without-read permission, an ACL, or a value another tool wrote oddly). Every merging
-write (`tags_io::toggle_color`, the MCP `set` and `toggle`) goes through it and SKIPS a file it refuses, listing it
+write (`tags_io::toggle_colors`, the MCP `set` and `toggle`) goes through it and SKIPS a file it refuses, listing it
 in `TagToggleOutcome.skipped`; a skipped file also stays out of the all-have decision. `report_skips` logs each one and
 emits `tags-skipped { count }` to the main window, which raises the `fileExplorer.tags.skipped` warning toast
 (`apps/desktop/src/lib/file-explorer/pane/file-operations/tags-skipped-toast.ts`). Pinned in `tags_write_test.rs` (malformed, non-string element, mode
 `0200`, mixed selection).
 
-`tags_io::toggle_color(volume_id, paths, color)` is the higher-level op behind both triggers: it reads each path's current tags,
-applies Finder's multi-file rule (if EVERY path already carries the color, remove it from all; otherwise add the
+`tags_io::toggle_colors(volume_id, paths, colors)` is the higher-level op behind both triggers: it reads each path's current tags,
+works out every color it was given in memory (so two colors are still one write per file), applies Finder's multi-file rule (if EVERY path already carries the color, remove it from all; otherwise add the
 canonical system tag — `Red\n6`, …, `Gray\n1` — to every path that lacks it), preserves all other tags, skips rewriting
 files already in the target state, and returns the new per-path sets. The `toggle_tags(listing_id, paths, color)` IPC
 command wraps it in the write tier above and feeds the result to `Listings::apply_row_facts` (`RowFacts::Tags`) so the panes refresh
@@ -781,11 +827,13 @@ file is never half-written; a multi-file toggle that fails mid-loop leaves earli
 error (the IPC command logs it rather than surfacing a hard failure — tags are low-stakes and the panes still reflect
 what's on disk).
 
-**Every tag write is undoable from the operation log.** The writers (`write_tags` under `apply_merge`, `clear_tags`,
-`toggle_color`) note each file they changed in a `TagWrites` (`tags_journal.rs`): the raw value it replaced and the one
-it wrote. The caller journals that as ONE `tag` operation once its action ends, with its initiator: the keyboard
-command and the menu circles as `user`, the MCP `tag` tool by caller. A failure partway still journals the files before
-it. ❌ No writer writes a file whose current value it couldn't read: that file is a typed `TagSkip` in the outcome (`TagReadError::Unreadable`), because a write with no before can't be undone. Why bytes, why the empty array stands in for "no attribute", and the undo's recheck:
+**Every tag write is undoable from the operation log, also after a crash in the middle of it.** One action is ONE `tag`
+operation (`TagWrites`, `tags_journal.rs`), with its initiator: the keyboard command and the menu circles as `user`, the
+MCP `tag` tool by caller. Every writer (`apply_merge` under `toggle_colors` and `edit_tags`, and `clear_tags`) works out all
+its writes first and hands them to `tags_io::write_files`, the ONE place that writes tags: it opens the operation with
+the first write, and puts a chunk of up to 256 files in the history, each with the raw value it holds and the one it's
+about to get, before it writes the first of them (`crates/cmdr-operation-log/DETAILS.md` § "A metadata write is recorded
+before it happens"). A failure partway keeps the files before it. ❌ No writer writes a file whose current value it couldn't read: that file is a typed `TagSkip` in the outcome (`TagReadError::Unreadable`), because a write with no before can't be undone. Why bytes, why the empty array stands in for "no attribute", and the undo's recheck:
 `crates/cmdr-operation-log/DETAILS.md` § "A tag write restores the exact prior value".
 
 **Other clients' tags.** The share watcher opts into the metadata bits (`smb2::WatchOptions::metadata`), and a change on a row asks `ListingHost::row_xattrs_may_have_changed`, which `tags_io::refresh_rows` answers by reading those rows again for any pane showing their folder. Apart from `directory_changed` because a re-stat can't see a tag: no new size, and on a QNAP no new date either. A pane on an OS-mounted share hears no such thing: FSEvents on `smbfs` sees only this machine.
@@ -809,6 +857,9 @@ same way in the summary, the apply, the suggestions, and the rename.
   and nothing writes Finder's preferences: a rename leaves Finder's sidebar list alone, and its dialog says so.
 - **System color names in every language** (`tag_editor/platform/macos_color_names.rs`, `get_system_tag_color_names`):
   Finder's own string table, so the frontend's one `isSystemColorTag` knows "Piros" is red whatever the languages.
+  The same answer names red in the language this Mac speaks (`current_red`, for the search dialog's example): the first
+  of the `AppleLanguages` the table has, matched by `tag_editor/platform/color_names.rs`, which also tries Apple's older locale
+  names (`zh_CN` for `zh-Hans`, `zh_TW` for `zh-Hant`, `no` for `nb`). ❌ No fallback to English: an unknown name is `None`.
 - **Rename** (`count_tag_rename`, `start_tag_rename`): the engine's `tag_rename` (`crates/cmdr-operations/src/tag_rename/CLAUDE.md`).
   The Spotlight scope (`macos_spotlight.rs`) runs `mdfind -onlyin <volume root> "kMDItemUserTags == '<name>'cd"` on a
   local volume and keeps the hits that belong to that volume (another drive mounted inside it is its own volume, and
@@ -822,7 +873,7 @@ same way in the summary, the apply, the suggestions, and the rename.
 
 ### Finder tags MCP consumer
 
-The MCP `tag` tool wraps `tags::toggle_color` / `set_tags` (and `system_color_name` for canonical names), plus `add` / `remove` through `tags_io::edit_tags` and `rename` through the engine's `start_tag_rename` (the sink is the engine host's own, `operation_sink`; `tools/actions/tags_named.rs`), resolving
+The MCP `tag` tool wraps `tags::toggle_colors` / `set_tags` (and `system_color_name` for canonical names), plus `add` / `remove` through `tags_io::edit_tags` and `rename` through the engine's `start_tag_rename` (the sink is the engine host's own, `operation_sink`; `tools/actions/tags_named.rs`), resolving
 target paths off the pane state and refreshing via `Listings::apply_row_facts` (`RowFacts::Tags`). `set` and `toggle` merge, so they skip
 unreadable files and name them in the tool result; `clear` keeps nothing, so it overwrites a value it can't decode, but it skips a file it can't READ the same way, since a write with no known before couldn't be undone. `cmdr://state` file entries also surface a
 `[tags:…]` marker mirrored from `PaneFileEntry.tags`. See `tools/resources/DETAILS.md`.
@@ -868,7 +919,7 @@ not just notify-rs.
 ## Arming a listing watch is detached
 
 The listing engine reaches the watcher as its first `ListingObserver` (`watcher::observer()`, installed by
-`listing_host::install`): an open arms through `start_watching_detached`, and a close runs `stop_watching` after the
+`host_wiring::listing::install`): an open arms through `start_watching_detached`, and a close runs `stop_watching` after the
 cache removal. `start_watching_detached` hands the arm to the blocking pool; the listing pipeline never waits for it. Arming is slow,
 and slow by an amount that has nothing to do with the directory being listed:
 
@@ -1094,10 +1145,10 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
 - **A case-only rename** (`a.txt` → `A.txt`): a Windows stat of the old spelling answers for the new one, so the plain
   stat kept both rows. The handler stats through `get_single_entry` (`FindFirstFileExW` reads the folder's own
   name for it), so the old spelling reads as gone. On macOS and Linux it's the plain stat, no extra syscall.
-- **Lost events re-read.** notify 8.2.2 dropped a `ReadDirectoryChangesW` overflow and a deleted watch root silently;
-  `vendor/notify` (its `CMDR-PATCH.md`) backports notify 9.0's fix: an overflow emits a `Flag::Rescan` event
-  (`ListingChange::Rescan`, a full re-read), and a deleted root emits `Remove(Folder)` on the root
-  (`watch_root_identity_changed`, then `directory-deleted`). The same patch reaches the index's notify backend (#1128).
+- **Lost events re-read.** A `ReadDirectoryChangesW` overflow is a `Flag::Rescan` event (`ListingChange::Rescan`, a full
+  re-read), and a deleted root is a `Remove(Folder)` on the root (`watch_root_identity_changed`, then
+  `directory-deleted`). `notify` 8 dropped both silently, so a bump has to keep them (#1128, #1330; by hand on real
+  Windows: flood a watched folder with 20,000 files from four threads, then delete it).
 - **Coverage per drive kind**, decided at arm time (`coverage_for_watched_path`, the `GetDriveTypeW` probe in
   `cmdr-local`'s `filesystem_kind.rs`). Verified on Windows 10 22H2 with a `FileSystemWatcher` (which is
   `ReadDirectoryChangesW`) and a second process writing, 2026-11-21:
@@ -1127,10 +1178,10 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
   "Access is denied" while a pane shows a folder under it: NTFS refuses to rename a directory with an open handle below
   it, whatever the share mode (#1340).
 - **Cmdr's own writes release the watch first** (`watcher/release.rs`). The write engine announces every path before
-  its syscall (`OwnWrites`, a rename both ends, a trash its source); on Windows `operations_host/own_writes.rs` hands
+  its syscall (`OwnWrites`, a rename both ends, a trash its source); on Windows `host_wiring/operations/own_writes.rs` hands
   each announce to `release_watches_at_or_below`, which closes every watch on that folder or below it, and waits for
-  the close: notify closes the handle on its own server thread, so `notify_stream::close_now` queues the `unwatch` and
-  then blocks on a `configure` round trip, which the same thread answers after it. A released watch's coverage is
+  the close: notify closes the handle on its own server thread, so `notify_stream::close_now` asks for the `unwatch` and
+  waits for its answer, which that thread gives once the handle is closed. A released watch's coverage is
   `None`; after 1 s with no further announce at or above it, it re-arms and re-reads (the pane lands on a parent if
   its folder went with the write). An announce inside a watched folder (every file of a copy) releases nothing and
   costs a read lock. Another program's rename of an ancestor still fails (#1340, decided: live with it).
@@ -1140,7 +1191,7 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
   release let it go last, so a second hold or a write during the hold can't leave one behind. The Windows drive watcher
   (`volumes/DETAILS.md` § "Windows: drive arrival and removal") takes them back only if the removal is refused; a
   removal that went through moves the pane, which closes the listing.
-- **A watch the OS stopped** (a fatal completion error, which the patched notify now reports): notify unwatches after
+- **A watch the OS stopped** (a fatal completion error, which notify reports): notify unwatches after
   it, so `notify_stream::arm`'s `lost` hook drops the listing's coverage at once and re-arms after the same quiet
   period. Without it the listing kept `EveryWriter` over a dead watch.
 - **In the running app** (a debug build on the builder, 2026-11-21, PowerShell and `cmd` as the other program, the
@@ -1154,13 +1205,12 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
   ❗ `cmdr://state`'s rows don't refresh on a same-count change (#1343): check a rename by screenshot.
 - **Idle cost**: one directory handle and one pending overlapped read per watch, completed by the kernel, so nothing
   polls the disk. The debouncer thread waits with no timeout while nothing is pending and ticks (a quarter of the
-  window) only while events wait (`vendor/notify-debouncer-full/CMDR-PATCH.md`, #1345), so an idle watch on Linux
-  wakes nothing (inotify blocks with no timeout too). On Windows, notify's server thread also waits with no timeout,
-  where 8.2.2 woke every 100 ms (`vendor/notify/CMDR-PATCH.md`, a backport of 9.0's shared wakeup semaphore).
+  window) only while events wait (#1345), so an idle watch on Linux wakes nothing (inotify blocks with no timeout too).
+  On Windows, notify's server thread also waits with no timeout.
 
 ## Tag analytics
 
-`toggle_color` reports `tag_toggled` at its single exit, so all three triggers (the seven keyboard commands, the
+`toggle_colors` reports `tag_toggled` at its single exit, so all three triggers (the seven keyboard commands, the
 context-menu circles, and the MCP `tag` tool) are covered without any of them having to remember. The trade is that
 the event can't say WHICH trigger fired; a `surface` parameter would have meant threading one through every caller and
 every test for a question none of them asks yet. ❌ The `color` prop is the Finder palette's canonical name (a closed

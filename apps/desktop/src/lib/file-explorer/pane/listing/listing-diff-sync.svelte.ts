@@ -118,6 +118,8 @@ export interface ListingDiffSyncDeps {
   setTotalCount: (count: number) => void
   /** The hidden items an empty pane hides; a batch may carry only this (a dotfile came or went). */
   setHiddenCount: (count: number) => void
+  /** The files the pane's archive holds and can't show; a batch may carry only this (the archive changed). */
+  setUnlistedCount: (count: number) => void
   /** Installs the column a re-read re-sorted the rows into, with the batch that lands them. */
   setEffectiveSortBy: (column: SortColumn) => void
   bumpSoftRefreshTick: () => void
@@ -199,6 +201,7 @@ export function initListingDiffSync(deps: ListingDiffSyncDeps): void {
       deps.applyCursorIndex(reconciled.cursorIndex)
       deps.setTotalCount(diff.totalCount)
       deps.setHiddenCount(diff.hiddenCount)
+      deps.setUnlistedCount(diff.unlistedCount)
       if (diff.effectiveSortBy !== null) deps.setEffectiveSortBy(diff.effectiveSortBy)
       scrollCursor ||= reconciled.cursorFollowedMove
       return () => {
@@ -251,7 +254,7 @@ export function initListingDiffSync(deps: ListingDiffSyncDeps): void {
 
   // Gradual deselection: each source of the operation THIS pane started leaves the
   // selection as `write-source-items-done` reports it finished (the backend sends the
-  // finished sources a frame's worth at a time, `operations_host/sinks.rs`). Only the pane holding an
+  // finished sources a frame's worth at a time, `host_wiring/operations/sinks.rs`). Only the pane holding an
   // operation snapshot listens, and that operation is the one its foreground progress
   // dialog owns, so its id is `getForegroundOperationId()`. ❌ Never unfiltered: the queue
   // runs operations on other lanes at once, and one finishing a same-named file would
@@ -345,8 +348,8 @@ export function initListingDiffSync(deps: ListingDiffSyncDeps): void {
     const listenerPromise = onDirectoryDeleted((payload) => {
       if (payload.listingId !== deps.getListingId()) return
 
-      log.info('Directory deleted externally, navigating to nearest valid parent: {path}', {
-        path: payload.path,
+      log.info('Directory deleted externally, navigating to nearest valid parent: {loadPath}', {
+        loadPath: payload.path,
       })
 
       // From the deleted folder's parent, asking the pane's own volume (#1341).

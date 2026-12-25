@@ -47,6 +47,7 @@ export const TOOL_LABEL_KEYS: Partial<Record<string, PhaseKeys>> = {
   },
   propose_suggestions: { doing: 'askCmdr.tool.proposeSuggestions.doing', done: 'askCmdr.tool.proposeSuggestions.done' },
   propose_server: { doing: 'askCmdr.tool.proposeServer.doing', done: 'askCmdr.tool.proposeServer.done' },
+  list_ssh_hosts: { doing: 'askCmdr.tool.listSshHosts.doing', done: 'askCmdr.tool.listSshHosts.done' },
   nothing_to_suggest: {
     doing: 'askCmdr.tool.nothingToSuggest.doing',
     done: 'askCmdr.tool.nothingToSuggest.done',

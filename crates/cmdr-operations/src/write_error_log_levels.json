@@ -77,6 +77,21 @@
     {
       "level": "warn",
       "error": {
+        "type": "archive_entry_not_found",
+        "path": "/Users/test_user_11/Downloads/project.zip",
+        "name": "notes/a.txt"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "archive_changed_meanwhile",
+        "path": "/Users/test_user_11/Downloads/project.zip"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "archive_needs_password",
         "path": "/Users/test_user_11/Downloads/test-archive-2019-2025.zip",
         "container": "archive",
@@ -256,6 +271,41 @@
     {
       "level": "warn",
       "error": {
+        "type": "folders_may_be_links",
+        "path": "/Volumes/share/album",
+        "volumeId": "smb://testnas.local/share",
+        "share": "share",
+        "why": "serverTooOld"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "link_on_mount",
+        "path": "/Volumes/share/album/cover.jpg",
+        "volumeId": "smb://testnas.local/share",
+        "share": "share",
+        "why": "switchedOffForShare"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "link_acts_on_target",
+        "path": "/Volumes/share/album/cover.jpg"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "link_leads_back",
+        "path": "/Volumes/share/album/2024/loop",
+        "leadsTo": "/Volumes/share/album"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "home_folder",
         "path": "/Users/test_user_11",
         "relation": "isHome",
@@ -319,6 +369,46 @@
       "level": "warn",
       "error": {
         "type": "shares_its_name",
+        "path": "/Volumes/archive/café.txt"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "item_out_of_reach",
+        "path": "/Volumes/archive/café.txt"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "folder_stayed",
+        "path": "/Volumes/archive/letters",
+        "holdsItems": true,
+        "cause": {
+          "type": "io_error",
+          "path": "/Volumes/archive/letters",
+          "message": "Directory not empty (os error 66)"
+        }
+      }
+    },
+    {
+      "level": "error",
+      "error": {
+        "type": "folder_stayed",
+        "path": "/Volumes/archive/letters",
+        "holdsItems": false,
+        "cause": {
+          "type": "io_error",
+          "path": "/Volumes/archive/letters",
+          "message": "Input/output error (os error 5)"
+        }
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "name_out_of_reach",
         "path": "/Volumes/archive/café.txt"
       }
     },
@@ -466,6 +556,14 @@
         "path": "/Volumes/archive/photos/2026/DSC09241.arw",
         "volumeName": "Testnas",
         "gaveUpAfterSecs": 900
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "direct_connection_off",
+        "path": "/Volumes/public/photos/2026/DSC09241.arw",
+        "volumeName": "public"
       }
     },
     {

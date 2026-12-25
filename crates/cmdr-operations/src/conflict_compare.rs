@@ -293,7 +293,7 @@ fn same_bytes_verdict(metadata: MetadataComparison) -> ConflictCompareVerdict {
 }
 
 /// `path` as the OS spells it, when `volume` is a folder on this machine.
-fn native_path(volume: &Arc<dyn Volume>, path: &AppPath) -> Option<PathBuf> {
+pub(crate) fn native_path(volume: &Arc<dyn Volume>, path: &AppPath) -> Option<PathBuf> {
     volume
         .local_path()
         .and_then(|root| crate::wire_paths::os_key_under(&root, path))

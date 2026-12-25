@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr không mở được tệp nén này, nhưng ứng dụng khác có thể mở được.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Tệp nén là tệp zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, other {tệp}} và {foldersText} {folders, plural, other {thư mục}}} foldersOnly {{foldersText} {folders, plural, other {thư mục}}} other {{filesText} {files, plural, other {tệp}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"
@@ -63,21 +71,25 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{countText} {count, plural, other {mục}} đã xuất hiện trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}} trong khi di chuyển và vẫn ở lại đó.",
+  "transfer.appearedDuringMove": "{countText} {count, plural, other {mục}} đã xuất hiện trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}} trong khi di chuyển và vẫn ở lại đó.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{countText} {count, plural, other {mục}} đã thay đổi trong khi di chuyển và vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{countText} {count, plural, other {mục}} đã thay đổi trong khi di chuyển và vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{countText} {count, plural, other {mục}} vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}: Cmdr không xác định được liệu có gì thay đổi trong khi di chuyển hay không.",
+  "transfer.unprovenDuringMove": "{countText} {count, plural, other {mục}} vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}: Cmdr không xác định được liệu có gì thay đổi trong khi di chuyển hay không.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, other {mục}} vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}: tệp nén không chứa thẻ hoặc các thuộc tính khác của {count, plural, other {mục đó}}.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, other {mục}} vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}: tệp nén không chứa dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế) hoặc các thuộc tính khác của {count, plural, other {mục đó}}.} other {{countText} {count, plural, other {mục}} vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}: tệp nén không chứa thẻ hoặc các thuộc tính khác của {count, plural, other {mục đó}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "cb6a7dd"
+  },
+  "transfer.notHeldByDrive": "{countText} {count, plural, other {mục}} vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}: ổ đĩa đích không lưu được dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế) đi kèm {count, plural, other {mục đó}}.",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "Cmdr chưa xác nhận được các bản sao đã được ghi đầy đủ vào {volumeName}. Nếu ổ đĩa đã bị rút ra hoặc đang trục trặc, hãy kiểm tra các bản sao trước khi dựa vào chúng.",
   "@transfer.durabilityUnconfirmed": {
@@ -91,9 +103,17 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Đích này không lưu được một số thông tin, nên các mục đã di chuyển không còn những thông tin này nữa: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, other {{countText} mục bị khóa vẫn nằm nguyên chỗ cũ.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
+  },
+  "transfer.unlistedInArchive": "{count, plural, other {{countText} tệp vẫn còn trong tệp nén, vì tên tệp không an toàn để dùng. Hãy giữ lại tệp nén để không bị mất phần còn lại trong đó.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
   },
   "transfer.systemLockedKept": "{count, plural, other {{countText} mục bị macOS khóa nên vẫn nằm nguyên chỗ cũ.}}",
   "@transfer.systemLockedKept": {
@@ -119,9 +139,45 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, other {Đã bỏ qua {countText} mục để không thay thế mục khác bạn đã chọn.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, other {Đã bỏ qua {countText} mục vì liên kết mềm trỏ đến chính thứ mà nó sẽ thay thế.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, other {Đã bỏ qua {countText} mục vì liên kết mềm bị hỏng.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, other {Đã bỏ qua {countText} mục vì đích không chứa được liên kết.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
+  "transfer.outOfReach.item": "“{name}” trong “{folderName}”",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "{countText} mục khác",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, other {{countText} mục vẫn nằm nguyên chỗ cũ, cùng với thư mục chứa mục đó: {items}. Máy tính này không mở được mục đó theo tên: thường là ở đó còn một mục khác có tên trông giống hệt.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, other {{countText} mục không được đưa vào: {items}. Máy tính này không mở được mục đó theo tên: thường là ở đó còn một mục khác có tên trông giống hệt.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, other {{countText} mục có tên trông giống hệt đang chiếm chỗ: {items}. Vì vậy Cmdr để mục mới ở nguyên chỗ cũ. Máy tính này không mở được mục đang chiếm chỗ, nên Cmdr cũng không thay thế được.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Để truy cập mọi mục trên một mục chia sẻ mạng, hãy kết nối trực tiếp tới đó trong Cmdr, hoặc đổi tên mục trên máy chủ.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
   },
   "transfer.metadataClass.creationDates": "ngày tạo",
   "@transfer.metadataClass.creationDates": {

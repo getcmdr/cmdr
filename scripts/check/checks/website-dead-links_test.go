@@ -125,3 +125,15 @@ func TestWebsiteDeadLinksFlagsUnversionedPublicAssets(t *testing.T) {
 		t.Fatalf("expected exactly the unversioned hero image, got:\n%s", strings.Join(broken, "\n"))
 	}
 }
+
+// One page answers every link to a setting, whatever comes after `/go/settings/`.
+func TestWebsiteDeadLinksResolvesSettingLinks(t *testing.T) {
+	distDir := t.TempDir()
+	writeDistPage(t, distDir, "index.html", `<a href="/go/settings/viewer/viewer.wordWrap">x</a><a href="/go/nope/x">y</a>`)
+	writeDistPage(t, distDir, "go/settings/index.html", "")
+
+	broken := deadLinksIn(t, distDir)
+	if len(broken) != 1 || !strings.Contains(broken[0], "/go/nope/x") {
+		t.Fatalf("expected only /go/nope/x, got:\n%s", strings.Join(broken, "\n"))
+	}
+}

@@ -18,6 +18,7 @@ use futures_util::stream::FuturesUnordered;
 
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::NodeId;
+use super::super::super::types::SkipCause;
 use super::super::transfer_driver::{FileProgress, SourceProgress};
 use super::super::transfer_probe::{CURRENT_TASK_PROBE, TaskProbeHandle, TaskRole};
 use super::folder_metadata::FolderMetadata;
@@ -28,7 +29,7 @@ use super::refused_item::{RefusalSubject, no_content_reason, refused_here, skip_
 use super::rename_merge::merges_as_a_directory;
 use super::strategy::{Replaces, WriteStaging};
 use super::stream_pipe::{land_link, stream_pipe_file};
-use super::transfer_error::{PathRole, PathedVolumeError};
+use super::transfer_error::{PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -91,7 +92,7 @@ pub(super) struct LeafPool<'a> {
     /// Which leaf of this source the next row is. Only ever climbs, so a number
     /// is never reused inside one dump.
     next_leaf: usize,
-    in_flight: FuturesUnordered<Pin<Box<dyn Future<Output = LeafResult> + Send + 'a>>>,
+    in_flight: FuturesUnordered<Boxed<'a, LeafResult>>,
     pub(super) bytes: u64,
     /// The FIRST leaf failure. Later ones are dropped: the walker reports the
     /// file that actually broke, and a second error piled on top of it says
@@ -104,6 +105,9 @@ pub(super) struct LeafPool<'a> {
     /// it, so the subtree can date them once its leaves have drained.
     pub(super) folders: FolderMetadata,
 }
+
+/// A future on the heap, for what a walk holds while it waits.
+type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 impl<'a> LeafPool<'a> {
     pub(super) fn new(window: FileWindow, probe: Option<MergeProbe>) -> Self {
@@ -172,8 +176,16 @@ impl<'a> LeafPool<'a> {
     /// behind that lock, so neither moves until the outage budget runs out. ❌
     /// Every walker await goes through here or [`Self::reserve`]; recursing
     /// into a level passes the pool down, and that level's awaits drive it.
-    pub(super) async fn drive<T>(&mut self, work: impl Future<Output = T>) -> T {
-        let mut work = std::pin::pin!(work);
+    ///
+    /// ❗ `work` goes on the heap here, ❌ never into the walk's own future: inline, the walk's
+    /// step held a copy of each of its awaits and took 250 KB of stack per poll in a debug build,
+    /// which with a server's write on top overran a runtime worker's 2 MB.
+    pub(super) fn drive<'s, T: Send + 's>(&'s mut self, work: impl Future<Output = T> + Send + 's) -> Boxed<'s, T> {
+        let work = Box::pin(work);
+        Box::pin(self.drive_boxed(work))
+    }
+
+    async fn drive_boxed<T>(&mut self, mut work: Boxed<'_, T>) -> T {
         loop {
             if self.in_flight.is_empty() {
                 return work.await;
@@ -199,11 +211,18 @@ impl<'a> LeafPool<'a> {
     ///
     /// `Err` means the walk must stop: the pool already holds every leaf that
     /// landed, and this is the first failure.
-    pub(super) async fn submit(
-        &mut self,
+    ///
+    /// The leaf goes on the heap first, as in [`drive`](Self::drive).
+    pub(super) fn submit<'s>(
+        &'s mut self,
         row: LeafRow,
         leaf: impl Future<Output = LeafResult> + Send + 'a,
-    ) -> Result<(), PathedVolumeError> {
+    ) -> Boxed<'s, Result<(), PathedVolumeError>> {
+        let leaf = Box::pin(leaf);
+        Box::pin(self.submit_boxed(row, leaf))
+    }
+
+    async fn submit_boxed(&mut self, row: LeafRow, leaf: Boxed<'a, LeafResult>) -> Result<(), PathedVolumeError> {
         if let Some(e) = self.first_error.take() {
             return Err(e);
         }
@@ -335,7 +354,7 @@ pub(super) async fn copy_leaf<'a>(
     // leaves it carrying that file's path on the side that refused. Report it
     // one level up and the user gets the name of the folder they selected
     // instead of the file that broke.
-    let streamed = stream_pipe_file(
+    let streamed = Box::pin(stream_pipe_file(
         source_volume,
         &child_source,
         source_facts,
@@ -344,7 +363,7 @@ pub(super) async fn copy_leaf<'a>(
         state,
         &on_chunk,
         staging,
-    )
+    ))
     .await;
     // This child gave up (a read failure, a cancel between chunks), so the name
     // it reserved goes back now, rather than waiting for the post-loop sweep of
@@ -368,6 +387,7 @@ pub(super) async fn copy_leaf<'a>(
     if replaces.overwrites() {
         created.record_overwrite();
     }
+    created.record_landing(&child_source, &write_dest);
     created.record_file(write_dest, piped);
     leaf.complete(bytes);
     Ok(LeafEnd::Landed(bytes))
@@ -413,6 +433,23 @@ fn leaf_stopped_short(
     Err(error)
 }
 
+/// Leaves out one LISTED link the destination's file system can't hold: one counted skip that
+/// a sweep spares, settled before its name is asked about.
+pub(super) fn leave_out_link(
+    state: &WriteOperationState,
+    created: &CreatedPaths,
+    progress: &Arc<SourceProgress>,
+    entry: &FileEntry,
+    link: &AppPath,
+    node: Option<NodeId>,
+) {
+    let bytes = if entry.is_directory { 0 } else { entry.size.unwrap_or(0) };
+    let reason = Some(SkipReason::LinkNotHeld);
+    state.skips.record(failed_path_text(link), SkipCause::Link);
+    created.record_skipped_subtree(link.to_owned(), 1, bytes, reason);
+    progress.skip_leaves(1, bytes, node, reason);
+}
+
 /// Lands ONE symlink the copy carries and records it: [`copy_leaf`] for a child
 /// with a target in place of bytes. Credits the bars what the scan counted for
 /// the entry, since that's what they total.
@@ -455,6 +492,7 @@ pub(super) async fn copy_link_leaf<'a>(
     if replaces.overwrites() {
         created.record_overwrite();
     }
+    created.record_landing(&child_source, &write_dest);
     created.record_link(write_dest, target);
     let bytes = listed_size.unwrap_or(0);
     leaf.complete(bytes);

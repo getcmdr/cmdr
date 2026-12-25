@@ -41,6 +41,7 @@ fn a_size_delta_into_a_cycle_ends_and_marks_the_index_for_a_rebuild() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: None,
         })
         .unwrap();
     flush_within(&writer, std::time::Duration::from_secs(5));

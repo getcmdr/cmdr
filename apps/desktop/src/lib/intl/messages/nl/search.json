@@ -188,13 +188,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Je hebt deze zoekopdracht gestopt, dus je ziet wat Cmdr tot dan toe had gevonden. Alles wat het onderweg heeft gelezen is bewaard, dus opnieuw zoeken pakt daar de draad op.",
+  "search.coverage.walk.cancelled": "Je hebt deze zoekopdracht gestopt, dus je ziet wat Cmdr tot dan toe had gevonden. Zoek opnieuw om de rest te vinden.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Deze zoekopdracht stopte voortijdig, dus er kan meer op {drive} staan. Opnieuw zoeken gaat verder waar het gebleven was.",
+  "search.coverage.walk.interrupted": "Deze zoekopdracht stopte voortijdig, dus er kan meer op {drive} staan. Zoek opnieuw om de rest te vinden.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Sommige mappen gaven geen antwoord meer, dus ging Cmdr zonder ze verder en is deze lijst mogelijk niet compleet. Opnieuw zoeken geeft ze nog een kans.",
   "@search.coverage.walk.abandoned": {
@@ -203,6 +203,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, one {Eén plek op deze schijf gaf geen antwoord meer, dus Cmdr ging zonder die plek verder en deze lijst is misschien kort. Cmdr komt er later op terug, en opnieuw zoeken geeft het nog een kans.} other {{countText} plekken op deze schijf gaven geen antwoord meer, dus Cmdr ging zonder die plekken verder en deze lijst is misschien kort. Cmdr komt er later op terug, en opnieuw zoeken geeft ze nog een kans.}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "Cmdr is de tags op {drive} nog aan het lezen, dus sommige bestanden met tags staan hier misschien nog niet bij.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "Cmdr kent niet alle tags op {drive}, dus deze zoekopdracht kan daar bestanden met tags missen.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "Cmdr kent de tags op {drive} niet, dus deze zoekopdracht kan daar geen bestanden met tags vinden.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "Met volledige schijftoegang kan Cmdr ook in zulke mappen zoeken.",
   "@search.coverage.deniedFullDiskAccess": {

@@ -9,9 +9,9 @@
 use serde_json::{Value, json};
 
 use super::about_item_tests::{ON_A_USER_TURN, ON_A_WAKE, about, counting_share, ensure_root_volume, path_of};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::test_support::TestDir;
 use crate::tools::Caller;
+use crate::volume_registry::get_volume_manager;
 
 fn keys(value: &Value) -> Vec<&str> {
     value

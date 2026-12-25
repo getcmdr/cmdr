@@ -48,9 +48,8 @@ Awaiting a native read, from the keymap batch:
   heading, since Hledání a Vybrat soubory doesn't read.
 - `shortcuts.system.windowMenu`, `shortcuts.system.securityScreen`: systémová nabídka okna (MS TBX system menu) and
   obrazovka zabezpečení (not in the pile); confirm against Czech Windows.
-- `commands.fileTellMeAbout.label` (and `menu.file.tellMeAbout`, `shortcuts.scope.tellMeAbout`, the draft
-  `aboutThis.continueInAskCmdr.draft`): `Povězte mi o tom`, the user asking Cmdr in the app's vy-plural; confirm it
-  doesn't read stiff next to a tykání `Pověz mi o tom`.
+- `commands.fileTellMeAbout.label` (and `menu.file.tellMeAbout`, `shortcuts.scope.tellMeAbout`): `Povězte mi o tom`, the
+  user asking Cmdr in the app's vy-plural; confirm it doesn't read stiff next to a tykání `Pověz mi o tom`.
 - `aboutThis.signature.ticket*`, `ai.cloudConsent.aboutThis.item.appAndSigner`: notarization ticket is
   `doklad o notarizaci`, a plain coinage (no pile hit for Apple's Czech term).
 - AI take is `komentář AI` (`aboutThis.verdict.*`), and `it-team` is `IT oddělení`; both tentative.
@@ -64,3 +63,11 @@ Awaiting a native read, from the keymap batch:
   tentative), and `sync.problem.reviewChanged` otevřeli změny k posouzení; confirm they read naturally.
 - `ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`: "the terms" is `co Cmdr odesílá` (`podmínky` reads
   legal), and "pls see" is `Mrkněte prosím`; confirm the casual tone fits beside the polite plural.
+- `fileExplorer.openSelection.reason.notOnThisMac`, `fileExplorer.openSelection.reason.noPlainPath`,
+  `fileExplorer.openSelection.reason.timedOut`: a collective `to` stands for the listed files, so the heading fits one
+  or many (`Ostatní aplikace to nedokážou otevřít…`); confirm it reads naturally above a list.
+- `fileExplorer.openSelection.stayedClosed`: `2 z celkem 5 souborů` uses `celkem` to dodge `z` / `ze` before a numeral;
+  confirm it reads lightly enough in a title.
+- `fileExplorer.tagFilter.anyOf`, `fileExplorer.tagFilter.clear`: `3 značky, stačí jedna` (at least one of the picked
+  tags) and `Zrušit výběr značek` (unchecks the picks, touches no file) are tentative, settled without the reference
+  pile; confirm both read clearly in the popover.

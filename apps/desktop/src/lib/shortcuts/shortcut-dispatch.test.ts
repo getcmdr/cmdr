@@ -20,6 +20,7 @@ vi.mock('./shortcuts-store', async () => {
   }
   return {
     getEffectiveShortcuts,
+    getDefaultShortcuts: (commandId: string) => [...(mockDefaults.get(commandId) ?? [])],
     isShadowed: (commandId: string, combo: string) => isShadowedDefault(reader, commandId, combo),
     onShortcutChange: vi.fn((listener: (commandId: string) => void) => {
       listeners.add(listener)
@@ -98,6 +99,7 @@ import {
   destroyShortcutDispatch,
   comboMatchesCommand,
   eventMatchesCommand,
+  eventMatchesDefaultKey,
 } from './shortcut-dispatch'
 
 /**
@@ -309,6 +311,19 @@ describe('shortcut-dispatch', () => {
       customOverrides.set('selection.selectAll', ['⌘E'])
       expect(comboMatchesCommand('⌘E', 'selection.selectAll')).toBe(true)
       expect(comboMatchesCommand('⌘A', 'selection.selectAll')).toBe(false)
+    })
+  })
+
+  describe('eventMatchesDefaultKey', () => {
+    beforeEach(() => withPlatform('macos'))
+
+    it('keeps to the default key after a rebind, exactly', () => {
+      customOverrides.set('selection.selectAll', ['⌘B'])
+      const press = (init: KeyboardEventInit) =>
+        eventMatchesDefaultKey(new KeyboardEvent('keydown', init), 'selection.selectAll')
+      expect(press({ key: 'a', code: 'KeyA', metaKey: true })).toBe(true)
+      expect(press({ key: 'b', code: 'KeyB', metaKey: true })).toBe(false)
+      expect(press({ key: 'a', code: 'KeyA', metaKey: true, altKey: true })).toBe(false)
     })
   })
 

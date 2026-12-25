@@ -245,6 +245,7 @@ pub(super) async fn delete_packed_originals(
         appeared_during_move: left.appeared_during_move(),
         top_level_skipped: None,
         refused: None,
+        may_be_deleted: None,
         metadata_left_behind: None,
         durability_unconfirmed: None,
         locked_kept: None,
@@ -252,6 +253,10 @@ pub(super) async fn delete_packed_originals(
         attribute_skips: None,
         left_out: None,
         skip_reasons: Vec::new(),
+        out_of_reach: None,
+        asked_about_archive: None,
+        kept_aside: Vec::new(),
+        unlisted_in_archive: 0,
     });
     Ok(OriginalsGone {
         files: tally.0,

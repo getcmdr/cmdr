@@ -39,12 +39,12 @@ use cmdr_operation_log::types::Initiator;
 use rusqlite::Connection;
 
 use super::memory::MemoryStore;
-use super::outcomes::{self, RejectSource};
+use super::outcomes::{self, ReasonLeftOut, RejectSource, RejectedCard};
 use super::store::AgentStoreError;
 use super::store::proposals::{
-    ClaimOutcome, ClaimedGroup, GroupIntent, NewGroup, NewOp, NewSweep, OpSnapshot, RejectOutcome, ReproposeOutcome,
-    Retirement, claim_group_for_execution, count_ops, create_group, create_sweep, get_group, release_claim,
-    repropose_group, retire_handled_elsewhere,
+    ClaimOutcome, ClaimedGroup, GroupIntent, NewGroup, NewOp, NewSweep, OpSnapshot, ProposalGroup, RejectOutcome,
+    ReproposeOutcome, Retirement, claim_group_for_execution, count_ops, create_group, create_sweep, get_group,
+    read_server_proposal, release_claim, repropose_group, retire_handled_elsewhere,
 };
 
 /// A sweep as created: its id and the ids of the groups inside it, in order.
@@ -186,8 +186,9 @@ pub fn reject(
     now: i64,
     source: RejectSource,
     memory: Option<&MemoryStore>,
-) -> Result<RejectOutcome, AgentStoreError> {
+) -> Result<Rejection, AgentStoreError> {
     let before = get_group(conn, group_id)?;
+    let (source, reason_left_out) = without_private_parts(conn, before.as_ref(), source);
     let outcome = super::store::proposals::reject_group(conn, group_id, now, source.reason())?;
     if let (RejectOutcome::Rejected, Some(group)) = (&outcome, before) {
         let op_count = count_ops(conn, group_id, Some(crate::agent::types::OpStatus::Pending))?;
@@ -196,7 +197,44 @@ pub fn reject(
         outcomes::record_rejection(conn, memory, &source, &group, op_count as u32, now);
         changed::announce(conn, SuggestionChange::Rejected, Some(group_id));
     }
-    Ok(outcome)
+    // Only for a no that was recorded: over an older answer, nothing typed was kept or left out.
+    let reason_left_out = reason_left_out.filter(|_| outcome == RejectOutcome::Rejected);
+    Ok(Rejection {
+        outcome,
+        reason_left_out,
+    })
+}
+
+/// What [`reject`] did: the store's answer, and how much of the typed reason was kept back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rejection {
+    pub outcome: RejectOutcome,
+    /// `None` when the whole reason was kept, or there was none.
+    pub reason_left_out: Option<ReasonLeftOut>,
+}
+
+/// A rejection with its reason cleaned before it's stored (`../private_text.rs`), and how much
+/// went. A server draft that won't read costs only the card's own address, never the cleaning.
+fn without_private_parts(
+    conn: &Connection,
+    group: Option<&ProposalGroup>,
+    source: RejectSource,
+) -> (RejectSource, Option<ReasonLeftOut>) {
+    let (RejectSource::Review { reason: Some(reason) }, Some(group)) = (&source, group) else {
+        return (source, None);
+    };
+    let draft = group.verb.is_server().then(|| {
+        read_server_proposal(conn, group.id)
+            .ok()
+            .flatten()
+            .map(|proposal| proposal.draft)
+    });
+    let about = match &draft {
+        Some(draft) => RejectedCard::Server(draft.as_ref()),
+        None => RejectedCard::Files,
+    };
+    let (reason, left_out) = reason.without_private_parts(about);
+    (RejectSource::Review { reason }, left_out)
 }
 
 /// Resolve a selector into the ops a group will freeze, and the text that names the pattern.

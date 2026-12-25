@@ -26,7 +26,7 @@ use super::host::{self, InstantMutationFact, InstantOp, InstantTarget};
 use super::look_alike::{NewEntry, place_new_entry};
 use super::manager::{OperationDescriptor, OperationSummaryText};
 use super::mutation_error::MutationError;
-use super::routed_writes::{route_serving, routed_mutation_refusal};
+use super::routed_writes::route_serving;
 use super::twin_names::{refuse_shared_rename_source, refuse_unreachable_look_alike};
 use super::types::{ReadOnlySide, WriteOperationType};
 use as_move::start_rename_as_move;
@@ -91,9 +91,8 @@ impl super::Operations {
 
     /// [`Self::rename_managed`] as the operation `operation_id`: the command layer
     /// names it up front, so a `StillRunning` reply can say which queue operation
-    /// the rename is (`mutation_reply.rs`). A rename routed elsewhere (into an
-    /// archive, or a move on an object store) runs as its own managed op under
-    /// an id of its own.
+    /// the rename is (`mutation_reply.rs`). An archive edit keeps this id.
+    /// A move on an object store starts under its own id.
     pub async fn rename_managed_as(
         &self,
         operation_id: OperationId,
@@ -106,6 +105,9 @@ impl super::Operations {
         // An edited name reads over the source's own, in its volume's alphabet
         // (`RenameTarget::edited_path`); a `.` or `..` refuses here, before anything runs.
         let to = to.resolve(&from, self.namer_of_volume(&volume_id))?;
+        // Both at the root their share answers at now (`serving_root.rs`).
+        let root = self.serving_root(&volume_id);
+        let (from, to) = (root.place(from), root.place(to));
         // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
         let typed = RenameEnds { from, to };
         // Kept for the refusal line below: `rename_managed_inner` consumes both, and a
@@ -168,6 +170,7 @@ fn log_rename_refusal(
     let expected = matches!(
         error,
         MutationError::AlreadyExists { .. }
+            | MutationError::NameOutOfReach { .. }
             | MutationError::NameEmpty
             | MutationError::NameNotAllowed { .. }
             | MutationError::CantRenameVolumeRoot
@@ -185,6 +188,18 @@ fn log_rename_refusal(
 struct RenameEnds {
     from: AppPathBuf,
     to: AppPathBuf,
+}
+
+/// The refusal of a link its mount acts through, as an instant rename says it.
+fn link_refusal(refusal: super::types::WriteOperationError) -> MutationError {
+    match refusal {
+        super::types::WriteOperationError::LinkOnMount { path, share, why, .. } => {
+            MutationError::LinkOnMount { path, share, why }
+        }
+        other => MutationError::Unexpected {
+            detail: cmdr_fs::error_detail::ErrorDetail::of(other),
+        },
+    }
 }
 
 /// The rename itself. Returns where it landed alongside its result so the wrapper
@@ -214,15 +229,26 @@ async fn rename_managed_inner(
         || manager.path_is_inside_archive(&volume_id, &typed.to).await
     {
         return (
-            route_archive_rename(engine, &typed.from, &typed.to, &volume_id).await,
+            route_archive_rename(engine, operation_id, &typed.from, &typed.to, &volume_id, initiator).await,
             InstantTarget::Archive,
         );
     }
     // Inside a repo's `.git/<category>/` trees the portal serves the path read-only;
     // the drive underneath would rename a real entry in the repository's `.git`.
     for path in [&typed.from, &typed.to] {
-        if route_serving(host, &volume_id, path).await.is_some() {
-            return (Err(routed_mutation_refusal(path)), InstantTarget::Volume);
+        if let Some(routed) = route_serving(host, &volume_id, path).await {
+            return (Err(routed.mutation_refusal()), InstantTarget::Volume);
+        }
+    }
+
+    // A picked link on a mounted share would send its target to the new name (`share_links.rs`).
+    manager.connect_share_soon(&volume_id).await;
+    if let Some(volume) = manager.get(&volume_id) {
+        let picked = [super::wire_paths::start_key(&typed.from)];
+        if let Err(refusal) =
+            crate::share_links::refuse_links_given_away(host, &volume_id, &*volume, &picked, || false).await
+        {
+            return (Err(link_refusal(refusal)), InstantTarget::Volume);
         }
     }
 
@@ -559,9 +585,11 @@ async fn rename_target(
 /// completes inline. The op id rides on the `operations-changed` queue snapshot.
 async fn route_archive_rename(
     engine: &super::Operations,
+    operation_id: OperationId,
     from: &AppPath,
     to: &AppPath,
     volume_id: &str,
+    initiator: Initiator,
 ) -> Result<(), MutationError> {
     // Confirmation happened at the routing site (parent-aware `path_is_inside_archive`),
     // so a pure string split suffices — and it works for a REMOTE zip, where the
@@ -592,8 +620,7 @@ async fn route_archive_rename(
     // Reject renaming onto an existing inner name up front with the same friendly
     // message the real-FS rename uses, so the FE shows the standard "already
     // exists" copy instead of the raw `zip` "Duplicate filename" the mutator would
-    // hit at write time — and no temp is built. (A no-op rename to the same name
-    // is left to proceed; the mutator handles it harmlessly.)
+    // hit at write time — and no temp is built.
     if to_inner != from_inner
         && archive_edit::archive_inner_exists(engine.host(), volume_id, &from_archive, &to_inner).await
     {
@@ -613,7 +640,11 @@ async fn route_archive_rename(
         archive_path: from_archive,
         parent_volume_id: volume_id.to_string(),
         changeset: Changeset {
-            renames: vec![(from_inner, to_inner)],
+            renames: if from_inner == to_inner {
+                Vec::new()
+            } else {
+                vec![(from_inner, to_inner)]
+            },
             ..Default::default()
         },
         summary,
@@ -621,10 +652,10 @@ async fn route_archive_rename(
         // No scan preview: nothing walked a tree to plan this edit.
         preview_id: None,
         packed_by: None,
+        initiator,
     };
     engine
-        .archive_edit_start(events, request, 200)
-        .await
+        .archive_edit_start_as(operation_id, events, request, 200)
         .map_err(|e| MutationError::ArchiveEditCouldntStart {
             detail: cmdr_fs::error_detail::ErrorDetail::of(e),
         })?;
@@ -702,7 +733,7 @@ fn rename_descriptor(
 /// as the byte `E9`) stats another file, finds nothing, and leaves the pane stale until the
 /// watcher re-reads it.
 async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from: &AppPath, to: &AppPath) {
-    use cmdr_fs::volume::MutationEvent;
+    use cmdr_fs::volume::{MutationEvent, VolumeId};
 
     // Plain `get`, not `resolve`: a rename INSIDE an archive is rejected upstream,
     // so this only ever runs for a normal file (incl. the `.zip` file itself),
@@ -717,6 +748,7 @@ async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from
     else {
         return;
     };
+    let volume_id = &VolumeId::from_wire(volume_id);
     let (from_name, to_name) = (from_name.wire().into_owned(), to_name.wire().into_owned());
     if from_parent == to_parent {
         // Same-directory rename
@@ -743,6 +775,8 @@ async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from
 
 #[cfg(test)]
 mod batch_order_tests;
+#[cfg(all(test, target_os = "macos"))]
+mod real_image;
 #[cfg(test)]
 mod replace_tests;
 #[cfg(test)]

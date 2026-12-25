@@ -126,10 +126,13 @@ pub enum UndecidedReason {
     /// Inside a folder whose other side is a file (or another kind): nothing can
     /// land here until that's settled.
     InsideKindsDiffer,
-    /// A folder here or above couldn't be read on one side.
+    /// A folder here, above, or inside a folder that meets a file couldn't be read whole on one side.
     FolderNotRead,
     /// Comparing by content, and one of the files couldn't be read.
     ContentUnreadable,
+    /// This computer can't open an item of this name on one side: a share macOS mounted lists it,
+    /// and no lookup finds it, often beside another whose name looks the same.
+    NameOutOfReach,
 }
 
 /// One row of the grid, everything the dialog draws for it.
@@ -331,14 +334,23 @@ impl SyncView {
     ) -> Vec<SyncRow> {
         let start = from.min(self.visible.len());
         let end = from.saturating_add(count).min(self.visible.len());
+        let mut why = UnknownReasons::default();
         self.visible[start..end]
             .iter()
             .filter_map(|&index| ItemId::from_index(index as usize))
-            .map(|id| self.row(pairs, left, right, mode, id))
+            .map(|id| self.row(pairs, left, right, mode, id, &mut why))
             .collect()
     }
 
-    fn row(&self, pairs: &SyncPairs, left: &SyncTree, right: &SyncTree, mode: SyncMode, id: ItemId) -> SyncRow {
+    fn row(
+        &self,
+        pairs: &SyncPairs,
+        left: &SyncTree,
+        right: &SyncTree,
+        mode: SyncMode,
+        id: ItemId,
+        why: &mut UnknownReasons,
+    ) -> SyncRow {
         let row = pairs.get(id);
         let left_entry = row.left.map(|node| entry(left, node));
         let right_entry = row.right.map(|node| entry(right, node));
@@ -369,7 +381,7 @@ impl SyncView {
             user_changed: row.action != row.default_action,
             is_undecided: row.action == PlanAction::Undecided,
             choices: crate::plan::choices(pairs, mode, id),
-            undecided_reason: undecided_reason(pairs, left, right, mode, id),
+            undecided_reason: undecided_reason(pairs, left, right, mode, id, why),
         }
     }
 
@@ -424,6 +436,20 @@ fn entry(tree: &SyncTree, id: NodeId) -> SyncEntry {
     }
 }
 
+/// The last unknown run's reason, for a window of rows: they share the row on top, and
+/// [`unknown_reason`] may walk everything under it.
+#[derive(Default)]
+struct UnknownReasons(Option<(ItemId, UndecidedReason)>);
+
+impl UnknownReasons {
+    fn of(&mut self, top: ItemId, work_out: impl FnOnce() -> UndecidedReason) -> UndecidedReason {
+        match self.0 {
+            Some((id, reason)) if id == top => reason,
+            _ => self.0.insert((top, work_out())).1,
+        }
+    }
+}
+
 /// Why row `id` is undecided, or unknown (see [`UndecidedReason`]). An unknown
 /// row answers for the topmost unknown row above it: its subtree is unknown
 /// because it is.
@@ -433,6 +459,7 @@ fn undecided_reason(
     right: &SyncTree,
     mode: SyncMode,
     id: ItemId,
+    why: &mut UnknownReasons,
 ) -> Option<UndecidedReason> {
     let row = pairs.get(id);
     if row.action != PlanAction::Undecided && row.verdict != Verdict::Unknown {
@@ -452,7 +479,7 @@ fn undecided_reason(
             {
                 top = (parent, pairs.get(parent));
             }
-            unknown_reason(top.1, left, right)
+            why.of(top.0, || unknown_reason(top.1, left, right))
         }
         // A row a type conflict above passed its own `Undecided` down to.
         _ => UndecidedReason::InsideKindsDiffer,
@@ -467,16 +494,47 @@ fn unknown_reason(row: &SyncItem, left: &SyncTree, right: &SyncTree) -> Undecide
     if unread(left, row.left) || unread(right, row.right) {
         return UndecidedReason::FolderNotRead;
     }
-    let (Some(l), Some(r)) = (row.left.map(|n| left.node(n)), row.right.map(|n| right.node(n))) else {
+    // What a cut-off side doesn't list may have come after the cut.
+    if (row.left.is_none() && left.may_hold_more()) || (row.right.is_none() && right.may_hold_more()) {
         return UndecidedReason::FolderNotRead;
+    }
+    // On one side alone, with every folder around it read: it's an item no path reaches, or the
+    // other side's item of that name (`classify.rs` leaves both unpaired).
+    let (Some(l), Some(r)) = (row.left.map(|n| left.node(n)), row.right.map(|n| right.node(n))) else {
+        return UndecidedReason::NameOutOfReach;
     };
     if l.kind != r.kind {
-        UndecidedReason::KindsDiffer
+        // A conflict is only unknown for what its folder holds: one nobody could read (or not to
+        // the end), or items the list leaves out.
+        let shut = |tree: &SyncTree, node: Option<NodeId>| {
+            node.is_some_and(|n| (tree.may_hold_more() && tree.node(n).kind == NodeKind::Dir) || holds_unread(tree, n))
+        };
+        match shut(left, row.left) || shut(right, row.right) {
+            true => UndecidedReason::FolderNotRead,
+            false => UndecidedReason::KindsDiffer,
+        }
     } else if [l, r].iter().any(|n| n.size.is_none() || n.mtime.is_none()) {
         UndecidedReason::DetailsMissing
     } else {
         UndecidedReason::ContentUnreadable
     }
+}
+
+/// Whether any folder under `node` couldn't be read.
+fn holds_unread(tree: &SyncTree, node: NodeId) -> bool {
+    let mut folders = vec![node];
+    while let Some(folder) = folders.pop() {
+        for child in tree.children(folder) {
+            if tree.node(child).kind != NodeKind::Dir {
+                continue;
+            }
+            if tree.child_state(child) != ChildState::Read {
+                return true;
+            }
+            folders.push(child);
+        }
+    }
+    false
 }
 
 fn is_folder(row: &SyncItem, left: &SyncTree, right: &SyncTree) -> bool {

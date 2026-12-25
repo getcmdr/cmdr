@@ -1,12 +1,13 @@
 # Write operations (`cmdr-operations`)
 
 Copy, move, delete, trash, rename, create, and zip edits as managed ops behind one `Operations` handle. Tauri-free;
-hosted in `apps/desktop/src-tauri/src/operations_host/`.
+hosted in `apps/desktop/src-tauri/src/host_wiring/operations/`.
 
 ## Module map
 
 `lib.rs` (handle, public list), `handle.rs` (builder), `src/host/` (seams), `manager.rs` (lanes, admission), `state.rs`,
-`scope.rs` (`OpScope`), `ledger.rs` + `reversal.rs`, `types.rs`, `testing/`. Rest: DETAILS § "Files (top level)".
+`scope.rs` (`OpScope`), `ledger.rs` + `reversal.rs`, `types.rs`, `testing/`, `tests/backend_suites/` (server cells).
+Rest: DETAILS § "Files (top level)".
 
 ## Must-knows
 
@@ -30,7 +31,7 @@ In full: DETAILS § "Must-knows, in full".
   read.
 - **Crossing types takes a person's consent, per SHAPE** (`conflict::resolution_for_clash`); ❌ never reduce a
   conditional before it.
-- **A clash with an entry THIS op placed is skipped, never replaced** (`placed_entries.rs`; Rename keeps both). Every
+- **An entry THIS op placed or was asked to carry is never replaced** (`placed_entries.rs`, `picked_items.rs`). Every
   landing route notes `state.placed` once it lands, ❌ or an Overwrite there loses a moved item (#1691).
 - **A public mutating start takes `AppPathBuf`s; a local one crosses them once, through `wire_paths::start_native`**
   (its canonical twin, or a typed refusal; read back through `engine_app`): `x/link/` resolves THROUGH the link, so
@@ -39,18 +40,19 @@ In full: DETAILS § "Must-knows, in full".
   ❌ never `display()` (Windows `\`).
 - **Files open through `cmdr_fs::disk`, ❌ never `std::fs`**: Windows opens `notes.` as `notes`.
 - **An answered move or a batch rename skips a folder meeting a folder; a person's merges.** With
-  `requires_rollbackable`, every `note_not_rollbackable` site refuses BEFORE the act (DETAILS § "An agent's write").
+  `requires_rollbackable`, every `note_not_rollbackable` site refuses BEFORE the act.
+- **What removes a folder asks `share_links.rs`; every start, `serving_root.rs`.**
 - **Emit through `OperationEventSink`**; `write-settled` fires once, AFTER the terminal event.
 - **EVERY local write lands via `overwrite::stage_and_land_file`**, its destination announced (`host::Announced`). ❌
   Only a `temp` leftover goes on sight.
-- **Every mutation journals through its `OpScope`**, a VOLUME op with its REAL volume id. ❌ No rotation temp in
-  `in_flight_temps`. A landed row's node (`journal_landed.rs`) is read AFTER the item's last date write.
-- **A drive that LEFT is the mount table's answer**, ❌ never an errno.
+- **Every mutation journals through its `OpScope`**, a VOLUME op with its REAL volume id. ❌ No rotation temp as
+  `ItemKind::Temp`. A landed row's node (`journal_landed.rs`) is read AFTER the item's last date write.
+- **A drive that LEFT is the mount table's answer**, ❌ no errno.
 - **Copy reserves `total_bytes`**, ❌ never `dedup_bytes`; NSURL only on a `statvfs` shortfall.
 - **❌ The `types` floor `use`s no sibling.** `LifecycleStatus` is the ONE lifecycle answer.
 - **A local start reads each source ONCE** (`preflight.rs`: cancellable, reporting `Preparing`); ❌ no second per-source
-  pass before the work.
+  pass.
 - **Every preview runs under a `ScanWatchdog`**; whoever settles it CLAIMS the outcome.
 - **A FAILED op is retained out-of-band**; `retain_failure` emits only after the record is GONE.
 
-Depth: `DETAILS.md`, before any non-trivial work.
+Depth: `DETAILS.md`.

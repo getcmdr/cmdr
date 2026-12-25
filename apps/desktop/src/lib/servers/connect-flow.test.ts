@@ -80,6 +80,18 @@ describe('arm 2: a registered place asking for a credential', () => {
 })
 
 describe('arm 3: a saved place with nothing registered', () => {
+  it('sends a refused SFTP sign-in to the sheet, carrying what the server takes', async () => {
+    const refused = {
+      outcome: 'needs_ssh_sign_in',
+      shape: { kind: 'ssh', ask: 'keys', passwordAccepted: false },
+      reason: 'agent_holds_no_keys',
+    }
+    ipc.mock('connect_saved_place', () => refused)
+    const openSignIn = vi.fn(() => Promise.resolve({ signedIn: false as const }))
+    await connectPlace({ volumeId: VOLUME_ID, connectionState: 'saved', openSignIn })
+    expect(openSignIn).toHaveBeenCalledWith({ volumeId: VOLUME_ID, registered: false, firstOutcome: refused })
+  })
+
   it('dials by saved entry and returns the live volume', async () => {
     ipc.mock('connect_saved_place', () => ({ outcome: 'connected', volumeId: VOLUME_ID }))
     const result = await connectPlace({ volumeId: VOLUME_ID, connectionState: 'saved' })

@@ -120,6 +120,15 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     // "Always require SMB encryption" on, and a guest share that can't encrypt.
     error: { type: 'smb_encryption_required', path: '/Volumes/public/photos/2026/DSC09241.arw' },
   },
+  direct_connection_off: {
+    operationType: 'copy',
+    // "Connect directly to SMB shares" switched off while the copy ran.
+    error: {
+      type: 'direct_connection_off',
+      path: '/Volumes/archive/photos/2026/DSC09241.arw',
+      volumeName: 'archive',
+    },
+  },
   smb_negotiation_invalid: {
     operationType: 'copy',
     // An SMB 3.0 server whose answer to FSCTL_VALIDATE_NEGOTIATE_INFO didn't match.
@@ -225,6 +234,18 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       file: 'notes',
     },
   },
+  archive_entry_not_found: {
+    operationType: 'archive_edit',
+    error: {
+      type: 'archive_entry_not_found',
+      path: '/Users/test_user_11/Downloads/project.zip',
+      name: 'notes/a.txt',
+    },
+  },
+  archive_changed_meanwhile: {
+    operationType: 'move',
+    error: { type: 'archive_changed_meanwhile', path: '/Users/test_user_11/Downloads/project.zip' },
+  },
   symlink_loop: {
     operationType: 'copy',
     error: { type: 'symlink_loop', path: '/Users/test_user_11/dev/node_modules/.pnpm/self/node_modules/self' },
@@ -253,6 +274,26 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
   shares_its_name: {
     operationType: 'delete',
     error: { type: 'shares_its_name', path: '/Volumes/testshare/letters/caf\u00e9.txt' },
+  },
+  // A file the folder lists and that no lookup finds, picked for a copy.
+  item_out_of_reach: {
+    operationType: 'copy',
+    error: { type: 'item_out_of_reach', path: '/Volumes/testshare/letters/caf\u00e9.txt' },
+  },
+  // A file arrived in the folder while the delete ran.
+  folder_stayed: {
+    operationType: 'delete',
+    error: {
+      type: 'folder_stayed',
+      path: '/Volumes/testshare/letters',
+      holdsItems: true,
+      cause: { type: 'io_error', path: '/Volumes/testshare/letters', message: 'Directory not empty (os error 66)' },
+    },
+  },
+  // One the server holds under a form the system's own connection lists and can't open.
+  name_out_of_reach: {
+    operationType: 'copy',
+    error: { type: 'name_out_of_reach', path: '/Volumes/testshare/letters/caf\u00e9.txt' },
   },
   cancelled: {
     operationType: 'copy',
@@ -425,6 +466,38 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
   mounted_volume_inside: {
     operationType: 'delete',
     error: { type: 'mounted_volume_inside', mountPoint: '/Users/test_user_11/projects/backup/nas', action: 'delete' },
+  },
+  // A delete on a share whose direct connection the person switched off.
+  folders_may_be_links: {
+    operationType: 'delete',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'switchedOffForShare',
+    },
+  },
+  // An Overwrite onto a link, on a share whose direct connection the person switched off.
+  link_on_mount: {
+    operationType: 'move',
+    error: {
+      type: 'link_on_mount',
+      path: '/Volumes/Photos/album/cover.jpg',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'switchedOffForShare',
+    },
+  },
+  // A delete that met a link over the direct connection, on a server that acts through links.
+  link_acts_on_target: {
+    operationType: 'delete',
+    error: { type: 'link_acts_on_target', path: '/Volumes/Photos/album/cover.jpg' },
+  },
+  // A delete that met a link back up its own path, on a share nobody can ask.
+  link_leads_back: {
+    operationType: 'delete',
+    error: { type: 'link_leads_back', path: '/Volumes/Photos/album/2024/current', leadsTo: '/Volumes/Photos/album' },
   },
   // A permanent delete an agent started on the person's own home folder.
   home_folder: {
@@ -632,6 +705,51 @@ const extraStates: Record<string, TransferErrorFixture> = {
   'mounted_volume_inside-move': {
     operationType: 'move',
     error: { type: 'mounted_volume_inside', mountPoint: '/Users/test_user_11/projects/backup/nas', action: 'move' },
+  },
+  // A delete on a share while every direct connection is off.
+  'folders_may_be_links-all-off': {
+    operationType: 'delete',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'switchedOffForAll',
+    },
+  },
+  // A move off a share whose server is too old to name its links.
+  'folders_may_be_links-old-server': {
+    operationType: 'move',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'serverTooOld',
+    },
+  },
+  // A move of a folder the server lists a second time, as a link beside it.
+  'folders_may_be_links-same-folder': {
+    operationType: 'move',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'sameFolder',
+      sameAs: 'album link',
+    },
+  },
+  // A move off a share Cmdr has no password for.
+  'folders_may_be_links-sign-in': {
+    operationType: 'move',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'signInNeeded',
+    },
   },
   // A trash of `/Users`, which holds the home folder.
   'home_folder-holds': {

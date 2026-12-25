@@ -60,6 +60,10 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} fil i det här arkivet visas inte i listan: namnet kan inte visas på ett säkert sätt.} other {{countText} filer i det här arkivet visas inte i listan: namnen kan inte visas på ett säkert sätt.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Inget markerat} one {{countText} markerat} other {{countText} markerade}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -67,6 +71,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {Inga namn innehåller ”{pattern}”} one {{countText} namn innehåller ”{pattern}”} other {{countText} namn innehåller ”{pattern}”}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Inget här matchar ”{pattern}”} one {{countText} objekt matchar ”{pattern}”} other {{countText} objekt matchar ”{pattern}”}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Filtret rensat} one {Filtret rensat, {countText} namn} other {Filtret rensat, {countText} namn}}",
   "@fileExplorer.pane.filterCleared": {
@@ -401,6 +409,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Öppnar {countText} fil…} other {Öppnar {countText} filer…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} av {totalText} filer öppnades inte} other {{countText} av {totalText} filer öppnades inte}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Har flyttats, döpts om eller raderats under tiden:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Ingen app är inställd på att öppna sådana här filer:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Program och skript går bara att öppna ett i taget:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Dina regler öppnar .{extension}-filer med {appName}, och den appen finns inte på den här Macen:} windows {Dina regler öppnar .{extension}-filer med {appName}, och den appen finns inte på den här datorn:} other {Dina regler öppnar .{extension}-filer med {appName}, och den appen finns inte på den här datorn:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Andra appar kan inte öppna det här än, eftersom det inte ligger som en vanlig fil på din Mac:} windows {Andra appar kan inte öppna det här än, eftersom det inte ligger som en vanlig fil på din dator:} other {Andra appar kan inte öppna det här än, eftersom det inte ligger som en vanlig fil på din dator:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Andra appar kan inte öppna det här via sökvägen. Sökvägen är för lång, eller så slutar ett namn i den med punkt eller mellanslag, eller är reserverat, som CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS kunde inte öppna:} windows {Windows kunde inte öppna:} other {Gick inte att öppna:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Inget svar i tid, så det här kanske öppnas ändå:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr öppnar upp till {maxText} filer åt gången. Markera färre och försök igen.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Bara filen under markören öppnades. Vill du öppna alla markerade filer? Slå på det i Inställningar.} linuxGnome {Bara filen under markören öppnades. Vill du öppna alla markerade filer? Slå på det i Inställningar.} linuxKde {Bara filen under markören öppnades. Vill du öppna alla markerade filer? Slå på det i ”Anpassa Cmdr”.} other {Bara filen under markören öppnades. Vill du öppna alla markerade filer? Slå på det i Inställningar.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Öppna {countText} fil?} other {Öppna {countText} filer?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Det är många på en gång, och vissa appar öppnar ett fönster för varje fil.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Öppna alla",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd",
@@ -497,6 +565,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Några delade mappar på {hostName} är fortfarande anslutna, så Cmdr behöll servern. Stäng det som använder dem och försök sedan igen.} other {Några delade mappar på {hostName} är fortfarande monterade, så Cmdr behöll servern. Stäng det som använder dem och försök sedan igen.}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Några delade mappar på {hostName} är fortfarande anslutna, så Cmdr behöll servern.} other {Några delade mappar på {hostName} är fortfarande monterade, så Cmdr behöll servern.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "Glömde det sparade lösenordet för {hostName}",
   "@fileExplorer.network.forgotPassword": {
@@ -1282,6 +1354,14 @@
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
   },
+  "fileExplorer.list.noFilterMatch": "Inget här matchar filtret",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Tryck på <key></key> för att se alla filer igen",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
+  },
   "fileExplorer.list.hiddenItems": "{count, plural, one {Det finns ett dolt objekt i den här mappen.} other {Det finns {countText} dolda objekt i den här mappen.}}",
   "@fileExplorer.list.hiddenItems": {
     "sourceHash": "78a4459"
@@ -1575,6 +1655,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Listan här uppdateras fortfarande, så markeringen ändrades inte. Försök igen om en stund.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Listan för den här mappen blev inte klar i tid, så markeringen ändrades inte. Öppna mappen igen och försök på nytt.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Markerat",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1659,6 +1747,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Finns bara på molnet, så den är inte indexerad",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Ändrad sedan indexeringen; indexeras om",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1678,6 +1770,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{doneText} av {totalText} {total, plural, one {bild indexerad} other {bilder indexerade}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} bild finns bara på molnet, så den är inte indexerad.} other {{countText} bilder finns bara på molnet, så de är inte indexerade.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} av {totalText} {total, plural, one {bild indexerad} other {bilder indexerade}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Bildsökningsstatus för den här enheten",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2155,6 +2255,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Direktanslutning avstängd",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Koppla från {name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2452,7 +2556,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, one {Hämtar {countText} objekt…} other {Hämtar {countText} objekt…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Det gick inte att kopiera ”{name}”.} one {Det gick inte att kopiera {countText} objekt.} other {Det gick inte att kopiera {countText} objekt.}}",
   "@fileExplorer.dragOut.partial": {
@@ -2593,6 +2697,66 @@
   "fileExplorer.tags.skipped": "{count, plural, one {Cmdr lämnade taggarna på ett objekt som de var, eftersom taggarna som redan fanns där inte gick att läsa. Kontrollera att du kan öppna objektet, annars kan du lägga till taggen i Finder.} other {Cmdr lämnade taggarna på {countText} objekt som de var, eftersom taggarna som redan fanns där inte gick att läsa. Kontrollera att du kan öppna objekten, annars kan du lägga till taggen i Finder.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Filtrera efter tagg",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Någon av {countText} tagg} other {Någon av {countText} taggar}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Hitta en tagg",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Taggar",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "Läser taggar…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Inga taggar matchar",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "Inga taggar i den här mappen än. Tryck på <key></key> för att tagga filen under markören.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "Inga taggar i den här mappen än.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Mellanslag väljer, Escape stänger",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Retur väljer träffen",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Avmarkera taggar",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Inga namn matchar. Skriv <tag>tag:</tag> för att filtrera efter tagg",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "Inga taggar i den här mappen",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Skriv en tagg, till exempel {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "Ingen ”{name}”-tagg i den här mappen",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Taggar",
   "@fileExplorer.tagEditor.title": {

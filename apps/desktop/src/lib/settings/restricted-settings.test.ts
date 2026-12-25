@@ -44,6 +44,7 @@ const snapshot: RestrictedWindowSettings = {
   appearanceTextSize: 125,
   appearanceAppColor: 'cmdr-gold',
   appearanceFileSizeFormat: 'si',
+  appearanceSizeColors: 'rainbow',
   appearanceLanguage: 'hu',
   appearanceMenuBar: 'hidden',
   compareIgnoreWhitespace: true,
@@ -93,6 +94,7 @@ describe('initializeSettings({ restrictedWindow: true })', () => {
     // choice has to reach it; falling back to the default here is what made one
     // byte count read as 83.65 MB in the copy dialog and 79.78 "MB" in the queue.
     expect(store.getSetting('appearance.fileSizeFormat')).toBe('si')
+    expect(store.getSetting('appearance.sizeColors')).toBe('rainbow')
     // Each window resolves its own UI language from this setting, so a pinned one has
     // to reach a restricted window too; the registry default `'system'` would give a
     // Hungarian user an English viewer on an English Mac.

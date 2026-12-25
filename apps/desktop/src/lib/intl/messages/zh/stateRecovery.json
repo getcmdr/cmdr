@@ -147,53 +147,53 @@
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
   },
-  "stateRecovery.unsaved.favorites.title": "Cmdr 无法保存你对个人收藏所做的更改",
-  "@stateRecovery.unsaved.favorites.title": {
-    "sourceHash": "deec3f4"
+  "stateRecovery.unsaved.favorites.headline": "{change, select, added {Cmdr 无法把“{name}”加入个人收藏} removed {Cmdr 无法从个人收藏中移除“{name}”} changed {Cmdr 无法保存你对个人收藏中“{name}”所做的更改} other {Cmdr 无法保存你对个人收藏所做的更改}}",
+  "@stateRecovery.unsaved.favorites.headline": {
+    "sourceHash": "dcab5af"
   },
-  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr 无法保存你对批量重命名预置所做的更改",
-  "@stateRecovery.unsaved.multiRenamePresets.title": {
-    "sourceHash": "46216c4"
+  "stateRecovery.unsaved.multiRenamePresets.headline": "{change, select, added {Cmdr 无法把“{name}”添加到批量重命名预置} removed {Cmdr 无法从批量重命名预置中移除“{name}”} changed {Cmdr 无法保存你对批量重命名预置中“{name}”所做的更改} other {Cmdr 无法保存你对批量重命名预置所做的更改}}",
+  "@stateRecovery.unsaved.multiRenamePresets.headline": {
+    "sourceHash": "0ebd8b9"
   },
-  "stateRecovery.unsaved.syncPresets.title": "Cmdr 无法保存你对同步预置所做的更改",
-  "@stateRecovery.unsaved.syncPresets.title": {
-    "sourceHash": "4b80fd8"
+  "stateRecovery.unsaved.syncPresets.headline": "{change, select, added {Cmdr 无法把“{name}”添加到同步预置} removed {Cmdr 无法从同步预置中移除“{name}”} changed {Cmdr 无法保存你对同步预置中“{name}”所做的更改} other {Cmdr 无法保存你对同步预置所做的更改}}",
+  "@stateRecovery.unsaved.syncPresets.headline": {
+    "sourceHash": "d5300ae"
   },
-  "stateRecovery.unsaved.s3Places.title": "Cmdr 无法保存你对 S3 位置所做的更改",
-  "@stateRecovery.unsaved.s3Places.title": {
-    "sourceHash": "70dbf6f"
+  "stateRecovery.unsaved.s3Places.headline": "{change, select, added {Cmdr 无法把“{name}”添加到 S3 位置列表} removed {Cmdr 无法从 S3 位置列表中移除“{name}”} changed {Cmdr 无法保存你对 S3 位置列表中“{name}”所做的更改} other {Cmdr 无法保存你对 S3 位置所做的更改}}",
+  "@stateRecovery.unsaved.s3Places.headline": {
+    "sourceHash": "77a88f4"
   },
-  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr 无法保存你对 NFS 服务器所做的更改",
-  "@stateRecovery.unsaved.nfsPlaces.title": {
-    "sourceHash": "bc2fa8b"
+  "stateRecovery.unsaved.nfsPlaces.headline": "{change, select, added {Cmdr 无法把“{name}”添加到 NFS 服务器列表} removed {Cmdr 无法从 NFS 服务器列表中移除“{name}”} changed {Cmdr 无法保存你对 NFS 服务器列表中“{name}”所做的更改} other {Cmdr 无法保存你对 NFS 服务器所做的更改}}",
+  "@stateRecovery.unsaved.nfsPlaces.headline": {
+    "sourceHash": "5ba15ce"
   },
-  "stateRecovery.unsaved.sftpServers.title": "Cmdr 无法保存你对 SFTP 服务器所做的更改",
-  "@stateRecovery.unsaved.sftpServers.title": {
-    "sourceHash": "61adce9"
+  "stateRecovery.unsaved.sftpServers.headline": "{change, select, added {Cmdr 无法把“{name}”添加到 SFTP 服务器列表} removed {Cmdr 无法从 SFTP 服务器列表中移除“{name}”} changed {Cmdr 无法保存你对 SFTP 服务器列表中“{name}”所做的更改} other {Cmdr 无法保存你对 SFTP 服务器所做的更改}}",
+  "@stateRecovery.unsaved.sftpServers.headline": {
+    "sourceHash": "2014d01"
   },
-  "stateRecovery.unsaved.webdavServers.title": "Cmdr 无法保存你对 WebDAV 服务器所做的更改",
-  "@stateRecovery.unsaved.webdavServers.title": {
-    "sourceHash": "a322508"
+  "stateRecovery.unsaved.webdavServers.headline": "{change, select, added {Cmdr 无法把“{name}”添加到 WebDAV 服务器列表} removed {Cmdr 无法从 WebDAV 服务器列表中移除“{name}”} changed {Cmdr 无法保存你对 WebDAV 服务器列表中“{name}”所做的更改} other {Cmdr 无法保存你对 WebDAV 服务器所做的更改}}",
+  "@stateRecovery.unsaved.webdavServers.headline": {
+    "sourceHash": "2f9c05e"
   },
-  "stateRecovery.unsaved.smbShares.title": "Cmdr 无法保存你对 SMB 共享所做的更改",
-  "@stateRecovery.unsaved.smbShares.title": {
-    "sourceHash": "b478f35"
+  "stateRecovery.unsaved.smbShares.headline": "{change, select, added {Cmdr 无法把“{name}”添加到 SMB 共享列表} removed {Cmdr 无法从 SMB 共享列表中移除“{name}”} changed {Cmdr 无法保存你对 SMB 共享列表中“{name}”所做的更改} other {Cmdr 无法保存你对 SMB 共享所做的更改}}",
+  "@stateRecovery.unsaved.smbShares.headline": {
+    "sourceHash": "044c32a"
   },
-  "stateRecovery.unsaved.smbServers.title": "Cmdr 无法保存你对通过地址添加的服务器所做的更改",
-  "@stateRecovery.unsaved.smbServers.title": {
-    "sourceHash": "0dc1967"
+  "stateRecovery.unsaved.smbServers.headline": "{change, select, added {Cmdr 无法把“{name}”添加到“服务器”列表} removed {Cmdr 无法从“服务器”列表中移除“{name}”} changed {Cmdr 无法保存你对“服务器”列表中“{name}”所做的更改} other {Cmdr 无法保存你对“服务器”列表所做的更改}}",
+  "@stateRecovery.unsaved.smbServers.headline": {
+    "sourceHash": "e706e45"
   },
-  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr 无法保存你对信任过的 SFTP 服务器所做的更改",
-  "@stateRecovery.unsaved.sftpHostKeys.title": {
-    "sourceHash": "43213e9"
+  "stateRecovery.unsaved.sftpHostKeys.headline": "{change, select, added {Cmdr 无法把“{name}”添加到信任的 SFTP 服务器列表} removed {Cmdr 无法从信任的 SFTP 服务器列表中移除“{name}”} changed {Cmdr 无法保存你对信任的 SFTP 服务器列表中“{name}”所做的更改} other {Cmdr 无法保存你对信任的 SFTP 服务器所做的更改}}",
+  "@stateRecovery.unsaved.sftpHostKeys.headline": {
+    "sourceHash": "4ad9845"
   },
-  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr 无法保存你对允许 SMB 链接登录的服务器所做的更改",
-  "@stateRecovery.unsaved.smbLinkConsents.title": {
-    "sourceHash": "eb8d1d8"
+  "stateRecovery.unsaved.smbLinkConsents.headline": "{change, select, added {Cmdr 无法把“{name}”添加到允许 SMB 链接登录的服务器列表} removed {Cmdr 无法从允许 SMB 链接登录的服务器列表中移除“{name}”} changed {Cmdr 无法保存你对允许 SMB 链接登录的服务器列表中“{name}”所做的更改} other {Cmdr 无法保存你对允许 SMB 链接登录的服务器所做的更改}}",
+  "@stateRecovery.unsaved.smbLinkConsents.headline": {
+    "sourceHash": "63f4dfb"
   },
-  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr 无法保存你对信任过的服务器证书所做的更改",
-  "@stateRecovery.unsaved.webdavCertificates.title": {
-    "sourceHash": "284ca09"
+  "stateRecovery.unsaved.webdavCertificates.headline": "{change, select, added {Cmdr 无法把“{name}”添加到证书受信任的服务器列表} removed {Cmdr 无法从证书受信任的服务器列表中移除“{name}”} changed {Cmdr 无法保存你对证书受信任的服务器列表中“{name}”所做的更改} other {Cmdr 无法保存你对信任的服务器证书所做的更改}}",
+  "@stateRecovery.unsaved.webdavCertificates.headline": {
+    "sourceHash": "61c0141"
   },
   "stateRecovery.unsaved.blocked": "{platform, select, windows {可能有其他 App（比如杀毒软件或备份工具）当时正在使用这个文件。在你关闭 Cmdr 之前，这项更改都有效。请稍后再试一次，把它保存下来。} other {Cmdr 没有写入这个文件的权限。在你退出 Cmdr 之前，这项更改都有效。请再试一次，把它保存下来。}}",
   "@stateRecovery.unsaved.blocked": {

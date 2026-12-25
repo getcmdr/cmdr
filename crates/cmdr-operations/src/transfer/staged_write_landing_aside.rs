@@ -12,8 +12,8 @@ use super::super::super::super::in_flight_temps;
 use super::super::super::recovered_name::{AfterARefusedDelete, FinalizeFailure};
 use super::super::super::volume::DisplacedDestination;
 use super::{
-    CutOffAt, CutOffLanding, Landing, LandingError, Patience, Resumed, cut_off, holds_our_size, landing_not_recorded,
-    rescue,
+    CutOffAt, CutOffLanding, Landing, LandingError, Original, Patience, Resumed, cut_off, holds_our_size,
+    landing_not_recorded, original_changed, rescue,
 };
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -58,7 +58,8 @@ pub(super) async fn swap_through_an_aside(
     dest_volume: &Arc<dyn Volume>,
     mut landing: Landing,
 ) -> Result<(), LandingError> {
-    match DisplacedDestination::hold_for_swap(&landing.state, landing.home(), &landing.final_path, landing.size).await {
+    let (state, original) = (&landing.state, &landing.final_path);
+    match DisplacedDestination::hold_for_swap(state, dest_volume, landing.home(), original, landing.size).await {
         Ok(aside) => landing.aside = Some(aside),
         Err(in_flight_temps::NotOnDisk) => {
             log::warn!(
@@ -82,6 +83,23 @@ async fn set_aside(
     let Some(aside) = landing.aside_app() else {
         return rename_onto_aside(dest_volume, landing, patience).await;
     };
+    match landing.original(dest_volume).await {
+        Original::MayGo => {}
+        // ❗ The move aside that was cut off can go through after the settle looked. Then the
+        // original is whole at its aside, and the new bytes land where it was.
+        Original::Changed if landing.resumed => match dest_volume.get_metadata(&aside).await {
+            Ok(_) => return rename_onto_aside(dest_volume, landing, patience).await,
+            Err(VolumeError::NotFound(_)) => return Err(original_changed(dest_volume, landing).await),
+            Err(stat) if patience == Patience::Waits && stat.transport_fault().is_some() => {
+                return Err(cut_off(landing, CutOffAt::SettingAside, stat));
+            }
+            // Nothing says where the original is: dropped, the landing leaves its record to the
+            // volume's next sweep, and the temp to the operation's cleanup.
+            Err(stat) => return Err(LandingError::Failed(stat.into())),
+        },
+        Original::Changed => return Err(original_changed(dest_volume, landing).await),
+        Original::CutOff(error) => return Err(cut_off(landing, CutOffAt::SettingAside, error)),
+    }
     match dest_volume.rename(&landing.final_path, &aside, false).await {
         Ok(()) => rename_onto_aside(dest_volume, landing, patience).await,
         // Nothing at the name after all: no original to keep.
@@ -315,7 +333,11 @@ pub(super) async fn give_up_onto_aside(
         // Our temp is gone from a name that was empty: the rename happened,
         // when the name holds exactly what we wrote.
         Err(VolumeError::NotFound(_))
-            if !landing.discard_asked && holds_our_size(dest_volume, &landing.final_path, landing.size).await =>
+            if !landing.discard_asked
+                && matches!(
+                    holds_our_size(dest_volume, &landing.final_path, landing.size).await,
+                    Ok(true)
+                ) =>
         {
             landing.settled();
             landing.discard_aside(dest_volume).await;

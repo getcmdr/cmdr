@@ -144,7 +144,7 @@ export function settingsMock() {
 }
 
 export function messagesMock() {
-  return { tString: vi.fn((key: string) => key) }
+  return { tString: vi.fn((key: string) => key), pathParam: (path: string) => path }
 }
 
 /** The real smoother, watched. The session resolves this same module, so the

@@ -7,10 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AboutEvent } from '#lib/ipc/bindings.js'
 import { startAbout } from './about'
 
-const { invoked, aboutCancel, aboutStopVerdict, channels } = vi.hoisted(() => ({
+const { invoked, aboutCancel, aboutStopVerdict, aboutHandOff, channels } = vi.hoisted(() => ({
   invoked: [] as { command: string; args: Record<string, unknown> }[],
   aboutCancel: vi.fn<(id: string) => Promise<null>>(),
   aboutStopVerdict: vi.fn<(id: string) => Promise<null>>(),
+  aboutHandOff: vi.fn<(id: string) => Promise<unknown>>(),
   channels: [] as { onmessage: ((event: unknown) => void) | null }[],
 }))
 
@@ -28,7 +29,7 @@ vi.mock('@tauri-apps/api/core', () => ({
     return invokeResult
   },
 }))
-vi.mock('#lib/ipc/bindings.js', () => ({ commands: { aboutCancel, aboutStopVerdict } }))
+vi.mock('#lib/ipc/bindings.js', () => ({ commands: { aboutCancel, aboutStopVerdict, aboutHandOff } }))
 
 const item = { path: '/Users/test_user_1/Downloads/Tool.dmg', volumeId: 'root', isDirectory: false }
 
@@ -63,6 +64,15 @@ describe('startAbout', () => {
 
     aboutStopVerdict.mockRejectedValue(new Error('no verdict in flight'))
     await expect(handle.stopVerdict()).resolves.toBeUndefined()
+  })
+
+  it('hands the card over under the same id, and answers nothing kept when the call breaks', async () => {
+    const handle = startAbout(item, () => {})
+    aboutHandOff.mockResolvedValue({ handoffId: 'h' })
+    await expect(handle.handOff()).resolves.toEqual({ handoffId: 'h' })
+    expect(aboutHandOff).toHaveBeenCalledWith(handle.requestId)
+    aboutHandOff.mockRejectedValue(new Error('webview gone'))
+    await expect(handle.handOff()).resolves.toBeNull()
   })
 
   it('hands each event to the caller as it lands', () => {

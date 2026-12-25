@@ -10,7 +10,6 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use super::verify_guard::{self, VerifyVerdict};
-use crate::ROOT_VOLUME_ID;
 use crate::indexing::DEBUG_STATS;
 use crate::indexing::events::emit_dir_updated;
 use crate::indexing::hold::VolumeWork;
@@ -23,10 +22,12 @@ use crate::indexing::scanner;
 use crate::indexing::store::{self, IndexStore};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::dir_read::lstat_listed;
+use cmdr_fs::finder_tags;
 use cmdr_fs::firmlinks;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::pluralize::{pluralize, pluralize_with};
+use cmdr_fs::volume::root_volume_id;
 
 /// Run post-replay verification in the background.
 ///
@@ -179,7 +180,7 @@ pub(super) async fn run_background_verification(
             // Background verification is root-scoped (uses the root read pool), so
             // its live corrections publish under the local root for the importance
             // scheduler's incremental rescore (plan Decision 5).
-            lifecycle_bus::publish_dirs_changed(ROOT_VOLUME_ID, &visible_new_dirs);
+            lifecycle_bus::publish_dirs_changed(&root_volume_id(), &visible_new_dirs);
             emit_dir_updated(events.as_ref(), visible_new_dirs);
         }
 
@@ -200,7 +201,7 @@ pub(super) async fn run_background_verification(
             // The bus gets the ORIGINS (the dirs whose own listings the replay
             // changed); the FE emit gets the ancestor closure, whose recursive sizes
             // the corrections moved.
-            lifecycle_bus::publish_dirs_changed(ROOT_VOLUME_ID, &origins);
+            lifecycle_bus::publish_dirs_changed(&root_volume_id(), &origins);
             emit_dir_updated(events.as_ref(), affected_paths.into_iter().collect());
         }
     }
@@ -372,10 +373,9 @@ fn verify_affected_dirs_with(affected_paths: &HashSet<String>, writer: &IndexWri
         // boot disk), and the boot-disk scan excludes `/Volumes/` outright
         // (`scanner/exclusions.rs`), so no row reachable from here sits on a drive that
         // can leave the mount table. ❌ The moment verification runs for any other
-        // volume kind, gather these into a batch and send it the way
-        // `replay.rs::send_replay_deletes` does — a presence read AFTER the probes, then
-        // `deletes::batch_sent` — or a drive pulled mid-pass reaps its whole index and
-        // nothing marks the index for a rebuild.
+        // volume kind, gather these into a batch and send it through
+        // `deletes::send_event_batch`, which asks AFTER the probes, or a drive pulled
+        // mid-pass reaps its whole index and nothing marks the index for a rebuild.
         //
         // Detect stale entries (in DB but not on disk)
         for child in db_children {
@@ -448,6 +448,7 @@ fn verify_affected_dirs_with(affected_paths: &HashSet<String>, writer: &IndexWri
                 modified_at: snap.modified_at,
                 inode: snap.inode,
                 nlink: snap.nlink,
+                tags: finder_tags::try_read_tags(&child_path).ok(),
             });
 
             // UpsertEntryV2 auto-propagates deltas in the writer.

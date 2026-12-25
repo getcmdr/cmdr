@@ -22,14 +22,17 @@ use std::sync::{Arc, Mutex};
 
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::NodeId;
-use super::super::retry::after_a_cut_off_landing_wait;
+use super::super::retry::WaitBudget;
 use super::super::staged_write::{LandingError, Resumed, StagedWrite, announce_app_on};
 use super::super::transfer_driver::SourceProgress;
-use super::super::volume_outage::{self, OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
+use super::super::volume_outage::{
+    self, OutageEnd, OutageFailure, StartedOn, last_look, lost_connection, run_again, wait_to_run_again,
+};
 use super::folder_metadata::{FolderMetadata, SourceFolderDates};
 use super::merge::copy_directory_streaming;
 use super::merge_ctx::{CreatedPaths, MergeCtx};
 use super::piped_file::{PipedFile, landed_at_final_name, unix_seconds};
+use super::stoppable_extract::stoppable_extract;
 use super::strategy::{LandingName, Replaces, resolve_staging, staging_for};
 use super::transfer_error::{AtPath, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -189,7 +192,12 @@ pub(super) async fn extract_sequential_subtree(
     // Every member landed, so the folders the planning pass created take their
     // source dates now; a failed or stopped pass returned above and dates none.
     let folders = std::mem::take(&mut *plan.folder_metadata.lock_ignore_poison());
-    folders.stamp(source_volume, dest_volume, state).await;
+    if created.has_waiting_links() {
+        // Making a link bumps its folder's date, so theirs wait for the links.
+        created.hold_folders(folders);
+    } else {
+        folders.stamp(source_volume, dest_volume, state).await;
+    }
 
     Ok(total_bytes)
 }
@@ -203,7 +211,7 @@ pub(super) async fn extract_sequential_subtree(
     reason = "The data pass needs the extractor, the plan, both volumes, the op state, the rollback ledger, and the progress accounting; a struct would only rename them."
 )]
 pub(super) async fn land_members(
-    mut extractor: Box<dyn cmdr_fs::volume::SequentialExtract>,
+    extractor: Box<dyn cmdr_fs::volume::SequentialExtract>,
     plan: &ExtractPlan,
     source_volume: &Arc<dyn Volume>,
     source_path: &AppPath,
@@ -213,15 +221,17 @@ pub(super) async fn land_members(
     progress: &Arc<SourceProgress>,
 ) -> Result<u64, PathedVolumeError> {
     let mut total_bytes = 0u64;
+    let mut extractor = stoppable_extract(extractor, &state.stop_work);
     loop {
         let step = extractor.step().await.at_source(source_path)?;
         if step == ExtractStep::Done {
             break;
         }
         // The cooperative boundary: between members, and between the chunks of
-        // a drain (a solid prefix nobody wants), so a stop or a pause lands
-        // within a chunk there too. One decode pass can't be re-entered, so
-        // this is the only place the extract can stop.
+        // a drain (a solid prefix nobody wants), so a pause lands within a chunk
+        // there too. A stop ends the wait for one (`stoppable_extract.rs`). One
+        // decode pass can't be re-entered, so this is the only place the extract
+        // can stop.
         if state.stop_or_park_async().await {
             return Err(VolumeError::Cancelled("Operation cancelled by user".into())).at_source(source_path);
         }
@@ -254,8 +264,13 @@ pub(super) async fn land_members(
         // adds the archive's quarantine to its xattrs (`extract_quarantine.rs`).
         // A member that fails to decode comes back as the WRITE's error; the
         // watch is what still names the archive for it.
-        let (stream, source_reads) =
-            super::source_reads::watch(extractor.current_stream(), member_path, length, state.byte_budget());
+        let (stream, source_reads) = super::source_reads::watch(
+            extractor.current_stream(),
+            member_path,
+            length,
+            state.byte_budget(),
+            Some(&state.stop_work),
+        );
         let stream = super::extract_quarantine::quarantine_stream(state, source_volume, stream);
         let source_modified = unix_seconds(stream.modified_at());
         let lost = super::super::super::metadata_losses::file_losses(&**source_volume, &**dest_volume, &*stream);
@@ -293,6 +308,7 @@ pub(super) async fn land_members(
         if planned.replaces.overwrites() {
             created.record_overwrite();
         }
+        created.record_landing(member_path, &planned.dest_path);
         created.record_file(
             planned.dest_path,
             PipedFile {
@@ -309,8 +325,7 @@ pub(super) async fn land_members(
 
 /// Gives one member's written temp its name, riding out an outage the landing
 /// meets the way `stream_pipe_file` does: a step the transport cut off waits
-/// for the destination (or, with nothing to wait for, takes the per-file retry's
-/// backoff), then settles what it did and lands what's left
+/// for the destination (or, on a phone or a disk, gets two quick tries), then settles what it did and lands what's left
 /// (`staged_write::CutOffLanding`).
 ///
 /// ❗ A one-pass decode can't run the member again, so whatever would run the
@@ -330,20 +345,23 @@ async fn land_member(
         Err(LandingError::Failed(failure)) => return Err(PathedVolumeError::from_landing(failure, dest_path)),
         Err(LandingError::CutOff(cut_off)) => cut_off,
     };
-    let (mut outages, mut attempt) = (0, 1);
+    let budget = WaitBudget::new();
     loop {
-        let ended = wait_after_failure(state, cut_off.error(), &volumes, &started_on, &mut outages).await;
-        let ended = after_a_cut_off_landing_wait(ended, cut_off.error(), &mut attempt, state).await;
+        let ended = wait_to_run_again(state, &volumes, cut_off.error(), &volumes, &started_on, &budget).await;
         if ended != OutageEnd::Back {
             let lost = lost_connection(ended, cut_off.error(), &volumes);
-            return match cut_off.give_up(dest_volume).await {
+            // Dropped, what's in the balance stays recorded for the volume's next arrival.
+            let unanswered = cut_off.error().clone();
+            let given_up = last_look(state, ended, cut_off.give_up(dest_volume)).await;
+            return match given_up.unwrap_or_else(|| Err(unanswered.into())) {
                 Ok(()) => Ok(()),
                 Err(_) if ended == OutageEnd::Cancelled => Err(volume_outage::cancelled()).at_destination(dest_path),
                 Err(failure) => Err(PathedVolumeError::from_landing(failure, dest_path).with_lost_connection(lost)),
             };
         }
         started_on = StartedOn::now(&volumes);
-        match cut_off.resume(dest_volume, None).await {
+        let resumed = run_again(state, cut_off.resume(dest_volume, None)).await;
+        match resumed.unwrap_or(Resumed::Stopped) {
             Resumed::Landed => return Ok(()),
             Resumed::RunAgain(error) => return Err(error).at_destination(dest_path),
             Resumed::Failed(failure) => return Err(PathedVolumeError::from_landing(failure, dest_path)),

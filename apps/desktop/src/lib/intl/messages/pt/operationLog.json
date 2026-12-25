@@ -153,6 +153,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "O Windows não informou onde colocou este item, então talvez ele tenha sido apagado permanentemente. Procure na Lixeira.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Lendo os itens desta operação…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -233,9 +237,21 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "O Cmdr ignorou este item porque ele substituiria outro item que você escolheu.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
+  "operationLog.skipReason.linkToDestination": "O Cmdr ignorou este item porque ele é um link simbólico para o que substituiria.",
+  "@operationLog.skipReason.linkToDestination": {
+    "sourceHash": "5430ec4"
+  },
   "operationLog.skipReason.brokenLink": "O Cmdr ignorou este item por causa de um link simbólico quebrado.",
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
+  },
+  "operationLog.skipReason.linkNotHeld": "O Cmdr ignorou este item porque o destino não pode armazenar links.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
   },
   "operationLog.skipReason.alreadyGone": "Este item já tinha voltado ao que era.",
   "@operationLog.skipReason.alreadyGone": {
@@ -268,6 +284,18 @@
   "operationLog.skipReason.inUse": "Este item estava em uso, talvez por outro app, então o Cmdr não mexeu nele.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Este item está de volta ao lugar original, mas a cópia movida estava em uso, então ela também continua lá. Feche o app que está usando a cópia e depois reverta o restante.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Este item está de volta ao lugar original, mas o Cmdr não conseguiu remover a cópia movida, então ela também continua lá. Confira se você tem permissão para apagá-la e depois reverta o restante.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Este item está de volta ao lugar original, e a cópia movida também continua lá. Um dos dois mudou desde então, ou o Cmdr não conseguiu verificar, então ele manteve ambos. Apague o que você não precisar.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "O Cmdr não conseguiu saber pelo registro de operações onde exatamente este item está, então não mexeu nele.",
   "@operationLog.skipReason.unreadablePath": {
@@ -324,6 +352,14 @@
   "operationLog.summary.archiveEdit": "Editou um arquivo compactado",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
+  },
+  "operationLog.summary.archiveEditCanceled": "Cancelou a edição de um arquivo compactado",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "Não foi possível concluir a edição de um arquivo compactado",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
   },
   "operationLog.summary.archiveExtract": "Extraiu um arquivo compactado",
   "@operationLog.summary.archiveExtract": {
@@ -480,6 +516,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {O Windows não informou em que lugar da Lixeira esses itens foram parar, então o Cmdr não consegue colocá-los de volta. Você ainda pode restaurá-los da Lixeira por conta própria.} other {O sistema não informou em que lugar do Lixo esses itens foram parar, então o Cmdr não consegue colocá-los de volta. Você ainda pode restaurá-los do Lixo por conta própria.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "O Windows não informou onde colocou alguns destes itens, então talvez eles tenham sido apagados permanentemente, e o Cmdr não consegue colocá-los de volta. Procure na Lixeira.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Conecte o disco que esta operação usou e tente novamente.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

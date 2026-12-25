@@ -1,13 +1,15 @@
 //! macOS: the Dock comes and goes with the window, the menu bar item is a template image, a
 //! login launch is told apart by its Apple event, and a Dock click brings the window back.
 
-use tauri::{AppHandle, RunEvent, WebviewWindow, Wry};
+use tauri::{AppHandle, RunEvent, Runtime, WebviewWindow, Wry};
 
 use super::TrayStyle;
 use crate::background::LOG_TARGET;
 
 /// An E2E run keeps its `Prohibited` policy, which stops a test run taking the focus.
-pub(crate) fn leave_dock(app: &AppHandle<Wry>) {
+pub(crate) fn leave_dock<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(test)]
+    crate::test_support::note_effect("out of the Dock");
     if !crate::test_mode::is_e2e_mode()
         && let Err(e) = app.set_activation_policy(tauri::ActivationPolicy::Accessory)
     {
@@ -77,7 +79,7 @@ pub(crate) fn on_run_event(app: &AppHandle<Wry>, event: &RunEvent) {
         has_visible_windows: false,
         ..
     } = event
-        && crate::background::is_windowless()
+        && crate::main_window_visibility::is_windowless()
     {
         crate::background::when_frontend_ready(app, crate::background::WhenReady::Show);
     }
@@ -89,8 +91,4 @@ pub(crate) fn tray_style() -> TrayStyle {
         menu_on_left_click: true,
         left_click_opens_window: false,
     }
-}
-
-pub(crate) fn forget_parked_reveals() {
-    crate::reveal::delivery::forget_frontend();
 }

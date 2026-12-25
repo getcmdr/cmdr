@@ -156,6 +156,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "Das liegt daran, dass du nach Tags filterst.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "Tags werden gelesen",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"
@@ -416,6 +420,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} bleibt am alten Ort.} one {{first} und {moreText} weiteres Objekt bleiben am alten Ort.} other {{first} und {moreText} weitere Objekte bleiben am alten Ort.}} Private Daten, Links und mancher Code, der von selbst startet, kommen bei so einer Bewegung nicht mit.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} bleibt am alten Ort, und es können noch mehr sein.} one {{first} und {moreText} weiteres Objekt bleiben am alten Ort, und es können noch mehr sein.} other {{first} und {moreText} weitere Objekte bleiben am alten Ort, und es können noch mehr sein.}} Cmdr konnte vorab nicht alles prüfen. Private Daten, Links und mancher Code, der von selbst startet, kommen bei so einer Bewegung nicht mit.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Einige Objekte bleiben vielleicht, wo sie sind. Cmdr konnte vorab nicht alles prüfen, und private Daten, Links und mancher Code, der von selbst startet, kommen bei so einer Bewegung nicht mit.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Ist der Name eines Ordners oder einer Datei dort schon belegt, bleibt das Objekt, wo es ist.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"
@@ -435,6 +451,34 @@
   "ui.toolAsk.pathWrite.undoUnknown": "Cmdr kann noch nicht sagen, ob sich das widerrufen lässt.",
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "Diesen Ordner erstellen?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Damit wird ein neuer Ordner, {name}, in {folder} erstellt.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Diese Datei erstellen?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Damit wird eine neue, leere Datei, {name}, in {folder} erstellt.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Tags dieses Objekts ändern?} other {Tags dieser Objekte ändern?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "{count, plural, one {Damit werden die Tags von {countText} Objekt geändert.} other {Damit werden die Tags von {countText} Objekten geändert.}}",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr prüft das, wenn du es erlaubst.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
   },
   "ui.toolAsk.rollback.title": "Einen Vorgang rückgängig machen?",
   "@ui.toolAsk.rollback.title": {

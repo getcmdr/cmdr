@@ -1,14 +1,15 @@
 //! What a live run does with what the walk hands it: the union, the batching,
 //! the cap, and every terminal state.
 //!
-//! The walk itself isn't here — it's driven through a plain channel, which is
-//! exactly the seam `drive_walk` puts between the walk's thread and the run's.
-//! Real walks over real ground are `crates/cmdr-index/src/indexing/lifecycle/cover/`
-//! and the end-to-end test in `search/execute/tests.rs`.
+//! The read itself isn't here — it's a plain channel, which is exactly how a run
+//! hears of the reads it follows. Real reads of real folders are
+//! `crates/cmdr-index/src/indexing/ground_read/`, what's kept of them is
+//! `search/ground/tests.rs`, and the whole of it is `search/execute/tests.rs`.
 
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
+use cmdr_index::{GroundEntry, GroundOutcome, GroundRootSeen};
 use cmdr_search::run::BATCH_ROWS;
 
 use super::events::CollectorSearchEventSink;
@@ -39,6 +40,7 @@ fn query(stem: &str) -> SearchQuery {
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit: 30,
         case_sensitive: Some(false),
@@ -68,30 +70,57 @@ fn indexed_row(path: &str) -> SearchResultEntry {
         size: Some(10),
         modified_at: Some(1),
         icon_id: "file".to_string(),
+        tags: Vec::new(),
         entry_id: 7,
         shown_size: Default::default(),
     }
 }
 
-/// An outcome from a walk that covered everything it took.
-fn covered_everything(roots: usize) -> CoverOutcome {
-    CoverOutcome {
-        entries_found: 0,
-        dirs_found: 0,
-        roots_covered: roots,
-        cancelled: false,
-        abandoned_ground: false,
-        failed_roots: Vec::new(),
+/// A read's news: these entries.
+fn found(entries: Vec<CoveredEntry>) -> GroundNews {
+    let entries = (1..).zip(entries).map(|(id, entry)| GroundEntry {
+        id,
+        parent: 0,
+        repeats_a_hardlink: false,
+        entry,
+    });
+    let batch = GroundBatch {
+        entries: entries.collect(),
+        ..GroundBatch::default()
+    };
+    (0, News::Batch(Arc::new(batch)))
+}
+
+/// A read's news: it's over.
+fn ended(outcome: GroundOutcome) -> GroundNews {
+    (0, News::Ended(outcome))
+}
+
+/// How a read that got to the end of everything ends.
+fn to_the_end() -> GroundOutcome {
+    GroundOutcome {
+        finished: true,
+        ..GroundOutcome::default()
     }
 }
 
-/// An outcome from a walk that covered every root it took but gave up on ground
-/// inside them: the "completed, and still short" case (Accepted difference 9).
-fn covered_but_gave_up(roots: usize) -> CoverOutcome {
-    CoverOutcome {
+/// How a read ends that got to the end having given up on a folder in there: "completed, and still
+/// short" (Accepted difference 9).
+fn to_the_end_but_gave_up() -> GroundOutcome {
+    GroundOutcome {
         abandoned_ground: true,
-        ..covered_everything(roots)
+        ..to_the_end()
     }
+}
+
+/// `count` reads the run wants everything from.
+fn reads(count: usize) -> Vec<Reading> {
+    (0..count)
+        .map(|_| Reading {
+            roots: Folders::of(&["/".to_string()]),
+            ..Reading::default()
+        })
+        .collect()
 }
 
 /// Drive `messages` through a run, and report what the sink saw.
@@ -106,6 +135,9 @@ struct Driven {
 struct Judged {
     compiled: CompiledQuery,
     excludes: ExcludeRules,
+    answered: HashSet<u64>,
+    passed_over: Folders,
+    asked_tags: Option<AskedTags>,
 }
 
 impl Judged {
@@ -122,7 +154,13 @@ impl Judged {
             crate::search::NameRules::host().fold,
         )
         .expect("the test excludes compile");
-        Self { compiled, excludes }
+        Self {
+            compiled,
+            excludes,
+            answered: HashSet::new(),
+            passed_over: Folders::default(),
+            asked_tags: AskedTags::of(query),
+        }
     }
 
     fn judge(&self) -> WalkJudge<'_> {
@@ -131,6 +169,10 @@ impl Judged {
             excludes: &self.excludes,
             volume_root: None,
             home_dir: None,
+            answered: &self.answered,
+            passed_over: &self.passed_over,
+            asked_tags: self.asked_tags.as_ref(),
+            read_tags: &crate::search::disk_tags::read,
         }
     }
 }
@@ -142,7 +184,7 @@ fn drive(
     query: &SearchQuery,
     indexed: Vec<SearchResultEntry>,
     indexed_total: u32,
-    feed: impl FnOnce(&SyncSender<WalkMsg>) + Send + 'static,
+    feed: impl FnOnce(&SyncSender<GroundNews>) + Send + 'static,
 ) -> Driven {
     let sink = Arc::new(CollectorSearchEventSink::default());
     let judged = Judged::new(query);
@@ -151,14 +193,7 @@ fn drive(
 
     let mut stream = ResultStream::new(run, sink.as_ref(), query);
     stream.add_indexed(indexed, indexed_total, HiddenMatches::default());
-    let walked = pump(
-        &rx,
-        1,
-        SearchPhase::Walking,
-        &judged.judge(),
-        &mut stream,
-        &WalkPulse::default(),
-    );
+    let walked = follow(&rx, &reads(1), &judged.judge(), &mut stream);
     stream.finish(CoverageFacts {
         walk_abandoned_ground: walked.abandoned_ground,
         ..CoverageFacts::new(walked.ending, CoverageKind::Live, run.volume_id.clone())
@@ -183,14 +218,14 @@ fn the_two_halves_make_one_answer_with_nothing_shown_twice() {
     let run = run_for_test("union");
     let q = query("report");
     let driven = drive(&run, &q, vec![indexed_row("/covered/report-1.pdf")], 1, |tx| {
-        tx.send(WalkMsg::Batch(vec![
+        tx.send(found(vec![
             covered_file("/walked/report-2.pdf"),
             // The same file the index already answered for.
             covered_file("/covered/report-1.pdf"),
             covered_file("/walked/notes.txt"),
         ]))
         .expect("send");
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
     });
 
     assert_eq!(driven.ending, WalkEnding::Completed);
@@ -223,13 +258,13 @@ fn a_walked_entry_is_judged_by_the_matcher_and_the_exclusions_alike() {
         ..query("report")
     };
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {
-        tx.send(WalkMsg::Batch(vec![
+        tx.send(found(vec![
             covered_file("/p/node_modules/report.pdf"),
             covered_file("/p/src/report.pdf"),
             covered_file("/p/src/unrelated.txt"),
         ]))
         .expect("send");
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
     });
 
     let paths: Vec<String> = driven.sink.rows().into_iter().map(|row| row.path).collect();
@@ -247,13 +282,13 @@ fn a_walked_match_only_the_system_tier_hides_is_counted_apart() {
         ..query("report")
     };
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {
-        tx.send(WalkMsg::Batch(vec![
+        tx.send(found(vec![
             covered_file("/p/dist/report.pdf"),
             covered_file("/p/vendor/node_modules/report.pdf"),
             covered_file("/p/src/report.pdf"),
         ]))
         .expect("send");
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
     });
 
     let complete = driven.sink.complete.lock_ignore_poison();
@@ -268,11 +303,11 @@ fn a_query_refined_mid_walk_drops_the_batches_and_keeps_the_walk() {
     // The TDD anchor for Decision 11, in the shape it happens: a walk is running
     // and streaming when the user refines the query. Everything already sent
     // stands; everything found after belongs to a question nobody is asking any
-    // more; and the WALK — coverage work, not query work — runs to the end, so the
-    // refined query finds that ground in the index rather than walking it again.
+    // more; and the READ runs to the end, so the refined query joins it rather than
+    // starting over.
     //
     // Draining after the supersede is not politeness: the channel is bounded, so a
-    // run that stopped reading would park the walk it isn't allowed to stop.
+    // run that stopped taking news would park a read others may follow.
     let _serialized = test_registry_lock();
     let first = register("run-1", "supersede-volume", RunOrigin::Dialog { order: 1 });
     let q = SearchQuery {
@@ -287,10 +322,10 @@ fn a_query_refined_mid_walk_drops_the_batches_and_keeps_the_walk() {
     let refined = Arc::clone(&first);
     let feeder = std::thread::spawn(move || {
         // A full batch, so it goes out on the row rule rather than the timer.
-        let found: Vec<CoveredEntry> = (0..BATCH_ROWS)
+        let first: Vec<CoveredEntry> = (0..BATCH_ROWS)
             .map(|i| covered_file(&format!("/walked/report-before-{i:03}.pdf")))
             .collect();
-        tx.send(WalkMsg::Batch(found)).expect("send");
+        tx.send(found(first)).expect("send");
         // Refine only once those results are genuinely on screen, or the test
         // would be asserting about a batch the run never got to see.
         cmdr_fs::testing::wait_until(Duration::from_secs(5), "the first batch to reach the frontend", || {
@@ -302,20 +337,13 @@ fn a_query_refined_mid_walk_drops_the_batches_and_keeps_the_walk() {
         assert!(!refined.wants_events(), "the newer run supersedes the older one");
         assert!(!refined.is_cancelled(), "❌ and does NOT stop its walk");
 
-        tx.send(WalkMsg::Batch(vec![covered_file("/walked/report-after.pdf")]))
+        tx.send(found(vec![covered_file("/walked/report-after.pdf")]))
             .expect("a superseded run still reads its walk");
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
     });
 
     let mut stream = ResultStream::new(&first, sink.as_ref(), &q);
-    let walked = pump(
-        &rx,
-        1,
-        SearchPhase::Walking,
-        &judged.judge(),
-        &mut stream,
-        &WalkPulse::default(),
-    );
+    let walked = follow(&rx, &reads(1), &judged.judge(), &mut stream);
     let ending = walked.ending;
     feeder.join().expect("the feeder thread");
 
@@ -340,30 +368,87 @@ fn a_query_refined_mid_walk_drops_the_batches_and_keeps_the_walk() {
 }
 
 #[test]
-fn a_walk_that_wrote_rows_marks_its_volume_for_the_next_query() {
-    // The other half of Decisions 11 and 12 together: the ground this walk covered
-    // is recovered from the INDEX by the next query, which only works if that
-    // query rebuilds its arena first. The mark is what tells it to, and a
-    // superseded run has to keep marking — its walk is still writing.
-    let _serialized = test_registry_lock();
-    let run = register("run-marks", "marked-volume", RunOrigin::Dialog { order: 3 });
-    let second = register("run-marks-2", "marked-volume", RunOrigin::Dialog { order: 4 });
+fn a_read_that_is_on_more_than_the_run_asked_for_shows_only_what_it_asked() {
+    // Two searches of two folders can be on one read, and neither may see the other's.
+    let run = run_for_test("narrower");
     let q = query("report");
-    volumes::take_walked_behind("marked-volume");
+    let sink = CollectorSearchEventSink::default();
+    let judged = Judged::new(&q);
+    let (tx, rx) = sync_channel(4);
+    let batch = GroundBatch {
+        roots: vec![
+            GroundRootSeen {
+                path: "/w/report-mine".to_string(),
+                id: 1,
+                entry: Some(CoveredEntry {
+                    is_directory: true,
+                    ..covered_file("/w/report-mine")
+                }),
+            },
+            GroundRootSeen {
+                path: "/w/report-theirs".to_string(),
+                id: 2,
+                entry: Some(CoveredEntry {
+                    is_directory: true,
+                    ..covered_file("/w/report-theirs")
+                }),
+            },
+        ],
+        ..GroundBatch::default()
+    };
+    tx.send((0, News::Batch(Arc::new(batch)))).expect("send");
+    tx.send(found(vec![
+        covered_file("/w/report-mine/report.pdf"),
+        covered_file("/w/report-mine-too/report.pdf"),
+        covered_file("/w/report-theirs/report.pdf"),
+    ]))
+    .expect("send");
+    tx.send(ended(GroundOutcome {
+        failed_roots: vec!["/w/report-theirs".to_string()],
+        ..to_the_end()
+    }))
+    .expect("send");
+    let mine = [Reading {
+        roots: Folders::of(&["/w/report-mine".to_string()]),
+        ..Reading::default()
+    }];
 
-    drive(&run, &q, Vec::new(), 0, |tx| {
-        tx.send(WalkMsg::Batch(vec![covered_file("/walked/report.pdf")]))
-            .expect("send");
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
-    });
+    let mut stream = ResultStream::new(&run, &sink, &q);
+    let read = follow(&rx, &mine, &judged.judge(), &mut stream);
+    stream.finish(CoverageFacts::new(
+        read.ending,
+        CoverageKind::Live,
+        run.volume_id.clone(),
+    ));
 
+    let paths: Vec<String> = sink.rows().into_iter().map(|row| row.path).collect();
+    assert_eq!(paths, ["/w/report-mine", "/w/report-mine/report.pdf"]);
     assert!(
-        volumes::take_walked_behind("marked-volume"),
-        "a superseded run's walk still moves the arena out from under the next query"
+        read.failed_roots.is_empty(),
+        "a folder of somebody else's: {:?}",
+        read.failed_roots
     );
-    drop(second);
-    deregister("run-marks");
-    deregister("run-marks-2");
+}
+
+#[test]
+fn what_the_index_answered_for_is_not_reported_again() {
+    // Counted either, which a run past its cap, or one that only counts, couldn't tell from its own rows.
+    let run = run_for_test("answered");
+    let q = SearchQuery {
+        count_only: true,
+        ..query("report")
+    };
+    let sink = CollectorSearchEventSink::default();
+    let mut judged = Judged::new(&q);
+    judged.answered = HashSet::from([hash_path("/w/report-1.pdf")]);
+    let mut stream = ResultStream::new(&run, &sink, &q);
+    let (_, News::Batch(batch)) = found(vec![covered_file("/w/report-1.pdf"), covered_file("/w/report-2.pdf")]) else {
+        panic!("a batch");
+    };
+    judged
+        .judge()
+        .consume(&batch, &Folders::of(&["/".to_string()]), &mut stream);
+    assert_eq!(stream.match_count(), 1);
 }
 
 // ── Batching ─────────────────────────────────────────────────────────
@@ -377,8 +462,8 @@ fn rows_go_out_in_batches_of_at_most_a_hundred() {
     };
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {
         let batch: Vec<CoveredEntry> = (0..250).map(|i| covered_file(&format!("/w/f{i:04}.txt"))).collect();
-        tx.send(WalkMsg::Batch(batch)).expect("send");
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
+        tx.send(found(batch)).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
     });
 
     assert_eq!(driven.sink.rows().len(), 250);
@@ -421,13 +506,12 @@ fn a_lone_row_does_not_wait_for_company() {
     let q = query("report");
     let started = Instant::now();
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {
-        tx.send(WalkMsg::Batch(vec![covered_file("/w/report.pdf")]))
-            .expect("send");
+        tx.send(found(vec![covered_file("/w/report.pdf")])).expect("send");
         // Several flush intervals of silence, so both halves of the rule are
         // visible: the row went out during it, and progress kept arriving.
         // allowed-test-sleep: the silence IS the subject — a walk that says nothing for a while
         std::thread::sleep(Duration::from_millis(400));
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
     });
 
     let first_row_at = driven
@@ -456,10 +540,10 @@ fn the_cap_stops_the_rows_and_never_the_walk() {
     let q = SearchQuery { limit: 2, ..query("f") };
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {
         for i in 0..6 {
-            tx.send(WalkMsg::Batch(vec![covered_file(&format!("/w/f{i}.txt"))]))
+            tx.send(found(vec![covered_file(&format!("/w/f{i}.txt"))]))
                 .expect("the walk is never turned away at the cap");
         }
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
     });
 
     assert_eq!(driven.ending, WalkEnding::Completed);
@@ -500,12 +584,9 @@ fn a_count_only_run_counts_without_building_a_single_row() {
         ..query("f")
     };
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {
-        tx.send(WalkMsg::Batch(vec![
-            covered_file("/w/f1.txt"),
-            covered_file("/w/f2.txt"),
-        ]))
-        .expect("send");
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
+        tx.send(found(vec![covered_file("/w/f1.txt"), covered_file("/w/f2.txt")]))
+            .expect("send");
+        tx.send(ended(to_the_end())).expect("send");
     });
 
     assert!(driven.sink.rows().is_empty());
@@ -529,14 +610,16 @@ fn progress_follows_the_walk_rather_than_the_batches_it_emits() {
     let judged = Judged::new(&q);
     let (tx, rx) = sync_channel(4);
 
-    let pulse = WalkPulse::default();
-    pulse.dirs_scanned.store(41, Ordering::Relaxed);
-    *pulse.current_dir.lock_ignore_poison() = Some("/w/deep/slow".to_string());
-    tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
-    drop(tx);
+    // Two reads, one joined and one of the run's own: their folders add up.
+    let reads = reads(2);
+    reads[0].dirs_scanned.store(40, Ordering::Relaxed);
+    reads[1].dirs_scanned.store(1, Ordering::Relaxed);
+    *reads[0].current_dir.lock_ignore_poison() = Some("/w/deep/slow".to_string());
+    tx.send(ended(to_the_end())).expect("send");
+    tx.send((1, News::Ended(to_the_end()))).expect("send");
 
     let mut stream = ResultStream::new(&run, sink.as_ref(), &q);
-    pump(&rx, 1, SearchPhase::Walking, &judged.judge(), &mut stream, &pulse);
+    follow(&rx, &reads, &judged.judge(), &mut stream);
     stream.finish(CoverageFacts::new(
         WalkEnding::Completed,
         CoverageKind::Live,
@@ -556,7 +639,7 @@ fn a_completed_walk_that_covered_its_ground_reads_as_complete() {
     let run = run_for_test("complete");
     let q = query("report");
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {
-        tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
     });
     assert_eq!(driven.ending, WalkEnding::Completed);
     assert_eq!(driven.sink.complete.lock_ignore_poison().len(), 1);
@@ -573,11 +656,11 @@ fn cancelling_stops_the_run_promptly_and_ends_it_as_cancelled() {
     let judged = Judged::new(&q);
     // A walk that says nothing for a long time (a network read in flight): only
     // the cancel gets this run out, so the sender is deliberately never joined.
-    let (tx, rx) = sync_channel::<WalkMsg>(1);
+    let (tx, rx) = sync_channel::<GroundNews>(1);
     std::thread::spawn(move || {
         // allowed-test-sleep: fake latency — a walk parked on a slow read, which only the cancel gets out of
         std::thread::sleep(Duration::from_secs(5));
-        let _ = tx.send(WalkMsg::Ended(covered_everything(1)));
+        let _ = tx.send(ended(to_the_end()));
     });
     let cancel_at = run.cancel_token();
     std::thread::spawn(move || {
@@ -588,15 +671,7 @@ fn cancelling_stops_the_run_promptly_and_ends_it_as_cancelled() {
 
     let started = Instant::now();
     let mut stream = ResultStream::new(&run, sink.as_ref(), &q);
-    let ending = pump(
-        &rx,
-        1,
-        SearchPhase::Walking,
-        &judged.judge(),
-        &mut stream,
-        &WalkPulse::default(),
-    )
-    .ending;
+    let ending = follow(&rx, &reads(1), &judged.judge(), &mut stream).ending;
     let elapsed = started.elapsed();
     stream.finish(CoverageFacts::new(ending, CoverageKind::Live, run.volume_id.clone()));
 
@@ -613,23 +688,14 @@ fn cancelling_stops_the_run_promptly_and_ends_it_as_cancelled() {
 
 #[test]
 fn a_walk_that_stopped_without_being_asked_reads_as_interrupted() {
-    // The drive went away mid-walk. `CoverOutcome::cancelled` says the walk
+    // The drive went away mid-walk. `GroundOutcome::finished` says the read
     // stopped early; that we did NOT ask is what makes it a disconnect rather than
     // a cancel, and the two are different sentences in the UI.
     let run = run_for_test("disconnect");
     let q = query("report");
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {
-        tx.send(WalkMsg::Batch(vec![covered_file("/w/report.pdf")]))
-            .expect("send");
-        tx.send(WalkMsg::Ended(CoverOutcome {
-            entries_found: 1,
-            dirs_found: 0,
-            roots_covered: 0,
-            cancelled: true,
-            abandoned_ground: false,
-            failed_roots: Vec::new(),
-        }))
-        .expect("send");
+        tx.send(found(vec![covered_file("/w/report.pdf")])).expect("send");
+        tx.send(ended(GroundOutcome::default())).expect("send");
     });
 
     assert_eq!(driven.ending, WalkEnding::Interrupted);
@@ -648,9 +714,8 @@ fn a_walk_that_finished_having_given_up_on_ground_says_so_on_its_own_field() {
     let run = run_for_test("gave-up");
     let q = query("report");
     let driven = drive(&run, &q, Vec::new(), 0, |tx| {
-        tx.send(WalkMsg::Batch(vec![covered_file("/w/report.pdf")]))
-            .expect("send");
-        tx.send(WalkMsg::Ended(covered_but_gave_up(1))).expect("send");
+        tx.send(found(vec![covered_file("/w/report.pdf")])).expect("send");
+        tx.send(ended(to_the_end_but_gave_up())).expect("send");
     });
 
     assert_eq!(driven.ending, WalkEnding::Completed, "it did reach the end");
@@ -663,30 +728,26 @@ fn a_walk_that_finished_having_given_up_on_ground_says_so_on_its_own_field() {
 }
 
 #[test]
-fn a_walk_that_left_a_root_uncovered_reads_as_interrupted() {
-    // One frontier root that couldn't be walked doesn't stop the others, and it
-    // doesn't get to look complete either: the root stays frontier, and the next
-    // search asks for it again.
-    let run = run_for_test("partial");
-    let q = query("report");
-    let sink = Arc::new(CollectorSearchEventSink::default());
-    let judged = Judged::new(&q);
-    let (tx, rx) = sync_channel(4);
-    tx.send(WalkMsg::Ended(covered_everything(1))).expect("send");
-    drop(tx);
-
-    let mut stream = ResultStream::new(&run, sink.as_ref(), &q);
-    // Two roots taken, one covered.
-    let ending = pump(
-        &rx,
-        2,
-        SearchPhase::Walking,
-        &judged.judge(),
-        &mut stream,
-        &WalkPulse::default(),
-    )
-    .ending;
-    assert_eq!(ending, WalkEnding::Interrupted);
+fn one_read_cut_short_makes_the_whole_run_short() {
+    // Two reads followed, and one lost its ground. The other finishing doesn't get to make the list
+    // look complete, whichever ends first.
+    for cut_short in [0, 1] {
+        let run = run_for_test("partial");
+        let q = query("report");
+        let sink = CollectorSearchEventSink::default();
+        let judged = Judged::new(&q);
+        let (tx, rx) = sync_channel(4);
+        for read in 0..2 {
+            let outcome = GroundOutcome {
+                finished: read != cut_short,
+                ..GroundOutcome::default()
+            };
+            tx.send((read, News::Ended(outcome))).expect("send");
+        }
+        let mut stream = ResultStream::new(&run, &sink, &q);
+        let ending = follow(&rx, &reads(2), &judged.judge(), &mut stream).ending;
+        assert_eq!(ending, WalkEnding::Interrupted, "read {cut_short}");
+    }
 }
 
 #[test]
@@ -700,44 +761,45 @@ fn a_walk_that_never_reported_at_all_reads_as_interrupted() {
 }
 
 #[test]
-fn ending_of_puts_our_own_cancel_ahead_of_every_other_verdict() {
-    // A cancelled walk reports `cancelled` whatever else happened, so the order of
-    // these checks IS the difference between "you stopped it" and "the drive went
-    // away".
-    let stopped = CoverOutcome {
-        entries_found: 0,
-        dirs_found: 0,
-        roots_covered: 0,
-        cancelled: true,
-        abandoned_ground: false,
-        failed_roots: Vec::new(),
-    };
-    assert_eq!(ending_of(Some(&stopped), 1, true), WalkEnding::Cancelled);
-    assert_eq!(ending_of(Some(&stopped), 1, false), WalkEnding::Interrupted);
-    assert_eq!(ending_of(Some(&covered_everything(2)), 2, false), WalkEnding::Completed);
-    assert_eq!(ending_of(None, 0, true), WalkEnding::Cancelled);
-    assert_eq!(ending_of(None, 0, false), WalkEnding::Interrupted);
+fn our_own_cancel_comes_ahead_of_what_the_reads_say() {
+    // They stopped because we did, so the order IS the difference between "you stopped it" and "the drive
+    // went away".
+    let run = run_for_test("cancelled-first");
+    let q = query("report");
+    let sink = CollectorSearchEventSink::default();
+    let judged = Judged::new(&q);
+    let (tx, rx) = sync_channel(4);
+    tx.send(ended(GroundOutcome::default())).expect("send");
+    run.cancel_token().cancel();
+    let mut stream = ResultStream::new(&run, &sink, &q);
+    let ending = follow(&rx, &reads(1), &judged.judge(), &mut stream).ending;
+    assert_eq!(ending, WalkEnding::Cancelled);
 }
 
 /// Regression: a root the volume answered "no" about is not a drive that went
 /// away. Counted as unreached, the one NAS folder whose name didn't match made
 /// the dialog say the drive had gone, over a share that was fine.
 #[test]
-fn a_failed_root_completes_the_walk_rather_than_interrupting_it() {
-    let one_failed = CoverOutcome {
-        failed_roots: vec!["/Volumes/testshare/documents/Testföretag AB".to_string()],
-        ..covered_everything(0)
-    };
-    assert_eq!(ending_of(Some(&one_failed), 1, false), WalkEnding::Completed);
-    let one_failed_one_skipped = CoverOutcome {
-        failed_roots: vec!["/Volumes/testshare/a".to_string()],
-        ..covered_everything(0)
-    };
-    assert_eq!(
-        ending_of(Some(&one_failed_one_skipped), 2, false),
-        WalkEnding::Interrupted,
-        "a root nobody asked is still unreached"
-    );
+fn a_failed_root_completes_the_walk_and_is_named() {
+    let run = run_for_test("failed-root");
+    let q = query("report");
+    let sink = CollectorSearchEventSink::default();
+    let judged = Judged::new(&q);
+    let folder = "/Volumes/testshare/documents/Testföretag AB".to_string();
+    let (tx, rx) = sync_channel(4);
+    tx.send(ended(GroundOutcome {
+        failed_roots: vec![folder.clone()],
+        ..to_the_end()
+    }))
+    .expect("send");
+    let wanted = [Reading {
+        roots: Folders::of(std::slice::from_ref(&folder)),
+        ..Reading::default()
+    }];
+    let mut stream = ResultStream::new(&run, &sink, &q);
+    let read = follow(&rx, &wanted, &judged.judge(), &mut stream);
+    assert_eq!(read.ending, WalkEnding::Completed);
+    assert_eq!(read.failed_roots, [folder]);
 }
 
 #[test]
@@ -753,9 +815,12 @@ fn a_stopped_run_stops_counting_as_well_as_showing() {
     let judged = Judged::new(&q);
     let mut stream = ResultStream::new(&run, &sink, &q);
 
+    let (_, News::Batch(batch)) = found(vec![covered_file("/walked/report.pdf")]) else {
+        panic!("a batch");
+    };
     judged
         .judge()
-        .consume(vec![covered_file("/walked/report.pdf")], &mut stream);
+        .consume(&batch, &Folders::of(&["/".to_string()]), &mut stream);
 
     assert_eq!(
         stream.match_count(),
@@ -784,20 +849,44 @@ fn the_event_family_keeps_its_wire_names() {
     assert_eq!(events::SearchErrorEvent::NAME, "search-error");
 }
 
-// ── What a walk says it's doing ──────────────────────────────────────
+// ── Finder tags ──────────────────────────────────────────────────────
 
 #[test]
-fn a_walk_that_took_ground_says_it_is_walking() {
-    assert_eq!(walk_phase(1), SearchPhase::Walking);
-    assert_eq!(walk_phase(9), SearchPhase::Walking);
-}
+fn a_walked_entry_is_judged_by_its_tags_and_shown_with_them() {
+    use crate::search::disk_tags::testing::tag;
+    tag("/walked-tags/red.pdf", "Red");
+    tag("/walked-tags/blue.pdf", "Blue");
+    tag("/walked-tags/skipped/red.pdf", "Red");
+    let feed = |tx: &SyncSender<GroundNews>| {
+        let files = [
+            "red.pdf",
+            "blue.pdf",
+            "plain.pdf",
+            "skipped/red.pdf",
+            "skipped/plain.pdf",
+        ];
+        let files = files.map(|file| covered_file(&format!("/walked-tags/{file}")));
+        tx.send(found(files.into())).expect("send");
+        tx.send(ended(to_the_end())).expect("send");
+    };
+    let shown = |driven: &Driven| -> Vec<(String, Vec<String>)> {
+        let rows = driven.sink.rows().into_iter();
+        rows.map(|row| (row.name, row.tags.into_iter().map(|tag| tag.name).collect()))
+            .collect()
+    };
 
-#[test]
-fn a_walk_that_took_no_ground_says_it_is_waiting_for_the_one_that_has_it() {
-    // The run asked for its frontier and got none of it: every root was already
-    // another walk's. It reads what that walk writes and reports `still_covering`,
-    // and until this it said "looking through folders that aren't indexed yet"
-    // over "0 folders scanned" the whole time — a sentence about a walk of its
-    // own, which it never had.
-    assert_eq!(walk_phase(0), SearchPhase::WaitingForAnotherWalk);
+    let asking = SearchQuery {
+        name_pattern: None,
+        tags: vec!["red".to_string()],
+        exclude_dir_names: Some(vec!["skipped".to_string()]),
+        ..query("")
+    };
+    let driven = drive(&run_for_test("tags"), &asking, Vec::new(), 0, feed);
+    assert_eq!(shown(&driven), [("red.pdf".to_string(), vec!["Red".to_string()])]);
+    let hidden = driven.sink.complete.lock_ignore_poison()[0].coverage.hidden_by_excludes;
+    assert_eq!(hidden, 1, "the tagged one alone: the other isn't a match");
+
+    // Asked without tags, a row still shows its own.
+    let driven = drive(&run_for_test("dots"), &query("blue"), Vec::new(), 0, feed);
+    assert_eq!(shown(&driven), [("blue.pdf".to_string(), vec!["Blue".to_string()])]);
 }

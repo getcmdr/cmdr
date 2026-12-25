@@ -805,6 +805,78 @@ async fn a_copy_lands_under_the_targets_spelling_and_nowhere_else() {
     );
 }
 
+/// A file whose two sides spell its name differently is one row, so an overwrite replaces the file
+/// the plan saw, under the name it has there. Under the source's name instead, a share macOS
+/// mounted (which lists `café.txt` decomposed) never took a changed file with an accent and said it
+/// "changed since the review", and a case-sensitive server ended with a second file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_overwrite_replaces_the_file_the_target_spells_its_own_way() {
+    // A server that keeps names byte for byte, then the disk, whatever its own rule is.
+    for (rig, to) in [(Rig::mem_mem().await, Right), (Rig::local_mem().await, Left)] {
+        for (from_name, to_name) in [("Notes.txt", "notes.txt"), ("caf\u{e9}.txt", "cafe\u{301}.txt")] {
+            let from = to.other();
+            rig.file(from, from_name, b"newer").await;
+            rig.file(to, to_name, b"the old one").await;
+            let mut step = rig.copy(from, from_name, true).await;
+            if let SyncStep::Copy {
+                landing_rel_path,
+                target,
+                ..
+            } = &mut step
+            {
+                *landing_rel_path = Some(to_name.into());
+                *target = rig.expect(to, to_name).await;
+            }
+
+            let (events, _) = rig.run(vec![step]).await;
+
+            completed_once(&events);
+            done(&events, &rig.path(from, from_name));
+            assert_eq!(rig.read(to, to_name).await.as_deref(), Some(&b"newer"[..]), "{to_name}");
+            let root = rig.path(to, "");
+            let listed = rig.volume(to).list_directory(&root, None).await.expect("listed");
+            let alike = |name: &str| cmdr_fs::name_fold::fold_name(name) == cmdr_fs::name_fold::fold_name(to_name);
+            let names: Vec<String> = listed.iter().map(|e| e.name.wire().into_owned()).collect();
+            assert_eq!(names.iter().filter(|name| alike(name)).count(), 1, "{names:?}");
+        }
+    }
+}
+
+/// A server that keeps names byte for byte holds both spellings. The overwrite takes the one the
+/// plan names and leaves its look-alike, whichever of the two the source's own spelling is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_overwrite_never_takes_the_planned_files_look_alike() {
+    for (planned, twin) in [
+        ("cafe\u{301}.txt", "caf\u{e9}.txt"),
+        ("caf\u{e9}.txt", "cafe\u{301}.txt"),
+        ("notes.txt", "Notes.txt"),
+        ("Notes.txt", "notes.txt"),
+    ] {
+        for source in [planned, twin] {
+            let rig = Rig::mem_mem().await;
+            rig.file(Left, source, b"newer").await;
+            rig.file(Right, planned, b"the old one").await;
+            rig.file(Right, twin, b"another file").await;
+            let mut step = rig.copy(Left, source, true).await;
+            if let SyncStep::Copy {
+                landing_rel_path,
+                target,
+                ..
+            } = &mut step
+            {
+                *landing_rel_path = Some(planned.into());
+                *target = rig.expect(Right, planned).await;
+            }
+
+            let (events, _) = rig.run(vec![step]).await;
+
+            completed_once(&events);
+            assert_eq!(rig.read(Right, planned).await.as_deref(), Some(&b"newer"[..]));
+            assert_eq!(rig.read(Right, twin).await.as_deref(), Some(&b"another file"[..]));
+        }
+    }
+}
+
 /// `text` as `side`'s volume spells it.
 fn spelled(rig: &Rig, side: SyncSide, text: &str) -> String {
     let namer = rig.volume(side).namer();

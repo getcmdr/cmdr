@@ -9,16 +9,19 @@
 //! stat of it) knew when the group was frozen, not what the file is now. The fields say `snapshot` for exactly that reason — a
 //! size relayed as current would be a claim nothing here can back.
 
+use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
+use super::audience::Audience;
 use super::list::{GroupSummaryOut, to_group_summary};
 use crate::agent::AgentDb;
+use crate::agent::store::AgentStoreError;
 use crate::agent::store::proposals::{GroupSummary, ProposalOp, count_ops, get_group, page_ops, read_server_proposal};
 use crate::agent::types::OpStatus;
 use crate::search::{format_local_date, format_size};
-use crate::tools::{ToolError, ToolResult};
+use crate::tools::{ToolCtx, ToolError, ToolResult};
 
 /// The default page. Generous enough that a normal group arrives whole, and the size cut
 /// takes over when the paths are long.
@@ -76,13 +79,14 @@ pub fn get_suggestion_group_schema() -> Value {
     })
 }
 
-pub async fn execute_get_suggestion_group<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_get_suggestion_group<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let group_id = params
         .get("groupId")
         .and_then(Value::as_i64)
         .ok_or_else(|| ToolError::invalid_params("Give the groupId to look at."))?;
     let limit = bounded(params, "limit", DEFAULT_LIMIT)?.min(MAX_LIMIT);
     let offset = bounded(params, "offset", 0)?;
+    let audience = Audience::of(ctx.caller().initiator());
     let db_path = app
         .try_state::<AgentDb>()
         .ok_or_else(|| ToolError::internal("Cmdr's suggestion store isn't open yet."))?
@@ -91,19 +95,7 @@ pub async fn execute_get_suggestion_group<R: Runtime>(app: &AppHandle<R>, params
 
     let read = tokio::task::spawn_blocking(move || {
         let conn = crate::agent::store::open_read_connection(&db_path)?;
-        let Some(group) = get_group(&conn, group_id)? else {
-            return Ok::<_, crate::agent::store::AgentStoreError>(None);
-        };
-        let summary = GroupSummary {
-            group,
-            live_op_count: count_ops(&conn, group_id, Some(OpStatus::Pending))?,
-            total_op_count: count_ops(&conn, group_id, None)?,
-            retired_op_count: count_ops(&conn, group_id, Some(OpStatus::Superseded))?
-                + count_ops(&conn, group_id, Some(OpStatus::HandledElsewhere))?,
-            server: read_server_proposal(&conn, group_id)?,
-        };
-        let ops = page_ops(&conn, group_id, limit, offset)?;
-        Ok(Some((summary, ops)))
+        read_group(&conn, group_id, audience, limit, offset)
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?
@@ -118,6 +110,33 @@ pub async fn execute_get_suggestion_group<R: Runtime>(app: &AppHandle<R>, params
         // already dealt with, and that's an answer, not a fault.
         None => Ok(serde_json::json!({ "found": false, "groupId": group_id })),
     }
+}
+
+/// One group with a page of its ops. `None` for an id that isn't there, and for one this caller
+/// mustn't know is.
+pub(super) fn read_group(
+    conn: &Connection,
+    group_id: i64,
+    audience: Audience,
+    limit: u32,
+    offset: u32,
+) -> Result<Option<(GroupSummary, Vec<ProposalOp>)>, AgentStoreError> {
+    if !audience.may_know_of_group(conn, group_id)? {
+        return Ok(None);
+    }
+    let Some(group) = get_group(conn, group_id)? else {
+        return Ok(None);
+    };
+    let summary = GroupSummary {
+        group,
+        live_op_count: count_ops(conn, group_id, Some(OpStatus::Pending))?,
+        total_op_count: count_ops(conn, group_id, None)?,
+        retired_op_count: count_ops(conn, group_id, Some(OpStatus::Superseded))?
+            + count_ops(conn, group_id, Some(OpStatus::HandledElsewhere))?,
+        server: read_server_proposal(conn, group_id)?,
+    };
+    let ops = page_ops(conn, group_id, limit, offset)?;
+    Ok(Some((summary, ops)))
 }
 
 fn bounded(params: &Value, key: &str, default: u32) -> Result<u32, ToolError> {

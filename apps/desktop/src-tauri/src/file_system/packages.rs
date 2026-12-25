@@ -36,7 +36,7 @@ pub(crate) fn lookup_candidates(paths: Vec<String>) -> Vec<String> {
             // A row's path is app text (a POSIX `/x` stays POSIX on Windows): its last
             // name by the app path's own split.
             matches!(
-                crate::commands::wire_path::read_on_volume(path),
+                cmdr_fs::app_path::app_text::read_on_volume(path),
                 Ok(path) if path.file_name().is_some_and(|name| needs_package_lookup(&name.wire()))
             )
         })
@@ -66,7 +66,7 @@ fn is_on_local_disk(listing_id: &ListingId) -> bool {
     let Some((volume_id, _)) = listings().location(listing_id) else {
         return false;
     };
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .get(&volume_id)
         .is_some_and(|volume| volume.local_path().is_some())
 }

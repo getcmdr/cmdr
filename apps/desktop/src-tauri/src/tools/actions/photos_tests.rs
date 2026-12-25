@@ -1,5 +1,6 @@
 use super::*;
 use crate::test_support::TestDir;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_index::media_index::testing::seed_ocr_row;
 
 fn semantic(path: &str, score: f32) -> SemanticHit {
@@ -174,6 +175,7 @@ fn state(indexing: bool, enriched: u64, qualifying: Option<u64>) -> MediaIndexVo
         waiting_for_importance: false,
         covered_qualifying_count: None,
         kept_count: None,
+        online_only_count: None,
     }
 }
 
@@ -216,6 +218,24 @@ fn derive_coverage_prefers_the_scope_aware_denominator() {
     assert!(derive_coverage("root", &fallback).incomplete);
 }
 
+/// Entries an earlier, broader setting left are searchable, but they aren't progress on the folders the
+/// setting covers now: 100 of them would hide the two photos still waiting.
+#[test]
+fn derive_coverage_leaves_out_entries_from_an_earlier_setting() {
+    let mut narrowed = state(false, 102, Some(229_945));
+    narrowed.covered_qualifying_count = Some(10);
+    narrowed.kept_count = Some(100);
+    narrowed.online_only_count = Some(6);
+    let coverage = derive_coverage("root", &narrowed);
+    assert_eq!(coverage.enriched_count, 2);
+    assert!(coverage.incomplete);
+    assert!(
+        build_note(false, &[coverage])
+            .expect("a note")
+            .contains("still indexing")
+    );
+}
+
 #[test]
 fn build_note_leads_with_degradation_then_indexing() {
     let complete = vec![VolumeCoverage {
@@ -223,6 +243,7 @@ fn build_note_leads_with_degradation_then_indexing() {
         indexing: false,
         enriched_count: 10,
         qualifying_count: Some(10),
+        online_only_count: None,
         incomplete: false,
     }];
     assert!(build_note(false, &complete).is_none());
@@ -232,11 +253,43 @@ fn build_note_leads_with_degradation_then_indexing() {
         indexing: true,
         enriched_count: 3,
         qualifying_count: Some(10),
+        online_only_count: None,
         incomplete: true,
     }];
     assert!(build_note(false, &incomplete).unwrap().contains("still indexing"));
     // Degradation wins the note slot even when a volume is also incomplete.
     assert!(build_note(true, &incomplete).unwrap().contains("in-image text only"));
+}
+
+/// Photos only the cloud has are named in one clause, and aren't "still indexing": they'd never
+/// finish.
+#[test]
+fn cloud_only_photos_are_named_and_arent_work_left() {
+    let mut left_out = state(false, 6, Some(1_210));
+    left_out.online_only_count = Some(1_204);
+    let settled = derive_coverage("root", &left_out);
+    assert!(settled.incomplete, "an empty answer over it still proves nothing");
+    assert_eq!(settled.online_only_count, Some(1_204));
+    let clause = "This leaves out 1,204 photos stored only in the cloud, which Cmdr doesn't download to look inside.";
+    assert_eq!(
+        build_note(false, std::slice::from_ref(&settled)).as_deref(),
+        Some(clause)
+    );
+    // It's just as true beside the other notes.
+    let degraded = build_note(true, &[settled]).expect("a note");
+    assert!(degraded.contains("in-image text only") && degraded.ends_with(clause));
+
+    // Two more that a pass hasn't reached: both are true.
+    left_out.qualifying_count = Some(1_212);
+    let both = build_note(false, &[derive_coverage("root", &left_out)]).expect("a note");
+    assert!(both.contains("still indexing") && both.ends_with(clause));
+
+    // Asked, and there are none: nothing to say.
+    let mut none = state(false, 6, Some(6));
+    none.online_only_count = Some(0);
+    let complete = derive_coverage("root", &none);
+    assert_eq!(complete.online_only_count, None);
+    assert_eq!(build_note(false, &[complete]), None);
 }
 
 #[test]
@@ -261,8 +314,18 @@ fn honest_statuses_serialize_with_a_typed_status_tag() {
 #[test]
 fn protected_hits_are_hidden_before_the_cap() {
     let dir = TestDir::new("photos-protected");
-    seed_ocr_row(&dir, "root", "/Volumes/testshare/home/.ssh/a.png", "invoice one");
-    seed_ocr_row(&dir, "root", "/Users/someone/Pictures/b.png", "invoice two");
+    seed_ocr_row(
+        &dir,
+        &test_volume_id("root"),
+        "/Volumes/testshare/home/.ssh/a.png",
+        "invoice one",
+    );
+    seed_ocr_row(
+        &dir,
+        &test_volume_id("root"),
+        "/Users/someone/Pictures/b.png",
+        "invoice two",
+    );
 
     let (hits, hidden) = run_search(&dir, &["root".to_string()], "invoice", EffectiveMode::OcrOnly, 1);
 
@@ -281,10 +344,10 @@ fn a_snippet_of_a_key_s_body_is_hidden_too() {
         "filler ".repeat(200),
         "filler ".repeat(200),
     );
-    seed_ocr_row(&dir, "root", "/Users/someone/Pictures/key.png", &text);
+    seed_ocr_row(&dir, &test_volume_id("root"), "/Users/someone/Pictures/key.png", &text);
     seed_ocr_row(
         &dir,
-        "root",
+        &test_volume_id("root"),
         "/Users/someone/Pictures/doc.png",
         "b3BlbnNzaC1rZXk in a note",
     );

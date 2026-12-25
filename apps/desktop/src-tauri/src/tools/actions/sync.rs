@@ -64,7 +64,7 @@ fn record_proposal(
 ) -> Result<String, ToolError> {
     use crate::sync::session::{NamedKeys, Proposal};
     let root = |place: &crate::location::Location| {
-        crate::commands::wire_path::read_on_volume(&place.path)
+        crate::wire_path::read_on_volume(&place.path)
             .map(|root| (place.volume_id.clone(), root))
             .map_err(|_| ToolError::invalid_params("A folder of the proposal isn't a path Cmdr can open."))
     };
@@ -81,7 +81,7 @@ fn record_proposal(
         filter: params.get("filter").is_some(),
     };
     let proposal = Proposal::new(
-        ctx.caller.initiator(),
+        ctx.caller().initiator(),
         root(left)?,
         root(right)?,
         sync_mode,

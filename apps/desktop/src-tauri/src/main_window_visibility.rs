@@ -7,12 +7,20 @@
 //! stream, listing size refreshes) holds while it's hidden and catches up on the edge back.
 //!
 //! Starts as visible, so a frontend that never reports leaves everything running as if it were.
+//!
+//! It also holds whether there's a window that can act at all ([`is_windowless`]), which
+//! `background/` sets.
 
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::watch;
 
 static VISIBLE: LazyLock<watch::Sender<bool>> = LazyLock::new(|| watch::Sender::new(true));
+
+/// True from the moment a background close starts until a rebuilt main window's frontend says
+/// it's ready: no main window, or one that can't act yet. Tools and pending clicks read it.
+static WINDOWLESS: AtomicBool = AtomicBool::new(false);
 
 /// Whether the main window is visible right now.
 pub(crate) fn is_visible() -> bool {
@@ -26,6 +34,8 @@ pub(crate) fn subscribe() -> watch::Receiver<bool> {
 
 /// Records the main window's visibility. A repeat of the current value wakes nobody.
 pub(crate) fn set_visible(visible: bool) {
+    #[cfg(test)]
+    crate::test_support::note_effect(if visible { "window visible" } else { "window hidden" });
     VISIBLE.send_if_modified(|current| {
         if *current == visible {
             return false;
@@ -33,6 +43,23 @@ pub(crate) fn set_visible(visible: bool) {
         *current = visible;
         true
     });
+}
+
+/// Whether Cmdr runs with no window that can act: none at all, or a rebuilt one whose frontend
+/// isn't ready yet. With background mode off, only a launch `cmdr` woke for an agent sets it
+/// (`background/launch.rs`).
+pub(crate) fn is_windowless() -> bool {
+    WINDOWLESS.load(Ordering::Acquire)
+}
+
+/// Records whether Cmdr runs with no window that can act.
+pub(crate) fn set_windowless(windowless: bool) {
+    WINDOWLESS.store(windowless, Ordering::Release);
+}
+
+/// Records that a window can act again, and answers whether none could until now.
+pub(crate) fn take_windowless() -> bool {
+    WINDOWLESS.swap(false, Ordering::AcqRel)
 }
 
 /// The main window's webview reports whether it's visible (`document.visibilityState`).

@@ -11,8 +11,8 @@ Sync status, volume management, and file watching. The engines are crates: listi
 
 ## Gotchas
 
-- **Reach the volume manager at `volume::manager::get_volume_manager()`; ❌ never re-export it here**: that welds the
-  subtree into one cycle. `volume/DETAILS.md` § "Key decisions".
+- **Reach the volume manager at `volume_registry::get_volume_manager()`; ❌ never re-export it here**: that ties
+  everything below back into one circle. `volume_registry/CLAUDE.md`.
 - **Transient scratch hides on the listing READ path only** (`CachedListing::rows`): a watcher-side skip strands an
   entry forever. Cmdr's own (`.cmdr-tmp-*`) hides by OWNERSHIP, others' (`.sb-`) by NAME. § "Hiding transient scratch".
 - **Tag writes touch ONLY `_kMDItemUserTags`** (`FinderInfo` holds folder icons), as **binary** plist, through the
@@ -39,7 +39,7 @@ Sync status, volume management, and file watching. The engines are crates: listi
   never argv (`wt` splits on `;`). § "Open terminal here".
 - **F4's editors come from LaunchServices' editor-ROLE plain-text query** (`text_editor/`): ❌ never the UTI crate
   (10.15 floor) or a made-up `.txt` URL (no apps). § "Text editor".
-- **Windows' Open with and F4 use the Shell's `IAssocHandler`s** (`../platform/windows/assoc.rs`): `app_path` holds the
+- **Windows' Open with and F4 use the Shell's `IAssocHandler`s** (`shell_handlers_windows.rs`): `app_path` holds the
   handler's id, ❌ not a file; files go as a data object, ❌ never a command line. § "Open with on Windows".
 - **`cloud_actions.rs` is iCloud Drive only**, gated by `CloudProvider::supports_eviction`; the cross-provider-looking
   `NSFileProviderManager` methods need the bundled extension. Don't widen it. Provider identity lives once, in

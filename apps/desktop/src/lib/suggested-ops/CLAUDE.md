@@ -1,7 +1,7 @@
 # AI suggestions (`lib/suggested-ops/`)
 
-The review surface for what Ask Cmdr proposed (titled "AI suggestions"; code says "suggested ops"): a soft dialog
-listing pending sweeps and their groups, with per-group approve and reject and per-op selection. Backend:
+The review surface for what Ask Cmdr proposed (titled "AI suggestions"; code says "suggested ops"): a soft dialog of
+pending sweeps and their groups, with per-group answers and per-op selection. Backend:
 `apps/desktop/src-tauri/src/commands/agent/suggested_ops.rs` over the proposal spine
 (`apps/desktop/src-tauri/src/agent/store/proposals/CLAUDE.md`). Depth: `DETAILS.md`.
 
@@ -22,8 +22,8 @@ listing pending sweeps and their groups, with per-group approve and reject and p
 ## Must-knows
 
 - **The layout is the argument.** The AI's reason renders ONLY through `AgentReason`, under a label naming it as the
-  AI's words, beside facts Cmdr holds itself (folders, destination, sizes). ❌ Never render a rationale unlabelled: it
-  reads as something Cmdr checked.
+  AI's words, beside facts Cmdr holds (folders, destination, sizes). ❌ Never render a rationale unlabelled: it reads as
+  something Cmdr checked.
 - **Size and Last modified are LIVE**, read for drawn rows only, sized exactly as the panes size them. A value that
   moved shows a warning glyph with both; a gone file says so; an unchecked one falls back to the snapshot WITH a label.
   ❌ Never a zero for an absent value, ❌ never an unlabelled snapshot.
@@ -31,22 +31,21 @@ listing pending sweeps and their groups, with per-group approve and reject and p
   WHY, by verb (`reversibilityKey`). A group that runs as something else (`runsAs`: a trash on a drive with no Trash is
   a permanent delete) names THAT action everywhere (`shownVerb`), and approve sends the `runsAs` it showed back.
 - **Each group loads a WINDOW at a time** (`OP_WINDOW_SIZE`), sized by `COUNT(*)`, through `ColumnList`'s windowed
-  source. A group of 60,000 is legitimate: ❌ nothing loads a group to show it, "Show all" included.
+  source. Groups reach 60,000: ❌ nothing loads one whole, "Show all" included.
 - **A gone file is never ticked** (`review.missing`), counted, or sent on. Facts go stale: each refresh and
   `write-settled` re-asks (`recheckLiveFacts`, #1524).
 - **A row never loses its op while it tears down**: `ColumnList` holds each cell's own row (`heldRowOf`), so `getRow`
-  answers `undefined` honestly. Regression anchor: `SuggestedOpsDialog.rows-vanish.test.ts`.
+  may answer `undefined`. Anchor: `SuggestedOpsDialog.rows-vanish.test.ts`.
 - **Selection is the user's hand flips over a base** (`OpSelection`): the stored ticks (`fromStored`, where a review
   opens, so an earlier "no" stays off), or all / none after the header box. ❌ Never enumerate ops the user didn't flip:
   "none" of 60,000 would send them all.
 - **A group that changed under the review is ANNOUNCED, never swapped**, Approve waits for its reload (`canApprove`) and
-  sends the `revision` the user read, and the reload keeps the selection: dropping it would quietly turn a "no" back
-  into a "yes".
+  sends the `revision` the user read, and the reload keeps the selection, or a "no" quietly turns back into a "yes".
 - **A change notice keys on `reason`, ❌ never the group id alone** (an approval carries the same id).
-- **The badge is its own module, seeded once AND subscribed, never polled.** ❌ Don't drop the seed: suggestions never
-  expire.
+- **The badge is its own module, seeded once AND subscribed, never polled.** ❌ Keep the seed: they never expire.
 - **A refused approval gives the group back with its reason under it.** ❌ Never word an engine refusal with new copy.
-- **A server card takes no input and pages nothing.** ❌ No field that types, least of all a password; no `GroupReview`
-  window (`ensureOpWindow` skips it). Its refusals read through the servers sheet's own sentences.
+- **A server card takes one typed input: a reason for a no**. ❌ No other field, no password, ❌ nothing from the card
+  (the AI or a stranger's server wrote it) in that field. It pages nothing.
+- **The reason field's note says where the text goes**, ❌ never behind the (i).
 
 Flows and decisions: `DETAILS.md`.

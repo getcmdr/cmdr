@@ -59,12 +59,12 @@ function card(target: HTMLElement): HTMLElement | null {
 
 /** A status with nothing standing in the way of the switch. */
 function unblocked(state: RevealHandlerState): RevealHandlerStatus {
-  return { state, blockedBy: null }
+  return { state, blockedBy: null, installedByHomebrew: false }
 }
 
 /** The same, from a copy of Cmdr that isn't in an Applications folder. */
 function blocked(state: RevealHandlerState): RevealHandlerStatus {
-  return { state, blockedBy: 'notInApplications' }
+  return { state, blockedBy: 'notInApplications', installedByHomebrew: false }
 }
 
 const HELD_BY_PATH_FINDER: RevealHandlerState = {
@@ -221,6 +221,17 @@ describe('the uninstall warning', () => {
     expect(warning(target)).not.toBeNull()
   })
 
+  /** #1848: `brew uninstall` is the step a Homebrew install takes, and nobody else's. */
+  it('names brew uninstall for a copy Homebrew installed, and for no other', async () => {
+    getRevealHandlerState.mockResolvedValue({ ...unblocked({ kind: 'registered' }), installedByHomebrew: true })
+    expect(warning(await mountCard())?.textContent).toContain('brew uninstall')
+
+    getRevealHandlerState.mockResolvedValue(unblocked({ kind: 'registered' }))
+    const general = warning(await mountCard())?.textContent
+    expect(general).toContain('Before you uninstall Cmdr')
+    expect(general).not.toContain('brew')
+  })
+
   it('says nothing before the switch is on, where it would be friction', async () => {
     const target = await mountCard()
 
@@ -316,7 +327,7 @@ describe('a copy of Cmdr outside an Applications folder', () => {
  */
 describe('a build of Cmdr that is not a released one', () => {
   function notProduction(state: RevealHandlerState): RevealHandlerStatus {
-    return { state, blockedBy: 'notProductionBuild' }
+    return { state, blockedBy: 'notProductionBuild', installedByHomebrew: false }
   }
 
   it('shows the card with the switch disabled, and says why', async () => {

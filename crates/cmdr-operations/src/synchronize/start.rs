@@ -2,30 +2,32 @@
 //!
 //! The refusals are the engine's last line of defence, not the plan's checks
 //! (the app's `cmdr-sync` guards run first and say more): two roots where one
-//! is or holds the other on the same storage, a root a route serves
-//! (inside a zip, a repo's `.git`, a restic snapshot), a side that takes writes
-//! and can't, a step whose path leaves its root, a trash on a side with none,
+//! is or holds the other on the same storage, a side that takes writes in a root
+//! a route serves (a zip, a repo's `.git`, a restic snapshot) or can't take any, a step whose path leaves its root, a trash on a side with none,
 //! and the person's home folder. Each refuses the WHOLE run with the typed error
 //! the single-verb starts already use, so nothing half-starts.
 
+use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, RelativeAppPath, respelled_text};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathArithmetic as _, RelativeAppPath, respelled_text};
 use cmdr_fs::volume::{Volume, WriteAccess};
 use cmdr_operation_log::types::Initiator;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
-use super::super::routed_writes::{first_routed, routed_transfer_refusal};
+use super::super::routed_writes::RoutedAway;
+use super::super::share_links::{WayIn, way_into_parts_of};
 use super::super::target_binding::ExpectedTargets;
-use super::super::transfer::volume::{PathRole, failed_path_text, unregistered_volume_error};
-use super::super::twin_names::refuse_shared_source_names;
+use super::super::transfer::volume::{PathRole, failed_path_text, share_one_namespace, unregistered_volume_error};
+use super::super::twin_names::shared_names;
 use super::super::types::{HomeFolderAction, ReadOnlySide, RollbackSupport, WriteOperationError, WriteOperationType};
-use super::parts::{PartKind, Parts};
-use super::run::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan, drive};
+use super::parts::Parts;
+use super::plan::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan};
+use super::run::drive;
 use super::{SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep, root_of, volume_id_of};
 
 impl crate::Operations {
@@ -42,8 +44,8 @@ impl crate::Operations {
     ///
     /// Refuses the whole run before anything is queued: an unregistered volume,
     /// roots where one is or holds the other on the same storage
-    /// ([`WriteOperationError::DestinationInsideSource`]), a root a route serves ([`WriteOperationError::ReadOnlyDevice`]), a side that
-    /// takes writes and can't ([`WriteOperationError::DestinationNotWritable`]), a
+    /// ([`WriteOperationError::DestinationInsideSource`]), a side that takes writes in a root a
+    /// route serves ([`WriteOperationError::ReadOnlyDevice`]), one that takes writes and can't ([`WriteOperationError::DestinationNotWritable`]), a
     /// step path that isn't plain names under its root
     /// ([`WriteOperationError::InvalidName`]), a trash on a side with none
     /// ([`WriteOperationError::TrashNotSupported`]), and a delete of the home
@@ -65,17 +67,34 @@ impl crate::Operations {
     pub(super) async fn start_sync_unattached(
         &self,
         events: Arc<dyn OperationEventSink>,
-        run: SyncRun,
+        mut run: SyncRun,
         initiator: Initiator,
     ) -> Result<SyncStarted, WriteOperationError> {
-        let left = self.sync_volume(&run, SyncSide::Left).await?;
-        let right = self.sync_volume(&run, SyncSide::Right).await?;
-        refuse_overlapping_roots(&run, &left, &right)?;
-        let plan = plan_of(&run, |side| match side {
+        // Each root where its share answers now (`serving_root.rs`): one folder under two spellings
+        // is an overlap the check below has to see.
+        run.left_root = self.serving_root(&run.left_volume_id).place(run.left_root);
+        run.right_root = self.serving_root(&run.right_volume_id).place(run.right_root);
+        // Before a side's volume is taken: this may put a share's direct connection in its place.
+        for side in [SyncSide::Left, SyncSide::Right] {
+            self.settle_hidden_links(&mut run, side).await?;
+        }
+        // ❗ Asked of the drives, before a route takes a side's place: an archive can't say where
+        // it really is, and a mirror onto the folder it's in would delete it.
+        let left = self.sync_drive(&run, SyncSide::Left).await?;
+        let right = self.sync_drive(&run, SyncSide::Right).await?;
+        refuse_overlapping_roots(&run, &left, &right).await?;
+        let left = self.serving_volume(&run, SyncSide::Left).await?;
+        let right = self.serving_volume(&run, SyncSide::Right).await?;
+        let mut plan = plan_of(&run, |side| match side {
             SyncSide::Left => left.namer(),
             SyncSide::Right => right.namer(),
         })?;
         self.refuse_unsafe_sides(&run, &plan, [&left, &right]).await?;
+        for (side, volume) in [(SyncSide::Left, &left), (SyncSide::Right, &right)] {
+            let touched = plan.removed_on(side).chain(plan.copied_from(side));
+            let shared = shared_names(self.host(), volume.as_ref(), touched).await?;
+            plan.mark_shared_names(side, &shared);
+        }
 
         let operation_id = cmdr_operation_log::new_operation_id();
         let parts = Parts::minted(plan.part_order());
@@ -85,6 +104,8 @@ impl crate::Operations {
             self.new_operation_state(Duration::from_millis(run.progress_interval_ms))
                 .with_expected_targets(targets),
         );
+        // Every part inherits it, a copy that replaces a folder among them.
+        state.note_hidden_links_accepted(run.accept_hidden_links);
 
         let mut lanes = vec![left.lane_key()];
         if right.lane_key() != left.lane_key() {
@@ -135,9 +156,30 @@ impl crate::Operations {
         })
     }
 
-    /// The volume `side` runs on, or the refusal for an unregistered one. Plain
-    /// `get`: a root a route serves is refused by [`Self::refuse_unsafe_sides`].
-    async fn sync_volume(&self, run: &SyncRun, side: SyncSide) -> Result<Arc<dyn Volume>, WriteOperationError> {
+    /// The volume that serves `side`'s folder, as the comparison read it: an archive's insides, a
+    /// repo's `.git` trees, or a restic snapshot are the route's, and the drive underneath finds
+    /// none of their entries. A side the run writes to is refused there, and so is any root whose
+    /// route couldn't be asked.
+    async fn serving_volume(&self, run: &SyncRun, side: SyncSide) -> Result<Arc<dyn Volume>, WriteOperationError> {
+        let root = root_of(run, side);
+        // For a folder, so the archive's own path is its top folder, ❌ never the file.
+        let volumes = self.host().volumes();
+        let resolved = volumes.resolve_folder(volume_id_of(run, side), root).await;
+        let (undecided, volume) = (resolved.unconfirmed.is_some(), resolved.volume.clone());
+        if (undecided || writes_on(run, side))
+            && let Some(routed) = RoutedAway::of(resolved, root)
+        {
+            return Err(routed.transfer_refusal(ReadOnlySide::Destination));
+        }
+        match volume {
+            Some(volume) => Ok(volume),
+            None => self.sync_drive(run, side).await,
+        }
+    }
+
+    /// The volume that holds `side`'s folder, or the refusal for an unregistered one. Plain
+    /// `get`: what a route serves is [`Self::serving_volume`]'s.
+    async fn sync_drive(&self, run: &SyncRun, side: SyncSide) -> Result<Arc<dyn Volume>, WriteOperationError> {
         let volume_id = volume_id_of(run, side);
         match self.host().volumes().get(volume_id) {
             Some(volume) => Ok(volume),
@@ -151,8 +193,50 @@ impl crate::Operations {
         }
     }
 
-    /// The side-level refusals: a routed root, a side that takes writes and
-    /// can't, a trash where there is none, and the home folder.
+    /// Makes sure `side`'s deletes can't go through a link its share hides: over the share's
+    /// direct connection, or refused (`share_links.rs`). A side that only loses files lying right
+    /// in its root, or gets files replaced, holds no folder to ask about, and goes over the
+    /// connection where there can be one.
+    async fn settle_hidden_links(&self, run: &mut SyncRun, side: SyncSide) -> Result<(), WriteOperationError> {
+        let root = root_of(run, side).clone();
+        // Every folder on the way to a delete, each once: a link among them leads it to a file that
+        // may be meant to stay, and one to the folder beside it only shows against that one.
+        let mut folders: Vec<AppPathBuf> = Vec::new();
+        let mut seen = HashSet::new();
+        // A file a copy replaces can be a link as much as one a delete takes.
+        let replaces = run.steps.iter().any(|step| match step {
+            SyncStep::Copy { from, overwrite, .. } => *overwrite && *from != side,
+            SyncStep::Delete { side: at, .. } => *at == side,
+        });
+        for step in &run.steps {
+            let SyncStep::Delete { side: at, target, .. } = step else {
+                continue;
+            };
+            if *at != side {
+                continue;
+            }
+            let path = joined(&root, plain_rel_path(step.rel_path())?)?;
+            let own = matches!(target, super::TargetExpectation::Directory).then_some(&*path);
+            let mut at = own.or(path.parent());
+            while let Some(folder) = at.filter(|folder| **folder != *root && seen.insert((*folder).to_owned())) {
+                folders.push(folder.to_owned());
+                at = folder.parent();
+            }
+        }
+        let way = way_into_parts_of(self.host(), volume_id_of(run, side), &folders, run.accept_hidden_links).await?;
+        match (way, side) {
+            (WayIn::Direct { volume_id, .. }, SyncSide::Left) => run.left_volume_id = volume_id,
+            (WayIn::Direct { volume_id, .. }, SyncSide::Right) => run.right_volume_id = volume_id,
+            (WayIn::AsAsked, _) if replaces && !run.accept_hidden_links => {
+                let volumes = self.host().volumes();
+                volumes.connect_share_soon(volume_id_of(run, side)).await;
+            }
+            (WayIn::AsAsked, _) => {}
+        }
+        Ok(())
+    }
+
+    /// The side-level refusals: a side that takes writes and can't, a trash where there is none, and the home folder.
     async fn refuse_unsafe_sides(
         &self,
         run: &SyncRun,
@@ -162,15 +246,6 @@ impl crate::Operations {
         for (side, volume) in [SyncSide::Left, SyncSide::Right].into_iter().zip(volumes) {
             let volume_id = volume_id_of(run, side);
             let root = root_of(run, side);
-            // A zip, a repo's `.git` trees, or a restic snapshot serve their paths
-            // read-only, and the drive underneath would take the writes instead.
-            if let Some((routed, _)) = first_routed(self.host(), volume_id, std::slice::from_ref(root)).await {
-                return Err(routed_transfer_refusal(&routed, ReadOnlySide::Destination));
-            }
-            // Never the other of two files one name shows (`twin_names.rs`): the compare pairs one
-            // of the rows, and a delete of the row left over would take the paired file.
-            let touched: Vec<AppPathBuf> = (plan.removed_on(side).chain(plan.copied_from(side))).cloned().collect();
-            refuse_shared_source_names(self.host(), volume_id, &touched).await?;
             if !plan.writes_on(side) {
                 continue;
             }
@@ -237,6 +312,7 @@ fn plan_of(run: &SyncRun, namer_of: impl Fn(SyncSide) -> Namer) -> Result<Plan, 
                     size: step.size_hint(),
                     replacement: unit_path(root, replacement.as_deref())?,
                     depth: rel.names().count(),
+                    shares_its_name: false,
                 });
             }
             SyncStep::Copy {
@@ -263,6 +339,7 @@ fn plan_of(run: &SyncRun, namer_of: impl Fn(SyncSide) -> Namer) -> Result<Plan, 
                     target: target.clone(),
                     size: step.size_hint(),
                     replacement: unit_path(root_of(run, to), replacement.as_deref())?,
+                    shares_its_name: false,
                 };
                 match batches
                     .iter_mut()
@@ -279,13 +356,7 @@ fn plan_of(run: &SyncRun, namer_of: impl Fn(SyncSide) -> Namer) -> Result<Plan, 
             }
         }
     }
-    // Every file first, in plan order; then the folders, deepest first, each
-    // only once it's empty (`run.rs`). A stable sort keeps the plan's order within.
-    deletes.sort_by_key(|d| match d.target {
-        super::TargetExpectation::Directory => (1, std::cmp::Reverse(d.depth)),
-        _ => (0, std::cmp::Reverse(0)),
-    });
-    Ok(Plan { deletes, batches })
+    Ok(Plan::new(deletes, batches))
 }
 
 /// The replaced entry's place under `root`, for a step that belongs to a type
@@ -297,27 +368,51 @@ fn unit_path(root: &AppPath, replacement: Option<&str>) -> Result<Option<AppPath
 }
 
 /// Refuses a run whose roots are one folder, or one inside the other, on the same
-/// storage: the same volume, or two volumes on this machine's own file system
-/// (both have a `local_path()`, so their paths share one namespace). Names
+/// storage: the same volume, or two whose paths are both this machine's own
+/// (`share_one_namespace`). Compared as given and as they really are
+/// (`Volume::resolved_path`), since a root may be reached through a link. Names
 /// compare folded (`fold_name`: Unicode form and case), so a case-insensitive
 /// volume can't slip `/L` past `/l/sub`; on a case-sensitive one that refuses a
 /// pair that differs only in case, the safe mistake. Typed as the copy's own
 /// `DestinationInsideSource`: a mirror would delete what it just copied.
-fn refuse_overlapping_roots(
+async fn refuse_overlapping_roots(
     run: &SyncRun,
     left: &Arc<dyn Volume>,
     right: &Arc<dyn Volume>,
 ) -> Result<(), WriteOperationError> {
-    let same_storage = run.left_volume_id == run.right_volume_id
-        || Arc::ptr_eq(left, right)
-        || (left.local_path().is_some() && right.local_path().is_some());
-    if same_storage && roots_overlap(&run.left_root, &run.right_root) {
+    if run.left_volume_id != run.right_volume_id && !share_one_namespace(left, right) {
+        return Ok(());
+    }
+    let real_left = where_it_really_is(&**left, &run.left_root).await;
+    let real_right = where_it_really_is(&**right, &run.right_root).await;
+    if roots_overlap(&run.left_root, &run.right_root) || roots_overlap(&real_left, &real_right) {
         return Err(WriteOperationError::DestinationInsideSource {
             source: failed_path_text(&run.left_root),
             destination: failed_path_text(&run.right_root),
         });
     }
     Ok(())
+}
+
+/// `root` with its links resolved, as far up as the drive can say: a folder inside an archive is
+/// nothing to the drive, while the archive's own path is.
+async fn where_it_really_is(drive: &dyn Volume, root: &AppPath) -> AppPathBuf {
+    let mut above = Some(root);
+    while let Some(at) = above {
+        if let Some(real) = drive.resolved_path(at).await {
+            return root.rebase(at, &real).unwrap_or_else(|| root.to_owned());
+        }
+        above = at.parent();
+    }
+    root.to_owned()
+}
+
+/// Whether the run copies or deletes anything on `side`.
+fn writes_on(run: &SyncRun, side: SyncSide) -> bool {
+    run.steps.iter().any(|step| match step {
+        SyncStep::Copy { from, .. } => *from != side,
+        SyncStep::Delete { side: at, .. } => *at == side,
+    })
 }
 
 /// Whether one path is the other or under it, by root and folded names.
@@ -371,60 +466,13 @@ fn not_under_its_root(text: &str) -> WriteOperationError {
     }
 }
 
-impl Plan {
-    /// Each part kind in the order the run first reaches it, with how many
-    /// items it plans.
-    pub(super) fn part_order(&self) -> Vec<(PartKind, u64)> {
-        let mut order: Vec<(PartKind, u64)> = Vec::new();
-        let kinds = self
-            .deletes
-            .iter()
-            .map(|d| (d.part_kind(), 1))
-            .chain(self.batches.iter().map(|b| {
-                let kind = PartKind::Copy {
-                    from: b.from,
-                    overwrite: b.overwrite,
-                };
-                (kind, b.items.len() as u64)
-            }));
-        for (kind, items) in kinds {
-            match order.iter_mut().find(|(k, _)| *k == kind) {
-                Some((_, planned)) => *planned += items,
-                None => order.push((kind, items)),
-            }
-        }
-        order
-    }
-
-    /// Every copy's landing and what it held at review time: the run's target
-    /// binding (`target_binding.rs`).
-    pub(super) fn copy_landings(&self) -> Vec<(AppPathBuf, super::TargetExpectation)> {
-        self.batches
-            .iter()
-            .flat_map(|b| &b.items)
-            .map(|item| (item.landing.clone(), item.target.clone()))
-            .collect()
-    }
-
-    /// Whether the run writes anything on `side`.
-    fn writes_on(&self, side: SyncSide) -> bool {
-        self.deletes.iter().any(|d| d.side == side) || self.batches.iter().any(|b| b.from.other() == side)
-    }
-
-    /// Whether the run trashes anything on `side`.
-    fn trashes_on(&self, side: SyncSide) -> bool {
-        self.deletes
-            .iter()
-            .any(|d| d.side == side && matches!(d.via, DeleteVia::Trash))
-    }
-
-    /// The paths the run copies off `side`.
-    fn copied_from(&self, side: SyncSide) -> impl Iterator<Item = &AppPathBuf> {
-        (self.batches.iter().filter(move |b| b.from == side)).flat_map(|b| b.items.iter().map(|item| &item.source))
-    }
-
-    /// The paths the run removes from `side`.
-    fn removed_on(&self, side: SyncSide) -> impl Iterator<Item = &AppPathBuf> {
-        self.deletes.iter().filter(move |d| d.side == side).map(|d| &d.path)
+impl CopyItem {
+    /// The source and the name the target has for it, when that isn't the source's own: rows pair
+    /// by folded name, so `café.txt` may be listed there in another Unicode form or letter case.
+    /// ❌ Without it the copy asks for the source's spelling, which the target binding doesn't
+    /// know, or which a case-sensitive server takes as a second file.
+    pub(super) fn landing_name(&self) -> Option<(AppPathBuf, String)> {
+        let landing = self.landing.file_name()?;
+        (self.source.file_name() != Some(landing)).then(|| (self.source.clone(), landing.wire().into_owned()))
     }
 }

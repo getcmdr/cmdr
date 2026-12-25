@@ -25,7 +25,6 @@
 //! - [`auto_dispatcher`]: Flow B (opt-in auto-send on user-visible errors).
 //! - [`auto_sent`]: what the last Flow B send shipped, and the amend call that adds a note to it.
 //! - [`breadcrumbs`]: bounded ring buffer of recent triage events.
-//! - `log_error`: the [`log_error!`](crate::log_error) macro and [`report_error`] behind it.
 //!
 //! `mod.rs` keeps the public types ([`BundleKind`], [`BundleScope`], [`BundleManifest`],
 //! [`ResolvedSettings`], [`BuiltBundle`], [`UploadResult`], [`AmendKey`], [`AttachedEmail`]),
@@ -50,9 +49,8 @@ pub mod auto_sent;
 pub mod breadcrumbs;
 pub(crate) mod bundle_builder;
 pub(crate) mod bundle_capper;
-mod log_error;
 pub mod preview_file;
-mod state_history;
+pub(crate) mod state_history;
 mod tail_walker;
 mod triage_settings;
 
@@ -63,9 +61,8 @@ mod auto_sent_tests;
 
 pub use bundle_builder::{BundleRequest, build_bundle, resolve_bundle_id};
 pub use bundle_capper::cap_bundle_to_mb;
-pub(crate) use log_error::BACKTRACE_TARGET;
-pub use log_error::{LogSite, report_error};
 pub use state_history::DiagnosticStateSnapshot;
+pub(crate) use state_history::set_state_provider;
 
 /// Short ID prefix for error reports. The alphabet, length, and generation routine
 /// live in [`crate::short_id`] so the crash reporter can reuse them.
@@ -236,7 +233,7 @@ impl ResolvedSettings {
             mcp_port: s
                 .developer_mcp_port
                 .or_else(|| settings_defaults::lookup_u16("developer.mcpPort"))
-                .unwrap_or(crate::mcp::config::DEFAULT_PORT),
+                .unwrap_or(crate::settings::agent_access::DEFAULT_PORT),
             verbose_logging: s
                 .verbose_logging
                 .or_else(|| settings_defaults::lookup_bool("developer.verboseLogging"))
@@ -526,7 +523,8 @@ pub async fn upload(
     }
     #[cfg(not(feature = "playwright-e2e"))]
     {
-        let should_skip = std::env::var("CI").is_ok();
+        // A unit test hands over the URL of a server it started, and CI sets `CI` there too.
+        let should_skip = !cfg!(test) && std::env::var("CI").is_ok();
         if should_skip {
             log::info!(
                 target: "cmdr_lib::error_reporter",
@@ -609,7 +607,7 @@ pub(crate) fn cached_active_settings<R: tauri::Runtime>(app: &tauri::AppHandle<R
 /// `LOG_LEVEL_OVERRIDES` is populated once at logger init; `stdout_threshold()` is a
 /// live atomic load.
 pub(crate) fn build_log_level_snapshot() -> LogLevelSnapshot {
-    let (default_str, overrides) = log_level_overrides::snapshot();
+    let (default_str, overrides) = logging::log_level_overrides::snapshot();
     LogLevelSnapshot {
         stdout_default: default_str,
         stdout_current: format!("{:?}", logging::dispatch::stdout_threshold()).to_lowercase(),
@@ -617,34 +615,6 @@ pub(crate) fn build_log_level_snapshot() -> LogLevelSnapshot {
         // pinning this here avoids a second source of truth.
         file_chain: "debug".to_string(),
         stdout_module_overrides: overrides,
-    }
-}
-
-/// Process-global capture of the stdout chain's startup default + per-module overrides.
-/// Populated by [`logging::dispatch::init`] via [`record`](log_level_overrides::record); read by the bundle builder.
-pub mod log_level_overrides {
-    use std::sync::OnceLock;
-
-    /// `(default_level_str, [(module, level_str)])`. Stored verbatim so output is stable
-    /// regardless of `LevelFilter`'s `Debug`/`Display` formatting choices.
-    static SNAPSHOT: OnceLock<(String, Vec<(String, String)>)> = OnceLock::new();
-
-    /// Called once from `logging::dispatch::init` after RUST_LOG parsing. Subsequent
-    /// calls are no-ops; `OnceLock::set` returns `Err` after the first set.
-    pub fn record(default_level: log::LevelFilter, overrides: Vec<(String, log::LevelFilter)>) {
-        let default_str = format!("{default_level:?}").to_lowercase();
-        let entries: Vec<(String, String)> = overrides
-            .into_iter()
-            .map(|(m, l)| (m, format!("{l:?}").to_lowercase()))
-            .collect();
-        let _ = SNAPSHOT.set((default_str, entries));
-    }
-
-    pub(crate) fn snapshot() -> (String, Vec<(String, String)>) {
-        SNAPSHOT
-            .get()
-            .cloned()
-            .unwrap_or_else(|| ("info".to_string(), Vec::new()))
     }
 }
 
@@ -661,6 +631,8 @@ pub mod settings_defaults {
     use serde::{Deserialize, Serialize};
     use std::collections::HashMap;
     use std::sync::Mutex;
+
+    use crate::ignore_poison::IgnorePoison;
 
     /// Settings registry default values pushed from FE. The wire format matches JSON
     /// primitives via `#[serde(untagged)]`; TS sees `boolean | number | string`.
@@ -680,13 +652,11 @@ pub mod settings_defaults {
     /// Tauri command. A `None` entry from a buggy FE caller is treated as "no
     /// default available"; `lookup_*` falls through to the hardcoded fallback.
     pub fn record(map: HashMap<String, SettingValue>) {
-        if let Ok(mut guard) = DEFAULTS.lock() {
-            *guard = Some(map);
-        }
+        *DEFAULTS.lock_ignore_poison() = Some(map);
     }
 
     fn get(key: &str) -> Option<SettingValue> {
-        DEFAULTS.lock().ok()?.as_ref()?.get(key).cloned()
+        DEFAULTS.lock_ignore_poison().as_ref()?.get(key).cloned()
     }
 
     pub(super) fn lookup_bool(key: &str) -> Option<bool> {
@@ -732,8 +702,16 @@ pub mod settings_defaults {
 
     #[cfg(test)]
     pub(crate) fn reset_for_test() {
-        if let Ok(mut g) = DEFAULTS.lock() {
-            *g = None;
-        }
+        *DEFAULTS.lock_ignore_poison() = None;
+    }
+
+    /// Leaves the lock as a thread that panicked while holding it does.
+    #[cfg(test)]
+    pub(crate) fn poison_for_test() {
+        let holder = std::thread::spawn(|| {
+            let _held = DEFAULTS.lock_ignore_poison();
+            panic!("poisoning the settings defaults on purpose");
+        });
+        assert!(holder.join().is_err(), "the holder panics");
     }
 }

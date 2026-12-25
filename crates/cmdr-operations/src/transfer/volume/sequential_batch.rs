@@ -33,6 +33,7 @@ use cmdr_fs::volume::{ExtractStep, SequentialExtract, Volume, VolumeReadStream};
 use super::super::super::state::WriteOperationState;
 
 use super::preflight::SourceHint;
+use super::stoppable_extract::stoppable_extract;
 
 /// The one-pass read behind several top-level file sources of one copy.
 pub(super) struct SequentialBatch {
@@ -117,7 +118,7 @@ impl SequentialBatch {
     /// or the pass is spent. Lets go of the members before it that nobody asked
     /// for yet (a file skipped on a conflict never is): the archive skips them,
     /// seeking where it can, and a later ask reads alone. A drain on the way
-    /// (a solid prefix) stops or parks per chunk with `state`:
+    /// (a solid prefix) parks per chunk with `state`, and stops at once:
     /// [`Taken::Stopped`] when the copy stopped meanwhile.
     pub(super) async fn take(&self, path: &AppPath, state: &WriteOperationState) -> Taken {
         let mut pass = self.pass.lock().await;
@@ -126,7 +127,7 @@ impl SequentialBatch {
         }
         if matches!(pass.extract, Extract::NotOpened) {
             pass.extract = match self.source_volume.open_sequential_extract(&self.files).await {
-                Ok(extract) => Extract::Open(extract),
+                Ok(extract) => Extract::Open(stoppable_extract(extract, &state.stop_work)),
                 Err(e) => {
                     log::debug!(target: "transfer", "One pass over the selected files refused, so each reads alone: {}", LogError(&e));
                     Extract::Spent

@@ -9,7 +9,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use cmdr_agent_tools::{CallCtx, Consent, Host, ToolAnswer, ToolFailure};
+use cmdr_agent_tools::{About, CallCtx, Consent, Host, ToolAnswer, ToolFailure};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::ask::AskFacts;
@@ -20,7 +20,6 @@ use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
 // its `TEST_RESULT_TOKENS` (8,000, `test_support.rs`), so lowering the app's budget under it fails the build.
 const _: () = assert!(MAX_TOOL_RESULT_TOKENS >= 8_000);
 
-mod about;
 pub(crate) mod content_gate;
 mod directory_sort_mode;
 mod disk_access;
@@ -28,6 +27,7 @@ pub(crate) mod index_reads;
 mod live_listing;
 mod live_search;
 pub(crate) mod log_reads;
+pub(crate) mod operation_credit;
 pub(super) mod settled_ops;
 mod space;
 mod tags;
@@ -39,12 +39,35 @@ mod volume_facts;
 #[derive(Default)]
 struct HostSlot(OnceLock<Arc<Host>>);
 
+/// The card lookup `about_item` reads, once [`set_about`] handed it over.
+static ABOUT: OnceLock<Arc<dyn About>> = OnceLock::new();
+
+/// Hands over the card lookup `about_item` reads. `lib.rs` calls it before anything can ask for a
+/// [`host`]: the card is `about`'s, and `about` reads through these tools, so naming it here would
+/// tie the two together. A second call keeps the first lookup.
+///
+/// That call is this function's only one, so dropping it leaves dead code, which our `unused = deny`
+/// refuses to compile, test build included. ❌ No `allow(dead_code)` here: it's what guards the wiring.
+pub(crate) fn set_about(lookup: Arc<dyn About>) {
+    if ABOUT.set(lookup).is_err() {
+        log::warn!("the card lookup was handed over twice; keeping the first");
+    }
+}
+
+/// The card lookup, or `None` before [`set_about`]. A test binary runs no `setup()`, so there the
+/// app's own answers.
+fn about() -> Option<Arc<dyn About>> {
+    #[cfg(test)]
+    let _ = ABOUT.set(Arc::new(crate::about::agent_tool::AppAbout));
+    ABOUT.get().cloned()
+}
+
 /// The [`Host`] for this app, built on first use. Managed lazily, so every app (the real one,
 /// and a test's bare `tauri::test::mock_app()`) gets one the same way, with no setup step.
 ///
-/// A host is cached only once the write engine is installed: one built before `install` (the
-/// app can't reach that, since `setup()` installs first) answers as an engine with nothing
-/// running, and freezing it would keep that answer forever.
+/// A host is cached only once the write engine and the card lookup are there: one built before
+/// (the app can't reach that, since `setup()` hands both over first) answers as an engine with
+/// nothing running and has no `about_item`, and freezing it would keep that answer forever.
 pub(crate) fn host<R: Runtime>(app: &AppHandle<R>) -> Arc<Host> {
     if app.try_state::<HostSlot>().is_none() {
         // A race here manages twice; `manage` keeps the first slot.
@@ -55,10 +78,19 @@ pub(crate) fn host<R: Runtime>(app: &AppHandle<R>) -> Arc<Host> {
         return Arc::clone(host);
     }
     let host = build_host(app);
-    if host.engine().is_none() {
+    if host.engine().is_none() || host.about().is_none() {
         return Arc::new(host);
     }
     Arc::clone(slot.0.get_or_init(|| Arc::new(host)))
+}
+
+/// Stands `host` in for the app's own, before anything asked for it: a cell that drives the whole
+/// dispatch over a home, volumes, and a journal of its own.
+#[cfg(all(test, unix))]
+pub(crate) fn stand_in_for_test<R: Runtime>(app: &AppHandle<R>, host: Host) {
+    let slot = HostSlot::default();
+    assert!(slot.0.set(Arc::new(host)).is_ok(), "a fresh slot");
+    assert!(app.manage(slot), "nothing asked for the app's host yet");
 }
 
 /// The app's answers, one builder call per value or seam (append new seams at the end).
@@ -77,28 +109,42 @@ fn build_host<R: Runtime>(app: &AppHandle<R>) -> Host {
     builder = builder.index_reads(Arc::new(index_reads::AppIndexReads));
     builder = builder.live_listing(Arc::new(live_listing::AppLiveListing));
     builder = builder.space(Arc::new(space::AppSpace));
-    builder = builder.about(Arc::new(about::AppAbout));
+    if let Some(about) = about() {
+        builder = builder.about(about);
+    }
     builder = builder.content_gate(Arc::new(content_gate::AppContentGate));
     if let Some(tag_writer) = tags::tag_writer() {
         builder = builder.tags(tag_writer);
     }
     builder = builder.live_search(Arc::new(live_search::AppLiveSearch));
+    if let Ok(engine) = crate::operations_host::operations() {
+        builder = builder.operation_credit(Arc::new(operation_credit::AppOperationCredit::over(
+            engine.clone(),
+            Arc::clone(crate::grants::agent_ops::agent_ops()),
+        )));
+    }
     builder.build()
+}
+
+/// The app's own tag writer, for a rig that builds its host by hand.
+#[cfg(all(test, unix))] // the rig places real folders and links
+pub(super) fn tag_writer_for_test() -> Option<Arc<dyn cmdr_agent_tools::Tags>> {
+    tags::tag_writer()
 }
 
 /// What a crate handler knows about the call: who to credit, how to stop, and whether a person
 /// started the turn (an outside client counts as person-started, as `admit` reads it).
 pub(crate) fn call_ctx(ctx: &ToolCtx) -> CallCtx {
     CallCtx {
-        initiator: ctx.caller.initiator(),
+        initiator: ctx.caller().initiator(),
         cancel: ctx.cancel.clone(),
-        started: match ctx.caller {
+        started: match ctx.caller() {
             Caller::Agent { origin } => origin.user_started(),
             Caller::External { .. } | Caller::Socket { .. } => true,
         },
         // What a person agreed to: the intent their question showed, which the write runs from.
         // Only true direct mode has nobody to ask; any other call without a yes was never asked.
-        consent: match (&ctx.asked, ctx.caller) {
+        consent: match (&ctx.asked, ctx.caller()) {
             (
                 Some(AskFacts::PathWrite {
                     intent: Some(agreed), ..
@@ -118,7 +164,9 @@ pub(crate) fn call_ctx(ctx: &ToolCtx) -> CallCtx {
             _ => Consent::NotAsked,
         },
         // Which agent, from the one lookup the call made: a tool that records what it does credits it.
-        agent: ctx.agent.as_ref().map(|agent| agent.agent_ref()),
+        agent: ctx.agent().map(|agent| agent.agent_ref()),
+        scope: ctx.scope().map(|scope| Arc::clone(scope.resolved())),
+        walked: ctx.walked().clone(),
     }
 }
 
@@ -146,13 +194,7 @@ mod tests {
     use tokio_util::sync::CancellationToken;
 
     fn ctx(caller: Caller) -> ToolCtx {
-        ToolCtx {
-            caller,
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        }
+        ToolCtx::for_test(caller, CancellationToken::new())
     }
 
     #[test]

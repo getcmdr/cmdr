@@ -16,6 +16,8 @@ mod share_access;
 
 use serde::{Deserialize, Serialize};
 
+use crate::network::smb_direct_off::DirectOffScope;
+
 pub(crate) use platform::{
     MOUNT_LOG_WORDS, forget_os_sign_in, list_shares_cli_as_guest, list_shares_cli_on_open_session,
     list_shares_cli_with_password, remember_os_sign_in, smb_mounts_from_host, unmount_host_shares,
@@ -78,6 +80,13 @@ pub enum MountError {
     /// Windows only: the server listens on a port other than 445, and Windows' own SMB
     /// client (what a mapped drive goes through) dials 445 only.
     PortNotSupported { server: String, port: u16 },
+    /// A person switched direct connections off, and the share is kept inside Cmdr only, so
+    /// there's no other way to open it (`smb_in_app_only.rs`). Nothing was dialed or mounted.
+    DirectConnectionOff {
+        server: String,
+        share: String,
+        scope: DirectOffScope,
+    },
     /// Anything the variants above don't describe.
     Unexpected {
         server: String,

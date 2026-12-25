@@ -65,6 +65,7 @@ use crate::indexing::store::IndexStore;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 /// Meta key for the persisted branch set: index-relative paths, one per line.
 pub(crate) const COVERED_BRANCHES_KEY: &str = "walk_covered_branches";
@@ -80,9 +81,9 @@ const BRANCH_BUFFER_CAP: usize = 100_000;
 
 /// Every branch-watched volume's set, keyed by volume id. A volume with no
 /// search-walked branches holds no entry.
-static WATCHES: OnceLock<Mutex<HashMap<String, Arc<BranchWatch>>>> = OnceLock::new();
+static WATCHES: OnceLock<Mutex<HashMap<VolumeId, Arc<BranchWatch>>>> = OnceLock::new();
 
-fn watches() -> &'static Mutex<HashMap<String, Arc<BranchWatch>>> {
+fn watches() -> &'static Mutex<HashMap<VolumeId, Arc<BranchWatch>>> {
     WATCHES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -92,9 +93,9 @@ fn watches() -> &'static Mutex<HashMap<String, Arc<BranchWatch>>> {
 /// Every live loop takes one, including a scanned volume's: a walk over a hole in
 /// an indexed drive needs the same buffering as a walk on an unindexed one, or
 /// the loop and the walker write the same names through one writer.
-pub(crate) fn live_for(volume_id: &str) -> Arc<BranchWatch> {
+pub(crate) fn live_for(volume_id: &VolumeId) -> Arc<BranchWatch> {
     let mut all = watches().lock_ignore_poison();
-    Arc::clone(all.entry(volume_id.to_string()).or_default())
+    Arc::clone(all.entry(volume_id.clone()).or_default())
 }
 
 /// Whether `watch` is still the set this volume's live loop reads.
@@ -105,7 +106,7 @@ pub(crate) fn live_for(volume_id: &str) -> Arc<BranchWatch> {
 /// instance's set, or mint one the teardown just forgot. A set that isn't current
 /// any more has nobody reading it, so a tail writes into it harmlessly and writes
 /// nothing down (#695).
-pub(crate) fn is_current(volume_id: &str, watch: &Arc<BranchWatch>) -> bool {
+pub(crate) fn is_current(volume_id: &VolumeId, watch: &Arc<BranchWatch>) -> bool {
     watches()
         .lock_ignore_poison()
         .get(volume_id)
@@ -118,7 +119,11 @@ pub(crate) fn is_current(volume_id: &str, watch: &Arc<BranchWatch>) -> bool {
 /// first moment anything can read that coverage, since an unregistered volume
 /// answers neither sizes nor coverage questions. `conn` is a read connection on
 /// the volume's own database.
-pub(crate) fn resumed_for(volume_id: &str, space: &IndexPathSpace, conn: &rusqlite::Connection) -> Arc<BranchWatch> {
+pub(crate) fn resumed_for(
+    volume_id: &VolumeId,
+    space: &IndexPathSpace,
+    conn: &rusqlite::Connection,
+) -> Arc<BranchWatch> {
     let persisted = load_branches(space, conn);
     if !persisted.is_empty() {
         log::info!(
@@ -137,14 +142,14 @@ pub(crate) fn resumed_for(volume_id: &str, space: &IndexPathSpace, conn: &rusqli
 
 /// Drop a volume's set from memory. Its database keeps the persisted copy unless
 /// the caller also cleared that (a cleared index deletes the file outright).
-pub(crate) fn forget(volume_id: &str) {
+pub(crate) fn forget(volume_id: &VolumeId) {
     watches().lock_ignore_poison().remove(volume_id);
 }
 
 /// Retire the branch concept for a volume that's about to be walked WHOLE: the
 /// scan covers everything and its watcher watches everything, so a branch set
 /// would only be a stale second answer to a question the volume no longer asks.
-pub(crate) fn clear(volume_id: &str, writer: &IndexWriter) {
+pub(crate) fn clear(volume_id: &VolumeId, writer: &IndexWriter) {
     forget(volume_id);
     let _ = writer.send(WriteMessage::DeleteMeta(COVERED_BRANCHES_KEY.to_string()));
 }

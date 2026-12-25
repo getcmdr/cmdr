@@ -1,3 +1,5 @@
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 // ── index_relative_path: the mount-root → index-root mapping ──────────
@@ -69,6 +71,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -80,6 +83,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: Some(11),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -91,6 +95,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: Some(5),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 5,
@@ -102,6 +107,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 6,
@@ -113,6 +119,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &rows).expect("seed rows");
@@ -486,40 +493,40 @@ fn join_rel_normalizes_the_separator() {
 
 #[test]
 fn buffer_accumulates_then_discard_clears_it() {
-    let vid = "smb-buffer-discard-test";
-    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(vid);
+    let vid = test_volume_id("smb-buffer-discard-test");
+    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(&vid);
 
     for i in 0..3 {
         let change = DirectoryChange::Added(file_entry(&format!("f{i}.txt"), &format!("/Volumes/share/f{i}.txt"), 1));
         buffer_change_during_scan(
-            vid,
+            &vid,
             AppPath::from_normalized("/Volumes/share").expect("canonical"),
             &change,
         );
     }
     {
         let buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
-        assert_eq!(buf.get(vid).map(|b| b.changes.len()), Some(3), "three buffered");
-        assert!(!buf.get(vid).unwrap().overflowed, "no overflow under the cap");
+        assert_eq!(buf.get(&vid).map(|b| b.changes.len()), Some(3), "three buffered");
+        assert!(!buf.get(&vid).unwrap().overflowed, "no overflow under the cap");
     }
 
     // Discard (the D-interrupted path) drops the buffer entirely.
-    discard_buffered_changes(vid);
+    discard_buffered_changes(&vid);
     assert!(
-        SCAN_CHANGE_BUFFER.lock_ignore_poison().get(vid).is_none(),
+        SCAN_CHANGE_BUFFER.lock_ignore_poison().get(&vid).is_none(),
         "discard must clear the buffer",
     );
 }
 
 #[test]
 fn buffer_overflow_sets_the_flag_and_stops_growing() {
-    let vid = "smb-buffer-overflow-test";
-    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(vid);
+    let vid = test_volume_id("smb-buffer-overflow-test");
+    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(&vid);
 
     // Pre-fill the buffer to the cap directly so we don't push 50k entries.
     {
         let mut buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
-        let entry = buf.entry(vid.to_string()).or_default();
+        let entry = buf.entry(vid.clone()).or_default();
         entry.changes.reserve(MAX_BUFFERED_CHANGES);
         for _ in 0..MAX_BUFFERED_CHANGES {
             entry.changes.push((
@@ -534,16 +541,16 @@ fn buffer_overflow_sets_the_flag_and_stops_growing() {
     // One more push must trip overflow and NOT grow the buffer past the cap.
     let change = DirectoryChange::Added(file_entry("x.txt", "/Volumes/share/x.txt", 1));
     buffer_change_during_scan(
-        vid,
+        &vid,
         AppPath::from_normalized("/Volumes/share").expect("canonical"),
         &change,
     );
     {
         let buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
-        let b = buf.get(vid).expect("buffer present");
+        let b = buf.get(&vid).expect("buffer present");
         assert!(b.overflowed, "hitting the cap must set the overflow flag");
         assert_eq!(b.changes.len(), MAX_BUFFERED_CHANGES, "must not grow past the cap");
     }
 
-    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(vid);
+    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(&vid);
 }

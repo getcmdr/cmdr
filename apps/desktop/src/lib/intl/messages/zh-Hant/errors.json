@@ -1377,6 +1377,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "這裡的資料夾可能是指向其他資料夾的連結",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "共享資料夾「{share}」會把指向其他資料夾的連結顯示成一般資料夾，只有它的伺服器才能分辨。直接連線關閉時，Cmdr 無法詢問伺服器，所以在移除任何內容之前就停下來了。",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "共享資料夾「{share}」會把指向其他資料夾的連結顯示成一般資料夾，而它的伺服器版本太舊，無法分辨。如果你選擇的資料夾是連結，或裡面有連結，繼續操作也會移除該連結指向的檔案。",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "共享資料夾「{share}」會把指向其他資料夾的連結顯示成一般資料夾，而 Cmdr 需要先登入，才能詢問伺服器哪些是連結。如果你選擇的資料夾是連結，或裡面有連結，繼續操作也會移除該連結指向的檔案。",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "共享資料夾「{share}」會把指向其他資料夾的連結顯示成一般資料夾，而 Cmdr 無法直接連線到它的伺服器，問不到哪些是連結。如果你選擇的資料夾是連結，或裡面有連結，繼續操作也會移除該連結指向的檔案。",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "為這個共享資料夾開啟直接連線，Cmdr 就會帶你回到同一個問題。",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "所有共享資料夾的直接連線都已關閉。你可以只為這個共享資料夾開啟，Cmdr 會帶你回到同一個問題。",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "只有在你確定裡面沒有連結時才繼續。",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "這兩個資料夾其實是同一個",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "「{name}」和「{other}」在伺服器上是同一個資料夾：其中一個是指向另一個的連結，Cmdr 無法分辨是哪一個。如果繼續，兩邊的檔案都會消失。",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "如果想保留這些檔案，請取消，然後在伺服器上移除這個連結。",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "Cmdr 沒有更動一個連結",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "「{name}」是共享資料夾「{share}」中的一個連結。沒有直接連線時，任何更改都會作用到它指向的檔案或資料夾，所以 Cmdr 兩者都沒有更動。",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "請直接連線到這個共享資料夾，然後再試一次，或在伺服器上更改這個連結。",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "「{name}」是只有伺服器自己才能更改的連結。Cmdr 對它做的任何操作都會作用到它指向的檔案或資料夾，所以 Cmdr 兩者都沒有更動。",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "請在伺服器上更改或移除這個連結，然後再試一次。",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "這裡有個連結指回它自己所在的資料夾",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "沒有刪除任何內容。「{folder}」中的「{name}」是一個指回「{target}」的連結，只有伺服器才能移除它。",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "請在伺服器上移除這個連結，然後再試一次。",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "偵測到連結繞成了圈",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1785,6 +1861,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "這個 zip 在這段期間變動了",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "位於 {path} 的 zip 在 Cmdr 處理時變動了，所以 Cmdr 沒有動它。你的變更不在裡面。",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "這個 zip 已經不是你開始時的那個了。再次變更之前，請先看看裡面現在有什麼。",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr 無法把項目放進檔案裡",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1796,6 +1884,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "在 zip 裡幫那個檔案改名，或者把這個項目放到別處，然後再試一次。",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "在這個 zip 裡找不到這個項目",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr 在 {path} 裡找不到 {name}。zip 的內容可能在 Cmdr 列出之後有了變化。Cmdr 沒有改動這個 zip。",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "看看 zip 裡現在有什麼，然後再試一次。",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "檔名不合用",
   "@errors.write.invalidName.title": {
@@ -1840,6 +1940,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, other {資源回收筒因為名稱的關係收不下 # 個項目，所以它們留在原處。}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, other {有 # 個項目太大，資源回收筒放不下，所以它們留在原處。}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, other {這個磁碟機上的資源回收筒沒有收下 # 個項目，所以 Cmdr 把它們留在原處。}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {有 # 個項目正被另一個 App 開著，所以留在原處。}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1888,6 +1996,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows 會把以句點或空格結尾的名稱，或是「aux」這類保留名稱，當成別的東西。請先重新命名這些項目，或用「永久刪除」指令把它們刪除。",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "請在資源回收筒的「內容」裡調高上限，然後再試一次。也可以用 {deletePermanentlyKey} 把這些項目永久刪除。",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "請在資源回收筒的「內容」裡調高上限，然後再試一次。也可以用「永久刪除」指令把這些項目刪除。",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "資源回收筒可能已損壞。請在 Windows 裡清空它，然後再試一次。如果還是不行，請檢查磁碟機：開啟它的「內容」，然後選工具 > 檢查。如果是資料夾，可能裡面有東西正被另一個 App 開著。",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {你的雲端硬碟不讓 Cmdr 把 # 個項目移至垃圾桶。}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2429,9 +2549,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "目標位置的檔案系統存不了符號連結，所以 Cmdr 沒有把連結放到 {path}。那裡什麼都沒變。",
+  "errors.write.linksNotSupported.message": "目標位置的檔案系統存不了連結，所以 Cmdr 沒有把這個連結放到 {path}。那裡什麼都沒變。",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {請複製到 APFS 或 Mac OS 擴充格式的磁碟機，或者複製時略過這個連結。} windows {請複製到 NTFS 格式的磁碟機，或者複製時略過這個連結。} other {請複製到使用 Linux 檔案系統（例如 ext4）的磁碟機，或者複製時略過這個連結。}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2485,6 +2605,50 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "這台電腦打不開這個項目",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "{path} 還在，但這台電腦無法依名稱打開它：通常是因為那裡還有另一個名稱看起來一樣的項目。什麼都沒有更改。",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "要存取網路共享資料夾裡的所有項目，請在 Cmdr 中直接連接到它，或者在伺服器上幫這個項目改名。",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "有一個資料夾還在",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "{path} 還在，因為這個資料夾不是空的。刪除期間可能有新的項目放了進去。",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "{path} 還在。",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "其他能刪除的項目，Cmdr 都刪除了。",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "請先看看資料夾裡有什麼。如果不需要裡面的內容，請再刪除一次資料夾。",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "這個名稱已被使用",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "資料夾裡已經有一個名為「{name}」的項目。它的名稱看起來一樣，但儲存方式不同，Cmdr 透過目前的連線連不到那個項目，所以什麼都沒有更改。",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "請換個名稱。如果這是網路上的共享資料夾，也可以在 Cmdr 中直接連接到它，這樣就能存取那個項目。",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "你的新檔案換了個名字",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"
@@ -2533,6 +2697,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "你原本的檔案當時正在使用中，可能是另一個 App 在用，所以 Cmdr 沒辦法把它放回 {path}。它完好地保存在 {keptAt}。",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, other {你有 # 個原本的檔案當時正在使用中，可能是另一個 App 在用，所以 Cmdr 沒辦法把它們放回原本的名稱下。它們都完好無缺，下面的技術詳細資訊裡每一個都列出來了。}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "請關閉正在使用它的 App。Cmdr 會自己把檔案放回原處，最晚在下次啟動時。想現在就看看的話，可以開啟 {keptAt}。",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "請關閉正在使用它們的 App。Cmdr 會自己把檔案放回原處，最晚在下次啟動時。想現在就看看的話，下面的技術詳細資訊裡寫了每個檔案在哪裡。",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} 已經放回原處，因為取代沒有完成。資料夾裡已經複製過來的部分現在在 {keptAt}。",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "{path} 已經取代好了。舊項目剩下的部分現在在 {keptAt}。",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "{path} 這個名字現在屬於別的項目，所以原本的項目在 {keptAt}。",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "副本已經送達，但原本的檔案還在原處",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2544,6 +2736,14 @@
   "errors.write.sourceNotRemoved.suggestion": "要完成這次移動，請自己刪除原本的檔案。",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "這次移動還沒完成，Cmdr 到 {volumeName} 的直接連線就關閉了。",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "所有內容都已經抵達 {landedAt}。位於 {path} 的 zip 在這段期間變動了，所以 Cmdr 沒有從裡面移除任何東西。",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "{name} 已經完整存到 {volumeName} 上，只是目前用的是暫時的名稱。Cmdr 下次連線到 {volumeName} 時，會幫它換上正式的名稱。",
   "@errors.write.newFilesKept.landing.one": {
@@ -2693,6 +2893,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "這是只有伺服器自己才能更改的連結，所以 Cmdr 沒有更動它，也沒有更動它指向的項目。",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "裝置重新建立了連線。等個幾秒再試一次。",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2820,6 +3024,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS 不肯把這個項目移至垃圾桶。} windows {Windows 不肯把這個項目移到資源回收筒。} other {Cmdr 無法把這個項目移至垃圾桶。}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "這個項目太大，資源回收筒放不下，所以留在原處。請在資源回收筒的「內容」裡調高上限，或是把它永久刪除。",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "這個磁碟機上的資源回收筒沒有收下這個項目，所以 Cmdr 把它留在原處。資源回收筒可能已損壞：請在 Windows 裡清空它，然後再試一次。",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr 無法連線到它的伺服器。請檢查網際網路連線，然後再試一次。",
   "@errors.serverRequest.unreachable": {
@@ -3169,9 +3381,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "直接連線已關閉",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "直接連線已關閉，所以 Cmdr 關掉了正在用來讀取 `{path}` 的那個連線。",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "再次進入這個資料夾，Cmdr 就會不透過直接連線來開啟它。如果這個共享資料夾已經中斷連線，請從 **伺服器** 中開啟它，在那裡可以重新啟用直接連線。",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "這個共享資料夾的連線無法加密，而 Cmdr 已啟用「一律要求 SMB 加密」。",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "直接連線剛剛關閉了，所以 Cmdr 不確定這項操作是否已經完成。請到資料夾裡看一下，如果沒有完成，就再試一次。",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "伺服器沒有確認和 Cmdr 協商好的安全性設定，所以 Cmdr 關閉了連線。",
   "@errors.volume.negotiationInvalid": {
@@ -3192,6 +3420,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {請用帳號登入，而不是以訪客身分連線，或在伺服器上啟用 SMB 加密。你也可以在「設定」中關閉「一律要求 SMB 加密」。} linuxGnome {請用帳號登入，而不是以訪客身分連線，或在伺服器上啟用 SMB 加密。你也可以在「偏好設定」中關閉「一律要求 SMB 加密」。} linuxKde {請用帳號登入，而不是以訪客身分連線，或在伺服器上啟用 SMB 加密。你也可以在「設定 Cmdr」中關閉「一律要求 SMB 加密」。} other {請用帳號登入，而不是以訪客身分連線，或在伺服器上啟用 SMB 加密。你也可以在「設定」中關閉「一律要求 SMB 加密」。}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "直接連線已關閉",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr 關閉了到 {volumeName} 的直接連線，所以這項操作中途停了下來。已經完成的部分維持不變，其他內容都沒有被動過。",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "要完成剩下的部分，請再執行一次這項操作。如果 {volumeName} 已經中斷連線，請先從「伺服器」中開啟它。",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "伺服器沒有確認這個連線",
   "@errors.listing.smbNegotiationInvalid.title": {

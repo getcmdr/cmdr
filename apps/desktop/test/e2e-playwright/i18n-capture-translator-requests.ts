@@ -96,8 +96,8 @@ export async function captureNetworkSurfaces(main: TauriPage, report: Report, fa
   await ensureAppReady(main)
   await initMcpClient(main)
   const guestRefusal = { err: { type: 'auth_required', message: 'Scripted guest refusal' } }
-  // The share list's listing (`share_list_listing`, `commands/e2e.rs`), which refuses before any lookup or dial: the
-  // host is frontend-only.
+  // The share list's listing (`share_list_listing`, `test_mode/stubbed_ipc.rs`), which refuses before any lookup or
+  // dial: the host is frontend-only.
   const restore = await stubIpcAnswer(main, 'share_list_listing', guestRefusal)
   try {
     await mcpSelectVolume('left', 'Servers')

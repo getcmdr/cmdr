@@ -15,7 +15,9 @@ mod bench_card;
 mod bench_load;
 #[cfg(test)]
 mod diagnostics_tests;
+mod disk_tags;
 pub(crate) mod execute;
+mod ground;
 pub mod history;
 pub(crate) mod index;
 pub(crate) mod index_source;
@@ -48,7 +50,7 @@ pub(crate) use volumes::{
 // execute.rs (single-volume orchestration)
 pub(crate) use execute::{
     CollectedSearchError, LiveSearchStart, ScopeError, run_blocking, run_blocking_on, run_if_loaded,
-    run_live_collected, start_live,
+    run_live_collected, start_live, volume_searched,
 };
 
 // live.rs (a search that walks what the index can't answer for)
@@ -70,5 +72,5 @@ pub(crate) fn host_home_dir() -> Option<String> {
 /// Parse a scope string (`~/projects, !node_modules`) with `~` expanded against
 /// this machine's home folder.
 pub(crate) fn parse_scope(input: &str) -> ParsedScope {
-    query::parse_scope(input, host_home_dir().as_deref())
+    query::parse_scope(input, host_home_dir().as_deref(), cmdr_fs::app_path::PathFlavor::HOST)
 }

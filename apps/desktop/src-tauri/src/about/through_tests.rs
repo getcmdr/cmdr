@@ -5,6 +5,8 @@
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::test_volume_id;
+#[cfg(unix)]
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -12,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use cmdr_about::card::{AboutFact, VolumeLimit};
 use cmdr_about::fact::{AboutTarget, Fact, FactKind, UnknownWhy};
+#[cfg(unix)]
 use cmdr_about::headline::HeadlineLead;
 use cmdr_about::payload::SnapshotKind;
 use cmdr_about::removal::RemovalConsequence;
@@ -27,9 +30,9 @@ use cmdr_about::actions::{ActionCaps, RemoveBy};
 use super::route::{Way, action_caps, caps_for, hinted_target, through_plan};
 use super::session::{Timing, Watch};
 use super::tests::{LONG, assert_well_formed, gather};
-use super::through::{
-    ArchiveRecord, Asked, DownloadFrom, MAX_STUCK_PER_VOLUME, STUCK, Through, asks_the_volume, category_segment,
-};
+#[cfg(unix)]
+use super::through::ArchiveRecord;
+use super::through::{Asked, DownloadFrom, MAX_STUCK_PER_VOLUME, STUCK, Through, asks_the_volume, category_segment};
 use super::through::{mode_of, snapshot_of};
 use crate::test_support::{TestDir, wait_until};
 
@@ -306,7 +309,7 @@ async fn a_share_that_stopped_answering_gets_its_card_at_once_and_says_so_once()
 async fn a_silent_shares_picture_says_what_it_shows_from_the_index_alone() {
     let data = TestDir::new("about-through-image");
     let path = "/Volumes/naspi/Photos/sign.jpg";
-    cmdr_index::media_index::testing::seed_ocr_row(&data, "smb-test-image-share", path, "OPEN 9-17");
+    cmdr_index::media_index::testing::seed_ocr_row(&data, &test_volume_id("smb-test-image-share"), path, "OPEN 9-17");
     // nextest runs each test in its own process, so the switch is this test's alone.
     cmdr_index::media_index::gate::set_enabled(true);
 

@@ -22,7 +22,7 @@ fn decoded(names: &[&[u8]]) -> Result<Vec<String>, ArchiveError> {
             RawEntry {
                 name,
                 is_dir: bytes.ends_with(b"/"),
-                is_symlink: false,
+                link: None,
                 size: Some(0),
                 compressed_size: 0,
                 modified: None,

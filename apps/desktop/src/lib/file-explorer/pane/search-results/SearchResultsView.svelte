@@ -159,6 +159,7 @@
             group: '',
             iconId: e.iconId,
             parentPath: e.parentPath,
+            tags: e.tags,
         }
     }
 
@@ -219,6 +220,11 @@
     /** The row under the cursor, for what has to know what opening it would do. */
     export function getCursorEntry(): FileEntry | undefined {
         return entries[cursorIndex]
+    }
+
+    /** Every row as the view opens it, in its order, for Enter on a selection. */
+    export function getEntries(): FileEntry[] {
+        return entries
     }
 
     /**

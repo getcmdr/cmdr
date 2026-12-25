@@ -14,12 +14,27 @@
 //! deliberate, reviewed widening of what the diagnostic bundles carry; keep it that way.
 
 use std::path::Path;
+use std::sync::OnceLock;
+use std::time::Instant;
 
 use crate::system_memory::SystemMemoryInfo;
 
 // What each OS can say about itself, behind a platform seam whose `mod.rs` pins the set.
 mod platform;
 use platform::{cpu_logical, cpu_physical, hardware_model, os_build, thermal_state, volume_space};
+
+static APP_START_TIME: OnceLock<Instant> = OnceLock::new();
+
+/// Starts the clock behind [`uptime_secs`]. The crash reporter's `init` calls it; later calls change nothing.
+pub(crate) fn mark_start() {
+    APP_START_TIME.get_or_init(Instant::now);
+}
+
+/// Seconds since the process started, or 0.0 before [`mark_start`] runs. Shared with the crash
+/// reporter so crash reports carry the same uptime error reports do.
+pub(crate) fn uptime_secs() -> f64 {
+    APP_START_TIME.get().map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0)
+}
 
 /// Stable machine identity and capacity, plus an optional live snapshot. See the module docs for
 /// why `live` is absent on crash reports.
@@ -79,7 +94,7 @@ impl SystemSnapshot {
                 thermal_state: thermal_state(),
                 memory: crate::system_memory::get_system_memory_info_inner(),
                 process_rss_bytes: process_rss_bytes(),
-                uptime_secs: crate::crash_reporter::uptime_secs(),
+                uptime_secs: uptime_secs(),
             }),
             ..Self::collect_stable(data_dir)
         }
@@ -88,7 +103,7 @@ impl SystemSnapshot {
     /// Stable-fields-only snapshot (`live: None`). For crash reports, assembled at next launch.
     pub(crate) fn collect_stable(data_dir: &Path) -> Self {
         // The drive index lives in the cache dir, beside the data dir rather than in it.
-        let sizes = index_db_sizes(&crate::index_host::drive_index_dir(data_dir));
+        let sizes = index_db_sizes(&crate::config::drive_index_dir(data_dir));
         let (free, total) = volume_space(data_dir);
         Self {
             os_build: os_build(),

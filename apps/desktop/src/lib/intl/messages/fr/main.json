@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr ne s’est pas connecté, car il ne peut pas utiliser l’adresse de proxy de la variable d’environnement {variable}. L’IA dans le cloud, les mises à jour et les serveurs WebDAV ou S3 risquent de ne pas fonctionner tant que vous n’avez pas corrigé ou retiré cette variable, puis redémarré Cmdr.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr ne s’est pas connecté, car il ne peut pas utiliser le proxy défini dans {systemSettings} > Réseau. L’IA dans le cloud, les mises à jour et les serveurs WebDAV ou S3 risquent de ne pas fonctionner tant que vous n’avez pas corrigé ou retiré ce proxy.} windows {Cmdr ne s’est pas connecté, car il ne peut pas utiliser le proxy défini dans Paramètres > Réseau et Internet. L’IA dans le cloud, les mises à jour et les serveurs WebDAV ou S3 risquent de ne pas fonctionner tant que vous n’avez pas corrigé ou retiré ce proxy.} other {Cmdr ne s’est pas connecté, car il ne peut pas utiliser le proxy défini dans les réglages réseau de votre système. L’IA dans le cloud, les mises à jour et les serveurs WebDAV ou S3 risquent de ne pas fonctionner tant que vous n’avez pas corrigé ou retiré ce proxy.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "{opened, plural, one {# dossier ouvert} many {# dossiers ouverts} other {# dossiers ouverts}}. Pas assez de place pour {dropped} de plus, car un panneau peut contenir jusqu’à {limit} onglets.",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"

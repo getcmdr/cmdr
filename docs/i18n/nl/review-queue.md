@@ -6,6 +6,9 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 
 ## Terms
 
+- **Several files on Enter** (`fileExplorer.openSelection.reason.*`): a bare `dit` heads a list of one or many files.
+  The reference pile was absent, so `kun je alleen één voor één openen` and `misschien gaat dit alsnog open` are
+  tentative. Confirm they read natural in a small toast.
 - **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): “the terms” is named by
   its heading (`Wat Cmdr verstuurt`), never `voorwaarden`; “Pls” is carried by `even` (`Kijk even in …`). Confirm both.
 - **`Bewerkingenwachtrij` vs `Bewerkingswachtrij`**: `-en-` pairs with the shipped `Bewerkingenlogboek`; Microsoft's
@@ -279,3 +282,10 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - Kolommen Tags en Kenmerken, coined flag names: `fileExplorer.attributes.appendOnly` → `Alleen toevoegen` (shaped like
   `alleen-lezen`) and `fileExplorer.attributes.noDump` → `Geen back-up` (the effect; no pile source); screen-reader
   `fileExplorer.list.rowTags` → `tags {tags}` for "tagged". Confirm.
+
+## Filter op tag (`fileExplorer.tagFilter.*`, `fileExplorer.pane.tagFilterMatches`, `commands.paneFilterByTag.*`, `menu.view.filterByTag`)
+
+- Tentative, settled without the reference pile: `Tagkeuze wissen` for "Clear tags" (coined; `Tags wissen` could read as
+  removing tags from files), `Minstens één van {countText} tags` for "Any of N tags", and the terse
+  `Spatie kiest, Esc sluit` / `Enter kiest de gevonden tag`, shorter than the tag editor's `Enter om … te kiezen`
+  because the hint shares its row with the clear button. Confirm.

@@ -3,6 +3,8 @@
 
 use std::collections::HashSet;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 fn img(path: &str) -> ImageEntry {
@@ -40,7 +42,7 @@ fn patch_updates_only_the_touched_dir_and_moves_total() {
         per_folder: [("/a".to_string(), 3u64), ("/b".to_string(), 5)].into_iter().collect(),
         total: 8,
     };
-    let patched = patch_counts(&existing, walked(&touched(&["/a"])), &[img("/a/x.jpg")]);
+    let patched = patch_counts(&existing, walked(&touched(&["/a"])), &[img("/a/x.jpg")]).expect("moved");
     assert_eq!(patched.per_folder.get("/a").copied(), Some(1), "/a re-counted");
     assert_eq!(patched.per_folder.get("/b").copied(), Some(5), "/b untouched");
     assert_eq!(patched.total, 6, "total moved by the /a delta (3 → 1)");
@@ -54,7 +56,7 @@ fn patch_drops_a_dir_that_fell_to_zero() {
         per_folder: [("/a".to_string(), 3u64), ("/b".to_string(), 5)].into_iter().collect(),
         total: 8,
     };
-    let patched = patch_counts(&existing, walked(&touched(&["/a"])), &[]);
+    let patched = patch_counts(&existing, walked(&touched(&["/a"])), &[]).expect("moved");
     assert!(!patched.per_folder.contains_key("/a"), "/a dropped at zero");
     assert_eq!(patched.per_folder.get("/b").copied(), Some(5));
     assert_eq!(patched.total, 5);
@@ -71,38 +73,50 @@ fn patch_adds_a_newly_qualifying_dir() {
         &existing,
         walked(&touched(&["/a"])),
         &[img("/a/x.jpg"), img("/a/y.jpg")],
-    );
+    )
+    .expect("moved");
     assert_eq!(patched.per_folder.get("/a").copied(), Some(2), "/a added");
     assert_eq!(patched.total, 7);
+}
+
+/// Every tick asks, and most find each folder as it was: that copies no map.
+#[test]
+fn patch_answers_nothing_when_no_count_moved() {
+    let existing = FolderImageCounts {
+        per_folder: [("/a".to_string(), 1u64), ("/b".to_string(), 5)].into_iter().collect(),
+        total: 6,
+    };
+    let unmoved = patch_counts(&existing, walked(&touched(&["/a", "/empty"])), &[img("/a/x.jpg")]);
+    assert!(unmoved.is_none());
 }
 
 #[test]
 fn replace_then_patch_round_trips_through_the_global_cache() {
     // A unique volume id keeps this isolated from the process-global cache other tests use.
-    let vid = "coverage-test-replace-patch";
-    replace_from_entries(vid, &[img("/a/x.jpg"), img("/a/y.jpg"), img("/b/z.jpg")]);
-    let after_replace = COUNTS.lock_ignore_poison().get(vid).cloned().expect("cached");
+    let vid = test_volume_id("coverage-test-replace-patch");
+    replace_from_entries(&vid, &[img("/a/x.jpg"), img("/a/y.jpg"), img("/b/z.jpg")]);
+    let after_replace = COUNTS.lock_ignore_poison().get(&vid).cloned().expect("cached");
     assert_eq!(after_replace.total, 3);
     assert_eq!(after_replace.per_folder.get("/a").copied(), Some(2));
 
     // A live tick re-walks /a and finds one image now: the cache patches /a in place.
-    patch_touched_dirs(vid, walked(&touched(&["/a"])), &[img("/a/x.jpg")]);
-    let after_patch = COUNTS.lock_ignore_poison().get(vid).cloned().expect("cached");
+    patch_touched_dirs(&vid, walked(&touched(&["/a"])), &[img("/a/x.jpg")]);
+    let after_patch = COUNTS.lock_ignore_poison().get(&vid).cloned().expect("cached");
     assert_eq!(after_patch.per_folder.get("/a").copied(), Some(1), "/a patched");
     assert_eq!(after_patch.per_folder.get("/b").copied(), Some(1), "/b untouched");
     assert_eq!(after_patch.total, 2);
-    invalidate(vid);
+    invalidate(&vid);
 }
 
 #[test]
 fn patch_is_a_noop_without_a_cached_volume() {
     // No cached counts yet ⇒ the patch does nothing (the next preview builds them fresh),
     // never inserting a partial (touched-dirs-only) entry that would undercount the volume.
-    let vid = "coverage-test-patch-noop";
-    invalidate(vid);
-    patch_touched_dirs(vid, walked(&touched(&["/a"])), &[img("/a/x.jpg")]);
+    let vid = test_volume_id("coverage-test-patch-noop");
+    invalidate(&vid);
+    patch_touched_dirs(&vid, walked(&touched(&["/a"])), &[img("/a/x.jpg")]);
     assert!(
-        !COUNTS.lock_ignore_poison().contains_key(vid),
+        !COUNTS.lock_ignore_poison().contains_key(&vid),
         "a patch with nothing cached inserts nothing"
     );
 }
@@ -114,8 +128,8 @@ fn concurrent_cold_builds_run_the_walk_once() {
     // poll, the slider preview, the reclaim preview all land within milliseconds of a
     // launch), so N concurrent callers must NOT each run their own walk — they queue on
     // the volume's build and the losers find the cache warm.
-    let vid = "coverage-test-concurrent-build";
-    invalidate(vid);
+    let vid = test_volume_id("coverage-test-concurrent-build");
+    invalidate(&vid);
     let builds = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let threads = 8;
     let barrier = Arc::new(std::sync::Barrier::new(threads));
@@ -124,11 +138,12 @@ fn concurrent_cold_builds_run_the_walk_once() {
         .map(|_| {
             let builds = Arc::clone(&builds);
             let barrier = Arc::clone(&barrier);
+            let vid = vid.clone();
             std::thread::spawn(move || {
                 // Every thread arrives before any of them looks at the cache, so they all
                 // genuinely race the cold path.
                 barrier.wait();
-                let counts = get_or_build_with(vid, || {
+                let counts = get_or_build_with(&vid, || {
                     builds.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                     // Stand in for the walk's duration, so a racing caller would have
                     // time to start a second one.
@@ -152,5 +167,5 @@ fn concurrent_cold_builds_run_the_walk_once() {
         1,
         "the concurrent callers share ONE walk"
     );
-    invalidate(vid);
+    invalidate(&vid);
 }

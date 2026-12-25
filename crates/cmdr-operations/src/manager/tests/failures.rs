@@ -169,6 +169,26 @@ fn cancels_and_password_prompts_are_not_retained_as_failures() {
     assert_eq!(mgr.list()[0].operation_id, "op-real");
 }
 
+/// No prompt starts a synchronize run again, so one that a locked archive stopped behind the
+/// person's back is told as any failure is, with its Retry.
+#[test]
+fn a_synchronize_run_a_password_stopped_is_retained() {
+    let engine = TestOperations::new();
+    let mgr = engine.manager();
+
+    mgr.retain_failure(
+        &OperationId::from_wire("op-sync"),
+        WriteOperationType::Sync,
+        &WriteOperationError::ArchiveNeedsPassword {
+            path: "/Users/me/locked.zip".to_string(),
+            container: cmdr_fs::volume::LockedContainer::Archive,
+            wrong_attempt: false,
+        },
+    );
+
+    assert_eq!(mgr.list().len(), 1);
+}
+
 #[test]
 fn a_failure_with_no_live_record_broadcasts_itself() {
     // The other branch: the record is already gone, so no `on_settled` emit is

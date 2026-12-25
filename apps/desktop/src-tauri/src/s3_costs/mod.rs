@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 pub use plan::{ClashPlan, CostedOperation};
 use plan::{Overwrite, Sides, overwritten, plan};
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_operations::ScanCostFacts;
 
 /// What a dialog asks about, once its scan preview has settled.
@@ -92,8 +92,9 @@ fn sides_of(source: Option<&S3Volume>, destination: Option<&S3Volume>) -> Sides 
 
 /// The billed work [`estimate`] prices for `operation` between these ends, for
 /// a cell comparing it with the requests the engine actually sent
-/// (`operations_host/backend_suites/s3_engine_integration_test.rs`).
-#[cfg(test)]
+/// (`operations_host/backend_suites/s3_cost_integration_test.rs`), which
+/// runs on macOS and Linux only.
+#[cfg(all(test, unix))]
 pub(crate) fn planned_workloads(
     operation: CostedOperation,
     source: Option<&S3Volume>,

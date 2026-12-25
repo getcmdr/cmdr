@@ -74,9 +74,25 @@ fn in_spelling_of(root: PathBuf, like: &Path) -> PathBuf {
 /// What stopped a walk.
 pub enum WalkStop<E> {
     /// `check` refused a place.
-    Refused(E),
+    Refused {
+        /// Its reason.
+        why: E,
+        /// The place it refused, which nothing looked at.
+        place: PathBuf,
+        /// What was still to resolve below it, by name.
+        rest: VecDeque<Step>,
+    },
     /// An `lstat` or `read_link` failed at `place`.
-    Io(io::Error, PathBuf),
+    Io {
+        /// What the OS answered.
+        error: io::Error,
+        /// Where: the place it was looking at, its folder's links resolved.
+        place: PathBuf,
+        /// What was still to resolve below `place`, a followed link's own steps included. A caller
+        /// that judges a missing place by its name needs them: a dangling link to `new/.ssh`
+        /// stops at `new`.
+        rest: VecDeque<Step>,
+    },
     /// More than [`MAX_LINK_HOPS`] links.
     TooManyLinks,
 }
@@ -105,8 +121,23 @@ pub fn resolve_physical<E>(
             Step::Name(name) => name,
         };
         let place = resolved.join(&name);
-        check(&place).map_err(WalkStop::Refused)?;
-        let metadata = crate::disk::symlink_metadata(&place).map_err(|e| WalkStop::Io(e, place.clone()))?;
+        if let Err(why) = check(&place) {
+            return Err(WalkStop::Refused {
+                why,
+                place,
+                rest: pending,
+            });
+        }
+        let metadata = match crate::disk::symlink_metadata(&place) {
+            Ok(metadata) => metadata,
+            Err(error) => {
+                return Err(WalkStop::Io {
+                    error,
+                    place,
+                    rest: pending,
+                });
+            }
+        };
         if !metadata.file_type().is_symlink() {
             resolved = place;
             continue;
@@ -115,7 +146,16 @@ pub fn resolve_physical<E>(
         if hops > MAX_LINK_HOPS {
             return Err(WalkStop::TooManyLinks);
         }
-        let link = crate::disk::read_link(&place).map_err(|e| WalkStop::Io(e, place.clone()))?;
+        let link = match crate::disk::read_link(&place) {
+            Ok(link) => link,
+            Err(error) => {
+                return Err(WalkStop::Io {
+                    error,
+                    place,
+                    rest: pending,
+                });
+            }
+        };
         if link.is_absolute() {
             resolved = in_spelling_of(root_of(&link), &resolved);
         }

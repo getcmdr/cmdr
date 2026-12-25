@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex};
 
 use super::super::state::WriteOperationState;
 use super::super::transfer::StagedWrite;
+use super::super::transfer::original_look::OriginalLook;
 
 /// What a remote commit reports while it uploads: bytes as they cross the
 /// network, then the final swap. Lives with [`RemoteCommit`], which carries
@@ -44,6 +45,19 @@ pub(crate) type RemoteProgressObserver = Arc<dyn Fn(RemoteCommitProgress) + Send
 pub struct RemoteCommit {
     pub(crate) progress: Option<RemoteProgressObserver>,
     pub(crate) landed: LandedNote,
+    /// How the zip looked to a step before the edit that the edit relies on (a move
+    /// out's extract): one that changed since is refused before it's edited.
+    pub(crate) since: Option<OriginalLook>,
+}
+
+impl RemoteCommit {
+    /// For an edit that relies on how the zip looked to an earlier step.
+    pub(crate) fn since(self, look: OriginalLook) -> Self {
+        Self {
+            since: Some(look),
+            ..self
+        }
+    }
 }
 
 /// What the edit's `apply` calls reported through `MutationHooks::on_landed`.
@@ -60,7 +74,9 @@ enum Landed {
     #[default]
     Nothing,
     /// The edit had nothing to change, so it ran no `apply` and there's nothing to upload.
-    Unchanged,
+    Unchanged {
+        for_originals: bool,
+    },
     Once(Option<TailRewrite>),
     Several,
 }
@@ -70,31 +86,38 @@ impl LandedNote {
     pub(crate) fn record(&self, rewrite: Option<TailRewrite>) {
         let mut landed = self.0.lock_ignore_poison();
         *landed = match *landed {
-            Landed::Nothing | Landed::Unchanged => Landed::Once(rewrite),
+            Landed::Nothing | Landed::Unchanged { .. } => Landed::Once(rewrite),
             Landed::Once(_) | Landed::Several => Landed::Several,
         };
     }
 
     /// Records that the edit had nothing to change. ❗ Said only by an edit that ran no `apply`;
-    /// one that already landed stays landed.
-    pub(crate) fn record_unchanged(&self) {
+    /// one that already landed stays landed. `for_originals`: the operation removes its originals
+    /// all the same, because the zip has what they hold.
+    pub(crate) fn record_unchanged(&self, for_originals: bool) {
         let mut landed = self.0.lock_ignore_poison();
         if matches!(*landed, Landed::Nothing) {
-            *landed = Landed::Unchanged;
+            *landed = Landed::Unchanged { for_originals };
         }
     }
 
     /// Whether the edit said it changed nothing, so a remote one uploads and swaps nothing.
     /// ❌ Never true on silence: an edit that says neither uploads.
     pub(crate) fn is_unchanged(&self) -> bool {
-        matches!(*self.0.lock_ignore_poison(), Landed::Unchanged)
+        matches!(*self.0.lock_ignore_poison(), Landed::Unchanged { .. })
+    }
+
+    /// Whether an edit that [changed nothing](Self::is_unchanged) lets originals go, so its
+    /// zip is looked at once more like one that takes a swap.
+    pub(crate) fn lets_originals_go(&self) -> bool {
+        matches!(*self.0.lock_ignore_poison(), Landed::Unchanged { for_originals: true })
     }
 
     /// The lean append to commit, when exactly one apply landed and it was one.
     pub(crate) fn lean_append(&self) -> Option<TailRewrite> {
         match *self.0.lock_ignore_poison() {
             Landed::Once(rewrite) => rewrite,
-            Landed::Nothing | Landed::Unchanged | Landed::Several => None,
+            Landed::Nothing | Landed::Unchanged { .. } | Landed::Several => None,
         }
     }
 }
@@ -226,8 +249,8 @@ const CHECK_WINDOW: u64 = 1024 * 1024;
 /// from: the same length, and the same central directory, which names every
 /// entry's offset, sizes, and CRC. The local edit carries that directory
 /// verbatim at `original_cd_moved_to`, so it's the reference. A remote
-/// archive replaced since the pull fails this, and the whole edited archive
-/// uploads instead (last writer wins, as a full upload always did).
+/// archive replaced since the pull fails this, and the caller asks whether the
+/// edit still has a zip to land on.
 async fn server_copy_is_the_original(job: &TailJob<'_>) -> Result<bool, VolumeError> {
     let rewrite = job.rewrite;
     let temp = job.staged.target_app();

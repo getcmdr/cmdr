@@ -104,7 +104,8 @@ pub(crate) struct WaiterPlan {
     /// `/usr/bin/open` in production; a stand-in in tests.
     pub opener: PathBuf,
     pub bundle: PathBuf,
-    /// The app's own args, without `argv[0]`.
+    /// The app's own args, without `argv[0]` or this launch's one-time request
+    /// (`crate::shell_open::restart_args`).
     pub args: Vec<OsString>,
 }
 

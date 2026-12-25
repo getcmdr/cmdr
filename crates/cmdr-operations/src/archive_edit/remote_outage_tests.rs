@@ -24,12 +24,14 @@ use crate::outage_slot::OutagePolicy;
 use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::{OutageVolume, RenameDrop};
+use crate::transfer::silent_server_test_support::{Falls, SilentServer};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
 use cmdr_archive::mutator::{self, AddEntry, AddSource, Changeset, MutationHooks};
 use cmdr_fs::ignore_poison::IgnorePoison as _;
 use cmdr_fs::testing::wait_until_async;
-use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::{BackendKind, InMemoryVolume, Volume, VolumeError};
 
 const NAS_ID: &str = "zip-edit-nas";
 const ARCHIVE: &str = "/share/bundle.zip";
@@ -62,6 +64,11 @@ fn original_zip() -> Vec<u8> {
     build_zip(&[("keep.txt", b"keep me")])
 }
 
+/// What somebody else saves over [`original_zip`] while the share is out.
+fn newer_zip() -> Vec<u8> {
+    build_zip(&[("keep.txt", b"a newer version")])
+}
+
 /// Where the share drops.
 #[derive(Clone, Copy, Debug)]
 enum Cut {
@@ -90,6 +97,8 @@ enum Cut {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Meanwhile {
     ComesBack,
+    /// Somebody saves the archive on the share before it comes back to Cmdr.
+    ComesBackWithANewerZip,
     Cancel,
     StaysGone,
 }
@@ -162,6 +171,7 @@ async fn run_on(cut: Cut, meanwhile: Meanwhile, replace: Replace) -> Ran {
     let during = {
         let state = Arc::clone(&state);
         let nas = Arc::clone(&nas);
+        let saved = Arc::clone(&inner);
         let engine = crate::Operations::clone(&engine);
         let op_id = op.id().to_owned();
         tokio::spawn(async move {
@@ -174,6 +184,10 @@ async fn run_on(cut: Cut, meanwhile: Meanwhile, replace: Replace) -> Ran {
             .await;
             match meanwhile {
                 Meanwhile::ComesBack => nas.become_reachable(),
+                Meanwhile::ComesBackWithANewerZip => {
+                    saved.replace_file_from_outside(archive_app(), newer_zip(), 1);
+                    nas.become_reachable();
+                }
                 Meanwhile::Cancel => engine.cancel_write_operation(&op_id, false),
                 Meanwhile::StaysGone => {}
             }
@@ -352,6 +366,33 @@ async fn a_drop_inside_the_swap_waits_and_lands_without_uploading_again() {
             "{}: ❗ a whole temp lands without uploading again",
             ran.label
         );
+    }
+}
+
+/// Somebody saves the archive while the share is out for Cmdr, before the upload or
+/// at a swap step that never reached the server: their version stays, on both kinds
+/// of share, and nothing of the edit is left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_zip_saved_while_the_share_was_out_stays() {
+    for (cut, replace) in [
+        (Cut::Upload, Replace::DeleteThenRename),
+        (Cut::Upload, Replace::InOneStep),
+        (Cut::AsideUnsent, Replace::DeleteThenRename),
+        (Cut::RenameUnsent, Replace::InOneStep),
+    ] {
+        let ran = run_on(cut, Meanwhile::ComesBackWithANewerZip, replace).await;
+        let label = &ran.label;
+        ran.assert_the_share_dropped();
+        assert!(
+            matches!(&ran.result, Err(EditError::Op(WriteOperationError::ArchiveChangedMeanwhile { path })) if path == ARCHIVE),
+            "{label}: the edit says the zip changed"
+        );
+        assert_eq!(
+            read_all(&*ran.inner, archive_app()).await,
+            Some(newer_zip()),
+            "{label}: the newer zip stays"
+        );
+        assert_eq!(ran.names().await, ["bundle.zip"], "{label}: nothing of ours is left");
     }
 }
 
@@ -609,4 +650,63 @@ async fn a_drop_at_the_stat_after_a_refused_move_aside_waits_and_takes_the_temp_
         "nothing was cleared, so nothing is recorded as a landing"
     );
     ran.assert_original_intact().await;
+}
+
+/// A share that stays silent while it reads connected: a Cancel ends the edit in
+/// seconds, between two tries of the upload and inside one, and the archive is as it
+/// was. Clearing the half upload is on that share too, so it mustn't be waited for.
+#[tokio::test(start_paused = true)]
+async fn a_cancel_ends_an_upload_to_a_silent_share_within_seconds() {
+    const SECOND: Duration = Duration::from_secs(1);
+    // The first try times out at 30 s, and the next goes out 250 ms later.
+    for into_the_wait in [Duration::from_millis(100), 10 * SECOND] {
+        let host = VolumeHost::builder().runtime(tokio::runtime::Handle::current()).build();
+        let engine = TestOperations::with(|builder| builder.volume_host(host));
+        let inner = InMemoryVolume::new("Testnas");
+        inner.create_directory(app_path!("/share")).await.unwrap();
+        inner.create_file(archive_app(), &original_zip()).await.unwrap();
+        let nas = SilentServer::new(BackendKind::Smb, "zip-edit-silent", inner);
+        nas.fall_silent_at_write(0, 24 * 60 * 60 * SECOND, Falls::BeforeTheCall);
+        let state = Arc::new(
+            engine
+                .new_operation_state(Duration::from_millis(50))
+                .with_in_flight_ledger(Ledger::for_test()),
+        );
+        let op = engine.register_state("zip-edit-silent", Arc::clone(&state));
+        let editing = pull_apply_upload_swap(
+            Arc::clone(&nas) as Arc<dyn Volume>,
+            NAS_ID,
+            crate::testing::app_path_buf(ARCHIVE),
+            Arc::clone(&state),
+            Default::default(),
+            |working: &Path| -> Result<(), EditError> {
+                let changeset = Changeset {
+                    adds: vec![AddEntry {
+                        inner_path: "added.txt".to_string(),
+                        source: AddSource::Bytes(b"fresh bytes".to_vec()),
+                    }],
+                    ..Default::default()
+                };
+                mutator::apply(working, &changeset, &NoHooks).expect("local mutator apply");
+                Ok(())
+            },
+        );
+        let cancel = async {
+            while state.outage.waiting_for().is_none() {
+                // allowed-test-sleep: virtual time on a `start_paused` runtime.
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            // allowed-test-sleep: virtual time on a `start_paused` runtime.
+            tokio::time::sleep(into_the_wait).await;
+            engine.cancel_write_operation(op.id(), false);
+            tokio::time::Instant::now()
+        };
+
+        let (edited, cancelled_at) = tokio::join!(editing, cancel);
+
+        assert!(matches!(edited, Err(EditError::Cancelled)), "{into_the_wait:?} in");
+        let took = cancelled_at.elapsed();
+        assert!(took <= 6 * SECOND, "{into_the_wait:?} in: the cancel took {took:?}");
+        assert_eq!(read_all(&*nas.inner, archive_app()).await, Some(original_zip()));
+    }
 }

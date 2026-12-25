@@ -52,16 +52,18 @@ pub(super) async fn execute_named<R: Runtime>(
     if names.is_none() {
         super::super::refuse_without_selection(&state, &pane, "tag")?;
     }
-    let paths = super::super::resolve_pane_target_paths(&state, names.as_deref())?;
+    let paths = super::super::pane_target_paths(app, &pane, &state, names.as_deref()).await?;
+    ctx.refuse_if_the_pane_moved(&state.path, &paths)?;
 
-    let mut written = crate::file_system::tags_io::TagWrites::default();
+    let mut written = crate::file_system::tags_io::TagWrites::by(ctx.caller().initiator());
     let applied =
         crate::file_system::tags_io::edit_tags(state.volume_id.as_deref(), paths.clone(), &edits, &mut written)
             .await
             .map_err(|e| ToolError::internal(format!("Couldn't change tags: {e}")));
-    let operation_id = written
-        .journal_off_thread(ctx.caller.initiator(), applied.is_ok())
-        .await;
+    let operation_id = written.finish_off_thread(applied.is_ok()).await;
+    if let Some(operation_id) = &operation_id {
+        crate::tools::hosted::operation_credit::credit_to_caller(ctx, operation_id);
+    }
     let outcome = applied?;
     super::refresh_listing_tags(&state, outcome.updates);
     let _ = super::super::flush_pane_state(app, &pane).await;
@@ -125,13 +127,17 @@ pub(super) async fn execute_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx
         .host()
         .operation_sink()
         .ok_or_else(|| ToolError::internal("The write engine has no event sink"))?;
-    let config = crate::commands::file_system::rename_config(volume_id.clone(), request, 200)
+    let config = crate::file_system::tag_editor::rename_config(volume_id.clone(), request, 200)
         .await
         .map_err(|e| ToolError::internal(format!("Couldn't start the rename: {e:?}")))?;
     let started = engine
-        .start_tag_rename(events, volume_id, config, ctx.caller.initiator())
+        .start_tag_rename(events, volume_id, config, ctx.caller().initiator())
         .await
         .map_err(|e| ToolError::internal(format!("Couldn't start the rename: {e:?}")))?;
+    crate::tools::hosted::operation_credit::credit_to_caller(
+        ctx,
+        &cmdr_operation_log::types::OperationId::from_wire(&started.operation_id),
+    );
     Ok(json!(format!(
         "OK: Renaming the tag in the {pane} pane's folder. operationId: {} (await operation_complete for the outcome; operations_rollback undoes it).",
         started.operation_id

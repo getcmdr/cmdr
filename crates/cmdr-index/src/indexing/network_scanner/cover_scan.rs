@@ -338,6 +338,7 @@ pub(crate) async fn cover_volume_subtree(
                     physical_size,
                     modified_at: entry.modified_at,
                     inode: space.trust_inode(entry.inode),
+                    tags: Vec::new(),
                 },
                 CoveredEntry {
                     path: crate::indexing::paths::app_text::carried_path(&entry.path.wire()),

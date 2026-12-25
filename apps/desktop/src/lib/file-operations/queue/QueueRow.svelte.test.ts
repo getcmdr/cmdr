@@ -854,6 +854,7 @@ describe('QueueRow reporting', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        itemsInUse: null,
       },
     }
     render({ row: buildRow('running', 'copy', progress) })
@@ -887,6 +888,7 @@ describe('QueueRow reporting', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: 'Testnas',
+        itemsInUse: null,
       },
     }
     render({ row: buildRow('running', 'copy', progress) })
@@ -914,6 +916,7 @@ describe('QueueRow reporting', () => {
             openingSource: false,
             sourceInboundBytesPerSecond: null,
             reconnectingVolume: 'Testnas',
+            itemsInUse: null,
           }
         : null,
     })

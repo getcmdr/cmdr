@@ -10,7 +10,8 @@ Subsystem-wide invariants (deletion doctrine, the scope model, `should_stop`) ar
   `spawn_pass`, `local_should_enrich`).
 - `enrich.rs` — the index walk + the shared enrich/GC core. `pool.rs` — the parallel workers. `live.rs` — the live
   follow-the-index tick. `reclaim.rs` — the user-explicit prune. `purge.rs` — the privacy retro-delete and the purges it
-  still owes, which every pass settles first.
+  still owes, which every pass settles first. `online_only.rs` + `left_out.rs` — the photos a pass leaves out because
+  only the cloud has them.
 
 ## Must-knows
 
@@ -38,6 +39,8 @@ Subsystem-wide invariants (deletion doctrine, the scope model, `should_stop`) ar
 - **The walk holds folders compactly.** `for_each_qualifying_image` streams file rows and hands each COMPLETE per-dir
   group to `qualify_dir` (the sibling-aware rules need the whole name set); the folder side rides
   `indexing/store/dir_tree.rs`'s `DirTree`. ❌ Don't reach for `IndexStore::all_directories` here (~3× the RAM).
+- **A left-out photo stays in the pass's `images`**: they're the GC `current` set, so ❌ filtering it out of the list
+  deletes its entry. `LeftOut` flags it instead.
 - **A pass refills the coverage cache from its own walk** (`replace_from_entries` right after the walk, a tick's
   `patch_touched_dirs`); ❌ don't just invalidate, or the next slider preview re-pays a whole-index walk.
 

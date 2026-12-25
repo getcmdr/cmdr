@@ -320,6 +320,7 @@ pub(super) fn copy_file_using(
                         );
                         // The loop copies the file's own bytes alone, whatever the drive holds.
                         dropped_streams = cmdr_fs::extra_streams::holds_extra_stream_at(source);
+                        state.destination_streams.note_copied_without(source);
                         // The loop counts from zero; the bar never goes back.
                         let reported = why.reported;
                         let forward = |done: u64, total: u64| {

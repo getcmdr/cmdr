@@ -75,6 +75,7 @@ export const silentCommands = [
   'updateFocusedPane',
   'unwatchVolumeSpace',
   'drainPendingReveals',
+  'drainPendingSettingsLink',
   // Background mode: a page is never sent away, so there's no window to rebuild or close.
   'backgroundMainReady',
   'backgroundCloseSheetShown',
@@ -195,17 +196,21 @@ export const appAnswers = {
   }),
   // The demo paints the house font only (`system`), and its engine keeps widths in memory: nothing to prune.
   pruneFontMetrics: () => 0,
+  // The demo's ledger lives as long as the page, so no crash leaves it an item to bring back.
+  takeRenamedItemsBack: empty,
   takeStateRecoveries: empty,
+  // The browser connects by its own proxy settings.
+  takeRefusedProxy: none,
   takeLaunchSecurityNotices: empty,
   // Nothing in the demo writes a list to disk, so nothing is ever left unsaved.
-  takeUnsavedLists: empty,
+  getUnsavedLists: empty,
   retryUnsavedList: () => ({ kind: 'nothing_pending' }),
   checkPendingCrashReport: none,
   getRestrictedPaths: empty,
 
   // Nudges and integrations with the rest of macOS: none apply in a browser
   getLaunchDayCount: () => 1,
-  getRevealHandlerState: () => ({ state: { kind: 'notRegistered' }, blockedBy: null }),
+  getRevealHandlerState: () => ({ state: { kind: 'notRegistered' }, blockedBy: null, installedByHomebrew: false }),
   getDockPinState: () => ({ kind: 'alreadyPinned' }),
   // A page can't be a login item, so "Open Cmdr at login" shows greyed with its reason.
   getOpenAtLogin: () => 'unavailable',
@@ -339,6 +344,7 @@ export const appAnswers = {
     waitingForImportance: false,
     coveredQualifyingCount: null,
     keptCount: null,
+    onlineOnlyCount: null,
   }),
   // The demo draws its own bar (`menu-bar.svelte.ts`), the page's one, so the app's in-page bars
   // get no rows: they draw nothing, and their windows fire no bar keys.

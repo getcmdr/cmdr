@@ -16,6 +16,11 @@ use crate::network::known_shares;
 /// opened describes a session that may already be gone. This reads the live
 /// volume, which is the only moment the answer is true.
 ///
+/// ❗ **For a REGISTERED volume.** A saved SFTP place that isn't connected has no
+/// session to read what its server takes off, so its sheet opens on the shape the dial
+/// answered (`ServerConnectOutcome::NeedsSshSignIn`), and the `Password` below is only
+/// what stands behind a host-key step nobody has answered yet.
+///
 /// A volume with no sign-in story of its own, and an id nothing is registered
 /// under, both answer `Password` (`Volume::sign_in_prompt`'s default): the one
 /// safe way to be wrong here is a needless password box, because a wrong
@@ -28,7 +33,7 @@ use crate::network::known_shares;
 #[specta::specta]
 // No timeout wrapper: this reads a lock and a map, and reaches no device.
 pub async fn get_volume_sign_in_state(volume_id: String) -> cmdr_fs::volume::SignInShape {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     match get_volume_manager().get(&volume_id) {
         Some(volume) => volume.sign_in_prompt(),
@@ -60,7 +65,7 @@ pub async fn get_volume_sign_in_state(volume_id: String) -> cmdr_fs::volume::Sig
 #[tauri::command]
 #[specta::specta]
 pub async fn reconnect_volume(volume_id: String) -> Result<(), ReconnectError> {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume = get_volume_manager()
         .get(&volume_id)
@@ -103,7 +108,7 @@ pub async fn reconnect_volume_with_credentials(
     password: String,
     remember: bool,
 ) -> Result<SignedInReply, ReconnectError> {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume = get_volume_manager()
         .get(&volume_id)
@@ -140,7 +145,7 @@ pub async fn remember_volume_sign_in(
     password: String,
     remember: bool,
 ) -> Result<SignedInReply, ReconnectError> {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume = get_volume_manager()
         .get(&volume_id)

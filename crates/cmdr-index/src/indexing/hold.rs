@@ -30,6 +30,7 @@
 //! `lifecycle::state`.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -37,7 +38,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::indexing::host::volumes::MountIdentity;
-use crate::indexing::volume::VolumeId;
+use cmdr_fs::volume::VolumeId;
 
 /// What a share of a volume's hold is for, so a stop that runs out of time can name
 /// the work still reading the drive.
@@ -74,6 +75,8 @@ pub(crate) enum HoldKind {
     SearchCover,
     /// A verifier task and its `scan_subtree` walk.
     Verifier,
+    /// The pass that reads Finder tags after a scan (`index-tags`), asleep or reading.
+    TagPass,
 }
 
 /// Which of a volume's lives a share belongs to: one per reservation.
@@ -116,7 +119,7 @@ struct Table {
 
 impl Table {
     /// The shares of `volume_id`'s live generations, summed per kind, in kind order.
-    fn live_holders(&self, volume_id: &str) -> Vec<(HoldKind, usize)> {
+    fn live_holders(&self, volume_id: &VolumeId) -> Vec<(HoldKind, usize)> {
         let mut holders = BTreeMap::new();
         for (kind, count) in self
             .live_generations(volume_id)
@@ -128,11 +131,11 @@ impl Table {
     }
 
     /// Whether any live generation holds `volume_id`.
-    fn is_live_held(&self, volume_id: &str) -> bool {
+    fn is_live_held(&self, volume_id: &VolumeId) -> bool {
         self.live_generations(volume_id).next().is_some()
     }
 
-    fn live_generations(&self, volume_id: &str) -> impl Iterator<Item = &GenerationHolds> {
+    fn live_generations(&self, volume_id: &VolumeId) -> impl Iterator<Item = &GenerationHolds> {
         self.volumes
             .get(volume_id)
             .into_iter()
@@ -178,11 +181,11 @@ pub(crate) struct VolumeHold {
 impl VolumeHold {
     /// Start a new generation's stake in `volume_id`, whose root is the filesystem
     /// `identity` names.
-    fn take(volume_id: &str, identity: Option<MountIdentity>) -> Self {
+    fn take(volume_id: &VolumeId, identity: Option<MountIdentity>) -> Self {
         let mut table = HOLDS.table.lock_ignore_poison();
         let generation = table.next_generation;
         table.next_generation += 1;
-        table.volumes.entry(volume_id.to_string()).or_default().insert(
+        table.volumes.entry(volume_id.clone()).or_default().insert(
             generation,
             GenerationHolds {
                 identity,
@@ -191,7 +194,7 @@ impl VolumeHold {
             },
         );
         Self {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             generation,
             kind: HoldKind::Reservation,
         }
@@ -300,7 +303,7 @@ impl VolumeWork {
     ///
     /// ⚠️ Only the reservation calls this, INSIDE its critical section (see
     /// [`VolumeHold`]).
-    pub(crate) fn take(volume_id: &str, identity: Option<MountIdentity>) -> Self {
+    pub(crate) fn take(volume_id: &VolumeId, identity: Option<MountIdentity>) -> Self {
         Self {
             cancel: CancellationToken::new(),
             hold: VolumeHold::take(volume_id, identity),
@@ -351,7 +354,7 @@ impl VolumeWork {
     /// Root work for a manager a test builds without a registry slot: a generation
     /// with no mount identity, which no mount-table read ever flags.
     #[cfg(test)]
-    pub(crate) fn for_test(volume_id: &str) -> Self {
+    pub(crate) fn for_test(volume_id: &VolumeId) -> Self {
         Self::take(volume_id, None)
     }
 
@@ -361,13 +364,13 @@ impl VolumeWork {
     /// captures none, so every gate reads the drive as present and a gate test
     /// built on it would pass vacuously.
     #[cfg(test)]
-    pub(crate) fn for_test_on(volume_id: &str, identity: MountIdentity) -> Self {
+    pub(crate) fn for_test_on(volume_id: &VolumeId, identity: MountIdentity) -> Self {
         Self::take(volume_id, Some(identity))
     }
 
     /// The volume this work reads, for the gates that record a delete batch against
     /// it.
-    pub(crate) fn volume_id(&self) -> &str {
+    pub(crate) fn volume_id(&self) -> &VolumeId {
         &self.hold.volume_id
     }
 
@@ -399,7 +402,7 @@ pub(crate) enum Release {
 }
 
 /// Whether any live generation holds `volume_id` right now.
-pub(crate) fn is_held(volume_id: &str) -> bool {
+pub(crate) fn is_held(volume_id: &VolumeId) -> bool {
     HOLDS.table.lock_ignore_poison().is_live_held(volume_id)
 }
 
@@ -408,7 +411,7 @@ pub(crate) fn is_held(volume_id: &str) -> bool {
 ///
 /// Woken when a generation leaves the count, ❌ never by polling. A zero `wait`
 /// answers at once from what the table holds right now.
-pub(crate) fn wait_until_released(volume_id: &str, wait: Duration) -> Release {
+pub(crate) fn wait_until_released(volume_id: &VolumeId, wait: Duration) -> Release {
     let table = HOLDS.table.lock_ignore_poison();
     // Recovering is right for the same reason `lock_ignore_poison` is: this is a
     // count table, and no critical section here can panic part way through.
@@ -433,7 +436,7 @@ pub(crate) fn wait_until_released(volume_id: &str, wait: Duration) -> Release {
 /// couldn't be read, never flags anything: "don't know" must not let a stop answer
 /// "released" over a worker still reading a mounted drive. One read per distinct
 /// identity, taken off the lock.
-pub(crate) fn flag_vanished(volume_id: &str, is_mounted: impl Fn(MountIdentity) -> Option<bool>) -> bool {
+pub(crate) fn flag_vanished(volume_id: &VolumeId, is_mounted: impl Fn(MountIdentity) -> Option<bool>) -> bool {
     let asked: Vec<(Generation, MountIdentity)> = HOLDS
         .table
         .lock_ignore_poison()
@@ -485,7 +488,7 @@ pub(crate) fn flag_vanished(volume_id: &str, is_mounted: impl Fn(MountIdentity) 
 
 /// Turn every vanished generation of `volume_id` that's still held into a zombie,
 /// with one `warn` naming what holds them. A stop calls this once it's done waiting.
-pub(crate) fn zombify_vanished(volume_id: &str) {
+pub(crate) fn zombify_vanished(volume_id: &VolumeId) {
     let mut zombies: Vec<(Generation, Vec<(HoldKind, usize)>)> = Vec::new();
     if let Some(generations) = HOLDS.table.lock_ignore_poison().volumes.get_mut(volume_id) {
         for (generation, holds) in generations.iter_mut() {
@@ -502,6 +505,45 @@ pub(crate) fn zombify_vanished(volume_id: &str) {
         log::warn!(
             "'{volume_id}': a drive that's gone is still held by (generation, shares) {zombies:?}; none of it holds up the drive's next life"
         );
+    }
+}
+
+// ── Reads of a volume with no index ──────────────────────────────────
+
+/// The reads running on volumes with no index instance, whose stop signal nothing else holds. An
+/// indexed volume's read hangs off the instance instead.
+static UNINDEXED_READS: LazyLock<Mutex<HashMap<u64, (VolumeId, CancellationToken)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static NEXT_READ: AtomicU64 = AtomicU64::new(0);
+
+/// One read's entry in [`UNINDEXED_READS`], for as long as it runs.
+pub(in crate::indexing) struct UnindexedRead(u64);
+
+impl UnindexedRead {
+    /// Sign `work` up. What's registered is the token the read itself looks at, ❌ not its parent: that
+    /// one reaches it a scheduler hop later, and an eject's wait would start before it.
+    pub(in crate::indexing) fn register(volume_id: &VolumeId, work: &VolumeWork) -> Self {
+        let read = NEXT_READ.fetch_add(1, Ordering::Relaxed);
+        UNINDEXED_READS
+            .lock_ignore_poison()
+            .insert(read, (volume_id.clone(), work.cancel.clone()));
+        Self(read)
+    }
+}
+
+impl Drop for UnindexedRead {
+    fn drop(&mut self) {
+        UNINDEXED_READS.lock_ignore_poison().remove(&self.0);
+    }
+}
+
+/// Stop every read of `volume_id` that no index instance would stop. For a volume about to be unmounted;
+/// its hold is what says when they've let go.
+pub(in crate::indexing) fn stop_unindexed_reads(volume_id: &VolumeId) {
+    for (volume, cancel) in UNINDEXED_READS.lock_ignore_poison().values() {
+        if volume == volume_id {
+            cancel.cancel();
+        }
     }
 }
 

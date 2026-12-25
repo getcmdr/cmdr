@@ -1375,13 +1375,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Öppnar en ny chatt i Ask Cmdr om det här objektet. Inget skickas förrän du skickar det.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Öppnar en ny chatt i Ask Cmdr som utgår från det här kortet. Inget skickas förrän du frågar något.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Berätta mer om det här.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Namn",
   "@aboutThis.label.name": {

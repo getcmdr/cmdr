@@ -26,6 +26,8 @@ pub(crate) const WRITE_SOURCE_ITEMS_DONE: &str = "write-source-items-done";
 pub(crate) const WRITE_SOURCES_GONE: &str = "write-sources-gone";
 /// `WriteLockedSourcesEvent`.
 pub(crate) const WRITE_LOCKED_SOURCES: &str = "write-locked-sources";
+/// `WriteUnopenableArchiveEvent`.
+pub(crate) const WRITE_UNOPENABLE_ARCHIVE: &str = "write-unopenable-archive";
 /// `ScanProgressEvent`.
 pub(crate) const SCAN_PROGRESS: &str = "scan-progress";
 /// `ConflictInfo`.

@@ -23,16 +23,66 @@
 use serde::{Deserialize, Serialize};
 
 use crate::network::keychain::{self, KeychainError};
+use crate::network::one_shot_credentials::SecretOffer;
 use crate::network::sftp_host_keys::{self, TrustedHostKey};
 use crate::network::sftp_known_servers::{self, KnownSftpServer};
 use crate::network::sftp_volume_wiring;
-use cmdr_sftp::auth::UnattendedReconnect;
+use crate::network::ssh_config::{self, SshHost, SshProxy};
+use crate::saved_servers::{ServerConnectOutcome, outcome_from_sftp};
+use cmdr_sftp::auth::{SignInWith, UnattendedReconnect};
 use cmdr_sftp::transport::HostKeyPrompt;
 use cmdr_sftp::volume::HostKeyApproval;
 
 // ============================================================================
 // The wire vocabulary
 // ============================================================================
+
+/// One alias from `~/.ssh/config`, resolved to what the add form fills in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SshConfigHost {
+    /// The name on its `Host` line.
+    pub alias: String,
+    /// The address it dials.
+    pub host: String,
+    /// The port it dials.
+    pub port: u16,
+    /// The account it signs in as: the local one when the config names none.
+    pub username: String,
+    /// The private key's absolute path, when the config names one Cmdr can place.
+    pub key_file: Option<String>,
+    /// Why Cmdr can't connect it yet; `null` when it can.
+    pub proxy: Option<SshConfigProxy>,
+}
+
+/// What an alias's connection goes through.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum SshConfigProxy {
+    /// Another server first (`ProxyJump`).
+    Jump {
+        /// That server, as the config names it.
+        host: String,
+    },
+    /// A program (`ProxyCommand`).
+    Command,
+}
+
+impl From<SshHost> for SshConfigHost {
+    fn from(host: SshHost) -> Self {
+        Self {
+            alias: host.alias,
+            host: host.host,
+            port: host.port,
+            username: host.username,
+            key_file: host.key_file,
+            proxy: host.proxy.map(|proxy| match proxy {
+                SshProxy::Jump { host } => SshConfigProxy::Jump { host },
+                SshProxy::Command => SshConfigProxy::Command,
+            }),
+        }
+    }
+}
 
 /// Whether an SFTP volume can actually come back on its own as it stands.
 ///
@@ -228,6 +278,44 @@ fn keychain_timed_out() -> KeychainError {
 }
 
 // ============================================================================
+// Signing back in
+// ============================================================================
+
+/// How a sign-in on a registered SFTP volume ended.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SftpSignInReply {
+    /// The same answer a first connect gives, so the sheet reads both one way.
+    pub outcome: ServerConnectOutcome,
+    /// The Remember box was on and the secret store wouldn't keep the secret. The
+    /// connection stands; the sheet says `secret_not_stored`.
+    pub remember_refused: bool,
+}
+
+/// Signs back in on a REGISTERED SFTP volume with what the person picked: a password, a
+/// passphrase, their agent's keys, or a key file.
+///
+/// ❗ SFTP's own beside the backend-neutral `reconnect_volume_with_credentials`, which
+/// can carry neither a key nor the reason a server said no. `attempt_id` is the caller's,
+/// for `cancel_server_connect`. A picked key is saved on the server once it connected,
+/// and a cancel saves nothing.
+#[tauri::command]
+#[specta::specta]
+pub async fn sign_in_to_sftp_volume(
+    volume_id: String,
+    ssh: SignInWith,
+    secret: Option<SecretOffer>,
+    attempt_id: String,
+) -> SftpSignInReply {
+    // Boxed to keep the dispatched future small (`DETAILS.md` § "What a dispatch costs the main thread").
+    let answer = Box::pin(sftp_volume_wiring::sign_in(&volume_id, ssh, secret, &attempt_id)).await;
+    SftpSignInReply {
+        outcome: outcome_from_sftp(answer.connection),
+        remember_refused: answer.remember_refused,
+    }
+}
+
+// ============================================================================
 // The known-servers list
 // ============================================================================
 
@@ -236,6 +324,18 @@ fn keychain_timed_out() -> KeychainError {
 #[specta::specta]
 pub fn get_known_sftp_servers() -> Vec<KnownSftpServer> {
     sftp_known_servers::all()
+}
+
+/// Every host the person named in `~/.ssh/config`, for the add form's address field. Read afresh on
+/// each call, so the form asks once as it opens. Empty when there's no such file.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_ssh_config_hosts() -> Vec<SshConfigHost> {
+    ssh_config::ssh_hosts_now()
+        .await
+        .into_iter()
+        .map(SshConfigHost::from)
+        .collect()
 }
 
 /// Whether an SFTP volume can actually come back on its own as it stands.

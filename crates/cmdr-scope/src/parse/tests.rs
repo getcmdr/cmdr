@@ -16,7 +16,10 @@ fn shape(line: &str) -> Shape {
     match rule(line) {
         Rule {
             action: Action::Include,
-            target: Target::Pattern(Pattern(shape)),
+            target: Target::Pattern(Pattern {
+                shape,
+                folders_only: false,
+            }),
             ..
         } => shape,
         other => panic!("{line:?} isn't an include pattern: {other:?}"),
@@ -251,7 +254,7 @@ fn a_line_that_cant_be_used_says_why() {
         ("@boring things", InvalidSetName),
         ("photos/2019", RelativePath),
         ("node_modules/**", RelativePath),
-        ("C:/Users", RelativePath),
+        ("C:/Users", DriveLetter),
         ("/a//b", EmptyPathPart),
         ("//server/share", EmptyPathPart),
         ("**//a", EmptyPathPart),
@@ -263,10 +266,20 @@ fn a_line_that_cant_be_used_says_why() {
     }
 }
 
+/// Whether `line`, with or without its last `/`, reads as one pattern but for the "folders only".
+fn is_folders_only(line: &str) -> bool {
+    let pattern = |line: &str| match rule(line).target {
+        Target::Pattern(pattern) => pattern,
+        other => panic!("{line:?} isn't a pattern: {other:?}"),
+    };
+    let (with, without) = (pattern(line), pattern(line.trim_end_matches('/')));
+    assert_eq!(with.shape, without.shape, "{line:?}");
+    assert!(!without.folders_only, "{line:?}");
+    with.folders_only
+}
+
 #[test]
-fn a_slash_after_a_name_or_a_glob_is_refused_until_it_means_something() {
-    // In gitignore it means "folders only". Read as nothing, a saved scope full of `dist/` would
-    // change its meaning the day a line can say that.
+fn a_slash_after_a_name_or_a_glob_means_folders_only() {
     for line in [
         "dist/",
         "!dist/",
@@ -276,14 +289,53 @@ fn a_slash_after_a_name_or_a_glob_is_refused_until_it_means_something() {
         "**/web/dist/",
         "/a/*/",
         "~/**/b/",
-        "C:/",
+        "[naspi]/a?/",
     ] {
-        assert_eq!(problem(line), LineProblem::SlashAfterPattern, "{line:?}");
+        assert!(is_folders_only(line), "{line:?}");
     }
     // A whole path names one entry, whatever kind it is, so there the slash says nothing.
-    assert_eq!(shape("/photos/"), folder(Place::Boot, "/photos"));
+    for line in ["/photos/", "~/photos/", "[naspi]/photos/"] {
+        assert!(!is_folders_only(line), "{line:?}");
+    }
     // And an escaped one isn't a thing: no name holds a slash.
     assert_eq!(problem("dist\\/"), LineProblem::UnknownEscape);
+}
+
+#[test]
+fn a_windows_drive_letter_is_refused_as_one() {
+    // Its own problem, so an editor can offer `[C:]/Users`. Read as a folder named `C:`, a `!C:/`
+    // would leave out nothing and say nothing.
+    for line in ["C:/", "!C:/", "c:/Users", "Z:/a/*"] {
+        assert_eq!(problem(line), LineProblem::DriveLetter, "{line:?}");
+    }
+    assert_eq!(shape("C:"), name("C:"));
+    assert_eq!(shape("**/C:"), name("C:"));
+    assert_eq!(shape("[C:]/Users"), folder(volume("C:"), "/Users"));
+}
+
+#[test]
+fn a_character_can_be_written_by_its_number() {
+    assert_eq!(shape("a\\u{a}b"), name("a\nb"));
+    assert_eq!(shape("/a\\u{D}"), folder(Place::Boot, "/a\r"));
+    // It's that character and never what the grammar makes of it.
+    assert_eq!(shape("\\u{2a}.tmp\\u{20}"), name("*.tmp "));
+    for line in [
+        "\\u",
+        "\\ua",
+        "\\u{",
+        "\\u{a",
+        "\\u{}",
+        "\\u{g}",
+        "\\u{+a}",
+        "\\u{d800}",
+        "\\u{0000041}",
+        // No name holds these.
+        "\\u{2f}",
+        "\\u{0}",
+        "C:\\users",
+    ] {
+        assert_eq!(problem(line), LineProblem::UnknownEscape, "{line:?}");
+    }
 }
 
 #[test]

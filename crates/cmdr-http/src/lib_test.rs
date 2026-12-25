@@ -556,3 +556,167 @@ async fn the_pac_warm_up_asks_about_a_url_exactly_as_reqwest_does() {
         );
     }
 }
+
+/// Every refusal a client told its listener about.
+type Told = Arc<Mutex<Vec<RefusedProxy>>>;
+
+/// A client over `vars` and `system` that keeps what it refuses in the returned list.
+fn telling_client(vars: &[(&str, &str)], system: impl SystemProxies + 'static) -> (reqwest::Client, Told) {
+    let told = Told::default();
+    let list = told.clone();
+    let client = builder_telling(env(vars), Arc::new(system), move |proxy| {
+        list.lock().expect("an unpoisoned test log").push(proxy);
+    })
+    .build()
+    .expect("a client");
+    (client, told)
+}
+
+fn told(told: &Told) -> Vec<RefusedProxy> {
+    told.lock().expect("an unpoisoned test log").clone()
+}
+
+/// TEST-NET-1, which nothing answers on: a request here ends at once only when the proxy stops it.
+fn elsewhere(scheme: &str) -> String {
+    format!("{scheme}://192.0.2.1:9/x")
+}
+
+/// A system proxy whose address reqwest can't use, a password beside it.
+fn broken_system_proxy() -> EntrySystem {
+    EntrySystem(entries::Entry::Http {
+        host: "999.1.1.1".into(),
+        port: 8080,
+        credentials: Some(("test_user_1".into(), "sesame-7421".into())),
+    })
+}
+
+#[tokio::test]
+async fn a_refused_connection_tells_which_variable_stopped_it() {
+    for (variable, schemes) in [
+        ("HTTPS_PROXY", &["https"][..]),
+        ("https_proxy", &["https"]),
+        ("HTTP_PROXY", &["http"]),
+        ("http_proxy", &["http"]),
+        ("ALL_PROXY", &["http", "https"]),
+        ("all_proxy", &["http", "https"]),
+    ] {
+        for scheme in schemes {
+            let (client, refusals) = telling_client(&[(variable, "proxy.test:notaport")], FixedSystem(Route::Direct));
+            assert!(body(&client, &elsewhere(scheme)).await.is_err());
+            let refusals = told(&refusals);
+            assert!(!refusals.is_empty(), "{variable} over {scheme} said nothing");
+            assert!(
+                refusals.iter().all(|proxy| *proxy == RefusedProxy::Variable(variable)),
+                "{variable} over {scheme}: {refusals:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_broken_system_address_tells_that_the_settings_stopped_it() {
+    let (client, refusals) = telling_client(&[], broken_system_proxy());
+    assert!(body(&client, &elsewhere("https")).await.is_err());
+    let refusals = told(&refusals);
+    assert!(!refusals.is_empty());
+    assert!(
+        refusals.iter().all(|proxy| *proxy == RefusedProxy::SystemSettings),
+        "{refusals:?}"
+    );
+    // A PAC's SOCKS proxy that Windows drops is set there too.
+    assert_eq!(
+        RefusedProxy::from(Refusal::DroppedVersionedSocks),
+        RefusedProxy::SystemSettings
+    );
+}
+
+/// Nothing to tell where the connection goes the way the person set it up.
+#[tokio::test]
+async fn nothing_is_told_unless_a_proxy_stops_the_connection() {
+    let (origin, _) = server("origin").await;
+    let (proxy, _) = server("proxy").await;
+    let broken = "proxy.test:notaport";
+    let direct = || FixedSystem(Route::Direct);
+
+    // A local address goes direct past a broken variable, and so does a host in `NO_PROXY`.
+    let (client, refusals) = telling_client(&[("ALL_PROXY", broken), ("NO_PROXY", "cmdr.invalid")], direct());
+    let answer = body(&client, &format!("{origin}/x")).await;
+    assert_eq!(answer.expect("a direct answer"), "origin");
+    // A `.invalid` name never resolves, so going direct ends there.
+    assert!(body(&client, "http://cmdr.invalid/x").await.is_err());
+    assert_eq!(told(&refusals), []);
+
+    // An empty variable is an unset one, so the system's working proxy carries the request. A
+    // working variable does too, beside a broken one that isn't about this scheme.
+    for (vars, system) in [
+        (
+            vec![("ALL_PROXY", ""), ("HTTP_PROXY", " ")],
+            Route::Proxy(proxy.clone()),
+        ),
+        (
+            vec![("HTTP_PROXY", proxy.as_str()), ("HTTPS_PROXY", broken)],
+            Route::Direct,
+        ),
+    ] {
+        let (client, refusals) = telling_client(&vars, FixedSystem(system));
+        let answer = body(&client, "http://cmdr.invalid/x").await;
+        assert_eq!(answer.expect("the proxy's answer"), "proxy", "{vars:?}");
+        assert_eq!(told(&refusals), [], "{vars:?}");
+    }
+}
+
+/// Keeps every line any crate logs, whatever its level.
+struct KeepingLogger(Mutex<String>);
+
+impl log::Log for KeepingLogger {
+    fn enabled(&self, _metadata: &log::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        use std::fmt::Write as _;
+        let mut lines = self.0.lock().expect("an unpoisoned test log");
+        let _ = writeln!(lines, "{} {}", record.target(), record.args());
+    }
+
+    fn flush(&self) {}
+}
+
+static LOGGED: KeepingLogger = KeepingLogger(Mutex::new(String::new()));
+
+/// ❗ A proxy's address can hold a password. None of it leaves this crate when the proxy is refused:
+/// not to the listener (so not to the notice), not to the log (which error reports carry), and not
+/// in the error the caller gets.
+#[tokio::test]
+async fn a_refused_proxy_never_gives_its_address_away() {
+    log::set_logger(&LOGGED).expect("no other logger in this test binary");
+    log::set_max_level(log::LevelFilter::Trace);
+    let mut given = String::new();
+    // Each way a value that holds a password is refused: a bad port, a type reqwest doesn't speak,
+    // an unescaped `#`, and a host that makes no URL.
+    for value in [
+        "http://test_user_1:sesame-7421@gate.test:notaport",
+        "ftp://test_user_1:sesame-7421@gate.test:21",
+        "http://test_user_1:sesame#7421@gate.test:3128",
+        "http://test_user_1:sesame-7421@999.1.1.1:3128",
+    ] {
+        for variable in ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"] {
+            let (client, refusals) = telling_client(&[(variable, value)], FixedSystem(Route::Direct));
+            let error = body(&client, &elsewhere("https")).await.expect_err("a refused proxy");
+            given.push_str(&format!("{error} {error:?} {:?}\n", told(&refusals)));
+        }
+    }
+    let (client, refusals) = telling_client(&[], broken_system_proxy());
+    let error = body(&client, &elsewhere("https")).await.expect_err("a refused proxy");
+    given.push_str(&format!("{error} {error:?} {:?}\n", told(&refusals)));
+    let logged = LOGGED.0.lock().expect("an unpoisoned test log").clone();
+
+    // The controls: each of the two did carry what it should.
+    assert!(given.contains(r#"Variable("https_proxy")"#), "{given}");
+    assert!(logged.contains("the proxy address in ALL_PROXY"), "{logged}");
+    assert!(logged.contains("the proxy's address makes no URL"), "{logged}");
+    for part in ["test_user_1", "sesame", "7421", "gate.test", "999.1.1.1"] {
+        assert!(!given.contains(part), "{part:?} got out: {given}");
+        assert!(!logged.contains(part), "{part:?} got logged: {logged}");
+    }
+}

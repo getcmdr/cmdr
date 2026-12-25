@@ -33,8 +33,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use notify_debouncer_full::{
-    DebounceEventResult, Debouncer, NoCache, new_debouncer_opt,
-    notify::{RecommendedWatcher, RecursiveMode},
+    Config, DebounceEventResult, Debouncer, NoCache, new_debouncer_opt,
+    notify::{Event, RecommendedWatcher, RecursiveMode},
 };
 
 use cmdr_fs::file_identity::FileId;
@@ -120,7 +120,8 @@ pub struct ViewerWatcherManager {
 /// What keeps a path's watch delivering: the OS stream, which disarms when dropped.
 enum WatchStream {
     Notify(
-        #[allow(dead_code, reason = "Debouncer must be held to keep watching")] Debouncer<RecommendedWatcher, NoCache>,
+        #[allow(dead_code, reason = "Debouncer must be held to keep watching")]
+        Box<Debouncer<RecommendedWatcher, NoCache>>,
     ),
     /// A test build's watch: the subscriber bookkeeping without an OS stream, so a test
     /// that drives the session through `test_only_emit` never waits on `fseventsd`.
@@ -244,7 +245,7 @@ fn arm_stream(canonical: &Path, state: &Arc<Mutex<PathState>>) -> std::io::Resul
     if !REAL_STREAMS.lock_ignore_poison().contains(canonical) {
         return Ok(WatchStream::Scripted);
     }
-    arm_notify_stream(canonical, state).map(WatchStream::Notify)
+    arm_notify_stream(canonical, state).map(|debouncer| WatchStream::Notify(Box::new(debouncer)))
 }
 
 /// Canonical paths whose watch arms a real OS stream in a test build.
@@ -290,42 +291,50 @@ fn arm_notify_stream(
         .unwrap_or_else(|| canonical.to_path_buf());
     let state_for_cb = Arc::downgrade(state);
     let target_path = canonical.to_path_buf();
+    debouncer_on(&watch_target, move |result: DebounceEventResult| {
+        let Some(state) = state_for_cb.upgrade() else {
+            return;
+        };
+        // The parent-watch sees siblings too. An error is worth a look at the file: on
+        // Windows it's a deleted folder's other answer, beside its removal, and the last
+        // thing the watch says. A file that didn't change stays `MetadataOnly`.
+        if result.is_ok_and(|events| !events.iter().any(|event| concerns(event, &target_path))) {
+            return;
+        }
+        classify_and_emit(&state);
+    })
+}
 
+/// Whether `event` may be about `target`: it names it, it says events were lost (which names
+/// no child, and often no path at all), or it says the folder around it went. The debouncer
+/// drops what it still held for a folder's children when the folder goes, even one that's back
+/// by now, so that one event is all there is.
+fn concerns(event: &Event, target: &Path) -> bool {
+    event.need_rescan()
+        || event
+            .paths
+            .iter()
+            .any(|path| path == target || (event.kind.is_remove() && Some(path.as_path()) == target.parent()))
+}
+
+/// The OS stream on `dir`, handing `on_batch` everything that happens to its children.
+fn debouncer_on(
+    dir: &Path,
+    on_batch: impl FnMut(DebounceEventResult) + Send + 'static,
+) -> std::io::Result<Debouncer<RecommendedWatcher, NoCache>> {
     // `NoCache`: the default `FileIdMap` stats every sibling in the parent (through
-    // links) at arm time and on each create, to pair renames this path filter
+    // links) at arm time and on each create, to pair renames the path filter
     // never needs: an atomic replace still names the target in its `to` half (#1538).
     let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-        Duration::from_millis(DEBOUNCE_MS),
-        None,
-        move |result: DebounceEventResult| {
-            let Some(state) = state_for_cb.upgrade() else {
-                return;
-            };
-            if let Ok(events) = result {
-                // Filter to events touching the target path; the
-                // parent-watch sees siblings too.
-                let mut touched = false;
-                for event in &events {
-                    if event.paths.iter().any(|p| p == &target_path) {
-                        touched = true;
-                        break;
-                    }
-                }
-                if !touched {
-                    return;
-                }
-                classify_and_emit(&state);
-            }
-            // Errors are ignored: a transient FS-event error usually
-            // resolves on the next debounce window.
-        },
+        // The default leaves reads out, and the viewer reads what it tails.
+        Config::default().with_timeout(Duration::from_millis(DEBOUNCE_MS)),
+        on_batch,
         NoCache,
-        notify_debouncer_full::notify::Config::default(),
     )
     .map_err(|e| std::io::Error::other(format!("create viewer watcher: {}", e)))?;
 
     debouncer
-        .watch(&watch_target, RecursiveMode::NonRecursive)
+        .watch(dir, RecursiveMode::NonRecursive)
         .map_err(|e| std::io::Error::other(format!("watch viewer path: {}", e)))?;
     Ok(debouncer)
 }
@@ -394,3 +403,6 @@ pub fn test_only_emit(path: &Path, event: WatcherEvent) -> usize {
     }
     0
 }
+
+#[cfg(test)]
+mod watch_answers_test;

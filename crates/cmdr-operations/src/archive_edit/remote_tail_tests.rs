@@ -223,11 +223,10 @@ async fn a_delete_uploads_the_whole_archive() {
 }
 
 /// Another client replaced the archive after the pull: the server's copy isn't
-/// what the edit started from, so building on it would splice two archives.
-/// The check declines, the temp goes, and the whole edited archive uploads
-/// (last writer wins, as a full upload always did).
+/// what the edit started from, so building on it would splice two archives, and
+/// uploading the whole edited one would put it over theirs. Neither happens.
 #[tokio::test]
-async fn an_archive_changed_on_the_share_since_the_pull_uploads_whole() {
+async fn an_archive_changed_on_the_share_since_the_pull_stays() {
     let original = original_zip();
     let volume = share(true, true, &original).await;
     let mut other = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -236,6 +235,7 @@ async fn an_archive_changed_on_the_share_since_the_pull_uploads_whole() {
         .expect("entry");
     other.write_all(&vec![b'o'; original.len()]).expect("bytes");
     let other = other.finish().expect("finish").into_inner();
+    let theirs = other.clone();
     let outside = Arc::clone(&volume);
     let replace = move || outside.replace_file_from_outside(&crate::testing::app_path_buf(ARCHIVE), other, 1);
 
@@ -248,19 +248,14 @@ async fn an_archive_changed_on_the_share_since_the_pull_uploads_whole() {
     )
     .await;
 
-    assert!(committed);
+    assert!(!committed, "the edit is refused");
     assert_eq!(volume.server_copies(), 1, "the copy was made, then checked");
     assert_eq!(
         volume.bytes_written_at_offset(),
         0,
         "nothing went over a copy of the wrong archive"
     );
-    let back = entries(remote_bytes(&volume).await);
-    assert!(
-        back.contains_key("new.txt") && back.contains_key("big.bin"),
-        "the edit landed whole"
-    );
-    assert!(!back.contains_key("other.txt"));
+    assert_eq!(remote_bytes(&volume).await, theirs, "their archive stays");
     assert!(leftover_temps(&volume).await.is_empty(), "the declined temp is gone");
 }
 
@@ -278,6 +273,7 @@ async fn a_cancel_during_the_lean_commit_leaves_the_original() {
             }
         })),
         landed: LandedNote::default(),
+        since: None,
     };
 
     let committed = edit(&volume, state, commit, adding("new.txt", b"new"), || {}).await;
@@ -324,17 +320,17 @@ fn only_an_edit_that_says_so_is_unchanged() {
     assert!(!silent.is_unchanged());
 
     let unchanged = LandedNote::default();
-    unchanged.record_unchanged();
-    assert!(unchanged.is_unchanged());
+    unchanged.record_unchanged(false);
+    assert!(unchanged.is_unchanged() && !unchanged.lets_originals_go());
     assert_eq!(unchanged.lean_append(), None);
 
     let landed = LandedNote::default();
     landed.record(None);
-    landed.record_unchanged();
+    landed.record_unchanged(true);
     assert!(!landed.is_unchanged());
 
     let landed_after = LandedNote::default();
-    landed_after.record_unchanged();
+    landed_after.record_unchanged(true);
     landed_after.record(None);
     assert!(!landed_after.is_unchanged());
 }

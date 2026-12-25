@@ -108,6 +108,7 @@ where
         state.skip_counts.note(reason, 1);
         state.skip_counts.note_source(source);
         if config.report_source_outcomes {
+            let reason = reason.or_else(|| state.skip_counts.why_kept_both(source));
             emit_source_outcome(events, operation_id, source, SourceVerdict::Skipped(reason), false);
         }
     };
@@ -246,6 +247,7 @@ where
                     dest_name_refused: true,
                     replaces: &Replaces::Nothing,
                     dest_name_claimed: false,
+                    dest_name_was_taken: false,
                     files_done_so_far: files_done,
                     bytes_done_so_far: bytes_done,
                     total_files,
@@ -301,6 +303,7 @@ where
             }
         };
 
+        let dest_name_was_taken = matches!(name_at_dest, NameAtDest::Taken { .. });
         let (resolved_dest, replaces, dest_name_claimed) = match name_at_dest {
             // Nothing sits at this name as far as the pre-check could tell, so
             // nothing resolved anything: the closure's write is landing on a
@@ -365,6 +368,7 @@ where
             dest_name_refused: false,
             replaces: &replaces,
             dest_name_claimed,
+            dest_name_was_taken,
             files_done_so_far: files_done,
             bytes_done_so_far: bytes_done,
             total_files,

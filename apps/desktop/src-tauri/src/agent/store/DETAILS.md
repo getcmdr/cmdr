@@ -29,7 +29,8 @@ The exact schema is in `migrations.rs`. The non-obvious choices:
   an `Envelope` part (the context it was sent with, rendered; `../chat/DETAILS.md` § Anatomy of one call), never
   indexed or shown. No migration: the column is schemaless JSON. **The downgrade cost** (accepted, as for the event
   kinds below): `AgentPart` has no tolerant parse, so a build from before the `Envelope` part can't load, or send into,
-  a thread holding one.
+  a thread holding one. The same goes for an `AboutCard` part. Inside that part, what a build can't read is dropped
+  alone (`../chat/DETAILS.md` § The handed-over card), and its path and AI take are indexed.
 - **`prompt_tokens` / `completion_tokens` are nullable** (assistant turns only).
 - **`messages_fts` is external-content FTS5** (`content='messages'`, `content_rowid='id'`): the index stores the term
   data but not a copy of the text, pointing back at `messages.id`. Three triggers keep it in sync — insert indexes,

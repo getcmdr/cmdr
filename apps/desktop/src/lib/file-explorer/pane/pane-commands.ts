@@ -7,13 +7,19 @@ import {
 } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
-import type { McpSelectMode, ConfirmDialogType } from '#lib/commands/index.js'
+import type { McpSelectMode, McpSelectRows, ConfirmDialogType } from '#lib/commands/index.js'
 import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './opening/entry-activation'
 import { routeTypingKey } from './type-to-jump/type-to-jump-keys'
 import { readPressedRows } from './listing/pressed-rows'
 import { applyOnceRowsHold, viewChangeLanded } from './listing/settled-rows'
-import { flushPaneForTool, rowsUnsettled, settleForTool } from './mcp/pane-flush'
-import { findResultRows, refuseSharedNames, type ResultRows } from './mcp/result-rows'
+import { flushPaneForTool, rowsChanged, rowsUnsettled, settleForTool } from './mcp/pane-flush'
+import {
+  findResultPaths as findPathsAmongResults,
+  findResultRows,
+  refuseSharedNames,
+  type NamedResult,
+  type ResultRows,
+} from './mcp/result-rows'
 import { capabilitiesForPane } from './volume/volume-capabilities'
 import {
   readSelectedPathsForCopy as readSelectedPathsForCopyFrom,
@@ -518,16 +524,6 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
   }
 
   /**
-   * Scroll to load a region around a specific index in a large directory.
-   * Used by MCP scroll_to tool.
-   */
-  function scrollTo(pane: 'left' | 'right', index: number) {
-    const paneRef = access.getPaneRef(pane)
-    // For now, just set cursor to that index - virtualization handles the rest
-    void paneRef?.setCursorIndex(index)
-  }
-
-  /**
    * Refresh the focused pane: re-read whatever it is showing, then re-render.
    * Behind ⌘R (`pane.refresh`) and the MCP refresh tool (a round-trip — throws on
    * failure so the adapter reports the real outcome).
@@ -630,34 +626,38 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
   /**
    * Handle unified select command from MCP.
    * @param pane - Which pane to select in
-   * @param start - Start index (0-based)
-   * @param count - Number of items to select, or 'all' for select all
+   * @param rows - Everything, nothing, or a range, which names its rows by the revision they were read at
    * @param mode - 'replace', 'add', or 'subtract'
+   * @param focusPane - Moves the pane focus along. A refused row number leaves it where it is.
    */
   async function handleMcpSelect(
     pane: 'left' | 'right',
-    start: number,
-    count: number | 'all',
+    rows: McpSelectRows,
     mode: McpSelectMode,
+    focusPane: () => void = () => {},
   ): Promise<void> {
     const paneRef = access.getPaneRef(pane)
     if (!paneRef) throw new Error(`The ${pane} pane is unavailable`)
+    if (typeof rows === 'string') focusPane()
     const deadline = await settleForTool(paneRef, pane)
 
-    if (count === 0) {
-      // Clear selection
+    if (rows === 'none') {
       selectRows(paneRef, [], 'replace')
-    } else if (count === 'all') {
+    } else if (rows === 'all') {
       // Select all, awaited so the sync below carries it
       await selectEverything(paneRef, pane, deadline)
       // As `selectRows` does, once there's a new selection to keep.
       paneRef.releaseSelectionFromOperation()
     } else {
-      const rows = fileRowsInRange(paneRef, start, count)
-      if (rows.length === 0) {
+      // ❗ In the same turn as the write below: the rows can change across any `await`.
+      if (paneRef.getRowState().getRevision() !== rows.rowRevision) throw await rowsChanged(paneRef, pane)
+      const { start, count } = rows
+      const files = fileRowsInRange(paneRef, start, count)
+      if (files.length === 0) {
         throw new Error(`No files at rows ${String(start)}–${String(start + count - 1)} in the ${pane} pane`)
       }
-      selectRows(paneRef, rows, mode)
+      focusPane()
+      selectRows(paneRef, files, mode)
     }
     // Push the new selection to the backend's PaneStateStore BEFORE the round-trip
     // replies ok, so a follow-up tool call (select → copy) reads fresh state.
@@ -728,6 +728,12 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     refuseMissing(pane, missing)
   }
 
+  /** The files each of `names` fits among a pane's search results, for the tools that act on paths. `null` on any other pane. */
+  function findResultPaths(pane: 'left' | 'right', names: string[]): NamedResult[] | null {
+    const paneRef = access.getPaneRef(pane)
+    return paneRef ? findPathsAmongResults(paneRef, names) : null
+  }
+
   /** What the focused pane's person typed, for quick find. Empty string when there's no pane or nothing typed. */
   function takeTypedPattern(): string {
     return access.getPaneRef(access.getFocusedPane())?.takeTypedPattern() ?? ''
@@ -764,11 +770,11 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     moveCursorByName,
     moveCursorByNameInFileListing,
     restoreCursorByName,
-    scrollTo,
     refreshPane,
     injectError,
     resetError,
     handleMcpSelect,
     handleMcpSelectNames,
+    findResultPaths,
   }
 }

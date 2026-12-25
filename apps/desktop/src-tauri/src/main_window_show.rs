@@ -58,7 +58,7 @@ pub fn arm_fallback<R: Runtime>(window: WebviewWindow<R>) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FALLBACK_DELAY).await;
         // A window destroyed meanwhile (background mode sent it away) has nothing to show.
-        if crate::background::is_windowless() && window.is_visible().is_err() {
+        if crate::main_window_visibility::is_windowless() && window.is_visible().is_err() {
             return;
         }
         if !fallback_needed(SHOWN.load(Ordering::Acquire), crate::test_mode::is_e2e_mode()) {

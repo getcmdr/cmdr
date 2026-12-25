@@ -50,6 +50,11 @@ describe('a compress that left items out', () => {
   })
 })
 
+it('a compress that asked about its archive says so under the title too', () => {
+  const done = event({ operationType: 'compress', filesSkipped: 0, askedAboutArchive: { kind: 'madeAnyway' } })
+  expect(doneSkippedLines(done)).toEqual(['Cmdr can’t open this archive, but other apps may.'])
+})
+
 it('a trash names the files and folders it took', () => {
   const done = event({ operationType: 'trash', filesProcessed: 2, filesSkipped: 0 })
   expect(doneTitle('trash', done, { fileCount: 1, folderCount: 1 })).toBe('Moved 1 file and 1 folder to trash')

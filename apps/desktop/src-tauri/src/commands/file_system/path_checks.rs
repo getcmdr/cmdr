@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use tokio::time::Duration;
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::deadline::{Deadline, SESSION_IO_TIMEOUT, TimedOut, blocking_with_timeout, timeout_detached_typed};
 use cmdr_fs::numbered_names::numbered_file_names;
 use cmdr_fs::validation::{HOST_NAME_LIMIT, HOST_PATH_LIMIT, LengthLimit, NameRules};
@@ -127,6 +127,9 @@ pub async fn path_exists(volume_id: Option<String>, path: String) -> TimedOut<bo
 /// Costs one listing of the parent, only after the exact probe missed a non-ASCII
 /// name on a volume that matches names byte for byte. A listing that fails reads
 /// as "couldn't tell", ❌ never "not there".
+///
+/// On a mounted share or a USB stick it also counts a name the folder lists while no
+/// lookup finds it: the write refuses that one (`cmdr_local::TwinNames`).
 #[tauri::command]
 #[specta::specta]
 pub async fn destination_exists(volume_id: Option<String>, path: String) -> TimedOut<bool> {
@@ -186,6 +189,18 @@ async fn local_exists(path: PathBuf) -> Result<bool, ()> {
         Ok(Err(e)) if local_miss_is_definite(&e) => Ok(false),
         _ => Err(()),
     }
+}
+
+/// Whether the folder holding `path`, which a lookup just missed, lists that name all the same:
+/// `Err(())` is "couldn't tell".
+async fn listed_out_of_reach(path: PathBuf) -> Result<bool, ()> {
+    let asked = tokio::task::spawn_blocking(move || {
+        let (Some(folder), Some(name)) = (path.parent(), path.file_name().and_then(|name| name.to_str())) else {
+            return Ok(false);
+        };
+        cmdr_local::TwinNames::first_out_of_reach(folder, &[name], &[]).map(|found| found.is_some())
+    });
+    asked.await.map_err(|_| ())?.map_err(|_| ())
 }
 
 /// Which spellings of a path's name an existence check counts.
@@ -264,8 +279,12 @@ async fn exists_on_volume(
                         .map_err(|_| ())?;
                 // The local `lstat` crosses to the native file; the look-alike check below is
                 // the write engine's, over the volume path itself.
-                let exists = if volume.local_path().is_some() {
-                    local_exists(target.to_native().map_err(|_| ())?).await?
+                let native = match volume.local_path() {
+                    Some(_) => Some(target.to_native().map_err(|_| ())?),
+                    None => None,
+                };
+                let exists = if let Some(native) = &native {
+                    local_exists(native.clone()).await?
                 } else {
                     // `presence`, ❌ never `exists`: a refusal (a share folder this
                     // account may not read) is "couldn't tell", and `exists` folds
@@ -279,7 +298,16 @@ async fn exists_on_volume(
                 if exists || spelling == Spelling::Exact {
                     return Ok(exists);
                 }
-                held_in_another_spelling(volume.as_ref(), &target).await.map_err(|_| ())
+                if held_in_another_spelling(volume.as_ref(), &target)
+                    .await
+                    .map_err(|_| ())?
+                {
+                    return Ok(true);
+                }
+                match native {
+                    Some(native) => listed_out_of_reach(native).await,
+                    None => Ok(false),
+                }
             }
         };
         match timeout_detached_typed(budget, || (), |_| (), probe).await {
@@ -305,7 +333,7 @@ async fn exists_on_volume(
     } else if crate::device_volumes::provider_for_volume_id(volume_id.as_str())
         .await
         .is_some()
-        || crate::server_volumes::place_root(volume_id.as_str()).is_some()
+        || crate::network::server_places::place_root(volume_id.as_str()).is_some()
     {
         // A device its provider lists but nobody has dialed (an ADB phone before its
         // pane's connect lands, or after an eject), or a saved SFTP / WebDAV server

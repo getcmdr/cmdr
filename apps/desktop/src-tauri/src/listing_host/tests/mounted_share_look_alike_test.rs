@@ -17,6 +17,7 @@
 //! umount /tmp/look-alikes && docker stop look-alikes
 //! ```
 
+use cmdr_fs::testing::test_volume_id;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,12 +25,12 @@ use std::time::Duration;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{MutationEvent, UnicodeForms, Volume};
-use cmdr_listing::testing::{TestListingGuard, request};
+use cmdr_listing::testing::{TestListingGuard, request, unique_listing_id};
 use cmdr_local::LocalVolume;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::listing_host::listings;
 use crate::test_support::wait_until_async;
+use crate::volume_registry::get_volume_manager;
 
 const NFC: &str = "file 1 \u{2013} \u{e1}rv\u{ed}z.txt";
 const NFD: &str = "file 1 \u{2013} a\u{301}rvi\u{301}z.txt";
@@ -49,17 +50,14 @@ impl Pane {
         let dir = PathBuf::from(share).join(folder);
         let volume_id = unique_test_id("mounted-share");
         let volume = Arc::new(LocalVolume::local_folder("Share", &*dir, crate::volume_host::host()));
-        get_volume_manager().register(
-            &cmdr_fs::testing::test_volume_id(&volume_id),
-            Arc::clone(&volume) as Arc<dyn Volume>,
-        );
+        get_volume_manager().register(&test_volume_id(&volume_id), Arc::clone(&volume) as Arc<dyn Volume>);
         let app = crate::test_support::native_app_path(&dir);
         assert_eq!(
             volume.unicode_forms(&app).await,
             UnicodeForms::FoundByEither,
             "an SMB mount"
         );
-        let listing = TestListingGuard::adopt(listings(), unique_test_id("mounted-share"));
+        let listing = TestListingGuard::adopt(listings(), unique_listing_id("mounted-share"));
         listings()
             .read_with(
                 &listings().streaming_state(),
@@ -78,12 +76,14 @@ impl Pane {
 
     /// What the copy engine does once a file landed: tells the volume, by the name it wrote.
     async fn report(&self, event: MutationEvent) {
-        self.volume.notify_mutation(&self.volume_id, &self.app, event).await;
+        self.volume
+            .notify_mutation(&test_volume_id(&self.volume_id), &self.app, event)
+            .await;
     }
 
     /// The ⌘R every copy, move, and delete ends with.
     async fn refresh(&self) {
-        listings().refresh(&self.listing.listing_id()).await;
+        listings().refresh(self.listing.id()).await;
     }
 
     /// The rows, without the `._` companions macOS writes beside a file on a share.

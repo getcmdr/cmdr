@@ -64,7 +64,7 @@ describe('generateTitle', () => {
     })
 
     it('handles large numbers', () => {
-      expect(generateTitle('copy', 1000, 500)).toBe('Copy 1000 files and 500 folders')
+      expect(generateTitle('copy', 1000, 500)).toBe('Copy 1,000 files and 500 folders')
     })
   })
 

@@ -791,6 +791,9 @@ async fn undoing_a_move_onto_another_drive_puts_every_item_back() {
     assert!(!dest.join("photos/sub/a.jpg").exists(), "nothing stays on the drive"); // allowed-std-join: a disk image's native mount
 }
 
-/// The many-small-file barrier cells (#1145), a child so the disk-image lane runs them.
+// Children, so the disk-image lane runs them: moves, undos, and names between two drives, and
+// the many-small-file barrier cells (#1145).
 #[path = "real_image_small_files_tests.rs"]
 mod small_files;
+#[path = "real_image_two_disks_tests.rs"]
+mod two_disks;

@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Das ist ein Link, deshalb gibt es darin nichts anzuzeigen. Öffne stattdessen sein Ziel.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Diese Datei ist archiviert, deshalb gibt es nichts anzuzeigen, bis sie wiederhergestellt ist. Stelle die Datei in der Konsole deines Speicheranbieters wieder her und öffne sie dann erneut.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
@@ -599,5 +603,9 @@
   "viewer.error.deviceDisconnected": "Die Verbindung zum Laufwerk, Telefon oder Server mit dieser Datei wurde getrennt. Sobald sie wieder steht, versuche es erneut.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Direkte Verbindungen wurden ausgeschaltet, deshalb hat Cmdr aufgehört, diese Datei zu lesen. Versuche es erneut, um sie ohne direkte Verbindung zu lesen.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

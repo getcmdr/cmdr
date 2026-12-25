@@ -7,9 +7,10 @@ use super::diff::{DiffChangeType, compute_diff};
 use super::host::ScratchVisibility;
 use super::name_filter::NameFilter;
 use super::pipeline::Prepared;
+use super::row_filter::RowFilter;
 use super::sorting_test_support::sort_entries;
 use super::testing::{TestEngine, TestListing, TestListingGuard, pending_changes, replace_entries};
-use super::{OnNoMatch, PaneMarks, PaneSelection};
+use super::{OnNoMatch, PaneFilter, PaneMarks, PaneSelection};
 use cmdr_fs::entry::FileEntry;
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
@@ -245,7 +246,7 @@ fn a_new_epoch_enqueue_between_filter_unlock_and_return_survives_flush() {
         .inner
         .set_listing_name_filter_inner(
             listing.id(),
-            Some("pdf"),
+            &named("pdf"),
             false,
             PaneMarks::default(),
             OnNoMatch::Apply,
@@ -295,7 +296,7 @@ fn a_new_file_the_filter_leaves_out_is_nothing_the_pane_hears_about() {
 
 #[test]
 fn a_batch_diff_speaks_the_filtered_rows() {
-    let filter = NameFilter::new("pdf");
+    let filter = RowFilter::new(NameFilter::new("pdf"), Vec::new());
     let old = entries();
     let new = sorted(vec![
         entry("alpha.pdf"),
@@ -491,7 +492,7 @@ fn a_filter_change_invalidates_guarded_selection_from_the_previous_rows() {
     assert!(matches!(
         listing.engine().inner.set_listing_name_filter_guarded(
             listing.id(),
-            None,
+            &PaneFilter::default(),
             false,
             selecting(&PaneSelection::rows([1])),
             OnNoMatch::Apply,
@@ -523,7 +524,7 @@ fn scratch_drift_is_reconciled_before_a_guarded_filter_consumes_selection() {
     assert!(matches!(
         listing.engine().inner.set_listing_name_filter_guarded(
             listing.id(),
-            Some("z"),
+            &named("z"),
             false,
             selecting(&PaneSelection::rows([0])),
             OnNoMatch::Apply,
@@ -536,7 +537,7 @@ fn scratch_drift_is_reconciled_before_a_guarded_filter_consumes_selection() {
         .inner
         .set_listing_name_filter_guarded(
             listing.id(),
-            Some("z"),
+            &named("z"),
             false,
             selecting(&PaneSelection::rows([1])),
             OnNoMatch::Apply,
@@ -553,5 +554,12 @@ fn selecting(selection: &PaneSelection) -> PaneMarks<'_> {
     PaneMarks {
         selection: Some(selection),
         ..PaneMarks::default()
+    }
+}
+
+fn named(name: &str) -> PaneFilter {
+    PaneFilter {
+        name: name.to_string(),
+        ..PaneFilter::default()
     }
 }

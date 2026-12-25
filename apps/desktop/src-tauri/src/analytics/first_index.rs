@@ -27,6 +27,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::IndexEvent;
 
 use crate::ignore_poison::IgnorePoison;
@@ -37,8 +38,8 @@ use crate::ignore_poison::IgnorePoison;
 /// the answer to "is this completion one of ours?" — a completed change check on
 /// an already-indexed drive fires the same `ScanComplete` and must not be counted
 /// as a first index.
-fn clocks() -> &'static Mutex<HashMap<String, Instant>> {
-    static CLOCKS: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
+fn clocks() -> &'static Mutex<HashMap<VolumeId, Instant>> {
+    static CLOCKS: OnceLock<Mutex<HashMap<VolumeId, Instant>>> = OnceLock::new();
     CLOCKS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -64,14 +65,12 @@ pub(crate) fn observe(event: &IndexEvent) {
     }
 }
 
-fn started(volume_id: &str) {
-    clocks()
-        .lock_ignore_poison()
-        .insert(volume_id.to_string(), Instant::now());
+fn started(volume_id: &VolumeId) {
+    clocks().lock_ignore_poison().insert(volume_id.clone(), Instant::now());
     super::events::capture("first_index_started", serde_json::json!({}));
 }
 
-fn home_covered(volume_id: &str) {
+fn home_covered(volume_id: &VolumeId) {
     let Some(elapsed) = clocks().lock_ignore_poison().get(volume_id).map(Instant::elapsed) else {
         return;
     };
@@ -81,7 +80,7 @@ fn home_covered(volume_id: &str) {
     );
 }
 
-fn completed(volume_id: &str) {
+fn completed(volume_id: &VolumeId) {
     let Some(started_at) = clocks().lock_ignore_poison().remove(volume_id) else {
         return; // Not a phased run: a change check or a rebuild finishing.
     };
@@ -119,12 +118,13 @@ fn long_bucket(elapsed: Duration) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     /// The clocks are process-wide, so a test picks a volume id nobody else uses
     /// rather than clearing the map out from under a neighbour.
     fn scan_started(volume_id: &str, phased: bool) -> IndexEvent {
         IndexEvent::ScanStarted {
-            volume_id: volume_id.to_string(),
+            volume_id: test_volume_id(volume_id),
             run_kind: cmdr_index::ScanRunKind::FirstScan,
             prior_total_entries: None,
             prior_scan_duration_ms: None,
@@ -139,7 +139,7 @@ mod tests {
 
     fn scan_complete(volume_id: &str) -> IndexEvent {
         IndexEvent::ScanComplete {
-            volume_id: volume_id.to_string(),
+            volume_id: test_volume_id(volume_id),
             total_entries: 1,
             total_dirs: 1,
             duration_ms: 1,
@@ -161,7 +161,7 @@ mod tests {
         assert!(is_clocked(volume), "a phased run starts the clock");
 
         observe(&IndexEvent::HomeCovered {
-            volume_id: volume.to_string(),
+            volume_id: test_volume_id(volume),
         });
         assert!(is_clocked(volume), "home coverage reports without ending the run");
 
@@ -195,7 +195,7 @@ mod tests {
         let volume = "analytics-first-index-aborted";
         observe(&scan_started(volume, true));
         observe(&IndexEvent::ScanAborted {
-            volume_id: volume.to_string(),
+            volume_id: test_volume_id(volume),
         });
         assert!(!is_clocked(volume));
     }

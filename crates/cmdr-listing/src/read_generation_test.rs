@@ -6,8 +6,10 @@
 //! per-directory turnstile still bounds a storm to two reads; it just isn't what
 //! orders a ⌘R against a `FullRefresh` any more, since the ⌘R never queues on it.
 
+use crate::listing_id::ListingId;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
+use cmdr_fs::testing::test_volume_id;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
@@ -246,19 +248,19 @@ pub(super) fn spawn_full_refresh(
     engine: &Listings,
     volume_id: &str,
     dir: &AppPath,
-    listing_id: &str,
+    listing_id: &ListingId,
 ) -> tokio::task::JoinHandle<()> {
     let inner = Arc::clone(&engine.inner);
-    let (volume_id, dir, listings) = (volume_id.to_string(), dir.to_owned(), sort_of(listing_id));
-    tokio::spawn(async move { inner.notify_full_refresh(volume_id, dir, listings).await })
+    let (volume_id, dir, listings) = (volume_id.to_string(), dir.to_owned(), vec![listing_id.clone()]);
+    tokio::spawn(async move {
+        inner
+            .notify_full_refresh(test_volume_id(&volume_id), dir, listings)
+            .await
+    })
 }
 
 pub(super) fn names(entries: Vec<FileEntry>) -> Vec<String> {
     entries.into_iter().map(|e| e.name.wire().into_owned()).collect()
-}
-
-fn sort_of(id: &str) -> Vec<String> {
-    vec![id.to_string()]
 }
 
 /// Whether a `FullRefresh` of `dir` is queued behind the running one.
@@ -267,7 +269,7 @@ fn refresh_queued(engine: &Listings, volume_id: &str, dir: &AppPath) -> bool {
         .inner
         .refresh_slots
         .read_ignore_poison()
-        .get(&(volume_id.to_string(), dir.to_owned()))
+        .get(&(test_volume_id(volume_id), dir.to_owned()))
         .is_some_and(|slot| slot.queued.lock_ignore_poison().is_some())
 }
 
@@ -305,7 +307,7 @@ async fn a_slow_full_refresh_cannot_land_over_a_newer_refresh() {
     })
     .await;
 
-    engine.refresh(&listing.listing_id()).await;
+    engine.refresh(listing.id()).await;
     assert_eq!(names(listing.entries()), ["alpha", "bravo", "charlie"]);
 
     gate.notify_one();
@@ -343,7 +345,7 @@ async fn a_queued_full_refresh_still_lands_after_a_refresh_that_published_while_
         .entries(Vec::new())
         .insert(&engine, "gen-queued");
 
-    let turn = engine.inner.refresh_turn(&volume_id, &dir).await;
+    let turn = engine.inner.refresh_turn(&test_volume_id(&volume_id), &dir).await;
     let queued = spawn_full_refresh(&engine, &volume_id, &dir, listing.id());
     wait_until_async(
         Duration::from_secs(5),
@@ -352,7 +354,7 @@ async fn a_queued_full_refresh_still_lands_after_a_refresh_that_published_while_
     )
     .await;
 
-    engine.refresh(&listing.listing_id()).await;
+    engine.refresh(listing.id()).await;
     assert_eq!(names(listing.entries()), ["alpha"]);
 
     drop(turn);

@@ -22,7 +22,7 @@ export interface VolumeContextActionDeps {
 
 export function handleVolumeContextAction(payload: VolumeContextAction, deps: VolumeContextActionDeps): void {
   if (payload.action === 'eject') {
-    void ejectAndSay(payload.volumeId, payload.volumeName)
+    void ejectAndSay({ volumeId: payload.volumeId, volumeName: payload.volumeName, shownRoot: payload.volumeRoot })
     return
   }
   if (payload.action === 'eject-all') {

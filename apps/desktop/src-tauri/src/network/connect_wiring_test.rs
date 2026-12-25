@@ -80,8 +80,8 @@ async fn two_dials_of_one_saved_place_leave_one_volume_serving_its_id() {
         install_retiring_incumbent(&volume_id, Arc::clone(&second)),
     );
 
-    let serving = crate::file_system::volume::manager::get_volume_manager()
-        .get(volume_id.as_str())
+    let serving = crate::volume_registry::get_volume_manager()
+        .get(&volume_id)
         .expect("the place is registered");
     assert!(Arc::ptr_eq(&serving, &second), "the later install holds the one id");
     assert!(!Arc::ptr_eq(&serving, &first));

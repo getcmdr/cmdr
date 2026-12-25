@@ -53,13 +53,10 @@ async fn a_pane_that_cannot_vouch_for_its_rows_ends_the_call() {
     let app = tauri::test::mock_app();
     app.manage(crate::ui_state::PaneStateStore::new());
     answer_state_pushes(&app, "right", Some("The rows kept changing."));
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: tokio_util::sync::CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(
+        Caller::External { direct: false },
+        tokio_util::sync::CancellationToken::new(),
+    );
     let error = execute_multi_rename(app.handle(), &ctx, &json!({ "pane": "right" }))
         .await
         .expect_err("no preview off rows nobody can vouch for");
@@ -347,7 +344,8 @@ mod media {
         for name in files {
             std::fs::write(dir.join(name), b"x").expect("scratch dir is writable");
         }
-        let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists");
+        let entries =
+            list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
             .path(&*crate::test_support::native_app_path(&dir).wire())
@@ -497,6 +495,37 @@ mod media {
         app_multi_rename().close(&sheet);
     }
 
+    /// An agent working under a grant can put a link to anywhere in its own folder: what's behind one, a file's
+    /// tags or a folder, never reaches a preview, though the listing still shows the file it replaced.
+    #[cfg(unix)] // places a real link
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_link_gives_nothing_to_a_caller_that_doesnt_read_through_links() {
+        let (dir, entries, _listing) = folder("mcp-rename-media-links", &FILES);
+        let photo = dir.join("photo.jpg");
+        std::fs::remove_file(&photo).expect("the photo");
+        std::os::unix::fs::symlink(dir.join("song.mp3"), &photo).expect("a link in its place");
+        for (reads_through_links, read) in [(true, true), (false, false)] {
+            let (calls, refused) = (Calls::default(), RefusedReads::default());
+            let media = read_media(
+                &as_app(&dir),
+                &["photo.jpg".to_string()],
+                &entries,
+                &[],
+                gated(loader(&calls, facts), &refused, reads_through_links),
+                MAX_MEDIA_READS,
+            )
+            .await
+            .expect("read");
+            assert_eq!(!calls.is_empty(), read, "through links: {reads_through_links}");
+            assert_eq!(media.progress().read, media.progress().total, "answered either way");
+        }
+        let link = |to_folder: bool| FileEntry::test_row("link", format!("{DIR}/link"), to_folder, true);
+        assert!(!without_what_links_lead_to(vec![link(true)])[0].is_directory);
+        assert!(
+            without_what_links_lead_to(vec![FileEntry::test_row("d", format!("{DIR}/d"), true, false)])[0].is_directory
+        );
+    }
+
     /// An open sheet already read the folder: the tool takes its values and reads nothing.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn an_open_sheets_reads_are_reused_rather_than_read_again() {
@@ -602,7 +631,7 @@ mod media {
             &names(&entries),
             &entries,
             &[],
-            gated(loader(&Calls::default(), keyed_title), &refused),
+            gated(loader(&Calls::default(), keyed_title), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -640,7 +669,7 @@ mod media {
             &names(&entries),
             &entries,
             &open,
-            gated(loader(&Calls::default(), keyed_title), &refused),
+            gated(loader(&Calls::default(), keyed_title), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -666,7 +695,8 @@ mod media {
         for name in files {
             std::fs::write(folder.join(name), b"x").expect("scratch dir is writable");
         }
-        let entries = list_directory_core(&folder, &crate::listing_host::backends::AppListings).expect("the dir lists");
+        let entries =
+            list_directory_core(&folder, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
             .path(&*crate::test_support::native_app_path(&folder).wire())
@@ -698,7 +728,7 @@ mod media {
             &names(&entries),
             &entries,
             &[],
-            gated(loader(&calls, facts), &refused),
+            gated(loader(&calls, facts), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -731,7 +761,7 @@ mod media {
         std::fs::create_dir(dir.join(".ssh")).unwrap();
         std::fs::write(dir.join(".ssh/song.mp3"), b"x").unwrap();
         cmdr_fs::testing::symlink(dir.join(".ssh/song.mp3"), dir.join("song.mp3")).unwrap();
-        let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).unwrap();
+        let entries = list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).unwrap();
         let wanted = vec!["song.mp3".to_string()];
         let calls = Calls::default();
         let refused = RefusedReads::default();
@@ -741,7 +771,7 @@ mod media {
             &wanted,
             &entries,
             &[],
-            gated(loader(&calls, facts), &refused),
+            gated(loader(&calls, facts), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -768,7 +798,7 @@ mod media {
             &names(&entries),
             &entries,
             &open,
-            gated(loader(&calls, facts), &refused),
+            gated(loader(&calls, facts), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -812,7 +842,7 @@ mod media {
             wanted.push(name);
         }
         wanted.push("photo.jpg".to_string());
-        let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).unwrap();
+        let entries = list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).unwrap();
         let calls = Calls::default();
         let refused = RefusedReads::default();
         let serial = Loader {
@@ -825,7 +855,7 @@ mod media {
             &wanted,
             &entries,
             &[],
-            gated(serial, &refused),
+            gated(serial, &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -870,15 +900,12 @@ mod media {
             let heard = Arc::clone(&heard);
             move |_| *heard.lock_ignore_poison() += 1
         });
-        let ctx = ToolCtx {
-            caller: Caller::Agent {
+        let ctx = ToolCtx::for_test(
+            Caller::Agent {
                 origin: TurnOrigin::Text,
             },
-            cancel: tokio_util::sync::CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        };
+            tokio_util::sync::CancellationToken::new(),
+        );
 
         execute_multi_rename(
             app.handle(),

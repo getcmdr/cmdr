@@ -4,6 +4,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use crate::indexing::lifecycle::signals::VolumeSignals;
@@ -38,7 +40,7 @@ use cmdr_fs::entry::FileEntry;
 /// See `writer/DETAILS.md` § "Test isolation".
 pub struct TestInstanceGuard {
     /// The unique volume id this instance is registered under.
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The private pending-sizes tracker this volume's writer/reads route to.
     pub tracker: Arc<PendingSizes>,
 }
@@ -47,8 +49,7 @@ impl TestInstanceGuard {
     /// Register a private instance for `volume_id` over `db_path`, with an
     /// explicit `kind`. Use for tests that read the tracker DIRECTLY (the writer
     /// and reconciler cases); a `smb://…` id is conventional there.
-    pub fn register(volume_id: impl Into<String>, db_path: &Path, kind: IndexVolumeKind) -> Self {
-        let volume_id = volume_id.into();
+    pub fn register(volume_id: VolumeId, db_path: &Path, kind: IndexVolumeKind) -> Self {
         let tracker = Arc::new(PendingSizes::new());
         // Mirror production: the handles go into the read-side tables keyed by this
         // volume id, so per-volume reads (`get_read_pool_for` / `enrich_*_on_volume`
@@ -84,7 +85,11 @@ impl TestInstanceGuard {
     /// volume-manager setup. The MTP kind is incidental here; only the identity
     /// path mapping matters. `tag` disambiguates the id per test.
     pub fn register_identity_paths(tag: &str, db_path: &Path) -> Self {
-        Self::register(format!("mtp-test-{tag}:1"), db_path, IndexVolumeKind::Mtp)
+        Self::register(
+            test_volume_id(&format!("mtp-test-{tag}:1")),
+            db_path,
+            IndexVolumeKind::Mtp,
+        )
     }
 }
 
@@ -145,6 +150,7 @@ pub fn build_synthetic_tree(
                     physical_size: None,
                     modified_at: None,
                     inode: None,
+                    tags: Vec::new(),
                 });
                 next_parents.push(dir_id);
             }
@@ -163,6 +169,7 @@ pub fn build_synthetic_tree(
                     physical_size: Some(file_size),
                     modified_at: Some(1_700_000_000),
                     inode: None,
+                    tags: Vec::new(),
                 });
             }
         }
@@ -185,6 +192,7 @@ pub fn build_synthetic_tree(
                 physical_size: Some(file_size),
                 modified_at: Some(1_700_000_000),
                 inode: None,
+                tags: Vec::new(),
             });
         }
     }
@@ -234,6 +242,7 @@ pub fn build_synthetic_tree_with_symlinks_and_hardlinks(
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         });
         next_id += 1;
 
@@ -249,6 +258,7 @@ pub fn build_synthetic_tree_with_symlinks_and_hardlinks(
             physical_size: Some(file_size),
             modified_at: Some(1_700_000_000),
             inode: Some(shared_inode),
+            tags: Vec::new(),
         });
         next_id += 1;
 
@@ -263,6 +273,7 @@ pub fn build_synthetic_tree_with_symlinks_and_hardlinks(
             physical_size: None,
             modified_at: Some(1_700_000_000),
             inode: Some(shared_inode),
+            tags: Vec::new(),
         });
         next_id += 1;
     }
@@ -292,6 +303,7 @@ pub fn check_recursive_has_symlinks(conn: &Connection) {
                 physical_size: row.get(6)?,
                 modified_at: row.get(7)?,
                 inode: row.get(8)?,
+                tags: Vec::new(),
             })
         })
         .unwrap()
@@ -398,6 +410,7 @@ pub fn check_db_consistency(conn: &Connection) {
                     physical_size: row.get(6)?,
                     modified_at: row.get(7)?,
                     inode: row.get(8)?,
+                    tags: Vec::new(),
                 },
                 row.get::<_, u64>(9)?,
             ))
@@ -536,7 +549,7 @@ pub fn make_file_entry(name: &str, path: &str, is_directory: bool) -> FileEntry 
 /// `uninstall_pending_sizes` all key on process-global state, so a copy that drops one leaks into whatever
 /// test runs next. Freshness lives on the instance, so removing it fully resets the volume.
 pub fn with_reserved_volume(
-    vid: &str,
+    vid: &VolumeId,
     kind: IndexVolumeKind,
     initial: crate::indexing::lifecycle::freshness::Freshness,
     body: impl FnOnce(),

@@ -9,6 +9,7 @@
 //! `unique_name.rs`, which carries no conflict policy of its own.
 
 use cmdr_fs::disk as fs;
+use cmdr_operation_log::types::SkipReason;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -18,13 +19,14 @@ use super::error_classification::classify_io_error;
 use super::event_sinks::OperationEventSink;
 use super::host::EngineHost;
 use super::look_alike::is_look_alike_clash;
+use super::removal::replacing_locally;
 use super::state::WriteOperationState;
 use super::types::{
     ConflictId, ConflictInfo, ConflictResolution, DestinationEntry, KnownSize, SkipCause, WriteConflictEvent,
     WriteConflictResolvedEvent, WriteOperationConfig, WriteOperationError,
 };
 use super::unique_name::find_unique_name;
-use super::validation::{is_real_directory, path_exists_or_is_symlink};
+use super::validation::{is_a_link, is_real_directory, lands_on_itself, path_exists_or_is_symlink};
 
 /// Result of applying a conflict resolution.
 #[derive(Debug)]
@@ -320,15 +322,17 @@ pub(super) fn resolution_for_clash(
     }
 }
 
-/// What a clash with an entry THIS operation placed resolves to
-/// (`placed_entries.rs`): Rename keeps both, and everything else, every
+/// What a clash with an entry THIS operation placed, or was asked to carry, resolves to
+/// (`placed_entries.rs`, `picked_items.rs`): Rename keeps both, and everything else, every
 /// overwrite and Stop included, skips the later item without asking.
 ///
 /// An Overwrite's consent covers what was at the destination before the
 /// operation, ❌ never an item the same batch just put there: a move has
 /// usually swept that item's source by now, so replacing it loses the item
 /// outright (#1691). A skipped item keeps its source, so the later one stays
-/// where it was and is reported skipped. ❌ No prompt: the only answer that
+/// where it was and is reported skipped. The same goes for an item the person
+/// picked for this very run (`picked_items.rs`), had its turn or not: they asked
+/// for it to be carried. ❌ No prompt: the only answer that
 /// could destroy nothing the person didn't have is Skip or Rename, and the
 /// dialog would offer Overwrite. Runs on the effective resolution (policy and
 /// latch), before the Stop arm, in both engines' resolvers.
@@ -346,11 +350,17 @@ pub(super) fn resolution_onto_own_landing(
             log::info!(
                 target: "conflict_resolution",
                 // allowed-log-private: `destination` arrives as a `LogPrivate`
-                "{resolution:?}: skipping the item bound for {destination}, which this operation placed there itself"
+                "{resolution:?}: skipping the item bound for {destination}, which this operation placed there itself or carries"
             );
             ConflictResolution::Skip
         }
     }
+}
+
+/// Whether `resolution` could end with the entry at the destination replaced, a question still to
+/// be answered included. The other two never do, so they need no look at what stands there.
+pub(super) fn may_replace(resolution: ConflictResolution) -> bool {
+    !matches!(resolution, ConflictResolution::Rename | ConflictResolution::Skip)
 }
 
 /// [`resolution_for_clash`] for the answer a person has just given on a Stop
@@ -443,13 +453,37 @@ pub(super) fn resolve_conflict(
         state,
         apply_to_all_resolution,
     );
-    if matches!(resolved, Ok(None)) {
-        state.skips.record(
-            crate::wire_paths::engine_text(source),
-            local_destination_entry(state.scope().host(), dest_path),
-        );
+    // An answer that lands on the taken name replaces what stands there.
+    let kept = match &resolved {
+        Ok(Some(landing)) if landing.path == dest_path && incoming == IncomingItem::Leaf => {
+            overwrite_keeps_both(source, dest_path, state)
+        }
+        Ok(None) => Some(local_destination_entry(state.scope().host(), dest_path)),
+        _ => None,
+    };
+    let Some(cause) = kept else { return resolved };
+    state.skips.record(crate::wire_paths::engine_text(source), cause);
+    Ok(None)
+}
+
+/// Why an Overwrite of `dest_path` leaves both sides, or `None` when it goes ahead: `source` is a
+/// link that leads to what it would replace (`removal/replace.rs`), or the two are one file, so
+/// there's nothing to replace it with (a hard link, or a link a mounted share calls a file). ❌ Not
+/// where a link stands at `dest_path`: that goes, and what it leads to stays, `source` included (a
+/// file moved back over the link left in its place).
+fn overwrite_keeps_both(source: &Path, dest_path: &Path, state: &WriteOperationState) -> Option<SkipCause> {
+    if !is_a_link(source) {
+        let one_file = !is_a_link(dest_path) && lands_on_itself(source, dest_path);
+        return one_file.then(|| local_destination_entry(state.scope().host(), dest_path));
     }
-    resolved
+    let (cause, reason) = replacing_locally(source, dest_path).kept_both()?;
+    log::info!(
+        target: "conflict_resolution",
+        "Overwrite: keeping {}, since the incoming link leads to it or can't be followed ({reason:?})",
+        LogPrivate::path(dest_path)
+    );
+    state.skip_counts.note(Some(reason), 1);
+    Some(cause)
 }
 
 /// [`resolve_conflict`]'s decision, before the skip list hears of it.
@@ -488,9 +522,12 @@ fn decide_conflict(
     // this very shape does, because a person answered for it.
     let latched = apply_to_all_effective(apply_to_all_resolution, kind);
     let resolution = resolution_for_clash(latched, config.conflict_resolution, kind, LogPrivate::path(dest_path));
-    // An entry this operation placed itself is never replaced by a later item of
-    // it, and nobody is asked ([`resolution_onto_own_landing`], #1691).
+    // An entry this operation placed itself, or was asked to carry, is never replaced by
+    // another item of it, and nobody is asked ([`resolution_onto_own_landing`], #1691).
     let resolution = if state.placed.holds(dest_path) {
+        resolution_onto_own_landing(resolution, LogPrivate::path(dest_path))
+    } else if may_replace(resolution) && state.picked.holds(dest_path, source) {
+        state.skip_counts.note(Some(SkipReason::AlsoPicked), 1);
         resolution_onto_own_landing(resolution, LogPrivate::path(dest_path))
     } else {
         resolution
@@ -611,7 +648,7 @@ fn decide_conflict(
                     let answered =
                         answered_resolution_for_clash(response.resolution, kind, LogPrivate::path(dest_path));
                     let effective = reduce_with_stats(answered, (source, &source_stat), (dest_path, &dest_stat))?;
-                    apply_resolution(effective, dest_path, state.scope().host())
+                    apply_resolution(effective, dest_path, state)
                 }
                 Err(_) => {
                     // Sender dropped = operation cancelled
@@ -620,13 +657,11 @@ fn decide_conflict(
             }
         }
         ConflictResolution::Skip => Ok(None),
-        ConflictResolution::Overwrite => {
-            apply_resolution(ConflictResolution::Overwrite, dest_path, state.scope().host())
-        }
-        ConflictResolution::Rename => apply_resolution(ConflictResolution::Rename, dest_path, state.scope().host()),
+        ConflictResolution::Overwrite => apply_resolution(ConflictResolution::Overwrite, dest_path, state),
+        ConflictResolution::Rename => apply_resolution(ConflictResolution::Rename, dest_path, state),
         ConflictResolution::OverwriteSmaller | ConflictResolution::OverwriteOlder => {
             let effective = reduce_with_stats(resolution, (source, &source_stat), (dest_path, &dest_stat))?;
-            apply_resolution(effective, dest_path, state.scope().host())
+            apply_resolution(effective, dest_path, state)
         }
     }
 }
@@ -750,7 +785,7 @@ fn modified_secs(meta: &fs::Metadata) -> Option<i64> {
 fn apply_resolution(
     resolution: ConflictResolution,
     dest_path: &Path,
-    host: &EngineHost,
+    state: &Arc<WriteOperationState>,
 ) -> Result<Option<ResolvedDestination>, WriteOperationError> {
     match resolution {
         ConflictResolution::Stop => {
@@ -761,6 +796,9 @@ fn apply_resolution(
         }
         ConflictResolution::Skip => Ok(None),
         ConflictResolution::Overwrite => {
+            // Through the mount of a share, replacing a link writes over what it leads to.
+            #[cfg(not(target_family = "wasm"))]
+            crate::share_links::refuse_links_given_away_on_disk(state, [dest_path])?;
             // Don't delete here - the copy function will use safe overwrite pattern
             Ok(Some(ResolvedDestination {
                 path: dest_path.to_path_buf(),
@@ -777,7 +815,7 @@ fn apply_resolution(
             // existing placeholder and fails with `DestinationExists`, losing the
             // incoming bytes. The overwrite path consumes the placeholder cleanly
             // and the reservation still closes the race window.
-            let unique_path = find_unique_name(dest_path, host);
+            let unique_path = find_unique_name(dest_path, state.scope().host());
             Ok(Some(ResolvedDestination {
                 path: unique_path,
                 needs_safe_overwrite: true,

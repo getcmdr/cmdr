@@ -75,6 +75,9 @@ pub(crate) const SOCKET_ONLY: RefusalToken = RefusalToken("socketOnly");
 /// `unscopedTool`: The tool can't keep to a grant's folders yet, so it refuses every outside agent.
 pub(crate) const UNSCOPED_TOOL: RefusalToken = RefusalToken("unscopedTool");
 
+/// `askCmdrOnly`: Only Ask Cmdr runs the tool. An outside client normally hears that no such tool exists; this is the answer if one ever got past that.
+pub(crate) const ASK_CMDR_ONLY: RefusalToken = RefusalToken("askCmdrOnly");
+
 /// `aiOff`: The organization's policy turns AI off, so nobody in the app can change it.
 pub(crate) const AI_OFF: RefusalToken = RefusalToken("aiOff");
 
@@ -309,6 +312,9 @@ pub(crate) const REFUSED_IN_BACKGROUND: RefusalToken = RefusalToken("refusedInBa
 /// `remoteNotConnected`: An eject: the remote isn't connected.
 pub(crate) const REMOTE_NOT_CONNECTED: RefusalToken = RefusalToken("remoteNotConnected");
 
+/// `rowsChanged`: A row number came with an old `rowRevision`: the pane's rows changed since, so the number may be another file now, and nothing happened. Read `cmdr://state` again for the rows and their revision, or name the file.
+pub(crate) const ROWS_CHANGED: RefusalToken = RefusalToken("rowsChanged");
+
 /// `rowsUnsettled`: The pane's rows wouldn't hold still (a folder that keeps changing, a re-sort, or a load that outlasted the call), so nobody can say which files its row numbers mean. Read `cmdr://state` and ask again.
 pub(crate) const ROWS_UNSETTLED: RefusalToken = RefusalToken("rowsUnsettled");
 
@@ -479,6 +485,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     AMBIGUOUS_NAME,
     AMBIGUOUS_VOLUME_NAME,
     ARCHIVE_UNREADABLE,
+    ASK_CMDR_ONLY,
     BAD_DATE,
     BAD_SIZE,
     BUSY,
@@ -570,6 +577,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     REFUSED_IN_BACKGROUND,
     REMOTE_NOT_CONNECTED,
     RESTORE_UNCHECKED,
+    ROWS_CHANGED,
     ROWS_UNSETTLED,
     SCOPE_SPANS_VOLUMES,
     SELECTION,

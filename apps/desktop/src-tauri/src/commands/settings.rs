@@ -97,8 +97,8 @@ pub fn update_service_resolve_timeout(timeout_ms: u64) {
     update_resolve_timeout(timeout_ms);
 }
 
-/// Let Cmdr open direct smb2 connections to SMB shares, or not. Off also hands the shares on
-/// one back to the system mount. Pushed live from the frontend whenever
+/// Let Cmdr open direct smb2 connections to SMB shares, or not. Off also closes the ones
+/// there are, whatever is running on them. Pushed live from the frontend whenever
 /// `network.directSmbConnection` changes.
 #[tauri::command]
 #[specta::specta]
@@ -420,7 +420,7 @@ pub async fn set_archive_extensions(overrides: cmdr_fs::archive_format::ArchiveE
         return;
     }
     // The roots it drops are re-read with every other listing just below.
-    let _dropped = crate::file_system::volume::manager::get_volume_manager().unregister_archives_no_longer_named();
+    let _dropped = crate::volume_registry::get_volume_manager().unregister_archives_no_longer_named();
     crate::file_system::watcher::reread_every_listing().await;
 }
 

@@ -126,15 +126,15 @@ Every key only turns something off or narrows it. Absent or forced to its permis
 - **`RequireSMBEncryption`** (bool): every SMB session Cmdr builds must be encrypted, and one that can't (no cipher, or
   a guest session) is refused. It takes a plaintext connection away, so it still only restricts; like the security log
   key it pins a switch ON: `network.requireSmbEncryption` to on. `network::smb_encryption` ORs it with the person's
-  setting live (`on_policy_applied` from `apply_change`); a session already up keeps going until it's rebuilt
+  setting live (`on_policy_applied` from `policy_effects`); a session already up keeps going until it's rebuilt
   (`crates/cmdr-smb/DETAILS.md` § "Requiring encryption"). The macOS kernel mount Finder uses isn't covered: macOS
   negotiates it (decided 2026-11-04, #932).
 
-- **`DisableAgentAccess`** (bool): no agent socket at all. `mcp::config::agents_enabled` and `agents_stored_on` answer
+- **`DisableAgentAccess`** (bool): no agent socket at all. `settings::agent_access::agents_enabled` and `agents_stored_on` answer
   `false` whatever the stored switch, the legacy carry-over, the build default, or `CMDR_MCP_ENABLED` say;
   `mcp::set_agent_socket(true)` refuses (`access_refusal`, checked before the bind and again after it, so a policy
   arriving mid-start ends with no socket); a policy change that turns it on stops the running socket
-  (`mcp::stop_for_policy` from `apply_change`); lifting it re-reads `settings.json` and brings the socket back if
+  (`mcp::stop_for_policy` from `policy_effects`); lifting it re-reads `settings.json` and brings the socket back if
   the person's switch is on (`mcp::restore_after_policy`). Locks `agents.enabled` to off, so the settings file and `set_setting`
   can't set it. The debug HTTP door isn't covered (debug and E2E builds only). The security log's MCP off event has no
   policy initiator; the `ManagedPolicyApplied` event names the key.
@@ -216,11 +216,36 @@ download, and the user-initiated feedback and beta signup.
   burst of writes is one read. If the watch stops, it logs, and egress reads and the next launch still apply a change.
 - **Every egress**: `for_egress().await`, coalesced to one read per second, behind a lock so racing callers make one
   trip.
-- A change calls `apply_change` (cache.rs): it logs, notes the change in the security event log (key names only, never
-  values; `init` does the same for a policy present at launch), emits `managed-policy-changed`, and hands the change to
-  `ai::managed::apply_policy_change`, which cancels in-flight AI calls on any narrowing and stops `llama-server` plus a
-  model download when `DisableAI` arrives (`ai/DETAILS.md` § Managed policy), and to
-  `network::smb_encryption::on_policy_applied`, which re-decides whether new SMB sessions must encrypt.
+- A change is logged and goes through § What a change does, on the thread that read it. ❗ For an egress read
+  that's its blocking thread, not the caller after its `await`: a request dropped while it waits (a
+  stopped Ask Cmdr turn) would otherwise leave the new policy cached and its stops never run.
+
+## What a change does
+
+`managed_policy` names none of its listeners. `init` takes them as one function, `policy_effects::for_app`
+(`../policy_effects.rs`), and `effects.rs` calls it for the policy found at launch (`PolicyApplied::Launch`, only when it
+restricts something) and for every change (`PolicyApplied::Change`). `effects.rs` logs both first, and holds no lock
+while an effect runs. A change then runs, in
+this order, and every stop is over when it returns:
+
+1. `security_log::on_policy_applied`: the entry, key names only, never values. The one effect a launch has.
+2. `network::smb_encryption::on_policy_applied`: re-decides whether new SMB sessions must encrypt.
+3. `mcp::stop_for_policy`: closes the agent socket under `DisableAgentAccess`.
+4. `managed_policy::tell_windows`: the `managed-policy-changed` event.
+5. `ai::managed::apply_policy_change`: cancels in-flight AI calls on any narrowing, and stops `llama-server` plus a model
+   download when `DisableAI` arrives (`ai/DETAILS.md` § Managed policy).
+6. `themes::on_policy_applied`: re-reads the theme, on another thread.
+7. `mcp::restore_after_policy`: brings the socket back once the policy lifts, on another thread.
+
+A change noticed before `init` waits in `effects.rs`, and `init` runs it as `PolicyApplied::ChangeBeforeLaunch`, before
+the launch entry: 1 to 6, so none skips a stop. 7 is left out, since `setup()` starts the socket itself, by the policy in
+force then, once the panes and grants an agent's request reads are there. Waiting is safe because nothing a policy can
+forbid runs that early: reports, volumes, the heartbeat, updates, the socket, and AI all start later in `setup()`
+(`policy_effects.rs`'s test holds that order), and each asks `current()`, which answers the new policy from the moment
+it's read.
+
+`effects_test.rs` records the order where each effect lands (log lines, a security log subscriber, the event). The last
+two hand their work to another thread, so in test builds they log the hand-off (`testing::HANDED_OFF`).
 
 ## Where the gates live
 
@@ -245,7 +270,7 @@ download, and the user-initiated feedback and beta signup.
   `ai/DETAILS.md` § Managed policy.
 - **SMB encryption**: `network::smb_encryption::effective` (setting OR policy) sets `cmdr_smb::SmbEncryption`, which
   every SMB `ClientConfig` reads when its session is built.
-- **Themes**: `themes::` reads `theme.active` through `overlay` and re-reads on every change (`apply_change` →
+- **Themes**: `themes::` reads `theme.active` through `overlay` and re-reads on every change (`policy_effects` →
   `themes::on_policy_applied`). A lock on `appearance.appColor` or `theme.mode` wins over a theme's own `accent` or
   forcing `appearance` (`ActiveTheme`'s override marks; the page and Rust's native fill then follow the OS scheme). No
   key locks any of the three, and none is planned (decided): a key that forced a look would be the first "force on" key
@@ -279,7 +304,7 @@ download, and the user-initiated feedback and beta signup.
   `get_managed_policy` end to end through `CMDR_MANAGED_PREFS_FILE`.
 - Dev and E2E: `CMDR_MANAGED_PREFS_FILE=/path/to/policy.plist pnpm dev` (debug and `playwright-e2e` builds only). The
   file is a plain plist dictionary of keys; every key in it counts as forced. `override_watch.rs` watches the file's
-  folder and re-reads on any event naming the file, so an edit applies live; write it atomically (temp + rename) or a
+  folder and re-reads on any event naming the file (❌ never on an open: the re-read opens it), so an edit applies live; write it atomically (temp + rename) or a
   read can catch half a plist (it reads as no policy, with a warning, until the next event). A missing file is no
   policy, quietly: the macOS E2E lane points every shard at one that doesn't exist, and `managed-policy.spec.ts` writes
   and removes it.

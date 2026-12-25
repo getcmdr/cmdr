@@ -77,9 +77,9 @@ map, so it can never be read via `open_read` even though its handle was parsed. 
 `file_shadowing_a_directory_path_*` (both orders, unit and integration).
 
 **`ArchiveIndex::zip_without_files` is the tree an edit will leave** when it replaces such a FILE with a folder: the
-same bytes parsed again with those file entries left out (by local header offset), so what they dropped shows as the
-folder's contents. The write side keeps those entries (`../mutation/DETAILS.md`, "an Overwrite of a FILE takes that
-entry alone"), and the copy-into planner plans the folder's items against this view. Pinned by
+same bytes parsed again with those file entries left out (by their place in the central directory), so what they dropped
+shows as the folder's contents. The write side keeps those entries (`../mutation/DETAILS.md`, "an Overwrite of a FILE
+takes that entry alone"), and the copy-into planner plans the folder's items against this view. Pinned by
 `archive_test.rs::a_zip_without_a_file_shows_what_the_file_hid`.
 
 **The recorded unix mode (`ArchiveNode::mode`), and why it is an `Option`.** A `run.sh` inside a release archive is
@@ -167,6 +167,10 @@ parser holds before there is a tree, and the rest bound decoders:
   100,000 files, 8 s and over 1 GB near the limits, release build, 2026-12-23), so a count that's never under the tree's
   (`fits.rs::surely_fits`) lets a plan through first, in milliseconds. ❌ It never refuses one: only the reader's own
   pass does.
+- **An archive Compress made past these limits is counted, not parsed** (`count.rs`, `ArchiveVolume::count_entries`):
+  its directory is walked entry by entry with none of the caps above, a zip's in 1 MiB stretches and a 7z's as
+  `sevenz-rust2` reads it, under a memory limit its writer names. ❌ Only for an archive this app just wrote: with no
+  caps, a crafted one could take all memory.
 
 **A path is one shared string.** `Tree` keys its nodes, its child lists, and the format's handle map with one
 `Arc<str>`, and `ArchiveNode` (which owns its `name` and `path`) is built when a caller asks, so a node's path costs one
@@ -175,12 +179,11 @@ links in place of path keys.
 
 **What a parser holds before the tree exists** has caps of its own, checked before the memory is spent:
 
-- **A tar member's metadata** (`tar::MAX_MEMBER_METADATA_BYTES`, 48 MiB): the `tar` crate reads long-name, long-link,
-  and pax records whole before it hands over the member they describe, with no limit (0.4.47, read 2026-12-23). So its
-  input is read through an `Allowance`: each member handed over (`InputState::next_member`, ❌ the only way to walk one)
-  grants its stored data plus the 48 MiB, and a read past that fails `TooLarge`. The number is what xattrs need: the
-  largest we carry (16 MiB) raw plus bsdtar's base64 copy is 38 MiB. A record that comes back as an entry of its own (a
-  global pax header) is skipped before `pax_xattrs`, which would read it whole.
+- **A tar member's metadata** (`tar_input::MAX_MEMBER_METADATA_BYTES`, 48 MiB): the `tar` crate reads long names and
+  long links whole before it hands over the member they describe, with no limit (0.4.47, read 2026-12-23), and
+  `TarInput` holds a pax header's records. So `TarInput::spend` counts every header and record in front of a member, and
+  one that takes more fails `TooLarge` before it's read. The number is what xattrs need: the largest we carry (16 MiB)
+  raw plus bsdtar's base64 copy is 38 MiB. A global pax header is read for its size record alone, in its first 64 KiB.
 - **A 7z's header** (`sevenz::HEADER_MEMORY_LIMIT_KIB`, 1 GiB): the header is usually compressed, so its names have no
   bound in the file's size. `sevenz-rust2` charges the header and everything parsed from it before allocating. The
   number is what the 2,000,000 files the tree takes need, so an ordinary 7z meets that cap first (the constant's doc has
@@ -220,8 +223,8 @@ without `--long`; past it the frame fails as `TooLarge`), an LZ4 block at 4 MiB,
 0.8.0), and deflate and bzip2 at their formats' fixed 32 KiB and 900 KB. A decompression bomb therefore costs CPU, never
 memory: output streams through the bounded channel below. The one decoder that holds its input is LZH's, capped per
 member (§ "LZH / LHA"). A cabinet's windows are bounded by its format and range-checked before a decoder exists (§
-"Cabinets"). RAR's two decoder caps (`format::RAR5_WINDOW_LIMIT`, `format::RAR3_MAX_BUFFERED_INPUT`) are checked from
-the header before compcol's decoder exists: `rar/DETAILS.md` § "Decoding".
+"Cabinets"). RAR's two decoder caps are `format::RAR5_WINDOW_LIMIT`, checked from the header before compcol's decoder
+exists, and `format::RAR3_PPMD_MEMORY_LIMIT`, which compcol checks at every block: `rar/DETAILS.md` § "Decoding".
 
 ## Zip Slip guarantee (`sanitize_entry_name`)
 
@@ -234,6 +237,24 @@ absolute paths to the root (strip leading slashes — the entry stays visible, c
 **quarantine** (reject) any entry with a `..` component (it can't be safely clamped to one in-root location), that
 normalizes to nothing, or that nests past the depth cap (see Resource caps above). Quarantined raw names are recorded on
 the index (`quarantined()`) with their reason for diagnostics; they're absent from the tree.
+
+**What the tree can't show is counted, so nobody takes the listing for everything** (`ArchiveIndex::unlisted_files`,
+counted by `unlisted.rs`, #2240): someone who copies out all they see and then deletes the archive loses the rest. It's
+the one number the pane's line, a copy's completion, and the agents' `archiveEntriesRejected` all read. Counted: a FILE
+whose name is quarantined, one with no place in the tree (stored beneath a file or a link, or at a folder's path), and a
+real file in a zip's hidden `__MACOSX` folder. No edit of a zip touches one (`ArchiveIndex::leaves_out`,
+`../mutation/DETAILS.md`). Not counted:
+
+- a folder: it holds no contents, and a tar of `.` opens with a `./` folder whose name normalizes to nothing, so
+  counting those would put the line on every other tar a server makes;
+- an older version of a file under the same name (how a tar is updated), left out or shown;
+- a single compressed file whose recorded name is refused: it shows under the archive's own name (`compressed.rs`);
+- what macOS itself keeps in `__MACOSX` (`._name` sidecars, paired or not, and `.DS_Store`): it describes other items.
+
+A zip's folder entry can end in `\` and carry no folder attribute (old .NET). `zip.rs::names_a_folder` reads it as the
+folder it is: as a file it would hide everything in it, and a root one (`\`) would count.
+
+A name is counted once and only its hash is held: a hostile archive can bring a million 64 KiB names.
 
 Note `..` matches only a whole component — `..foo` and `foo..bar` are legitimate filenames. (rc-zip's own
 `Entry::sanitized_name` uses a coarser `contains("..")` substring test and doesn't normalize `\`; we don't use it.)
@@ -305,10 +326,17 @@ file — magic-byte format detection is the routing layer's job, not ours), othe
 **Damaged stream or live fault (`damage.rs`).** A stream decoder or the `tar` parser says "this stream ended early or
 won't decode" under whatever `io::ErrorKind` its author picked (brotli `InvalidData`, `ruzstd` its own wrapper, `tar`
 `Other` for "unexpected EOF during skip"), and passes its source's real faults up beside them. So `open_decoder` and the
-tar parser (`tar::open_archive`) tap their INPUT: an error while the input never failed is marked `DamagedStream`, which
-`From<io::Error>` types `Corrupt`; after an input failure the error passes as it is, so a dropped share stays `Io`.
-Typed by origin and downcast, never by message. Tests: `a_truncated_tar_in_every_codec_is_corrupt`,
+tar parser (`tar_input::open_archive`) tap their INPUT: an error while the input never failed is marked `DamagedStream`,
+which `From<io::Error>` types `Corrupt`; after an input failure the error passes as it is, so a dropped share stays
+`Io`. Typed by origin and downcast, never by message. Tests: `a_truncated_tar_in_every_codec_is_corrupt`,
 `a_source_fault_mid_tar_stays_io_in_every_codec`, and the single-file pair in `format_test.rs`.
+
+**A cut-off archive that opens says so** (`ArchiveIndex::ends_early`, `Volume::listings_end_early`). A tar, a RAR, and
+an LZH keep their entries one after another, so one that was cut off lists what came before the cut, and a synchronize
+run must not take the rest for deleted. What tells: a tar with no zeros at its end, a RAR 5 part with no end header, an
+LZH with no closing zero byte, and a RAR 4 part whose last data runs past the file (RAR wrote no end block before 3.0,
+so a cut right between two of its files stays unseen). Every other format says up front, or at its end, what it holds,
+and doesn't open. Tests: `ends_early_test.rs` cuts each format at every byte.
 
 **A source answers below its size, or fails** (`ArchiveByteSource::read_at`'s contract). A `0` means end of file, so
 `LocalFileSource` turns a `0` below the size it opened at into a `SourceCameUpShort` error: the file shrank under the
@@ -363,10 +391,11 @@ see below.)
 The index keys on text, so every parser decodes its names before the sanitizer and the tree see them. LZH and cabinets
 have their own rules (§ "LZH", § "Cabinets").
 
-**Zip**: rc-zip owns this: its central-directory parser detects UTF-8 (flag bit 11) vs the legacy OEM/CP437 code page
-(chardetng heuristic + a CP437 suspicious-byte check) and decodes names into UTF-8 `String`s. We consume the decoded
-`entry.name` directly. `non_utf8_name_is_decoded_best_effort` pins that a high-byte, non-UTF-8-flagged name decodes
-without erroring and preserves its ASCII parts.
+**Zip**: rc-zip owns this. A name flagged UTF-8 (bit 11) is UTF-8, by itself (our patch, `vendor/rc-zip/CMDR-PATCH.md`:
+an edit writes such a name beside legacy ones). The unflagged names share one encoding, found across all of them: UTF-8,
+Shift-JIS, or CP437 (chardetng heuristic + a CP437 suspicious-byte check). We consume the decoded `entry.name` directly.
+`non_utf8_name_is_decoded_best_effort` pins that a high-byte, non-UTF-8-flagged name decodes without erroring and
+preserves its ASCII parts.
 
 **Tar and cabinet**: neither says which encoding its names are in (a cabinet at most says "UTF-8", § "Cabinets"). In a
 tar, a name that's valid UTF-8 stays exactly as it is. The rest share one encoding, chosen once the parser has seen
@@ -584,7 +613,8 @@ random access into the decoded stream.
 - **tar (compressed):** `open_read` prefix-decodes the whole stream from the start, matching the member by its data
   offset in the decoded stream (`TarMember::data_offset`, unique per member, so the later of two same-named members, the
   one the tree keeps, is served, never the first a name match would find; the one-pass producer matches the same way),
-  and streams the target — O(prefix) per entry, bounded memory (data before the target is decoded and discarded).
+  and streams the target — O(prefix) per entry, bounded memory (data before the target is decoded and discarded). A
+  member's size is the one `TarInput` settled on (§ "What a tar's headers say").
 - **7z:** the header (metadata, at the file end like zip's CD) builds the index with NO decompression. `open_read`
   drives `for_each_entries_with_decision`; inside a SOLID block the entries share one decode stream, so an earlier entry
   must be fully CONSUMED (read and dropped) to advance the decoder to the target — skipping without reading desyncs it
@@ -598,7 +628,7 @@ random access into the decoded stream.
 **One-pass subtree extract (`extract.rs`).** A per-entry `open_read` re-decodes the prefix, so extracting a whole
 subtree file-by-file would be O(n²). `ArchiveIndex::open_members_extract(roots, source)` (any mix of files and folders;
 `open_subtree_extract` is its one-root case) decodes the stream ONCE instead: a `spawn_blocking` producer
-(`tar::stream_subtree` / `sevenz::stream_subtree` / `cab::stream_subtree`, one decode per folder /
+(`tar::stream_pass` / `sevenz::stream_subtree` / `cab::stream_subtree`, one decode per folder /
 `rar/read.rs::stream_subtree`, one per solid group) drives a single decoder and, for each wanted FILE member in ARCHIVE
 order, emits a header frame, its data chunks, and an end frame through one bounded channel. The consumer
 (`SubtreeExtractReader`) pulls members with `next_member()` and drains each with `next_chunk()`. Details that make it
@@ -622,9 +652,10 @@ correct and bounded:
   it (a compressed tar, a 7z, a cab folder, a solid RAR group with a wanted member after it). Each dropped chunk, there
   and for members nobody asked for, sends a `Pulse` frame, which the consumer sees as `ExtractStep::Draining`: the copy
   engine stops or parks on each (`land_members`, `SequentialBatch::take`), so a drain is interruptible within a chunk,
-  and a parked consumer parks the producer. The price: through members nobody wants the producer runs at most the
-  channel's depth ahead. Why: a file skipped on a conflict in a multi-file F5 used to be fully decoded and drained, even
-  where a seek would do, with no cancel point in the drain. Pinned by
+  and a parked consumer parks the producer. A decoder that hands out nothing pulses nothing either, so a stop also races
+  the wait itself, by dropping it (`cmdr-operations`' `stoppable_extract.rs`). The price: through members nobody wants
+  the producer runs at most the channel's depth ahead. Why: a file skipped on a conflict in a multi-file F5 used to be
+  fully decoded and drained, even where a seek would do, with no cancel point in the drain. Pinned by
   `rar/solid_test.rs::a_member_passed_unread_outside_a_solid_group_is_seeked_past` and
   `::a_solid_prefix_drains_one_step_per_chunk`,
   `multiformat_test.rs::one_pass_7z_member_let_go_mid_read_still_serves_the_next`, and in `cmdr-operations`
@@ -693,6 +724,136 @@ length.
   reads) whatever the destination. `ArchiveIndex::unknown_length_files` names such a file off the index, for the copy's
   scan.
 - **Multi-member gzip, concatenated xz streams, zstd and LZ4 frames all decode whole**, like their CLIs (§ "Codecs").
+
+## What a tar's headers say (`tar_input.rs`, `tar_pax.rs`)
+
+`TarInput` sits between the decoder and the `tar` crate, walks the headers itself, and hands the crate each one with its
+size settled. What a tar's metadata means is decided there, once for the index scan and every later walk. It passes on
+exactly as many bytes as it reads, so the crate's offsets stay the file's.
+
+- **Pax records are read by the length each one gives, and hidden from the crate** (it gets newlines, which end its
+  record list). The crate cuts records at newlines (0.4.47), but a value is any bytes. A long file name with a newline
+  lost its `path` record that way and came out under the 100 bytes in its header, over the file really named so; a
+  binary xattr value took the `size` record after it along. So the crate's `Entry` knows only header fields and GNU long
+  names: ❗ `parse` asks `Member::records` first.
+- **The size**: the member's own `size` record (the last one, if it has two), else a global pax header's, else the
+  header's. A pax tar puts a size past 8 GiB in the record and leaves 0 (GNU tar) or a cut-off number (bsdtar) in the
+  header. A record that is no size, and a binary (base-256) header size past 2^63, fail the whole archive as `Corrupt`:
+  nothing says where the next member starts. ❌ Never the header's number in its place: it's 0 there, and when the
+  contents start with zeros, 0 reads as an empty file at the archive's end.
+- **A record that can't be read** may have said anything about its member, a name or a size included, so the member
+  lists with no size and its read fails (`Unreadable::DamagedRecords`). `tar -x` complains and carries on; a listing has
+  nowhere to complain.
+- **A symlink, device, folder, or pipe has no data**, whatever its size field says (`has_no_data`): old writers left a
+  size there, and at its word the member after it is gone.
+- **A size field of nothing but NULs is 0**: GNU tar writes its label's so. Any other the crate can't read is damage.
+- **GNU tar's label (`V`) is no file, and the rest of a file from another volume (`M`) is unreadable**
+  (`Unreadable::Continued`): bsdtar extracts that rest as the file.
+- **A name or a link name ends at its first NUL**, wherever it's written. The cut comes before the sanitizer.
+- **The magic doesn't matter**: a pax header or a long name counts in a header without the `ustar` magic, and so does
+  Solaris's own kind of pax header (`X`), as in `tar -x`. Nor does the version after `ustar`: the crate takes a name's
+  folder (its `prefix` field) only from version `00`, so `TarInput` writes that one.
+
+GNU tar 1.35 and bsdtar 3.7.2 (Linux, 2026-12-23) were the oracle, on hand-made tars. They disagree on a global `size`:
+GNU tar and POSIX apply it, bsdtar passes over global headers.
+
+## Sparse files in a tar (`tar_sparse.rs`)
+
+`tar -S`, and bsdtar without being asked, store a sparse file (a disk image, a database) without its holes: the pieces
+between them end to end, and a map of where each goes. `Stored::sparse` holds the map (`SparseMap`), and `unpacked` puts
+the holes back on every route: the direct read of a plain tar, the prefix decode, and the one-pass extract. Read without
+it, every byte after the first hole is in the wrong place, with no word about it.
+
+- **Four spellings, all checked against what the tools wrote** (`test-fixtures/tar-sparse/`): GNU tar's own headers
+  (type `S`, four pieces in the header and 21 in each block after it), and `GNU.sparse.*` pax records in versions 0.0 (a
+  record for each number), 0.1 (one record), and 1.0 (at the start of the data, in decimal lines; what GNU tar's posix
+  format and bsdtar write). 0.1 and 1.0 put the file's name in `GNU.sparse.name` and a made-up one in `path`.
+- **`TarInput` turns a GNU sparse header into a regular one** whose data starts with the map's other blocks, so all four
+  read alike, and the `tar` crate's own sparse reading (0.4.47) never runs: it drops each piece off the front of a list,
+  so listing a 5 MB `.tar.gz` with 1.9 million empty ones in a sidecar took over a minute (2026-12-23).
+- **A map has to add up, or its file is unreadable** (`Unreadable::DamagedMap`), ❌ never a guess: pieces in order and
+  apart, each but the last a whole number of blocks, the last ending where the file does, and their sum what's stored.
+  Every writer ends the map at the file's end, with an empty piece if it has to, so a map that lost its tail shows.
+- **Sizes**: the listing, the space check, and every limit take the whole size, holes included, since a copy writes the
+  zeros. `compressed_size` is what's stored, which is how `extract_archive` tells a bomb by its ratio.
+- **`tar_sparse::MAX_SEGMENTS`** (4,000,000 pieces, 64 MB) caps the maps of one archive, `TooLarge` past it. A map with
+  more is refused by its count or while it's read, empty pieces included, so it never fills the memory first.
+- **star's and Solaris's spellings aren't read, only known** (`SCHILY.realsize`, `SUN.holesdata`, and type `S` without
+  GNU's magic): such a file is unreadable. A sidecar (`._x`) stored sparse stays an ordinary file.
+
+## Hard links in a tar (`tar_links.rs`, `tar_input.rs`)
+
+A tar stores a file's data once, under the first of its names; each further name is an entry of type `1` that holds a
+link name and no data. `tar_links::resolve` gives every such entry its target's contents at parse, so the listing, a
+read, the viewer, search, and a copy all take one answer from the tree. `tar -x` was the oracle for every rule here (GNU
+tar 1.35 and bsdtar 3.7.2 on Linux, run on hand-made tars, 2026-12-23):
+
+- **A name means what it meant at that point in the archive.** `resolve` replays the entries in order, as inodes. A
+  target a later entry replaces keeps its OLD contents under the link, and the new ones under its own name. A chain ends
+  at the file it starts from, and a link to a symlink is that symlink (its row says so, and it copies out as one does).
+- **It leads nowhere** when no earlier entry has the name: a missing target, a later one, itself, a folder, a name the
+  sanitizer refuses. Then it's `Unreadable::LeadsNowhere`: it lists with no size, and a read is `Corrupt`, which a copy
+  words as a damaged entry and pins on the link's path. `None` also routes it to the per-file read in a folder copy,
+  whose OPEN fails. ❌ Never size 0: a destination may write an empty file without reading a byte.
+- **Names compare in the archive's own bytes, before `decode_names`** (`path_key`): minus their empty and `.` parts, and
+  ❌ not as the sanitizer cleans them, since it reads a `\` as a `/` and so makes one of `a\b` and `a/b`. A tool writes
+  a file's name and a link to it in the same bytes, and two files whose names decode alike are told apart only there
+  (one is numbered `é (1).txt` right after). The link name isn't put to the encoding's vote: the target's own name
+  already is.
+- **A link may carry data** (POSIX 2001 pax; cpio's habit of storing it with a later name). It becomes the contents of
+  every name sharing the file, as bsdtar extracts it. GNU tar ignores such data.
+- **A size with no data behind it** is what POSIX 1988 asked writers for. The `tar` crate takes a size at its word and
+  would read the members after the link as its data, so `TarInput::link_has_data` looks at what follows: a header means
+  no data, a damaged one (the `ustar` magic without the checksum) included, which then fails the archive. What looks
+  like the archive's end means the same, unless a pax header went by; then it's data if it holds more than zeros or a
+  member follows (`InputState::ends_in_links_zeros`, known only once the scan is through). bsdtar 3.7.2 believes every
+  size in a pax tar and so loses the next member, or zeros the file at the archive's end; GNU tar 1.35 believes none.
+  Two cases stay undecidable, and read as GNU tar has them: without a pax header, data that starts with 1 KiB of zeros
+  is the archive's end, and a link's data that starts with a tar header (the file is a tar itself) is the next members.
+- **A link with as much data as its file already has** leaves the file's in place. Honest data is the same, and a size
+  that ran into the archive's end would replace it with zeros.
+- **Xattrs** come from the target when the link has none (GNU tar records them once; bsdtar repeats them), within the
+  same `XattrBudget`. Mode and date are the link entry's own, which both tools copy from the file.
+- **Limits.** Each name counts at the full size, in the scan, the space check, and `extract_archive`'s byte limit, since
+  each lands as its own file. `compressed_size` is what the archive holds of the target: 0 would make one link to a big
+  file look like a bomb by its ratio. Sums saturate.
+
+**In a one-pass extract** the target's bytes pass once, for however many wanted names. `tar_links::passes` plans it
+before the decode starts: a file up to `MAX_REPEATED_BYTES` (4 MiB) is held in memory, one at a time, and goes out under
+all its wanted names on the spot; for a bigger one, each further name takes another decode, shared with every other big
+file's. So the decodes number the most names any ONE big file has in the request, and a folder whose links point outside
+it still takes one. Which names are wanted decides the order, so `ArchiveIndex::stream_positions` takes them all at
+once.
+
+- **Decision: a further decode, not a spill file.** This core writes nothing to disk, and the names of a big file are
+  few in practice. A hostile archive can make each decode long; it can be stopped at every chunk, and each decode still
+  hands out more than 4 MiB that counts against the limits.
+- **Decision: ❌ no real hard links on disk.** `docs/threat-model.md` rules them out: a later write through one name
+  would change the other, on an archive's say.
+
+## Links
+
+A link lists as a link and has no bytes: `open_read` refuses it (`ArchiveError::IsALink`), and the one-pass extract
+leaves it out, ❌ never an empty file or a file holding the target. `ArchiveIndex::link_target` answers where it points,
+as text and exactly as stored. How a copy makes it, and why that's safe:
+`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "An archive's links land last".
+
+| Format | What makes it a link                               | Where its target is                                   |
+| ------ | -------------------------------------------------- | ----------------------------------------------------- |
+| Zip    | the Unix mode in the external attributes           | the entry's data, read (and decrypted) when asked     |
+| 7z     | the Unix mode in the attributes (p7zip's `0x8000`) | the entry's data; all links' in one decode, then held |
+| Tar    | the entry's kind                                   | pax `linkpath`, else GNU's long link, else the header |
+| RAR 5  | the redirection record, types 1 to 3               | the record                                            |
+| RAR 4  | the Unix mode                                      | the entry's stored data                               |
+| LZH    | the Unix mode                                      | after the `\|` in its name                            |
+
+- **A tar's hard link to a link is that link** (`tar_links.rs`).
+- **A target nobody can use is `Unreadable`**, and the link is left out: an empty one, one with a NUL, one over
+  `MAX_LINK_TARGET_BYTES`, one that isn't text, one behind a damaged pax record, an absolute Windows one in a RAR. A
+  newline is fine: a target may hold one.
+- **A tar's target in an old encoding** is decoded like the archive's names (`name_decode.rs`), since that's how the
+  file it points at is called now. With no such name to tell the encoding by, or when two names had to be numbered
+  apart, it's unreadable: a guess would land a link that leads nowhere.
 
 ## LZH / LHA (`lha.rs`, `lha_header.rs`, `lha_codec.rs`)
 
@@ -835,15 +996,27 @@ and the tree builder (incl. the node-count cap and the collision orders).
 `lzma-rust2`'s `XzWriter`, `zstd`, `lz4rip`'s frame encoder, `compcol`'s brotli and LZW encoders, and `sevenz-rust2`'s
 `compress` feature — this crate's own path stays decode-only) and covers the tar synthetic tree, a per-codec round-trip
 of a 300 KB member (every `TarCodec`), bounded-chunk streaming, the tar Zip Slip quarantine (a hostile `../evil.txt`
-injected as a raw ustar header), the symlink-extracts-to-nothing safety, and 7z browse + solid-block extract of a later
-member. It also pins the ONE-PASS extractor: a `CountingSource` (counts offset-0 reads = decode passes) proves
-`open_subtree_extract` decodes a compressed tar / solid 7z subtree exactly once (not once per file), delivers only the
-subtree's files, and round-trips a later chunk-spanning member.
+injected as a raw ustar header), and 7z browse + solid-block extract of a later member. It also pins the ONE-PASS
+extractor: a `CountingSource` (counts offset-0 reads = decode passes) proves `open_subtree_extract` decodes a compressed
+tar / solid 7z subtree exactly once (not once per file), delivers only the subtree's files, and round-trips a later
+chunk-spanning member.
 
 `tar_names_test.rs` pins tar names that aren't UTF-8, on a plain tar and a `.tar.gz`: two Latin-1 names apart with their
 own bytes, UTF-8 names unchanged beside one, a folder's children, a lone Latin-1 name never read as Japanese, one
 plainly Japanese name settling the rest, a Shift_JIS trail byte that's a `\`, GNU long-name and pax `path` records,
 sidecar pairing, a traversal still quarantined, and two names that decode alike (more of that in `name_decode_test.rs`).
+`tar_links_test.rs` pins hard links (§ "Hard links in a tar") on tars GNU tar and bsdtar wrote
+(`test-fixtures/tar-hard-links/`, provenance on `written_by_tools`) and on hand-made ones for what no tool writes, and
+the one-pass extract's order, passes, and released names.
+
+`links_test.rs` pins § "Links" for every format on `test_fixtures::links_archive`'s hand-made archives, and on what
+p7zip and Info-ZIP wrote (`test-fixtures/links/`). The fuzz target `archive_index` holds the same rules on mutated ones.
+
+`tar_pax_test.rs` pins § "What a tar's headers say", all on hand-made tars (`tar_fixtures.rs`).
+
+`tar_sparse_test.rs` pins § "Sparse files in a tar" on tars GNU tar and bsdtar wrote (`test-fixtures/tar-sparse/`,
+provenance on `written_by_tools`), and damaged and hostile maps on hand-made ones.
+
 `tar_encodings_test.rs` pins the recognized encodings on tars GNU tar wrote (`test-fixtures/tar-names/`, listing, reads,
 and the one-pass extract), and that no name in `name_lists.rs` that reads right without the detector reads wrong with
 it.

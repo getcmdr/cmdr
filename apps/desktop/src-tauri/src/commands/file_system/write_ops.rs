@@ -1,22 +1,23 @@
 //! Tauri commands for write operations (create, copy, move, delete, trash) and scan preview.
 
-use crate::commands::settled::broadcast_settled;
 use crate::operations_host::{
-    TauriEventSink, TauriScanPreviewSink, operations, refuse_instant_not_installed, refuse_not_installed,
+    TauriScanPreviewSink, event_sink, operations, refuse_instant_not_installed, refuse_not_installed,
     refuse_scan_preview_not_installed, wire,
 };
+use crate::settled::broadcast_settled;
 use cmdr_operations::{
     ConflictId, ConflictResolution, ConflictResolutionOutcome, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
     MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled, OperationEventSink, ScanPreviewPurpose,
-    ScanPreviewRefusal, ScanPreviewStartResult, SourcesGoneAnswerOutcome, TrashRoutingAnswer, WriteOperationConfig,
-    WriteOperationError, WriteOperationStartResult, reply_within, trash_routing_for_selection,
+    ScanPreviewRefusal, ScanPreviewStartResult, SourcesGoneAnswerOutcome, TrashRoutingAnswer, UnopenableArchiveAnswer,
+    UnopenableArchiveAnswerOutcome, WriteOperationConfig, WriteOperationError, WriteOperationStartResult, reply_within,
+    trash_routing_for_selection,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::time::Duration;
 
 use crate::file_system::Volume;
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::blocking_with_timeout;
 use cmdr_operation_log::types::{Initiator, OperationId};
@@ -172,13 +173,12 @@ fn same_root_destination_on(root: Option<Arc<dyn Volume>>, text: &str) -> Result
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_files(
-    app: tauri::AppHandle,
     sources: Vec<String>,
     volume_id: Option<String>,
     config: Option<WriteOperationConfig>,
     initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     delete_files_with(events, sources, volume_id, config, initiator).await
 }
 
@@ -214,7 +214,6 @@ async fn delete_files_with(
 #[tauri::command]
 #[specta::specta]
 pub async fn trash_files(
-    app: tauri::AppHandle,
     sources: Vec<String>,
     item_sizes: Option<Vec<u64>>,
     config: Option<WriteOperationConfig>,
@@ -227,7 +226,7 @@ pub async fn trash_files(
 
     // A path inside a routed namespace (an archive, a repo's `.git` trees, a restic view)
     // is refused once, by `trash_files_start`, on the source side.
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     engine
         .trash_files_start(
             events, sources, item_sizes, config, initiator,
@@ -393,6 +392,22 @@ pub fn continue_without_gone_sources(operation_id: String) -> SourcesGoneAnswerO
 pub fn answer_locked_sources(operation_id: String, answer: LockedSourcesAnswer) -> LockedSourcesAnswerOutcome {
     operations().map_or(LockedSourcesAnswerOutcome::UnknownOperation, |engine| {
         engine.answer_locked_sources(&OperationId::from_wire(operation_id), answer)
+    })
+}
+
+/// Answers a compress that asked, through `write-unopenable-archive`, whether to
+/// make an archive Cmdr couldn't open afterwards: Make it anyway, or a zip instead
+/// where the question offered one. Cancelling instead is the ordinary
+/// `cancel_operation`. The outcome says whether this answer is the one that
+/// reached it.
+#[tauri::command]
+#[specta::specta]
+pub fn answer_unopenable_archive(
+    operation_id: String,
+    answer: UnopenableArchiveAnswer,
+) -> UnopenableArchiveAnswerOutcome {
+    operations().map_or(UnopenableArchiveAnswerOutcome::UnknownOperation, |engine| {
+        engine.answer_unopenable_archive(&OperationId::from_wire(operation_id), answer)
     })
 }
 

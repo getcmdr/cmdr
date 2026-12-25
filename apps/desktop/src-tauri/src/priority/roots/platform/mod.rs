@@ -8,7 +8,10 @@ use std::path::{Path, PathBuf};
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn(&Path) -> Vec<PathBuf> = standard_home_folders;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&Path) -> Vec<PathBuf> = standard_home_folders;
+}
 
 /// The home folders worth walking before the rest of home, in order. Each one is taken only
 /// when it exists AND has something in it: an untouched `~/Movies` would otherwise sit ahead of

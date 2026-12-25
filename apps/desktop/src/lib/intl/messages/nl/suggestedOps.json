@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Zeg waarom, en de agent onthoudt het. De volgende suggesties houden rekening met je reden, dus je krijgt niet nog een keer hetzelfde voorgesteld.",
+  "suggestedOps.rejectWithReason.info": "Zeg waarom, en Cmdr onthoudt het. De volgende suggesties houden rekening met je reden, dus je krijgt niet nog een keer hetzelfde voorgesteld.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Waarom een reden opgeven",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Bijvoorbeeld: servers voeg ik zelf toe",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr voegt je reden toe aan de notities over je en stuurt die met elk bericht naar je AI-service. Laat wachtwoorden weg.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Annuleer",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr heeft een deel van je reden weggelaten, omdat het op een adres of wachtwoord leek. De rest onthoudt Cmdr.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr heeft je reden niet bewaard, omdat die op een adres of wachtwoord leek. De suggestie is wel geweigerd.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Van",
   "@suggestedOps.facts.from": {
@@ -318,7 +334,7 @@
   },
   "suggestedOps.rowGone": "‘{name}’ staat er niet meer: iets heeft het onderdeel sinds de suggestie verplaatst of verwijderd.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Verplaatst of verwijderd",
   "@suggestedOps.fileMissing": {
@@ -428,6 +444,14 @@
   "@suggestedOps.refusal.serverChanged.suggestion": {
     "sourceHash": "b680856"
   },
+  "suggestedOps.refusal.sshConfigChanged.message": "{alias} in je SSH-configuratie is gewijzigd sinds de AI dit voorstelde, dus Cmdr heeft niets bewaard.",
+  "@suggestedOps.refusal.sshConfigChanged.message": {
+    "sourceHash": "069a03d"
+  },
+  "suggestedOps.refusal.sshConfigChanged.suggestion": "Vraag de agent om het opnieuw voor te stellen, of voeg de server toe in de lijst Servers.",
+  "@suggestedOps.refusal.sshConfigChanged.suggestion": {
+    "sourceHash": "b7cd38f"
+  },
   "suggestedOps.refusal.alreadySaved.message": "Deze server staat al in je lijst Servers, dus Cmdr heeft niets bewaard.",
   "@suggestedOps.refusal.alreadySaved.message": {
     "sourceHash": "111276b"
@@ -485,6 +509,14 @@
   "suggestedOps.server.newAddressTooltip": "Geen van je opgeslagen servers staat op dit adres. Controleer of dit het adres is dat je bedoelt.",
   "@suggestedOps.server.newAddressTooltip": {
     "sourceHash": "16d851c"
+  },
+  "suggestedOps.server.matchesSshHost": "Komt overeen met {alias} in je SSH-configuratie",
+  "@suggestedOps.server.matchesSshHost": {
+    "sourceHash": "024ac8d"
+  },
+  "suggestedOps.server.asksHowToSignIn": "Cmdr vraagt hoe je wilt inloggen als je voor het eerst verbinding maakt.",
+  "@suggestedOps.server.asksHowToSignIn": {
+    "sourceHash": "88e95b8"
   },
   "suggestedOps.server.sharesAffected": "Deze wijziging geldt voor {countText} opgeslagen {count, plural, one {gedeelde map} other {gedeelde mappen}} op deze server.",
   "@suggestedOps.server.sharesAffected": {

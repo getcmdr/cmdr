@@ -19,6 +19,7 @@
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::testing::AppTestDir;
+use cmdr_fs::testing::test_volume_id;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -102,7 +103,7 @@ impl WatchedArchive {
         tokio::time::sleep(FIXTURE_SETTLE).await;
         crate::watch::watch_for_real(&self.zip_app.to_native().expect("a scratch path opens natively"));
         self.volume
-            .start_content_watch(PARENT_DRIVE, WatchCoverage::EveryWriter);
+            .start_content_watch(&test_volume_id(PARENT_DRIVE), WatchCoverage::EveryWriter);
         assert!(
             self.volume.content_watch_has_os_stream(),
             "this cell needs a real FSEvents stream"
@@ -198,7 +199,7 @@ async fn a_temp_rename_swap_still_asks_for_a_refresh() {
 /// share it sees this machine's writes and nothing another client does. Without
 /// the ceiling, a live watch would answer `EveryWriter` and let a pre-flight scan
 /// reuse a listing that another client had already invalidated. The app resolves
-/// the ceiling in `manager::archive_routing::watch_coverage_for_backing_file`;
+/// the ceiling in `volume_registry::archive_routing::watch_coverage_for_backing_file`;
 /// this pins that the backend actually honors it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_archive_on_a_network_mount_reports_only_this_machine() {
@@ -206,7 +207,7 @@ async fn an_archive_on_a_network_mount_reports_only_this_machine() {
 
     fixture
         .volume
-        .start_content_watch(PARENT_DRIVE, WatchCoverage::ThisMachineOnly);
+        .start_content_watch(&test_volume_id(PARENT_DRIVE), WatchCoverage::ThisMachineOnly);
 
     assert_eq!(
         fixture.volume.listing_watch_coverage(&fixture.zip_app),
@@ -230,7 +231,7 @@ async fn a_remote_parent_establishes_no_watch() {
     let path = app_path!("/nowhere-remote/bundle.zip");
     let volume = ArchiveVolume::new_at(parent, path.to_owned(), ArchiveFormat::Zip, host);
 
-    volume.start_content_watch(PARENT_DRIVE, WatchCoverage::EveryWriter);
+    volume.start_content_watch(&test_volume_id(PARENT_DRIVE), WatchCoverage::EveryWriter);
 
     assert_eq!(
         volume.listing_watch_coverage(path),

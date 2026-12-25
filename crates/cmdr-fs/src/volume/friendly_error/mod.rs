@@ -405,6 +405,12 @@ pub enum ListingErrorReason {
         /// The path the failure was about.
         path: String,
     },
+    /// `VolumeError::DirectConnectionOff`: a person switched Cmdr's own connection to the share
+    /// off while something was reading over it.
+    SmbDirectConnectionOff {
+        /// The path the failure was about.
+        path: String,
+    },
     /// `VolumeError::NegotiationInvalid`: the share's server didn't confirm the security settings
     /// it agreed on, so Cmdr closed the connection (a misbehaving server, or tampering).
     SmbNegotiationInvalid {

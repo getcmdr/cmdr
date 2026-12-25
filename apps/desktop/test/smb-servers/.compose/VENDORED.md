@@ -8,7 +8,7 @@ be lost the next time we re-vendor.**
 `~/projects-git/vdavid/smb2/crates/smb2/src/testing/fixtures/consumer/` (GitHub:
 https://github.com/vdavid/smb2/tree/main/crates/smb2/src/testing/fixtures/consumer)
 
-**Synced from:** smb2 v0.45.0, identical to the published crate's
+**Synced from:** smb2 v0.45.1, identical to the published crate's
 `src/testing/fixtures/consumer/` apart from the two cmdr-owned files and each `FROM` line: Cmdr pins a digest (Renovate
 does that; a re-vendor keeps them), and is still on Alpine 3.24 where smb2 is on 3.25. Renovate refreshes only those
 digests: `renovate.json` blocks tag bumps in this folder, because tags follow smb2. Keep this line in step with the

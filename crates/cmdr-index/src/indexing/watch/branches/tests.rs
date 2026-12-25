@@ -10,6 +10,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::hold::VolumeWork;
 use crate::indexing::reconcile::reconciler::EventReconciler;
@@ -104,9 +106,9 @@ impl Fixture {
     fn run_batch(&self, scope: &WatchScope, events: Vec<FsChangeEvent>) {
         let space = IndexPathSpace::root();
         let mut reconciler = EventReconciler::new_for(
-            "branch-test".to_string(),
+            test_volume_id("branch-test"),
             space.clone(),
-            VolumeWork::for_test("branch-test"),
+            VolumeWork::for_test(&test_volume_id("branch-test")),
         );
         reconciler.switch_to_live();
         let mut pending: HashMap<String, FsChangeEvent> = HashMap::new();
@@ -544,10 +546,10 @@ fn a_branch_absorbs_the_ones_it_covers_and_leaves_a_live_walk_alone() {
 fn the_branch_collapse_is_visible_to_the_running_live_loop() {
     let f = Fixture::new();
     let space = IndexPathSpace::root();
-    let volume_id = "branch-collapse-test";
+    let volume_id = test_volume_id("branch-collapse-test");
     let root = f.path("collapsing");
 
-    let watch = live_for(volume_id);
+    let watch = live_for(&volume_id);
     let covered = vec![f.path("collapsing/one"), f.path("collapsing/two")];
     watch.begin_covering(&covered);
     watch.finish_covering(&covered, AfterWalk::Watch);
@@ -557,7 +559,7 @@ fn the_branch_collapse_is_visible_to_the_running_live_loop() {
 
     // And what a caller that knows the whole subtree is covered does, resolving
     // the set the way any caller would.
-    live_for(volume_id).collapse_to(&root, &space, &f.writer);
+    live_for(&volume_id).collapse_to(&root, &space, &f.writer);
 
     assert_eq!(
         scope.branches().branch_paths(),
@@ -579,7 +581,7 @@ fn the_branch_collapse_is_visible_to_the_running_live_loop() {
         [root],
         "and the database says the same thing the loop is reading"
     );
-    forget(volume_id);
+    forget(&volume_id);
 }
 
 // ── Persistence ──────────────────────────────────────────────────────

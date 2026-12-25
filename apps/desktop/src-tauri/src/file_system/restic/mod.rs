@@ -6,7 +6,7 @@
 //!
 //! Everything at and under `<repo>/Browse snapshots` is a ROUTE:
 //! `VolumeManager::resolve` sends it to the read-only `cmdr_restic::ResticVolume`
-//! once the hub confirms `<repo>` is a repo (`volume/manager/restic_routing.rs`).
+//! once the hub confirms `<repo>` is a repo (`volume_registry/restic_routing.rs`).
 //! The `Browse snapshots` row in `<repo>`'s own listing is a listing OVERLAY
 //! (`overlay.rs`), which reaches a pane and nothing else. No volume backend
 //! names restic, so the repo's real files stay ordinary files.

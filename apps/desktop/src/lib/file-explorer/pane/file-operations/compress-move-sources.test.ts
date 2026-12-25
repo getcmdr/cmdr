@@ -8,7 +8,12 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
-import { compressedSourcesFate, removeCompressedSources, type CompressMoveDeps } from './compress-move-sources'
+import {
+  keptOriginalsMessage,
+  compressedSourcesFate,
+  removeCompressedSources,
+  type CompressMoveDeps,
+} from './compress-move-sources'
 import type { TransferCompletePayload, TransferProgressPropsData } from '../dialogs/dialog-props'
 import type { VolumeInfo } from '../../types'
 
@@ -36,17 +41,22 @@ function completed(overrides: Partial<TransferCompletePayload> = {}): TransferCo
   return {
     filesProcessed: 12,
     leftOut: null,
+    askedAboutArchive: null,
     filesSkipped: 0,
     bytesProcessed: 4096,
     appearedDuringMove: null,
     topLevelSkipped: null,
     refused: null,
     metadataLeftBehind: null,
+    mayBeDeleted: null,
     lockedKept: null,
     durabilityUnconfirmed: null,
     alreadyGone: null,
     attributeSkips: null,
     skipReasons: [],
+    outOfReach: null,
+    keptAside: [],
+    unlistedInArchive: 0,
     ...overrides,
   }
 }
@@ -95,6 +105,20 @@ describe('compressedSourcesFate', () => {
   it('keeps every original when a whole top-level item landed nothing', () => {
     const payload = completed({ topLevelSkipped: { files: 0, folders: 1 } })
     expect(compressedSourcesFate(compressProps(), payload)).toEqual({ kind: 'keep', reason: 'leftOut', skipped: 1 })
+  })
+
+  it('keeps every original when Cmdr can’t open the archive, since nothing read it back', () => {
+    const payload = completed({ askedAboutArchive: { kind: 'madeAnyway' } })
+    const kept = compressedSourcesFate(compressProps(), payload)
+    expect(kept).toEqual({ kind: 'keep', reason: 'cannotOpen' })
+    expect(keptOriginalsMessage({ kind: 'keep', reason: 'cannotOpen' })).toBe(
+      'The originals stayed where they were: Cmdr can’t open the archive to check that everything is in it.',
+    )
+  })
+
+  it('removes the originals of a zip made in place of a 7z, which Cmdr did read back', () => {
+    const payload = completed({ askedAboutArchive: { kind: 'madeZip', path: '/Backups/photos (1).zip' } })
+    expect(compressedSourcesFate(compressProps(), payload)).toEqual({ kind: 'remove' })
   })
 
   it('keeps every original when the archive’s flush to the disk wasn’t confirmed', () => {
@@ -283,5 +307,12 @@ describe('removeCompressedSources', () => {
     expect(deps.startTrash).not.toHaveBeenCalled()
     expect(deps.confirmDelete).not.toHaveBeenCalled()
     expect(deps.keptOriginals).not.toHaveBeenCalled()
+  })
+
+  it('names the zip it settled for in the delete confirmation', async () => {
+    const deps = makeDeps({ usesTrash: () => false })
+    const made = completed({ askedAboutArchive: { kind: 'madeZip', path: '/Backups/photos (1).zip' } })
+    await removeCompressedSources(compressProps(), made, 'op-compress', deps)
+    expect(deps.confirmDelete).toHaveBeenCalledWith(expect.objectContaining({ archiveName: 'photos (1).zip' }))
   })
 })

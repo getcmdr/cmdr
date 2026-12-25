@@ -266,7 +266,7 @@
     {/if}
 
     {#if anyVisible(shouldShow, 'appearance.sizeColors', 'appearance.dateColors', 'listing.stripedRows')}
-        <SectionCard label={tString('settings.appearance.card.listColoring')}>
+        <SectionCard label={tString('settings.appearance.card.colorsAndStripes')}>
             {#if shouldShow('appearance.sizeColors')}
                 <SettingRow
                     id="appearance.sizeColors"

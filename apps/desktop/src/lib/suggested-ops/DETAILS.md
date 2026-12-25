@@ -22,14 +22,17 @@ count, and the pills that change the answer on one header row (wrapping inside a
 facts; the AI's reason; the file list; then, on one row under it, the undo note on the left and Reject with reason…,
 Reject, and the action button on the right.
 
-**"Reject with reason…" tells Ask Cmdr why** (`RejectWithReason.svelte`, #1927, file groups only: a server card takes no
-typed input). The button opens a `Popover` holding a `TextArea` that takes focus; ⌘⏎ (Ctrl+Enter off the Mac, exactly
-that combo, `holdsOnlyPrimaryModifier`) or the popover's Reject sends the reason through `rejectGroup(groupId, reason)`,
-and Escape or a click outside closes it without saying no. Its keydown stops propagation, since the dialog reads ⌘⏎ as
-its own key. An `InfoTip` beside the button says why a reason helps. The field's `maxlength` is
-`REJECT_REASON_MAX_CHARS` (`suggested-ops-copy.ts`), mirroring the backend cap that actually gates it. Where the reason
-goes and how it's kept from reading as instructions: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § What
-the user's answer teaches the agent.
+**"Reject with reason…" tells Ask Cmdr why** (`RejectWithReason.svelte`, #1927), on file groups and server cards alike.
+The button opens a `Popover` holding a `TextArea` that takes focus; ⌘⏎ (Ctrl+Enter off the Mac, exactly that combo,
+`holdsOnlyPrimaryModifier`) or the popover's Reject sends the reason through `rejectGroup(groupId, reason)`, and Escape
+or a click outside closes it without saying no. Its keydown stops propagation, since the dialog reads ⌘⏎ as its own key.
+An `InfoTip` beside the button says why a reason helps. Under the field, a note says the reason is remembered and goes
+to the AI service with every message, so passwords stay out (`aria-describedby`): the backend takes out what it can
+recognize, and a plain word isn't that. When it took something out, `rejectGroup` puts a `ReasonNotice` above the list
+(`reasonNoticeFor`), calm where a lost decision's is an alert. The field's `maxlength` is `REJECT_REASON_MAX_CHARS`
+(`suggested-ops-copy.ts`), mirroring the backend cap that actually gates it. Where the reason goes and how it's kept
+from reading as instructions: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § What the user's answer
+teaches the agent.
 
 **The title leads with the action** (`actionKey`, through the `suggestedOps.groupTitle` frame so a verb-final language
 can reorder it, in the accent text color: "Move", "Move to Trash", "Delete", "Add a server"), so what happens reads from
@@ -328,10 +331,16 @@ file list. The backend: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.
   label where it has one. An edit's changed rows show `old → new` (a screen reader hears "changes to"), unchanged rows
   plain, and an absent value says "Not set". `addressIsNew` puts an "A new address" pill beside the address: a fact Cmdr
   read now, beside an AI that may call it "your NAS". An SMB edit says under the facts how many saved shares on that
-  host it changes (`sharesAffected`, counted when the card was read). Unlabelled, like every Cmdr fact; only the
-  rationale goes through `AgentReason`.
-- **❌ No input of any kind.** The card is read-only by design, so a password field can't appear, and none of the
-  draft's fields could hold one (`agent/store/proposals/DETAILS.md`).
+  host it changes (`sharesAffected`, counted when the card was read). Unlabelled, like every Cmdr fact; an add the AI
+  picked by a name in the person's SSH config says "Matches testbox in your SSH config" there, under the real address,
+  account, and key file, and an SFTP add with no key file says Cmdr will ask how to sign in. Only the rationale goes
+  through `AgentReason`.
+- **One input: the reason for a no** (David, 2026-12-23, #2038). Everything else on the card is read-only by design, so
+  a password field can't appear, and none of the draft's fields could hold one (`agent/store/proposals/DETAILS.md`).
+  `RejectWithReason` takes the group's id and which kind of card it's on, never a text from the card: the AI or a
+  stranger's server wrote those, and a prefilled or suggested reason would reach the agent's memory as the person's own
+  words. The sample in the field is Cmdr's own, one for each kind of card. The backend takes addresses and passwords out
+  of what was typed: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § A server's lesson.
 - **Nothing pages.** The review exists for `seenRevision` and the change notice only; `ensureOpWindow` returns at once
   for a server card, so no window, no live facts, no selection. `canApprove` is true while it hasn't changed under the
   review, so Approve stays enabled (there's nothing to load).
@@ -340,9 +349,9 @@ file list. The backend: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.
 - **A refusal gives the card back** under "Why this wasn't saved". It sits in `refusals` as `{ kind: 'server', answer }`
   (its `refused` carries a `SavedServerOutcome`, not a write error, so it can't share the file kinds). A refused save
   and an SMB add's `AddServerError` read through the servers sheet (`readSavedServerOutcome`, `wordConnectRefusal`), one
-  sentence carrying its own fix; `serverChanged`, `alreadySaved`, and `nameTaken` have their own two-line copy. The
-  message is escaped whole: it renders through the same `{@html}` boundary as a write error. `listChanged` raises the
-  change notice, as for a file group.
+  sentence carrying its own fix; `serverChanged`, `sshConfigChanged`, `alreadySaved`, and `nameTaken` have their own
+  two-line copy. The message is escaped whole: it renders through the same `{@html}` boundary as a write error.
+  `listChanged` raises the change notice, as for a file group.
 - **No "partial" note yet**: the backend's `saved` answer carries no note (`ServerSaveNote` has no producer), so the
   card has nothing to show after a save; the group leaves the list.
 

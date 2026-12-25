@@ -147,53 +147,53 @@
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
   },
-  "stateRecovery.unsaved.favorites.title": "Cmdr nemohl uložit vaši změnu v oblíbených",
-  "@stateRecovery.unsaved.favorites.title": {
-    "sourceHash": "deec3f4"
+  "stateRecovery.unsaved.favorites.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ do oblíbených} removed {Cmdr nemohl odstranit položku „{name}“ z oblíbených} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v oblíbených} other {Cmdr nemohl uložit vaše změny v oblíbených}}",
+  "@stateRecovery.unsaved.favorites.headline": {
+    "sourceHash": "dcab5af"
   },
-  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr nemohl uložit vaši změnu v předvolbách hromadného přejmenování",
-  "@stateRecovery.unsaved.multiRenamePresets.title": {
-    "sourceHash": "46216c4"
+  "stateRecovery.unsaved.multiRenamePresets.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi předvolby hromadného přejmenování} removed {Cmdr nemohl odstranit položku „{name}“ z předvoleb hromadného přejmenování} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v předvolbách hromadného přejmenování} other {Cmdr nemohl uložit vaše změny v předvolbách hromadného přejmenování}}",
+  "@stateRecovery.unsaved.multiRenamePresets.headline": {
+    "sourceHash": "0ebd8b9"
   },
-  "stateRecovery.unsaved.syncPresets.title": "Cmdr nemohl uložit vaši změnu v předvolbách synchronizace",
-  "@stateRecovery.unsaved.syncPresets.title": {
-    "sourceHash": "4b80fd8"
+  "stateRecovery.unsaved.syncPresets.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi předvolby synchronizace} removed {Cmdr nemohl odstranit položku „{name}“ z předvoleb synchronizace} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v předvolbách synchronizace} other {Cmdr nemohl uložit vaše změny v předvolbách synchronizace}}",
+  "@stateRecovery.unsaved.syncPresets.headline": {
+    "sourceHash": "d5300ae"
   },
-  "stateRecovery.unsaved.s3Places.title": "Cmdr nemohl uložit vaši změnu v místech S3",
-  "@stateRecovery.unsaved.s3Places.title": {
-    "sourceHash": "70dbf6f"
+  "stateRecovery.unsaved.s3Places.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi místa S3} removed {Cmdr nemohl odstranit položku „{name}“ z míst S3} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v místech S3} other {Cmdr nemohl uložit vaše změny v místech S3}}",
+  "@stateRecovery.unsaved.s3Places.headline": {
+    "sourceHash": "77a88f4"
   },
-  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr nemohl uložit vaši změnu v serverech NFS",
-  "@stateRecovery.unsaved.nfsPlaces.title": {
-    "sourceHash": "bc2fa8b"
+  "stateRecovery.unsaved.nfsPlaces.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi servery NFS} removed {Cmdr nemohl odstranit položku „{name}“ ze serverů NFS} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v serverech NFS} other {Cmdr nemohl uložit vaše změny v serverech NFS}}",
+  "@stateRecovery.unsaved.nfsPlaces.headline": {
+    "sourceHash": "5ba15ce"
   },
-  "stateRecovery.unsaved.sftpServers.title": "Cmdr nemohl uložit vaši změnu v serverech SFTP",
-  "@stateRecovery.unsaved.sftpServers.title": {
-    "sourceHash": "61adce9"
+  "stateRecovery.unsaved.sftpServers.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi servery SFTP} removed {Cmdr nemohl odstranit položku „{name}“ ze serverů SFTP} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v serverech SFTP} other {Cmdr nemohl uložit vaše změny v serverech SFTP}}",
+  "@stateRecovery.unsaved.sftpServers.headline": {
+    "sourceHash": "2014d01"
   },
-  "stateRecovery.unsaved.webdavServers.title": "Cmdr nemohl uložit vaši změnu v serverech WebDAV",
-  "@stateRecovery.unsaved.webdavServers.title": {
-    "sourceHash": "a322508"
+  "stateRecovery.unsaved.webdavServers.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi servery WebDAV} removed {Cmdr nemohl odstranit položku „{name}“ ze serverů WebDAV} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v serverech WebDAV} other {Cmdr nemohl uložit vaše změny v serverech WebDAV}}",
+  "@stateRecovery.unsaved.webdavServers.headline": {
+    "sourceHash": "2f9c05e"
   },
-  "stateRecovery.unsaved.smbShares.title": "Cmdr nemohl uložit vaši změnu ve sdílených složkách SMB",
-  "@stateRecovery.unsaved.smbShares.title": {
-    "sourceHash": "b478f35"
+  "stateRecovery.unsaved.smbShares.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi sdílené složky SMB} removed {Cmdr nemohl odstranit položku „{name}“ ze sdílených složek SMB} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ ve sdílených složkách SMB} other {Cmdr nemohl uložit vaše změny ve sdílených složkách SMB}}",
+  "@stateRecovery.unsaved.smbShares.headline": {
+    "sourceHash": "044c32a"
   },
-  "stateRecovery.unsaved.smbServers.title": "Cmdr nemohl uložit vaši změnu v serverech přidaných podle adresy",
-  "@stateRecovery.unsaved.smbServers.title": {
-    "sourceHash": "0dc1967"
+  "stateRecovery.unsaved.smbServers.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ do seznamu Servery} removed {Cmdr nemohl odstranit položku „{name}“ ze seznamu Servery} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v seznamu Servery} other {Cmdr nemohl uložit vaše změny v seznamu Servery}}",
+  "@stateRecovery.unsaved.smbServers.headline": {
+    "sourceHash": "e706e45"
   },
-  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr nemohl uložit vaši změnu v serverech SFTP, kterým důvěřujete",
-  "@stateRecovery.unsaved.sftpHostKeys.title": {
-    "sourceHash": "43213e9"
+  "stateRecovery.unsaved.sftpHostKeys.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi servery SFTP, kterým důvěřujete} removed {Cmdr nemohl odstranit položku „{name}“ ze serverů SFTP, kterým důvěřujete} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v serverech SFTP, kterým důvěřujete} other {Cmdr nemohl uložit vaše změny v serverech SFTP, kterým důvěřujete}}",
+  "@stateRecovery.unsaved.sftpHostKeys.headline": {
+    "sourceHash": "4ad9845"
   },
-  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr nemohl uložit vaši změnu v serverech, ke kterým se odkazy SMB smí přihlásit",
-  "@stateRecovery.unsaved.smbLinkConsents.title": {
-    "sourceHash": "eb8d1d8"
+  "stateRecovery.unsaved.smbLinkConsents.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi servery, ke kterým se odkazy SMB smí přihlásit} removed {Cmdr nemohl odstranit položku „{name}“ ze serverů, ke kterým se odkazy SMB smí přihlásit} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v serverech, ke kterým se odkazy SMB smí přihlásit} other {Cmdr nemohl uložit vaše změny v serverech, ke kterým se odkazy SMB smí přihlásit}}",
+  "@stateRecovery.unsaved.smbLinkConsents.headline": {
+    "sourceHash": "63f4dfb"
   },
-  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr nemohl uložit vaši změnu v certifikátech serverů, kterým důvěřujete",
-  "@stateRecovery.unsaved.webdavCertificates.title": {
-    "sourceHash": "284ca09"
+  "stateRecovery.unsaved.webdavCertificates.headline": "{change, select, added {Cmdr nemohl přidat položku „{name}“ mezi servery, jejichž certifikátům důvěřujete} removed {Cmdr nemohl odstranit položku „{name}“ ze serverů, jejichž certifikátům důvěřujete} changed {Cmdr nemohl uložit vaši změnu položky „{name}“ v serverech, jejichž certifikátům důvěřujete} other {Cmdr nemohl uložit vaše změny v certifikátech serverů, kterým důvěřujete}}",
+  "@stateRecovery.unsaved.webdavCertificates.headline": {
+    "sourceHash": "61c0141"
   },
   "stateRecovery.unsaved.blocked": "{platform, select, windows {Soubor možná zrovna používala jiná aplikace, třeba antivirus nebo zálohovací nástroj. Vaše změna platí, dokud Cmdr nezavřete. Pokud ji chcete zachovat, zkuste to za chvíli znovu.} other {Cmdr nemá povolení zapisovat do souboru. Vaše změna platí, dokud Cmdr neukončíte. Pokud ji chcete zachovat, zkuste to znovu.}}",
   "@stateRecovery.unsaved.blocked": {

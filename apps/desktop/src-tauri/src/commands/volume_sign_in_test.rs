@@ -22,7 +22,7 @@ use super::get_volume_sign_in_state;
 #[tokio::test]
 async fn a_volume_with_no_sign_in_story_of_its_own_asks_for_a_password() {
     let volume_id = "sign-in-state-plain-volume";
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(
         &cmdr_fs::testing::test_volume_id(volume_id),
         Arc::new(InMemoryVolume::new("Plain")) as Arc<dyn Volume>,
@@ -58,15 +58,19 @@ async fn an_id_nothing_is_registered_under_asks_for_a_password() {
 /// union from it, and the sheet switches on `kind`.
 #[test]
 fn the_sign_in_shape_rides_the_wire_tagged_on_kind() {
-    use cmdr_fs::volume::SignInShape;
+    use cmdr_fs::volume::{SignInShape, SshAsk};
 
     assert_eq!(
         serde_json::to_value(SignInShape::Nothing).unwrap(),
         serde_json::json!({ "kind": "nothing" })
     );
     assert_eq!(
-        serde_json::to_value(SignInShape::KeyPassphrase).unwrap(),
-        serde_json::json!({ "kind": "key_passphrase" })
+        serde_json::to_value(SignInShape::Ssh {
+            ask: SshAsk::KeyPassphrase,
+            password_accepted: false
+        })
+        .unwrap(),
+        serde_json::json!({ "kind": "ssh", "ask": "key_passphrase", "passwordAccepted": false })
     );
     assert_eq!(
         serde_json::to_value(SignInShape::UsernamePassword { guest_allowed: true }).unwrap(),

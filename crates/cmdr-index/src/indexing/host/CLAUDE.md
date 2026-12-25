@@ -42,7 +42,7 @@ into a Tauri-free crate, and this directory is what it will ask its host for.
   resolution: `VolumeProvider`, `MountFacts`, `NoVolumes`, and the test `FakeVolumeProvider`. App side:
   `file_system::index_provider::AppVolumeProvider`.
 - `config.rs` — `IndexConfig` in, no settings reads: the data dir plus the media policy. App side:
-  `commands::media_index::index_config_from`.
+  `host_wiring::index::index_config_from`.
 - `events.rs` — the injection point for the `EventSink` from `../events/sink.rs`. App side:
   `events::index_mapping::TauriEventSink`.
 

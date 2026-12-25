@@ -1,39 +1,36 @@
 //! Bounded, process-local state history for error-report bundles.
 //!
-//! Capture clones typed in-memory stores only. Raw names and paths live in this module's
-//! private input structs and are transformed with the bundle's [`RedactionContext`] when the
+//! The app hands its state over through the provider in `provider.rs`. Raw names and paths live
+//! in those input structs and are transformed with the bundle's [`RedactionContext`] when the
 //! manifest is assembled. Nothing here writes to logs or disk.
 
-use crate::file_system::volume::friendly_error::{ErrorCategory, ListingErrorReason};
 use crate::ignore_poison::IgnorePoison;
 use crate::redact::RedactionContext;
-use crate::tools::resources::volumes::VolumeSummary;
-use crate::ui_state::PaneStateStore;
-use crate::ui_state::listing_errors::RecentListingError;
-use crate::ui_state::pane_state::PaneState;
-use cmdr_operation_log::types::OperationId;
-use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
-use jiff::Timestamp;
 use std::collections::VecDeque;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
-use tauri::Manager;
 
+mod provider;
 mod report_types;
+pub(crate) use provider::*;
 pub use report_types::*;
 
 const CAPACITY: usize = 8;
 const THROTTLE: Duration = Duration::from_secs(30);
-/// The newest listing failures each capture keeps (the MCP ring holds 20).
-const LISTING_FAILURES_PER_CAPTURE: usize = 5;
 
 static HISTORY: LazyLock<Mutex<StateHistory>> = LazyLock::new(|| Mutex::new(StateHistory::default()));
+
+/// One capture, in the place its reservation gave it.
+struct Capture {
+    sequence: u64,
+    state: ReportState,
+}
 
 #[derive(Default)]
 struct StateHistory {
     last_capture_at: Option<Instant>,
     next_sequence: u64,
-    snapshots: VecDeque<RawStateSnapshot>,
+    snapshots: VecDeque<Capture>,
     /// Report ids that already took their capture, newest last, bounded like the ring.
     captured_reports: VecDeque<String>,
 }
@@ -69,63 +66,61 @@ impl StateHistory {
         Some(sequence)
     }
 
-    fn store(&mut self, snapshot: RawStateSnapshot) {
+    fn store(&mut self, sequence: u64, state: ReportState) {
         let insertion = self
             .snapshots
             .iter()
-            .position(|existing| existing.sequence > snapshot.sequence)
+            .position(|existing| existing.sequence > sequence)
             .unwrap_or(self.snapshots.len());
-        self.snapshots.insert(insertion, snapshot);
+        self.snapshots.insert(insertion, Capture { sequence, state });
         while self.snapshots.len() > CAPACITY {
             self.snapshots.pop_front();
         }
     }
 
     #[cfg(test)]
-    fn record(&mut self, now: Instant, mut snapshot: RawStateSnapshot) -> bool {
+    fn record(&mut self, now: Instant, state: ReportState) -> bool {
         let Some(sequence) = self.reserve(now) else {
             return false;
         };
-        snapshot.sequence = sequence;
-        self.store(snapshot);
+        self.store(sequence, state);
         true
     }
 
-    fn snapshot(&self) -> Vec<RawStateSnapshot> {
-        self.snapshots.iter().cloned().collect()
+    fn snapshot(&self) -> Vec<ReportState> {
+        self.snapshots.iter().map(|capture| capture.state.clone()).collect()
     }
 }
 
-/// Reserve this error's throttled slot and capture typed state away from the logging caller.
-pub(super) fn capture_if_due(app: tauri::AppHandle<tauri::Wry>) {
-    let sequence = {
-        let mut history = HISTORY.lock_ignore_poison();
-        let Some(sequence) = history.reserve(Instant::now()) else {
-            return;
-        };
-        sequence
+/// Reserve this error's throttled slot and capture typed state away from the logging caller. Does
+/// nothing before the app connects its provider, the throttle's clock included.
+pub(super) fn capture_if_due() {
+    let Some(state_now) = provider() else {
+        return;
+    };
+    let Some(sequence) = HISTORY.lock_ignore_poison().reserve(Instant::now()) else {
+        return;
     };
     tauri::async_runtime::spawn(async move {
-        // The same volume pipeline `cmdr://state` reads, timeout-guarded inside, so a hung
-        // mount can't wedge this task.
-        let volumes = crate::tools::resources::volumes::snapshot_volumes().await;
-        let Some(snapshot) = capture(&app, sequence, Timestamp::now(), &volumes) else {
-            return;
-        };
-        HISTORY.lock_ignore_poison().store(snapshot);
+        if let Some(state) = state_now().await {
+            HISTORY.lock_ignore_poison().store(sequence, state);
+        }
     });
 }
 
 /// Capture the state now, for the report being built. The ring otherwise only fills on
 /// `log_error!`, and plenty of reported failures log below error level, which left their
-/// reports without any state at all.
-pub(super) async fn capture_for_report<R: tauri::Runtime>(app: &tauri::AppHandle<R>, report_id: &str) {
+/// reports without any state at all. ❗ A report never waits on the provider being there: before
+/// the app connects one, it ships without state.
+pub(super) async fn capture_for_report(report_id: &str) {
     let Some(sequence) = HISTORY.lock_ignore_poison().reserve_for_report(report_id) else {
         return;
     };
-    let volumes = crate::tools::resources::volumes::snapshot_volumes().await;
-    if let Some(snapshot) = capture(app, sequence, Timestamp::now(), &volumes) {
-        HISTORY.lock_ignore_poison().store(snapshot);
+    let Some(state_now) = provider() else {
+        return;
+    };
+    if let Some(state) = state_now().await {
+        HISTORY.lock_ignore_poison().store(sequence, state);
     }
 }
 
@@ -135,155 +130,7 @@ pub(super) fn for_report(redaction: &RedactionContext) -> Vec<DiagnosticStateSna
     redact_snapshots(&snapshots, redaction)
 }
 
-fn capture<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    sequence: u64,
-    captured_at: Timestamp,
-    volumes: &[VolumeSummary],
-) -> Option<RawStateSnapshot> {
-    let store = app.try_state::<PaneStateStore>()?;
-    let left = store.get_left();
-    let right = store.get_right();
-    let listing_errors = crate::ui_state::listing_errors::snapshot();
-    Some(RawStateSnapshot {
-        sequence,
-        captured_at,
-        generation: store.get_generation(),
-        focused: PaneSide::parse(&store.get_focused_pane()),
-        show_hidden: left.show_hidden,
-        panes: vec![
-            capture_pane(PaneSide::Left, &left),
-            capture_pane(PaneSide::Right, &right),
-        ],
-        operations: capture_operations(),
-        volumes: volumes.iter().map(capture_volume).collect(),
-        recent_listing_error_count: listing_errors.len(),
-        recent_listing_failures: listing_errors
-            .iter()
-            .rev()
-            .take(LISTING_FAILURES_PER_CAPTURE)
-            .rev()
-            .map(capture_listing_failure)
-            .collect(),
-    })
-}
-
-fn capture_volume(volume: &VolumeSummary) -> RawVolumeSnapshot {
-    RawVolumeSnapshot {
-        id: volume.id.clone(),
-        name: volume.name.clone(),
-        kind: Some(volume.kind.into()),
-        connection: volume.connection_state.and_then(ReportConnectionState::from_token),
-        readiness: volume.device_readiness.and_then(ReportDeviceReadiness::from_token),
-    }
-}
-
-/// One listing failure, minus its raw message: the typed reason and category say what the
-/// user saw, and the message can quote OS prose the typed fields already classify.
-fn capture_listing_failure(failure: &RecentListingError) -> RawListingFailure {
-    let backend = crate::file_system::volume::manager::get_volume_manager()
-        .get(&failure.volume_id)
-        .map(|volume| volume.backend_kind().into());
-    RawListingFailure {
-        at: i64::try_from(failure.at_unix_ms)
-            .ok()
-            .and_then(|ms| Timestamp::from_millisecond(ms).ok()),
-        volume_id: failure.volume_id.clone(),
-        backend,
-        reason: failure.reason.as_ref().and_then(reason_token),
-        category: failure.category,
-        path: failure.path.clone(),
-    }
-}
-
-/// The serde tag of a listing reason (`permissionDenied`, `connectionTimedOutErrno`, …): the
-/// variant alone, never its fields, which can carry the path.
-fn reason_token(reason: &ListingErrorReason) -> Option<String> {
-    serde_json::to_value(reason)
-        .ok()?
-        .get("reason")?
-        .as_str()
-        .map(str::to_string)
-}
-
-fn capture_pane(side: PaneSide, pane: &PaneState) -> RawPaneSnapshot {
-    let volume = pane
-        .volume_id
-        .as_deref()
-        .and_then(|id| crate::file_system::volume::manager::get_volume_manager().get(id));
-    let cursor = pane
-        .cursor_index
-        .checked_sub(pane.loaded_start)
-        .and_then(|index| pane.files.get(index))
-        .map(|entry| RawEntryIdentity {
-            name: entry.name.clone(),
-            path: entry.path.clone(),
-            role: if entry.is_directory {
-                EntryRole::Folder
-            } else {
-                EntryRole::File
-            },
-        });
-    // Only the loaded window's rows have a kind here, so only they're counted.
-    let (selected_files, selected_folders) = pane
-        .selection
-        .iter_within(pane.loaded_start, pane.loaded_start + pane.files.len())
-        .filter_map(|index| pane.files.get(index - pane.loaded_start))
-        .fold((0usize, 0usize), |(files, folders), entry| {
-            if entry.is_directory {
-                (files, folders + 1)
-            } else {
-                (files + 1, folders)
-            }
-        });
-    RawPaneSnapshot {
-        side,
-        path: pane.path.clone(),
-        volume_id: pane.volume_id.clone(),
-        volume_name: pane.volume_name.clone(),
-        backend: volume.as_ref().map(|volume| volume.backend_kind().into()),
-        connection: volume.and_then(|volume| volume.connection_state()).map(Into::into),
-        view: PaneView::parse(&pane.view_mode),
-        sort_field: PaneSortField::parse(&pane.sort_field),
-        sort_order: PaneSortOrder::parse(&pane.sort_order),
-        total_files: pane.total_files,
-        loaded_count: pane.files.len(),
-        cursor_index: pane.cursor_index,
-        cursor,
-        selected_count: pane.selection.len(),
-        selected_files,
-        selected_folders,
-        tab_count: pane.tabs.len(),
-        visible_columns: pane.tabs.iter().find(|tab| tab.active).map(|tab| tab.visible_columns),
-    }
-}
-
-fn capture_operations() -> Vec<RawOperationSnapshot> {
-    let Ok(engine) = crate::operations_host::operations() else {
-        return Vec::new();
-    };
-    engine
-        .list_operations()
-        .into_iter()
-        .map(|operation| {
-            let progress = engine.get_operation_status(&OperationId::from_wire(operation.operation_id.as_str()));
-            RawOperationSnapshot {
-                operation_id: keep_operation_id(&operation.operation_id),
-                operation_type: operation.operation_type,
-                lifecycle: operation.status,
-                phase: progress.as_ref().map(|status| status.phase),
-                source: operation.source,
-                destination: operation.destination,
-                current_file: progress.as_ref().and_then(|status| status.current_file.clone()),
-                files_done: progress.as_ref().map_or(0, |status| status.files_done),
-                files_total: progress.as_ref().map_or(0, |status| status.files_total),
-                bytes_done: progress.as_ref().map_or(0, |status| status.bytes_done),
-                bytes_total: progress.as_ref().map_or(0, |status| status.bytes_total),
-            }
-        })
-        .collect()
-}
-
+/// An operation id ships only when it's a genuine random one: anything else could spell a name.
 fn keep_operation_id(id: &str) -> Option<String> {
     uuid::Uuid::parse_str(id)
         .ok()
@@ -291,7 +138,7 @@ fn keep_operation_id(id: &str) -> Option<String> {
         .map(|_| id.to_string())
 }
 
-fn redact_snapshots(snapshots: &[RawStateSnapshot], redaction: &RedactionContext) -> Vec<DiagnosticStateSnapshot> {
+fn redact_snapshots(snapshots: &[ReportState], redaction: &RedactionContext) -> Vec<DiagnosticStateSnapshot> {
     snapshots
         .iter()
         .map(|snapshot| DiagnosticStateSnapshot {
@@ -334,7 +181,7 @@ fn redact_snapshots(snapshots: &[RawStateSnapshot], redaction: &RedactionContext
                 .operations
                 .iter()
                 .map(|operation| DiagnosticOperationSnapshot {
-                    operation_id: operation.operation_id.clone(),
+                    operation_id: operation.operation_id.as_deref().and_then(keep_operation_id),
                     operation_type: operation.operation_type,
                     lifecycle: operation.lifecycle,
                     phase: operation.phase,
@@ -378,83 +225,6 @@ fn redact_snapshots(snapshots: &[RawStateSnapshot], redaction: &RedactionContext
         .collect()
 }
 
-#[derive(Debug, Clone)]
-struct RawStateSnapshot {
-    sequence: u64,
-    captured_at: Timestamp,
-    generation: u64,
-    focused: Option<PaneSide>,
-    show_hidden: bool,
-    panes: Vec<RawPaneSnapshot>,
-    operations: Vec<RawOperationSnapshot>,
-    volumes: Vec<RawVolumeSnapshot>,
-    recent_listing_error_count: usize,
-    recent_listing_failures: Vec<RawListingFailure>,
-}
-
-#[derive(Debug, Clone)]
-struct RawVolumeSnapshot {
-    id: String,
-    name: String,
-    kind: Option<ReportVolumeKind>,
-    connection: Option<ReportConnectionState>,
-    readiness: Option<ReportDeviceReadiness>,
-}
-
-#[derive(Debug, Clone)]
-struct RawListingFailure {
-    at: Option<Timestamp>,
-    volume_id: String,
-    backend: Option<ReportBackend>,
-    reason: Option<String>,
-    category: Option<ErrorCategory>,
-    path: String,
-}
-
-#[derive(Debug, Clone)]
-struct RawPaneSnapshot {
-    side: PaneSide,
-    path: String,
-    volume_id: Option<String>,
-    volume_name: Option<String>,
-    backend: Option<ReportBackend>,
-    connection: Option<ReportConnectionState>,
-    view: Option<PaneView>,
-    sort_field: Option<PaneSortField>,
-    sort_order: Option<PaneSortOrder>,
-    total_files: usize,
-    loaded_count: usize,
-    cursor_index: usize,
-    cursor: Option<RawEntryIdentity>,
-    selected_count: usize,
-    selected_files: usize,
-    selected_folders: usize,
-    tab_count: usize,
-    visible_columns: Option<cmdr_menu::columns::FullColumnSet>,
-}
-
-#[derive(Debug, Clone)]
-struct RawEntryIdentity {
-    name: String,
-    path: String,
-    role: EntryRole,
-}
-
-#[derive(Debug, Clone)]
-struct RawOperationSnapshot {
-    operation_id: Option<String>,
-    operation_type: WriteOperationType,
-    lifecycle: LifecycleStatus,
-    phase: Option<WriteOperationPhase>,
-    source: Option<String>,
-    destination: Option<String>,
-    current_file: Option<String>,
-    files_done: usize,
-    files_total: usize,
-    bytes_done: u64,
-    bytes_total: u64,
-}
-
 #[cfg(test)]
 pub(super) const PRIVACY_TEST_RAW_NAME: &str = "PRIVATE-NAME-SENTINEL-ASYMMETRIC.pdf";
 #[cfg(test)]
@@ -467,7 +237,11 @@ pub(super) const PRIVACY_TEST_EXTERNAL_PROSE: &str = "PRIVATE-EXTERNAL-PROSE-SEN
 /// tests prove that functional MCP state did not become diagnostic payload by accident.
 #[cfg(test)]
 pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<DiagnosticStateSnapshot> {
-    use crate::ui_state::pane_state::{MountErrorInfo, PaneFileEntry, TabInfo, TypeToJumpInfo};
+    use crate::report_state::{capture_listing_failure, capture_pane};
+    use crate::ui_state::listing_errors::RecentListingError;
+    use crate::ui_state::pane_state::{MountErrorInfo, PaneFileEntry, PaneState, TabInfo, TypeToJumpInfo};
+    use cmdr_fs::volume::friendly_error::{ErrorCategory, ListingErrorReason};
+    use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
 
     let pane = PaneState {
         path: PRIVACY_TEST_RAW_PATH.to_string(),
@@ -502,6 +276,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
             manual_column_widths: false,
             visible_columns: cmdr_menu::columns::FullColumnSet::DEFAULT,
             column_order: Vec::new(),
+            history: None,
         }],
         type_to_jump: Some(TypeToJumpInfo {
             buffer: PRIVACY_TEST_EXTERNAL_PROSE.to_string(),
@@ -520,8 +295,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
     raw_pane.backend = Some(ReportBackend::Smb);
     raw_pane.connection = Some(ReportConnectionState::NeedsSignIn);
 
-    let raw = RawStateSnapshot {
-        sequence: 0,
+    let raw = ReportState {
         captured_at: crate::timestamps::parse_rfc3339("2027-01-15T08:00:00+00:00").expect("test timestamp is valid"),
         generation: 73,
         focused: Some(PaneSide::Right),
@@ -552,7 +326,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
         recent_listing_error_count: 5,
         recent_listing_failures: vec![capture_listing_failure(&RecentListingError {
             at_unix_ms: 1_800_000_000_000,
-            listing_id: "listing-1".to_string(),
+            listing_id: cmdr_listing::testing::test_listing_id("listing-1"),
             volume_id: "smb-private-host-private-share-0123456789abcdef".to_string(),
             path: PRIVACY_TEST_RAW_PATH.to_string(),
             message: PRIVACY_TEST_EXTERNAL_PROSE.to_string(),

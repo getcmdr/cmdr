@@ -44,8 +44,8 @@ where credentials live, which runtime to spawn on, who to tell when a watch brea
   `DETAILS.md` § "Seam by seam".
 - Each carries a recording or scripted fake under the `testing` feature.
 
-The other end is `apps/desktop/src-tauri/src/volume_host.rs`, where Cmdr builds its host, each answer an adapter next to
-the subsystem that gives it.
+The other end is `apps/desktop/src-tauri/src/host_wiring/volumes.rs`, where Cmdr builds its host, each answer an adapter
+next to the subsystem that gives it.
 
 Rationale, where the app answers each seam, and what deliberately isn't a seam: `DETAILS.md`. Read it before any
 non-trivial work here: editing, planning, reorganizing, or advising.

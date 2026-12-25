@@ -15,7 +15,9 @@ write }`; Ask Cmdr, the HTTP door, and every call site with only an access pass 
 - Agent, on a turn the user started: `Sensitive` asks, `DevOnly` refuses, everything else allows.
 - Agent, on a turn Cmdr started (a wake, a follow-up): `Read`, `ReadContents`, `Propose`, and `Memory` allow; `DevOnly`
   refuses; the rest refuse `refusedInBackground`.
-- Outside client, direct: everything allows.
+- `AskCmdrOnly`: the agent on a turn the user started, and nobody else. To every outside client, direct mode and grants
+  included, it's an unknown tool (below).
+- Outside client, direct: everything else allows.
 - Outside client, not direct (every release build): `Sensitive` asks; `ReadContents`, `Memory`, and `DevOnly` refuse
   `directModeOff`; the rest allow.
 
@@ -29,17 +31,16 @@ is `PlanFirst` until a `WriteJudgement` exists, then: a `Never` place refuses `p
 `notRollbackable`, `unknown`, `historyOff`, `queueOnly`) queues or asks, and none allows; (9) any other `Sensitive`, and a
 `LightWrite` that names no place, ask; (10) `Read`, `AppState`, `Initiate`, `Propose`, `Session` allow. Every arm names
 its access: there's no default that admits, and a cell enumerates every standing × access × reach × judgement to pin that
-an un-granted caller is admitted to `GrantRequest` and nothing else. **`admit` routes `Socket` here only for
-`GrantRequest`** until G4a3 supplies `pane_inside` and the write facts and flips the route for `Granted`, and G6a flips
-`Ungranted` and `NotAllowed`: every other socket call still answers as `External { direct: false }`
-(`policy_socket_tests.rs` pins both). `execute_tool` passes `reach` and refuses `PlanFirst` and `Queue` as `needsGrant`
-until the door can act on them.
+an un-granted caller is admitted to `GrantRequest` and nothing else. **`admit` sends a `Granted` standing here;
+`Ungranted` and `NotAllowed` still answer as `External { direct: false }` for everything but `GrantRequest`** until G6a's
+book can make a grant (`policy_socket_tests.rs` pins both): refusing `needsGrant` earlier would leave every agent unable
+to do anything. What feeds the table its facts: § Scopes.
 
 Dialogs are for "right now, on a turn you started"; proposals are for batches and background work. Both stay, and the
 system prompt says which to use.
 
 **There are no per-caller lists.** Every tool is reachable by both callers, or its entry carries a reason (`DevOnly`,
-`Load::Meta`), pinned by `every_tool_is_reachable_by_both_callers_or_carries_a_reason`. `execute_tool` asks `admit` before
+`AskCmdrOnly`, `Load::Meta`), pinned by `every_tool_is_reachable_by_both_callers_or_carries_a_reason`. `execute_tool` asks `admit` before
 the schema check, a question, or a handler; `../agent/tool_gate.rs` asks it too, to shape a refusal as a tool result and
 because `propose_rename_plan` goes around `execute_tool`. It's pure, so the two can't disagree.
 
@@ -47,9 +48,17 @@ What the agent is told about (the declarations plus the prompt's one-liners, § 
 refuse on a user-started turn, whatever turn the call serves: a user turn and a follow-up can share a thread, and those
 bytes are the provider's cache key. So a wake sees `copy` and hears `refusedInBackground` if it calls it.
 
-`tools/list` shows an outside client the whole table but `Meta` entries, each with annotations generated from `access`
+`tools/list` shows an outside client the whole table but `Meta` and `AskCmdrOnly` entries, each with annotations generated from `access`
 (`Access::hints`): `Read` and `ReadContents` `readOnlyHint: true`; `Propose`, `Memory`, `Session`, `AppState`, and
 `LightWrite` `destructiveHint: false`; `Initiate`, `Sensitive`, and `DevOnly` `destructiveHint: true`.
+
+**What only Ask Cmdr may know (`AskCmdrOnly`).** One tool, `list_ssh_hosts`: an outside agent can't read `~/.ssh/config`
+through Cmdr, so it isn't told Cmdr would answer from it either. `ask_cmdr_alone` keeps the tool off `tools/list` and answers a call with the
+same "Unknown tool" a made-up name gets, and `admit` refuses it again (`askCmdrOnly`) if a path ever skips that. A PARAMETER can be
+Ask Cmdr's alone too (`ASK_CMDR_ONLY_PROPERTIES` in `registry.rs`: `propose_server`'s `sshHost`): `outside_schema` drops it from
+what an outside client lists and from what its call is checked against, and the handler refuses it again. So the mention of
+`list_ssh_hosts` lives in that property's description, ❌ never in the tool's `desc`, which everyone reads. Pinned by
+`an_outside_client_cant_find_or_call_what_is_ask_cmdrs_alone`.
 
 **Why one table.** Two surfaces once existed because of one `consumers` field nobody chose: every tool was tagged
 outside-client-only when the agent was fenced off from writes, and each new tool defaulted to agent-only. So nothing here
@@ -64,8 +73,10 @@ and the human gate don't change; it names the crate's schema and handler with th
 builds the crate's `Host` and `CallCtx` in `hosted/` (`hosted::host`, `call_ctx`) and maps its `ToolFailure` back onto
 `ToolError` with a plain function. `hosted/` sits inside `tools/` because the seams it answers reach `sensitive.rs`,
 `location/`, and `ui_state`, and a module outside would cycle with the dispatch. The `Host` is managed on the app on
-first use, and cached only once the write engine is installed. Each seam the app answers is its own file in `hosted/`
-(`volume_facts.rs`: the place facts; `about.rs`: the card lookup `about_item` reads, over `about::lookup`; `disk_access.rs`: the Full Disk Access facts, over `fda_gate`, `tcc_paths`, and the
+first use, and cached only once the write engine and the card lookup are there. The lookup `about_item` reads is
+`about`'s, and `about` reads through these tools, so `lib.rs` hands it over (`hosted::set_about`). Each other seam the
+app answers is its own file in `hosted/`
+(`volume_facts.rs`: the place facts; `disk_access.rs`: the Full Disk Access facts, over `fda_gate`, `tcc_paths`, and the
 quiet grant check; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `tags.rs`, macOS only: the Finder tag write, over `actions::tags::apply_tag_action`, which the pane `tag` tool shares; `content_gate.rs`: the write rules, over `sensitive.rs`, § The sensitive-content gate). The crate's rules:
 `crates/cmdr-agent-tools/DETAILS.md`.
 
@@ -373,7 +384,7 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   unknown` ("couldn't check"), ❌ never as landing where its text says. The walk takes a slot of the list's
   destination-check gate (`held`), freed when the walk's thread ends (`agent/suggested_ops/DETAILS.md`).
 - **Which fields** is `fields(tool)`: for the crate's own tools (`create_folder`, `create_file`, `tag_items`) the crate's request types declare them (`cmdr_agent_tools::path_fields`, a `parent` a write target and the tag `paths` write sources), so a path field the door misses can't exist for those; for the app's tools, JSON pointers with `*` over arrays, plus a scope string (split and re-spelled by the search parser's own rules,
-  `cmdr_search::query::split_scope_segments` and `escape_scope_value`, so a quoted or `\,`-escaped part can't hide a
+  `cmdr_search::query::split_scope_segments` and `escape_scope_value`, read with this platform's flavor (`crates/cmdr-search/DETAILS.md` § "The scope text"), so a quoted or escaped part can't hide a
   `..`; `!` excludes; only absolute parts resolved, a `~name` staying a pattern) and `await`'s `value` under `condition: "path"`.
   `every_path_shaped_schema_property_is_a_declared_field` walks every schema for `path`, `paths`, `sourcePath`,
   `under`, `scope`, `parent`, and `destination`, so a new one is declared or listed as no app path with why (the memory tools' jailed
@@ -382,7 +393,7 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
 - **A resource query passes it too**: `cmdr://importance`'s `path` and `under` go through `read_path` (the
   `Use::Read` door) in `resources/importance.rs::typed_query`, so a refusal is the same typed tool error, `field`
   naming the query key.
-- **Inside a handler, path arithmetic is the app path's** (`commands::wire_path::read_on_volume`, then `parent`,
+- **Inside a handler, path arithmetic is the app path's** (`crate::wire_path::read_on_volume`, then `parent`,
   `file_name`, `join`): a rename proposal's sources (`multi_rename`, `propose/rename`'s plan, preflight, and the spine's
   `shared_parent`) join and split by `/` on every OS. A `Path` join gave `C:/x\a.jpg` on Windows, a source the approval
   couldn't find and a swap preflight couldn't see. A name the folder can't hold as one name (a `\` under a drive folder)
@@ -390,6 +401,101 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   the name rules through `Operations::naming_in_folder`, the git portal through `wiring::portal_serves`, the
   sheet's sessions by the folder's app path itself, and `list_dir`'s
   physical walk crosses name by name (`gate.rs::native_walk`, a `..` kept as a step up for the OS to resolve).
+
+## Scopes
+
+What a caller working under a grant sees and touches. Only a `Granted` socket caller has a scope (`ToolCtx::scope`), so
+Ask Cmdr, the HTTP door, and an agent with no grant never reach any of this: their calls go through `typed_params` as § An
+agent's path says. **No grant can exist in a running app until G6a**: the one lookup that hands out a scope is
+`Lookup::granted_for_test`, `#[cfg(test)]`.
+
+**The pieces**: `cmdr-grants` holds the rules (`ResolvedScope::contains`), `../grants/scope.rs` this computer's facts
+(`AgentScope`), `agent_path/scoped.rs` the door (`ScopedDoor`), and `granted.rs` the order things happen in
+(`granted::clear`, `granted::pane_inside`). `execute_tool` reads the pane facts, asks `admit`, checks the schema, then
+hands a granted call to `clear`.
+
+- **One walk.** The door, `list_dir`'s gate, and the local reader's links all cross a path with
+  `cmdr_agent_tools::place::physical_place`: the caller's check first, then the Full Disk Access question, then the look.
+  The door's check is the scope, so **a name past the edge is never looked at**. `Touched`, the counting disk access of
+  the test rig, pins that.
+- **A missing and an existing place outside answer the same**: `outsideGrant`, with `field` and `path` as the caller wrote
+  them, and nothing about what stopped the walk. So do a look that failed on the way (a missing folder, a permission) at
+  a place that isn't inside, and a `volumeId` nobody has. The folders above a picked one are passed through, never inside.
+- **A never-grantable place refuses `protected` with its `kind`**, there or not: the kind comes from the path's text.
+- **A place is on its own volume.** A native path is on the innermost mount; one no registered volume covers is a
+  stranger's, inside nothing. A `volumeId` beside a path has to name the live volume the place is on, or it's outside: the
+  location resolver would read the path under that volume's root instead. Where a volume is Cmdr's own connection (a share
+  over SMB), links are the server's, so nothing there is walked.
+- **A spelling that could mean another name is re-read before it counts as inside**: on a folding volume, a non-ASCII name,
+  or a Windows `~1` short name, is judged by the name the folder lists (`respelled`).
+- **The walked places ride along** (`WalkedPlaces` in `CallCtx`), so `list_dir` and `folder_sizes` list the place the door
+  resolved and don't walk again.
+- **A link says nothing about what it leads to.** An agent can put one to anywhere in a folder of its own, so no answer to
+  a scoped caller tells a link to a folder from a dead one (`ToolCtx::reads_through_links`, the crate's `LinkRows`):
+  `list_dir`, `list_pane_files`, `propose_rename_plan`, and `multi_rename`, which reads no media fields off one either. ❗ A
+  new tool that lists entries or stats one has to ask the same.
+- **What a place shows can come from elsewhere, so it's outside** (`shows_what_isnt_there`,
+  `reads_a_part_behind_a_link`): a repository's branches and history under `.git` (git takes the nearest repository above, or
+  the one a `.git` file names), a backup's snapshots, and a RAR archive with a link beside it that could be a later part.
+- **`..` past the edge refuses**, for a write too, and nobody is asked: only looking could say where it leads, so there's no
+  honest question to put.
+
+**A create or a tag** (`create_folder`, `create_file`, `tag_items`) is judged whole, then `admit` decides:
+
+- Everything inside, and undo can reverse it: it runs unasked, journaled as an outside client's. With history off, or an
+  undo that can't, a person is asked.
+- Anything outside: a person is asked with `AskFacts::LightWrite`, worded from the call as given. No plan runs and nothing
+  outside is looked at. Where links inside the grant lead out, the question says where (`leadsTo`), and a yes acts at that
+  place. The call is judged again after the yes, so a link swapped meanwhile is `changedWhileAsking`.
+- A dry run plans inside and refuses outside, before any plan.
+- **A create's new name is judged beside its folder**: it isn't a path field, and `create_folder` with `parent: ~` and
+  `name: Documents` makes a lent folder.
+- Every other write over path fields (`copy_items` and its siblings) refuses `needsPerson` before anything is looked at,
+  until G9a gives it a queue.
+
+**A pane tool** (`reach: Pane`) needs everything it acts on, lands in, or writes to inside (`granted::pane_places`), judged
+before the window hears of the call. One place outside refuses `paneOutsideGrant`; a missing fact refuses `paneUnknown`.
+The facts come from the window, never from the disk (`granted/window.rs`):
+
+- **The window is asked first** (`mcp-panes-now`): it pushes both panes and their tabs, and says where each pane is and which
+  one has focus. A pane its mirror contradicts, or a window that doesn't answer, is unknown. The mirror alone trails by a
+  debounce, doesn't cover every kind of pane, and takes `sort` or `set_view_mode` for a focus change the window never made.
+- **One granted pane call at a time** (`pane_turn`), from the judgement to the answer: two steps back at once are each fine
+  alone. A `Sensitive` one doesn't take the turn, since a person can take minutes to answer.
+- **The handler holds the pane to what was judged** (`HeldPane`, `ToolCtx::refuse_if_the_pane_moved`, `paneMoved`): the
+  folder for `mkdir`, `mkfile`, `multi_rename`, and `list_pane_files`, the entries too for `tag`, and the one entry for
+  `open_under_cursor` (`onlyPath`, checked by the window as it opens).
+- **A pane's own write is judged like the path tools'** (`pane_write`): in the folder a link leads the pane to, never over a
+  place outside, and only when undo can reverse it. What would ask there refuses `needsPerson`: a pane tool has no question of
+  its own, and `create_folder` does.
+
+What each one touches:
+
+
+- `copy`, `move`, and `compress` need BOTH panes: their dialog writes into the other one, and what it reports names it.
+- `nav_back` and `nav_forward` read `TabInfo.history`, the two folders one step away, which the frontend pushes for this.
+- `open_under_cursor` is judged where the cursor's row leads; `mkdir`, `mkfile`, and `tag` by each entry they write.
+- `sort` and `set_view_mode` are pane tools: they name a pane, and a sort by tags reads its files.
+- `select_volume` lands on the volume's last-used folder, which only the window knows, so the whole volume has to be
+  inside, and the window gets the judged volume's id alone. `tab reopen` and a folder-wide tag rename are unknown for the same reason.
+- `tab close` counts every tab it could land on.
+- ⚠️ A person navigating in the moment between the judgement and the window's own step can still put one step (`nav_back`,
+  `scroll_to`, a dialog that opens) in the folder they moved to. Nothing is written there, and the dialogs a person confirms
+  still stand (`docs/threat-model.md` § Other local processes).
+
+**What a grant can't filter yet refuses.** An entry whose answer names places the door doesn't judge declares
+`Reach::Unscoped(reason)`, and a `Filters` one stays `Pending` until its milestone. `compare_folders`,
+`propose_suggestions`, and `unlock` are `Unscoped` because they go past their path fields: down into folders the grant
+leaves out, or naming another archive in a refusal. So is `propose_server`: it says when a server is saved already, and
+rewrites a waiting suggestion by its id. `remove_manual_server` asks a person about a server nobody saved too, so only a yes
+says which exist.
+
+**`ToolCtx` can't be built half-right.** Its caller, agent, scope, and walked places are private, and each constructor sets
+them from one source: `for_socket` takes the lookup whole, so a granted caller always comes with its scope, and nobody
+else can carry one. `clear` still refuses `needsGrant` for one without.
+
+Tests: `granted_tests.rs` (whole calls through `execute_tool`), `agent_path/scoped_tests.rs` (the door over real links),
+`../grants/scope_tests.rs`, all over `grant_rig.rs`.
 
 ## The access classes
 
@@ -406,6 +512,7 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   - `Initiate`: opens a dialog or editor a person confirms.
   - `LightWrite`: writes with no confirmation, the ONE written exception (`mkdir` and `mkfile` with a name, and the path-addressed creates and `tag_items`).
   - `Sensitive`: runs after a person confirms an Ask.
+  - `AskCmdrOnly(reason)`: reads something only Ask Cmdr may know, on a turn the user started (§ The rule).
   - `DevOnly(reason)`: never the agent, and an outside client only in direct mode (§ Direct mode).
   - `GrantRequest`: the one access a socket caller with no grant can run (`request_access`, G6a); Ask Cmdr and the HTTP door refuse it. No tool declares it yet.
 
@@ -431,13 +538,14 @@ HTTP. Depth: `../agent/memory/DETAILS.md`.
 ## Who's calling (`Caller`, `ToolCtx`)
 
 `policy.rs`'s `Caller` is `Agent { origin }`, `External { direct }` (the debug HTTP door), or `Socket { standing }` (an
-outside agent on the agent socket, never direct mode). Dispatch builds a `ToolCtx { caller, cancel, conversation_id,
-asked, agent }` for each call: `agent/tool_gate.rs` from the turn, `mcp/handler.rs` from `ToolCtx::external` for the
-door, or `ToolCtx::for_socket(lookup, cancel)` for the socket, with the client's disconnect as its cancel. A handler
-that needs it takes the table's `ctx_params` shape. `ToolCtx.agent` is the socket caller's `AgentCall` (key, id, label),
-`None` for everyone else and for a socket peer the kernel couldn't name; `hosted::call_ctx` hands its `AgentRef` to the
-crate's `CallCtx`. `admit` answers `Socket` as `External { direct: false }` for now (§ The rule has the full table it moves to). Meta tools aren't tools to either
-outside caller.
+outside agent on the agent socket, never direct mode). Dispatch builds one `ToolCtx` per call, through
+the constructor for its caller, the only way to make one: `ToolCtx::for_agent` (`agent/tool_gate.rs`, from the turn),
+`ToolCtx::external` (`mcp/handler.rs`, the door), or `ToolCtx::for_socket(lookup, cancel)` (the socket, with the client's
+disconnect as its cancel). Who it is and what it may see (`caller()`, `agent()`, `scope()`, `walked()`) can't be set from
+outside `policy.rs`. A handler that needs it takes the table's `ctx_params` shape. `ToolCtx::agent` is the socket caller's
+`AgentCall` (key, id, label), `None` for everyone else and for a socket peer the kernel couldn't name; `hosted::call_ctx`
+hands its `AgentRef`, the scope, and the walked places to the crate's `CallCtx`. Meta tools aren't tools to either outside
+caller.
 
 - `Caller::initiator` is who the operation log credits: `Agent` → `agent`, `External` → `aiClient`, whoever confirms it. A propose tool stores it on the group (`NewGroup::proposer`), and the approval credits it, so an outside client's approved proposal is never Ask Cmdr's.
 - `Caller::guarded` is everything but `External { direct: true }`. What a guarded caller opens must arm before a keystroke
@@ -497,6 +605,10 @@ gate and before the handler, only when `admit` answers Ask, so direct mode never
   `rename_items` and `compress_items` plan through `plan_rename` / `plan_compress`: a rename's items carry
   `PathWriteItem::new_name`, so the question lists each old name beside its new one, and a compress's question names
   the archive it makes. `apps/desktop/src-tauri/src/tools/path_write_tests.rs` drives them with the app's real rules.
+- **A create or a tag under a grant asks with `AskFacts::LightWrite`** (`granted.rs`, § Scopes), the one question that isn't
+  a table entry's `ask:` plan, because it depends on the caller's grant. It carries the action, the names as given, where
+  links really lead, and what undo can do, or, for a place outside the grant, that Cmdr hasn't looked. The judged places
+  ride along unserialized for the re-check.
 - **`tag` asks only for a rename over the whole disk** (`ask_plans::plan_tag`, `AskFacts::TagRename { from, to }`): the
   question names the old and new tag name and says it reaches every file on this disk. The folder scopes, `add`,
   `remove`, and the color actions answer `NoAsk`. No count: it would take a Spotlight query before the question.
@@ -509,7 +621,7 @@ gate and before the handler, only when `admit` answers Ask, so direct mode never
   frontend mounts, so a call there used to put up a question nothing listened for, and wait until the mount woke it.
 - **With no window (background mode, `../background/`), every tool that needs the frontend refuses with `noWindow`**,
   the same `data.refusal` a question gets: `wait_for_ack` and the round trips (`mcp_round_trip_parsed`,
-  `resource_round_trip`) check `background::is_windowless()` first, so a pane or dialog tool answers at once instead of
+  `resource_round_trip`) check `main_window_visibility::is_windowless()` first, so a pane or dialog tool answers at once instead of
   timing out as `outcome_unknown`. `cmdr://state`'s `window:` line says so up front.
 - **Decision: raw `emit_to` for the two events**, with the specta structs naming the wire and the types. The specta
   helper panics when events aren't mounted, and one of these sends runs in a destructor.
@@ -785,7 +897,7 @@ tool-result JSON the model reads.
   `threshold`, or nothing scored there. A named volume with no store answers this way too, ❌ never an `invalid_params`.
 - **`folder_importance`** (`read/importance.rs`) — `path` + optional `volumeId`; the resolver picks ONE volume and only
   its store answers (`snapshot_path_on`), so `/documents` on one share never answers for another's. Scored (score +
-  `Explanation` breakdown + `stale` from asOf vs the volume's current `recompute_generation`), Floored (with reason), or
+  the ranked rows' `why` + `stale` from asOf vs the volume's current `recompute_generation`), Floored (with reason), or
   Unscored, each with its `location`. A folder with no row floors by its own volume's kind (`floor_kind`), so a share's
   own `Library` or `tmp` isn't called the OS's. Offline-capable: a named saved share resolves and its store still answers.
 - **`inspect_file`** (`read/inspect/`) — "what's in this file?" for up to 200 paths in one call. Each row: metadata
@@ -879,7 +991,8 @@ tool-result JSON the model reads.
   in-image text (OCR), or Vision tag. Shapes the `media_index` read API into a TEXT-ONLY DTO (path + volume + typed
   `matchKind` + optional score + optional OCR snippet / no image bytes), reuses `media_index`'s own `volume_state` for
   per-volume coverage honesty, and returns a typed status when indexing is off, still building, or the CLIP model isn't
-  installed. Privacy: the OCR snippet + tags it returns are image-derived text that egresses to the provider — named in
+  installed. Photos only in the cloud were never indexed, so `coverage` counts them (`onlineOnlyCount`) and the note says
+  so in one clause; they keep `incomplete` true, but aren't "still indexing". Privacy: the OCR snippet + tags it returns are image-derived text that egresses to the provider — named in
   the cloud AI disclosure (see `tools/actions/photos.rs` and `docs/security.md`). **Watch**: when it answers
   "image indexing is off" and the contents half is what the user asked for, the model should offer to turn indexing
   on. The transcript that prompted `search` had it answer "off" eight times and then invent name-search arguments. If
@@ -895,7 +1008,8 @@ tool-result JSON the model reads.
   (`actions/image_look.rs`): the first 20 paths go through `cmdr_index::ImageLook`, the indexing engine with nothing
   stored, each passing `path_gate_within` and the image-search exclusions before a decode. Rows answer `analyzed` /
   `unreadable` / `excluded` / `protected`, the rest a visible cut. Stop ends the batch, and a look past 60 s (a cold
-  model load is ~34 s) ends it too, since its engine thread may be stuck. Same content kinds, so no consent bump. A
+  model load is ~34 s) ends it too, since its engine thread may be stuck. An image only in the cloud is never opened:
+  it answers `unreadable` with a `note` saying why. Same content kinds, so no consent bump. A
   platform with no engine answers `imageIndexingOff` with a note saying so.
 
 - **`list_suggestions` / `get_suggestion_group` / `propose_suggestions`** (`suggestions/`) — the suggested-ops surface
@@ -908,6 +1022,10 @@ tool-result JSON the model reads.
 - **`nothing_to_suggest`** (`quiet.rs`) — one argument, a short `reason`, and no effect at all. See § A tool that is
   only a signal.
 - **`memory_write` / `memory_edit`** (`memory.rs`) — the two `Access::Memory` tools. See § The two tools that write.
+- **`list_ssh_hosts`** (`ssh_hosts.rs`, `Access::AskCmdrOnly`) — the alias names in the user's `~/.ssh/config`, as
+  `{ names, returned, total, truncated }`, at most 200. ❗ Names alone: no address, port, account, key path, or word that one goes through a
+  proxy, here or in a log. The disclosure says exactly that (`ai.cloudConsent.askCmdr.item.sshNames`), so a field added here is
+  a consent change. The file's rules: `../network/DETAILS.md` § SSH config aliases.
 - **`connect_volume`** (`connect.rs`, `Access::Session`) — brings a place the user saved to
   life by `volumeId`. See § Connecting a saved place.
 
@@ -915,7 +1033,7 @@ tool-result JSON the model reads.
 
 The agent's door to the card (`apps/desktop/src-tauri/src/about/DETAILS.md` § The agent's lookup holds the mechanism).
 The handler is the crate's (`crates/cmdr-agent-tools/src/read/about.rs`, a typed `Tool` run with `host_params`) and
-only shapes: the app answers the crate's `About` seam (`tools/hosted/about.rs`) with `crate::about::lookup::look_up`,
+only shapes: the app answers the crate's `About` seam (`about/agent_tool.rs`) with `crate::about::lookup::look_up`,
 which gathers with the card's own plan, jobs, pool, and budgets, and
 hands back the one projection (`about::model::for_model`), so the card and the tool can't disagree, and nothing here
 serializes a fact.
@@ -954,7 +1072,7 @@ races it.
 - Serving (or a local disk) → `alreadyConnected`, no dial.
 - Registered and `disconnected` → no dial. It emits `VolumeReconnectRequested`, which the frontend's
   `smbReconnectManager` answers with the same `startCycle` a pane landing there makes, and waits up to `RECONNECT_WAIT`
-  (10 s) on `file_system::volume::manager::connection_news()` (subscribed BEFORE the emit) for the outcome:
+  (10 s) on `volume_registry::connection_news()` (subscribed BEFORE the emit) for the outcome:
   `connected`, `needsCredentials`, `needsApproval`, `rejected` (a refused guest session), or `stillReconnecting`, whose
   detail tells the model not to poll. With no window listening, the wait ends `stillReconnecting`, which is true.
 - Registered and `needs_sign_in` / a host key to approve → `needsCredentials` / `needsApproval`, no dial.
@@ -1231,7 +1349,7 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   every entry. Egress is what the rest of the tool already sends (entry names, a photo's EXIF), only more of it per
   call: `docs/security.md` § Cloud AI egress.
 - **Every other route** (`inspect_routed_path` in `mod.rs`): a file in a repo's virtual `.git` trees has no inode to
-  `stat` either, so once the archive branch declines, `volume::manager::path_routes_over_its_parent` gates the same
+  `stat` either, so once the archive branch declines, `volume_registry::app_path_routes_over_its_parent` gates the same
   cancellable route extraction and the row is built from the temp with the ordinary per-kind pipeline. It reports no
   `modified`: the temp was written a moment ago, and quoting its mtime would date a years-old commit as today. A path
   the confirm rejects (a mislabeled `.zip`, a `.git` that isn't a repository) falls through to the plain `std::fs`
@@ -1305,6 +1423,14 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
   those dirs too, for a dir that's a link. Windows' hidden compatibility junctions (`Application Data`,
   `Local Settings/Application Data`) are spelled in `Dir::spellings`, so they hold without a realpath.
 
+**What no grant can cover is this list plus other apps' containers** (`never_grantable`, one predicate, answering a
+`NeverKind`): `~/Library/Containers` and `~/Library/Group Containers`, private app data no file task needs. The read and
+write gates read the same predicate and act on every kind but `AppContainer`, so a caller without a grant is refused
+exactly what it always was. `sensitive/never.rs` (`AppNeverGrantable`) answers a grant's scope with it: it reads the data
+dir, the moved per-user dirs, and home once, then judges a place by its text alone, so a walk can ask before it touches
+anything. ⚠️ Under a grant, a FOLDER named `.env` reads as credentials too: whether it's a folder would take a look.
+`sensitive/never_tests.rs` holds the gates and the predicate to one corpus.
+
 **Three entry points, by what the caller can afford:**
 
 - `classify(path)`: pure. The whole check for `mtp://`, routed, and `.git` portal paths, and for the DB-only photo tools.
@@ -1336,7 +1462,7 @@ file; a folder protected only when what's UNDER it is: a `.env` FOLDER is walked
 would LAND in, by `write_target_gate`'s rules, likewise on both spellings, autostart included: `app` merging into a repo lands
 `app/.git/hooks`, which is autostart ground while `.git` itself is walked). Both answer every kind (`Grounds`: private,
 autostart, Cmdr's data) and are the engine's protected-entries hook (`protected_entries()`, installed by `lib.rs`
-through `operations_host::install`, so this module never imports the host back), for every agent copy, compress, and
+through `host_wiring::operations::install`, so this module never imports the host back), for every agent copy, compress, and
 move; the engine lets through only what the person's yes covered, place by place and kind by kind
 (`crates/cmdr-operations/DETAILS.md` § "An agent's write: answers at start"). The engine, never these rules, keeps
 links: it never dereferences one inside an agent's tree. `holds_within` answers EVERY kind of protected ground UNDER a
@@ -1740,7 +1866,8 @@ miss carries no `problem` key, so the repeat breaker never refuses the retry.
 `crates/cmdr-agent-tools/src/read/listing/source.rs::coverage` is the single builder for index freshness honesty: it reuses `status_token` +
 `Freshness::is_authoritative` (never re-derives the tokens; the app's `find_copies` reaches it through
 `IndexVolumeFact::coverage`) and attaches a plain-language note when a read isn't
-authoritative or the path isn't indexed. `authoritative` needs both a `fresh` index AND a row for the folder: a fresh
+authoritative or the path isn't indexed. `authoritative` needs a `fresh` index, a row for the folder, AND no changes
+missed there (`crates/cmdr-agent-tools/DETAILS.md` § "When a fresh index missed changes"): a fresh
 volume vouches for nothing it doesn't list (a model once read `authoritative: true` beside "isn't in the drive index"
 and trusted the bool). `SizeStats::from_dir_stats` carries the exact-vs-lower-bound / stale /
 has-symlinks flags verbatim from `DirStats`. Importance staleness is `asOfGeneration < recomputeGeneration`. These are
@@ -1867,8 +1994,8 @@ suggested-ops reads (group summaries from `list_suggestions`, the op page from `
 ⚠️ **`search` reports `matchCount`, which is NOT the `total` the rest of this list reports.** Everywhere else `total` is
 what the page was cut from, so `returned == total` means "you saw everything". A search's engine stops emitting rows at
 the row cap while the count keeps rising, so `matchCount` can exceed `returned` by orders of magnitude with nothing
-wrong; `coverage.capped` says which, and `matchCountHuman` wears a `≥` so the caveat can't be shed when the number is
-restated.
+wrong; `coverage.capped` says which, and `matchCountHuman` wears a `≥` (or a `~`, when the index may have missed
+changes) so the caveat can't be shed when the number is restated.
 
 **Why a size cut on top of the row caps:** a row cap can't bound a payload. `image_facts` at 200 paths × 2,000
 characters is ~100k estimated tokens, and a `list_dir` on a 20k-entry folder had no cap at all. A result that doesn't

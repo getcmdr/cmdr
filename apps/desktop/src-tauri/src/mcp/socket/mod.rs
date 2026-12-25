@@ -24,19 +24,7 @@ use super::handler::{CmdrMcpHandler, Door};
 use peer::PeerPin;
 pub(super) use peer::SocketPeer;
 use pinned::PinnedReader;
-
-/// Why the socket didn't come up. Logged; the HTTP door's outcome type stays its own.
-#[derive(Debug, thiserror::Error)]
-pub enum SocketError {
-    #[error("the data folder is too deep for a socket address")]
-    AddressTooLong,
-    #[error("the socket folder isn't a folder this user owns")]
-    NotPrivate,
-    #[error("something other than Cmdr's socket is at its address")]
-    Occupied,
-    #[error("{0}")]
-    Io(std::io::Error),
-}
+pub use platform::SocketError;
 
 struct Listening {
     stop: CancellationToken,
@@ -110,6 +98,9 @@ async fn serve_connection<R, S>(
     log::debug!(target: "mcp::socket", "MCP socket: an agent disconnected");
 }
 
+// The create lands at a real path under `/`.
+#[cfg(all(test, unix))]
+mod credit_tests;
 // The test client speaks to a Unix socket; the pipe's listener has no client here.
 #[cfg(all(test, unix))]
 mod tests;

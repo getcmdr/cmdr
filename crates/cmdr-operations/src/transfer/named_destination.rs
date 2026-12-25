@@ -3,6 +3,7 @@
 //! path. Two sources sharing an original name but named apart therefore never
 //! meet: each walks into its own landing (#1380).
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use crate::state::FileInfo;
@@ -17,23 +18,67 @@ const APART_PREFIX: &str = ".cmdr-apart-";
 /// final name: staging, the journal, durability, and rollback all see the
 /// requested paths, and the conflict and self-collision checks meet the renamed
 /// path, ❌ never a bystander holding the source's own name.
+///
+/// Every lookup is hashed: each is asked once per source or per file, so one that
+/// searched the sources would cost the square of a big selection (#2462).
 pub(in crate::transfer) struct Landings {
-    roots: Vec<(PathBuf, PathBuf)>,
+    /// The landings, in the order their sources were given.
+    roots: Vec<PathBuf>,
+    /// Where each source stands in `roots`.
+    listed: HashMap<PathBuf, Listed>,
+    /// How many components the shallowest and the deepest source have, so a path asks
+    /// only about its ancestors in between: one, for sources picked in one folder.
+    depths: (usize, usize),
+}
+
+/// A source's places in the list, which differ only for one listed twice.
+struct Listed {
+    /// Its first, which [`Landings::root_of`] answers.
+    first: usize,
+    /// The one a path under it lands by: its longest spelling (`/a/` over `/a`), the
+    /// last of equals.
+    holding: usize,
+    /// How long that spelling is.
+    spelled: usize,
 }
 
 impl Landings {
     /// `destination` joined with each source's leaf ([`TransferLeaves::leaf_of`]).
     /// A source with no final component lands nowhere, as no route transfers it by name.
     pub(in crate::transfer) fn new(sources: &[PathBuf], destination: &Path, leaves: &TransferLeaves) -> Self {
-        let roots = sources
-            .iter()
-            .filter_map(|source| {
-                let leaf = leaves.leaf_of(source)?;
-                // allowed-std-join: a native transfer's landing
-                Some((source.clone(), destination.join(leaf)))
-            })
-            .collect();
-        Self { roots }
+        Self::listing(sources.iter().filter_map(|source| {
+            let leaf = leaves.leaf_of(source)?;
+            // allowed-std-join: a native transfer's landing
+            Some((source, destination.join(leaf)))
+        }))
+    }
+
+    /// Each source with its landing, in the order given.
+    fn listing<'a>(landed: impl Iterator<Item = (&'a PathBuf, PathBuf)>) -> Self {
+        let mut roots = Vec::with_capacity(landed.size_hint().1.unwrap_or(0));
+        let mut listed: HashMap<PathBuf, Listed> = HashMap::with_capacity(roots.capacity());
+        let mut depths = (usize::MAX, 0);
+        for (at, (source, landing)) in landed.enumerate() {
+            roots.push(landing);
+            let spelled = source.as_os_str().len();
+            if let Some(twin) = listed.get_mut(source) {
+                if spelled >= twin.spelled {
+                    (twin.holding, twin.spelled) = (at, spelled);
+                }
+                continue;
+            }
+            let depth = source.components().count();
+            depths = (depths.0.min(depth), depths.1.max(depth));
+            listed.insert(
+                source.clone(),
+                Listed {
+                    first: at,
+                    holding: at,
+                    spelled,
+                },
+            );
+        }
+        Self { roots, listed, depths }
     }
 
     /// [`Self::new`] for a STAGING folder, where every top-level source must
@@ -49,61 +94,57 @@ impl Landings {
         staging: &Path,
         leaves: &TransferLeaves,
     ) -> (Self, Vec<PathBuf>) {
-        let mut taken: Vec<String> = Vec::new();
+        let mut taken: HashSet<String> = HashSet::new();
         let mut apart = Vec::new();
-        let roots = sources
-            .iter()
-            .filter_map(|source| {
-                let leaf = leaves.leaf_of(source)?;
-                let key = cmdr_fs::name_fold::fold_name(&leaf.to_string_lossy()).into_owned();
-                let root = if taken.contains(&key) {
-                    // allowed-std-join: the local cross-FS move's own staging folder, a native path on its disk.
-                    let folder = staging.join(format!("{APART_PREFIX}{}", apart.len() + 1));
-                    apart.push(folder.clone());
-                    // allowed-std-join: the local cross-FS move's own staging folder, a native path on its disk.
-                    folder.join(leaf)
-                } else {
-                    taken.push(key);
-                    // allowed-std-join: the local cross-FS move's own staging folder, a native path on its disk.
-                    staging.join(leaf)
-                };
-                Some((source.clone(), root))
-            })
-            .collect();
-        (Self { roots }, apart)
+        let landings = Self::listing(sources.iter().filter_map(|source| {
+            let leaf = leaves.leaf_of(source)?;
+            let key = cmdr_fs::name_fold::fold_name(&leaf.to_string_lossy()).into_owned();
+            let root = if taken.insert(key) {
+                // allowed-std-join: the local cross-FS move's own staging folder, a native path on its disk.
+                staging.join(leaf)
+            } else {
+                // allowed-std-join: the local cross-FS move's own staging folder, a native path on its disk.
+                let folder = staging.join(format!("{APART_PREFIX}{}", apart.len() + 1));
+                apart.push(folder.clone());
+                // allowed-std-join: the local cross-FS move's own staging folder, a native path on its disk.
+                folder.join(leaf)
+            };
+            Some((source, root))
+        }));
+        (landings, apart)
     }
 
     /// The folder `path`'s top-level source lands in: the destination (or the
     /// staging folder) itself, or the apart folder [`Self::apart`] gave it.
     pub(in crate::transfer) fn folder_of(&self, path: &Path) -> Option<&Path> {
-        self.roots
-            .iter()
-            .filter(|(source, _)| path.starts_with(source))
-            .max_by_key(|(source, _)| source.as_os_str().len())
-            .and_then(|(_, landing)| landing.parent())
+        self.holding(path).and_then(|(_, landing)| landing.parent())
+    }
+
+    /// The deepest source holding `path` (itself included), as `path` spells it, and its
+    /// landing.
+    fn holding<'p>(&self, path: &'p Path) -> Option<(&'p Path, &Path)> {
+        let (shallowest, deepest) = self.depths;
+        // `ancestors` drops one component a step, `path` itself first.
+        path.ancestors()
+            .skip(path.components().count().saturating_sub(deepest))
+            .take(deepest.checked_sub(shallowest)? + 1)
+            .find_map(|above| Some((above, self.roots[self.listed.get(above)?.holding].as_path())))
     }
 
     /// Where the top-level `source` itself lands.
     pub(in crate::transfer) fn root_of(&self, source: &Path) -> Option<&Path> {
-        self.roots
-            .iter()
-            .find(|(candidate, _)| candidate == source)
-            .map(|(_, landing)| landing.as_path())
+        self.listed.get(source).map(|listed| self.roots[listed.first].as_path())
     }
 
     /// Where `path` (a source, or anything the scan found under one) lands: the
     /// deepest source holding it, rebased onto that source's landing. `None` when
     /// no source holds it, which the scan over these sources never produces.
     pub(in crate::transfer) fn of(&self, path: &Path) -> Option<PathBuf> {
-        let (source, landing) = self
-            .roots
-            .iter()
-            .filter(|(source, _)| path.starts_with(source))
-            .max_by_key(|(source, _)| source.as_os_str().len())?;
+        let (source, landing) = self.holding(path)?;
         let rest = path.strip_prefix(source).ok()?;
         // `join("")` would add a trailing separator to a file's own landing.
         Some(if rest.as_os_str().is_empty() {
-            landing.clone()
+            landing.to_path_buf()
         } else {
             // allowed-std-join: a native transfer's landing
             landing.join(rest)
@@ -184,3 +225,7 @@ mod tests {
         assert_eq!(landings.of(Path::new("/src/scans/page.png")), None);
     }
 }
+
+#[cfg(test)]
+#[path = "named_destination_lookup_tests.rs"]
+mod lookup_tests;

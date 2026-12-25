@@ -32,6 +32,30 @@ function refusalTypeOf(error: unknown): string | undefined {
   return refusal.failure?.type ?? refusal.type
 }
 
+/**
+ * The last row revision handed out, in any pane or tab. A row number passed back with an old one
+ * must never match by chance, and a tab switch rebuilds the pane, so one count serves them all. It
+ * starts at the clock: an agent can outlive the app, and the next run's revisions are higher.
+ */
+let lastRevision = Date.now()
+
+/** Whether applying `batch` can put another file on some row. A file that changed in place can't. */
+function movesRows(batch: DirectoryDiffBatch): boolean {
+  return batch.effectiveSortBy !== null || batch.changes.some((change) => change.type !== 'modify')
+}
+
+/** Whether every row of `before` is still the same file in `now`, which may have grown at the end. */
+function keepsRows(before: readonly ResultRow[] | undefined, now: readonly ResultRow[] | undefined): boolean {
+  if (before === now) return true
+  if (!before || !now || now.length < before.length) return false
+  return before.every((row, at) => row.path === now[at].path)
+}
+
+/** One search result, as much of it as telling rows apart takes. */
+interface ResultRow {
+  path: string
+}
+
 /** One owner for the pane's applied row space, reconfiguration queue, and async continuations. */
 export function createPaneRowState(deps: {
   getListingId: () => string
@@ -39,8 +63,15 @@ export function createPaneRowState(deps: {
   getOperationActive: () => boolean
   getIncludeHidden?: () => boolean
   onReconfigure?: () => void
+  /** Whether a `..` row pushes every PANE row number up by one. */
+  getHasParent?: () => boolean
+  /** The search results a pane shows in place of a listing, whose rows no diff announces. */
+  getResultRows?: () => readonly ResultRow[] | undefined
 }) {
   let sequence = 0
+  /** Counts the moves of this pane's rows: a listing starting or landing, a view change landing, a diff. */
+  let rowMoves = 0
+  let revision: { of: readonly unknown[]; results: readonly ResultRow[] | undefined; number: number } | undefined
   let generation = 0
   let lifetime = 0
   let workGeneration = 0
@@ -98,6 +129,7 @@ export function createPaneRowState(deps: {
       buffered.delete(sequence)
       effects = applyBatch(next)
       sequence = next.sequence
+      if (movesRows(next)) rowMoves++
     }
     // Preserve each coordinate transformation without fetching the UI once per file.
     if (typeof effects === 'function') effects()
@@ -124,9 +156,26 @@ export function createPaneRowState(deps: {
     )
   }
 
+  /**
+   * Names the rows on screen: the same number means the same files at the same row numbers. What an
+   * agent passes back with a row number (#2284). ❗ Only `rowMoves` may count here, ❌ never
+   * `generation` (it moves as a view change STARTS, with the old rows still up), `sequence` (a
+   * download growing moves it), or anything a cursor or selection write touches. Search results that
+   * only grow at the end keep theirs: a search can run for minutes, and nothing it found moved.
+   */
+  function getRevision(): number {
+    const of = [deps.getListingId(), rowMoves, deps.getHasParent?.()]
+    const results = deps.getResultRows?.()
+    const last = revision
+    const stands = last && of.every((part, at) => part === last.of[at]) && keepsRows(last.results, results)
+    revision = { of, results, number: stands ? last.number : ++lastRevision }
+    return revision.number
+  }
+
   return {
     getSequence: () => sequence,
     getGeneration: () => generation,
+    getRevision,
     isReady,
     unsettledBy,
     /**
@@ -172,6 +221,7 @@ export function createPaneRowState(deps: {
     reset() {
       deps.onReconfigure?.()
       generation++
+      rowMoves++
       lifetime++
       workGeneration++
       sequence = 0
@@ -186,6 +236,7 @@ export function createPaneRowState(deps: {
       sequence = value
     },
     initialize() {
+      if (!initialized) rowMoves++
       initialized = true
       if (pendingViews === 0) drain()
       notifyReadiness()
@@ -233,6 +284,9 @@ export function createPaneRowState(deps: {
               const result = await input.request(capture())
               if (!current()) return false
               const effects = input.install(result)
+              // The backend counts up whenever it moves rows, so the same count is the same rows: the
+              // hidden-files check every landing folder makes, or a filter it refused.
+              if (result.sequence !== sequence) rowMoves++
               sequence = result.sequence
               if (input.includeHidden !== undefined) appliedHidden = input.includeHidden
               if (typeof effects === 'function') effects()

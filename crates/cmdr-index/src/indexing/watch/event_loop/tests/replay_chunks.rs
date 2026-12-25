@@ -10,7 +10,8 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-use cmdr_fs::testing::wait_until_async;
+use cmdr_fs::testing::{test_volume_id, wait_until_async};
+use cmdr_fs::volume::VolumeId;
 
 use super::*;
 use crate::RescanReason;
@@ -93,7 +94,7 @@ impl Fixture {
             .expect("count")
     }
 
-    fn replay(&self, volume_id: &str, since: u64, chunks: ReplayChunks, budget: ReplayBudget) -> Replay {
+    fn replay(&self, volume_id: &VolumeId, since: u64, chunks: ReplayChunks, budget: ReplayBudget) -> Replay {
         let (sender, watched) = tokio::sync::mpsc::unbounded_channel();
         let (fallback_tx, fallback) = tokio::sync::oneshot::channel();
         let work = VolumeWork::for_test(volume_id);
@@ -102,7 +103,7 @@ impl Fixture {
             self.writer.clone(),
             crate::NoopEventSink::shared(),
             ReplayConfig {
-                volume_id: volume_id.to_string(),
+                volume_id: volume_id.clone(),
                 space: self.space(),
                 since_event_id: since,
                 estimated_total: None,
@@ -190,7 +191,12 @@ impl Replay {
 async fn a_drained_window_commits_its_rows_with_its_position_and_nothing_past_it() {
     let fx = Fixture::new();
     let [a, b, c, d] = ["a.txt", "b.txt", "c.txt", "d.txt"].map(|name| fx.file(name));
-    let replay = fx.replay("chunks-boundary", SINCE, SMALL, ReplayBudget::with_limit(u64::MAX));
+    let replay = fx.replay(
+        &test_volume_id("chunks-boundary"),
+        SINCE,
+        SMALL,
+        ReplayBudget::with_limit(u64::MAX),
+    );
 
     replay.created(&a, SINCE + 1);
     replay.created(&b, SINCE + 2);
@@ -230,7 +236,12 @@ async fn a_replay_that_resumes_from_the_last_chunk_applies_every_change_once() {
     let fx = Fixture::new();
     let [a, b, c, d] = ["a.txt", "b.txt", "c.txt", "d.txt"].map(|name| fx.file(name));
 
-    let first = fx.replay("chunks-resume", SINCE, SMALL, ReplayBudget::with_limit(u64::MAX));
+    let first = fx.replay(
+        &test_volume_id("chunks-resume"),
+        SINCE,
+        SMALL,
+        ReplayBudget::with_limit(u64::MAX),
+    );
     first.created(&a, SINCE + 1);
     first.created(&b, SINCE + 2);
     first.created(&c, SINCE + 3);
@@ -241,7 +252,12 @@ async fn a_replay_that_resumes_from_the_last_chunk_applies_every_change_once() {
     .await;
     first.close().await;
 
-    let resumed = fx.replay("chunks-resume", SINCE + 3, SMALL, ReplayBudget::with_limit(u64::MAX));
+    let resumed = fx.replay(
+        &test_volume_id("chunks-resume"),
+        SINCE + 3,
+        SMALL,
+        ReplayBudget::with_limit(u64::MAX),
+    );
     resumed.created(&c, SINCE + 3); // delivered again
     resumed.created(&d, SINCE + 4);
     resumed.history_done(fx.mount.path(), SINCE + 5);
@@ -271,7 +287,12 @@ async fn a_deferred_rescan_commits_with_the_position_that_passes_its_event() {
         commit_every_paths: 1,
     };
 
-    let first = fx.replay("chunks-rescan", SINCE, two_paths, ReplayBudget::with_limit(u64::MAX));
+    let first = fx.replay(
+        &test_volume_id("chunks-rescan"),
+        SINCE,
+        two_paths,
+        ReplayBudget::with_limit(u64::MAX),
+    );
     first.send(
         &churned,
         SINCE + 1,
@@ -299,7 +320,7 @@ async fn a_deferred_rescan_commits_with_the_position_that_passes_its_event() {
     );
 
     let resumed = fx.replay(
-        "chunks-rescan",
+        &test_volume_id("chunks-rescan"),
         SINCE + 3,
         two_paths,
         ReplayBudget::with_limit(u64::MAX),
@@ -329,7 +350,12 @@ async fn a_replay_that_falls_back_to_a_walk_drops_its_deferred_rescans() {
         window_paths: 2,
         commit_every_paths: 1,
     };
-    let first = fx.replay("chunks-fallback", SINCE, two_paths, ReplayBudget::with_limit(u64::MAX));
+    let first = fx.replay(
+        &test_volume_id("chunks-fallback"),
+        SINCE,
+        two_paths,
+        ReplayBudget::with_limit(u64::MAX),
+    );
     first.send(
         &fx.path("churned"),
         SINCE + 1,
@@ -343,7 +369,12 @@ async fn a_replay_that_falls_back_to_a_walk_drops_its_deferred_rescans() {
     wait_until_async(WAIT, "the rescan on disk", || fx.stored_rescans().is_some()).await;
     first.close().await;
 
-    let mut over_budget = fx.replay("chunks-fallback", SINCE + 3, two_paths, ReplayBudget::with_limit(0));
+    let mut over_budget = fx.replay(
+        &test_volume_id("chunks-fallback"),
+        SINCE + 3,
+        two_paths,
+        ReplayBudget::with_limit(0),
+    );
     over_budget.created(&a, SINCE + 4);
     assert_eq!(
         (&mut over_budget.fallback).await.expect("the replay asks for a walk"),

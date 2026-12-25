@@ -57,6 +57,18 @@ export type SortColumn = 'name' | 'extension' | 'size' | 'modified' | 'created' 
 /** Selection mode for the MCP `select` tool. */
 export type McpSelectMode = 'replace' | 'add' | 'subtract'
 
+/**
+ * A row a tool names by number. The number alone says nothing: the pane checks `rowRevision`
+ * against its own rows (`PaneRowState.getRevision`) and refuses an old one.
+ */
+export interface McpRowNumber {
+  index: number
+  rowRevision: number
+}
+
+/** What the MCP `select` tool selects without naming files. */
+export type McpSelectRows = 'all' | 'none' | { start: number; count: number; rowRevision: number }
+
 /** Fire-and-forget tab action for the MCP `tab` tool. `move` is separate: see `McpTabMoveArgs`. */
 export type McpTabAction = 'new' | 'close' | 'close_others' | 'activate' | 'reopen' | 'set_pinned'
 
@@ -117,10 +129,10 @@ export type ConfirmDialogType =
 export interface CommandArgsOverrides {
   'view.setMode': { pane: PaneId; mode: ViewMode; fromMenu: boolean }
   'sort.set': { pane: PaneId; column: SortColumn; order: 'asc' | 'desc' }
-  'selection.mcpSelect': { pane: PaneId; start: number; count: number | 'all'; mode: McpSelectMode }
+  'selection.mcpSelect': { pane: PaneId; rows: McpSelectRows; mode: McpSelectMode }
   'selection.mcpSelectByNames': { pane: PaneId; names: string[]; mode: McpSelectMode }
-  'cursor.moveTo': { pane: PaneId; to: number | string }
-  'cursor.scrollTo': { pane: PaneId; index: number }
+  'cursor.moveTo': { pane: PaneId; to: McpRowNumber | string }
+  'cursor.scrollTo': { pane: PaneId; to: McpRowNumber | string }
   'volume.selectByName': { pane: PaneId; name?: string; volumeId?: string; mcpRequestId?: string }
   'tab.mcpAction':
     | { pane: PaneId; action: McpTabAction; tabId?: string; pinned?: boolean; mcpRequestId?: undefined }
@@ -296,7 +308,8 @@ export interface Command {
    * A condition the palette shows this command under, for one that only means
    * something somewhere or sometimes (`'focusedPaneSharesLinks'`: the focused pane
    * is on a volume that can mint share links; `'focusedPaneChangesAttributes'`: the
-   * focused pane is somewhere attributes can change; `'trashUndoAvailable'`: a trash this
+   * focused pane is somewhere attributes can change; `'focusedPaneHoldsTags'`: its
+   * volume can store Finder tags; `'trashUndoAvailable'`: a trash this
    * session waits to be undone). The palette asks the condition when it opens
    * (`getPaletteCommands(holds)`); every other surface lists the command
    * regardless. Omitted: always shown.
@@ -317,6 +330,7 @@ export type PaletteCondition =
   | 'focusedPaneSharesLinks'
   | 'focusedPaneOnSmbShare'
   | 'focusedPaneChangesAttributes'
+  | 'focusedPaneHoldsTags'
   | 'trashUndoAvailable'
 
 /**

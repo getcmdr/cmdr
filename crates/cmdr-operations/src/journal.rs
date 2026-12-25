@@ -7,12 +7,13 @@
 //! operation that opened with nothing to journal to (or never opened), and never
 //! fails the operation.
 
+use std::collections::HashMap;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathArithmetic};
-use cmdr_fs::volume::{DEFAULT_VOLUME_ID, LandedModified, NodeIdentity};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::volume::{DEFAULT_VOLUME_ID, NodeIdentity};
 use cmdr_operation_log::capture::FinalizeInputs;
 use cmdr_operation_log::types::RowRole;
 use cmdr_operation_log::types::{
@@ -20,11 +21,23 @@ use cmdr_operation_log::types::{
 };
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
-use super::journal_landed::LandedReadBack;
-use super::ledger::WrittenFile;
 use super::scope::OpScope;
+use super::trash_landing::TrashLanding;
 use super::types::{WriteOperationError, WriteOperationType};
 use cmdr_operation_log::types::{SearchCoverage, SearchCoverageReason};
+
+/// The rows of a volume copy or a cross-volume move, a source at a time.
+#[path = "journal_volume_transfer.rs"]
+mod volume_transfer;
+pub(super) use volume_transfer::{record_moved_empty_folder, record_volume_transfer_source};
+/// A rollback that was part of a cancel.
+#[path = "journal_own_rollback.rs"]
+mod own_rollback;
+pub(super) use own_rollback::{record_own_rollback, record_own_rollback_on};
+/// Which original each landed file came from.
+#[path = "journal_landed_from.rs"]
+mod landed_from;
+pub(super) use landed_from::{LandedFrom, TransferRoots};
 
 /// Record item rows for the scope's operation (buffered and batched by the journal).
 fn journal_record_items(scope: &OpScope, items: Vec<JournalItem>) {
@@ -104,12 +117,17 @@ pub(super) fn mtime_secs(meta: &Metadata) -> Option<i64> {
 
 #[path = "journal_split.rs"]
 mod split;
-use split::{journal_split, journal_split_app, rebased_by_text};
+use split::{journal_split, journal_split_app};
 
 /// What a compress packed, for its undo, and what the delete of it took.
 #[path = "journal_originals.rs"]
 mod originals;
 pub(super) use originals::{OriginalsGone, finalize_op_counting, record_packed_originals};
+
+/// A metadata edit's rows, recorded a chunk ahead of its writes.
+#[path = "journal_in_place.rs"]
+mod in_place;
+pub(crate) use in_place::{INTENDED_CHUNK, InPlaceChange, IntendedWrites, in_place_row};
 
 /// The archive edits' own open and finalize, a compress included.
 #[path = "journal_archive.rs"]
@@ -214,7 +232,8 @@ pub(super) fn record_local_leaf(
 }
 
 /// Record the `rollback_unit` row of one top-level item the OS moved to the Trash, with its in-Trash location
-/// `in_trash` as the dest. Without one there's no way back, so the op is noted not rollbackable (#1737).
+/// as the dest. Without one there's no way back, so the op is noted not rollbackable (#1737), with the reason
+/// `landing` gives.
 ///
 /// Also records WHICH node landed there, read with one `lstat` right after the trash, so an undo moves back only
 /// that node: the Trash hands a freed name to the next item trashed under it (`cmdr-operation-log` DETAILS § "A
@@ -224,13 +243,16 @@ pub(super) fn record_trashed(
     scope: &OpScope,
     entry_type: EntryType,
     source: &Path,
-    in_trash: Option<&Path>,
+    landing: &TrashLanding,
     size: Option<i64>,
     mtime: Option<i64>,
 ) {
-    if in_trash.is_none() {
-        note_not_rollbackable(scope, NotRollbackableReason::TrashLocationUnknown);
+    match landing {
+        TrashLanding::At(_) => {}
+        TrashLanding::Unreported => note_not_rollbackable(scope, NotRollbackableReason::TrashLocationUnknown),
+        TrashLanding::MayBeDeleted => note_not_rollbackable(scope, NotRollbackableReason::MayBeDeletedForGood),
     }
+    let in_trash = landing.path();
     let dest_identity = in_trash
         .and_then(|path| Some((path, cmdr_fs::disk::symlink_metadata(path).ok()?)))
         .and_then(|(path, metadata)| NodeIdentity::of_at(&metadata, path));
@@ -287,158 +309,6 @@ pub(super) fn record_volume_leaf(
         outcome,
         None,
     );
-}
-
-/// What an in-place write changed on one item, for its journal row: its attributes (Change
-/// attributes) or its tags value (a tag rename).
-pub(super) enum InPlaceChange {
-    Attributes(cmdr_fs::metadata::AttributesChange),
-    #[cfg(not(target_family = "wasm"))]
-    Tags(cmdr_fs::entry::TagsChange),
-}
-
-/// Record one in-place row: the item at `path` on `volume_id` (its REAL id), what it held
-/// before the write, and what the write LEFT. Called right after each write, so `seq` is write
-/// order, which the undo's `seq DESC` stream relies on to restore folders in an access-safe
-/// order (`attributes/DETAILS.md` § "Access order"), and leaves alone an item someone changed
-/// since (it no longer reads the after).
-pub(super) fn record_in_place_change(
-    scope: &OpScope,
-    entry_type: EntryType,
-    volume_id: &str,
-    path: &AppPath,
-    change: InPlaceChange,
-) {
-    let (source_dir, source_name) = journal_split_app(path);
-    let (attributes, tags) = match change {
-        InPlaceChange::Attributes(change) => (Some(change), None),
-        #[cfg(not(target_family = "wasm"))]
-        InPlaceChange::Tags(change) => (None, Some(change)),
-    };
-    journal_record_items(
-        scope,
-        vec![JournalItem {
-            seq: 0,
-            entry_type,
-            row_role: RowRole::RollbackUnit,
-            source_volume_id: volume_id.to_string(),
-            source_dir,
-            source_name,
-            dest_volume_id: None,
-            dest_dir: None,
-            dest_name: None,
-            size: None,
-            mtime: None,
-            source_mtime: None,
-            outcome: ItemOutcome::Done,
-            overwrote: false,
-            dest_identity: None,
-            tags,
-            attributes,
-        }],
-    );
-}
-
-/// Record the per-file `rollback_unit` rows a volume copy / cross-volume move
-/// landed for ONE top-level source. A FILE source records one leaf (`created_files`
-/// empty, `dest_root` = the landed dest path, `file_size` known). A DIRECTORY
-/// source records one leaf per `created_files` entry (a dest path under
-/// `dest_root`), its source rebased onto `source_root` from the tail under
-/// `dest_root`, carrying the size the leaf was written with. Each leaf's mtime is
-/// the landed file's own: what its write reported (`WrittenFile::landed_modified`),
-/// else what `landed` read back ([`LandedReadBack`]), else `None`. Its original's own is
-/// what the copy read (`WrittenFile::source_modified`, or `file_modified` for a FILE
-/// source), which the undo checks before it deletes the copy. `overwrote` applies to the
-/// whole source's leaves — op-wide rollback
-/// eligibility is the OR of these, so marking a source that overwrote anything is
-/// honest (deleting the copies can't restore an overwritten original). The created
-/// directories are journaled separately, after all files, via
-/// [`record_created_dirs_on`].
-#[allow(clippy::too_many_arguments, reason = "the natural fields of a volume transfer")]
-pub(super) fn record_volume_transfer_source(
-    scope: &OpScope,
-    source_volume_id: &str,
-    source_namer: Namer,
-    source_app: &AppPath,
-    dest_volume_id: &str,
-    dest_app: &AppPath,
-    source_is_dir: bool,
-    created_files: &[WrittenFile<AppPathBuf>],
-    file_size: Option<i64>,
-    file_modified: Option<u64>,
-    landed: &LandedReadBack,
-    overwrote: bool,
-) {
-    // The roots as the drivers hold them, the walk under them joined typed, so
-    // each leaf's tail under `dest_root` rebases onto `source_root` by whole app
-    // names: a POSIX server's `a\b` stays one name on Windows, where `std::path`
-    // split it.
-    // Only between canonical roots: a volume-relative root (a share suite's
-    // `cmdr-test-…/tree`) or another row-spelled value has no typed place, so its
-    // leaves rebase by `std::path` as they always did.
-    let typed_roots = source_app.is_canonical() && dest_app.is_canonical();
-    if source_is_dir {
-        for leaf in created_files {
-            let ends = match typed_roots.then(|| leaf.path.strip_prefix(dest_app)).flatten() {
-                // A selected link is its own one leaf, with nothing to join.
-                Some(rel) if rel.is_empty() => Some(journal_split_app(source_app)),
-                Some(rel) => source_app
-                    .join_relative(&rel.respelled_for(source_namer))
-                    .ok()
-                    .map(|source| journal_split_app(&source)),
-                None => None,
-            };
-            let (source_ends, dest_ends) = match ends {
-                Some(source_ends) => (source_ends, journal_split_app(&leaf.path)),
-                None => {
-                    // A leaf outside the root is its own source, as `Path::join`
-                    // of an absolute tail answered. Only a test's row-spelled root
-                    // reaches here (every start anchors its roots typed), so the tail
-                    // rebases by text (`rebased_by_text`); the destination end is the
-                    // leaf the walk joined, split as one (a `\` in it is a name
-                    // character even on Windows).
-                    (
-                        rebased_by_text(source_app, dest_app, &leaf.path),
-                        journal_split_app(&leaf.path),
-                    )
-                }
-            };
-            record_split_row(
-                scope,
-                EntryType::File,
-                RowRole::RollbackUnit,
-                source_volume_id,
-                source_ends,
-                Some((dest_volume_id, dest_ends)),
-                leaf.identity.recorded_size().and_then(|size| i64::try_from(size).ok()),
-                match leaf.landed_modified {
-                    LandedModified::Known(secs) => secs.and_then(|secs| i64::try_from(secs).ok()),
-                    LandedModified::Unknown => landed.modified(&leaf.path),
-                },
-                leaf.source_modified.and_then(|secs| i64::try_from(secs).ok()),
-                overwrote,
-                ItemOutcome::Done,
-                landed.node(&leaf.path),
-            );
-        }
-    } else {
-        // A file source's two ends, split by the app path (a top-level `a\b.txt` is
-        // one name on Windows too, #1457); every other row keeps its bytes.
-        record_split_row(
-            scope,
-            EntryType::File,
-            RowRole::RollbackUnit,
-            source_volume_id,
-            journal_split_app(source_app),
-            Some((dest_volume_id, journal_split_app(dest_app))),
-            file_size,
-            landed.modified(dest_app),
-            file_modified.and_then(|secs| i64::try_from(secs).ok()),
-            overwrote,
-            ItemOutcome::Done,
-            landed.node(dest_app),
-        );
-    }
 }
 
 /// Record one `search_only` row (a leaf beneath a trashed / same-FS-moved
@@ -667,21 +537,51 @@ pub(super) fn note_not_rollbackable(scope: &OpScope, reason: NotRollbackableReas
     }
 }
 
-/// Take back the rows this op recorded for `source` and everything under it, for a staged move
-/// whose landing found `final_dest` taken and left `source` alone: those rows name destinations
-/// the move never reached. `staged_rows` says phase 2 staged something for it, so rows MUST have
-/// been recorded: a retraction that took none then matched nothing, and the rows are still
-/// there. `true` only when the rows are surely gone (also with no journal installed); `false`
-/// when the log couldn't say or took none it should have, and the caller then voids the op as it
-/// always did.
-pub(super) fn retract_source(scope: &OpScope, source: &Path, final_dest: &Path, staged_rows: bool) -> bool {
-    let Some(journal) = scope.journal() else { return true };
-    let (dir, name) = journal_split(source);
-    let (volume, _) = scope.local_ids_for(source, Some(final_dest));
-    match journal.retract_source(volume, &dir, &name) {
-        Some(taken) => taken > 0 || !staged_rows,
-        None => false,
+/// The scope's operation stages: from here on its rows name places its files haven't reached, so
+/// the log keeps them in memory, and a crash leaves no row for a file that never arrived.
+pub(super) fn hold_rows(scope: &OpScope) {
+    if let Some(journal) = scope.journal() {
+        journal.hold_rows();
     }
+}
+
+/// The staged files are where their rows say, so the log may have the rows.
+pub(super) fn release_rows(scope: &OpScope) {
+    if let Some(journal) = scope.journal() {
+        journal.release_rows();
+    }
+}
+
+/// A source whose rows [`retract_sources`] takes back.
+pub(super) struct Unlanded<'a> {
+    pub(super) source: &'a Path,
+    /// Phase 2 staged something for it, so rows MUST have been recorded.
+    pub(super) staged_rows: bool,
+}
+
+/// Take back the rows this op recorded for `unlanded` and everything under them, for a staged move
+/// that left them alone: those rows name destinations under `final_dest` the move never reached.
+/// A retraction that took none for a source with staged rows matched nothing, and the rows are
+/// still there. `true` only when every row is surely gone (also with no journal installed);
+/// `false` when the log couldn't say or took none it should have, and the caller then voids the op
+/// as it always did.
+pub(super) fn retract_sources(scope: &OpScope, unlanded: &[Unlanded<'_>], final_dest: &Path) -> bool {
+    let Some(journal) = scope.journal() else { return true };
+    // One call per volume: a move's sources share one, bar a drive mounted inside another's folder.
+    let mut by_volume: HashMap<&str, Vec<&Unlanded<'_>>> = HashMap::new();
+    for item in unlanded {
+        let (volume, _) = scope.local_ids_for(item.source, Some(final_dest));
+        by_volume.entry(volume).or_default().push(item);
+    }
+    let mut all_gone = true;
+    for (volume, items) in by_volume {
+        let sources = items.iter().map(|item| journal_split(item.source)).collect();
+        all_gone &= journal.retract_sources(volume, sources).is_some_and(|taken| {
+            let mut taken = taken.iter().zip(items);
+            taken.all(|(&taken, item)| taken > 0 || !item.staged_rows)
+        });
+    }
+    all_gone
 }
 
 /// The op's terminal header aggregates — planned total, completed items, and
@@ -695,14 +595,14 @@ pub(super) fn retract_source(scope: &OpScope, source: &Path, final_dest: &Path, 
 /// the first frame still reads `0` done there (#1433). It raises `items_done`, capped
 /// at the planned total.
 fn header_totals_from_status(scope: &OpScope, completed: usize) -> (Option<u64>, u64, u64) {
-    let status = scope
+    let totals = scope
         .journal()
-        .and_then(|journal| scope.status().snapshot(journal.op_id().as_str(), None));
-    match status {
-        Some(status) if status.files_total > 0 => (
-            Some(status.files_total as u64),
-            status.files_done.max(completed.min(status.files_total)) as u64,
-            status.bytes_total,
+        .and_then(|journal| scope.status().header_totals(journal.op_id().as_str()));
+    match totals {
+        Some(totals) if totals.files_total > 0 => (
+            Some(totals.files_total as u64),
+            totals.files_done.max(completed.min(totals.files_total)) as u64,
+            totals.bytes_total,
         ),
         _ => (None, completed as u64, 0),
     }

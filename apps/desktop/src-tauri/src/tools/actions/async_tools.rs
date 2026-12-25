@@ -1,5 +1,6 @@
 //! Async tool handlers: await, network, and settings.
 
+use cmdr_fs::volume::VolumeId;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -206,7 +207,7 @@ fn index_status_matches(freshness: Option<Freshness>, target: &str) -> bool {
 /// Pull `volumeId` + status `value` for an `index_status` await, verbatim.
 /// Volume ids are used AS-IS — MTP ids embed colons (`mtp-{device}:{storage}`,
 /// and the device id may itself hold `:`), so they must never be split.
-fn index_status_params(params: &Value) -> Result<(String, String), ToolError> {
+fn index_status_params(params: &Value) -> Result<(VolumeId, String), ToolError> {
     let volume_id = params
         .get("volumeId")
         .and_then(|v| v.as_str())
@@ -220,7 +221,7 @@ fn index_status_params(params: &Value) -> Result<(String, String), ToolError> {
             "index_status value must be 'fresh', 'scanning', 'stale', or 'paused'",
         ));
     }
-    Ok((volume_id.to_string(), value.to_string()))
+    Ok((VolumeId::from_wire(volume_id), value.to_string()))
 }
 
 /// Poll a volume's indexing freshness until it reaches the target status. Reads
@@ -235,11 +236,7 @@ async fn await_index_status(params: &Value, timeout_s: u64) -> ToolResult {
     // After `indexing enable`, the volume IS registered (the enable tool's ordering
     // contract returns only once freshness has left its pre-scan state), so a
     // legitimate enable → await chain still passes this gate.
-    if !crate::index_host::index()
-        .volume_ids()
-        .iter()
-        .any(|id| id == &volume_id)
-    {
+    if !crate::index_host::index().volume_ids().contains(&volume_id) {
         return Err(ToolError::invalid_params(format!(
             "Unknown volume '{volume_id}': no index is registered for it, so index_status can't reach '{target}'. Enable indexing first (indexing enable), or see cmdr://state volumes for indexable ids."
         )));
@@ -489,18 +486,20 @@ pub async fn execute_upgrade_smb_to_direct<R: Runtime>(_app: &AppHandle<R>, para
     // call it. What it can't do is kick mDNS (that needs a concrete handle), so
     // hostname-keyed Keychain creds need mDNS already running; the
     // `CredentialsNeeded` answer below says so.
+    let switched_off = || {
+        ToolError::refused(
+            refusal_tokens::DIRECT_CONNECTION_OFF,
+            format!(
+                "Direct connections are switched off for {volume_id}, so it stays on its OS mount, which still \
+                 works. Only a person can change that: 'Connect directly' in the share's menu in Cmdr."
+            ),
+        )
+    };
     let answer = connect_directly_unless_switched_off(volume_id)
         .await
-        .map_err(|DirectConnectionOff| {
-            ToolError::refused(
-                refusal_tokens::DIRECT_CONNECTION_OFF,
-                format!(
-                    "Direct connections are switched off for {volume_id}, so it stays on its OS mount, which still \
-                     works. Only a person can change that: 'Connect directly' in the share's menu in Cmdr."
-                ),
-            )
-        })?;
+        .map_err(|DirectConnectionOff| switched_off())?;
     match answer {
+        UpgradeResult::SwitchedOff => Err(switched_off()),
         UpgradeResult::Success => Ok(json!(format!("OK: Upgraded {} to direct smb2", volume_id))),
         UpgradeResult::CredentialsNeeded {
             server,
@@ -668,7 +667,7 @@ mod index_status_tests {
         // to naively split).
         let params = json!({ "volumeId": "mtp-AA:BB:CC:65537", "value": "fresh" });
         let (volume_id, status) = index_status_params(&params).expect("valid params");
-        assert_eq!(volume_id, "mtp-AA:BB:CC:65537");
+        assert_eq!(volume_id.as_str(), "mtp-AA:BB:CC:65537");
         assert_eq!(status, "fresh");
     }
 

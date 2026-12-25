@@ -7,6 +7,7 @@ export {
   cancelListing,
   resortListing,
   setListingWants,
+  getListingTags,
   setListingNameFilter,
   getFileRange,
   findFileIndex,
@@ -191,6 +192,7 @@ export type {
 export {
   openFile,
   openFileIgnoringRules,
+  openSelection,
   openExternalUrl,
   showFileContextMenu,
   showBreadcrumbContextMenu,
@@ -229,6 +231,9 @@ export type {
   MenuAnchor,
   OpenInEditorError,
   OpenPathError,
+  OpenSelectionReport,
+  ClosedFile,
+  StayedClosed,
   OpenTerminalError,
   OpenTerminalOutcome,
   PaneContextMenuFacts,
@@ -372,6 +377,7 @@ export {
   listSharesWithSystemSavedPassword,
   getSmbDirectConnectionEnabled,
   setSmbDirectConnectionEnabled,
+  allowSmbDirectConnection,
   type DirectConnectionSwitch,
   getSmbShareParent,
   shareParentFromWire,
@@ -422,6 +428,7 @@ export {
   deleteFiles,
   trashFiles,
   trashRoutingForPaths,
+  checkHiddenLinks,
   checkHomeFolderGuard,
   localMoveIsRename,
   cancelWriteOperation,
@@ -438,6 +445,8 @@ export {
   onWriteConflictCompared,
   onWriteSourceItemsDone,
   onLeftoversKept,
+  onRenamedItemsBackQueued,
+  takeRenamedItemsBack,
 } from './write-operations'
 export type { Event, UnlistenFn } from './write-operations'
 
@@ -465,6 +474,8 @@ export {
   continueWithoutGoneSources,
   onWriteLockedSources,
   answerLockedSources,
+  onWriteUnopenableArchive,
+  answerUnopenableArchive,
 } from './operations'
 export type {
   LockedSourcesAnswer,
@@ -477,8 +488,11 @@ export type {
   QueueRowMenuEntry,
   RetryOutcome,
   SourcesGoneAnswerOutcome,
+  UnopenableArchiveAnswer,
+  UnopenableArchiveAnswerOutcome,
   WriteLockedSourcesEvent,
   WriteSourcesGoneEvent,
+  WriteUnopenableArchiveEvent,
 } from './operations'
 // The live transfer tree's one window per call (progress dialog + queue).
 export { getTransferTreeView, releaseTransferTree } from './operations'
@@ -621,11 +635,12 @@ export { getActivityPage, onActivityChanged } from './activity'
 export { onSecurityNoticeRaised, takeLaunchSecurityNotices } from './security-notices'
 export {
   onStateRecoveryQueued,
-  onUnsavedListQueued,
+  onUnsavedListsChanged,
   retryUnsavedList,
   takeStateRecoveries,
-  takeUnsavedLists,
+  getUnsavedLists,
 } from './state-recovery'
+export { onRefusedProxyQueued, takeRefusedProxy } from './refused-proxy'
 export type {
   BulkRenameCheckProgress,
   BulkRenameError,
@@ -821,6 +836,9 @@ export { getCliCommandStatus, installCliCommand, uninstallCliCommand } from './c
 
 // Restricted-paths event
 export { onRestrictedPathsChanged } from './restricted-paths'
+
+// `cmdr://settings/…` links
+export { drainPendingSettingsLink, onOpenSettingsLink } from './settings-link'
 
 // Window-management events (MCP dialog lifecycle, execute-command relay, settings
 // self-close, viewer word-wrap, restricted-settings forward)
@@ -1252,13 +1270,17 @@ export {
   saveSftpCredentials,
   getKnownSftpServers,
   getSftpUnattendedReconnect,
+  signInToSftpVolume,
+  listSshConfigHosts,
 } from './sftp'
 export type {
   HostKeyPrompt,
   KnownSftpServer,
   SftpHostKeyApprovalResult,
   SftpHostKeyIdentity,
+  SftpSignInReply,
   SftpUnattendedReconnect,
+  SignInWith,
   SavedSftpServer,
 } from './sftp'
 

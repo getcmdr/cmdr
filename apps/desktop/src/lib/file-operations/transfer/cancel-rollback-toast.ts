@@ -14,8 +14,9 @@
  * success, and it must name the reason rather than a reason class.
  */
 
+import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
-import { pathParam, tString } from '#lib/intl/messages.svelte.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getOperationLogDetail } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
@@ -24,7 +25,6 @@ import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import type {
   CancelRollback,
-  RecoveredOriginal,
   SkipBreakdown,
   SkipReason,
   StagedLeftoverFate,
@@ -33,6 +33,7 @@ import type {
   WriteOperationType,
 } from '#lib/ipc/bindings.js'
 import { whenOperationSettled } from '../settled-operations'
+import { keptAsideLine } from './kept-aside-lines'
 import CancelRollbackToastContent from './CancelRollbackToastContent.svelte'
 
 const log = getAppLogger('transfer')
@@ -46,7 +47,7 @@ export interface CancelRollbackReadout {
   leftBehind: string | null
   /** One line per typed reason, in the order the backend grouped them. */
   reasons: string[]
-  /** One line per original that had to keep a recovered sibling name. */
+  /** One line per entry left under another name, whether or not a reversal ran. */
   recovered: string[]
   /** One line per fate of Cmdr's own unfinished writes that stayed at the
    *  destination. Empty whenever the cleanup cleared them, which is the
@@ -126,6 +127,15 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   // Only a transfer leaves an item out for having no contents to copy; a reversal copies nothing.
   noContent: null,
   brokenLink: null,
+  linkNotHeld: null,
+  // A reversal never replaces what it finds, so no link of its can lead there.
+  linkToDestination: null,
+  // Nor can one item of it take another's place.
+  alsoPicked: null,
+  // Only the journal's undo of a FINISHED move copies a file home from another place.
+  movedCopyInUse: null,
+  movedCopyStays: null,
+  bothKept: null,
 }
 
 /** What happened to the items one reason applies to: named when it's the only
@@ -167,14 +177,16 @@ function leftBehindLine(skips: SkipBreakdown[]): string {
  * Only for what may pass by itself (an app lets go, a drive comes back): a changed
  * file or a lock ends the same way next time. And only on the operation log's word:
  * recording may be off, and an operation that replaced something can't be rolled
- * back from there. Its row is final only once the operation settled.
+ * back from there. Its row is final only once the operation settled, and says
+ * "partly rolled back" then, since the log knows what this rollback left.
  */
 async function tryAgainLine(operationId: string, skips: SkipBreakdown[]): Promise<string | null> {
   if (!skips.some((group) => group.reason === 'inUse' || group.reason === 'failed')) return null
   if (!(await whenOperationSettled(operationId))) return null
   try {
     const recorded = await getOperationLogDetail(operationId, 0, 0)
-    if (recorded?.operation.rollbackState !== 'rollbackable') return null
+    const state = recorded?.operation.rollbackState
+    if (state !== 'partiallyRolledBack' && state !== 'rollbackable') return null
   } catch (error) {
     log.warn("Couldn't ask the operation log whether op={operationId} can be rolled back later: {error}", {
       operationId,
@@ -234,14 +246,6 @@ function stagedLine(staged: StagedLeftovers): string {
   })
 }
 
-/** Name both paths when an original could not take its old name back. */
-function recoveredLine(recovered: RecoveredOriginal): string {
-  return tString('fileOperations.cancelRollback.recoveredOriginal', {
-    path: pathParam(recovered.path),
-    keptAt: pathParam(recovered.keptAt),
-  })
-}
-
 /** The count line for a reversal that finished, with nothing left behind. */
 function cleanHeadline(operationType: WriteOperationType, reversed: number): string {
   const key: MessageKey = movesItemsBack(operationType)
@@ -260,8 +264,9 @@ function partialHeadline(operationType: WriteOperationType, reversed: number): s
 }
 
 /**
- * The line for a cross-filesystem move stopped on its last step, while it was
- * deleting the originals of files that had all already arrived.
+ * The line for a move that copies first (between disks or volumes, or into a
+ * zip), stopped before all its originals were gone. It doesn't say when: a move
+ * between volumes removes them in batches while it still copies.
  *
  * The only headline here that reports NO reversal, because none ran and none
  * can: carrying the files home would be a second full transfer across the
@@ -376,7 +381,7 @@ export function readCancelRollback(
 ): CancelRollbackReadout | null {
   const { outcome, reversed, skips, stagedLeftovers, originalsStillInPlace } = rollback
   const staged = stagedLeftovers.map(stagedLine)
-  const recovered = rollback.recovered.map(recoveredLine)
+  const recovered = rollback.recovered.map(keptAsideLine)
   if (outcome === 'notRolledBack') return readNothingReversed(originalsStillInPlace, staged, recovered)
   if (outcome === 'rolledBack') return readCompletedReversal(operationType, reversed, staged, recovered)
 
@@ -413,6 +418,7 @@ const CANCEL_ROLLBACK_TOAST_ID = 'cancel-rollback'
 
 /** Say what the reversal after a cancel managed, when there's anything to say. */
 export function raiseCancelRollbackToast(event: WriteCancelledEvent): void {
+  raiseMayBeDeletedToast(event.rollback.mayBeDeleted ?? null)
   const readout = readCancelRollback(event.rollback, event.operationType)
   if (readout === null) return
   addToast(CancelRollbackToastContent, {
@@ -424,4 +430,14 @@ export function raiseCancelRollbackToast(event: WriteCancelledEvent): void {
         : SUMMARY_TIMEOUT_MS,
     props: { readout, tryAgain: tryAgainLine(event.operationId, event.rollback.skips) },
   })
+}
+
+/**
+ * What a cancel owes the person even when nobody watched the operation (one stopped from the queue
+ * window): the originals that couldn't go back to their names, and what may be deleted for good.
+ * Everything else about it is on the row they stopped it from.
+ */
+export function raiseCancelKeptToast(event: WriteCancelledEvent): void {
+  if (event.rollback.recovered.length > 0) raiseCancelRollbackToast(event)
+  else raiseMayBeDeletedToast(event.rollback.mayBeDeleted ?? null)
 }

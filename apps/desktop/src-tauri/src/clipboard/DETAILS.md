@@ -106,8 +106,10 @@ copy.
 
 Three call sites already hop to the main thread via `app.run_on_main_thread()` and pass `PathBuf` values; a trait object
 would add `Send` bounds the `objc2` types resist. A `cfg`-driven module swap keeps every call site byte-identical
-between configurations and removes the prod-only `objc2` link cost from E2E builds. Acceptance: a full E2E run leaves
-`pbpaste` unchanged.
+between configurations and removes the prod-only `objc2` link cost from E2E builds. Acceptance: nothing that goes through
+these commands changes `pbpaste`. That includes plain text: `platform::write_text` (`copy_to_clipboard`) uses the
+clipboard plugin everywhere else, and writes the mock in this build. The viewer's `navigator.clipboard` copies aren't
+covered.
 
 ## Runtime `CMDR_CLIPBOARD_BACKEND=mock` override
 

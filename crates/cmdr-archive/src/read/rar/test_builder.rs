@@ -189,6 +189,8 @@ pub(crate) struct File4<'a> {
     pub unp_ver: u8,
     /// The `PACK_SIZE` to claim, when it isn't the data's length.
     pub pack_size: Option<u32>,
+    /// The `UNP_SIZE` and `FILE_CRC` to claim, when `data` isn't the file itself.
+    pub unpacked: Option<(u32, u32)>,
     /// The bytes after the name (salt, extended time), already encoded.
     pub tail: Vec<u8>,
 }
@@ -206,6 +208,7 @@ impl<'a> File4<'a> {
             method: 0x30,
             unp_ver: 29,
             pack_size: None,
+            unpacked: None,
             tail: Vec::new(),
         }
     }
@@ -214,11 +217,12 @@ impl<'a> File4<'a> {
 /// A RAR 4 file header for `file`, without its data.
 pub(crate) fn file4_header(file: &File4<'_>) -> Vec<u8> {
     let len = u32::try_from(file.data.len()).expect("a small test file");
+    let (size, crc) = file.unpacked.unwrap_or_else(|| (len, crc32fast::hash(file.data)));
     let mut body = Vec::new();
     body.extend(file.pack_size.unwrap_or(len).to_le_bytes()); // PACK_SIZE
-    body.extend(len.to_le_bytes()); // UNP_SIZE
+    body.extend(size.to_le_bytes()); // UNP_SIZE
     body.push(file.host_os);
-    body.extend(crc32fast::hash(file.data).to_le_bytes());
+    body.extend(crc.to_le_bytes());
     body.extend(file.ftime.to_le_bytes());
     body.push(file.unp_ver);
     body.push(file.method);

@@ -152,7 +152,8 @@ pub fn reset_share_listing_asks() {
 #[tauri::command]
 #[specta::specta]
 pub fn listing_watch_armed(listing_id: String) -> bool {
-    crate::file_system::watcher::coverage_for_listings(&[listing_id]) != cmdr_fs::volume::WatchCoverage::None
+    crate::file_system::watcher::coverage_for_listings(&[cmdr_listing::ListingId::from_wire(listing_id)])
+        != cmdr_fs::volume::WatchCoverage::None
 }
 
 /// Stages one folder's activity for the proactive agent, then makes it act NOW.
@@ -280,6 +281,21 @@ pub async fn e2e_propose_server(app: tauri::AppHandle, params: serde_json::Value
     .map_err(|e| format!("{e:?}"))
 }
 
+/// Opens a `cmdr://settings/…` link as if the OS had handed it over: raw text into the one door
+/// every OS uses (`settings_link::open_settings_link`), parser and delivery included.
+///
+/// The door raises the main window, so this sends it back behind the developer's work
+/// (`order_window_to_back`, macOS under `CMDR_E2E_MODE` only).
+///
+/// Feature-gated to `playwright-e2e`, like every other hook here. Sync, so it runs on the main
+/// thread, where macOS delivers a link.
+#[cfg(feature = "playwright-e2e")]
+#[tauri::command]
+pub fn e2e_open_settings_link(app: tauri::AppHandle, raw: String) -> Result<(), String> {
+    crate::settings_link::open_settings_link(&app, &raw);
+    crate::commands::window_ordering::order_window_to_back(app, "main".to_string())
+}
+
 /// Hand one folder's activity to the wake loop the way the indexer's tap does: through
 /// `send_rollup`, so the writer thread does the importance lookup and the admit.
 #[cfg(feature = "playwright-e2e")]
@@ -291,7 +307,7 @@ fn stage_rollup(folder: &str) {
         .map(|since| since.as_secs())
         .unwrap_or(0);
     send_rollup(FolderActivity {
-        volume_id: "root".to_string(),
+        volume_id: cmdr_fs::volume::root_volume_id(),
         folder: folder.to_string(),
         // Arrivals, so the bundle scores on intent rather than on sheer volume: that is
         // the flagship "something landed in a folder you care about" shape.
@@ -329,20 +345,12 @@ fn stage_rollup(folder: &str) {
 #[tauri::command]
 #[specta::specta]
 pub async fn flush_file_watcher(listing_ids: Vec<String>) -> Result<(), String> {
-    for listing_id in &listing_ids {
-        crate::file_system::watcher::handle_directory_change(listing_id).await;
+    for listing_id in listing_ids {
+        crate::file_system::watcher::handle_directory_change(&cmdr_listing::ListingId::from_wire(listing_id)).await;
     }
     crate::file_system::flush_all_watchers().await;
     Ok(())
 }
-
-/// One stubbed IPC answer ([`set_test_ipc_answer`]): `Ok` resolves the call, `Err` rejects it.
-#[cfg(feature = "playwright-e2e")]
-type StubbedIpcAnswer = Result<serde_json::Value, serde_json::Value>;
-
-#[cfg(feature = "playwright-e2e")]
-static STUBBED_IPC_ANSWERS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, StubbedIpcAnswer>>> =
-    std::sync::LazyLock::new(Default::default);
 
 /// Makes `command` answer `answer` instead of running, until a call with `answer: None` clears it.
 ///
@@ -355,6 +363,7 @@ static STUBBED_IPC_ANSWERS: std::sync::LazyLock<std::sync::Mutex<std::collection
 #[specta::specta]
 pub fn set_test_ipc_answer(command: String, answer: Option<serde_json::Value>, is_error: bool) {
     use crate::ignore_poison::IgnorePoison;
+    use crate::test_mode::stubbed_ipc::STUBBED_IPC_ANSWERS;
     let mut answers = STUBBED_IPC_ANSWERS.lock_ignore_poison();
     match answer {
         Some(value) => {
@@ -366,32 +375,13 @@ pub fn set_test_ipc_answer(command: String, answer: Option<serde_json::Value>, i
     }
 }
 
-/// The pseudo-command a test stubs (through [`set_test_ipc_answer`]) to make every server's share
-/// list refuse a person's listing with that `ShareListError`, before any host lookup or dial: a
-/// server wanting an account is a state no fixture outside the SMB Docker stack can produce.
-#[cfg(feature = "playwright-e2e")]
-pub const SHARE_LIST_LISTING_STUB: &str = "share_list_listing";
-
-/// The share-list refusal a test stubbed under [`SHARE_LIST_LISTING_STUB`], if any.
-#[cfg(feature = "playwright-e2e")]
-pub fn stubbed_share_list_refusal() -> Option<cmdr_fs::share_list::ShareListError> {
-    use crate::ignore_poison::IgnorePoison;
-    let stubbed = STUBBED_IPC_ANSWERS
-        .lock_ignore_poison()
-        .get(SHARE_LIST_LISTING_STUB)
-        .cloned()?;
-    let value = match stubbed {
-        Ok(value) | Err(value) => value,
-    };
-    serde_json::from_value(value).ok()
-}
-
 /// Wraps the app's invoke handler so a stubbed command answers from [`set_test_ipc_answer`].
 #[cfg(feature = "playwright-e2e")]
 pub fn answering_stubbed_ipc<R: tauri::Runtime>(
     handler: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     use crate::ignore_poison::IgnorePoison;
+    use crate::test_mode::stubbed_ipc::STUBBED_IPC_ANSWERS;
     move |invoke| {
         let stubbed = STUBBED_IPC_ANSWERS
             .lock_ignore_poison()

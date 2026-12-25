@@ -11,7 +11,7 @@
 use std::fmt::Debug;
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::{ERROR_CANCELLED, ERROR_NO_ASSOCIATION, GetLastError};
+use windows_sys::Win32::Foundation::{ERROR_NO_ASSOCIATION, GetLastError};
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows_sys::Win32::UI::Shell::{
@@ -21,8 +21,7 @@ use windows_sys::Win32::UI::Shell::{
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use super::apartment::in_apartment;
-use crate::file_system::default_app::OpenPathError;
-use crate::platform::windows_shell_path::{ShellLaunchPaths, shell_launch_paths, win32_code};
+use crate::platform::windows_shell_path::{ShellLaunchPaths, win32_code};
 
 /// A thread for one Shell call. The Shell loads third-party extensions into the caller, so it
 /// gets the same 8 MB stack a macOS framework call does (`file_system/CLAUDE.md`).
@@ -66,6 +65,10 @@ pub(crate) enum ShellWait<T> {
     /// The call ran and answered in time.
     Answered(T),
     /// The apartment couldn't be entered (its `HRESULT`), so the call didn't run.
+    #[expect(
+        dead_code,
+        reason = "read through `Debug`, in the log lines that name how the wait ended"
+    )]
     NoApartment(i32),
     /// No answer inside the deadline. The thread runs on; its late answer is logged.
     TimedOut,
@@ -82,6 +85,10 @@ pub(crate) const HANDOFF_LINGER: Duration = Duration::from_secs(3);
 /// Runs `call` in an apartment on a thread of its own, named `name`, and waits at most `deadline`
 /// for its answer. A Shell call can't be cut, so a thread past the deadline is left to finish,
 /// and what it answers then is logged rather than lost.
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 pub(crate) async fn on_shell_thread<T: Debug + Send + 'static>(
     name: &'static str,
     deadline: Duration,
@@ -145,73 +152,27 @@ pub(crate) enum ShellRefusal {
     /// Any other `HRESULT`.
     Other(i32),
     /// No app by the asked handler's name offers to open this type any more
-    /// (`assoc::invoke`): it was uninstalled since the list was read.
+    /// (`shell_handlers_windows::invoke`): it was uninstalled since the list was read.
     NoHandler,
 }
 
 impl ShellRefusal {
-    pub(super) fn of_hresult(hresult: i32) -> Self {
+    pub(crate) fn of_hresult(hresult: i32) -> Self {
         win32_code(hresult).map_or(Self::Other(hresult), Self::Win32)
     }
 }
 
-/// Enter's default-app open (`file_system::default_app`) for the wire text `path`: the Shell's
-/// paths first ([`OpenPathError::NoPlainPath`], nothing launched, for a path with no faithful
-/// plain form), then [`open_with_default_app`] on a Shell thread, waited on for at most
-/// `deadline`. A cancelled UAC prompt or a dismissed picker is [`OpenPathError::Cancelled`].
-pub(crate) async fn launch_default_app(path: String, deadline: Duration) -> Result<(), OpenPathError> {
-    let paths = shell_paths_of(&path)?;
-    let wait = on_shell_thread("open-default-app", deadline, move || open_with_default_app(&paths)).await;
-    let answer = match wait {
-        ShellWait::Answered(Ok(())) => Ok(()),
-        ShellWait::Answered(Err(ShellRefusal::Win32(ERROR_CANCELLED))) => Err(OpenPathError::Cancelled),
-        ShellWait::Answered(Err(ShellRefusal::Win32(code))) => Err(OpenPathError::NotOpened {
-            exit_code: i32::try_from(code).ok(),
-        }),
-        ShellWait::Answered(Err(ShellRefusal::Other(_) | ShellRefusal::NoHandler)) => {
-            Err(OpenPathError::NotOpened { exit_code: None })
-        }
-        // No errno to carry: neither an apartment's `HRESULT` nor a gone thread is one.
-        ShellWait::NoApartment(_) | ShellWait::NoThread => Err(OpenPathError::LaunchRefused { errno: None }),
-        ShellWait::TimedOut => Err(OpenPathError::TimedOut),
-    };
-    if answer.is_err() {
-        log::info!(
-            target: "file_actions",
-            "The Shell didn't open {}: {wait:?}",
-            cmdr_fs::log_private::LogPrivate::path(&path)
-        );
-    }
-    answer
-}
-
-/// The Shell's paths for the wire text `path`: [`OpenPathError::NoPlainPath`] for a path whose
-/// plain form would name another file or runs too long, [`OpenPathError::NotOnThisMac`] for text
-/// that names no Windows file at all (a scheme path).
-fn shell_paths_of(path: &str) -> Result<ShellLaunchPaths, OpenPathError> {
-    use cmdr_fs::app_path::NativeRefusal;
-
-    let app_path = crate::commands::wire_path::app_path(path)
-        .ok()
-        .flatten()
-        .ok_or(OpenPathError::NotOnThisMac)?;
-    shell_launch_paths(&app_path).map_err(|why| match why {
-        NativeRefusal::NotPlainSafe(_) => OpenPathError::NoPlainPath,
-        _ => OpenPathError::NotOnThisMac,
-    })
-}
-
 /// An ID list the Shell allocated for one item, freed on drop.
-pub(super) struct ItemIdList(*mut ITEMIDLIST);
+pub(crate) struct ItemIdList(*mut ITEMIDLIST);
 
 impl ItemIdList {
     /// The list, for a call that reads it while `self` lives.
-    pub(super) fn as_ptr(&self) -> *const core::ffi::c_void {
+    pub(crate) fn as_ptr(&self) -> *const core::ffi::c_void {
         self.0.cast_const().cast()
     }
 
     /// The item at `path` (NUL-terminated), pinned: the Shell finds it now, by this exact name.
-    pub(super) fn parse(path: &[u16]) -> Result<Self, ShellRefusal> {
+    pub(crate) fn parse(path: &[u16]) -> Result<Self, ShellRefusal> {
         let mut item = std::ptr::null_mut();
         // SAFETY: `path` is NUL-terminated and outlives the call; no bind context, no attribute
         // query; `item` receives an ID list the Shell allocates, owned by `Self` from here.
@@ -251,6 +212,10 @@ const OPEN_AS: &[u16] = &[
 ///
 /// [`ShellRefusal`]: the item is gone or unreachable (`SHParseDisplayName`), or the launch was
 /// refused or cancelled (`ShellExecuteExW`).
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 pub(crate) fn open_with_default_app(paths: &ShellLaunchPaths) -> Result<(), ShellRefusal> {
     let item = ItemIdList::parse(&paths.item)?;
     let folder = paths.folder.as_deref();
@@ -290,6 +255,10 @@ fn execute(item: &ItemIdList, folder: Option<&[u16]>, verb: Option<&[u16]>) -> R
 ///
 /// [`ShellRefusal`]: the item is gone or unreachable (`SHParseDisplayName`), or Explorer said no
 /// (`SHOpenFolderAndSelectItems`).
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 pub(crate) fn reveal(path: &[u16]) -> Result<(), ShellRefusal> {
     let item = ItemIdList::parse(path)?;
     // SAFETY: `item` holds the fully qualified ID list parsed above, alive across the call; with

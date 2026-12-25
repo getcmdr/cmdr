@@ -93,10 +93,10 @@ fn only_a_stored_yes_keeps_cmdr_running_on_close() {
 /// refuses. Exercised on the statics, so one test owns them start to finish.
 #[test]
 fn only_the_last_window_going_away_is_refused_and_only_while_windowless() {
-    WINDOWLESS.store(false, Ordering::Release);
+    set_windowless(false);
     assert!(!keeps_process(None), "with a window, a codeless exit is the old quit");
 
-    WINDOWLESS.store(true, Ordering::Release);
+    set_windowless(true);
     assert!(
         keeps_process(None),
         "with no window, the last window going is not a quit"
@@ -104,7 +104,7 @@ fn only_the_last_window_going_away_is_refused_and_only_while_windowless() {
     assert!(!keeps_process(Some(0)), "⌘Q and the menu bar item's Quit carry a code");
     assert!(!keeps_process(Some(tauri::RESTART_EXIT_CODE)));
 
-    WINDOWLESS.store(false, Ordering::Release);
+    set_windowless(false);
 }
 
 /// A windowless Cmdr always has its menu bar item, the mode on or not: an agent's wake with the
@@ -115,4 +115,25 @@ fn the_menu_bar_item_shows_with_the_mode_on_or_no_window() {
     assert!(shows_item(true, false));
     assert!(shows_item(false, true));
     assert!(shows_item(true, true));
+}
+
+/// Every Quit background mode offers runs the gated quit it was handed, and nothing else.
+#[test]
+fn a_quit_runs_the_road_it_was_handed() {
+    static ASKED: AtomicU32 = AtomicU32::new(0);
+    let app = tauri::test::mock_app();
+
+    quit_through_gate(app.handle());
+    assert_eq!(
+        ASKED.load(Ordering::SeqCst),
+        0,
+        "nothing handed over yet: Cmdr keeps running"
+    );
+
+    app.manage(QuitRoad(|_: &AppHandle<tauri::test::MockRuntime>| {
+        ASKED.fetch_add(1, Ordering::SeqCst);
+        QuitOutcome::Proceed
+    }));
+    quit_through_gate(app.handle());
+    assert_eq!(ASKED.load(Ordering::SeqCst), 1);
 }

@@ -12,6 +12,8 @@
 //! every check fails CLOSED: an absent record, a stale version, an unreadable store, or a "no"
 //! still held for the store all read as "not allowed".
 
+use std::sync::OnceLock;
+
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
@@ -34,7 +36,8 @@ const LOG_TARGET: &str = "ai::cloud_consent";
 ///
 /// 4: spreadsheets (sheet names and some rows) and office documents (some of the text of Word
 /// files, presentations, and the like), for Ask Cmdr and "Tell me about this". Which of these
-/// is built: `ai/DETAILS.md` § Cloud AI consent.
+/// is built: `ai/DETAILS.md` § Cloud AI consent. Also names `CMDR.md`, which rail turns carried
+/// all along, and the server names in the user's SSH config (`list_ssh_hosts`).
 ///
 /// ❗ A bump also needs an answer in [`change_since`] for people coming from EACH earlier version.
 pub const CLOUD_AI_CONSENT_VERSION: u32 = 4;
@@ -46,10 +49,14 @@ pub const CLOUD_AI_CONSENT_VERSION: u32 = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CloudAiConsentChange {
-    /// Only that cloud AI may look into spreadsheets, docs, and presentations.
+    /// Only that cloud AI may look into spreadsheets, docs, and presentations, that a continued
+    /// card's AI take goes to Ask Cmdr, that Ask Cmdr may read the server names in the SSH config,
+    /// and that the list names `CMDR.md`.
     Documents,
-    /// Only that it may look up facts about files (download site, signer, git status), and what's
-    /// inside docs.
+    /// Only that it and "Tell me about this" may look up facts about files (download site, signer,
+    /// git status), and what's inside docs, that a continued card's AI take goes to Ask Cmdr,
+    /// that Ask Cmdr may read the server names in the SSH config, and that the list names
+    /// `CMDR.md`.
     FileFactsAndDocuments,
     /// Too much for one sentence, so the notice points at the full list.
     Several,
@@ -60,7 +67,7 @@ pub enum CloudAiConsentChange {
 ///
 /// ❗ Each arm names BOTH ends, so a bump matches none of them and
 /// `every_earlier_version_is_told_what_changed` fails until each earlier version has been looked at
-/// again: a notice saying "the only update" can stop being true for the same person at the next
+/// again: a notice saying "only four things are new" can stop being true for the same person at the next
 /// bump. ❌ Don't write an arm with a wildcard.
 fn change_since(accepted: u32) -> Option<CloudAiConsentChange> {
     match (accepted, CLOUD_AI_CONSENT_VERSION) {
@@ -250,10 +257,21 @@ pub async fn accept_cloud_ai_consent(app: AppHandle) -> Result<(), CloudAiConsen
 #[tauri::command]
 #[specta::specta]
 pub async fn revoke_cloud_ai_consent(app: AppHandle) -> Result<(), CloudAiConsentWriteError> {
-    let cleared = write(&app, revoke_on).await;
+    withdraw(&app).await
+}
+
+async fn withdraw<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWriteError> {
+    let cleared = write(app, revoke_on).await;
     stop_in_flight_calls("cloud AI turned off");
-    announce_change(&app);
+    announce_change(app);
     cleared
+}
+
+/// The withdrawal as the app runs it, over a mock app.
+#[cfg(test)]
+pub(super) async fn withdraw_for_test<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWriteError> {
+    on_withdrawn(crate::about::stop_verdicts);
+    withdraw(app).await
 }
 
 /// Records the consent, and notes it in the security log when it changes the answer: a repeat
@@ -293,6 +311,16 @@ pub async fn cloud_ai_consent_revoke_pending_changed(app: AppHandle) {
     announce_change(&app);
 }
 
+/// What stops above this module when a consent goes: `lib.rs` connects the card's verdict.
+static ON_WITHDRAWN: OnceLock<fn() -> usize> = OnceLock::new();
+
+/// Connects `stop`, which ends what it has in flight and answers how many that was. ❗ It's over
+/// when it returns: a withdrawal waits for it before anyone hears that cloud AI is off. `lib.rs`
+/// connects it ahead of the managed policy, whose narrowing stops the same calls.
+pub fn on_withdrawn(stop: fn() -> usize) {
+    let _ = ON_WITHDRAWN.set(stop);
+}
+
 /// Cancel every in-flight AI call: running Ask Cmdr turns, suggestion streams, and the "Tell me
 /// about this" verdict. `reason` labels
 /// the log line. Translate calls are one-shot requests of a few seconds and aren't tracked: they
@@ -300,7 +328,7 @@ pub async fn cloud_ai_consent_revoke_pending_changed(app: AppHandle) {
 pub(super) fn stop_in_flight_calls(reason: &str) {
     let turns = crate::agent::chat::cancel::cancel_all();
     let streams = super::stream_registry::cancel_all();
-    let verdicts = crate::about::stop_verdicts();
+    let verdicts = ON_WITHDRAWN.get().map_or(0, |stop| stop());
     if turns + streams + verdicts > 0 {
         log::info!(
             target: LOG_TARGET,
@@ -311,7 +339,7 @@ pub(super) fn stop_in_flight_calls(reason: &str) {
 
 /// The wake loop's readiness is a cached answer, and every window shows the switch: both hear
 /// about a change here.
-fn announce_change(app: &AppHandle) {
+fn announce_change<R: Runtime>(app: &AppHandle<R>) {
     crate::agent::wake::refresh_readiness(app);
     if let Err(e) = CloudAiConsentChanged.emit(app) {
         log::warn!(target: LOG_TARGET, "the cloud AI consent change didn't reach the windows: {e}");
@@ -319,7 +347,7 @@ fn announce_change(app: &AppHandle) {
 }
 
 /// Run one consent write on a short-lived `main.db` connection off the IPC thread.
-async fn write<F>(app: &AppHandle, op: F) -> Result<(), CloudAiConsentWriteError>
+async fn write<R: Runtime, F>(app: &AppHandle<R>, op: F) -> Result<(), CloudAiConsentWriteError>
 where
     F: FnOnce(&Connection) -> Result<(), AgentStoreError> + Send + 'static,
 {
@@ -362,6 +390,7 @@ mod tests {
             verdict.clone(),
             crate::about::verdict::limits::LIMITS.stops_seen(),
         );
+        on_withdrawn(crate::about::stop_verdicts);
         stop_in_flight_calls("a test revoke");
         assert!(verdict.is_cancelled());
     }
@@ -484,8 +513,8 @@ mod tests {
     }
 
     /// ❗ Red after a `CLOUD_AI_CONSENT_VERSION` bump on purpose. Decide in `change_since` what
-    /// people coming from EACH earlier version are told, and check "the only update" is still
-    /// true for them: `ai/DETAILS.md` § Cloud AI consent.
+    /// people coming from EACH earlier version are told, and check "only four things are new" is
+    /// still true for them: `ai/DETAILS.md` § Cloud AI consent.
     #[test]
     fn every_earlier_version_is_told_what_changed() {
         let undecided: Vec<u32> = (1..CLOUD_AI_CONSENT_VERSION)

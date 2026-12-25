@@ -82,7 +82,11 @@
         {/if}
         {#if coverage !== null}<p class="op-coverage type-caption">{tString(coverage)}</p>{/if}
     </header>
-    <OperationTree {source} kind={op.kind} onLeave={onLeaveTree} />
+    <OperationTree
+        {source}
+        kind={op.kind}
+        mayBeDeletedForGood={op.notRollbackableReason === 'mayBeDeletedForGood'}
+        onLeave={onLeaveTree} />
 </section>
 
 <style>

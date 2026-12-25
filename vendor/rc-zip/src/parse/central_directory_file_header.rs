@@ -141,10 +141,20 @@ impl CentralDirectoryFileHeader<'_> {
     /// Converts the directory header into a entry: this involves
     /// parsing the extra fields and converting the timestamps.
     pub fn as_entry(&self, encoding: Encoding, global_offset: u64) -> Result<Entry, Error> {
+        // see APPNOTE 4.4.4: bit 11 says this entry's name and comment are UTF-8,
+        // whichever encoding the archive's other names are in
+        let decode = |text: &[u8]| {
+            if self.flags & 0x800 != 0 && detect_utf8(text).0 {
+                Encoding::Utf8.decode(text)
+            } else {
+                encoding.decode(text)
+            }
+        };
+
         let mut entry = Entry {
-            name: encoding.decode(&self.name[..])?,
+            name: decode(&self.name[..])?,
             method: self.method,
-            comment: encoding.decode(&self.comment[..])?,
+            comment: decode(&self.comment[..])?,
             modified: self.modified.to_datetime().unwrap_or_else(zero_datetime),
             created: None,
             accessed: None,

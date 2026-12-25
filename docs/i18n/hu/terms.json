@@ -175,7 +175,8 @@
     "sources": "macOS AppKit (Engedélyezés, Engedélyezés mindenképp); AOSP SystemUI usb_debugging_allow = Engedélyezés; ms (allow → engedélyez)",
     "exceptions": {
       "ui.toolAsk.decline": "Don’t allow is the safe button, and the settled deny word is Elutasítás (macOS AppKit; askCmdr.renameReview.deny)",
-      "activity.security.rejectionReason": "other {It wasn’t allowed in} is about access, not a permission switch: Nem kapott hozzáférést (the access ruling) reads naturally where engedélyez would not."
+      "activity.security.rejectionReason": "other {It wasn’t allowed in} is about access, not a permission switch: Nem kapott hozzáférést (the access ruling) reads naturally where engedélyez would not.",
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
     }
   },
   "already-exists": {
@@ -992,7 +993,7 @@
   },
   "continue": {
     "chosen": "folytatás",
-    "accept": ["folytat"],
+    "accept": ["folytat", "folytasd"],
     "forms": "button Folytatás; Continue renaming → Átnevezés folytatása; Keep working (the quit dialog) → Munka folytatása (tentative)",
     "avoid": [
       {
@@ -2889,7 +2890,8 @@
     "confidence": "high",
     "sources": "ms (path → útvonal)",
     "exceptions": {
-      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size",
+      "fileOperations.unopenableArchive.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
     }
   },
   "pattern": {
@@ -3452,7 +3454,11 @@
     ],
     "confidence": "high",
     "sources": "catalog (fileOperations.transferProgress.*); descriptive (no Tier-1 hit)",
-    "decision": "A Műveletnapló"
+    "decision": "A Műveletnapló",
+    "exceptions": {
+      "operationLog.skipReason.movedCopyInUse": "An instruction, so the imperative with its prefix split off: görgesd vissza.",
+      "operationLog.skipReason.movedCopyStays": "An instruction, so the imperative with its prefix split off: görgesd vissza."
+    }
   },
   "root-folder": {
     "chosen": "gyökérmappa",
@@ -3590,6 +3596,9 @@
       "chosen": "kijelölés",
       "accept": ["kijelöl", "kiválaszt", "válassz", "válaszd", "jelöld ki", "jelölj ki"],
       "note": "Windows prose says select for picking a command or option, where macOS says choose: válaszd a **Tulajdonságok** parancsot. Marking files stays kijelölés."
+    },
+    "exceptions": {
+      "errors.write.trashRefused.suggestion.binRefused": "Windows prose: “select Tools > Check” presses a button in the drive's Properties, it doesn't mark files."
     }
   },
   "send": {
@@ -3915,7 +3924,10 @@
     "accept": ["címké"],
     "forms": "Tags → Címkék; Add „{color}” → „{color}” hozzáadása; the Finder colors: Piros, Narancs, Sárga, Zöld, Kék, Bíbor, Szürke",
     "confidence": "high",
-    "sources": "macOS Finder (TG5, TG6, N169.37, TG_COLOR_*)"
+    "sources": "macOS Finder (TG5, TG6, N169.37, TG_COLOR_*)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Unchecks the picks in the tag filter; Címkék törlése would read as deleting the tags, so it names the check marks: Pipák törlése (tentative, reference pile absent)"
+    }
   },
   "tail": {
     "chosen": "Követés",
@@ -4140,7 +4152,7 @@
   },
   "unlock": {
     "chosen": "Feloldás",
-    "accept": ["felold", "oldd fel", "fel nem old", "fel van oldva", "fel kell old", "oldotta fel"],
+    "accept": ["felold", "oldd fel", "fel nem old", "fel van oldva", "fel kell old", "oldotta fel", "oldja fel"],
     "confidence": "high",
     "sources": "macOS AppKit (Feloldás)"
   },
@@ -5046,5 +5058,11 @@
     "confidence": "tentative",
     "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
     "accept": ["alternatív adatfolyamok"]
+  },
+  "ssh-config": {
+    "chosen": "SSH-konfiguráció",
+    "confidence": "high",
+    "sources": "Microsoft terminology: configuration → konfiguráció; macOS System Settings: Configuration Profile → Konfigurációs profil",
+    "forms": "az SSH-konfigurációdban (article az); proxy command → proxyparancs (no pile hit; proxy plus the parancs ruling)"
   }
 }

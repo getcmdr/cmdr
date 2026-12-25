@@ -62,6 +62,12 @@ pub(crate) struct ParentRowOverride {
     show: bool,
 }
 
+impl ParentRowOverride {
+    pub(crate) fn share(&self) -> &ShareRef {
+        &self.share
+    }
+}
+
 /// The share's override in `overrides`, under any name its server goes by.
 pub(crate) fn parent_row_override(
     overrides: &[ParentRowOverride],

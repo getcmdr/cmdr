@@ -27,6 +27,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::super::super::conflict::ApplyToAll;
+use super::super::super::ending_said::EndingSaid;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::host::OperationErrorReport;
 use super::super::super::journal;
@@ -223,6 +224,8 @@ impl crate::Operations {
                 // ❗ Carried, or a local↔local copy forgets it was started with
                 // its answers and parks on a person after all.
                 answers: config.answers,
+                // ❗ The person's yes, or the engine asks them the same again, forever.
+                accept_hidden_links: config.accept_hidden_links,
                 ..Default::default()
             };
 
@@ -297,6 +300,7 @@ impl crate::Operations {
                 .answering(config.answers.clone())
                 .leaving_out_protected(),
         );
+        state.note_hidden_links_accepted(config.accept_hidden_links);
         let journal_source_volume_id = source_volume_id.clone();
         let journal_dest_volume_id = dest_volume_id.clone();
 
@@ -335,7 +339,7 @@ impl crate::Operations {
         let state_for_op = Arc::clone(&state);
         let deferred = move |ops: crate::Operations| -> Pin<Box<dyn Future<Output = ()> + Send>> {
             Box::pin(async move {
-                let events = events_for_op;
+                let (events, ending) = EndingSaid::over(events_for_op);
                 let op_id = op_id_outer;
                 let state = state_for_op;
                 let task_guard = manager::ManagedTaskGuard::new(ops.manager(), op_id.clone());
@@ -422,9 +426,9 @@ impl crate::Operations {
                         // write-complete already emitted by copy_volumes_with_progress
                     }
                     Err(WriteFailure { ref error, .. }) if matches!(error, WriteOperationError::Cancelled { .. }) => {
-                        // write-cancelled was already emitted; don't also emit
-                        // write-error (the FE would log a user cancel as an error).
+                        // Only a write-cancelled: the FE would log a write-error as an error.
                         log::info!("copy_between_volumes: operation {} cancelled", op_id);
+                        ending.say_cancelled(op_id.as_str(), WriteOperationType::Copy);
                     }
                     Err(failure) if failure.error.is_expected_recoverable() => {
                         // Expected, recoverable control flow (an encrypted-archive
@@ -543,6 +547,27 @@ async fn dest_space_if_known(dest_volume: &dyn Volume, dest_path: &AppPath) -> R
 /// `copy_space_tests.rs::{a_destination_with_no_ceiling_accepts_a_copy_bigger_than_anything_it_holds, a_preview_of_a_destination_with_no_ceiling_carries_what_it_holds}`.
 fn room_to_check(dest_space: Option<SpaceInfo>) -> Option<u64> {
     dest_space.and_then(|space| space.available_bytes())
+}
+
+/// The space at `dest_path` for a caller that plans several copies there and asks before the first
+/// ([`dest_space_if_known`], a drop waited out). `None` is no answer, ❌ never "no room". A refusal
+/// is no answer either: each copy asks about its own folder, and stops on it if it has to.
+pub(crate) async fn space_at(
+    state: &Arc<WriteOperationState>,
+    dest_volume: &Arc<dyn Volume>,
+    dest_path: &AppPath,
+) -> Result<Option<SpaceInfo>, WriteOperationError> {
+    let space = through_outages(state, &[dest_volume], || dest_space_if_known(&**dest_volume, dest_path)).await;
+    match space {
+        Ok(space) => Ok(space),
+        Err(e) if e.transport_fault().is_some() || matches!(e, VolumeError::Cancelled(_)) => {
+            Err(WriteFailure::from_volume(dest_path, PathRole::Destination, e).error)
+        }
+        Err(e) => {
+            log::info!(target: "copy", "couldn't read the room at {}: {}", LogPrivate::dir_path(dest_path), cmdr_fs::log_error::LogError(&e));
+            Ok(None)
+        }
+    }
 }
 
 /// The refusal for a destination folder that takes no writes, or `None` when it
@@ -676,6 +701,14 @@ pub async fn copy_volumes_with_progress(
     )
     .await?;
 
+    // On one volume, none of them may be replaced by another (`picked_items.rs`).
+    let on_this_volume = if Arc::ptr_eq(&source_volume, &dest_volume) {
+        source_paths
+    } else {
+        &[]
+    };
+    state.picked.start_on_volume(on_this_volume);
+
     // The operation-log journal target (real source + dest volume ids), set by the
     // `copy_between_volumes` deferred. `None` for the both-local shortcut (journals
     // via `copy_files_start`) and in tests that don't install a journal — the
@@ -726,7 +759,9 @@ pub async fn copy_volumes_with_progress(
     // runs at all. Both are decided before Phase 0.6 because the destination
     // pre-check index below is only worth building for the concurrent path.
     let concurrency = transfer_concurrency(&*source_volume, &*dest_volume);
-    let use_concurrent_path = source_paths.len() >= 3 && concurrency > 1;
+    // ❗ A source whose links land last takes the serial driver whatever its width: that's
+    // the one that holds them back and makes them (`links_last.rs`).
+    let use_concurrent_path = source_paths.len() >= 3 && concurrency > 1 && !source_volume.links_land_last();
     // The operation's ONE file-copy window, shared by every merge walker under
     // either driver. It is what makes `network.smbConcurrency` mean something
     // for the commonest copy there is — one folder, selected in a pane, which
@@ -1032,7 +1067,7 @@ pub async fn copy_volumes_with_progress(
         // The sliding window of spawned tasks, in `volume/copy_concurrent.rs`.
         // Everything it needs is already on hand here; the ledger Arcs are cloned
         // in, so the post-loop below keeps reading the same counters.
-        let outcome = super::copy_concurrent::drive_transfer_concurrent(super::copy_concurrent::ConcurrentCopy {
+        let driving = super::copy_concurrent::drive_transfer_concurrent(super::copy_concurrent::ConcurrentCopy {
             events: Arc::clone(&events),
             operation_id,
             state,
@@ -1055,8 +1090,8 @@ pub async fn copy_volumes_with_progress(
             bytes_skipped_atomic: Arc::clone(&bytes_skipped_atomic),
             last_progress_mutex: Arc::clone(&last_progress_mutex),
             cells: cells.clone(),
-        })
-        .await;
+        });
+        let outcome = Box::pin(driving).await;
         copy_error = outcome.copy_error;
         went_through_all = outcome.went_through_all;
         // Sync counters for post-loop reporting.
@@ -1068,7 +1103,7 @@ pub async fn copy_volumes_with_progress(
     } else {
         // One source at a time, in `volume/copy_serial.rs`: too few sources to be
         // worth spawning tasks, or a backend that admits one operation at a time.
-        let outcome = super::copy_serial::drive_transfer_serial(super::copy_serial::SerialCopy {
+        let driving = super::copy_serial::drive_transfer_serial(super::copy_serial::SerialCopy {
             events: Arc::clone(&events),
             operation_id,
             state,
@@ -1088,8 +1123,8 @@ pub async fn copy_volumes_with_progress(
             journal_volumes: &journal_volumes,
             op_probe: &op_probe,
             cells: cells.clone(),
-        })
-        .await;
+        });
+        let outcome = Box::pin(driving).await;
         files_done = outcome.files_done;
         bytes_done = outcome.bytes_done;
         processed = outcome.processed;
@@ -1127,10 +1162,9 @@ pub async fn copy_volumes_with_progress(
     //
     // Whatever the terminal state: a canceled or failed copy KEEPS the
     // directories it created, so a reversal from history needs them or it puts
-    // every file back and leaves the destination's empty skeleton standing. An
-    // in-flight rollback removes them again, and a later reversal reads those
-    // rows as already gone — the same way it already reads the file rows this
-    // operation journaled as they landed.
+    // every file back and leaves the destination's empty skeleton standing. A
+    // rollback below removes them again, and what it does goes onto these rows
+    // too, once the operation is finalized (`journal::record_own_rollback_on`).
     if let Some((_, dst_vol)) = journal_volumes.as_ref() {
         journal::record_created_dirs_on(state.scope(), dst_vol, &created_dirs);
     }
@@ -1213,8 +1247,11 @@ pub async fn copy_volumes_with_progress(
         events.emit_complete(WriteCompleteEvent {
             metadata_left_behind: state.metadata_losses.left_behind(operation_id),
             durability_unconfirmed,
+            out_of_reach: state.out_of_reach([]),
             top_level_skipped: Some(state.skip_counts.take_top_level(&known_directory_paths)),
             skip_reasons: state.skip_counts.take_reasons(),
+            kept_aside: Vec::new(),
+            unlisted_in_archive: source_volume.unlisted_files(),
             ..WriteCompleteEvent::counted(
                 operation_id,
                 WriteOperationType::Copy,
@@ -1236,7 +1273,7 @@ pub async fn copy_volumes_with_progress(
             copied_paths.len()
         );
 
-        let reversal = volume_rollback_with_progress(
+        let mut reversal = volume_rollback_with_progress(
             &dest_volume,
             &mut copied_paths,
             &created_dirs,
@@ -1251,6 +1288,10 @@ pub async fn copy_volumes_with_progress(
         .await;
         // After the reversal, which is what frees the names they come home to.
         let recovered = displaced.restore_all(&dest_volume, state).await;
+        if let Some((_, dst_vol)) = journal_volumes.as_ref() {
+            let (outcome, decided) = (reversal.outcome(), reversal.take_decided());
+            journal::record_own_rollback_on(state.scope(), dst_vol, outcome, decided);
+        }
 
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
@@ -1325,8 +1366,8 @@ pub async fn copy_volumes_with_progress(
 // `copy_tests/` child named after its subject. Every sibling shares
 // `make_state` / `make_volumes` from `tests` (`super::tests`). Tests for a
 // symbol another module owns go to THAT module's suite. What each file holds:
-// `volume/DETAILS.md` § Files. The network-gated benches live with the app's
-// SMB suites (`operations_host/backend_suites/`).
+// `volume/DETAILS.md` § Files. The network-gated benches live with the
+// SMB suites (`tests/backend_suites/`).
 #[cfg(test)]
 #[path = "copy_cancel_tests.rs"]
 mod cancel_tests;
@@ -1400,6 +1441,9 @@ mod retry_tests;
 #[cfg(test)]
 #[path = "copy_rollback_tests.rs"]
 mod rollback_tests;
+#[cfg(test)]
+#[path = "silent_server_tests.rs"]
+mod silent_server_tests;
 #[cfg(test)]
 #[path = "copy_source_hint_tests.rs"]
 mod source_hint_tests;

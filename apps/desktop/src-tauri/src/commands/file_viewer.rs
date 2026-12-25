@@ -78,7 +78,7 @@ pub async fn viewer_open(
     rows: RowText,
 ) -> Result<ViewerOpenResult, ViewerError> {
     let request = OpenRequest {
-        path: sent_path(&path)?,
+        path: crate::location::last_roots::at_serving_root(&volume_id, sent_path(&path)?),
         volume_id,
         window_label,
         force_text: false,
@@ -234,7 +234,7 @@ pub async fn viewer_open_as_text(
     window_label: String,
 ) -> Result<ViewerOpenResult, ViewerError> {
     let request = OpenRequest {
-        path: sent_path(&path)?,
+        path: crate::location::last_roots::at_serving_root(&volume_id, sent_path(&path)?),
         volume_id,
         window_label,
         force_text: true,

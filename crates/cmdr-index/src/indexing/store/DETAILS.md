@@ -26,11 +26,11 @@ Four leaf layers carry no `IndexStore` methods at all:
 - `collation.rs`: `register_platform_case_collation`, `platform_case_compare`, `normalize_for_comparison`.
 
 One more file sits outside the split: `stored.rs`, `StoredIndex`, a volume's database opened read-only with no live
-instance (a saved share that isn't connected, an ejected drive). It never creates, stamps, or rebuilds: a missing file,
-another schema, or a file that isn't an index is refused typed (`StoredIndexRefusal`) and left as it was, the opposite
-of `IndexStore::open`'s delete-and-recreate, because a reader asking what a drive held must never throw its index away.
-One connection per `StoredIndex`, closed on drop, ❌ never cached per thread. The handle reaches it through
-`Index::status` (`../handle/DETAILS.md` § "A stopped volume's last scan").
+instance (a saved share that isn't connected, an ejected drive). It never creates or rebuilds: a missing file, another
+schema, or a file that isn't an index is refused typed (`StoredIndexRefusal`) and left as it was, the opposite of
+`IndexStore::open`'s delete-and-recreate, because a reader asking what a drive held must never throw its index away. One
+connection per `StoredIndex`, closed on drop, ❌ never cached per thread. The handle reaches it through `Index::status`
+(`../handle/DETAILS.md` § "A stopped volume's last scan").
 
 The `impl IndexStore` block is divided into four more sibling files (each `impl IndexStore { … }` over the struct in
 `mod.rs`, pulling shared items via `use super::*`):
@@ -125,6 +125,16 @@ children `SUM`, which must read every child.
 
 Two additions serve the search frontier (`../read/DETAILS.md` § "The coverage frontier"), and neither is optional for
 it: the descent rule reads one and refuses to answer without the other.
+
+**`entries.tags`** (schema v17) holds a file's Finder tags as the attribute's own binary plist (`cmdr_fs::finder_tags`),
+NULL for none, not read yet, off macOS, and on a drive read over a protocol. A column rather than a table of its own, so
+a move keeps a row's tags and a delete takes them, with nothing to clean up. `idx_tagged` is partial, so it holds only
+tagged rows. No scan reads them: a pass of its own does, and `tag_progress.rs` keeps how far it came
+(`../lifecycle/DETAILS.md` § "The tag pass") and answers a search: `ids_by_tags`, `tags_by_ids`, and `all_tags_read`.
+**v17 is the one schema version that migrates**: a v16 index gets the empty column in place (`add_tags_column`) instead
+of a rebuild, because the pass fills it in and every other row is right as it stands. A drive that isn't connected has
+no live start to do it, so its readers do (`IndexStore::open_stored`, behind `ReadPool::new` and `StoredIndex::open`). A
+database from a newer build still rebuilds.
 
 **`entries.unreadable_cause`** (schema v16) marks a directory nothing is going to read into right now, and says WHY.
 This is the CANONICAL description of the four causes; everywhere else points here.

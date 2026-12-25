@@ -18,8 +18,8 @@
 
 import { commands } from '#lib/commands/command-registry.js'
 import type { CommandId } from '#lib/commands/index.js'
-import { getEffectiveShortcuts, isShadowed, onShortcutChange } from './shortcuts-store'
-import { keyComboCandidates } from './key-capture'
+import { getDefaultShortcuts, getEffectiveShortcuts, isShadowed, onShortcutChange } from './shortcuts-store'
+import { formatKeyCombo, keyComboCandidates } from './key-capture'
 import { getActiveScopes } from './scope-hierarchy'
 
 // Command IDs that have showInPalette: false but still need central dispatch. `edit.undo` stays
@@ -92,6 +92,15 @@ export function lookupCommand(shortcutString: string): CommandId | undefined {
  */
 export function eventMatchesCommand(event: KeyboardEvent, commandId: CommandId, options?: MatchOptions): boolean {
   return comboMatchesCommand(resolveKeyCombo(event), commandId, options)
+}
+
+/**
+ * True when the keypress is one of `commandId`'s DEFAULT keys, whatever the user bound since. For
+ * the OS's own key in a window the command doesn't belong to: Settings opens its row menu on the
+ * context-menu key, and someone may have bound `file.contextMenu` to a key its controls need.
+ */
+export function eventMatchesDefaultKey(event: KeyboardEvent, commandId: CommandId): boolean {
+  return getDefaultShortcuts(commandId).includes(formatKeyCombo(event))
 }
 
 /**

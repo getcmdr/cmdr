@@ -117,6 +117,7 @@ async fn a_same_volume_restore_that_renames_by_copy_goes_back_by_copy() {
             to_path: app_path!("/home/big.mov"),
             same_volume: true,
             force: false,
+            is_directory: false,
         })
         .await
         .expect("the restore lands");
@@ -199,4 +200,59 @@ async fn the_attributes_act_lands_the_target_and_refuses_another_node() {
         Some(0o600),
         "untouched"
     );
+}
+
+/// ❗ An item that was held never went under its private name, so nothing is left for the leftover
+/// sweep. The sweep runs beside the next undo, which hides the same item under the same name: it
+/// gave it a name back in the middle of that, and the undo then took it for gone. One that did go,
+/// or may have, is still the sweep's.
+#[tokio::test]
+async fn only_an_item_that_may_be_hidden_is_left_to_the_sweep() {
+    use crate::transfer::volume::held_volume::{HeldVolume, busy_error};
+    use cmdr_fs::volume::{InMemoryVolume, Volume};
+
+    let before = app_path!("/b");
+    let private = app_path!("/.cmdr-bulk-rename-1");
+    let home = app_path!("/a");
+    for (label, refusal, left) in [
+        ("held", Some(busy_error()), 0),
+        ("cut off", Some(VolumeError::ConnectionTimeout("no answer".into())), 1),
+        ("moved", None, 1),
+    ] {
+        // Knowing no volume by that id, so what's left to the sweep waits for one.
+        let engine = TestOperations::new();
+        let inner = Arc::new(InMemoryVolume::new("Drive"));
+        inner.create_file(before, b"a").await.unwrap();
+        let mut drive = HeldVolume::over(&inner);
+        if let Some(refusal) = refusal {
+            drive = drive.holding("/b", 1, refusal);
+        }
+        let volume: Arc<dyn Volume> = Arc::new(drive);
+        let reversal = Reversal::on(&engine, "hidden");
+        let runner = reversal.runner();
+
+        let item = HiddenItem {
+            volume_id: "drive",
+            volume: &volume,
+            private,
+            before,
+            home,
+        };
+        assert!(runner.about_to_hide(item).await, "{label}: it's written down");
+        let _ = runner
+            .perform(InverseAct::Restore {
+                from: &volume,
+                from_path: before,
+                to: &volume,
+                to_path: private,
+                same_volume: true,
+                force: false,
+                is_directory: false,
+            })
+            .await;
+        runner.hidden.release();
+
+        let ledger = engine.stores().ledger();
+        assert_eq!(ledger.pending_paths().len(), left, "{label}");
+    }
 }

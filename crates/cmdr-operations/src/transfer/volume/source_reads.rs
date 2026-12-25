@@ -28,6 +28,9 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+use tokio_util::sync::CancellationToken;
+
+use super::super::volume_outage;
 use super::transfer_error::{PathRole, PathedVolumeError, failed_path_text};
 use crate::types::ByteBudget;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
@@ -69,11 +72,16 @@ impl SourceReads {
         self.stored_read.load(Ordering::Acquire)
     }
 
+    /// Whether the source is the side that failed.
+    pub(super) fn source_failed(&self) -> bool {
+        self.failed.load(Ordering::Acquire)
+    }
+
     /// Labels a failed `write_from_stream` with the side that broke: the source,
     /// at `source_path`, when one of its reads failed, else the destination, at
     /// `dest_path`.
     pub(super) fn label(&self, error: VolumeError, source_path: &AppPath, dest_path: &AppPath) -> PathedVolumeError {
-        if self.failed.load(Ordering::Acquire) {
+        if self.source_failed() {
             PathedVolumeError::new(PathRole::Source, source_path, error)
         } else {
             PathedVolumeError::new(PathRole::Destination, dest_path, error)
@@ -82,13 +90,16 @@ impl SourceReads {
 }
 
 /// Wraps `stream`, read from `source_path`, so a failed read is remembered and
-/// a stream that doesn't deliver `declared` fails. Everything else forwards
-/// untouched (a wrapper stream forwards its inner stream's answers).
+/// a stream that doesn't deliver `declared` fails. A read still waited for as `stop`
+/// fires fails as `Cancelled` there and then (`None` when only the source may end it,
+/// `stoppable_extract::stop_for_reads_of`). Everything else forwards untouched (a
+/// wrapper stream forwards its inner stream's answers).
 pub(super) fn watch(
     stream: Box<dyn VolumeReadStream>,
     source_path: &AppPath,
     declared: StreamLength,
     budget: Option<ByteBudget>,
+    stop: Option<&CancellationToken>,
 ) -> (Box<dyn VolumeReadStream>, SourceReads) {
     let reads = SourceReads::new(false);
     let watched = Box::new(WatchedStream {
@@ -99,6 +110,7 @@ pub(super) fn watch(
         declared,
         delivered: 0,
         budget,
+        stop: stop.cloned(),
     });
     (watched, reads)
 }
@@ -114,6 +126,16 @@ struct WatchedStream {
     delivered: u64,
     /// The operation's byte budget, counted on what the stream really delivers.
     budget: Option<ByteBudget>,
+    /// What ends a wait for the next chunk.
+    stop: Option<CancellationToken>,
+}
+
+/// Until `stop` fires: never, without one.
+async fn stopped(stop: Option<&CancellationToken>) {
+    match stop {
+        Some(stop) => stop.cancelled().await,
+        None => std::future::pending().await,
+    }
 }
 
 impl WatchedStream {
@@ -169,8 +191,11 @@ impl WatchedStream {
 impl VolumeReadStream for WatchedStream {
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         Box::pin(async move {
-            let chunk = self.inner.next_chunk().await;
-            let chunk = self.held_to_length(chunk);
+            let chunk = tokio::select! {
+                biased;
+                () = stopped(self.stop.as_ref()) => Some(Err(volume_outage::cancelled())),
+                chunk = self.inner.next_chunk() => self.held_to_length(chunk),
+            };
             if matches!(chunk, Some(Err(_))) {
                 self.failed.store(true, Ordering::Release);
             }

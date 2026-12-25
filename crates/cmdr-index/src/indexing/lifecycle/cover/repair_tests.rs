@@ -41,6 +41,7 @@ fn a_non_virgin_frontier_node_is_repaired_without_losing_rows() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: None,
         })
         .expect("upsert G");
     f.writer.flush_blocking().expect("flush");

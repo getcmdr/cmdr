@@ -97,11 +97,10 @@ impl Volume for SwappedMidListing {
 /// is gone, or the pane keeps the kernel's spelling on a byte-exact share.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_listing_read_while_the_backend_is_replaced_lands_on_the_stored_spelling() {
-    use crate::file_system::volume::manager::get_volume_manager;
     use crate::listing_host::listings;
     use crate::test_support::wait_until_async;
-    use cmdr_fs::testing::unique_test_id;
-    use cmdr_listing::testing::{TestListingGuard, read_to_end, request};
+    use crate::volume_registry::get_volume_manager;
+    use cmdr_listing::testing::{TestListingGuard, read_to_end, request, unique_listing_id};
 
     let volume_id = format!("respell-mid-listing-{}", uuid::Uuid::new_v4());
     let kernel = InMemoryVolume::new("Share");
@@ -126,7 +125,7 @@ async fn a_listing_read_while_the_backend_is_replaced_lands_on_the_stored_spelli
         &cmdr_fs::testing::test_volume_id(&volume_id),
         std::sync::Arc::new(swapped),
     );
-    let listing = TestListingGuard::adopt(listings(), unique_test_id("respell-mid-listing"));
+    let listing = TestListingGuard::adopt(listings(), unique_listing_id("respell-mid-listing"));
 
     read_to_end(listings(), &request(listing.id(), &volume_id, FOREIGN))
         .await
@@ -134,7 +133,7 @@ async fn a_listing_read_while_the_backend_is_replaced_lands_on_the_stored_spelli
     let respelled = || {
         listing
             .engine()
-            .location(&listing.listing_id())
+            .location(listing.id())
             .is_some_and(|(_, path)| &*path.wire() == STORED)
     };
     wait_until_async(

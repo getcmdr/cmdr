@@ -4,6 +4,7 @@
 //! tag sweep, compare, stats): any home with dependencies of its own welds its
 //! callers into a cycle with them.
 
+use crate::listing_id::ListingId;
 use serde::{Deserialize, Serialize};
 
 /// Why a listing accessor couldn't answer: gone, or a guarded row space changed.
@@ -26,29 +27,29 @@ pub enum ListingLookupError {
         /// The listing whose rows changed.
         listing_id: String,
     },
-    /// A re-sort that waited for the listing's tags was replaced by a newer re-sort of
-    /// the same listing (Escape, or another sort pick), so it never ran.
-    #[error("a newer re-sort of listing {listing_id} replaced this one")]
+    /// The wait for the listing's tags ended without them: a newer re-sort of the same listing
+    /// replaced this one (Escape, or another sort pick), or no pane wants the tags any more.
+    #[error("the wait for listing {listing_id}'s tags was called off")]
     Superseded {
-        /// The listing the newer re-sort is for.
+        /// The listing whose tags it waited for.
         listing_id: String,
     },
 }
 
 impl ListingLookupError {
-    pub(crate) fn changed(listing_id: &str) -> Self {
+    pub(crate) fn changed(listing_id: &ListingId) -> Self {
         Self::Changed {
             listing_id: listing_id.to_string(),
         }
     }
 
-    pub(crate) fn superseded(listing_id: &str) -> Self {
+    pub(crate) fn superseded(listing_id: &ListingId) -> Self {
         Self::Superseded {
             listing_id: listing_id.to_string(),
         }
     }
 
-    pub(crate) fn gone(listing_id: &str) -> Self {
+    pub(crate) fn gone(listing_id: &ListingId) -> Self {
         Self::Gone {
             listing_id: listing_id.to_string(),
         }

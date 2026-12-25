@@ -35,7 +35,7 @@
 /// answers in well under a second; a wedged mount can hold LaunchServices' read of
 /// the file far longer, and then no answer is coming.
 #[cfg(not(feature = "playwright-e2e"))]
-const OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+pub(super) const OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// How long finding an open rule's app may take: a LaunchServices lookup, and a `stat` of the
 /// saved path, which is the one that can hang (an app saved on a mount that stopped answering).
@@ -159,24 +159,21 @@ async fn rule_app(path: &str) -> Result<Option<std::path::PathBuf>, OpenPathErro
 
 /// Whether the volume registered under `id` hands out paths other apps can open.
 /// An unregistered id answers `true`: there's no volume to ask.
-fn paths_reach_other_apps(id: &str) -> bool {
-    crate::file_system::volume::manager::get_volume_manager()
+pub(super) fn paths_reach_other_apps(id: &str) -> bool {
+    crate::volume_registry::get_volume_manager()
         .get(id)
         .is_none_or(|volume| volume.paths_are_os_visible())
 }
 
 /// [`paths_reach_other_apps`] for the volume a listing reads through, the question
 /// an "Open with" click asks (`menu/open_with/mod.rs::launch_with`): the menu knows the
-/// pane's listing, not its volume. An empty id or a listing that's gone answers
+/// pane's listing, not its volume. No listing, or one that's gone, answers
 /// `true`, leaving the launch to go ahead as it always did. macOS and Windows, like "Open with".
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub(crate) fn listing_paths_reach_other_apps(listing_id: &str) -> bool {
-    if listing_id.is_empty() {
-        return true;
-    }
-    crate::listing_host::listings()
-        .location(&cmdr_listing::ListingId::new(listing_id.to_string()))
-        .is_none_or(|(volume_id, _)| paths_reach_other_apps(&volume_id))
+pub(crate) fn listing_paths_reach_other_apps(listing_id: Option<&cmdr_listing::ListingId>) -> bool {
+    listing_id
+        .and_then(|id| crate::listing_host::listings().location(id))
+        .is_none_or(|(volume_id, _)| paths_reach_other_apps(volume_id.as_str()))
 }
 
 /// `open-with-not-on-this-mac`: an "Open with" click on a file whose volume hands
@@ -211,21 +208,38 @@ async fn launch(path: String, app: Option<std::path::PathBuf>) -> Result<(), Ope
         args.push("-a".into());
         args.push(app.into_os_string());
     }
-    run_opener("open", args, path).await
+    run_opener("open", args, &[path]).await
 }
 
 /// No open rules on Linux (`open_rules`' seam answers none), so `_app` is always `None`.
 #[cfg(all(target_os = "linux", not(feature = "playwright-e2e")))]
 async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
-    run_opener("xdg-open", Vec::new(), path).await
+    run_opener("xdg-open", Vec::new(), &[path]).await
 }
 
-/// The Shell's default verb, under [`OPEN_TIMEOUT`] (`platform::shell::launch_default_app`).
-/// No open rules on Windows yet, so `_app` is always `None` (#729's O4 launches it through the
-/// rule app's Shell handler).
+/// The Shell's default verb (`platform::shell::open_with_default_app`), under [`OPEN_TIMEOUT`]: the
+/// Shell's paths first ([`OpenPathError::NoPlainPath`], nothing launched, for a path with no
+/// faithful plain form), then the open on a Shell thread. A cancelled UAC prompt or a dismissed
+/// picker is [`OpenPathError::Cancelled`]. No open rules on Windows yet, so `_app` is always `None`
+/// (#729's O4 launches it through the rule app's Shell handler).
 #[cfg(all(target_os = "windows", not(feature = "playwright-e2e")))]
 async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
-    crate::platform::shell::launch_default_app(path, OPEN_TIMEOUT).await
+    use crate::file_system::open_selection::platform::{open_answer, shell_paths_of};
+    use crate::platform::shell::{self, ShellWait, on_shell_thread};
+
+    let paths = shell_paths_of(&path)?;
+    let wait = on_shell_thread("open-default-app", OPEN_TIMEOUT, move || {
+        shell::open_with_default_app(&paths)
+    })
+    .await;
+    if !matches!(wait, ShellWait::Answered(Ok(()))) {
+        log::info!(
+            target: "file_actions",
+            "The Shell didn't open {}: {wait:?}",
+            cmdr_fs::log_private::LogPrivate::path(&path)
+        );
+    }
+    open_answer(wait)
 }
 
 /// E2E: record the open request instead of launching an external app, so the suite
@@ -237,22 +251,36 @@ async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), Op
     Ok(())
 }
 
-/// Runs `program args… path` to its exit, under [`OPEN_TIMEOUT`].
+/// Opens `path` as Enter opens it alone when no rule names it: for a file of a selection whose app
+/// can't be handed several (`open_selection`).
+#[cfg_attr(
+    feature = "playwright-e2e",
+    allow(dead_code, reason = "the E2E build records a selection's files itself")
+)]
+pub(super) async fn launch_alone(path: String) -> Result<(), OpenPathError> {
+    launch(path, None).await
+}
+
+/// Runs `program args… paths…` to its exit, under [`OPEN_TIMEOUT`].
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[cfg(not(feature = "playwright-e2e"))]
-async fn run_opener(program: &str, args: Vec<std::ffi::OsString>, path: String) -> Result<(), OpenPathError> {
+pub(super) async fn run_opener(
+    program: &str,
+    args: Vec<std::ffi::OsString>,
+    paths: &[String],
+) -> Result<(), OpenPathError> {
     use crate::subprocess::{SubprocessError, output_within};
 
     let mut command = tokio::process::Command::new(program);
     command.args(args);
-    command.arg(&path);
+    command.args(paths);
     match output_within(program, OPEN_TIMEOUT, &mut command).await {
         Ok(output) if output.status.success() => Ok(()),
         Ok(output) => {
             log::info!(
                 target: "file_actions",
                 "{program} didn't open {} (exit code {:?})",
-                cmdr_fs::log_private::LogPrivate::path(&path),
+                cmdr_fs::log_private::LogPrivate::path_list(paths),
                 output.status.code()
             );
             Err(OpenPathError::NotOpened {

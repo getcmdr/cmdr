@@ -13,10 +13,13 @@ Writing, code, and design styles.
     their copy ("Hi, I'm David!"). That's intentional warmth, not a violation of the website rule.
 - Notices about a change
   - **Keep them friendly and concise**: say how much changed, name the change in everyday words, say what it's good for,
-    and end with what to do. Call it the only change only if it is, for that reader. Example, when cloud AI needs a new
-    OK: "The terms are 99% the same as the version you agreed to earlier. The only update is that the agent may now look
-    into spreadsheets, docs, and presentations, to help you better organize them, etc. If that’s OK with you, turn cloud
-    AI back on."
+    and end with what to do. Say nothing else is new only if that's so, for that reader. Example, when cloud AI needs a
+    new OK: "The terms are 99% the same as the version you agreed to earlier. Only four things are new. The agent may
+    now look into spreadsheets, docs, and presentations, to help you better organize them, etc. If you continue from a
+    “Tell me about this” card in Ask Cmdr, what the AI wrote on it goes along too. Ask Cmdr may look up the server names
+    in your SSH config when you ask it to add one. And the list also names your CMDR.md file now, if you have one: Cmdr
+    already sent it when you chatted, and will also send it when it starts a conversation on its own. If that’s OK with
+    you, turn cloud AI back on."
 - Menu labels
   - **A trailing `…` means the dialog can change what the command acts on**, not that a dialog appears at all. `Copy…`
     takes a destination; `Delete` only asks whether to go ahead. Use the U+2026 character, never three periods. The

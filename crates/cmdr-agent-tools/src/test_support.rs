@@ -35,6 +35,8 @@ pub(crate) fn agent_call() -> CallCtx {
         started: true,
         consent: crate::Consent::NobodyToAsk,
         agent: None,
+        scope: None,
+        walked: crate::WalkedPlaces::default(),
     }
 }
 
@@ -52,6 +54,7 @@ pub(crate) fn shaping() -> Shaping<'static> {
         days: &DAYS,
         names: names(),
         folders_first: true,
+        links: crate::read::listing::LinkRows::Followed,
     }
 }
 

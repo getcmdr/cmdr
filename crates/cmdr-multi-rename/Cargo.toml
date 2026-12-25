@@ -54,5 +54,7 @@ libc = "0.2"
 [dev-dependencies]
 # `TestDir`, for the Results file's tests.
 cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+# `test_listing_id`, for a session no listing backs.
+cmdr-listing = { path = "../cmdr-listing", features = ["testing"] }
 # The vector JSONs and the wire pins.
 serde_json = "1"

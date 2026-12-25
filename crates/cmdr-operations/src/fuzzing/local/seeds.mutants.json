@@ -1,0 +1,202 @@
+{
+  "mutants": [
+    {
+      "property": "replay:local_sequences",
+      "why": "keep both lands on the name that was taken instead of a fresh one, so it replaces the person's file",
+      "file": "crates/cmdr-operations/src/conflict.rs",
+      "find": "let unique_path = find_unique_name(dest_path, state.scope().host());",
+      "replace": "let unique_path = dest_path.to_path_buf(); let _ = find_unique_name;",
+      "input": "a_move_cancelled_while_keeping_both_loses_neither",
+      "expect": "user bytes lost"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "keep both reserves its name without asking whether it's taken, so it empties a neighbor called `x (1).txt`",
+      "file": "crates/cmdr-operations/src/unique_name.rs",
+      "find": "match fs::open_with(fs::OpenOptions::new().write(true).create_new(true), &new_path) {",
+      "replace": "match fs::open_with(fs::OpenOptions::new().write(true).create(true).truncate(true), &new_path) {",
+      "input": "a_copy_keeps_both_past_a_number_somebody_else_has",
+      "expect": "dest-only file changed"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a local copy runs the move engine, so it takes its sources along",
+      "file": "crates/cmdr-operations/src/local_start.rs",
+      "find": "copy_files_with_progress_inner(&*events, &op_id, &state, &sources, &destination, &config)",
+      "replace": "{ let _ = copy_files_with_progress_inner; move_gathered(StartClock::new(\"copy\"), &*events, &op_id, &state, gather_move_sources(&sources, &destination, &config.leaves, None)?, &destination, &config) }",
+      "input": "a_copy_undone_right_away_leaves_nothing",
+      "expect": "a copy changed its source"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "OverwriteSmaller compares the two sizes the wrong way around, so it replaces the bigger file and keeps the smaller",
+      "file": "crates/cmdr-operations/src/conflict.rs",
+      "find": "match (source_meta.map(fs::Metadata::len), dest_meta.map(fs::Metadata::len)) {",
+      "replace": "match (dest_meta.map(fs::Metadata::len), source_meta.map(fs::Metadata::len)) {",
+      "input": "a_copy_overwrites_only_smaller_files",
+      "expect": "approved delivery missing"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an overwrite across types cleans up the name the file landed at along with the replaced folder",
+      "file": "crates/cmdr-operations/src/overwrite.rs",
+      "find": "let removed = if fs::is_dir(aside_path) {",
+      "replace": "let removed = if fs::remove_file(dest).is_ok() && fs::is_dir(aside_path) {",
+      "input": "a_moved_file_replaces_a_folder_once_asked",
+      "expect": "a move removed a source that didn't land"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a copy doesn't note the folders it makes, so its rollback leaves them behind and says everything went",
+      "file": "crates/cmdr-operations/src/transfer/copy/single_item.rs",
+      "find": "transaction.record_dir(created_dir.clone());",
+      "replace": "let _ = &transaction;",
+      "input": "a_copy_rolled_back_midway_takes_everything_away",
+      "expect": "a rollback left new files"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an overwrite looks at the file it set aside instead of removing it, so the old version stays under a scratch name",
+      "file": "crates/cmdr-operations/src/overwrite.rs",
+      "find": "            fs::remove_file(aside.path())",
+      "replace": "            fs::symlink_metadata(aside.path()).map(drop)",
+      "input": "a_copy_overwrites_files_in_a_merged_folder",
+      "expect": "a temp was left unreported"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "the settle guard speaks only for an operation with a volume of its own, so a local transfer's end never goes out",
+      "file": "crates/cmdr-operations/src/state/settled_guard.rs",
+      "find": "let Some(inner) = self.inner.take() else { return };",
+      "replace": "let Some(inner) = self.inner.take().filter(|inner| inner.volume_id.is_some()) else { return };",
+      "input": "a_copy_merges_folders_and_skips_what_is_there",
+      "expect": "the operation never settled"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "the start takes a cancel its engine already reported for an error nobody did, so it ends the operation again",
+      "file": "crates/cmdr-operations/src/local_start.rs",
+      "find": "Ok(Err(ref e)) if matches!(e, WriteOperationError::Cancelled { .. }) => {",
+      "replace": "Ok(Err(ref e)) if matches!(e, WriteOperationError::Cancelled { .. }) && errored.load(Ordering::Relaxed) => {",
+      "input": "a_copy_cancelled_midway_keeps_what_landed_and_undoes",
+      "expect": "the operation settled twice"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "the start says a cancel only when the engine already did, so one that ends a count ends without a word",
+      "file": "crates/cmdr-operations/src/ending_said.rs",
+      "find": "if !self.said.load(Ordering::Acquire) {",
+      "replace": "if self.said.load(Ordering::Acquire) {",
+      "input": "a_staged_move_cancelled_while_it_counts_says_so",
+      "expect": "the operation ended with no outcome"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an undo of a copy ignores that the copy was saved over since, so it deletes the edited file",
+      "file": "crates/cmdr-operation-log/src/rollback/inverse.rs",
+      "find": "SnapshotVerdict::Drift => Err(ItemResult::Skipped(SkipReason::Drift)),",
+      "replace": "SnapshotVerdict::Drift => Ok(live),",
+      "input": "an_undo_keeps_a_copy_someone_saved_over",
+      "expect": "an undo touched something the operation didn't put there"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an undo removes a created folder only when something is in it, so every empty one stays",
+      "file": "crates/cmdr-operation-log/src/rollback/inverse.rs",
+      "find": "Ok(entries) if entries.is_empty() => {",
+      "replace": "Ok(entries) if !entries.is_empty() => {",
+      "input": "a_copy_undone_right_away_leaves_nothing",
+      "expect": "an undo right after its operation didn't put everything back"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an undo that keeps a copy whose original changed counts it as removed",
+      "file": "crates/cmdr-operation-log/src/rollback/inverse.rs",
+      "find": "if let Err(reason) = kept {",
+      "replace": "if kept.is_err() { return ItemResult::Reversed; } if let Err(reason) = kept {",
+      "input": "an_undo_keeps_a_copy_whose_original_changed",
+      "expect": "an undo left something behind without saying so"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "keep both reserves a name twice and fills only one, so an empty `(1)` file nobody asked for stays",
+      "file": "crates/cmdr-operations/src/conflict.rs",
+      "find": "let unique_path = find_unique_name(dest_path, state.scope().host());",
+      "replace": "let _ = find_unique_name(dest_path, state.scope().host()); let unique_path = find_unique_name(dest_path, state.scope().host());",
+      "input": "a_copy_keeps_both_past_a_number_that_is_taken",
+      "expect": "something landed that nobody asked for"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a rolled-back merge doesn't make the folder again that it had emptied and removed, and says everything was put back",
+      "file": "crates/cmdr-operations/src/transfer/move_op/mod.rs",
+      "find": "match fs::create_dir(dir) {",
+      "replace": "match fs::symlink_metadata(dir).map(drop) {",
+      "input": "a_merge_of_empty_folders_rolled_back_brings_the_folder_home",
+      "expect": "a rollback didn't put things back"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a staged move doesn't stage the empty folders, so the sweep removes the only one there is",
+      "file": "crates/cmdr-operations/src/transfer/copy/scanned_dirs.rs",
+      "find": "for dir in scanned_dirs.iter().rev() {",
+      "replace": "for dir in scanned_dirs.iter().rev().filter(|_| !cmdr_fs::staging::is_cmdr_scratch_name(&destination.file_name().unwrap_or_default().to_string_lossy())) {",
+      "input": "a_staged_move_takes_an_empty_folder_along",
+      "expect": "a move removed a source that didn't land"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a copy leaves empty folders out and says it finished",
+      "file": "crates/cmdr-operations/src/transfer/copy/scanned_dirs.rs",
+      "find": "for dir in scanned_dirs.iter().rev() {",
+      "replace": "for dir in scanned_dirs.iter().rev().take(0) {",
+      "input": "a_copy_takes_an_empty_folder_along",
+      "expect": "approved delivery missing"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "a move counts nothing it skipped inside a merged folder, so it reads as if everything went",
+      "file": "crates/cmdr-operations/src/transfer/move_op/mod.rs",
+      "find": "*self.files_skipped += 1;",
+      "replace": "*self.files_skipped += 0;",
+      "input": "a_move_merges_folders_and_leaves_what_it_skips",
+      "expect": "approved delivery missing"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "'Overwrite all smaller' answered at a file meeting a folder replaces the folder and all it holds",
+      "file": "crates/cmdr-operations/src/conflict.rs",
+      "find": "ConflictResolution::Overwrite if answered_here => ConflictResolution::Overwrite,",
+      "replace": "ConflictResolution::Overwrite | ConflictResolution::OverwriteSmaller if answered_here => ConflictResolution::Overwrite,",
+      "input": "a_file_never_replaces_a_folder_by_its_size",
+      "expect": "approved delivery missing"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an Overwrite replaces a file the person picked for the same copy, which was still waiting for its turn",
+      "file": "crates/cmdr-operations/src/conflict.rs",
+      "find": "} else if may_replace(resolution) && state.picked.holds(dest_path, source) {",
+      "replace": "} else if may_replace(resolution) && state.picked.holds(dest_path, source) && false {",
+      "input": "a_copy_leaves_out_what_would_replace_another_picked_file",
+      "expect": "a copy changed its source"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an Overwrite replaces a file the person picked for the same move, so nothing of it is left to carry",
+      "file": "crates/cmdr-operations/src/conflict.rs",
+      "find": "} else if may_replace(resolution) && state.picked.holds(dest_path, source) {",
+      "replace": "} else if may_replace(resolution) && state.picked.holds(dest_path, source) && false {",
+      "input": "a_move_leaves_out_what_would_replace_another_picked_file",
+      "expect": "a move removed a source that didn't land"
+    },
+    {
+      "property": "replay:local_sequences",
+      "why": "an item left out for another picked one is counted without its reason, so the notice says it was already there",
+      "file": "crates/cmdr-operations/src/conflict.rs",
+      "find": "state.skip_counts.note(Some(SkipReason::AlsoPicked), 1);",
+      "replace": "state.skip_counts.note(Some(SkipReason::AlsoPicked), 0);",
+      "input": "a_copy_leaves_out_what_would_replace_another_picked_file",
+      "expect": "approved delivery missing"
+    }
+  ]
+}

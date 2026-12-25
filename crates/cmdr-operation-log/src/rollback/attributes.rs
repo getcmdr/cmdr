@@ -72,6 +72,6 @@ pub(super) async fn restore_attributes(
             ItemResult::Skipped(SkipReason::Locked)
         }
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
-        Err(ActRefusal::Locked) => ItemResult::Skipped(SkipReason::Failed),
+        Err(ActRefusal::Locked | ActRefusal::MovedCopyStays(_)) => ItemResult::Skipped(SkipReason::Failed),
     }
 }

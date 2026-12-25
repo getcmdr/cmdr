@@ -36,6 +36,7 @@
         type TagRow,
     } from './tag-editor-model'
     import { tagColorNameKey } from './tag-rename-model'
+    import TagOptionRow from './TagOptionRow.svelte'
 
     const log = getAppLogger('fileExplorer')
 
@@ -256,11 +257,6 @@
         return tString('fileExplorer.tagEditor.onSome', { countText: formatInteger(row.count), totalText: formatInteger(readable) })
     }
 
-    function ariaChecked(row: TagRow): 'true' | 'false' | 'mixed' {
-        if (row.staged === 'some') return 'mixed'
-        return row.staged === 'all' ? 'true' : 'false'
-    }
-
     function colorName(color: number): string {
         return tString(tagColorNameKey(color))
     }
@@ -304,39 +300,26 @@
                 <Button variant="secondary" onclick={() => void retry()}>{tString('fileExplorer.tagEditor.retry')}</Button>
             </div>
         {:else}
-            <!-- svelte-ignore a11y_interactive_supports_focus -->
             <!-- The keys live on the field above (a combobox driving this list by aria-activedescendant). -->
             <div class="rows" role="listbox" id={listboxId} aria-label={tString('fileExplorer.tagEditor.listLabel')}>
                 {#each visible as row, index (row.key)}
-                    <!-- svelte-ignore a11y_click_events_have_key_events -->
-                    <!-- Space and Return on the field toggle the highlighted row; a click is the mouse's way. -->
-                    <div
+                    <TagOptionRow
                         id={optionId(index)}
-                        class="row"
-                        class:highlighted={index === highlighted}
-                        class:removing={row.staged === 'none' && row.initial !== 'none'}
-                        role="option"
-                        aria-selected={index === highlighted}
-                        aria-checked={ariaChecked(row)}
-                        onclick={() => {
+                        name={row.name}
+                        color={row.color}
+                        checked={row.staged}
+                        highlighted={index === highlighted}
+                        note={stateText(row)}
+                        isRemoving={row.staged === 'none' && row.initial !== 'none'}
+                        onToggle={() => {
                             highlighted = index
                             setStaged(row, cycled(row))
                             inputElement?.focus()
                         }}
-                        onmousemove={() => {
+                        onPoint={() => {
                             highlighted = index
                         }}
-                    >
-                        <span class="box" data-state={row.staged} aria-hidden="true"></span>
-                        <span
-                            class="dot"
-                            class:colorless={row.color === 0}
-                            style:background={tagColorVar(row.color)}
-                            aria-hidden="true"
-                        ></span>
-                        <span class="name">{row.name}</span>
-                        <span class="count type-small-note">{stateText(row)}</span>
-                    </div>
+                    />
                 {/each}
                 {#if visible.length === 0 && !offersCreate}
                     <p class="note">{tString('fileExplorer.tagEditor.noTags')}</p>
@@ -435,25 +418,6 @@
         overflow-y: auto;
     }
 
-    .row,
-    .create-row {
-        display: grid;
-        grid-template-columns: 16px 10px minmax(0, 1fr) auto;
-        gap: var(--spacing-sm);
-        align-items: center;
-        padding: var(--spacing-xxs) var(--spacing-md);
-        cursor: default;
-    }
-
-    .row.highlighted {
-        background: var(--color-accent-subtle);
-    }
-
-    .row.removing .name {
-        color: var(--color-text-secondary);
-        text-decoration: line-through;
-    }
-
     .name {
         overflow: hidden;
         color: var(--color-text-primary);
@@ -461,45 +425,6 @@
         white-space: nowrap;
     }
 
-
-    .box {
-        width: 14px;
-        height: 14px;
-        border: 1.5px solid var(--color-border-strong);
-        border-radius: var(--radius-sm);
-    }
-
-    .box[data-state='all'],
-    .box[data-state='some'] {
-        border-color: var(--color-accent-fill);
-        background: var(--color-accent-fill);
-    }
-
-    .box[data-state='all']::after,
-    .box[data-state='some']::after {
-        display: grid;
-        place-items: center;
-        height: 100%;
-        color: var(--color-accent-fill-fg);
-
-    }
-
-    .box[data-state='all']::after {
-        content: '✓';
-    }
-
-    .box[data-state='some']::after {
-        content: '–';
-    }
-
-    .dot,
-    .swatch {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-    }
-
-    .dot.colorless,
     .swatch.colorless {
         box-shadow: inset 0 0 0 1.5px var(--color-text-tertiary);
     }
@@ -509,12 +434,17 @@
     }
 
     .create-row {
+        display: grid;
         grid-template-columns: 16px minmax(0, 1fr) auto;
+        gap: var(--spacing-sm);
+        align-items: center;
         width: 100%;
+        padding: var(--spacing-xxs) var(--spacing-md);
         border: 0;
         background: none;
         font: inherit;
         text-align: left;
+        cursor: default;
     }
 
     .create-row:hover,
@@ -540,6 +470,7 @@
         height: 14px;
         padding: 0;
         border: 0;
+        border-radius: 50%;
     }
 
     .swatch.chosen {

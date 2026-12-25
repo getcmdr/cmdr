@@ -8,20 +8,24 @@
 //! the very item its operation left, through the same lookup.
 //!
 //! The mirror at a destination: a folder holding only the decomposed file answers "free" for its
-//! name, so a write there added a look-alike without asking. That's a taken name nothing can
-//! overwrite, refused as one (`DestinationExists`, or `AlreadyExists` for an instant op).
+//! name, so a write there added a look-alike without asking. That's a taken name nothing here can
+//! overwrite or delete, refused as `NameOutOfReach`, ❌ never as the plain "already exists", whose
+//! advice (delete the existing file) nobody could follow.
 //!
 //! Detection: `cmdr-local`'s `twin_names.rs`. Only a volume with a local path can meet this; every other
 //! backend finds a name by its own bytes (`look_alike.rs`). `DETAILS.md` § "Two files under one
 //! listed name".
 
-use std::path::PathBuf;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathArithmetic};
-use cmdr_fs::volume::Volume;
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathArithmetic};
+use cmdr_fs::volume::{Volume, VolumeError};
 
 use super::host::EngineHost;
 use super::mutation_error::MutationError;
+use super::state::WriteOperationState;
 use super::transfer::volume::label_of;
 use super::types::{TransferLeaves, WriteOperationError};
 use super::wire_paths::start_native_on;
@@ -51,6 +55,35 @@ pub(crate) async fn refuse_shared_source_names(
     on_the_blocking_pool(host, move || crate::local_disk::first_shared_name(&natives)).await
 }
 
+/// Those of `paths` (on `volume`) whose folder lists two files under their name, for a run that
+/// leaves them out one by one. Costs what [`refuse_shared_source_names`] does.
+pub(crate) async fn shared_names(
+    host: &EngineHost,
+    volume: &dyn Volume,
+    paths: impl Iterator<Item = &AppPathBuf>,
+) -> Result<HashSet<AppPathBuf>, WriteOperationError> {
+    if !on_disk(volume) {
+        return Ok(HashSet::new());
+    }
+    let asked: Vec<(AppPathBuf, PathBuf)> = paths
+        .filter(|path| !path.wire().is_ascii())
+        .filter_map(|path| Some((path.clone(), start_native_on(volume, path).ok()?)))
+        .collect();
+    if asked.is_empty() {
+        return Ok(HashSet::new());
+    }
+    on_the_blocking_pool(host, move || {
+        let (apps, natives): (Vec<AppPathBuf>, Vec<PathBuf>) = asked.into_iter().unzip();
+        let shared: HashSet<&Path> = crate::local_disk::shared_names(&natives)?.into_iter().collect();
+        let of_shared = apps
+            .into_iter()
+            .zip(&natives)
+            .filter(|(_, native)| shared.contains(native.as_path()));
+        Ok(of_shared.map(|(app, _)| app).collect())
+    })
+    .await
+}
+
 /// [`refuse_shared_source_names`] for a rename of `from`, as its typed refusal.
 pub(crate) async fn refuse_shared_rename_source(
     host: &EngineHost,
@@ -69,7 +102,7 @@ pub(crate) async fn refuse_shared_rename_source(
 }
 
 /// Refuses the first of `names` that `dir` on `volume` holds only as a look-alike no lookup
-/// reaches ([`WriteOperationError::DestinationExists`]). `leaving` is what a rename moves away.
+/// reaches ([`WriteOperationError::NameOutOfReach`]). `leaving` is what a rename moves away.
 pub(crate) async fn refuse_unreachable_look_alikes(
     host: &EngineHost,
     volume: &dyn Volume,
@@ -95,7 +128,7 @@ pub(crate) async fn refuse_unreachable_look_alikes(
 }
 
 /// [`refuse_unreachable_look_alikes`] for the one name an instant op (a create, a rename) gives
-/// the entry at `to`, as the taken name it is.
+/// the entry at `to`, as its typed refusal.
 pub(crate) async fn refuse_unreachable_look_alike(
     host: &EngineHost,
     volume: &dyn Volume,
@@ -107,7 +140,7 @@ pub(crate) async fn refuse_unreachable_look_alike(
     };
     match refuse_unreachable_look_alikes(host, volume, dir, vec![name.clone()], leaving).await {
         Ok(()) => Ok(()),
-        Err(WriteOperationError::DestinationExists { .. }) => Err(MutationError::AlreadyExists { name }),
+        Err(WriteOperationError::NameOutOfReach { .. }) => Err(MutationError::NameOutOfReach { name }),
         Err(other) => Err(MutationError::Unexpected {
             detail: cmdr_fs::error_detail::ErrorDetail::after("couldn't tell whether a name is free: ", other),
         }),
@@ -147,16 +180,50 @@ fn landing_label(source: &AppPath, to: Namer) -> Option<String> {
     }
 }
 
+/// Whether landing `name` in `dir`, a folder that was on `volume` before, would stand it beside an
+/// item that looks the same and that no path reaches (`out_of_reach.rs`). For a name deeper down
+/// than the ones a start refuses, and for telling an item that's gone from one that's there and
+/// that a lookup doesn't find.
+pub(crate) async fn lands_beside_unreached(
+    state: &Arc<WriteOperationState>,
+    volume: &dyn Volume,
+    dir: &AppPath,
+    name: &AppName,
+) -> Result<bool, VolumeError> {
+    if !on_disk(volume) || name.wire().is_ascii() {
+        return Ok(false);
+    }
+    let landing = dir.join(&name.respelled_for(volume.namer())).ok();
+    let Some(landing) = landing.and_then(|landing| start_native_on(volume, &landing).ok()) else {
+        return Ok(false);
+    };
+    let asked = Arc::clone(state);
+    let holds = move || {
+        let (Some(dir), Some(name)) = (landing.parent(), landing.file_name()) else {
+            return Ok(false);
+        };
+        let holds = asked.out_of_reach.holds_name(dir, name);
+        holds.map_err(|error| VolumeError::from_io_at(&error, dir))
+    };
+    let runtime = state.scope().host().runtime();
+    runtime.spawn_blocking(holds).await.unwrap_or_else(|error| {
+        Err(VolumeError::IoError {
+            message: format!("the name check didn't finish: {error}").into(),
+            raw_os_error: None,
+        })
+    })
+}
+
 fn on_disk(volume: &dyn Volume) -> bool {
     volume.local_path().is_some()
 }
 
 /// Runs a blocking check off the runtime's workers: the folder can be on a share whose server
 /// takes its time. A check that didn't finish refuses, since nothing then says it's safe.
-async fn on_the_blocking_pool(
+async fn on_the_blocking_pool<T: Send + 'static>(
     host: &EngineHost,
-    check: impl FnOnce() -> Result<(), WriteOperationError> + Send + 'static,
-) -> Result<(), WriteOperationError> {
+    check: impl FnOnce() -> Result<T, WriteOperationError> + Send + 'static,
+) -> Result<T, WriteOperationError> {
     host.runtime().spawn_blocking(check).await.unwrap_or_else(|error| {
         Err(WriteOperationError::IoError {
             path: String::new(),

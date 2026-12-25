@@ -29,6 +29,7 @@ const pages: { name: string; path: string; slow?: boolean }[] = [
   { name: 'Accessibility guide', path: '/trust/accessibility-guide' },
   { name: 'Renew', path: '/renew' },
   { name: 'Custom themes', path: '/themes' },
+  { name: 'Link to a setting', path: '/go/settings/indexing.askForEachDrive' },
 ]
 
 for (const theme of ['light', 'dark'] as const) {

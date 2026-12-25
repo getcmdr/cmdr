@@ -14,7 +14,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 use super::TreeAxis;
 use super::summary::{FACT_COLUMNS, OpTreeContext, RowFacts, TreeDirRow, map_facts, map_tree_dir};
-use crate::store::{OperationLogStoreError, originals::read_original_held_by};
+use crate::store::{IS_HISTORY_SQL, OperationLogStoreError, originals::read_original_held_by};
 
 // Every `operation_tree_dirs` read selects the same 15 columns, in `map_tree_dir`'s order.
 
@@ -64,7 +64,7 @@ pub(super) const SQL_COUNT_DIRS_AFTER: &str = "SELECT COUNT(*) FROM (SELECT 1 FR
 
 /// One item row by its `seq`.
 pub(super) fn sql_item() -> String {
-    format!("SELECT {FACT_COLUMNS}, item_id FROM operation_items WHERE op_id = ?1 AND seq = ?2")
+    format!("SELECT {FACT_COLUMNS}, item_id FROM operation_items WHERE op_id = ?1 AND seq = ?2 AND {IS_HISTORY_SQL}")
 }
 
 /// One dir's exact name and parent.
@@ -72,7 +72,10 @@ pub(super) const SQL_DIR_NAME: &str = "SELECT name, parent_dir_id FROM dirs WHER
 
 /// The op's first few rows, for the other side's root.
 pub(super) fn sql_first_rows() -> String {
-    format!("SELECT {FACT_COLUMNS}, item_id FROM operation_items WHERE op_id = ?1 ORDER BY seq LIMIT ?2")
+    format!(
+        "SELECT {FACT_COLUMNS}, item_id FROM operation_items \
+         WHERE op_id = ?1 AND {IS_HISTORY_SQL} ORDER BY seq LIMIT ?2"
+    )
 }
 
 /// Which way a listing reads.
@@ -108,7 +111,7 @@ impl FileSql {
                 .map(|(key, place)| {
                     format!(
                         "SELECT {FACT_COLUMNS}, item_id, {key} AS k FROM operation_items \
-                         WHERE op_id = ?1 AND {place} AND entry_type = 'file'"
+                         WHERE op_id = ?1 AND {place} AND entry_type = 'file' AND {IS_HISTORY_SQL}"
                     )
                 })
                 .collect();
@@ -123,7 +126,7 @@ impl FileSql {
                 .map(|(key, place)| {
                     format!(
                         "(SELECT COUNT(*) FROM (SELECT 1 FROM operation_items WHERE op_id = ?1 AND {place} \
-                         AND entry_type = 'file' AND ({key}, item_id) {cmp} (?3, ?4) LIMIT ?5))"
+                         AND entry_type = 'file' AND {IS_HISTORY_SQL} AND ({key}, item_id) {cmp} (?3, ?4) LIMIT ?5))"
                     )
                 })
                 .collect();
@@ -417,13 +420,15 @@ impl<'c> OpReader<'c> {
 }
 
 /// `name` inside a folder at `parent_path`, as `reconstruct_dir_path` joins: the
-/// volume root renders `/`, and a `scheme://authority` root stands alone.
+/// volume root renders `/`, and a root that is one name (`scheme://authority`, and on
+/// Windows `C:/` and `//server/share/`, the only names ending in `/`) stands alone.
 pub(crate) fn join_path(parent_path: &str, name: &str) -> String {
-    if parent_path == "/" {
-        if name.contains("://") {
-            return name.to_string();
-        }
-        return format!("/{name}");
+    if parent_path == "/" && (name.contains("://") || name.ends_with('/')) {
+        return name.to_string();
+    }
+    // A scheme root with an empty authority (`x://`) ends in `/` too, and is joined like any folder.
+    if parent_path.ends_with('/') && !parent_path.ends_with("://") {
+        return format!("{parent_path}{name}");
     }
     format!("{parent_path}/{name}")
 }
@@ -459,5 +464,10 @@ mod tests {
         assert_eq!(join_path("/a", "b"), "/a/b");
         assert_eq!(join_path("/", "smb://nas"), "smb://nas");
         assert_eq!(join_path("smb://nas", "share"), "smb://nas/share");
+        assert_eq!(join_path("x://", "a"), "x:///a");
+        for root in ["C:/", "//srv/share/"] {
+            assert_eq!(join_path("/", root), root);
+            assert_eq!(join_path(root, "a"), format!("{root}a"));
+        }
     }
 }

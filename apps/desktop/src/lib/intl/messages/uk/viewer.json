@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Це посилання, у ньому самому немає чого показувати. Відкрийте те, на що воно вказує.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Цей файл в архівному сховищі, тож тут нічого показати, доки його не відновлять. Відновіть його в консолі свого постачальника сховища, а тоді відкрийте знову.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
@@ -595,5 +599,9 @@
   "viewer.error.deviceDisconnected": "Диск, телефон або сервер із цим файлом відʼєднався. Щойно він знову підʼєднається, спробуйте ще раз.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Прямі підʼєднання було вимкнено, тому Cmdr зупинив читання цього файлу. Спробуйте ще раз, уже без прямого підʼєднання.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

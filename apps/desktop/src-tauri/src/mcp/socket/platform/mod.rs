@@ -8,8 +8,6 @@
 
 use std::path::{Path, PathBuf};
 
-use super::SocketError;
-
 #[cfg(target_os = "macos")]
 mod dev_sibling;
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
@@ -21,14 +19,35 @@ mod signing;
 #[cfg(unix)]
 mod unix;
 
+/// Why the socket didn't come up. Logged; the HTTP door's outcome type stays its own.
+#[derive(Debug, thiserror::Error)]
+pub enum SocketError {
+    /// A Unix socket address holds about 100 bytes; a pipe is named by a short hash.
+    #[cfg(unix)]
+    #[error("the data folder is too deep for a socket address")]
+    AddressTooLong,
+    /// A pipe has no folder: its DACL is what keeps it private.
+    #[cfg(unix)]
+    #[error("the socket folder isn't a folder this user owns")]
+    NotPrivate,
+    #[error("something other than Cmdr's socket is at its address")]
+    Occupied,
+    #[error("{0}")]
+    Io(std::io::Error),
+}
+
 /// A bound, not yet accepting, socket or pipe.
 pub(super) use imp::Bound;
 
-const _: fn(&Path) -> Result<Bound, SocketError> = bind;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&Path) -> Result<Bound, SocketError> = bind;
+    let _: fn(&Bound) -> Option<PathBuf> = socket_file;
+}
+
 /// Bind the agent socket of the Cmdr on `data_dir`, owner-only.
 pub(super) use imp::bind;
 
-const _: fn(&Bound) -> Option<PathBuf> = socket_file;
 /// The file to remove when the socket stops: the Unix socket's path; a pipe goes with its handles.
 pub(super) use imp::socket_file;
 

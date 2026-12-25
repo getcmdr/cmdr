@@ -118,3 +118,81 @@ async fn a_black_hole_holds_every_byte_until_restored() {
     live.read_exact(&mut held).await.expect("the held echo arrives");
     assert_eq!(&held, b"lost", "the bytes held in the hole get through once it closes");
 }
+
+/// ❗ A silence ends by itself, over the SAME connection, with every byte in
+/// order: the server was busy, not gone. Until then nothing gets through.
+#[tokio::test]
+async fn a_silence_ends_by_itself_and_the_same_connection_goes_on() {
+    let proxy = TcpProxy::start(echo_server().await).await;
+    let mut live = dial(&proxy).await.expect("dial the proxy");
+    round_trip(&mut live, b"up").await.expect("echo while up");
+
+    tokio::time::pause();
+    let silence = Duration::from_secs(60);
+    proxy.fall_silent_for(silence);
+    let began = tokio::time::Instant::now();
+    live.write_all(b"asked while silent")
+        .await
+        .expect("the socket takes it");
+    let early = tokio::time::timeout(Duration::from_secs(59), live.read_u8()).await;
+    assert!(early.is_err(), "the server answered during its silence: {early:?}");
+
+    let mut answer = [0u8; 18];
+    live.read_exact(&mut answer).await.expect("the answer comes late");
+    assert_eq!(&answer, b"asked while silent");
+    assert!(began.elapsed() >= silence, "answered after {:?}", began.elapsed());
+    assert_eq!(proxy.connections_accepted(), 1, "nothing had to dial again");
+}
+
+/// ❗ Silent means it stops READING too: a client that keeps sending fills the
+/// socket buffers and blocks, the way it does on a server that can't keep up,
+/// and every byte still arrives once, in order, when the server goes on.
+#[tokio::test]
+async fn a_silent_server_stops_reading_and_loses_nothing() {
+    let proxy = TcpProxy::start(echo_server().await).await;
+    let mut live = dial(&proxy).await.expect("dial the proxy");
+    round_trip(&mut live, b"up").await.expect("echo while up");
+    // More than loopback socket buffers grow to on any system we test on.
+    let sent: Vec<u8> = (0..64 * 1024 * 1024u32).map(|i| (i % 251) as u8).collect();
+
+    tokio::time::pause();
+    proxy.fall_silent_for(Duration::from_secs(60));
+    let (mut reads, mut writes) = live.into_split();
+    let payload = sent.clone();
+    // In pieces: Windows takes a single send whole, however big, into an empty buffer.
+    let mut sending = tokio::spawn(async move {
+        for piece in payload.chunks(64 * 1024) {
+            writes.write_all(piece).await?;
+        }
+        std::io::Result::Ok(writes)
+    });
+    let blocked = tokio::time::timeout(Duration::from_secs(59), &mut sending).await;
+    assert!(blocked.is_err(), "a server that stopped reading took everything");
+    tokio::time::resume();
+
+    let mut back = vec![0u8; sent.len()];
+    proxy.restore().await;
+    reads.read_exact(&mut back).await.expect("everything arrives");
+    assert!(back == sent, "the bytes arrive once and in order");
+    sending.await.expect("the sender").expect("the send finishes");
+}
+
+/// A second silence starts the clock over, and going down for good outlasts a
+/// silence already running.
+#[tokio::test]
+async fn the_newest_way_down_decides_when_the_server_is_back() {
+    let proxy = TcpProxy::start(echo_server().await).await;
+    let mut live = dial(&proxy).await.expect("dial the proxy");
+    round_trip(&mut live, b"up").await.expect("echo while up");
+
+    tokio::time::pause();
+    proxy.fall_silent_for(Duration::from_secs(10));
+    proxy.fall_silent_for(Duration::from_secs(60));
+    let early = tokio::time::timeout(Duration::from_secs(59), round_trip(&mut live, b"a")).await;
+    assert!(early.is_err(), "the first silence's end ended the second: {early:?}");
+
+    proxy.fall_silent_for(Duration::from_secs(10));
+    proxy.black_hole();
+    let early = tokio::time::timeout(Duration::from_secs(3600), live.read_u8()).await;
+    assert!(early.is_err(), "a black hole has no end of its own: {early:?}");
+}

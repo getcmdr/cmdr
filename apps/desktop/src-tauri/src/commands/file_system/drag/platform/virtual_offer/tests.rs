@@ -319,6 +319,7 @@ fn plan_of(entries: &[(usize, bool)], left_out: Vec<usize>) -> OfferPlan {
             })
             .collect(),
         left_out,
+        links_left_out: Vec::new(),
     }
 }
 
@@ -351,4 +352,52 @@ fn a_failed_read_names_its_item_and_counts_the_items_read_whole() {
             failures: vec!["a.jpg".into(), "gone.jpg".into()],
         })
     );
+}
+
+/// A descriptor carries files and folders only, and a link has no bytes: offering one would end
+/// the drop at its read. The folder goes without it, and the toast names it; a dragged link is
+/// left out whole.
+#[tokio::test]
+async fn an_archives_links_stay_out_of_the_offer_and_are_named() {
+    use cmdr_archive::test_fixtures::{LinkItem, LinksFormat, links_archive};
+    use cmdr_archive::{ArchiveVolume, format_for_name};
+
+    let dir = tempfile::tempdir().expect("a folder");
+    let archive = dir.path().join("links.zip");
+    let items = [
+        LinkItem::Dir("app"),
+        LinkItem::Link("app/current", b"code"),
+        LinkItem::File("app/code", b"code"),
+        LinkItem::Link("top", b"app"),
+    ];
+    std::fs::write(&archive, links_archive(LinksFormat::Zip, &items)).expect("the archive");
+    let archive = AppPathBuf::from_native(&archive).expect("an app path");
+    let volume: Arc<dyn Volume> = Arc::new(ArchiveVolume::new_at(
+        Arc::new(InMemoryVolume::new("parent").with_local_fs_access()),
+        archive.clone(),
+        format_for_name("links.zip").expect("a known name"),
+        crate::volume_host::host(),
+    ));
+    let resolve = move |_: &AppPath| Some(Arc::clone(&volume));
+    let inside = |name: &str| {
+        archive
+            .join(&cmdr_fs::app_path::AppName::from_listed_text(name).expect("a name"))
+            .expect("joins")
+    };
+
+    let plan = plan_offer(&resolve, &[inside("app"), inside("top")]).await;
+
+    assert_eq!(
+        relatives(&plan),
+        vec![("app".to_string(), true), (r"app\code".to_string(), false)]
+    );
+    assert_eq!(plan.links_left_out, vec!["current".to_string()]);
+    assert_eq!(plan.left_out, vec![1]);
+
+    let mut outcomes = OfferOutcomes::new(vec!["app".into(), "top".into()]);
+    outcomes.planned(&plan);
+    outcomes.read_whole(0, 1);
+    let summary = outcomes.summary().expect("something stayed out");
+    assert_eq!(summary.failures, vec!["top".to_string(), "current".to_string()]);
+    assert_eq!(summary.folders_succeeded, 1);
 }

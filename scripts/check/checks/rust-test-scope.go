@@ -232,6 +232,7 @@ var rustTestScopeRules = []rustScopeRule{
 	{Glob: "Cargo.lock", Effect: scopeAll, Why: "the resolved dependency versions every member builds against"},
 	{Glob: "rust-toolchain.toml", Effect: scopeAll, Why: "the compiler every member builds with"},
 	{Glob: ".mise.toml", Effect: scopeAll, Why: "tool versions (cargo-nextest, Go, Node) the lanes run with"},
+	{Glob: ".cargo/config.toml", Effect: scopeAll, Why: "cargo's own config, read on every call"},
 	{Glob: ".config/nextest.toml", Effect: scopeAll, Why: "nextest's per-test caps, retries, and groups"},
 	{Glob: "vendor/**", Effect: scopeAll, Why: "patched third-party crates, swapped in for the whole graph via `[patch.crates-io]`"},
 	{Glob: "apps/desktop/test/nfs-servers/**", Effect: scopeAll, Why: "a fixture server the integration lanes run against"},
@@ -278,10 +279,12 @@ var rustTestScopeRules = []rustScopeRule{
 		Why: "`cmdr-about`'s type-claim test parses the browsable-suffix table so its archive extensions can't drift from it (`sniff.rs`)"},
 	{Glob: "crates/cmdr-fs/src/volume/mod.rs", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
 		Why: "`cmdr-operations`' forwarding test parses the `Volume` trait so a method added without a forwarding arm fails (`transfer/volume/forward_volume_tests.rs`)"},
+	{Glob: "crates/cmdr-operations/tests/backend_suites/*_test_support.rs", Effect: scopeReaders, Readers: []string{"cmdr"},
+		Why: "the app compiles the transfer scenarios for its phone cells (`operations_host/backend_suites/mod.rs`)"},
 	{Glob: "fuzz/seeds/write_sequences/**", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
 		Why: "the generated-sequences replay reads each committed seed file, and a sync test holds them to the programs `fuzzing/seeds.rs` lists"},
-	{Glob: "crates/cmdr-archive/test-fixtures/rar/**", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
-		Why: "the copy engine's one-pass and batch tests copy out of real RAR fixtures (`transfer/volume/sequential_batch_tests.rs`, `copy_sequential_batch_tests.rs`, `strategy_sequential_tests.rs`)"},
+	{Glob: "crates/cmdr-archive/test-fixtures/rar/**", Effect: scopeReaders, Readers: []string{"cmdr-operations", "cmdr"},
+		Why: "the copy engine's one-pass and batch tests copy out of real RAR fixtures (`transfer/volume/sequential_batch_tests.rs`, `copy_sequential_batch_tests.rs`, `strategy_sequential_tests.rs`), and the agent grants' tests open a split one (`tools/granted_escape_tests.rs`)"},
 
 	// Paths outside every member that a member's tests or build read.
 	{Glob: "CHANGELOG.md", Effect: scopeReaders, Readers: []string{"cmdr"},

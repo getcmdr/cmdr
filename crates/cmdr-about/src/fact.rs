@@ -5,13 +5,14 @@
 //! stands in for "don't know": "macOS has no record of opening this"
 //! ([`UnknownWhy::NoRecord`]) is not "never opened".
 
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// One answer, with its coverage.
 ///
-/// The wire is one-way (Cmdr to the card and to a model), so nothing here
-/// deserializes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+/// The wire is one-way (Cmdr to the card and to a model). Facts deserialize for one
+/// reader only: a card stored with an Ask Cmdr message, read back from Cmdr's own
+/// database. ❌ Never an IPC argument, which would let the frontend author a fact.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "state", content = "value", rename_all = "camelCase")]
 pub enum Fact<T> {
     /// Cmdr has the answer.
@@ -84,6 +85,18 @@ impl From<UnknownWhy> for Unknown {
     }
 }
 
+/// Reads the reason alone: a stored card shows the prominence today's rule gives it,
+/// whatever the row was written with.
+impl<'de> Deserialize<'de> for Unknown {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Stored {
+            why: UnknownWhy,
+        }
+        Stored::deserialize(deserializer).map(|stored| Unknown::from(stored.why))
+    }
+}
+
 /// How loudly the card says a fact is unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -95,7 +108,7 @@ pub enum Prominence {
 }
 
 /// Why Cmdr doesn't have an answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum UnknownWhy {
     /// Nothing recorded it: no download record on a file you made, no last-opened
@@ -180,7 +193,7 @@ impl UnknownWhy {
 ///
 /// Rare on the card: [`crate::card::plan`] leaves out a row that can't apply, so
 /// this is for what only the job can find out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum NotApplicableWhy {
     /// This OS has no code signing to read.
@@ -194,7 +207,7 @@ pub enum NotApplicableWhy {
 }
 
 /// Which fact an answer is: one per card row, and one per gathering job.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum FactKind {
     /// Name, sizes, dates, other names, a symlink's target.
@@ -255,7 +268,7 @@ impl FactKind {
 }
 
 /// What the card is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum AboutTarget {
     /// A regular file.
@@ -330,6 +343,16 @@ mod tests {
             serde_json::to_value(&notable).expect("a fact serializes"),
             serde_json::json!({ "state": "unknown", "value": { "why": "timedOut", "prominence": "notable" } })
         );
+    }
+
+    /// A stored fact keeps its reason, and today's rule decides how loudly it's said.
+    #[test]
+    fn a_stored_unknown_reads_back_with_todays_prominence() {
+        let stored = serde_json::json!({ "state": "unknown", "value": { "why": "noRecord", "prominence": "notable" } });
+        let read: Fact<u64> = serde_json::from_value(stored).expect("it reads");
+        assert_eq!(read, Fact::unknown(UnknownWhy::NoRecord));
+        let from_a_newer_build = serde_json::json!({ "state": "unknown", "value": { "why": "someNewReason" } });
+        assert!(serde_json::from_value::<Fact<u64>>(from_a_newer_build).is_err());
     }
 
     #[test]

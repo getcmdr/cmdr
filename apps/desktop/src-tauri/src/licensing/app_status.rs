@@ -11,12 +11,13 @@
 use crate::licensing::key_storage::{self, save_license_file};
 use crate::licensing::license_key::{self, LicenseInfo, get_license_info};
 use crate::licensing::offline_policy::{self, CachedLicenseStatus, KeyTerms, LicenseState};
+use crate::licensing::status_listeners::tell_status_listeners;
 use crate::licensing::verification::{LicenseActivationError, SignedValidationAnswer};
 use crate::licensing::{LicenseType, string_to_license_type};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::Manager;
+use tauri::{Manager, Runtime};
 
 /// How often to re-validate license (7 days in seconds).
 const VALIDATION_INTERVAL_SECS: u64 = 7 * 24 * 60 * 60;
@@ -80,7 +81,7 @@ pub enum AppStatus {
 /// 2. Check for stored license key
 /// 3. Validate with server if needed (every 7 days)
 /// 4. Fall back to cached status or personal use
-pub fn get_app_status(app: &tauri::AppHandle) -> AppStatus {
+pub fn get_app_status<R: Runtime>(app: &tauri::AppHandle<R>) -> AppStatus {
     // In debug and E2E builds, check for mock mode first
     #[cfg(any(debug_assertions, feature = "playwright-e2e"))]
     if let Some(status) = get_mock_status(app) {
@@ -272,7 +273,7 @@ fn to_app_status(
 
 /// The status from the signed key and the last verified server answer, with no network involved.
 /// `offline_policy::resolve_license_state` makes the call; this adds the store reads and UI flags.
-fn get_cached_or_validate(app: &tauri::AppHandle, license_info: &LicenseInfo) -> AppStatus {
+fn get_cached_or_validate<R: Runtime>(app: &tauri::AppHandle<R>, license_info: &LicenseInfo) -> AppStatus {
     let cached: Option<CachedLicenseStatus> = key_storage::license_store(app)
         .ok()
         .and_then(|store| store.get(STORE_KEY_CACHED_STATUS))
@@ -310,7 +311,7 @@ fn get_cached_or_validate(app: &tauri::AppHandle, license_info: &LicenseInfo) ->
 /// The clock-guarded "now": the later of the system clock and the latest time this install has
 /// seen, so winding the clock back can't stretch a time-limited license. Perpetual licenses don't
 /// read the clock at all.
-fn effective_now(app: &tauri::AppHandle) -> u64 {
+fn effective_now<R: Runtime>(app: &tauri::AppHandle<R>) -> u64 {
     let now = current_timestamp();
     let Ok(store) = key_storage::license_store(app) else {
         return now;
@@ -335,7 +336,7 @@ fn set_clock_high_water(app: &tauri::AppHandle, timestamp: u64) {
 }
 
 /// Check if expiration modal has been shown for current expiration.
-fn expiration_modal_shown(app: &tauri::AppHandle) -> bool {
+fn expiration_modal_shown<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
     let store = match key_storage::license_store(app) {
         Ok(s) => s,
         Err(_) => return false,
@@ -356,7 +357,7 @@ pub fn mark_expiration_modal_shown(app: &tauri::AppHandle) {
 
 /// Check if we should show the commercial license reminder.
 /// Returns true if 30+ days have passed since the last dismissal or first launch.
-fn should_show_commercial_reminder(app: &tauri::AppHandle) -> bool {
+fn should_show_commercial_reminder<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
     let store = match key_storage::license_store(app) {
         Ok(s) => s,
         Err(_) => return false, // Can't check, don't show
@@ -422,53 +423,51 @@ pub fn commit_license(
 /// Write cached license status without marking it as server-validated.
 /// Used by `commit_license` so the app shows the correct license type immediately,
 /// while `needs_validation()` still returns true (triggering server verification on next launch).
-pub fn write_cached_status_without_validation(
-    app: &tauri::AppHandle,
+pub fn write_cached_status_without_validation<R: Runtime>(
+    app: &tauri::AppHandle<R>,
     status: &str,
     license_type: Option<LicenseType>,
     organization_name: Option<String>,
     expires_at: Option<String>,
 ) {
-    if let Ok(store) = key_storage::license_store(app) {
-        let cached = CachedLicenseStatus {
-            status: status.to_string(),
-            license_type,
-            organization_name,
-            expires_at,
-            cached_at: current_timestamp(),
-        };
-        store.set(STORE_KEY_CACHED_STATUS, serde_json::json!(cached));
-
-        if status != "expired" {
-            store.delete(STORE_KEY_EXPIRATION_SHOWN);
-        }
-        save_license_file(&store);
-    }
-
-    refresh_window_title(app);
+    let cached = CachedLicenseStatus {
+        status: status.to_string(),
+        license_type,
+        organization_name,
+        expires_at,
+        cached_at: current_timestamp(),
+    };
+    save_cached_status(app, &cached, None);
 }
 
 /// Update cached license status from server response.
-pub fn update_cached_status(
-    app: &tauri::AppHandle,
+pub fn update_cached_status<R: Runtime>(
+    app: &tauri::AppHandle<R>,
     status: &str,
     license_type: Option<LicenseType>,
     organization_name: Option<String>,
     expires_at: Option<String>,
 ) {
+    let cached = CachedLicenseStatus {
+        status: status.to_string(),
+        license_type,
+        organization_name,
+        expires_at,
+        cached_at: current_timestamp(),
+    };
+    save_cached_status(app, &cached, Some(current_timestamp()));
+}
+
+/// Saves `cached` as the status, with `validated_at` when the server just answered, and shows it.
+fn save_cached_status<R: Runtime>(app: &tauri::AppHandle<R>, cached: &CachedLicenseStatus, validated_at: Option<u64>) {
     if let Ok(store) = key_storage::license_store(app) {
-        let cached = CachedLicenseStatus {
-            status: status.to_string(),
-            license_type,
-            organization_name,
-            expires_at,
-            cached_at: current_timestamp(),
-        };
         store.set(STORE_KEY_CACHED_STATUS, serde_json::json!(cached));
-        store.set(STORE_KEY_LAST_VALIDATION, serde_json::json!(current_timestamp()));
+        if let Some(validated_at) = validated_at {
+            store.set(STORE_KEY_LAST_VALIDATION, serde_json::json!(validated_at));
+        }
 
         // Reset expiration shown flag if status changes from expired
-        if status != "expired" {
+        if cached.status != "expired" {
             store.delete(STORE_KEY_EXPIRATION_SHOWN);
         }
         save_license_file(&store);
@@ -503,11 +502,12 @@ pub fn get_window_title(status: &AppStatus) -> String {
 /// kept "Cmdr – Personal use only" in the Dock's window list, Mission Control, and the Window
 /// menu until the next launch.
 ///
-/// The menu bar item's first row and tooltip say the same, so they follow too (`background/`).
+/// Whoever else shows the status hears it first (`status_listeners.rs`): the menu bar item's first
+/// row and tooltip say the same.
 ///
 /// A no-op before the main window exists, so `setup` can call it on the way past.
-pub fn refresh_window_title(app: &tauri::AppHandle) {
-    crate::background::tray::refresh(app);
+pub fn refresh_window_title<R: Runtime>(app: &tauri::AppHandle<R>) {
+    tell_status_listeners();
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
@@ -518,7 +518,7 @@ pub fn refresh_window_title(app: &tauri::AppHandle) {
 }
 
 /// Reset license data, returning the app to unlicensed (Personal) state.
-pub fn reset_license(app: &tauri::AppHandle) {
+pub fn reset_license<R: Runtime>(app: &tauri::AppHandle<R>) {
     license_key::clear_license_cache();
     key_storage::clear_stored_license(app);
     if let Ok(store) = key_storage::license_store(app) {
@@ -558,7 +558,7 @@ fn current_timestamp() -> u64 {
 /// - "expired" - Expired subscription (shows modal)
 /// - "expired_no_modal" - Expired subscription (modal already shown)
 #[cfg(any(debug_assertions, feature = "playwright-e2e"))]
-fn get_mock_status(_app: &tauri::AppHandle) -> Option<AppStatus> {
+fn get_mock_status<R: Runtime>(_app: &tauri::AppHandle<R>) -> Option<AppStatus> {
     let mock_value = std::env::var("CMDR_MOCK_LICENSE").ok()?;
 
     match mock_value.to_lowercase().as_str() {

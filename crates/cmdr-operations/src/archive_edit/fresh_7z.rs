@@ -232,6 +232,14 @@ pub(super) fn header_bytes(entries: &[PlannedEntry]) -> usize {
     names + header + parsed
 }
 
+/// What reading back the header of `entries`' 7z may take, for an archive past the limit
+/// [`header_bytes`] is held to. The estimate is a few hundred bytes short, and the header's own
+/// decoder takes some as well.
+pub(super) fn memory_to_read_back_kib(entries: &[PlannedEntry]) -> usize {
+    const DECODER_KIB: usize = 64 * 1024;
+    header_bytes(entries) / 1024 + DECODER_KIB
+}
+
 /// How many bytes a 7z spends on `value`: seven bits a byte, up to nine bytes.
 fn variable_length(value: u64) -> usize {
     (1..9).find(|bytes| value < 1 << (7 * bytes)).unwrap_or(9)

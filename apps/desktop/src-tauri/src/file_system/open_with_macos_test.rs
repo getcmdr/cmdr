@@ -41,10 +41,7 @@ fn app(bundle_id: &str, bundle: &str, is_default: bool) -> AppCandidate {
 
 fn menu_of(candidates: Vec<AppCandidate>) -> OpenWithMenu {
     OpenWithMenu {
-        choices: OpenWithChoices {
-            candidates,
-            ..OpenWithChoices::default()
-        },
+        choices: OpenWithChoices { candidates },
         ..OpenWithMenu::default()
     }
 }
@@ -171,4 +168,24 @@ fn a_trailing_app_extension_is_trimmed() {
     assert_eq!(trim_app_extension("Notes.APP"), "Notes");
     assert_eq!(trim_app_extension("Sublime Text"), "Sublime Text");
     assert_eq!(trim_app_extension(".app"), ".app");
+}
+
+/// The name the agents' "Open under cursor" question and the "Opening in …" toast show, asked of
+/// this Mac's own LaunchServices: every Mac opens `.txt` in something. A few asks, since a busy
+/// machine can outlast the one short wait a toast is worth.
+#[tokio::test]
+async fn a_text_files_default_app_has_a_name_and_an_unnamed_type_has_none() {
+    let mut name = None;
+    for _ in 0..10 {
+        name = default_app_name("/Users/test_user_1/notes.txt".to_string(), true).await;
+        if name.is_some() {
+            break;
+        }
+    }
+    let name = name.expect("macOS ships an app that opens .txt");
+    assert!(!name.is_empty() && !name.contains('/'), "a name for people: {name:?}");
+    assert_eq!(
+        default_app_name("/Users/test_user_1/Makefile".to_string(), true).await,
+        None
+    );
 }

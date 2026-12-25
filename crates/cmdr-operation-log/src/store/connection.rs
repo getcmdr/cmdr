@@ -15,7 +15,7 @@
 
 use std::path::Path;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 
 use super::OperationLogStoreError;
 use super::migrations::{MIGRATIONS, run_migrations};
@@ -46,7 +46,11 @@ fn apply_pragmas(conn: &Connection, readonly: bool) -> Result<(), OperationLogSt
 /// thread and [`OperationLogStore::open`](super::OperationLogStore::open) use
 /// this; callers own the returned connection.
 pub(crate) fn open_write_connection(db_path: &Path) -> Result<Connection, OperationLogStoreError> {
-    let conn = cmdr_fs::sqlite_util::open(db_path)?;
+    let mut conn = cmdr_fs::sqlite_util::open(db_path)?;
+    // Every transaction takes the write lock as it begins, which waits out the busy timeout when
+    // another program holds it. A deferred one that reads first is refused at its first write,
+    // with no wait, and a batch then loses its rows.
+    conn.set_transaction_behavior(TransactionBehavior::Immediate);
     apply_pragmas(&conn, false)?;
     run_migrations(&conn, MIGRATIONS)?;
     super::escape_mark::stamp_escape_mark(&conn, cmdr_fs::app_path::ESCAPES_LIVE)?;

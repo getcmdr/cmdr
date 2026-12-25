@@ -13,6 +13,7 @@
 //! - `memory`: the Markdown folder the agent writes about the user, jailed and capped.
 //! - `line`: what the rail's tool line says about a call.
 //! - `compact`: tool results as the model reads them, in fewer tokens than the stored JSON.
+//! - `fence`: the markers untrusted text sits between in a prompt.
 //! - `tool_gate`: the gated dispatch into `crate::tools`, the one choke point for an agent call.
 //! - `chat`: the chat runtime and the pure context-assembly core.
 //!
@@ -21,11 +22,13 @@
 pub mod activity;
 pub mod chat;
 pub mod compact;
+pub(crate) mod fence;
 pub mod line;
 pub mod llm;
 pub mod memory;
 pub mod outcomes;
 pub mod pricing;
+pub mod private_text;
 pub mod prompts;
 pub mod store;
 pub mod suggested_ops;

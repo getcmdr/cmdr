@@ -36,7 +36,7 @@ use crate::host::OperationEventSink;
 use crate::types::{
     ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent,
     WriteErrorEvent, WriteLockedSourcesEvent, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
-    WriteSourcesGoneEvent,
+    WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
 
 // ── The recording sink ───────────────────────────────────────────────
@@ -92,6 +92,9 @@ impl OperationEventSink for TraceSink {
     }
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         self.record("write-locked-sources", &event);
+    }
+    fn emit_unopenable_archive(&self, event: WriteUnopenableArchiveEvent) {
+        self.record("write-unopenable-archive", &event);
     }
     fn emit_scan_progress(&self, _event: ScanProgressEvent) {}
     fn emit_scan_conflict(&self, conflict: ConflictInfo) {

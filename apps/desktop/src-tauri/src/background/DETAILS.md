@@ -11,14 +11,15 @@ recommendation comment on #1991 (David, 2026-12-19). Measured basis: `docs/notes
    window anyway unless `background_close_sheet_shown` arrives. The answer (`background_close_sheet_answered`) either
    goes on with the close or quits through the gate.
 3. On, later times (the flag is spent): straight to `go_windowless`.
-4. `go_windowless` sets `WINDOWLESS`, closes every child window through `child_window_lifecycle::close` (settings,
-   viewers, the queue: the same windows a quit used to take), and destroys `main` from `run_on_main_thread`, off the
-   close event's own stack.
+4. `go_windowless` sets `WINDOWLESS` (in `main_window_visibility.rs`), closes every child window through
+   `child_window_lifecycle::close` (settings, viewers, the queue: the same windows a quit used to take), and destroys
+   `main` from `run_on_main_thread`, off the close event's own stack.
 5. `Destroyed` on `main` reaches `on_main_destroyed`, which, only while `WINDOWLESS`, ends every pane listing
    (`Listings::end_all`, reads in flight cancelled first), forgets the frontend in `SoftDialogTracker` (open dialogs and
-   the registered latch, so a question answers `noWindow` at once), clears the archive-password prompt, drops open
-   questions (`tools::ask::window_reloaded`), re-parks reveals, stops live searches and "Tell me about this" cards,
-   reports the window hidden (`main_window_visibility`), and takes Cmdr out of the Dock. The services stay.
+   the registered latch, so a question answers `noWindow` at once), clears the archive-password prompt, runs the
+   `forget_window` that `app_lifecycle` passes in (drops open questions, re-parks reveals, stops live searches), stops
+   "Tell me about this" cards, reports the window hidden (`main_window_visibility`), and takes Cmdr out of the Dock. The
+   services stay. `../app_lifecycle_test.rs` holds the order and the thread.
 6. Tauri then raises `ExitRequested { code: None }` (no windows left); `keeps_process` refuses it.
 
 ## Coming back
@@ -28,7 +29,7 @@ recommendation comment on #1991 (David, 2026-12-19). Measured basis: `docs/notes
   responder, Linux's native title bar), puts Cmdr back in the Dock, and shows and focuses the window at once.
 - Entry points: the menu bar item's rows, a Dock tile click (`RunEvent::Reopen` with no visible window), the Dock menu's
   Open Cmdr, and an arriving reveal (`reveal::delivery::take_requests`, which parks the reveal until the rebuilt
-  frontend drains it).
+  frontend drains it), and a settings link (`settings_link`, parked the same way).
 - `when_frontend_ready` runs a row's action at once when a ready window exists, else parks it in `PENDING` and opens the
   window; `background_main_ready` (called from `window-services.ts` after the `execute-command` listener and the reveal
   drain) clears `WINDOWLESS` and runs what was parked. Actions: show, a registry command (`queue.show`, `search.open`,
@@ -39,8 +40,8 @@ recommendation comment on #1991 (David, 2026-12-19). Measured basis: `docs/notes
 - **Decision: destroy, not hide.** Why: hiding keeps WebContent's 262–324 MB and its timers; destroying frees it within
   five seconds and the rebuild takes about 1.5 s (`no-window-cost.md`).
 - **Decision: background mode answers the close before the quit gate.** Why: the gate is about quitting, and this close
-  isn't one. Quitting stays one path (`quit_through_gate`), shared by the close button with the mode off, the item's
-  Quit, the first-close note's Quit, and `quit_app`.
+  isn't one. Quitting stays one path (`app_lifecycle::quit_through_gate`, which `init` takes as an argument), shared by
+  the close button with the mode off, the item's Quit, the first-close note's Quit, and `quit_app`.
 - **Decision: the item's Quit opens the window first when the gate would hold.** Why: a held quit with no window has
   nowhere to show its question, and the gate's 15 s countdown would quit unasked. `quit::would_hold` asks the same
   `blocks_quit` the gate does.
@@ -60,7 +61,7 @@ recommendation comment on #1991 (David, 2026-12-19). Measured basis: `docs/notes
 ## The menu bar item
 
 - Rows and their order are the approved design (`tray.rs` module docs). The transfer rows fold the same facts
-  `shell_progress` gets (`operations_host` feeds both), and a worker thread redraws at most once a second, woken only
+  `shell_progress` gets (`host_wiring::operations` feeds both), and a worker thread redraws at most once a second, woken only
   when the rows change. A redraw that keeps the menu's shape retitles the live items, so an open menu updates in place.
 - The agent rows and the attention dot are #1994's: they go between the transfers and Open Cmdr, and the dot is a
   second template image swapped in with `set_icon_with_as_template`.
@@ -88,7 +89,7 @@ back and the mode is off (`main_ready`).
 ## A launch with no window
 
 `launch::starts_windowless` decides, from what the launch asked for, the mode, and whether the MCP server starts this
-launch (`BackgroundSettings::agents_on`, the rule `mcp::config::agents_enabled` starts the socket by):
+launch (`BackgroundSettings::agents_on`, the rule `settings::agent_access::agents_enabled` starts the socket by):
 
 - `--background` with the mode on: windowless (the Windows and Linux login entries, and `cmdr mcp` with the mode on).
 - `--background` with the mode off and agents on: windowless. This is `cmdr mcp` waking a Cmdr nobody ran (#1992).

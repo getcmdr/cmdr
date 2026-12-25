@@ -3,12 +3,14 @@
 use std::sync::LazyLock;
 
 use cmdr_sftp::SftpConnectionParams;
+use cmdr_sftp::auth::SignInWith;
 use tokio_util::sync::CancellationToken;
 
-use super::outcome::{
+use super::saved::{SavedEntry, saved_by_id};
+use super::{
     SavedPlaceRefusal, ServerConnectOutcome, outcome_from_nfs, outcome_from_s3, outcome_from_sftp, outcome_from_webdav,
+    webdav_params,
 };
-use super::saved::{SavedEntry, saved_by_id, webdav_params};
 use crate::network::dial_flights::{DialFlights, Share};
 use crate::network::one_shot_credentials::SecretOffer;
 use crate::network::{nfs_volume_wiring, s3_volume_wiring, sftp_volume_wiring, smb_saved_shares, webdav_volume_wiring};
@@ -31,13 +33,25 @@ pub(crate) async fn connect_saved_place(
     secret: Option<SecretOffer>,
     username: Option<String>,
 ) -> SavedPlaceDial {
-    let share = if secret.is_none() && username.is_none() {
+    sign_in_to_saved_place(volume_id, attempt_id, secret, username, None).await
+}
+
+/// [`connect_saved_place`], answering a sign-in sheet. `ssh` is what the person picked on
+/// an SFTP place's sheet, which no other protocol has.
+pub(crate) async fn sign_in_to_saved_place(
+    volume_id: &str,
+    attempt_id: &str,
+    secret: Option<SecretOffer>,
+    username: Option<String>,
+    ssh: Option<SignInWith>,
+) -> SavedPlaceDial {
+    let share = if secret.is_none() && username.is_none() && ssh.is_none() {
         Share::Plain
     } else {
         Share::Never
     };
     let place = volume_id.to_string();
-    let dial = move |call_off: CancellationToken| dial_saved_place(place, secret, username, call_off);
+    let dial = move |call_off: CancellationToken| dial_saved_place(place, secret, username, ssh, call_off);
     SAVED_PLACE_DIALS
         .dial(volume_id, attempt_id, share, dial)
         .await
@@ -75,10 +89,11 @@ async fn dial_saved_place(
     volume_id: String,
     secret: Option<SecretOffer>,
     username: Option<String>,
+    ssh: Option<SignInWith>,
     call_off: CancellationToken,
 ) -> SavedPlaceDial {
     let attempt_id = format!("saved-place-dial-{}", uuid::Uuid::new_v4());
-    let dial = dial_saved_place_now(volume_id, &attempt_id, secret, username);
+    let dial = dial_saved_place_now(volume_id, &attempt_id, secret, username, ssh);
     tokio::pin!(dial);
     let outcome = tokio::select! {
         biased;
@@ -103,11 +118,9 @@ async fn dial_saved_place_now(
     attempt_id: &str,
     secret: Option<SecretOffer>,
     username: Option<String>,
+    ssh: Option<SignInWith>,
 ) -> SavedPlaceDial {
-    if crate::file_system::volume::manager::get_volume_manager()
-        .get(&volume_id)
-        .is_some()
-    {
+    if crate::volume_registry::get_volume_manager().get(&volume_id).is_some() {
         return Err(SavedPlaceRefusal::AlreadyConnected { volume_id });
     }
     // ❗ Before the store read: a move landing between the read and the dial's
@@ -131,6 +144,7 @@ async fn dial_saved_place_now(
                     params,
                     attempt_id,
                     secret,
+                    ssh,
                 )
                 .await,
             )

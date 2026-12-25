@@ -18,7 +18,7 @@ use crate::metadata::{
 use crate::volume::{
     BackendKind, ConnectionState, CopyScanResult, IndexWalk, LaneKey, NodeIdentity, Presence, RenameWork, ScanConflict,
     SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates, UnicodeForms, Volume,
-    VolumeError, VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrNames, XattrReadMode,
+    VolumeError, VolumeId, VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrNames, XattrReadMode,
 };
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -557,6 +557,13 @@ impl Volume for InMemoryVolume {
         self.renames_by_copy || self.server.object_store_renames
     }
 
+    /// A thousand files a request on the double whose renames copy, as S3 answers.
+    fn delete_batch_size(&self) -> Option<std::num::NonZeroUsize> {
+        self.renames_can_copy()
+            .then_some(std::num::NonZeroUsize::new(1_000))
+            .flatten()
+    }
+
     #[allow(
         clippy::type_complexity,
         reason = "async trait method returns a pinned boxed future by design"
@@ -1066,7 +1073,7 @@ impl Volume for InMemoryVolume {
 
     fn notify_mutation<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: crate::volume::MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {

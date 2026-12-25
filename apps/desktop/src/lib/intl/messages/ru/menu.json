@@ -315,6 +315,10 @@
   "@menu.view.sortBy": {
     "sourceHash": "c912902"
   },
+  "menu.view.filterByTag": "Фильтровать по тегам…",
+  "@menu.view.filterByTag": {
+    "sourceHash": "ce78a9f"
+  },
   "menu.view.zoom": "Масштаб",
   "@menu.view.zoom": {
     "sourceHash": "509c517"

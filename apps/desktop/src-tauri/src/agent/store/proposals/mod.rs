@@ -120,7 +120,7 @@ impl WritableDestination {
     /// [`UnwritableDestination`].
     pub fn new(location: Location) -> Result<Self, UnwritableDestination> {
         let typed = typed_place(&location.path).ok_or(UnwritableDestination::NotAPath)?;
-        if crate::file_system::volume::manager::app_path_routes_over_its_parent(&typed) {
+        if crate::volume_registry::app_path_routes_over_its_parent(&typed) {
             return Err(UnwritableDestination::Routed);
         }
         Ok(Self(Location {
@@ -361,7 +361,7 @@ pub(super) fn shared_parent<'a>(paths: impl IntoIterator<Item = &'a str>) -> Opt
     let mut shared: Option<AppPathBuf> = None;
     for path in paths {
         // The app path's own parent: a `Path` parent split a name holding `\` on Windows.
-        let path = crate::commands::wire_path::read_on_volume(path).ok()?;
+        let path = cmdr_fs::app_path::app_text::read_on_volume(path).ok()?;
         let parent = path.parent()?;
         match &shared {
             None => shared = Some(parent.to_owned()),

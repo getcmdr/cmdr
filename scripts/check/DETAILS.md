@@ -730,7 +730,8 @@ The runner is an input to every check it runs, but not all of it is an input to 
 **The core (`GlobalInputs`, in `inputs.go`)** is what no analysis can attribute, so every check carries it:
 `scripts/check/*.go` (package `main`: the executor, the cache plan, the status line, the stats logs, the Docker
 orchestrator), `registry.go`, `inputs.go`, `fingerprint.go`, `cache.go`, `runner-sources.go`, `common.go`,
-`test-log.go`, `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, plus `go.mod`, `go.sum`, `scripts/check.sh`, and
+`test-log.go`, `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, the helper packages package `main` imports
+(`stacklease/`, `filelock/`, `cpubudget/`, `targetprune/`), plus `go.mod`, `go.sum`, `scripts/check.sh`, and
 `.mise.toml`. Package `main` imports `checks` and never the reverse, so nothing a check reaches can reveal that the
 EXECUTOR uses a symbol; `TestRunnerCoreCoversWhatTheExecutorReaches` walks package `main`'s `checks.X` references and
 fails when one resolves to a non-core file. A few names are exempt with a reason at the declaration site:
@@ -1231,12 +1232,13 @@ adopt-or-reconcile policy, the dead-PID sweep, and the down-at-zero teardown are
 `fixtureIntegrationFilter` (`checks/fixture-lane-coverage.go`) builds the nextest expression from one fixture table, and
 `desktop-fixture-lane-coverage` guards the same table. Each `laneFixture` names three things: the infrastructure
 identifiers an `#[ignore]` reason uses (a start script's path, a compose project's service prefix), the test-name prefix
-the lane selects that fixture's APP-crate cells by, and the backend crate whose whole ignored surface is Docker cells.
+the lane selects that fixture's cells by in the app's crate and the write engine's, and the backend crate whose whole
+ignored surface is Docker cells.
 
-- **The two halves exist because the suites sit on two sides of a crate boundary.** In the app crate the name prefix is
-  the only signal, and it has to stay one (`smb_soak_copy_loop` and the concurrency bench are `#[ignore]`d there too and
-  belong in no gating lane). In a backend crate there is no other reason to ignore a test, so the whole package
-  qualifies.
+- **The two halves exist because the suites sit on two sides of a crate boundary.** In the write engine's crate
+  (`crates/cmdr-operations/tests/backend_suites/`) and the app's, the name prefix is the only signal, and it has to stay
+  one (`smb_soak_copy_loop` and the concurrency bench are `#[ignore]`d too and belong in no gating lane). In a backend
+  crate there is no other reason to ignore a test, so the whole package qualifies.
 - ❗ **A `package(x)` clause for a crate that doesn't exist takes the lane down**, because `cargo nextest` fails to
   _parse_ the filterset rather than matching nothing (verified against `cargo-nextest` 0.9.136, 2026-08-22:
   `error: operator didn't match any packages`). So a backend crate's clause joins the filter only once

@@ -313,7 +313,7 @@ it.
 - **Pinned by** `conformance_test::a_copy_keeps_the_source_date` (both halves against stock OpenSSH),
   `copy_test::sftp_integration_a_server_side_copy_keeps_the_source_date`, and the two
   `sftp_integration_*_keeps_the_source_date` engine cells in
-  `apps/desktop/src-tauri/src/operations_host/backend_suites/sftp_transfer_integration_test.rs`.
+  `crates/cmdr-operations/tests/backend_suites/sftp_transfer_integration_test.rs`.
 
 ## Mode on copies
 
@@ -380,6 +380,9 @@ The mode, and nothing else: SFTP v3 attrs carry no flags or DOS attributes, so `
 - **A selected link whose target is gone scans as the one entry it is** (`metadata_or_the_link_impl`: one `LSTAT` more,
   only where `STAT` said nothing is there). As a `NotFound` it failed the scan, and with it the transfer of everything
   picked beside it, where the transfer leaves out that one link (#2287). `get_metadata` itself still answers `NotFound`.
+- **`resolved_path` is one `SSH_FXP_REALPATH`**, the only way this backend can say where a link leads (v3 has no inode,
+  so `reached_node` stays `None`): a copy tells a link back up its own path by it, and a mirror a link to what it's
+  about to remove. A place above the volume's root answers the root, which it holds.
 - ❌ **Nothing here calls `authoritative_listing`.** There is no watcher, so `listing_watch_coverage` is `None` and a
   cached listing is only as fresh as the last look. SMB's scan may consult the cache because its watcher backs the
   claim; borrowing that here is how a pre-flight conflict scan misses a file and a copy overwrites it.
@@ -457,8 +460,8 @@ just typed a secret, which is the whole difference the policy is about.
 
 - ❌ **The latch is the point.** The frontend's reconnect manager calls `attempt_reconnect` on every backoff tick, so
   without `auth_attempt_spent` a wrong secret is offered every few seconds until the account locks. It is set only on a
-  real `AuthenticationRejected` (a refused connection, and a dial that offered nothing, are not burnt attempts) and
-  cleared only by a human, through `reconnect_with_credentials`.
+  real refusal by the server (a refused connection, and a dial that offered nothing, are not burnt attempts) and cleared
+  only by a human, through `reconnect_with_credentials`.
 - **The store is re-read on every dial**, so the ONE unattended try already carries whatever the user changed.
 - ❗ **"Refreshes" means refreshes**, on every rung including the passphrase one: an attended reconnect writes the typed
   secret to the store only if the store already holds one. § "The two switches" has the why.
@@ -834,10 +837,35 @@ connection parameter. The store is keyed `service = "host:port"`, `scope = Some(
 two accounts on one server would share an entry and a reconnect could retry the wrong account's secret straight into a
 lockout. ❗ `credentials()` may block on a Keychain prompt, so it goes to a blocking task.
 
-**A rung with nothing behind it is not a rung the server refused**, and the two carry different typed answers:
-`NeedsCredentials` when nothing was ever offered (no agent, no readable key file, no stored secret),
-`AuthenticationRejected` when something was offered and turned down. Collapsing them tells someone who has never entered
-a password that their password is wrong, and hides the one case a sign-in prompt actually fixes.
+**What the server takes** comes from the server, never from a guess. `transport/sign_in.rs` opens with SSH's `none`
+request (RFC 4252 § 5.2: the refusal lists the methods; OpenSSH doesn't count it as an attempt) and follows the list
+each later refusal carries. Only a rung the server takes is offered, so ❌ a password never reaches a key-only server. A
+partial success (a server that wants a key AND a password) restarts the ladder over the rungs not used yet. One that
+answers `none` with a yes is `AuthRungUsed::NoCredential`.
+
+**A refusal is one typed `SignInRefusal`**: what the server takes, a `SignInReason`, and whether an attempt was spent.
+`Tally::reason` picks the reason worth fixing. `NothingOffered` is ❌ not a rejection: telling someone who never entered
+a password that theirs is wrong hides the one case a sign-in fixes. Agent keys that don't fit are nothing to report on a
+server that also takes a password nobody typed, since that's every password account of someone who uses keys elsewhere.
+
+**A person's round (`SignInRound`) offers what they picked and nothing else.** An agent's keys in front of a picked file
+count toward `MaxAuthTries`, which hangs up before the file's turn. The dial runs on `SignInWith::offered_with`, and
+`SignInWith::kept_in` reaches the redial params (and the saved server) only once it connected. Picking a key file
+switches the agent off; picking the agent keeps a saved key file. A round with a key gets `KEY_APPROVAL_TIMEOUT`, since
+the agent may be asking the person first.
+
+**A passphrase is never a password on the wire.** A typed secret is what the sheet asked for (`SignInWith`). The stored
+one could be either, so it's tried on the key file and then as a password, unless it unlocked the file. A stored secret
+that doesn't unlock it reads as `KeyPassphraseNeeded`; `KeyPassphraseWrong` is only for one somebody typed.
+
+**An encrypted key file goes through the ssh-agent first**, whatever `use_agent` says, and ❌ shows the server no other
+identity: an OpenSSH private key file carries its public key in the open, so the agent is asked for that very key.
+That's how `ssh` uses an `IdentityFile`, and it's what a server saved as `key_file` plus `use_agent: false` relies on. A
+no from the server is final for the rung, since unlocking the file would show the same key again. PEM, PKCS#8, and PuTTY
+files don't carry a readable public half here, so those go straight to the passphrase.
+
+**Known gap**: a server that wants an encrypted key's passphrase AND a password has one secret slot for two secrets. It
+works when the agent holds the key.
 
 **Keyboard-interactive answers a single hidden prompt and no more.** That's the `PasswordAuthentication no` +
 `KbdInteractiveAuthentication yes` shape a hardened server without 2FA takes. Anything longer is real 2FA and needs a
@@ -860,6 +888,8 @@ first, and off outranks every row here (§ "The two switches").
 
 - **agent** → reconnect freely. A vanished socket or a removed identity surfaces as a refusal on the retry.
 - **unencrypted key file** → freely.
+- **encrypted key file the agent signed for** (`KeyFileThroughAgent`) → freely, like the agent. Once the agent lets go
+  of the key, the redial falls back to the stored passphrase, then to a person.
 - **passphrase-protected key file** → re-read the store and try **once**, then `NeedsCredentials`. Same row as the
   password.
 - **password** → re-read the store (it may have changed) and try **once**, then `NeedsCredentials`. ❌ Never a loop:
@@ -875,9 +905,9 @@ switch that says so. The single-try latch stays, because a refused key spends a 
 exactly like a refused password does, and `MaxAuthTries` and fail2ban don't care which one it was.
 
 **Why the two secret-backed rungs don't latch on "nothing was offered".** `auth_attempt_spent` is set only on a real
-`AuthenticationRejected`. A dial that found an empty store offered nothing, spent nothing, and would succeed the moment
-the user saves a secret — so the next tick is allowed to try. What it costs is a TCP connect and a key exchange per
-tick, which is why the loop stops after the first one anyway.
+refusal that `spent_an_attempt`. A dial that found an empty store offered nothing, spent nothing, and would succeed the
+moment the user saves a secret — so the next tick is allowed to try. What it costs is a TCP connect and a key exchange
+per tick, which is why the loop stops after the first one anyway.
 
 The loop that acts on this policy lands with the reconnect work; the policy is here because it's the part that has to be
 right rather than the part that's plumbing.
@@ -940,7 +970,7 @@ function the app mints a saved server's row from, and a sibling of the `sftp_vol
 and the volume it resolves to can't disagree. That module's header holds the rules and the reasoning; what follows is
 what this backend does with them.
 
-**Why the prefix.** `commands/volumes.rs::resolve_path_to_volume` falls through to the mount table, which on both
+**Why the prefix.** `location/path_volume.rs::resolve_path_to_volume` falls through to the mount table, which on both
 platforms walks up to `/` and answers the LOCAL root for any absolute path it doesn't recognize. A scheme-free
 `/srv/data/photos` would therefore send a restored tab, a favorite, a drag between panes, go-to-path, an MCP row, and
 the trash to the boot disk. It is also the convention the app already has for `mtp://` and `adb://`.
@@ -949,8 +979,7 @@ the trash to the boot disk. It is also the convention the app already has for `m
 `get_metadata` produces (`mapping.rs`), and `display_path_for`, which is what the listing-cache patcher spells a
 mutation with. A bare server path anywhere in that set would come back through `cmdr_fs::volume::root_anchored` — five
 app sites run one — joined ONTO the root, and strip back to a real, wrong server path.
-`apps/desktop/src-tauri/src/operations_host/backend_suites/sftp_transfer_semantics_test.rs` is the cell that would catch
-it.
+`crates/cmdr-operations/tests/backend_suites/sftp_transfer_semantics_test.rs` is the cell that would catch it.
 
 **`FileEntry.permissions` carries the file-type bits AND the permission bits** (`mapping.rs`). The type is what lets a
 walker (the fresh-ZIP planner) skip a FIFO, socket, or device without opening it: a read of a FIFO blocks the
@@ -998,7 +1027,7 @@ never this crate, which can't tell a new name from an existing one. Downloads ke
 Why: OpenSSH on Linux stores a name's bytes as sent, and web servers, PHP, and scripts there match bytes, so a
 decomposed `café.jpg` from macOS looks right and breaks every link to it. The decision, its reasoning, and which other
 tools do the same: `crates/cmdr-operations/DETAILS.md` § "Look-alike names". Unit cells: `src/volume/paths_test.rs`;
-Docker cells: `apps/desktop/src-tauri/src/operations_host/backend_suites/sftp_look_alike_test.rs`.
+Docker cells: `crates/cmdr-operations/tests/backend_suites/sftp_look_alike_test.rs`.
 
 ## The `Volume` answers, and why
 
@@ -1112,14 +1141,17 @@ a sign-in UI genuinely branches on all of it.
   goes stale the moment a reconnect lands somewhere else. `null` means nothing SFTP is mounted under that id — an honest
   "there's no rung to reason about" rather than a guess.
 
+`signInToSftpVolume(volumeId, ssh, secret, attemptId)` signs back in on a registered volume with what the person picked,
+cancelable, and answers the same `ServerConnectOutcome` a dial does. The sheet uses it for every SFTP round.
+
 **Reconnecting and signing in are backend-neutral, and two of the three are unfortunately named `smb`**:
 `reconnectSmbVolume(volumeId)`, `reconnectSmbVolumeWithCredentials(volumeId, username, password)`, and
 `getVolumeSignInState(volumeId)` call `Volume::attempt_reconnect`, `Volume::reconnect_with_credentials`, and
 `Volume::sign_in_prompt` on whatever is registered, so they work on an SFTP volume as they stand. For the passphrase
 rung, `password` carries the key passphrase. `getVolumeSignInState` answers a `SignInShape` tagged on `kind`, and both
-SFTP variants (`password`, `key_passphrase`) render the username READ-ONLY, which is the same rule
-`reconnect_with_credentials` enforces: the volume id is the account. All three live in
-`apps/desktop/src-tauri/src/commands/network.rs` and are wrapped in `apps/desktop/src/lib/tauri-commands/networking.ts`.
+SFTP variants (`password`, `ssh`) render the username READ-ONLY, which is the same rule `reconnect_with_credentials`
+enforces: the volume id is the account. All three live in `apps/desktop/src-tauri/src/commands/network.rs` and are
+wrapped in `apps/desktop/src/lib/tauri-commands/networking.ts`.
 
 `ServerConnectOutcome` is tagged on `outcome` (the SFTP-relevant variants):
 
@@ -1129,9 +1161,9 @@ SFTP variants (`password`, `key_passphrase`) render the username READ-ONLY, whic
 - `needs_host_key_approval` → `{ host, port, algorithm, fingerprint, kind }`, `kind` being `unknown` or `changed`.
 - `host_key_revoked` → `{ algorithm, fingerprint }`. ❌ Not approvable at all: `@revoked` in `~/.ssh/known_hosts` says
   this exact key is known to be compromised, so there is no button, only an explanation.
-- `authentication_rejected` → something was offered and the server said no. A sign-in form is the right answer.
-- `needs_credentials` → nothing was ever offered (no agent, no readable key file, no stored secret). ❗ Also a sign-in
-  form, but ❌ never worded as "wrong password": the user may never have entered one.
+- `needs_ssh_sign_in` → `{ shape, reason }`: what to ask the person for, and why nobody got in. The one answer every
+  refused SFTP sign-in gives; `authentication_rejected` and `needs_credentials` are the other protocols'. A server that
+  takes nothing Cmdr speaks is `auth_method_unsupported`.
 - `timed_out`, `unreachable` → the network or the address. Retrying is the only move.
 - `cancelled` → the user pressed the cancel button. ❗ Nothing to report and nothing to retry: close the dialog (or go
   back to the form) and say nothing. ❌ Never worded as a failure — the user already knows what happened.
@@ -1166,15 +1198,15 @@ the protocol: the key exchange happens before authentication, so the host key is
 server takes up to three rounds.
 
 1. Call it → `needs_host_key_approval`. Show the key, approve it (§ below), call again.
-2. Call it → `needs_credentials`, if the ladder found nothing to offer: no agent identity, no readable key file, and
+2. Call it → `needs_ssh_sign_in`, if the ladder found nothing to offer: no agent identity, no readable key file, and
    nothing in the secret store. ❗ **The connect command takes no secret.** Show a password form, call
    `saveSftpCredentials(host, port, username, secret)`, then call the connect command again — the backend reads the
    store when it builds the session, which is also what makes every later connection silent.
 3. Call it → `connected`.
 
 A server the user has connected to before skips straight to step 3, and one where only the password changed answers
-`authentication_rejected` at step 2 instead. ❗ A key file needs no round of its own: its PATH is part of the target,
-and its passphrase (if it has one) comes from the secret store the same way a password does.
+`needs_ssh_sign_in` with `password_rejected` at step 2 instead. ❗ A key file needs no round of its own: its PATH is
+part of the target, and its passphrase (if it has one) comes from the secret store the same way a password does.
 
 ### The one secret entry
 
@@ -1214,28 +1246,31 @@ an authentication attempt against a server that locks accounts.
 
 ### What the banner shows, per rung
 
-❗ **`getVolumeSignInState(volumeId)` is the answer, asked when the banner renders**, and there is deliberately no
-second source: the connect outcome (`ServerConnectOutcome`) doesn't carry a rung at all — `connect_and_register`'s own
-rung is dropped once it's widened into the outcome, because it's a fact about THIS dial, not something worth deriving a
-later sign-in from. The rung is decided per DIAL, so a mid-life reconnect can land somewhere else than the connect did —
-adding an ssh-agent identity lifts a `password` volume to `agent`, removing one drops it back — while
-`volume-connection-changed` is payload-free by design (§ "Mid-life") and carries no rung either. An answer captured at
-connect would therefore go wrong in both directions: a stale `nothing` leaves a volume that now wants a password with no
-way in at all, and a stale `key_passphrase` asks for a secret the session no longer uses. Reading it live is what closes
-both.
+❗ **`getVolumeSignInState(volumeId)` is the answer for a REGISTERED volume, asked when the banner renders.** It reads
+the LAST dial's refusal when there is one (`SignInStanding`), else the rung: an agent session says `nothing` until a
+redial finds the agent empty, and from then on names what that server takes. A place that isn't connected has no volume
+to ask, so its shape is the refused dial's own (`needs_ssh_sign_in`). There is no third source: the connect outcome
+(`ServerConnectOutcome`) doesn't carry a rung at all — `connect_and_register`'s own rung is dropped once it's widened
+into the outcome, because it's a fact about THIS dial, not something worth deriving a later sign-in from. The rung is
+decided per DIAL, so a mid-life reconnect can land somewhere else than the connect did — adding an ssh-agent identity
+lifts a `password` volume to `agent`, removing one drops it back — while `volume-connection-changed` is payload-free by
+design (§ "Mid-life") and carries no rung either. An answer captured at connect would therefore go wrong in both
+directions: a stale `nothing` leaves a volume that now wants a password with no way in at all, and a stale `password`
+asks for a secret the session no longer uses. Reading it live is what closes both.
 
 The backend owns the mapping rather than the frontend deriving it from `rung`: getting it wrong ships a button that
 answers `NotSupported` every time it's pressed, or no button where one was the only way back in.
 
 With `autoReconnect` on (off makes every "unattended reconnect" cell `NotSupported` without dialing):
 
-| `rung`                 | unattended reconnect                       | sign-in state    | attended reconnect                        |
-| ---------------------- | ------------------------------------------ | ---------------- | ----------------------------------------- |
-| `agent`                | dials freely; a removed identity refuses   | `nothing`        | `NotSupported`                            |
-| `key_file`             | dials freely                               | `nothing`        | `NotSupported`                            |
-| `encrypted_key_file`   | ONE dial, then `NeedsCredentials` for good | `key_passphrase` | dials, then refreshes a remembered secret |
-| `password`             | ONE dial, then `NeedsCredentials` for good | `password`       | dials, then refreshes a remembered secret |
-| `keyboard_interactive` | `NeedsCredentials` without dialing         | `password`       | dials, then refreshes a remembered secret |
+| `rung`                   | unattended reconnect                       | sign-in state                    | attended reconnect                        |
+| ------------------------ | ------------------------------------------ | -------------------------------- | ----------------------------------------- |
+| `agent`                  | dials freely; a removed identity refuses   | `nothing`                        | `NotSupported`                            |
+| `key_file`               | dials freely                               | `nothing`                        | `NotSupported`                            |
+| `key_file_through_agent` | dials freely                               | `nothing`                        | `NotSupported`                            |
+| `encrypted_key_file`     | ONE dial, then `NeedsCredentials` for good | `ssh`, asking for the passphrase | dials, then refreshes a remembered secret |
+| `password`               | ONE dial, then `NeedsCredentials` for good | `password`                       | dials, then refreshes a remembered secret |
+| `keyboard_interactive`   | `NeedsCredentials` without dialing         | `password`                       | dials, then refreshes a remembered secret |
 
 A volume that is not SFTP, and an id nothing is registered under, both answer `password` (`Volume::sign_in_prompt`'s
 default; a share answers `username_password { guestAllowed }` instead). That is the safe way to be wrong: this is only
@@ -1311,7 +1346,9 @@ A cell lives with whatever it **asserts**, never with whatever it connects to.
 
 - **Here**: the contract, the trust table, path translation, the auth ladder, the reading and writing surfaces, the
   crate hazards, and calling a connect off (`volume/cancel_test.rs`, plus the `phase` cells in `transport_test.rs`).
-  These are white-box tests — several build a volume with no session behind it.
+  What a sign-in OFFERS is asserted from the server's side (`transport/sign_in_test.rs`), against an SSH server and
+  agent that run inside the test (`transport/test_peers.rs`): a real `sshd` shows whether a sign-in worked, ❌ not which
+  keys it was shown. These are white-box tests — several build a volume with no session behind it.
 - **A real drop** is `volume/connection_drop_test.rs`: the server refused and then back (reported down with a typed
   error, back on its own; with the switch off, no dial until a person asks), and the server silent (given up on at
   `SILENT_SERVER_DEADLINE`, under a paused clock). ❗ The cut is a `cmdr_fs::testing::tcp_proxy::TcpProxy` the cell
@@ -1324,15 +1361,16 @@ A cell lives with whatever it **asserts**, never with whatever it connects to.
   the offset on purpose: only the small-limits cell went red).
 - ❗ **Every write cell works inside a `scratch_dir` of its own.** The whole binary shares one export and `nextest` runs
   its cells in parallel, so a fixed name has two of them deleting each other's files and reporting it as a backend bug.
-- **App-side**: anything driving `cmdr-operations`, the volume registry, or the listing cache. ❌ Don't widen this
-  crate's public surface to keep a test on that side; move the test instead. ❗ **A green suite here is not evidence
-  that a copy works.** Two blockers shipped with every cell in this crate passing, because neither lived here:
-  `supports_export` is a declaration the copy ENGINE reads, and the free-space pre-flight is the engine's own. The cells
-  that would have caught them are `operations_host/backend_suites/sftp_transfer_integration_test.rs`, which drives
-  `copy_between_volumes` in both directions against `sftp-fixture-openssh` and checksums both ends. Anything touching
-  this backend's capability answers or its error payloads owes a check on that side too. The rest of the app-side
-  coverage (merges, policies, moves, safety, look-alikes, archives) sits beside it, listed in
-  `apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "The network transfer suites".
+- **In the write engine's crate** (`crates/cmdr-operations/tests/backend_suites/`): anything driving a transfer. **In
+  the app**: anything on the volume registry or the listing cache. ❌ Don't widen this crate's public surface to keep a
+  test on this side; move the test instead. ❗ **A green suite here is not evidence that a copy works.** Two blockers
+  shipped with every cell in this crate passing, because neither lived here: `supports_export` is a declaration the copy
+  ENGINE reads, and the free-space pre-flight is the engine's own. The cells that would have caught them are
+  `crates/cmdr-operations/tests/backend_suites/sftp_transfer_integration_test.rs`, which drives `copy_between_volumes`
+  in both directions against `sftp-fixture-openssh` and checksums both ends. Anything touching this backend's capability
+  answers or its error payloads owes a check on that side too. The rest of that coverage (merges, policies, moves,
+  safety, look-alikes, archives) sits beside it, listed in `crates/cmdr-operations/DETAILS.md` § "The network transfer
+  suites".
 
 The suites' prelude is `volume/test_support.rs`, ❌ not a `use super::*` glob out of `mod.rs`: what a glob pulls in
 isn't determinable without building, which is what made the SMB extraction's suites impossible to size in advance. Its
@@ -1361,9 +1399,8 @@ back to the compose file's own default so a bare `start.sh` works. The canonical
 
 ⚠️ **A key-auth cell failing an auth rung is a fixture symptom before it is a backend one.** The private key lives on
 the host side of a bind mount under `/tmp`, which macOS empties on reboot, while the containers come back on their own
-holding the `authorized_keys` they wrote before it. What that looks like from here: `sftp-fixture-keyonly` reports
-`NeedsCredentials` (the ladder runs out of rungs) and `sftp-fixture-passphrase` reports `AuthenticationRejected` (it
-falls through to the password rung that server refuses), all four cells at once, while every other cell in the binary
+holding the `authorized_keys` they wrote before it. What that looks like from here: both `sftp-fixture-keyonly` and
+`sftp-fixture-passphrase` report `KeyFileUnreadable`, all four cells at once, while every other cell in the binary
 passes. Two guards make it self-correcting rather than permanent, and both live with the fixture: the entrypoint
 re-provisions the pair on every start, and the lease stats the key files before it hands the stack over. Before
 suspecting `auth.rs`, check that `/tmp/cmdr-sftp-keys/<service>/id_ed25519` exists.
@@ -1381,7 +1418,7 @@ the path marked in it too. Reports redact and cap that field: `apps/desktop/src-
 ## The public surface is capped
 
 `cmdr-sftp` is in `guardedIndexCrates`, so nothing here may name `cmdr`, `tauri`, or `tauri-specta`. It is also in
-`surfaceGuardedCrates`, capped at **10 root promises / 3 public modules / 27 items in them** (measured with the check's
+`surfaceGuardedCrates`, capped at **10 root promises / 3 public modules / 29 items in them** (measured with the check's
 own `countSurface`). That's the shape `cmdr-smb` and `cmdr-archive` carry: no slack, so the first widening is a decision
 rather than a silent drift. Raising it is allowed when the wider surface is genuinely the better design, said here and
 in the commit message; ❌ never to get the check green. Same contract as the index crates
@@ -1389,20 +1426,25 @@ in the commit message; ❌ never to get the check green. Same contract as the in
 
 For scale, the same three buckets: `cmdr-smb` is 15 / 4 / 18, `cmdr-archive` 35 / 4 / 36.
 
-Three public modules, and each is named by path from outside the crate: `auth` (for `AuthRungUsed` and
-`UnattendedReconnect`), `transport` (for `HostKeyPrompt` and its kind), and `volume` (for `approve_host_key`,
-`HostKeyApproval`, `SftpVolume`'s two switch methods and its two edit methods, and the `testing` fixtures). `errors`,
-`extensions`, `known_hosts`, `params`, and `trust` are `pub(crate)`; the three types the app does need from them
-(`SftpConnectError`, `ServerExtensions`, `SftpConnectionParams`) arrive as root re-exports. ❗ Keep it that way: a
-`pub mod` promises everything `pub` inside it, and `trust` and `known_hosts` in particular hold the man-in-the-middle
-decision, which nothing outside this crate has any business reaching into.
+Three public modules, and each is named by path from outside the crate: `auth` (for `AuthRungUsed`,
+`UnattendedReconnect`, and the sign-in vocabulary), `transport` (for `HostKeyPrompt` and its kind), and `volume` (for
+`approve_host_key`, `HostKeyApproval`, `SftpVolume`'s two switch methods and its two edit methods, and the `testing`
+fixtures). `errors`, `extensions`, `known_hosts`, `params`, and `trust` are `pub(crate)`; the three types the app does
+need from them (`SftpConnectError`, `ServerExtensions`, `SftpConnectionParams`) arrive as root re-exports. ❗ Keep it
+that way: a `pub mod` promises everything `pub` inside it, and `trust` and `known_hosts` in particular hold the
+man-in-the-middle decision, which nothing outside this crate has any business reaching into.
 
-What the 27 items pay for beyond the crate's first shape:
+What the 29 items pay for beyond the crate's first shape:
 
 - **The two per-server switches**: `auth::UnattendedReconnect`, `SftpVolume::set_auto_reconnect`, and
   `SftpVolume::unattended_reconnect` cost three, and narrowing `transport::presented_host_key` to `pub(crate)` gave one
   back. That one was `pub` and unreachable anyway: it returns `trust::PresentedHostKey`, whose module is `pub(crate)`,
   and its only caller is `volume::approve_host_key`.
+- **Signing in with what a person picked** (§ "The auth ladder"): `SignInWith`, `SignInRound`, `SignInReason`,
+  `SignInRefusal`, and `AcceptedMethods` with the questions the app asks them, `SignInAnswer`, `sign_in_to_sftp_volume`,
+  and `SftpVolume`'s `sign_in` and `redial_params`. The wiring carries all of it between the sheet and the dial, so
+  there is nothing to gate or fold. Narrowing the ladder, `reconnect_policy`, `transport::dial`, and `SshConnection` to
+  `pub(crate)` (nothing outside named them) paid for all but two.
 - **Editing a connected place** (§ "The connection model"): `SftpVolume::sharing_connection` and
   `SftpVolume::set_redial_params` cost two. Neither fits one of the four dispositions. The app wiring calls both, so
   there's no gate and no delete. Only this crate can build an instance over its private connection state, so there's no

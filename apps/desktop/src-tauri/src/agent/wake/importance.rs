@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::importance::{ImportanceIndex, SignalSet, WeightLookup};
 use cmdr_index::{IndexVolumeKind, ROOT_VOLUME_ID};
 
@@ -35,7 +36,7 @@ const LOG_TARGET: &str = "agent::wake";
 /// it needs no lock of its own.
 pub struct ImportanceCache {
     data_dir: PathBuf,
-    entries: HashMap<(String, String), (FolderImportance, Instant)>,
+    entries: HashMap<(VolumeId, String), (FolderImportance, Instant)>,
 }
 
 impl ImportanceCache {
@@ -48,8 +49,8 @@ impl ImportanceCache {
 
     /// What the importance scorer says about `folder` on `volume_id`, from the cache when it
     /// can be and from the index otherwise.
-    pub fn lookup(&mut self, volume_id: &str, folder: &str, now: Instant) -> FolderImportance {
-        let key = (volume_id.to_string(), folder.to_string());
+    pub fn lookup(&mut self, volume_id: &VolumeId, folder: &str, now: Instant) -> FolderImportance {
+        let key = (volume_id.clone(), folder.to_string());
         if let Some((importance, at)) = self.entries.get(&key)
             && now.duration_since(*at) < TTL
         {
@@ -79,11 +80,11 @@ struct StorePlace {
 
 impl StorePlace {
     /// Where the running app has `volume_id`.
-    fn of(volume_id: &str) -> Self {
-        let root = if volume_id == ROOT_VOLUME_ID {
+    fn of(volume_id: &VolumeId) -> Self {
+        let root = if volume_id.as_str() == ROOT_VOLUME_ID {
             Some(cmdr_fs::mount_layout::boot_volume_root())
         } else {
-            crate::file_system::volume::manager::get_volume_manager()
+            crate::volume_registry::get_volume_manager()
                 .get(volume_id)
                 .map(|volume| volume.root().wire().into_owned())
         };
@@ -99,7 +100,12 @@ impl StorePlace {
 ///
 /// The kind matters for a folder with no row: only the boot disk's `/Library` or `/tmp` is the
 /// OS's, and flooring an external drive's own would mute it.
-fn read_importance(data_dir: &std::path::Path, volume_id: &str, place: &StorePlace, folder: &str) -> FolderImportance {
+fn read_importance(
+    data_dir: &std::path::Path,
+    volume_id: &VolumeId,
+    place: &StorePlace,
+    folder: &str,
+) -> FolderImportance {
     let index = ImportanceIndex::open(data_dir, volume_id, place.available).with_kind(place.kind);
     let in_store = place.root.as_deref().and_then(|root| to_store_path(folder, root));
     match index.lookup(in_store.as_deref().unwrap_or(folder)) {
@@ -130,6 +136,8 @@ fn from_weight_lookup(lookup: &WeightLookup) -> FolderImportance {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
+    use cmdr_fs::volume::root_volume_id;
 
     /// ⚠️ The mapping that must not go through `score()`. `Unscored` is a folder the scorer has
     /// not REACHED; zero is a folder it looked at and rated junk, and the two want opposite
@@ -175,7 +183,7 @@ mod tests {
             };
             let read = |below_root: &str| {
                 let folder = format!("{}{below_root}", root.trim_end_matches('/'));
-                read_importance(dir.path(), volume_id, &place, &folder)
+                read_importance(dir.path(), &test_volume_id(volume_id), &place, &folder)
             };
             assert!(
                 matches!(read("/projects/cmdr"), FolderImportance::Scored(score) if score > 0.0),
@@ -199,7 +207,7 @@ mod tests {
         };
         for folder in ["/Volumes/backup/Library/x", "/Volumes/backup/ProgramData/x"] {
             assert_eq!(
-                read_importance(dir.path(), "drive-backup", &place, folder),
+                read_importance(dir.path(), &test_volume_id("drive-backup"), &place, folder),
                 FolderImportance::Unknown,
                 "{folder}"
             );
@@ -220,7 +228,7 @@ mod tests {
             1_000_000,
         );
         let folder = format!("{}projects/cmdr", cmdr_fs::mount_layout::boot_volume_root());
-        let found = ImportanceCache::new(dir.path().to_path_buf()).lookup(ROOT_VOLUME_ID, &folder, Instant::now());
+        let found = ImportanceCache::new(dir.path().to_path_buf()).lookup(&root_volume_id(), &folder, Instant::now());
         assert!(matches!(found, FolderImportance::Scored(_)), "{folder}: {found:?}");
     }
 
@@ -231,8 +239,8 @@ mod tests {
         let mut cache = ImportanceCache::new(dir.path().to_path_buf());
         let now = Instant::now();
 
-        let first = cache.lookup("root", "/Users/someone/Downloads", now);
-        let again = cache.lookup("root", "/Users/someone/Downloads", now + TTL / 2);
+        let first = cache.lookup(&test_volume_id("root"), "/Users/someone/Downloads", now);
+        let again = cache.lookup(&test_volume_id("root"), "/Users/someone/Downloads", now + TTL / 2);
 
         assert_eq!(first, again);
         assert_eq!(cache.entries.len(), 1, "one entry, however many times it was asked");
@@ -242,20 +250,21 @@ mod tests {
     /// counting within the minute rather than at the next restart.
     #[test]
     fn an_expired_entry_is_looked_up_again() {
+        let root_id = test_volume_id("root");
         let dir = tempfile::tempdir().expect("temp dir");
         let mut cache = ImportanceCache::new(dir.path().to_path_buf());
         let now = Instant::now();
 
-        cache.lookup("root", "/Users/someone/Downloads", now);
+        cache.lookup(&root_id, "/Users/someone/Downloads", now);
         let stamped_at = cache
             .entries
-            .get(&("root".to_string(), "/Users/someone/Downloads".to_string()))
+            .get(&(root_id.clone(), "/Users/someone/Downloads".to_string()))
             .expect("cached")
             .1;
-        cache.lookup("root", "/Users/someone/Downloads", now + TTL + Duration::from_secs(1));
+        cache.lookup(&root_id, "/Users/someone/Downloads", now + TTL + Duration::from_secs(1));
         let restamped_at = cache
             .entries
-            .get(&("root".to_string(), "/Users/someone/Downloads".to_string()))
+            .get(&(root_id.clone(), "/Users/someone/Downloads".to_string()))
             .expect("cached")
             .1;
 

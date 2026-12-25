@@ -2,6 +2,8 @@
 //! accumulator that only counts rows that landed, and `upsert_entry_v2`
 //! insert/update plus its `dir_stats` init for new dirs.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 #[test]
@@ -19,6 +21,7 @@ fn insert_entries_v2_via_writer() {
         physical_size: Some(1024),
         modified_at: Some(1700000000),
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
     writer.flush_blocking().unwrap();
@@ -57,6 +60,7 @@ fn handle_insert_entries_v2_only_accumulates_rows_that_landed() {
         physical_size: Some(10),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     IndexStore::insert_entries_v2_batch(&conn, &entries_first).unwrap();
 
@@ -73,6 +77,7 @@ fn handle_insert_entries_v2_only_accumulates_rows_that_landed() {
             physical_size: Some(999_999),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 101,
@@ -84,6 +89,7 @@ fn handle_insert_entries_v2_only_accumulates_rows_that_landed() {
             physical_size: Some(20),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
 
@@ -97,9 +103,10 @@ fn handle_insert_entries_v2_only_accumulates_rows_that_landed() {
         entries_dup,
         Some(&mut accumulator),
         &crate::NoopEventSink,
-        "root",
+        &test_volume_id("root"),
         &expected,
         &mutation_tracker,
+        &TagLedger::load(&conn),
         &signal,
     );
 
@@ -145,6 +152,7 @@ fn upsert_entry_v2_insert_and_update() {
             modified_at: Some(1700000000),
             inode: None,
             nlink: None,
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -161,6 +169,7 @@ fn upsert_entry_v2_insert_and_update() {
             modified_at: Some(1700000001),
             inode: None,
             nlink: None,
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -191,6 +200,7 @@ fn upsert_entry_v2_initializes_dir_stats_for_new_dirs() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();

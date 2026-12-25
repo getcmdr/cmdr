@@ -169,12 +169,9 @@ fn expire(s: &mut State, now: Instant) {
 }
 
 #[cfg(test)]
-#[cfg(unix)] // POSIX-only: `LocalPosixVolume`, modes, `libc`, or `std::os::unix` (windows-port plan).
 mod tests {
     use super::*;
 
-    use std::fs;
-    use std::os::unix::fs::symlink;
     use std::sync::Arc;
     use std::thread;
 
@@ -217,8 +214,12 @@ mod tests {
         assert_eq!(set.len(), 0);
     }
 
+    #[cfg(unix)] // A symlink, which Windows lets an ordinary user make only in developer mode.
     #[test]
     fn a_write_registered_through_a_symlinked_root_matches_the_canonical_event_path() {
+        use std::fs;
+        use std::os::unix::fs::symlink;
+
         // The watcher's events always name canonical paths, while call sites
         // register the path they're about to write. When the Downloads folder
         // is reached through a symlink (a relocated Downloads, or macOS's

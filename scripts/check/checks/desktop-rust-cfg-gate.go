@@ -74,48 +74,62 @@ type cfgGateTotals struct {
 	scannedMembers int
 }
 
-// scanMemberForCfgGates folds one workspace member into the running totals. A member that
-// doesn't build on Linux, has no source tree, or names nothing macOS-only contributes nothing.
+// scanMemberForCfgGates folds one workspace member into the running totals: its `src/` tree
+// and its `tests/` one, each with its own module paths. A member that doesn't build on Linux,
+// has no source tree, or names nothing macOS-only contributes nothing.
 func scanMemberForCfgGates(rootDir string, m WorkspaceMember, totals *cfgGateTotals) error {
 	if !m.BuildsOn("linux") {
 		return nil
 	}
-	if info, err := os.Stat(m.SrcDir); err != nil || !info.IsDir() {
-		return nil
-	}
 
-	// Step 1: this member's own macOS-only crate names, and its own macOS-only module paths.
+	// Step 1: this member's own macOS-only crate names.
 	macOSModules, err := extractMacOSCrateModules(m.ManifestPath)
 	if err != nil {
 		return fmt.Errorf("failed to parse %s: %w", m.RelDir(rootDir)+"/Cargo.toml", err)
 	}
-	macOSOnlyMods, err := macOSOnlyModulePaths(m.SrcDir)
+	counted := false
+	for _, tree := range existingDirs([]string{m.SrcDir, filepath.Join(m.Dir, "tests")}) {
+		scanned, err := scanTreeForCfgGates(rootDir, tree, macOSModules, totals)
+		if err != nil {
+			return err
+		}
+		counted = counted || scanned
+	}
+	if counted {
+		totals.scannedMembers++
+		totals.macOSCrates += len(macOSModules)
+	}
+	return nil
+}
+
+// scanTreeForCfgGates folds one source tree into the totals, and says whether it had anything
+// macOS-only to look for.
+func scanTreeForCfgGates(rootDir, tree string, macOSModules map[string]bool, totals *cfgGateTotals) (bool, error) {
+	macOSOnlyMods, err := macOSOnlyModulePaths(tree)
 	if err != nil {
-		return fmt.Errorf("failed to collect macOS-only modules: %w", err)
+		return false, fmt.Errorf("failed to collect macOS-only modules: %w", err)
 	}
 	if len(macOSModules) == 0 && len(macOSOnlyMods) == 0 {
-		return nil
+		return false, nil
 	}
-	totals.scannedMembers++
-	totals.macOSCrates += len(macOSModules)
 	totals.macOSModules += len(macOSOnlyMods)
 
 	// Step 2: files inside cfg(target_os = "macos") modules are inherently gated.
-	gatedFiles, err := buildModuleGatedFileSet(m.SrcDir)
+	gatedFiles, err := buildModuleGatedFileSet(tree)
 	if err != nil {
-		return fmt.Errorf("failed to build module-gated file set: %w", err)
+		return false, fmt.Errorf("failed to build module-gated file set: %w", err)
 	}
 	totals.gatedFiles += len(gatedFiles)
 
 	// Step 3: the remaining files must gate every use of a macOS-only crate or module.
-	memberViolations, memberGatedUses, err := scanForUngatedUses(
-		rootDir, m.SrcDir, macOSModules, moduleRefPattern(macOSOnlyMods), gatedFiles)
+	violations, gatedUses, err := scanForUngatedUses(
+		rootDir, tree, macOSModules, moduleRefPattern(macOSOnlyMods), gatedFiles)
 	if err != nil {
-		return fmt.Errorf("failed to scan Rust files: %w", err)
+		return false, fmt.Errorf("failed to scan Rust files: %w", err)
 	}
-	totals.violations = append(totals.violations, memberViolations...)
-	totals.gatedUses += memberGatedUses
-	return nil
+	totals.violations = append(totals.violations, violations...)
+	totals.gatedUses += gatedUses
+	return true, nil
 }
 
 // cfgGateViolationError renders the findings, ordered by file then line so the list reads

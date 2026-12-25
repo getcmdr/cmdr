@@ -7,6 +7,7 @@ use crate::indexing::hold;
 use crate::indexing::paths::app_text::native_text;
 use crate::indexing::store::{self, IndexStore, ROOT_ID, ScanContext};
 use cmdr_fs::firmlinks;
+use cmdr_fs::testing::test_volume_id;
 use std::fs;
 
 // ── A rebuild only deletes what it is about to replace ───────────────
@@ -26,6 +27,11 @@ fn indexed_children_of(db_path: &Path, path: &str) -> Vec<String> {
     names
 }
 
+/// The work of a volume every scan here can share.
+fn scanner_work() -> VolumeWork {
+    VolumeWork::for_test(&test_volume_id("scanner-test"))
+}
+
 /// Index `sub`'s two files, then hand the caller a rebuild of a root that is no
 /// longer readable. Reports what the index still holds under it.
 fn rebuild_a_root_that_went_away() -> Vec<String> {
@@ -38,7 +44,7 @@ fn rebuild_a_root_that_went_away() -> Vec<String> {
     let (writer, db_path, _db_dir) = setup_writer();
     ensure_path_in_db(&db_path, &sub, &writer);
     let space = IndexPathSpace::root();
-    let work = VolumeWork::for_test("rebuild-gate-test");
+    let work = VolumeWork::for_test(&test_volume_id("rebuild-gate-test"));
     let sub_str = native_text(&sub).to_string();
 
     scan_subtree(&sub, &space, &writer, &work).expect("the first rebuild walks");
@@ -89,7 +95,7 @@ fn a_rebuild_of_a_readable_root_still_drops_what_is_gone() {
     let (writer, db_path, _db_dir) = setup_writer();
     ensure_path_in_db(&db_path, &sub, &writer);
     let space = IndexPathSpace::root();
-    let work = VolumeWork::for_test("rebuild-gate-test");
+    let work = VolumeWork::for_test(&test_volume_id("rebuild-gate-test"));
     let sub_str = native_text(&sub).to_string();
 
     scan_subtree(&sub, &space, &writer, &work).expect("the first rebuild walks");
@@ -289,7 +295,7 @@ fn should_not_exclude_linux_normal_paths() {
 /// go once the walk is done.
 #[test]
 fn a_scan_holds_its_volume_until_its_thread_is_done() {
-    let volume_id = "scanner-test-holds";
+    let volume_id = test_volume_id("scanner-test-holds");
     let scan_root = scan_test_tempdir();
     create_test_tree(scan_root.path());
     let (writer, _db_path, _db_dir) = setup_writer();
@@ -300,7 +306,7 @@ fn a_scan_holds_its_volume_until_its_thread_is_done() {
         ..ScanConfig::default()
     };
     let park = park::ParkHandle::arm(scan_root.path(), 0);
-    let volume = VolumeWork::for_test(volume_id);
+    let volume = VolumeWork::for_test(&volume_id);
 
     let (_handle, join_handle) = scan_volume(config, &writer, volume.child(HoldKind::Scanner)).unwrap();
     assert!(
@@ -309,7 +315,7 @@ fn a_scan_holds_its_volume_until_its_thread_is_done() {
     );
     drop(volume);
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::ZERO),
+        hold::wait_until_released(&volume_id, Duration::ZERO),
         hold::Release::StillHeld(vec![(HoldKind::WalkerWorker, 1), (HoldKind::Scanner, 1)]),
         "the scan's thread and its walker's workers still read the volume"
     );
@@ -320,7 +326,7 @@ fn a_scan_holds_its_volume_until_its_thread_is_done() {
         .expect("scan thread panicked")
         .expect("the scan completes");
     assert_eq!(
-        hold::wait_until_released(volume_id, Duration::from_secs(5)),
+        hold::wait_until_released(&volume_id, Duration::from_secs(5)),
         hold::Release::Released,
         "and both let go once the walk is done"
     );
@@ -341,7 +347,7 @@ fn scan_temp_directory_tree() {
         ..ScanConfig::default()
     };
 
-    let (handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     let summary = join_handle.join().expect("scan thread panicked").unwrap();
 
     // We created: subdir/, file1.txt, file2.txt, subdir/nested.txt, subdir/deep/, subdir/deep/leaf.txt
@@ -397,7 +403,7 @@ fn clean_scan_stamps_every_listed_dir_with_current_epoch() {
         ..ScanConfig::default()
     };
 
-    let (_handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (_handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     join_handle.join().expect("scan thread panicked").unwrap();
 
     writer.flush_blocking().unwrap();
@@ -432,7 +438,7 @@ fn scan_subtree_only() {
     create_test_tree(scan_root.path());
 
     let (writer, db_path, _db_dir) = setup_writer();
-    let cancelled = VolumeWork::for_test("scanner-test");
+    let cancelled = scanner_work();
 
     let subtree_root = scan_root.path().join("subdir");
 
@@ -482,13 +488,7 @@ fn a_subtree_scan_cancelled_before_it_reads_destroys_nothing() {
     ensure_path_in_db(&db_path, &subtree_root, &writer);
 
     // A clean subtree scan first, so the subtree has real rows and dir_stats.
-    scan_subtree(
-        &subtree_root,
-        &IndexPathSpace::root(),
-        &writer,
-        &VolumeWork::for_test("scanner-test"),
-    )
-    .expect("the seeding scan");
+    scan_subtree(&subtree_root, &IndexPathSpace::root(), &writer, &scanner_work()).expect("the seeding scan");
     writer.flush_blocking().unwrap();
 
     let subtree_id = {
@@ -511,7 +511,7 @@ fn a_subtree_scan_cancelled_before_it_reads_destroys_nothing() {
     };
 
     // Now cancel before the walk can put anything back.
-    let work = VolumeWork::for_test("scanner-test");
+    let work = scanner_work();
     work.cancel.cancel();
     let result = scan_subtree(&subtree_root, &IndexPathSpace::root(), &writer, &work);
     assert!(
@@ -549,7 +549,7 @@ fn scan_cancellation() {
         ..ScanConfig::default()
     };
 
-    let (handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     // Cancel immediately
     handle.cancel();
 
@@ -574,7 +574,7 @@ fn scan_empty_directory() {
         ..ScanConfig::default()
     };
 
-    let (_handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (_handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     let summary = join_handle.join().expect("scan thread panicked").unwrap();
 
     assert_eq!(summary.total_entries, 0);
@@ -600,7 +600,7 @@ fn physical_size_is_captured() {
         ..ScanConfig::default()
     };
 
-    let (_handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (_handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     let _summary = join_handle.join().expect("scan thread panicked").unwrap();
 
     writer.flush_blocking().unwrap();
@@ -642,7 +642,7 @@ fn scan_nulls_inode_on_inode_untrusted_volume() {
             num_threads: 1,
             space: IndexPathSpace::root().with_inodes_trustworthy(inodes_trustworthy),
         };
-        let (_handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+        let (_handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
         join_handle.join().expect("scan thread panicked").unwrap();
         writer.flush_blocking().unwrap();
         writer.shutdown();
@@ -685,7 +685,7 @@ fn scan_handles_symlinks() {
         ..ScanConfig::default()
     };
 
-    let (_handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (_handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     let _summary = join_handle.join().expect("scan thread panicked").unwrap();
 
     writer.flush_blocking().unwrap();
@@ -727,7 +727,7 @@ fn scan_sets_recursive_has_symlinks_for_symlink_only_dir() {
         num_threads: 1,
         ..ScanConfig::default()
     };
-    let (_handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (_handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     let _summary = join_handle.join().expect("scan thread panicked").unwrap();
 
     // Trigger aggregation, then flush
@@ -791,7 +791,7 @@ fn scan_assigns_integer_ids() {
         ..ScanConfig::default()
     };
 
-    let (_handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (_handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     let _summary = join_handle.join().expect("scan thread panicked").unwrap();
 
     writer.flush_blocking().unwrap();
@@ -970,7 +970,7 @@ fn bytes_scanned_matches_stored_physical_sum_with_hardlinks() {
         ..ScanConfig::default()
     };
 
-    let (handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     join_handle.join().expect("scan thread panicked").unwrap();
 
     writer.flush_blocking().unwrap();
@@ -1006,7 +1006,7 @@ fn scan_summary_total_physical_bytes_equals_final_counter() {
         ..ScanConfig::default()
     };
 
-    let (handle, join_handle) = scan_volume(config, &writer, VolumeWork::for_test("scanner-test")).unwrap();
+    let (handle, join_handle) = scan_volume(config, &writer, scanner_work()).unwrap();
     let summary = join_handle.join().expect("scan thread panicked").unwrap();
     writer.shutdown();
 
@@ -1067,7 +1067,7 @@ fn a_timed_out_dir_is_marked_abandoned_and_never_marked_listed() {
 
     let (writer, db_path, _db_dir) = setup_writer();
     let progress = Arc::new(ScanProgress::new());
-    let cancelled = VolumeWork::for_test("scanner-test");
+    let cancelled = scanner_work();
 
     let start = Instant::now();
     let outcome = run_scan(
@@ -1165,7 +1165,7 @@ fn volume_root_that_never_lists_surfaces_root_unlistable() {
 
     let (writer, _db_path, _db_dir) = setup_writer();
     let progress = Arc::new(ScanProgress::new());
-    let cancelled = VolumeWork::for_test("scanner-test");
+    let cancelled = scanner_work();
 
     let result = run_scan(
         &root,

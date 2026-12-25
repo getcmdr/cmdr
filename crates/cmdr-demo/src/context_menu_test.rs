@@ -160,7 +160,7 @@ fn every_popup_opens_and_every_pick_matches_the_bindings() {
         ("show_file_context_menu", file_args(), "ctx:file_copy"),
         (
             "show_breadcrumb_context_menu",
-            json!({ "shortcuts": {}, "ejectVolumeId": "v1", "ejectVolumeName": "Backup", "offerEjectAll": true }),
+            json!({ "shortcuts": {}, "ejectVolumeId": "v1", "ejectVolumeName": "Backup", "ejectVolumeRoot": "/Volumes/Backup", "offerEjectAll": true }),
             "eject_all_volumes",
         ),
         (
@@ -220,12 +220,12 @@ fn eject_names_the_stashed_volume() {
     popup(
         &menu,
         "show_breadcrumb_context_menu",
-        json!({ "shortcuts": {}, "ejectVolumeId": "v1", "ejectVolumeName": "Backup", "offerEjectAll": true }),
+        json!({ "shortcuts": {}, "ejectVolumeId": "v1", "ejectVolumeName": "Backup", "ejectVolumeRoot": "/Volumes/Backup", "offerEjectAll": true }),
     );
     let (_, payload, _) = emitted(menu.context_click("eject_all_volumes"));
     assert_eq!(
         payload,
-        json!({ "action": "eject-all", "volumeId": "v1", "volumeName": "Backup" })
+        json!({ "action": "eject-all", "volumeId": "v1", "volumeName": "Backup", "volumeRoot": "/Volumes/Backup" })
     );
 }
 

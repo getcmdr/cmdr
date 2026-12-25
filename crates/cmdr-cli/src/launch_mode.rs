@@ -10,13 +10,21 @@ use std::ffi::OsStr;
 /// a Cmdr that's already running ignores it.
 pub const BACKGROUND_ARG: &str = "--background";
 
-/// Whether a launch's arguments (the program name included or not) ask for no window.
+/// The argument the OS's `cmdr://` handler puts before a link (the Windows registry key and MSIX
+/// manifest, the Linux desktop entry). ❗ Everything after it is the link's text, which a web page
+/// chose, so nothing that reads a launch's arguments may look past it.
+pub const LINK_FLAG: &str = "--link";
+
+/// Whether a launch's arguments (the program name included or not) ask for no window. Stops at
+/// [`LINK_FLAG`]: a web page can't start Cmdr windowless.
 pub fn asks_for_background<I, S>(args: I) -> bool
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    args.into_iter().any(|arg| arg.as_ref() == OsStr::new(BACKGROUND_ARG))
+    args.into_iter()
+        .take_while(|arg| arg.as_ref() != OsStr::new(LINK_FLAG))
+        .any(|arg| arg.as_ref() == OsStr::new(BACKGROUND_ARG))
 }
 
 #[cfg(test)]
@@ -31,5 +39,24 @@ mod tests {
         ]));
         assert!(!asks_for_background(["/Applications/Cmdr.app/Contents/MacOS/Cmdr"]));
         assert!(!asks_for_background(["Cmdr", "--background=1", "-psn_0_1234"]));
+    }
+
+    /// A quote in a link can end the argument the OS put it in (`"%1"` on Windows), which makes
+    /// the rest of the link look like arguments.
+    #[test]
+    fn a_link_never_asks_for_background() {
+        assert!(!asks_for_background([
+            "Cmdr",
+            LINK_FLAG,
+            "cmdr://settings/a.b",
+            BACKGROUND_ARG
+        ]));
+        assert!(!asks_for_background(["Cmdr", LINK_FLAG, BACKGROUND_ARG]));
+        assert!(asks_for_background([
+            "Cmdr",
+            BACKGROUND_ARG,
+            LINK_FLAG,
+            "cmdr://settings"
+        ]));
     }
 }

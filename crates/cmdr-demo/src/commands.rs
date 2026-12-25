@@ -21,7 +21,7 @@ use cmdr_fs::volume::{ResolvedVolume, Volume, VolumeId};
 use cmdr_listing::host::{ListingVolumes, Unregistered};
 use cmdr_listing::{
     CompareDirectoriesError, CompareDirectoriesMode, DirectorySortMode, ListingId, ListingRequest, Listings, OnNoMatch,
-    PaneMarks, PaneSelection, RefreshOutcome, RowBeside, RowSpan, SortColumn, SortOrder,
+    PaneFilter, PaneMarks, PaneSelection, RefreshOutcome, RowBeside, RowSpan, SortColumn, SortOrder,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -63,6 +63,7 @@ pub const COMMANDS: &[&str] = &[
     "get_selection_entries",
     "get_delete_selection",
     "set_listing_name_filter",
+    "get_listing_tags",
     "refresh_listing",
     "get_listing_stats",
     "refresh_listing_index_sizes",
@@ -132,6 +133,7 @@ impl Demo {
     /// The engines over `tree`, reporting every event to `sink`.
     pub fn new(tree: DemoTree, sink: Arc<dyn EventSink>) -> Result<Self, TreeError> {
         let volume_id = tree.volume_id.clone();
+        let listed_as = VolumeId::from_wire(volume_id.clone());
         let home = tree.home.clone();
         // Late-bound: the volume patches the panes, which list the volume.
         let panes = Arc::new(BackendListings::default());
@@ -141,7 +143,7 @@ impl Demo {
                 .with_bandwidth(DEVICE_BYTES_PER_SEC)
                 .with_yielding(DEVICE_SLICE)
                 .with_capacity(capacity)
-                .with_pane_patches(VolumeId::from_wire(volume_id.clone()), Arc::clone(&panes) as _),
+                .with_pane_patches(listed_as.clone(), Arc::clone(&panes) as _),
         );
         // The drive index's stand-in, for the panes, the dialogs, the status bar, and ⌘F.
         let sizes = Arc::new(FolderSizes::new(Arc::clone(&store)));
@@ -157,7 +159,7 @@ impl Demo {
         );
         let events = Arc::new(DemoEvents::new(Arc::clone(&sink)));
         let volumes = Arc::new(OneVolume {
-            volume_id: volume_id.clone(),
+            volume_id: listed_as,
             volume: Arc::clone(&volume),
         });
         let listings = Listings::builder(volumes, Arc::clone(&events) as _)
@@ -303,8 +305,8 @@ impl Demo {
                     .map_err(|e| Value::String(format!("invalid args for command `{command}`: {e}")))?;
                 self.note_archive_refusal(&path).await;
                 l.start(ListingRequest {
-                    id: ListingId::new(a.listing_id.clone()),
-                    volume_id: a.volume_id,
+                    id: ListingId::from_wire(a.listing_id.as_str()),
+                    volume_id: VolumeId::from_wire(a.volume_id),
                     path,
                     include_hidden: a.include_hidden,
                     sort_by: a.sort_by,
@@ -319,13 +321,13 @@ impl Demo {
             }
             "cancel_listing" => {
                 let a: IdArgs = parse(command, args)?;
-                l.cancel(&ListingId::new(a.listing_id));
+                l.cancel(&ListingId::from_wire(a.listing_id));
                 Ok(Value::Null)
             }
             "resort_listing" => {
                 let a: ResortArgs = parse(command, args)?;
                 answer(l.resort(
-                    &ListingId::new(a.listing_id),
+                    &ListingId::from_wire(a.listing_id),
                     (a.sort_by, a.sort_order, a.directory_sort_mode.unwrap_or_default()),
                     a.include_hidden,
                     PaneMarks {
@@ -341,14 +343,14 @@ impl Demo {
                     start: a.start,
                     count: a.count,
                 };
-                answer(l.file_range(&ListingId::new(a.listing_id), span, a.include_hidden))
+                answer(l.file_range(&ListingId::from_wire(a.listing_id), span, a.include_hidden))
             }
             "compare_directories" => {
                 let a: CompareArgs = parse(command, args)?;
                 answer(
                     l.compare_directories(
-                        (&ListingId::new(a.left_listing_id), a.left_include_hidden),
-                        (&ListingId::new(a.right_listing_id), a.right_include_hidden),
+                        (&ListingId::from_wire(a.left_listing_id), a.left_include_hidden),
+                        (&ListingId::from_wire(a.right_listing_id), a.right_include_hidden),
                         a.mode,
                     )
                     .map_err(CompareDirectoriesError::from),
@@ -356,45 +358,47 @@ impl Demo {
             }
             "find_file_index" => {
                 let a: NameArgs = parse(command, args)?;
-                answer(l.find_file_index(&ListingId::new(a.listing_id), &a.name, a.include_hidden))
+                answer(l.find_file_index(&ListingId::from_wire(a.listing_id), &a.name, a.include_hidden))
             }
             "find_file_indices" => {
                 let a: NamesArgs = parse(command, args)?;
-                answer(l.find_file_indices(&ListingId::new(a.listing_id), &a.names, a.include_hidden))
+                answer(l.find_file_indices(&ListingId::from_wire(a.listing_id), &a.names, a.include_hidden))
             }
             "find_first_fuzzy_match" => {
                 let a: QueryArgs = parse(command, args)?;
-                answer(l.fuzzy_find_first_match(&ListingId::new(a.listing_id), &a.query, a.include_hidden))
+                answer(l.fuzzy_find_first_match(&ListingId::from_wire(a.listing_id), &a.query, a.include_hidden))
             }
             "get_file_at" => {
                 let a: IndexArgs = parse(command, args)?;
-                answer(l.file_at(&ListingId::new(a.listing_id), a.index, a.include_hidden))
+                answer(l.file_at(&ListingId::from_wire(a.listing_id), a.index, a.include_hidden))
             }
             "get_file_beside" => {
                 let a: BesideArgs = parse(command, args)?;
-                answer(l.file_beside(&ListingId::new(a.listing_id), &a.name, a.side, a.include_hidden))
+                answer(l.file_beside(&ListingId::from_wire(a.listing_id), &a.name, a.side, a.include_hidden))
             }
             "get_archive_set_first_part" => {
                 let a: NameArgs = parse(command, args)?;
-                answer(l.with_rows(&ListingId::new(a.listing_id), a.include_hidden, |rows| {
-                    rows.archive_set_first_part(&a.name).cloned()
-                }))
+                answer(
+                    l.with_rows(&ListingId::from_wire(a.listing_id), a.include_hidden, |rows| {
+                        rows.archive_set_first_part(&a.name).cloned()
+                    }),
+                )
             }
             "list_directory_end" => {
                 let a: IdArgs = parse(command, args)?;
-                l.end(&ListingId::new(a.listing_id));
+                l.end(&ListingId::from_wire(a.listing_id));
                 Ok(Value::Null)
             }
             "keep_listings_alive" => {
                 let a: IdsArgs = parse(command, args)?;
-                let ids: Vec<ListingId> = a.listing_ids.into_iter().map(ListingId::new).collect();
+                let ids: Vec<ListingId> = a.listing_ids.into_iter().map(ListingId::from_wire).collect();
                 let gone: Vec<String> = l.keep_alive(&ids).iter().map(|id| id.as_str().to_string()).collect();
                 ok(gone)
             }
             "set_listing_include_hidden" => {
                 let a: HiddenArgs = parse(command, args)?;
                 answer(l.set_include_hidden(
-                    &ListingId::new(a.listing_id),
+                    &ListingId::from_wire(a.listing_id),
                     a.include_hidden,
                     a.expected_sequence,
                     PaneMarks {
@@ -406,7 +410,7 @@ impl Demo {
             "get_selection_snapshot" => {
                 let a: SelectionArgs = parse(command, args)?;
                 answer(l.selection_snapshot(
-                    &ListingId::new(a.listing_id),
+                    &ListingId::from_wire(a.listing_id),
                     a.include_hidden,
                     &a.selected_indices,
                     a.expected_sequence,
@@ -415,7 +419,7 @@ impl Demo {
             "get_selection_entries" => {
                 let a: SelectionArgs = parse(command, args)?;
                 answer(l.selection_entries(
-                    &ListingId::new(a.listing_id),
+                    &ListingId::from_wire(a.listing_id),
                     a.include_hidden,
                     &a.selected_indices,
                     a.expected_sequence,
@@ -424,7 +428,7 @@ impl Demo {
             "get_delete_selection" => {
                 let a: DeleteSelectionArgs = parse(command, args)?;
                 answer(l.delete_selection(
-                    &ListingId::new(a.listing_id),
+                    &ListingId::from_wire(a.listing_id),
                     a.include_hidden,
                     &a.selected_indices,
                     a.expected_sequence,
@@ -434,8 +438,8 @@ impl Demo {
             "set_listing_name_filter" => {
                 let a: FilterArgs = parse(command, args)?;
                 answer(l.set_name_filter_guarded(
-                    &ListingId::new(a.listing_id),
-                    a.pattern.as_deref(),
+                    &ListingId::from_wire(a.listing_id),
+                    &a.filter,
                     a.include_hidden,
                     PaneMarks {
                         cursor_filename: a.cursor_filename.as_deref(),
@@ -449,20 +453,28 @@ impl Demo {
                     a.expected_sequence,
                 ))
             }
+            "get_listing_tags" => {
+                let a: ListingTagsArgs = parse(command, args)?;
+                answer(l.tags(&ListingId::from_wire(a.listing_id), a.include_hidden).await)
+            }
             "refresh_listing" => {
                 let a: RefreshArgs = parse(command, args)?;
                 // `force` only skips the desktop's watcher-backed short-circuit,
                 // which never applies to a local-kind volume: both re-read.
                 let _ = a.force;
-                ok(self.refresh(a.listing_id).await)
+                ok(self.refresh(&ListingId::from_wire(a.listing_id)).await)
             }
             "get_listing_stats" => {
                 let a: StatsArgs = parse(command, args)?;
-                answer(l.stats(&ListingId::new(a.listing_id), a.include_hidden, a.selection.as_ref()))
+                answer(l.stats(
+                    &ListingId::from_wire(a.listing_id),
+                    a.include_hidden,
+                    a.selection.as_ref(),
+                ))
             }
             "refresh_listing_index_sizes" => {
                 let a: IdArgs = parse(command, args)?;
-                l.refresh_index_sizes(&ListingId::new(a.listing_id));
+                l.refresh_index_sizes(&ListingId::from_wire(a.listing_id));
                 Ok(Value::Null)
             }
             "get_dir_stats" => {
@@ -512,12 +524,11 @@ impl Demo {
     /// `refresh_listing`, awaited in place. The desktop spawns the re-read and
     /// waits at most two seconds, so a hung mount can't hold the caller; an
     /// in-memory read can't hang, so there's nothing to time out.
-    async fn refresh(&self, listing_id: String) -> TimedOut<()> {
-        let id = ListingId::new(listing_id.clone());
-        if let RefreshOutcome::DirectoryGone(path) = self.listings.refresh(&id).await {
+    async fn refresh(&self, id: &ListingId) -> TimedOut<()> {
+        if let RefreshOutcome::DirectoryGone(path) = self.listings.refresh(id).await {
             let path = path.wire().into_owned();
             let event = ListingPathEvent {
-                listing_id: &listing_id,
+                listing_id: id.as_str(),
                 path,
             };
             self.events.send("directory-deleted", event);
@@ -571,30 +582,30 @@ struct StartResult {
 
 /// The one volume the demo serves, with no routes.
 struct OneVolume {
-    volume_id: String,
+    volume_id: VolumeId,
     volume: Arc<dyn Volume>,
 }
 
 impl ListingVolumes for OneVolume {
-    fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
-        (volume_id == self.volume_id).then(|| Arc::clone(&self.volume))
+    fn get(&self, volume_id: &VolumeId) -> Option<Arc<dyn Volume>> {
+        (*volume_id == self.volume_id).then(|| Arc::clone(&self.volume))
     }
 
     fn resolve<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         Box::pin(async move { self.resolve_local_only(volume_id, path) })
     }
 
-    fn resolve_local_only(&self, volume_id: &str, path: &AppPath) -> ResolvedVolume {
+    fn resolve_local_only(&self, volume_id: &VolumeId, path: &AppPath) -> ResolvedVolume {
         ResolvedVolume::passthrough_at(self.get(volume_id), path)
     }
 
     fn unregistered<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         _path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = Unregistered> + Send + 'a>> {
         Box::pin(async { Unregistered::Gone })
@@ -743,12 +754,19 @@ struct DeleteSelectionArgs {
 #[serde(rename_all = "camelCase")]
 struct FilterArgs {
     listing_id: String,
-    pattern: Option<String>,
+    filter: PaneFilter,
     include_hidden: bool,
     cursor_filename: Option<String>,
     selected_indices: Vec<usize>,
     refuse_empty: bool,
     expected_sequence: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ListingTagsArgs {
+    listing_id: String,
+    include_hidden: bool,
 }
 
 #[derive(Deserialize)]

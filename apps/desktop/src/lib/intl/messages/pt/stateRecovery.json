@@ -147,53 +147,53 @@
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
   },
-  "stateRecovery.unsaved.favorites.title": "O Cmdr não conseguiu salvar sua mudança nos seus favoritos",
-  "@stateRecovery.unsaved.favorites.title": {
-    "sourceHash": "deec3f4"
+  "stateRecovery.unsaved.favorites.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos seus favoritos} removed {O Cmdr não conseguiu remover “{name}” dos seus favoritos} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos seus favoritos} other {O Cmdr não conseguiu salvar suas mudanças nos seus favoritos}}",
+  "@stateRecovery.unsaved.favorites.headline": {
+    "sourceHash": "dcab5af"
   },
-  "stateRecovery.unsaved.multiRenamePresets.title": "O Cmdr não conseguiu salvar sua mudança nos seus pré-ajustes de renomeação em lote",
-  "@stateRecovery.unsaved.multiRenamePresets.title": {
-    "sourceHash": "46216c4"
+  "stateRecovery.unsaved.multiRenamePresets.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos seus pré-ajustes de renomeação em lote} removed {O Cmdr não conseguiu remover “{name}” dos seus pré-ajustes de renomeação em lote} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos seus pré-ajustes de renomeação em lote} other {O Cmdr não conseguiu salvar suas mudanças nos seus pré-ajustes de renomeação em lote}}",
+  "@stateRecovery.unsaved.multiRenamePresets.headline": {
+    "sourceHash": "0ebd8b9"
   },
-  "stateRecovery.unsaved.syncPresets.title": "O Cmdr não conseguiu salvar sua mudança nos seus pré-ajustes de sincronização",
-  "@stateRecovery.unsaved.syncPresets.title": {
-    "sourceHash": "4b80fd8"
+  "stateRecovery.unsaved.syncPresets.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos seus pré-ajustes de sincronização} removed {O Cmdr não conseguiu remover “{name}” dos seus pré-ajustes de sincronização} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos seus pré-ajustes de sincronização} other {O Cmdr não conseguiu salvar suas mudanças nos seus pré-ajustes de sincronização}}",
+  "@stateRecovery.unsaved.syncPresets.headline": {
+    "sourceHash": "d5300ae"
   },
-  "stateRecovery.unsaved.s3Places.title": "O Cmdr não conseguiu salvar sua mudança nos seus locais S3",
-  "@stateRecovery.unsaved.s3Places.title": {
-    "sourceHash": "70dbf6f"
+  "stateRecovery.unsaved.s3Places.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos seus locais S3} removed {O Cmdr não conseguiu remover “{name}” dos seus locais S3} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos seus locais S3} other {O Cmdr não conseguiu salvar suas mudanças nos seus locais S3}}",
+  "@stateRecovery.unsaved.s3Places.headline": {
+    "sourceHash": "77a88f4"
   },
-  "stateRecovery.unsaved.nfsPlaces.title": "O Cmdr não conseguiu salvar sua mudança nos seus servidores NFS",
-  "@stateRecovery.unsaved.nfsPlaces.title": {
-    "sourceHash": "bc2fa8b"
+  "stateRecovery.unsaved.nfsPlaces.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos seus servidores NFS} removed {O Cmdr não conseguiu remover “{name}” dos seus servidores NFS} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos seus servidores NFS} other {O Cmdr não conseguiu salvar suas mudanças nos seus servidores NFS}}",
+  "@stateRecovery.unsaved.nfsPlaces.headline": {
+    "sourceHash": "5ba15ce"
   },
-  "stateRecovery.unsaved.sftpServers.title": "O Cmdr não conseguiu salvar sua mudança nos seus servidores SFTP",
-  "@stateRecovery.unsaved.sftpServers.title": {
-    "sourceHash": "61adce9"
+  "stateRecovery.unsaved.sftpServers.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos seus servidores SFTP} removed {O Cmdr não conseguiu remover “{name}” dos seus servidores SFTP} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos seus servidores SFTP} other {O Cmdr não conseguiu salvar suas mudanças nos seus servidores SFTP}}",
+  "@stateRecovery.unsaved.sftpServers.headline": {
+    "sourceHash": "2014d01"
   },
-  "stateRecovery.unsaved.webdavServers.title": "O Cmdr não conseguiu salvar sua mudança nos seus servidores WebDAV",
-  "@stateRecovery.unsaved.webdavServers.title": {
-    "sourceHash": "a322508"
+  "stateRecovery.unsaved.webdavServers.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos seus servidores WebDAV} removed {O Cmdr não conseguiu remover “{name}” dos seus servidores WebDAV} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos seus servidores WebDAV} other {O Cmdr não conseguiu salvar suas mudanças nos seus servidores WebDAV}}",
+  "@stateRecovery.unsaved.webdavServers.headline": {
+    "sourceHash": "2f9c05e"
   },
-  "stateRecovery.unsaved.smbShares.title": "O Cmdr não conseguiu salvar sua mudança nos seus compartilhamentos SMB",
-  "@stateRecovery.unsaved.smbShares.title": {
-    "sourceHash": "b478f35"
+  "stateRecovery.unsaved.smbShares.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos seus compartilhamentos SMB} removed {O Cmdr não conseguiu remover “{name}” dos seus compartilhamentos SMB} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos seus compartilhamentos SMB} other {O Cmdr não conseguiu salvar suas mudanças nos seus compartilhamentos SMB}}",
+  "@stateRecovery.unsaved.smbShares.headline": {
+    "sourceHash": "044c32a"
   },
-  "stateRecovery.unsaved.smbServers.title": "O Cmdr não conseguiu salvar sua mudança nos servidores que você adicionou pelo endereço",
-  "@stateRecovery.unsaved.smbServers.title": {
-    "sourceHash": "0dc1967"
+  "stateRecovery.unsaved.smbServers.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” à sua lista Servidores} removed {O Cmdr não conseguiu remover “{name}” da sua lista Servidores} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” na sua lista Servidores} other {O Cmdr não conseguiu salvar suas mudanças na sua lista Servidores}}",
+  "@stateRecovery.unsaved.smbServers.headline": {
+    "sourceHash": "e706e45"
   },
-  "stateRecovery.unsaved.sftpHostKeys.title": "O Cmdr não conseguiu salvar sua mudança nos servidores SFTP em que você confiou",
-  "@stateRecovery.unsaved.sftpHostKeys.title": {
-    "sourceHash": "43213e9"
+  "stateRecovery.unsaved.sftpHostKeys.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos servidores SFTP em que você confia} removed {O Cmdr não conseguiu remover “{name}” dos servidores SFTP em que você confia} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos servidores SFTP em que você confia} other {O Cmdr não conseguiu salvar suas mudanças nos servidores SFTP em que você confia}}",
+  "@stateRecovery.unsaved.sftpHostKeys.headline": {
+    "sourceHash": "4ad9845"
   },
-  "stateRecovery.unsaved.smbLinkConsents.title": "O Cmdr não conseguiu salvar sua mudança nos servidores em que você deixou links SMB iniciarem sessão",
-  "@stateRecovery.unsaved.smbLinkConsents.title": {
-    "sourceHash": "eb8d1d8"
+  "stateRecovery.unsaved.smbLinkConsents.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos servidores em que links SMB podem iniciar sessão} removed {O Cmdr não conseguiu remover “{name}” dos servidores em que links SMB podem iniciar sessão} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos servidores em que links SMB podem iniciar sessão} other {O Cmdr não conseguiu salvar suas mudanças nos servidores em que links SMB podem iniciar sessão}}",
+  "@stateRecovery.unsaved.smbLinkConsents.headline": {
+    "sourceHash": "63f4dfb"
   },
-  "stateRecovery.unsaved.webdavCertificates.title": "O Cmdr não conseguiu salvar sua mudança nos certificados de servidor em que você confiou",
-  "@stateRecovery.unsaved.webdavCertificates.title": {
-    "sourceHash": "284ca09"
+  "stateRecovery.unsaved.webdavCertificates.headline": "{change, select, added {O Cmdr não conseguiu adicionar “{name}” aos servidores em cujos certificados você confia} removed {O Cmdr não conseguiu remover “{name}” dos servidores em cujos certificados você confia} changed {O Cmdr não conseguiu salvar sua mudança em “{name}” nos servidores em cujos certificados você confia} other {O Cmdr não conseguiu salvar suas mudanças nos certificados de servidor em que você confia}}",
+  "@stateRecovery.unsaved.webdavCertificates.headline": {
+    "sourceHash": "61c0141"
   },
   "stateRecovery.unsaved.blocked": "{platform, select, windows {Talvez outro app, como um antivírus ou uma ferramenta de backup, estivesse usando o arquivo. Sua mudança vale até você fechar o Cmdr. Tente de novo em instantes para mantê-la.} other {O Cmdr não tem permissão para gravar no arquivo. Sua mudança vale até você encerrar o Cmdr. Tente de novo para mantê-la.}}",
   "@stateRecovery.unsaved.blocked": {

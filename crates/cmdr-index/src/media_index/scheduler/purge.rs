@@ -18,6 +18,7 @@ use std::collections::HashMap;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 use crate::media_index::{coverage, network, store, vector};
 
@@ -76,10 +77,14 @@ impl MediaScheduler {
     /// so they're skipped here and the retro-delete re-fires on reconnect via
     /// `lifecycle::wire_volume`. Runs off the IPC thread (the caller uses `spawn_blocking`), so
     /// the blocking prunes are deadlock-safe.
-    pub fn retro_delete_excluded_folder(&self, folder: &str, mounts: &[(String, String)]) -> PurgeOutcome {
+    pub fn retro_delete_excluded_folder(&self, folder: &str, mounts: &[(VolumeId, String)]) -> PurgeOutcome {
         let mut deleted_rows = 0u64;
         let mut pending = false;
         for (volume_id, mount_root) in mounts {
+            // Its cloud-only photos are out because the user said so now, whatever is stored.
+            coverage::online_only::forget_folders(volume_id, &|dir| {
+                network::config::is_excluded(&network::fetch::os_join(mount_root, dir))
+            });
             // Only volumes that were actually enriched have a `media.db`; don't create an
             // empty one just to prune nothing.
             let db_path = store::media_db_path(&self.data_dir, volume_id);
@@ -123,7 +128,7 @@ impl MediaScheduler {
     /// owed, and put back whatever didn't land. Every pass calls this before its own work,
     /// which is what makes a refused purge retry until it lands. Answers
     /// `Settled { deleted_rows: 0 }` at the cost of one map lookup when nothing is owed.
-    pub(super) fn settle_owed_purges(&self, volume_id: &str) -> PurgeOutcome {
+    pub(super) fn settle_owed_purges(&self, volume_id: &VolumeId) -> PurgeOutcome {
         const NOTHING_OWED: PurgeOutcome = PurgeOutcome::Settled { deleted_rows: 0 };
         // Every pass asks, and almost every volume owes nothing: answer that without the
         // serializing lock below.
@@ -215,28 +220,28 @@ impl MediaScheduler {
 
     /// Owe `volume_id` a `VACUUM`: its rows left but the pages didn't, so the next pass
     /// reclaims them.
-    pub(super) fn owe_vacuum(&self, volume_id: &str) {
+    pub(super) fn owe_vacuum(&self, volume_id: &VolumeId) {
         self.owed_purges
             .lock_ignore_poison()
-            .entry(volume_id.to_string())
+            .entry(volume_id.clone())
             .or_default()
             .vacuum = true;
     }
 
     /// Owe `volume_id` a purge of the rows under `index_prefix`, which `folder` maps to there.
-    fn owe_purge(&self, volume_id: &str, folder: &str, index_prefix: String) {
+    fn owe_purge(&self, volume_id: &VolumeId, folder: &str, index_prefix: String) {
         self.owed_purges
             .lock_ignore_poison()
-            .entry(volume_id.to_string())
+            .entry(volume_id.clone())
             .or_default()
             .prefixes
             .insert(index_prefix, folder.to_string());
     }
 
     /// Put back what a settle couldn't finish, merged with anything owed while it ran.
-    fn restore_owed_purge(&self, volume_id: &str, owed: OwedPurge) {
+    fn restore_owed_purge(&self, volume_id: &VolumeId, owed: OwedPurge) {
         let mut ledger = self.owed_purges.lock_ignore_poison();
-        let entry = ledger.entry(volume_id.to_string()).or_default();
+        let entry = ledger.entry(volume_id.clone()).or_default();
         entry.vacuum |= owed.vacuum;
         for (prefix, folder) in owed.prefixes {
             entry.prefixes.entry(prefix).or_insert(folder);

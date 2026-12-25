@@ -16,8 +16,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::app_path::PathFlavor;
 use cmdr_search::query::{parse_scope, parse_size};
-use cmdr_search::run::{AnswerEnding, LiveAnswer, SearchRunError};
+use cmdr_search::run::{AnswerEnding, CoverageKind, LiveAnswer, SearchRunError};
 use cmdr_search::translate::iso_date_to_timestamp;
 use cmdr_search::{PatternType, SearchQuery, SearchSort};
 use schemars::JsonSchema;
@@ -28,6 +29,7 @@ use crate::ctx::{CallCtx, ToolAnswer, ToolFailure};
 use crate::host::{Host, LiveSearch, LiveSearchError};
 use crate::json::{self, wire};
 use crate::place::LocationMissResult;
+use crate::read::missed::MissedChanges;
 use crate::tool::{Failure, Tool, WireRefusal};
 
 mod placement;
@@ -98,6 +100,8 @@ pub(crate) struct SearchRequest {
     /// Filter by type. Omit for both.
     #[serde(rename = "type")]
     pub(crate) kind: Option<TypeToken>,
+    /// Finder tags by name (for example "Red"): a match carries any of them. Mac drives only.
+    pub(crate) tags: Option<Vec<String>>,
     /// Scope string: comma-separated paths, ! for excludes (for example, "~/projects, !node_modules"). A search covers ONE volume, so every include path must be on the same drive; omit to search the boot volume.
     pub(crate) scope: Option<String>,
     /// From list_volumes: search its whole root, or the scope's paths on it. Works when not connected, from its index.
@@ -220,7 +224,7 @@ impl Tool for SearchTool {
         // Parse scope if provided (routing to the owning volume happens in the host's run).
         let (include_paths, exclude_dir_names) = match request.scope.as_deref() {
             Some(scope) => {
-                let parsed = parse_scope(scope, seam.home_dir().as_deref());
+                let parsed = parse_scope(scope, seam.home_dir().as_deref(), PathFlavor::HOST);
                 (
                     (!parsed.include_paths.is_empty()).then_some(parsed.include_paths),
                     (!parsed.exclude_patterns.is_empty()).then_some(parsed.exclude_patterns),
@@ -260,6 +264,7 @@ impl Tool for SearchTool {
             include_paths: placement.include_paths,
             exclude_dir_names,
             include_path_ids: None,
+            tags: request.tags.unwrap_or_default(),
             count_only: request.count_only.unwrap_or(false),
             limit: row_limit(request.limit),
             case_sensitive: request.case_sensitive,
@@ -271,7 +276,7 @@ impl Tool for SearchTool {
             },
         };
 
-        let live = run_live(
+        let Searched { answer: live, missed } = run_live(
             host,
             &seam,
             query,
@@ -279,7 +284,9 @@ impl Tool for SearchTool {
             wait_budget(request.max_wait_seconds),
         )
         .await?;
-        let shaping = shaping_of(host, &live);
+        // An offline index's own note says the whole of it predates whatever changed since.
+        let missed = missed.filter(|_| placement.offline.is_none());
+        let shaping = shaping_of(host, &live, missed);
         Ok(SearchAnswer::Found(Box::new(Found {
             live,
             system_dirs_excluded: request.exclude_system_dirs != Some(false),
@@ -338,9 +345,16 @@ pub fn wait_budget(requested_seconds: Option<u64>) -> Duration {
         .clamp(Duration::from_secs(1), AGENT_WAIT_MAX)
 }
 
+/// A search's answer, with why the index may have missed changes on the ground it covered.
+pub struct Searched {
+    /// What the run found.
+    pub answer: LiveAnswer,
+    missed: Option<MissedChanges>,
+}
+
 /// One search run over its one target volume, waiting up to `budget` for the answer, as
 /// `ai_search` takes it: the SAME run `search` makes, routed by the query's scope.
-pub async fn run_search(host: &Host, query: SearchQuery, budget: Duration) -> Result<LiveAnswer, ToolFailure> {
+pub async fn run_search(host: &Host, query: SearchQuery, budget: Duration) -> Result<Searched, ToolFailure> {
     let seam = host
         .live_search()
         .ok_or_else(|| ToolFailure::unavailable("liveSearch"))?;
@@ -354,7 +368,7 @@ pub async fn run_search(host: &Host, query: SearchQuery, budget: Duration) -> Re
 /// before it reads the rows) and its caveat, which leads the notes.
 pub fn shape_ai_search(
     host: &Host,
-    answer: LiveAnswer,
+    searched: Searched,
     system_dirs_excluded: bool,
     caveat: Option<&str>,
     interpreted_query: String,
@@ -362,7 +376,8 @@ pub fn shape_ai_search(
     // The answer is already in hand, but a host with no live search answers "unavailable" like `search`.
     host.live_search()
         .ok_or_else(|| ToolFailure::unavailable("liveSearch"))?;
-    let shaping = shaping_of(host, &answer);
+    let Searched { answer, missed } = searched;
+    let shaping = shaping_of(host, &answer, missed);
     let mut search = shape_answer(answer, system_dirs_excluded, &shaping, host.max_result_tokens());
     // It says the query may not be the one the caller meant, which every other note is
     // downstream of.
@@ -415,11 +430,28 @@ async fn run_live(
     query: SearchQuery,
     on_index: Option<String>,
     budget: Duration,
-) -> Result<LiveAnswer, Failure<SearchRefusal>> {
+) -> Result<Searched, Failure<SearchRefusal>> {
     let seam = Arc::clone(seam);
-    let answer = host
+    let index = host.index_reads().cloned();
+    let (answer, missed) = host
         .runtime()
-        .spawn_blocking(move || seam.run(query, on_index.as_deref(), budget))
+        .spawn_blocking(move || {
+            // What the index may have missed is judged on the ground asked about, `None` for the
+            // whole volume.
+            let ground = query.include_paths.clone().filter(|paths| !paths.is_empty());
+            let missed_on = |volume_id: &str| index.as_ref()?.volume_status(volume_id).missed_on(ground.as_deref());
+            // Before the run too: a rescan that ends during it doesn't vouch for the rows it had read.
+            let before = seam
+                .volume_of(&query, on_index.as_deref())
+                .and_then(|volume_id| missed_on(&volume_id));
+            let answer = seam.run(query, on_index.as_deref(), budget)?;
+            let missed = if walked_whole(&answer) {
+                None
+            } else {
+                before.or_else(|| missed_on(&answer.target_volume_id))
+            };
+            Ok((answer, missed))
+        })
         .await
         .map_err(|e| Failure::internal(format!("Search couldn't run: {e}")))?
         .map_err(|error| match error {
@@ -437,13 +469,19 @@ async fn run_live(
             SearchRunError::IndexUnreadable => Failure::Internal(message.clone()),
         });
     }
-    Ok(answer)
+    Ok(Searched { answer, missed })
+}
+
+/// Whether the answer was walked off the drive whole. It rests on no index then, so nothing was
+/// missed however the index stands.
+fn walked_whole(answer: &LiveAnswer) -> bool {
+    matches!(&answer.ending, AnswerEnding::Settled(coverage) if coverage.kind == CoverageKind::Live)
 }
 
 /// The host facts an answer is spoken with. Full Disk Access is asked only when a refusal needs
 /// the advice, and a host that supplies no such fact can't promise a grant would help, so it
 /// offers none.
-fn shaping_of(host: &Host, live: &LiveAnswer) -> Shaping {
+fn shaping_of(host: &Host, live: &LiveAnswer, missed: Option<MissedChanges>) -> Shaping {
     let refused_by_privacy =
         matches!(&live.ending, AnswerEnding::Settled(coverage) if !coverage.permission_denied.is_empty());
     Shaping {
@@ -452,6 +490,7 @@ fn shaping_of(host: &Host, live: &LiveAnswer) -> Shaping {
             && host
                 .disk_access()
                 .is_some_and(|access| !access.holds_full_disk_access()),
+        missed,
     }
 }
 

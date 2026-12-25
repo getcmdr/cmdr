@@ -156,6 +156,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "Isso acontece porque você está filtrando por etiqueta.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "Lendo etiquetas",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"
@@ -416,6 +420,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} fica onde está.} one {{first} e mais {moreText} ficam onde estão.} many {{first} e mais {moreText} ficam onde estão.} other {{first} e mais {moreText} ficam onde estão.}} Uma movimentação como esta não leva junto dados privados, links nem parte do código que inicia sozinho.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} fica onde está, e pode haver mais.} one {{first} e mais {moreText} ficam onde estão, e pode haver mais.} many {{first} e mais {moreText} ficam onde estão, e pode haver mais.} other {{first} e mais {moreText} ficam onde estão, e pode haver mais.}} O Cmdr não conseguiu verificar tudo de antemão. Uma movimentação como esta não leva junto dados privados, links nem parte do código que inicia sozinho.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Alguns itens podem ficar onde estão. O Cmdr não conseguiu verificar tudo de antemão, e uma movimentação como esta não leva junto dados privados, links nem parte do código que inicia sozinho.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Uma pasta ou um arquivo cujo nome já está em uso lá fica onde está.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"
@@ -435,6 +451,34 @@
   "ui.toolAsk.pathWrite.undoUnknown": "O Cmdr ainda não sabe dizer se isso pode ser desfeito.",
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "Criar esta pasta?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Isso cria uma nova pasta, {name}, em {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Criar este arquivo?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Isso cria um novo arquivo vazio, {name}, em {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Mudar as etiquetas deste item?} many {Mudar as etiquetas destes itens?} other {Mudar as etiquetas destes itens?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Isso muda as etiquetas em {countText} {count, plural, one {item} many {itens} other {itens}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "O Cmdr verifica isso quando você permitir.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
   },
   "ui.toolAsk.rollback.title": "Reverter uma operação?",
   "@ui.toolAsk.rollback.title": {

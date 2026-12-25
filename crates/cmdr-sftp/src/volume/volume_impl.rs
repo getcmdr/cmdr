@@ -25,10 +25,9 @@ use cmdr_fs::volume::scan_walk;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, DirectoryCreation, EntryKind, LaneKey, ListingProgress, MutationEvent, Retirement,
     ScanBoundary, ScanConflict, SignInShape, SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress,
-    StreamWritten, Volume, VolumeError, VolumeReadStream, WatchCoverage, WriteMode,
+    StreamWritten, Volume, VolumeError, VolumeId, VolumeReadStream, WatchCoverage, WriteMode,
 };
 
-use crate::auth::AuthRungUsed;
 use tokio_util::sync::CancellationToken;
 
 use super::streams::{READ_WINDOW_DEPTH, SCAN_WINDOW_DEPTH};
@@ -61,24 +60,6 @@ impl SftpVolume {
             self.note_lost_session(error, ran_on);
         }
         outcome
-    }
-}
-
-/// What a person could type to mend a session built on `rung`.
-///
-/// ❗ The backend owns this mapping rather than the frontend deriving it from the
-/// rung: getting it wrong ships a sign-in button that can only ever answer
-/// `NotSupported`, or no button where one was the only way back in.
-fn prompt_for(rung: AuthRungUsed) -> SignInShape {
-    match rung {
-        AuthRungUsed::Agent
-        | AuthRungUsed::KeyFile {
-            passphrase_protected: false,
-        } => SignInShape::Nothing,
-        AuthRungUsed::KeyFile {
-            passphrase_protected: true,
-        } => SignInShape::KeyPassphrase,
-        AuthRungUsed::Password | AuthRungUsed::KeyboardInteractive => SignInShape::Password,
     }
 }
 
@@ -178,6 +159,11 @@ impl Volume for SftpVolume {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<AppPathBuf, VolumeError>> + Send + 'a>> {
         Box::pin(async move { self.noting(self.parent_for_dot_dot_impl(path)).await })
+    }
+
+    /// Not `noting`-wrapped, as `presence` isn't: "can't say" is an answer here.
+    fn resolved_path<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<AppPathBuf>> + Send + 'a>> {
+        Box::pin(self.resolved_path_impl(path))
     }
 
     fn can_hold_links(&self) -> bool {
@@ -431,7 +417,7 @@ impl Volume for SftpVolume {
     /// destination pane honest after a copy.
     fn notify_mutation<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
@@ -568,7 +554,7 @@ impl Volume for SftpVolume {
     /// asks it when the banner renders. `DETAILS.md` § "What the banner shows,
     /// per rung".
     fn sign_in_prompt(&self) -> SignInShape {
-        prompt_for(self.auth_rung())
+        self.inner.sign_in_shape()
     }
 
     /// Rebuilds the session in place, on the terms the auth rung allows

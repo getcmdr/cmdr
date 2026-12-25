@@ -65,6 +65,8 @@ mod quick_filter;
 mod read_generation;
 mod refresh;
 mod reread;
+mod route_question;
+mod row_filter;
 mod rt;
 mod search_rows;
 mod selection_remap;
@@ -74,6 +76,9 @@ mod stall;
 mod stalled_on;
 mod stats;
 mod streaming;
+mod tag_counts;
+mod tag_row_queue;
+mod tag_rows;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod visible_rows;
@@ -91,7 +96,7 @@ pub use listing_id::ListingId;
 pub use lookup_error::ListingLookupError;
 pub use operations::{DeleteSelection, PaneMarks, ResortResult, RowBeside, RowSpan, SelectionSnapshot};
 pub use pane_selection::PaneSelection;
-pub use quick_filter::{NameFilterResult, OnNoMatch};
+pub use quick_filter::{NameFilterResult, OnNoMatch, PaneFilter};
 pub use reread::{ReadTicket, RefreshOutcome};
 // The sort vocabulary is `cmdr-sort`'s; re-exported so a host names a sort and
 // the comparator that applies it from one place.
@@ -101,6 +106,7 @@ pub use sorting::{EffectiveSort, SortableEntry, TagReads, entry_comparator, sort
 pub use stalled_on::StalledOn;
 pub use stats::ListingStats;
 pub use streaming::ListingRequest;
+pub use tag_counts::ListingTag;
 pub use visible_rows::VisibleRows;
 
 use crate::rt::Instant;
@@ -112,6 +118,7 @@ use std::sync::{Arc, RwLock, Weak};
 use crate::rt::Runtime;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use cached_listing::{CachedListing, ListingPath};
 use diff_emitter::DiffQueue;
@@ -155,16 +162,16 @@ pub(crate) struct Inner {
     /// The scratch files the user asked to see.
     scratch: ScratchSettings,
     /// Every open listing, by listing id.
-    cache: RwLock<HashMap<String, CachedListing>>,
+    cache: RwLock<HashMap<ListingId, CachedListing>>,
     /// What a listing's `last_accessed_ms` counts from.
     epoch: Instant,
     /// Every streaming read still running, by listing id: its cancel token and
     /// stall watch.
-    streaming: RwLock<HashMap<String, Arc<StreamingListingState>>>,
+    streaming: RwLock<HashMap<ListingId, Arc<StreamingListingState>>>,
     /// Committed diff batches waiting for their coalesced flush.
     diffs: Arc<DiffQueue>,
     /// Per-directory refresh turnstiles (`refresh.rs`).
-    refresh_slots: RwLock<HashMap<(String, AppPathBuf), RefreshSlot>>,
+    refresh_slots: RwLock<HashMap<(VolumeId, AppPathBuf), RefreshSlot>>,
     /// The last read generation handed out (`reread.rs`).
     read_generations: AtomicU64,
     /// Every volume's listing reads, and which of them are hung (`stall.rs`).
@@ -174,7 +181,7 @@ pub(crate) struct Inner {
     /// What each open listing's volume keeps alive while it's shown
     /// (`Volume::watch_listing`), by listing id; dropped on close
     /// (`host/observers.rs`).
-    volume_watches: std::sync::Mutex<HashMap<String, cmdr_fs::volume::ListingWatch>>,
+    volume_watches: std::sync::Mutex<HashMap<ListingId, cmdr_fs::volume::ListingWatch>>,
 }
 
 impl Inner {
@@ -192,7 +199,7 @@ impl Inner {
     /// `path` in the spelling `volume_id`'s volume keys listings under.
     ///
     /// ❗ Call it before taking the cache: it asks the host's volume seam.
-    pub(crate) fn listing_path(&self, volume_id: &str, path: &AppPath) -> ListingPath {
+    pub(crate) fn listing_path(&self, volume_id: &VolumeId, path: &AppPath) -> ListingPath {
         ListingPath::on_volume(self.volumes.as_ref(), volume_id, path)
     }
 
@@ -324,6 +331,8 @@ mod index_sizes_test;
 #[cfg(test)]
 mod lifecycle_order_test;
 #[cfg(test)]
+mod listing_id_test;
+#[cfg(test)]
 mod look_alike_rows_test;
 #[cfg(test)]
 mod name_filter_test;
@@ -348,7 +357,11 @@ mod reread_gone_test;
 #[cfg(test)]
 mod reread_patch_race_test;
 #[cfg(test)]
+mod route_question_test;
+#[cfg(test)]
 mod row_beside_test;
+#[cfg(test)]
+mod row_filter_test;
 #[cfg(test)]
 mod selection_remap_test;
 #[cfg(test)]
@@ -377,5 +390,11 @@ mod stats_test;
 mod streaming_events_test;
 #[cfg(test)]
 mod streaming_test;
+#[cfg(test)]
+mod tag_counts_test;
+#[cfg(test)]
+mod tag_rows_test;
+#[cfg(test)]
+mod unlisted_count_test;
 #[cfg(test)]
 mod visible_rows_test;

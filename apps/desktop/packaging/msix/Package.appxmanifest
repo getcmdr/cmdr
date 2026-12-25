@@ -7,12 +7,13 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
   xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
   xmlns:desktop10="http://schemas.microsoft.com/appx/manifest/desktop/windows10/10"
-  IgnorableNamespaces="uap rescap com desktop4 desktop5 desktop10">
+  IgnorableNamespaces="uap uap3 rescap com desktop4 desktop5 desktop10">
 
   <Identity
     Name="{{.Name}}"
@@ -68,6 +69,14 @@
             </desktop10:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>
+{{- if .ClaimsLinks}}
+        <!-- `cmdr://` links, which open Settings at one setting. `Parameters` hands the link over as
+             an argument, so it arrives as in the NSIS install. The flag comes first and `%1` last:
+             Cmdr reads everything after the flag as the link. -->
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="cmdr" Parameters="--link &quot;%1&quot;" />
+        </uap3:Extension>
+{{- end}}
       </Extensions>
     </Application>
   </Applications>

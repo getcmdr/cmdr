@@ -133,3 +133,61 @@ fn one_entry_that_doesnt_read_keeps_the_rest_and_a_copy() {
     assert_eq!(s3.known_s3_accounts[0].display_name, "Home");
     assert_eq!(notices.recoveries().len(), 3, "one notice per list");
 }
+
+/// ❗ A read may run beside a save: `manual-servers.json` is read on every question about it, by
+/// callers that hold no lock. A read that swept the `.json.tmp` took it from under the save's
+/// rename, which answered `NotFound`, and the person was told about a change they never made.
+#[test]
+fn a_read_beside_a_save_never_costs_the_save() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let dir = TestDir::new("server_list_read_beside_save");
+    let path = dir.join("known-sftp-servers.json");
+    let store = KnownSftpServersStore::default();
+    save(&path, SavedList::SftpServers, &store).expect("the first save lands");
+
+    let saving = AtomicBool::new(true);
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                while saving.load(Ordering::Relaxed) {
+                    let _: KnownSftpServersStore = read(&path, StateFile::SftpServers);
+                }
+            });
+        }
+        let landed: Vec<_> = (0..50).map(|_| save(&path, SavedList::SftpServers, &store)).collect();
+        saving.store(false, Ordering::Relaxed);
+        assert!(landed.iter().all(Result::is_ok), "{landed:?}");
+    });
+}
+
+/// Connecting stamps the row, and a stamp that didn't save is nothing to tell anyone about; a pin is.
+#[test]
+fn a_connect_time_is_bookkeeping_and_a_pin_is_the_persons() {
+    fn entries<T: PersonList>(json: &str) -> Vec<PersonEntry> {
+        serde_json::from_str::<T>(json)
+            .expect("the list reads")
+            .person_entries()
+    }
+    fn check<T: PersonList>(json: &str) {
+        let before = entries::<T>(json);
+        assert!(!before.is_empty());
+        assert_eq!(before, entries::<T>(&json.replace("2026-10-01", "2026-12-24")));
+        assert_ne!(
+            before,
+            entries::<T>(&json.replace("\"pinned\": true", "\"pinned\": false"))
+        );
+    }
+    check::<KnownSftpServersStore>(SFTP);
+    check::<KnownWebdavServersStore>(&WEBDAV.replace("{ \"url\": 42 }", "7"));
+    let nfs = r#"{ "knownNfsPlaces": [{ "host": "testnas.local", "port": null, "export": "/volume1/data", "uid": 501,
+        "gid": 20, "pinned": true, "lastConnectedAt": "2026-10-01T10:00:00Z" }] }"#;
+    check::<crate::network::nfs_known_places::KnownNfsPlacesStore>(nfs);
+    let s3 = r#"{ "knownS3Places": [{ "provider": { "kind": "aws", "region": "eu-west-1" }, "accessKeyId": "AKIAONE",
+        "bucket": "photos", "pinned": true, "lastConnectedAt": "2026-10-01T10:00:00Z" }] }"#;
+    check::<KnownS3PlacesStore>(s3);
+    let smb = r#"{ "knownNetworkShares": [{ "serverName": "testnas", "shareName": "public", "protocol": "smb",
+        "lastConnectedAt": "2026-10-01T10:00:00Z", "lastConnectionMode": "guest", "lastKnownAuthOptions": "guest_only",
+        "username": null, "pinned": true }] }"#;
+    check::<crate::network::known_shares::KnownSharesStore>(smb);
+}

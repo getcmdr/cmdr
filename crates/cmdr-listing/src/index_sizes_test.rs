@@ -5,7 +5,9 @@
 //! held mid-enrich while the test does something to the same listing.
 
 use crate::RowSpan;
+use crate::testing::test_listing_id;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::collections::VecDeque;
 use std::future::Future;
 use std::pin::Pin;
@@ -16,7 +18,7 @@ use std::time::Duration;
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
-use cmdr_fs::volume::{InMemoryVolume, ResolvedVolume, RoutedKind, Volume};
+use cmdr_fs::volume::{InMemoryVolume, ResolvedVolume, RoutedKind, Volume, VolumeId};
 
 use super::cached_listing::CachedListing;
 use super::engine::Listings;
@@ -29,7 +31,9 @@ use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 const DIR: &str = "/sized";
 const FOLDER: &str = "/sized/photos";
-const LISTING: &str = "index-sizes-listing";
+fn the_listing() -> ListingId {
+    test_listing_id("index-sizes-listing")
+}
 const WAIT: Duration = Duration::from_secs(5);
 
 /// An index that answers one size for every folder, and can hold one chosen
@@ -46,7 +50,7 @@ struct ScriptedIndex {
 }
 
 impl ListingIndex for ScriptedIndex {
-    fn enrich(&self, _volume_id: &str, entries: &mut [FileEntry]) {
+    fn enrich(&self, _volume_id: &VolumeId, entries: &mut [FileEntry]) {
         let call = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
         // The size this call answers is what the index held when it was asked.
         let scripted = self.answers.lock_ignore_poison().pop_front();
@@ -63,7 +67,7 @@ impl ListingIndex for ScriptedIndex {
         }
     }
 
-    fn verify_directory(&self, _volume_id: &str, _path: &AppPath) {}
+    fn verify_directory(&self, _volume_id: &VolumeId, _path: &AppPath) {}
 }
 
 /// The test's handles on a held call: wait for it, then let it go.
@@ -109,19 +113,19 @@ struct OneVolume {
 }
 
 impl ListingVolumes for OneVolume {
-    fn get(&self, _volume_id: &str) -> Option<Arc<dyn Volume>> {
+    fn get(&self, _volume_id: &VolumeId) -> Option<Arc<dyn Volume>> {
         Some(Arc::clone(&self.volume))
     }
 
     fn resolve<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         Box::pin(async move { self.resolve_local_only(volume_id, path) })
     }
 
-    fn resolve_local_only(&self, _volume_id: &str, path: &AppPath) -> ResolvedVolume {
+    fn resolve_local_only(&self, _volume_id: &VolumeId, path: &AppPath) -> ResolvedVolume {
         ResolvedVolume {
             volume: Some(Arc::clone(&self.volume)),
             path: path.to_owned(),
@@ -132,7 +136,7 @@ impl ListingVolumes for OneVolume {
 
     fn unregistered<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Unregistered> + Send + 'a>> {
         Box::pin(async { Unregistered::Gone })
@@ -164,7 +168,7 @@ async fn engine_with(index: Arc<ScriptedIndex>, routed: Option<RoutedKind>) -> L
     let folder = FileEntry::test_row("photos", FOLDER, true, false);
     let listing = CachedListing::new(
         &engine.inner,
-        "sized".to_string(),
+        test_volume_id("sized"),
         crate::testing::app(DIR).to_owned(),
         Prepared::for_test(vec![folder], OverlayRows::Recounted(0)),
         true,
@@ -172,17 +176,13 @@ async fn engine_with(index: Arc<ScriptedIndex>, routed: Option<RoutedKind>) -> L
         SortOrder::Ascending,
         DirectorySortMode::LikeFiles,
     );
-    engine
-        .inner
-        .cache
-        .write_ignore_poison()
-        .insert(LISTING.to_string(), listing);
+    engine.inner.cache.write_ignore_poison().insert(the_listing(), listing);
     engine
 }
 
 fn folder_size(engine: &Listings) -> Option<u64> {
     let cache = engine.inner.cache.read_ignore_poison();
-    let listing = cache.get(LISTING).expect("the listing is open");
+    let listing = cache.get(&the_listing()).expect("the listing is open");
     listing
         .entries()
         .iter()
@@ -201,7 +201,7 @@ fn read_range_returns(engine: &Listings) {
         std::thread::spawn(move || {
             let _ = engine
                 .inner
-                .get_file_range(LISTING, RowSpan { start: 0, count: 10 }, true);
+                .get_file_range(&the_listing(), RowSpan { start: 0, count: 10 }, true);
             done.store(true, Ordering::SeqCst);
         })
     };
@@ -221,7 +221,7 @@ async fn an_index_size_refresh_leaves_the_listing_readable_while_the_index_answe
 
     let refresher = {
         let engine = engine.clone();
-        std::thread::spawn(move || engine.inner.refresh_listing_index_sizes(LISTING))
+        std::thread::spawn(move || engine.inner.refresh_listing_index_sizes(&the_listing()))
     };
     hold.wait_entered();
     read_range_returns(&engine);
@@ -243,14 +243,14 @@ async fn index_sizes_asked_before_a_reread_landed_are_dropped() {
 
     let refresher = {
         let engine = engine.clone();
-        std::thread::spawn(move || engine.inner.refresh_listing_index_sizes(LISTING))
+        std::thread::spawn(move || engine.inner.refresh_listing_index_sizes(&the_listing()))
     };
     hold.wait_entered();
 
     index.size.store(2, Ordering::SeqCst);
     let reread = {
         let engine = engine.clone();
-        tokio::spawn(async move { engine.refresh(&ListingId::new(LISTING)).await })
+        tokio::spawn(async move { engine.refresh(&the_listing()).await })
     };
     wait_until_async(WAIT, "the re-read to land while the index-size refresh is held", || {
         reread.is_finished()
@@ -279,7 +279,7 @@ async fn a_reread_enriches_its_rows_with_no_engine_lock_held() {
 
     let reread = {
         let engine = engine.clone();
-        tokio::spawn(async move { engine.refresh(&ListingId::new(LISTING)).await })
+        tokio::spawn(async move { engine.refresh(&the_listing()).await })
     };
     hold.wait_entered();
     read_range_returns(&engine);
@@ -298,12 +298,12 @@ async fn a_reread_hands_the_pane_the_sizes_its_rows_landed_with() {
     let (index, _hold) = scripted_index(0, 0);
     index.answers.lock_ignore_poison().extend([1, 2]);
     let engine = engine_with(Arc::clone(&index), None).await;
-    hold_diffs(&engine, LISTING);
+    hold_diffs(&engine, &the_listing());
 
-    engine.refresh(&ListingId::new(LISTING)).await;
+    engine.refresh(&the_listing()).await;
 
     assert_eq!(folder_size(&engine), Some(2));
-    let shown = pending_changes(&engine, LISTING)
+    let shown = pending_changes(&engine, &the_listing())
         .into_iter()
         .rev()
         .find(|change| change.entry.path == FOLDER)
@@ -318,7 +318,7 @@ async fn a_routed_reread_gets_no_index_sizes() {
     let (index, _hold) = scripted_index(7, 0);
     let engine = engine_with(Arc::clone(&index), Some(RoutedKind::Archive)).await;
 
-    engine.refresh(&ListingId::new(LISTING)).await;
+    engine.refresh(&the_listing()).await;
 
     assert_eq!(folder_size(&engine), None);
     assert_eq!(index.calls.load(Ordering::SeqCst), 0);
@@ -329,7 +329,7 @@ fn resort_by_size(engine: &Listings) {
     engine
         .inner
         .resort_listing(
-            LISTING,
+            &the_listing(),
             SortColumn::Size,
             SortOrder::Descending,
             DirectorySortMode::LikeFiles,

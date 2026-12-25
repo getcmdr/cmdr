@@ -19,7 +19,11 @@ use tokio::sync::mpsc;
 use super::super::{FsChangeEvent, FsEventFlags, WatcherBackend, WatcherError};
 
 mod forward;
+mod ground;
+mod pending;
 use forward::{Forward, ROOT_LOSS_ENDS_THE_WATCH};
+use ground::Ground;
+use pending::PendingWatches;
 
 /// No journal to replay: a restart rescans.
 pub(crate) const SUPPORTS_EVENT_REPLAY: bool = false;
@@ -102,6 +106,9 @@ pub(crate) struct NotifyBackend {
     /// The roots the OS accepted a watch on, which is the ground an overflow puts
     /// in doubt. Shared with the forward task, and grown by `watch_branch`.
     watched_roots: WatchedRoots,
+    /// What each of those roots is watched as. Shared with the forward task, and grown by
+    /// `watch_branch`.
+    ground: Arc<Ground>,
     /// Branches `watch_branch` was asked for that aren't registered yet.
     pending: Arc<PendingWatches>,
     /// Raised when the OS ended the watch on its own ([`ROOT_LOSS_ENDS_THE_WATCH`]).
@@ -126,7 +133,18 @@ impl NotifyBackend {
         _since_when: u64,
         event_sender: mpsc::UnboundedSender<FsChangeEvent>,
     ) -> Result<Self, WatcherError> {
+        Self::start_on(Ground::of(volume_root), volume_root, branches, event_sender)
+    }
+
+    fn start_on(
+        ground: Ground,
+        volume_root: &Path,
+        branches: &[PathBuf],
+        event_sender: mpsc::UnboundedSender<FsChangeEvent>,
+    ) -> Result<Self, WatcherError> {
         use notify::Watcher;
+
+        let ground = Arc::new(ground);
 
         let roots = &roots_to_watch(volume_root, branches, WATCHES_VOLUME_ROOT);
         let running = Arc::new(AtomicBool::new(true));
@@ -140,7 +158,12 @@ impl NotifyBackend {
         // a user folder (a Wine prefix's `dosdevices/z:`) would arm the whole disk
         // and run out of `max_user_watches` (#1538). The scanner doesn't descend
         // links either, so the watch covers exactly what the index holds.
-        let config = notify::Config::default().with_follow_symlinks(false);
+        //
+        // Reads and closes change no row, so the OS isn't asked for them: each one it
+        // queued brought an overflow closer.
+        let config = notify::Config::default()
+            .with_follow_symlinks(false)
+            .with_event_kinds(notify::EventKindMask::CORE);
         let watcher = notify::RecommendedWatcher::new(notify_tx, config)
             .map_err(|e| WatcherError::StreamCreate(format!("inotify: {e}")))?;
         let watcher = Arc::new(std::sync::Mutex::new(watcher));
@@ -151,7 +174,7 @@ impl NotifyBackend {
         let watched_roots = WatchedRoots::default();
         let mut first_refusal = None;
         for root in roots {
-            match watch_one(&watcher, root) {
+            match ground.watch(&watcher, root) {
                 Ok(()) => note_watched(&watched_roots, root),
                 Err(e) => {
                     log::warn!("Watcher: skipping a branch inotify refused: {e}");
@@ -187,6 +210,8 @@ impl NotifyBackend {
             running: Arc::clone(&running),
             counter: Arc::clone(&event_counter),
             watched_roots: Arc::clone(&watched_roots),
+            ground: Arc::clone(&ground),
+            watcher: Arc::downgrade(&watcher),
             ended: Arc::clone(&ended),
             end_on_root_loss: ROOT_LOSS_ENDS_THE_WATCH,
         };
@@ -203,6 +228,7 @@ impl NotifyBackend {
             event_counter,
             watcher,
             watched_roots,
+            ground,
             pending: Arc::default(),
             ended,
             forward_task: Some(forward_task),
@@ -230,13 +256,14 @@ impl WatcherBackend for NotifyBackend {
         }
         let watcher = Arc::clone(&self.watcher);
         let watched_roots = Arc::clone(&self.watched_roots);
+        let ground = Arc::clone(&self.ground);
         let pending = Arc::clone(&self.pending);
         let running = Arc::clone(&self.running);
         crate::indexing::host::runtime::spawn(async move {
             let _ = tokio::task::spawn_blocking(move || {
                 let mut drain = pending.drain();
                 while let Some(branch) = drain.next(&running) {
-                    match watch_one(&watcher, &branch) {
+                    match ground.watch(&watcher, &branch) {
                         Ok(()) => {
                             note_watched(&watched_roots, &branch);
                             log::info!("Watcher: now watching branch {}", LogPrivate::dir_path(&branch));
@@ -288,94 +315,6 @@ impl Drop for NotifyBackend {
     }
 }
 
-/// Register one recursive inotify watch, mapping the two failures a caller can
-/// do nothing about (a vanished path, an exhausted `max_user_watches`) onto one
-/// typed error.
-fn watch_one(watcher: &std::sync::Mutex<notify::RecommendedWatcher>, root: &Path) -> Result<(), WatcherError> {
-    use notify::{RecursiveMode, Watcher};
-
-    watcher
-        .lock_ignore_poison()
-        .watch(root, RecursiveMode::Recursive)
-        // The cause without its paths: `notify` appends the root it was given, which the
-        // variant already carries typed.
-        .map_err(|e| WatcherError::WatchRefused {
-            root: root.to_path_buf(),
-            cause: notify::Error::new(e.kind).to_string(),
-        })
-}
-
-/// Branches waiting for their watch, and whether a task is already draining them, so a
-/// burst of `watch_branch` calls holds ONE blocking-pool thread, however long it is.
-// DEFAULT-OK: an empty queue with no drain running is how every watcher starts.
-#[derive(Default)]
-struct PendingWatches {
-    state: std::sync::Mutex<Pending>,
-}
-
-// DEFAULT-OK: as above.
-#[derive(Default)]
-struct Pending {
-    queue: std::collections::VecDeque<PathBuf>,
-    draining: bool,
-}
-
-impl PendingWatches {
-    /// Queue `branch`. True when no drain is running, so the caller must start one
-    /// ([`Self::drain`]).
-    fn push(&self, branch: PathBuf) -> bool {
-        let mut state = self.state.lock_ignore_poison();
-        state.queue.push_back(branch);
-        !std::mem::replace(&mut state.draining, true)
-    }
-
-    /// The one drain a `push` that returned true asked for.
-    fn drain(&self) -> Drain<'_> {
-        Drain {
-            pending: self,
-            ended: false,
-        }
-    }
-}
-
-/// The running drain. However it ends (the queue ran dry, the watcher stopped, or a
-/// registration panicked), the mark goes with it, so the next `push` starts a new one:
-/// a mark left up would make every later branch wait for a drain that's gone.
-struct Drain<'a> {
-    pending: &'a PendingWatches,
-    /// `next` already took the mark down, under the lock that found the queue empty. A
-    /// second take-down on drop could clear the mark of a NEWER drain a `push` started
-    /// since, and let a third run beside it.
-    ended: bool,
-}
-
-impl Drain<'_> {
-    /// The next branch to register, or `None`, which ends the drain under the same lock
-    /// that found the queue empty: a `push` that lands after it starts a new drain, one
-    /// that lands before it is drained here. A stopped watcher (`running` false) drops
-    /// what's left, since nobody reads its events.
-    fn next(&mut self, running: &AtomicBool) -> Option<PathBuf> {
-        let mut state = self.pending.state.lock_ignore_poison();
-        if !running.load(Ordering::Relaxed) {
-            state.queue.clear();
-        }
-        let next = state.queue.pop_front();
-        if next.is_none() {
-            state.draining = false;
-            self.ended = true;
-        }
-        next
-    }
-}
-
-impl Drop for Drain<'_> {
-    fn drop(&mut self) {
-        if !self.ended {
-            self.pending.state.lock_ignore_poison().draining = false;
-        }
-    }
-}
-
 /// The roots a running watcher holds a watch on.
 type WatchedRoots = Arc<std::sync::Mutex<Vec<PathBuf>>>;
 
@@ -398,15 +337,13 @@ fn note_watched(watched_roots: &WatchedRoots, root: &Path) {
 /// meets the cost-proportional throttle on the single-flight drain, and an anchor
 /// that lands during a scan waits for the scan to end.
 ///
-/// Which backends say so (verified against the source of `notify` 8.2.1, the locked
-/// version, 2026-11-12):
+/// Which backends say so (verified against the source of `notify` 9.0.1, 2026-12-23):
 ///
 /// - **inotify**: `IN_Q_OVERFLOW` arrives as `EventKind::Other` with `Flag::Rescan`.
 ///   The kernel queues one per overflow episode, however many events it dropped.
 /// - **`ReadDirectoryChangesW`**: a zero-byte completion or `ERROR_NOTIFY_ENUM_DIR`
 ///   (its 64 KiB buffer overflowed: "enumerate the directory yourself") arrives as
-///   `EventKind::Other` with `Flag::Rescan`, through the vendored `notify`'s patch
-///   (`vendor/notify/CMDR-PATCH.md`, #1128). With the volume root the only watch
+///   `EventKind::Other` with `Flag::Rescan` (#1128). With the volume root the only watch
 ///   there, its anchor is the root, which the branch scope re-anchors to EVERY branch:
 ///   one overflow re-walks all walked ground, once per branch's throttle window. The
 ///   buffer is what keeps that rarer (a burst of about 3,800 files overflowed 16 KiB and
@@ -454,6 +391,7 @@ fn translate_notify_event(
     watched_roots: &std::sync::Mutex<Vec<PathBuf>>,
 ) -> Vec<FsChangeEvent> {
     use notify::EventKind;
+    use notify::event::RemoveKind;
 
     // Before the kind: the flag is what says events were lost, on any kind.
     if event.need_rescan() {
@@ -461,6 +399,11 @@ fn translate_notify_event(
     }
 
     let flags = match &event.kind {
+        // ❌ Never a removal: inotify's word for a drive UNMOUNTED under the watch, one event
+        // per folder watched on it. The folders are gone from the disk's view, and their rows
+        // are the drive's index, which has to outlive an unplug. What unmounts, the volume's
+        // own notices handle.
+        EventKind::Remove(RemoveKind::Other) => return Vec::new(),
         EventKind::Create(_) => FsEventFlags {
             item_created: true,
             ..classify_paths(&event.paths)
@@ -524,6 +467,9 @@ fn classify_paths(paths: &[PathBuf]) -> FsEventFlags {
 }
 
 #[cfg(test)]
+mod watch_answers_test;
+
+#[cfg(test)]
 mod tests {
     use super::super::super::{current_event_id, supports_event_replay};
     use super::*;
@@ -533,7 +479,7 @@ mod tests {
         std::sync::Mutex::new(Vec::new())
     }
 
-    /// What `notify` 8.2.1's inotify backend sends for `IN_Q_OVERFLOW`.
+    /// What `notify` sends for `IN_Q_OVERFLOW`, and for a `ReadDirectoryChangesW` overflow.
     fn overflow_event() -> notify::Event {
         notify::Event::new(notify::EventKind::Other).set_flag(notify::event::Flag::Rescan)
     }
@@ -606,111 +552,6 @@ mod tests {
         assert_eq!(WATCHES_VOLUME_ROOT, cfg!(target_os = "windows"));
     }
 
-    /// #1353: a task per `watch_branch` parked a blocking-pool thread per branch.
-    #[test]
-    fn a_burst_of_branches_starts_one_drain() {
-        let pending = PendingWatches::default();
-
-        assert!(pending.push(PathBuf::from("/a")), "the first branch starts the drain");
-        assert!(!pending.push(PathBuf::from("/b")), "the running drain takes the second");
-        assert!(!pending.push(PathBuf::from("/c")));
-
-        let running = AtomicBool::new(true);
-        let mut drain = pending.drain();
-        let drained: Vec<String> = std::iter::from_fn(|| drain.next(&running))
-            .map(|branch| branch.to_string_lossy().into_owned())
-            .collect();
-        assert_eq!(drained, ["/a", "/b", "/c"]);
-        assert!(
-            pending.push(PathBuf::from("/d")),
-            "once the drain found the queue empty, the next branch starts a new one"
-        );
-    }
-
-    /// The handoff between a drain finding the queue empty and a `push` racing it: every
-    /// branch pushed from many threads is registered exactly once, and no drain is left
-    /// marked running with work queued behind it (a lost wakeup would strand a branch
-    /// unwatched for the session).
-    #[test]
-    fn branches_pushed_from_many_threads_are_each_drained_exactly_once() {
-        use std::collections::HashMap;
-        use std::sync::Mutex;
-
-        const THREADS: usize = 8;
-        const PER_THREAD: usize = 500;
-        let pending = Arc::new(PendingWatches::default());
-        let running = Arc::new(AtomicBool::new(true));
-        let seen = Arc::new(Mutex::new(HashMap::<PathBuf, usize>::new()));
-        let drains = Arc::new(Mutex::new(Vec::new()));
-
-        let pushers: Vec<_> = (0..THREADS)
-            .map(|t| {
-                let (pending, running, seen, drains) = (
-                    Arc::clone(&pending),
-                    Arc::clone(&running),
-                    Arc::clone(&seen),
-                    Arc::clone(&drains),
-                );
-                std::thread::spawn(move || {
-                    for i in 0..PER_THREAD {
-                        if !pending.push(PathBuf::from(format!("/t{t}/b{i}"))) {
-                            continue;
-                        }
-                        let (pending, running, seen) = (Arc::clone(&pending), Arc::clone(&running), Arc::clone(&seen));
-                        drains.lock_ignore_poison().push(std::thread::spawn(move || {
-                            let mut drain = pending.drain();
-                            while let Some(branch) = drain.next(&running) {
-                                *seen.lock_ignore_poison().entry(branch).or_default() += 1;
-                            }
-                        }));
-                    }
-                })
-            })
-            .collect();
-        for pusher in pushers {
-            pusher.join().unwrap();
-        }
-        for drain in std::mem::take(&mut *drains.lock_ignore_poison()) {
-            drain.join().unwrap();
-        }
-
-        let seen = seen.lock_ignore_poison();
-        assert_eq!(seen.len(), THREADS * PER_THREAD, "every branch registered");
-        assert!(seen.values().all(|&count| count == 1), "and none twice");
-        assert!(pending.push(PathBuf::from("/after")), "no drain is left marked running");
-    }
-
-    /// A registration that panics ends its drain, ❌ never the next branch's watch: the
-    /// mark has to come down with it.
-    #[test]
-    fn a_drain_that_panics_lets_the_next_branch_start_a_new_one() {
-        let pending = PendingWatches::default();
-        assert!(pending.push(PathBuf::from("/a")));
-        assert!(!pending.push(PathBuf::from("/b")));
-
-        let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut drain = pending.drain();
-            let _ = drain.next(&AtomicBool::new(true));
-            panic!("notify panicked registering /a");
-        }));
-
-        assert!(unwound.is_err());
-        assert!(pending.push(PathBuf::from("/c")), "the panicked drain's mark came down");
-    }
-
-    /// A watcher that stopped drops what its drain still holds: nobody reads its events.
-    #[test]
-    fn a_stopped_watcher_drains_nothing_more() {
-        let pending = PendingWatches::default();
-        assert!(pending.push(PathBuf::from("/a")));
-        assert!(!pending.push(PathBuf::from("/b")));
-
-        let mut drain = pending.drain();
-        assert_eq!(drain.next(&AtomicBool::new(false)), None);
-        drop(drain);
-        assert!(pending.push(PathBuf::from("/c")), "and the next push starts afresh");
-    }
-
     #[test]
     fn translate_create_event() {
         let counter = AtomicU64::new(1);
@@ -738,6 +579,17 @@ mod tests {
         let results = translate_notify_event(event, &counter, &no_roots());
         assert!(!results.is_empty());
         assert!(results[0].flags.item_removed);
+    }
+
+    /// `notify` 9 reports an unmount, which 8 kept to itself, as a removal of every folder it
+    /// watched on the drive. Applied, that emptied an unplugged drive's index.
+    #[test]
+    fn an_unmounted_drive_is_not_a_removal() {
+        let unmounted = notify::Event::new(notify::EventKind::Remove(notify::event::RemoveKind::Other))
+            .add_path(PathBuf::from("/media/usb/photos"))
+            .set_info("unmount");
+
+        assert!(translate_notify_event(unmounted, &AtomicU64::new(1), &no_roots()).is_empty());
     }
 
     #[test]

@@ -43,6 +43,27 @@ describe('EmptyState', () => {
     target.remove()
   })
 
+  it.each([true, false])(
+    "puts a consumer's extra examples after the default ones, AI on or off (%s)",
+    async (aiEnabled) => {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      const extra = { label: 'tag:rot', mode: 'filename' as const, query: 'tag:rot' }
+      const onPick = vi.fn()
+      mount(EmptyState, {
+        target,
+        props: { aiEnabled, indexEntryCount: 0, examples: [], moreExamples: [extra], onPick },
+      })
+      await tick()
+      const chips = Array.from(target.querySelectorAll<HTMLButtonElement>('.example-chip'))
+      expect(chips).toHaveLength(4)
+      expect(chips.at(-1)?.textContent.trim()).toBe('Aa tag:rot')
+      chips.at(-1)?.click()
+      expect(onPick).toHaveBeenCalledWith(extra)
+      target.remove()
+    },
+  )
+
   it('formats the entry count with locale thousands separators', async () => {
     const target = document.createElement('div')
     document.body.appendChild(target)

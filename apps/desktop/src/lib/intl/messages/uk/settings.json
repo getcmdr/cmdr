@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Розфарбовує розміри файлів у списку файлів за діапазонами розміру. «Веселка» використовує зелений, жовтий, оранжевий, червоний і бузковий. «Програма» використовує відтінки кольору програми.",
+  "settings.appearance.sizeColors.description": "Розфарбовує розміри файлів за діапазонами розміру всюди в Cmdr. «Веселка» використовує зелений, жовтий, оранжевий, червоний і бузковий. «Програма» використовує відтінки кольору програми.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Немає",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Розфарбовує дати змінення у списку файлів залежно від віку файлів. «Програма» поступово переводить старіші дати в типовий колір тексту. «Вʼянення» фарбує дати свіжих файлів у зелений, старіших у жовтий, а старих у коричневий.",
+  "settings.appearance.dateColors.description": "Розфарбовує дати залежно від їхньої давності всюди в Cmdr. «Програма» поступово переводить старіші дати в типовий колір тексту. «Вʼянення» фарбує дати свіжих файлів у зелений, старіших у жовтий, а старих у коричневий.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Немає",
   "@settings.appearance.dateColors.opt.none": {
@@ -807,6 +807,18 @@
   "settings.openingFiles.card.enter": "Що робить клавіша Enter",
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
+  },
+  "settings.behavior.enterOpensSelection.label": "Відкривати всі вибрані файли",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Якщо вибрано кілька файлів, клавіша Enter відкриває їх усі, і кожна програма отримує свої файли за один раз. Якщо цей параметр вимкнено або вибрано ще й папку, Enter діє на елемент під курсором.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "декілька, багато, одразу, разом, одночасно, група, позначені, виділені, запуск, запустити, плейлист, список відтворення, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
   },
   "settings.archives.zip.label": "Архіви",
   "@settings.archives.zip.label": {
@@ -1651,9 +1663,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Коли ввімкнено, Cmdr підʼєднується до спільних папок SMB напряму, щоб операції з файлами йшли швидше. Системне монтування залишається для Finder та інших програм.} windows {Коли це ввімкнено, Cmdr підʼєднується до спільних папок SMB напряму, щоб операції з файлами йшли швидше. Системне підʼєднання залишається для Провідника та інших програм.} other {Коли ввімкнено, Cmdr підʼєднується до спільних папок SMB напряму, щоб операції з файлами йшли швидше. Системне монтування залишається для вашого файлового менеджера та інших програм.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Коли ввімкнено, Cmdr підʼєднується до спільних папок SMB напряму, щоб операції з файлами йшли швидше. Системне монтування залишається для Finder та інших програм. Якщо вимкнути цей параметр, прямі підʼєднання одразу закриються, навіть під час передачі.} windows {Коли це ввімкнено, Cmdr підʼєднується до спільних папок SMB напряму, щоб операції з файлами йшли швидше. Системне підʼєднання залишається для Провідника та інших програм. Якщо вимкнути цей параметр, прямі підʼєднання одразу закриються, навіть під час передачі.} other {Коли ввімкнено, Cmdr підʼєднується до спільних папок SMB напряму, щоб операції з файлами йшли швидше. Системне монтування залишається для вашого файлового менеджера та інших програм. Якщо вимкнути цей параметр, прямі підʼєднання одразу закриються, навіть під час передачі.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "напряму, швидко, швидкість, підключення, продуктивність, мережа",
   "@settings.network.directSmbConnection.keywords": {
@@ -2791,6 +2803,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Ви інсталювали Cmdr через Homebrew, тож вимкніть цей параметр, перш ніж виконувати «brew uninstall».</lead> macOS і далі надсилатиме «Показати у Finder» сюди, і без Cmdr ці клацання тихо нічого не робитимуть.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Перемістіть Cmdr у папку «Програми», щоб увімкнути цей параметр. Якщо перемістити чи видалити Cmdr з поточного місця, кожне клацання «Показати у Finder» вестиме в нікуди.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2950,6 +2966,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "спільна папка, сервер, батьківська папка, корінь, сповіщення, порада, дві крапки",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Не показувати підказку про параметр «Відкривати всі вибрані файли»",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Коли ви вперше натискаєте Enter, вибравши кілька файлів, Cmdr підказує, як відкривати їх усі. Вимкніть цей параметр, щоб побачити підказку ще раз.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "порада, сповіщення, повідомлення, декілька, багато, одразу, разом, позначені, виділені",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "сервери, закріпити, відкріпити, мережа, список дисків, сповіщення, порада",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3463,6 +3491,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Скопіювати посилання на цей параметр",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Посилання на цей параметр скопійовано.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "Буфер обміну не прийняв посилання. Спробувати ще раз?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Потрібен перезапуск",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3740,9 +3780,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Розфарбування списку",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Кольори й смугасті рядки",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Дата й час",
   "@settings.appearance.card.dateAndTime": {

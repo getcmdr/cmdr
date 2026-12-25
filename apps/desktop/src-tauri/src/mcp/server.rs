@@ -41,7 +41,7 @@ pub const TOKEN_FILE_NAME: &str = "mcp.token";
 /// socket (`cmdr mcp`, `socket/`), so users run no TCP listener and no token sits on disk. Debug
 /// and E2E builds keep it for `scripts/mcp-call.sh`, the E2E harness, and our own agents.
 /// [`bind_listener`] is the only place `mcp` binds TCP, and it refuses without this.
-pub const HTTP_DOOR: bool = crate::tools::policy::E2E_HONORED;
+pub const HTTP_DOOR: bool = crate::test_mode::E2E_HONORED;
 
 /// Handle to the running MCP server task, if any.
 static MCP_HANDLE: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);

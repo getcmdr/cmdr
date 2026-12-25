@@ -34,18 +34,22 @@ fn posix_app_text(native: &std::path::Path) -> String {
 #[cfg(any(target_os = "windows", test))]
 mod shell_formats;
 
-const _: fn(AppHandle, Vec<PathBuf>, ClipboardIntent) -> Result<(), ClipboardFilesError> = write_file_urls;
-const _: fn(AppHandle) -> Result<ClipboardFiles, ClipboardFilesError> = read_file_urls;
-const _: fn(AppHandle) -> Result<Option<String>, String> = read_text;
-const _: fn(Vec<PathBuf>) = after_cut_paste;
-const _: fn(&std::path::Path) -> Option<String> = app_text;
-const _: fn(Vec<PathBuf>) -> Result<(), ClipboardFilesError> = drop_cut_mark;
-// An `async fn` doesn't coerce to a fn pointer, so this pin names its arguments and the output its
-// future resolves to.
-const _: fn(AppHandle) = |app| {
-    fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<Result<PasteClipboardReply, MutationError>, _>(paste_as_file(app, None, String::new()));
-};
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(AppHandle, Vec<PathBuf>, ClipboardIntent) -> Result<(), ClipboardFilesError> = write_file_urls;
+    let _: fn(AppHandle) -> Result<ClipboardFiles, ClipboardFilesError> = read_file_urls;
+    let _: fn(&AppHandle, String) -> Result<(), String> = write_text;
+    let _: fn(AppHandle) -> Result<Option<String>, String> = read_text;
+    let _: fn(Vec<PathBuf>) = after_cut_paste;
+    let _: fn(&std::path::Path) -> Option<String> = app_text;
+    let _: fn(Vec<PathBuf>) -> Result<(), ClipboardFilesError> = drop_cut_mark;
+    // An `async fn` doesn't coerce to a fn pointer, so this pin names its arguments and the output its
+    // future resolves to.
+    let _: fn(AppHandle) = |app| {
+        fn resolves_to<T, F: Future<Output = T>>(_: F) {}
+        resolves_to::<Result<PasteClipboardReply, MutationError>, _>(paste_as_file(app, None, String::new()));
+    };
+}
 
 /// Puts `paths` (native, plain form) on the clipboard as files for `intent`, and as their text,
 /// one per line. Blocks until the OS answers, retrying a clipboard another app holds open, so
@@ -54,6 +58,10 @@ pub(crate) use imp::write_file_urls;
 
 /// The files on the clipboard, and whether it marks them cut. Blocks as [`write_file_urls`] does.
 pub(crate) use imp::read_file_urls;
+
+/// Puts plain `text` on the clipboard, replacing what it held. On macOS, a `playwright-e2e` build
+/// writes the in-process mock [`read_text`] reads there, ❌ never the developer's own clipboard.
+pub(crate) use imp::write_text;
 
 /// The plain text on the clipboard, or `None` when there's none. Blocks until the OS answers.
 pub(crate) use imp::read_text;

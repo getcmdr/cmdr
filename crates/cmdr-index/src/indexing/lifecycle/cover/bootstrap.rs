@@ -13,6 +13,7 @@
 //! covered off the back of one walked folder.
 
 use cmdr_fs::log_error::{ErrorLogText, ErrorText, write_plain};
+use cmdr_fs::volume::VolumeId;
 use std::path::Path;
 
 use cmdr_fs::app_path::AppPathBuf;
@@ -89,7 +90,7 @@ pub(crate) enum NoCoverContext {
 /// the caller still stops it, also stopped by the volume's stop, which `caller`
 /// never hears, and holding the volume for as long as the walk runs.
 pub(crate) fn context_for_walk(
-    volume_id: &str,
+    volume_id: &VolumeId,
     caller: &CancellationToken,
     for_whom: WalkFor,
 ) -> Result<CoverContext, NoCoverContext> {
@@ -125,7 +126,7 @@ pub(crate) fn context_for_walk(
     )
     .map_err(NoCoverContext::Failed)?;
 
-    if volume_id != ROOT_VOLUME_ID {
+    if volume_id.as_str() != ROOT_VOLUME_ID {
         // A new external index database just came online, so cap accumulation the
         // same way turning indexing on for the drive would have. Never touches a
         // registered volume, and this one is registered now.
@@ -140,10 +141,10 @@ pub(crate) fn context_for_walk(
 }
 
 /// What the bootstrap needs to know about a volume before it can index it.
-pub(super) struct WalkableVolume {
-    root: AppPathBuf,
-    pub(super) kind: IndexVolumeKind,
-    inodes_trustworthy: bool,
+pub(in crate::indexing) struct WalkableVolume {
+    pub(in crate::indexing) root: AppPathBuf,
+    pub(in crate::indexing) kind: IndexVolumeKind,
+    pub(in crate::indexing) inodes_trustworthy: bool,
 }
 
 /// Classify a volume by how its ground gets read, or say why nothing can read it.
@@ -159,8 +160,8 @@ pub(super) struct WalkableVolume {
 /// classified that way walks correctly over the `Volume` trait; classifying it as
 /// local instead would point the guarded walker at syscalls that block for
 /// minutes, and refusing it outright would make a search of it silently wrong.
-pub(super) fn walkable_volume(volume_id: &str) -> Result<WalkableVolume, NoCoverContext> {
-    if volume_id == ROOT_VOLUME_ID {
+pub(in crate::indexing) fn walkable_volume(volume_id: &VolumeId) -> Result<WalkableVolume, NoCoverContext> {
+    if volume_id.as_str() == ROOT_VOLUME_ID {
         // The boot disk is APFS (NTFS on Windows), so its inodes are trustworthy. Rooted
         // where `start_indexing` roots it: `/`, or the system drive on Windows.
         return Ok(WalkableVolume {
@@ -172,7 +173,7 @@ pub(super) fn walkable_volume(volume_id: &str) -> Result<WalkableVolume, NoCover
     classify_external(volume_id)
 }
 
-fn classify_external(volume_id: &str) -> Result<WalkableVolume, NoCoverContext> {
+fn classify_external(volume_id: &VolumeId) -> Result<WalkableVolume, NoCoverContext> {
     use crate::indexing::transports::local_external::index::routes_to_local_external;
 
     let volumes = crate::indexing::host::volumes::current();
@@ -446,6 +447,7 @@ fn create_directory_row(
             modified_at: snapshot.modified_at,
             inode: context.space.trust_inode(snapshot.inode),
             nlink: snapshot.nlink,
+            tags: None,
         })
         .map_err(|e| NotWalkable::Store(e.to_string()))?;
     context

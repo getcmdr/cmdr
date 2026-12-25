@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/go/settings/**", "destination": "/go/settings/index.html" }]
+}

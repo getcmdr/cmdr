@@ -127,6 +127,14 @@ describe('resolveGlobalContextMenuAction', () => {
     expect(resolveGlobalContextMenuAction(rightClickOn(document.createElement('button')))).toBe('suppress')
   })
 
+  // Regression anchor: `<input>` alone read as a text field, so a right-click on Settings' App color
+  // radios brought up WebKit's page menu ("Reload") and kept the row's own menu from opening.
+  it.each(['radio', 'checkbox', 'range'])('suppresses on a %s input, which has no text to edit', (type) => {
+    const el = document.createElement('input')
+    el.type = type
+    expect(resolveGlobalContextMenuAction(rightClickOn(el))).toBe('suppress')
+  })
+
   it('suppresses a targetless event', () => {
     expect(resolveGlobalContextMenuAction(new MouseEvent('contextmenu'))).toBe('suppress')
   })

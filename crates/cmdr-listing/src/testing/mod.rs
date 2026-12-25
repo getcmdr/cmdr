@@ -17,14 +17,27 @@ mod volumes;
 #[cfg(test)]
 pub(crate) use engine::replace_entries;
 pub use engine::{
-    FakeMountTable, FakeVolumes, FixedLocale, RecordingLeases, TestEngine, TestEngineBuilder, app_text, collator_for,
-    decorate, full_refresh, hold_diffs, pending_changes, publish_replacement, read_to_end, request,
+    FakeMountTable, FakeVolumes, FixedLocale, RecordingLeases, RouteCheck, TestEngine, TestEngineBuilder, app_text,
+    collator_for, decorate, full_refresh, hold_diffs, pending_changes, publish_replacement, read_to_end, request,
 };
 pub use events::RecordingEvents;
 pub use listing::{ListingAt, TestListing, TestListingGuard};
 pub use observers::{Heard, RecordingObserver, StaticOverlay};
 pub use tags::FakeTags;
 pub use volumes::{ScriptedListVolume, ScriptedRead, SpelledVolume, WatchCoverageVolume};
+
+/// A listing id for a test's own listing, from any text. Its own door, so a search for
+/// [`ListingId::from_wire`](crate::ListingId::from_wire) finds only ids that really came
+/// from the frontend.
+pub fn test_listing_id(id: &str) -> crate::ListingId {
+    crate::ListingId::from_wire(id)
+}
+
+/// A listing id no other test in this process or a parallel one uses, `tag` in it for a
+/// readable log: what the frontend's fresh id is to a pane.
+pub fn unique_listing_id(tag: &str) -> crate::ListingId {
+    test_listing_id(&cmdr_fs::testing::unique_test_id(tag))
+}
 
 /// `text`, a canonical app path a test names (a `const` the `app_path!` literal form can't take).
 #[cfg(test)]

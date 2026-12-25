@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Frag mehr dazu …",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Nachricht senden",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -219,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "Ein Servervorschlag vorbereitet",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Die Namen in deiner SSH-Konfiguration werden geprüft",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "Die Namen in deiner SSH-Konfiguration geprüft",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Wird geprüft, ob es erwähnenswert ist",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -536,6 +548,10 @@
   "askCmdr.tool.outcome.connection.unreachable": "der Server hat nicht geantwortet",
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
+  },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "direkte Verbindungen sind ausgeschaltet",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
   },
   "askCmdr.tool.outcome.connection.notSaved": "kein gespeicherter Server",
   "@askCmdr.tool.outcome.connection.notSaved": {
@@ -896,6 +912,10 @@
   "askCmdr.error.repeatedToolCall": "Diese Antwort hat immer wieder dieselbe Abfrage versucht, ohne weiterzukommen. Frag es anders.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "Cmdr hat diese Karte nicht mehr, deshalb wurde deine Nachricht nicht gesendet. Sie steht wieder im Nachrichtenfeld. Um mit der Karte zu fragen, öffne beim Objekt noch einmal „Erzähl mir etwas darüber“ und mach von dort aus weiter.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "Die Antwort wurde nicht abgeschlossen. Erneut versuchen?",
   "@askCmdr.error.unfinishedReply": {
@@ -1472,6 +1492,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} gibt es jetzt unter beiden Namen. Lösche das Objekt, das du nicht brauchst.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} Objekt gibt es jetzt unter beiden Namen. Lösche das, was du nicht brauchst.} other {{countText} Objekte gibt es jetzt unter beiden Namen. Lösche die, die du nicht brauchst.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr konnte {countText} {count, plural, one {Gruppe} other {Gruppen}} nicht widerrufen. Details stehen im Vorgangsprotokoll.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1511,6 +1539,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr konnte den Anbieter {provider} im Hintergrund nicht erreichen und schaut deshalb seltener nach. Prüfe den API-Schlüssel oder das Modell in den Einstellungen.} linuxGnome {Ask Cmdr konnte den Anbieter {provider} im Hintergrund nicht erreichen und schaut deshalb seltener nach. Prüfe den API-Schlüssel oder das Modell in den Einstellungen.} linuxKde {Ask Cmdr konnte den Anbieter {provider} im Hintergrund nicht erreichen und schaut deshalb seltener nach. Prüfe den API-Schlüssel oder das Modell unter „Cmdr einrichten“.} other {Ask Cmdr konnte den Anbieter {provider} im Hintergrund nicht erreichen und schaut deshalb seltener nach. Prüfe den API-Schlüssel oder das Modell in den Einstellungen.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "Was ist {name}?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Was Cmdr gefunden hat",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Stand: <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Nicht abgeschlossen",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "KI-Text kopieren",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Ohne die Karte weitermachen",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Was sich in {foldersText} {folders, plural, one {Ordner} other {Ordnern}} getan hat",
   "@askCmdr.wakeDigest.summary": {

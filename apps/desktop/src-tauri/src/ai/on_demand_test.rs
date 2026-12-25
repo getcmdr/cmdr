@@ -5,9 +5,14 @@
 //! only by `advance`, so "five minutes" costs nothing and nothing fires early.
 
 use super::*;
-use crate::test_support::{TestDir, wait_until};
+use crate::test_support::TestDir;
+#[cfg(unix)]
+use crate::test_support::wait_until;
+#[cfg(unix)]
 use std::process::{Child, Command};
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+#[cfg(unix)]
+use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const PORT: u16 = 4242;
 /// A PID above macOS's default `PID_MAX` (99999), so it's never a live process.
@@ -15,8 +20,10 @@ const DEAD_PID: u32 = 999_999;
 
 /// A live stand-in for llama-server (`/bin/sleep`), stopped by the end of the test whatever it
 /// asserted. The unload under test stops it too.
+#[cfg(unix)]
 struct FakeServer(Child);
 
+#[cfg(unix)]
 impl FakeServer {
     fn start() -> Self {
         Self(
@@ -32,6 +39,7 @@ impl FakeServer {
     }
 }
 
+#[cfg(unix)]
 impl Drop for FakeServer {
     fn drop(&mut self) {
         let _ = self.0.kill();
@@ -83,6 +91,7 @@ async fn settle() {
 }
 
 /// Moves the paused clock, then lets the woken tasks run.
+#[cfg(unix)]
 async fn advance(by: Duration) {
     tokio::time::advance(by).await;
     settle().await;
@@ -311,11 +320,14 @@ async fn the_watcher_leaves_once_its_manager_is_gone() {
 
 // --- the on-demand load ---
 
+#[cfg(unix)]
 static STARTS: AtomicUsize = AtomicUsize::new(0);
+#[cfg(unix)]
 static STARTED_PID: AtomicU32 = AtomicU32::new(0);
 
 /// What `server::begin_start` leaves behind, minus the process: tracked and loading. Counts
 /// itself, so a test can see how many starts the requests made.
+#[cfg(unix)]
 fn fake_start(m: &mut ManagerState) -> Result<(), LocalAiError> {
     STARTS.fetch_add(1, Ordering::SeqCst);
     m.child_pid = Some(STARTED_PID.load(Ordering::SeqCst));

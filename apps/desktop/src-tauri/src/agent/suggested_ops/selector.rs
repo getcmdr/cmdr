@@ -15,6 +15,7 @@
 //! onto the root's own volume. Why and when: `tools/suggestions/DETAILS.md` § Where a
 //! proposal may point.
 
+use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
 
 use crate::location::Location;
@@ -78,6 +79,7 @@ impl OpSelector {
             case_sensitive: None,
             sort_by: None,
             exclude_system_dirs: Some(false),
+            tags: Vec::new(),
             count_only: false,
         };
         // `Arena { entries: 0 }` never refuses a broad selector: the scope is one subtree the
@@ -213,7 +215,7 @@ pub struct DriveIndex;
 
 impl SelectorIndex for DriveIndex {
     fn resolve(&self, selector: &OpSelector) -> Result<Vec<IndexedFile>, SelectorRefusal> {
-        let volume_id = selector.root.volume_id.as_str();
+        let volume_id = &VolumeId::from_wire(selector.root.volume_id.as_str());
         let index = crate::index_host::index();
         let pool = index.read_pool(volume_id).ok_or_else(|| SelectorRefusal::NotIndexed {
             volume_id: volume_id.to_string(),
@@ -230,10 +232,10 @@ impl SelectorIndex for DriveIndex {
         // The boot volume's needs one only where its root is a drive (`C:/` on Windows).
         // Same rule the search module's volume loader follows, and it keeps the
         // volume-manager lookup off the common path.
-        let mount_root = if volume_id == cmdr_index::ROOT_VOLUME_ID {
+        let mount_root = if volume_id.as_str() == cmdr_index::ROOT_VOLUME_ID {
             crate::search::volumes::boot_mount_root()
         } else {
-            crate::search::volumes::registry_mount_root(volume_id)
+            crate::search::volumes::registry_mount_root(volume_id.as_str())
         };
         let compiled = selector.compile()?;
         let mount_root = mount_root_to_join(selector, mount_root)?;
@@ -248,7 +250,7 @@ impl SelectorIndex for DriveIndex {
     /// share can afford; a one-open subtree read would need a new `Index` method, past the
     /// handle's ceiling (`index-crate-isolation`).
     fn resolve_stored(&self, selector: &OpSelector) -> Result<Vec<IndexedFile>, SelectorRefusal> {
-        let volume_id = selector.root.volume_id.as_str();
+        let volume_id = &VolumeId::from_wire(selector.root.volume_id.as_str());
         let compiled = selector.compile()?;
         let list = |path: &str| {
             crate::index_host::index()

@@ -1,6 +1,6 @@
 //! The Windows half of `open_with.rs`: the apps File Explorer's "Open with" offers, read from
-//! the Shell's handlers (`platform::assoc`), and handing the rows to one of them or to Windows'
-//! own "Choose another app" dialog.
+//! the Shell's handlers (`shell_handlers_windows.rs`), and handing the rows to one of them or to
+//! Windows' own "Choose another app" dialog.
 //!
 //! - A candidate's `bundle_id` and `app_path` both carry the handler's id
 //!   (`IAssocHandler::GetName`), which is what a click names and [`open_paths_with`] finds the
@@ -23,6 +23,12 @@ use super::{
     AppCandidate, AppIcon, OpenWithChoices, OpenWithLaunchError, extension_cache_key, intersect_candidate_lists,
 };
 use crate::ignore_poison::IgnorePoison;
+
+/// The Shell's handlers themselves. `open_with.rs` re-exports the module for F4's editors
+/// (`text_editor/platform/windows.rs`). Declared in this file, which only Windows compiles, so
+/// it takes no `cfg` of its own.
+#[path = "shell_handlers_windows.rs"]
+pub mod shell_handlers_windows;
 
 /// How long one type's list stands. Short: an app installed meanwhile shows up on the next
 /// right-click after this, and a cold read of a type's handlers is tens of milliseconds.
@@ -58,7 +64,7 @@ fn candidates_for(extension: &str) -> Vec<AppCandidate> {
     {
         return entry.candidates.clone();
     }
-    let apps = match crate::platform::assoc::apps_for(extension, Some(ICON_SIZE)) {
+    let apps = match shell_handlers_windows::apps_for(extension, Some(ICON_SIZE)) {
         Ok(apps) => apps,
         Err(refusal) => {
             log::warn!(target: "open_with", "The Shell's handler lookup broke: {refusal:?}");
@@ -129,11 +135,7 @@ pub fn compute_open_with_choices(paths: Vec<PathBuf>) -> OpenWithChoices {
         .into_iter()
         .filter(|candidate| kept.contains(&PathBuf::from(candidate.bundle_id.to_lowercase())))
         .collect();
-    // No "Cmdr rule for .ext files" offer on Windows yet (`openWithRules` is off there).
-    OpenWithChoices {
-        candidates,
-        ..OpenWithChoices::default()
-    }
+    OpenWithChoices { candidates }
 }
 
 /// Each of `paths` as the Shell's NUL-terminated plain path.
@@ -185,7 +187,7 @@ pub fn open_paths_with(paths: &[PathBuf], app_path: &Path) -> Result<(), OpenWit
     #[cfg(not(feature = "playwright-e2e"))]
     {
         on_own_thread("open-with", move || {
-            crate::platform::assoc::invoke(&extension, &handler, &items)
+            shell_handlers_windows::invoke(&extension, &handler, &items)
         })
     }
 }
@@ -210,7 +212,7 @@ pub fn choose_another_app(path: &Path, parent: isize) -> Result<(), OpenWithLaun
     #[cfg(not(feature = "playwright-e2e"))]
     {
         on_own_thread("choose-another-app", move || {
-            crate::platform::assoc::choose_another_app(parent, &item)
+            shell_handlers_windows::choose_another_app(parent, &item)
         })
     }
 }
@@ -219,7 +221,10 @@ pub fn choose_another_app(path: &Path, parent: isize) -> Result<(), OpenWithLaun
 /// `ERROR_CANCELLED` (a dismissed dialog, a cancelled UAC prompt) quietly. The thread then serves
 /// its apartment's messages for `shell::HANDOFF_LINGER` before leaving: `Invoke` and the dialog
 /// have no `SEE_MASK_NOASYNC`, and a DDE or asynchronous handler takes the files through them.
-#[cfg(not(feature = "playwright-e2e"))]
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 fn on_own_thread(
     name: &'static str,
     call: impl FnOnce() -> Result<(), crate::platform::shell::ShellRefusal> + Send + 'static,

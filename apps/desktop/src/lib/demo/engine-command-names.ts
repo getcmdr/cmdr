@@ -28,6 +28,7 @@ export const LISTING_ENGINE_COMMANDS = [
   'get_selection_entries',
   'get_delete_selection',
   'set_listing_name_filter',
+  'get_listing_tags',
   'refresh_listing',
   'get_listing_stats',
   'refresh_listing_index_sizes',
@@ -135,6 +136,7 @@ export const LISTING_ENGINE_COMMANDS = [
   'resolve_write_conflict',
   'continue_without_gone_sources',
   'answer_locked_sources',
+  'answer_unopenable_archive',
   'get_volume_space',
   // `operations_host/commands/instant.rs`'s `NAMES`
   'create_directory',

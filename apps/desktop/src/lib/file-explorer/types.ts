@@ -267,6 +267,8 @@ export interface DirectoryDiffBatch {
   totalCount: number
   /** Hidden items revealing hidden files would add, counted only when `totalCount` is zero (the empty state's hint). */
   hiddenCount: number
+  /** Files the pane's archive holds that no pane can show; zero outside an archive. */
+  unlistedCount: number
   changes: DiffChange[]
   /** The column the rows are now ordered by, when this batch moved it (a re-read into a volume recording other dates). */
   effectiveSortBy: SortColumn | null
@@ -312,6 +314,7 @@ export type ConnectionState =
   | 'needs_sign_in'
   | 'needs_host_key_approval'
   | 'saved'
+  | 'switched_off'
 
 /**
  * What the registered backend for a volume can do, straight from Rust's
@@ -409,7 +412,7 @@ export interface VolumeInfo {
   pinned?: boolean | null
   /**
    * Where opening this place lands when that isn't `path`: a server place's saved start folder, as an app path.
-   * Absent or `null` lands at `path`. ❗ Minted in Rust (`server_volumes.rs`), ❌ never derived here, so the switcher
+   * Absent or `null` lands at `path`. ❗ Minted in Rust (`server_places.rs`), ❌ never derived here, so the switcher
    * and the pane read one spelling of it.
    */
   landingPath?: string | null

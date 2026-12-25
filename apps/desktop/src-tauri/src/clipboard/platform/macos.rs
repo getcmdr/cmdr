@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use cmdr_operations::MutationError;
 use objc2::MainThreadMarker;
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
 
 use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, PasteClipboardReply};
 
@@ -81,6 +81,21 @@ pub(crate) fn read_text(app: AppHandle) -> Result<Option<String>, String> {
         .map_err(|e| format!("Couldn't receive pasteboard result: {e}"))
 }
 
+/// Puts plain `text` on the pasteboard, through the clipboard plugin.
+#[cfg(not(feature = "playwright-e2e"))]
+pub(crate) fn write_text<R: Runtime>(app: &AppHandle<R>, text: String) -> Result<(), String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    app.clipboard().write_text(text).map_err(|e| e.to_string())
+}
+
+/// The E2E build's arm: the in-process mock, where the plugin would replace what the developer had
+/// copied.
+#[cfg(feature = "playwright-e2e")]
+pub(crate) fn write_text<R: Runtime>(_app: &AppHandle<R>, text: String) -> Result<(), String> {
+    super::super::write_text_to_clipboard(text);
+    Ok(())
+}
+
 /// Reads the RAW flavors on the main thread, picks the highest-intent one and converts
 /// TIFF→PNG off it, and writes the file.
 pub(crate) async fn paste_as_file(
@@ -115,7 +130,7 @@ pub(crate) async fn paste_as_file(
 
     // Tilde-expand for the local `root` volume only; volume paths are volume-relative.
     let expanded = if volume_id.as_deref().unwrap_or("root") == "root" {
-        crate::commands::file_system::expand_tilde(&directory)
+        cmdr_fs::tilde::expand_tilde(&directory)
     } else {
         directory
     };
@@ -125,12 +140,12 @@ pub(crate) async fn paste_as_file(
     // timeout that drops the write mid-flight.
     // The pane's folder, read as the app path its volume takes, ❌ never through
     // `PathBuf::from`, which would write beside a folder literally named with a live escape.
-    let dir = crate::commands::wire_path::on_volume(&expanded)?;
+    let dir = crate::wire_path::on_volume(&expanded)?;
     super::super::write_payload_replying(
         volume_id,
         dir,
         payload,
-        crate::commands::settled::broadcast_settled(app, std::convert::identity),
+        crate::settled::broadcast_settled(app, std::convert::identity),
     )
     .await
 }

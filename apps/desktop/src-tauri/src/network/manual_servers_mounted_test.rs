@@ -98,11 +98,28 @@ fn saves_a_server_once_however_many_of_its_shares_are_mounted() {
 /// The port is part of the server: two fixtures on one machine are two servers.
 #[test]
 fn keeps_the_port_a_mount_names() {
-    let mounts = [mount("localhost", 10480, "public"), mount("localhost", 10481, "public")];
+    let mounts = [mount("10.0.0.4", 10480, "public"), mount("10.0.0.4", 10481, "public")];
     assert_eq!(
         addresses(&servers_to_save(&mounts, &[], &[], &[])),
-        vec![("localhost".to_string(), 10480), ("localhost".to_string(), 10481)]
+        vec![("10.0.0.4".to_string(), 10480), ("10.0.0.4".to_string(), 10481)]
     );
+}
+
+/// A server on this same machine off SMB's own port is a test fixture or a tunnel, and a mount
+/// alone doesn't make it one the person keeps (#2416). On 445 it's this machine's file sharing.
+#[test]
+fn a_mount_from_this_machine_saves_a_server_only_on_smbs_own_port() {
+    for host in ["localhost", "LOCALHOST", "127.0.0.1", "::1", "[::1]"] {
+        assert!(
+            servers_to_save(&[mount(host, 11480, "public")], &[], &[], &[]).is_empty(),
+            "{host}:11480"
+        );
+        assert_eq!(
+            servers_to_save(&[mount(host, 445, "public")], &[], &[], &[]).len(),
+            1,
+            "{host}:445"
+        );
+    }
 }
 
 /// A server the person typed is theirs already, under whatever name discovery pairs
@@ -158,14 +175,14 @@ fn a_second_pass_saves_nothing_new() {
     ];
 
     let first = servers_to_save(&mounts, &read_store_from_path(&path).servers, &[], &[]);
-    assert_eq!(save_at_path(&path, &first, &[]), 2);
+    assert_eq!(save_at_path(&path, &first, &[]), Ok(2));
 
     let hosts = [discovered("Testnas", "testnas.local", "10.0.0.4")];
     let second = servers_to_save(&mounts, &read_store_from_path(&path).servers, &[], &hosts);
     assert!(second.is_empty(), "{second:?}");
     assert_eq!(
         save_at_path(&path, &first, &[]),
-        0,
+        Ok(0),
         "a stale batch writes nothing twice"
     );
 
@@ -188,7 +205,7 @@ fn a_second_pass_saves_nothing_new() {
 #[test]
 fn a_mount_through_cmdr_makes_it_ordinary() {
     let (_dir, path) = temp_store();
-    save_at_path(&path, &[SmbServer::new("10.0.0.4", 445)], &[]);
+    save_at_path(&path, &[SmbServer::new("10.0.0.4", 445)], &[]).expect("the save lands");
     assert!(note_first_connect_at_path(&path, &SmbServer::new("10.0.0.4", 445), &[]));
     let store = read_store_from_path(&path);
     assert!(!store.servers[0].saved_from_mount);
@@ -204,8 +221,8 @@ fn a_pass_that_lost_the_race_saves_no_second_row_for_one_server() {
     let by_name = servers_to_save(&[mount("testnas.local", 445, "public")], &[], &[], &hosts);
     let by_address = servers_to_save(&[mount("10.0.0.4", 445, "media")], &[], &[], &hosts);
 
-    assert_eq!(save_at_path(&path, &by_name, &hosts), 1);
-    assert_eq!(save_at_path(&path, &by_address, &hosts), 0);
+    assert_eq!(save_at_path(&path, &by_name, &hosts), Ok(1));
+    assert_eq!(save_at_path(&path, &by_address, &hosts), Ok(0));
     assert_eq!(read_store_from_path(&path).servers.len(), 1);
 }
 
@@ -213,7 +230,7 @@ fn a_pass_that_lost_the_race_saves_no_second_row_for_one_server() {
 #[test]
 fn a_persons_add_of_the_address_makes_it_ordinary() {
     let (_dir, path) = temp_store();
-    save_at_path(&path, &[SmbServer::new("10.0.0.4", 445)], &[]);
+    save_at_path(&path, &[SmbServer::new("10.0.0.4", 445)], &[]).expect("the save lands");
     add_server_entry_to_path(&path, typed("10.0.0.4", 445));
     let store = read_store_from_path(&path);
     assert_eq!(store.servers.len(), 1);
@@ -234,7 +251,8 @@ fn editing_one_address_of_a_mounted_nas_never_merges_it_into_the_other() {
         &path,
         &[SmbServer::new("10.0.0.4", 445), SmbServer::new("100.64.0.10", 445)],
         &[],
-    );
+    )
+    .expect("the save lands");
     let tailscale = generate_server_id("100.64.0.10", 445);
 
     let refused = relocate_at_path(
@@ -254,5 +272,32 @@ fn editing_one_address_of_a_mounted_nas_never_merges_it_into_the_other() {
     )
     .expect("nothing holds the new address");
     assert!(!moved.saved_from_mount);
+    assert_eq!(read_store_from_path(&path).servers.len(), 2);
+}
+
+/// A mount's save that doesn't land is Cmdr's own business. A person's stays in the list, and
+/// ❗ the next save that lands carries it: the file alone would have lost it without a word.
+#[test]
+fn an_unsaved_add_survives_a_mounts_save_and_a_mount_alone_raises_no_notice() {
+    use crate::state_recovery::person_list::UnsavedChange;
+    use crate::state_recovery::unsaved::unsaved_lists;
+
+    let (_dir, path) = temp_store();
+    let blocker = path.with_extension("json.tmp");
+    std::fs::create_dir(&blocker).expect("block the temp file");
+
+    let mounted = [SmbServer::new("10.0.0.4", 445)];
+    save_at_path(&path, &mounted, &[]).expect_err("blocked");
+    assert!(unsaved_lists().is_empty());
+
+    add_server_entry_to_path(&path, typed("testnas.local", 445));
+    let changes: Vec<UnsavedChange> = unsaved_lists().into_iter().map(|unsaved| unsaved.change).collect();
+    let name = "Attic NAS".to_string();
+    assert_eq!(changes, vec![UnsavedChange::Added { name }]);
+    assert_eq!(read_store_from_path(&path).servers.len(), 1, "it works until the quit");
+
+    std::fs::remove_dir(&blocker).expect("unblock the temp file");
+    assert_eq!(save_at_path(&path, &mounted, &[]), Ok(1));
+    assert!(unsaved_lists().is_empty());
     assert_eq!(read_store_from_path(&path).servers.len(), 2);
 }

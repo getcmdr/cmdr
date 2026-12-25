@@ -273,10 +273,13 @@ fn classify(err: &VolumeError, path_display: String, native: &dyn Fn() -> Option
         VolumeError::HoldsUnlistedItems(_) => kinds::io_serious(&path_display, &raw, raw.clone()),
         // Create-only; a listing never writes. Mapped defensively.
         VolumeError::NoOverwriteGuard(_) => kinds::not_supported(raw),
+        // Write-only too; a listing changes nothing. Mapped defensively.
+        VolumeError::LinkActsOnTarget(_) => kinds::not_supported(raw),
         // A refused reply: the generic serious reason until the notice work (#457) gives it its
         // own words. Never a retry hint: asking again over the same path invites the same answer.
         VolumeError::SignatureInvalid(_) => kinds::io_serious(&path_display, &raw, raw.clone()),
         VolumeError::EncryptionRequired(_) => kinds::smb_encryption_required(&path_display, raw),
+        VolumeError::DirectConnectionOff(_) => kinds::smb_direct_connection_off(&path_display, raw),
         // Both come from building a session (a reconnect, or an extra scan or transfer session),
         // ❌ never a retry hint: the same server gives the same answer.
         VolumeError::NegotiationInvalid(_) => {

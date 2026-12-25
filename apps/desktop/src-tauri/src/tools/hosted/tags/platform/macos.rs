@@ -1,6 +1,7 @@
 //! macOS writes Finder tags: extended attributes through `Volume`, journaled, and the open panes' rows
 //! refreshed.
 
+use cmdr_fs::volume::VolumeId;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -50,7 +51,7 @@ fn verb_of(action: TagAction) -> TagVerb {
 
 async fn write(change: TagChange) -> TagsWritten {
     let colors: Vec<u8> = change.colors.iter().copied().map(color_index).collect();
-    let mut written = TagWrites::default();
+    let mut written = TagWrites::by(change.initiator);
     let applied = apply_tag_action(
         Some(change.volume_id.as_str()),
         verb_of(change.action),
@@ -60,8 +61,8 @@ async fn write(change: TagChange) -> TagsWritten {
     )
     .await;
     let changed = written.changed_count() as u64;
-    // Journal what landed, even when a later file refused: those files changed.
-    let operation_id = written.journal_off_thread(change.initiator, applied.is_ok()).await;
+    // What landed stays in the history, even when a later file refused: those files changed.
+    let operation_id = written.finish_off_thread(applied.is_ok()).await;
     match applied {
         Ok(outcome) => {
             refresh_open_panes(&change.volume_id, outcome.updates.iter().map(|(path, _)| path.as_str()));
@@ -119,8 +120,9 @@ fn refresh_open_panes<'a>(volume_id: &str, paths: impl Iterator<Item = &'a str>)
             folder.1.push(path);
         }
     }
+    let volume_id = VolumeId::from_wire(volume_id);
     for (_, (folder, rows)) in by_folder {
-        refresh_rows(volume_id, &folder, rows);
+        refresh_rows(&volume_id, &folder, rows);
     }
 }
 
@@ -159,8 +161,7 @@ mod tests {
         const DISK: &str = "hosted-tags-test-disk";
         let disk =
             cmdr_local::LocalPosixVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
-        crate::file_system::volume::manager::get_volume_manager()
-            .register(&cmdr_fs::testing::test_volume_id(DISK), Arc::new(disk));
+        crate::volume_registry::get_volume_manager().register(&cmdr_fs::testing::test_volume_id(DISK), Arc::new(disk));
         let dir = crate::test_support::TestDir::new(&format!("hosted_tags_{}", std::process::id()));
         let plain = dir.join("plain.txt");
         let garbled = dir.join("garbled.txt");

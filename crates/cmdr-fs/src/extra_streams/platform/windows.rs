@@ -2,12 +2,13 @@
 //! `FILE_NAMED_STREAMS` flag.
 
 use std::fs::{File, OpenOptions};
+use std::io;
 use std::mem::offset_of;
 use std::os::windows::fs::OpenOptionsExt as _;
 use std::os::windows::io::AsRawHandle as _;
 use std::path::Path;
 
-use windows_sys::Win32::Foundation::ERROR_MORE_DATA;
+use windows_sys::Win32::Foundation::{ERROR_HANDLE_EOF, ERROR_MORE_DATA};
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, FILE_STREAM_INFO, FileStreamInfo, GetFileInformationByHandleEx, GetVolumeInformationByHandleW,
@@ -28,6 +29,27 @@ const MOST_WORDS: usize = 64 * 1024;
 
 /// See the re-export in `../mod.rs`.
 pub fn holds_extra_stream(file: &File) -> bool {
+    list_streams(file).unwrap_or(false)
+}
+
+/// See the re-export in `../mod.rs`.
+pub fn holds_extra_stream_at(path: &Path) -> bool {
+    open_item_itself(path).is_ok_and(|item| holds_extra_stream(&item))
+}
+
+/// See the re-export in `../mod.rs`.
+pub fn try_holds_extra_stream_at(path: &Path) -> io::Result<bool> {
+    let item = open_item_itself(path)?;
+    // The refusal reads the same on FAT, which has no streams to list, and on NTFS having trouble.
+    // Only the volume tells them apart.
+    list_streams(&item).or_else(|refusal| match volume_of_open_keeps_extra_streams(&item) {
+        Some(false) => Ok(false),
+        Some(true) | None => Err(refusal),
+    })
+}
+
+/// Whether `file`'s list of streams names an extra one.
+fn list_streams(file: &File) -> io::Result<bool> {
     let mut words = FIRST_WORDS;
     while words <= MOST_WORDS {
         let mut buffer = vec![0u64; words];
@@ -41,24 +63,18 @@ pub fn holds_extra_stream(file: &File) -> bool {
             // SAFETY: the same `size` bytes, initialized (zeroed, then written by the call), read as
             // `u8`, which any bytes are, while `buffer` stays borrowed.
             let bytes = unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), size as usize) };
-            return records::names_an_extra_stream(bytes);
+            return records::names_an_extra_stream(bytes).ok_or_else(|| io::ErrorKind::InvalidData.into());
         }
-        let code = std::io::Error::last_os_error()
-            .raw_os_error()
-            .and_then(|code| u32::try_from(code).ok());
-        if code != Some(ERROR_MORE_DATA) {
-            // `ERROR_HANDLE_EOF` is a folder with no stream; anything else is a filesystem without them.
-            return false;
+        let refusal = io::Error::last_os_error();
+        match refusal.raw_os_error().and_then(|code| u32::try_from(code).ok()) {
+            Some(ERROR_MORE_DATA) => words *= 4,
+            // A folder with no stream.
+            Some(ERROR_HANDLE_EOF) => return Ok(false),
+            _ => return Err(refusal),
         }
-        words *= 4;
     }
     // A list this long holds more than the file's bytes and a download mark.
-    true
-}
-
-/// See the re-export in `../mod.rs`.
-pub fn holds_extra_stream_at(path: &Path) -> bool {
-    open_item_itself(path).is_ok_and(|item| holds_extra_stream(&item))
+    Ok(true)
 }
 
 pub(crate) fn keeps_extra_streams(path: &Path) -> Option<bool> {
@@ -91,17 +107,17 @@ pub fn volume_of_open_keeps_extra_streams(file: &File) -> Option<bool> {
 }
 
 /// The item itself (a folder too, a link as the link), shared with everyone, its bytes unread.
-fn open_item_itself(path: &Path) -> std::io::Result<File> {
+fn open_item_itself(path: &Path) -> io::Result<File> {
     open_for_attributes(path, FILE_FLAG_OPEN_REPARSE_POINT)
 }
 
 /// What `path` leads to, links followed: ❗ a junction or a volume's folder mount (`C:\mnt\stick`)
 /// sits on one volume and holds another's files, and only the other can say what they keep.
-fn open_where_it_leads(path: &Path) -> std::io::Result<File> {
+fn open_where_it_leads(path: &Path) -> io::Result<File> {
     open_for_attributes(path, 0)
 }
 
-fn open_for_attributes(path: &Path, links: u32) -> std::io::Result<File> {
+fn open_for_attributes(path: &Path, links: u32) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options
         .access_mode(FILE_READ_ATTRIBUTES)

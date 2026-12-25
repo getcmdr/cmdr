@@ -36,11 +36,13 @@
         source: OperationTreeSource
         /** The operation's kind, which words what a rollback did to a row. */
         kind: OpKind
+        /** Windows may have deleted some of a trash's items for good, so those rows say so. */
+        mayBeDeletedForGood?: boolean
         /** ← on a top-level row: focus goes back to the operation list. */
         onLeave?: () => void
     }
 
-    const { source, kind, onLeave }: Props = $props()
+    const { source, kind, mayBeDeletedForGood = false, onLeave }: Props = $props()
 
     const uid = $props.id()
     let list: ColumnListApi | undefined = $state()
@@ -55,7 +57,7 @@
             expanded: row.expandable ? row.expanded : undefined,
             setSize: row.setSize,
             posInSet: row.posInSet,
-            describedBy: treeRowTips(row, kind).length > 0 ? tipId(row) : undefined,
+            describedBy: treeRowTips(row, kind, mayBeDeletedForGood).length > 0 ? tipId(row) : undefined,
         }
     }
 
@@ -128,7 +130,7 @@
     }
 
     const cursorRow = $derived(source.rows.getRow(source.cursorIndex))
-    const cursorTips = $derived(cursorRow === undefined ? [] : treeRowTips(cursorRow, kind))
+    const cursorTips = $derived(cursorRow === undefined ? [] : treeRowTips(cursorRow, kind, mayBeDeletedForGood))
     const allBox = $derived(source.allCheckbox)
     const blank = $derived(source.blank)
 
@@ -230,7 +232,7 @@
 
 {#snippet statusCell({ row }: { row: OperationTreeRow })}
     {@const status = treeRowStatus(row, kind)}
-    {@const tips = treeRowTips(row, kind)}
+    {@const tips = treeRowTips(row, kind, mayBeDeletedForGood)}
     <span class="status" data-tone={status?.tone}>
         {#if status?.tone === 'rolledBack'}<Icon name="rotate-ccw" size={12} aria-hidden="true" />{/if}
         {#if status?.tone === 'skipped'}<Icon name="circle-alert" size={12} aria-hidden="true" />{/if}

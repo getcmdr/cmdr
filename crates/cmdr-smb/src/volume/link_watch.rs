@@ -199,7 +199,11 @@ impl SmbVolume {
             };
             // The app's runtime, never `tokio::spawn`: the listing engine may
             // ask from a thread with no reactor.
-            inner.host.runtime().spawn(run_link_watch(link, cancel_rx));
+            let switched_off = inner.switched_off.clone();
+            inner
+                .host
+                .runtime()
+                .spawn(switched_off.run_until_cancelled_owned(run_link_watch(link, cancel_rx)));
         }
         Some(ListingWatch::new(hold))
     }
@@ -233,9 +237,9 @@ impl WatchedLink {
             return;
         };
         let listings = self.host.listings();
-        for path in listings.open_listing_paths(self.volume_id.as_str()) {
+        for path in listings.open_listing_paths(&self.volume_id) {
             if path.starts_with(&root) {
-                listings.directory_changed(self.volume_id.as_str(), &path, DirectoryChange::FullRefresh);
+                listings.directory_changed(&self.volume_id, &path, DirectoryChange::FullRefresh);
             }
         }
     }

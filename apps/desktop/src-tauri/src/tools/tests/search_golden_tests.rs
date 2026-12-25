@@ -22,6 +22,7 @@
 use std::sync::Arc;
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{BackendKind, InMemoryVolume, sftp_app_root, sftp_volume_id};
 use cmdr_index::testing::host::{FakeVolumeProvider, test_lock};
 use cmdr_index::{Index, NoopEventSink};
@@ -29,20 +30,14 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::file_system::index_provider::AppVolumeProvider;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::search::{live, volumes};
 use crate::tools::{Caller, ToolCtx, ToolResult};
+use crate::volume_registry::get_volume_manager;
 
 /// One call through `execute_tool`, as a direct-mode outside client, as the answer's text.
 async fn call(params: Value) -> String {
     let app = tauri::test::mock_app();
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: true },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(Caller::External { direct: true }, CancellationToken::new());
     answer_text(crate::tools::execute_tool(app.handle(), &ctx, "search", &params).await)
 }
 
@@ -116,8 +111,10 @@ fn a_walkable_drive() -> Fixture {
     let data = tempfile::tempdir().expect("index data dir");
     let root = format!("{MOUNT_PREFIX}/{DRIVE_ID}");
     let provider = FakeVolumeProvider::shared();
-    provider.register(DRIVE_ID, drive(&root)).mark_network(&root);
-    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(DRIVE_ID), drive(&root));
+    provider
+        .register(&test_volume_id(DRIVE_ID), drive(&root))
+        .mark_network(&root);
+    get_volume_manager().register(&test_volume_id(DRIVE_ID), drive(&root));
     let (index, installed) = Index::builder()
         .data_dir(data.path())
         .volumes(Arc::clone(&provider) as Arc<_>)
@@ -204,7 +201,7 @@ async fn a_walked_search_answers_its_rows_its_counts_and_the_ground_it_added() {
     pin(
         "walked",
         &fixture.masked(&text),
-        r##"{"ok":{"targetVolumeId":"search-golden-drive","matchCount":2,"matchCountHuman":"2 matches","returned":2,"truncated":false,"entries":[{"name":"two.txt","path":"<root>/a/nested/two.txt","parentPath":"<root>/a/nested","isDirectory":false,"sizeBytes":22,"sizeHuman":"22 B"},{"name":"one.txt","path":"<root>/a/one.txt","parentPath":"<root>/a","isDirectory":false,"sizeBytes":11,"sizeHuman":"11 B"}],"coverage":{"complete":true,"stillWalking":false,"foldersFound":2,"capped":false,"hiddenByExcludes":0,"permissionDenied":[],"offLimits":[],"declined":[],"stillCovering":[],"unresolvedScopes":[],"uncoveredScopes":[],"abandonedGround":false,"abandonedLocations":0,"failedRoots":[]},"notes":["Cmdr walked 2 folders it hadn't indexed yet, so the next search there is instant."]}}"##,
+        r##"{"ok":{"targetVolumeId":"search-golden-drive","matchCount":2,"matchCountHuman":"2 matches","returned":2,"truncated":false,"entries":[{"name":"two.txt","path":"<root>/a/nested/two.txt","parentPath":"<root>/a/nested","isDirectory":false,"sizeBytes":22,"sizeHuman":"22 B"},{"name":"one.txt","path":"<root>/a/one.txt","parentPath":"<root>/a","isDirectory":false,"sizeBytes":11,"sizeHuman":"11 B"}],"coverage":{"complete":true,"stillWalking":false,"foldersFound":2,"capped":false,"hiddenByExcludes":0,"permissionDenied":[],"offLimits":[],"declined":[],"stillCovering":[],"unresolvedScopes":[],"uncoveredScopes":[],"abandonedGround":false,"abandonedLocations":0,"failedRoots":[]},"notes":["Cmdr walked 2 folders it hasn't indexed. It remembers them for half a minute, so searching there again right away is instant."]}}"##,
     );
 }
 
@@ -215,7 +212,7 @@ async fn a_count_only_search_answers_the_counts_and_coverage_with_no_rows() {
     pin(
         "count_only",
         &fixture.masked(&text),
-        r##"{"ok":{"targetVolumeId":"search-golden-drive","matchCount":2,"matchCountHuman":"2 matches","returned":0,"truncated":false,"entries":[],"coverage":{"complete":true,"stillWalking":false,"foldersFound":2,"capped":false,"hiddenByExcludes":0,"permissionDenied":[],"offLimits":[],"declined":[],"stillCovering":[],"unresolvedScopes":[],"uncoveredScopes":[],"abandonedGround":false,"abandonedLocations":0,"failedRoots":[]},"notes":["Cmdr walked 2 folders it hadn't indexed yet, so the next search there is instant."]}}"##,
+        r##"{"ok":{"targetVolumeId":"search-golden-drive","matchCount":2,"matchCountHuman":"2 matches","returned":0,"truncated":false,"entries":[],"coverage":{"complete":true,"stillWalking":false,"foldersFound":2,"capped":false,"hiddenByExcludes":0,"permissionDenied":[],"offLimits":[],"declined":[],"stillCovering":[],"unresolvedScopes":[],"uncoveredScopes":[],"abandonedGround":false,"abandonedLocations":0,"failedRoots":[]},"notes":["Cmdr walked 2 folders it hasn't indexed. It remembers them for half a minute, so searching there again right away is instant."]}}"##,
     );
 }
 
@@ -229,7 +226,7 @@ async fn a_row_cap_reports_a_floor_and_the_cap() {
     pin(
         "capped",
         &fixture.masked(&serde_json::to_string(&answer).expect("serializes")),
-        r##"{"ok":{"targetVolumeId":"search-golden-drive","matchCount":3,"matchCountHuman":"≥ 3 matches","returned":1,"truncated":false,"entries":["<one row>"],"coverage":{"complete":true,"stillWalking":false,"foldersFound":4,"capped":true,"hiddenByExcludes":0,"permissionDenied":[],"offLimits":[],"declined":[],"stillCovering":[],"unresolvedScopes":[],"uncoveredScopes":[],"abandonedGround":false,"abandonedLocations":0,"failedRoots":[]},"notes":["Cmdr walked 4 folders it hadn't indexed yet, so the next search there is instant."]}}"##,
+        r##"{"ok":{"targetVolumeId":"search-golden-drive","matchCount":3,"matchCountHuman":"≥ 3 matches","returned":1,"truncated":false,"entries":["<one row>"],"coverage":{"complete":true,"stillWalking":false,"foldersFound":4,"capped":true,"hiddenByExcludes":0,"permissionDenied":[],"offLimits":[],"declined":[],"stillCovering":[],"unresolvedScopes":[],"uncoveredScopes":[],"abandonedGround":false,"abandonedLocations":0,"failedRoots":[]},"notes":["Cmdr walked 4 folders it hasn't indexed. It remembers them for half a minute, so searching there again right away is instant."]}}"##,
     );
 }
 

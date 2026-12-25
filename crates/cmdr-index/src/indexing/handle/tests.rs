@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::testing::wait_until_async;
+use cmdr_fs::testing::{test_volume_id, wait_until_async};
 use cmdr_fs::volume::{ConnectionState, InMemoryVolume, Volume};
 
 use crate::indexing::events::{EventSink, IndexEventKind, RecordingSink};
@@ -87,7 +87,7 @@ fn building_splits_an_older_builds_importance_store() {
         .expect("the visit came over");
     assert_eq!(visits, ("/Users/me".to_string(), 4));
     assert_eq!(
-        crate::importance::store::importance_db_path(&data, "root"),
+        crate::importance::store::importance_db_path(&data, &test_volume_id("root")),
         cache.join("importance-root.db"),
         "the weights now live beside the drive index"
     );
@@ -155,10 +155,10 @@ async fn a_phone_over_adb_finishes_its_scan_stale_because_nothing_watches_it() {
     let data = tempfile::tempdir().expect("index data dir");
     let serial = "ACCEPTANCE1";
     let root = cmdr_fs::volume::adb_app_root(serial);
-    let volume_id = cmdr_fs::volume::adb_volume_id(serial).into_unswept();
+    let volume_id = cmdr_fs::volume::adb_volume_id(serial);
 
     let volumes = FakeVolumeProvider::shared();
-    volumes.register(&volume_id, in_memory_phone(&root));
+    volumes.register(&volume_id.clone(), in_memory_phone(&root));
 
     let events = Arc::new(RecordingSink::new());
     let (index, _installed) = Index::builder()
@@ -212,10 +212,10 @@ async fn a_rescan_of_a_volume_with_no_running_manager_walks_it() {
     let data = tempfile::tempdir().expect("index data dir");
     let serial = "RESCANSTOPPED1";
     let root = cmdr_fs::volume::adb_app_root(serial);
-    let volume_id = cmdr_fs::volume::adb_volume_id(serial).into_unswept();
+    let volume_id = cmdr_fs::volume::adb_volume_id(serial);
 
     let volumes = FakeVolumeProvider::shared();
-    volumes.register(&volume_id, in_memory_phone(&root));
+    volumes.register(&volume_id.clone(), in_memory_phone(&root));
 
     let events = Arc::new(RecordingSink::new());
     let (index, _installed) = Index::builder()
@@ -266,10 +266,12 @@ async fn a_handle_scans_an_in_memory_volume_and_reports_to_its_own_sink() {
     let root = "/Volumes/acceptance";
     #[cfg(not(target_os = "macos"))]
     let root = "/media/acceptance";
-    let volume_id = "smb-acceptance-test";
+    let volume_id = test_volume_id("smb-acceptance-test");
 
     let volumes = FakeVolumeProvider::shared();
-    volumes.register(volume_id, in_memory_share(root)).mark_network(root);
+    volumes
+        .register(&test_volume_id(volume_id.as_str()), in_memory_share(root))
+        .mark_network(root);
 
     let events = Arc::new(RecordingSink::new());
     let (index, _installed) = Index::builder()
@@ -279,18 +281,18 @@ async fn a_handle_scans_an_in_memory_volume_and_reports_to_its_own_sink() {
         .install_for_test();
 
     assert_eq!(
-        index.start_volume(volume_id).await.expect("the share starts indexing"),
+        index.start_volume(&volume_id).await.expect("the share starts indexing"),
         StartOutcome::Started
     );
 
     wait_until_async(
         Duration::from_secs(20),
         "the in-memory share's scan to complete",
-        || events.kinds_for(volume_id).contains(&IndexEventKind::ScanComplete),
+        || events.kinds_for(&volume_id).contains(&IndexEventKind::ScanComplete),
     )
     .await;
 
-    let kinds = events.kinds_for(volume_id);
+    let kinds = events.kinds_for(&volume_id);
     let started_at = kinds
         .iter()
         .position(|k| *k == IndexEventKind::ScanStarted)
@@ -305,13 +307,13 @@ async fn a_handle_scans_an_in_memory_volume_and_reports_to_its_own_sink() {
     );
     for event in events.events() {
         if let Some(vid) = event.volume_id() {
-            assert_eq!(vid, volume_id, "the scan reported under the wrong volume: {event:?}");
+            assert_eq!(*vid, volume_id, "the scan reported under the wrong volume: {event:?}");
         }
     }
 
     // And the index can answer for what it just walked, through the handle only.
     let children = index
-        .list_children(volume_id, root)
+        .list_children(&volume_id, root)
         .expect("the scanned root is readable")
         .expect("the scanned root is in the index");
     let mut names: Vec<&str> = children.iter().map(|row| row.name.as_str()).collect();
@@ -324,7 +326,7 @@ async fn a_handle_scans_an_in_memory_volume_and_reports_to_its_own_sink() {
     // descent rule reads both back. A frontier here would mean a search over this
     // freshly indexed share would re-walk it.
     let coverage = index
-        .coverage(volume_id, root, CoverageDimension::Listing)
+        .coverage(&volume_id, root, CoverageDimension::Listing)
         .expect("the scanned share answers for its own coverage");
     assert!(
         coverage.frontier.is_empty() && coverage.permission_denied.is_empty() && coverage.declined.is_empty(),
@@ -332,7 +334,7 @@ async fn a_handle_scans_an_in_memory_volume_and_reports_to_its_own_sink() {
     );
     assert_eq!(
         coverage.token,
-        index.coverage_token(volume_id),
+        index.coverage_token(&volume_id),
         "the token a coverage answer carries is the one the volume reports"
     );
     assert_ne!(
@@ -341,7 +343,7 @@ async fn a_handle_scans_an_in_memory_volume_and_reports_to_its_own_sink() {
         "an indexed volume must not report the no-index token"
     );
 
-    index.forget_volume(volume_id).expect("tear the test index down");
+    index.forget_volume(&volume_id).expect("tear the test index down");
 }
 
 /// A saved share that isn't connected has no instance, but its index is on disk,
@@ -355,7 +357,7 @@ fn a_stopped_volumes_status_carries_its_last_scan_off_disk_without_registering_i
     let _serialized = crate::indexing::handle::test_lock();
     let data = tempfile::tempdir().expect("index data dir");
     let (index, _installed) = Index::builder().data_dir(data.path()).install_for_test();
-    let volume_id = "smb-192-0-2-60-445-testshare";
+    let volume_id = test_volume_id("smb-192-0-2-60-445-testshare");
     let db_path = data.path().join(format!("index-{volume_id}.db"));
     let store = IndexStore::open(&db_path).expect("write the index a past scan left");
     let conn = IndexStore::open_write_connection(&db_path).expect("write connection");
@@ -363,16 +365,16 @@ fn a_stopped_volumes_status_carries_its_last_scan_off_disk_without_registering_i
     IndexStore::update_meta(&conn, "scan_completed_at", "1761400000").expect("stamp");
     drop((conn, store));
 
-    let status = index.status(volume_id).expect("status answers");
+    let status = index.status(&volume_id).expect("status answers");
     let last = status.index_status.expect("the last scan's facts, off disk");
     assert_eq!(last.volume_path.as_deref(), Some("/Volumes/testshare"));
     assert_eq!(last.scan_completed_at.as_deref(), Some("1761400000"));
     assert!(!status.initialized, "nothing was stood up to answer");
     assert!(
-        !index.volume_status(volume_id).enabled,
+        !index.volume_status(&volume_id).enabled,
         "and it still reads as not indexed"
     );
-    assert!(index.read_pool(volume_id).is_none(), "no read pool was installed");
+    assert!(index.read_pool(&volume_id).is_none(), "no read pool was installed");
 }
 
 /// The database a past walk of a share left behind, rooted at `/Volumes/testshare`:
@@ -435,35 +437,35 @@ fn a_stopped_volume_lists_its_folders_from_its_database_on_disk() {
     let volume_id = a_stopped_share_on_disk(data.path());
 
     let children = index
-        .list_children(volume_id, "/Volumes/testshare/documents/invoices")
+        .list_children(&test_volume_id(volume_id), "/Volumes/testshare/documents/invoices")
         .expect("the stored index reads")
         .expect("its last walk listed the folder");
     let names: Vec<&str> = children.iter().map(|row| row.name.as_str()).collect();
     assert_eq!(names, ["hetzner.pdf"]);
     assert!(
         index
-            .list_children(volume_id, "/Volumes/testshare/documents/unlisted")
+            .list_children(&test_volume_id(volume_id), "/Volumes/testshare/documents/unlisted")
             .expect("reads")
             .is_none(),
         "a folder nothing listed has no contents to report, offline too"
     );
     assert!(
         index
-            .list_children(volume_id, "/Volumes/other/documents")
+            .list_children(&test_volume_id(volume_id), "/Volumes/other/documents")
             .expect("reads")
             .is_none(),
         "a path outside the root the walk recorded isn't on this volume"
     );
 
     let stats = index
-        .dir_stats(volume_id, "/Volumes/testshare/documents/invoices")
+        .dir_stats(&test_volume_id(volume_id), "/Volumes/testshare/documents/invoices")
         .expect("reads")
         .expect("the folder's totals are on disk");
     assert_eq!(stats.recursive_size, 10);
     assert!(stats.recursive_size_complete);
     let batch = index
         .dir_stats_batch(
-            volume_id,
+            &test_volume_id(volume_id),
             &[
                 "/Volumes/testshare/documents/invoices".to_string(),
                 "/Volumes/testshare/documents/unlisted".to_string(),
@@ -472,9 +474,12 @@ fn a_stopped_volume_lists_its_folders_from_its_database_on_disk() {
         .expect("reads");
     assert_eq!(batch.iter().map(Option::is_some).collect::<Vec<_>>(), [true, false]);
 
-    assert!(index.read_pool(volume_id).is_none(), "no read pool was installed");
     assert!(
-        !index.volume_status(volume_id).enabled,
+        index.read_pool(&test_volume_id(volume_id)).is_none(),
+        "no read pool was installed"
+    );
+    assert!(
+        !index.volume_status(&test_volume_id(volume_id)).enabled,
         "and it still reads as not indexed"
     );
 }
@@ -492,9 +497,19 @@ fn a_mounted_volume_with_no_index_running_never_reads_its_leftover_database() {
         .volumes(Arc::clone(&volumes) as Arc<_>)
         .install_for_test();
     let volume_id = a_stopped_share_on_disk(data.path());
-    volumes.register(volume_id, in_memory_share("/Volumes/testshare"));
+    volumes.register(&test_volume_id(volume_id), in_memory_share("/Volumes/testshare"));
 
     let path = "/Volumes/testshare/documents/invoices";
-    assert!(index.list_children(volume_id, path).expect("reads").is_none());
-    assert!(index.dir_stats(volume_id, path).expect("reads").is_none());
+    assert!(
+        index
+            .list_children(&test_volume_id(volume_id), path)
+            .expect("reads")
+            .is_none()
+    );
+    assert!(
+        index
+            .dir_stats(&test_volume_id(volume_id), path)
+            .expect("reads")
+            .is_none()
+    );
 }

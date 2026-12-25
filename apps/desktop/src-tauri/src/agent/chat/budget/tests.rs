@@ -320,7 +320,7 @@ fn the_floor_leaves_room_for_a_prefix_and_a_paged_result() {
 /// ⚠️ Memory is a PERMANENT tax: the system string is never elided, so whatever it claims
 /// is gone from every turn of every thread for good. And the agent writes the file itself,
 /// so a flat byte cap would let it degrade its own chat with no way back. At the smallest
-/// window the app supports, a memory file sitting on its 64 KB disk cap has to be cut hard.
+/// window the app supports, a memory file sitting on its disk cap has to be cut hard.
 #[test]
 fn memory_claims_a_share_of_the_budget_rather_than_a_fixed_block() {
     let floored = budget_for_window(MIN_LOCAL_CONTEXT_TOKENS as usize);

@@ -7,12 +7,16 @@
 //! (`index_read_path`). Both strip a mount root with the same
 //! `transports::smb::watch::index_relative_path`, never a second copy.
 
+use std::path::Path;
+
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::entry::TagRef;
 use rusqlite::Connection;
 
 use crate::indexing::scanner::ExclusionScope;
 use crate::indexing::store::{self, IndexStoreError};
 use crate::indexing::volume::IndexVolumeKind;
+use cmdr_fs::finder_tags;
 use cmdr_fs::firmlinks;
 
 /// How a volume's LOCAL scan/reconcile/live pipeline maps between the path spaces
@@ -56,6 +60,9 @@ pub(crate) struct IndexPathSpace {
     /// (APFS) and every trait-scanned volume (SMB/MTP, which don't run the local
     /// inode pre-pass) are `true`.
     inodes_trustworthy: bool,
+    /// Whether this volume's index keeps Finder tags: only where the tag pass goes over every file, so
+    /// a search by tag never meets the tags of a few (see [`read_tags`](Self::read_tags)).
+    keeps_tags: bool,
 }
 
 impl IndexPathSpace {
@@ -65,6 +72,7 @@ impl IndexPathSpace {
         Self {
             scope: ExclusionScope::boot_disk(),
             inodes_trustworthy: true,
+            keeps_tags: true,
         }
     }
 
@@ -76,6 +84,7 @@ impl IndexPathSpace {
         Self {
             scope: ExclusionScope::mount_rooted(mount_root),
             inodes_trustworthy: true,
+            keeps_tags: true,
         }
     }
 
@@ -124,7 +133,10 @@ impl IndexPathSpace {
         } else {
             Self::root()
         };
-        base.with_inodes_trustworthy(inodes_trustworthy)
+        Self {
+            keeps_tags: kind.uses_local_scanner(),
+            ..base.with_inodes_trustworthy(inodes_trustworthy)
+        }
     }
 
     /// Whether this volume's stored inodes are a trustworthy identity. See the
@@ -140,6 +152,16 @@ impl IndexPathSpace {
     /// through before persisting it.
     pub(crate) fn trust_inode(&self, raw: Option<u64>) -> Option<u64> {
         if self.inodes_trustworthy { raw } else { None }
+    }
+
+    /// The Finder tags to STORE for the file at `path`, or `None` where they couldn't be read or this
+    /// volume's index keeps none, and the row stays as it is. ❗ macOS serves a share's tags through
+    /// its mount, at a request per file, so a caller that can meet a share asks here.
+    pub(crate) fn read_tags(&self, path: &Path) -> Option<Vec<TagRef>> {
+        if !self.keeps_tags {
+            return None;
+        }
+        finder_tags::try_read_tags(path).ok()
     }
 
     /// The volume's root path as a string: `/Volumes/X` for a mount-rooted drive, `/`

@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr 没有连接，因为环境变量 {variable} 里的代理地址无法使用。在你改正或移除这个变量并重新启动 Cmdr 之前，云端 AI、更新以及 WebDAV 或 S3 服务器可能无法使用。",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr 没有连接，因为“{systemSettings} > 网络”里设置的代理无法使用。在你改正或移除这个代理之前，云端 AI、更新以及 WebDAV 或 S3 服务器可能无法使用。} windows {Cmdr 没有连接，因为“设置 > 网络和 Internet”里设置的代理无法使用。在你改正或移除这个代理之前，云端 AI、更新以及 WebDAV 或 S3 服务器可能无法使用。} other {Cmdr 没有连接，因为系统的网络设置里设置的代理无法使用。在你改正或移除这个代理之前，云端 AI、更新以及 WebDAV 或 S3 服务器可能无法使用。}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "已打开 {opened, plural, other {# 个文件夹}}。还有 {dropped} 个放不下，因为一个窗格最多只能有 {limit} 个标签页。",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"

@@ -156,6 +156,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "Det här händer eftersom du filtrerar efter tagg.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "Läser taggar",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"
@@ -416,6 +420,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} ligger kvar.} one {{first} och {moreText} till ligger kvar.} other {{first} och {moreText} till ligger kvar.}} En sådan här flytt tar inte med privata data, länkar eller viss kod som startar av sig själv.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} ligger kvar och det kan finnas fler.} one {{first} och {moreText} till ligger kvar och det kan finnas fler.} other {{first} och {moreText} till ligger kvar och det kan finnas fler.}} Cmdr kunde inte kontrollera allt i förväg. En sådan här flytt tar inte med privata data, länkar eller viss kod som startar av sig själv.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Vissa objekt kanske ligger kvar. Cmdr kunde inte kontrollera allt i förväg, och en sådan här flytt tar inte med privata data, länkar eller viss kod som startar av sig själv.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "En mapp eller fil vars namn redan är taget där ligger kvar där den är.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"
@@ -435,6 +451,34 @@
   "ui.toolAsk.pathWrite.undoUnknown": "Cmdr kan inte avgöra än om det här går att ångra.",
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "Skapa den här mappen?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Det här skapar en ny mapp, {name}, i {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Skapa den här filen?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Det här skapar en ny, tom fil, {name}, i {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Ändra taggarna på det här objektet?} other {Ändra taggarna på de här objekten?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Det här ändrar taggarna på {countText} {count, plural, one {objekt} other {objekt}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr kontrollerar det här när du tillåter det.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
   },
   "ui.toolAsk.rollback.title": "Ångra en åtgärd?",
   "@ui.toolAsk.rollback.title": {

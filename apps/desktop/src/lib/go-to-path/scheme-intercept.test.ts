@@ -273,7 +273,10 @@ describe('actOnSchemeInput: what the jump does', () => {
     if (request?.mode !== 'add') throw new Error('expected the add sheet')
 
     expect(
-      await request.attempt({ mode: 'add_smb', address: 'testnas', name: '', username: null, intent: 'open' }),
+      await request.attempt(
+        { mode: 'add_smb', address: 'testnas', name: '', username: null, intent: 'open' },
+        new AbortController().signal,
+      ),
     ).toEqual({
       kind: 'handed_off',
     })

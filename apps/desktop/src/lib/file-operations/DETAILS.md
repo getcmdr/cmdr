@@ -51,7 +51,9 @@ Umbrella-level files:
   asks when some of its sources left while it waited (§ "Sources that left while an operation queued").
 - `locked-sources.svelte.ts` + `LockedSourcesPrompt.svelte` + `LockedSourcesDialog.svelte`: the question a move asks,
   before any byte moves, when some of what it moves is Locked (§ "Locked items in a move").
-- `parked-question.svelte.ts`: what both of those hosts build on: one question per operation, one on screen at a time,
+- `unopenable-archive.svelte.ts` + `UnopenableArchivePrompt.svelte` + `UnopenableArchiveDialog.svelte`: the question a
+  compress asks, before it packs anything, when Cmdr couldn't open its archive (§ "An archive Cmdr couldn't open").
+- `parked-question.svelte.ts`: what those three hosts build on: one question per operation, one on screen at a time,
   held while the window is busy, an answer that never landed leaving it up, and the reconcile against live rows.
 - `RollbackConfirmDialog.svelte` + `reversal-wording.ts`: the question every Rollback goes through, the typed variant
   that decides what it says, and the same variant's catalog keys for the running bar (§ below).
@@ -77,8 +79,12 @@ Umbrella-level files:
   shows its letter through `Button`'s `keyHint`) (§ "Letter keys on decision prompts"). `test-button-label.ts` is the
   tests' way to read such a button's label without its chip.
 - `leftover-notice-bridge.ts`: words the engine-wide `leftovers-kept` event, one toast per kind (a move's staging folder
-  kept on a drive, an unfinished landing kept under a ` (recovered)` name). BE: `crates/cmdr-operations/DETAILS.md` §
-  "What the sweep does with each kind".
+  kept on a drive, an unfinished landing kept under a ` (recovered)` name, a replacement a quit cut off and Cmdr undid,
+  an original kept under a ` (recovered)` name because something else has its own). BE:
+  `crates/cmdr-operations/DETAILS.md` § "What the sweep does with each kind".
+- `renamed-items-back.ts`: says once per item that it has a name again after a batch rename that was cut off had left it
+  hidden. Drains the backend's queue at start and on each nudge, since most turn up before the window does, and stays
+  until dismissed. BE: `crates/cmdr-operations/DETAILS.md` § "An item parked under a private name".
 
 ## S3 cost line
 
@@ -251,9 +257,14 @@ catalog keys.
 - **A speed describes a transfer that's moving; a time left describes the work that's left**, and the OPERATION'S
   SESSION decides both (`operation-session/DETAILS.md` § "Read surface"): a caller feeds the readout
   `bytesPerSecondDisplay` / `filesPerSecondDisplay` / `etaSecondsDisplay`. The two rates go `null` while a person is
-  deciding (a pause, an unanswered clash) and those cells empty rather than freezing a stale number; the ETA stays,
-  because the backend keeps human-wait time out of its rate window. ❌ Don't reinstate the judgement per surface: the
-  dialog once counted down "58s left" over a paused copy whose queue row showed nothing.
+  deciding (a pause, an unanswered clash) or a dropped server is on its way back, and those cells empty rather than
+  freezing a stale number; the ETA stays, because the backend keeps human-wait time out of its rate window. ❌ Don't
+  reinstate the judgement per surface: the dialog once counted down "58s left" over a paused copy whose queue row showed
+  nothing.
+- **At a standstill the speed and the time left fade out in place** (`faded`, the session's `fadedNumbers`), and back in
+  with fresh numbers. The faded text stays in the markup at zero opacity, so no column gives way, and under
+  `aria-hidden`, so a screen reader doesn't find an old speed. A notice in the time left's place never fades. The rule:
+  `operation-session/DETAILS.md` § "Read surface".
 - **A compression phase boundary starts a new estimate.** Source compression and remote transfer have unrelated byte
   totals, and finalization has no denominator. The operation session resets its smoother on every phase change;
   finishing phases render a spinner plus phase copy and retain neither bars nor a stale ETA.
@@ -447,6 +458,26 @@ half (what counts, when it asks, what each answer does): `crates/cmdr-operations
 
 Pinned by `locked-sources.svelte.test.ts` and `LockedSourcesDialog.svelte.test.ts`.
 
+## An archive Cmdr couldn't open
+
+`unopenable-archive.svelte.ts` is the main window's host for `write-unopenable-archive` (#2306): a person's compress
+would run past a limit of Cmdr's own archive reader, and waits before it packs anything. Backend half (the limits, what
+each answer does, why the originals stay): `crates/cmdr-operations/src/archive_edit/DETAILS.md` § "An archive Cmdr
+couldn't open".
+
+- **The question** says that Cmdr couldn't open the archive though other apps may, which limit it is, as a round number
+  in the person's units (`formatWholeByteSize`), and with "Move into the archive" on, that the originals stay. Make it
+  anyway and Make a zip (only when `canMakeZip`) go through `answerUnopenableArchive`; Cancel, the ×, and Escape are the
+  ordinary `cancelOperation`.
+- **The safe answer is the default button**: Make a zip where it's offered (Cmdr can open it, and it replaces nothing),
+  else Cancel. Unlike the Locked question it may take Return and Escape: neither can cost a file, since nothing was
+  packed yet. It does open on its own, so it passes `opensOnItsOwn`.
+- **When it asks** is the Locked question's rule: behind any dialog but the compress's own progress dialog.
+- **The end says it again** (`transfer/asked-about-archive.ts`, off `askedAboutArchive` on `write-complete`): the
+  completion toast and the done state, and a compress that ran in the background too, which is otherwise quiet.
+
+Pinned by `unopenable-archive.svelte.test.ts` and `UnopenableArchiveDialog.svelte.test.ts`.
+
 ## Letter keys on decision prompts
 
 Total Commander gives every button of its overwrite and error prompts a letter, and the most frequent decision in a long
@@ -569,8 +600,10 @@ snapshot's `WriteOperationType` — so `op-kind.ts` maps both onto `OpKind`, the
 and set-asides, `crates/cmdr-operations/DETAILS.md` § "Synchronize"), so `op-kind.ts` maps it to `copy` for the one
 question asked of the run itself, how its progress counts. Its reversal is never asked: `rollbackSupport: 'synchronize'`
 makes `liveRollbackBlock` answer `cantReverse`, and the disabled button's tooltip says Cancel keeps what's done and the
-undoable parts undo from the operation history. The queue row wears `refresh-cw`; the progress dialog titles it
-"Synchronizing" from the same `{type}` selects as the other verbs.
+undoable parts undo from the operation history. ❗ Its `rolling_back` phase isn't a rollback: a stopped run is carrying
+a replaced folder's files back, so the dialog titles it by `windDownVariant`, ❌ never by the kind, which would say a
+copy is removing files. The queue row wears `refresh-cw`; the progress dialog titles it "Synchronizing" from the same
+`{type}` selects as the other verbs.
 
 **Two more axes, orthogonal to `variant`: `rest` and `subset`.** An operation that's already PARTLY rolled back offers
 to roll back the rest rather than start a fresh reversal, so the dialog swaps its title
@@ -695,10 +728,12 @@ resets cleanly between scans.
 The progress rule for every wait (umbrella #1946): always a running count and a rate; a bar and an ETA only when the
 total is honestly known, ❌ never a fake bar. `scanFileTotal` is the ONE place that decides the denominator: the index's
 `expectedFilesTotal` (covers folders, `None` unless every source is fully indexed), else the selection's top-level file
-count when it holds no folders (each source is then exactly one file the walk will count), else `null`. `scanProgress`
-turns it into a capped fraction and a whole-second ETA at the `ScanThroughput` rate, dropping the ETA once the walk
-passes the total (junk files or a changed folder can push it over). `ScanPhaseBody` renders both (progress dialog, queue
-row); the setup dialogs feed their own tallies through the same two functions.
+count when it holds no folders (each source is then exactly one file the walk will count), else `null`. On an event with
+`countedBefore` (a compress reading its selection again), `expectedFilesTotal` is what the dialog counted, and
+`checkingFilesText` words it, "Checking the files: 120,000 of 600,000": the progress dialog's banner, and the queue row
+in place of its tallies. `scanProgress` turns it into a capped fraction and a whole-second ETA at the `ScanThroughput`
+rate, dropping the ETA once the walk passes the total (junk files or a changed folder can push it over). `ScanPhaseBody`
+renders both (progress dialog, queue row); the setup dialogs feed their own tallies through the same two functions.
 
 ## A dialog's async start can outlive it
 

@@ -7,7 +7,7 @@
 
 use cmdr_agent_tools::write::TransferKind;
 use cmdr_agent_tools::{Caution, PlaceIdentity, WriteIntent};
-use cmdr_operations::{ConflictResolution, PlannedWrite, Reversibility};
+use cmdr_operations::{ConflictResolution, LeftBehind, PlannedWrite, Reversibility};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
@@ -18,7 +18,7 @@ use super::actions::async_tools::managed_write_refusal;
 use super::actions::{ROUND_TRIP_TIMEOUT_SECS, ToolError, mcp_round_trip_parsed};
 use super::ask::{
     AskFacts, AskPlan, IndexingAction, PathWriteAction, PathWriteCaution, PathWriteCautionNote, PathWriteClash,
-    PathWriteItem, PathWriteUndo, SettingValueFact, SettingValueName, fact_text,
+    PathWriteItem, PathWriteLeavesBehind, PathWriteUndo, SettingValueFact, SettingValueName, fact_text,
 };
 use super::refusal_tokens;
 use crate::file_system::text_editor::SYSTEM_DEFAULT_CHOICE;
@@ -100,7 +100,7 @@ pub(super) async fn plan_open_under_cursor<R: Runtime>(app: &AppHandle<R>, _ctx:
 
 #[cfg(target_os = "macos")]
 async fn default_opener(path: &str) -> Option<String> {
-    crate::commands::file_actions::default_app_name(path.to_string(), false).await
+    crate::file_system::open_with::default_app_name(path.to_string(), false).await
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -326,7 +326,7 @@ async fn volume_name(volume_id: &str) -> String {
         .map(|volume| volume.name);
     let name = listed
         .or_else(|| {
-            crate::file_system::volume::manager::get_volume_manager()
+            crate::volume_registry::get_volume_manager()
                 .get(volume_id)
                 .map(|volume| volume.name().to_string())
         })
@@ -391,7 +391,7 @@ fn tag_plan(params: &Value) -> AskPlan {
 
 pub(super) async fn plan_remove_manual_server<R: Runtime>(
     app: &AppHandle<R>,
-    _ctx: &ToolCtx,
+    ctx: &ToolCtx,
     params: &Value,
 ) -> AskPlan {
     let Some(host_id) = params.get("hostId").and_then(|v| v.as_str()) else {
@@ -402,6 +402,11 @@ pub(super) async fn plan_remove_manual_server<R: Runtime>(
             host_id: fact_text(host_id),
             name: fact_text(&name),
         }),
+        // Under a grant, only a person's yes may tell the agent which servers are saved.
+        None if ctx.scope().is_some() => AskPlan::Ask(AskFacts::RemoveServer {
+            host_id: fact_text(host_id),
+            name: fact_text(host_id),
+        }),
         // Nothing to remove: the handler says so.
         None => AskPlan::NoAsk,
     }
@@ -410,15 +415,15 @@ pub(super) async fn plan_remove_manual_server<R: Runtime>(
 // ── path writes (copy, move, …) ─────────────────────────────────────────────
 
 /// How many item names a path write's question lists before the count says the rest.
-const NAMES_SHOWN: usize = 3;
+pub(super) const NAMES_SHOWN: usize = 3;
 
 /// The last name of an app path's text.
-fn leaf_of(path: &str) -> &str {
+pub(super) fn leaf_of(path: &str) -> &str {
     path.rsplit(['/', '\\']).find(|part| !part.is_empty()).unwrap_or(path)
 }
 
 /// The folder an app path's text sits in, or the text itself for a root.
-fn folder_of(path: &str) -> &str {
+pub(super) fn folder_of(path: &str) -> &str {
     let trimmed = path.trim_end_matches(['/', '\\']);
     match trimmed.rfind(['/', '\\']) {
         Some(0) => "/",
@@ -472,6 +477,15 @@ fn caution_notes(caution: &Caution) -> Vec<PathWriteCautionNote> {
             more: *more,
         })
         .collect()
+}
+
+/// What the question says stays in place, or `None` when everything moves.
+fn leaves_behind_note(left: &LeftBehind) -> Option<PathWriteLeavesBehind> {
+    (!left.is_nothing()).then(|| PathWriteLeavesBehind {
+        first: left.left.items.first().map(|item| fact_text(&item.path)),
+        more: u32::try_from(left.left.total.saturating_sub(1)).unwrap_or(u32::MAX),
+        may_be_more: !left.complete,
+    })
 }
 
 /// Whether a caution is about `source`: the caution's place is the source, sits under it, or is
@@ -552,7 +566,15 @@ pub(super) fn path_write_facts(intent: &WriteIntent, destination_volume: Option<
             ConflictResolution::Rename => PathWriteClash::KeepBoth,
             _ => PathWriteClash::Skip,
         },
-        cautions: intent.cautions.iter().flat_map(caution_notes).collect(),
+        cautions: intent
+            .cautions
+            .iter()
+            .flat_map(caution_notes)
+            // A move that copies takes no private data along, so the question never says it does:
+            // `leaves_behind` says what stays.
+            .filter(|note| intent.leaves_behind.is_none() || note.why != PathWriteCaution::HoldsPrivateData)
+            .collect(),
+        leaves_behind: intent.leaves_behind.as_ref().and_then(leaves_behind_note),
         folders_merge: intent.folders_merge,
         undo: match intent.reversibility {
             Reversibility::FullyRollbackable => PathWriteUndo::Yes,
@@ -637,7 +659,7 @@ pub(super) async fn rollback_plan(
     }
 }
 
-fn is_dry_run(params: &Value) -> bool {
+pub(super) fn is_dry_run(params: &Value) -> bool {
     params.get("dryRun").and_then(Value::as_bool) == Some(true)
 }
 

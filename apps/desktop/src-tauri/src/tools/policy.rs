@@ -9,21 +9,19 @@
 #[cfg(test)]
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use std::sync::Arc;
-
 use cmdr_grants::Standing;
 use cmdr_operation_log::types::Initiator;
-use serde_json::Value;
-use tokio_util::sync::CancellationToken;
 
 use super::actions::ToolError;
-use super::ask::AskFacts;
 use super::refusal_tokens::{self, RefusalToken};
 use super::registry::{Access, Reach};
 use crate::agent::types::TurnOrigin;
-use crate::grants::{AgentCall, Lookup};
 use crate::security_log::{ContentTool, SecurityEvent};
 use crate::test_mode::{self, AutomatedRun};
+
+mod tool_ctx;
+pub(super) use tool_ctx::HeldPane;
+pub use tool_ctx::ToolCtx;
 
 /// Who's calling a tool. Decides what [`admit`] answers, what a dialog says about who started it, what
 /// the operation log records, and whether a stray keystroke can touch what opened.
@@ -108,7 +106,8 @@ pub struct CallFacts {
     pub reach: Reach,
     /// Whether the pane (and a navigating tool's destination) is inside the scope; `None` when a fact is missing.
     pub pane_inside: Option<bool>,
-    /// The write's judgement, once the dispatch made one.
+    /// The write's judgement, once the dispatch made one: a path tool's, or what a pane tool writes with
+    /// nobody asked.
     pub write: Option<WriteJudgement>,
 }
 
@@ -131,6 +130,8 @@ pub enum Refusal {
     InBackground,
     /// Never the agent, for this one-line reason from the table.
     DevOnly(&'static str),
+    /// Only Ask Cmdr runs this, and nobody turns that off.
+    AskCmdrOnly,
     /// An outside client needs direct mode for this.
     DirectModeOff,
     /// The agent has no grant: it can only ask for one.
@@ -170,9 +171,27 @@ pub fn admit(caller: Caller, facts: &CallFacts) -> Verdict {
         // Rule 0 of the grant table: the handshake, for every socket standing. No tool declares it until G6a.
         (Caller::Socket { standing }, Access::GrantRequest) => admit_socket(standing, facts),
         (Caller::Agent { .. } | Caller::External { .. }, Access::GrantRequest) => Verdict::Refuse(Refusal::SocketOnly),
-        // A socket caller gets the off-direct-mode outside-client rule until G4a3 supplies the facts and the route
-        // flips (`docs/specs/agent-grants-plan.md` § 4); `admit_socket` is the full table, cell-tested ahead of that.
-        (Caller::Socket { .. }, access) => admit(Caller::External { direct: false }, &CallFacts::access_only(access)),
+        // Ahead of every outside arm, so no grant and no direct mode reaches it.
+        (Caller::Agent { origin }, Access::AskCmdrOnly(_)) if origin.user_started() => Verdict::Allow,
+        (Caller::Agent { .. }, Access::AskCmdrOnly(_)) => Verdict::Refuse(Refusal::InBackground),
+        (Caller::External { .. } | Caller::Socket { .. }, Access::AskCmdrOnly(_)) => {
+            Verdict::Refuse(Refusal::AskCmdrOnly)
+        }
+        // An agent a person gave a grant works inside it, by the whole grant table.
+        (
+            Caller::Socket {
+                standing: standing @ Standing::Granted { .. },
+            },
+            _,
+        ) => admit_socket(standing, facts),
+        // One without a grant keeps the off-direct-mode outside-client rule until G6a's book and dialog exist to give
+        // it one, and flips both to `admit_socket`: refusing now would leave every agent unable to do anything.
+        (
+            Caller::Socket {
+                standing: Standing::Ungranted | Standing::NotAllowed,
+            },
+            access,
+        ) => admit(Caller::External { direct: false }, &CallFacts::access_only(access)),
         (Caller::Agent { .. }, Access::DevOnly(reason)) => Verdict::Refuse(Refusal::DevOnly(reason)),
         (Caller::Agent { origin }, Access::Sensitive) if origin.user_started() => Verdict::Ask,
         (Caller::Agent { origin }, Access::Session | Access::AppState | Access::Initiate | Access::LightWrite)
@@ -212,6 +231,9 @@ fn admit_socket(standing: Standing, facts: &CallFacts) -> Verdict {
         Standing::Ungranted => return Verdict::Refuse(Refusal::NeedsGrant),
         Standing::Granted { contents } => contents,
     };
+    if matches!(access, Access::AskCmdrOnly(_)) {
+        return Verdict::Refuse(Refusal::AskCmdrOnly);
+    }
     // Rule 3.
     if matches!(access, Access::DevOnly(_) | Access::Memory) {
         return Verdict::Refuse(Refusal::DirectModeOff);
@@ -234,7 +256,16 @@ fn admit_socket(standing: Standing, facts: &CallFacts) -> Verdict {
         Access::ReadContents => Verdict::Refuse(Refusal::ContentsNotGranted),
         // Rules 7 to 9: writes.
         Access::LightWrite | Access::Sensitive => match (facts.reach, facts.write) {
-            (Reach::Pane, _) if access == Access::LightWrite => Verdict::Allow,
+            // A pane tool that writes by itself: the pane is inside, and the rest of rule 8 holds for it too.
+            // It has no question of its own to put, so what would ask refuses.
+            (Reach::Pane, Some(judgement)) => match judge_write(&judgement) {
+                Verdict::Allow if access == Access::LightWrite => Verdict::Allow,
+                Verdict::Allow => Verdict::Ask,
+                Verdict::Refuse(refusal) => Verdict::Refuse(refusal),
+                Verdict::Ask | Verdict::PlanFirst | Verdict::Queue(_) => Verdict::Refuse(Refusal::NeedsPerson),
+            },
+            // With nothing to judge it writes nothing by itself: a create with no name opens a dialog.
+            (Reach::Pane, None) if access == Access::LightWrite => Verdict::Allow,
             (Reach::Inputs, None) => Verdict::PlanFirst,
             (Reach::Inputs, Some(judgement)) => judge_write(&judgement),
             // A person finishes anything sensitive; a light write that names no place has no rule that lets it run.
@@ -242,7 +273,9 @@ fn admit_socket(standing: Standing, facts: &CallFacts) -> Verdict {
         },
         // Rule 10: the door and the reach rules keep these inside the scope.
         Access::Read | Access::AppState | Access::Initiate | Access::Propose | Access::Session => Verdict::Allow,
-        Access::GrantRequest | Access::DevOnly(_) | Access::Memory => Verdict::Refuse(Refusal::DirectModeOff),
+        Access::GrantRequest | Access::DevOnly(_) | Access::Memory | Access::AskCmdrOnly(_) => {
+            Verdict::Refuse(Refusal::DirectModeOff)
+        }
     }
 }
 
@@ -283,6 +316,7 @@ impl Refusal {
         match self {
             Refusal::InBackground => refusal_tokens::REFUSED_IN_BACKGROUND,
             Refusal::DevOnly(_) => refusal_tokens::DEV_ONLY,
+            Refusal::AskCmdrOnly => refusal_tokens::ASK_CMDR_ONLY,
             Refusal::DirectModeOff => refusal_tokens::DIRECT_MODE_OFF,
             Refusal::NeedsGrant => refusal_tokens::NEEDS_GRANT,
             Refusal::AgentNotAllowed => refusal_tokens::AGENT_NOT_ALLOWED,
@@ -307,6 +341,7 @@ impl Refusal {
             Refusal::DevOnly(reason) => format!(
                 "Ask Cmdr can't run {name}: {reason}. Say what you'd like the user to do; they answer it in Cmdr."
             ),
+            Refusal::AskCmdrOnly => format!("{name} is only for Cmdr's own assistant."),
             Refusal::DirectModeOff => format!(
                 "Outside clients can't run {name}. Tell the person what you'd like done, and they'll do it in Cmdr."
             ),
@@ -392,77 +427,9 @@ impl Caller {
     }
 }
 
-/// What a tool call knows about who asked and how to stop. A handler that needs it takes the
-/// `ctx_params` shape in the table.
-#[derive(Debug, Clone)]
-pub struct ToolCtx {
-    pub caller: Caller,
-    /// The turn's Stop for the agent, the client going away for an outside client.
-    pub cancel: CancellationToken,
-    /// The chat thread that asked. An outside client has none.
-    pub conversation_id: Option<i64>,
-    /// What a person just agreed to, when the table's `ask` plan put a question to them. A handler
-    /// that acts on a fact it can't re-check in one step (`open_under_cursor`'s path) reads it here.
-    pub asked: Option<AskFacts>,
-    /// Which outside agent this call came from, for a socket caller the kernel could name. `None` for Ask Cmdr, the
-    /// debug HTTP door, and a socket peer with no key. Paired with [`Caller::Socket`] by [`ToolCtx::for_socket`],
-    /// the one place that builds both.
-    ///
-    /// ⚠️ Before G4a3 routes a `Granted` socket caller through `admit_socket`, `caller` and `agent` must stop being independently
-    /// settable (private fields, or a `Standing` only a `Lookup` can build): today a literal can pair a `Granted`
-    /// standing with no agent, which is harmless only while `admit` ignores `Standing` for everything but `GrantRequest`.
-    pub agent: Option<Arc<AgentCall>>,
-}
-
-impl ToolCtx {
-    /// An outside client's call, under direct mode as it stands right now.
-    pub fn external(cancel: CancellationToken) -> Self {
-        Self {
-            caller: Caller::External { direct: direct_mode() },
-            cancel,
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        }
-    }
-
-    /// An outside agent on the agent socket (`cmdr mcp`), from the ONE lookup this call made, so the caller's
-    /// standing and the agent can't be paired wrongly. Never direct mode, whatever the environment says.
-    pub(crate) fn for_socket(lookup: Lookup, cancel: CancellationToken) -> Self {
-        debug_assert!(
-            lookup.agent.is_some() || matches!(lookup.standing, Standing::Ungranted),
-            "a standing other than Ungranted needs the agent it belongs to"
-        );
-        Self {
-            caller: Caller::Socket {
-                standing: lookup.standing,
-            },
-            cancel,
-            conversation_id: None,
-            asked: None,
-            agent: lookup.agent,
-        }
-    }
-
-    /// `payload`, an object, plus what the frontend needs to know about who's asking: `initiator`
-    /// rides through to the operation log, and `guard` decides whether what opens must arm first.
-    pub fn stamp(&self, mut payload: Value) -> Value {
-        payload["initiator"] = serde_json::to_value(self.caller.initiator()).unwrap_or(Value::Null);
-        payload["guard"] = self.caller.guarded().into();
-        payload
-    }
-}
-
 /// The variable that asks for direct mode outside an automated run, so an agent can drive a
 /// `pnpm dev` app fully. `1` is the only value that asks.
 const DIRECT_MODE_ENV: &str = "CMDR_MCP_DIRECT_MODE";
-
-/// Whether this build honors the environment's say at all: direct mode, and `CMDR_MCP_ENABLED`
-/// (`mcp::config`). Every variable is readable in every build, so a release build ignoring them is
-/// what keeps an environment variable from being a way past a person. The same guard as
-/// `secrets::PLAINTEXT_OVERRIDE_HONORED`. It's also whether the build carries the HTTP door
-/// (`mcp::HTTP_DOOR`): one constant, one value, so the two can't drift.
-pub(crate) const E2E_HONORED: bool = cfg!(any(debug_assertions, feature = "playwright-e2e"));
 
 /// A test's say on direct mode, so it can show what direct mode changes without touching the
 /// process environment other tests read.
@@ -477,7 +444,7 @@ pub fn direct_mode() -> bool {
         return true;
     }
     direct_mode_from(
-        E2E_HONORED,
+        test_mode::E2E_HONORED,
         test_mode::automated_run(),
         env_asks_for_direct_mode(std::env::var(DIRECT_MODE_ENV).ok().as_deref()),
     )
@@ -493,9 +460,9 @@ fn env_asks_for_direct_mode(value: Option<&str>) -> bool {
     value == Some("1")
 }
 
-/// Pure core of [`direct_mode`]. `e2e_honored` is [`E2E_HONORED`], passed in so tests can cover the
-/// release arm, where it's always off. Any run counts, `capture` included: it's an E2E run that
-/// also takes screenshots.
+/// Pure core of [`direct_mode`]. `e2e_honored` is [`test_mode::E2E_HONORED`], passed in so tests
+/// can cover the release arm, where it's always off. Any run counts, `capture` included: it's an
+/// E2E run that also takes screenshots.
 fn direct_mode_from(e2e_honored: bool, run: AutomatedRun, env_asks: bool) -> bool {
     e2e_honored && (run != AutomatedRun::None || env_asks)
 }
@@ -507,6 +474,7 @@ mod socket_tests;
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use tokio_util::sync::CancellationToken;
 
     use super::*;
 
@@ -547,13 +515,7 @@ mod tests {
 
     #[test]
     fn a_stamped_payload_says_who_asked_in_the_frontends_words() {
-        let ctx = |caller| ToolCtx {
-            caller,
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        };
+        let ctx = |caller| ToolCtx::for_test(caller, CancellationToken::new());
         assert_eq!(
             ctx(AGENT).stamp(json!({ "pane": "left" })),
             json!({ "pane": "left", "initiator": "agent", "guard": true })
@@ -602,7 +564,7 @@ mod tests {
     }
 
     /// Every class, by hand, so a new one can't reach the matrix unseen (`every_class` is exhaustive).
-    const EVERY_CLASS: [Access; 11] = [
+    const EVERY_CLASS: [Access; 12] = [
         Access::Read,
         Access::ReadContents,
         Access::Propose,
@@ -613,6 +575,7 @@ mod tests {
         Access::LightWrite,
         Access::Sensitive,
         Access::DevOnly("a reason"),
+        Access::AskCmdrOnly("a reason"),
         Access::GrantRequest,
     ];
 
@@ -629,6 +592,7 @@ mod tests {
             | Access::LightWrite
             | Access::Sensitive
             | Access::DevOnly(_)
+            | Access::AskCmdrOnly(_)
             | Access::GrantRequest => {}
         }
     }
@@ -661,13 +625,19 @@ mod tests {
                 );
             }
 
+            let alone = matches!(access, Access::AskCmdrOnly(_));
             assert_eq!(
                 admit(DIRECT, &CallFacts::access_only(access)),
-                Verdict::Allow,
+                if alone {
+                    Verdict::Refuse(Refusal::AskCmdrOnly)
+                } else {
+                    Verdict::Allow
+                },
                 "direct: {access:?}"
             );
 
             let want = match access {
+                Access::AskCmdrOnly(_) => Verdict::Refuse(Refusal::AskCmdrOnly),
                 Access::Sensitive => Verdict::Ask,
                 Access::ReadContents | Access::Memory | Access::DevOnly(_) => Verdict::Refuse(Refusal::DirectModeOff),
                 _ => Verdict::Allow,
@@ -680,16 +650,11 @@ mod tests {
         }
     }
 
-    /// Until `Standing` has a say (G4a), every socket cell is the off-direct-mode outside client's, for every
-    /// standing: the grants work changes no behavior by itself.
+    /// Until G6a's book can give one, an agent without a grant is the off-direct-mode outside client it always was,
+    /// cell for cell: the grants work changes nothing for anyone yet. G6a's flip replaces this.
     #[test]
-    fn socket_cells_equal_the_off_direct_cells() {
-        for standing in [
-            Standing::Ungranted,
-            Standing::NotAllowed,
-            Standing::Granted { contents: false },
-            Standing::Granted { contents: true },
-        ] {
+    fn an_agent_without_a_grant_keeps_the_off_direct_cells() {
+        for standing in [Standing::Ungranted, Standing::NotAllowed] {
             let socket = Caller::Socket { standing };
             for access in EVERY_CLASS.into_iter().filter(|a| *a != Access::GrantRequest) {
                 assert_eq!(
@@ -708,12 +673,12 @@ mod tests {
         let lookup = crate::grants::lookup(None);
         let ctx = ToolCtx::for_socket(lookup, CancellationToken::new());
         assert_eq!(
-            ctx.caller,
+            ctx.caller(),
             Caller::Socket {
                 standing: Standing::Ungranted
             }
         );
-        assert!(ctx.agent.is_none());
+        assert!(ctx.agent().is_none());
     }
 
     #[test]
@@ -785,7 +750,7 @@ mod tests {
         for access in EVERY_CLASS {
             let hints = access.hints();
             match access {
-                Access::Read | Access::ReadContents => {
+                Access::Read | Access::ReadContents | Access::AskCmdrOnly(_) => {
                     assert_eq!(hints.read_only_hint, Some(true), "{access:?}");
                 }
                 Access::Initiate | Access::Sensitive | Access::DevOnly(_) => {

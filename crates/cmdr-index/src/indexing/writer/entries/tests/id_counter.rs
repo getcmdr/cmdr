@@ -31,10 +31,12 @@ fn upsert_heals_an_id_counter_that_drifted_behind_the_table() {
         None,
         None,
         None,
+        None,
         &next_id,
         &mutation_tracker,
         true,
         &DeferredRepairs::new(),
+        &TagLedger::load(&conn),
         &signal,
     );
 
@@ -79,10 +81,12 @@ fn upsert_does_not_reassign_an_id_on_a_name_conflict() {
         Some(9),
         None,
         None,
+        None,
         false,
         &next_id,
         true,
         &DeferredRepairs::new(),
+        &TagLedger::load(&conn),
         &signal,
     );
 

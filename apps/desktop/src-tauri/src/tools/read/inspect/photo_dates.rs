@@ -33,7 +33,7 @@ use super::archive_entries::walk_below;
 use super::exif::{ExifFacts, ExifField, ExifFields, exif_facts};
 use super::{MAX_WINDOW_CHARS, MediaAsk};
 use crate::file_system::volume::{ExtractStep, Volume, VolumeReadStream};
-use crate::file_viewer::materialize::PREVIEW_CAP_BYTES;
+use crate::file_viewer::materialize::{PREVIEW_CAP_BYTES, unless_stopped};
 use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop};
 
@@ -377,11 +377,12 @@ fn read_sequential(
         if let Some(stop) = budget.refuses() {
             return Some(stop);
         }
-        let file = match tauri::async_runtime::block_on(extract.step()) {
-            Ok(ExtractStep::File(file)) => file,
-            Ok(ExtractStep::Draining) => continue,
-            Ok(ExtractStep::Done) => break,
-            Err(_) => break,
+        let step = unless_stopped(extract.step(), || budget.cancel.load(Ordering::Relaxed));
+        let file = match tauri::async_runtime::block_on(step) {
+            Some(Ok(ExtractStep::File(file))) => file,
+            Some(Ok(ExtractStep::Draining)) => continue,
+            Some(Ok(ExtractStep::Done) | Err(_)) => break,
+            None => return Some(StopReason::TimeLimit),
         };
         // A member the decode yields that nobody asked for is let go by the next step.
         let Some(i) = by_path.remove(&*file.source_path.wire()) else {
@@ -413,7 +414,11 @@ fn read_prefix(stream: &mut dyn VolumeReadStream, budget: &mut Budget) -> Result
         if budget.cancel.load(Ordering::Relaxed) {
             return Err(PrefixStop::Cancelled);
         }
-        match tauri::async_runtime::block_on(stream.next_chunk()) {
+        let next = unless_stopped(stream.next_chunk(), || budget.cancel.load(Ordering::Relaxed));
+        let Some(next) = tauri::async_runtime::block_on(next) else {
+            return Err(PrefixStop::Cancelled);
+        };
+        match next {
             Some(Ok(chunk)) => {
                 let room = budget.prefix - prefix.len();
                 prefix.extend_from_slice(&chunk[..chunk.len().min(room)]);

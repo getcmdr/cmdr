@@ -45,9 +45,51 @@ pub(crate) enum Refusal {
         reason = "only the Windows PAC runner refuses; its rules are pure and tested everywhere"
     )]
     DroppedVersionedSocks,
-    /// The proxy's address is one reqwest can't use (`999.1.1.1:8080`, or an environment variable's
-    /// `ftp://` proxy), so there's no proxy to hand it.
+    /// The system's settings (or their PAC) name a proxy whose address reqwest can't use
+    /// (`999.1.1.1:8080`), so there's no proxy to hand it.
     UnreadableProxy,
+    /// The same for the value of this environment variable (an `ftp://` proxy, say).
+    UnreadableVariable(&'static str),
+}
+
+/// Where the proxy that stopped a connection is set, for the person who can fix it. ❗ It names the
+/// place, ❌ never the address, which can hold a password: this type has no room for one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefusedProxy {
+    /// This environment variable, spelled as it's set (`HTTPS_PROXY`, or its lowercase twin).
+    Variable(&'static str),
+    /// The system's proxy settings, the PAC file they name included.
+    SystemSettings,
+}
+
+impl From<Refusal> for RefusedProxy {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::UnreadableVariable(variable) => Self::Variable(variable),
+            Refusal::DroppedVersionedSocks | Refusal::UnreadableProxy => Self::SystemSettings,
+        }
+    }
+}
+
+type RefusalListener = dyn Fn(RefusedProxy) + Send + Sync;
+
+static REFUSAL_LISTENER: OnceLock<Box<RefusalListener>> = OnceLock::new();
+
+/// Calls `listener` each time a connection is refused because Cmdr can't use the proxy set for it.
+/// To everything else that's a connection like any other that didn't work, so this is the one place
+/// that knows why. It runs on the connection's own thread, for every refusal, so it has to be quick,
+/// and how often the person hears about it is the listener's to decide. One listener per process;
+/// a later one is ignored.
+pub fn on_refused_proxy(listener: impl Fn(RefusedProxy) + Send + Sync + 'static) {
+    if REFUSAL_LISTENER.set(Box::new(listener)).is_err() {
+        log::debug!(target: "cmdr_http", "something already listens for refused proxies; keeping that one");
+    }
+}
+
+fn tell_listener(proxy: RefusedProxy) {
+    if let Some(listener) = REFUSAL_LISTENER.get() {
+        listener(proxy);
+    }
 }
 
 /// The proxy URL a [`Route::Refused`] hands reqwest: port 0 on loopback, which no server can
@@ -106,6 +148,15 @@ fn as_asked(url: &str) -> Option<Url> {
 /// [`client_builder`] with its two inputs injected, so a test can route without touching the
 /// process environment or the Mac's settings.
 fn builder_with(env: Arc<EnvProxies>, system: Arc<dyn SystemProxies>) -> reqwest::ClientBuilder {
+    builder_telling(env, system, tell_listener)
+}
+
+/// [`builder_with`], telling `refused` about each connection a proxy setting stops.
+fn builder_telling(
+    env: Arc<EnvProxies>,
+    system: Arc<dyn SystemProxies>,
+    refused: impl Fn(RefusedProxy) + Send + Sync + 'static,
+) -> reqwest::ClientBuilder {
     #[allow(
         clippy::disallowed_methods,
         reason = "this is the one door the rule points everyone else to"
@@ -115,7 +166,14 @@ fn builder_with(env: Arc<EnvProxies>, system: Arc<dyn SystemProxies>) -> reqwest
     // this closure is the whole decision. reqwest calls it with `scheme://host[:port]`, per
     // connection and, for plain-HTTP requests, per request.
     builder.proxy(reqwest::Proxy::custom(move |url| {
-        proxy_for(route::decide(url, &env, system.as_ref()))
+        let route = route::decide(url, &env, system.as_ref());
+        match &route {
+            Route::Direct => {}
+            // ❗ Never which one: the address stays out of the log.
+            Route::Proxy(_) => log::debug!(target: "cmdr_http", "connecting through a proxy"),
+            Route::Refused(refusal) => refused((*refusal).into()),
+        }
+        proxy_for(route)
     }))
 }
 

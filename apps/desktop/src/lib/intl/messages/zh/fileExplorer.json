@@ -59,6 +59,10 @@
   "@fileExplorer.pane.locationHiddenItems": {
     "sourceHash": "c357dc8"
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, other {这个压缩文件里有 {countText} 个文件没有列出：无法安全显示文件名。}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {未选择} other {已选择 {countText} 项}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -66,6 +70,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {没有名称包含“{pattern}”} other {{countText} 个名称包含“{pattern}”}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {这里没有项目匹配“{pattern}”} other {{countText} 个项目匹配“{pattern}”}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {已清除筛选} other {已清除筛选，{countText} 个名称}}",
   "@fileExplorer.pane.filterCleared": {
@@ -399,6 +407,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, other {正在打开 {countText} 个文件…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, other {{totalText} 个文件中有 {countText} 个没有打开}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "在这期间被移动、重命名或删除了：",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "没有设置用来打开这类文件的 App：",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "程序和脚本只能逐个打开：",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {你的规则设定用 {appName} 打开 .{extension} 文件，但这台 Mac 上没有这个 App：} windows {你的规则设定用 {appName} 打开 .{extension} 文件，但这台电脑上没有这个 App：} other {你的规则设定用 {appName} 打开 .{extension} 文件，但这台电脑上没有这个 App：}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {暂时还不能用其他 App 打开，因为不是你 Mac 上的普通文件：} windows {暂时还不能用其他 App 打开，因为不是你电脑上的普通文件：} other {暂时还不能用其他 App 打开，因为不是你电脑上的普通文件：}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "其他 App 无法通过路径打开。路径太长，或者路径中某个名称以句点或空格结尾，或者是 CON 这类保留名称：",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS 没能打开：} windows {Windows 没能打开：} other {没能打开：}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "没能及时收到响应，所以可能还是会打开：",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr 一次最多打开 {maxText} 个文件。请少选择一些，然后重试。",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {只打开了光标所在的文件。想打开所有选中的文件，请在“设置”中开启这个选项。} linuxGnome {只打开了光标所在的文件。想打开所有选中的文件，请在“首选项”中开启这个选项。} linuxKde {只打开了光标所在的文件。想打开所有选中的文件，请在“配置 Cmdr”中开启这个选项。} other {只打开了光标所在的文件。想打开所有选中的文件，请在“设置”中开启这个选项。}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, other {要打开 {countText} 个文件吗？}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "这次要一起打开的文件很多，而且有些 App 会为每个文件单独打开一个窗口。",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "全部打开",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "终端",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
@@ -494,6 +562,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {{hostName} 还有一些已连接的共享，所以 Cmdr 保留了它。请关掉正在使用这些共享的东西，然后再试一次。} other {{hostName} 还有一些已装载的共享，所以 Cmdr 保留了它。请关掉正在使用这些共享的东西，然后再试一次。}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {{hostName} 还有一些已连接的共享，所以 Cmdr 保留了它。} other {{hostName} 还有一些已装载的共享，所以 Cmdr 保留了它。}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "已清除 {hostName} 保存的密码",
   "@fileExplorer.network.forgotPassword": {
@@ -1278,6 +1350,14 @@
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
   },
+  "fileExplorer.list.noFilterMatch": "这里没有符合筛选条件的项目",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "按 <key></key> 即可重新看到所有文件",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
+  },
   "fileExplorer.list.hiddenItems": "{count, plural, other {这个文件夹里有 {countText} 个隐藏项目。}}",
   "@fileExplorer.list.hiddenItems": {
     "sourceHash": "78a4459"
@@ -1571,6 +1651,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "这里的列表还在更新，所以选中状态没有变化。请稍后再试。",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "这个文件夹的列表没能及时准备好，所以选中状态没有变化。请重新打开这个文件夹，然后再试一次。",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "已选",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1655,6 +1743,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "只存放在云端，所以没有建立索引",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "索引后有改动，将重新索引",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1674,6 +1766,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{totalText} {total, plural, other {张图像}}中已索引 {doneText} 张",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, other {{countText} 张照片只存放在云端，所以没有建立索引。}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{totalText} {total, plural, other {张图像}}中已索引 {doneText} 张。",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "此驱动器的图像搜索状态",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2151,6 +2251,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "直接连接已关闭",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "断开连接：{name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2445,7 +2549,7 @@
   },
   "fileExplorer.dragOut.downloading": "{count, plural, other {正在获取 {countText} 个项目…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary}{count, plural, =1 {无法拷贝“{name}”。} other {无法拷贝 {countText} 个项目。}}",
   "@fileExplorer.dragOut.partial": {
@@ -2586,6 +2690,66 @@
   "fileExplorer.tags.skipped": "{count, plural, other {Cmdr 让 {countText} 个项目的标签保持原样，因为读不到上面已有的标签。确认一下你能打开相关项目，或者改在 Finder 中添加标签。}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "按标签筛选",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, other {{countText} 个标签中的任意一个}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "查找标签",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "标签",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "正在读取标签…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "没有匹配的标签",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "这个文件夹里还没有标签。按 <key></key> 即可给光标所在的文件加标签。",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "这个文件夹里还没有标签。",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "空格键选中，Esc 键关闭",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter 键选中匹配项",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "取消选中标签",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "没有匹配的名称。输入 <tag>tag:</tag> 即可按标签筛选",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "这个文件夹里没有标签",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "输入标签，比如 {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "这个文件夹里没有“{name}”标签",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "标签",
   "@fileExplorer.tagEditor.title": {

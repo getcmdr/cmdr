@@ -1,23 +1,24 @@
 /**
- * How an unsaved list change reaches the person (#1502): the main window drains the backend's
- * queue at start and on each nudge, and shows one persistent warning per LIST.
+ * How an unsaved list change reaches the person (#1502): the main window asks the backend what's
+ * unsaved at start and on each nudge, and shows one persistent warning per LIST until it's saved.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { UnsavedList } from '#lib/ipc/bindings.js'
 
-const { addToast, takeUnsavedLists } = vi.hoisted(() => ({
+const { addToast, dismissToast, getUnsavedLists } = vi.hoisted(() => ({
   addToast: vi.fn(),
-  takeUnsavedLists: vi.fn<() => Promise<UnsavedList[]>>(),
+  dismissToast: vi.fn(),
+  getUnsavedLists: vi.fn<() => Promise<UnsavedList[]>>(),
 }))
-vi.mock('#lib/ui/toast/index.js', () => ({ addToast, dismissToast: vi.fn() }))
+vi.mock('#lib/ui/toast/index.js', () => ({ addToast, dismissToast }))
 
 const unlisten = vi.fn()
 let nudge: (() => void) | null = null
 vi.mock('#lib/tauri-commands/index.js', () => ({
-  takeUnsavedLists,
+  getUnsavedLists,
   retryUnsavedList: vi.fn(),
-  onUnsavedListQueued: (callback: () => void) => {
+  onUnsavedListsChanged: (callback: () => void) => {
     nudge = callback
     return Promise.resolve(unlisten)
   },
@@ -26,8 +27,13 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 import { announceUnsavedList, startUnsavedListNotices, stopUnsavedListNotices } from './unsaved-lists'
 import UnsavedListToastContent from './UnsavedListToastContent.svelte'
 
-const servers: UnsavedList = { list: 'smb_servers', reason: 'blocked' }
-const keys: UnsavedList = { list: 'sftp_host_keys', reason: 'disk_full' }
+const servers: UnsavedList = {
+  list: 'smb_servers',
+  reason: 'blocked',
+  change: { kind: 'added', name: 'testnas.local' },
+  serial: 1,
+}
+const keys: UnsavedList = { list: 'sftp_host_keys', reason: 'disk_full', change: { kind: 'other' }, serial: 2 }
 
 beforeEach(() => {
   stopUnsavedListNotices()
@@ -54,19 +60,42 @@ describe('announceUnsavedList', () => {
 })
 
 describe('startUnsavedListNotices', () => {
-  it('shows what was queued, then what a nudge brings', async () => {
-    takeUnsavedLists.mockResolvedValueOnce([servers]).mockResolvedValueOnce([keys])
-    await startUnsavedListNotices()
-    expect(addToast).toHaveBeenCalledOnce()
-
+  /** Nudges, and waits until the answer it brought is on screen. */
+  async function nudgeWith(lists: UnsavedList[]): Promise<void> {
+    getUnsavedLists.mockResolvedValueOnce(lists)
     nudge?.()
     await vi.waitFor(() => {
-      expect(addToast).toHaveBeenCalledTimes(2)
+      expect(getUnsavedLists.mock.settledResults.at(-1)?.value).toBe(lists)
     })
+    await Promise.resolve()
+  }
+
+  it('shows what was unsaved already, then what a nudge brings', async () => {
+    getUnsavedLists.mockResolvedValueOnce([servers])
+    await startUnsavedListNotices()
+    expect(addToast).toHaveBeenCalledOnce()
+    await nudgeWith([servers, keys])
+    expect(addToast).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps going when the queue can’t be read, and stops listening on stop', async () => {
-    takeUnsavedLists.mockRejectedValueOnce(new Error('IPC down'))
+  it('closes a list’s notice once its change is on disk', async () => {
+    getUnsavedLists.mockResolvedValueOnce([servers, keys])
+    await startUnsavedListNotices()
+    await nudgeWith([keys])
+    expect(dismissToast.mock.calls).toEqual([['unsaved-list:smb_servers']])
+  })
+
+  it('raises a notice again for a new change only, so a closed one stays closed', async () => {
+    getUnsavedLists.mockResolvedValueOnce([servers])
+    await startUnsavedListNotices()
+    await nudgeWith([servers])
+    expect(addToast).toHaveBeenCalledOnce()
+    await nudgeWith([{ ...servers, serial: 3 }])
+    expect(addToast).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps going when the lists can’t be fetched, and stops listening on stop', async () => {
+    getUnsavedLists.mockRejectedValueOnce(new Error('IPC down'))
     await startUnsavedListNotices()
     expect(addToast).not.toHaveBeenCalled()
     stopUnsavedListNotices()

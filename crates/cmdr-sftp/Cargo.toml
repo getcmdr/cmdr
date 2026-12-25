@@ -75,5 +75,6 @@ cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
 # The Docker-backed suites drive real concurrency, so their tests need a
 # multi-threaded runtime the lib deliberately can't build for itself, and
 # `test-util` gives the cancellation cells a `start_paused` clock so asserting on
-# a 10 s budget costs no wall time.
-tokio = { version = "1", features = ["rt-multi-thread", "test-util"] }
+# a 10 s budget costs no wall time. `net` is the in-process SSH server and agent the
+# sign-in cells listen with (`transport/test_peers.rs`).
+tokio = { version = "1", features = ["net", "rt-multi-thread", "test-util"] }

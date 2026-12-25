@@ -31,11 +31,12 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{ExecutionStatus, OperationId};
 
 use super::Operations;
 use super::event_sinks::OperationEventSink;
 use super::manager::OperationManager;
+use super::out_of_reach::or_missing_out_of_reach;
 use super::scan_cache::{ScanOutcome, ScanPreviewState, ScanPreviews};
 use super::scan_watchdog::ScanWatchdog;
 use super::state::WriteOperationState;
@@ -45,11 +46,6 @@ use super::types::{
 };
 
 /// What the wait concluded, in the operation's own vocabulary.
-///
-/// Deliberately carries no reason. The wait runs BEFORE the journal row opens,
-/// so there is nothing for a caller to journal, and the cancelled-vs-errored
-/// distinction is already out as this operation's terminal event by the time the
-/// caller sees `Stopped`. A caller's only decision is settle-or-carry-on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ScanWait {
     /// Walk the plan: the preview finished, or there was nothing to wait for.
@@ -58,13 +54,13 @@ pub(super) enum ScanWait {
     Proceed,
     /// The operation is over before it wrote anything, and its terminal event
     /// is already out. Settle and return.
-    Stopped,
+    Stopped(ExecutionStatus),
 }
 
 impl ScanWait {
     /// `true` when the caller must stop; `false` to carry on.
     pub(super) fn stopped(&self) -> bool {
-        matches!(self, ScanWait::Stopped)
+        matches!(self, ScanWait::Stopped(_))
     }
 }
 
@@ -108,9 +104,9 @@ impl MissingSource {
 /// Waits for this operation's claimed scan preview and emits its own terminal
 /// event if the wait ends without a usable result.
 ///
-/// Call it as the first thing an operation's deferred start does, BEFORE the
-/// journal open: an operation that never got past its scan never wrote a byte,
-/// and journaling one would record work that didn't happen.
+/// Wait before opening the journal so a stopped scan records no work. The
+/// in-zip edit driver opens first to record an attempted edit and finalizes
+/// with the same status as the terminal event.
 ///
 /// The wait ends four ways. A completed preview leaves its result in the cache
 /// for the ordinary `take_cached_scan_result` a few lines later. A preview that
@@ -159,7 +155,7 @@ pub(super) async fn await_claimed_preview(
                 files_processed: 0,
                 rollback: CancelRollback::none(),
             });
-            ScanWait::Stopped
+            ScanWait::Stopped(ExecutionStatus::Canceled)
         }
         // The preview's result goes with the claim, so the operation walks for
         // itself (on a miss, every walker re-scans) after its own probe.
@@ -177,8 +173,9 @@ pub(super) async fn await_claimed_preview(
         ScanOutcome::Error(error) => {
             previews.abandon_claim(&preview_id);
             engine.manager().end_scan_wait(operation_id);
+            let error = or_missing_out_of_reach(engine.host(), error).await;
             events.emit_error(WriteErrorEvent::new(operation_id.to_string(), operation_type, error));
-            ScanWait::Stopped
+            ScanWait::Stopped(ExecutionStatus::Failed)
         }
     }
 }
@@ -466,6 +463,7 @@ pub(super) fn emit_scan_progress(manager: &OperationManager, operation_id: &Oper
         bottleneck: None,
         expected_files_total: counts.expected_files_total,
         expected_bytes_total: counts.expected_bytes_total,
+        counted_before: false,
         activity: None,
         step: None,
         outgrew_totals: false,

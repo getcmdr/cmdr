@@ -12,7 +12,8 @@
     } from '#lib/updates/updater.svelte.js'
     import MoveToApplicationsDialog from '#lib/updates/MoveToApplicationsDialog.svelte'
     import { initSettingsApplier, cleanupSettingsApplier } from '#lib/settings/settings-applier.js'
-    import { initReactiveSettings, cleanupReactiveSettings } from '#lib/settings/reactive-settings.svelte.js'
+    import { cleanupReactiveSettings } from '#lib/settings/reactive-settings.svelte.js'
+    import { initWindowSettings } from '#lib/settings/window-settings.js'
     import { initVolumeTints, cleanupVolumeTints } from '#lib/file-explorer/pane/volume/volume-tint.svelte.js'
     import { initAccentColor, cleanupAccentColor } from '#lib/accent-color.js'
     import { initThemeFeedback } from '#lib/theme/theme-feedback.js'
@@ -225,8 +226,9 @@
                 name: 'settings',
                 run: async () => {
                     try {
-                        // Initialize reactive settings for UI components
-                        await initReactiveSettings()
+                        // The store, the reactive layer, and the size and date palettes, shared
+                        // with the root layout's own call
+                        await initWindowSettings()
 
                         // Initialize settings and apply them to CSS variables
                         await initSettingsApplier()

@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Bekapcsolás és megnyitás",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Leválasztás",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -130,6 +134,30 @@
   "servers.refusal.authMethodUnsupported": "Ez a szerver olyan bejelentkezési módot használ, amit a Cmdr még nem támogat.",
   "@servers.refusal.authMethodUnsupported": {
     "sourceHash": "48b9b15"
+  },
+  "servers.refusal.sshKeysOnly": "Ez a szerver csak SSH-kulcsokat fogad el. Válassz egy kulcsfájlt, vagy kapcsold be ezt: „Az ssh-agent használata”.",
+  "@servers.refusal.sshKeysOnly": {
+    "sourceHash": "98e1a00"
+  },
+  "servers.refusal.sshKeysRejected": "{host} nem fogadta el az SSH-kulcsaidat ehhez a fiókhoz: {username}.",
+  "@servers.refusal.sshKeysRejected": {
+    "sourceHash": "cf01d97"
+  },
+  "servers.refusal.sshAgentEmpty": "Az ssh-agentedben nincs egy kulcs sem. Adj hozzá egyet az ssh-add paranccsal, vagy válassz egy kulcsfájlt.",
+  "@servers.refusal.sshAgentEmpty": {
+    "sourceHash": "2ca2540"
+  },
+  "servers.refusal.sshKeyUnreadable": "A Cmdr nem tud titkos kulcsot kiolvasni ebből a kulcsfájlból. Válassz egy másikat.",
+  "@servers.refusal.sshKeyUnreadable": {
+    "sourceHash": "56c8bdf"
+  },
+  "servers.refusal.keyPassphraseNeeded": "Ez a kulcsfájl zárolva van. Írd be a jelmondatát.",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "sourceHash": "d28c8eb"
+  },
+  "servers.refusal.keyPassphraseRejected": "Ez a jelmondat nem oldja fel a kulcsfájlt.",
+  "@servers.refusal.keyPassphraseRejected": {
+    "sourceHash": "49e5ae1"
   },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {A macOS nem bízik meg ennek a szervernek a tanúsítványában. Add hozzá a Kulcskarika-elérés appban, majd próbáld újra.} windows {A Windows nem bízik meg ennek a szervernek a tanúsítványában. Add hozzá a megbízható tanúsítványaidhoz a „Felhasználói tanúsítványok kezelése” eszközben, majd próbáld újra.} other {Ennek a szervernek a tanúsítványa nem megbízható ezen a számítógépen. Add hozzá a rendszered megbízható tanúsítványaihoz, majd próbáld újra.}}",
   "@servers.refusal.certificateUntrusted": {
@@ -158,6 +186,14 @@
   "servers.refusal.unreachable": "A Cmdr nem érte el ezt: {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "Az SMB-megosztások közvetlen kapcsolatai ki vannak kapcsolva, és „{share}” csak a Cmdrben használható, így máshogy nem lehet megnyitni.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "„{share}” közvetlen kapcsolata ki van kapcsolva, és ez a megosztás csak a Cmdrben használható, így máshogy nem lehet megnyitni.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Ha a szerver be van kapcsolva, ellenőrizd, hogy a Cmdr engedélyezve van-e itt: {localNetwork}.",
   "@servers.refusal.localNetworkHint": {
@@ -399,6 +435,18 @@
   "@servers.sheet.addressHelpSftp": {
     "sourceHash": "1e21d29"
   },
+  "servers.sheet.addressHelpSshNames": "Egy név az SSH-konfigurációdból, egy gépnév vagy egy teljes ssh-sor.",
+  "@servers.sheet.addressHelpSshNames": {
+    "sourceHash": "ed8a9d2"
+  },
+  "servers.sheet.sshHostThroughServer": "Egy másik szerveren ({host}) át érhető el, ezt pedig a Cmdr még nem támogatja",
+  "@servers.sheet.sshHostThroughServer": {
+    "sourceHash": "f8f041a"
+  },
+  "servers.sheet.sshHostThroughCommand": "Egy proxyparancson át érhető el, ezt pedig a Cmdr még nem támogatja",
+  "@servers.sheet.sshHostThroughCommand": {
+    "sourceHash": "0b85e3c"
+  },
   "servers.sheet.addressHelpSmb": "Egy gépnév, egy IP-cím vagy egy másolt smb:// kezdetű cím.",
   "@servers.sheet.addressHelpSmb": {
     "sourceHash": "4ab75e8"
@@ -542,6 +590,38 @@
   "servers.sheet.passphrase": "Kulcsjelmondat",
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
+  },
+  "servers.sheet.sshKeysOnly": "Ez a szerver csak SSH-kulcsokat fogad el.",
+  "@servers.sheet.sshKeysOnly": {
+    "sourceHash": "a92850b"
+  },
+  "servers.sheet.sshKeysHelp": "Az „SSH-kulcsaim használata” az ssh-agented összes kulcsát felajánlja a szervernek. A „Kulcsfájl kiválasztása…” csak azt az egy kulcsot ajánlja fel.",
+  "@servers.sheet.sshKeysHelp": {
+    "sourceHash": "1b81010"
+  },
+  "servers.sheet.useSshAgent": "SSH-kulcsaim használata",
+  "@servers.sheet.useSshAgent": {
+    "sourceHash": "7db492b"
+  },
+  "servers.sheet.chooseKeyFile": "Kulcsfájl kiválasztása…",
+  "@servers.sheet.chooseKeyFile": {
+    "sourceHash": "9a3961d"
+  },
+  "servers.sheet.useSshKey": "Inkább SSH-kulcs használata",
+  "@servers.sheet.useSshKey": {
+    "sourceHash": "d6de1a2"
+  },
+  "servers.sheet.useOtherSshKey": "Inkább másik kulcs használata",
+  "@servers.sheet.useOtherSshKey": {
+    "sourceHash": "ad090bc"
+  },
+  "servers.sheet.usePassword": "Inkább jelszó használata",
+  "@servers.sheet.usePassword": {
+    "sourceHash": "cd40fe2"
+  },
+  "servers.sheet.differentAccount": "Másik fiók használata…",
+  "@servers.sheet.differentAccount": {
+    "sourceHash": "919a709"
   },
   "servers.sheet.remember": "{platform, select, macos {Megjegyzés a kulcskarikában} windows {Jelszó megjegyzése} linuxKde {Megjegyzés a KDE jelszókezelőben} other {Megjegyzés a kulcstartóban}}",
   "@servers.sheet.remember": {

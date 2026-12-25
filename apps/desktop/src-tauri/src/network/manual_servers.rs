@@ -5,12 +5,14 @@
 //! injection into the discovery state, which a host saved without contact skips
 //! until its first mount ([`save_manual_server_without_contact`]).
 
+use super::server_list_file::{PersonEntry, PersonList, SavedList, UnsavedReason};
 use crate::network::server_identity::SmbServer;
 use crate::network::{HostSource, NetworkHost, on_host_found, on_host_lost};
 use crate::state_recovery::StateFile;
 use cmdr_fs::log_private::LogPrivate;
 use log::{debug, info};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -146,6 +148,21 @@ impl ManualServerEntry {
 struct ManualServersStore {
     #[serde(default, deserialize_with = "crate::state_recovery::lenient_entries")]
     servers: Vec<ManualServerEntry>,
+}
+
+impl PersonList for ManualServersStore {
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        self.servers
+            .iter()
+            // Cmdr saved these by itself, off the mount table.
+            .filter(|entry| !entry.saved_from_mount)
+            .map(|entry| PersonEntry {
+                id: entry.id.clone(),
+                label: Some(entry.label()),
+                set: json!([entry.display_name, entry.username]),
+            })
+            .collect()
+    }
 }
 
 /// Why adding a manual server didn't go through.
@@ -462,8 +479,13 @@ pub fn all<R: Runtime>(app: &AppHandle<R>) -> Vec<ManualServerEntry> {
 /// Reads the store from a path on disk (`server_list_file::read`): a file that
 /// doesn't read is set aside before anything writes over it, and a server entry
 /// that doesn't read costs that entry only.
+///
+/// ❗ A change whose save didn't land comes first: with no in-memory mirror, the
+/// file alone would hide it, and the next save would write the list without it.
 fn read_store_from_path(path: &Path) -> ManualServersStore {
-    let mut store: ManualServersStore = super::server_list_file::read(path, StateFile::SmbServers);
+    let mut store: ManualServersStore = crate::state_recovery::unsaved::pending_json(path)
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .unwrap_or_else(|| super::server_list_file::read(path, StateFile::SmbServers));
     // ❗ The one gate: an entry whose address can't be dialed never reaches a consumer.
     store.servers = dialable::usable_entries(store.servers, &crate::network::fresh_discovered_hosts());
     names::mirror(path, &store.servers);
@@ -476,8 +498,14 @@ fn read_store_from_path(path: &Path) -> ManualServersStore {
 fn write_store_to_path(path: &Path, store: &ManualServersStore) {
     // A save that doesn't land reaches the person through the unsaved-list notice, whose
     // "Try again" writes this exact store: with no in-memory mirror, it's the only copy.
-    let _ = super::server_list_file::save(path, super::server_list_file::SavedList::SmbServers, store);
+    let _ = try_write_store_to_path(path, store);
+}
+
+/// [`write_store_to_path`] for a caller that acts on whether the write landed.
+fn try_write_store_to_path(path: &Path, store: &ManualServersStore) -> Result<(), UnsavedReason> {
+    let written = super::server_list_file::save(path, SavedList::SmbServers, store);
     names::mirror(path, &store.servers);
+    written
 }
 
 /// Loads the store from disk.
@@ -827,7 +855,7 @@ pub use mounted::remember_mounted_servers;
 
 #[path = "manual_servers_reachability.rs"]
 mod reachability;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use reachability::unreachable_hint;
 pub use reachability::{UnreachableHint, check_reachability};
 

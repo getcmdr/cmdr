@@ -1,6 +1,6 @@
 //! Platform identity: which OS this is, and which version. Shared by the diagnostics and
 //! analytics pipelines (crash reports, error reports, the heartbeat). Each OS's startup
-//! installers sit beside it in `startup/`.
+//! installers are `platform_startup/`.
 //!
 //! Also what this OS lets Cmdr offer (`PlatformCapabilities`), how its own apps behave
 //! (`PlatformConventions`), and the init script that tells every webview all three
@@ -21,8 +21,6 @@ pub(crate) use frontend::init_script as frontend_init_script;
 #[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
 #[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
 mod imp;
-
-pub(crate) mod startup;
 
 // Pure text, so its tests run on every OS.
 #[cfg(any(target_os = "windows", test))]
@@ -48,13 +46,16 @@ pub(crate) mod xdg_mime;
 #[cfg(any(target_os = "linux", all(test, unix)))]
 pub(crate) mod xdg_user_dirs;
 
-const _: fn() -> String = os_version;
-const _: fn(i64, i64) -> bool = macos_at_least;
-const _: fn() -> PlatformCapabilities = capabilities;
-const _: fn() -> PlatformConventions = conventions;
-const _: fn(&tauri::Webview<tauri::Wry>) = prepare_webview;
-const _: fn(&str) = claim_app_identity;
-const _: fn() -> Option<StackUse> = stack_use;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> String = os_version;
+    let _: fn(i64, i64) -> bool = macos_at_least;
+    let _: fn() -> PlatformCapabilities = capabilities;
+    let _: fn() -> PlatformConventions = conventions;
+    let _: fn(&tauri::Webview<tauri::Wry>) = prepare_webview;
+    let _: fn(&str) = claim_app_identity;
+    let _: fn() -> Option<StackUse> = stack_use;
+}
 
 /// A human-readable OS version string, for example `macOS 26.0` or `Ubuntu 24.04 LTS`.
 ///
@@ -136,10 +137,6 @@ pub(crate) use imp::apartment;
 /// Where the system folder is, and whether a program path starts something (`windows/files.rs`).
 #[cfg(target_os = "windows")]
 pub(crate) use imp::files;
-
-/// The apps Windows offers for a file type, and handing files to one (`windows/assoc.rs`).
-#[cfg(target_os = "windows")]
-pub(crate) use imp::assoc;
 
 /// The Shell calls that open a file in its default app and show one in File Explorer.
 #[cfg(target_os = "windows")]

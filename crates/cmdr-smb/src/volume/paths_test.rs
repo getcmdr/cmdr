@@ -403,3 +403,19 @@ fn a_drive_mapped_share_spells_its_rows_under_the_drive_root() {
     assert_eq!(vol.to_display_path("sub"), "Z:/sub", "one separator after the root");
     assert_eq!(vol.to_display_path("sub/report.pdf"), "Z:/sub/report.pdf");
 }
+
+#[test]
+fn a_share_at_its_unc_root_never_reads_a_drive_path_as_a_share_path() {
+    // #1905: mapped again after a disconnect, the share still served at its UNC root and the
+    // pane's `Z:/` went to the server as the share path `Z:/` ("Path not found: Z://Z:/").
+    let vol = make_test_volume_anchored("", "//testnas.local/public/");
+    assert_eq!(vol.smb_path_of("//testnas.local/public/").unwrap(), "");
+    assert_eq!(vol.smb_path_of("//testnas.local/public/sub").unwrap(), "sub");
+    assert_eq!(vol.smb_path_of("sub").unwrap(), "sub", "a relative path stays relative");
+    for elsewhere in ["Z:/", "Z:", "Z:/sub", "Z:sub", "//testnas.local/other/sub"] {
+        assert!(
+            matches!(vol.smb_path_of(elsewhere), Err(VolumeError::NotFound(_))),
+            "{elsewhere} isn't at this root"
+        );
+    }
+}

@@ -15,8 +15,8 @@ use crate::device_volumes::{DeviceVolumeEntry, DeviceVolumeProvider, ProviderFut
 use cmdr_fs::volume::DeviceReadiness;
 use cmdr_mtp::MtpVolume;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::mtp::{MtpDeviceInfo, MtpVolumeRegistrar};
+use crate::volume_registry::get_volume_manager;
 
 /// How this app turns an attached storage into a browsable volume.
 ///
@@ -52,7 +52,7 @@ pub(crate) fn volume_registrar() -> MtpVolumeRegistrar {
         },
         detach: |device_id, storage_id| {
             let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id);
-            get_volume_manager().unregister(volume_id.as_str());
+            get_volume_manager().unregister(&volume_id);
             debug!("Unregistered MTP volume: {volume_id}");
             crate::volume_broadcast::emit_volumes_changed();
         },

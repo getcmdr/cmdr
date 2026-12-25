@@ -33,6 +33,7 @@ use crate::indexing::watch::watcher::FsChangeEvent;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::pluralize::pluralize;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::hold::{HoldKind, VolumeWork};
 
@@ -74,7 +75,7 @@ pub(super) struct ScanCompletion {
     /// (`DriveWatcher::ended_flag`), passed to the live loop.
     pub watch_ended_flag: Option<Arc<AtomicBool>>,
     /// Volume id (for events, phases, and freshness).
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The volume's path space (pass-through for the boot disk, mount-relative strip
     /// for a mount-rooted external drive). Threaded to the reconciler's post-scan
     /// buffered replay and the live event loop so both resolve in the right space.
@@ -138,7 +139,16 @@ async fn finish_the_scan(params: ScanCompletion) {
     } = params;
 
     // Wait for scan to complete
-    let join_result = tokio::task::spawn_blocking(move || join_handle.join()).await;
+    #[cfg(test)]
+    let gated = volume_id.clone();
+    let join_result = tokio::task::spawn_blocking(move || {
+        let walked = join_handle.join();
+        // A test's gate: the walk is over, and everything it holds is still held.
+        #[cfg(test)]
+        cover::finish_gate::arrive(&gated);
+        walked
+    })
+    .await;
 
     // Signal the progress reporter to stop regardless of outcome
     scan_done.store(true, Ordering::Relaxed);
@@ -177,6 +187,12 @@ async fn finish_the_scan(params: ScanCompletion) {
         Ok(Ok(summary)) => (summary, true),
         Ok(Err(ScanError::Cancelled(partial))) => (partial, false),
         unfinished => {
+            // A stopped volume hears nothing of how its walk ended either; the block below
+            // the completion gate says why.
+            if work.cancel.is_cancelled() {
+                log::info!("Scan: '{volume_id}' was stopped, and its walk broke off after that");
+                return;
+            }
             report_unfinished_scan(&unfinished, events.as_ref(), &volume_id, &freshness);
             return;
         }
@@ -196,6 +212,10 @@ async fn finish_the_scan(params: ScanCompletion) {
         log::warn!("Scan completion: '{volume_id}' stopped being listed, so its scan claims nothing");
         // Whatever it deleted on the way out is what the rebuild marker is for.
         crate::indexing::deletes::note_the_drive_left(&volume_id, &writer);
+        // The stop reported the volume already, and the id can be a new life's by now.
+        if work.cancel.is_cancelled() {
+            return;
+        }
         apply_freshness_event_on(
             &freshness,
             events.as_ref(),
@@ -206,6 +226,18 @@ async fn finish_the_scan(params: ScanCompletion) {
         return;
     }
     crate::indexing::deletes::drive_seen(work.volume_id());
+
+    // ⚠️ **A stopped volume hears nothing more from its walk.** The stop already reported
+    // the volume idle, and it may be indexing again by now: a step reported here is one
+    // nothing would ever report the end of (#2085). What the walk FINISHED still counts,
+    // for as long as the stop leaves a writer to take it.
+    if work.cancel.is_cancelled() {
+        log::info!("Scan: '{volume_id}' was stopped, and its walk has now let the drive go");
+        if was_completed && writer.flush().await.is_ok() {
+            stamp_a_completed_walk(&volume_id, &summary, &space, calibration_kind, &writer);
+        }
+        return;
+    }
 
     log::info!(
         "Scan: {} ({} entries, {} dirs, {:.1}s)",
@@ -305,6 +337,27 @@ async fn finish_the_scan(params: ScanCompletion) {
     }
     let save_and_compute = split_save_and_compute(elapsed_ms(flush_started), writer.take_last_full_aggregate_ms());
 
+    // Store scan metadata now, before the reconciler replay which
+    // can fail (e.g. "database is locked") and cause an early return.
+    // Without this, scan_completed_at is never persisted and the next
+    // startup triggers a full rescan of the entire volume.
+    //
+    // Gate ALL meta writes behind `was_completed` (see [`stamps`]): a user-stopped
+    // scan holds only partial totals. The reconcile/live transition below is
+    // intentionally NOT gated; only the meta writes are.
+    if was_completed {
+        stamp_a_completed_walk(&volume_id, &summary, &space, calibration_kind, &writer);
+        stamp_step_durations(save_and_compute, calibration_kind, &writer);
+    }
+
+    // A volume stopped while its scan was finishing gets no replay: the replay reads
+    // the drive, and the manager that would drain what follows is already gone. Nor does
+    // it report the steps below, whose end nothing would report either.
+    if work.cancel.is_cancelled() {
+        log::debug!("Scan completion: '{volume_id}' was stopped, so no replay and no live loop");
+        return;
+    }
+
     // Signal that aggregation (and entry flushing) is complete.
     // The flush above drains all queued writes including
     // ComputeAllAggregates, so by this point the UI can dismiss
@@ -322,26 +375,6 @@ async fn finish_the_scan(params: ScanCompletion) {
     events.emit(IndexEvent::DirsUpdated {
         paths: vec!["/".to_string()],
     });
-
-    // Store scan metadata now, before the reconciler replay which
-    // can fail (e.g. "database is locked") and cause an early return.
-    // Without this, scan_completed_at is never persisted and the next
-    // startup triggers a full rescan of the entire volume.
-    //
-    // Gate ALL meta writes behind `was_completed` (see [`stamps`]): a user-stopped
-    // scan holds only partial totals. The reconcile/live transition below is
-    // intentionally NOT gated; only the meta writes are.
-    if was_completed {
-        stamp_a_completed_walk(&volume_id, &summary, &space, calibration_kind, &writer);
-        stamp_step_durations(save_and_compute, calibration_kind, &writer);
-    }
-
-    // A volume stopped while its scan was finishing gets no replay: the replay reads
-    // the drive, and the manager that would drain what follows is already gone.
-    if work.cancel.is_cancelled() {
-        log::debug!("Scan completion: '{volume_id}' was stopped, so no replay and no live loop");
-        return;
-    }
 
     // Open a read connection for path resolution during replay
     let replay_conn = match IndexStore::open_read_connection(&writer.db_path()) {
@@ -370,6 +403,12 @@ async fn finish_the_scan(params: ScanCompletion) {
         Err(e) => {
             log::warn!("Reconciler: replay failed: {e}");
         }
+    }
+
+    // A stop that landed during the replay: nothing below may call this volume fresh.
+    if work.cancel.is_cancelled() {
+        log::debug!("Scan completion: '{volume_id}' was stopped during its replay");
+        return;
     }
 
     // Backfill dir_stats for any directories created by the replay

@@ -427,8 +427,9 @@ mounted from a route goes in its own `<DialogBoundary name=… onClose=…>` aro
 (it knows a component by its name's suffix: `Dialog`, `Modal`, `Sheet`, `Rail`, and the rest the rule lists). `onClose`
 clears whatever state mounts the dialog, usually its own close handler. Leave it out only for a dialog that owns its
 visibility and starts closed when remounted (`StaleDriveDialog`). A dialog holding a paused operation's question
-(`OperationConflictDialog`, `SourcesGonePrompt`, `LockedSourcesPrompt`) closes by cancelling that operation, since
-nothing can answer it once its dialog is gone; the quit prompt calls the quit off.
+(`OperationConflictDialog`, `SourcesGonePrompt`, `LockedSourcesPrompt`, `UnopenableArchivePrompt`) closes by cancelling
+that operation, since nothing can answer it once its dialog is gone; the quit prompt calls the quit off, and
+`OpenManyPrompt` answers no.
 
 **Reporting.** Each boundary's `onerror` logs the throw at error level, naming the boundary that caught it, so it lands
 in the log file, error-report bundles, and an opted-in auto-send. SvelteKit also hands every boundary throw to

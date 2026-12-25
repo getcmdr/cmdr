@@ -1377,6 +1377,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Mappar här kan vara länkar till andra mappar",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Den delade mappen ”{share}” visar länkar till andra mappar som vanliga mappar, och bara dess server kan skilja dem åt. Cmdr kan inte fråga den medan direktanslutningen är avstängd, så Cmdr stannade innan något togs bort.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Den delade mappen ”{share}” visar länkar till andra mappar som vanliga mappar, och dess server är för gammal för att skilja dem åt. Om en mapp du valt är en länk eller innehåller en, tas även filerna som länken leder till bort om du fortsätter.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Den delade mappen ”{share}” visar länkar till andra mappar som vanliga mappar, och Cmdr behöver logga in innan det går att fråga servern vilka som är länkar. Om en mapp du valt är en länk eller innehåller en, tas även filerna som länken leder till bort om du fortsätter.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Den delade mappen ”{share}” visar länkar till andra mappar som vanliga mappar, och Cmdr kunde inte ansluta direkt till dess server för att fråga vilka som är länkar. Om en mapp du valt är en länk eller innehåller en, tas även filerna som länken leder till bort om du fortsätter.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Slå på direktanslutningen för den här delade mappen, så tar Cmdr dig tillbaka till samma fråga.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Direktanslutningar är avstängda för alla delade mappar. Du kan slå på en för bara den här delade mappen, så tar Cmdr dig tillbaka till samma fråga.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Fortsätt bara om du vet att det inte finns några länkar där.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "De här två mapparna är samma mapp",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "”{name}” och ”{other}” är samma mapp på servern: den ena är en länk till den andra, och Cmdr kan inte avgöra vilken. Om du fortsätter försvinner filerna från båda.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Om du vill behålla filerna avbryter du och tar bort länken på själva servern.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "Cmdr lät en länk vara",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "”{name}” är en länk i den delade mappen ”{share}”. Utan direktanslutning skulle varje ändring hamna på filen eller mappen som den leder till, så Cmdr lät båda vara.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Anslut direkt till den delade mappen och försök igen, eller ändra länken på själva servern.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "”{name}” är en länk som bara själva servern kan ändra. Allt Cmdr gör med den skulle hamna på filen eller mappen som den leder till, så Cmdr lät båda vara.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Ändra eller ta bort länken på själva servern och försök sedan igen.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "En länk här leder tillbaka till sin egen mapp",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Inget raderades. ”{name}” i ”{folder}” är en länk som leder tillbaka till ”{target}”, och bara servern kan ta bort den.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Ta bort länken på själva servern och försök sedan igen.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Länkloop upptäckt",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1785,6 +1861,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Zip-filen har ändrats under tiden",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Zip-filen {path} ändrades medan Cmdr arbetade med den, så Cmdr lät den vara. Din ändring finns inte i den.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Zip-filen är inte längre den du började med. Titta på vad som finns i den nu innan du ändrar den igen.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr kan inte lägga ett objekt inuti en fil",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1796,6 +1884,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "Byt namn på den filen i zip-filen eller lägg objektet någon annanstans, och försök sedan igen.",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "Det gick inte att hitta objektet i den här zip-filen",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr hittade inte {name} i {path}. Zip-filen kan ha ändrats sedan Cmdr visade innehållet. Cmdr lät zip-filen vara som den var.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Kontrollera vad zip-filen innehåller nu och försök sedan igen.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "Ogiltigt filnamn",
   "@errors.write.invalidName.title": {
@@ -1840,6 +1940,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Papperskorgen kan inte ta emot # objekt på grund av namnet, så det stannade där det var.} other {Papperskorgen kan inte ta emot # objekt på grund av namnen, så de stannade där de var.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# objekt är för stort för Papperskorgen, så det stannade där det var.} other {# objekt är för stora för Papperskorgen, så de stannade där de var.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {Papperskorgen på den här enheten tog inte emot # objekt, så Cmdr lät det ligga kvar.} other {Papperskorgen på den här enheten tog inte emot # objekt, så Cmdr lät dem ligga kvar.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {En annan app har # objekt öppet, så det stannade där det var.} other {En annan app har # objekt öppna, så de stannade där de var.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1888,6 +1996,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows förväxlar ett namn som slutar med en punkt eller ett mellanslag, eller ett reserverat namn som ”aux”, med något annat. Byt namn på objekten först, eller radera dem med kommandot Radera permanent.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Höj gränsen i Papperskorgens Egenskaper och försök igen. Eller radera objekten permanent med {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Höj gränsen i Papperskorgens Egenskaper och försök igen. Eller radera objekten med kommandot Radera permanent.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Papperskorgen kan vara skadad. Töm den i Windows och försök igen. Om det inte hjälper kan du kontrollera enheten: öppna dess Egenskaper och välj Verktyg > Kontrollera. Om det är en mapp kan något i den vara öppet i en annan app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Din molntjänst lät inte Cmdr flytta # objekt till papperskorgen.} other {Din molntjänst lät inte Cmdr flytta # objekt till papperskorgen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2429,9 +2549,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Filsystemet på målet kan inte lagra symboliska länkar, så Cmdr placerade inte länken på {path}. Där har inget ändrats.",
+  "errors.write.linksNotSupported.message": "Filsystemet på målet kan inte lagra länkar, så Cmdr placerade inte den här länken på {path}. Där har inget ändrats.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopiera till en enhet formaterad med APFS eller Mac OS Extended, eller lämna länken utanför det du kopierar.} windows {Kopiera till en enhet formaterad med NTFS, eller lämna länken utanför det du kopierar.} other {Kopiera till en enhet med ett Linux-filsystem som ext4, eller lämna länken utanför det du kopierar.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2485,6 +2605,50 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Den här datorn kan inte öppna objektet",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "{path} finns där, men den här datorn kan inte öppna det via namnet: ofta finns det ett annat objekt där med ett namn som ser likadant ut. Inget ändrades.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Om det är en delad mapp i nätverket kan du ansluta direkt till den i Cmdr för att nå alla objekt, eller byta namn på objektet på servern.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "En mapp ligger kvar",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "Mappen {path} ligger kvar eftersom den inte är tom. Något kan ha kommit dit under raderingen.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "Mappen {path} ligger kvar.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "Cmdr raderade allt annat som gick.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Titta först i mappen. Om du inte behöver innehållet kan du radera mappen igen.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "Namnet är upptaget",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Mappen har redan ett objekt som heter ”{name}”. Namnet ser likadant ut men är lagrat på ett annat sätt, och Cmdr kan inte nå det objektet via den här anslutningen, så inget ändrades.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Välj ett annat namn. Om det här är en delad mapp i nätverket kan du också ansluta direkt till den i Cmdr för att nå objektet.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Din nya fil ligger under ett annat namn",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"
@@ -2533,6 +2697,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Din originalfil användes, kanske av en annan app, så Cmdr kunde inte lägga tillbaka den på {path}. Den ligger tryggt på {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# av dina originalfiler användes, kanske av en annan app, så Cmdr kunde inte lägga tillbaka den under sitt namn. Den är i säkerhet; de tekniska detaljerna nedan visar var den ligger.} other {# av dina originalfiler användes, kanske av en annan app, så Cmdr kunde inte lägga tillbaka dem under sina namn. De är i säkerhet; de tekniska detaljerna nedan listar varenda en.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Stäng appen som använder den. Cmdr lägger tillbaka din fil automatiskt, senast nästa gång Cmdr startar. Vill du kolla den nu, öppna {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Stäng appen som använder dem. Cmdr lägger tillbaka dina filer automatiskt, senast nästa gång Cmdr startar. Vill du kolla dem nu visar de tekniska detaljerna nedan var varje fil ligger.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} är tillbaka, eftersom ersättningen inte blev klar. Den del av mappen som hade kommit fram ligger nu på {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "{path} är ersatt. Det som blev kvar av det gamla objektet ligger nu på {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "Något annat har namnet {path} nu, så det som låg där förut ligger på {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Kopian kom fram, men originalet ligger kvar",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2544,6 +2736,14 @@
   "errors.write.sourceNotRemoved.suggestion": "Radera originalet själv för att slutföra flytten.",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Cmdrs direktanslutning till {volumeName} stängdes av innan flytten var klar.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Allt kom fram till {landedAt}. Zip-filen {path} ändrades under tiden, så Cmdr lät den vara och ingenting togs bort ur den.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "{name} finns komplett på {volumeName} under ett tillfälligt namn och får sitt riktiga namn nästa gång Cmdr ansluter till {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
@@ -2693,6 +2893,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "Det här är en länk som bara själva servern kan ändra, så Cmdr lät både den och objektet som den leder till vara.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "Enheten startade om sin anslutning. Vänta några sekunder och försök igen.",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2820,6 +3024,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS nekade flytten till papperskorgen.} windows {Windows nekade flytten till Papperskorgen.} other {Cmdr kunde inte flytta det här till papperskorgen.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Det här är för stort för Papperskorgen, så det stannade där det var. Höj gränsen i Papperskorgens Egenskaper, eller radera det permanent.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Papperskorgen på den här enheten tog inte emot det här, så Cmdr lät det ligga kvar. Papperskorgen kan vara skadad: töm den i Windows och försök igen.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr nådde inte sin server. Kontrollera din internetanslutning och försök igen.",
   "@errors.serverRequest.unreachable": {
@@ -3169,9 +3381,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Direktanslutning avstängd",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Direktanslutningar stängdes av, så Cmdr stängde den som användes för att läsa `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Gå till den här mappen igen för att öppna den utan direktanslutning. Om den delade mappen inte är ansluten längre öppnar du den från **Servrar**, där du kan slå på direktanslutningar igen.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Anslutningen till den här delade mappen kan inte krypteras och inställningen ”Kräv alltid SMB-kryptering” är aktiverad i Cmdr.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Direktanslutningar stängdes just av, så Cmdr vet inte om det här blev gjort. Titta i mappen och försök igen om det inte blev det.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Servern bekräftade inte de säkerhetsinställningar som hade avtalats med Cmdr, så Cmdr stängde anslutningen.",
   "@errors.volume.negotiationInvalid": {
@@ -3192,6 +3420,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Logga in med ett konto i stället för som gäst, eller slå på SMB-kryptering på servern. Du kan också stänga av ”Kräv alltid SMB-kryptering” i Inställningar.} linuxGnome {Logga in med ett konto i stället för som gäst, eller slå på SMB-kryptering på servern. Du kan också stänga av ”Kräv alltid SMB-kryptering” i Inställningar.} linuxKde {Logga in med ett konto i stället för som gäst, eller slå på SMB-kryptering på servern. Du kan också stänga av ”Kräv alltid SMB-kryptering” i ”Anpassa Cmdr”.} other {Logga in med ett konto i stället för som gäst, eller slå på SMB-kryptering på servern. Du kan också stänga av ”Kräv alltid SMB-kryptering” i Inställningar.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Direktanslutningar stängdes av",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr stängde sin direktanslutning till {volumeName}, så åtgärden stoppades halvvägs. Det som redan var klart förblir klart och inget annat har rörts.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Starta åtgärden igen för att göra resten. Om {volumeName} inte är ansluten längre öppnar du först den delade mappen från Servrar.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Servern bekräftade inte den här anslutningen",
   "@errors.listing.smbNegotiationInvalid.title": {

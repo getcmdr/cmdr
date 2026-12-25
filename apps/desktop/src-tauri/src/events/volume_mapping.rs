@@ -12,6 +12,7 @@
 //! inherits the reconnect cycle rather than adding a parallel, backend-named
 //! event. See `network/DETAILS.md`.
 
+use cmdr_fs::volume::VolumeId;
 use tauri::AppHandle;
 use tauri_specta::Event;
 
@@ -50,7 +51,7 @@ fn wire_state(connection: VolumeConnection) -> WireConnection {
 }
 
 impl VolumeEventSink for TauriVolumeEvents {
-    fn connection_changed(&self, volume_id: &str, connection: VolumeConnection) {
+    fn connection_changed(&self, volume_id: &VolumeId, connection: VolumeConnection) {
         if let Err(e) = (VolumeConnectionChanged {
             volume_id: volume_id.to_string(),
             state: wire_state(connection),
@@ -61,8 +62,8 @@ impl VolumeEventSink for TauriVolumeEvents {
         }
     }
 
-    fn security_refusal(&self, volume_id: &str, refusal: SecurityRefusal) {
-        record_security_refusal(volume_id, refusal);
+    fn security_refusal(&self, volume_id: &VolumeId, refusal: SecurityRefusal) {
+        record_security_refusal(volume_id.as_str(), refusal);
     }
 }
 

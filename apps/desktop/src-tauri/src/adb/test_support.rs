@@ -12,7 +12,7 @@ use cmdr_fs::volume::Volume;
 
 use super::device_provider;
 use super::volume_wiring::connect_device_at;
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 /// A device row for `serial` in `state`, with the fake's long-format fields.
 pub(crate) fn phone(serial: &str, state: AdbDeviceState) -> AdbDevice {

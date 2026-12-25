@@ -26,7 +26,12 @@ afterEach(() => {
 })
 
 /** Mounts with live props, so a test can script the sequence a real load sends. */
-function mountLive(initial: { phase?: ListingPhase | null; loadedCount?: number; finalizingCount?: number }) {
+function mountLive(initial: {
+  phase?: ListingPhase | null
+  loadedCount?: number
+  finalizingCount?: number
+  reason?: 'sort' | 'filter'
+}) {
   const target = document.createElement('div')
   document.body.appendChild(target)
   const props = $state({ showCancelHint: true, ...initial })
@@ -203,6 +208,12 @@ describe('LoadingIcon: reading every row’s tags ("Reading tags…")', () => {
     props.phase = tags(50_000)
     flushSync()
     expect(target.querySelector('.why-hint')).toBe(why)
+  })
+
+  it('names the filter as the reason when a typed tag is what waits', () => {
+    const { target } = mountLive({ phase: tags(1_000), reason: 'filter' })
+    const why = target.querySelector('.why-hint')
+    expect(why?.textContent.trim()).toBe('This happens because you’re filtering by tag.')
   })
 
   it('shows no why line for other phases', () => {

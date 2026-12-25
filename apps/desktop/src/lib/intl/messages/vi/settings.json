@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Tô màu kích cỡ tệp trong danh sách tệp theo bậc. Cầu vồng dùng xanh lá, vàng, cam, đỏ và tím. Ứng dụng dùng các sắc độ của màu ứng dụng.",
+  "settings.appearance.sizeColors.description": "Tô màu kích cỡ tệp theo bậc ở mọi nơi trong Cmdr. Cầu vồng dùng xanh lá, vàng, cam, đỏ và tím. Ứng dụng dùng các sắc độ của màu ứng dụng.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Không có",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Tô màu ngày sửa đổi trong danh sách tệp theo độ tuổi. Ứng dụng làm mờ dần ngày cũ về màu chữ mặc định. Phai tàn chuyển xanh lá cho tệp mới, vàng cho tệp đang cũ dần, và nâu cho tệp cũ.",
+  "settings.appearance.dateColors.description": "Tô màu ngày theo độ tuổi ở mọi nơi trong Cmdr. Ứng dụng làm mờ dần ngày cũ về màu chữ mặc định. Phai tàn chuyển xanh lá cho tệp mới, vàng cho tệp đang cũ dần, và nâu cho tệp cũ.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Không có",
   "@settings.appearance.dateColors.opt.none": {
@@ -807,6 +807,18 @@
   "settings.openingFiles.card.enter": "Nhấn Enter sẽ làm gì",
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
+  },
+  "settings.behavior.enterOpensSelection.label": "Mở tất cả các tệp đã chọn",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Khi có nhiều tệp được chọn, nhấn Enter sẽ mở tất cả, và mỗi ứng dụng nhận mọi tệp của mình cùng một lúc. Khi cài đặt này tắt, hoặc khi có cả thư mục được chọn, phím Enter chỉ áp dụng cho mục dưới con trỏ.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "nhiều, nhiều tệp, hàng loạt, cùng lúc, một lượt, cùng nhau, lựa chọn, khởi chạy, danh sách phát, phím return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
   },
   "settings.archives.zip.label": "Tệp nén",
   "@settings.archives.zip.label": {
@@ -1651,9 +1663,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho Finder và các ứng dụng khác.} windows {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Kết nối hệ thống vẫn giữ cho File Explorer và các ứng dụng khác.} other {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho trình quản lý tệp của bạn và các ứng dụng khác.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho Finder và các ứng dụng khác. Khi tắt mục này, các kết nối trực tiếp sẽ đóng ngay, kể cả trong lúc đang truyền tệp.} windows {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Kết nối hệ thống vẫn giữ cho File Explorer và các ứng dụng khác. Khi tắt mục này, các kết nối trực tiếp sẽ đóng ngay, kể cả trong lúc đang truyền tệp.} other {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho trình quản lý tệp của bạn và các ứng dụng khác. Khi tắt mục này, các kết nối trực tiếp sẽ đóng ngay, kể cả trong lúc đang truyền tệp.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "trực tiếp, nhanh, kết nối, mạng, hiệu năng, tốc độ, mục chia sẻ",
   "@settings.network.directSmbConnection.keywords": {
@@ -2792,6 +2804,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Bạn đã cài đặt Cmdr bằng Homebrew, nên hãy tắt mục này trước khi chạy “brew uninstall”.</lead> macOS vẫn tiếp tục gửi “Hiển thị trong Finder” đến đây, và khi không còn Cmdr thì những lần bấm đó lặng lẽ không làm gì cả.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Chuyển Cmdr vào thư mục Ứng dụng để bật được mục này. Từ nơi nó đang chạy hiện tại, việc chuyển hoặc xóa Cmdr sẽ khiến mọi lần bấm “Hiển thị trong Finder” trỏ vào chỗ trống.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2951,6 +2967,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "thư mục cha, đi lên, hai dấu chấm, thông báo, mẹo, lời nhắc, NAS",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Ẩn gợi ý về “Mở tất cả các tệp đã chọn”",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Lần đầu bạn nhấn Enter khi có nhiều tệp được chọn, Cmdr sẽ chỉ cho bạn cài đặt để mở tất cả. Tắt mục này để xem lại gợi ý một lần nữa.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "mẹo, thông báo nhỏ, lời nhắc, nhiều, hàng loạt, cùng lúc, lựa chọn",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "máy chủ, ghim, bỏ ghim, mạng, bộ chọn ổ đĩa, danh sách, gợi ý, thông báo nhỏ",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3465,6 +3493,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Sao chép liên kết tới cài đặt này",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Đã sao chép liên kết tới cài đặt này.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "Bảng nhớ tạm không nhận liên kết. Thử lại?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Cần khởi động lại",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3743,9 +3783,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Tô màu danh sách",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Màu và sọc",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Ngày và giờ",
   "@settings.appearance.card.dateAndTime": {

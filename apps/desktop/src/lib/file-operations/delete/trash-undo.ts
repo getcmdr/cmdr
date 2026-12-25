@@ -48,6 +48,8 @@ export interface TrashedItems {
   sourcePaths: string[]
   /** How many top-level items actually went (`filesProcessed`): fewer when the OS refused some. */
   itemCount: number
+  /** Whether undoing it can work: not with an item that may be deleted for good. */
+  canBePutBack: boolean
 }
 
 /**

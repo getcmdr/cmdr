@@ -10,8 +10,8 @@
  * the map.
  *
  * These render as ONE plain-text line, inline under the field the user is
- * standing in or in a toast, so each message is a single sentence with no
- * markdown and no `{@html}`. Copy is pulled via `getMessage()` (a RAW catalog
+ * standing in or in a toast, so each message is a sentence (a few, where the way
+ * on needs saying) with no markdown and no `{@html}`. Copy is pulled via `getMessage()` (a RAW catalog
  * lookup, never ICU `t()`) because the values interpolate uncontrolled
  * filenames, whose apostrophes and braces would collide with ICU grammar. The
  * three shared-with-live-validation cases (`nameEmpty`, `nameNotAllowed`,
@@ -23,12 +23,16 @@
  * NEVER the message: `technicalDetail()` returns them separately, for a details
  * disclosure or the log.
  */
-import type { MutationError, VolumeError } from '#lib/ipc/bindings.js'
+import type { MutationError, TrashRefusalKind, VolumeError } from '#lib/ipc/bindings.js'
 import { getMessage, tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { joinSentences } from '#lib/intl/sentence-join.js'
 import { getGitErrorMessage } from '#lib/error-messages/git-error-messages.js'
 import { renderShareListError } from '#lib/file-explorer/network/share-list-error-messages.js'
 import { validationMessage } from '#lib/utils/filename-validation.js'
+import { withoutEscapes } from '#lib/path/escape.js'
+import { lastName } from '#lib/path/grammar.js'
+import { isSwitchedOff } from './transfer/transfer-error-messages'
 
 /** What is being named, so the reused validation copy agrees grammatically. */
 export type NamedKind = 'file' | 'folder'
@@ -44,6 +48,11 @@ function interpolate(template: string, params: Record<string, string>): string {
 function raw(key: string, params?: Record<string, string>): string {
   const value = getMessage(key as MessageKey)
   return params ? interpolate(value, params) : value
+}
+
+/** A write dialog's message and suggestion as one run of text, naming the item. */
+function withSuggestion(family: 'sharesItsName' | 'nameOutOfReach', name: string): string {
+  return joinSentences([raw(`errors.write.${family}.message`, { name }), raw(`errors.write.${family}.suggestion`)])
 }
 
 /**
@@ -88,12 +97,14 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   sourceChanged: (e) => raw('errors.volume.sourceChanged', { path: e.data }),
   noContent: (e) => raw('errors.volume.noContent', { path: e.data }),
   holdsUnlistedItems: (e) => raw('errors.volume.holdsUnlistedItems', { path: e.data }),
+  linkActsOnTarget: () => raw('errors.volume.linkActsOnTarget'),
   noOverwriteGuard: () => raw('errors.volume.noOverwriteGuard'),
   ambiguousName: (e) => raw('errors.volume.ambiguousName', { path: e.data }),
   duplicateName: (e) => raw('errors.volume.duplicateName', { path: e.data }),
   staleDestinationHandle: () => raw('errors.volume.staleDestinationHandle'),
   signatureInvalid: () => raw('errors.volume.signatureInvalid'),
   encryptionRequired: () => raw('errors.volume.encryptionRequired'),
+  directConnectionOff: () => raw('errors.volume.directConnectionOff'),
   negotiationInvalid: () => raw('errors.volume.negotiationInvalid'),
   encryptionUnavailable: () => raw('errors.volume.encryptionUnavailable'),
   ioError: () => raw('errors.volume.ioError'),
@@ -107,6 +118,12 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   friendlyGit: (e) => getGitErrorMessage(e.data.kind).message,
 }
 
+/** The refusals of one item that say more than "the OS wouldn't". */
+const TRASH_REFUSED_KEYS: Partial<Record<TrashRefusalKind, MessageKey>> = {
+  pastBinLimit: 'errors.mutation.trashPastBinLimit',
+  binRefused: 'errors.mutation.trashBinRefused',
+}
+
 /** One renderer per `MutationError` variant. Same shape and reasoning as `VOLUME_MESSAGE`. */
 const MUTATION_MESSAGE: {
   [K in MutationError['type']]: (error: Extract<MutationError, { type: K }>, kind: NamedKind, name?: string) => string
@@ -117,17 +134,29 @@ const MUTATION_MESSAGE: {
   nameNotAllowed: (e, kind) => validationMessage(e.reason, kind === 'folder'),
   alreadyExists: (e) => tString('fileOperations.validation.conflict', { name: e.name }),
 
-  // The write dialog's own sentence: it names the item and says nothing changed.
-  sharesItsName: (e) => raw('errors.write.sharesItsName.message', { name: e.name }),
+  // The write dialog's own words, its advice included: a toast or a line under the field is
+  // all the person gets, and the message alone leaves them with no way on.
+  sharesItsName: (e) => withSuggestion('sharesItsName', e.name),
+  nameOutOfReach: (e) => withSuggestion('nameOutOfReach', e.name),
 
   trashNotSupported: () => raw('errors.mutation.trashNotSupported'),
-  trashRefused: () => raw('errors.mutation.trashRefused'),
+  trashRefused: (e) => raw(TRASH_REFUSED_KEYS[e.reason] ?? 'errors.mutation.trashRefused'),
 
   notFound: (e) => raw('errors.mutation.notFound', { path: e.path }),
   cantRenameVolumeRoot: () => raw('errors.mutation.cantRenameVolumeRoot'),
   // The home folder's refusal normally shows as its own dialog before the editor
   // opens (`rename-flow.svelte.ts`); a line is all a toast has room for.
   homeFolder: () => raw('errors.write.homeFolderRename.title'),
+  // The dialog's words on one line, its way out included. Plain text here, so nothing is escaped.
+  linkOnMount: (e) =>
+    joinSentences([
+      raw('errors.write.linkOnMount.message', { name: withoutEscapes(lastName(e.path)), share: e.share }),
+      raw(
+        isSwitchedOff(e.why)
+          ? `errors.write.foldersMayBeLinks.suggestion.${e.why}`
+          : 'errors.write.linkOnMount.suggestion',
+      ),
+    ]),
   parentNotWritable: (e) => raw('errors.mutation.parentNotWritable', { path: e.path }),
   fileLocked: () => raw('errors.mutation.fileLocked'),
   sipProtected: () => raw('errors.mutation.sipProtected'),

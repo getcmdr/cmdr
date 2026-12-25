@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Bạn đã dừng lần tìm kiếm này, nên đây là những gì Cmdr tìm được đến lúc đó. Mọi thứ đã đọc dọc đường đều được lưu lại, nên tìm kiếm lại sẽ đi tiếp từ đó.",
+  "search.coverage.walk.cancelled": "Bạn đã dừng lần tìm kiếm này, nên đây là những gì Cmdr tìm được đến lúc đó. Hãy tìm lại để thấy phần còn lại.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Lần tìm kiếm này dừng giữa chừng, nên có thể còn nữa trên {drive}. Tìm lại sẽ tiếp tục từ chỗ đã dừng.",
+  "search.coverage.walk.interrupted": "Lần tìm kiếm này dừng giữa chừng, nên có thể còn nữa trên {drive}. Hãy tìm lại để thấy phần còn lại.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Vài thư mục ngừng phản hồi nên Cmdr bỏ qua chúng, và danh sách này có thể còn thiếu. Tìm kiếm lại sẽ thử lại những thư mục đó.",
   "@search.coverage.walk.abandoned": {
@@ -202,6 +202,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, other {{countText} chỗ trên ổ đĩa này đã ngừng phản hồi, nên Cmdr đi tiếp mà không có chúng và danh sách này có thể bị thiếu. Cmdr sẽ quay lại sau, và tìm kiếm lại một lần nữa cũng cho chúng thêm một cơ hội.}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "Cmdr vẫn đang đọc thẻ trên {drive}, nên một số tệp có gắn thẻ có thể chưa xuất hiện ở đây.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "Cmdr không biết hết các thẻ trên {drive}, nên lần tìm kiếm này có thể bỏ sót tệp có gắn thẻ ở đó.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "Cmdr không biết các thẻ trên {drive}, nên lần tìm kiếm này không thể tìm thấy tệp có gắn thẻ ở đó.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "Khi có quyền truy cập đầy đủ vào ổ đĩa, Cmdr có thể tìm kiếm trong những thư mục như thế này.",
   "@search.coverage.deniedFullDiskAccess": {

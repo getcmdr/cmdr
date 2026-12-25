@@ -113,6 +113,9 @@ pub enum AskFacts {
         /// What the person must know before agreeing: ground that rides along or is merged into,
         /// each with the item it's about.
         cautions: Vec<PathWriteCautionNote>,
+        /// What a move that copies (between two volumes, or in a bucket) will leave where it is,
+        /// `None` when it takes everything. The person only has to know it: a yes doesn't change it.
+        leaves_behind: Option<PathWriteLeavesBehind>,
         /// Whether undo can reverse all of it, as the engine says before it starts.
         undo: PathWriteUndo,
         /// What the person agrees to: the call RUNS from this (`CallCtx::agreed`), and its
@@ -121,6 +124,25 @@ pub enum AskFacts {
         #[serde(skip)]
         #[specta(skip)]
         intent: Option<Box<WriteIntent>>,
+    },
+    /// A create or a tag an agent's grant doesn't let it do by itself: outside the places it was
+    /// given, or beyond undo.
+    LightWrite {
+        action: LightWriteAction,
+        /// How many files a tag is about; one for a create.
+        item_count: u32,
+        /// The new entry, or the first few files, each with the folder it sits in, as the agent
+        /// wrote them.
+        items: Vec<PathWriteItem>,
+        /// The folder the first of them is really in, when a link leads somewhere else than its path says.
+        leads_to: Option<String>,
+        /// What undo can do, or `None` while nothing was looked at: a place outside the grant is
+        /// checked only after a person says yes.
+        undo: Option<PathWriteUndo>,
+        /// The places the yes is about, exactly, for the re-check. Never on the wire.
+        #[serde(skip)]
+        #[specta(skip)]
+        places: Vec<String>,
     },
     /// Renaming a Finder tag on every file of the disk (`tag` `rename`, scope `spotlight`). The
     /// folder scopes never ask: they only reach what a person has open.
@@ -168,6 +190,15 @@ pub enum PathWriteAction {
     Rename,
 }
 
+/// What a light write does, as a question names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum LightWriteAction {
+    CreateFolder,
+    CreateFile,
+    Tag,
+}
+
 /// One item a path write acts on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -207,6 +238,20 @@ pub struct PathWriteCautionNote {
     pub inside: Option<String>,
     /// How many more entries the walk found there.
     pub more: u32,
+}
+
+/// What a move leaves in its old place whoever agrees: private data, links, and what would start by
+/// itself where it lands. One with nothing to say is `None` on the question.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PathWriteLeavesBehind {
+    /// The first entry that stays, as a person reads the path. `None` when Cmdr found none before
+    /// it had to stop looking.
+    pub first: Option<String>,
+    /// How many more entries it found that stay.
+    pub more: u32,
+    /// There was too much to look through, or a folder couldn't be read, so others may stay too.
+    pub may_be_more: bool,
 }
 
 /// What a file whose name is already taken at the destination gets. Folders of the same name
@@ -364,6 +409,8 @@ pub fn answer_tool_ask(app: AppHandle, request_id: String, response: ToolAskResp
 
 /// A reloaded window can't answer what the old one showed, and nothing else would wake the wait.
 pub(crate) fn window_reloaded<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(test)]
+    crate::test_support::note_effect("questions answered");
     if let Some(registry) = app.try_state::<ToolAskRegistry>() {
         registry.answer_open(ToolAskResponse::Gone);
     }
@@ -458,6 +505,45 @@ async fn ask_within<R: Runtime>(
     }
 }
 
+impl AskFacts {
+    /// Whether the second look, after the yes, found what the question said. What a move leaves
+    /// behind is looked for within a limit (`Operations::a_move_leaves_behind`), so two looks at the
+    /// same big folder can end at different places: when either ended early, that part isn't
+    /// compared. Nothing rides on it: the move leaves such entries whoever agreed to what.
+    fn still_describes(&self, now: &Self) -> bool {
+        let (
+            Self::PathWrite {
+                leaves_behind: shown,
+                intent: Some(agreed),
+                ..
+            },
+            Self::PathWrite {
+                intent: Some(planned), ..
+            },
+        ) = (self, now)
+        else {
+            return self == now;
+        };
+        let looked_everywhere = |intent: &WriteIntent| intent.leaves_behind.as_ref().is_none_or(|left| left.complete);
+        // Only two looks at the same kind of move compare: one that turned into a rename is news.
+        let both_looked = agreed.leaves_behind.is_some() == planned.leaves_behind.is_some();
+        if !both_looked || (looked_everywhere(agreed) && looked_everywhere(planned)) {
+            return self == now;
+        }
+        let mut now = now.clone();
+        if let Self::PathWrite {
+            leaves_behind,
+            intent: Some(planned),
+            ..
+        } = &mut now
+        {
+            leaves_behind.clone_from(shown);
+            planned.leaves_behind.clone_from(&agreed.leaves_behind);
+        }
+        *self == now
+    }
+}
+
 /// Runs a tool's plan and, when it says so, the question, before the handler sees the call. Answers
 /// with the facts a person agreed to, or `None` when nobody was asked. Runs only on `admit`'s `Ask`, so
 /// direct mode never reaches it.
@@ -483,7 +569,7 @@ where
         return Err(refusal_for(answer));
     }
     match plan().await {
-        AskPlan::Ask(now) if now == facts => Ok(Some(facts)),
+        AskPlan::Ask(now) if facts.still_describes(&now) => Ok(Some(facts)),
         AskPlan::Refuse(refusal) => Err(refusal),
         AskPlan::Ask(_) | AskPlan::NoAsk => Err(changed_while_asking()),
     }

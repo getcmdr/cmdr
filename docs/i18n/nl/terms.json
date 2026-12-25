@@ -597,7 +597,8 @@
       "settings.mediaIndex.reclaim.alreadyCleared": "Index entries that are gone: al verwijderd."
     },
     "forms": "Index wissen, Zoekopdracht wissen, Druk op ESC om te wissen",
-    "sources": "macOS Finder + AppKit (Clear Menu → Wis menu)"
+    "sources": "macOS Finder + AppKit (Clear Menu → Wis menu)",
+    "note": "Tentative (settled from the catalog, reference pile absent): “Clear tags” in the tag filter → Tagkeuze wissen, because it only unchecks picks and Tags wissen could read as taking tags off files (fileExplorer.tagFilter.clear)."
   },
   "client": {
     "accept": ["clients"],
@@ -696,7 +697,10 @@
     "confidence": "high",
     "decision": "Terugdraaien",
     "forms": "Copy complete → Kopiëren voltooid; wizard button Voltooi; Finish rolling back → Voltooi terugdraaien; an unfinished copy → onvolledig exemplaar",
-    "sources": "macOS (voltooid for completed operations; NE108 Finish Copying → Voltooi kopiëren)"
+    "sources": "macOS (voltooid for completed operations; NE108 Finish Copying → Voltooi kopiëren)",
+    "exceptions": {
+      "askCmdr.aboutCard.unfinished": "Describes a text an AI wrote, and AI answers take afgerond, as in askCmdr.error.unfinishedReply (Het antwoord is niet afgerond)."
+    }
   },
   "compress": {
     "accept": ["comprimeren", "gecomprimeerd", "compressie"],
@@ -806,7 +810,26 @@
     "chosen": "link",
     "confidence": "high",
     "forms": "web link → weblink; compounds deellink, Google Drive-link",
-    "sources": "catalog (share-link and Google Drive link commands, viewer.markdown.link.*); MS terminology"
+    "sources": "catalog (share-link and Google Drive link commands, viewer.markdown.link.*); MS terminology",
+    "exceptions": {
+      "errors.volume.linkActsOnTarget": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkActsOnTarget.message": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkActsOnTarget.suggestion": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkOnMount.message": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkOnMount.suggestion": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkOnMount.title": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.message.notReachable": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.message.switchedOff": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.sameFolder.message": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.sameFolder.suggestion": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.title": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.suggestion.goOn": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkLeadsBack.title": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkLeadsBack.message": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkLeadsBack.suggestion": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word"
+    }
   },
   "mcp-server": {
     "chosen": "MCP-server",
@@ -3578,7 +3601,8 @@
     "chosen": "tag",
     "confidence": "high",
     "forms": "row Tags; Voeg ‘{color}’ toe / Verwijder ‘{color}’; Finder tag colors Rood, Oranje, Geel, Groen, Blauw, Paars, Grijs",
-    "sources": "macOS Finder (TG5, TG6, N169.37, TG_COLOR_*)"
+    "sources": "macOS Finder (TG5, TG6, N169.37, TG_COLOR_*)",
+    "note": "Tentative (settled from the catalog, reference pile absent): “Filter by tag” → Filter op tag in the menu row, the command, and the popover title, like Filter op type and Sorteer op; “any of N tags” → minstens één van N tags, never bare een van, which can read as exactly one."
   },
   "tail": {
     "chosen": "Tail",
@@ -3924,7 +3948,8 @@
   "username": {
     "chosen": "gebruikersnaam",
     "confidence": "high",
-    "sources": "macOS / MS standard"
+    "sources": "macOS / MS standard",
+    "accept": ["gebruikersnamen"]
   },
   "verbose": {
     "chosen": "uitgebreid",
@@ -4860,5 +4885,11 @@
     "confidence": "tentative",
     "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
     "accept": ["alternatieve gegevensstromen"]
+  },
+  "ssh-config": {
+    "chosen": "SSH-configuratie",
+    "confidence": "high",
+    "sources": "Microsoft terminology and GNOME: configuration → configuratie; macOS System Settings: Configuratieprofiel",
+    "forms": "de namen in je SSH-configuratie; proxy command → proxyopdracht (no pile hit; proxy plus the opdracht ruling)"
   }
 }

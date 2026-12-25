@@ -4,6 +4,9 @@
 //! bodies read the same as when they lived in one file.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic, PathFlavor};
+use cmdr_fs::volume::host::listings::ListingHost;
+use cmdr_fs::volume::{DirectoryChange, VolumeId};
+use std::pin::Pin;
 use uuid::Uuid;
 
 // Common re-exports the test bodies reference by bare name (they also serve
@@ -315,4 +318,37 @@ pub(super) async fn read_remote_entry(parent: &dyn Volume, archive_path: &Path, 
     let mut buf = Vec::new();
     entry.read_to_end(&mut buf).ok()?;
     Some(buf)
+}
+
+/// A pane host that counts how often an archive's panes were read again.
+#[derive(Default)]
+pub(super) struct CountsArchiveRefreshes(Mutex<usize>);
+
+impl CountsArchiveRefreshes {
+    pub(super) fn count(&self) -> usize {
+        *self.0.lock_ignore_poison()
+    }
+}
+
+impl ListingHost for CountsArchiveRefreshes {
+    fn directory_changed(&self, _volume_id: &VolumeId, _parent_path: &AppPath, _change: DirectoryChange) {}
+
+    fn authoritative_listing(&self, _volume_id: &VolumeId, _path: &AppPath) -> Option<Vec<cmdr_fs::entry::FileEntry>> {
+        None
+    }
+
+    fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<VolumeId> {
+        Vec::new()
+    }
+
+    fn refresh_archive_listings<'a>(
+        &'a self,
+        _volume_id: &'a VolumeId,
+        _archive_path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+        *self.0.lock_ignore_poison() += 1;
+        Box::pin(async {})
+    }
+
+    fn sort_listing(&self, _entries: &mut [cmdr_fs::entry::FileEntry]) {}
 }

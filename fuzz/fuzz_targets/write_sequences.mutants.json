@@ -92,10 +92,10 @@
     },
     {
       "property": "fuzz:write_sequences",
-      "why": "the volume delete returns without emitting `write-complete`, so the operation settles with no outcome",
-      "file": "crates/cmdr-operations/src/delete/volume_walker.rs",
+      "why": "a finished delete returns without emitting `write-complete`, so the operation settles with no outcome",
+      "file": "crates/cmdr-operations/src/delete/completed.rs",
       "find": "events.emit_complete(WriteCompleteEvent {",
-      "replace": "std::mem::drop(WriteCompleteEvent {",
+      "replace": "let _ = events; drop(WriteCompleteEvent {",
       "input": "fuzz/seeds/write_sequences/a-touch-a-delete-and-a-cross-move-in-one-program",
       "expect": "the operation ended with no outcome"
     },
@@ -121,8 +121,8 @@
       "property": "fuzz:write_sequences",
       "why": "the walk journals each item's after as its before, so its undo has nothing to put back",
       "file": "crates/cmdr-operations/src/attributes/walk.rs",
-      "find": "                before: before.values(),",
-      "replace": "                before: after.values(),",
+      "find": "            before: before.values(),",
+      "replace": "            before: after.values(),",
       "input": "fuzz/seeds/write_sequences/an-sftp-folder-its-owner-loses-access-to-changes-after-its-contents-and-the-undo-opens-it-first",
       "expect": "an attributes row disagrees with the volume"
     },

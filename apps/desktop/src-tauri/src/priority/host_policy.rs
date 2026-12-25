@@ -8,6 +8,7 @@
 //! pure adapters: the priority order, the scopes, the signals, and the walk order
 //! all still live in this module's siblings.
 
+use cmdr_fs::volume::VolumeId;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -20,7 +21,7 @@ use super::{foreground, roots, transfers};
 pub struct AppHostPolicy;
 
 impl HostPolicy for AppHostPolicy {
-    fn clearance(&self, volume_id: &str, idle_threshold: Duration) -> WorkClearance {
+    fn clearance(&self, volume_id: &VolumeId, idle_threshold: Duration) -> WorkClearance {
         WorkClearance {
             app_idle: foreground::global().idle_for(idle_threshold),
             // Through the same composed rule the storage backends read, so the two
@@ -29,7 +30,7 @@ impl HostPolicy for AppHostPolicy {
             // now narrows for the listing's whole duration and not just for the
             // idle window after it started.
             volume_idle: !volume_busy_for_user(&AppUserActivity, volume_id, idle_threshold),
-            transfer_active: transfers::transfer_active(volume_id),
+            transfer_active: transfers::transfer_active(volume_id.as_str()),
         }
     }
 
@@ -48,7 +49,7 @@ impl HostPolicy for AppHostPolicy {
             .collect()
     }
 
-    fn priority_roots(&self, volume_id: &str) -> Vec<PathBuf> {
+    fn priority_roots(&self, volume_id: &VolumeId) -> Vec<PathBuf> {
         roots::priority_roots(volume_id)
     }
 
@@ -70,21 +71,22 @@ impl HostPolicy for AppHostPolicy {
 pub struct AppUserActivity;
 
 impl UserActivity for AppUserActivity {
-    fn volume_quiet_for(&self, volume_id: &str) -> Option<Duration> {
-        foreground::global().volume_quiet_for(volume_id)
+    fn volume_quiet_for(&self, volume_id: &VolumeId) -> Option<Duration> {
+        foreground::global().volume_quiet_for(volume_id.as_str())
     }
 
-    fn volume_foreground_leases(&self, volume_id: &str) -> usize {
-        foreground::global().volume_lease_count(volume_id)
+    fn volume_foreground_leases(&self, volume_id: &VolumeId) -> usize {
+        foreground::global().volume_lease_count(volume_id.as_str())
     }
 
-    fn watch_volume(&self, volume_id: &str) -> ActivityWatch {
-        ActivityWatch::on(foreground::global().watch_volume(volume_id))
+    fn watch_volume(&self, volume_id: &VolumeId) -> ActivityWatch {
+        ActivityWatch::on(foreground::global().watch_volume(volume_id.as_str()))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_fs::volume::host::activity::{volume_idle_for, wait_until_volume_free};
 
     use super::*;
@@ -94,18 +96,18 @@ mod tests {
     /// reason `volume_idle` exists next to `app_idle`.
     #[test]
     fn a_scoped_note_marks_the_app_busy_but_only_its_own_volume() {
-        let browsed = "test://host_policy/browsed";
-        let quiet = "test://host_policy/quiet";
+        let browsed = test_volume_id("test://host_policy/browsed");
+        let quiet = test_volume_id("test://host_policy/quiet");
         let window = Duration::from_secs(30);
 
-        foreground::note_foreground_activity_on(browsed);
+        foreground::note_foreground_activity_on(browsed.as_str());
 
-        let browsed_clearance = AppHostPolicy.clearance(browsed, window);
+        let browsed_clearance = AppHostPolicy.clearance(&browsed, window);
         assert!(!browsed_clearance.app_idle, "any activity makes the app busy");
         assert!(!browsed_clearance.volume_idle, "the browsed volume is busy");
 
         assert!(
-            AppHostPolicy.clearance(quiet, window).volume_idle,
+            AppHostPolicy.clearance(&quiet, window).volume_idle,
             "a volume nobody browsed stays idle"
         );
     }
@@ -118,14 +120,14 @@ mod tests {
         let window = Duration::from_secs(30);
 
         transfers::note_transfer_started(std::slice::from_ref(&busy));
-        assert!(AppHostPolicy.clearance(&busy, window).transfer_active);
+        assert!(AppHostPolicy.clearance(&test_volume_id(&busy), window).transfer_active);
         assert!(
             !AppHostPolicy
-                .clearance("test://host_policy/idle", window)
+                .clearance(&test_volume_id("test://host_policy/idle"), window)
                 .transfer_active
         );
         transfers::note_transfer_finished(std::slice::from_ref(&busy));
-        assert!(!AppHostPolicy.clearance(&busy, window).transfer_active);
+        assert!(!AppHostPolicy.clearance(&test_volume_id(&busy), window).transfer_active);
     }
 
     /// A backend yields to browsing on ITS volume and to nothing else. Collapsing
@@ -139,9 +141,9 @@ mod tests {
 
         foreground::note_foreground_activity_on(browsed);
 
-        assert!(!volume_idle_for(&AppUserActivity, browsed, window));
+        assert!(!volume_idle_for(&AppUserActivity, &test_volume_id(browsed), window));
         assert!(
-            volume_idle_for(&AppUserActivity, quiet, window),
+            volume_idle_for(&AppUserActivity, &test_volume_id(quiet), window),
             "a volume nobody browsed is one nobody is waiting on"
         );
     }
@@ -155,26 +157,32 @@ mod tests {
     /// proves no `WorkClearance` (this one included) can stop the walk.
     #[test]
     fn a_listing_in_flight_makes_the_volume_busy_for_both_consumers() {
-        let listed = "test://host_policy/leased";
+        let listed = test_volume_id("test://host_policy/leased");
         // A window of zero means the timestamp half reads idle immediately, so
         // whatever answers "busy" below can only be the lease.
         let decayed = Duration::ZERO;
 
-        let listing = foreground::lease_foreground_on(listed);
+        let listing = foreground::lease_foreground_on(listed.as_str());
         assert!(
-            volume_idle_for(&AppUserActivity, listed, decayed),
+            volume_idle_for(&AppUserActivity, &test_volume_id(listed.as_str()), decayed),
             "the timestamp half is idle at a zero window, which is what isolates the lease"
         );
-        assert_eq!(AppUserActivity.volume_foreground_leases(listed), 1);
+        assert_eq!(
+            AppUserActivity.volume_foreground_leases(&test_volume_id(listed.as_str())),
+            1
+        );
         assert!(
-            !AppHostPolicy.clearance(listed, decayed).volume_idle,
+            !AppHostPolicy.clearance(&listed, decayed).volume_idle,
             "the index must narrow for the listing's whole duration"
         );
 
         drop(listing);
-        assert_eq!(AppUserActivity.volume_foreground_leases(listed), 0);
+        assert_eq!(
+            AppUserActivity.volume_foreground_leases(&test_volume_id(listed.as_str())),
+            0
+        );
         assert!(
-            !AppHostPolicy.clearance(listed, Duration::from_secs(30)).volume_idle,
+            !AppHostPolicy.clearance(&listed, Duration::from_secs(30)).volume_idle,
             "the listing stamped the volume, so the debounce keeps the index narrowed after it"
         );
     }
@@ -191,7 +199,7 @@ mod tests {
         let waiting = tokio::spawn(async move {
             // A zero window isolates the lease: the moment it comes back, the
             // volume is free with no debounce to sit through.
-            wait_until_volume_free(&AppUserActivity, listed, Duration::ZERO).await;
+            wait_until_volume_free(&AppUserActivity, &test_volume_id(listed), Duration::ZERO).await;
         });
         // Let the wait reach its park before the listing ends, so what wakes it is
         // the release and not a condition that was already true.
@@ -209,10 +217,17 @@ mod tests {
     #[test]
     fn a_lease_on_one_volume_leaves_another_clear() {
         let listed = "test://host_policy/leased_elsewhere";
-        let quiet = "test://host_policy/untouched";
+        let quiet = test_volume_id("test://host_policy/untouched");
         let _listing = foreground::lease_foreground_on(listed);
-        assert!(AppHostPolicy.clearance(quiet, Duration::ZERO).volume_idle);
-        assert!(volume_idle_for(&AppUserActivity, quiet, Duration::ZERO));
-        assert_eq!(AppUserActivity.volume_foreground_leases(quiet), 0);
+        assert!(AppHostPolicy.clearance(&quiet, Duration::ZERO).volume_idle);
+        assert!(volume_idle_for(
+            &AppUserActivity,
+            &test_volume_id(quiet.as_str()),
+            Duration::ZERO
+        ));
+        assert_eq!(
+            AppUserActivity.volume_foreground_leases(&test_volume_id(quiet.as_str())),
+            0
+        );
     }
 }

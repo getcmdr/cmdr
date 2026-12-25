@@ -17,6 +17,7 @@ interface CompletePayload {
   filesSucceeded: number
   foldersSucceeded: number
   failures: string[]
+  unlistedInArchive: number
 }
 
 type Listener<T> = (ev: { payload: T }) => void
@@ -92,20 +93,20 @@ describe('drag-out event bridge', () => {
 
     expect(addToastMock).toHaveBeenCalledTimes(1)
     const [message, options] = addToastMock.mock.calls[0]
-    expect(message).toBe('Downloading 3 items…')
+    expect(message).toBe('Getting 3 items…')
     expect(options).toMatchObject({ id: 'drag-out:7', level: 'default', dismissal: 'persistent' })
   })
 
   it('pluralizes the in-progress count for a single item', async () => {
     const { started } = await mountBridge()
     started({ payload: { sessionKey: 1, totalItems: 1 } })
-    expect(addToastMock.mock.calls[0][0]).toBe('Downloading 1 item…')
+    expect(addToastMock.mock.calls[0][0]).toBe('Getting 1 item…')
   })
 
   it('replaces the in-progress toast with a success toast under the same id', async () => {
     const { started, complete } = await mountBridge()
     started({ payload: { sessionKey: 9, totalItems: 2 } })
-    complete({ payload: { sessionKey: 9, filesSucceeded: 2, foldersSucceeded: 0, failures: [] } })
+    complete({ payload: { sessionKey: 9, filesSucceeded: 2, foldersSucceeded: 0, failures: [], unlistedInArchive: 0 } })
 
     expect(addToastMock).toHaveBeenCalledTimes(2)
     const [message, options] = addToastMock.mock.calls[1]
@@ -118,7 +119,7 @@ describe('drag-out event bridge', () => {
     getSettingMock.mockImplementation((key) => key !== 'behavior.notifications.operationDone')
     const { started, complete } = await mountBridge()
     started({ payload: { sessionKey: 9, totalItems: 2 } })
-    complete({ payload: { sessionKey: 9, filesSucceeded: 2, foldersSucceeded: 0, failures: [] } })
+    complete({ payload: { sessionKey: 9, filesSucceeded: 2, foldersSucceeded: 0, failures: [], unlistedInArchive: 0 } })
 
     expect(addToastMock).toHaveBeenCalledTimes(1)
     expect(dismissToastMock).toHaveBeenCalledWith('drag-out:9')
@@ -127,7 +128,9 @@ describe('drag-out event bridge', () => {
   it('still names a failure when done notifications are off', async () => {
     getSettingMock.mockReturnValue(false)
     const { complete } = await mountBridge()
-    complete({ payload: { sessionKey: 4, filesSucceeded: 1, foldersSucceeded: 0, failures: ['clip.mov'] } })
+    complete({
+      payload: { sessionKey: 4, filesSucceeded: 1, foldersSucceeded: 0, failures: ['clip.mov'], unlistedInArchive: 0 },
+    })
     expect(addToastMock.mock.calls[0][1]).toMatchObject({ id: 'drag-out:4', level: 'warn' })
     expect(dismissToastMock).not.toHaveBeenCalled()
   })
@@ -135,7 +138,7 @@ describe('drag-out event bridge', () => {
   it('surfaces a warn toast naming the failure on a partial session', async () => {
     const { complete } = await mountBridge()
     complete({
-      payload: { sessionKey: 4, filesSucceeded: 1, foldersSucceeded: 0, failures: ['clip.mov'] },
+      payload: { sessionKey: 4, filesSucceeded: 1, foldersSucceeded: 0, failures: ['clip.mov'], unlistedInArchive: 0 },
     })
     const [message, options] = addToastMock.mock.calls[0]
     expect(message).toBe('Copied 1 file. Couldn’t copy “clip.mov”.')
@@ -144,7 +147,9 @@ describe('drag-out event bridge', () => {
 
   it('surfaces an error toast on a total failure', async () => {
     const { complete } = await mountBridge()
-    complete({ payload: { sessionKey: 5, filesSucceeded: 0, foldersSucceeded: 0, failures: ['a.jpg'] } })
+    complete({
+      payload: { sessionKey: 5, filesSucceeded: 0, foldersSucceeded: 0, failures: ['a.jpg'], unlistedInArchive: 0 },
+    })
     const [message, options] = addToastMock.mock.calls[0]
     expect(message).toBe('Couldn’t copy “a.jpg”.')
     expect(options).toMatchObject({ id: 'drag-out:5', level: 'error' })

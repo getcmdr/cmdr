@@ -20,6 +20,7 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_specta::Event;
@@ -425,6 +426,14 @@ where
     Destination::Frontend(E::NAME)
 }
 
+/// [`to_frontend`] for an event about one volume, whose payload names it as text.
+fn volume_to_frontend<E>(app: Option<&AppHandle>, volume_id: VolumeId, payload: impl FnOnce(String) -> E) -> Destination
+where
+    E: Event + Serialize + Clone,
+{
+    to_frontend(app, payload(volume_id.into_unswept()))
+}
+
 /// The wire name of an aggregation phase. Pinned strings: the frontend's
 /// "compute folder sizes" step keys off them.
 fn aggregation_phase_name(phase: AggregationPhase) -> &'static str {
@@ -456,67 +465,62 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
             left_after_save_ms,
             left_after_compute_ms,
             left_after_catch_up_ms,
-        } => to_frontend(
-            app,
-            IndexScanStartedEvent {
-                volume_id,
-                scan_run_kind: run_kind,
-                prior_total_entries,
-                prior_scan_duration_ms,
-                volume_used_bytes,
-                covered_in_phases,
-                steps_ahead_ms: StepsAheadMs {
-                    find_files: left_after_find_files_ms,
-                    save_file_list: left_after_save_ms,
-                    compute_folder_sizes: left_after_compute_ms,
-                    catch_up: left_after_catch_up_ms,
-                },
+        } => volume_to_frontend(app, volume_id, |volume_id| IndexScanStartedEvent {
+            volume_id,
+            scan_run_kind: run_kind,
+            prior_total_entries,
+            prior_scan_duration_ms,
+            volume_used_bytes,
+            covered_in_phases,
+            steps_ahead_ms: StepsAheadMs {
+                find_files: left_after_find_files_ms,
+                save_file_list: left_after_save_ms,
+                compute_folder_sizes: left_after_compute_ms,
+                catch_up: left_after_catch_up_ms,
             },
-        ),
-        IndexEvent::CoverageBranchStarted { volume_id, roots } => {
-            to_frontend(app, IndexCoverageBranchStartedEvent { volume_id, roots })
-        }
-        IndexEvent::CoverageBranchEnded { volume_id, roots } => {
-            to_frontend(app, IndexCoverageBranchEndedEvent { volume_id, roots })
-        }
+        }),
+        IndexEvent::CoverageBranchStarted { volume_id, roots } => volume_to_frontend(app, volume_id, |volume_id| {
+            IndexCoverageBranchStartedEvent { volume_id, roots }
+        }),
+        IndexEvent::CoverageBranchEnded { volume_id, roots } => volume_to_frontend(app, volume_id, |volume_id| {
+            IndexCoverageBranchEndedEvent { volume_id, roots }
+        }),
         IndexEvent::ScanProgress {
             volume_id,
             entries_scanned,
             dirs_found,
             bytes_scanned,
-        } => to_frontend(
-            app,
-            IndexScanProgressEvent {
-                volume_id,
-                entries_scanned,
-                dirs_found,
-                bytes_scanned,
-            },
-        ),
+        } => volume_to_frontend(app, volume_id, |volume_id| IndexScanProgressEvent {
+            volume_id,
+            entries_scanned,
+            dirs_found,
+            bytes_scanned,
+        }),
         IndexEvent::ScanComplete {
             volume_id,
             total_entries,
             total_dirs,
             duration_ms,
-        } => to_frontend(
-            app,
-            IndexScanCompleteEvent {
-                volume_id,
-                total_entries,
-                total_dirs,
-                duration_ms,
-            },
-        ),
+        } => volume_to_frontend(app, volume_id, |volume_id| IndexScanCompleteEvent {
+            volume_id,
+            total_entries,
+            total_dirs,
+            duration_ms,
+        }),
         // The phase travels as the crate classified it. ❌ Don't re-derive it from
         // the root here: an app-side home path can disagree with `IndexPathSpace`
         // about firmlinks, which would work on one machine and mislabel on
         // another.
-        IndexEvent::CoveragePhaseStarted { volume_id, phase, .. } => {
-            to_frontend(app, IndexCoveragePhaseStartedEvent { volume_id, phase })
-        }
+        IndexEvent::CoveragePhaseStarted { volume_id, phase, .. } => volume_to_frontend(app, volume_id, |volume_id| {
+            IndexCoveragePhaseStartedEvent { volume_id, phase }
+        }),
         IndexEvent::HomeCovered { .. } => Destination::AnalyticsOnly,
-        IndexEvent::ScanAborted { volume_id } => to_frontend(app, IndexScanAbortedEvent { volume_id }),
-        IndexEvent::IndexNeedsFreshScan { volume_id } => to_frontend(app, IndexNeedsFreshScanEvent { volume_id }),
+        IndexEvent::ScanAborted { volume_id } => {
+            volume_to_frontend(app, volume_id, |volume_id| IndexScanAbortedEvent { volume_id })
+        }
+        IndexEvent::IndexNeedsFreshScan { volume_id } => {
+            volume_to_frontend(app, volume_id, |volume_id| IndexNeedsFreshScanEvent { volume_id })
+        }
         // Not forwarded as-is: `listing_index_sizes` works out which open listings the batch
         // touches and tells the frontend about those alone.
         IndexEvent::DirsUpdated { paths } => {
@@ -527,44 +531,37 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
             volume_id,
             events_processed,
             estimated_total,
-        } => to_frontend(
-            app,
-            IndexReplayProgressEvent {
-                volume_id,
-                events_processed,
-                estimated_total,
-            },
-        ),
-        IndexEvent::ReplayComplete { volume_id, duration_ms } => {
-            to_frontend(app, IndexReplayCompleteEvent { volume_id, duration_ms })
-        }
+        } => volume_to_frontend(app, volume_id, |volume_id| IndexReplayProgressEvent {
+            volume_id,
+            events_processed,
+            estimated_total,
+        }),
+        IndexEvent::ReplayComplete { volume_id, duration_ms } => volume_to_frontend(app, volume_id, |volume_id| {
+            IndexReplayCompleteEvent { volume_id, duration_ms }
+        }),
         IndexEvent::RescanScheduled {
             volume_id,
             reason,
             details,
-        } => to_frontend(
-            app,
-            IndexRescanNotificationEvent {
-                volume_id,
-                reason,
-                details: details.0,
-            },
-        ),
+        } => volume_to_frontend(app, volume_id, |volume_id| IndexRescanNotificationEvent {
+            volume_id,
+            reason,
+            details: details.0,
+        }),
         IndexEvent::AggregationProgress {
             volume_id,
             phase,
             current,
             total,
-        } => to_frontend(
-            app,
-            AggregationProgressEvent {
-                volume_id,
-                phase: aggregation_phase_name(phase).to_string(),
-                current,
-                total,
-            },
-        ),
-        IndexEvent::AggregationComplete { volume_id } => to_frontend(app, IndexAggregationCompleteEvent { volume_id }),
+        } => volume_to_frontend(app, volume_id, |volume_id| AggregationProgressEvent {
+            volume_id,
+            phase: aggregation_phase_name(phase).to_string(),
+            current,
+            total,
+        }),
+        IndexEvent::AggregationComplete { volume_id } => {
+            volume_to_frontend(app, volume_id, |volume_id| IndexAggregationCompleteEvent { volume_id })
+        }
         IndexEvent::MemoryWarning {
             phys_footprint_bytes,
             resident_bytes,
@@ -585,29 +582,28 @@ pub(crate) fn route(event: IndexEvent, app: Option<&AppHandle>) -> Destination {
                 action,
             },
         ),
-        IndexEvent::FreshnessChanged { volume_id, freshness } => {
-            to_frontend(app, IndexFreshnessChangedEvent { volume_id, freshness })
+        IndexEvent::FreshnessChanged { volume_id, freshness } => volume_to_frontend(app, volume_id, |volume_id| {
+            IndexFreshnessChangedEvent { volume_id, freshness }
+        }),
+        IndexEvent::PhaseChanged { volume_id, phase } => {
+            volume_to_frontend(app, volume_id, |volume_id| IndexPhaseChangedEvent { volume_id, phase })
         }
-        IndexEvent::PhaseChanged { volume_id, phase } => to_frontend(app, IndexPhaseChangedEvent { volume_id, phase }),
         IndexEvent::MediaEnrichProgress {
             volume_id,
             done,
             total,
             bytes_done,
             bytes_total,
-        } => to_frontend(
-            app,
-            MediaEnrichProgressEvent {
-                volume_id,
-                done,
-                total,
-                bytes_done,
-                bytes_total,
-            },
-        ),
-        IndexEvent::MediaEnrichTerminal { volume_id, reason } => {
-            to_frontend(app, MediaEnrichTerminalEvent { volume_id, reason })
-        }
+        } => volume_to_frontend(app, volume_id, |volume_id| MediaEnrichProgressEvent {
+            volume_id,
+            done,
+            total,
+            bytes_done,
+            bytes_total,
+        }),
+        IndexEvent::MediaEnrichTerminal { volume_id, reason } => volume_to_frontend(app, volume_id, |volume_id| {
+            MediaEnrichTerminalEvent { volume_id, reason }
+        }),
         IndexEvent::Error { report } => {
             raise(&report);
             Destination::ErrorReport

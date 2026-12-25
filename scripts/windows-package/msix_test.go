@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"debug/pe"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -281,6 +282,75 @@ func TestVerifyMSIXCatchesAWrongPackage(t *testing.T) {
 		err := buildMSIX(msixInput{root: root, exe: exe, out: filepath.Join(t.TempDir(), "x.msix"), identity: id, version: "0.70.0.0", handler: fakeHandler(t), pack: pack})
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
+		}
+	}
+}
+
+// A dev package registered beside an installed Cmdr must leave the person's links alone, and the
+// Store's must take them.
+func TestOnlyTheReleaseIdentityClaimsLinks(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot(t), msixDir, "identity.json"))
+	must(t, err)
+	var ids map[string]identity
+	must(t, json.Unmarshal(raw, &ids))
+	if !ids["release"].ClaimsLinks || ids["dev"].ClaimsLinks {
+		t.Errorf("identity.json: release claims links %v, dev %v; want true and false", ids["release"].ClaimsLinks, ids["dev"].ClaimsLinks)
+	}
+}
+
+func TestAPackageClaimsTheLinkSchemeOnlyWhenItsIdentityDoes(t *testing.T) {
+	root := fakeRoot(t)
+	id, err := loadIdentity(root, "dev")
+	must(t, err)
+	for _, claims := range []bool{true, false} {
+		id.ClaimsLinks = claims
+		manifest, err := renderManifest(root, id, "0.70.0.0")
+		must(t, err)
+		if got := strings.Contains(string(manifest), "windows.protocol"); got != claims {
+			t.Errorf("claimsLinks %v: the manifest declares a protocol: %v", claims, got)
+		}
+		problems, err := manifestProblems(manifest, id, "0.70.0.0")
+		must(t, err)
+		if len(problems) != 0 {
+			t.Errorf("claimsLinks %v: %v", claims, problems)
+		}
+		other := id
+		other.ClaimsLinks = !claims
+		if problems, err := manifestProblems(manifest, other, "0.70.0.0"); err != nil || len(problems) != 1 {
+			t.Errorf("a manifest made for claimsLinks %v passed for %v: %v, %v", claims, !claims, problems, err)
+		}
+	}
+
+	// The two ways to get the claim wrong: a scheme that isn't for links, and a line where the
+	// link's text could be read as something else.
+	id.ClaimsLinks = true
+	good, err := renderManifest(root, id, "0.70.0.0")
+	must(t, err)
+	for _, swap := range [][2]string{
+		{`Name="cmdr" Parameters`, `Name="cmdr-cli" Parameters`},
+		{`--link &quot;%1&quot;`, `&quot;%1&quot;`},
+		{`--link &quot;%1&quot;`, `--link &quot;%1&quot; --open`},
+	} {
+		bad := strings.Replace(string(good), swap[0], swap[1], 1)
+		if bad == string(good) {
+			t.Fatalf("the manifest has no %q to swap", swap[0])
+		}
+		if problems, err := manifestProblems([]byte(bad), id, "0.70.0.0"); err != nil || len(problems) != 1 {
+			t.Errorf("%q passed: %v, %v", swap[1], problems, err)
+		}
+	}
+}
+
+// The package's command line is the one the app reads, in its own words.
+func TestTheLinkClaimIsTheAppsOwn(t *testing.T) {
+	for file, want := range map[string]string{
+		"apps/desktop/src-tauri/src/settings_link/parse.rs": `SCHEME: &str = "` + linkScheme + `"`,
+		"crates/cmdr-cli/src/launch_mode.rs":                `LINK_FLAG: &str = "` + strings.Fields(linkParameters)[0] + `"`,
+	} {
+		raw, err := os.ReadFile(filepath.Join(repoRoot(t), file))
+		must(t, err)
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s no longer says %s", file, want)
 		}
 	}
 }

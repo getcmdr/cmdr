@@ -1,13 +1,12 @@
-//! The app's half of the listing engine's tests: each adapter against the real
-//! subsystem it answers from, and the cells whose point is an app piece (the
-//! FSEvents watch, the volume registry's routing, a backend crate, the events
-//! policy). The engine's own cells build an engine of their own, in
+//! The app's half of the listing engine's tests: the cells whose point is an app
+//! piece (the FSEvents watch, the volume registry's routing, a backend crate).
+//! Each adapter's and the events policy's are `host_wiring/listing/`'s. The
+//! engine's own cells build an engine of their own, in
 //! `crates/cmdr-listing/`.
 //!
 //! These share the test binary's ONE engine (`listing_host::listings()`) unless
 //! a cell builds its own, so they keep unique ids (`TestListing` derives one).
 
-mod adapters_test;
 mod archive_watch_integration_test;
 mod caching_reaper_test;
 mod foreign_path_test;
@@ -26,6 +25,5 @@ mod overlay_refresh_test;
 // lifetime is what the regression was about.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_pane_close_watch_integration_test;
-mod streaming_reaction_test;
 mod streaming_test;
 pub(crate) mod support;

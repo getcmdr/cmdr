@@ -13,7 +13,9 @@ const { state, spies } = vi.hoisted(() => ({
     streaming: false,
     attachments: [] as unknown[],
     composerFocusRequest: 0,
-    composerDraft: null as string | null,
+    awaitingThread: false,
+    returnedText: null as string | null,
+    card: null as object | null,
   },
   spies: {
     sendMessage: vi.fn(),
@@ -27,6 +29,7 @@ const { state, spies } = vi.hoisted(() => ({
 
 vi.mock('./ask-cmdr-trigger.svelte', () => ({
   askCmdrState: state,
+  unstoredCard: () => state.card,
   sendMessage: spies.sendMessage,
   stopStreaming: spies.stopStreaming,
   markRailFocused: spies.markRailFocused,
@@ -84,6 +87,9 @@ async function typeInto(ta: HTMLTextAreaElement, value: string): Promise<void> {
 
 beforeEach(() => {
   state.streaming = false
+  state.awaitingThread = false
+  state.returnedText = null
+  state.card = null
   slotStatusState.status = statusWith('ready')
   spies.sendMessage.mockReset()
   spies.stopStreaming.mockReset()
@@ -100,13 +106,33 @@ describe('AskCmdrComposer', () => {
     expect(spies.sendMessage).toHaveBeenCalledWith('what is my biggest folder?')
   })
 
-  it('takes a handed-over draft once, unsent, and clears it', async () => {
-    state.composerDraft = 'Tell me more about this.'
+  it('takes a returned message once, unsent, and clears it', async () => {
+    state.returnedText = 'Can I delete it?'
     const target = mountComposer()
     await tick()
-    expect(textareaOf(target).value).toBe('Tell me more about this.')
-    expect(state.composerDraft).toBeNull()
+    expect(textareaOf(target).value).toBe('Can I delete it?')
+    expect(state.returnedText).toBeNull()
     expect(spies.sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('asks about the card under a card nobody asked about yet', async () => {
+    state.card = {}
+    const target = mountComposer()
+    await tick()
+    expect(textareaOf(target).placeholder).toBe('Ask more about this…')
+    expect(textareaOf(target).value).toBe('')
+  })
+
+  it('holds Send, and the text, while a stopped first send waits for its thread', async () => {
+    state.awaitingThread = true
+    const target = mountComposer()
+    await tick()
+    const ta = textareaOf(target)
+    await typeInto(ta, 'and why?')
+    ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(spies.sendMessage).not.toHaveBeenCalled()
+    expect(sendButtonOf(target).disabled).toBe(true)
+    expect(ta.value).toBe('and why?')
   })
 
   it('Shift+Enter does not send', async () => {

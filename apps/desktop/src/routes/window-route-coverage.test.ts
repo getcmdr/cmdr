@@ -8,8 +8,8 @@
  * forever — so the only way to catch it is by reading the sources.
  *
  * The guards here: the reactive-settings layer, the language and formatting
- * sync, the right-click owner, the custom theme, and the store-access
- * classification.
+ * sync, the accent's place in the init order, the right-click owner, the custom
+ * theme, dates in restricted windows, and the store-access classification.
  *
  * Sibling guard: `window-settings.test.ts` pins the route → settings-access
  * classification the root layout's init reads.
@@ -43,6 +43,16 @@ const WINDOW_GATE_CALL = 'initWindowSettings('
 /** What such a window must call to follow the UI language and the OS's formats. */
 const LANGUAGE_SYNC_CALL = 'initWindowLanguageSync('
 
+/** Where a window starts following the accent: a call, or the main window's init step. */
+const ACCENT_START_RE = /await initAccentColor\(|run: initAccentColor\b/
+
+/** Where a window waits for its settings, alone or beside another load. */
+const SETTINGS_AWAIT_RE = /await (?:Promise\.all\(\[)?initWindowSettings\(/
+
+/** What draws a date in its age tiers: the tooltip builder anywhere, and in markup the shared component or the tier classes. */
+const BUILDS_DATE_TOOLTIP_RE = /(?<!function )buildDateTooltip\(/
+const DATE_MARKUP_RE = /<DateLabel\b|class=\{[^}]*ageClass\}/
+
 /** Static `import`/`export … from '…'` plus dynamic `import('…')`. */
 const IMPORT_RE = /(?:import|export)\s+(?:[\s\S]*?)\s*from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g
 
@@ -54,8 +64,11 @@ function resolveSpecifier(specifier: string, fromFile: string): string | null {
     base = path.resolve(path.dirname(fromFile), specifier)
   else return null
 
+  // A TypeScript module is imported by its `.js` name, so that's the file to look for.
+  const source = base.replace(/\.js$/, '.ts')
   const candidates = [
     base,
+    source,
     `${base}.ts`,
     `${base}.js`,
     `${base}.svelte`,
@@ -68,6 +81,33 @@ function resolveSpecifier(specifier: string, fromFile: string): string | null {
   return null
 }
 
+/** Each file read once for the whole suite: the windows' import graphs share most of their files. */
+const sources = new Map<string, string>()
+function sourceOf(file: string): string {
+  const read = sources.get(file) ?? readFileSync(file, 'utf8')
+  sources.set(file, read)
+  return read
+}
+
+const imports = new Map<string, string[]>()
+
+/** The source files `file` imports, statically or dynamically. */
+function importsOf(file: string): string[] {
+  const known = imports.get(file)
+  if (known !== undefined) return known
+  const found: string[] = []
+  for (const match of sourceOf(file).matchAll(IMPORT_RE)) {
+    // Exactly one of the two alternation groups matches; the other is `undefined`
+    // at runtime even though `RegExpExecArray` types both as `string`.
+    const [, staticSpec, dynamicSpec] = match as unknown as (string | undefined)[]
+    const specifier = staticSpec ?? dynamicSpec
+    const resolved = specifier === undefined ? null : resolveSpecifier(specifier, file)
+    if (resolved !== null) found.push(resolved)
+  }
+  imports.set(file, found)
+  return found
+}
+
 /** Every module reachable from `entry` through static and dynamic imports. */
 function importClosure(entry: string): string[] {
   const seen = new Set<string>()
@@ -76,23 +116,7 @@ function importClosure(entry: string): string[] {
     const file = stack.pop()
     if (file === undefined || seen.has(file)) continue
     seen.add(file)
-    let source: string
-    try {
-      source = readFileSync(file, 'utf8')
-    } catch {
-      continue
-    }
-    IMPORT_RE.lastIndex = 0
-    let match: RegExpExecArray | null
-    while ((match = IMPORT_RE.exec(source)) !== null) {
-      // Exactly one of the two alternation groups matches; the other is `undefined`
-      // at runtime even though `RegExpExecArray` types both as `string`.
-      const [, staticSpec, dynamicSpec] = match as unknown as (string | undefined)[]
-      const specifier = staticSpec ?? dynamicSpec
-      if (specifier === undefined) continue
-      const resolved = resolveSpecifier(specifier, file)
-      if (resolved !== null) stack.push(resolved)
-    }
+    stack.push(...importsOf(file))
   }
   return [...seen]
 }
@@ -124,6 +148,19 @@ function ancestorLayouts(pageRelPath: string): string[] {
   return layouts
 }
 
+/** The files a page can reach, its layouts' included, that draw a date in its age tiers. */
+function datesDrawnBy(pageRelPath: string): string[] {
+  const reached = new Set([path.join(routesRoot, pageRelPath), ...ancestorLayouts(pageRelPath)].flatMap(importClosure))
+  return [...reached]
+    .filter(
+      (file) =>
+        BUILDS_DATE_TOOLTIP_RE.test(sourceOf(file)) ||
+        (file.endsWith('.svelte') && DATE_MARKUP_RE.test(sourceOf(file))),
+    )
+    .map((file) => path.relative(srcRoot, file))
+    .sort()
+}
+
 function callsInit(file: string): boolean {
   const source = readFileSync(file, 'utf8')
   return INIT_CALLS.some((call) => source.includes(call))
@@ -152,9 +189,7 @@ describe('window route coverage', () => {
       const entry = path.join(routesRoot, page)
       const closure = importClosure(entry)
       const consumer = closure.find(
-        (file) =>
-          !file.endsWith(`${REACTIVE_SETTINGS_MODULE}.ts`) &&
-          readFileSync(file, 'utf8').includes(REACTIVE_SETTINGS_MODULE),
+        (file) => !file.endsWith(`${REACTIVE_SETTINGS_MODULE}.ts`) && sourceOf(file).includes(REACTIVE_SETTINGS_MODULE),
       )
       if (consumer === undefined) continue
 
@@ -191,6 +226,24 @@ describe('window route coverage', () => {
     ).toEqual([])
   })
 
+  it('loads the settings before the accent in every window, so the App color is the one picked', () => {
+    // `initAccentColor()` reads `appearance.appColor` when it runs, and the settings arriving
+    // later fire no change. A window that starts the accent first can paint the OS accent for
+    // someone who picked Cmdr gold, the App palettes of the sizes and dates included.
+    const routeFiles = readdirSync(routesRoot, { recursive: true, encoding: 'utf8' })
+    const followsAccent = routeFiles.filter(
+      (file) => file.endsWith('.svelte') && ACCENT_START_RE.test(sourceOf(path.join(routesRoot, file))),
+    )
+    expect(followsAccent.length).toBeGreaterThan(1)
+
+    const accentFirst = followsAccent.filter((file) => {
+      const source = sourceOf(path.join(routesRoot, file))
+      const settings = source.search(SETTINGS_AWAIT_RE)
+      return settings === -1 || source.search(ACCENT_START_RE) < settings
+    })
+    expect(accentFirst, `Await \`${WINDOW_GATE_CALL})\` before starting \`initAccentColor()\`.`).toEqual([])
+  })
+
   it("owns the right-click in every window, so WebKit's Reload / Inspect Element menu never shows", () => {
     // SvelteKit wraps EVERY page in the root layout (a `@` reset still lands on it),
     // so installing the suppressor there covers each window, present and future. A
@@ -216,6 +269,25 @@ describe('window route coverage', () => {
       .filter((file) => file !== '+layout.svelte')
       .filter((file) => readFileSync(path.join(routesRoot, file), 'utf8').includes('initTheme('))
     expect(ownInits, 'Only the root layout starts the theme module.').toEqual([])
+  })
+
+  it('shows no date in a restricted window, whose snapshot carries no date colors', () => {
+    // Sizes are fine there: `appearance.sizeColors` is in `RestrictedWindowSettings`. A date would
+    // stay plain whatever "Date colors" says, so one needs `appearance.dateColors` in there first.
+    const showsDates = pages
+      .filter((page) => windowSettingsAccess(routePathFor(page)) === 'restricted')
+      .flatMap((page) => datesDrawnBy(page).map((file) => `${page}: ${file}`))
+    // The main window does show dates, so a search that stopped finding them can't pass here.
+    expect(datesDrawnBy('(main)/+page.svelte')).toEqual(
+      expect.arrayContaining([
+        'lib/file-explorer/selection/SelectionInfo.svelte',
+        'lib/file-explorer/views/FullList.svelte',
+      ]),
+    )
+    expect(
+      showsDates,
+      'Add `appearance.dateColors` to `RestrictedWindowSettings` and `initializeSettingsRestricted`, then drop this test.',
+    ).toEqual([])
   })
 
   it('resolves a store-access classification for every window route', () => {

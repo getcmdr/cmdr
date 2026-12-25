@@ -23,6 +23,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "1436b7b"
   },
+  "sync.undecided.nameOutOfReach": "Esta computadora no puede abrir un elemento con este nombre en uno de los lados, así que Cmdr deja esta fila como está",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "3c749d3"
+  },
   "sync.problem.ended": "Esta comparación terminó. Vuelve a comparar para empezar de cero.",
   "@sync.problem.ended": {
     "sourceHash": "d5764a4"

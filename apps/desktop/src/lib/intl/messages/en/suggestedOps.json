@@ -170,7 +170,7 @@
     "description": "Button beside suggestedOps.reject that turns one suggestion down and first opens a small box to type why. Nothing happens to the files. The ellipsis (U+2026) says more input follows before anything happens. Sentence case.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.rejectWithReason.info": "Say why, and the agent remembers it. Its next suggestions follow your reason, so it won’t suggest the same thing again.",
+  "suggestedOps.rejectWithReason.info": "Say why, and Cmdr remembers it. Its next suggestions follow your reason, so it won’t suggest the same thing again.",
   "@suggestedOps.rejectWithReason.info": {
     "description": "Tooltip on the small info glyph beside suggestedOps.rejectWithReason. Explains why typing a reason helps: the built-in AI agent keeps the reason and steers its future suggestions by it. Friendly and short.",
     "visibility": "tooltip",
@@ -196,9 +196,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "description": "Grey hint text inside the empty box where the user types why they turned a suggestion down. A sample reason in the user's own voice: \"seeding\" means still sharing the files over BitTorrent, so they must stay where they are. Use whatever a person in your language would type for that. The apostrophe is U+2019."
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "For example: I add servers myself",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "description": "Grey hint text inside the same empty box as suggestedOps.rejectWithReason.placeholder, when the suggestion is to add or change a server (a NAS, an SFTP server, and the like) rather than about files. A sample reason in the user's own voice: they prefer to set up their servers themselves, not have the AI suggest it. No address, name, or password in it."
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr adds your reason to its notes about you and sends them to your AI service with every message. Leave passwords out.",
+  "@suggestedOps.rejectWithReason.note": {
+    "description": "Small text under the box where the user types why they turned a suggestion down, always visible while the box is open. It has to be plainly honest: what they type is remembered and goes to the AI service they set up, again and again, so a password doesn't belong there. \"Notes about you\" are the same notes as in settings.askCmdr.memory.description, and \"AI service\" is the one in ai.cloudConsent.intro: use the same words. Short: it wraps to a few lines in a narrow box."
+  },
   "suggestedOps.rejectWithReason.cancel": "Cancel",
   "@suggestedOps.rejectWithReason.cancel": {
     "description": "Button in the small box for typing a reason. Closes the box without turning the suggestion down; the typed text stays for next time."
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr left out part of your reason, because it looked like an address or a password. It remembers the rest.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "description": "A calm notice at the top of the AI suggestions dialog, right after the user rejected a suggestion with a reason they typed. Cmdr checks the reason before remembering it, and took out a part that looked like a server's address or a password. \"It\" is Cmdr. Nothing went wrong, and there's nothing to do."
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr didn’t keep your reason, because it looked like an address or a password. The suggestion is still rejected.",
+  "@suggestedOps.reasonLeftOut": {
+    "description": "Like suggestedOps.reasonPartLeftOut, for a reason with nothing left once the part that looked like an address or a password was out. The second sentence reassures: the suggestion was turned down all the same. Use the word suggestedOps.reject uses."
   },
   "suggestedOps.facts.from": "From",
   "@suggestedOps.facts.from": {
@@ -411,9 +427,9 @@
     "screenshot": "suggested-ops-downloads-cleanup.png",
     "visibility": "tooltip"
   },
-  "suggestedOps.rowGone": "“{name}” isn’t there anymore: something moved or deleted it since the suggestion.",
+  "suggestedOps.rowGone": "The item “{name}” isn’t there anymore: something moved or deleted it since the suggestion.",
   "@suggestedOps.rowGone": {
-    "description": "A short notice when the user tries to view, edit, open, or show a file from the AI suggestions list, but the file was moved or deleted since the AI suggested it. {name} is the file's name. Use your language's quotation marks."
+    "description": "A short notice when the user tries to view, edit, open, or show an item from the AI suggestions list, but it was moved or deleted since the AI suggested it. {name} is the name of a file or a folder, so call it by the neutral word for either. Use your language's quotation marks."
   },
   "suggestedOps.fileMissing": "Moved or deleted",
   "@suggestedOps.fileMissing": {
@@ -545,6 +561,17 @@
     "description": "What to do next, under suggestedOps.refusal.serverChanged.message. \"Ask the agent to\" means asking in the chat, the same phrasing as the other suggestedOps.refusal.*.suggestion keys; \"Servers\" is the name of the view listing saved servers, translated the same way as there.",
     "screenshot": "suggested-ops-server-refused.png"
   },
+  "suggestedOps.refusal.sshConfigChanged.message": "{alias} in your SSH config changed since the AI suggested this, so Cmdr saved nothing.",
+  "@suggestedOps.refusal.sshConfigChanged.message": {
+    "description": "Reason shown under a suggestion to add a server the AI picked by its name in the person's SSH config file (~/.ssh/config), when that name leads to another address, account, or key now, or is gone from the file. Saving would add a server the file no longer describes, so nothing was saved. Followed by suggestedOps.refusal.sshConfigChanged.suggestion.",
+    "placeholders": {
+      "alias": "the name in the SSH config, like testbox; never translated"
+    }
+  },
+  "suggestedOps.refusal.sshConfigChanged.suggestion": "Ask the agent to suggest it again, or add the server in Servers.",
+  "@suggestedOps.refusal.sshConfigChanged.suggestion": {
+    "description": "What to do next, under suggestedOps.refusal.sshConfigChanged.message. The same phrasing as suggestedOps.refusal.serverChanged.suggestion; \"Servers\" is the name of the view listing saved servers, translated the same way as there."
+  },
   "suggestedOps.refusal.alreadySaved.message": "This server is already in your servers list, so Cmdr saved nothing.",
   "@suggestedOps.refusal.alreadySaved.message": {
     "description": "Reason shown under a suggestion to add a server, when a server at the same address was saved after the AI suggested this (by the person, or by another approved suggestion). Adding it again would replace that one's settings, so nothing was saved. Followed by suggestedOps.refusal.alreadySaved.suggestion."
@@ -615,6 +642,17 @@
     "description": "Tooltip on the \"A new address\" tag (suggestedOps.server.newAddress) beside a suggested server's address.",
     "screenshot": "suggested-ops-servers.png",
     "visibility": "tooltip"
+  },
+  "suggestedOps.server.matchesSshHost": "Matches {alias} in your SSH config",
+  "@suggestedOps.server.matchesSshHost": {
+    "description": "Line on a suggestion to add a server, under its address, account, and key file, when the AI picked the server by a name in the person's SSH config file (~/.ssh/config) and Cmdr filled in the rest from that file. It tells the person the details above are their own file's, not the AI's. \"Matches\" is a verb: the server above is the one that name stands for. No final period.",
+    "placeholders": {
+      "alias": "the name in the SSH config, like testbox; never translated"
+    }
+  },
+  "suggestedOps.server.asksHowToSignIn": "Cmdr will ask how to sign in when you first connect.",
+  "@suggestedOps.server.asksHowToSignIn": {
+    "description": "Line on a suggestion to add an SFTP server that would be saved with no key file, so with no way to sign in yet. Nothing goes wrong: the first time the person opens the server, Cmdr asks for a password or a key."
   },
   "suggestedOps.server.sharesAffected": "This changes {countText} saved {count, plural, one {share} other {shares}} on this server.",
   "@suggestedOps.server.sharesAffected": {

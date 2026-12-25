@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Dit is een link, dus er is niets om te laten zien. Open in plaats daarvan het doel ervan.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Dit bestand is gearchiveerd, dus er valt niets te tonen tot het is hersteld. Herstel het bestand in de console van je opslagaanbieder en open het daarna opnieuw.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
@@ -599,5 +603,9 @@
   "viewer.error.deviceDisconnected": "De schijf, telefoon of server waarop dit bestand staat, is losgekoppeld. Probeer het opnieuw zodra die er weer is.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Directe verbindingen zijn uitgezet, dus Cmdr is gestopt met het lezen van dit bestand. Probeer het opnieuw om het zonder directe verbinding te lezen.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

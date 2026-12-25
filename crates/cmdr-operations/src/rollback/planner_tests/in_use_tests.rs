@@ -1,13 +1,17 @@
 //! Something else holds an item the undo wants: it's tried again, the whole item each time
 //! (`crates/cmdr-operation-log/DETAILS.md` § "An item something else holds").
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use super::test_support::*;
+use crate::reversal_test_support::{wait_line, wait_lines};
+use crate::rollback::Reversal;
 use crate::transfer::volume::held_volume::{HeldVolume, busy_error};
 use crate::transfer::volume::stats_through_links::StatsThroughLinks;
+use crate::types::TransferWaitReason;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::{ItemOutcome, OpKind, RollbackState, SkipReason};
@@ -253,10 +257,10 @@ async fn a_stop_ends_the_tries_and_keeps_what_was_found() {
     assert!(exists(&disk, "/photos/a.jpg").await);
 }
 
-/// A moved item goes home once it's let go; one on another drive isn't run again, because
-/// the try that met the holder may have copied the file home already.
+/// A moved item goes home once it's let go. (A move that copies has its own rules:
+/// `came_home_tests.rs`.)
 #[tokio::test(start_paused = true)]
-async fn a_move_back_is_tried_again_on_one_drive_and_not_across_two() {
+async fn a_move_back_is_tried_again() {
     let rig = Rig::new();
     let disk = Arc::new(InMemoryVolume::new("Disk"));
     put(&disk, "/landed.txt", b"photo").await;
@@ -272,23 +276,6 @@ async fn a_move_back_is_tried_again_on_one_drive_and_not_across_two() {
     );
     assert_eq!(rig.rollback("one").await.final_state, RollbackState::RolledBack);
     assert!(exists(&disk, "/home.txt").await);
-
-    let nas = Arc::new(InMemoryVolume::new("Nas"));
-    put(&nas, "/landed.txt", b"photo").await;
-    let held = Arc::new(HeldVolume::over(&nas).holding_for_good("/landed.txt"));
-    rig.vm.register("nas", Arc::clone(&held) as Arc<dyn Volume>);
-    rig.seed(
-        "two",
-        OpKind::Move,
-        "disk",
-        Some("nas"),
-        RollbackState::Rollbackable,
-        vec![file_unit(0, "disk", "/back.txt", "nas", "/landed.txt", 5)],
-    );
-    let report = rig.rollback_as("two", "inv-2").await;
-    assert_eq!(report.skips[0].reason, SkipReason::InUse, "{report:?}");
-    assert_eq!(held.tries_at("/landed.txt"), 1);
-    assert!(exists(&nas, "/landed.txt").await);
 }
 
 /// Undoing a compress checks every original before each try, which can take minutes, so a
@@ -315,4 +302,129 @@ async fn an_archive_in_use_is_tried_once_more_at_the_end() {
 
     assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
     assert_eq!(held.tries_at("/a.zip"), 2);
+}
+
+/// A copy held past the half second is named while the undo waits for it, and a shorter hold
+/// says nothing. A second one turns the line into a count, so names never flicker past. The
+/// second and third are waited for three times each on the spot, then all of them once.
+#[tokio::test(start_paused = true)]
+async fn what_the_undo_waits_for_is_told_until_the_wait_is_over() {
+    /// How many tries each copy is held for, and what the line says meanwhile.
+    struct Case {
+        held_for: &'static [(&'static str, usize)],
+        says: &'static [&'static str],
+    }
+    let case = |held_for, says| Case { held_for, says };
+    for Case { held_for, says } in [
+        case(&[("c", 1)], &[]),
+        case(&[("c", 3)], &[]),
+        case(&[("c", 4)], &["c.jpg", "-"]),
+        case(
+            &[("c", 4), ("b", 4), ("a", 4)],
+            &["2", "-", "2", "-", "2", "-", "3", "-", "3", "-", "3", "-", "3", "-"],
+        ),
+    ] {
+        let (rig, _disk, _held) = copied(|volume| {
+            held_for.iter().fold(volume, |volume, (name, tries)| {
+                volume.holding(&format!("/photos/{name}.jpg"), *tries, busy_error())
+            })
+        })
+        .await;
+        let reversal = rig.reversal("telling");
+
+        let report = rig.rollback_driven_by("op", "inv-1", &reversal).await;
+
+        assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+        assert_eq!(wait_lines(&reversal.frames()), says, "{held_for:?}");
+    }
+}
+
+/// Cancel, pressed while the line is up: the undo stops there and then, not when the wait
+/// would have been over.
+#[tokio::test(start_paused = true)]
+async fn cancel_works_while_a_copy_in_use_is_named() {
+    let (rig, disk, held) = copied(|v| v.holding_for_good("/photos/c.jpg")).await;
+    let reversal = rig.reversal("canceled-while-named");
+    let canceler = async {
+        while !reversal.frames().iter().any(|frame| wait_line(frame).is_some()) {
+            // allowed-test-sleep: a tick of the paused clock, which takes no real time.
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        reversal.stop();
+        tokio::time::Instant::now()
+    };
+
+    let (report, pressed_at) = tokio::join!(rig.rollback_driven_by("op", "inv-1", &reversal), canceler);
+
+    assert!(
+        pressed_at.elapsed() <= std::time::Duration::from_millis(25),
+        "stopped at once"
+    );
+    assert!(report.canceled);
+    assert_eq!(held.tries_at("/photos/c.jpg"), 4, "no last try after the stop");
+    assert_eq!(wait_lines(&reversal.frames()), ["c.jpg", "-"]);
+    assert!(exists(&disk, "/photos/c.jpg").await);
+}
+
+/// The line is about the WAIT. Each try after one can take a while on a slow server, and
+/// nothing is waited for then, so the line is down before the item is touched again.
+#[tokio::test(start_paused = true)]
+async fn no_line_is_up_while_an_item_is_tried_again() {
+    let reversal: Arc<OnceLock<Reversal>> = Arc::default();
+    let up_during_a_try = Arc::new(Mutex::new(Vec::new()));
+    let (looked_at, noted) = (Arc::clone(&reversal), Arc::clone(&up_during_a_try));
+    let (rig, _disk, _held) = copied(|v| {
+        v.holding("/photos/c.jpg", 4, busy_error())
+            .holding("/photos/b.jpg", 3, busy_error())
+            .on_refusal(move |_, _| {
+                let frames = looked_at.get().expect("the undo runs").frames();
+                noted.lock_ignore_poison().extend(frames.last().and_then(wait_line));
+            })
+    })
+    .await;
+    let reversal = reversal.get_or_init(|| rig.reversal("trying-again"));
+
+    let report = rig.rollback_driven_by("op", "inv-1", reversal).await;
+
+    assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+    assert!(!wait_lines(&reversal.frames()).is_empty(), "test setup: a line came up");
+    assert_eq!(*up_during_a_try.lock_ignore_poison(), Vec::<String>::new());
+}
+
+/// Paused while the line is up: the undo parks at the end of that wait, and a paused undo
+/// waits for the person, ❌ not for a file. Resumed, it finishes.
+#[tokio::test(start_paused = true)]
+async fn a_pause_takes_the_line_down() {
+    let (rig, disk, _held) = copied(|v| {
+        v.holding("/photos/c.jpg", 4, busy_error())
+            .holding("/photos/b.jpg", 2, busy_error())
+    })
+    .await;
+    let reversal = rig.reversal("paused-while-named");
+    let tick = || async {
+        // allowed-test-sleep: a tick of the paused clock, which takes no real time.
+        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+    };
+    let person = async {
+        while !reversal.frames().iter().any(|frame| wait_line(frame).is_some()) {
+            tick().await;
+        }
+        reversal.pause();
+        // Longer than any one wait.
+        let pressed_at = tokio::time::Instant::now();
+        while pressed_at.elapsed() < std::time::Duration::from_secs(5) {
+            tick().await;
+        }
+        let last = reversal.frames().pop().expect("a frame");
+        reversal.resume();
+        last
+    };
+
+    let (report, while_paused) = tokio::join!(rig.rollback_driven_by("op", "inv-1", &reversal), person);
+
+    let activity = while_paused.activity.expect("it says what it waits for");
+    assert_eq!(activity.waiting_on, TransferWaitReason::Paused);
+    assert_eq!(activity.items_in_use, None);
+    assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+    assert!(!exists(&disk, "/photos").await);
 }

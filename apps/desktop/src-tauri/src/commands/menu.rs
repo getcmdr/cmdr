@@ -15,6 +15,7 @@ use crate::menu::{
     ContextMenuShortcuts, DetachWord, MenuState, SameKindTarget, build_context_menu, build_popup,
     detach_word_for_volume_id,
 };
+use cmdr_listing::ListingId;
 use cmdr_menu::context::ContextRow;
 use cmdr_menu::context::file::{FileMenuFacts, PaneFacts, TargetFacts};
 use cmdr_menu::context::popups::{
@@ -144,7 +145,7 @@ pub struct PaneContextMenuFacts {
     /// reading of the row as `can_share`, kept apart because it gates a different item.
     pub can_tag: bool,
     /// Whether the right-clicked folder is somewhere a favorite could point back to, so the
-    /// "Add to favorites" item is offered. The affordance half of [`crate::commands::favorites`]'s
+    /// "Add to favorites" item is offered. The affordance half of [`crate::favorite_gate`]'s
     /// own gate; ❗ enforcement stays there, since a context menu is not the only add surface.
     pub can_favorite: bool,
     /// Whether "Copy share link" appears: the row is a FILE on a volume that can mint
@@ -157,6 +158,13 @@ pub struct PaneContextMenuFacts {
     /// Whether "Change attributes…" appears: the row's volume can change attributes, and the row
     /// isn't one a route serves. ❗ The start still checks; this only spares a dead item.
     pub can_change_attributes: bool,
+}
+
+impl PaneContextMenuFacts {
+    /// The listing the menu goes up over, `None` for a virtual pane that has none.
+    pub(super) fn listing(&self) -> Option<ListingId> {
+        (!self.listing_id.is_empty()).then(|| ListingId::from_wire(self.listing_id.as_str()))
+    }
 }
 
 /// Shows the file context menu.
@@ -185,6 +193,7 @@ pub async fn show_file_context_menu<R: Runtime>(
     on_main_thread(&handle, move || {
         let app = window.app_handle();
         crate::menu::page_context::note_native_popup(&app.state::<MenuState<R>>());
+        let listing_id = pane.listing();
 
         // The "primary" path drives single-file actions like "Copy 'filename'", Get info,
         // Quick look. `paths` carries the full selection that "Open with" and cloud actions
@@ -224,7 +233,7 @@ pub async fn show_file_context_menu<R: Runtime>(
                 if row == primary.as_path() {
                     Some(is_directory)
                 } else {
-                    crate::menu::open_with::listed_row_is_folder(&pane.listing_id, row)
+                    crate::menu::open_with::listed_row_is_folder(listing_id.as_ref()?, row)
                 }
             });
             let request = context_menu_facts::FactsRequest {
@@ -235,7 +244,7 @@ pub async fn show_file_context_menu<R: Runtime>(
                 is_icloud_drive,
                 can_share: pane.can_share,
                 can_tag: pane.can_tag,
-                listing_id: pane.listing_id.clone(),
+                listing_id: listing_id.clone(),
             };
             let quick = context_menu_facts::QuickFacts {
                 is_icloud_drive,
@@ -250,7 +259,7 @@ pub async fn show_file_context_menu<R: Runtime>(
             &path,
             &filename,
             context_paths,
-            &pane.listing_id,
+            listing_id,
         );
         let image_index = image_index_menu_state(&path);
 
@@ -379,6 +388,7 @@ pub async fn show_file_context_menu<R: Runtime>(
 /// `eject_volume_id` + `eject_volume_name` are set when the breadcrumb represents an
 /// ejectable volume; both must be present (or both absent) — the command stashes the
 /// id in `MenuState.volume_row_context` so `on_menu_event` can dispatch the click.
+/// `eject_volume_root` is that volume's root as the pane shows it, handed back with the click.
 /// `offer_eject_all` is the row's own `shares_disk_with_others`, which adds "Eject all".
 #[tauri::command]
 #[specta::specta]
@@ -387,6 +397,7 @@ pub async fn show_breadcrumb_context_menu<R: Runtime>(
     shortcuts: ContextMenuShortcuts,
     eject_volume_id: Option<String>,
     eject_volume_name: Option<String>,
+    eject_volume_root: Option<String>,
     offer_eject_all: bool,
 ) -> Result<(), String> {
     let handle = window.clone();
@@ -394,7 +405,13 @@ pub async fn show_breadcrumb_context_menu<R: Runtime>(
         let app = window.app_handle();
         let state = app.state::<MenuState<R>>();
         crate::menu::page_context::note_native_popup(&state);
-        let rows = breadcrumb_rows(&state, eject_volume_id, eject_volume_name, offer_eject_all);
+        let rows = breadcrumb_rows(
+            &state,
+            eject_volume_id,
+            eject_volume_name,
+            eject_volume_root,
+            offer_eject_all,
+        );
         let menu = build_popup(app, &rows, &shortcuts).map_err(|e| e.to_string())?;
         focus_for_context_menu(&window);
         menu.popup(window).map_err(|e| e.to_string())?;
@@ -410,6 +427,7 @@ pub(super) fn breadcrumb_rows<R: Runtime>(
     state: &MenuState<R>,
     eject_volume_id: Option<String>,
     eject_volume_name: Option<String>,
+    eject_volume_root: Option<String>,
     offer_eject_all: bool,
 ) -> Vec<ContextRow> {
     // Disable the eject item while a write op touches this volume or its eject is
@@ -431,9 +449,11 @@ pub(super) fn breadcrumb_rows<R: Runtime>(
     if let (Some(id), Some(name)) = (eject_volume_id, eject_volume_name) {
         ctx.volume_id = id;
         ctx.volume_name = name;
+        ctx.volume_root = eject_volume_root;
     } else {
         ctx.volume_id.clear();
         ctx.volume_name.clear();
+        ctx.volume_root = None;
     }
     rows
 }
@@ -610,13 +630,13 @@ pub(super) fn stash_file_context<R: Runtime>(
     path: &str,
     filename: &str,
     context_paths: Vec<String>,
-    listing_id: &str,
+    listing_id: Option<ListingId>,
 ) {
     let mut context = state.context.lock_ignore_poison();
     context.path = path.to_string();
     context.filename = filename.to_string();
     context.paths = context_paths;
-    context.listing_id = listing_id.to_string();
+    context.listing_id = listing_id;
     // The native menu fills both from the facts that answered in time, and later the live menu
     // from the ones that didn't; Windows' page menu fills the apps. Cleared first, so a click can
     // never reach the last menu's apps or provider actions.

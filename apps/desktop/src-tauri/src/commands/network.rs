@@ -10,6 +10,7 @@ use crate::network::os_mount_notice::FallbackNotice;
 use crate::network::smb_account_ladder;
 use crate::network::smb_connect_directly::{self, UpgradeResult};
 use crate::network::smb_direct_switch::{self, DirectConnectionSwitch};
+use crate::network::smb_in_app_only::WayIn;
 use crate::network::smb_share_parent::{self, ShareParent};
 use crate::network::smb_upgrade::register_smb_volume;
 
@@ -285,7 +286,7 @@ use crate::network::os_mount::{self, MountError, MountResult};
 /// through to a regular `LocalPosixVolume` (registered by the watcher).
 ///
 /// The exception is in-app-only mode (`network.smbInAppOnly`, decided by
-/// `smb_in_app_only::should_connect_in_app_only`): no OS mount is made at
+/// `smb_in_app_only::way_in`): no OS mount is made at
 /// all, the `MountResult` carries the share's `smb-in-app://…` root, and a
 /// refused dial is the whole answer (there is no kernel mount to fall back
 /// to). The credential ladder above wraps either door unchanged.
@@ -341,7 +342,12 @@ pub async fn mount_network_share(
     // below wraps the same closure either way, so a sheet's answer, the
     // session credential, and the one stored read behave exactly as for a
     // kernel mount; only what the closure DOES differs.
-    let in_app_only = crate::network::smb_in_app_only::should_connect_in_app_only(&server, &share, actual_port);
+    let names: Vec<&str> = std::iter::once(server.as_str()).chain(host_name.as_deref()).collect();
+    let in_app_only = match crate::network::smb_in_app_only::way_in(&names, &share, actual_port) {
+        WayIn::InAppOnly => true,
+        WayIn::SystemMount => false,
+        WayIn::SwitchedOff(scope) => return Err(MountError::DirectConnectionOff { server, share, scope }),
+    };
     let mount = |credentials: Option<SmbCredentials>| {
         let (username, password) = credentials.map(|c| (c.username, c.password)).unzip();
         let server = server.clone();
@@ -456,12 +462,22 @@ pub async fn get_smb_direct_connection_enabled(volume_id: String) -> Option<bool
 }
 
 /// Switches the SMB share behind `volume_id` onto or off Cmdr's fast direct
-/// connection. Off on a direct share hands it back to the macOS mount now; on only
-/// saves, and the caller runs "Connect directly". See `network::smb_direct_switch`.
+/// connection. Off closes the share's direct connection now, whatever is running on it; on
+/// only saves, and the caller runs "Connect directly". See `network::smb_direct_switch`.
 #[tauri::command]
 #[specta::specta]
 pub async fn set_smb_direct_connection_enabled(volume_id: String, enabled: bool) -> DirectConnectionSwitch {
     smb_direct_switch::set_direct_connection_for(&volume_id, enabled).await
+}
+
+/// Lets a share connect directly again, by the names its refusal carried
+/// (`MountError::DirectConnectionOff`): the offer a share kept inside Cmdr only makes when
+/// it's opened while switched off. See `network::smb_direct_switch`.
+#[tauri::command]
+#[specta::specta]
+pub async fn allow_smb_direct_connection(server: String, share: String) {
+    // Saves to disk, so off the async workers.
+    let _ = tokio::task::spawn_blocking(move || smb_direct_switch::allow_direct_connection(&server, &share)).await;
 }
 
 /// Where `..` in the top folder of the SMB share behind `volume_id` leads (the server
@@ -533,39 +549,6 @@ pub async fn upgrade_to_smb_volume_using_saved_password(volume_id: String) -> Up
         &volume_id,
     ))
     .await
-}
-
-/// Proof that a person's action sent the call that reads the password macOS saved (the
-/// consent dialog it raises would be a surprise anywhere else). ❗ Its field is private to
-/// this module, so only the commands below can mint one: a background thread, a prefetch,
-/// an upgrade sweep, or a launch path has none to pass to
-/// `network::system_saved_password::read_once`.
-pub struct PersonAsked(());
-
-/// The account macOS saved a password under for `host`'s server, and whether that password
-/// may still be tried this run, for the share list's sign-in sheet: it pre-fills the
-/// username and decides whether to offer "Use the password macOS saved". Attributes only:
-/// ❌ never raises the consent dialog. `None` off macOS, or when nothing is saved.
-#[tauri::command]
-#[specta::specta]
-pub async fn system_saved_smb_account(
-    host: NetworkHost,
-) -> Option<crate::network::system_saved_password::SystemSavedAccount> {
-    crate::network::system_saved_password::account_for(&host).await
-}
-
-/// Lists `host`'s shares with the password macOS saved for its server, for a person who
-/// opened a share list that needs a sign-in Cmdr has none of its own for, or who pressed
-/// "Use the password macOS saved". Raises the consent dialog, at most once per server per
-/// run. `Ok(None)`: nothing to try (none saved, denied, or already asked).
-#[tauri::command]
-#[specta::specta]
-pub async fn list_shares_with_system_saved_password(
-    host: NetworkHost,
-    app_handle: tauri::AppHandle,
-) -> Result<Option<ShareListResult>, ShareListError> {
-    let asked = PersonAsked(());
-    crate::network::share_list_sign_in::list_with_system_saved_password(&app_handle, &asked, &host).await
 }
 
 // --- Disconnect Command ---

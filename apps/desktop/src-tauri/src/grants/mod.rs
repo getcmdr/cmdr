@@ -1,10 +1,14 @@
 //! Agent grants, the app's side (getcmdr/cmdr#1994, `docs/specs/agent-grants-plan.md`). The pure vocabulary
 //! and rules live in `cmdr-grants`; this module is what binds them to the running app.
 //!
-//! Today that's one thing: who is calling, and what their standing is ([`lookup()`]). The grant book, the
-//! request flow, and the stores arrive with later milestones.
+//! Today that's who is calling and what their standing is ([`lookup()`]), what a grant's places are on this
+//! computer ([`scope`]), and where grants are kept ([`store`]). The grant book and the request flow arrive with
+//! later milestones.
 
+pub(crate) mod agent_ops;
 mod lookup;
+pub(crate) mod platform;
+pub(crate) mod scope;
 pub(crate) mod store;
 mod view;
 
@@ -40,6 +44,6 @@ impl AgentCall {
 
     /// What attribution carries for this call.
     pub(crate) fn agent_ref(&self) -> AgentRef {
-        self.label.agent_ref(self.id)
+        self.label.agent_ref(&self.key)
     }
 }

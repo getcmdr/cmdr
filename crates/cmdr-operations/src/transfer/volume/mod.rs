@@ -34,6 +34,9 @@ mod item_identity;
 mod landed_flags;
 mod landing;
 mod link_carry;
+mod links_last;
+#[cfg(all(test, unix))] // A real disk's links, modes, and dates.
+mod links_last_test_support;
 mod listed_name;
 mod local_mounts;
 mod merge;
@@ -53,39 +56,51 @@ mod piped_file;
 mod preflight;
 mod refused_item;
 mod remembered_source;
+mod removals;
 mod rename_carries;
 mod rename_merge;
+mod replaced_by_link;
 mod scan_wait;
 mod sequential_batch;
 mod sequential_extract;
 mod server_side_copy;
+mod source_ledger;
 mod source_reads;
 mod source_sweep;
+mod stoppable_extract;
 mod strategy;
 mod stream_pipe;
 mod top_level_conflict;
 mod transfer_error;
+mod unreached_rows;
 
 // The public surface. Everything else in here is an implementation detail of
 // `volume/`; add a re-export rather than widening a submodule's visibility.
 // The cross-volume starters are `Operations` methods.
 pub use copy::copy_volumes_with_progress;
+pub(crate) use copy::space_at;
 // An instant rename settles a cut-off rename by the move's own look (`../../instant_outage.rs`).
+#[cfg(not(target_family = "wasm"))]
+pub(crate) use cleanup::remove_replaced_tree;
 pub(crate) use cut_off_rename::rename_settled;
-pub(crate) use displaced_destination::{DisplacedDestination, displace_destination};
+pub(crate) use displaced_destination::{DisplacedDestination, displace_destination, displace_destination_as};
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip
 /// move (`archive_edit`).
 pub(crate) use item_identity::{is_the_same_volume_path, same_item_key};
 /// Whether a synchronize run's replacement would clear a place for nothing.
-pub(crate) use link_carry::copy_would_land_nothing;
+pub(crate) use link_carry::{OtherCopies, copy_would_land_nothing};
 /// The one way a listed name joins under a folder (the remote zip edit's temp reap).
 pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_name, top_level};
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
 /// driver above it (the operation-log rollback's cross-volume restore).
-pub(crate) use move_file::move_file_across_volumes;
+pub(crate) use move_file::{MoveFileRefusal, move_file_across_volumes};
+/// Which originals a sweep took, which every caller of one hands in.
+pub(crate) use removals::Removals;
 /// A move's source sweep, for an into-zip move: stamp what it carries before
 /// reading it, then remove exactly that once the archive commits.
-pub(crate) use source_sweep::{CarriedSource, leftover_folder_name, stamp_source, sweep_carried_source};
+pub(crate) use replaced_by_link::share_one_namespace;
+pub(crate) use source_ledger::{CarriedSource, stamp_source};
+pub(crate) use source_sweep::{Sparing, Swept, leftover_folder_name, sweep_carried_source};
 /// Pull a remote path down to a local scratch copy (remote zip edits).
 pub(crate) use strategy::pull_path_to_local;
 /// The refusal for a volume id the registry had nothing for, shared by the
@@ -95,8 +110,11 @@ pub(crate) use transfer_error::unregistered_volume_error;
 /// The one place a `VolumeError` becomes a typed `WriteOperationError`; the
 /// delete walker maps its own volume failures through it too.
 pub(crate) use transfer_error::{
-    PathRole, failed_path_text, map_failure_after_wait, map_finalize_failure, map_volume_error, source_not_removed,
+    PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_failure_after_wait, map_finalize_failure,
+    map_volume_error, source_not_removed,
 };
+/// The rows of a folder's listing that no path reaches, for the volume delete's own walk.
+pub(crate) use unreached_rows::take_out_unreached;
 
 /// A both-local transfer's source as the native engines walk it: re-rooted on
 /// its volume's local path (`join`, so an absolute path wins over the root).
@@ -155,6 +173,9 @@ pub(crate) use safety_oracle::{
     AttributesAct, JournalRow, Judged, Leniency, Outcome, ProgramWatch, Snapshot, StepAct, Transfer, UndoAct,
     ZipChange, assert_step_was_safe, entry_path, messages,
 };
+/// What the local-disk sequences build their snapshots and undo steps from (`fuzzing/local/`).
+#[cfg(all(test, feature = "fuzzing"))]
+pub(crate) use safety_oracle::{Node, UndoTransferAct};
 #[cfg(any(test, feature = "testing"))]
 #[allow(unused_imports, reason = "used by the network scenario suites outside this facade")]
 pub use safety_oracle::{SafetySpec, assert_operation_was_safe};
@@ -197,6 +218,11 @@ mod flush_wait_tests;
 /// The coverage grid: op × cache state × outcome, and the shape axis.
 #[cfg(test)]
 mod safety_grid_tests;
+
+/// A source whose reads and removals a test hears, so a Cancel lands at an exact original.
+#[cfg(test)]
+#[path = "watched_source_test_support.rs"]
+pub(crate) mod watched_source;
 
 /// Every engine walk deletes a folder it walked as a folder (issue #510).
 #[cfg(test)]
@@ -288,6 +314,9 @@ mod kept_new_data_tests;
 /// A child with no bytes to copy is one skipped item, not a failed folder.
 #[cfg(test)]
 mod no_content_skip_tests;
+/// Nor does any item the person picked cost another its place (#2454).
+#[cfg(test)]
+mod picked_items_tests;
 
 /// A source that doesn't deliver its declared length fails the file (#538).
 #[cfg(test)]

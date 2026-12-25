@@ -8,14 +8,12 @@
 //! have passed downstream (verified against installed `zip-8.6.0/src/write.rs`
 //! and `types.rs::write_data_descriptor`, 2026-09-29).
 
-use std::collections::HashMap;
 use std::future::Future;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use cmdr_archive::mutator::AttributesPrint;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::rt::Runtime as Handle;
 use tokio::sync::{mpsc, oneshot};
@@ -24,6 +22,8 @@ use zip::write::{FullFileOptions, SimpleFileOptions};
 use zip::{AesMode, CompressionMethod, System, ZipWriter};
 
 use super::super::types::{ArchivePassword, CompressSettings};
+use super::fresh_sidecars::SidecarWork;
+pub(super) use super::fresh_zip_error::FreshZipError;
 
 use cmdr_fs::volume::{StreamLength, VolumeError, VolumeReadStream};
 
@@ -142,10 +142,6 @@ pub(super) struct FreshZipProgress {
     pub source_bytes_done: u64,
 }
 
-/// What each entry's sidecar holds of its original's xattrs, by the entry's index, as the last
-/// run wrote it. An entry that isn't here has none in the archive.
-pub(super) type HeldXattrs = Arc<Mutex<HashMap<usize, AttributesPrint>>>;
-
 /// Returns `true` when the producer must stop after reporting this boundary.
 pub(super) type FreshZipProgressObserver = Arc<dyn Fn(FreshZipProgress) -> bool + Send + Sync>;
 
@@ -196,18 +192,6 @@ impl FreshZipCancellation {
     pub(super) async fn cancelled(&self) {
         self.token.cancelled().await;
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum FreshZipError {
-    Cancelled,
-    Source { entry: String, message: String },
-    CountMismatch { entry: String, expected: u64, actual: u64 },
-    Zip(String),
-    OutputClosed,
-    SourceChannelClosed,
-    WorkerStart(String),
-    ProducerPanicked,
 }
 
 pub(super) struct FreshZipOutput {
@@ -363,7 +347,13 @@ pub(super) fn spawn_fresh_zip(
         level,
         ..CompressSettings::default()
     };
-    spawn_fresh_zip_with_progress(entries, &settings, None, FreshZipCancellation::new(None), None)
+    spawn_fresh_zip_with_progress(
+        entries,
+        &settings,
+        None,
+        FreshZipCancellation::new(None),
+        SidecarWork::default(),
+    )
 }
 
 /// Starts the producer thread. It takes its own clone of the level and the
@@ -374,7 +364,7 @@ pub(super) fn spawn_fresh_zip_with_progress(
     settings: &CompressSettings,
     progress: Option<FreshZipProgressObserver>,
     cancellation: FreshZipCancellation,
-    held: Option<HeldXattrs>,
+    sidecars: SidecarWork,
 ) -> Result<FreshZipOutput, FreshZipError> {
     let level = settings.level;
     let password = settings.password().cloned();
@@ -391,7 +381,7 @@ pub(super) fn spawn_fresh_zip_with_progress(
                 output_tx,
                 &worker_cancellation,
                 progress.as_ref(),
-                held.as_deref(),
+                &sidecars,
             );
             let _ = terminal_tx.send(result);
         })
@@ -467,14 +457,12 @@ fn produce(
     tx: mpsc::Sender<OutputMessage>,
     cancellation: &FreshZipCancellation,
     progress: Option<&FreshZipProgressObserver>,
-    held: Option<&Mutex<HashMap<usize, AttributesPrint>>>,
+    sidecars: &SidecarWork,
 ) -> Result<u64, FreshZipError> {
-    if let Some(held) = held {
-        // An earlier run's, whose archive a dropped share cut off.
-        held.lock_ignore_poison().clear();
-    }
+    sidecars.start_over();
+    let readers = sidecars.readers;
     let note_held = |index: usize, sidecar: &[u8]| {
-        if let Some(held) = held
+        if let Some(held) = &sidecars.held
             && let Some(print) = cmdr_archive::mutator::sidecar_holds(sidecar)
         {
             held.lock_ignore_poison().insert(index, print);
@@ -517,8 +505,9 @@ fn produce(
                 .map_err(map_zip)?;
             // A folder made from a local one carries its xattrs in a sidecar.
             if let FreshZipSource::Local(path) = &entry.source
-                && let Some(sidecar) = cmdr_archive::mutator::local_folder_sidecar(path)
+                && let Some(sidecar) = (readers.at)(path)
             {
+                sidecars.take(&entry.name)?;
                 write_sidecar(&mut zip, &entry.name, &sidecar, options)?;
                 note_held(index, &sidecar);
             }
@@ -549,7 +538,7 @@ fn produce(
                     progress,
                 )?;
                 if carries_sidecar {
-                    sidecar = cmdr_archive::mutator::local_file_sidecar(&file);
+                    sidecar = (readers.of_file)(&file);
                 }
                 actual
             }
@@ -597,6 +586,7 @@ fn produce(
             });
         }
         if let Some(sidecar) = sidecar {
+            sidecars.take(&entry.name)?;
             write_sidecar(&mut zip, &entry.name, &sidecar, options)?;
             note_held(index, &sidecar);
         }

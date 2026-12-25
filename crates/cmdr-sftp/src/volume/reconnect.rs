@@ -31,27 +31,31 @@
 //! - ❗ **A secret dies with the dial it built.** An attended reconnect passes
 //!   what the user typed straight to [`transport::dial`]; the store is only ever
 //!   REFRESHED, never seeded.
-//! - ❗ **No reconnect on this path can be called off**, because nobody is
-//!   watching an unattended redial: the dial gets a token nothing holds, and the
-//!   phase budgets are the only backstop. Abandoning one is safe on its own
-//!   terms (`transport::PendingEngine`).
+//! - ❗ **No unattended redial can be called off**, because nobody is watching
+//!   it: the dial gets a token nothing holds, and the phase budgets are the only
+//!   backstop. Abandoning one is safe on its own terms
+//!   (`transport::PendingEngine`). A person's sign-in brings a token of its own.
+//! - ❗ **What a person picked in a sign-in stays only once it connected**
+//!   (`SignInWith::kept_in`). The dial runs on a copy.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::secret_store::{self, SignIn, SignedIn};
-use cmdr_fs::volume::{SelfHandle, VolumeError};
+use cmdr_fs::volume::{SelfHandle, SignInShape, SshAsk, VolumeError};
 use log::{debug, info, warn};
 use tokio_util::sync::CancellationToken;
 
 use super::state::ConnectionState;
 use super::{SftpVolume, SftpVolumeInner};
 use crate::auth::{
-    AuthRungUsed, ReconnectPolicy, UnattendedReconnect, reconnect_policy, redials_from_the_store, unattended_reconnect,
+    AuthRungUsed, ReconnectPolicy, SignInRefusal, SignInRound, SignInWith, UnattendedReconnect, reconnect_policy,
+    redials_from_the_store, unattended_reconnect,
 };
 use crate::errors::SftpConnectError;
-use crate::transport::{self, DialOutcome};
+use crate::transport::{self, DialOutcome, HostKeyPrompt};
 
 /// How long the backend waits between its own reconnect attempts.
 ///
@@ -76,14 +80,26 @@ enum Stalled {
     /// telling the frontend they aren't would put a sign-in box in front of a
     /// setting.
     AutoReconnectOff,
-    /// Only a human moves this forward. Retrying costs an authentication attempt
-    /// and buys nothing.
+    /// The rung or a spent attempt says to ask first, so nothing was dialed.
     NeedsUser,
+    /// The server didn't let us in. Only a human moves this forward: retrying costs
+    /// an authentication attempt and buys nothing.
+    Refused(SignInRefusal),
     /// The server presented a key we don't hold, or one that changed. ❗ Terminal
     /// and deliberately SILENT about credentials: a changed key is the shape a
     /// man-in-the-middle takes, and a sign-in prompt in front of one is how a
     /// password gets typed into it.
-    HostKeyNeedsApproval,
+    HostKeyNeedsApproval(HostKeyPrompt),
+    /// `~/.ssh/known_hosts` revokes the key the server presented.
+    HostKeyRevoked {
+        /// The SSH key-type name.
+        algorithm: String,
+        /// Its `SHA256:…` fingerprint.
+        fingerprint: String,
+    },
+    /// The person signing in called it off. ❗ Reports nothing: the volume stands
+    /// where it stood.
+    CalledOff,
     /// The network, the server, or the clock. Worth trying again.
     Transient(VolumeError),
 }
@@ -98,21 +114,13 @@ enum Rebuilt {
     Dialed(AuthRungUsed),
 }
 
-/// Whether a session on `rung` was opened WITH the secret the dial carried. The
-/// agent and an unencrypted key file take none, so a session on either proves
-/// nothing about a typed one.
-fn rung_took_the_secret(rung: AuthRungUsed) -> bool {
-    match rung {
-        AuthRungUsed::Agent
-        | AuthRungUsed::KeyFile {
-            passphrase_protected: false,
-        } => false,
-        AuthRungUsed::Password
-        | AuthRungUsed::KeyboardInteractive
-        | AuthRungUsed::KeyFile {
-            passphrase_protected: true,
-        } => true,
-    }
+/// How a sign-in on a live volume ended, when it didn't end in a refusal.
+#[derive(Debug)]
+pub enum SignInAnswer {
+    /// The session is back.
+    SignedIn(SignedIn),
+    /// The server's host key needs a person first.
+    NeedsHostKeyApproval(HostKeyPrompt),
 }
 
 impl SftpVolume {
@@ -171,18 +179,78 @@ impl SftpVolumeInner {
     /// policy doesn't apply. Refused where [`check_sign_in`](Self::check_sign_in) says.
     pub(super) async fn do_reconnect_with_credentials(&self, sign_in: SignIn) -> Result<SignedIn, VolumeError> {
         self.check_sign_in(&sign_in)?;
-        self.auth_attempt_spent.store(false, Ordering::Relaxed);
-        let rebuilt = self
-            .rebuild(Some(sign_in.secret.clone()))
+        let round = SignInRound {
+            with: match self.sign_in_shape() {
+                SignInShape::Ssh {
+                    ask: SshAsk::KeyPassphrase,
+                    ..
+                } => SignInWith::KeyPassphrase,
+                _ => SignInWith::Password,
+            },
+            typed_secret: Some(sign_in.secret.clone()),
+        };
+        self.rebuild_and_file(round, sign_in.remember, CancellationToken::new())
             .await
-            .map_err(|stalled| self.report(stalled))?;
+            .map_err(|stalled| self.report(stalled))
+    }
+
+    /// The sign-in sheet's round: what the person picked, answered with why it
+    /// didn't work rather than with a bare refusal.
+    pub(super) async fn do_sign_in(
+        &self,
+        round: SignInRound,
+        remember: bool,
+        cancel: CancellationToken,
+    ) -> Result<SignInAnswer, SftpConnectError> {
+        let stalled = match self.rebuild_and_file(round, remember, cancel).await {
+            Ok(signed_in) => return Ok(SignInAnswer::SignedIn(signed_in)),
+            Err(stalled) => stalled,
+        };
+        let answer = match &stalled {
+            Stalled::Refused(refusal) => Err(SftpConnectError::SignInRefused(*refusal)),
+            Stalled::HostKeyNeedsApproval(prompt) => Ok(SignInAnswer::NeedsHostKeyApproval(prompt.clone())),
+            Stalled::HostKeyRevoked { algorithm, fingerprint } => Err(SftpConnectError::HostKeyRevoked {
+                algorithm: algorithm.clone(),
+                fingerprint: fingerprint.clone(),
+            }),
+            Stalled::CalledOff => Err(SftpConnectError::Cancelled),
+            Stalled::Transient(VolumeError::ConnectionTimeout(_)) => Err(SftpConnectError::TimedOut),
+            // The two gates an attended round never meets land here with the rest.
+            Stalled::Transient(_) | Stalled::NeedsUser | Stalled::AutoReconnectOff => {
+                Err(SftpConnectError::Unreachable(format!("{stalled:?}")))
+            }
+        };
+        let _reported = self.report(stalled);
+        answer
+    }
+
+    /// One attended rebuild, and the Remember box acted on once it connected.
+    async fn rebuild_and_file(
+        &self,
+        round: SignInRound,
+        remember: bool,
+        cancel: CancellationToken,
+    ) -> Result<SignedIn, Stalled> {
+        let was_spent = self.auth_attempt_spent.swap(false, Ordering::Relaxed);
+        let typed_secret = round.typed_secret.clone();
+        let rebuilt = self.rebuild(Some((round, cancel))).await.inspect_err(|stalled| {
+            if matches!(stalled, Stalled::CalledOff) {
+                self.auth_attempt_spent.store(was_spent, Ordering::Relaxed);
+            }
+        })?;
         // ❗ Written only once the typed secret WORKED (#530): a typo written
         // before the dial replaced the one that did. A session that was already
         // live, or a rung that took no secret (the agent signed first), proved
         // nothing about it.
         if let Rebuilt::Dialed(rung) = rebuilt
-            && rung_took_the_secret(rung)
+            && rung.took_a_secret()
+            && let Some(secret) = typed_secret
         {
+            let sign_in = SignIn {
+                username: self.params().username,
+                secret,
+                remember,
+            };
             return Ok(self.file_sign_in(&sign_in).await);
         }
         Ok(SignedIn::NOTHING_FILED)
@@ -202,37 +270,26 @@ impl SftpVolumeInner {
     ///   server see different files under the same paths and carry different
     ///   volume ids (`sftp_volume_id(host, port, username)`), so signing in as
     ///   another one means opening another volume rather than mending this one.
-    /// - An agent or an unencrypted key file is missing no secret, so there is
-    ///   nothing a typed one can fix. ❗ The frontend must not offer a sign-in
-    ///   there: a button that answers `NotSupported` every time is worse than
-    ///   no button. The other three rungs take one, ❌ with no special case for
-    ///   the passphrase: what decides whether it's written down is the
-    ///   "remember the secret" switch, not the rung.
+    /// - A volume with nothing to ask for (an agent or an unencrypted key file that
+    ///   hasn't been turned away) is missing no secret, so there is nothing a typed
+    ///   one can fix. ❗ The frontend must not offer a sign-in there: a button that
+    ///   answers `NotSupported` every time is worse than no button.
     fn check_sign_in(&self, sign_in: &SignIn) -> Result<(), VolumeError> {
         if sign_in.username != self.params().username {
             return Err(VolumeError::NotSupported);
         }
-        match self.auth_rung() {
-            AuthRungUsed::Agent
-            | AuthRungUsed::KeyFile {
-                passphrase_protected: false,
-            } => Err(VolumeError::NotSupported),
-            AuthRungUsed::Password
-            | AuthRungUsed::KeyboardInteractive
-            | AuthRungUsed::KeyFile {
-                passphrase_protected: true,
-            } => Ok(()),
+        if self.sign_in_shape() == SignInShape::Nothing {
+            return Err(VolumeError::NotSupported);
         }
+        Ok(())
     }
 
     /// One rebuild attempt, under the single-flight lock.
     ///
-    /// `offered` is a secret a human just typed. Its presence is what marks the
-    /// attempt ATTENDED, which is the whole difference the policy is about: a
-    /// rung that may not reconnect on its own may always reconnect with a person
-    /// watching.
-    async fn rebuild(&self, offered: Option<String>) -> Result<Rebuilt, Stalled> {
-        let attended = offered.is_some();
+    /// `attended` is what a person just picked in the sheet, and their way to call it
+    /// off. Its presence is the whole difference the policy is about: a rung that may
+    /// not reconnect on its own may always reconnect with a person watching.
+    async fn rebuild(&self, attended: Option<(SignInRound, CancellationToken)>) -> Result<Rebuilt, Stalled> {
         if self.unmounted.load(Ordering::Relaxed) {
             return Err(Stalled::Transient(VolumeError::DeviceDisconnected(
                 self.volume_id.to_string().into(),
@@ -256,15 +313,35 @@ impl SftpVolumeInner {
             // "fine" here would tell it a server that is still gone is back.
             self.drop_dead_session().await;
         }
-        if !attended {
-            self.check_unattended_policy()?;
-        }
-
-        // ❗ A token nobody else holds, so nothing can call this off: a reconnect
-        // has no user watching it, and the backoff loop's own gates
+        // ❗ Unattended, a token nobody else holds, so nothing can call it off: that
+        // reconnect has no user watching it, and the backoff loop's own gates
         // (`check_unattended_policy`, `unmounted`) are what stop it.
-        match transport::dial(self.params(), self.host.clone(), offered, CancellationToken::new()).await {
-            Ok(DialOutcome::Connected { connection, rung }) => {
+        let (round, cancel) = match attended {
+            Some((round, cancel)) => (Some(round), cancel),
+            None => {
+                self.check_unattended_policy()?;
+                (None, CancellationToken::new())
+            }
+        };
+        let with = round.as_ref().map(|round| round.with.clone());
+        let params = match &with {
+            Some(with) => with.offered_with(self.params()),
+            None => self.params(),
+        };
+
+        match transport::dial(params, self.host.clone(), round, cancel.clone()).await {
+            Ok(DialOutcome::Connected {
+                connection,
+                rung,
+                accepts,
+            }) => {
+                // ❗ A cancel that lands as the session does still wins: "called off"
+                // and "signed in" are mutually exclusive, and only a sign-in keeps
+                // what was picked.
+                if cancel.is_cancelled() {
+                    drop(connection);
+                    return Err(Stalled::CalledOff);
+                }
                 // Between the dial starting and the session landing, the user may
                 // have ejected the volume. Installing here would leave a live SSH
                 // connection nobody can reach.
@@ -281,28 +358,31 @@ impl SftpVolumeInner {
                 // generation.
                 let mut session = self.session.write().await;
                 *session = Some(Arc::new(connection));
-                self.set_auth_rung(rung);
+                self.signed_in(rung, accepts);
+                if let Some(with) = &with {
+                    let mut params = self.params.write_ignore_poison();
+                    *params = with.kept_in(params.clone());
+                }
                 self.auth_attempt_spent.store(false, Ordering::Relaxed);
                 self.connection.install();
                 drop(session);
                 info!(target: "volume", "sftp volume '{}' is back", self.volume_id);
                 Ok(Rebuilt::Dialed(rung))
             }
-            Ok(DialOutcome::NeedsHostKeyApproval(_)) => Err(Stalled::HostKeyNeedsApproval),
-            Err(SftpConnectError::HostKeyRevoked { .. }) => Err(Stalled::HostKeyNeedsApproval),
-            Err(SftpConnectError::AuthenticationRejected) => {
-                // The one unattended password attempt, spent. Only a human clears
-                // this, through `do_reconnect_with_credentials`.
-                self.auth_attempt_spent.store(true, Ordering::Relaxed);
-                Err(Stalled::NeedsUser)
+            Ok(DialOutcome::NeedsHostKeyApproval(prompt)) => Err(Stalled::HostKeyNeedsApproval(prompt)),
+            Err(SftpConnectError::HostKeyRevoked { algorithm, fingerprint }) => {
+                Err(Stalled::HostKeyRevoked { algorithm, fingerprint })
             }
-            Err(SftpConnectError::NeedsCredentials) => Err(Stalled::NeedsUser),
-            // Unreachable as this stands, since the token above is nobody's.
-            // Reported as a transient loss rather than `unreachable!()` so a
-            // future caller that DOES hand one in gets a retry, not a panic.
-            Err(SftpConnectError::Cancelled) => Err(Stalled::Transient(VolumeError::Cancelled(
-                self.volume_id.to_string().into(),
-            ))),
+            Err(SftpConnectError::SignInRefused(refusal)) => {
+                if refusal.spent_an_attempt {
+                    // The one unattended attempt, spent. Only a human clears this, by
+                    // signing in.
+                    self.auth_attempt_spent.store(true, Ordering::Relaxed);
+                }
+                self.sign_in_refused(refusal);
+                Err(Stalled::Refused(refusal))
+            }
+            Err(SftpConnectError::Cancelled) => Err(Stalled::CalledOff),
             Err(SftpConnectError::TimedOut) => Err(Stalled::Transient(VolumeError::ConnectionTimeout(
                 self.volume_id.to_string().into(),
             ))),
@@ -410,14 +490,15 @@ impl SftpVolumeInner {
                 self.connection.emit_if_changed(ConnectionState::Disconnected);
                 VolumeError::NotSupported
             }
-            Stalled::NeedsUser => {
+            Stalled::NeedsUser | Stalled::Refused(_) => {
                 self.connection.emit_if_changed(ConnectionState::NeedsCredentials);
                 VolumeError::PermissionDenied {
                     path: self.volume_id.to_string(),
                     raw_os_error: None,
                 }
             }
-            Stalled::HostKeyNeedsApproval => {
+            Stalled::CalledOff => VolumeError::Cancelled(self.volume_id.to_string().into()),
+            Stalled::HostKeyNeedsApproval(_) | Stalled::HostKeyRevoked { .. } => {
                 // ❗ Its own state rather than `NeedsCredentials`: the frontend
                 // must send the user to look at the key, never to a sign-in box.
                 // The key itself doesn't ride this event (the wire enum is

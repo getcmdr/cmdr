@@ -3,19 +3,33 @@
 //! compressed file under every codec), the synthetic-tree walk,
 //! and a bounded read of the first few files (every decoder, RAR's compcol ones
 //! included, which the compressed and solid RAR seeds reach). Checks the index-level Zip Slip
-//! guarantee and the path length limit on every node the tree lists. A RAR whose selector carries
+//! guarantee and the path length limit on every node the tree lists. A tar's files are read by the
+//! one-pass extract too, and both reads must agree, bytes and listed size. A link has no bytes
+//! by any route, nothing under it, and a target a link can hold, or none. A RAR whose selector carries
 //! [`PASSWORD_BIT`] parses and reads with a password, through the crate's cheap
 //! fuzz KDF (`cmdr_archive::fuzzing::cheap_rar_kdf`).
 #![no_main]
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, TarCodec, format_for_name};
+use cmdr_archive::{
+    ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, LinkPointsAt, TarCodec, format_for_name,
+};
 
 /// Files read per input, and bytes drained from each. Enough to drive every
 /// decoder through its first blocks without letting a bomb dominate the run.
 const FILES_READ: usize = 3;
 const BYTES_PER_FILE: u64 = 256 * 1024;
+
+/// Links asked for their targets, per input.
+const LINKS_ASKED: usize = 8;
+
+/// The longest target `symlink(2)` takes anywhere (`read/link_target.rs::MAX_LINK_TARGET_BYTES`).
+const MAX_TARGET_BYTES: usize = 4095;
+
+/// Files a tar's one-pass extract is followed through, for the same reason.
+const FILES_EXTRACTED: usize = 32;
 
 /// The longest path the index accepts (`read/name.rs::MAX_ENTRY_PATH_BYTES`).
 const MAX_PATH_BYTES: usize = u16::MAX as usize;
@@ -87,6 +101,7 @@ libfuzzer_sys::fuzz_target!(
             return;
         };
         let mut files = Vec::new();
+        let mut links = Vec::new();
         let mut pending = vec![String::new()];
         while let Some(dir) = pending.pop() {
             for node in index.list(&dir).unwrap_or_default() {
@@ -106,22 +121,91 @@ libfuzzer_sys::fuzz_target!(
                     format!("{dir}/{}", node.name)
                 };
                 assert_eq!(path, expected, "a node's path disagrees with where the tree lists it");
-                if node.is_dir {
+                if node.is_symlink {
+                    assert!(
+                        !node.is_dir && index.list(&path).is_none_or(|children| children.is_empty()),
+                        "a link is a folder too, or holds something: {path:?}"
+                    );
+                    links.push(path);
+                } else if node.is_dir {
                     pending.push(path);
                 } else {
                     files.push(path);
                 }
             }
         }
+        for path in links.iter().take(LINKS_ASKED) {
+            assert!(
+                index
+                    .open_read(path, Arc::clone(&source), password, runtime.handle())
+                    .is_err(),
+                "a link opens like a file: {path:?}"
+            );
+            match index
+                .link_target(path, Arc::clone(&source), password, runtime.handle())
+                .await
+            {
+                Ok(Some(LinkPointsAt::Target(target))) => assert!(
+                    !target.is_empty() && target.len() <= MAX_TARGET_BYTES && !target.contains('\0'),
+                    "a link's target is one no link can hold: {path:?} -> {target:?}"
+                ),
+                Ok(None) => panic!("a listed link says it's no link: {path:?}"),
+                Ok(Some(LinkPointsAt::Unreadable)) | Err(_) => {}
+            }
+        }
+        let is_tar = matches!(format, ArchiveFormat::Tar(_));
+        let mut read_alone = HashMap::new();
         for path in files.into_iter().take(FILES_READ) {
             let Ok(mut reader) = index.open_read(&path, Arc::clone(&source), password, runtime.handle()) else {
                 continue;
             };
+            let mut bytes = Vec::new();
+            let mut ended = false;
             while reader.bytes_read() < BYTES_PER_FILE {
                 match reader.next_chunk().await {
-                    Some(Ok(_)) => {}
-                    Some(Err(_)) | None => break,
+                    Some(Ok(chunk)) => bytes.extend_from_slice(&chunk),
+                    Some(Err(_)) => break,
+                    None => {
+                        ended = true;
+                        break;
+                    }
                 }
+            }
+            if is_tar && ended {
+                assert_eq!(
+                    index.get(&path).and_then(|node| node.size),
+                    Some(bytes.len() as u64),
+                    "a tar's file read to its end isn't as long as it's listed: {path:?}"
+                );
+            }
+            read_alone.insert(path, bytes);
+        }
+        // A format read out of order (a zip) has no one-pass extract: it's empty.
+        let mut extract = index.open_subtree_extract("", source, password, runtime.handle());
+        for _ in 0..if is_tar { FILES_EXTRACTED } else { FILES_READ } {
+            let Ok(Some(member)) = extract.next_member().await else {
+                break;
+            };
+            assert!(
+                index
+                    .get(&member.inner_path)
+                    .is_some_and(|node| !node.is_symlink && !node.is_dir),
+                "the one-pass extract hands out a link or a folder as a file: {:?}",
+                member.inner_path
+            );
+            let mut bytes = Vec::new();
+            while (bytes.len() as u64) < BYTES_PER_FILE
+                && let Ok(Some(chunk)) = extract.next_chunk().await
+            {
+                bytes.extend_from_slice(&chunk);
+            }
+            if is_tar && let Some(alone) = read_alone.get(&member.inner_path) {
+                let both = alone.len().min(bytes.len());
+                assert!(
+                    alone[..both] == bytes[..both],
+                    "the one-pass extract gives a tar's file other bytes than reading it: {:?}",
+                    member.inner_path
+                );
             }
         }
     });

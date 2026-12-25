@@ -255,7 +255,13 @@ pub async fn execute_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, param
         None => super::flush_pane_state(app, pane).await?,
     }
     let (_pane, state) = target_pane_state(app, params)?;
-    let (current_name, from_path) = resolve_rename_target(&state, name_param)?;
+    let (current_name, from_path) = match name_param {
+        Some(name) if super::shows_search_results(&state) => {
+            let paths = super::pane_target_paths(app, pane, &state, Some(&[name.to_string()])).await?;
+            (name.to_string(), paths.into_iter().next().unwrap_or_default())
+        }
+        _ => resolve_rename_target(&state, name_param)?,
+    };
     let to_path = renamed_path(&from_path, &new_name).ok_or_else(|| {
         ToolError::invalid_params(format!("'{new_name}' can't be one name in the folder of {from_path}."))
     })?;
@@ -285,7 +291,7 @@ fn already_editing(refusal: ToolError) -> ToolError {
 /// hold as one name.
 fn renamed_path(from: &str, new_name: &str) -> Option<String> {
     use cmdr_fs::app_path::{AppName, PathArithmetic};
-    let from = crate::commands::wire_path::read_on_volume(from).ok()?;
+    let from = crate::wire_path::read_on_volume(from).ok()?;
     let name = AppName::from_app_spelling(new_name).ok()?;
     Some(from.parent()?.join(name).ok()?.wire().into_owned())
 }
@@ -296,8 +302,8 @@ fn renamed_path(from: &str, new_name: &str) -> Option<String> {
 /// git's real `worktrees/` and `branches/` folders at the same path. The engine
 /// refuses these too; this answers first, in the agent's terms.
 pub(super) fn refuse_portal_rename(from: &str, to: &str) -> Result<(), ToolError> {
-    use crate::commands::wire_path::read_on_volume;
     use crate::file_system::git::wiring::portal_serves;
+    use crate::wire_path::read_on_volume;
 
     // Text that names no place has no portal row to stand in for.
     let served = |text: &str| read_on_volume(text).is_ok_and(|path| portal_serves(&path));
@@ -409,6 +415,7 @@ async fn execute_create<R: Runtime>(
     // holds another folder by the time it creates, so a `nav_to_path` in between can't carry the
     // create somewhere unchecked.
     let checked_folder = refuse_a_protected_target(app, params, name).await?;
+    ctx.refuse_if_the_pane_moved(&checked_folder, &[])?;
     let payload = ctx.stamp(direct_create_payload(name, pane, &checked_folder));
     mcp_round_trip(app, event, payload, format!("OK: Created {noun} {name}.")).await
 }
@@ -559,13 +566,13 @@ pub async fn execute_select_command<R: Runtime>(app: &AppHandle<R>, params: &Val
     let all_param = params.get("all").and_then(|v| v.as_bool());
     let count_param = params.get("count").and_then(|v| v.as_i64());
 
-    let (start, count): (i64, Value) = match (all_param, count_param) {
+    let mut rows = match (all_param, count_param) {
         (Some(true), Some(_)) => {
             return Err(ToolError::invalid_params("Provide either 'all' or 'count', not both"));
         }
         (Some(true), None) => {
             // Select all: start doesn't matter, frontend handles it
-            (0, json!("all"))
+            json!({"start": 0, "count": "all"})
         }
         (_, Some(n)) => {
             if n < 0 {
@@ -573,7 +580,7 @@ pub async fn execute_select_command<R: Runtime>(app: &AppHandle<R>, params: &Val
             }
             if n == 0 {
                 // Clear selection: start doesn't matter
-                (0, json!(0))
+                json!({"start": 0, "count": 0})
             } else {
                 // Range select: start is required
                 let start = params
@@ -583,7 +590,7 @@ pub async fn execute_select_command<R: Runtime>(app: &AppHandle<R>, params: &Val
                 if start < 0 {
                     return Err(ToolError::invalid_params("start must be >= 0"));
                 }
-                (start, json!(n))
+                json!({"start": start, "count": n, "rowRevision": super::row_revision_param(params, "start")?})
             }
         }
         (_, None) => {
@@ -598,21 +605,28 @@ pub async fn execute_select_command<R: Runtime>(app: &AppHandle<R>, params: &Val
         ));
     }
 
-    if let Some(store) = app.try_state::<PaneStateStore>() {
-        store.set_focused_pane(pane.to_string());
+    let focus = || {
+        if let Some(store) = app.try_state::<PaneStateStore>() {
+            store.set_focused_pane(pane.to_string());
+        }
+    };
+    // A refused row number changes nothing, the focus included, so there focus follows the answer.
+    let by_number = rows.get("rowRevision").is_some();
+    if !by_number {
+        focus();
     }
+    rows["pane"] = json!(pane);
+    rows["mode"] = json!(mode);
 
     // Index modes are a round-trip too: the FE applies the selection, flushes the
     // MCP state push, and replies — so `OK` means the backend's PaneStateStore
     // already holds the new selection (a follow-up `copy` reads fresh state), and
     // an unrelated pane push can't false-positive the way `GenerationAdvanced` could.
-    mcp_round_trip(
-        app,
-        "mcp-select",
-        json!({"pane": pane, "start": start, "count": count, "mode": mode}),
-        format!("OK: Selection updated in {pane} pane"),
-    )
-    .await
+    let answer = mcp_round_trip(app, "mcp-select", rows, format!("OK: Selection updated in {pane} pane")).await?;
+    if by_number {
+        focus();
+    }
+    Ok(answer)
 }
 
 #[cfg(test)]

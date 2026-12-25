@@ -17,9 +17,10 @@ use tokio_util::sync::CancellationToken;
 
 use super::live::LiveReadConfig;
 use super::{
-    IndexReach, ListDirAnswer, ListDirRefusal, ListOptions, LiveAsk, Reading, Shaping, VolumeBlock, VolumeView,
-    answer_from_index, answer_live,
+    IndexReach, LinkRows, ListDirAnswer, ListDirRefusal, ListOptions, LiveAsk, Reading, Shaping, VolumeBlock,
+    VolumeView, answer_from_index, answer_live,
 };
+use crate::ctx::WalkedPlaces;
 use crate::host::{Host, IndexReads};
 use crate::place::{ResolvedLocation, VolumeFacts, volume_not_connected};
 use crate::tool::Failure;
@@ -28,6 +29,10 @@ use crate::tool::Failure;
 /// injected so the tests can shrink the deadline.
 pub(crate) struct LiveDeps<'a> {
     pub cancel: &'a CancellationToken,
+    /// The places the host's door already walked.
+    pub walked: &'a WalkedPlaces,
+    /// What the caller may read off a link's row, whichever source answers.
+    pub links: LinkRows,
     pub cfg: LiveReadConfig,
 }
 
@@ -44,18 +49,19 @@ pub(crate) async fn answer_read(
         return Err(Failure::Unavailable("drive index"));
     };
     let index = index.as_ref();
-    let shaping = Shaping::of(host);
+    let shaping = Shaping::of(host, deps.links);
     let readers = facts.readers(resolved);
 
     for reader in readers.iter().filter(|r| r.live) {
         let index_id = reader.index.volume_id.as_str();
+        // Before the rows: a rescan that ends in between doesn't vouch for rows read without it.
+        let mut view = connected_view(host, index, reader);
         let rows = index
             .list_children(index_id, &reader.location.path)
             .map_err(Failure::internal)?;
         if let Some(rows) = rows {
             // Resolved ONCE, then asked per row: without the walked ground, a folder
             // mid-walk reads as a settled floor.
-            let mut view = connected_view(host, index, reader);
             view.walked_roots = index.walked_roots(index_id);
             return Ok(stamped(
                 answer_from_index(index, &shaping, &reader.location, index_id, &rows, &view, opts)?,
@@ -73,6 +79,8 @@ pub(crate) async fn answer_read(
             opts,
             view: &view,
             cancel: deps.cancel,
+            walked: deps.walked,
+            links: deps.links,
             cfg: deps.cfg,
         })
         .await;
@@ -92,6 +100,7 @@ pub(crate) async fn answer_read(
             let view = VolumeView {
                 enabled: false,
                 freshness: None,
+                missed: None,
                 block: volume_block(host, &reader.location.volume_id),
                 walked_roots: Vec::new(),
                 reach: IndexReach::Offline {
@@ -123,6 +132,7 @@ fn volume_block(host: &Host, volume_id: &str) -> VolumeBlock {
 fn connected_view(host: &Host, index: &dyn IndexReads, reader: &ResolvedLocation) -> VolumeView {
     let status = index.volume_status(&reader.index.volume_id);
     VolumeView {
+        missed: status.missed_on(Some(std::slice::from_ref(&reader.location.path))),
         enabled: status.enabled,
         freshness: status.freshness,
         block: volume_block(host, &reader.location.volume_id),

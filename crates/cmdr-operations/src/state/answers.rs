@@ -58,29 +58,28 @@ impl WriteOperationState {
         Some((self.protected.as_deref()?, &self.answers.as_ref()?.agreed))
     }
 
-    /// Whether an entry an agent's copy or move would land at `landing`, which is `grounds`
-    /// ground, stays out: protected ground the person didn't agree to there, and Cmdr's own data
-    /// always. `folder_existed` says whether the folder it lands in was there before this
-    /// operation: a repository's hooks landing in a folder this walk made (a fresh repo keeping its
-    /// own) merge into nothing, so they're exempt; every other kind counts wherever it lands.
+    /// Whether an entry an agent's copy or move would land at `landing` stays out
+    /// (`AgreedGround::keeps_out`). A person's operation keeps nothing out.
     pub(crate) fn landing_stays_out(
         &self,
         landing: &cmdr_fs::app_path::AppPath,
         grounds: super::super::host::Grounds,
         folder_existed: impl FnOnce() -> bool,
     ) -> bool {
-        let Some(answers) = &self.answers else {
-            return false;
-        };
-        if grounds.cmdr_data {
-            return true;
-        }
-        let counts = !grounds.merges_only_into_what_was_there() || folder_existed();
-        grounds.any() && !answers.agreed.covers_landing(landing, grounds) && counts
+        self.answers
+            .as_ref()
+            .is_some_and(|answers| answers.agreed.keeps_out(landing, grounds, folder_existed))
     }
 }
 
 impl WriteOperationState {
+    /// Whether an agent started this operation: it brought its answers, or the check on what an
+    /// agent's transfer leaves out. ❗ Asked where an agent gets less than a person (no link out of
+    /// an archive), so either one alone says yes: a host may have no protected-entries check.
+    pub(crate) fn is_an_agents(&self) -> bool {
+        self.answers.is_some() || self.protected.is_some()
+    }
+
     /// Whether a folder meeting a same-named folder on a move is skipped as a clash instead of
     /// merged: what the start's answers say (`StartAnswers::skips_folder_merges`), ❌ never
     /// inferred from their being there, or a batch rename's own rule

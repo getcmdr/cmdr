@@ -384,6 +384,8 @@ const SERVER_CARDS: FixtureGroup[] = [
       ],
       addressIsNew: true,
       sharesAffected: null,
+      sshHost: null,
+      asksHowToSignIn: false,
     },
   },
   {
@@ -403,6 +405,8 @@ const SERVER_CARDS: FixtureGroup[] = [
       ],
       addressIsNew: false,
       sharesAffected: 3,
+      sshHost: null,
+      asksHowToSignIn: false,
     },
   },
 ]

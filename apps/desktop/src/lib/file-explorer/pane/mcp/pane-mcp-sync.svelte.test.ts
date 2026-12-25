@@ -49,7 +49,7 @@ const { getWalkedGround, isVolumeAggregating } = vi.hoisted<{
 vi.mock('#lib/indexing/index-state.svelte.js', () => ({ getWalkedGround, isVolumeAggregating }))
 
 import type { CanonicalPath } from '#lib/path/canonical.js'
-import type { SearchResultEntry } from '#lib/ipc/bindings.js'
+import type { PaneState, SearchResultEntry } from '#lib/ipc/bindings.js'
 import { createPaneMcpSync, paneListingOf, type PaneMcpSyncDeps } from './pane-mcp-sync.svelte'
 
 import { createBusyFolder } from '../listing/busy-folder.test-fixtures'
@@ -660,6 +660,68 @@ describe('the dates a row carries', () => {
  * names, `rename` on the cursor row). Rows from one revision beside row numbers from another name
  * files nobody selected.
  */
+/** #2284: a tool hands the revision back with a row number, so it only ever goes out with its own rows. */
+describe('the row revision a push carries', () => {
+  const pushedRevision = () => (updateLeftPaneState.mock.lastCall?.[0] as PaneState).rowRevision
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getFileRange.mockImplementation((_id: string, start: number, count: number) =>
+      Promise.resolve(Array.from({ length: count }, (_unused, i) => entryAt(start + i))),
+    )
+  })
+
+  it("is the pane's own, and stays while only the cursor moves", async () => {
+    let cursor = 3
+    const rowState = stillRows()
+    const sync = createPaneMcpSync(deps({ rowState, getCursorIndex: () => cursor }))
+    await sync.flushPaneStateToMcp()
+    const first = pushedRevision()
+    expect(first).toBe(rowState.getRevision())
+    cursor = 4
+    await sync.flushPaneStateToMcp()
+    expect(pushedRevision()).toBe(first)
+  })
+
+  it('is left out when a folder that never held still gets its rows pushed anyway', async () => {
+    vi.useFakeTimers()
+    getSelectionSnapshot.mockImplementation(() => Promise.reject(new Error('changed')))
+    const pushed = createPaneMcpSync(deps()).syncPaneStateToMcp()
+    await vi.advanceTimersByTimeAsync(3000)
+    await pushed
+    expect(updateLeftPaneState).toHaveBeenCalledOnce()
+    expect(pushedRevision()).toBeNull()
+    vi.useRealTimers()
+    getSelectionSnapshot.mockImplementation(() => Promise.resolve({ paths: [], fileCount: 0, folderCount: 0 }))
+  })
+
+  it('never vouches for rows read before the pane lost its `..` row, and reads them again', async () => {
+    vi.useFakeTimers()
+    let hasParent = true
+    const rowState = createPaneRowState({
+      getListingId: () => 'listing-1',
+      getLoading: () => false,
+      getOperationActive: () => false,
+      getHasParent: () => hasParent,
+    })
+    rowState.initialize()
+    getFileRange.mockImplementationOnce((_id: string, start: number, count: number) => {
+      hasParent = false
+      return Promise.resolve(Array.from({ length: count }, (_unused, i) => entryAt(start + i)))
+    })
+    const sync = createPaneMcpSync(
+      deps({ rowState, getHasParent: () => hasParent, getVisibleRangeStart: () => 0, getVisibleRangeEnd: () => 5 }),
+    )
+    const pushed = sync.flushPaneStateToMcp()
+    await vi.advanceTimersByTimeAsync(3000)
+    await expect(pushed).resolves.toBe(true)
+    const state = updateLeftPaneState.mock.lastCall?.[0] as PaneState
+    expect(state.files[0].name).toBe('file-0.bin')
+    expect(state.rowRevision).toBe(rowState.getRevision())
+    vi.useRealTimers()
+  })
+})
+
 describe('a push while the folder changes', () => {
   const NAMES = ['draft.txt', 'kept.txt', 'list.txt', 'plan.txt']
 

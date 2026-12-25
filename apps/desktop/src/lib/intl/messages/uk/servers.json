@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Увімкнути й відкрити",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Відʼєднати",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -130,6 +134,30 @@
   "servers.refusal.authMethodUnsupported": "Цей сервер використовує спосіб входу, який Cmdr поки не підтримує.",
   "@servers.refusal.authMethodUnsupported": {
     "sourceHash": "48b9b15"
+  },
+  "servers.refusal.sshKeysOnly": "Цей сервер приймає лише ключі SSH. Виберіть файл ключа або ввімкніть «Використовувати ssh-agent».",
+  "@servers.refusal.sshKeysOnly": {
+    "sourceHash": "98e1a00"
+  },
+  "servers.refusal.sshKeysRejected": "Сервер {host} не прийняв ваші ключі SSH для облікового запису {username}.",
+  "@servers.refusal.sshKeysRejected": {
+    "sourceHash": "cf01d97"
+  },
+  "servers.refusal.sshAgentEmpty": "У вашому ssh-agent немає ключів. Додайте ключ командою ssh-add або виберіть файл ключа.",
+  "@servers.refusal.sshAgentEmpty": {
+    "sourceHash": "2ca2540"
+  },
+  "servers.refusal.sshKeyUnreadable": "Cmdr не вдається прочитати приватний ключ із цього файлу ключа. Виберіть інший файл.",
+  "@servers.refusal.sshKeyUnreadable": {
+    "sourceHash": "56c8bdf"
+  },
+  "servers.refusal.keyPassphraseNeeded": "Цей файл ключа замкнено. Введіть фразу-пароль ключа.",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "sourceHash": "d28c8eb"
+  },
+  "servers.refusal.keyPassphraseRejected": "Ця фраза-пароль не відмикає файл ключа.",
+  "@servers.refusal.keyPassphraseRejected": {
+    "sourceHash": "49e5ae1"
   },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {macOS не довіряє сертифікату цього сервера. Додайте сертифікат у програмі «Ключар», а потім спробуйте ще раз.} windows {Windows не довіряє сертифікату цього сервера. Додайте сертифікат до довірених у засобі «Керування сертифікатами користувачів», а потім спробуйте ще раз.} other {Цей компʼютер не довіряє сертифікату цього сервера. Додайте сертифікат до довірених сертифікатів системи, а потім спробуйте ще раз.}}",
   "@servers.refusal.certificateUntrusted": {
@@ -158,6 +186,14 @@
   "servers.refusal.unreachable": "Cmdr не вдалося звʼязатися із сервером {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "Прямі підʼєднання до спільних папок SMB вимкнено, а спільна папка «{share}» використовується лише в Cmdr, тож інакше її не відкрити.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "Пряме підʼєднання до спільної папки «{share}» вимкнено, а використовується вона лише в Cmdr, тож інакше її не відкрити.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Якщо сервер увімкнено, перевірте, чи дозволено Cmdr доступ у розділі «{localNetwork}».",
   "@servers.refusal.localNetworkHint": {
@@ -399,6 +435,18 @@
   "@servers.sheet.addressHelpSftp": {
     "sourceHash": "1e21d29"
   },
+  "servers.sheet.addressHelpSshNames": "Назва з вашої конфігурації SSH, назва хоста або весь рядок команди ssh.",
+  "@servers.sheet.addressHelpSshNames": {
+    "sourceHash": "ed8a9d2"
+  },
+  "servers.sheet.sshHostThroughServer": "Підʼєднується через сервер {host}, а Cmdr цього поки не підтримує",
+  "@servers.sheet.sshHostThroughServer": {
+    "sourceHash": "f8f041a"
+  },
+  "servers.sheet.sshHostThroughCommand": "Підʼєднується через проксі-команду, а Cmdr цього поки не підтримує",
+  "@servers.sheet.sshHostThroughCommand": {
+    "sourceHash": "0b85e3c"
+  },
   "servers.sheet.addressHelpSmb": "Назва хоста, IP-адреса або скопійована адреса smb://.",
   "@servers.sheet.addressHelpSmb": {
     "sourceHash": "4ab75e8"
@@ -542,6 +590,38 @@
   "servers.sheet.passphrase": "Фраза-пароль ключа",
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
+  },
+  "servers.sheet.sshKeysOnly": "Цей сервер приймає лише ключі SSH.",
+  "@servers.sheet.sshKeysOnly": {
+    "sourceHash": "a92850b"
+  },
+  "servers.sheet.sshKeysHelp": "«Використати мої ключі SSH» пропонує серверу всі ключі з вашого ssh-agent. «Вибрати файл ключа…» пропонує лише ключ із цього файлу.",
+  "@servers.sheet.sshKeysHelp": {
+    "sourceHash": "1b81010"
+  },
+  "servers.sheet.useSshAgent": "Використати мої ключі SSH",
+  "@servers.sheet.useSshAgent": {
+    "sourceHash": "7db492b"
+  },
+  "servers.sheet.chooseKeyFile": "Вибрати файл ключа…",
+  "@servers.sheet.chooseKeyFile": {
+    "sourceHash": "9a3961d"
+  },
+  "servers.sheet.useSshKey": "Натомість використати ключ SSH",
+  "@servers.sheet.useSshKey": {
+    "sourceHash": "d6de1a2"
+  },
+  "servers.sheet.useOtherSshKey": "Використати інший ключ",
+  "@servers.sheet.useOtherSshKey": {
+    "sourceHash": "ad090bc"
+  },
+  "servers.sheet.usePassword": "Натомість використати пароль",
+  "@servers.sheet.usePassword": {
+    "sourceHash": "cd40fe2"
+  },
+  "servers.sheet.differentAccount": "Використати інший обліковий запис…",
+  "@servers.sheet.differentAccount": {
+    "sourceHash": "919a709"
   },
   "servers.sheet.remember": "{platform, select, macos {Зберегти пароль у Вʼязці ключів} windows {Запамʼятати пароль} linuxKde {Зберегти пароль у торбинці KDE} other {Зберегти пароль у вʼязці ключів}}",
   "@servers.sheet.remember": {

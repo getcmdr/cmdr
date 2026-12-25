@@ -162,53 +162,101 @@
   "@stateRecovery.smbLinkConsents.title": {
     "description": "Headline of a notice shown once: Cmdr remembers which other servers the person let links in SMB shares sign in to, and that file couldn’t be read. \"SMB\" is a protocol name; \"Cmdr\" the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast)."
   },
-  "stateRecovery.unsaved.favorites.title": "Cmdr couldn’t save your change to your favorites",
-  "@stateRecovery.unsaved.favorites.title": {
-    "description": "Headline of a notice shown right after the person changed their favorite folders (added, renamed, reordered, or removed one, or changed a favorite's shortcut letter) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"Cmdr\" is the product name. Use the same word for \"favorites\" as the app's favorites menu. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.favorites.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your favorites} removed {Cmdr couldn’t remove “{name}” from your favorites} changed {Cmdr couldn’t save your change to “{name}” in your favorites} other {Cmdr couldn’t save your changes to your favorites}}",
+  "@stateRecovery.unsaved.favorites.headline": {
+    "description": "Headline of a notice shown right after the person changed their favorite folders (added, renamed, reordered, or removed one, or changed a favorite's shortcut letter) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"Cmdr\" is the product name. Use the same word for \"favorites\" as the app's favorites menu. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr couldn’t save your change to your multi-rename presets",
-  "@stateRecovery.unsaved.multiRenamePresets.title": {
-    "description": "Headline of a notice shown right after the person changed their saved presets in the multi-rename tool (renaming many files at once by a pattern): saved, renamed, updated, or deleted one. Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. Use the same words for \"multi-rename\" and \"presets\" as that tool's own labels. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.multiRenamePresets.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your multi-rename presets} removed {Cmdr couldn’t remove “{name}” from your multi-rename presets} changed {Cmdr couldn’t save your change to “{name}” in your multi-rename presets} other {Cmdr couldn’t save your changes to your multi-rename presets}}",
+  "@stateRecovery.unsaved.multiRenamePresets.headline": {
+    "description": "Headline of a notice shown right after the person changed their saved presets in the multi-rename tool (renaming many files at once by a pattern): saved, renamed, updated, or deleted one. Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. Use the same words for \"multi-rename\" and \"presets\" as that tool's own labels. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.syncPresets.title": "Cmdr couldn’t save your change to your sync presets",
-  "@stateRecovery.unsaved.syncPresets.title": {
-    "description": "Headline of a notice shown right after the person changed their saved presets in the Synchronize folders dialog (saved, renamed, reordered, or deleted one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. Use the same words for \"sync\" and \"presets\" as that dialog's own labels. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.syncPresets.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your sync presets} removed {Cmdr couldn’t remove “{name}” from your sync presets} changed {Cmdr couldn’t save your change to “{name}” in your sync presets} other {Cmdr couldn’t save your changes to your sync presets}}",
+  "@stateRecovery.unsaved.syncPresets.headline": {
+    "description": "Headline of a notice shown right after the person changed their saved presets in the Synchronize folders dialog (saved, renamed, reordered, or deleted one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. Use the same words for \"sync\" and \"presets\" as that dialog's own labels. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.s3Places.title": "Cmdr couldn’t save your change to your S3 places",
-  "@stateRecovery.unsaved.s3Places.title": {
-    "description": "Headline of a notice shown right after the person changed their saved S3 cloud storage accounts or buckets (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"S3\" is a storage service name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.s3Places.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your S3 places} removed {Cmdr couldn’t remove “{name}” from your S3 places} changed {Cmdr couldn’t save your change to “{name}” in your S3 places} other {Cmdr couldn’t save your changes to your S3 places}}",
+  "@stateRecovery.unsaved.s3Places.headline": {
+    "description": "Headline of a notice shown right after the person changed their saved S3 cloud storage accounts or buckets (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"S3\" is a storage service name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr couldn’t save your change to your NFS servers",
-  "@stateRecovery.unsaved.nfsPlaces.title": {
-    "description": "Headline of a notice shown right after the person changed their saved NFS servers or shared folders (exports) (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"NFS\" is a technical name for this kind of network file sharing and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.nfsPlaces.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your NFS servers} removed {Cmdr couldn’t remove “{name}” from your NFS servers} changed {Cmdr couldn’t save your change to “{name}” in your NFS servers} other {Cmdr couldn’t save your changes to your NFS servers}}",
+  "@stateRecovery.unsaved.nfsPlaces.headline": {
+    "description": "Headline of a notice shown right after the person changed their saved NFS servers or shared folders (exports) (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"NFS\" is a technical name for this kind of network file sharing and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.sftpServers.title": "Cmdr couldn’t save your change to your SFTP servers",
-  "@stateRecovery.unsaved.sftpServers.title": {
-    "description": "Headline of a notice shown right after the person changed their saved SFTP servers (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"SFTP\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.sftpServers.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your SFTP servers} removed {Cmdr couldn’t remove “{name}” from your SFTP servers} changed {Cmdr couldn’t save your change to “{name}” in your SFTP servers} other {Cmdr couldn’t save your changes to your SFTP servers}}",
+  "@stateRecovery.unsaved.sftpServers.headline": {
+    "description": "Headline of a notice shown right after the person changed their saved SFTP servers (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"SFTP\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.webdavServers.title": "Cmdr couldn’t save your change to your WebDAV servers",
-  "@stateRecovery.unsaved.webdavServers.title": {
-    "description": "Headline of a notice shown right after the person changed their saved WebDAV servers (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"WebDAV\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.webdavServers.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your WebDAV servers} removed {Cmdr couldn’t remove “{name}” from your WebDAV servers} changed {Cmdr couldn’t save your change to “{name}” in your WebDAV servers} other {Cmdr couldn’t save your changes to your WebDAV servers}}",
+  "@stateRecovery.unsaved.webdavServers.headline": {
+    "description": "Headline of a notice shown right after the person changed their saved WebDAV servers (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"WebDAV\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.smbShares.title": "Cmdr couldn’t save your change to your SMB shares",
-  "@stateRecovery.unsaved.smbShares.title": {
-    "description": "Headline of a notice shown right after the person's saved SMB network shares (shared folders on other computers or a NAS) or a per-share choice changed (a share added, pinned, or removed) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"SMB\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.smbShares.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your SMB shares} removed {Cmdr couldn’t remove “{name}” from your SMB shares} changed {Cmdr couldn’t save your change to “{name}” in your SMB shares} other {Cmdr couldn’t save your changes to your SMB shares}}",
+  "@stateRecovery.unsaved.smbShares.headline": {
+    "description": "Headline of a notice shown right after the person's saved SMB network shares (shared folders on other computers or a NAS) or a per-share choice changed (a share added, pinned, or removed) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"SMB\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.smbServers.title": "Cmdr couldn’t save your change to the servers you added by address",
-  "@stateRecovery.unsaved.smbServers.title": {
-    "description": "Headline of a notice shown right after the person changed the network servers they added by typing their address (rather than ones Cmdr found on the network by itself): added, renamed, or removed one. Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.smbServers.headline": "{change, select, added {Cmdr couldn’t add “{name}” to your Servers list} removed {Cmdr couldn’t remove “{name}” from your Servers list} changed {Cmdr couldn’t save your change to “{name}” in your Servers list} other {Cmdr couldn’t save your changes to your Servers list}}",
+  "@stateRecovery.unsaved.smbServers.headline": {
+    "description": "Headline of a notice shown right after the person changed the network servers saved in Cmdr's Servers list: added, renamed, or removed one. Use the same words for \"Servers\" as that list's own title. Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr couldn’t save your change to the SFTP servers you trusted",
-  "@stateRecovery.unsaved.sftpHostKeys.title": {
-    "description": "Headline of a notice shown right after the person approved an SFTP server the first time they connected (by its security fingerprint, its \"host key\"), or removed such an approval, and Cmdr couldn't write that to its file on disk. It holds for now, but after quitting Cmdr would ask about that server again unless saved. \"SFTP\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.sftpHostKeys.headline": "{change, select, added {Cmdr couldn’t add “{name}” to the SFTP servers you trust} removed {Cmdr couldn’t remove “{name}” from the SFTP servers you trust} changed {Cmdr couldn’t save your change to “{name}” in the SFTP servers you trust} other {Cmdr couldn’t save your changes to the SFTP servers you trust}}",
+  "@stateRecovery.unsaved.sftpHostKeys.headline": {
+    "description": "Headline of a notice shown right after the person approved an SFTP server the first time they connected (by its security fingerprint, its \"host key\"), or removed such an approval, and Cmdr couldn't write that to its file on disk. It holds for now, but after quitting Cmdr would ask about that server again unless saved. \"SFTP\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr couldn’t save your change to the servers you let SMB links sign in to",
-  "@stateRecovery.unsaved.smbLinkConsents.title": {
-    "description": "Headline of a notice shown right after the person allowed (or stopped allowing) links inside an SMB share to sign in to another server, and Cmdr couldn't write that choice to its file on disk. It holds for now, but after quitting Cmdr would ask again unless saved. \"SMB\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.smbLinkConsents.headline": "{change, select, added {Cmdr couldn’t add “{name}” to the servers SMB links can sign in to} removed {Cmdr couldn’t remove “{name}” from the servers SMB links can sign in to} changed {Cmdr couldn’t save your change to “{name}” in the servers SMB links can sign in to} other {Cmdr couldn’t save your changes to the servers SMB links can sign in to}}",
+  "@stateRecovery.unsaved.smbLinkConsents.headline": {
+    "description": "Headline of a notice shown right after the person allowed (or stopped allowing) links inside an SMB share to sign in to another server, and Cmdr couldn't write that choice to its file on disk. It holds for now, but after quitting Cmdr would ask again unless saved. \"SMB\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
-  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr couldn’t save your change to the server certificates you trusted",
-  "@stateRecovery.unsaved.webdavCertificates.title": {
-    "description": "Headline of a notice shown right after the person chose to trust a WebDAV server's HTTPS certificate although the system didn't (usually a home NAS that made its own certificate), or removed that trust, and Cmdr couldn't write that to its file on disk. It holds for now, but after quitting Cmdr would ask about that server again unless saved. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  "stateRecovery.unsaved.webdavCertificates.headline": "{change, select, added {Cmdr couldn’t add “{name}” to the servers whose certificates you trust} removed {Cmdr couldn’t remove “{name}” from the servers whose certificates you trust} changed {Cmdr couldn’t save your change to “{name}” in the servers whose certificates you trust} other {Cmdr couldn’t save your changes to the server certificates you trust}}",
+  "@stateRecovery.unsaved.webdavCertificates.headline": {
+    "description": "Headline of a notice shown right after the person chose to trust a WebDAV server's HTTPS certificate although the system didn't (usually a home NAS that made its own certificate), or removed that trust, and Cmdr couldn't write that to its file on disk. It holds for now, but after quitting Cmdr would ask about that server again unless saved. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window. The first three branches name the one entry that was added, removed, or changed; the last one covers several changes at once, or a new order.",
+    "placeholders": {
+      "change": "which branch applies; never shown.",
+      "name": "what the entry is called: a name the person gave it, a server's address, or a folder's name. Never translated."
+    }
   },
   "stateRecovery.unsaved.blocked": "{platform, select, windows {Another app, like an antivirus or backup tool, may have been using the file. Your change works until you close Cmdr. Try again in a moment to keep it.} other {Cmdr isn’t allowed to write to the file. Your change works until you quit Cmdr. Try again to keep it.}}",
   "@stateRecovery.unsaved.blocked": {

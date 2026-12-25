@@ -155,6 +155,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "这是因为你正在按标签筛选。",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "正在读取标签",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"
@@ -415,6 +419,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {“{first}”会留在原处。} other {“{first}”和另外 {moreText} 项会留在原处。}}这样的移动不会带走私密数据、链接和部分会自动运行的代码。",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {“{first}”会留在原处，可能还有其他项目。} other {“{first}”和另外 {moreText} 项会留在原处，可能还有更多。}}Cmdr 没能事先检查全部内容。这样的移动不会带走私密数据、链接和部分会自动运行的代码。",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "有些项目可能会留在原处。Cmdr 没能事先检查全部内容，而这样的移动不会带走私密数据、链接和部分会自动运行的代码。",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "如果那里已经有同名的文件夹或文件，这个项目会留在原处。",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"
@@ -434,6 +450,34 @@
   "ui.toolAsk.pathWrite.undoUnknown": "Cmdr 还不能确定这项操作能否撤销。",
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "要创建这个文件夹吗？",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "这会在“{folder}”中创建文件夹“{name}”。",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "要创建这个文件吗？",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "这会在“{folder}”中创建一个新的空文件“{name}”。",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, =1 {要更改这个项目的标签吗？} other {要更改这些项目的标签吗？}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "这会更改 {countText} {count, plural, other {个项目}}的标签。",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "你允许之后，Cmdr 才会检查。",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
   },
   "ui.toolAsk.rollback.title": "要回滚一项操作吗？",
   "@ui.toolAsk.rollback.title": {

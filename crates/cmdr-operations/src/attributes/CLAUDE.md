@@ -17,8 +17,9 @@ attributes"); the undo is `cmdr-operation-log`'s (§ "An attributes change resto
   `Volume::leads_to_another_drive` says: an SMB DFS link) is counted (`OtherDrive`) and never entered.** Descend only
   `EntryKind::Directory` (❌ never `is_directory`); where `listings_mark_links()` is false, ask `entry_kind`.
 - **Access order**: a folder its owner can't enter (no `r` or `x`) is written BEFORE its contents, then listed; every
-  other folder AFTER them. ❗ Journal each row right after its write (`journal::record_attributes_change`), ❌ never
-  batch: the undo's `seq DESC` order is only access-safe if `seq` is write order.
+  other folder AFTER them. ❗ Rows go to the history in write order: the undo's `seq DESC` is only access-safe that way.
+- **Recorded a chunk ahead** (`journal::IntendedWrites`), ❌ never after its write: a crash would lose the undo. ❗ Read
+  each item AGAIN right before its write, since the rest of the chunk, or a pause, sits between.
 - **A refusal is a counted skip** (`AttributeSkips` on the completion), mapped from the `VolumeError` variant and errno
   CLASS plus the item's read state (`EPERM` on a Locked item is `Locked`, else `NotOwner`), ❌ never a message. Only a
   transport fault (the volume left) fails the op.

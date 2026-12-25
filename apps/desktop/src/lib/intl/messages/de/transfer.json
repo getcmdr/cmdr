@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr kann dieses Archiv nicht öffnen, andere Apps aber vielleicht schon.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Das Archiv ist ein Zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {Datei} other {Dateien}} und {foldersText} {folders, plural, one {Ordner} other {Ordner}}} foldersOnly {{foldersText} {folders, plural, one {Ordner} other {Ordner}}} other {{filesText} {files, plural, one {Datei} other {Dateien}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"
@@ -63,21 +71,25 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {ist} other {sind}} während des Bewegens in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}} neu hinzugekommen und {count, plural, one {bleibt} other {bleiben}} dort.",
+  "transfer.appearedDuringMove": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {ist} other {sind}} während des Bewegens in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}} neu hinzugekommen und {count, plural, one {bleibt} other {bleiben}} dort.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {wurde} other {wurden}} während des Bewegens geändert und {count, plural, one {bleibt} other {bleiben}} in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {wurde} other {wurden}} während des Bewegens geändert und {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt} other {bleiben}} in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}}: Cmdr konnte nicht feststellen, ob {count, plural, one {das Objekt während des Bewegens geändert wurde} other {die Objekte während des Bewegens geändert wurden}}.",
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}: Cmdr konnte nicht feststellen, ob {count, plural, one {das Objekt während des Bewegens geändert wurde} other {die Objekte während des Bewegens geändert wurden}}.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt} other {bleiben}} in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}}: Das Archiv enthält {count, plural, one {die Tags oder andere Attribute des Objekts} other {die Tags oder andere Attribute der Objekte}} nicht.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}: Das Archiv enthält {count, plural, one {die Zusatzdaten anderer Apps (alternative Datenströme) oder andere Attribute des Objekts} other {die Zusatzdaten anderer Apps (alternative Datenströme) oder andere Attribute der Objekte}} nicht.} other {{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}: Das Archiv enthält {count, plural, one {die Tags oder andere Attribute des Objekts} other {die Tags oder andere Attribute der Objekte}} nicht.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "cb6a7dd"
+  },
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}: Das Ziellaufwerk kann die Zusatzdaten anderer Apps (alternative Datenströme) nicht speichern.",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "Cmdr konnte nicht bestätigen, dass die Kopien vollständig auf {volumeName} geschrieben sind. Falls das Laufwerk abgezogen wurde oder Probleme macht, prüfe die Kopien, bevor du dich darauf verlässt.",
   "@transfer.durabilityUnconfirmed": {
@@ -91,9 +103,17 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Dieses Ziel kann einige Angaben nicht speichern, deshalb haben die bewegten Objekte sie nicht mehr: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} geschütztes Objekt ist geblieben, wo es war.} other {{countText} geschützte Objekte sind geblieben, wo sie waren.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
+  },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} Datei ist noch im Archiv, weil ihr Name nicht sicher verwendbar ist. Behalte das Archiv, damit du sie nicht verlierst.} other {{countText} Dateien sind noch im Archiv, weil ihre Namen nicht sicher verwendbar sind. Behalte das Archiv, damit du sie nicht verlierst.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
   },
   "transfer.systemLockedKept": "{count, plural, one {{countText} Objekt ist von macOS geschützt und deshalb geblieben, wo es war.} other {{countText} Objekte sind von macOS geschützt und deshalb geblieben, wo sie waren.}}",
   "@transfer.systemLockedKept": {
@@ -119,9 +139,45 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {{countText} Objekt übersprungen, weil es ein anderes ausgewähltes Objekt ersetzt hätte.} other {{countText} Objekte übersprungen, weil sie andere ausgewählte Objekte ersetzt hätten.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {{countText} Objekt wegen einer symbolischen Verknüpfung auf das übersprungen, was sie ersetzt hätte.} other {{countText} Objekte wegen symbolischer Verknüpfungen auf das übersprungen, was sie ersetzt hätten.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {{countText} Objekt wegen einer defekten symbolischen Verknüpfung übersprungen.} other {{countText} Objekte wegen defekter symbolischer Verknüpfungen übersprungen.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} Objekt übersprungen, weil das Ziel keine Verknüpfungen speichern kann.} other {{countText} Objekte übersprungen, weil das Ziel keine Verknüpfungen speichern kann.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
+  "transfer.outOfReach.item": "„{name}“ in „{folderName}“",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "noch {countText}",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} Objekt ist geblieben, wo es war, und sein Ordner auch: {items}. Dieser Computer kann es nicht über den Namen öffnen: Oft liegt dort noch ein Objekt, dessen Name gleich aussieht.} other {{countText} Objekte sind geblieben, wo sie waren, und ihre Ordner auch: {items}. Dieser Computer kann sie nicht über den Namen öffnen: Oft liegt dort noch ein Objekt, dessen Name gleich aussieht.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} Objekt wurde ausgelassen: {items}. Dieser Computer kann es nicht über den Namen öffnen: Oft liegt dort noch ein Objekt, dessen Name gleich aussieht.} other {{countText} Objekte wurden ausgelassen: {items}. Dieser Computer kann sie nicht über den Namen öffnen: Oft liegt dort noch ein Objekt, dessen Name gleich aussieht.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} Objekt, dessen Name gleich aussieht, ist im Weg: {items}. Cmdr hat das neue Objekt deshalb gelassen, wo es war. Dieser Computer kann das Objekt im Weg nicht öffnen, also kann Cmdr es auch nicht ersetzen.} other {{countText} Objekte, deren Namen gleich aussehen, sind im Weg: {items}. Cmdr hat die neuen Objekte deshalb gelassen, wo sie waren. Dieser Computer kann die Objekte im Weg nicht öffnen, also kann Cmdr sie auch nicht ersetzen.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Um alle Objekte auf einer Netzwerkfreigabe zu erreichen, verbinde dich in Cmdr direkt mit ihr, oder benenne das Objekt auf dem Server um.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
   },
   "transfer.metadataClass.creationDates": "Erstellungsdaten",
   "@transfer.metadataClass.creationDates": {

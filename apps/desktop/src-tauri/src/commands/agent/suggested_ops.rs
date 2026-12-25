@@ -201,7 +201,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
         futures_util::join!(destination_state(&summary.group), destination_lands_on(&summary.group))
     }))
     .await;
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     // In memory, ❌ never the network, and only when a server card is there to describe.
     let saved = summaries
         .iter()
@@ -216,7 +216,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
                 &summary.group,
                 VolumeFacts {
                     registered: &|id| manager.get(id),
-                    saved_name: &crate::server_volumes::saved_place_name,
+                    saved_name: &crate::network::server_places::saved_place_name,
                 },
                 destination_state,
             );
@@ -343,7 +343,7 @@ pub async fn suggested_ops_reject(
         let conn = crate::agent::store::open_write_connection(&db_path)
             .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;
         // A real "no" from the review, which is the one rejection the agent learns from.
-        let outcome = crate::agent::suggested_ops::reject(
+        let rejection = crate::agent::suggested_ops::reject(
             &conn,
             group_id,
             now,
@@ -351,8 +351,10 @@ pub async fn suggested_ops_reject(
             memory.as_ref(),
         )
         .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;
-        Ok(match outcome {
-            crate::agent::store::proposals::RejectOutcome::Rejected => RejectResultView::Rejected,
+        Ok(match rejection.outcome {
+            crate::agent::store::proposals::RejectOutcome::Rejected => RejectResultView::Rejected {
+                reason_left_out: rejection.reason_left_out,
+            },
             crate::agent::store::proposals::RejectOutcome::NotPending { found } => {
                 RejectResultView::AlreadyAnswered { found }
             }
@@ -365,13 +367,15 @@ pub async fn suggested_ops_reject(
 
 /// What a rejection did, or why it didn't.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase", tag = "kind")]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
 pub enum RejectResultView {
-    Rejected,
-    /// Somebody already answered this group. The dialog re-reads rather than insisting.
-    AlreadyAnswered {
-        found: ProposalStatus,
+    Rejected {
+        /// How much of the typed reason Cmdr kept back as private, for the dialog to say so.
+        /// `null` when all of it was kept, or there was none.
+        reason_left_out: Option<crate::agent::outcomes::ReasonLeftOut>,
     },
+    /// Somebody already answered this group. The dialog re-reads rather than insisting.
+    AlreadyAnswered { found: ProposalStatus },
     /// No group with that id, which usually means the list on screen is stale.
     Unknown,
 }
@@ -525,8 +529,8 @@ pub async fn suggested_ops_approve(
 ) -> Result<ApprovalResultView, SuggestedOpsError> {
     let db_path = super::db_path(&app).ok_or(SuggestedOpsError::StoreNotOpen)?;
     let now = now_secs();
-    // Resolved before the handle is moved into the sink: what actually happened is only known
-    // when the operation settles, on a thread that may never name an `AppHandle`.
+    // Resolved here: what actually happened is only known when the operation settles, on a
+    // thread that may never name an `AppHandle`.
     let memory = crate::agent::memory::store_for(&app);
     let (send, receive) = tokio::sync::oneshot::channel();
 
@@ -543,7 +547,7 @@ pub async fn suggested_ops_approve(
             // A second connection, MOVED into the sink decorator: the operation outlives this
             // call by minutes, so its writer can't borrow the one above.
             let reporting = crate::agent::store::open_write_connection(&db_path).map_err(|e| e.to_string())?;
-            let sink = std::sync::Arc::new(crate::operations_host::TauriEventSink::new(app));
+            let sink = crate::operations_host::event_sink().map_err(|e| format!("{e:?}"))?;
             crate::agent::suggested_ops::bridge::approve_and_execute(
                 &conn, reporting, sink, group_id, revision, &selection, runs_as, now, memory,
             )

@@ -12,6 +12,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
@@ -22,13 +23,13 @@ use crate::location::resolve::{LocationInput, LocationMiss, VolumeFacts, resolve
 use crate::location::same_share::Via;
 use crate::location::store_path::{from_store_path, to_store_path};
 use crate::tools::resources::importance::{
-    PathImportance, RankedFolder, RankedScope, VolumeOverview, snapshot_overview, snapshot_path_on, snapshot_threshold,
-    snapshot_top,
+    PathImportance, RankedFolder, RankedScope, VolumeOverview, agent_score, snapshot_overview, snapshot_path_on,
+    snapshot_threshold, snapshot_top,
 };
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::{ToolError, ToolResult};
 use cmdr_index::IndexVolumeKind;
-use cmdr_index::importance::{Explanation, FloorReason, ImportanceIndex, SignalSet, is_background_scored};
+use cmdr_index::importance::{FloorReason, ImportanceIndex, SignalSet, is_background_scored};
 
 const DEFAULT_TOP_N: usize = 20;
 
@@ -51,9 +52,8 @@ fn to_value(result: &impl Serialize) -> ToolResult {
 #[serde(rename_all = "camelCase")]
 pub struct RankedFolderOut {
     pub location: Location,
-    /// Rounded to three decimals: more digits are noise and cost tokens.
     pub score: f64,
-    /// The row's strongest signals, like `projectRoot, changed today, 6 visits`.
+    /// The row's strongest signals, like `projectRoot, changed today, holds projects`.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub why: String,
     /// Near-duplicate descendants folded into this row; pass its location as
@@ -147,7 +147,7 @@ pub(crate) fn build_important_folders(
 ) -> ImportantFoldersResult {
     let mut placed: Vec<RankedFolderOut> = Vec::new();
     for f in folders {
-        let Some(target) = facts.preferred_member(&f.volume_id) else {
+        let Some(target) = facts.preferred_member(f.volume_id.as_str()) else {
             continue;
         };
         let Some(location) = app_location(&target.id, &f.path, &target.root) else {
@@ -155,11 +155,11 @@ pub(crate) fn build_important_folders(
         };
         let row = RankedFolderOut {
             location,
-            score: (f.score * 1000.0).round() / 1000.0,
+            score: agent_score(f.score),
             why: f.why,
             folded: f.folded,
-            via: (target.id != f.volume_id).then(|| Via {
-                volume_id: f.volume_id.clone(),
+            via: (target.id != f.volume_id.as_str()).then(|| Via {
+                volume_id: f.volume_id.to_string(),
             }),
         };
         match placed.iter_mut().find(|kept| kept.location == row.location) {
@@ -176,9 +176,9 @@ pub(crate) fn build_important_folders(
         volumes: overview
             .into_iter()
             .map(|v| VolumeOverviewOut {
-                unplaced: facts.get(&v.volume_id).is_none(),
-                same_share_as: facts.same_share_as(&v.volume_id),
-                volume_id: v.volume_id,
+                unplaced: facts.get(v.volume_id.as_str()).is_none(),
+                same_share_as: facts.same_share_as(v.volume_id.as_str()),
+                volume_id: v.volume_id.into_unswept(),
                 kind: v.kind.map(|k| k.to_string()),
                 generation: v.generation,
                 folder_count: v.folder_count,
@@ -311,7 +311,11 @@ pub(crate) fn important_folders_on(data_dir: &Path, facts: &VolumeFacts, params:
         Err(miss) => return to_value(&LocationMissResult::from(miss)),
     };
     let overview = snapshot_overview(data_dir);
-    let stores: Vec<VolumeOverview> = overview.iter().filter(|v| scope.reads(&v.volume_id)).cloned().collect();
+    let stores: Vec<VolumeOverview> = overview
+        .iter()
+        .filter(|v| scope.reads(v.volume_id.as_str()))
+        .cloned()
+        .collect();
     let threshold = params.get("threshold").and_then(Value::as_f64);
     if stores.is_empty() {
         let mut result = build_important_folders(Vec::new(), false, overview, facts, scope.under);
@@ -400,7 +404,7 @@ fn empty_reason(
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum FolderImportanceResult {
-    /// The folder has a stored weight, with its breakdown and staleness.
+    /// The folder has a stored weight, with why and its staleness.
     Scored {
         location: Location,
         score: f64,
@@ -408,8 +412,9 @@ pub enum FolderImportanceResult {
         recompute_generation: u64,
         /// `true` when the stored score predates the volume's latest recompute.
         stale: bool,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        signals: Option<Explanation>,
+        /// Its strongest signals, as a ranked row says them ([`RankedFolderOut::why`]).
+        #[serde(skip_serializing_if = "String::is_empty")]
+        why: String,
     },
     /// The folder floors to zero by design, with why.
     Floored {
@@ -427,7 +432,7 @@ pub(crate) fn scored_result(
     score: f64,
     as_of_generation: u64,
     recompute_generation: u64,
-    signals: Option<Explanation>,
+    why: String,
 ) -> FolderImportanceResult {
     FolderImportanceResult::Scored {
         location,
@@ -435,7 +440,7 @@ pub(crate) fn scored_result(
         as_of_generation,
         recompute_generation,
         stale: as_of_generation < recompute_generation,
-        signals,
+        why,
     }
 }
 
@@ -501,14 +506,12 @@ pub(crate) fn folder_importance_on(
         Ok(resolved) => resolved,
         Err(miss) => return to_value(&LocationMissResult::from(miss)),
     };
-    let volume_id = resolved.location.volume_id.as_str();
+    let volume_id = &VolumeId::from_wire(resolved.location.volume_id.as_str());
     let in_store = to_store_path(&resolved.location.path, &resolved.root)
         .ok_or_else(|| ToolError::internal("the resolver placed a path outside its volume's root"))?;
 
     let result = match snapshot_path_on(data_dir, volume_id, &in_store, now) {
-        PathImportance::Scored {
-            weight, explanation, ..
-        } => {
+        PathImportance::Scored { weight, why, .. } => {
             // The volume's CURRENT generation, to flag a stale stored score. The
             // availability mask doesn't affect the generation read, so `all()` is fine.
             let recompute = ImportanceIndex::open(data_dir, volume_id, SignalSet::all())
@@ -516,10 +519,10 @@ pub(crate) fn folder_importance_on(
                 .unwrap_or(0);
             scored_result(
                 resolved.location,
-                weight.score.value(),
+                agent_score(weight.score.value()),
                 weight.as_of_generation,
                 recompute,
-                explanation,
+                why,
             )
         }
         PathImportance::Floored { reason } => floored_result(resolved.location, reason),

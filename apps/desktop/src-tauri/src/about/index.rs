@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use cmdr_about::fact::{Fact, UnknownWhy};
 use cmdr_about::payload::{Importance, ImportanceBand, RecursiveSize, SizeCoverage};
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::IndexStatusResponse;
 use cmdr_index::importance::{
     Explanation, FloorReason, FolderSignals, ImportanceIndex, PathClass, SignalKind, SignalSet,
@@ -20,12 +21,12 @@ use crate::tools::resources::importance::{PathImportance, snapshot_path_on};
 pub(crate) struct IndexPlace {
     /// The index that holds its rows. ❗ Not always its volume's own id: the boot
     /// disk's index walks a cloud drive (`location::resolve::IndexSources`).
-    pub(crate) index_id: String,
+    pub(crate) index_id: VolumeId,
     /// The item's app path, as the index is asked.
     pub(crate) path: String,
     /// The importance store's volume, and the path in that store's own space.
     /// `None`: the store has no path for it, so the card has no importance row.
-    pub(crate) importance: Option<(String, String)>,
+    pub(crate) importance: Option<(VolumeId, String)>,
     /// The app's data dir, where the importance stores live. `None` likewise.
     pub(crate) data_dir: Option<PathBuf>,
 }
@@ -101,12 +102,19 @@ pub(crate) fn importance_fact(place: &IndexPlace, now_secs: u64) -> Fact<Importa
                     return Fact::unknown(UnknownWhy::Unparseable);
                 }
             };
+            let (reasons, reasons_besides_visits) = explanation
+                .map(|explanation| {
+                    (
+                        reasons(&explanation, &weight.signals),
+                        reasons_besides_visits(&explanation, &weight.signals),
+                    )
+                })
+                .unwrap_or_default();
             Fact::Known(Importance {
                 band: ImportanceBand::of_score(weight.score.value()),
                 stale: weight.as_of_generation < recompute,
-                reasons: explanation
-                    .map(|explanation| reasons(&explanation, &weight.signals))
-                    .unwrap_or_default(),
+                reasons,
+                reasons_besides_visits,
                 visits: weight.signals.visit_count.map(u64::from),
             })
         }
@@ -114,6 +122,7 @@ pub(crate) fn importance_fact(place: &IndexPlace, now_secs: u64) -> Fact<Importa
             band: ImportanceBand::Floored,
             stale: false,
             reasons: vec![floor_token(reason).to_string()],
+            reasons_besides_visits: vec![floor_token(reason).to_string()],
             visits: None,
         }),
         PathImportance::Unscored => Fact::unknown(UnknownWhy::NotIndexed),
@@ -123,10 +132,28 @@ pub(crate) fn importance_fact(place: &IndexPlace, now_secs: u64) -> Fact<Importa
 /// The strongest positive signals behind a score, as tokens for the frontend to
 /// word. A neutral path class and the constant visibility term say nothing.
 pub(crate) fn reasons(explanation: &Explanation, signals: &FolderSignals) -> Vec<String> {
+    strongest(explanation, signals, |_| true)
+}
+
+/// [`reasons`] without the two about the person, for an agent (`docs/security.md` § Folder-importance
+/// visit signal). ❗ Left out before the cut to [`MAX_REASONS`], ❌ never after: a list that came out
+/// short would say they had been on it.
+fn reasons_besides_visits(explanation: &Explanation, signals: &FolderSignals) -> Vec<String> {
+    strongest(explanation, signals, |signal| match signal {
+        SignalKind::VisitActivity | SignalKind::LastUsed => false,
+        SignalKind::PathClass
+        | SignalKind::ProjectMarker
+        | SignalKind::MtimeRecency
+        | SignalKind::ExtensionDiversity
+        | SignalKind::Visibility => true,
+    })
+}
+
+fn strongest(explanation: &Explanation, signals: &FolderSignals, named: fn(SignalKind) -> bool) -> Vec<String> {
     let mut contributions: Vec<_> = explanation
         .contributions
         .iter()
-        .filter(|contribution| contribution.contribution > 0.0)
+        .filter(|contribution| contribution.contribution > 0.0 && named(contribution.signal))
         .collect();
     contributions.sort_by(|a, b| b.contribution.total_cmp(&a.contribution));
     contributions
@@ -240,5 +267,30 @@ mod tests {
             reasons(&explanation, &signals),
             ["visitActivity", "projectMarker", "mtimeRecency"]
         );
+    }
+
+    /// A reason missing from a short list gives the visits away as surely as naming them: with both
+    /// signals about the person among the top three, an agent that got the other one alone would know.
+    #[test]
+    fn visits_never_push_out_a_reason_an_agent_gets() {
+        let signals = FolderSignals {
+            path_class: PathClass::ProjectRoot,
+            ..FolderSignals::neutral()
+        };
+        let explained = |visits: f64, last_used: f64| Explanation {
+            score: Score(0.8),
+            contributions: vec![
+                contribution(SignalKind::PathClass, 0.4),
+                contribution(SignalKind::VisitActivity, visits),
+                contribution(SignalKind::LastUsed, last_used),
+                contribution(SignalKind::ProjectMarker, 0.2),
+                contribution(SignalKind::MtimeRecency, 0.1),
+                contribution(SignalKind::ExtensionDiversity, 0.05),
+            ],
+            floored: false,
+        };
+        let never = reasons_besides_visits(&explained(0.0, 0.0), &signals);
+        assert_eq!(never, ["projectRoot", "projectMarker", "mtimeRecency"]);
+        assert_eq!(reasons_besides_visits(&explained(0.35, 0.3), &signals), never);
     }
 }

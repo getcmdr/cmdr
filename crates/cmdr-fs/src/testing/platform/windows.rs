@@ -5,6 +5,8 @@ use std::io;
 use std::path::Path;
 use std::sync::OnceLock;
 
+pub mod detachable_disk;
+
 /// See the re-export in `mod.rs`.
 pub fn symlink<T: AsRef<Path>, L: AsRef<Path>>(target: T, link: L) -> io::Result<()> {
     let (target, link) = (target.as_ref(), link.as_ref());

@@ -153,6 +153,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Windows talade inte om var det här objektet hamnade. Det kan vara raderat permanent. Titta i Papperskorgen.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Läser in åtgärdens objekt…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -233,9 +237,21 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr hoppade över det här eftersom det skulle ha ersatt ett annat objekt som du valde.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
+  "operationLog.skipReason.linkToDestination": "Cmdr hoppade över det här eftersom det är en symbolisk länk till det som det skulle ha ersatt.",
+  "@operationLog.skipReason.linkToDestination": {
+    "sourceHash": "5430ec4"
+  },
   "operationLog.skipReason.brokenLink": "Cmdr hoppade över det här på grund av en trasig symbolisk länk.",
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
+  },
+  "operationLog.skipReason.linkNotHeld": "Cmdr hoppade över det här eftersom målet inte kan lagra länkar.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
   },
   "operationLog.skipReason.alreadyGone": "Det här var redan som det var förut.",
   "@operationLog.skipReason.alreadyGone": {
@@ -268,6 +284,18 @@
   "operationLog.skipReason.inUse": "Det här användes, kanske av en annan app, så Cmdr lät det vara.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Det här objektet är tillbaka på sin ursprungliga plats, men den flyttade kopian användes, så den finns också kvar. Stäng appen som använder den och ångra sedan resten.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Det här objektet är tillbaka på sin ursprungliga plats, men Cmdr kunde inte ta bort den flyttade kopian, så den finns också kvar. Kontrollera att du får radera den och ångra sedan resten.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Det här objektet är tillbaka på sin ursprungliga plats, och den flyttade kopian finns också kvar. Någon av dem har ändrats sedan dess, eller så kunde Cmdr inte kontrollera det, så Cmdr behöll båda. Radera den du inte behöver.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr kunde inte se i åtgärdsloggen exakt var det här objektet ligger, så Cmdr lät det vara.",
   "@operationLog.skipReason.unreadablePath": {
@@ -324,6 +352,14 @@
   "operationLog.summary.archiveEdit": "Redigerade ett arkiv",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
+  },
+  "operationLog.summary.archiveEditCanceled": "Avbröt redigeringen av ett arkiv",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "Gick inte att slutföra redigeringen av ett arkiv",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
   },
   "operationLog.summary.archiveExtract": "Extraherade ett arkiv",
   "@operationLog.summary.archiveExtract": {
@@ -481,6 +517,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows talade inte om var i Papperskorgen de här objekten hamnade, så Cmdr kan inte lägga tillbaka dem. Du kan fortfarande återställa dem från Papperskorgen själv.} other {Systemet talade inte om var i papperskorgen de här objekten hamnade, så Cmdr kan inte lägga tillbaka dem. Du kan fortfarande återställa dem från papperskorgen själv.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Windows talade inte om var några av de här objekten hamnade. De kan vara raderade permanent, och Cmdr kan inte lägga tillbaka dem. Titta i Papperskorgen.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Anslut enheten som åtgärden använde och försök igen.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

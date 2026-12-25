@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use super::super::super::interrupted_landing::{NameHeld, holds_the_source};
+use super::super::super::interrupted_landing::{CompareEnded, NameHeld, holds_the_source};
 use super::super::super::recovered_name::FinalizeFailure;
 use super::aside::{
     after_a_refused_aside, give_up_onto_aside, rename_onto_aside, resume_setting_aside,
@@ -61,6 +61,7 @@ impl CutOffLanding {
     /// again; one that meets a refusal settles by the refusal rules.
     pub(crate) async fn resume(self, dest_volume: &Arc<dyn Volume>, source: Option<LandingSource<'_>>) -> Resumed {
         let Self { mut landing, at, error } = self;
+        landing.resumed = true;
         match dest_volume.get_metadata(landing.temp.app()).await {
             Ok(entry) if !entry.is_directory && !entry.is_symlink && entry.size == Some(landing.size) => {
                 resume_with_a_whole_temp(dest_volume, landing, at).await
@@ -85,9 +86,9 @@ impl CutOffLanding {
             Err(VolumeError::NotFound(_)) => {
                 let proof = match (&at, source) {
                     _ if landing.discard_asked => Ok(false),
-                    (CutOffAt::FirstRename, _) => {
-                        Ok(holds_our_size(dest_volume, &landing.final_path, landing.size).await)
-                    }
+                    (CutOffAt::FirstRename, _) => holds_our_size(dest_volume, &landing.final_path, landing.size)
+                        .await
+                        .map_err(CompareEnded::CutOff),
                     (_, Some(source)) => {
                         holds_the_source(
                             source.volume,
@@ -101,14 +102,20 @@ impl CutOffLanding {
                     }
                     (_, None) => Ok(false),
                 };
-                let Ok(landed) = proof else {
-                    log::info!(
-                        target: "copy",
-                        "landing: the work stopped while {} was compared against its source; leaving it for the volume's next arrival",
-                        LogPrivate::file_path(landing.final_path()),
-                    );
-                    landing.stopped_unproven();
-                    return Resumed::Stopped;
+                let landed = match proof {
+                    Ok(landed) => landed,
+                    Err(CompareEnded::CutOff(error)) => {
+                        return Resumed::CutOff(Box::new(Self { landing, at, error }));
+                    }
+                    Err(CompareEnded::Stopped) => {
+                        log::info!(
+                            target: "copy",
+                            "landing: the work stopped while {} was compared against its source; leaving it for the volume's next arrival",
+                            LogPrivate::file_path(landing.final_path()),
+                        );
+                        landing.stopped_unproven();
+                        return Resumed::Stopped;
+                    }
                 };
                 // The temp is gone either way: nothing left to protect.
                 landing.settled();
@@ -183,7 +190,10 @@ async fn give_up_onto_cleared(
     match dest_volume.get_metadata(landing.temp.app()).await {
         Ok(_) => Err(rescue(dest_volume, landing, error).await),
         Err(VolumeError::NotFound(_)) if !landing.discard_asked => {
-            let landed = holds_our_size(dest_volume, &landing.final_path, landing.size).await;
+            // Cut off again: the share can't say after all, so it stays recorded.
+            let Ok(landed) = holds_our_size(dest_volume, &landing.final_path, landing.size).await else {
+                return Err(error.into());
+            };
             landing.settled();
             if landed { Ok(()) } else { Err(error.into()) }
         }
@@ -194,23 +204,33 @@ async fn give_up_onto_cleared(
 /// [`CutOffLanding::resume`] with the temp still whole.
 async fn resume_with_a_whole_temp(dest_volume: &Arc<dyn Volume>, landing: Landing, at: CutOffAt) -> Resumed {
     match at {
-        CutOffAt::FirstRename => land(dest_volume, landing).await.into(),
-        CutOffAt::ReplacingRename => replace_in_one_step(dest_volume, landing).await.into(),
-        CutOffAt::RenameOntoCleared => rename_onto_cleared(dest_volume, landing, Patience::Waits).await.into(),
-        CutOffAt::RenameOntoAside => rename_onto_aside(dest_volume, landing, Patience::Waits).await.into(),
-        CutOffAt::SettingAside => resume_setting_aside(dest_volume, landing).await,
+        CutOffAt::FirstRename => Box::pin(land(dest_volume, landing)).await.into(),
+        CutOffAt::ReplacingRename => Box::pin(replace_in_one_step(dest_volume, landing)).await.into(),
+        CutOffAt::RenameOntoCleared => Box::pin(rename_onto_cleared(dest_volume, landing, Patience::Waits))
+            .await
+            .into(),
+        CutOffAt::RenameOntoAside => Box::pin(rename_onto_aside(dest_volume, landing, Patience::Waits))
+            .await
+            .into(),
+        CutOffAt::SettingAside => Box::pin(resume_setting_aside(dest_volume, landing)).await,
         CutOffAt::ClearingDelete(first) => match dest_volume.get_metadata(&landing.final_path).await {
             // The delete went through before the drop.
-            Err(VolumeError::NotFound(_)) => rename_onto_cleared(dest_volume, landing, Patience::Waits).await.into(),
+            Err(VolumeError::NotFound(_)) => Box::pin(rename_onto_cleared(dest_volume, landing, Patience::Waits))
+                .await
+                .into(),
             // It never reached the server: what was in the way still is.
             Ok(entry) if landing.in_the_way == Some(NameHeld::of(&entry)) => {
-                clear_the_way(dest_volume, landing, first, Patience::Waits).await.into()
+                Box::pin(clear_the_way(dest_volume, landing, first, Patience::Waits))
+                    .await
+                    .into()
             }
             // ❗ Something else is at the name: the delete went through, and
             // someone saved there during the outage. The rename alone, which
             // refuses, so the new bytes are rescued beside their file, ❌ never
             // their file cleared.
-            Ok(_) => rename_onto_cleared(dest_volume, landing, Patience::Waits).await.into(),
+            Ok(_) => Box::pin(rename_onto_cleared(dest_volume, landing, Patience::Waits))
+                .await
+                .into(),
             Err(stat) if stat.transport_fault().is_some() => Resumed::CutOff(Box::new(CutOffLanding {
                 landing,
                 at: CutOffAt::ClearingDelete(first),

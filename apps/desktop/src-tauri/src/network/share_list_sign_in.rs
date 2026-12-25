@@ -212,6 +212,7 @@ fn sheet_answer_stands<T>(outcome: &Result<T, MountError>) -> bool {
             | MountError::MountMissing { .. }
             | MountError::GvfsMissing
             | MountError::PortNotSupported { .. }
+            | MountError::DirectConnectionOff { .. }
             | MountError::Unexpected { .. },
         ) => true,
     }
@@ -372,7 +373,7 @@ pub(crate) async fn list_for_pane(app: &tauri::AppHandle, host: &crate::network:
 /// after it sign in with it; one the server turned down stops being offered.
 pub(crate) async fn list_with_system_saved_password(
     app: &tauri::AppHandle,
-    asked: &crate::network::system_saved_password::PersonAsked,
+    asked: &crate::network::system_saved_password::commands::PersonAsked,
     host: &crate::network::NetworkHost,
 ) -> Result<Option<ShareListResult>, ShareListError> {
     use crate::network::smb_sign_in_diagnostics::{CredentialSource, log_sign_in_refusal};

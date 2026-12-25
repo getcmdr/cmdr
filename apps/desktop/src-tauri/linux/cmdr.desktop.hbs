@@ -2,12 +2,12 @@
 Type=Application
 Name={{name}}
 {{#if comment}}Comment={{comment}}
-{{/if}}Exec={{exec}}
+{{/if}}Exec={{exec}} --link %u
 Icon={{icon}}
 Terminal=false
 Categories=Utility;FileManager;FileTools;
 Keywords=file;manager;explorer;browser;commander;two-pane;
 StartupNotify=true
 StartupWMClass={{exec}}
-{{#if mime_type}}MimeType={{mime_type}}
-{{/if}}
+MimeType=x-scheme-handler/cmdr;{{#if mime_type}}{{mime_type}};{{/if}}
+

@@ -11,9 +11,13 @@ use super::super::state::WriteOperationState;
 use super::super::transfer::volume::{failed_path_text, label_of};
 use super::super::transfer::volume_outage::StartedOn;
 use super::super::types::{
-    CancelRollback, DryRunResult, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig,
-    WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
+    CancelRollback, DryRunResult, SourceItemOutcome, WriteCancelledEvent, WriteOperationConfig, WriteOperationError,
+    WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
+use super::after_a_wait::FoldersOnTheWay;
+use super::checked_file::first_locked_path;
+use super::completed::emit_deleted;
+use super::folder_stayed::{folder_stayed, still_holds_items};
 use super::outage::{EntryStop, Listed, Removed, delete_entry};
 use super::volume_loops;
 use super::volume_scan::{VolumeDeleteEntry, VolumeScanTracker, listed_in_parent_listing, scan_volume_recursive};
@@ -32,8 +36,8 @@ use cmdr_fs::volume::{EntryKind, Volume};
 struct SourceCountdown {
     /// Each source still counting down, keyed by its text, with the source itself.
     remaining: HashMap<String, (AppPathBuf, usize)>,
-    /// Sources a folder of which the delete left standing (best effort: a
-    /// folder still holding something refuses, and stays).
+    /// Sources a folder of which the delete left standing: one still holding
+    /// something refuses, and stays.
     kept: std::collections::HashSet<String>,
 }
 
@@ -95,13 +99,18 @@ impl SourceCountdown {
         let Some((source_path, _)) = self.remaining.remove(&source) else {
             return;
         };
+        let kept = self.kept.contains(&source);
         events.emit_source_item_done(WriteSourceItemDoneEvent {
             operation_id: operation_id.to_string(),
             source_path: failed_path_text(&source_path),
-            // Delete has no Skip: every file under it is unlinked. Only its own
-            // folder can have stayed.
-            source_removed: !self.kept.contains(&source),
-            outcome: SourceItemOutcome::Done,
+            // Every file the scan listed under it is unlinked, so only a folder can
+            // have stayed, over something no path reaches or that arrived meanwhile.
+            source_removed: !kept,
+            outcome: if kept {
+                SourceItemOutcome::Skipped
+            } else {
+                SourceItemOutcome::Done
+            },
             skip_reason: None,
         });
     }
@@ -156,24 +165,7 @@ async fn first_locked_file(
     if !crate::local_disk::ASKS_ABOUT_LOCKS {
         return None;
     }
-    let root = volume.local_path()?;
-    let paths: Vec<(AppPathBuf, std::path::PathBuf)> = batch
-        .iter()
-        .filter_map(|entry| Some((entry.path.clone(), crate::wire_paths::os_key_under(&root, &entry.path)?)))
-        .collect();
-    // On the worker pool: a `stat`, which a dead share can hold for a long time.
-    state
-        .scope()
-        .host()
-        .runtime()
-        .spawn_blocking(move || {
-            paths
-                .into_iter()
-                .find_map(|(path, native)| crate::local_disk::locked_against_removal(&native).then_some(path))
-        })
-        .await
-        .ok()
-        .flatten()
+    first_locked_path(volume, state, batch.iter().map(|entry| entry.path.clone())).await
 }
 
 /// Journals a deleted leaf under the REAL volume id so "when did I delete
@@ -273,6 +265,8 @@ pub(super) async fn delete_volume_files_with_progress_probed(
     use std::sync::atomic::Ordering;
 
     // Phase 1: Scan. Recursively enumerate the tree via volume.list_directory().
+    // Before the walk, so a session lost during it counts as a wait too.
+    let mut folders = FoldersOnTheWay::walked(&*volume);
     // Fast path: if the scan preview already enumerated the top-level shape (file
     // vs dir + size per source), reuse it. The per-source `top_level_is_directory`
     // and `total_bytes` flags come from `CachedScanResult::per_path` populated by
@@ -541,6 +535,9 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         // The cooperative boundary, between files (or batches) in the
         // destructive phase. The scan recursion above is NOT gated, so pausing
         // mid-enumeration can't freeze a half-counted "Scanning…".
+        if state.is_stopping_or_paused() {
+            folders.note_a_wait();
+        }
         if state.stop_or_park_async().await {
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
@@ -559,6 +556,12 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         // generic per-step throttle). Zero-cost outside E2E.
         if let Some(pause) = state.scope().host().pacing().copy_throttle() {
             crate::rt::time::sleep(pause).await;
+        }
+
+        for entry in batch {
+            folders
+                .still_lead_to(&state.scope().host().runtime(), &*volume, sources, &entry.path)
+                .await?;
         }
 
         // A lock the OS would delete through (Windows' read-only file) stops the delete
@@ -662,6 +665,8 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         }
     }
 
+    // The first folder that stayed for a reason nothing has told the person yet.
+    let mut first_kept: Option<WriteOperationError> = None;
     // Delete directories (already in deepest-first order from scan_volume_recursive)
     for entry in entries.iter().filter(|e| e.is_dir) {
         // The cooperative boundary (delete phase, between dirs).
@@ -693,10 +698,16 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                     message: "Operation cancelled by user".into(),
                 });
             }
-            // Best effort, as it always was: a folder still holding something
-            // the delete couldn't take refuses, and stays.
+            // A folder still holding something refuses, and stays; the rest still goes.
+            // Deepest first, so the first such folder is the cause of any above it.
             Err(EntryStop::Failed { error, lost: None }) if error.transport_fault().is_none() => {
                 countdown.entry_done(events, operation_id, &entry.path, false);
+                if first_kept.is_none() && !state.stays_unreached_under(&failed_path_text(&entry.path)) {
+                    let holds_items = still_holds_items(volume.as_ref(), &entry.path, &error).await;
+                    let stop = EntryStop::Failed { error, lost: None };
+                    let cause = stop.into_error(&entry.path, volume.as_ref());
+                    first_kept = Some(folder_stayed(failed_path_text(&entry.path), holds_items, cause));
+                }
             }
             // An outage that ended it, or a folder someone else swapped for
             // something else meanwhile: reported, ❌ never swallowed into a
@@ -705,24 +716,12 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         }
     }
 
-    // Emit completion
-    events.emit_complete(WriteCompleteEvent {
-        operation_id: operation_id.to_string(),
-        operation_type: WriteOperationType::Delete,
-        files_processed: files_done,
-        files_skipped: 0,
-        bytes_processed: bytes_done,
-        appeared_during_move: None,
-        top_level_skipped: None,
-        refused: None,
-        metadata_left_behind: None,
-        durability_unconfirmed: None,
-        locked_kept: None,
-        already_gone: None,
-        attribute_skips: None,
-        left_out: None,
-        skip_reasons: Vec::new(),
-    });
+    // As the local walker: a folder that's still there was never deleted.
+    if let Some(error) = first_kept {
+        return Err(error);
+    }
+
+    emit_deleted(events, operation_id, state, files_done, bytes_done);
 
     Ok(())
 }

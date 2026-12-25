@@ -8,7 +8,7 @@ import {
   type OsJunkFiles,
   type ScanPreviewPurpose,
 } from '#lib/ipc/bindings.js'
-import { forwardIpc, listenEvent, throwIpcError } from './ipc-types'
+import { forwardIpc, listenEvent, listenVoidEvent, throwIpcError } from './ipc-types'
 import type {
   ScanPreviewStartResult,
   WriteOperationConfig,
@@ -175,6 +175,19 @@ export async function checkHomeFolderGuard(
   }
 }
 
+/** The typed refusal a delete of `sources` would meet because folders on their network share may
+ *  be links nobody can see, or `null` when it may go ahead. ❌ Never awaited before a dialog
+ *  opens: it may connect to the share first, which takes as long as a sign-in. A call that throws
+ *  answers `null`: the start itself refuses typed anyway. The rule is Rust's
+ *  (`crates/cmdr-operations/src/share_links.rs`). */
+export async function checkHiddenLinks(sources: string[], volumeId: string): Promise<WriteOperationError | null> {
+  try {
+    return await commands.checkHiddenLinks(sources, volumeId)
+  } catch {
+    return null
+  }
+}
+
 /** Whether a move within the local disk renames in place: the folders holding the
  *  sources (`sourceFolders`, one per distinct parent, never every source) on the
  *  destination's filesystem. The Move dialog skips its scan preview on a yes, since the
@@ -244,6 +257,20 @@ export const onWriteSettled = listenEvent(() => events.writeSettled)
  * session, or before the drive was unplugged. See `LeftoversKeptEvent`.
  */
 export const onLeftoversKept = listenEvent(() => events.leftoversKept)
+
+/**
+ * Every item that has a name again since the last call, which a batch rename or its undo had left
+ * hidden, oldest first. Draining, so each comes back once.
+ */
+export const takeRenamedItemsBack = forwardIpc(() => commands.takeRenamedItemsBack)
+
+/**
+ * Subscribe to `renamed-items-back-queued`, the nudge that the queue holds something new. It carries
+ * nothing: call `takeRenamedItemsBack` to get it.
+ *
+ * ⚠️ It reaches EVERY window. Subscribe from the main window only.
+ */
+export const onRenamedItemsBackQueued = listenVoidEvent(() => events.renamedItemsBackQueued)
 
 /** Only emitted in Stop conflict resolution mode. */
 export const onWriteConflict = listenEvent(() => events.writeConflict)

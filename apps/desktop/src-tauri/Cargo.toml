@@ -125,7 +125,7 @@ cmdr-git = { path = "../../../crates/cmdr-git" }
 cmdr-restic = { path = "../../../crates/cmdr-restic" }
 # The index: the file index, the media index, and folder importance, behind one
 # `Index` handle. Tauri-free by design and enforced — the app is its host, which
-# is why every seam it needs is answered in `src/index_host.rs` and nowhere else.
+# is why every seam it needs is answered in `src/host_wiring/index.rs` and nowhere else.
 cmdr-index = { path = "../../../crates/cmdr-index" }
 # The local disk: `LocalPosixVolume`, the `std::fs` reader, the no-replace
 # rename, local volume space, and the mount probes. No `tauri` in its tree, so
@@ -203,7 +203,7 @@ tauri-plugin-global-shortcut = "=2.4.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror.workspace = true
-notify = "8"
+notify = "9.0.1"
 dirs = "7"
 # Raster decode for icon extraction, `open_with` menu bitmaps, share-sheet images, and
 # header-only dimension reads. The feature list is `default-formats` MINUS `avif`, which is
@@ -250,7 +250,7 @@ rayon = "1.11.0"
 regex = "1"
 uuid = { version = "1.29.3", features = ["v4", "v7"] }
 tauri-plugin-clipboard-manager = "2"
-notify-debouncer-full = "0.7.0"
+notify-debouncer-full = "0.8.0"
 bincode2 = "2"
 tauri-plugin-fs = "2.4.4"
 # Time: instants, zones, and the exact RFC 3339 bytes we write (`src/timestamps.rs`).
@@ -354,7 +354,7 @@ mdns-sd = { version = "0.23.1", features = ["logging"] }
 # SMB2/3 protocol client for share enumeration (pure Rust, pipelined I/O).
 # When bumping: also re-vendor the test containers per
 # apps/desktop/test/smb-servers/.compose/VENDORED.md
-smb2 = { version = "0.45.0", features = ["serde"] }
+smb2 = { version = "0.45.2", features = ["serde"] }
 # The MTP backend: device discovery, the PTP session layer, and the `Volume` over
 # one device storage. No `tauri` in its tree, so `cargo check -p cmdr-mtp`
 # verifies it without building the app. The hotplug watcher, the ptpcamerad
@@ -387,6 +387,10 @@ freedesktop-icons = "0.4"
 # no crate; direct because its typed `ContentNotAvailable` tells "no text" from a failure, which
 # the plugin flattens into a string.
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+# `GtkWindowExt::set_startup_id` on the main window, which Tauri hands out as a `gtk` type without
+# re-exporting the crate (`shell_open/platform/linux/activation.rs`). The version Tauri links, so it
+# adds no crate.
+gtk = "0.19"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # The clipboard's plain text (`clipboard/platform/arboard_text.rs`), as on Linux. Its files
@@ -438,7 +442,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Ioctl",
     "Win32_System_Kernel",
     "Win32_System_Memory",
-    # The launch pipe's sender (`shell_open/pipe.rs`): waiting out a busy pipe and naming the
+    # The launch pipe's sender (`shell_open/platform/windows/pipe.rs`): waiting out a busy pipe and naming the
     # server's process so it may take the foreground.
     "Win32_System_Pipes",
     "Win32_System_ProcessStatus",
@@ -463,8 +467,9 @@ windows-sys = { version = "0.61", features = [
 # (`commands/file_system/drag/platform/windows/`): OLE's `IDropTarget`, the Shell's data object
 # and `SHDoDragDrop`, `CF_HDROP` reads, and the window and key reads around them; the same
 # features wry turns on, so no new crate. And "Open with" and F4's editors
-# (`platform/windows/assoc.rs`): `IAssocHandler` invoked on an item array's data object (ID lists
-# are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON` (`Win32_UI_WindowsAndMessaging`).
+# (`file_system/shell_handlers_windows.rs`): `IAssocHandler` invoked on an item array's data
+# object (ID lists are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON`
+# (`Win32_UI_WindowsAndMessaging`).
 windows = { version = "0.62", features = [
     "UI_ViewManagement",
     "Win32_Foundation",
@@ -645,9 +650,14 @@ dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
 objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "hidsystem"] }
 
 
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+# The crash cell that writes to a mapped view the fault recovery made
+# (`crash_reporter/platform/exception_filter_tests.rs`). Already linked through `cmdr-fs`.
+memmap2 = "0.9.11"
+
 [dev-dependencies]
 # The Store build's Explorer handler, a DLL the app never links: only the test that holds its
-# command line to the one `shell_open/platform/windows/request.rs` reads.
+# command line to the one `shell_open/platform/request.rs` reads.
 cmdr-explorer-command = { path = "../../../crates/cmdr-explorer-command" }
 # The Linux-only `cocoon` above, again for every platform's tests, so the encrypted credential
 # store's recovery cells (`secrets/encrypted_file.rs`) run on a Mac too. Same package, no new one.

@@ -13,6 +13,13 @@
 //! gone from disk and from the bin; a folder holding it fell back to its children, which
 //! the sink vetoed.)
 //!
+//! ❗ `FOF_NO_UI` doesn't keep the Shell quiet about a DAMAGED bin: it opens "The Recycle Bin on
+//! V:\ is corrupted. Do you want to empty the Recycle Bin for this drive?", or for a folder "…can't
+//! be moved to the Recycle Bin. Do you want to permanently delete it?", both with Yes as the
+//! default, and the call waits for the answer. So such a bin is refused here. (Verified on Windows
+//! 10 22H2, in the running app, a virtual NTFS disk whose bin or whose person's folder in it was a
+//! file, or closed to the person, 2026-12-24.)
+//!
 //! Weighed twice: before the Shell is asked, and again as the Shell announces the recycle
 //! (`shell.rs`): a file still being written grows, the limit is a setting anyone can change,
 //! and a call takes a while to get there. A change in the instant after that still gets by.
@@ -21,6 +28,9 @@ use cmdr_fs::disk as fs;
 use std::path::Path;
 
 use cmdr_local::recycle_bin::drive_bin;
+
+use super::super::super::super::super::types::TrashRefusalKind;
+use super::super::folder_weight::{FolderWeight, WEIGHING_TIME, weigh};
 
 /// What the drive's Recycle Bin would do with an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +43,38 @@ pub(super) enum Bin {
     PastLimit,
     /// The item can't be read, so nobody knows whether it's a file past the limit.
     Unread,
+    /// The bin's folders on the disk don't work, so the Shell would ask the person a question of
+    /// its own: whether to delete the item for good, or to empty the whole bin.
+    Damaged,
+}
+
+impl Bin {
+    /// The reason the UI words for an item the bin doesn't take.
+    pub(super) fn refusal(self) -> TrashRefusalKind {
+        match self {
+            Self::KeepsNone => TrashRefusalKind::NoTrashForVolume,
+            Self::PastLimit => TrashRefusalKind::PastBinLimit,
+            Self::Damaged => TrashRefusalKind::BinRefused,
+            Self::Takes | Self::Unread => TrashRefusalKind::Other,
+        }
+    }
+}
+
+/// Whether the item at `plain` is a folder holding more than its drive's bin takes: what tells
+/// one that's too big from a damaged bin, since the Shell refuses both alike. Anything but a
+/// folder was weighed already ([`verdict`]), so it fits.
+pub(super) fn weigh_folder(plain: &Path) -> FolderWeight {
+    let Ok(meta) = fs::symlink_metadata(plain) else {
+        return FolderWeight::Unknown;
+    };
+    if !meta.is_dir() || meta.file_type().is_symlink() {
+        return FolderWeight::Fits;
+    }
+    let Some(limit) = drive_bin(plain).and_then(|bin| bin.limit_bytes()) else {
+        return FolderWeight::Unknown;
+    };
+    let began = crate::rt::now();
+    weigh(plain, limit, || crate::rt::since(began) > WEIGHING_TIME)
 }
 
 /// What the bin of the drive holding `plain` does with the item there, as it is now. A folder
@@ -45,6 +87,9 @@ pub(super) fn verdict(plain: &Path) -> Bin {
     let Ok(meta) = fs::symlink_metadata(plain) else {
         return Bin::Unread;
     };
+    if !bin.opens() {
+        return Bin::Damaged;
+    }
     if !meta.is_file() {
         return Bin::Takes;
     }

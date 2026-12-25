@@ -54,8 +54,9 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
   Never named `menu.svelte.ts` (§ Menu says why)
 - **`menu-types.ts`**: `MenuItem` / `MenuSection` / `MenuRowContext` / `MenuIcon`, in a `.ts` so non-Svelte controllers
   resolve them as real types
-- **`anchored-placement.ts`**: the pure placement math `Menu` and `Popover` share: below / above / roomier side with a
-  height cap, viewport clamp, and the submenu's right-or-left flip. See § Menu
+- **`anchored-placement.ts`**: the pure placement math `Menu` and `Popover` share: below / above / roomier side
+  (`prefer` and `align` turn both around) with a height cap, viewport clamp, and the submenu's right-or-left flip. See §
+  Menu
 - **`deferred-active-descendant.svelte.ts`**: `aria-activedescendant` that lands one frame after its element takes focus
   (VoiceOver reads only the container otherwise), plus `afterNextFrame`, a frame with a timeout fallback, and
   `focusLaidOut`, the one way a list or menu surface takes focus (§ Menu, "Focus"). The menu uses it per surface, the
@@ -426,8 +427,9 @@ the Mac markup and keys, so a convention change can't move them unnoticed.
     data wipe's question (Cancel). On the Mac Return does nothing there; Escape and ⌘. take the safe way out.
   - Default, `danger`: permanent delete, Delete AI model, Forget memory, the rename clash's "Overwrite" when the volume
     has no trash. Return from the body confirms, as before; on another footer button the Mac rule above applies.
-  - Default, focus off the Mac only: the data wipe's done Quit, Sources gone's Continue, the stale drive's Close, the
-    viewer's Copy and "Save as file", the finished transfer's Close. Same Return as before.
+  - Default, focus off the Mac only: the unopenable archive's Make a zip, or its Cancel where no zip is on offer, the
+    data wipe's done Quit, Sources gone's Continue, the stale drive's Close, the viewer's Copy and "Save as file", the
+    finished transfer's Close. Same Return as before.
   - Default, marking the button their Return already pressed: the alert's OK, trash, copy and move, new file, new
     folder, unlock, go to folder, license activate and try again, sign in, crash report Send, the MTP and ptpcamerad
     Retry, the rename clash's Continue or Move-to-trash overwrite, the extension change's Use, and Change attributes'
@@ -1257,7 +1259,7 @@ the tokens don't carry, mirror it in both.
 
 `Combobox.svelte`: presentational text-field-with-suggestions built on Ark UI's `Combobox`. Pick from the list OR type
 your own; the list can be empty (cold start) or load async, and the field stays usable throughout. The AI model picker
-(settings + onboarding) is the consumer.
+(settings + onboarding), the NFS export, and the SFTP address are the consumers.
 
 **The value model is the whole point (and a trap to get wrong).** This is NOT a value-bound select. Ark's default
 `selectionBehavior: "replace"` runs `stringifyMany` on every `value` change, which DROPS any value not in the collection
@@ -1276,26 +1278,37 @@ Props:
 - `items: ComboboxItem[]` — `{ value, label }` suggestions.
 - `inputValue: string` + `onInputValueChange: (inputValue: string) => void` — the controlled displayed text. The
   consumer holds the saved / typed model string here.
+- An item may carry `description` (a quieter second line) and `disabled` (listed, not pickable; say why in
+  `description`).
+- `filterAsTyped?` narrows the list to labels holding the typed text and shows no popup when none does, for a field
+  where most typing isn't about the list. Opening by click or arrow shows the whole list again.
+- `onPick?: (value: string) => void` takes a pick instead of `onInputValueChange`, for a consumer that writes its own
+  text. It fires on every pick, the same row twice included.
+- `id?`, `invalid?`, `describedBy?`, and `bind:inputElement`, for a labelled form field.
 - `loading?: boolean` — OUR in-field spinner overlay (a `<Spinner size="sm">` positioned over the input); Ark has no
   loading prop.
 - `disabled?`, `placeholder?`, `ariaLabel`, `emptyText?` (shown as a non-actionable `role="option"` row when `items` is
   empty so the `role="listbox"` content satisfies axe's `aria-required-children`).
 
-Open state is left uncontrolled (owned by Ark) with `openOnClick`: clicking the text opens it, the chevron
-`Combobox.Trigger` toggles it, typing opens it (`openOnChange`). Don't reintroduce a controlled `open` driven from the
-input's focus — the trigger focuses the input on click, so a focus-open handler races the trigger's toggle and flashes
-the popup shut. Same standardized Lucide chevron as `Select`. No `Portal`, no entrance animation. Covered by
-`Combobox.svelte.test.ts` (the empty-list / custom-value / list-arrives-after-fetch invariants, plus the click-select
-path) and the `Combobox` block of `overlays.a11y.test.ts`.
+Return on a highlighted row picks it and marks the event handled, so a dialog acting on Return checks
+`defaultPrevented`.
+
+Open state is Ark's, with `openOnClick` (`filterAsTyped` mirrors its open events only to hold the popup back while
+nothing matches): clicking the text opens it, the chevron `Combobox.Trigger` toggles it, typing opens it
+(`openOnChange`). Don't reintroduce a controlled `open` driven from the input's focus — the trigger focuses the input on
+click, so a focus-open handler races the trigger's toggle and flashes the popup shut. Same standardized Lucide chevron
+as `Select`. No `Portal`, no entrance animation. Covered by `Combobox.svelte.test.ts` (the empty-list / custom-value /
+list-arrives-after-fetch invariants, plus the click-select path) and the `Combobox` block of `overlays.a11y.test.ts`.
 
 ## Popover
 
 Generic positioned floater anchored to a trigger element. Frosted-glass material (the tooltip's), small radius, hairline
 border, soft shadow. Places itself with the menu's rule (`placeOffAnchor`, § Menu: below, above, or the roomier side
-capped with its own scroll); re-runs on resize. Owns a focus trap (Tab cycles inside, focus returns to the anchor on
-close) and an Esc-scoped close that `stopPropagation`s so a host dialog's capture-phase Escape doesn't also fire.
-Click-outside closes (on `mousedown`, so a drag that starts inside and ends outside doesn't). Controlled: the parent
-owns `open`.
+capped with its own scroll); re-runs on a window resize and whenever its own or its anchor's size changes, so a list
+that shrinks while searched stays by an anchor below it. Owns a focus trap (Tab cycles inside, focus returns to the
+anchor on close) and an Esc-scoped close that `stopPropagation`s so a host dialog's capture-phase Escape doesn't also
+fire. Click-outside closes (on `mousedown`, so a drag that starts inside and ends outside doesn't). Controlled: the
+parent owns `open`.
 
 Props:
 
@@ -1307,6 +1320,10 @@ Props:
   field the user types in (the Multi-rename mask's token editor). Flipping to `false` focuses the first field unless
   focus is already inside. Default `false`.
 - `alsoInside?: HTMLElement`: a mousedown in it isn't "outside" (the field a passive popover follows).
+- `align?: 'start' | 'end'` and `prefer?: 'below' | 'above'`: which edges line up, and the side to take when both fit.
+  "Filter by tag…" hangs off a pane's bottom right corner, so it takes `end` and `above`. `gap?: number` overrides the 2
+  px. When its content changes size, a popover is placed again on the side it's on while that fits, so a list getting
+  shorter as someone types never jumps across the anchor.
 - `surface?: 'glass' | 'solid'`: `solid` swaps the frosted glass for opaque `--color-bg-secondary`, for fields and
   numbers that must read cleanly over anything. Default `glass`.
 - `children: Snippet`: the floating content.
@@ -1356,9 +1373,9 @@ thing that knows — by the time a consumer sees the pick, all four have collaps
 menu's `favorite_opened.via` is what asks. A consumer that doesn't care declares one parameter and ignores it. ❌ Don't
 rebuild the answer by sniffing `onKey`: it drifts the moment the keyboard contract grows a case.
 
-**Consumer surface**: `openUnder(el)`, `openAt(point)`, `toggleUnder(el)`, `close()`, `highlight(value)`,
-`handleKey(event)`, `destroy()`, plus the reactive `isOpen` / `highlightedValue`. Everything under `menu.surface.*` is
-`Menu.svelte`'s own wiring (hover, drag, submenu, row measurement); consumers never touch it.
+**Consumer surface**: `openUnder(el)`, `openAt(point)`, `openOffRect(rect)`, `toggleUnder(el)`, `close()`,
+`highlight(value)`, `handleKey(event)`, `destroy()`, plus the reactive `isOpen` / `highlightedValue`. Everything under
+`menu.surface.*` is `Menu.svelte`'s own wiring (hover, drag, submenu, row measurement); consumers never touch it.
 
 **Snippets decorate, they don't re-implement.** The default row (accelerator column, checkmark column, icon, label) is
 there; `label` replaces the row's text (an inline rename field), `trailing` fills its right end (badges, an eject
@@ -1479,11 +1496,14 @@ surface (the menu, or the open submenu) has an `icon`, the rows without one get 
   `Popover` uses the same `placeOffAnchor`). Below the anchor when the surface fits there, above it when only that fits,
   else the roomier side with `max-height` to that room and its own scroll; clamped horizontally. An element anchor
   passes its whole RECT, so a flip lands on the anchor's TOP edge; a point anchor (`openAt`) is a zero-size rect with no
-  gap. `getBottomLimit` lowers the floor below (the switcher stops above its pane's footer). ❗ The surface is measured
-  by `scrollHeight`, ❌ never `offsetHeight`: on a resize the last pass's cap is still on, and `offsetHeight` would read
-  the capped height and never flip back. The cursor scrolls into view. A submenu (`placeBesideRow`) hangs off its parent
-  row's rect with a 5 px overlap, flips left when the right has no room, slides up to keep its bottom on screen, and
-  caps at the viewport; it mounts hidden for one measuring pass first.
+  gap. A rect anchor (`openOffRect`) has no gap either, and is for a list row that the menu must not cover: the Enter
+  menu passes its cursor row, since a point at the row's bottom edge puts a flipped menu over the row. Off a rect the
+  surface's own border counts into its height (`scrollHeight` leaves it out), so a flipped menu ends at the row's top,
+  ❌ not a pixel or two over it. `getBottomLimit` lowers the floor below (the switcher stops above its pane's footer).
+  ❗ The surface is measured by `scrollHeight`, ❌ never `offsetHeight`: on a resize the last pass's cap is still on,
+  and `offsetHeight` would read the capped height and never flip back. The cursor scrolls into view. A submenu
+  (`placeBesideRow`) hangs off its parent row's rect with a 5 px overlap, flips left when the right has no room, slides
+  up to keep its bottom on screen, and caps at the viewport; it mounts hidden for one measuring pass first.
 
 **A menu inside a menu** (the drive-index badge sits in a volume-switcher row and opens its own; it's not a submenu — a
 separate consumer owns it). The primitive handles the pair, so neither consumer wires anything:
@@ -1819,14 +1839,15 @@ Progressive status text driven by props (mutually exclusive, evaluated top-down)
    sends it after `listing-read-complete`, so finalizing would otherwise win. The label alone sits in a polite
    `role="status"` live region (said once per wait); the count and ETA tick often and live in the bar's value text, so a
    screen reader never chatters. A quiet line under the readout says why ("This happens because your files are sorted by
-   tags.", `ui.loadingIcon.readingTagsWhy`), above the Esc hint; static, in its own polite `role="status"`, so it's said
-   once. The bar is `ProgressBar` with `instant` (no width transition): tag chunks land in bursts (a local folder reads
-   one in milliseconds), and a 0.15 s transition retargeted every few ms crawled, so the readout said 17,000 of 50,005
-   while the bar sat near the start (verified live in Chromium, 2026-12-20). The bar and spinner already respect
-   `prefers-reduced-motion`. The ETA is `reading-tags-eta.ts`: `ScanThroughput` + `scanProgress` + `createEtaSmoother`
-   (the operations' own estimators), worded by `fileOperations.transferProgress.etaRemaining` and `formatDuration`; none
-   in the first 2 s or under 1% done. The pane also draws this over its settled rows during a held re-sort
-   (`file-explorer/pane/DETAILS.md` § "A re-sort held for tags").
+   tags.", `ui.loadingIcon.readingTagsWhy`; `reason="filter"` says it’s the tag filter), above the Esc hint; static, in
+   its own polite `role="status"`, so it's said once. The bar is `ProgressBar` with `instant` (no width transition): tag
+   chunks land in bursts (a local folder reads one in milliseconds), and a 0.15 s transition retargeted every few ms
+   crawled, so the readout said 17,000 of 50,005 while the bar sat near the start (verified live in Chromium,
+   2026-12-20). The bar and spinner already respect `prefers-reduced-motion`. The ETA is `reading-tags-eta.ts`:
+   `ScanThroughput` + `scanProgress` + `createEtaSmoother` (the operations' own estimators), worded by
+   `fileOperations.transferProgress.etaRemaining` and `formatDuration`; none in the first 2 s or under 1% done. The pane
+   also draws this over its settled rows during a held re-sort (`file-explorer/pane/DETAILS.md` § "A re-sort held for
+   tags").
 1. `finalizingCount` set → "All N file/files loaded. Sorting your files, preparing view..."
 2. `phase` set (the listing's typed `ListingPhase`, otherwise a restic backup's `loadingIndex`) → "Loading the backup
    index: 48 MB of 312 MB" plus a `ProgressBar` of the bytes. Above `loadedCount` because the progress events of a phase
@@ -2189,9 +2210,10 @@ passes its own, since "Copy command to clipboard" would be a lie to a screen rea
 ## Size
 
 `Size.svelte`: canonical inline byte-count renderer. Takes `bytes: number | null | undefined` and optional `fallback`
-(default `''`). Always human-friendly (`"1.02 MB"`), always colored with the active rainbow tier class
+(default `''`). Always human-friendly (`"1.02 MB"`), always carrying its tier class
 (`size-bytes`/`size-kb`/`size-mb`/`size-gb`/`size-tb`). Respects the `appearance.fileSizeFormat` setting (binary vs.
-decimal) and follows palette swaps via the `data-size-colors` attribute on `<html>` automatically.
+decimal) and follows "Size colors" in every window, via the `data-size-colors` attribute on `<html>`: with None, the
+tier classes draw plain.
 
 Use this in Svelte templates: `<Size bytes={entry.size} />`. For HTML string contexts (tooltips, error messages, prose
 that goes through `{@html}`), use `colorizeSize(formatByteSizeTiered(bytes))`: `colorizeSize` lives in

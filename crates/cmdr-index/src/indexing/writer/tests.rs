@@ -7,7 +7,7 @@ use super::*;
 use crate::indexing::store::{EntryRow, IndexStore, ROOT_ID};
 use crate::indexing::stress_test_helpers::TestInstanceGuard;
 use crate::indexing::volume::IndexVolumeKind;
-use cmdr_fs::testing::wait_until;
+use cmdr_fs::testing::{test_volume_id, wait_until};
 
 /// The budget for the writer's `idle_epoch` to tick after a `flush_blocking`, that is, for the
 /// end-of-iteration hooks (hourglass clear, deferred-repair drain) to run. `flush_blocking` replies
@@ -126,7 +126,8 @@ fn non_search_feeding_tracker_does_not_bump_global_generation() {
 #[test]
 fn spawned_non_feeding_writer_does_not_bump_global_generation() {
     let (db_path, _dir) = setup_db();
-    let writer = IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, "root".to_string()).unwrap();
+    let writer =
+        IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, test_volume_id("root")).unwrap();
 
     writer
         .send(WriteMessage::InsertEntriesV2(vec![EntryRow {
@@ -139,6 +140,7 @@ fn spawned_non_feeding_writer_does_not_bump_global_generation() {
             physical_size: Some(5),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         }]))
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -164,7 +166,8 @@ fn spawned_non_feeding_writer_does_not_bump_global_generation() {
 fn mark_dirs_listed_does_not_bump_global_generation() {
     let (db_path, _dir) = setup_db();
     // A root (search-feeding) writer — the one that WOULD bump on a mutation.
-    let writer = IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), true, "root".to_string()).unwrap();
+    let writer =
+        IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), true, test_volume_id("root")).unwrap();
 
     // Insert a dir to stamp, then flush so its row is committed.
     writer
@@ -178,6 +181,7 @@ fn mark_dirs_listed_does_not_bump_global_generation() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         }]))
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -216,7 +220,8 @@ fn mark_dirs_listed_does_not_bump_global_generation() {
 #[test]
 fn bump_current_epoch_persists_and_does_not_bump_global_generation() {
     let (db_path, _dir) = setup_db();
-    let writer = IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), true, "root".to_string()).unwrap();
+    let writer =
+        IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), true, test_volume_id("root")).unwrap();
 
     let conn = IndexStore::open_read_connection(&db_path).unwrap();
     assert_eq!(
@@ -256,7 +261,8 @@ fn root_coverage_epoch_tracks_current_epoch_across_a_continuity_break() {
     use crate::indexing::store::ROOT_ID;
 
     let (db_path, _dir) = setup_db();
-    let writer = IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, "root".to_string()).unwrap();
+    let writer =
+        IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, test_volume_id("root")).unwrap();
 
     // A clean scan stamps the root listed at the current epoch, then
     // aggregates. (One root dir, no children: a fully-covered tree.)
@@ -368,15 +374,20 @@ fn the_idle_epoch_ticks_every_time_the_writer_catches_up() {
 fn non_root_writer_drain_clears_its_own_tracker_not_root() {
     use crate::indexing::read::pending_sizes::get_pending_sizes_for;
 
-    let volume_id = "smb://writer-test-nonroot";
+    let volume_id = test_volume_id("smb://writer-test-nonroot");
     let (db_path, _dir) = setup_db();
-    let writer =
-        IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, volume_id.to_string()).unwrap();
-    let instance = TestInstanceGuard::register(volume_id, &db_path, IndexVolumeKind::Smb);
+    let writer = IndexWriter::spawn_for(
+        &db_path,
+        crate::NoopEventSink::shared(),
+        false,
+        test_volume_id(volume_id.as_str()),
+    )
+    .unwrap();
+    let instance = TestInstanceGuard::register(test_volume_id(volume_id.as_str()), &db_path, IndexVolumeKind::Smb);
 
     assert!(
         Arc::ptr_eq(
-            &get_pending_sizes_for(volume_id).expect("instance tracker registered"),
+            &get_pending_sizes_for(&volume_id).expect("instance tracker registered"),
             &instance.tracker
         ),
         "the writer's volume resolves to the tracker we registered"
@@ -415,9 +426,14 @@ fn non_root_writer_drain_clears_its_own_tracker_not_root() {
 fn writer_drain_clears_transient_marks_but_preserves_held_roots() {
     let volume_id = "smb://writer-test-held-roots";
     let (db_path, _dir) = setup_db();
-    let writer =
-        IndexWriter::spawn_for(&db_path, crate::NoopEventSink::shared(), false, volume_id.to_string()).unwrap();
-    let instance = TestInstanceGuard::register(volume_id, &db_path, IndexVolumeKind::Smb);
+    let writer = IndexWriter::spawn_for(
+        &db_path,
+        crate::NoopEventSink::shared(),
+        false,
+        test_volume_id(volume_id),
+    )
+    .unwrap();
+    let instance = TestInstanceGuard::register(test_volume_id(volume_id), &db_path, IndexVolumeKind::Smb);
 
     // A transient mark (dropped wholesale on drain) and a held rescan root (kept).
     instance.tracker.mark("/aaa/bbb/ccc");
@@ -465,6 +481,7 @@ fn get_entry_count_via_writer() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -476,6 +493,7 @@ fn get_entry_count_via_writer() {
             physical_size: Some(100),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -591,6 +609,7 @@ async fn flush_confirms_prior_writes() {
         physical_size: Some(512),
         modified_at: Some(1700000000),
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
     writer.flush().await.unwrap();
@@ -868,6 +887,7 @@ fn a_fatal_storage_error_stops_the_writer_and_trips_the_signal() {
                 modified_at: None,
                 inode: None,
                 nlink: None,
+                tags: None,
             })
             .expect("channel has room for all 1,000 (no consumer yet)");
     }
@@ -879,7 +899,7 @@ fn a_fatal_storage_error_stops_the_writer_and_trips_the_signal() {
             conn,
             receiver,
             crate::NoopEventSink::shared(),
-            "root".to_string(),
+            test_volume_id("root"),
             Arc::new(AtomicU64::new(0)),
             Arc::new(AtomicU64::new(0)),
             Arc::new(AtomicI64::new(2)),
@@ -889,6 +909,7 @@ fn a_fatal_storage_error_stops_the_writer_and_trips_the_signal() {
             Arc::new(RollupGauges::default()),
             signal_for_loop,
             Arc::new(BusyOn::default()),
+            Arc::new(Notify::new()),
         );
     });
 
@@ -927,7 +948,7 @@ fn a_fatal_storage_error_stops_the_writer_and_trips_the_signal() {
 /// hour; it now speaks once a minute instead.
 #[test]
 fn an_idle_writer_heartbeat_stays_quiet_until_the_idle_interval() {
-    let probe = ProbeStats::new("test-volume");
+    let probe = ProbeStats::new(&test_volume_id("test-volume"));
     assert!(
         !probe.heartbeat_is_worth_logging(0, Duration::from_secs(5)),
         "an empty queue with no work done says nothing worth a line"
@@ -942,7 +963,7 @@ fn an_idle_writer_heartbeat_stays_quiet_until_the_idle_interval() {
 /// queued work with nothing draining is exactly what a reader is hunting for.
 #[test]
 fn a_stalled_writer_heartbeat_always_logs() {
-    let probe = ProbeStats::new("test-volume");
+    let probe = ProbeStats::new(&test_volume_id("test-volume"));
     assert!(
         probe.heartbeat_is_worth_logging(1, Duration::from_secs(5)),
         "a non-empty queue with zero progress is the stall this probe reports"
@@ -955,7 +976,7 @@ fn a_stalled_writer_heartbeat_always_logs() {
 /// macOS won't do from outside the process, so the exact text is pinned.
 #[test]
 fn the_heartbeat_line_carries_the_fields_the_churn_harness_scrapes() {
-    let mut probe = ProbeStats::new("root");
+    let mut probe = ProbeStats::new(&test_volume_id("root"));
     probe.messages_processed = 271;
     probe.transaction_commits = 12;
     probe.time_in_recv = Duration::from_millis(4_312);
@@ -976,7 +997,7 @@ fn the_heartbeat_line_carries_the_fields_the_churn_harness_scrapes() {
 /// other half of what the probe is read for.
 #[test]
 fn a_working_writer_heartbeat_always_logs() {
-    let mut probe = ProbeStats::new("test-volume");
+    let mut probe = ProbeStats::new(&test_volume_id("test-volume"));
     probe.messages_processed = 4;
     assert!(
         probe.heartbeat_is_worth_logging(0, Duration::from_secs(5)),

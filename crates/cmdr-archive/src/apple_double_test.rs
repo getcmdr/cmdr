@@ -273,6 +273,23 @@ fn a_print_tells_apart_whatever_a_person_would_miss() {
     );
 }
 
+/// A sync app notes on every file it holds where that file stands. ❗ Without this, a move out of
+/// a Dropbox folder into an archive with no sidecars would leave everything behind.
+#[test]
+fn a_sync_apps_own_notes_go_into_a_sidecar_and_nobody_would_miss_them() {
+    for name in [
+        "com.dropbox.attrs",
+        "com.dropbox.internal",
+        "user.com.dropbox.attributes",
+        "com.google.drivefs.item-id#S",
+        "com.apple.fileprovider.dir#N",
+    ] {
+        assert!(worth_keeping(name, b"value"), "{name}");
+        assert!(!would_be_missed(name, b"value"), "{name}");
+        assert_eq!(AttributesPrint::of(&[xattr(name, b"value")]), None, "{name}");
+    }
+}
+
 /// Every browser download on a Mac says where it came from. A sidecar still carries that, but it
 /// mustn't keep the original of an archive that has no sidecars.
 #[test]
@@ -289,7 +306,12 @@ fn a_download_record_goes_into_a_sidecar_and_nobody_would_miss_it() {
         "user.anything",
         // Comparing two files ignores these. A delete for good doesn't.
         "com.apple.TextEncoding",
-        "com.dropbox.attributes",
+        // Somebody told Dropbox to leave this one alone.
+        "com.dropbox.ignored",
+        "user.com.dropbox.ignored",
+        "com.apple.fileprovider.ignore#P",
+        // Where Dropbox keeps a Mac's tags on Windows.
+        "com.dropbox.apple.metadata._kMDItemUserTags",
         "org.example.notes#N",
     ] {
         assert!(would_be_missed(missed, b"value"), "{missed}");

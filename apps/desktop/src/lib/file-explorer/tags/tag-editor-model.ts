@@ -93,7 +93,7 @@ export function cycled(row: TagRow): TagState {
 }
 
 /** The rows whose name holds `query` (folded), the ones starting with it first. An empty query keeps them all. */
-export function filterRows(rows: TagRow[], query: string): TagRow[] {
+export function filterRows<Row extends Pick<TagRow, 'key'>>(rows: Row[], query: string): Row[] {
   const needle = tagKey(query.trim())
   if (needle === '') return rows
   const starting = rows.filter((row) => row.key.startsWith(needle))

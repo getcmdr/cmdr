@@ -21,6 +21,7 @@ fn upsert_symlink_propagates_recursive_has_symlinks_up() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -32,6 +33,7 @@ fn upsert_symlink_propagates_recursive_has_symlinks_up() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -71,6 +73,7 @@ fn upsert_symlink_propagates_recursive_has_symlinks_up() {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: None,
         })
         .unwrap();
     writer.flush_blocking().unwrap();
@@ -114,6 +117,7 @@ fn delete_last_symlink_clears_recursive_has_symlinks_up() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 21,
@@ -125,6 +129,7 @@ fn delete_last_symlink_clears_recursive_has_symlinks_up() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -184,6 +189,7 @@ fn delete_subtree_with_symlinks_clears_parent_flag() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 31,
@@ -195,6 +201,7 @@ fn delete_subtree_with_symlinks_clears_parent_flag() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 32,
@@ -206,6 +213,7 @@ fn delete_subtree_with_symlinks_clears_parent_flag() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 33,
@@ -217,6 +225,7 @@ fn delete_subtree_with_symlinks_clears_parent_flag() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();

@@ -41,6 +41,8 @@ pub struct OperationsBuilder {
     home_on_volume: Option<cmdr_fs::app_path::AppPathBuf>,
     #[cfg(any(test, feature = "testing"))]
     barrier_interval: Option<Duration>,
+    #[cfg(test)]
+    on_another_disk: Option<fn(&std::path::Path) -> bool>,
 }
 
 impl OperationsBuilder {
@@ -126,6 +128,14 @@ impl OperationsBuilder {
         self
     }
 
+    /// Which picked items a local move takes for another disk's (`EngineHost::is_on_another_disk`),
+    /// so its staged route runs where there's one disk.
+    #[cfg(test)]
+    pub(crate) fn items_on_another_disk(mut self, on_another_disk: fn(&std::path::Path) -> bool) -> Self {
+        self.on_another_disk = Some(on_another_disk);
+        self
+    }
+
     /// The engine. It starts nothing and reads no file until asked.
     pub fn build(self) -> Operations {
         let mut host = EngineHost::new(self.volume_host, self.volumes, self.events);
@@ -157,6 +167,10 @@ impl OperationsBuilder {
         if let Some(interval) = self.barrier_interval {
             host = host.with_barrier_interval(interval);
         }
+        #[cfg(test)]
+        if let Some(on_another_disk) = self.on_another_disk {
+            host = host.with_items_on_another_disk(on_another_disk);
+        }
         Operations::from_host(host, self.operation_log)
     }
 }
@@ -179,6 +193,8 @@ impl Operations {
             home_on_volume: None,
             #[cfg(any(test, feature = "testing"))]
             barrier_interval: None,
+            #[cfg(test)]
+            on_another_disk: None,
         }
     }
 
@@ -200,7 +216,7 @@ impl Operations {
         let host = Arc::new(host);
         let registry = Arc::new(WriteOperationRegistry::new());
         let status = Arc::new(StatusCache::new(Arc::clone(host.events_arc())));
-        let stores = Arc::new(EngineStores::new());
+        let stores = Arc::new(EngineStores::new(operation_log.clone()));
         let engine = Self {
             inner: Arc::new_cyclic(|engine| Inner {
                 manager: Arc::new(OperationManager::new(

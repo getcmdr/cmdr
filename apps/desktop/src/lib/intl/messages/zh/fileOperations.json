@@ -75,13 +75,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "已将 {countText} {count, plural, other {个文件}}放回原处。",
+  "fileOperations.trash.undone": "已将 {countText} {count, plural, other {个项目}}放回原处。",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {已将 {restoredText} {restored, plural, other {个文件}}放回原处；{skippedText} {skipped, plural, other {个项目}}仍在回收站中。} other {已将 {restoredText} {restored, plural, other {个文件}}放回原处；{skippedText} {skipped, plural, other {个项目}}仍在废纸篓中。}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {已将 {restoredText} {restored, plural, other {个项目}}放回原处；{skippedText} {skipped, plural, other {个项目}}仍在回收站中。} other {已将 {restoredText} {restored, plural, other {个项目}}放回原处；{skippedText} {skipped, plural, other {个项目}}仍在废纸篓中。}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "没有可放回的内容。这些项目可能已经回到原处，或者它们所在的驱动器未连接。",
   "@fileOperations.trash.undoUnavailable": {
@@ -94,6 +94,10 @@
   "fileOperations.trash.undoPartlyGone": "{platform, select, windows {{countText} {count, plural, other {个项目}}已经不在回收站中了。} other {{countText} {count, plural, other {个项目}}已经不在废纸篓中了。}}",
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
+  },
+  "fileOperations.trash.mayBeGone": "{count, plural, other {Windows 没有告知把 {names} 放到了哪里，所以可能已被彻底删除。请到回收站里看看。}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
   },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {这个驱动器没有回收站。} other {这个驱动器没有废纸篓。}}",
   "@fileOperations.trash.noTrashHere": {
@@ -603,6 +607,10 @@
   "@fileOperations.scanPhase.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.scanPhase.checkingFiles": "正在检查文件：{doneText} 个，共 {totalText} 个",
+  "@fileOperations.scanPhase.checkingFiles": {
+    "sourceHash": "d311e46"
+  },
   "fileOperations.transferProgress.scanTitleCopy": "拷贝前正在核对…",
   "@fileOperations.transferProgress.scanTitleCopy": {
     "sourceHash": "f641ae3"
@@ -659,9 +667,9 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "这里没有要回滚的内容。Cmdr 会在最后一次性重写压缩文件，所以“取消”会让它原封不动。",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "这里没有要回滚的内容。Cmdr 会在最后一次性重写压缩文件。在那之前，“取消”会让它原封不动。",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
-    "sourceHash": "1705cab"
+    "sourceHash": "b2eaf88"
   },
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "这里没有要回滚的内容。Cmdr 要等这些项目全部解压出来，才会把它们从压缩文件中移除，所以“取消”会让压缩文件保持原样。已经解压出来的内容会作为副本留在目标位置。",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
@@ -723,9 +731,9 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} move {你已取消这次移动。目前已移动的文件会留在新位置。} compress {你已取消这次压缩。} delete {你已取消这次删除。目前已删除的文件已经没有了，其余文件仍在原处。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到回收站的操作。目前已移走的文件会留在回收站中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}} other {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} move {你已取消这次移动。目前已移动的文件会留在新位置。} compress {你已取消这次压缩。} delete {你已取消这次删除。目前已删除的文件已经没有了，其余文件仍在原处。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到废纸篓的操作。目前已移走的文件会留在废纸篓中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} move {你已取消这次移动。已经移动的项目会留在新位置。} compress {你已取消这次压缩。} delete {你已取消这次删除。目前已删除的文件已经没有了，其余文件仍在原处。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到回收站的操作。目前已移走的文件会留在回收站中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}} other {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} move {你已取消这次移动。已经移动的项目会留在新位置。} compress {你已取消这次压缩。} delete {你已取消这次删除。目前已删除的文件已经没有了，其余文件仍在原处。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到废纸篓的操作。目前已移走的文件会留在废纸篓中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "035cac8"
+    "sourceHash": "0ecb048"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "正在取消…（正在清理）",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -746,6 +754,14 @@
   "fileOperations.transferProgress.waitingForVolume": "正在等待 {volume} 恢复连接…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.waitingForItemInUse": "正在等待：{name} 正在使用中…",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "sourceHash": "02e71db"
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "正在等待：{countText} {count, plural, other {个项目}}正在使用中…",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "sourceHash": "a4fb2c6"
   },
   "fileOperations.transferProgress.outgrewCount": "发现的比最初统计的多",
   "@fileOperations.transferProgress.outgrewCount": {
@@ -1111,6 +1127,46 @@
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "4764e05"
   },
+  "fileOperations.unopenableArchive.title": "仍要创建这个压缩文件吗？",
+  "@fileOperations.unopenableArchive.title": {
+    "sourceHash": "68d1fbf"
+  },
+  "fileOperations.unopenableArchive.message": "创建后，Cmdr 将无法打开这个压缩文件，不过其他 App 也许可以。",
+  "@fileOperations.unopenableArchive.message": {
+    "sourceHash": "fae8aea"
+  },
+  "fileOperations.unopenableArchive.items": "它会包含 {maxText} 个或更多项目（文件夹也算在内）。",
+  "@fileOperations.unopenableArchive.items": {
+    "sourceHash": "4d03bf8"
+  },
+  "fileOperations.unopenableArchive.pathBytes": "其中的路径（文件夹和名称）加起来会超过大约 {maxText}。",
+  "@fileOperations.unopenableArchive.pathBytes": {
+    "sourceHash": "9302347"
+  },
+  "fileOperations.unopenableArchive.listMemory": "列出这个 7z 里的内容，需要超过大约 {maxText} 的内存。",
+  "@fileOperations.unopenableArchive.listMemory": {
+    "sourceHash": "6bf6405"
+  },
+  "fileOperations.unopenableArchive.zipOpens": "如果用同样的项目制作 zip，Cmdr 就能打开。",
+  "@fileOperations.unopenableArchive.zipOpens": {
+    "sourceHash": "551cd38"
+  },
+  "fileOperations.unopenableArchive.originalsStay": "如果仍要创建，原文件会留在原处。Cmdr 只有在把整个压缩文件重新读取一遍之后，才会移除原文件。",
+  "@fileOperations.unopenableArchive.originalsStay": {
+    "sourceHash": "63b102f"
+  },
+  "fileOperations.unopenableArchive.makeZip": "制作 zip",
+  "@fileOperations.unopenableArchive.makeZip": {
+    "sourceHash": "fe7f06b"
+  },
+  "fileOperations.unopenableArchive.makeAnyway": "仍要创建",
+  "@fileOperations.unopenableArchive.makeAnyway": {
+    "sourceHash": "6031cab"
+  },
+  "fileOperations.unopenableArchive.heldToast": "一项压缩操作有个关于压缩文件的问题要问你。当前打开的对话框一关闭，你就会看到。",
+  "@fileOperations.unopenableArchive.heldToast": {
+    "sourceHash": "d995e22"
+  },
   "fileOperations.transferProgress.progressBytes": "字节",
   "@fileOperations.transferProgress.progressBytes": {
     "sourceHash": "4d80003"
@@ -1242,6 +1298,10 @@
   "fileOperations.compressMove.keptNotConfirmed": "原文件留在了原处：Cmdr 无法确认压缩文件是否已安全保存到磁盘上。",
   "@fileOperations.compressMove.keptNotConfirmed": {
     "sourceHash": "f1358e4"
+  },
+  "fileOperations.compressMove.keptCannotOpen": "原文件留在了原处：Cmdr 无法打开这个压缩文件，没法检查内容是否齐全。",
+  "@fileOperations.compressMove.keptCannotOpen": {
+    "sourceHash": "924c3d0"
   },
   "fileOperations.backgroundStart.background": "后台运行",
   "@fileOperations.backgroundStart.background": {
@@ -1383,9 +1443,9 @@
   "@fileOperations.cancelRollback.stoppedMovingBack": {
     "sourceHash": "f536342"
   },
-  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr 在移除原文件的过程中停下了，但它移动过的文件都已经在目标位置了，会留在那里。{count, plural, other {还有 {countText} 个原文件留在原处。}}",
+  "fileOperations.cancelRollback.moveAlreadyLanded": "Cmdr 在移除完所有原文件之前停下了。它移动过的文件都已经在目标位置了，会留在那里。{count, plural, other {还有 {countText} 个原始项目留在原处，可能是完整的，也可能只剩一部分。}}",
   "@fileOperations.cancelRollback.moveAlreadyLanded": {
-    "sourceHash": "88dcf83"
+    "sourceHash": "fb35f64"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr 会跳过没有把握的部分，所以这些都保持了原样：",
   "@fileOperations.cancelRollback.leftBehind": {
@@ -1402,6 +1462,18 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr 已将 {path} 的原文件保存在 {keptAt}。",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "{path} 的原文件当时正在使用中，可能是另一个 App 在用，所以 Cmdr 把它保存在了 {keptAt}。Cmdr 会自己把它放回原处，最晚在下次启动时。",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
+  },
+  "fileOperations.replacement.unfinished": "{path} 已经放回原处，因为替换没有完成。文件夹里已经拷贝过来的部分现在在 {keptAt}。",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "{path} 已经替换好了。旧项目剩下的部分现在在 {keptAt}。",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
   },
   "fileOperations.cancelRollback.reason.drift.named": "保留了 {name}：Cmdr 放好之后它有改动。",
   "@fileOperations.cancelRollback.reason.drift.named": {
@@ -1495,6 +1567,22 @@
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
   },
+  "fileOperations.leftovers.replacementUndone": "Cmdr 已把 {name} 放回 {volumeName} 上的原处，因为替换没有完成。文件夹里已经拷贝过来的部分现在叫 {keptName}。",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
+  },
+  "fileOperations.leftovers.originalKept": "{volumeName} 上的 {name} 这个名字现在属于别的项目，所以 Cmdr 把原来的项目保留为 {keptName}。",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
+  "fileOperations.leftovers.renamedItemHasNewName": "{nameBefore} 已经恢复，现在的名称是 {nameNow}。之前重命名时中途停下了，它就一直处于隐藏状态。",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "{name} 已经恢复，用的还是原来的名称。之前重命名时中途停下了，它就一直处于隐藏状态。",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr 在 {volumeName} 上发现了一次没完成的移动留下的文件，并把它们都留在了原处，也就是在一个名为 {folderName} 的隐藏文件夹里。",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"
@@ -1522,6 +1610,18 @@
   "fileOperations.errorDialog.copyAnyway": "仍要拷贝",
   "@fileOperations.errorDialog.copyAnyway": {
     "sourceHash": "f794181"
+  },
+  "fileOperations.errorDialog.turnOnDirectConnection": "开启直接连接",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "sourceHash": "2cf6e6e"
+  },
+  "fileOperations.errorDialog.connectDirectly": "直接连接",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "sourceHash": "367540b"
+  },
+  "fileOperations.errorDialog.goOnAnyway": "仍然继续",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "sourceHash": "3e04b07"
   },
   "fileOperations.errorDialog.close": "关闭",
   "@fileOperations.errorDialog.close": {

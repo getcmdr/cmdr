@@ -108,12 +108,17 @@ const ONE_FILE: TransferCompletePayload = {
   topLevelSkipped: null,
   refused: null,
   metadataLeftBehind: null,
+  mayBeDeleted: null,
   lockedKept: null,
   durabilityUnconfirmed: null,
   alreadyGone: null,
   attributeSkips: null,
   leftOut: null,
   skipReasons: [],
+  outOfReach: null,
+  askedAboutArchive: null,
+  keptAside: [],
+  unlistedInArchive: 0,
 }
 
 /** One file went, one the OS turned down and left in the pane. */
@@ -175,7 +180,24 @@ describe('a completed trash', () => {
     expect(rememberTrashForUndo).toHaveBeenCalledWith('op-1', {
       sourcePaths: [`${FOLDER}/photo.jpg`],
       itemCount: 1,
+      canBePutBack: true,
     })
+  })
+
+  // #2301: Windows said "done" and named no Recycle Bin item, so there may be nothing to put back.
+  it('names an item that may be deleted for good, and offers no undo', () => {
+    const dialogs = makeState()
+    dialogs.startTransferProgress(props('trash'))
+    setForegroundOperationId('op-1')
+
+    dialogs.handleTransferComplete({ ...ONE_FILE, mayBeDeleted: { itemCount: 1, paths: [`${FOLDER}/photo.jpg`] } })
+
+    expect(raisedToast().options.props).toMatchObject({ operationId: 'op-1', undoable: false })
+    expect(rememberTrashForUndo).not.toHaveBeenCalled()
+    expect(addToast).toHaveBeenCalledWith(
+      expect.stringContaining('photo.jpg'),
+      expect.objectContaining({ level: 'warn', dismissal: 'persistent' }),
+    )
   })
 
   it('gives the user longer to reach the buttons than a plain toast gets', () => {

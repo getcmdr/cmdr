@@ -272,8 +272,10 @@ pub fn fold_batch(per_path: Vec<(AppPathBuf, CopyScanResult)>) -> BatchScanResul
     for (_, scan) in &per_path {
         aggregate.file_count += scan.file_count;
         aggregate.dir_count += scan.dir_count;
-        aggregate.total_bytes += scan.total_bytes;
-        aggregate.dedup_bytes += scan.dedup_bytes;
+        // Saturating: an archive's sizes are its own claims, and a wrapped sum
+        // would pass every space check.
+        aggregate.total_bytes = aggregate.total_bytes.saturating_add(scan.total_bytes);
+        aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(scan.dedup_bytes);
     }
     if let [(_, only)] = per_path.as_slice() {
         aggregate.top_level_is_directory = only.top_level_is_directory;
@@ -410,8 +412,8 @@ fn walk_directory<'a>(
                 let size = entry.size.unwrap_or(0);
                 keep(files, &entry);
                 into.file_count += 1;
-                into.total_bytes += size;
-                into.dedup_bytes += size;
+                into.total_bytes = into.total_bytes.saturating_add(size);
+                into.dedup_bytes = into.dedup_bytes.saturating_add(size);
                 boundary.file(&child, size).await?;
             }
             if opening.is_none() {

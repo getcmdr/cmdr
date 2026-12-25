@@ -5,6 +5,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::reservation::try_reserve_initializing_phase_on;
 use super::*;
 use crate::NoopEventSink;
@@ -23,14 +25,14 @@ fn fresh(seed: Option<Freshness>) -> Arc<std::sync::Mutex<Option<Freshness>>> {
 #[test]
 fn a_start_takes_a_paused_slot_over_and_a_pause_restart_respects_a_stop() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let vid = "paused-takeover";
+    let vid = test_volume_id("paused-takeover");
     let registry: Registry = std::sync::Mutex::new(HashMap::new());
     let old_db = dir.path().join("old.db");
     let _old_store = IndexStore::open(&old_db).expect("old store");
     let old_pool = Arc::new(ReadPool::new(old_db.clone()).expect("old pool"));
-    install_read_pool(vid, Arc::clone(&old_pool));
+    install_read_pool(&vid, Arc::clone(&old_pool));
     registry.lock_ignore_poison().insert(
-        vid.to_string(),
+        vid.clone(),
         IndexInstance {
             phase: IndexPhase::Paused {
                 db_path: old_db.clone(),
@@ -38,7 +40,7 @@ fn a_start_takes_a_paused_slot_over_and_a_pause_restart_respects_a_stop() {
             },
             started_as: StartRequest::for_test(IndexVolumeKind::Local),
             signals: VolumeSignals::new(fresh(Some(Freshness::Paused)), NoopEventSink::shared()),
-            work: VolumeWork::for_test(vid),
+            work: VolumeWork::for_test(&vid),
         },
     );
 
@@ -47,7 +49,7 @@ fn a_start_takes_a_paused_slot_over_and_a_pause_restart_respects_a_stop() {
     let new_pool = Arc::new(ReadPool::new(new_db.clone()).expect("new pool"));
     let reserved = try_reserve_initializing_phase_on(
         &registry,
-        vid,
+        &vid,
         StartRequest::for_test(IndexVolumeKind::Local).after_space_pause(),
         new_store,
         Arc::clone(&new_pool),
@@ -58,17 +60,17 @@ fn a_start_takes_a_paused_slot_over_and_a_pause_restart_respects_a_stop() {
     assert!(
         registry
             .lock_ignore_poison()
-            .get(vid)
+            .get(&vid)
             .is_some_and(|i| is_initializing_phase(&i.phase)),
         "the slot now holds the new start"
     );
     assert!(
-        get_read_pool_for(vid).is_some_and(|pool| Arc::ptr_eq(&pool, &new_pool)),
+        get_read_pool_for(&vid).is_some_and(|pool| Arc::ptr_eq(&pool, &new_pool)),
         "the new pool routes the volume's reads"
     );
     drop(reserved);
-    uninstall_read_pool(vid);
-    uninstall_pending_sizes(vid);
+    uninstall_read_pool(&vid);
+    uninstall_pending_sizes(&vid);
 
     // The same restart, after a stop took the key away: refused.
     let gone: Registry = std::sync::Mutex::new(HashMap::new());
@@ -77,7 +79,7 @@ fn a_start_takes_a_paused_slot_over_and_a_pause_restart_respects_a_stop() {
     assert!(
         try_reserve_initializing_phase_on(
             &gone,
-            vid,
+            &vid,
             StartRequest::for_test(IndexVolumeKind::Local).after_space_pause(),
             late_store,
             Arc::new(ReadPool::new(late_db.clone()).expect("late pool")),
@@ -87,5 +89,5 @@ fn a_start_takes_a_paused_slot_over_and_a_pause_restart_respects_a_stop() {
         .is_err(),
         "a pause's restart never starts a volume somebody stopped meanwhile"
     );
-    assert!(get_read_pool_for(vid).is_none(), "and installs nothing");
+    assert!(get_read_pool_for(&vid).is_none(), "and installs nothing");
 }

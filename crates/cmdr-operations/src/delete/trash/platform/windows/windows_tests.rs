@@ -141,6 +141,28 @@ fn a_bin_being_made_is_asked_again() {
     assert_eq!(waited, WAITS[..2]);
 }
 
+/// The bin's folders may not open for that same moment, whether `bin.rs` looks before the Shell is
+/// asked or as the Shell announces the recycle: both are asked again.
+#[test]
+fn a_bin_whose_folders_dont_open_yet_is_asked_again() {
+    let Stopped::Shell(seen_by_the_sink) = vetoed(VetoTrigger::NoLongerFits(Bin::Damaged)) else {
+        unreachable!("the sink's veto is the Shell's half");
+    };
+    for stopped in [Stopped::BinDamaged, Stopped::from(seen_by_the_sink)] {
+        let mut answers = vec![Ok("landed"), Err(stopped)];
+        let mut waited = Vec::new();
+
+        let result = ask_until_settled(|| answers.pop().unwrap(), |pause| waited.push(pause));
+
+        assert_eq!((result, waited.len()), (Ok("landed"), 1), "{stopped:?}");
+        // Seen on the disk either way, so no folder has to be added up first.
+        assert_eq!(
+            reason_for(stopped, || FolderWeight::Unknown),
+            TrashRefusalKind::BinRefused
+        );
+    }
+}
+
 /// A Shell that keeps saying so is believed: the refusal stands, and the item stays.
 #[test]
 fn a_shell_that_never_offers_the_bin_is_refused_in_the_end() {
@@ -166,7 +188,7 @@ fn every_other_refusal_is_final_at_once() {
 
     for stopped in [
         vetoed(VetoTrigger::SecondAnnouncement),
-        vetoed(VetoTrigger::NoLongerFits),
+        vetoed(VetoTrigger::NoLongerFits(Bin::PastLimit)),
         Stopped::KeepsNone,
         Stopped::PastLimit,
         Stopped::Unread,
@@ -184,6 +206,80 @@ fn every_other_refusal_is_final_at_once() {
         );
 
         assert_eq!((result, tries), (Err(stopped), 1));
+    }
+}
+
+/// Each wall says its own reason: only a drive without a bin says there's none (#2301).
+#[test]
+fn every_refusal_has_its_own_reason() {
+    use windows::core::HRESULT;
+
+    let folder_answered = |code: u32| {
+        Stopped::Shell(Refusal::NoRecycleBin(Veto {
+            trigger: VetoTrigger::SecondAnnouncement,
+            flags: 0x202,
+            first_flags: RECYCLE,
+            first_result: Some(HRESULT::from_win32(code)),
+            same_item: false,
+        }))
+    };
+    for (stopped, weight, reason) in [
+        (
+            Stopped::KeepsNone,
+            FolderWeight::Fits,
+            TrashRefusalKind::NoTrashForVolume,
+        ),
+        (Stopped::PastLimit, FolderWeight::Fits, TrashRefusalKind::PastBinLimit),
+        (Stopped::Unread, FolderWeight::Fits, TrashRefusalKind::Other),
+        // Seen on the disk, so no folder has to be added up first.
+        (Stopped::BinDamaged, FolderWeight::Unknown, TrashRefusalKind::BinRefused),
+        (
+            vetoed(VetoTrigger::NotRecycling),
+            FolderWeight::Fits,
+            TrashRefusalKind::BinRefused,
+        ),
+        (
+            vetoed(VetoTrigger::SecondAnnouncement),
+            FolderWeight::Fits,
+            TrashRefusalKind::BinRefused,
+        ),
+        // A folder too big for the bin is refused the same way as anything for a broken one.
+        (
+            vetoed(VetoTrigger::NotRecycling),
+            FolderWeight::PastLimit,
+            TrashRefusalKind::PastBinLimit,
+        ),
+        (
+            vetoed(VetoTrigger::SecondAnnouncement),
+            FolderWeight::PastLimit,
+            TrashRefusalKind::PastBinLimit,
+        ),
+        // Too much in it to add up in time: nobody may call the bin damaged for that.
+        (
+            vetoed(VetoTrigger::NotRecycling),
+            FolderWeight::Unknown,
+            TrashRefusalKind::Other,
+        ),
+        (
+            vetoed(VetoTrigger::NoLongerFits(Bin::PastLimit)),
+            FolderWeight::Fits,
+            TrashRefusalKind::PastBinLimit,
+        ),
+        (
+            vetoed(VetoTrigger::NoLongerFits(Bin::KeepsNone)),
+            FolderWeight::Fits,
+            TrashRefusalKind::NoTrashForVolume,
+        ),
+        (
+            vetoed(VetoTrigger::NoLongerFits(Bin::Unread)),
+            FolderWeight::Fits,
+            TrashRefusalKind::Other,
+        ),
+        // The Shell said why the folder couldn't go whole.
+        (folder_answered(32), FolderWeight::Fits, TrashRefusalKind::InUse),
+        (folder_answered(5), FolderWeight::Fits, TrashRefusalKind::NotPermitted),
+    ] {
+        assert_eq!(reason_for(stopped, || weight), reason, "{stopped:?}, {weight:?}");
     }
 }
 
@@ -285,16 +381,10 @@ fn through_the_admin_share(file: &Path) -> Option<PathBuf> {
     Some(through_share)
 }
 
-fn assert_no_trash_for_volume(result: &Result<Option<PathBuf>, MutationError>) {
+fn assert_refused_as(expected: TrashRefusalKind, result: &Result<Option<PathBuf>, MutationError>) {
     assert!(
-        matches!(
-            result,
-            Err(MutationError::TrashRefused {
-                reason: TrashRefusalKind::NoTrashForVolume,
-                ..
-            })
-        ),
-        "{result:?}"
+        matches!(result, Err(MutationError::TrashRefused { reason, .. }) if *reason == expected),
+        "{expected:?}: {result:?}"
     );
 }
 
@@ -309,7 +399,7 @@ fn a_path_with_no_recycle_bin_is_refused_and_kept() {
         return;
     };
 
-    assert_no_trash_for_volume(&move_to_trash_sync(&through_share));
+    assert_refused_as(TrashRefusalKind::NoTrashForVolume, &move_to_trash_sync(&through_share));
     assert_eq!(fs::read_to_string(&file).unwrap(), "keep", "never deleted for good");
 }
 
@@ -383,7 +473,7 @@ fn an_item_that_cant_be_read_is_never_handed_to_the_shell() {
     assert_eq!(weigh_and_recycle(&gone).err(), Some(Stopped::Unread));
     assert_eq!(
         shell::announce(&gone, &[RECYCLE]).1.map(|v| v.trigger),
-        Some(VetoTrigger::NoLongerFits)
+        Some(VetoTrigger::NoLongerFits(Bin::Unread))
     );
 }
 
@@ -407,7 +497,7 @@ fn the_sink_stops_a_file_that_outgrew_the_bin_since_it_was_weighed() {
     let (let_through, veto) = shell::announce(&plain, &[RECYCLE]);
 
     assert_eq!(let_through, [false]);
-    assert_eq!(veto.map(|v| v.trigger), Some(VetoTrigger::NoLongerFits));
+    assert_eq!(veto.map(|v| v.trigger), Some(VetoTrigger::NoLongerFits(Bin::PastLimit)));
 }
 
 /// Marks `file` sparse (`fsutil`) and stretches it to `len` bytes, which takes no disk
@@ -466,7 +556,7 @@ fn a_file_past_the_recycle_bins_limit_is_refused_and_kept() {
         _ => None,
     };
 
-    assert_no_trash_for_volume(&result);
+    assert_refused_as(TrashRefusalKind::PastBinLimit, &result);
     assert_eq!(fs::metadata(&file).unwrap().len(), len, "never deleted for good");
 }
 
@@ -506,7 +596,7 @@ fn a_folder_past_the_recycle_bins_limit_is_refused_whole() {
         _ => None,
     };
 
-    assert_no_trash_for_volume(&result);
+    assert_refused_as(TrashRefusalKind::PastBinLimit, &result);
     assert_eq!(fs::metadata(&a).unwrap().len(), each);
     assert_eq!(fs::metadata(&b).unwrap().len(), each);
 }
@@ -620,4 +710,30 @@ fn the_shells_codes_read_as_reasons() {
     assert_eq!(refusal_kind_of(HRESULT::from_win32(33)), TrashRefusalKind::InUse);
     assert_eq!(refusal_kind_of(E_ACCESSDENIED), TrashRefusalKind::NotPermitted);
     assert_eq!(refusal_kind_of(E_FAIL), TrashRefusalKind::Other);
+}
+
+/// On a drive whose bin is damaged, a file and a folder stay, and the Shell isn't asked: it would
+/// open a dialog of its own, with "Yes" to emptying the whole bin as the default, and wait.
+#[test]
+fn a_damaged_bin_is_refused_before_the_shell_can_ask_about_it() {
+    use cmdr_fs::testing::detachable_disk::DetachableDisk;
+
+    let Some(disk) = DetachableDisk::attach_or_skip() else {
+        return;
+    };
+    let root = disk.root();
+    fs::write(root.join("$RECYCLE.BIN"), "not a folder").unwrap();
+    let file = root.join("note.txt");
+    fs::write(&file, "keep me").unwrap();
+    let folder = root.join("trip");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("photo.jpg"), "keep me too").unwrap();
+
+    for item in [&file, &folder] {
+        assert_eq!(bin::verdict(item), Bin::Damaged, "{}", item.display());
+        assert_refused_as(TrashRefusalKind::BinRefused, &move_to_trash_sync(item));
+    }
+
+    assert_eq!(fs::read_to_string(&file).unwrap(), "keep me");
+    assert_eq!(fs::read_to_string(folder.join("photo.jpg")).unwrap(), "keep me too");
 }

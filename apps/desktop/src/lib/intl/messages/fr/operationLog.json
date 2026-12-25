@@ -152,6 +152,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Windows n’a pas indiqué où cet élément a atterri. Il est peut-être supprimé définitivement. Regardez dans la Corbeille.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Lecture des éléments de cette opération…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -232,9 +236,21 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr a ignoré cet élément car il aurait remplacé un autre élément que vous avez choisi.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
+  "operationLog.skipReason.linkToDestination": "Cmdr a ignoré cet élément, car c’est un lien symbolique vers ce qu’il aurait remplacé.",
+  "@operationLog.skipReason.linkToDestination": {
+    "sourceHash": "5430ec4"
+  },
   "operationLog.skipReason.brokenLink": "Cmdr a ignoré cet élément à cause d’un lien symbolique rompu.",
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
+  },
+  "operationLog.skipReason.linkNotHeld": "Cmdr a ignoré cet élément car la destination ne peut pas contenir de liens.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
   },
   "operationLog.skipReason.alreadyGone": "Cet élément était déjà revenu à son état d’origine.",
   "@operationLog.skipReason.alreadyGone": {
@@ -267,6 +283,18 @@
   "operationLog.skipReason.inUse": "Cet élément était utilisé, peut-être par une autre app, Cmdr l’a donc laissé tel quel.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Cet élément est de retour à son emplacement d’origine, mais la copie déplacée était utilisée, elle est donc toujours là aussi. Fermez l’app qui l’utilise, puis revenez en arrière sur le reste.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Cet élément est de retour à son emplacement d’origine, mais Cmdr n’a pas pu supprimer la copie déplacée, elle est donc toujours là aussi. Vérifiez que vous avez le droit de la supprimer, puis revenez en arrière sur le reste.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Cet élément est de retour à son emplacement d’origine, et la copie déplacée est toujours là aussi. L’un des deux a changé depuis, ou Cmdr n’a pas pu le vérifier, il a donc gardé les deux. Supprimez celui dont vous n’avez pas besoin.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr n’a pas pu savoir d’après l’historique des opérations où se trouve exactement cet élément, Cmdr l’a donc laissé tel quel.",
   "@operationLog.skipReason.unreadablePath": {
@@ -323,6 +351,14 @@
   "operationLog.summary.archiveEdit": "Archive modifiée",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
+  },
+  "operationLog.summary.archiveEditCanceled": "Modification d’une archive annulée",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "La modification d’une archive n’a pas pu se terminer",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
   },
   "operationLog.summary.archiveExtract": "Archive extraite",
   "@operationLog.summary.archiveExtract": {
@@ -480,6 +516,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows n’a pas indiqué où ces éléments ont atterri dans la Corbeille, Cmdr ne peut donc pas les remettre en place. Vous pouvez toujours les restaurer vous-même depuis la Corbeille.} other {Le système n’a pas indiqué où ces éléments ont atterri dans la corbeille, Cmdr ne peut donc pas les remettre en place. Vous pouvez toujours les restaurer vous-même depuis la corbeille.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Windows n’a pas indiqué où certains de ces éléments ont atterri. Ils sont peut-être supprimés définitivement, et Cmdr ne peut pas les remettre en place. Regardez dans la Corbeille.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Connectez le disque utilisé par cette opération, puis réessayez.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

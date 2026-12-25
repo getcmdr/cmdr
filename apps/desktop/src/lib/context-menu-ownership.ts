@@ -42,12 +42,20 @@ export type GlobalContextMenuAction =
   /** `preventDefault`, so the only right-click menus outside text fields are Cmdr's. */
   | 'suppress'
 
+/** `<input>` types with no text to edit: the engine would show its page menu there, not an edit menu. */
+const TEXTLESS_INPUT_TYPES = new Set(['radio', 'checkbox', 'range', 'color', 'file', 'button', 'submit', 'reset'])
+
+function takesNativeTextMenu(target: EventTarget | null): boolean {
+  if (target instanceof HTMLInputElement && TEXTLESS_INPUT_TYPES.has(target.type)) return false
+  return isTextInputTarget(target)
+}
+
 /** Decides who owns this right-click: the text field under the pointer, or Cmdr. */
 export function resolveGlobalContextMenuAction(
   event: MouseEvent,
   contextMenus: ContextMenus = convention('contextMenus'),
 ): GlobalContextMenuAction {
-  if (contextMenus === 'native') return isTextInputTarget(event.target) ? 'native-text-menu' : 'suppress'
+  if (contextMenus === 'native') return takesNativeTextMenu(event.target) ? 'native-text-menu' : 'suppress'
   switch (textTargetOf(event.target).kind) {
     case 'field':
       return 'in-page-text-menu'

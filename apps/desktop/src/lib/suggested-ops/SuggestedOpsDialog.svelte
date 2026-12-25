@@ -21,6 +21,7 @@
     import type { SuggestedSweepView } from '#lib/tauri-commands/index.js'
     import { approvableCount, closeSuggestedOps, pendingGroups, suggestedOpsState } from './suggested-ops-trigger.svelte'
     import { approveKey, shownVerb, sweepHeadingHidden, sweepWhen } from './suggested-ops-copy'
+    import { isReasonNotice } from './suggested-ops-refusal'
     import AgentReason from './AgentReason.svelte'
     import SuggestedOpsGroup from './SuggestedOpsGroup.svelte'
     import type { RevealSuggestedPath } from './suggested-ops-row-actions'
@@ -113,7 +114,10 @@
     {#if suggestedOpsState.decisionNotice}
         <!-- Above the list rather than inside a group: after the re-read the group may be gone
              (its approval did land), and the notice still has to be read. -->
-        <p class="decision-notice type-small" role="alert">{tString(suggestedOpsState.decisionNotice)}</p>
+        {@const calm = isReasonNotice(suggestedOpsState.decisionNotice)}
+        <p class="decision-notice type-small" class:decision-notice-calm={calm} role={calm ? 'status' : 'alert'}>
+            {tString(suggestedOpsState.decisionNotice)}
+        </p>
     {/if}
 
     <!-- A re-read keeps the groups on screen: only the FIRST read has nothing to show yet.
@@ -209,6 +213,12 @@
         border-radius: var(--radius-sm);
         background: var(--color-error-bg);
         color: var(--color-error-text);
+    }
+
+    /* Nothing went wrong: it only says what Cmdr remembers. */
+    .decision-notice-calm {
+        background: var(--color-bg-tertiary);
+        color: var(--color-text-primary);
     }
 
     .sweep + .sweep {

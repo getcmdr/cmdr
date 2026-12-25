@@ -94,6 +94,34 @@ describe('Combobox value model', () => {
     expect(onInputValueChange).toHaveBeenCalledWith('gpt-4o-mini')
   })
 
+  it('hands every pick to `onPick`, a repeat of the same row included, and leaves the text alone', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const onPick = vi.fn<(v: string) => void>()
+    const onInputValueChange = vi.fn<(v: string) => void>()
+    const items: ComboboxItem[] = [
+      { value: 'testbox', label: 'testbox' },
+      { value: 'jumped', label: 'jumped', description: 'Not yet', disabled: true },
+    ]
+    mount(Combobox, { target, props: { items, inputValue: '', onInputValueChange, onPick, ariaLabel: 'Address' } })
+    flushSync()
+    const pick = async (label: string) => {
+      getInput(target).click()
+      await tick()
+      const content = document.getElementById(getInput(target).getAttribute('aria-controls') ?? '')
+      const row = [...(content?.querySelectorAll<HTMLElement>('.combobox-item') ?? [])].find((el) =>
+        el.textContent.includes(label),
+      )
+      row?.click()
+      await tick()
+    }
+    await pick('testbox')
+    await pick('testbox')
+    await pick('jumped')
+    expect(onPick.mock.calls).toEqual([['testbox'], ['testbox']])
+    expect(onInputValueChange).not.toHaveBeenCalled()
+  })
+
   it('shows its inputValue when the suggestion list arrives after a fetch (cold start, then populated)', () => {
     // The field starts with a custom value and an empty list (cold start), then a re-render hands it
     // a populated list while keeping the same inputValue. Ark must not drop the typed text. Driving

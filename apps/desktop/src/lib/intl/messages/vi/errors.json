@@ -1377,6 +1377,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Các thư mục ở đây có thể là liên kết đến thư mục khác",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Mục chia sẻ “{share}” hiển thị liên kết đến thư mục khác như thư mục thông thường, và chỉ máy chủ của mục này mới phân biệt được. Cmdr không thể hỏi máy chủ khi kết nối trực tiếp đang tắt, nên đã dừng trước khi xóa bất cứ thứ gì.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Mục chia sẻ “{share}” hiển thị liên kết đến thư mục khác như thư mục thông thường, và máy chủ của mục này quá cũ để phân biệt được. Nếu một thư mục bạn chọn là liên kết hoặc có chứa liên kết, việc tiếp tục cũng sẽ xóa các tệp mà liên kết đó dẫn đến.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Mục chia sẻ “{share}” hiển thị liên kết đến thư mục khác như thư mục thông thường, và Cmdr cần thông tin đăng nhập trước khi có thể hỏi máy chủ đâu là liên kết. Nếu một thư mục bạn chọn là liên kết hoặc có chứa liên kết, việc tiếp tục cũng sẽ xóa các tệp mà liên kết đó dẫn đến.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Mục chia sẻ “{share}” hiển thị liên kết đến thư mục khác như thư mục thông thường, và Cmdr không kết nối trực tiếp được tới máy chủ để hỏi đâu là liên kết. Nếu một thư mục bạn chọn là liên kết hoặc có chứa liên kết, việc tiếp tục cũng sẽ xóa các tệp mà liên kết đó dẫn đến.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Hãy bật kết nối trực tiếp cho mục chia sẻ này, rồi Cmdr sẽ đưa bạn trở lại đúng câu hỏi này.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Kết nối trực tiếp đang tắt cho mọi mục chia sẻ. Bạn có thể bật riêng cho mục chia sẻ này, rồi Cmdr sẽ đưa bạn trở lại đúng câu hỏi này.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Chỉ tiếp tục nếu bạn biết chắc trong đó không có liên kết nào.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "Hai thư mục này là một",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "“{name}” và “{other}” là cùng một thư mục trên máy chủ: một trong hai là liên kết đến thư mục kia, và Cmdr không phân biệt được. Nếu tiếp tục, các tệp sẽ biến mất khỏi cả hai.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Để giữ lại các tệp, hãy hủy rồi xóa liên kết ngay trên máy chủ.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "Cmdr đã giữ nguyên một liên kết",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "“{name}” là một liên kết trên mục chia sẻ “{share}”. Khi không có kết nối trực tiếp, mọi thay đổi sẽ tác động đến tệp hoặc thư mục mà liên kết dẫn đến, nên Cmdr đã giữ nguyên cả hai.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Hãy kết nối trực tiếp với mục chia sẻ rồi thử lại, hoặc thay đổi liên kết ngay trên máy chủ.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "“{name}” là một liên kết mà chỉ chính máy chủ mới thay đổi được. Mọi thao tác của Cmdr với liên kết này sẽ tác động đến tệp hoặc thư mục mà nó dẫn đến, nên Cmdr đã giữ nguyên cả hai.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Hãy thay đổi hoặc xóa liên kết ngay trên máy chủ, rồi thử lại.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "Một liên kết ở đây dẫn trở lại chính thư mục chứa nó",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Chưa có gì bị xóa. “{name}” trong “{folder}” là một liên kết dẫn trở lại “{target}”, và chỉ máy chủ mới xóa được liên kết này.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Hãy xóa liên kết ngay trên máy chủ, rồi thử lại.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Phát hiện vòng lặp liên kết",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1785,6 +1861,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Tệp zip đã thay đổi trong lúc đó",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Tệp zip tại {path} đã thay đổi trong lúc Cmdr đang xử lý, nên Cmdr đã để nguyên tệp đó. Thay đổi của bạn không có trong tệp.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Tệp zip không còn là tệp lúc bạn bắt đầu nữa. Hãy xem trong tệp hiện có gì trước khi thay đổi lại.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr không thể đặt một mục vào bên trong một tệp",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1796,6 +1884,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "Hãy đổi tên tệp đó trong tệp zip, hoặc đặt mục này ở chỗ khác, rồi thử lại.",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "Không tìm thấy mục này trong tệp zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr không tìm thấy {name} trong {path}. Có thể tệp zip đã thay đổi từ khi Cmdr hiển thị nội dung của nó. Cmdr đã để nguyên tệp zip.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Hãy xem tệp zip hiện có những gì, rồi thử lại.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "Tên tệp không hợp lệ",
   "@errors.write.invalidName.title": {
@@ -1840,6 +1940,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, other {Thùng rác không nhận được # mục vì tên của chúng, nên các mục đó vẫn nằm nguyên chỗ cũ.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, other {# mục quá lớn so với Thùng rác, nên các mục đó vẫn nằm nguyên chỗ cũ.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, other {Thùng rác trên ổ đĩa này không nhận # mục, nên Cmdr để nguyên các mục đó ở chỗ cũ.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {# mục vẫn nằm nguyên chỗ cũ vì đang được một ứng dụng khác mở.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1888,6 +1996,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows hiểu nhầm một tên kết thúc bằng dấu chấm hoặc dấu cách, hay một tên dành riêng như “aux”, thành thứ khác. Hãy đổi tên các mục này trước, hoặc xóa chúng bằng lệnh Xóa vĩnh viễn.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Hãy tăng giới hạn trong phần Thuộc tính của Thùng rác, rồi thử lại. Hoặc xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Hãy tăng giới hạn trong phần Thuộc tính của Thùng rác, rồi thử lại. Hoặc xóa các mục này bằng lệnh Xóa vĩnh viễn.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Thùng rác có thể đã bị hỏng. Hãy dọn sạch Thùng rác trong Windows, rồi thử lại. Nếu vẫn không được, hãy kiểm tra ổ đĩa: mở Thuộc tính của ổ đĩa, rồi chọn Công cụ > Kiểm tra. Nếu đó là một thư mục, có thể thứ gì đó bên trong đang mở trong một ứng dụng khác.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {Dịch vụ đám mây của bạn không cho Cmdr chuyển # mục vào thùng rác.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2429,9 +2549,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Hệ thống tệp ở đích không chứa được liên kết mềm, nên Cmdr không đặt liên kết tại {path}. Ở đó không có gì thay đổi.",
+  "errors.write.linksNotSupported.message": "Hệ thống tệp ở đích không chứa được liên kết, nên Cmdr không đặt liên kết này tại {path}. Ở đó không có gì thay đổi.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Hãy sao chép sang ổ đĩa được định dạng APFS hoặc Mac OS Extended, hoặc bỏ liên kết ra khỏi những gì bạn sao chép.} windows {Hãy sao chép sang ổ đĩa được định dạng NTFS, hoặc bỏ liên kết ra khỏi những gì bạn sao chép.} other {Hãy sao chép sang ổ đĩa dùng hệ thống tệp Linux như ext4, hoặc bỏ liên kết ra khỏi những gì bạn sao chép.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2485,6 +2605,50 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Máy tính này không mở được mục đó",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "{path} vẫn ở đó, nhưng máy tính này không mở được mục đó theo tên: thường là ở đó còn một mục khác có tên trông giống hệt. Chưa có gì thay đổi.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Để truy cập mọi mục trên một mục chia sẻ mạng, hãy kết nối trực tiếp tới đó trong Cmdr, hoặc đổi tên mục trên máy chủ.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Một thư mục vẫn còn",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "{path} vẫn còn vì thư mục này không trống. Có thể có gì đó đã được thêm vào trong lúc xóa.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "{path} vẫn còn.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "Cmdr đã xóa mọi thứ khác có thể xóa được.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Hãy xem bên trong thư mục trước. Nếu bạn không cần những gì ở đó, hãy xóa lại thư mục.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "Tên này đã được dùng",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Thư mục đã có một mục tên “{name}”. Tên của mục đó trông giống hệt nhưng được lưu theo cách khác, và Cmdr không truy cập được mục đó qua kết nối này, nên chưa có gì thay đổi.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Hãy chọn tên khác, hoặc nếu đây là mục chia sẻ mạng, hãy kết nối trực tiếp tới mục đó trong Cmdr để truy cập mục trùng tên.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Tệp mới của bạn đang mang tên khác",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"
@@ -2533,6 +2697,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Tệp gốc của bạn đang được sử dụng, có thể bởi một ứng dụng khác, nên Cmdr không thể đưa tệp về {path}. Tệp vẫn an toàn ở {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, other {# tệp gốc của bạn đang được sử dụng, có thể bởi một ứng dụng khác, nên Cmdr không thể đưa chúng trở lại tên cũ. Các tệp vẫn an toàn; phần chi tiết kỹ thuật bên dưới liệt kê từng tệp một.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Hãy đóng ứng dụng đang dùng tệp. Cmdr sẽ tự đặt tệp của bạn về chỗ cũ, muộn nhất là vào lần khởi động tiếp theo. Để xem ngay bây giờ, hãy mở {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Hãy đóng ứng dụng đang dùng các tệp. Cmdr sẽ tự đặt các tệp của bạn về chỗ cũ, muộn nhất là vào lần khởi động tiếp theo. Để xem ngay bây giờ, phần chi tiết kỹ thuật bên dưới cho biết từng tệp đang ở đâu.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} đã trở lại chỗ cũ, vì việc thay thế chưa hoàn tất. Phần đã sao chép được của thư mục giờ nằm ở {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "{path} đã được thay thế. Phần còn lại của mục cũ giờ nằm ở {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "Một mục khác giờ mang tên {path}, nên mục có trước đó nằm ở {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Bản sao đã tới đích, nhưng bản gốc vẫn ở chỗ cũ",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2544,6 +2736,14 @@
   "errors.write.sourceNotRemoved.suggestion": "Để hoàn tất việc di chuyển, hãy tự xóa bản gốc.",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Kết nối trực tiếp của Cmdr tới {volumeName} đã được tắt trước khi việc di chuyển xong.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Mọi thứ đã tới {landedAt}. Tệp zip tại {path} đã thay đổi trong lúc đó, nên Cmdr không gỡ bỏ gì khỏi tệp.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "{name} đã có đầy đủ trên {volumeName} nhưng đang mang tên tạm, và sẽ được đặt đúng tên vào lần tới Cmdr kết nối với {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
@@ -2693,6 +2893,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "Đây là một liên kết mà chỉ chính máy chủ mới thay đổi được, nên Cmdr đã giữ nguyên cả liên kết lẫn mục mà nó dẫn đến.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "Thiết bị đã khởi động lại kết nối. Hãy đợi vài giây rồi thử lại.",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2820,6 +3024,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS đã từ chối chuyển mục này vào Thùng rác.} windows {Windows đã từ chối chuyển mục này vào Thùng rác.} other {Cmdr không chuyển được mục này vào Thùng rác.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Mục này quá lớn so với Thùng rác, nên vẫn nằm nguyên chỗ cũ. Hãy tăng giới hạn trong phần Thuộc tính của Thùng rác, hoặc xóa vĩnh viễn mục này.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Thùng rác trên ổ đĩa này không nhận mục này, nên Cmdr để nguyên nó ở chỗ cũ. Thùng rác có thể đã bị hỏng: hãy dọn sạch Thùng rác trong Windows, rồi thử lại.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr không kết nối được tới máy chủ của mình. Hãy kiểm tra kết nối internet rồi thử lại.",
   "@errors.serverRequest.unreachable": {
@@ -3169,9 +3381,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Đã tắt kết nối trực tiếp",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Kết nối trực tiếp đã được tắt, nên Cmdr đã đóng kết nối đang dùng để đọc `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Hãy vào lại thư mục này để mở mà không dùng kết nối trực tiếp. Nếu mục chia sẻ không còn kết nối nữa, hãy mở từ danh sách **Máy chủ**, nơi bạn có thể bật lại kết nối trực tiếp.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Kết nối tới mục chia sẻ này không mã hóa được, còn Cmdr đang bật “Luôn yêu cầu mã hóa SMB”.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Kết nối trực tiếp vừa được tắt, nên Cmdr không biết thao tác này đã được thực hiện hay chưa. Hãy xem trong thư mục, và thử lại nếu chưa.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Máy chủ không xác nhận các thiết lập bảo mật đã thống nhất với Cmdr, nên Cmdr đã đóng kết nối.",
   "@errors.volume.negotiationInvalid": {
@@ -3192,6 +3420,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Hãy đăng nhập bằng một tài khoản thay vì với tư cách khách, hoặc bật mã hóa SMB trên máy chủ. Bạn cũng có thể tắt “Luôn yêu cầu mã hóa SMB” trong Cài đặt.} linuxGnome {Hãy đăng nhập bằng một tài khoản thay vì với tư cách khách, hoặc bật mã hóa SMB trên máy chủ. Bạn cũng có thể tắt “Luôn yêu cầu mã hóa SMB” trong Tùy thích.} linuxKde {Hãy đăng nhập bằng một tài khoản thay vì với tư cách khách, hoặc bật mã hóa SMB trên máy chủ. Bạn cũng có thể tắt “Luôn yêu cầu mã hóa SMB” trong Cấu hình Cmdr.} other {Hãy đăng nhập bằng một tài khoản thay vì với tư cách khách, hoặc bật mã hóa SMB trên máy chủ. Bạn cũng có thể tắt “Luôn yêu cầu mã hóa SMB” trong Cài đặt.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Đã tắt kết nối trực tiếp",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr đã đóng kết nối trực tiếp tới {volumeName}, nên thao tác này dừng giữa chừng. Những gì đã làm xong vẫn giữ nguyên, và phần còn lại không bị động đến.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Để làm nốt phần còn lại, hãy bắt đầu lại thao tác. Nếu {volumeName} không còn kết nối nữa, trước tiên hãy mở từ danh sách Máy chủ.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Máy chủ không xác nhận kết nối này",
   "@errors.listing.smbNegotiationInvalid.title": {

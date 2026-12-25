@@ -112,8 +112,8 @@ pub struct FactsRequest {
     pub can_share: bool,
     /// Whether the menu shows the tag colors, so their applied state is worth reading.
     pub can_tag: bool,
-    /// The pane's listing, whose volume stores the rows' tags. Empty for a search hit.
-    pub listing_id: String,
+    /// The pane's listing, whose volume stores the rows' tags. `None` for a search hit.
+    pub listing_id: Option<cmdr_listing::ListingId>,
 }
 
 impl FactsRequest {
@@ -344,7 +344,7 @@ fn jobs_for(request: FactsRequest) -> Vec<(FactKind, FactJob)> {
                 let mut menu = crate::file_system::open_with::compute_open_with_menu(listing_paths);
                 // A rule opens files by extension; a folder in the rows has none to give it.
                 if !menu.rows_hold_a_folder {
-                    menu.choices.always = crate::file_system::open_rules::platform::always::offer_for(&paths);
+                    menu.always = crate::file_system::open_rules::platform::always::offer_for(&paths);
                 }
                 Fact::OpenWith(menu.with_send_to())
             }),
@@ -543,7 +543,7 @@ mod tests {
             is_icloud_drive,
             can_share: rows_are_os_paths,
             can_tag: rows_are_os_paths,
-            listing_id: String::new(),
+            listing_id: None,
         };
         // A folder inside an archive: no Open with, no Share, no tag colors, no eviction pair.
         assert_eq!(

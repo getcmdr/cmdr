@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::Inner;
 use crate::ListingLookupError;
 use crate::PaneSelection;
+use crate::listing_id::ListingId;
 use crate::visible_rows::VisibleRows;
 
 /// Statistics about a directory listing.
@@ -46,7 +47,7 @@ impl Inner {
     /// statistics for the selected rows.
     pub(crate) fn get_listing_stats(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         include_hidden: bool,
         selected: Option<&PaneSelection>,
     ) -> Result<ListingStats, ListingLookupError> {

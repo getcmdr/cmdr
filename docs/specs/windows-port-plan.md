@@ -15,10 +15,10 @@ line names. App paths (shipped, #1225): `crates/cmdr-fs/DETAILS.md` § "App path
 Each is worth landing even if Windows never ships. Together they're most of the port.
 
 1. **Platform seams, one shape everywhere.** `<feature>/platform/{mod,macos,linux,windows}.rs`, with `mod.rs` pinning
-   every exported signature (`const _: fn(&Path) -> Option<String> = imp::fetch_icon;`) so each arm must match, a
-   `compile_error!` for unknown targets, and a check that keeps platform cfgs inside seams. Kills six ad hoc dispatch
-   patterns, 63 IPC commands defined once per OS, and about 1,000 lines of hand-mirrored stubs; gives Linux compile-time
-   parity with macOS.
+   every exported signature (`docs/guides/platform-seams.md` § The shape) so each arm must match, a `compile_error!` for
+   unknown targets, and a check that keeps platform cfgs inside seams. Kills six ad hoc dispatch patterns, 63 IPC
+   commands defined once per OS, and about 1,000 lines of hand-mirrored stubs; gives Linux compile-time parity with
+   macOS.
 2. **Remote backends stop depending on OS-mount code.** Un-gating ADB, SFTP, WebDAV, S3, NFS, and saved servers from
    `any(macos, linux)` and putting the OS-mount half of `network/` behind its own seam is the biggest layering fix.
 3. **Typed OS-error classes at the volume boundary.** Classify once in `VolumeError::from_io_at`; consumers match a
@@ -99,9 +99,6 @@ owns its real body. Remove a line when its body lands.
   (#1375), and the DACL answer `NotApplicable`. Real: dates, and the read-only (a FILE's, as Locked) and hidden
   attributes as user flags a copy reads and puts back (`flags_of`, `add_flags`; #1352), the Locked a move asks about
   included (`removal_lock`, `clear_blockers`, #1331).
-- `cmdr_fs::mapped_file_faults` (`mapped_file_faults/platform/windows.rs`), task 47: recovers nothing, so a read of a
-  mapping whose disk left still crashes; Windows' answer is a vectored handler for `EXCEPTION_IN_PAGE_ERROR` beside the
-  crash reporter.
 - `cmdr_fs::durable` directory syncs, task 36: `File::open` on a folder fails on Windows (it needs backup semantics), so
   `DeviceBarriers`' pass logs and skips each noted folder, and `cmdr-operations`' `fsync_dir` returns the error, which
   fails a copy's flush. Files sync through `open_to_sync`, which opens for write on Windows.
@@ -110,9 +107,9 @@ owns its real body. Remove a line when its body lands.
   (dotted and dotless I, final sigma).
 - `cmdr_fs::validation::MAX_PATH_BYTES`: Windows borrows Linux's 4,096 bytes. Task 14 kept path length on the host's
   limit for every volume, so a per-destination limit has no task yet.
-- `memory_diagnostics` (`apps/desktop/src-tauri/src/commands/memory_diagnostics.rs`), task 13: macOS only, as on Linux,
-  since its snapshot is the Mach VM map and malloc zones. The footprint (`PrivateUsage`) and the CPU census (Toolhelp)
-  are real, so the watchdog, the RAM gauge, and `cpu_diagnostics` run on Windows.
+- `memory_diagnostics` (`apps/desktop/src-tauri/src/system_memory/platform/diagnostics.rs`), task 13: macOS only, as on
+  Linux, since its snapshot is the Mach VM map and malloc zones. The footprint (`PrivateUsage`) and the CPU census
+  (Toolhelp) are real, so the watchdog, the RAM gauge, and `cpu_diagnostics` run on Windows.
 - `cmdr-sftp` agent (`transport/platform/windows.rs`), task 46: asks the OpenSSH agent's pipe (or `SSH_AUTH_SOCK`),
   never Pageant.
 - `cmdr_local::LocalWindowsVolume` (`platform/local_windows.rs`), task 35: no ADS-backed xattrs (the contract doesn't
@@ -160,12 +157,9 @@ owns its real body. Remove a line when its body lands.
   flight"), and a refusal names who holds the drive (§ "Windows: who holds the drive" there); a share's unmount takes
   its drive letter away; an SMB Disconnect drops the direct session, as on Linux. MTP, ADB, SFTP, and WebDAV ejects are
   every-OS code and work.
-- Code only the missing Windows arms will call is dead there, held by one crate-root
-  `cfg_attr(target_os = "windows", expect(dead_code))` in the app's `lib.rs` (plus `unused_imports` in the test build,
-  for imports only the macOS and Linux cells use): stored favorites in the switcher
-  (`favorites::target::{on_disk, FavoriteTarget::discovered}`: Windows lists three home folders and the root, never the
-  favorites store), and the native-crash conversion (`next_launch::to_iso8601`, `symbolicate`; task 47). `expect`, so
-  the build fails once nothing's dead and the line can go.
+- The app crate's Windows build warns about dead code like the other two: a function no Windows caller reaches fails the
+  lane. An item only another OS calls lives behind its `platform/` seam or carries its own item-level
+  `expect(dead_code)` with the reason. An import only the macOS and Linux test cells use is `#[cfg(unix)]`.
 - App tests on Windows: 31 test files are `#![cfg(unix)]` and 36 more gate their POSIX-only cells (and helpers) with
   `#[cfg(unix)]`, each for `LocalPosixVolume`, POSIX modes, inodes, `libc` errnos, or `std::os::unix`. Each un-gates as
   `LocalWindowsVolume` grows (task 35).
@@ -201,7 +195,7 @@ One line per task, with where its shape lives now. "Win" tasks were worth it wit
 16. [XS] Win. Done: `cmdr-http`'s `OsSystem` seam.
 17. [S] Win. Done: `cmdr-fs` metadata per OS in `metadata/platform/`.
 18. [M] Win. Done: one command per pinned seam for every command not tied to volumes.
-19. [S] Win. Done: the startup seam, `platform/startup/`.
+19. [S] Win. Done: the startup seam, `platform_startup/`.
 20. [M] Win. Done: one `volumes/` model (`apps/desktop/src-tauri/src/volumes/DETAILS.md`).
 21. [M] Win. Done: the remote backends and saved servers un-gated from `any(macos, linux)`.
 22. [M] Win. Done: `network/os_mount/`, the OS-mount half of `network/` behind its own seam.

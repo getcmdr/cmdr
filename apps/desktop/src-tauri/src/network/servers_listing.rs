@@ -37,10 +37,10 @@ use cmdr_fs::server_meta::{ServerMeta, ServerProtocol, ServerStatus, ShareListAc
 use cmdr_fs::share_meta::SavedShareMeta;
 use cmdr_fs::volume::ConnectionState;
 
+use crate::network::saved_listing::{SavedPlace, SavedServer, ServerNameSource};
 use crate::network::server_identity::{SmbServer, mount_is_from, smb_servers_of};
 use crate::network::share_list_path::{ShareListAddress, share_list_path};
 use crate::network::{HostSource, NetworkHost};
-use crate::saved_servers::{SavedPlace, SavedServer, ServerNameSource};
 use crate::volumes::SmbMountInfo;
 use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 use cmdr_fs::entry::FileEntry;
@@ -57,7 +57,7 @@ pub(crate) const SERVER_ICON_ID: &str = "network:server";
 
 /// What the Servers list reads to build its rows. Memory only, ❌ never the wire.
 pub(crate) struct ServerRowInputs<'a> {
-    /// `saved_servers::listing`, the union of every store.
+    /// `saved_listing::listing`, the union of every store.
     pub saved: &'a [SavedServer],
     /// Discovery's current hosts (`fresh_discovered_hosts`), manual entries included.
     pub hosts: &'a [NetworkHost],
@@ -211,7 +211,7 @@ impl ServerOpens {
 /// knows. The pane sorts them.
 ///
 /// ❗ **Every row's id AND every row's target are unique, and that is this function's
-/// job, ❌ not its caller's.** `saved_servers::listing` unions several stores, and a
+/// job, ❌ not its caller's.** `saved_listing::listing` unions several stores, and a
 /// server recorded in two of them arrives twice. First writer wins, so saved rows win
 /// over found ones.
 pub(crate) fn server_rows(inputs: &ServerRowInputs<'_>) -> Vec<ServerRow> {
@@ -543,7 +543,11 @@ fn place_status(state: Option<ConnectionState>) -> ServerStatus {
         // `Disconnected` says a backoff loop is running, which is a detail of HOW the
         // place gets back: to a person it's still one of their saved servers, and the
         // switcher's dot is where liveness is spelled out.
-        Some(ConnectionState::Disconnected | ConnectionState::Saved) | None => ServerStatus::Saved,
+        // `SwitchedOff` is the moment before the system mount takes over, or the row is
+        // a saved one again.
+        Some(ConnectionState::Disconnected | ConnectionState::Saved | ConnectionState::SwitchedOff) | None => {
+            ServerStatus::Saved
+        }
     }
 }
 
@@ -621,7 +625,7 @@ pub(crate) fn saved_shares_on(
             });
             let saved_account = || user(place.username.as_deref());
             let meta = SavedShareMeta {
-                volume_id: place.volume_id.clone(),
+                volume_id: cmdr_fs::volume::VolumeId::from_wire(place.volume_id.as_str()),
                 status: if mount.is_some() {
                     ServerStatus::Connected
                 } else {

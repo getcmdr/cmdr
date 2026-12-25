@@ -8,6 +8,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Duration;
 
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeId;
+
 use crate::media_index::backend::fake::FakeVisionBackend;
 use crate::media_index::predicate::MediaKind;
 use crate::media_index::progress::NoopProgressSink;
@@ -36,7 +39,7 @@ fn one_worker() -> usize {
 static TEST_BUDGET: std::sync::LazyLock<ByteBudget> = std::sync::LazyLock::new(|| ByteBudget::new(64 * 1024 * 1024));
 
 /// Open a fresh media store + writer for a scratch volume.
-fn media_writer(dir: &std::path::Path, volume_id: &str) -> MediaWriter {
+fn media_writer(dir: &std::path::Path, volume_id: &VolumeId) -> MediaWriter {
     let db_path = media_db_path(dir, volume_id);
     MediaStore::open(&db_path).expect("open media store");
     MediaWriter::spawn(&db_path, volume_id).expect("media writer")
@@ -72,8 +75,9 @@ fn no_sleep(_d: Duration) {}
 
 #[test]
 fn defers_when_not_idle_enriches_nothing() {
+    let volume_id = test_volume_id("smb-vol");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &volume_id);
     let images = [image("/DCIM/a.jpg", 1, 10)];
     let fetcher = FakeByteFetcher::new().with_bytes(os("/DCIM/a.jpg"), b"jpeg".to_vec());
     let backend = FakeVisionBackend::new();
@@ -83,7 +87,7 @@ fn defers_when_not_idle_enriches_nothing() {
     let not_idle = || false;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &volume_id,
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -113,7 +117,7 @@ fn defers_when_not_idle_enriches_nothing() {
         ),
         "a non-idle app defers the network pass"
     );
-    let store = MediaStore::open(&media_db_path(dir.path(), "smb-vol")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     assert!(
         store.status_for("/DCIM/a.jpg").expect("read").is_none(),
         "nothing enriched"
@@ -123,8 +127,9 @@ fn defers_when_not_idle_enriches_nothing() {
 
 #[test]
 fn proceeds_when_idle_and_enriches_over_the_fetched_bytes() {
+    let volume_id = test_volume_id("smb-vol");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &volume_id);
     let images = [image("/DCIM/a.jpg", 1, 10)];
     let fetcher = FakeByteFetcher::new().with_bytes(os("/DCIM/a.jpg"), b"jpeg".to_vec());
     let backend = FakeVisionBackend::new().with_text("/DCIM/a.jpg", "a beach at sunset");
@@ -133,7 +138,7 @@ fn proceeds_when_idle_and_enriches_over_the_fetched_bytes() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &volume_id,
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -156,7 +161,7 @@ fn proceeds_when_idle_and_enriches_over_the_fetched_bytes() {
     assert!(matches!(outcome, NetworkPassOutcome::Completed(s) if s.enriched == 1));
 
     // The bytes were fetched off the "mount" and OCR'd; the text is searchable.
-    let index = MediaIndex::open(dir.path(), "smb-vol");
+    let index = MediaIndex::open(dir.path(), &volume_id);
     let hits = index.search_ocr("beach", 10).expect("search");
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].path, "/DCIM/a.jpg");
@@ -166,7 +171,7 @@ fn proceeds_when_idle_and_enriches_over_the_fetched_bytes() {
 #[test]
 fn bandwidth_throttle_is_invoked_per_fetched_image() {
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &test_volume_id("smb-vol"));
     let images = [image("/DCIM/a.jpg", 1, 4), image("/DCIM/b.jpg", 1, 4)];
     let fetcher = FakeByteFetcher::new()
         .with_bytes(os("/DCIM/a.jpg"), vec![0u8; 1_000_000])
@@ -183,7 +188,7 @@ fn bandwidth_throttle_is_invoked_per_fetched_image() {
     let recorded: RefCell<Vec<Duration>> = RefCell::new(Vec::new());
     let record = |d: Duration| recorded.borrow_mut().push(d);
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &test_volume_id("smb-vol"),
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -213,8 +218,9 @@ fn bandwidth_throttle_is_invoked_per_fetched_image() {
 
 #[test]
 fn disconnect_mid_pass_keeps_completed_rows_and_writes_no_failure() {
+    let volume_id = test_volume_id("smb-vol");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &volume_id);
     let images = [image("/DCIM/a.jpg", 1, 10), image("/DCIM/b.jpg", 1, 10)];
     // a.jpg fetches fine; b.jpg's fetch disconnects (unmount mid-pass).
     let fetcher = FakeByteFetcher::new()
@@ -226,7 +232,7 @@ fn disconnect_mid_pass_keeps_completed_rows_and_writes_no_failure() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &volume_id,
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -257,7 +263,7 @@ fn disconnect_mid_pass_keeps_completed_rows_and_writes_no_failure() {
         "a mid-pass unmount pauses, it doesn't complete"
     );
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "smb-vol")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     // The completed image's row survives.
     let a = store.status_for("/DCIM/a.jpg").expect("read a");
     assert!(a.is_some(), "the completed image's row is kept across the unmount");
@@ -274,8 +280,9 @@ fn disconnect_mid_pass_keeps_completed_rows_and_writes_no_failure() {
 
 #[test]
 fn gc_does_not_fire_on_a_disconnect() {
+    let volume_id = test_volume_id("smb-vol");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &volume_id);
     // Pre-seed a stored row whose source is absent from THIS walk. A completed pass
     // would GC it — but a disconnected pass must NOT.
     writer
@@ -301,12 +308,12 @@ fn gc_does_not_fire_on_a_disconnect() {
     let fetcher = FakeByteFetcher::new().disconnect_on(os("/DCIM/b.jpg"));
     let backend = FakeVisionBackend::new();
     let policy = ConservativeFetchPolicy::default();
-    let statuses = crate::media_index::scheduler::enrich::load_statuses(dir.path(), "smb-vol");
+    let statuses = crate::media_index::scheduler::enrich::load_statuses(dir.path(), &volume_id);
 
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &volume_id,
         mount_root: MOUNT,
         images: &images,
         statuses: &statuses,
@@ -334,7 +341,7 @@ fn gc_does_not_fire_on_a_disconnect() {
         }
     ));
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "smb-vol")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     assert!(
         store.status_for("/DCIM/old.jpg").expect("read").is_some(),
         "a disconnect must NOT GC a volume's existing coverage"
@@ -346,8 +353,9 @@ fn gc_does_not_fire_on_a_disconnect() {
 
 #[test]
 fn override_enriches_a_low_importance_folder_while_the_rest_defers() {
+    let volume_id = test_volume_id("smb-vol");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &volume_id);
     // Two folders; only /Photos is overridden. A synthetic importance signal scores
     // BOTH low (below threshold), so without the override neither would enrich.
     let images = [image("/Photos/keep.jpg", 1, 10), image("/Misc/skip.jpg", 1, 10)];
@@ -372,7 +380,7 @@ fn override_enriches_a_low_importance_folder_while_the_rest_defers() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &volume_id,
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -394,7 +402,7 @@ fn override_enriches_a_low_importance_folder_while_the_rest_defers() {
     let outcome = enrich_network_and_gc(&ctx).expect("pass");
     assert!(matches!(outcome, NetworkPassOutcome::Completed(s) if s.enriched == 1));
 
-    let store = MediaStore::open(&media_db_path(dir.path(), "smb-vol")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     assert!(
         store.status_for("/Photos/keep.jpg").expect("read").is_some(),
         "the overridden low-importance folder DOES enrich"
@@ -410,8 +418,9 @@ fn override_enriches_a_low_importance_folder_while_the_rest_defers() {
 
 #[test]
 fn search_answers_offline_after_the_volume_unmounts() {
+    let smb_vol = test_volume_id("smb-vol");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &smb_vol);
     let images = [image("/DCIM/a.jpg", 1, 10)];
     let fetcher = FakeByteFetcher::new().with_bytes(os("/DCIM/a.jpg"), b"jpeg".to_vec());
     let backend = FakeVisionBackend::new().with_text("/DCIM/a.jpg", "lighthouse by the sea");
@@ -419,7 +428,7 @@ fn search_answers_offline_after_the_volume_unmounts() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &smb_vol,
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -443,7 +452,7 @@ fn search_answers_offline_after_the_volume_unmounts() {
     // `media.db` directly, keyed by volume_id, so it still answers.
     writer.shutdown();
 
-    let index = MediaIndex::open(dir.path(), "smb-vol");
+    let index = MediaIndex::open(dir.path(), &smb_vol);
     let hits = index.search_ocr("lighthouse", 10).expect("offline search");
     assert_eq!(
         hits.len(),
@@ -455,12 +464,13 @@ fn search_answers_offline_after_the_volume_unmounts() {
 
 #[test]
 fn exclusion_landing_during_network_analyze_writes_no_row() {
+    let volume_id = test_volume_id("smb-vol");
     // The network mirror of the local in-flight-analyze TOCTOU: an image passes the
     // filter veto (false), the exclude lands DURING analyze, and the pre-upsert
     // re-check (the second `is_excluded` call) drops the row. Modeled by a stateful
     // veto that flips false → true across its two calls.
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &volume_id);
     let images = [image("/DCIM/a.jpg", 1, 10)];
     let fetcher = FakeByteFetcher::new().with_bytes(os("/DCIM/a.jpg"), b"jpeg".to_vec());
     let backend = FakeVisionBackend::new();
@@ -473,7 +483,7 @@ fn exclusion_landing_during_network_analyze_writes_no_row() {
     let calls = std::sync::atomic::AtomicU32::new(0);
     let excluded = |_: &str| calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 1;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &volume_id,
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -498,7 +508,7 @@ fn exclusion_landing_during_network_analyze_writes_no_row() {
         calls.load(std::sync::atomic::Ordering::SeqCst) >= 2,
         "the veto is re-checked before the upsert"
     );
-    let store = MediaStore::open(&media_db_path(dir.path(), "smb-vol")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     assert!(
         store.status_for("/DCIM/a.jpg").expect("read").is_none(),
         "nothing persisted for the mid-analyze network exclusion"
@@ -579,8 +589,9 @@ impl crate::media_index::backend::VisionBackend for ParallelProbe {
 
 #[test]
 fn parallel_network_enriches_each_path_once_and_the_byte_budget_bounds_concurrency() {
+    let volume_id = test_volume_id("smb-vol");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &volume_id);
     // 40 images, each 10 bytes on the wire; the pass reserves `image.size` (10) per file.
     let images: Vec<ImageEntry> = (0..40).map(|i| image(&format!("/DCIM/img{i:03}.jpg"), 1, 10)).collect();
     let mut fetcher = FakeByteFetcher::new();
@@ -599,7 +610,7 @@ fn parallel_network_enriches_each_path_once_and_the_byte_budget_bounds_concurren
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &volume_id,
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -631,7 +642,7 @@ fn parallel_network_enriches_each_path_once_and_the_byte_budget_bounds_concurren
         backend.peak()
     );
     // Every row landed through the single writer.
-    let statuses = crate::media_index::scheduler::enrich::load_statuses(dir.path(), "smb-vol");
+    let statuses = crate::media_index::scheduler::enrich::load_statuses(dir.path(), &volume_id);
     assert_eq!(statuses.len(), 40);
     writer.shutdown();
 }
@@ -639,7 +650,7 @@ fn parallel_network_enriches_each_path_once_and_the_byte_budget_bounds_concurren
 #[test]
 fn parallel_network_disconnect_drains_workers_and_skips_gc() {
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &test_volume_id("smb-vol"));
     // Seed a stored row NOT in this walk: a clean completion would GC it; a disconnect must not.
     let mut statuses = HashMap::new();
     statuses.insert(
@@ -669,7 +680,7 @@ fn parallel_network_disconnect_drains_workers_and_skips_gc() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &test_volume_id("smb-vol"),
         mount_root: MOUNT,
         images: &images,
         statuses: &statuses,
@@ -713,8 +724,9 @@ fn parallel_network_disconnect_drains_workers_and_skips_gc() {
 /// pause is reserved for a typed disconnect).
 #[test]
 fn an_unreadable_file_skips_and_counts_and_never_pauses_the_pass() {
+    let volume_id = test_volume_id("smb-vol");
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &volume_id);
     let images = [
         image("/DCIM/a.jpg", 1, 10),
         image("/DCIM/locked.jpg", 1, 10),
@@ -730,7 +742,7 @@ fn an_unreadable_file_skips_and_counts_and_never_pauses_the_pass() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &volume_id,
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -757,7 +769,7 @@ fn an_unreadable_file_skips_and_counts_and_never_pauses_the_pass() {
     assert_eq!(summary.skipped_unreadable, 1, "the skip is counted, not hidden");
 
     // No row at all for the unreadable file: not `Failed` (bad decode), not `Done`.
-    let store = MediaStore::open(&media_db_path(dir.path(), "smb-vol")).expect("reopen");
+    let store = MediaStore::open(&media_db_path(dir.path(), &volume_id)).expect("reopen");
     assert!(
         store.status_for("/DCIM/locked.jpg").expect("read").is_none(),
         "an unreadable file must leave no row behind"
@@ -772,7 +784,7 @@ fn an_unreadable_file_skips_and_counts_and_never_pauses_the_pass() {
 #[test]
 fn parallel_unreadable_files_skip_and_count_without_pausing() {
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &test_volume_id("smb-vol"));
     let images: Vec<ImageEntry> = (0..12).map(|i| image(&format!("/DCIM/img{i:03}.jpg"), 1, 10)).collect();
     let mut fetcher = FakeByteFetcher::new();
     for (i, img) in images.iter().enumerate() {
@@ -793,7 +805,7 @@ fn parallel_unreadable_files_skip_and_count_without_pausing() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &test_volume_id("smb-vol"),
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -871,7 +883,7 @@ impl super::fetch::ByteFetcher for FetchProbe {
 #[test]
 fn parallel_prefetch_overlaps_fetches_up_to_max_concurrency() {
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &test_volume_id("smb-vol"));
     let images: Vec<ImageEntry> = (0..30).map(|i| image(&format!("/DCIM/img{i:03}.jpg"), 1, 10)).collect();
     let mut inner = FakeByteFetcher::new();
     for img in &images {
@@ -892,7 +904,7 @@ fn parallel_prefetch_overlaps_fetches_up_to_max_concurrency() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &test_volume_id("smb-vol"),
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),
@@ -933,7 +945,7 @@ fn parallel_prefetch_overlaps_fetches_up_to_max_concurrency() {
 #[test]
 fn parallel_prefetch_disconnect_on_one_fetch_worker_pauses_the_pass() {
     let dir = tempfile::tempdir().expect("temp");
-    let writer = media_writer(dir.path(), "smb-vol");
+    let writer = media_writer(dir.path(), &test_volume_id("smb-vol"));
     let images: Vec<ImageEntry> = (0..20).map(|i| image(&format!("/DCIM/img{i:03}.jpg"), 1, 10)).collect();
     let mut inner = FakeByteFetcher::new();
     for img in &images {
@@ -953,7 +965,7 @@ fn parallel_prefetch_disconnect_on_one_fetch_worker_pauses_the_pass() {
     let idle = || true;
     let cancel = || false;
     let ctx = NetworkEnrichCtx {
-        volume_id: "smb-vol",
+        volume_id: &test_volume_id("smb-vol"),
         mount_root: MOUNT,
         images: &images,
         statuses: &HashMap::new(),

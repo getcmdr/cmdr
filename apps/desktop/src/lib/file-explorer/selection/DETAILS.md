@@ -136,8 +136,8 @@ the words; "named tags plus a color count" would hide which colors. The row's sp
   (`menu.tag.*`), or ANY language macOS ships. Finder writes the name in the macOS language at tagging time and keeps
   it, so "Piros" from a Hungarian Mac stays the red dot after either language changes. The every-language names come
   from Finder's own string table, read once at startup (`get_system_tag_color_names`; source and evidence:
-  `src-tauri/src/file_system/tag_editor/platform/macos_color_names.rs`). A named tag at a color ("Urgent" at red) is a
-  pill.
+  `src-tauri/src/file_system/tag_editor/platform/macos_color_names.rs`), together with red's name on this Mac today
+  (`currentRedTagName`, for the search dialog's `tag:` example). A named tag at a color ("Urgent" at red) is a pill.
 - **Order**: dots first (capped to three, then two plus `+N`, like the Name cell), then pills; each group keeps Finder's
   order. The native menu's `SWATCHES` (`src-tauri/src/menu/tag_row/model.rs`) are NOT adjusted: they sit on the menu's
   surface and carry no text.
@@ -284,6 +284,19 @@ folder's baked-in tint is discarded first, so a folder macOS rendered in any sys
   blob) and `path:*` (folders with a user-assigned Finder custom icon we must not override). ❌ Don't widen the gate to
   either; a "make all folders gold" refactor is exactly the regression the test guards.
 
+## `PictureTile.svelte`
+
+A file's picture for a tile nobody asked to open: Search's image grid and the bulk rename review. Props: `path`,
+`thumbnail` (what `mediaIndexThumbnailToken` answered), `iconSize`, `badgeId?`, and a `fallback` snippet.
+
+- **`picture`** loads `cmdr-media://<token>`, **`onlineOnly`** draws the type icon (`ext:heic`, from the icon cache)
+  with the file list's cloud badge, and **`noPicture`**, or no answer yet, draws the caller's fallback.
+- **The backend decides, and decides again.** A tile loads its picture when it scrolls into view, so the provider can
+  free the file after the mint. The request then answers 404 without reading it (`crates/cmdr-fs/DETAILS.md` § "Reading
+  only what's on this device"), and the tile asks ONCE why: the cloud badge, or the fallback for a format this webview
+  can't draw.
+- **The caller owns its token.** The tile drops only the one it minted to ask.
+
 ## `SortableHeader.svelte`
 
 Props: `column`, `label`, `currentSortColumn`, `currentSortOrder`, `onClick`, `align?` (`'left'` default, `'right'` for
@@ -349,12 +362,14 @@ present, else `tString(tooltipKey)`.
 
 - **File state → badge**: the pure `getImageIndexBadge(state)` in `../views/file-list-utils.ts` (unit-tested, exhaustive
   over `FileIndexState`): `indexed` → `circle-check`, `pending` → `circle-dashed`, `stale` → `rotate-cw`, `failed` →
-  `circle-x`, `excluded` → `circle-slash`. `notApplicable` (non-media, incl. folders) and an absent state → `null` (no
-  badge). Returns `{ icon, tooltipKey }`.
+  `circle-x`, `excluded` → `circle-slash`, `onlineOnly` → `circle-dashed` like `pending` (the row's own cloud badge says
+  where the photo is; the tooltip says why it isn't indexed). `notApplicable` (non-media, incl. folders) and an absent
+  state → `null` (no badge). Returns `{ icon, tooltipKey }`.
 - **Folder coverage → badge**: the pure `getFolderCoverageBadge(coverage, t)` (also unit-tested): `null` when coverage
   is absent or `eligible === 0`; all-indexed (`accounted >= eligible`) → `circle-check`; some-pending
   (`accounted < eligible`) → `circle-dot` (a distinct hollow-with-center glyph, quieter than the file `pending` dashes).
-  It resolves the `accounted/eligible` tooltip via a passed-in `t` (`tString`), counts preformatted as `*Text` params.
+  A folder with photos only in the cloud (`onlineOnly`) is never all-indexed, and its tooltip counts them. It resolves
+  the `accounted/eligible` tooltip via a passed-in `t` (`tString`), counts preformatted as `*Text` params.
 - **Data flow mirrors `syncStatusMap`**: `FilePane` owns `indexStatusMap` (path → `FileIndexState`) AND
   `folderCoverageMap` (path → `FolderCoverage`), populated by `mediaIndexFileStatus` / `mediaIndexFolderCoverage` for
   the visible paths via the views' `onIndexStatusRequest` / `onFolderCoverageRequest` (same visible-range channel as

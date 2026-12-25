@@ -28,6 +28,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::super::super::ending_said::EndingSaid;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal;
 use super::super::super::manager;
@@ -154,9 +155,12 @@ impl crate::Operations {
                 leaves: config.leaves.rebased(|p| super::on_local_root(&src_root, p)),
                 source_kinds: config.source_kinds,
                 os_junk_files: config.os_junk_files,
+                warned_of_lost_streams: config.warned_of_lost_streams,
                 // ❗ Carried, or a local↔local move forgets it was started with
                 // its answers and parks on a person after all.
                 answers: config.answers,
+                // ❗ The person's yes, or the engine asks them the same again, forever.
+                accept_hidden_links: config.accept_hidden_links,
                 ..Default::default()
             };
 
@@ -274,6 +278,7 @@ impl crate::Operations {
                 .answering(config.answers.clone())
                 .leaving_out_protected(),
         );
+        state.note_hidden_links_accepted(config.accept_hidden_links);
         let journal_source_volume_id = source_volume_id.clone();
         let journal_dest_volume_id = dest_volume_id.clone();
 
@@ -307,7 +312,7 @@ impl crate::Operations {
         let state_for_op = Arc::clone(&state);
         let deferred = move |ops: crate::Operations| -> Pin<Box<dyn Future<Output = ()> + Send>> {
             Box::pin(async move {
-                let events = events_for_op;
+                let (events, ending) = EndingSaid::over(events_for_op);
                 let op_id = op_id_outer;
                 let state = state_for_op;
                 let task_guard = manager::ManagedTaskGuard::new(ops.manager(), op_id.clone());
@@ -391,6 +396,7 @@ impl crate::Operations {
                     Ok(()) => {}
                     Err(WriteFailure { ref error, .. }) if matches!(error, WriteOperationError::Cancelled { .. }) => {
                         log::info!("move_between_volumes: operation {} cancelled", op_id);
+                        ending.say_cancelled(op_id.as_str(), WriteOperationType::Move);
                     }
                     Err(failure) => {
                         log::warn!(target: "move", "move operation {} failed: detail={:?}", op_id, failure.error.log_detail());

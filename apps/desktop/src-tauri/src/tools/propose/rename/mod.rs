@@ -37,7 +37,7 @@ mod store;
 pub use check::{BulkRenameCheckProgress, RenameChecks};
 pub use cut_listing::{PaneListingCuts, note_pane_listing};
 pub use plan::{
-    RenameDispatchOutcome, dispatch, execute_propose_rename_plan, note_image_facts_delivered,
+    Proposer, RenameDispatchOutcome, dispatch, execute_propose_rename_plan, note_image_facts_delivered,
     propose_rename_plan_schema, revoke_image_facts_evidence,
 };
 pub use preflight::{

@@ -26,7 +26,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{BatchScanResult, CopyScanResult, EntryKind, ScanRecorder, Volume};
+use cmdr_fs::volume::{BatchScanResult, CopyScanResult, EntryKind, ScanRecorder, Volume, VolumeId};
 
 /// The path a volume scan's failure names when the backend's error carries none
 /// of its own (a `NotFound` does): the one source, or the folder a multi-item
@@ -286,6 +286,9 @@ pub(crate) async fn run_volume_scan_preview(
 /// cold-cache parents. Builds a single merged `BatchScanResult` keyed back to
 /// the caller's original `sources` slice (order matches input).
 ///
+/// Byte sums saturate: an archive's sizes are its own claims, a hostile one's add up
+/// past 2^64, and a wrapped sum would pass every space check.
+///
 /// `recorder` hears every entry either branch walks, for a transfer's live
 /// tree. A cached top-level child the listing doesn't know reaches it as a
 /// subtree with totals only, since that branch never walks it.
@@ -350,6 +353,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
     // backends leave them `None` (no dedup, source == write footprint).
     let mut seen_inodes: HashSet<u64> = HashSet::new();
 
+    let pane_id = VolumeId::from_wire(volume_id);
     for parent in &group_order {
         if is_cancelled() {
             return Err(cmdr_fs::volume::VolumeError::Cancelled(
@@ -367,7 +371,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
             .get(parent)
             .expect("group_order tracks every parent inserted into groups");
 
-        if let Some(cached_entries) = listings.authoritative_listing(volume_id, parent) {
+        if let Some(cached_entries) = listings.authoritative_listing(&pane_id, parent) {
             files = None;
             log::debug!(
                 "scan-preview: oracle hit for parent {} ({} cached entries, {} selected children)",
@@ -399,8 +403,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                     }
                     aggregate.file_count += scan.file_count;
                     aggregate.dir_count += scan.dir_count;
-                    aggregate.total_bytes += scan.total_bytes;
-                    aggregate.dedup_bytes += scan.dedup_bytes;
+                    aggregate.total_bytes = aggregate.total_bytes.saturating_add(scan.total_bytes);
+                    aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(scan.dedup_bytes);
                     per_path_unordered.insert(source.clone(), scan);
                     on_progress(ListingProgress {
                         files: aggregate.file_count,
@@ -429,7 +433,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                         on_progress(ListingProgress {
                             files: baseline.files + p.files,
                             dirs: baseline.dirs + p.dirs,
-                            bytes: baseline.bytes + p.bytes,
+                            bytes: baseline.bytes.saturating_add(p.bytes),
                             ..p
                         })
                     };
@@ -448,8 +452,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                     .await?;
                     aggregate.file_count += subtree.file_count;
                     aggregate.dir_count += subtree.dir_count;
-                    aggregate.total_bytes += subtree.total_bytes;
-                    aggregate.dedup_bytes += subtree.dedup_bytes;
+                    aggregate.total_bytes = aggregate.total_bytes.saturating_add(subtree.total_bytes);
+                    aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(subtree.dedup_bytes);
                     per_path_unordered.insert(
                         source.clone(),
                         CopyScanResult {
@@ -475,8 +479,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                         _ => size,
                     };
                     aggregate.file_count += 1;
-                    aggregate.total_bytes += size;
-                    aggregate.dedup_bytes += dedup_contribution;
+                    aggregate.total_bytes = aggregate.total_bytes.saturating_add(size);
+                    aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(dedup_contribution);
                     per_path_unordered.insert(
                         source.clone(),
                         CopyScanResult {
@@ -521,7 +525,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                 on_progress(ListingProgress {
                     files: baseline.files + p.files,
                     dirs: baseline.dirs + p.dirs,
-                    bytes: baseline.bytes + p.bytes,
+                    bytes: baseline.bytes.saturating_add(p.bytes),
                     ..p
                 })
             };
@@ -551,8 +555,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                 .await?;
             aggregate.file_count += group_result.aggregate.file_count;
             aggregate.dir_count += group_result.aggregate.dir_count;
-            aggregate.total_bytes += group_result.aggregate.total_bytes;
-            aggregate.dedup_bytes += group_result.aggregate.dedup_bytes;
+            aggregate.total_bytes = aggregate.total_bytes.saturating_add(group_result.aggregate.total_bytes);
+            aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(group_result.aggregate.dedup_bytes);
             for (path, scan) in group_result.per_path {
                 per_path_unordered.insert(path, scan);
             }
@@ -605,7 +609,7 @@ pub(crate) fn entry_in_parent_listing(
     volume_id: &str,
     source: &AppPath,
 ) -> Option<FileEntry> {
-    let entries = listings.authoritative_listing(volume_id, source.parent()?)?;
+    let entries = listings.authoritative_listing(&VolumeId::from_wire(volume_id), source.parent()?)?;
     let name = source.file_name()?;
     entries
         .iter()

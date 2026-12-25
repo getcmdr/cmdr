@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// A connection over a mock transport: no server, no Docker, and its own clocks.
-fn mock_connection() -> Connection {
+pub(in crate::volume) fn mock_connection() -> Connection {
     let transport = Arc::new(MockTransport::new());
     Connection::from_transport(Box::new(Arc::clone(&transport)), Box::new(transport), "mock-server")
 }

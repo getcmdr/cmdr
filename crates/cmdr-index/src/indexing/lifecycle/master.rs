@@ -35,6 +35,8 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use cmdr_fs::volume::{VolumeId, root_volume_id};
+
 use crate::indexing::store::IndexStore;
 
 /// The master drive-indexing switch, mirrored from `indexing.enabled`.
@@ -155,6 +157,17 @@ pub(crate) fn branch_watch_allowed(master_on: bool, db_path: &Path) -> bool {
     master_on && !IndexStore::user_disabled(db_path)
 }
 
+/// Stop every drive because the master switch went off, one after another.
+///
+/// Each stop drains for up to seconds, so the switch can be back ON before the last drive's
+/// turn. The rest are then left running: the switch going on skipped them as already
+/// indexing. A drive whose stop was under way at that moment was skipped too, or found
+/// stopping and started again by the switch, so it is asked for once more here; a start on
+/// a drive that is already indexing does nothing.
+pub(crate) fn stop_every_drive() {
+    super::state::stop_all_indexing_while(|| !master_enabled());
+}
+
 /// Every drive that should be indexing now that the master switch is back on,
 /// and isn't already: the boot disk plus every registered volume whose persisted
 /// per-drive intent says yes.
@@ -174,20 +187,22 @@ pub(crate) fn branch_watch_allowed(master_on: bool, db_path: &Path) -> bool {
 /// walking itself on every launch and every replug. ❌ Don't wire this into the
 /// launch path because it looks one line away — `DETAILS.md` § "What a launch
 /// deliberately does NOT start" is the decision and why.
-pub(crate) fn drives_to_resume() -> Vec<String> {
-    let mut ids = vec![crate::ROOT_VOLUME_ID.to_string()];
+pub(crate) fn drives_to_resume() -> Vec<VolumeId> {
+    let mut ids = vec![root_volume_id()];
     ids.extend(
         crate::indexing::host::volumes::current()
             .volume_ids()
             .into_iter()
-            .filter(|id| id != crate::ROOT_VOLUME_ID),
+            .filter(|id| id.as_str() != crate::ROOT_VOLUME_ID),
     );
     ids.retain(|id| {
-        if super::state::is_active(id) {
+        // ❌ Not `is_active`: a drive whose stop is claimed but not carried out yet still
+        // reads active, and skipping it here left it off for the session.
+        if super::state::is_active_and_staying(id) {
             return false;
         }
         match super::state::resolved_index_db_path(id) {
-            Ok(db_path) => drive_index_should_run(true, &db_path, id == crate::ROOT_VOLUME_ID),
+            Ok(db_path) => drive_index_should_run(true, &db_path, id.as_str() == crate::ROOT_VOLUME_ID),
             Err(e) => {
                 log::debug!(target: "indexing::master", "drives_to_resume: can't resolve db path for '{id}': {e}");
                 false

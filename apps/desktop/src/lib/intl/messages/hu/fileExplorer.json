@@ -60,6 +60,10 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} fájl nem szerepel a listában ebből az archívumból: a nevét nem lehet biztonságosan megjeleníteni.} other {{countText} fájl nem szerepel a listában ebből az archívumból: a nevüket nem lehet biztonságosan megjeleníteni.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Nincs kijelölés} one {{countText} kijelölve} other {{countText} kijelölve}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -67,6 +71,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {Egyetlen név sem tartalmazza ezt: „{pattern}”} one {{countText} név tartalmazza ezt: „{pattern}”} other {{countText} név tartalmazza ezt: „{pattern}”}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Nincs ennek megfelelő elem: „{pattern}”} one {{countText} elem felel meg ennek: „{pattern}”} other {{countText} elem felel meg ennek: „{pattern}”}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Szűrő törölve} one {Szűrő törölve, {countText} név} other {Szűrő törölve, {countText} név}}",
   "@fileExplorer.pane.filterCleared": {
@@ -401,6 +409,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {{countText} fájl megnyitása…} other {{countText} fájl megnyitása…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{totalText} fájlból {countText} nem nyílt meg} other {{totalText} fájlból {countText} nem nyílt meg}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Időközben áthelyezve, átnevezve vagy törölve:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Nincs beállítva app az ilyen típusú fájlok megnyitásához:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Programok és szkriptek csak egyenként nyithatók meg:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {{appName} nincs ezen a Macen, pedig a szabályaid szerint minden .{extension} fájl ebben az appban nyílik meg:} windows {{appName} nincs ezen a gépen, pedig a szabályaid szerint minden .{extension} fájl ebben az appban nyílik meg:} other {{appName} nincs ezen a számítógépen, pedig a szabályaid szerint minden .{extension} fájl ebben az appban nyílik meg:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Másik appban még nem nyitható meg, mert nem szokásos fájl a Macen:} windows {Másik appban még nem nyitható meg, mert nem szokásos fájl a gépen:} other {Másik appban még nem nyitható meg, mert nem szokásos fájl a számítógépen:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Másik appban az útvonala alapján nem nyitható meg. Az útvonal túl hosszú, vagy egy benne lévő név pontra vagy szóközre végződik, esetleg fenntartott név, például CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {A macOS nem tudta megnyitni:} windows {A Windows nem tudta megnyitni:} other {Nem sikerült megnyitni:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Nem érkezett időben válasz, így még megnyílhat:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "A Cmdr egyszerre legfeljebb {maxText} fájlt nyit meg. Jelölj ki kevesebbet, aztán próbáld újra.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Csak a kurzor alatti fájl nyílt meg. Ha az összes kijelölt fájlt meg szeretnéd nyitni, kapcsold be ezt a Beállításokban.} linuxGnome {Csak a kurzor alatti fájl nyílt meg. Ha az összes kijelölt fájlt meg szeretnéd nyitni, kapcsold be ezt a Beállításokban.} linuxKde {Csak a kurzor alatti fájl nyílt meg. Ha az összes kijelölt fájlt meg szeretnéd nyitni, kapcsold be ezt a Cmdr beállításaiban.} other {Csak a kurzor alatti fájl nyílt meg. Ha az összes kijelölt fájlt meg szeretnéd nyitni, kapcsold be ezt a Beállításokban.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Megnyitsz {countText} fájlt?} other {Megnyitsz {countText} fájlt?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Ez egyszerre sok fájl, és egyes appok minden fájlhoz külön ablakot nyitnak.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Összes megnyitása",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminál",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
@@ -496,6 +564,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Ennek a gépnek még csatlakoztatva van néhány megosztása: {hostName}. Ezért a Cmdr megtartotta a gépet. Zárd be, ami használja őket, majd próbáld újra.} other {Ennek a gépnek még csatolva van néhány megosztása: {hostName}. Ezért a Cmdr megtartotta a gépet. Zárd be, ami használja őket, majd próbáld újra.}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Ennek a gépnek még csatlakoztatva van néhány megosztása: {hostName}. Ezért a Cmdr megtartotta a gépet.} other {Ennek a gépnek még csatolva van néhány megosztása: {hostName}. Ezért a Cmdr megtartotta a gépet.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "Elfelejtett mentett jelszó ehhez: {hostName}",
   "@fileExplorer.network.forgotPassword": {
@@ -1281,6 +1353,14 @@
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
   },
+  "fileExplorer.list.noFilterMatch": "Nincs a szűrőnek megfelelő elem",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Nyomd meg az <key></key> billentyűt, és újra látod az összes fájlt",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
+  },
   "fileExplorer.list.hiddenItems": "{count, plural, one {Ebben a mappában egy rejtett elem van.} other {Ebben a mappában {countText} rejtett elem van.}}",
   "@fileExplorer.list.hiddenItems": {
     "sourceHash": "78a4459"
@@ -1575,6 +1655,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Ez a lista még frissül, ezért a kijelölésed nem változott. Próbáld újra egy pillanat múlva.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Ennek a mappának a listája nem lett kész időben, ezért a kijelölésed nem változott. Nyisd meg újból a mappát, és próbáld újra.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Kijelölve",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1659,6 +1747,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Csak a felhőben van meg, ezért nincs indexelve",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Megváltozott az indexelés óta; újra lesz indexelve",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1678,6 +1770,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{doneText} / {totalText} {total, plural, one {kép} other {kép}} indexelve",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} fotó csak a felhőben van meg, ezért nincs indexelve.} other {{countText} fotó csak a felhőben van meg, ezért nincs indexelve.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} / {totalText} {total, plural, one {kép} other {kép}} indexelve.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Meghajtó képkeresési állapota",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2155,6 +2255,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Közvetlen kapcsolat kikapcsolva",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "{name} leválasztása",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2447,9 +2551,9 @@
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {{countText} elem letöltése…} other {{countText} elem letöltése…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {{countText} elem betöltése…} other {{countText} elem betöltése…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Nem sikerült átmásolni: „{name}”.} one {Nem sikerült átmásolni {countText} elemet.} other {Nem sikerült átmásolni {countText} elemet.}}",
   "@fileExplorer.dragOut.partial": {
@@ -2590,6 +2694,66 @@
   "fileExplorer.tags.skipped": "{count, plural, one {A Cmdr változatlanul hagyta egy elem címkéit, mert nem tudta beolvasni a már rajta lévőket. Ellenőrizd, hogy meg tudod-e nyitni, vagy címkézd fel a Finderben.} other {A Cmdr változatlanul hagyta {countText} elem címkéit, mert nem tudta beolvasni a már rajtuk lévőket. Ellenőrizd, hogy meg tudod-e nyitni őket, vagy címkézd fel őket a Finderben.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Szűrés címke szerint",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {{countText} címke bármelyike} other {{countText} címke bármelyike}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Címke keresése",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Címkék",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "Címkék beolvasása…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Nincs egyező címke",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "Ebben a mappában még nincsenek címkék. A kurzor alatti fájl címkézéséhez nyomd meg ezt: <key></key>.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "Ebben a mappában még nincsenek címkék.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Szóköz: kiválasztás, Esc: bezárás",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter: a találat kiválasztása",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Pipák törlése",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Nincs egyező név. Címke szerinti szűréshez írd be: <tag>tag:</tag>",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "Ebben a mappában nincsenek címkék",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Írj be egy címkét, például {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "Ebben a mappában nincs „{name}” címke",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Címkék",
   "@fileExplorer.tagEditor.title": {

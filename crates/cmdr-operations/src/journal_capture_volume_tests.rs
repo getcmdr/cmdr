@@ -326,6 +326,7 @@ struct VolumeLoop {
     source: Arc<InMemoryVolume>,
     dest: Arc<InMemoryVolume>,
     op_id: String,
+    on_clash: crate::types::ConflictResolution,
 }
 
 impl VolumeLoop {
@@ -350,6 +351,7 @@ impl VolumeLoop {
             source,
             dest,
             op_id: op_id.to_string(),
+            on_clash: crate::types::ConflictResolution::default(),
         }
     }
 
@@ -437,6 +439,7 @@ impl VolumeLoop {
             &crate::testing::app_path_of(Path::new("/")),
             &VolumeCopyConfig {
                 progress_interval_ms: 0,
+                conflict_resolution: self.on_clash,
                 ..VolumeCopyConfig::default()
             },
         )
@@ -924,6 +927,72 @@ async fn undoing_a_copy_removes_the_links_it_landed() {
 
     assert_eq!(report.skipped, 0, "{report:?}");
     assert_eq!(fixture.dest_files_under("/").await, Vec::<String>::new());
+}
+
+/// A file that landed as `a (1).txt` beside a taken name came from `a.txt`: the history says so,
+/// and the undo finds that original and takes the copy back. Naming the landing on both sides
+/// named an original that isn't there, so the undo kept the copy. Both copy drivers, a link, and a
+/// file under the same name as the landing's, whose row must stay its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_that_kept_both_names_goes_back_whole() {
+    for extra in [&[][..], &["/x.txt", "/y.txt"]] {
+        let what = format!("{} sources", 1 + extra.len());
+        let mut fixture = VolumeLoop::onto(&format!("op-vol-kept-both-{}", extra.len()), {
+            InMemoryVolume::new("Dst").with_links()
+        });
+        fixture.on_clash = crate::types::ConflictResolution::Rename;
+        fixture.mkdir("/album").await;
+        fixture.mkdir("/album/sub").await;
+        fixture.put_dated("/album/a.txt", b"ours", 1_000).await;
+        fixture.put_dated("/album/b.txt", b"b", 2_000).await;
+        fixture.put_dated("/album/sub/a.txt", b"deep", 3_000).await;
+        fixture
+            .source
+            .plant_symlink(Path::new("/album/link"), Path::new("a.txt"));
+        for file in extra {
+            fixture.put(file, b"extra").await;
+        }
+        for folder in ["/album", "/album/sub"] {
+            fixture.dest.create_directory(canon(folder)).await.expect("theirs");
+        }
+        let theirs = ["/album/a.txt", "/album/link", "/album/sub/a.txt"];
+        for file in theirs {
+            fixture.dest.create_file(canon(file), b"theirs").await.expect("theirs");
+        }
+
+        let sources: Vec<&str> = ["/album"].into_iter().chain(extra.iter().copied()).collect();
+        fixture.copy(&sources).await;
+
+        let conn = open_read_connection(fixture.log.db()).expect("read conn");
+        let detail = cmdr_operation_log::query::get_operation(&conn, &fixture.op_id, 1_000, 0)
+            .expect("read detail")
+            .expect("the copy is journaled");
+        let mut ends: Vec<(String, String)> = detail
+            .items
+            .iter()
+            .filter(|item| item.entry_type == EntryType::File)
+            .filter_map(|item| Some((item.dest_path.clone()?, item.source_path.clone())))
+            .filter(|(landed, _)| landed.starts_with("/album"))
+            .collect();
+        ends.sort();
+        let expected = [
+            ("/album/a (1).txt", "/album/a.txt"),
+            ("/album/b.txt", "/album/b.txt"),
+            ("/album/link (1)", "/album/link"),
+            ("/album/sub/a (1).txt", "/album/sub/a.txt"),
+        ]
+        .map(|(landed, original)| (landed.to_string(), original.to_string()));
+        assert_eq!(ends, expected, "{what}");
+
+        let report = fixture.rollback().await;
+
+        assert_eq!(report.skipped, 0, "{what}: {report:?}");
+        assert_eq!(
+            fixture.dest_files_under("/").await,
+            theirs,
+            "{what}: only theirs is left"
+        );
+    }
 }
 
 /// A canonical app path the test spells as text.

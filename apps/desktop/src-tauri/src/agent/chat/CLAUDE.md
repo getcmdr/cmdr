@@ -23,6 +23,7 @@ One message in, an answer out, crash-safe and within budget.
 - **⚠️ Memory rides the user turn (`AgentPart::MemoryNotes`, changed files only), ❌ never the
   system string**: there, one note re-billed the whole thread. It's attacker-reachable, so it stays
   fenced and announced as data. `DETAILS.md` § The memory block.
+- **⚠️ A handed-over card (`AgentPart::AboutCard`) rides the first USER row**, fenced, ❌ never an assistant row.
 - **Keep the pure core pure.** Offset, envelope, `CMDR.md`, memory, and budget arrive as values;
   `context.rs` never learns the model.
 - **Automatic spends the whole window** (less the reply and a 15% margin), from the provider's report, else the
@@ -47,10 +48,7 @@ One message in, an answer out, crash-safe and within budget.
   `../../tools/DETAILS.md` § Lazy loading.
 - **The event seam is `AgentChatEvent` over an `UnboundedSender`**, forwarded onto one
   conversation-keyed event: ❌ never key a turn to the invoke that started it, or a reload loses it.
-- **Terminal events come only from `run_turn`, once per turn** (a panicking rail turn's guard is the
-  backstop), carrying its stats; `drive`
-  returns how it ended. A tool result row persists BEFORE its `ToolCallFinished`, and a line is
+- **Terminal events come only from `run_turn`, once per turn** (plus a panicking rail turn's guard). A result row persists BEFORE its `ToolCallFinished`, and a line is
   `(message_id, call_id)`: ids collide across rounds. `DETAILS.md` § What the stream says.
 
-The whole call, the constants, the crash cases, and the runtime file by file: `DETAILS.md`. Read it
-before any non-trivial work here.
+The whole call, constants, and crash cases: `DETAILS.md`. Read it before non-trivial work here.

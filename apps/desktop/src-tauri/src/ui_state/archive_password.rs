@@ -12,7 +12,7 @@
 //!
 //! ❌ **The password itself never comes here.** This store holds the QUESTION,
 //! never the answer: `unlock` hands the secret straight to the container
-//! (`commands::file_system::unlock`), so nothing a resource renders has ever
+//! (`file_system::volume::unlock`), so nothing a resource renders has ever
 //! seen it.
 
 use crate::ignore_poison::RwLockIgnorePoison;
@@ -112,6 +112,8 @@ impl ArchivePasswordPromptStore {
     }
 
     pub fn clear(&self) {
+        #[cfg(test)]
+        crate::test_support::note_effect("password prompt cleared");
         *self.prompt.write_ignore_poison() = None;
         self.generation.fetch_add(1, Ordering::SeqCst);
     }

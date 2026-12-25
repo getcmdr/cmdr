@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
 
-use super::resolve_enabled_volumes;
+use crate::media_index_state::resolve_enabled_volumes;
 use cmdr_index::media_index::gate;
 use cmdr_index::media_index::scheduler::MediaScheduler;
 
@@ -90,7 +90,7 @@ pub async fn media_index_reclaim_preview(
     // slider passes at its live position), so it's read from the gate here.
     let scope = gate::scope();
     tauri::async_runtime::spawn_blocking(move || {
-        let (volumes, mut pending) = resolve_enabled_volumes(&volume_ids);
+        let (volumes, mut pending) = resolve_enabled_volumes(&super::adopt_ids(volume_ids));
         let mut total_stored = 0u64;
         let mut covered_stored = 0u64;
         let mut doomed_count = 0u64;
@@ -151,7 +151,7 @@ pub async fn media_index_prune_below_threshold(
     // preview counted.
     let scope = gate::scope();
     tauri::async_runtime::spawn_blocking(move || {
-        let (volumes, _pending) = resolve_enabled_volumes(&volume_ids);
+        let (volumes, _pending) = resolve_enabled_volumes(&super::adopt_ids(volume_ids));
         // Every volume gets its prune even after one fails, so one full disk doesn't
         // strand the space the others could free.
         let outcomes: Vec<_> = volumes

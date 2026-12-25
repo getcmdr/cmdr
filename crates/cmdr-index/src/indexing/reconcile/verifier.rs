@@ -8,9 +8,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
+use cmdr_fs::entry::TagRef;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 use super::reconciler;
 use crate::indexing::IndexPathSpace;
@@ -96,7 +98,7 @@ fn diff_sample(sign: char, name: &str, is_dir: bool) -> String {
 /// volume stays held until the verification's last read returns. A request this
 /// declines drops it at once.
 pub(crate) fn maybe_verify(
-    volume_id: String,
+    volume_id: VolumeId,
     dir_path: String,
     space: IndexPathSpace,
     writer: IndexWriter,
@@ -204,6 +206,26 @@ struct DiskEntry {
     modified_at: Option<u64>,
     inode: Option<u64>,
     nlink: Option<u64>,
+    /// `None` when they couldn't be read or the volume's index keeps none, so the row keeps its own.
+    tags: Option<Vec<TagRef>>,
+}
+
+impl DiskEntry {
+    /// The message that makes this entry's row under `parent_id` say what the disk says.
+    fn upsert(&self, parent_id: i64) -> WriteMessage {
+        WriteMessage::UpsertEntryV2 {
+            parent_id,
+            name: self.name.clone(),
+            is_directory: self.is_dir,
+            is_symlink: self.is_symlink,
+            logical_size: self.logical_size,
+            physical_size: self.physical_size,
+            modified_at: self.modified_at,
+            inode: self.inode,
+            nlink: self.nlink,
+            tags: self.tags.clone(),
+        }
+    }
 }
 
 /// Compare disk contents of `dir_path` against `volume_id`'s index DB, sending
@@ -215,7 +237,7 @@ struct DiskEntry {
 /// returned set — and crosses into index-relative space at exactly one point, the
 /// `resolve_abs` below (`../paths/CLAUDE.md` § three path spaces).
 async fn verify_and_correct(
-    volume_id: &str,
+    volume_id: &VolumeId,
     dir_path: &str,
     space: &IndexPathSpace,
     writer: &IndexWriter,
@@ -258,7 +280,7 @@ async fn verify_and_correct(
         // Snapshots cross into the DB through here, so this is where a FAT/exFAT
         // volume's derived inode is dropped: an unstable inode reaching the index
         // would drive the live rename pre-pass into a false `MoveEntryV2`.
-        let inode_space = space.clone();
+        let read_space = space.clone();
         // The read carries its own share: on the blocking pool it outlives this task
         // if the task is dropped, and the drive is held until it returns.
         let read_share = work.clone();
@@ -307,8 +329,9 @@ async fn verify_and_correct(
                         logical_size: snap.logical_size,
                         physical_size: snap.physical_size,
                         modified_at: snap.modified_at,
-                        inode: inode_space.trust_inode(snap.inode),
+                        inode: read_space.trust_inode(snap.inode),
                         nlink: snap.nlink,
+                        tags: read_space.read_tags(&dir_entry.path()),
                     },
                 );
             }
@@ -395,17 +418,7 @@ async fn verify_and_correct(
                 }
 
                 // New entry on disk
-                let _ = writer.send(WriteMessage::UpsertEntryV2 {
-                    parent_id,
-                    name: disk_entry.name.clone(),
-                    is_directory: disk_entry.is_dir,
-                    is_symlink: disk_entry.is_symlink,
-                    logical_size: disk_entry.logical_size,
-                    physical_size: disk_entry.physical_size,
-                    modified_at: disk_entry.modified_at,
-                    inode: disk_entry.inode,
-                    nlink: disk_entry.nlink,
-                });
+                let _ = writer.send(disk_entry.upsert(parent_id));
 
                 // UpsertEntryV2 auto-propagates deltas in the writer.
                 if disk_entry.is_dir {
@@ -429,17 +442,7 @@ async fn verify_and_correct(
                     } else {
                         let _ = writer.send(WriteMessage::DeleteEntryById(db_entry.id));
                     }
-                    let _ = writer.send(WriteMessage::UpsertEntryV2 {
-                        parent_id,
-                        name: disk_entry.name.clone(),
-                        is_directory: disk_entry.is_dir,
-                        is_symlink: disk_entry.is_symlink,
-                        logical_size: disk_entry.logical_size,
-                        physical_size: disk_entry.physical_size,
-                        modified_at: disk_entry.modified_at,
-                        inode: disk_entry.inode,
-                        nlink: disk_entry.nlink,
-                    });
+                    let _ = writer.send(disk_entry.upsert(parent_id));
                     // UpsertEntryV2 auto-propagates deltas in the writer.
                     if disk_entry.is_dir {
                         let new_dir = format!("{}/{}", parent_prefix, disk_entry.name);
@@ -464,21 +467,27 @@ async fn verify_and_correct(
                     let size_changed = !is_deduped_hardlink && db_entry.logical_size != disk_entry.logical_size;
                     let mtime_changed = db_entry.modified_at != disk_entry.modified_at;
                     if size_changed || mtime_changed {
-                        let _ = writer.send(WriteMessage::UpsertEntryV2 {
-                            parent_id,
-                            name: disk_entry.name.clone(),
-                            is_directory: false,
-                            is_symlink: disk_entry.is_symlink,
-                            logical_size: disk_entry.logical_size,
-                            physical_size: disk_entry.physical_size,
-                            modified_at: disk_entry.modified_at,
-                            inode: disk_entry.inode,
-                            nlink: disk_entry.nlink,
-                        });
+                        let _ = writer.send(disk_entry.upsert(parent_id));
                         modified_count += 1;
                         if samples.len() < 5 {
                             samples.push(diff_sample('~', &disk_entry.name, disk_entry.is_dir));
                         }
+                        // The upsert carried the tags along.
+                        continue;
+                    }
+                }
+
+                // Finder tags move neither the size nor the mtime, on a folder as on a file.
+                if let Some(tags) = &disk_entry.tags
+                    && *tags != db_entry.tags
+                {
+                    let _ = writer.send(WriteMessage::SetEntryTags {
+                        entry_id: db_entry.id,
+                        tags: tags.clone(),
+                    });
+                    modified_count += 1;
+                    if samples.len() < 5 {
+                        samples.push(diff_sample('~', &disk_entry.name, disk_entry.is_dir));
                     }
                 }
             }

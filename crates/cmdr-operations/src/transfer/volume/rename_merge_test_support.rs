@@ -36,12 +36,13 @@ pub(super) fn make_state(engine: &TestOperations) -> Arc<WriteOperationState> {
 /// the caller keeps it alive for the test's duration.
 pub(super) fn local_volume() -> (Arc<dyn Volume>, TempDir) {
     let dir = TempDir::new().expect("a scratch dir");
-    let vol: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
-        "V",
-        dir.path().to_path_buf(),
-        crate::host::testing::pane_order_host(),
-    ));
-    (vol, dir)
+    (local_volume_at(dir.path()), dir)
+}
+
+/// A `LocalVolume` rooted at `folder`.
+pub(super) fn local_volume_at(folder: &Path) -> Arc<dyn Volume> {
+    let host = crate::host::testing::pane_order_host();
+    Arc::new(LocalVolume::local_folder("V", folder.to_path_buf(), host))
 }
 
 /// Writes a file at a volume-relative path, creating parents on disk.

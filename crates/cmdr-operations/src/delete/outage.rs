@@ -23,9 +23,10 @@ use std::future::Future;
 use std::sync::Arc;
 
 use super::super::state::WriteOperationState;
+use super::super::transfer::retry::WaitBudget;
 use super::super::transfer::volume::{PathRole, failed_path_text, map_failure_after_wait};
 use super::super::transfer::volume_outage::{
-    LostConnection, OutageEnd, OutageFailure, StartedOn, cancelled, lost_connection, through_outages,
+    LostConnection, OutageEnd, OutageFailure, StartedOn, cancelled, lost_connection, run_again, through_outages,
     wait_after_failure,
 };
 use super::super::types::WriteOperationError;
@@ -99,27 +100,35 @@ pub(super) async fn delete_entry(
     cut_off: Option<(VolumeError, StartedOn)>,
 ) -> Result<Removed, EntryStop> {
     let volumes = [volume];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     let mut pending = cut_off;
     loop {
         let (error, started_on) = match pending.take() {
             Some(failure) => failure,
             None => {
                 let started_on = StartedOn::now(&volumes);
-                match attempt(volume, state, path, listed, outages > 0).await {
+                let after_wait = budget.runs_again() > 0;
+                let trying = attempt(volume, state, path, listed, after_wait);
+                let tried = if after_wait {
+                    run_again(state, trying).await.ok_or(EntryStop::Cancelled)?
+                } else {
+                    trying.await
+                };
+                match tried {
                     Ok(()) => return Ok(Removed::Deleted),
                     Err(AttemptStop::Changed) => return Err(EntryStop::Changed),
                     Err(AttemptStop::Failed(error)) => (error, started_on),
                 }
             }
         };
-        if outages == 0 && matches!(error, VolumeError::NotFound(_)) && is_gone(volume.as_ref(), path).await {
+        if budget.runs_again() == 0 && matches!(error, VolumeError::NotFound(_)) && is_gone(volume.as_ref(), path).await
+        {
             return Ok(Removed::AlreadyGone);
         }
         if matches!(error, VolumeError::Cancelled(_)) {
             return Err(EntryStop::Cancelled);
         }
-        match wait_after_failure(state, &error, &volumes, &started_on, &mut outages).await {
+        match wait_after_failure(state, &error, &volumes, &started_on, &budget).await {
             OutageEnd::Back => {}
             OutageEnd::Cancelled => return Err(EntryStop::Cancelled),
             ended @ (OutageEnd::GaveUp { .. } | OutageEnd::NotWaitable) => {

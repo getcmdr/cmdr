@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr kan inte öppna det här arkivet, men andra appar kanske kan det.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Arkivet är en zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {fil} other {filer}} och {foldersText} {folders, plural, one {mapp} other {mappar}}} foldersOnly {{foldersText} {folders, plural, one {mapp} other {mappar}}} other {{filesText} {files, plural, one {fil} other {filer}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"
@@ -63,21 +71,25 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{countText} {count, plural, one {objekt} other {objekt}} dök upp i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}} under flytten och blir kvar där.",
+  "transfer.appearedDuringMove": "{countText} {count, plural, one {objekt} other {objekt}} dök upp i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}} under flytten och blir kvar där.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{countText} {count, plural, one {objekt} other {objekt}} ändrades under flytten och blir kvar i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{countText} {count, plural, one {objekt} other {objekt}} ändrades under flytten och blir kvar där {count, plural, one {det} other {de}} är, i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}}: Cmdr kunde inte avgöra om {count, plural, one {objektet} other {objekten}} ändrades under flytten.",
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar där {count, plural, one {det} other {de}} är, i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}}: Cmdr kunde inte avgöra om {count, plural, one {objektet} other {objekten}} ändrades under flytten.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}}: arkivet innehåller inte {count, plural, one {objektets} other {objektens}} taggar eller andra attribut.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {objekt} other {objekt}} blir kvar där {count, plural, one {det} other {de}} är, i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}}: arkivet innehåller inte {count, plural, one {objektets} other {objektens}} extra data från andra appar (alternativa dataströmmar) eller andra attribut.} other {{countText} {count, plural, one {objekt} other {objekt}} blir kvar där {count, plural, one {det} other {de}} är, i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}}: arkivet innehåller inte {count, plural, one {objektets} other {objektens}} taggar eller andra attribut.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "cb6a7dd"
+  },
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar där {count, plural, one {det} other {de}} är, i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}}: målenheten kan inte lagra {count, plural, one {objektets} other {objektens}} extra data från andra appar (alternativa dataströmmar).",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "Cmdr kunde inte bekräfta att kopiorna är helt skrivna på {volumeName}. Om enheten kopplades ur eller håller på att gå sönder, kontrollera kopiorna innan du litar på dem.",
   "@transfer.durabilityUnconfirmed": {
@@ -91,9 +103,17 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Det här målet kan inte lagra vissa uppgifter, så de flyttade objekten har dem inte längre: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} låst objekt stannade där det var.} other {{countText} låsta objekt stannade där de var.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
+  },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} fil är kvar i arkivet, eftersom namnet inte är säkert att använda. Behåll arkivet så att du inte förlorar den.} other {{countText} filer är kvar i arkivet, eftersom namnen inte är säkra att använda. Behåll arkivet så att du inte förlorar dem.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
   },
   "transfer.systemLockedKept": "{count, plural, one {{countText} objekt är låst av macOS, så det stannade där det var.} other {{countText} objekt är låsta av macOS, så de stannade där de var.}}",
   "@transfer.systemLockedKept": {
@@ -119,9 +139,45 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {Hoppade över {countText} objekt eftersom det skulle ha ersatt ett annat objekt som du valde.} other {Hoppade över {countText} objekt eftersom de skulle ha ersatt andra objekt som du valde.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {Hoppade över {countText} objekt på grund av en symbolisk länk till det som den skulle ha ersatt.} other {Hoppade över {countText} objekt på grund av symboliska länkar till det som de skulle ha ersatt.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {Hoppade över {countText} objekt på grund av en trasig symbolisk länk.} other {Hoppade över {countText} objekt på grund av trasiga symboliska länkar.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Hoppade över {countText} objekt eftersom målet inte kan lagra länkar.} other {Hoppade över {countText} objekt eftersom målet inte kan lagra länkar.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
+  "transfer.outOfReach.item": "”{name}” i ”{folderName}”",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "{countText} till",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} objekt blev kvar där det var, precis som mappen det ligger i: {items}. Den här datorn kan inte öppna det via namnet: ofta finns det ett annat objekt där med ett namn som ser likadant ut.} other {{countText} objekt blev kvar där de var, precis som mapparna de ligger i: {items}. Den här datorn kan inte öppna dem via namnen: ofta finns det ett annat objekt där med ett namn som ser likadant ut.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} objekt kom inte med: {items}. Den här datorn kan inte öppna det via namnet: ofta finns det ett annat objekt där med ett namn som ser likadant ut.} other {{countText} objekt kom inte med: {items}. Den här datorn kan inte öppna dem via namnen: ofta finns det ett annat objekt där med ett namn som ser likadant ut.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} objekt med ett namn som ser likadant ut är i vägen: {items}. Därför lät Cmdr det nya objektet vara kvar där det var. Den här datorn kan inte öppna objektet som är i vägen, så Cmdr kan inte ersätta det heller.} other {{countText} objekt med namn som ser likadana ut är i vägen: {items}. Därför lät Cmdr de nya objekten vara kvar där de var. Den här datorn kan inte öppna objekten som är i vägen, så Cmdr kan inte ersätta dem heller.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Om det är en delad mapp i nätverket kan du ansluta direkt till den i Cmdr för att nå alla objekt, eller byta namn på objektet på servern.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
   },
   "transfer.metadataClass.creationDates": "skapelsedatum",
   "@transfer.metadataClass.creationDates": {

@@ -14,6 +14,10 @@
 //! and the source holds the only copy of the new ones: it stays, and the
 //! operation reports it beside what appeared.
 //!
+//! An original that would lose data the destination's drive can't store stays too,
+//! unless the person confirmed with the warning about it on screen
+//! (`SourceSweep::sparing_streams`, #2325).
+//!
 //! ❌ Never reach for `remove_dir_all` here. The source is the only other copy of
 //! the data until Phase 3 lands and Phase 4 runs, and a recursive delete acts on
 //! what is on disk NOW rather than on what this move carried.
@@ -24,6 +28,7 @@ use std::collections::HashSet;
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::os_junk_files::OsJunkFiles;
+use cmdr_operation_log::types::SkipReason;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -37,12 +42,13 @@ use crate::state::WriteOperationState;
 use crate::transfer::left_in_source::junk_delete_refused;
 use crate::transfer_sides::{MoveSourceCounts, TransferSide};
 use crate::types::{
-    CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteOperationError, WriteOperationPhase,
-    WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
+    CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteOperationError, WriteOperationType,
+    WriteSourceItemDoneEvent,
 };
 use crate::validation::is_real_directory;
 
 use super::super::left_in_source::LeftInSource;
+use super::super::originals_progress::OriginalsProgress;
 use cmdr_fs::file_identity::device_of;
 
 /// What a source file looked like right before its copy began: size,
@@ -113,9 +119,15 @@ pub(super) struct SourceSweep {
     /// paths inside a directory merge. Never in `landed_files` either, so this
     /// set only decides what the sweep SAYS about a source, not what it removes.
     skipped: HashSet<PathBuf>,
+    /// The Skips that were links the destination can't hold (`links_left_out.rs`), a subset
+    /// of `skipped`: why a source that kept only those is still standing.
+    links_left_out: HashSet<PathBuf>,
     /// Links back up their own path the scan left out
     /// (`ScanResult::loops_left_out`): known, so no newcomer, and never looked into.
     loops: HashSet<PathBuf>,
+    /// Where the move landed, when nobody was warned about extra data streams its
+    /// drive can't store: an original that would lose some stays.
+    streams_unwarned_at: Option<PathBuf>,
 }
 
 impl SourceSweep {
@@ -127,6 +139,7 @@ impl SourceSweep {
         landed_files: Vec<LandedOriginal>,
         scan_result: &ScanResult,
         skipped: HashSet<PathBuf>,
+        links_left_out: HashSet<PathBuf>,
     ) -> Self {
         // Deepest first, so a parent is only tried once its children are gone.
         // `ScanResult.dirs` comes out of the walker in discovery order, and a
@@ -179,8 +192,46 @@ impl SourceSweep {
             per_source,
             scanned_paths,
             skipped,
+            links_left_out,
             loops: scan_result.loops_left_out.iter().cloned().collect(),
+            streams_unwarned_at: None,
         }
+    }
+
+    /// Keeps every original that would lose extra data streams at `destination`, asked
+    /// right before each goes. For a move the person confirmed unwarned.
+    pub(super) fn sparing_streams(mut self, destination: &Path) -> Self {
+        self.streams_unwarned_at = Some(destination.to_path_buf());
+        self
+    }
+
+    /// Whether `original` has to stay for its streams.
+    fn spares(&self, state: &WriteOperationState, original: &Path) -> bool {
+        self.streams_unwarned_at
+            .as_ref()
+            .is_some_and(|destination| state.destination_streams.would_lose(destination, original))
+    }
+}
+
+/// The originals of one top-level source the sweep looked at and left, each counted once.
+/// Each keeps its folders alive through their `ENOTEMPTY`.
+// DEFAULT-OK: zero is "kept nothing yet", true of a source it hasn't begun.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct KeptOriginals {
+    /// Changed after their copy started.
+    changed: u32,
+    /// Would lose extra data streams nobody was warned about.
+    for_streams: u32,
+}
+
+impl SourceSweep {
+    /// Why `source` stayed, when links the destination can't hold are the whole reason.
+    /// `None` when any other Skip kept something in it.
+    fn link_reason(&self, source: &Path) -> Option<SkipReason> {
+        let mut kept = self.skipped.iter().filter(|kept| kept.starts_with(source)).peekable();
+        kept.peek()?;
+        kept.all(|kept| self.links_left_out.contains(kept))
+            .then_some(SkipReason::LinkNotHeld)
     }
 }
 
@@ -191,7 +242,8 @@ impl SourceSweep {
 /// the source folder.
 #[derive(Debug)]
 pub(super) struct SweepStopped {
-    pub(super) error: WriteOperationError,
+    /// Boxed: the sweep answers it per item, and it's the largest thing it can say.
+    pub(super) error: Box<WriteOperationError>,
     /// `None` for a stop that speaks for itself (a cancel, which emits its own
     /// event with its own tally).
     pub(super) counts: Option<MoveSourceCounts>,
@@ -226,7 +278,7 @@ impl SourceDrive<'_> {
 /// The stop, with the source tally as it stands: removed, and everything else.
 fn stop(error: WriteOperationError, originals_removed: usize, sources_total: usize) -> SweepStopped {
     SweepStopped {
-        error,
+        error: Box::new(error),
         counts: Some(MoveSourceCounts {
             removed: originals_removed as u32,
             left: sources_total.saturating_sub(originals_removed) as u32,
@@ -267,9 +319,10 @@ fn stop(error: WriteOperationError, originals_removed: usize, sources_total: usi
 /// is worth a sentence — the whole copy landed and was flushed before the sweep
 /// began, some originals are gone for good, and the rest are duplicates of files
 /// that now live at the destination. So the cancel carries
-/// `originals_still_in_place`: the sources the sweep never reached, plus the
-/// Skipped ones it walked past on purpose, both of which the user still has in
-/// the source folder. Counted in the same top-level items as the bar above.
+/// `originals_still_in_place`: the sources the sweep never reached, plus the ones
+/// it went past that still stand (a Skip, or one that keeps something: a changed
+/// file, a newcomer, an original that would lose its streams), all of which the
+/// user still has in the source folder. Counted in the same top-level items as the bar above.
 pub(super) fn delete_sources_after_move(
     events: &dyn OperationEventSink,
     operation_id: &str,
@@ -287,43 +340,47 @@ pub(super) fn delete_sources_after_move(
     // Top-level originals this sweep has actually unlinked, counted from what
     // the disk says afterwards rather than from what the move intended.
     let mut originals_removed = 0usize;
-    // Originals the sweep has walked past and deliberately left where they are.
+    // Originals the sweep has gone past that still stand, whole or in part.
     // A stop has to count these alongside the ones it never reached: both are
     // still sitting in the user's source folder.
     let mut originals_spared = 0usize;
     let mut leftovers = LeftInSource::default();
-    let mut last_progress_time = crate::rt::now();
-
-    // The opening tick, unthrottled: it's what flips the frontend off the copy's
-    // full bar and onto this phase's own, and the first source can take minutes.
-    emit_source_sweep_progress(events, state, operation_id, None, 0, sources_total);
+    let cancelled = |still_in_place: usize| {
+        events.emit_cancelled(WriteCancelledEvent {
+            operation_id: operation_id.to_string(),
+            operation_type: WriteOperationType::Move,
+            files_processed: files_done,
+            // No reversal, and none is possible: the copy is already across
+            // a filesystem boundary. What the report CAN say is where the
+            // user's files are — the whole copy landed and was flushed
+            // before this phase began, and these originals are still in
+            // their old place. ❌ Never emit a bare `none()` here: the
+            // readout renders that as SILENCE, and every original the sweep
+            // already reached is gone for good.
+            rollback: CancelRollback::none().with_originals_still_in_place(still_in_place as u32),
+        });
+        SweepStopped {
+            error: Box::new(WriteOperationError::Cancelled {
+                message: "Operation cancelled by user".into(),
+            }),
+            counts: None,
+        }
+    };
+    let mut progress = OriginalsProgress::open(
+        events,
+        state,
+        (operation_id, WriteOperationType::Move),
+        0,
+        sources_total,
+    );
 
     for (index, source) in sources.iter().enumerate() {
         // The cooperative boundary, like every other loop in the engine. The
         // destination is already durable by now, so parking here holds the
         // originals in place, which is exactly what a paused move should look
-        // like.
+        // like. Inside a source, `remove_landed` asks again before each file.
         if state.stop_or_park_sync() {
-            events.emit_cancelled(WriteCancelledEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: WriteOperationType::Move,
-                files_processed: files_done,
-                // No reversal, and none is possible: the copy is already across
-                // a filesystem boundary. What the report CAN say is where the
-                // user's files are — the whole copy landed and was flushed
-                // before this phase began, and these originals are still in
-                // their old place. ❌ Never emit a bare `none()` here: the
-                // readout renders that as SILENCE, and every original the sweep
-                // already reached is gone for good.
-                rollback: CancelRollback::none()
-                    .with_originals_still_in_place((sources_total - sources_done + originals_spared) as u32),
-            });
-            return Err(SweepStopped {
-                error: WriteOperationError::Cancelled {
-                    message: "Operation cancelled by user".into(),
-                },
-                counts: None,
-            });
+            return Err(cancelled(sources_total - sources_done + originals_spared));
         }
 
         // A whole top-level source skipped on a file / type-mismatch conflict:
@@ -337,7 +394,7 @@ pub(super) fn delete_sources_after_move(
                 source_path: crate::wire_paths::engine_text(source),
                 source_removed: false,
                 outcome: SourceItemOutcome::Skipped,
-                skip_reason: None,
+                skip_reason: sweep.link_reason(source),
             });
             // Counted anyway: the bar measures how far through the sources the
             // sweep has got, and a deliberate skip is as finished with as a
@@ -355,8 +412,13 @@ pub(super) fn delete_sources_after_move(
             return Err(stop(error, originals_removed, sources_total));
         }
         if source_present {
-            let changed = match remove_landed(&sweep.per_source[index], &drive, locked, state.os_junk) {
-                Ok(changed) => changed,
+            let landed = &sweep.per_source[index];
+            let stops = || state.stop_or_park_sync();
+            let spares = |original: &Path| sweep.spares(state, original);
+            let kept = match remove_landed(landed, &drive, locked, state.os_junk, &stops, &spares) {
+                Ok(Emptied::Through(kept)) => kept,
+                // Halfway through it, so it still counts.
+                Ok(Emptied::Stopped) => return Err(cancelled(sources_total - sources_done + originals_spared)),
                 Err(error) => return Err(stop(error, originals_removed, sources_total)),
             };
 
@@ -370,7 +432,9 @@ pub(super) fn delete_sources_after_move(
             if source_removed {
                 originals_removed += 1;
             }
+            let mut skip_reason = None;
             if !source_removed {
+                originals_spared += 1;
                 let appeared = count_unscanned_entries(
                     source,
                     &sweep.scanned_paths,
@@ -378,7 +442,12 @@ pub(super) fn delete_sources_after_move(
                     &SidecarRule::new(),
                     state.os_junk,
                 );
-                leftovers.note(source, is_real_directory(source), appeared, changed);
+                let is_folder = is_real_directory(source);
+                leftovers.note(source, is_folder, appeared, kept.changed);
+                leftovers.note_streams_kept(source, is_folder, kept.for_streams);
+                if appeared == 0 && kept == KeptOriginals::default() {
+                    skip_reason = sweep.link_reason(source);
+                }
             }
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
@@ -389,31 +458,42 @@ pub(super) fn delete_sources_after_move(
                 } else {
                     SourceItemOutcome::Skipped
                 },
-                skip_reason: None,
+                skip_reason,
             });
         }
 
         sources_done += 1;
-        if crate::rt::since(last_progress_time) >= state.progress_interval {
-            let name = source.file_name().map(|n| n.to_string_lossy().into_owned());
-            emit_source_sweep_progress(events, state, operation_id, name, sources_done, sources_total);
-            last_progress_time = crate::rt::now();
-        }
+        progress.tick(sources_done, || {
+            source.file_name().map(|name| name.to_string_lossy().into_owned())
+        });
     }
-
-    // The closing tick, unthrottled for the same reason as the opening one: the
-    // throttle would otherwise leave the bar short of full on a fast sweep, and
-    // the next thing the user sees is `write-complete`.
-    emit_source_sweep_progress(events, state, operation_id, None, sources_done, sources_total);
+    progress.close(sources_done);
 
     Ok(leftovers)
 }
 
+/// How removing one top-level source's landed files ended.
+#[derive(Debug, PartialEq, Eq)]
+enum Emptied {
+    /// It went through all of them, and kept these.
+    Through(KeptOriginals),
+    /// A Cancel stopped it before a file, so part of the source still stands.
+    Stopped,
+}
+
 /// Removes one top-level source's landed files, then the directories that held
 /// them, deepest first. Nothing here recurses over what is on disk: the lists
-/// were fixed when the copy phase ended. Answers how many originals it kept
-/// because they changed after their copy started; each one keeps its
-/// directories alive through their `ENOTEMPTY`.
+/// were fixed when the copy phase ended.
+///
+/// `stops` is asked right before each file is looked at, and parks a Pause there: a
+/// folder can hold a million of them, and nothing goes after a Cancel (#2277). The
+/// stat that decides whether a file goes comes after it, so a save during a Pause
+/// still keeps its file. ❌ Not asked before the directories: they go only once
+/// they're empty, and one left standing would count as an original still in place.
+///
+/// `spares` says whether an original has to stay for its streams, asked right before
+/// it goes. A folder is asked about itself, and only counts when nothing in it
+/// stays anyway.
 ///
 /// What the person agreed to unlock (`locked`) is unlocked right before it goes:
 /// a Locked folder first, so its children can leave it (and locked again if it
@@ -424,17 +504,26 @@ fn remove_landed(
     drive: &SourceDrive<'_>,
     locked: &LockedPlan,
     os_junk: OsJunkFiles,
-) -> Result<u32, WriteOperationError> {
+    stops: &dyn Fn() -> bool,
+    spares: &dyn Fn(&Path) -> bool,
+) -> Result<Emptied, WriteOperationError> {
     let opened: Vec<_> = swept
         .scanned_dirs
         .iter()
         .filter(|dir| locked.unlocks(dir))
         .map(|dir| (dir, locked.unlock(dir)))
         .collect();
-    let mut changed = 0;
+    let mut kept = KeptOriginals::default();
     for original in &swept.landed_files {
+        if stops() {
+            return Ok(Emptied::Stopped);
+        }
         if changed_since_copy(original)? {
-            changed += 1;
+            kept.changed += 1;
+            continue;
+        }
+        if spares(&original.path) {
+            kept.for_streams += 1;
             continue;
         }
         let unlocked = locked.unlock(&original.path);
@@ -442,6 +531,10 @@ fn remove_landed(
         unlocked.gone();
     }
     for dir in &swept.scanned_dirs {
+        if spares(dir) {
+            kept.for_streams += u32::from(holds_only_junk(dir, os_junk));
+            continue;
+        }
         remove_swept_dir(dir, drive, os_junk)?;
     }
     for (dir, unlocked) in opened {
@@ -449,7 +542,7 @@ fn remove_landed(
             unlocked.gone();
         }
     }
-    Ok(changed)
+    Ok(Emptied::Through(kept))
 }
 
 /// Whether the original is no longer what its copy read. A missing one isn't
@@ -470,8 +563,8 @@ fn changed_since_copy(original: &LandedOriginal) -> Result<bool, WriteOperationE
 
 /// Removes one landed source file or link, itself (`local_disk::remove_leaf`): a
 /// link goes as a link and whatever it points at is left alone. On Windows a
-/// folder link (a junction, a folder symlink) takes `RemoveDirectoryW`, which
-/// `remove_file`'s `DeleteFileW` refuses as access denied (#1394). A file already
+/// folder link (a junction, a folder symlink) takes `RemoveDirectoryW`, since
+/// `DeleteFileW` refuses it as access denied (#1394). A file already
 /// gone is a success: something else removed it, and the destination has it —
 /// unless the drive holding it has left, where the same `NotFound` means the
 /// mount is gone and the file is fine.
@@ -590,6 +683,19 @@ pub(super) fn remove_husk_with(
     }
 }
 
+/// Whether nothing but OS junk files the move left out is in `dir`, so that only the
+/// folder itself is what stays.
+fn holds_only_junk(dir: &Path, os_junk: OsJunkFiles) -> bool {
+    cmdr_fs::dir_read::read_dir(dir).is_ok_and(|entries| {
+        entries.into_iter().all(|entry| {
+            entry.is_ok_and(|entry| {
+                let is_directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
+                os_junk.leaves_out(&entry.file_name(), is_directory)
+            })
+        })
+    })
+}
+
 /// Counts what the scan never saw under `dir`: what arrived while the move ran.
 /// A whole unknown subtree counts once, since that's the item a person would
 /// recognize in the pane. Anything the scan DID see isn't news — a Skip the user
@@ -634,40 +740,6 @@ fn count_unscanned_entries(
         }
     }
     count
-}
-
-/// One `Deleting`-phase tick for the source sweep, paired with its status-cache
-/// update so no caller can emit one without the other.
-fn emit_source_sweep_progress(
-    events: &dyn OperationEventSink,
-    state: &Arc<WriteOperationState>,
-    operation_id: &str,
-    current_file: Option<String>,
-    sources_done: usize,
-    sources_total: usize,
-) {
-    state.emit_progress_via_sink(
-        events,
-        WriteProgressEvent::new(
-            operation_id.to_string(),
-            WriteOperationType::Move,
-            WriteOperationPhase::Deleting,
-            current_file.clone(),
-            sources_done,
-            sources_total,
-            0,
-            0,
-        ),
-    );
-    state.scope().status().update(
-        operation_id,
-        WriteOperationPhase::Deleting,
-        current_file,
-        sources_done,
-        sources_total,
-        0,
-        0,
-    );
 }
 
 #[cfg(test)]

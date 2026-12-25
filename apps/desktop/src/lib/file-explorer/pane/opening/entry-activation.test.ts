@@ -84,6 +84,7 @@ vi.mock('#lib/file-viewer/open-viewer.js', () => ({ openFileViewer: viewer.openF
 vi.mock('../../navigation/navigate-and-select', () => ({ resolveLocationOrToast: navigate.resolveLocationOrToast }))
 
 import {
+  ADDED_ARCHIVE_ANSWER_MS,
   createEntryActivation,
   PROBE_STALL_TOAST_MS,
   resolveActivation,
@@ -198,7 +199,10 @@ describe('createEntryActivation', () => {
     beforeEach(() => {
       resetWritableArchivesForTests()
       setArchiveExtensionOverrides({ addedArchives: ['ktmod'], addedDocuments: [], removed: [] })
-      return resetArchiveExtensionOverridesForTests
+      return () => {
+        vi.useRealTimers()
+        resetArchiveExtensionOverridesForTests()
+      }
     })
 
     it('browses it once the backend confirms an archive, and remembers how writes go', async () => {
@@ -222,6 +226,39 @@ describe('createEntryActivation', () => {
       await createEntryActivation(deps).handleNavigate(ktmod)
       expect(calls.loadDirectory).toHaveBeenCalledTimes(1)
       expect(launcher.open).not.toHaveBeenCalled()
+    })
+
+    // #2347: on a server that stopped answering, Enter waited for good with nothing on screen.
+    it('browses when no answer comes for two seconds, so the pane says what it waits for', async () => {
+      vi.useFakeTimers()
+      let answer: (value: ArchiveWritability) => void = () => {}
+      calls.archiveWritability.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+
+      const opening = createEntryActivation(deps).handleNavigate(ktmod)
+      await vi.advanceTimersByTimeAsync(ADDED_ARCHIVE_ANSWER_MS - 1)
+      expect(calls.loadDirectory).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await opening
+
+      expect(calls.loadDirectory).toHaveBeenCalledWith({ path: '/dir/pack.ktmod', selectName: undefined })
+      expect(launcher.open).not.toHaveBeenCalled()
+      // The late answer still says how writes go.
+      answer('writable')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(archiveWritabilityOf('root', '/dir/pack.ktmod')).toBe('writable')
+    })
+
+    it('stays where the pane went while the answer was on its way', async () => {
+      for (const answer of ['readOnly', 'notAnArchive'] as const) {
+        paneState.currentPath = '/dir'
+        calls.archiveWritability.mockImplementation(() => {
+          paneState.currentPath = '/elsewhere'
+          return Promise.resolve(answer)
+        })
+        await createEntryActivation(deps).handleNavigate(ktmod)
+        expect(calls.loadDirectory).not.toHaveBeenCalled()
+        expect(launcher.open).not.toHaveBeenCalled()
+      }
     })
 
     it('asks nothing for a folder named like one, or a built-in name', async () => {
@@ -580,6 +617,55 @@ describe('createEntryActivation', () => {
   })
 })
 
+describe('whether Enter hands a row to an app, for a selection', () => {
+  const launching = (over: Partial<EntryActivationDeps> = {}): ReturnType<typeof createEntryActivation> =>
+    createEntryActivation({
+      getCurrentPath: () => '/dir',
+      setCurrentPath: vi.fn(),
+      getCanonicalPath: () => canonical('/dir'),
+      getVolumeId: () => 'root',
+      getIsSearchResultsView: () => false,
+      loadDirectory: vi.fn(),
+      openEnterMenu: vi.fn(),
+      onGoToLocation: vi.fn(),
+      findArchiveSetFirstPart: () => Promise.resolve(null),
+      probeSfxArchive: () => Promise.reject(new Error('a selection never probes')),
+      cancelSfxProbe: vi.fn(),
+      archiveWritability: () => Promise.reject(new Error('not asked')),
+      linkTargetIsDir: () => Promise.resolve(false),
+      ...over,
+    })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    policy.pathInsideArchive.mockReturnValue(false)
+    policy.pathCrossesArchiveBoundary.mockReturnValue(false)
+    policy.resolveEnterPolicy.mockReturnValue(null)
+    policy.enterBehaviorFromSettings.mockReturnValue({})
+  })
+
+  it('is yes for a plain file, and for an `.exe` with no probe', async () => {
+    await expect(launching().goesToAnApp(entryOf())).resolves.toBe(true)
+    await expect(launching().goesToAnApp(entryOf({ name: 'a.exe', path: '/dir/a.exe' }))).resolves.toBe(true)
+  })
+
+  it('is no for a folder, and for a link the listing left unfollowed that leads to one', async () => {
+    await expect(launching().goesToAnApp(entryOf({ isDirectory: true }))).resolves.toBe(false)
+    const link = entryOf({ isSymlink: true })
+    await expect(launching().goesToAnApp(link)).resolves.toBe(true)
+    await expect(launching({ linkTargetIsDir: () => Promise.resolve(true) }).goesToAnApp(link)).resolves.toBe(false)
+  })
+
+  it('is no for a later RAR part whose set Enter would step into', async () => {
+    const part = entryOf({ name: 'a.part2.rar', path: '/dir/a.part2.rar' })
+    await expect(launching().goesToAnApp(part)).resolves.toBe(true)
+    const withFirstPart = launching({
+      findArchiveSetFirstPart: () => Promise.resolve(entryOf({ name: 'a.part1.rar' })),
+    })
+    await expect(withFirstPart.goesToAnApp(part)).resolves.toBe(false)
+  })
+})
+
 describe('what a tool has to ask about', () => {
   const file = entryOf({ name: 'run.command', path: '/dir/run.command' })
   const folder = entryOf({ name: 'Photos', path: '/dir/Photos', isDirectory: true })
@@ -692,6 +778,17 @@ describe('what a tool has to ask about', () => {
       const { deps, activation } = activate()
       expect(await activation.openForTool(folder, { mayLaunch: false })).toBe('opened')
       expect(deps.loadDirectory).toHaveBeenCalled()
+    })
+
+    it('for one entry, opens that one and nothing the cursor moved to', async () => {
+      const { deps, activation } = activate()
+      expect(await activation.openForTool(folder, { mayLaunch: false, onlyPath: '/dir/other' })).toBe(
+        'changedWhileAsking',
+      )
+      expect(await activation.openForTool(folder, { mayLaunch: false, onlyPath: '' })).toBe('changedWhileAsking')
+      expect(deps.loadDirectory).not.toHaveBeenCalled()
+      expect(await activation.openForTool(folder, { mayLaunch: false, onlyPath: folder.path })).toBe('opened')
+      expect(deps.loadDirectory).toHaveBeenCalledOnce()
     })
 
     it('with nobody asked, a cursor that moved onto a file launches nothing', async () => {

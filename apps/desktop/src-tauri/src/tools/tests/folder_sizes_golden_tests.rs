@@ -20,13 +20,7 @@ const VOLUME_ID: &str = "folder-sizes-golden";
 /// One call through `execute_tool`, as a direct-mode outside client.
 async fn call(params: Value) -> ToolResult {
     let app = tauri::test::mock_app();
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: true },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(Caller::External { direct: true }, CancellationToken::new());
     crate::tools::execute_tool(app.handle(), &ctx, "folder_sizes", &params).await
 }
 
@@ -47,7 +41,7 @@ fn scratch(label: &str) -> (TestDir, String) {
     std::fs::write(dir.join("b.txt"), vec![b'x'; 1_000]).expect("a file");
     #[cfg(unix)]
     std::os::unix::fs::symlink(dir.join("docs"), dir.join("current")).expect("a link");
-    crate::file_system::volume::manager::get_volume_manager().register(
+    crate::volume_registry::get_volume_manager().register(
         &cmdr_fs::testing::test_volume_id(VOLUME_ID),
         std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
             "Golden folder",

@@ -150,7 +150,7 @@ impl BackendSettings for AppBackendSettings {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::{Mutex, MutexGuard};
 
     use super::*;
@@ -161,7 +161,7 @@ mod tests {
     /// see each other's values and fail on whichever ran second.
     static SETTING: Mutex<()> = Mutex::new(());
 
-    fn one_writer_at_a_time() -> MutexGuard<'static, ()> {
+    pub(crate) fn one_writer_at_a_time() -> MutexGuard<'static, ()> {
         SETTING.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 

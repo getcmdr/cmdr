@@ -36,7 +36,7 @@ doesn't change.
 ### A broken address in a variable
 
 **Decision: refuse, not direct** (David, #2278, 2026-12-23), unlike reqwest's own reader: someone who set a proxy
-expects their traffic to go through it, and all of Cmdr's proxy sources follow one rule. `EnvProxy::new` holds each
+expects their traffic to go through it, and all of Cmdr's proxy sources follow one rule. `env.rs::route_from` holds each
 value to `entries.rs::is_usable`, the check the system's proxies pass too. Refused:
 
 - A value that makes no URL (`proxy.corp:notaport`), has no host (`socks5://`), or whose host reqwest's second parse
@@ -51,6 +51,22 @@ value to `entries.rs::is_usable`, the check the system's proxies pass too. Refus
 The variable that would have decided is the one that refuses, ❌ never a fall-through to `ALL_PROXY` or the OS. An empty
 value is unset, and local hosts and `NO_PROXY` still go direct. The warning names the variable, ❌ never its value,
 which can hold a password.
+
+### Telling the person why
+
+To a caller, a refused connection looks like any other that didn't work, so AI, updates, and servers seemed to be down
+(#2340). `on_refused_proxy` takes the app's one listener, called for each refusal reqwest runs into (❌ not for the
+warm-up's own question, which stops no connection) with a `RefusedProxy`: the variable's name, or the system's settings
+for everything they lead to, a PAC's answer and § "Dropped versioned SOCKS on Windows" included. ❗ The type has no room
+for an address, and `lib_test.rs::a_refused_proxy_never_gives_its_address_away` holds the listener, every log line down
+to trace, and the caller's error to that.
+
+A working proxy's address stays out of the log too: this crate logs only "connecting through a proxy", and the app holds
+back the HTTP stack's own lines (`apps/desktop/src-tauri/src/logging/DETAILS.md`, `PROXY_ADDRESS_LOGGERS`).
+
+The app turns the launch's first refusal into its one notice (`apps/desktop/src-tauri/src/proxy.rs`), which the main
+window words (`apps/desktop/src/lib/refused-proxy/refused-proxy-notice.ts`). A variable's notice asks for a restart,
+since the environment is read once; the settings are read per connection, so theirs doesn't.
 
 ### `socks://`
 
@@ -255,7 +271,7 @@ cells take the test-only `ANSWER_BUDGET` (#754).
 
 Left alone, a PAC on a loaded Mac could miss `TIMEOUT` on that cold first evaluation and send the launch's first
 requests direct for `FAILURE_TTL`, past a proxy that should have covered them (#810). So the app calls
-`warm_up_pac("https://api.getcmdr.com")` right after the logger starts:
+`warm_up_pac("https://api.getcmdr.com")` right after the logger starts (`apps/desktop/src-tauri/src/proxy.rs`):
 
 - A `cmdr-http-pac-warm-up` thread runs `route::decide` for that URL with `pac::WarmingSystem` over the OS arm's
   `route_with`, which is the OS route with the PAC miss given `WARM_UP_TIMEOUT` (10 s) through `OsPac::with_budget`.

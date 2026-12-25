@@ -23,7 +23,7 @@ mod server_scope;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_share;
 mod source_equivalence;
-mod stalled_walk;
+mod walk_bench;
 
 // ── Synthetic index builder ──────────────────────────────────────────
 
@@ -60,6 +60,7 @@ fn plain_query(stem: &str) -> SearchQuery {
         include_paths: None,
         exclude_dir_names: None,
         include_path_ids: None,
+        tags: Vec::new(),
         count_only: false,
         limit: 30,
         case_sensitive: Some(false),

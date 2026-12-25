@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
+use super::super::super::journal::LandedFrom;
 use super::super::super::journal_landed;
 use super::super::super::ledger::WrittenFile;
 use super::super::super::state::WriteOperationState;
@@ -57,6 +58,8 @@ pub(super) struct CopyTaskSuccess {
     pub(super) overwrote: bool,
     pub(super) created_files: Vec<WrittenFile<AppPathBuf>>,
     pub(super) created_dirs: Vec<AppPathBuf>,
+    /// The originals of the files that landed under another name, for the journal.
+    pub(super) landed_from: LandedFrom,
     /// The landed files' own modified times, read back here in the task (so the
     /// driver loop never awaits the destination) when the operation journals.
     pub(super) landed: journal_landed::LandedReadBack,
@@ -78,7 +81,7 @@ pub(super) struct CopyTaskSuccess {
 /// How one concurrent copy task ended, short of failing.
 pub(super) enum CopyTaskEnd {
     /// The source landed (all of it, or what its merge didn't skip).
-    Landed(CopyTaskSuccess),
+    Landed(Box<CopyTaskSuccess>),
     /// Left out as one counted item: the destination refused its own name and
     /// the person skipped it (`refused_item.rs`), or it has no bytes and no way
     /// to land as itself. Nothing of it landed, so there's nothing to
@@ -125,6 +128,8 @@ pub(super) struct CopyTaskFailure {
     pub(super) overwrote: bool,
     pub(super) created_files: Vec<WrittenFile<AppPathBuf>>,
     pub(super) created_dirs: Vec<AppPathBuf>,
+    /// See [`CopyTaskSuccess::landed_from`].
+    pub(super) landed_from: LandedFrom,
 }
 
 /// Everything one task owns for the life of one top-level source.
@@ -164,6 +169,8 @@ pub(super) struct CopyTask {
     /// TopLevel::Refused`): `dest_path` is display text only, nothing is written,
     /// and the task asks about the item, per item.
     pub(super) dest_name_refused: bool,
+    /// Something stood at the name and the resolver settled it (`MergeCtx::root_was_there`).
+    pub(super) dest_name_was_taken: bool,
     /// The operation's one file-copy window, shared with every merge walker.
     pub(super) window: FileWindow,
     /// The operation's ledger of cross-type asides, which a deep clash inside
@@ -209,6 +216,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
         replaces,
         dest_name_claimed,
         dest_name_refused,
+        dest_name_was_taken,
         window,
         displaced,
         links,
@@ -246,6 +254,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
         links: Some(&links),
         // An archive source runs on the serial driver (one op at a time).
         batch: None,
+        root_was_there: dest_name_was_taken,
     };
     // A top-level FILE source IS a leaf, so it takes its slot from the same
     // op-wide window a directory's children take theirs from. Otherwise a batch
@@ -333,7 +342,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
     match result {
         // Landed at `dest_path`, which names the original for a top-level
         // overwrite (a swap's landing ran inside the write).
-        Ok(bytes) => Ok(CopyTaskEnd::Landed(CopyTaskSuccess {
+        Ok(bytes) => Ok(CopyTaskEnd::Landed(Box::new(CopyTaskSuccess {
             landed: if state.journal_volumes.is_some() {
                 journal_landed::LandedReadBack::read_back(
                     state.scope(),
@@ -357,12 +366,13 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             overwrote: replaces.overwrites() || created.any_overwrote(),
             created_files,
             created_dirs,
+            landed_from: created.take_landed_from(),
             source_path,
             skipped_count: task_skipped_count,
             skipped_bytes: task_skipped_bytes,
             left_anything_out: created.left_anything_out(),
             skip_reason: created.skip_reason(),
-        })),
+        }))),
         // A failure (incl. a mid-stream cancel, and a landing that couldn't
         // finish). A failed top-level write replaced nothing it can be blamed
         // for: a swap that got past its delete told the journal itself
@@ -377,6 +387,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             overwrote: created.any_overwrote(),
             created_files,
             created_dirs,
+            landed_from: created.take_landed_from(),
         })),
     }
 }

@@ -8,11 +8,17 @@ use std::path::{Path, PathBuf};
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::mutation_error::MutationError;
 use super::super::super::state::WriteOperationState;
+use super::super::super::trash_landing::TrashLanding;
 
 /// The fallback routes after `trashItemAtURL` refuses a cloud-drive item: macOS's
 /// arm runs them, and their decisions are pure, so every OS tests them.
 #[cfg(any(target_os = "macos", test))]
 mod routes;
+
+/// How much a folder holds, against the Recycle Bin's limit: Windows' arm asks, and it's plain
+/// file reading, so every OS tests it.
+#[cfg(any(target_os = "windows", test))]
+mod folder_weight;
 
 #[cfg_attr(target_os = "macos", path = "macos/mod.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
@@ -39,10 +45,6 @@ pub(crate) trait PersonWait {
 }
 
 /// Nobody listens: a trash with no running operation around it.
-#[cfg_attr(
-    any(target_os = "linux", target_os = "windows"),
-    allow(dead_code, reason = "only macOS's single trash builds one")
-)]
 pub(crate) struct NoPersonWait;
 
 impl PersonWait for NoPersonWait {
@@ -71,7 +73,7 @@ impl PersonWait for BatchPersonWait<'_> {
 
 const _: fn(&Path) -> Result<Option<PathBuf>, MutationError> = move_to_trash_sync;
 /// [`move_to_trash_with`]'s shape, the same on every arm.
-type TrashWith = fn(&Path, super::FinderFallback, &dyn PersonWait) -> Result<Option<PathBuf>, MutationError>;
+type TrashWith = fn(&Path, super::FinderFallback, &dyn PersonWait) -> Result<TrashLanding, MutationError>;
 const _: TrashWith = move_to_trash_with;
 const _: fn(&Path) -> Option<PathBuf> = trash_dir_for_path;
 const _: fn(&Path) = forget_restored;
@@ -100,8 +102,9 @@ pub(crate) use imp::forget_restored;
 /// [`MutationError::TrashRefused`] with a typed reason, ❌ never a permanent delete.
 pub use imp::move_to_trash_sync;
 /// [`move_to_trash_sync`], with the person's say on asking Finder for a cloud-drive
-/// item the in-process routes refused (macOS: `macos/mod.rs`, cmdr-reports#164). Only
-/// macOS has a Finder to ask; the other arms are `move_to_trash_sync`.
+/// item the in-process routes refused (macOS: `macos/mod.rs`, cmdr-reports#164), and the full
+/// answer on where the item is ([`TrashLanding`]), which `move_to_trash_sync` cuts to a path.
+/// Only macOS has a Finder to ask.
 pub(crate) use imp::move_to_trash_with;
 /// The trash folder that holds items trashed from `path`'s volume, or `None` when
 /// there's no single folder to show ("nowhere to go", never a failure).

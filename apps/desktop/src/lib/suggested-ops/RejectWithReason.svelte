@@ -4,6 +4,11 @@
     // Reject sends the reason, Escape or a click outside drops it. The (i) beside the button says
     // why a reason is worth typing. The reason lands in the agent's memory, so the backend caps it
     // and quotes it as data; nothing here renders it back.
+    //
+    // ❌ The field only ever holds what the person typed. Everything on a server card is the AI's or
+    // a stranger's server's, so nothing from a card may fill it, suggest text for it, or be sent
+    // with it: that would reach the agent's memory as the person's own words. So this takes no
+    // card text at all, only which kind of card it's on.
     import Button from '#lib/ui/Button.svelte'
     import InfoTip from '#lib/ui/InfoTip.svelte'
     import Popover from '#lib/ui/Popover.svelte'
@@ -15,15 +20,18 @@
 
     interface Props {
         groupId: number
+        /** On a server card, which shows a sample reason of its own: the other one is about files. */
+        server: boolean
         disabled: boolean
     }
 
-    const { groupId, disabled }: Props = $props()
+    const { groupId, server, disabled }: Props = $props()
 
     let anchor = $state<HTMLElement>()
     let open = $state(false)
     let reason = $state('')
     const fieldId = $derived(`reject-reason-${String(groupId)}`)
+    const noteId = $derived(`${fieldId}-note`)
 
     function close(): void {
         open = false
@@ -68,13 +76,19 @@
                 id={fieldId}
                 bind:value={reason}
                 ariaLabel={tString('suggestedOps.rejectWithReason.fieldLabel')}
-                placeholder={tString('suggestedOps.rejectWithReason.placeholder')}
+                aria-describedby={noteId}
+                placeholder={server
+                    ? tString('suggestedOps.rejectWithReason.serverPlaceholder')
+                    : tString('suggestedOps.rejectWithReason.placeholder')}
                 maxlength={REJECT_REASON_MAX_CHARS}
                 rows={3}
                 resizable={false}
                 containerStyle="width: 320px"
                 onkeydown={handleKeydown}
             />
+            <!-- Always in view, ❌ never behind the (i): a plain word used as a password is one the
+                 backend can't spot, so the person has to know where this goes before they type. -->
+            <p id={noteId} class="reason-note type-caption">{tString('suggestedOps.rejectWithReason.note')}</p>
             <div class="reason-actions">
                 <Button size="mini" onclick={close}>{tString('suggestedOps.rejectWithReason.cancel')}</Button>
                 <Button size="mini" {disabled} onclick={submit}>{tString('suggestedOps.reject')}</Button>
@@ -94,6 +108,13 @@
         display: flex;
         flex-direction: column;
         gap: var(--spacing-sm);
+    }
+
+    /* As wide as the field: the text wraps under it rather than stretching the popover. */
+    .reason-note {
+        max-width: 320px;
+        margin: 0;
+        color: var(--color-text-secondary);
     }
 
     .reason-actions {

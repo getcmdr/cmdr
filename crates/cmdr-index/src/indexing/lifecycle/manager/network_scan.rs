@@ -16,6 +16,7 @@ use std::sync::atomic::Ordering;
 
 use super::{IndexManager, ScanCalibration};
 use cmdr_fs::log_error::LogError;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::events::{
     ActivityPhase, DEBUG_STATS, IndexEvent, ScanRunKind, announce_whole_volume_walk, set_phase_for,
@@ -49,7 +50,7 @@ pub(super) enum NetworkScanMode {
 /// events). Returns whether the volume stays Fresh (false ⇒ overflow forced
 /// Stale). `Local` never reaches here (the guarded-walker path), so it's a trivially-Fresh
 /// no-op.
-fn replay_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &str) -> bool {
+fn replay_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &VolumeId) -> bool {
     match kind {
         // ADB has no watcher, but Cmdr's own writes to a phone arrive through the
         // same directory-change translation SMB's watcher feeds, so a write that
@@ -65,7 +66,7 @@ fn replay_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &str) -> b
 
 /// Discard the live-watcher buffer for an interrupted scan (D-interrupted),
 /// dispatching by backend. Mirrors `replay_buffered_changes_for_kind`.
-fn discard_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &str) {
+fn discard_buffered_changes_for_kind(kind: IndexVolumeKind, volume_id: &VolumeId) {
     match kind {
         IndexVolumeKind::Smb | IndexVolumeKind::Adb => {
             crate::indexing::transports::smb::watch::discard_buffered_changes(volume_id);
@@ -88,7 +89,7 @@ impl IndexManager {
     /// live SMB watcher that keeps the index Fresh hooks in through
     /// `state::apply_freshness_event` instead. This path handles the scan and
     /// freshness seeding only.
-    pub(super) fn resume_or_scan_network(&mut self) -> Result<(), String> {
+    pub(super) fn resume_or_scan_network(&mut self) -> Result<(), ScanStartError> {
         let kind = self.kind_label();
         let status = self
             .store
@@ -165,7 +166,6 @@ impl IndexManager {
             self.volume_id
         );
         self.start_volume_scan(NetworkScanMode::Auto, "startup scan (no completion marker)")
-            .map_err(|e| e.to_string())
     }
 
     /// A short label for this volume kind, for diagnostics. Only `Smb`/`Mtp`
@@ -396,6 +396,7 @@ impl IndexManager {
             self.volume_id.clone(),
             partial_agg_source,
         )
+        .ending_with(self.work.cancel.clone())
         .spawn(Arc::clone(&scan_done));
 
         // The walk + completion handler. Runs as a tokio task because the
@@ -425,6 +426,9 @@ impl IndexManager {
         // scanner, which keeps calling `list_directory_for_scan`. Default no-op on
         // backends without such resources (MTP, local).
         let scan_session_volume = Arc::clone(&volume);
+        // The volume's stop, ❌ not this scan's: a scan stopped on its own (the token the walk
+        // runs on) still answers for its volume below.
+        let volume_stop = self.work.cancel.clone();
         crate::indexing::host::runtime::spawn(async move {
             scan_session_volume.begin_scan_session().await;
             let result = if reconcile {
@@ -451,9 +455,32 @@ impl IndexManager {
             // Tear the pool down on EVERY outcome (clean, cancel, disconnect,
             // error): this line runs before any completion-arm below.
             scan_session_volume.end_scan_session().await;
+            // A test's gate: the walk is over, and everything it holds is still held.
+            #[cfg(test)]
+            {
+                let gated = volume_id.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    crate::indexing::lifecycle::cover::finish_gate::arrive(&gated);
+                })
+                .await;
+            }
 
             scan_done.store(true, Ordering::Relaxed);
             ground_in_flux.store(false, Ordering::Relaxed);
+
+            // ⚠️ **A stopped volume's scan hands the ground on and does nothing else.** Every
+            // arm below names the volume by id, and by now that id can be a NEW index waiting
+            // for this very ground: the cancel arm would throw that one away, and its reports
+            // would show steps nothing ends (#2085). The changes buffered during this scan go
+            // before the ground does, so they can't be the next scan's.
+            if volume_stop.is_cancelled() {
+                log::info!("network scan: '{volume_id}' was stopped, and its walk has now let the drive go");
+                discard_buffered_changes_for_kind(kind, &volume_id);
+                drop(ground);
+                crate::indexing::lifecycle::rescan_request::run_if_owed(&volume_id);
+                return;
+            }
+
             // And the share's ground goes back, now that nothing is walking it. The
             // claim rode into this task because the scan outlives `start_volume_scan`;
             // owned here, it is released on every arm below, on a cancel, and on a
@@ -548,7 +575,7 @@ impl IndexManager {
 
                     // Tell the FE sizes are ready for this share's listings.
                     events.emit(IndexEvent::DirsUpdated {
-                        paths: vec![volume_id.clone()],
+                        paths: vec![volume_id.to_string()],
                     });
                 }
                 // A mid-walk DISCONNECT: keep the honest partial. The scanner

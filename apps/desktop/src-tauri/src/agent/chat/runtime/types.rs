@@ -12,7 +12,9 @@ use jiff::tz::Offset;
 use super::events::AgentErrorKind;
 use crate::agent::chat::context::ContextEnvelope;
 use crate::agent::chat::spend_pause::{SpendPause, SpendQuestion, TurnSpend};
-use crate::agent::llm::types::{AgentPart, AgentUsage, CallSettings, MemoryNote, ProviderTag, WakeDigest};
+use crate::agent::llm::types::{
+    AboutCardPart, AgentPart, AgentUsage, CallSettings, MemoryNote, ProviderTag, WakeDigest,
+};
 use crate::agent::pricing::PricedCost;
 use crate::agent::store::{TurnLimit, TurnStats};
 use crate::agent::types::{ProposalOutcomes, TurnOrigin};
@@ -27,6 +29,8 @@ use crate::agent::types::{ProposalOutcomes, TurnOrigin};
 pub enum UserTurn<'a> {
     /// What the person typed into the composer.
     Text(&'a str),
+    /// The same, on the first message after "Continue in Ask Cmdr": the card rides ahead of it.
+    TextAbout { text: &'a str, card: &'a AboutCardPart },
     /// What a wake found waiting for it.
     Wake(&'a WakeDigest),
     /// What the user did with a sweep the agent proposed. Opens the follow-up turn a rejection
@@ -38,9 +42,17 @@ impl UserTurn<'_> {
     /// The part this opener is persisted and replayed as.
     pub(super) fn part(&self) -> AgentPart {
         match self {
-            UserTurn::Text(text) => AgentPart::Text((*text).to_string()),
+            UserTurn::Text(text) | UserTurn::TextAbout { text, .. } => AgentPart::Text((*text).to_string()),
             UserTurn::Wake(digest) => AgentPart::WakeDigest((*digest).clone()),
             UserTurn::Outcomes(outcomes) => AgentPart::ProposalOutcomes((*outcomes).clone()),
+        }
+    }
+
+    /// The part that goes before everything else of the turn, its envelope included.
+    pub(super) fn leading_part(&self) -> Option<AgentPart> {
+        match self {
+            UserTurn::TextAbout { card, .. } => Some(AgentPart::AboutCard(Box::new((*card).clone()))),
+            UserTurn::Text(_) | UserTurn::Wake(_) | UserTurn::Outcomes(_) => None,
         }
     }
 
@@ -49,6 +61,7 @@ impl UserTurn<'_> {
     pub(super) fn search_text(&self) -> String {
         match self {
             UserTurn::Text(text) => (*text).to_string(),
+            UserTurn::TextAbout { text, card } => format!("{} {text}", card.search_text()),
             UserTurn::Wake(digest) => digest.paths().join(" "),
             UserTurn::Outcomes(outcomes) => outcomes.paths().join(" "),
         }

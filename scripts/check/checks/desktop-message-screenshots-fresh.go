@@ -21,6 +21,8 @@ import (
 //   - Error: a structural break a key or surface rename leaves behind, wrong the
 //     moment it's committed: a representative rule that reaches no catalog key,
 //     or a rule or catalog screenshot naming an image the report doesn't have.
+//     Also a tracked screenshot file holding an email or private network address
+//     that isn't one of our samples, since a capture reads a real machine's screen.
 //   - Warn: stale couplings, which `pnpm i18n:couple` rewrites, and a
 //     representative rule every key of which has its own capture. Drift stays a
 //     warn because screenshots are an optional translator aid, and a key rename
@@ -85,8 +87,9 @@ func screenshotsCheckResult(exitCode int, output string) (CheckResult, error) {
 		}, nil
 	case screenshotsExitError:
 		return CheckResult{}, fmt.Errorf(
-			"a screenshot rule or coupling no longer matches the catalog or the capture report, "+
-				"usually after a key or surface rename; fix the ones listed as broken\n%s",
+			"a screenshot rule or coupling no longer matches the catalog or the capture report "+
+				"(usually after a key or surface rename), or a tracked screenshot file holds a private address; "+
+				"fix the ones listed as broken\n%s",
 			indentOutput(output),
 		)
 	default:

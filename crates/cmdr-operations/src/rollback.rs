@@ -32,6 +32,7 @@ use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::rt::Runtime as Handle;
@@ -39,11 +40,12 @@ use tokio::sync::oneshot;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_error::OsErrorClass;
-use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume};
+use cmdr_fs::volume::content_compare::{CompareSide, ContentVerdict, compare_files};
+use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume, VolumeError};
 use cmdr_operation_log::query::RollbackSelection;
 use cmdr_operation_log::rollback::{
-    ActRefusal, InverseAct, InversePlan, RollbackDispatch, RollbackProgress, RollbackRefusal, RollbackReport,
-    RollbackRunner, SkipBreakdown, check_rollbackable, execute_rollback_with_selection, inverse_kind,
+    ActRefusal, HiddenItem, InverseAct, InversePlan, ItemsInUse, RollbackDispatch, RollbackProgress, RollbackRefusal,
+    RollbackReport, RollbackRunner, SkipBreakdown, check_rollbackable, execute_rollback_with_selection, inverse_kind,
     rollback_operation_with_selection,
 };
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
@@ -53,14 +55,25 @@ use cmdr_operation_log::writer::OperationLogWriter;
 use super::event_sinks::OperationEventSink;
 use super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::state::{StopMeans, WriteOperationState};
-use super::transfer::volume::move_file_across_volumes;
+use super::transfer::volume::{MoveFileRefusal, move_file_across_volumes};
 use super::types::{DEFAULT_PROGRESS_INTERVAL_MS, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::unblocked_removal::{NodeKind, RemovalRefused};
+
+#[path = "rollback/empty_folder.rs"]
+mod empty_folder;
+
+#[path = "rollback/hidden_item.rs"]
+mod hidden_item;
+use hidden_item::HiddenItems;
 
 #[path = "rollback/in_place_acts.rs"]
 mod in_place_acts;
 pub(crate) use in_place_acts::notify_modified;
 use in_place_acts::{write_attributes, write_xattr};
+
+#[path = "rollback/operation_lookup.rs"]
+mod operation_lookup;
+use operation_lookup::OperationLookup;
 
 #[path = "rollback/undo.rs"]
 mod undo;
@@ -145,6 +158,8 @@ pub struct ReversalRunner {
     state: Arc<WriteOperationState>,
     events: Arc<dyn OperationEventSink>,
     stand: std::sync::Mutex<FrameStand>,
+    /// What a rename's undo hides for a moment.
+    hidden: HiddenItems,
 }
 
 impl ReversalRunner {
@@ -154,13 +169,31 @@ impl ReversalRunner {
         state: Arc<WriteOperationState>,
         events: Arc<dyn OperationEventSink>,
     ) -> Self {
+        let hidden = HiddenItems::of(state.scope());
         ReversalRunner {
             operation_id,
             operation_type,
             state,
             events,
             stand: std::sync::Mutex::new(FrameStand::default()),
+            hidden,
         }
+    }
+
+    /// Renames in one call, telling [`Self::hidden`] what became of both names.
+    async fn rename(
+        &self,
+        volume: &Arc<dyn Volume>,
+        from: &AppPath,
+        to: &AppPath,
+        force: bool,
+    ) -> Result<(), VolumeError> {
+        let renamed = volume.rename(from, to, force).await;
+        self.hidden.renamed_onto(to, &renamed);
+        if renamed.is_ok() {
+            self.hidden.moved_off(from);
+        }
+        renamed
     }
 
     /// Send a frame if the throttle allows it, or if it's one that must go out:
@@ -237,6 +270,7 @@ impl RollbackRunner for ReversalRunner {
                     to_path,
                     same_volume,
                     force,
+                    is_directory,
                 } => {
                     // Put the folder back before the file. A move of a FOLDER
                     // empties its source tree and removes it, so the original
@@ -253,7 +287,11 @@ impl RollbackRunner for ReversalRunner {
                     // (`Volume::rename_work`), and `rename` refuses it: that one
                     // goes back the way a cross-volume one does, copied (on the
                     // server, where it can) and then deleted.
+                    //
+                    // ❗ Nor does an object store's one call do for a small file: a copy and a
+                    // delete inside, whose refusal doesn't say that the file is home already.
                     let renames_in_one_call = same_volume
+                        && (force || !from.renames_can_copy())
                         && matches!(
                             from.rename_work(from_path).await,
                             Ok(cmdr_fs::volume::RenameWork::OneCall)
@@ -261,7 +299,7 @@ impl RollbackRunner for ReversalRunner {
                     let renamed = match renames_in_one_call {
                         // A same-FS move / rename-back / trash-restore: one rename,
                         // atomic, nothing to stream.
-                        true => match from.rename(from_path, to_path, force).await {
+                        true => match self.rename(from, from_path, to_path, force).await {
                             Ok(()) => true,
                             // `root`'s row onto a drive under it (`/Volumes/USB`): the
                             // kernel refuses the rename back (`EXDEV`), so it goes back
@@ -284,6 +322,9 @@ impl RollbackRunner for ReversalRunner {
                             crate::delete::trash::forget_restored(&in_trash);
                         }
                         Ok(())
+                    } else if is_directory {
+                        let runtime = self.state.scope().host().runtime();
+                        empty_folder::remake_at_home(&runtime, (from, from_path), (to, to_path)).await
                     } else {
                         // Cross-volume, or a rename that copies: the staged per-file move, which is what buys
                         // mid-file cancel, byte progress, a `.cmdr-tmp-*` landing,
@@ -297,13 +338,18 @@ impl RollbackRunner for ReversalRunner {
                             self.frame(progress.written, false);
                             ControlFlow::Continue(())
                         };
-                        Ok(
-                            move_file_across_volumes(from, from_path, to, to_path, &self.state, &on_progress)
-                                .await
-                                .map(|_bytes| ())?,
-                        )
+                        // A copy that stops may have landed all the same.
+                        self.hidden.renamed_onto(to_path, &Ok(()));
+                        move_file_across_volumes(from, from_path, to, to_path, &self.state, &on_progress)
+                            .await
+                            .map_err(|refused| match refused {
+                                MoveFileRefusal::NotMoved(e) => ActRefusal::Volume(e),
+                                MoveFileRefusal::SourceStays(half) => ActRefusal::MovedCopyStays(half),
+                            })
                     }
                 }
+                // ❗ A plain delete, which clears no lock: the person may have set it since.
+                InverseAct::RemoveMovedCopy { volume, path } => Ok(volume.delete(path).await?),
                 // The two acts that change an item in place (`rollback/in_place_acts.rs`).
                 InverseAct::WriteXattr {
                     volume_id,
@@ -323,6 +369,49 @@ impl RollbackRunner for ReversalRunner {
                 } => write_attributes(volume.as_ref(), volume_id, path, target).await,
             }
         })
+    }
+
+    fn holds_the_same<'a>(
+        &'a self,
+        copy: (&'a Arc<dyn Volume>, &'a AppPath),
+        kept: (&'a Arc<dyn Volume>, &'a AppPath),
+        size: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let compared = AtomicU64::new(0);
+            let on_bytes = |run: u64| {
+                let so_far = compared.fetch_add(run, Ordering::Relaxed) + run;
+                self.frame(so_far, false);
+            };
+            let runtime = self.state.scope().host().runtime();
+            match compare_files(copy, kept, size, &runtime, &self.state.stop_work, &on_bytes).await {
+                None => Err(VolumeError::Cancelled("the undo was stopped".into())),
+                Some(ContentVerdict::Same) => Ok(true),
+                Some(ContentVerdict::Differs | ContentVerdict::Unreadable(CompareSide::Right)) => Ok(false),
+                // Its own answer tells one that's held from one that can't be read.
+                Some(ContentVerdict::Unreadable(CompareSide::Left)) => match copy.0.open_read_stream(copy.1).await {
+                    Ok(mut stream) => {
+                        stream.cancel_and_release().await;
+                        Ok(false)
+                    }
+                    Err(refused) => Err(refused),
+                },
+            }
+        })
+    }
+
+    fn one_rename_carries<'a>(
+        &'a self,
+        volume: &'a Arc<dyn Volume>,
+        a: &'a AppPath,
+        b: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        let runtime = self.state.scope().host().runtime();
+        Box::pin(empty_folder::one_rename_carries(runtime, volume, a, b))
+    }
+
+    fn about_to_hide<'a>(&'a self, item: HiddenItem<'a>) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(self.hidden.about_to_hide(item))
     }
 
     fn should_stop(&self) -> bool {
@@ -372,6 +461,11 @@ impl RollbackRunner for ReversalRunner {
             first || turned || complete
         };
         self.frame(0, must_send);
+    }
+
+    fn report_waiting(&self, in_use: Option<ItemsInUse>) {
+        self.state.set_items_in_use(in_use);
+        self.frame(0, true);
     }
 }
 
@@ -466,7 +560,7 @@ impl crate::Operations {
         Ok(row)
     }
 
-    /// [`Self::dispatch_rollback`] plus a channel that resolves with the inverse's
+    /// [`Self::dispatch_rollback`] answering the inverse's id plus a channel that resolves with its
     /// [`RollbackReport`] once the reversal finishes.
     ///
     /// This is what lets a caller reverse several operations IN ORDER (see
@@ -479,11 +573,11 @@ impl crate::Operations {
         op_id: &OperationId,
         initiator: Initiator,
         events: Arc<dyn OperationEventSink>,
-    ) -> Result<oneshot::Receiver<RollbackReport>, RollbackRefusal> {
+    ) -> Result<(OperationId, oneshot::Receiver<RollbackReport>), RollbackRefusal> {
         let (report_tx, report_rx) = oneshot::channel();
         // An undo reverses the whole operation.
-        self.dispatch_inverse(op_id, initiator, None, events, Some(report_tx))?;
-        Ok(report_rx)
+        let dispatched = self.dispatch_inverse(op_id, initiator, None, events, Some(report_tx))?;
+        Ok((OperationId::from_wire(dispatched.inverse_op_id), report_rx))
     }
 
     fn dispatch_inverse(
@@ -553,6 +647,7 @@ impl crate::Operations {
             lanes.push(cmdr_fs::volume::LaneKey::new(DEFAULT_VOLUME_ID));
         }
 
+        let shares = volume_ids.clone();
         let op_type = write_op_type(inverse_kind(original.kind));
         let descriptor = OperationDescriptor {
             operation_id: inverse_op_id.clone(),
@@ -589,6 +684,7 @@ impl crate::Operations {
         };
         let writer = writer.clone();
         let state_for_op = Arc::clone(&state);
+        let state_for_lookup = Arc::clone(&state);
         let deferred = move |ops: crate::Operations| -> Pin<Box<dyn Future<Output = ()> + Send>> {
             unrun.starts();
             Box::pin(async move {
@@ -597,9 +693,14 @@ impl crate::Operations {
                 // managed operation, opened `Running`, so any move off `Running` is
                 // somebody stopping the reversal itself.
                 let runner = ReversalRunner::new(inverse_op_id.to_string(), op_type, state_for_op, events);
-                let vm = ops.host().volumes();
+                // What goes back may be a link, whose target a mounted share would move or delete
+                // instead (`share_links.rs`). Before the reversal takes either volume.
+                for id in &shares {
+                    ops.host().volumes().connect_share_soon(id).await;
+                }
+                let volumes = OperationLookup(&state_for_lookup);
                 let outcome = execute_rollback_with_selection(
-                    vm,
+                    &volumes,
                     &writer,
                     &original,
                     &inverse_op_id,
@@ -613,6 +714,7 @@ impl crate::Operations {
                 ops.host()
                     .events()
                     .rollback_settled(initiator, selection.is_some(), &outcome);
+                runner.hidden.release();
                 guard.disarm();
                 ops.manager().on_settled(&inverse_op_id);
                 // Hand the tally to a caller awaiting it (a multi-operation undo), ❗ only
@@ -630,106 +732,12 @@ impl crate::Operations {
     }
 }
 
-// ── The test fixture for a live reversal ─────────────────────────────────────
-
 /// A reversal a test can watch, stop, and park.
-///
-/// It carries what the manager would have registered — an operation state under a
-/// unique id — plus a sink that keeps every frame and the PRODUCTION executor over
-/// both. Registering the state is what lets a test stop or pause a running
-/// reversal through the very calls the queue window makes
-/// (`cancel_write_operation` / `pause_operation`) instead of reaching into the
-/// intent atom, which `docs/testing.md` names as the anti-pattern for this hot
-/// spot. `pub(crate)` because the planner's end-to-end suite (`planner_tests`)
-/// drives the planner and this executor as the pair they are.
 #[cfg(any(test, feature = "testing"))]
-pub struct Reversal {
-    /// The engine its state is registered in, which the controls ask.
-    engine: super::Operations,
-    operation_id: OperationId,
-    events: Arc<super::CollectorEventSink>,
-    runner: ReversalRunner,
-}
-
+#[path = "rollback/live_reversal.rs"]
+mod live_reversal;
 #[cfg(any(test, feature = "testing"))]
-impl Reversal {
-    /// A reversal that behaves like a dispatched one: its own `Running` operation,
-    /// reporting every frame it's given.
-    ///
-    /// The unthrottled interval is deliberate: a test that has to CATCH a reversal
-    /// mid-file needs to see the bytes move, and an in-memory volume finishes a
-    /// megabyte inside any real interval. The throttle itself is pinned separately.
-    ///
-    /// Registered under `tag` on `engine`, the engine the operation it reverses
-    /// ran on; the registration lives as long as that engine does.
-    pub fn on(engine: &super::Operations, tag: &str) -> Self {
-        Self::emitting_every(engine, tag, Duration::ZERO)
-    }
-
-    /// [`Self::on`] with an explicit progress interval.
-    pub(crate) fn emitting_every(engine: &super::Operations, tag: &str, progress_interval: Duration) -> Self {
-        let state = Arc::new(engine.new_operation_state(progress_interval));
-        engine
-            .registry()
-            .insert(OperationId::from_wire(tag), Arc::clone(&state));
-        Self::running(super::Operations::clone(engine), tag.to_string(), state)
-    }
-
-    fn running(engine: super::Operations, operation_id: String, state: Arc<WriteOperationState>) -> Self {
-        let events = Arc::new(super::CollectorEventSink::new());
-        let runner = ReversalRunner::new(
-            operation_id.clone(),
-            WriteOperationType::Move,
-            state,
-            Arc::clone(&events) as Arc<dyn OperationEventSink>,
-        );
-        Reversal {
-            engine,
-            operation_id: OperationId::from_wire(operation_id),
-            events,
-            runner,
-        }
-    }
-
-    /// The executor, for `execute_rollback`.
-    pub fn runner(&self) -> &ReversalRunner {
-        &self.runner
-    }
-
-    /// The id the reversal is registered under: what a test hands to
-    /// `cancel_write_operation`, `pause_operation`, or `resume_operation`.
-    pub fn op_id(&self) -> &OperationId {
-        &self.operation_id
-    }
-
-    /// Every progress frame emitted so far, oldest first.
-    pub fn frames(&self) -> Vec<WriteProgressEvent> {
-        use cmdr_fs::ignore_poison::IgnorePoison;
-        self.events.progress.lock_ignore_poison().clone()
-    }
-
-    /// Stop the reversal, through the call the queue window's Cancel makes.
-    pub fn stop(&self) {
-        self.engine.cancel_write_operation(self.op_id(), false);
-    }
-
-    /// Park the reversal, through the call `pause_operation` makes on the live
-    /// state (the manager half of that pair only flips the row's status).
-    pub fn pause(&self) {
-        assert!(
-            self.engine.pause_write_operation(self.op_id()),
-            "the reversal's state must be registered for a pause to reach it"
-        );
-    }
-
-    /// Let it go again, through `resume_operation`'s half of the same pair.
-    pub fn resume(&self) {
-        assert!(
-            self.engine.resume_write_operation(self.op_id()),
-            "the reversal's state must be registered for a resume to reach it"
-        );
-    }
-}
+pub use live_reversal::Reversal;
 
 #[cfg(test)]
 #[path = "rollback/runner_tests.rs"]

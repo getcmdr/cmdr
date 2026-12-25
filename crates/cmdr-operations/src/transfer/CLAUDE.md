@@ -1,10 +1,9 @@
 # Transfer (copy + move)
 
-Local and cross-volume copy/move. Shared operation state: `../../CLAUDE.md`. Frontend:
-`apps/desktop/src/lib/file-operations/transfer/CLAUDE.md`.
+Shared state: `../../CLAUDE.md`. Frontend: `apps/desktop/src/lib/file-operations/transfer/CLAUDE.md`.
 
 Local: `copy/`, `move_op/`, `copy_strategy.rs`. Cross-volume facade: `transfer::volume::<item>` (`volume/CLAUDE.md`).
-Drivers: `transfer_driver/CLAUDE.md`. File map: `DETAILS.md` § Files.
+Drivers: `transfer_driver/CLAUDE.md`. Files and depth: `DETAILS.md`.
 
 ## Streaming, cancel, and diagnosis
 
@@ -17,15 +16,16 @@ Drivers: `transfer_driver/CLAUDE.md`. File map: `DETAILS.md` § Files.
   rename. Validated ONCE. DETAILS § "Named destinations".
 - **A source that would land on ITSELF is a duplicate, ❌ never a conflict**: settled by `dev+ino` per TOP-LEVEL source.
   DETAILS § "Self-collision".
-- **A symlink is a LEAF to a same-volume move (across volumes a move follows it, a copy carries it:
-  `volume/link_carry.rs`) and to every copy's DESTINATION**: ask `validation::is_real_directory` / `Volume::entry_kind`,
-  ❌ never `Path::is_dir` / `Volume::is_directory`. DETAILS § "Symlinks are opaque to a move".
+- **A symlink is a LEAF to a same-volume move (across volumes a move follows it, a copy carries or leaves it:
+  `links_left_out.rs`, `volume/link_carry.rs`) and to every copy's DESTINATION**: ask `validation::is_real_directory` /
+  `Volume::entry_kind`, ❌ never `Path::is_dir` / `Volume::is_directory`. DETAILS § "Symlinks are opaque to a move".
+- **An Overwrite by a link asks where it leads** (`../removal/replace.rs`): ❌ never bypass the resolvers.
 - **A ledger entry carries the identity it landed with, ❌ never an mtime** (`../ledger.rs`): local = size +
   `(dev,ino)`, volume = size. Ledgers POP as they reverse. DETAILS § "What the in-flight ledgers record".
 - **A reversal RECHECKS each entry right before acting, ❌ never a batch** (`../reversal.rs`): changed or unprovable ⇒
   leave it, report it on `write-cancelled`; ❌ nothing goes on sight; a move-back never overwrites an occupied source.
-  Only the `Drop` net is unconditional, sweeping from `../ledger.rs`; ❌ don't route it through `reversal.rs` (module
-  cycle). § "What a reversal does with that identity".
+  Only the `Drop` net is unconditional; ❌ don't route it through `reversal.rs` (module cycle). § "What a reversal does
+  with that identity".
 - **A move's source delete removes the LEDGER of what it copied, ❌ never the tree** (`source_sweep.rs`; DETAILS §
   Durability): what arrived mid-move keeps its original (`AppearedDuringMove`), as does one saved over after copying
   (`SourceStamp`).
@@ -40,15 +40,12 @@ Drivers: `transfer_driver/CLAUDE.md`. File map: `DETAILS.md` § Files.
   write is exempt from its floor.
 - **Every phase announces itself to `transfer_probe.rs`, on ALL THREE streaming paths**: ❌ no `.await` without a phase,
   ❌ never derive a stall from FE timing. A new streaming path owes BOTH `register_operation` and a `CURRENT_TASK_PROBE`
-  scope, plus a `MergeCtx.probe` if it opens a `FileWindow`. The watchdog reads the UI's counters, ❌ never its own.
-  DETAILS § "The stall signal".
+  scope, plus a `MergeCtx.probe` if it opens a `FileWindow`. DETAILS § "The stall signal".
 - **Cancel has TWO tiers, and ❌ nothing a user clicks reaches tier 2.** Tier 1 travels via `on_progress` so the BACKEND
   deletes its own partial; ❌ never race a write against it. Tier 2 (`backend_abort`) skips cleanup. A cancel AND the
   concurrent driver's first failure fire `state.stop_work` (it DRAINS, ❌ never drops); only the intent tells them
   apart. DETAILS § "Two tiers of cancel".
-- **Retry is per-FILE** (`retry.rs`): ❌ never higher, ❌ never on a `Cancelled`; a cut-off landing RESUMES, as does a
-  `CarryOn` write. A `Disconnected` volume is WAITED for (`volume_outage.rs`); ❌ only re-runnable calls use
-  `through_outages`. **The stall watchdog is GATED** (liveness `Dead`, SMB only, AND `STALL_ABORT_AFTER`, late ticks
-  forgiven): ❌ never collapse the AND.
-
-Read `DETAILS.md` before non-trivial work.
+- **Retry is per-FILE** (`retry.rs`, reset only by its own NEW bytes): ❌ never higher, ❌ never on a `Cancelled`; a
+  cut-off landing RESUMES. Gone or silent servers are WAITED for (`volume_outage.rs`); ❌ only re-runnable calls use
+  `through_outages`. Volumes: `WriteOperationState::volume`. **The stall watchdog is GATED** (liveness `Dead`, SMB only,
+  AND `STALL_ABORT_AFTER`): ❌ never collapse the AND.

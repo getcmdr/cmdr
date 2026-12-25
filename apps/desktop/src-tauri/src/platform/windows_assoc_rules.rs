@@ -1,6 +1,6 @@
-//! The pure rules behind Windows' "Open with" list (`windows/assoc.rs`): which type key a file's
-//! extension asks about, and which listed handler is the type's default. Pure text, so the tests
-//! run on every OS.
+//! The pure rules behind Windows' "Open with" list (`file_system/shell_handlers_windows.rs`):
+//! which type key a file's extension asks about, and which listed handler is the type's
+//! default. Pure text, so the tests run on every OS.
 
 /// The Shell's type key for an extension given without its dot (`txt` → `.txt`), or `None` for
 /// no extension at all, or text that isn't one (a separator, a NUL): there's nothing to ask.
@@ -27,6 +27,15 @@ pub(crate) fn default_index(
                 .position(|(_, name)| name.to_lowercase() == wanted.to_lowercase())
         })
     })
+}
+
+/// Whether a type's "default program" is Windows' own "How do you want to open this file?" picker,
+/// which some Windows versions name for a type nothing is set to open.
+pub(crate) fn is_app_picker(program: &str) -> bool {
+    program
+        .rsplit(['\\', '/'])
+        .next()
+        .is_some_and(|name| name.eq_ignore_ascii_case("OpenWith.exe"))
 }
 
 /// The types Windows runs, rather than opens, when one is opened: the default `PATHEXT` (`.com`,
@@ -82,6 +91,13 @@ mod tests {
         for extension in ["txt", "jpg", "json", "pdf", ""] {
             assert!(!runs_when_opened(extension), "{extension}");
         }
+    }
+
+    #[test]
+    fn the_picker_is_no_app() {
+        assert!(is_app_picker(r"C:\Windows\System32\OpenWith.exe"));
+        assert!(is_app_picker("openwith.EXE"));
+        assert!(!is_app_picker(r"C:\OpenWith.exe\editor.exe"));
     }
 
     #[test]

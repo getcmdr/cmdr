@@ -36,7 +36,9 @@ import type {
   TagRenameRequest,
 } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
+import { plainText } from '#lib/utils/plain-text.js'
 import { pluralize } from '#lib/utils/pluralize.js'
+import { getUserFriendlyMessage } from './transfer-error-messages'
 import { logLevelFor } from './transfer-error-log-level'
 import { writeErrorForLog } from './write-error-for-log'
 import { OS_JUNK_FILES_SETTING, defaultOsJunkFiles } from './os-junk-files'
@@ -66,6 +68,9 @@ export interface TransferDispatchConfig {
    *  said. Absent (nobody saw the toggle), the `fileOperations.osJunkFiles` default
    *  decides (`os-junk-files.ts`). */
   osJunkFiles?: OsJunkFiles
+  /** Move only: the person confirmed with the line about what the move loses on screen. Absent, the
+   *  backend keeps every original that would lose extra data at the destination. */
+  warnedOfLostStreams?: boolean
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** Compress only: the password the new zip is locked with; absent means unencrypted.
@@ -99,6 +104,8 @@ export interface TransferDispatchConfig {
   /** Trash only: `true` from the person's "Ask Finder to delete" click. Absent, the
    *  `fileOperations.trashThroughFinder` setting decides (`ask-finder.ts`). */
   askFinderToTrash?: boolean
+  /** `true` from the person's "Go on anyway" where nobody can tell a share's links from its folders. */
+  acceptHiddenLinks?: boolean
 }
 
 /** The sources split by kind for the backend's queue summary, when the caller knew. */
@@ -122,6 +129,14 @@ export interface TransferStartConfig extends TransferDispatchConfig {
  */
 export function holdOperationStartReply(mcpRequestId: string, holdMs: number): void {
   void emit('mcp-response', { requestId: mcpRequestId, holdMs })
+}
+
+/** What the waiting agent hears about a start that was refused: the words a person would read. */
+function whyForAgent(err: unknown, operationType: TransferOperationType): string {
+  if (err instanceof Error) return err.message
+  if (typeof err !== 'object' || err === null || !('type' in err)) return String(err)
+  const { title, message, suggestion } = getUserFriendlyMessage(err as WriteOperationError, operationType)
+  return [title, message, suggestion].map(plainText).join(' | ')
 }
 
 /** How a start ended: named, or refused before it ever ran. */
@@ -154,7 +169,7 @@ export async function startTransferOperation(config: TransferStartConfig): Promi
   } catch (err: unknown) {
     // The op never spawned, so the round-trip fails with no operationId.
     if (config.mcpRequestId) {
-      const message = err instanceof Error ? err.message : String(err)
+      const message = whyForAgent(err, config.operationType)
       void emit('mcp-response', { requestId: config.mcpRequestId, ok: false, error: message })
     }
     // Tauri commands reject with a structured `WriteOperationError` on a
@@ -224,7 +239,13 @@ function startInPlaceOperation(
   if (config.operationType === 'delete') {
     return deleteFiles(
       config.sourcePaths,
-      { progressIntervalMs, previewId: config.previewId, sourceKinds, packedBy: config.packedBy },
+      {
+        progressIntervalMs,
+        previewId: config.previewId,
+        sourceKinds,
+        packedBy: config.packedBy,
+        acceptHiddenLinks: config.acceptHiddenLinks,
+      },
       config.sourceVolumeId,
       config.initiator,
     )
@@ -257,6 +278,8 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
       compressionLevel,
       sourceKinds,
       osJunkFiles,
+      warnedOfLostStreams: config.warnedOfLostStreams ?? false,
+      acceptHiddenLinks: config.acceptHiddenLinks,
     }
     // A rename that copies, confirmed in the Move dialog: one source, one volume.
     if (config.newName !== undefined) {
@@ -311,6 +334,7 @@ function dispatchCopy(
       spaceShortfall: config.spaceShortfall ?? 'refuse',
       sourceKinds,
       osJunkFiles,
+      acceptHiddenLinks: config.acceptHiddenLinks,
     },
     config.initiator,
   )
@@ -346,6 +370,7 @@ function dispatchCompress(
       compressionLevel,
       osJunkFiles,
       rememberOriginals: config.compressMovesSources ?? false,
+      acceptHiddenLinks: config.acceptHiddenLinks,
     },
     config.compressPassword
       ? { password: config.compressPassword, ...(config.compressEncryptFilenames ? { encryptFilenames: true } : {}) }

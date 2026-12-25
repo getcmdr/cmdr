@@ -29,9 +29,10 @@ Depth behind `CLAUDE.md`. The durable journal, its schema, and the rollback engi
 - `operation-tree-source.svelte.ts`: § "The tree source" below.
 - `operation-log-labels.ts`: pure, no I/O. Summary formatting (ICU plural over `kind` + a count: the planned
   `itemCount`, or for a canceled or stopped operation the `itemsDone` it got to, wrapped in "then canceled (N planned)",
-  since the planned count there claimed a whole copy that never happened), the enum label mappings, the action bar
-  (`rollbackAction`, `rollbackActionLabel`, `selectedCountText`), the standing notices (`rowStandingNotice`,
-  `partiallyRolledBackSummary`), and `rollbackRefusalNotice`. `rollbackConfirmVariant` is NOT here: it lives in
+  since the planned count there claimed a whole copy that never happened; an edit inside an archive that ended early
+  says only that, never that the archive was edited), the enum label mappings, the action bar (`rollbackAction`,
+  `rollbackActionLabel`, `selectedCountText`), the standing notices (`rowStandingNotice`, `partiallyRolledBackSummary`),
+  and `rollbackRefusalNotice`. `rollbackConfirmVariant` is NOT here: it lives in
   `#lib/file-operations/reversal-wording.ts` with the type it returns, so `queue/` and `#lib/status-corner/` (which name
   the running reversal off the same variant) can reach it without depending on this module, which depends on that one.
 - `operation-tree-labels.ts`: pure. A row's status (kind-aware: "Removed", "Moved back", "Renamed back", "Tags
@@ -53,12 +54,12 @@ Depth behind `CLAUDE.md`. The durable journal, its schema, and the rollback engi
 
 ## Layout
 
-~900 × 640 by default, resizable (`fillBody`): the list takes 300 px on the left, the detail the rest, each with one
-scroller (the list's and the tree's own `ColumnList` viewports). Under 640 px the list stacks above the detail, measured
-with `useInlineSize` (Cmdr's WebKit floor predates container queries; `.stylelintrc.mjs` bans them). The Tab order
-follows the DOM: the list, Load more, the tree, then the footer's Close and the rollback button (primary last, the macOS
-order), pinned in `OperationLogDialog.a11y.test.ts`. Checkboxes, the disclosure, and the header box are pointer targets
-only (`tabindex=-1`): the grids keep focus.
+~900 × 640 by default, resizable (`fillBody`): the list takes 344 px on the left (who, when, and the longest state fit
+on one line in every language), the detail the rest, each with one scroller (the list's and the tree's own `ColumnList`
+viewports). Under 640 px the list stacks above the detail, measured with `useInlineSize` (Cmdr's WebKit floor predates
+container queries; `.stylelintrc.mjs` bans them). The Tab order follows the DOM: the list, Load more, the tree, then the
+footer's Close and the rollback button (primary last, the macOS order), pinned in `OperationLogDialog.a11y.test.ts`.
+Checkboxes, the disclosure, and the header box are pointer targets only (`tabindex=-1`): the grids keep focus.
 
 Deviations from the mockup, each for a reason:
 

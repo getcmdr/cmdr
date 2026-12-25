@@ -26,15 +26,17 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   move renames a whole subtree per call, so on a small move the entire loop fits inside that window. The move's reversal
   is `MoveTransaction::rollback` (per-item recheck, non-clobbering restore) and the engine returns `Cancelled`, so the
   wrapper journals the op canceled rather than done. Pinned by
-  `move_op_tests.rs::a_rollback_clicked_as_the_last_item_lands_puts_the_move_back`. Pre-flight scan, dry-run,
+  `move_interruption_tests.rs::a_rollback_clicked_as_the_last_item_lands_puts_the_move_back`. Pre-flight scan, dry-run,
   disk-space, and bulk-skip filtering stay OUTSIDE the driver, in `copy/mod.rs`.
 - **`move_op/` splits the local move by engine**: `preflight.rs` reads each source once (`../preflight.rs`, plus the
   self-landing probe and the lock) and `dispatch.rs` picks between the engines on `shares_filesystem` (`move_gathered`:
   one device, the destination read once; on Windows read by path, `cmdr_fs::file_identity::same_device_at`, since
   `Metadata` carries no device there); `mod.rs` owns what both need (`MoveTransaction`, `move_resolved_into_place`,
   `merge_move_directory` — the last is written for two callers at once), `same_fs.rs` holds the `rename(2)` engine,
-  `cross_fs.rs` the five-phase staging engine, and `source_sweep.rs` its Phase 4 (the ledger-driven source delete). Both
-  engine tests all attach to `mod.rs`, so each can reach both engines: `move_op/move_op_tests.rs` (engine behavior),
+  `cross_fs.rs` the five-phase staging engine, `cross_fs_folders.rs` the history rows of the folders it made,
+  `cross_fs_stop.rs` how it ends when it stops before Phase 4 (what never arrived leaves the history and its count, and
+  a cancel is a `write-cancelled`), and `source_sweep.rs` its Phase 4 (the ledger-driven source delete). Both engine
+  tests all attach to `mod.rs`, so each can reach both engines: `move_op/move_op_tests.rs` (engine behavior),
   `move_op/move_source_sweep_tests.rs` (what Phase 4 may remove), `move_op/safety_matrix_tests.rs` (one data-safety
   invariant swept over both engines × every resolution), and `move_op/move_journal_tests.rs` (the journal + reversal
   full loop), over the rig in `move_op/test_support.rs`.
@@ -52,8 +54,7 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   incidental, not load-bearing: `file-length` allowlist keys are plain paths and get re-pathed with the file (the
   `volume/` move did exactly that for eight entries), so it is no reason to keep or to move them.
 - **`transfer_probe_tests.rs` is a `#[path]` sibling, not an inline `mod tests`**, for the same reason every other big
-  module here splits: the probe plus its watchdog cases is 1.3k lines in one file. `retry.rs`'s policy tests stay inline
-  (the module is small and the tests read as its specification).
+  module here splits: the probe plus its watchdog cases is 1.3k lines in one file. `retry_tests.rs` is `retry.rs`'s.
 - **`transfer_probe_vocabulary.rs` is the probe's value half**, a `#[path]` child re-exported by `transfer_probe.rs`, so
   every caller still writes `transfer_probe::<item>`. It holds what a row and a driver can SAY (`TaskPhase`,
   `DriverPhase`, `TaskRole`, `TaskRow`) with each one's `label` and its round trip out of the `AtomicU8` it is stored
@@ -61,22 +62,25 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   is that nothing in the vocabulary takes a lock, holds an `Arc`, or reads the registry. ❌ Don't put a probe field or a
   counter here.
 - **`volume_outage.rs` is the wait for a volume that went away** (§ "Waiting out a volume that went away"), its lane's
-  shared outage record in `volume_outage_record.rs` (`Outages`), with `volume_outage_tests.rs` beside it and
-  `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose session a test drops and restores, like
-  the SMB share in `#398` (its arming API there, the `impl Volume` that fires it in
-  `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
+  shared outage record in `volume_outage_record.rs` (`Outages`), and what every caller asks after a failure (which
+  volume let it down, whether that's worth waiting for, how much longer) in `volume_outage_item.rs`, with
+  `volume_outage_tests.rs` beside it and `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose
+  session a test drops and restores, like the SMB share in `#398` (its arming API there, the `impl Volume` that fires it
+  in `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
   capabilities from its own arming flags and takes the trait default for the rest, so an inner double's knobs vanish
   under it), and `OutageVolume::forwarding` (`outage_volume_test_support_forwarding.rs`) is transparent (every answer is
   the inner volume's, through `forward_volume_methods!`' full forward, and only the session is the wrapper's), so an
   outage composes with any backend an inner double plays; its SMB arming calls panic. Its cells compare one
   `capability_answers_test_support::Answers` per volume, the same value the fuzzing harness's personality cells read.
-  The operation-side slot it fills lives one level up, in `../outage_slot.rs`, so the activity classifier can read it
-  without reaching into this layer. `interrupted_landing.rs` holds the proofs a landing or a single-shot write the drop
-  cut off is settled by, and `staged_write_landing_cut_off.rs` the landing's settle itself,
-  `CutOffLanding::{resume, give_up}` (§ "A landing the drop cut off"). `cut_off_call.rs` is the loop for ONE call the
-  drop cut off (call, wait, look, run again or done), shared by a same-volume move's renames and the instant ops.
-  `leftover_cleanup.rs` is the background pass that finishes a stopped transfer's cleanup (§ "File writes are staged"),
-  one level above `volume/` because its engine store (`LeftoverCleanups`, in `EngineStores`) is the crate root's.
+  `silent_server_test_support.rs`'s `SilentServer` is the other double: a server whose session stays live while it
+  answers nothing, or drops every call, on tokio's paused clock. The operation-side slot it fills lives one level up, in
+  `../outage_slot.rs`, so the activity classifier can read it without reaching into this layer. `interrupted_landing.rs`
+  holds the proofs a landing or a single-shot write the drop cut off is settled by, and
+  `staged_write_landing_cut_off.rs` the landing's settle itself, `CutOffLanding::{resume, give_up}` (§ "A landing the
+  drop cut off"). `cut_off_call.rs` is the loop for ONE call the drop cut off (call, wait, look, run again or done),
+  shared by a same-volume move's renames and the instant ops. `leftover_cleanup.rs` is the background pass that finishes
+  a stopped transfer's cleanup (§ "File writes are staged"), one level above `volume/` because its engine store
+  (`LeftoverCleanups`, in `EngineStores`) is the crate root's.
 - **`transfer_probe_ends.rs` is what the probe asks the two volumes**, another `#[path]` child: `TransferEnds` (the
   source and destination, held only for their connections' liveness and the source's received-byte count) and
   `InboundWindow` (the receive rate across the last few ticks, pure and tested on its own).
@@ -101,7 +105,8 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   pinning a bug or a loss carries a `// FLIPS` comment saying what would turn it; it reaches the move engines through
   `move_op/test_support.rs`. The folder pass it pins is `copy/folder_metadata.rs` (§ "Folders keep their metadata"). Its
   siblings outside this file: the extract cell in `volume/copy_extract_out_tests.rs`, the APFS → HFS+ cell in
-  `real_image.rs`, and the SMB creation-date cells in `operations_host/backend_suites/network_dates_test_support.rs`.
+  `real_image.rs`, and the SMB creation-date cells in
+  `crates/cmdr-operations/tests/backend_suites/network_dates_test_support.rs`.
 
 ## Copy + move semantics
 
@@ -217,10 +222,11 @@ and when it goes on".
 within a second, so all three reversals try such a file again on the spot, then once more after every other file and
 before the folders; a folder is tried again on the spot. Waits, bounds, and the why are the history engine's
 (`cmdr_operation_log::rollback::InUseWaits`; `crates/cmdr-operation-log/DETAILS.md` § "An item something else holds").
-❗ Each try is the whole item, recheck first (`reversal.rs`: `LocalRetries::run`, `waited_to_retry` for a volume, and
-`try_held_once_more`): a file replaced while it was held stays. A stop ends the waiting at once, and a file already
-found held is reported as `InUse`. The local removals and the move's rename are seams (`Removals`, `RenameBack`),
-because no portable test can make the OS call a file busy.
+❗ Each try is the whole item, recheck first (`reversal.rs`: `LocalRetries::run` and `last_tries` on a disk,
+`InUseWaits::again` for a volume): a file replaced while it was held stays. A wait that lasts names the file on the bar
+(`crates/cmdr-operations/DETAILS.md` § "Naming a wait"). A stop ends the waiting at once, and a file already found held
+is reported as `InUse`. The local removals and the move's rename are seams (`Removals`, `RenameBack`), because no
+portable test can make the OS call a file busy.
 
 **A retry also needs what the last try saw to hold still.** The ledger knows a file by its size (and its node, on a
 disk), so a save during the wait that keeps the size passes the recheck, and the one holding the file is who would save
@@ -228,11 +234,12 @@ it. So a removal remembers its last look:
 
 - **On a disk**, the date (`reversal.rs::LastTry`): two stats of the landed file, so the reasons the ledger holds no
   mtime don't apply. A move back needs none of this, since its rename loses nothing.
-- **On a volume**, the whole stamp (`volume/held_file.rs::HeldFile`), plus the folders above it (`LinksOnTheWay`). A
-  server's stat follows links, so once the copy's folder has become a link to the originals, "the copy" is an original.
-  By what changed, ❌ never by a link's date: a server's clock is off by more than these waits last.
+- **On a volume**, the whole stamp (`volume/held_file.rs::HeldFile`), plus the folders above it (`LinksOnTheWay`, which
+  every item asks about the folders the operation made, held or not). A server's stat follows links, so once the copy's
+  folder has become a link to the originals, "the copy" is an original. By what changed, ❌ never by a link's date: a
+  server's clock is off by more than these waits last.
 
-A file nothing holds pays for none of it: folders are looked at only from the first refusal on.
+A file nothing holds asks about the operation's own folders alone, each look good for five seconds.
 
 **The move path carries a SECOND guard**, the one the history engine pins alongside the recheck: the restore is
 non-destructive. `fs::rename` replaces its target silently and there is no backup to put back, so an original source
@@ -274,14 +281,18 @@ reports `DirNotEmpty` rather than a bare failure.
 
 **What comes back** is a `ReversalTally`, folded into the `CancelRollback` the `write-cancelled` event carries: a
 three-state outcome plus the reversed count and the per-reason `SkipBreakdown` groups (complete counts, one example name
-each) the history dialog's report already uses.
+each) the history dialog's report already uses. **The history hears it too**, item by item, right before that event
+(`journal::record_own_rollback`, `crates/cmdr-operation-log/DETAILS.md` § "A rollback that was part of a cancel"). ❗ A
+new place that sends `write-cancelled` after a rollback owes that call, or the history goes on offering an undo of what
+is home already.
 
 **Considered and rejected: routing the in-flight reversal through the journal.** The in-flight ledgers and the history
-engine share a vocabulary (`reversal.rs`), never a mechanism. ❌ Don't reach for the operation log from the cancel path:
-it would make a data-safety net depend on the log database having opened and on no row having been dropped under
-backpressure, where today it works from memory regardless. For a directory merge the in-memory ledger is also strictly
-MORE capable, since the journal marks a merge `not_rollbackable` while `MoveTransaction` holds every step. Pre-finalize
-rollback eligibility in the journal only serves that unification, so it stays out too.
+engine share a vocabulary (`reversal.rs`), never a mechanism. ❌ Don't read the operation log on the cancel path (it's
+only told, afterwards, what happened): it would make a data-safety net depend on the log database having opened and on
+no row having been dropped under backpressure, where today it works from memory regardless. For a directory merge the
+in-memory ledger is also strictly MORE capable, since the journal marks a merge `not_rollbackable` while
+`MoveTransaction` holds every step. Pre-finalize rollback eligibility in the journal only serves that unification, so it
+stays out too.
 
 **Considered and deferred: flipping an in-flight transfer between copying and rolling back at will.** It would need
 `OperationIntent` to lose its one-way `Running → RollingBack/Stopped` shape, and forward and reverse to become two
@@ -333,10 +344,11 @@ reads each file once; a Rollback drops its failure, so its summary keeps them al
 `RemovedWhenBack`) stay off a failure: the cause is the news there, and the background pass removes them. Pinned by
 `volume/kept_new_data_tests.rs`.
 
-`originals_still_in_place` is the third, an `OriginalsStillInPlace { count }` set at exactly one site:
-`move_op/cross_fs.rs`'s phase-4 cancel. It counts the user's own originals, not Cmdr's leavings, and it is the one place
-`NotRolledBack` carries real news. Why the state needs a field rather than an `outcome` variant, and what the count
-includes: the "A stop in the source sweep says where the files are" block below.
+`originals_still_in_place` is the third, an `OriginalsStillInPlace { count }` set by the three moves that copy before
+they delete: `move_op/source_sweep.rs`'s phase-4 cancel, the cross-volume move's (`volume/move_cross.rs`), and a move
+into a zip's (`../archive_edit/DETAILS.md`). It counts the user's own originals, not Cmdr's leavings, and it is the one
+place `NotRolledBack` carries real news. Why the state needs a field rather than an `outcome` variant, and what the
+count includes: the "A stop in the source sweep says where the files are" block below.
 
 `recovered` is the fourth: exact old and new paths for an original displaced by a cross-type Overwrite that could not
 take its old name back. Failures carry the same `RecoveredOriginal` vocabulary in
@@ -344,6 +356,26 @@ take its old name back. Failures carry the same `RecoveredOriginal` vocabulary i
 volume copy Stop/Rollback, and cross-volume move cancellation all attach it. It is independent of `outcome`: the ledger
 can reverse cleanly while another writer occupies the original name, and a plain Stop runs no reversal at all. The
 frontend therefore breaks either silent/clean reading and names both paths at `info` level.
+
+### Putting an original back that something holds
+
+An Overwrite sets the original aside first, and a cancel or a refused landing renames it home. A scanner or another app
+that opened it meanwhile refuses that rename (Windows mostly, and any share). `../put_back.rs` tries again at the three
+places an original goes home: `DisplacedEntry::restore`, `overwrite.rs` after a refused landing, and
+`DisplacedDestination::restore`.
+
+- **The waits are the undo's** (`InUseWaits`), with ONE allowance for the whole operation (`put_back_waits.rs`, on the
+  operation's state and shared with a synchronize run's parts), so a thousand held files wait no longer than two.
+- **A cancel ends the waiting at once**, and nothing of the operation waits after it. A wind-down that BEGAN with the
+  cancel still waits, since the cancel is what sends the original home; a second stop, a quit, or a backend abort ends
+  that too. Each original is still tried once.
+- **❌ Never a forced rename.** A file that took the name during the wait stays, and the original keeps a ` (recovered)`
+  name beside it.
+- **Held throughout**: it stays at its aside with its record, so the next launch or arrival of the drive puts it back,
+  and the ending names it with `KeptAsideReason::InUse`.
+
+❌ A cancel never rolls back what was copied: only what Cmdr itself set aside goes home. Pinned by
+`../put_back_tests.rs`.
 
 ### No partial ever wears a final name
 
@@ -359,12 +391,33 @@ own partial temp and never records it.
 **Move strategy.** Same filesystem detected via device ID comparison (`MetadataExt::dev`). Cross-filesystem move uses a
 `.cmdr-staging-<uuid>` dir at the destination root, then atomic `rename` into place, then source deletion.
 
-**A cross-FS move removes its staging folder on EVERY path out of Phase 4, cancel included.** Phase 5's
-`remove_dir(&staging_dir)` sits after the Phase-4 source delete, which returns `Err` on cancel — so with a bare `?` a
-cancel there left a stray `.cmdr-staging-<op>` folder in the user's destination for good (reproduced 3/3). The engine
-now keeps Phase 4's result, runs Phase 5, and only then propagates. Safe by construction: Phase 3 already renamed the
-staged tree into place, so the folder is an empty shell whichever way Phase 4 ended, and `remove_dir` refuses a
-non-empty directory. Pinned by `move_op_tests.rs::a_cancelled_cross_fs_move_takes_its_staging_folder_with_it`.
+**A cross-FS move removes its staging folder on EVERY path out once Phase 3 is done**: a finished move, a cancel or a
+refusal in Phase 4, a flush that failed, a drive that left. One helper, `cross_fs_stop.rs::retire_staging_folder`, or a
+stray `.cmdr-staging-<op>` stays in the person's folder for good. Phase 3 renamed the staged tree into place, so the
+folder is an empty shell, and `remove_dir` refuses one that isn't: then it stays, and its record with it. ❗ Empty only
+because a skip takes the staged copy along: a top-level one through `leave_staged_source`, one inside a merge through
+`LocalMerge::leave`, which removes the copy only in a staged tree (elsewhere that path is the person's own item). Pinned
+by `move_staging_folder_tests.rs`, `move_vanished_tests.rs`, and
+`move_interruption_tests.rs::a_cancelled_cross_fs_move_takes_its_staging_folder_with_it`.
+
+**A staged move that stops before Phase 4 keeps in its history what arrived, and nothing else** (`cross_fs_stop.rs`).
+Phase 2 journals and counts everything while it sits in staging, so the stop works out what never got to the destination
+and takes those rows back in one batch (`journal::retract_sources`):
+
+- **While copying**: everything.
+- **Between two items**: each item it hadn't taken up yet, and what it skipped.
+- **Inside a folder that merges into an existing one**: that folder's files that hadn't been renamed yet. The folder's
+  rename map (`landings`) is filled as the merge goes, a stopped merge's included, so it says which. The op is then
+  noted `DirectoryMerge`, as a finished merge is.
+
+Pinned by
+`move_journal_tests.rs::{a_cross_fs_move_stopped_while_a_folder_merges_keeps_only_the_rows_of_what_landed, a_cross_fs_move_of_many_files_stopped_early_lists_the_few_that_landed}`.
+
+**One cleanup owns the staging tree.** The background removal takes it whole, so the transaction is committed first: two
+removals in one folder on a mounted NAS answer "Resource busy" to each other and leave it standing. The folder is named
+after the operation and made with `create_dir`, so no other move's can be in it. Accepted: Cmdr closing before that
+thread is done leaves the folder standing, hidden and with copies of originals that never left their place. Pinned by
+`move_interruption_tests.rs::{a_stopped_cross_fs_move_leaves_its_staged_files_to_the_one_removal_of_the_folder, a_stopped_cross_fs_move_leaves_another_moves_staging_folder_alone}`.
 
 **The source sweep reports itself.** Phase 4 (`delete_sources_after_move`) emits `Deleting`-phase progress: an opening
 tick at zero before the loop, throttled ticks inside it, and a closing tick at full — the same shape `delete/walker.rs`
@@ -379,22 +432,35 @@ ledger, and a leaf-granular bar would re-count what Phase 2 already showed. A so
 sweep is as finished with it as with a deleted one, and leaving it out would strand the bar short of full. Bytes stay
 zero throughout, which is how the readout knows to drop its size bar instead of freezing it at whatever the copy left.
 The frontend titles the phase "Removing the originals..." rather than "Deleting"
-(`apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "Removing the originals"). Cross-VOLUME moves need none of
-this: `volume/move.rs` copies and deletes PER FILE, so its bar already covers the deletion. Same-FS moves have no Phase
-4 at all. Pinned by
-`move_progress_tests.rs::cross_fs_local_move_reports_the_source_deletion_instead_of_sitting_at_full`.
+(`apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "Removing the originals"). Same-FS moves have no Phase 4
+at all. Pinned by `move_progress_tests.rs::cross_fs_local_move_reports_the_source_deletion_instead_of_sitting_at_full`.
+
+**Every move that copies first ticks through `originals_progress.rs`**: this one, a move between two volumes, and a move
+into a zip. A move between volumes sweeps in batches while it still copies, and those stay under the copy's bar; the
+stage is its CLOSING sweep, over the sources that landed, opened only after the barrier that allows it
+(`volume/held_sweeps.rs::sweep_the_rest`). ❗ The stage's counts replace the transfer's in the status cache, so the
+cache keeps what the move had counted for its history row (`StatusCache::header_totals`), ❌ or the history says "1
+item, 0 bytes". Pinned by `volume/move_held_sweep_tests.rs::the_closing_sweep_is_a_stage_of_its_own`,
+`../archive_edit/move_into_stop_tests.rs::removing_the_originals_is_a_stage_of_its_own`, and
+`../status_cache_tests.rs::a_moves_history_totals_are_what_it_carried_not_what_it_removed`.
+
+**A Cancel stops the sweep at its next file** (`remove_landed`'s `stops`), inside a picked folder too, and a Pause parks
+there: a file is looked at only after that question, so a save during the pause keeps it. The folders come after the
+files and aren't asked about: they go only once they're empty, and an emptied one left standing would count as an
+original still in place. Pinned by
+`move_source_sweep_tests.rs::{a_cancel_inside_a_folder_stops_at_the_next_file, a_file_saved_while_the_sweep_waited_inside_its_folder_stays}`.
 
 **The cross-FS source sweep deletes a LEDGER, never a tree** (`move_op/source_sweep.rs`). Phase 2 records every source
 file it actually staged; Phase 4 removes exactly that list, then the scanned directories under each source, deepest
 first, each with `fs::remove_dir`. A landed file or link goes through `local_disk::remove_leaf`, so a link goes as the
-link, and on Windows a folder link (a junction, a folder symlink) takes `RemoveDirectoryW`, which `remove_file`'s
-`DeleteFileW` refuses as access denied (#1394). A directory still holding anything answers `ENOTEMPTY`, which the sweep
-treats as success: the directory stays and so does whatever kept it alive. ❌ `remove_dir_all` has no place here — it
-acts on what is on disk NOW, and the gap between the scan (taken when the transfer dialog opened, possibly a queue wait
-ago) and the sweep is long enough for a download to finish, a sync client to land a file, or an editor to save. Removing
-the tree by identity destroys those files without ever copying them; deleting the ledger is what makes the move
-invariant ("never delete the source if the destination isn't fully in place") true of the whole source rather than only
-of the scanned set.
+link, and on Windows a folder link (a junction, a folder symlink) takes `RemoveDirectoryW`, since `DeleteFileW` refuses
+it as access denied (#1394). A directory still holding anything answers `ENOTEMPTY`, which the sweep treats as success:
+the directory stays and so does whatever kept it alive. ❌ `remove_dir_all` has no place here — it acts on what is on
+disk NOW, and the gap between the scan (taken when the transfer dialog opened, possibly a queue wait ago) and the sweep
+is long enough for a download to finish, a sync client to land a file, or an editor to save. Removing the tree by
+identity destroys those files without ever copying them; deleting the ledger is what makes the move invariant ("never
+delete the source if the destination isn't fully in place") true of the whole source rather than only of the scanned
+set.
 
 Three kinds of original stay behind, and the sweep tells them apart. A **Skip** takes its original out of the ledger, in
 either phase: `copy_single_item` records nothing for a leaf it walked past (a clash inside the staging area, a
@@ -468,15 +534,18 @@ told nothing at all.
   carries that inference or is a lie. The field mirrors `staged_leftovers` exactly: independent of `outcome`, additive
   on the wire, and it obliges the readout to speak where `outcome` alone would stay quiet.
 - **What the count counts.** Top-level sources, the same unit as the sweep's own bar: the ones the loop never reached
-  PLUS the Skipped ones it walked past on purpose, both of which the user still has in the source folder. Never zero —
-  the intent is read at the top of each turn, so a stop always leaves at least the item it was about to take. The
-  already-deleted ones are deliberately absent: they aren't actionable (their content is whole at the destination), and
-  a second number would need its own wording for the stop-before-the-first-delete case.
+  PLUS the ones it went past that still stand (a Skip, a changed file, a newcomer, an original that would lose its
+  streams), all of which the user still has in the source folder. A move between volumes can stop while it still copies,
+  and counts the items it never got to as well: whatever isn't gone (`volume/held_sweeps.rs::still_in_place`), once at
+  least one landed original was kept. Never zero — a stop is asked about right before a file goes, so it always leaves
+  at least the item it was about to take. The already-deleted ones are deliberately absent: they aren't actionable
+  (their content is whole at the destination), and a second number would need its own wording for the
+  stop-before-the-first-delete case.
 - **What it reads as.** `fileOperations.cancelRollback.moveAlreadyLanded`, at `info` level, in the order what-happened →
-  why-that's-fine → the number: Cmdr stopped part-way through removing the originals (so the user reads that some are
-  gone, rather than inferring it from the count), everything it moved is already at the destination and stays there,
-  then how many originals are still in their old place. It claims nothing about an undo, because none is coming, and it
-  carries no hint of a warning, because nothing went wrong.
+  why-that's-fine → the number: Cmdr stopped before all the originals were gone (so the user reads that some may be,
+  rather than inferring it from the count, and nothing claims WHEN it stopped), everything it moved is at the
+  destination and stays there, then how many originals are still in their old place. It claims nothing about an undo,
+  because none is coming, and it carries no hint of a warning, because nothing went wrong.
 - **`cross_fs.rs` has no post-loop intent check**, unlike `copy/mod.rs`'s `PostLoopIntent`. A Rollback pressed after the
   Phase-2 copy loop drains does NOT stop the operation there: Phase 3 renames the whole tree into place and the flush
   runs regardless, and the sweep's first `is_cancelled` is what catches the click. The report stays honest either way
@@ -582,8 +651,9 @@ route it through `overwrite::safe_overwrite_dir`; the copy's folder→file case 
   engine's landing rescue uses, continuing the house ` (N)` series when that name is taken), and
   `copy/mod.rs::fail_keeping_displaced_aside` wraps the failure in `WriteOperationError::OriginalsKeptAside` so the
   dialog names every path; a stop attaches the same paths to `CancelRollback::recovered` through
-  `stop_keeping_displaced_aside`, so its toast names them too. The wrapped `cause` is the failure that actually stopped
-  the copy, so a full disk still reads as a full disk. Pinned by
+  `stop_keeping_displaced_aside`, so its toast names them too. A Rollback stopped partway takes that same road: the
+  folder may still hold what wasn't undone, and discarding the aside there deleted the user's file. The wrapped `cause`
+  is the failure that actually stopped the copy, so a full disk still reads as a full disk. Pinned by
   `copy/copy_failure_tests.rs::{a_failed_folder_over_file_overwrite_keeps_the_users_file_beside_the_folder, a_failed_folder_over_file_overwrite_names_the_recovered_path}`
   and `folder_over_file_rollback_tests.rs::a_stopped_folder_over_file_overwrite_keeps_the_users_file_beside_the_folder`.
   The local MOVE engine has no such stretch: a same-FS move replaces across types with one rename inside
@@ -654,34 +724,46 @@ there; Cmdr says it, twice:
 - **Before anything is copied or moved**: once the dialog's scan is done, `Operations::find_stream_left_behind` looks
   through its items for one that holds a stream, and the dialog shows a yellow line naming it, with a move's own words
   (the originals go, so the data goes). Never a block.
-- **On completion**: `LostMetadataClass::AlternateStreams` joins the one calm note every lost class gets
-  (`volume/DETAILS.md` § "Copies keep the source's metadata"), counted per landed file and created folder off the
-  SOURCE, so a move has its count before Phase 4 deletes the originals.
+- **On completion**, for a copy and a move the person was warned about: `LostMetadataClass::AlternateStreams` joins the
+  one calm note every lost class gets (`volume/DETAILS.md` § "Copies keep the source's metadata"), counted per landed
+  file and created folder off the SOURCE, so a move has its count before Phase 4 deletes the originals.
 
-- **Decision: a line and a note, ❌ no question mid-transfer.** **Why**: the note's own rule (same section): a prompt
-  with one answer interrupts every copy to a stick. A move is the case that loses something for good, which is why the
-  line comes before it. Someone who confirms before the scan is done hears it from the note alone.
-- **Decision: `Zone.Identifier` never counts** (`cmdr_fs::extra_streams`): it's Windows' download mark, not a person's
-  data, and on every downloaded file it would turn the note into noise. File Explorer drops it on a stick too. Any other
-  name counts, an empty stream included, since Cmdr can't know what it means to its app.
+- **A move deletes an original that would lose streams only after a warning** (#2325). The dialog says whether its line
+  was on screen when the person confirmed (`VolumeCopyConfig::warned_of_lost_streams`). Without that word (a quick
+  Enter, "Skip confirmation", a paste, a drag, an agent, a Retry) the move copies everything as usual, and Phase 4 asks
+  each original right before it goes (`DestinationStreams::would_lose`, `SourceSweep::sparing_streams`): one with
+  streams stays, and so does a folder with its own, counted only when nothing in it stays anyway. The completion counts
+  them (`streamsKeptCount`) in place of the note: nothing was lost.
+  - ❗ **Doubt keeps the original**, the other way round from the note's count: streams that couldn't be listed, or a
+    destination that can't say whether it keeps them.
+- **Decision: a line, a note, and originals that stay, ❌ no question mid-transfer.** **Why**: the note's own rule (same
+  section): a prompt with one answer interrupts every copy to a stick. After a clear warning, moving anyway is the
+  person's choice, so nothing asks again.
+- **Decision: what Windows writes by itself never counts** (`cmdr_fs::extra_streams::is_windows_own`): the download mark
+  `Zone.Identifier`, SmartScreen's beside it, and Explorer's on a `Thumbs.db`. None is a person's data. On every
+  downloaded file they'd turn the note into noise and keep the original on every move, and File Explorer drops them on a
+  stick too. Nor does a sync app's own note (`cmdr_fs::metadata::is_sync_note`), which Dropbox puts on every file. Any
+  other name counts, an empty stream included, since Cmdr can't know what it means to its app.
 - **A copy onto NTFS pays one question per operation, ❌ nothing per file.** `DestinationStreams` asks the volume for
   its `FILE_NAMED_STREAMS` flag at the first item (one open, one call), and every later file reads that answer from
   memory. Only a drive that drops streams makes the engine list them, with one call on the handle the copy already
-  opened (`FileStreamInfo`; a folder and the chunked fallback open one). A volume that can't say is taken to keep them.
-  ❗ The destination is asked where it LEADS: a stick mounted in a folder of `C:`, or behind a junction there, would
-  otherwise answer as `C:`, and a move would lose the data without a word.
+  opened (`FileStreamInfo`; a folder and the chunked fallback open one). A volume that can't say is taken to keep them
+  (❌ not by the source sweep, above). ❗ The destination is asked where it LEADS: a stick mounted in a folder of `C:`,
+  or behind a junction there, would otherwise answer as `C:`, and a move would lose the data without a word.
 - **The dialog's look is per destination drive, then once per scan**: a drive that keeps streams answers with no file
   opened. Otherwise it opens each scanned item for its attributes alone until one holds a stream, keeps that answer with
   the scan (`CachedScanResult::found_stream`), and stops by itself when the scan goes (taken by the transfer, or dropped
   with the dialog), so nothing has to cancel it. Only the boot drive's scan lists its items; every other drive's counts
   them through its volume (`CachedScanResult::native_tops`), so the look walks those again, only when the destination
   drops streams.
-- **The chunked fallback counts on every drive**: it copies the file's own bytes alone, NTFS or not.
+- **The chunked fallback counts on every drive**: it copies the file's own bytes alone, NTFS or not. A move notes each
+  file that went that way (`DestinationStreams::note_copied_without`), so its original stays for its streams even where
+  the drive keeps them: the dialog never warns about such a drive.
 - **Gaps**: a folder's streams aren't carried, onto NTFS either (the windows-port plan, § "Windows build state"), and
   only a drive that couldn't hold them counts as a loss. A compress packs none and says nothing.
-- Pinned on the Windows lane by `stream_losses_tests.rs` and `crates/cmdr-fs/src/extra_streams/`, whose record reader is
-  tested everywhere. No test can mount a FAT stick, so its cells preset the drive's answer; Wine keeps no streams at
-  all.
+- Pinned on the Windows lane by `stream_losses_tests.rs` (whose sweep cells play the streams, so they run everywhere)
+  and `crates/cmdr-fs/src/extra_streams/`, whose record reader is tested everywhere. No test can mount a FAT stick, so
+  its cells preset the drive's answer; Wine keeps no streams at all.
 
 ### Named destinations
 
@@ -763,6 +845,17 @@ under its staging directory and lands that same leaf at the destination; ordinar
 journals and flushes the named files and directories. Original-source stamps and deletion ledgers continue naming the
 originals.
 
+**Every per-source and per-file lookup before and in the loop is hashed, ❌ never a search through the sources**
+(#2462). `Landings` keys each source by path; `of` asks for the path's ancestors, deepest first, between the shallowest
+and the deepest source's depth, so it finds the deepest source holding the file, in one lookup for sources picked in one
+folder. `apply_dir_remap` asks for ancestors the same way, and `scan_cache.rs::first_asked` files a preview's results. A
+source listed twice answers `root_of` by its first landing and `of` by its last. The searches these replaced stay as the
+reference in `named_destination_lookup_tests.rs` and `scan_cache_tests.rs`, over random lists.
+
+- **Why**: searching cost the square of the selection. At 10,000 files the first one waited 12 s and the copy took 24;
+  now 0.04 s and 0.75 (`docs/notes/move-start-200k-2026-12-13.md` § "Copy: lookups that grew with the square of the
+  selection").
+
 Both-local volume facades forward the leaves into the native engines, re-keying a per-source map with `rebased` in the
 same step they re-root the sources (`on_local_root`), so a key can't drift from the path the engine walks. Every other
 volume copy and move names each source's landing path before anything probes or resolves a clash there: the serial async
@@ -785,7 +878,22 @@ journal suite, `volume/named_move_tests.rs`, archive `copy_into_tests.rs`, the r
 `named_leaves_engine_tests.rs`, and their undo in `../named_leaf_undo_tests.rs` and the move journal suite. The volume
 engines' landing, clashes, refusals, queued-then-pruned run, and undo, on every route:
 `../named_leaves_volume_tests.rs`. Onto a real SMB share and a virtual phone, through the operation log's undo:
-`apps/desktop/src-tauri/src/operations_host/backend_suites/network_named_leaves_test_support.rs`.
+`crates/cmdr-operations/tests/backend_suites/network_named_leaves_test_support.rs`.
+
+### A stop before the first file
+
+A local copy that has its sources checked still reads its preview back (or walks), orders its files, asks for free
+space, and settles duplicates before the first file. `copy/before_first_file.rs` ends it at the next of those steps: one
+`write-cancelled` with nothing processed, `Cancelled` to the wrapper, and nothing left at the destination.
+
+- **Every `Cancelled` out of that stretch goes through it** (`carry_on` between steps, `ended` around a step that sees
+  the cancel itself, `stop` once the transaction is open). ❌ Never a bare `?` on one: the start's safety net would say
+  the cancel (`../ending_said.rs`), but a claimed folder would stay.
+- **What it takes back**: the folders claimed for duplicates (a Cancel too: nothing was copied into them), and, in
+  `local_start.rs`, each level of the destination this start made (`ensure_destination_dir` answers them, so one another
+  program made a moment earlier is never among them). Empty ones only, so anything another program put there stays.
+- **Pinned by** `copy_cancel_before_first_file_tests.rs`: each place, with and without a preview, Cancel and Rollback,
+  into a folder that's there, a new one, and the sources' own.
 
 ### Self-collision (duplicating in place)
 
@@ -798,23 +906,33 @@ conflict policy, and neither prompts. Why the suffix is ` (N)` rather than Finde
 selection") and a 10 GB video duplicates instantly, at no extra space. Worth not losing: anything that routes a
 duplicate through a rewrite rather than the ordinary copy path pays full bytes for what the filesystem gives away.
 
-**Why identity rather than paths.** `validation.rs::lands_on_itself` compares file ids (`dev+ino` on Unix, volume serial
-plus file id on Windows, read by path through `cmdr_fs::file_identity::FileId::read_at`), which settles a symlinked
-parent, a case-differing path on APFS, and NFC/NFD normalization in one comparison. It FOLLOWS symlinks — that is what
-makes the symlinked-parent case work, so ❌ don't "fix" it to `Follow::NotLinks`.
+**Why identity rather than paths.** `validation_identity.rs::lands_on_itself` compares file ids (`dev+ino` on Unix,
+volume serial plus file id on Windows, read by path through `cmdr_fs::file_identity::FileId::read_at`), which settles a
+symlinked parent, a case-differing path on APFS, and NFC/NFD normalization in one comparison. It follows links FIRST, so
+a link to something that exists is what it leads to, and ❌ `Follow::NotLinks` alone would change that. Only where
+following finds nothing (a broken link, or one that goes round in circles) does the link's own id count: "not there"
+made such a link a clash with itself, and an Overwrite took it. `proven_id` is the one reader, for a pair and for a
+batch (`routing::landings_on_a_source`, the leaf check). `file_sameness`, asked once per file on every copy, keeps
+following only. Pinned by `../local_clash_tests.rs` and `../validation_identity_tests.rs`.
+
+**A move counts one case less** (`validation_identity.rs::is_already_in_place`, its dry run included): a link meeting
+what it leads to, or the file or folder meeting a link to it, is two entries, so it's a clash like any other. A link
+then stays and is counted (§ "A link never replaces what it leads to"), and a file goes home over the link left in its
+place; "already there" said both had moved and did nothing. A copy still duplicates there. The dialog's pre-flight can't
+know which it is, so it lists no clash and the move asks when it gets there.
 
 **Only a PROVEN `Same` is a self-collision; `Unknown` is a name clash that asks** (a filesystem whose ids read as zero,
 some SMB servers; never macOS, Linux, or a Windows local disk). Every top-level site asks `lands_on_itself` (copy's
-duplicate, move's already-in-place, the dry run, free space, `routing::landings_on_a_source`), so the preview and the
-engine agree. Then a replace the person picks refuses with `CantTellIfSameFile` before anything is written: copy's
-per-file guard (`copy/single_item.rs`, asked only of the name that was TAKEN, since a Keep-both landing is this copy's
-own placeholder), move's same-type overwrite (`move_op::refuse_if_cant_tell`, plus the cross-FS landing, which asks of
-the ORIGINAL source because the staged copy is a new node), and a move of a folder onto a folder of its name, refused up
-front since folders merge without a question and a self-merge walks a tree into itself. A folder and a file are never
-one node, so `file_sameness` answers that pair `Different` with no ids. ❌ Never a skip, which reported the person's
-Overwrite as done (#1291). Pinned by `copy/overwrite_identity_tests.rs` and `unknown_identity_tests.rs`, which run on
-every OS. (`rename/` answers a narrower question with `symlink_metadata` because it must treat a symlink as its own
-entry; the two are deliberately different.)
+duplicate, move's already-in-place through `is_already_in_place`, the dry run, free space,
+`routing::landings_on_a_source`), so the preview and the engine agree but for that one case. Then a replace the person
+picks refuses with `CantTellIfSameFile` before anything is written: copy's per-file guard (`copy/single_item.rs`, asked
+only of the name that was TAKEN, since a Keep-both landing is this copy's own placeholder), move's same-type overwrite
+(`move_op::refuse_if_cant_tell`, plus the cross-FS landing, which asks of the ORIGINAL source because the staged copy is
+a new node), and a move of a folder onto a folder of its name, refused up front since folders merge without a question
+and a self-merge walks a tree into itself. A folder and a file are never one node, so `file_sameness` answers that pair
+`Different` with no ids. ❌ Never a skip, which reported the person's Overwrite as done (#1291). Pinned by
+`copy/overwrite_identity_tests.rs` and `unknown_identity_tests.rs`, which run on every OS. (`rename/` answers a narrower
+question with `symlink_metadata` because it must treat a symlink as its own entry; the two are deliberately different.)
 
 **The guard and the identity rule are one change, and a self-collision never reaches the conflict machinery.** An
 operation-level lexical verdict (`source.parent() == destination`) answers the wrong question at the wrong altitude: it
@@ -893,6 +1011,96 @@ Note the shape of the IN-FLIGHT rollback: `rollback_with_progress` deletes `crea
 copy leaves its (now empty) directory skeleton behind, duplicates included. The journal-driven reversal doesn't:
 `created_dirs` is journaled as `dir` rows on every terminal path, and it removes them empty-only after the files.
 
+### Links a drive can't hold
+
+**Decision** (David, 2026-12-23, #1843): a copy or move onto a drive whose file system has no links (FAT, exFAT) brings
+everything else, leaves each link out as one counted skip (`SkipReason::LinkNotHeld`, `SkipCause::Link` for an agent),
+and says at the end how many. A move leaves the links, and the folders that hold them, at the source. The same rule for
+every engine that can meet such a drive: the two local ones (`links_left_out.rs`), and every volume copy, a synchronize
+run's included (`volume/link_carry.rs`). **Why**: the copy used to stop at the first link, with an empty folder on the
+stick and the files after the link not copied, and nobody can take a link out of a folder they're copying.
+
+- **A drive is asked, ❌ never judged by its file system's name**: macOS's FAT and exFAT drivers hold links, so on a Mac
+  they land as links and nothing is left out (evidence: the note below).
+- **What a link points at is ❌ never copied in its place** there, so a stick gets the same files whichever engine ran.
+  A destination whose BACKEND has no links (SMB, MTP, WebDAV, S3) still follows them, as do volume moves:
+  `volume/DETAILS.md` § "A copy carries a link as the link".
+- **A junction on Windows is a link here**, though Explorer copies a junction's contents to FAT: following one can copy
+  a whole other drive, or loop, and a move would then have to guess what to remove. So the texts say "links", ❌ never
+  "symbolic links".
+- **Known before the name is asked about.** A person never answers a clash for a link that can't land, and "Keep both"
+  reserves no `name (1)` for one. A free name costs nothing (making the link is the question); a taken one is asked once
+  per operation, with a link on a temp beside it (`overwrite::try_out_link`).
+- **One link picked by itself is refused** (`LinksNotSupported`) and leaves nothing on the drive: there's nothing else
+  to carry on for, and the dialog says which drives do hold links.
+- **What makes the move safe is the ledger**, as for every skip: a link that didn't land is in no `landed_files`, so the
+  sweep never removes it, and `remove_dir` keeps every folder above it. The links are on the skip list too, so they
+  don't read as "appeared during the move".
+- **Undo needs nothing**: a link left out has no row and no ledger entry. A moved folder that stayed at the source for
+  its links gets its files back into it.
+- **Not a drive's answer**: Windows without Developer Mode (`LinksNeedDeveloperMode`) and any permission refusal still
+  stop, because the person can do something about those.
+
+Pinned by `links_left_out_tests.rs` (real folders; `real_stick` runs the same cells on a mounted FAT or exFAT stick:
+`docs/notes/links-on-fat-2026-12-23.md`), `copy/link_landing_tests.rs`, `volume/link_carry_tests.rs`, and
+`../synchronize/broken_link_tests.rs`.
+
+### A link never replaces what it leads to
+
+**Decision.** An Overwrite by an incoming symlink first asks where the link leads (`../removal/replace.rs`, #2436). If
+that's the entry standing at the destination, something in it, or a folder around it, both sides stay and the link
+counts as a skip (`SkipReason::LinkToDestination`). So does a link nobody can follow (`UnverifiablePrecondition`). In a
+move the link stays in its folder, and so does the folder.
+
+**Why.** Move a file to another drive, leave a link to it behind, then copy or move the old folder over the new one: the
+Overwrite took the only copy, and a link that leads to itself stood there, with "done" on screen. The question showed
+one size on both sides, so it didn't warn anybody. A copied FILE asks `file_sameness` for the same reason, but a link's
+own branch can't: it has to say yes to a folder around the place, and to a link on the way there.
+
+**Where it's asked.** In the two resolvers, right before they hand an Overwrite back, so every engine and every way to
+say Overwrite (one answer, "…all", a policy, "older" and "smaller" once reduced) goes through one place each:
+
+- `conflict.rs::resolve_conflict`: the local copy, the same-disk move, and the staged move. The staged merge hands it
+  the ORIGINAL, since a relative link reads differently from the staging folder. An incoming file that IS the file
+  standing there (a hard link, or a link a mounted share calls a file) is skipped there too, as an ordinary clash. ❌
+  Not where a link stands: a file that comes home over the link to it replaces it, in a copy too (`single_item.rs`).
+- `volume/conflict.rs::enact`, through `volume/replaced_by_link.rs`: every volume engine, a synchronize run's copies
+  included. Two volumes of this machine are asked by the paths the OS opens.
+- `volume/link_carry.rs::copy_would_land_nothing`, for a synchronize run's type replacement, which clears the place
+  before its copies land, so no resolver sees a clash (`../../DETAILS.md` § "Synchronize").
+
+**A link from somewhere else is read where it lands.** Out of an archive, a backup, or another server, its target says
+nothing about this side until it stands here, so a link that lands AS the link (`resolve_volume_conflict`'s
+`lands_with_target`) is asked whether it would lead to itself there (`landing_locally`, `landing_on_volume`): an album
+zipped while links stood in for moved files, taken out over those files. Asked at each link's own turn, which for an
+archive is after everything else (`volume/DETAILS.md` § "An archive's links land last"). A folder AROUND the place
+doesn't count there, since `.` and `..` lead to one from anywhere, and a link that's followed isn't asked: what lands is
+a file.
+
+**Every top-level skip says why** in its `source_item_done` too (`SkipCounts::why_kept_both`), which is what a
+synchronize run reports; without it a run called the file changed since the comparison.
+
+**How the answer is found.** The target is walked name by name from the folder the link really sits in, and meeting the
+place anywhere on the way counts, so a link standing at the place counts too: replaced, it'd lead to itself. A target
+that's gone, that no disk could hold, or that goes round in circles leads nowhere, so it still replaces.
+
+- **On this machine**, entries compare by file id, so capitals, Unicode forms, and a second mount are whatever the drive
+  says. Without ids, equal paths prove the loss, and nothing proves the difference: `CantTell`.
+- **On a server**, `Volume::resolved_path` answers first (SFTP), then the links the volume reads out, then
+  `Volume::reached_node` (NFS). Names compare folded, as a mirror's do (`volume/link_carry.rs::goes_with`): a look-alike
+  held back costs a skip. A node can't say that a link leads INTO a folder, so a link meeting a folder there is
+  `CantTell`.
+- **On a direct SMB share, every link is `CantTell`**: the server describes the link itself, whoever asks
+  (`listings_mark_links`), so its node always reads as another one. Such an Overwrite keeps both.
+
+**What it doesn't cover.** A folder that replaces a file and holds a link to it (the folder isn't a link), a relative
+link that leads to another file now and to itself once it lands, one server opened as two volumes, two links that cross
+and land at the same moment, and a link a server hides behind its target's own listing, where it leads INTO the folder
+it would replace.
+
+Pinned by `link_over_its_file_tests.rs`, `volume/replaced_by_link_tests.rs`, `volume/links_last_tests.rs`,
+`../synchronize/broken_link_tests.rs`, and `../removal/replace_tests.rs`.
+
 ### Symlinks are opaque to a move
 
 **Decision.** Every local move engine treats a symlink as a LEAF: it renames the link itself, and never walks through
@@ -900,6 +1108,12 @@ one. So a link whose target is a directory does NOT merge with a same-named dire
 type mismatch, and it goes through `resolve_conflict` like any other (prompt on Stop, leave both sides on Skip, land
 aside as a link on Rename). The same holds mirrored: a real directory in the source meeting a LINK at the destination is
 a type mismatch too.
+
+**The link's own disk picks the engine** (`validation.rs::shares_filesystem`, off the source's `lstat`), ❌ never the
+disk it leads to: a rename carries the link itself. Read through the link, one broken link among the items sent a move
+on one disk through the staging engine (as slow as a copy, every file under a new identity), and a link on another disk
+that leads to the destination's was sent to a rename that can't cross. Windows' reader by path follows a link, so there
+the link's folder answers. Pinned by `move_op/move_link_engine_tests.rs`.
 
 **Why.** `Path::is_dir()` is `fs::metadata`-based and follows links, so the obvious "both sides are directories ⇒ merge"
 test says yes for a link. The merge then `read_dir`s the LINK, which lists the target's entries, and renames each one
@@ -1047,6 +1261,11 @@ on the effective resolution (policy plus latch) in both resolvers, the local `..
 folder is fine: its children then clash one by one) and before the Stop arm. What counts as ours is
 `WriteOperationState::placed` (`../placed_entries.rs`).
 
+❗ **Ours in other capitals or another Unicode form is still ours**, where the drive says it's one entry: by id locally,
+by the folder's listing on a volume, as for a picked item. The clash can arrive in the incoming item's spelling, so an
+exact match missed `X.TXT` when `x.txt` followed it out of another folder, and an Overwrite took a file whose source was
+already gone.
+
 **Why.** An Overwrite consents to replacing what was at the destination BEFORE the operation, ❌ never an item the same
 batch just put there. Two items of one batch meet at one name when their names differ only in Unicode form (a byte-exact
 share, SFTP server, or phone holds `café` composed and decomposed side by side, and the second takes the first's landing
@@ -1077,8 +1296,33 @@ user's entry the user's):
 ❗ A new landing route that doesn't note `state.placed` reopens the loss for that route. Pinned by
 `volume/batch_landing_tests.rs` (cross-volume move and copy, same-volume move: form twins under every policy, one name
 from two folders, twin folders merging, twins onto a share that composes new names, and a user's file in the same batch
-still overwritten), `move_op/batch_landing_tests.rs` (both local move engines and the local copy), and the harness's
-minimal program (`../fuzzing/judge_tests.rs::a_move_of_two_form_twins_under_overwrite_loses_neither`).
+still overwritten), `volume/merge_case_fold_tests.rs` (other capitals), `move_op/batch_landing_tests.rs` (both local
+move engines and the local copy), and the harness's minimal program
+(`../fuzzing/judge_tests.rs::a_move_of_two_form_twins_under_overwrite_loses_neither`).
+
+**An item the person picked is held the same way** (`WriteOperationState::picked`, `../picked_items.rs`): no other item
+of the run replaces it, whether it had its turn already or not. Pick the folder `sel` inside another `sel` and the file
+`x.txt` beside it, and copy both up a level: the inner `sel` merges onto the folder the file waits in, so an Overwrite
+took the picked file, and its new contents were then copied up under its name. Same function, same answers: Rename keeps
+both, everything else skips without asking, and the skip carries `SkipReason::AlsoPicked` to the notice.
+
+- **Held**: an entry that IS a picked item, one inside a picked folder, and a folder with a picked item somewhere in it.
+  Merging a folder into a picked one goes on, so what meets nothing still arrives.
+- **Not held**: a folder in which the only picked item is the incoming one itself. `foo/foo` taken up a level by itself
+  replaces nothing else that was picked, so the person is asked as ever.
+- **Set as each run starts**, replacing what was there (a synchronize run copies call after call on one state): the
+  local copy, `move_gathered` (what's already in place included), and the volume copy and moves. Asked only when the
+  answer may replace something, so a run without such a clash builds no index.
+- **Which item it is, locally**: the real path of its folder plus its own name, each folder resolved once (a stop ends
+  that: a search result's items can sit in thousands of folders). A name that differs only in case or Unicode form
+  counts when both spellings have one id, each link read as itself. ❌ Not through `file_sameness`: it follows links, so
+  it can't see a broken one and calls two links to one file the same item. A disk without ids can't say, so there it
+  counts.
+- **On a volume**: only when it's both sides (`volume/item_identity.rs::spares_a_picked_item`). Names compare folded,
+  and where the two spellings differ the folder is listed: two rows are two items, so an exact store replaces what
+  nobody picked.
+
+Pinned by `picked_items_tests.rs`, `volume/picked_items_tests.rs`, and `volume/merge_case_fold_tests.rs`.
 
 The local cross-FS move stages each top-level source at `staging/<leaf>`, and a later source whose leaf an earlier one
 already takes (case- and form-folded) at `staging/.cmdr-apart-<n>/<leaf>` (`named_destination.rs::Landings::apart`), so
@@ -1222,6 +1466,14 @@ which also says which volume code reports which verdict). Three of the local eng
   Every other landing renamed the source node away, so it reports `true` without asking (that `lstat` per item was ~2.5%
   of a 200,000-item loop, #1968). Pinned by `move_op_tests.rs`'s
   `a_same_fs_merge_that_skipped_a_child_reports_the_source_still_there`.
+
+**The completion's counts are read off the same skips.** The toast says "moved" as `files_processed` less
+`files_skipped`, and words the picked items by `top_level_skipped`, so a local move counts in one unit on both sides. A
+cross-filesystem move counts FILES, after Phase 3, from the very set Phase 4 keeps originals by
+(`scan_source_tracker.rs::count_left_behind`): a folder skipped whole stays with every file it holds, and one holding
+none (or a link the scan left out) counts as one on both sides. ❌ Never from the tracker, which speaks for staging,
+before any clash is answered. A same-filesystem move counts picked items, plus one per skip inside a merge; a merge that
+moved nothing is a skipped folder. Pinned by `move_op/move_progress_tests.rs`.
 
 ## OS junk files a transfer leaves out
 
@@ -1446,7 +1698,9 @@ ETA's barrier time (`durable/tests.rs::time_spent_leaves_the_passs_file_syncs_ou
   - A sweep that refuses one original stops there with `SourceNotRemoved` for that item; the rest of its batch stays.
   - A cancel (before or during a batch) sweeps nothing more: every held source stays in both places, its last
     `source_item_done` the copy's `source_removed: false`, and `write-cancelled` counts them in
-    `originals_still_in_place`. ❌ A cancel never runs a barrier or a delete it didn't have to (a stop means stop).
+    `originals_still_in_place`, with every other picked item that isn't gone. One inside a source's own sweep stops at
+    its next file (`volume/DETAILS.md`). ❌ A cancel never runs a barrier or a delete it didn't have to (a stop means
+    stop).
   - A loop that FAILS on something else (a full destination, one unreadable file) still runs the closing barrier and
     sweeps the held batch, best effort: those copies had nothing to do with the failure, and leaving them in both places
     would undo a move that worked. The loop's own error stays the one reported; a barrier or sweep that refuses there is
@@ -1503,7 +1757,7 @@ can leave the moved files absent from their final paths, recoverable only as orp
 everything that landed (the transaction is already committed), logs a `warn` naming the path and errno, emits
 `write-error`, and answers `WriteOperationError::MoveNotConfirmed { path, errno, volume_name }`, built from the
 `FlushFailure` rather than re-deriving the errno, so the user reads "Cmdr kept your originals where they were" and not a
-generic failure. Phase 5 is skipped too, so the empty `.cmdr-staging-<op>` shell stays behind.
+generic failure. The emptied staging folder goes all the same (§ "No partial ever wears a final name").
 
 **The destination-listed gate (the second half of the same decision).** An `Ok` flush is not proof the drive is still
 there: the kernel can accept writes moments before a cable leaves, and the fsyncs that would have failed never ran. So
@@ -1606,6 +1860,10 @@ covers.
 
 ❗ **A swap lands the other way round** (`LandingName::ReplacesOriginal`, from `StageOverOriginal`): the original is
 known to be in the way. Two shapes, picked by the destination:
+
+A swap may name the one file it may replace (`StagedWrite::only_over`; a remote zip edit's does): the landing asks
+what's at the name right before it moves the original, on every try, and any other file stays
+(`LandingAftermath::OriginalChanged`; `../archive_edit/DETAILS.md` § "Another app saves the zip during an edit").
 
 - **One replacing rename** where the destination's forced rename replaces a file in one step
   (`Volume::supports_atomic_replace_rename`: a local disk's `rename(2)`, SMB's `ReplaceIfExists`;
@@ -1743,7 +2001,7 @@ the way was cleared: from then on the temp may be the only copy at the destinati
 the empty-after-all case, the copy fails with the typed refusal. Pinned by `volume/swap_landing_tests.rs` (the three
 delete answers, and both drivers end to end), `staged_write.rs::tests`, `volume/copy_landing_race_tests.rs` (no temp
 left on either driver), and on a live server by
-`operations_host/backend_suites/webdav_refusal_test.rs::webdav_integration_a_refused_replace_keeps_the_users_file`.
+`crates/cmdr-operations/tests/backend_suites/webdav_refusal_test.rs::webdav_integration_a_refused_replace_keeps_the_users_file`.
 
 **Finding the litter.** A staged temp is listed in `state.in_flight_temps` for exactly as long as it is a removable copy
 of ours: while it is written, and through the landing until `land` releases it (it landed, it was discarded, or the way
@@ -1928,7 +2186,7 @@ the only trace of a multi-gigabyte partial.
 ledger subscribes (once, and only when something actually waits), and the moment that volume ID lands in the registry,
 or a registered one reconnects in place, the records waiting on it are claimed and settled on a task. A registration and
 a reconnect are the two moments a volume is known-usable without probing anything; the app turns a backend's `Connected`
-transition into the announcement (`file_system/volume/DETAILS.md` § "Telling someone a volume arrived"). `claim_pending`
+transition into the announcement (`volume_registry/DETAILS.md` § "Telling someone a volume arrived"). `claim_pending`
 hands each record out once, so a flapping link can't stack two sweeps on one record. The listener takes only the ID and
 the registry hands the volume back through `resolve`, which keeps the dependency pointing one way: the registry knows
 nothing about the ledger, so the two subtrees stay acyclic. A delete the volume refuses puts the record back, so a later
@@ -1953,10 +2211,10 @@ each source's pre-flight read. Two callers:
   preview (`cancel_scan_preview`, before registration, so nothing has claimed it) and starts without one.
 
 **A hint, ❌ never the engine's choice.** `move_gathered` still picks the engine per source. A source that is itself a
-mount point (or a symlink onto another disk) reads "rename" by its folder and takes `cross_fs` by itself; that engine
-finds no preview and walks for itself, the fail-closed miss every walker has. A wrong "no" costs only the wait it always
-cost. Any doubt answers no: an unreadable folder, a device the OS won't name (Windows without ids, `Sameness::Unknown`),
-the command's 2 s timeout or spent `BlockingBudget`.
+mount point reads "rename" by its folder and takes `cross_fs` by itself; that engine finds no preview and walks for
+itself, the fail-closed miss every walker has. A wrong "no" costs only the wait it always cost. Any doubt answers no: an
+unreadable folder, a device the OS won't name (Windows without ids, `Sameness::Unknown`), the command's 2 s timeout or
+spent `BlockingBudget`.
 
 The startup disk (verified on macOS 27.2.1, `stat -f %d`, 2026-12-13): firmlinked folders (`/Users`, `/Applications`)
 and the data volume's own spelling (`/System/Volumes/Data/…`) report the data volume's device, and the sealed system
@@ -2118,7 +2376,8 @@ PURPOSE (a user pause, a foreground yield that keeps the app responsive) versus 
 task's phase. A frontend timer can only see "no events lately", which would call every deliberate yield a stall and
 train people to ignore the warning. `OperationProbe::wait_reason` ranks them: a conflict prompt (`You`) outranks
 everything because a person is being asked a question; a pause is authoritative from the pause gate; a device wait is
-only claimed when EVERY in-flight task agrees, since one task still streaming means something else is holding things up;
+only claimed when EVERY file in flight agrees, since one still streaming means something else is holding things up (❗
+walkers have no vote: they stand by for their files, so counting them made ten flushing files read as `Unknown`);
 otherwise `Unknown`, which is the shape the 2026-07-31 wedge took.
 
 **The dump's in-flight count measures the WINDOW, and a walker is not in it.** Every row declares a `TaskRole`: `File`
@@ -2422,9 +2681,8 @@ progress routine, which holds the call (and its share-read-only source handle) m
 
 ## Retrying one FILE, and the watchdog that ends a wait nothing else will
 
-**Decision**: a transport blip re-runs the FILE from its first byte, up to three attempts with a short cancel-aware
-backoff, and the retry lives in `stream_pipe_file` — the single place a file's bytes are streamed — not in any driver
-above it. Policy in `retry.rs`.
+**Decision**: a transport fault re-runs the FILE, for as long as the file's own wait budget lasts, and the retry lives
+in `stream_pipe_file` — the single place a file's bytes are streamed — not in any driver above it. Policy in `retry.rs`.
 
 **Why the file, not the operation**: a single failed write used to end the whole transfer. Twelve files into a 764-file
 copy, one write that never came back took the other 752 with it
@@ -2448,7 +2706,7 @@ which is what makes the retry safe by construction rather than by care:
 - **The merge invariant** is a property of the level walk, and a retry re-walks nothing: it re-runs one child's write
   into a destination the walk already resolved. A retry can never turn a merge into a replace.
 - **Overwrite** is untouched, and a retry can only improve it. A safe-replace's swap is its landing, after the attempt
-  that got every byte down, so the ORIGINAL is intact through every attempt — including a file that fails all three. A
+  that got every byte down, so the ORIGINAL is intact through every attempt, a file that never lands included. A
   cross-type Overwrite's destination sits aside until the operation ends (`volume/displaced_destination.rs`), so a retry
   re-runs only the write and every ending still finds the original to put back.
 
@@ -2464,34 +2722,53 @@ unanswered-create settle (`interrupted_landing::create_went_unanswered`), and th
 retry by falling into a wildcard — adding one forces the decision; its `TransportFault` names the kind (timeout,
 connection lost, session reset, stale handle, pause outlasted, transport errno). Retryable: `ConnectionTimeout` (where
 `smb2`'s `SendTimeout`, response `Timeout`, and `CreditStarvation` all land, via `ErrorKind::TimedOut`),
-`DeviceDisconnected` (a session-owning backend can rebuild its session in place, but ❗ NOT inside 1.25 s: once SMB
-marks a session `Disconnected` every call fails at once, and nothing in this loop reconnects it. Only a sub-second blip,
-where the session never read `Disconnected`, is rescued here; a longer outage is the next section's. On MTP the device
-really is gone and each attempt fails immediately, costing a bounded 1.25 s), `DeviceSessionReset` (its own doc says
-retrying works), `StaleDestinationHandle`, and an `IoError` whose errno's class `OsErrorClass::is_transport` accepts
-(EPIPE, ECONNRESET, ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN, ENETUNREACH, EHOSTUNREACH) — the case where a write
-onto an OS-mounted share reports the blip as an errno rather than a typed backend error; the local engine maps the same
-set to `ConnectionInterrupted`. `Cancelled` and `NotConnected` (nothing is dialing it) are never faults. ❌ Everything
-else is a decision or a fact about the data: re-running the write fails the same way and only delays the report.
+`DeviceDisconnected` (a server's session is rebuilt in place by the next section's wait; on MTP the device really is
+gone, and its two quick tries fail immediately), `DeviceSessionReset` (its own doc says retrying works),
+`StaleDestinationHandle`, and an `IoError` whose errno's class `OsErrorClass::is_transport` accepts (EPIPE, ECONNRESET,
+ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN, ENETUNREACH, EHOSTUNREACH) — the case where a write onto an OS-mounted
+share reports the blip as an errno rather than a typed backend error; the local engine maps the same set to
+`ConnectionInterrupted`. `Cancelled` and `NotConnected` (nothing is dialing it) are never faults. ❌ Everything else is
+a decision or a fact about the data: re-running the write fails the same way and only delays the report.
 
-**❌ A cancel is never retryable, and outranks a retryable error.** `should_retry` checks `work_stopped` first, the
-backoff is a `select!` against `state.stop_work` (not a `sleep`), and a cancel that lands while an attempt is failing on
+**❌ A cancel is never retryable, and outranks a retryable error.** Every wait checks `work_stopped` first, the backoff
+is a `select!` against `state.stop_work` (not a `sleep`), and a cancel that lands while an attempt is failing on
 something we WOULD have retried is reported AS a cancel — otherwise the post-loop, which keys `write-cancelled` off a
 `Cancelled`-shaped error, would log the user's own click as a failed transfer. A sibling draining after another task's
 failure takes the same path: it never starts another attempt, and its stop is dropped in favor of the failure that
 started the drain.
 
-**Bounded, deliberately.** `MAX_ATTEMPTS = 3` and a 250 ms → 1 s backoff, so a file can add at most 1.25 s of waiting.
-Three is the smallest number that survives the observed shape (a blip takes out the attempt in flight, the next runs on
-a session the backend has since rebuilt, the third finds a healthy connection); past two failures the problem isn't a
-blip. The bug this whole effort exists to kill is an infinite hang, so a retry loop that can spin forever would
-reintroduce it in a new costume — the cap is pinned by call count, not by hope
-(`a_destination_that_never_recovers_gives_up_at_the_attempt_cap`).
+**Bounded by the item's own budget** (`retry.rs::WaitBudget`, one per file, and one per call that waits: a listing, a
+rename, a one-pass landing). Three limits, whichever comes first:
 
-**A resend the person's pause caused spends no attempt** (`retry::resends_without_an_attempt`, GitHub #621). A volume
-whose request the server dropped during the operation's pause, and which has already waited for the resume, answers
+- **Time stood still**: `OutagePolicy::budget`, 15 minutes. The clock starts at the first failure, runs through waits
+  and hung runs, and stops while bytes move. ❗ Only a byte the file never had before starts it over. Bytes sent again
+  cost nothing and prove nothing, so a 20 GB upload that has to start over isn't charged for the hour that takes. ❌ A
+  sibling's progress never counts: a file that itself breaks the connection would hold its place for as long as the
+  others move. ❗ Some work reports no bytes (a compress, a move's sweep of its originals, a whole-file compare), so a
+  run that moved none is charged three minutes at most (`LONGEST_HANG`, the longest any backend waits for an answer):
+  the rest of it was work. Charged whole, an hour of compressing between two short drops read as an hour's silence.
+- **Runs that gain nothing**: `MAX_FRUITLESS_RUNS` (20). Time alone can't end a loop that costs none: a server back at
+  once every time, or a file sent over and over. The waits between them are 250 ms, then the reconnect cadence (2, 4, 8,
+  15, and every 30 s), eight minutes in all; a server that came back gets its first run at once.
+- **A person**: a Cancel ends it, and a Pause that ended starts the budget over, whichever step it fell in
+  (`HumanWaitClock::pauses_ended`), since somebody looked and said go on.
+
+**Decision/Why a spent budget means the server is lost** (`OutageEnd::GaveUp`): it ends the operation as "Lost the
+connection to {server}", whatever the session reads. The next file would meet the same server, so it's ❌ never one
+"couldn't copy" entry per file.
+
+**A volume with no server behind it keeps two quick tries** (250 ms, then 1 s): a phone, a local disk, a share the OS
+mounted. Nothing plugs a phone back in while a copy waits, and the first run after a stale MTP handle mends it. Who gets
+which: `volume_outage_item.rs::unanswering_server`, by the failing side's `BackendKind`; a call that may have failed on
+a phone or on a server gets the phone's answer.
+
+Pinned by `retry_tests.rs` (the arithmetic, on a paused clock), `volume/silent_server_tests.rs` (whole copies and moves,
+on every server kind), and `volume/strategy_retry_tests.rs` (the quick tries).
+
+**A resend the person's pause caused is free** (`retry::resends_for_free`, GitHub #621). A volume whose request the
+server dropped during the operation's pause, and which has already waited for the resume, answers
 `VolumeError::PauseOutlasted` (`TransportFault::PauseOutlasted`): `write_failed` clears the attempt's partial and runs
-the file again at once, attempt count untouched and no backoff. Counting it let three long pauses fail a big WebDAV
+the file again at once, its budget untouched and no backoff. Counting it would let a few long pauses fail a big WebDAV
 upload though nothing went wrong (`crates/cmdr-webdav/DETAILS.md` § "Pause"). Still bounded: each one takes a pause the
 server outlasted, so the person drives the count, and a stop ends it like any retry. Any backend that can't resume a
 paused request in place answers the same; S3 doesn't need it, since it resends a buffered part itself
@@ -2502,37 +2779,38 @@ paused request in place answers the same; S3 doesn't need it, since it resends a
 `VolumeError::LengthRequired`): the file runs again once, measured first. `volume/DETAILS.md` § "A source of unknown
 length".
 
-**A landing step a blip cut off takes the same retry, then resumes** (`retry::after_a_cut_off_landing_wait`). A rename,
-a swap's clearing delete, or a publish's replace that meets a transport fault with nothing to wait for
-(`OutageEnd::NotWaitable`: MTP's `StaleDestinationHandle` / `DeviceSessionReset`, an OS-mounted share's `ETIMEDOUT`, a
-`ConnectionTimeout` on a live session) gets `should_retry`'s gates and backoff, sharing the file's attempt count, and
-then the same `CutOffLanding::resume` an outage's end gets, which settles by stat what the step did. ❌ Never a give-up
-on the first blip: it parked the new bytes under ` (recovered)` with the original already deleted, and when the
-timed-out rename had happened, the rescue found no temp and the report named one that didn't exist. Every landing wait
-asks it: `stream_pipe_file`, the sequential extract's `land_member`, and the archive edit's swap and fresh publish.
-Pinned by `volume/strategy_landing_retry_tests.rs`.
+**A landing step the transport cut off waits like a write, then resumes** (`volume_outage::wait_to_run_again`). A
+rename, a swap's clearing delete, or a publish's replace shares its file's budget (or its phone's two quick tries), and
+then `CutOffLanding::resume` settles by stat what the step did. ❌ Never a give-up on the first blip: it parked the new
+bytes under ` (recovered)` with the original already deleted, and when the timed-out rename had happened, the rescue
+found no temp and the report named one that didn't exist. Every landing wait asks it: `stream_pipe_file`, the sequential
+extract's `land_member`, and the archive edit's swap and fresh publish. Pinned by
+`volume/strategy_landing_retry_tests.rs`.
 
 **Scope: streaming writes only.** `volume/sequential_extract.rs` (a compressed tar / solid 7z source) has its own write
 site and deliberately gets NO retry of its write. Its source is a one-pass decoder sitting at a fixed position, so a
 per-file restart would mean re-decoding the whole archive prefix — the very O(n²) the sequential path exists to avoid.
-Its landing does wait out an outage (§ "Where it's asked, and why only there") and takes the landing's blip retry above,
-since settling a landing streams nothing. The local-FS engine (`chunked_copy.rs`) is likewise untouched: a local write
-that fails with a transport errno is either a dying disk or a network mount the volume layer should be handling, and
-neither is improved by retrying inside the sync chunk loop.
+Its landing does wait (§ "Where it's asked, and why only there"), since settling a landing streams nothing. The local-FS
+engine (`chunked_copy.rs`) is likewise untouched: a local write that fails with a transport errno is either a dying disk
+or a network mount the volume layer should be handling, and neither is improved by retrying inside the sync chunk loop.
 
 ### Waiting out a volume that went away (`volume_outage.rs`)
 
-**Decision**: when a transport failure (`VolumeError::transport_fault`) meets a volume whose session reads
-`ConnectionState::Disconnected`, the transfer WAITS for the volume instead of spending its attempts in a second: it
-reconnects the volume itself on a growing cadence (at once, then 2, 4, 8, 15, and every 30 s), for up to
-`OUTAGE_WAIT_BUDGET` (15 minutes, `outage_slot.rs`), then runs the work again with a fresh set of attempts. A volume
-that isn't back by then fails the transfer exactly as before (`#398`).
+**Decision**: a transport failure (`VolumeError::transport_fault`) on a server makes the transfer WAIT, for as long as
+the item's budget lasts (§ "Retrying one FILE"), and then run the work again. What the session reads only decides how:
 
-**Why the attempts above can't do it.** Once SMB marks a session `Disconnected`, every call fails at once (`cmdr-smb`'s
-`check_connection`), so all three attempts burn inside 1.25 s. And nothing else reconnects it in time: the frontend's
-reconnect manager runs only while a pane shows the volume, on a 2/4/8/16/30 s cadence, and the backend's watcher-death
-loop starts at 2 s. A router restart or a NAS waking its disks took the whole copy with it, and every queued job for the
-same share then started and failed within a second.
+- **`ConnectionState::Disconnected`**: every call fails at once, so it reconnects the volume itself, on a growing
+  cadence (at once, then 2, 4, 8, 15, and every 30 s). Nothing else does so in time: the frontend's reconnect manager
+  runs only while a pane shows the volume, and a queue behind the share would otherwise start and fail job by job.
+- **Live, though the server didn't answer**: there's nothing to dial, so it runs the work again on the same cadence. A
+  NAS whose disks can't keep up answers nothing for a minute while its session looks healthy, or reconnects at once and
+  drops the next call too (cmdr-reports#167).
+
+So a server that's gone for:
+
+- **A second**: the calls in flight get their answer late, or run again after 250 ms.
+- **A minute, or ten**: the transfer waits, says which server it waits for, and carries on.
+- **Good**: it stops after 15 minutes with "Lost the connection to {server}".
 
 **Why the transfer layer, and why no new `Volume` method.** The capability exists already: every session-owning backend
 (SMB, SFTP, WebDAV, S3, ADB) answers `connection_state` and rebuilds its session in place, single-flight, on
@@ -2544,12 +2822,21 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
 **The guarantees, each load-bearing:**
 
 - **Bounded.** The volume comes back, the budget runs out, the person cancels, or the backend says time won't fix it
-  (`NeedsSignIn`, or an auth refusal from the reconnect: dialing again risks locking the account). A link that flaps is
-  ridden out at most `MAX_OUTAGES_PER_ITEM` (3) times per item.
+  (`NeedsSignIn`, or an auth refusal from the reconnect: dialing again risks locking the account). An item that stood
+  still before the outage has that much less of it left; the lane's shared deadline below still ends it first when it's
+  sooner.
 - **Cancelable at once.** Every await races `stop_work`, a reconnect attempt included; a cancel during the wait is
   reported as the cancel it is. A sibling's failure ends the wait the same way (the failure drain), and once the work
   has stopped a transport fault starts no wait at all and reads as the stop (`Cancelled`): a call the share cut off
-  while the operation was stopping otherwise reached the person as "Lost the connection" after they clicked Cancel.
+  while the operation was stopping otherwise reached the person as "Lost the connection" after they clicked Cancel. A
+  run again on a server that hasn't taken a byte since it let the file down is still part of the wait: its open, write,
+  or settle is dropped on the stop too (`FileRun::unless_stopped_while_waiting`), and so is the temp's delete, whose
+  temp stays listed for the stop's cleanup. ❗ Only then, and only for a server: a step on a healthy connection stops
+  through its backend (§ "Two tiers of cancel"). Every other call that runs AGAIN after a wait (a listing, a rename, a
+  delete, a new folder, an archive edit's upload) gets five seconds after a stop (`volume_outage::run_again`,
+  `CleanupPolicy::inline_budget`): a server that answers says what happened, and one that doesn't is dropped, ❌ never
+  waited for until its backend gives up (30 s to three minutes). A last look after a wait that ended without the server
+  has the same limit (`volume_outage::last_look`); what it leaves is recorded for the volume's next arrival.
 - **No single attempt holds the wait.** Each `attempt_reconnect` gets `OutagePolicy::attempt_timeout` (15 s, under the
   cadence's 30 s step); one that hasn't returned is dropped and counts as still down, and the next tick dials afresh.
   Without it, one SMB handshake that never returned held a copy for the whole budget after the NAS was back (`#406`).
@@ -2557,8 +2844,8 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
   silent-server attempt first with a typed error, pinned under 15 s by a `cmdr-smb` test (`crates/cmdr-smb/DETAILS.md` §
   "deadline and keepalive defaults"). Dropping an attempt is safe: every backend's reconnect is single-flight and
   rebuilds from scratch.
-- **Pausable.** A pause parks the wait on the pause gate and dials nothing; a Resume is a person's action, so the wait
-  gets a fresh budget from there.
+- **Pausable.** A pause parks the wait on the pause gate and asks nothing; a Resume is a person's action, so the wait
+  goes on at once with a fresh budget.
 - **One outage per lane**, shared by every waiter on it (`Outages`, one per engine, reached through the op's scope): the
   concurrent window's tasks all meet the drop at once, and they share ONE deadline. A job queued BEFORE an outage gave
   up looks once (the volume may be back, with nothing else dialing it) and then fails promptly, so a queue behind a NAS
@@ -2568,22 +2855,31 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
   `TransferWaitReason::Reconnecting` plus the volume's name on every progress event, `OperationStatus`, and
   `cmdr://state`; the probe heartbeats it to the UI every tick, accrues no stall time, dumps nothing, and restarts every
   task's abort clock (`TaskPhase::WaitingForVolume` is not abortable); and the ETA's working-time clock leaves the
-  outage out (`human_wait.rs`), so the first sample after it doesn't divide one file's bytes by the outage's length.
+  outage out (`human_wait.rs`), so the first sample after it doesn't divide one file's bytes by the outage's length. The
+  progress carries no speed and no time left while it lasts (`enrich_progress`): the estimator's last ones would stand
+  frozen beside it.
+- **One file's wait isn't the operation's.** With the session live, seven files may move while the eighth waits to run
+  again. So such a wait names the server (and holds the clock) only while no file moves: `OutageSlot::file_in_flight`
+  counts the copies, `begin_retry` takes one out of the count, and a file keeps saying it waits until a byte moves,
+  since its next run may hang like the last. ❗ Only a count that GREW is a byte moving: a write that's carried on
+  reports where it starts, and SMB each chunk it queues, before the server has answered (`stream_pipe_steps.rs`). ❗ The
+  stall watchdog keeps its abort clocks running then (`only_retries_wait`): it may be the only thing that ends such a
+  hang.
 - **A late error is the old session's, and is run again at once.** In the concurrent window one task's reconnect
   installs a new session while a sibling's call is still in flight on the one it replaced; that call's transport error
   then arrives with the volume already live, which used to read as "not an outage" and end the copy (`ERR-VEZUB`, #489).
   So every call snapshots `Volume::connection_generation` BEFORE it runs (`StartedOn`: `through_outages` per call,
   `stream_pipe_file` per step), and a volume that reads live on a NEWER generation answers `Back` with nothing to dial.
   The guarantee: a generation bump is proof of a stale error ONLY while the volume reads live; live on the SAME
-  generation stays `NotWaitable` (the error is real), and a backend that answers `None` keeps the old behavior exactly.
-  The shortcut spends one of the item's `MAX_OUTAGES_PER_ITEM`, so a flapping link stays bounded, and ❌ never touches
-  the lane's outage record (another waiter may be in a newer outage on it). The snapshot over-approximates on purpose: a
-  call that snapshotted while the volume was down, then ran on a sibling's fresh session and failed for real, gets one
-  re-run it didn't need; that's safe (only re-runnable work reaches these waits) and bounded. Every connecting backend
-  answers the generation from the counter its own loss funnel guards on, so the same late error also never moves the
-  fresh session's state: SMB (`crates/cmdr-smb/DETAILS.md` § "Which session a loss is about"), and SFTP, WebDAV, S3, and
-  ADB through the shared `cmdr_fs::volume::ConnectionCell` (`crates/cmdr-fs/DETAILS.md` § "Three questions a remote
-  volume gets asked"; ADB, with no session, counts the times a reconnect brought the device back).
+  generation, the server itself didn't answer, and gets time before it's asked again. The shortcut spends one of the
+  item's fruitless runs, so a flapping link stays bounded, and ❌ never touches the lane's outage record (another waiter
+  may be in a newer outage on it). The snapshot over-approximates on purpose: a call that snapshotted while the volume
+  was down, then ran on a sibling's fresh session and failed for real, gets one re-run it didn't need; that's safe (only
+  re-runnable work reaches these waits) and bounded. Every connecting backend answers the generation from the counter
+  its own loss funnel guards on, so the same late error also never moves the fresh session's state: SMB
+  (`crates/cmdr-smb/DETAILS.md` § "Which session a loss is about"), and SFTP, WebDAV, S3, and ADB through the shared
+  `cmdr_fs::volume::ConnectionCell` (`crates/cmdr-fs/DETAILS.md` § "Three questions a remote volume gets asked"; ADB,
+  with no session, counts the times a reconnect brought the device back).
 - **A volume the registry let go comes back under its successor.** A long outage can outlast the share's MOUNT: macOS
   drops a dead SMB mount, the registry lets its volume go (`on_unmount`, then retired), and once the share is reachable
   macOS mounts it again and a NEW instance takes the id. The operation still holds the old one, whose reconnect
@@ -2598,15 +2894,15 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
   `volume_outage_tests.rs` `a_volume_unmounted_mid_outage_*`.
 - **A wait that ends the work says it was the connection.** When the wait gives up (`OutageEnd::GaveUp { waited }`, the
   lane outage's length, fixed by the first waiter to give up so every task reports one wait) or has nothing to wait for
-  (`NotWaitable`: a sign-in, or the item's outages spent), `volume_outage::lost_connection` reads what it saw: a
-  transport fault while a SERVER volume (`BackendKind::is_server`: SMB, SFTP, WebDAV, S3) reads not live. The runner and
+  (`NotWaitable`: a sign-in), `volume_outage::lost_connection` reads what it saw: a transport fault while a SERVER
+  volume (`BackendKind::is_server`: SMB, SFTP, WebDAV, S3) reads not live, or one the wait gave up on. The runner and
   `through_outages` attach that to the `PathedVolumeError` (`lost_connection`), and its mapping words it
   `WriteOperationError::ServerConnectionLost { volume_name, gave_up_after_secs }`, the file as context only. ❌ Never
   from a path or a message. A phone over ADB, MTP, and a local drive keep `DeviceDisconnected` (a device that left is
-  not a server to check on), and a server that reads LIVE keeps the error's own words: nothing proves its connection is
-  gone. The verdict names the volume it finds out, so a download from a dropped NAS names the NAS. A failure that only
-  carries a bare `VolumeError` through the wait keeps its old wording; every transfer call site that waits carries a
-  `PathedVolumeError`.
+  not a server to check on), and a server that reads LIVE and wasn't given up on keeps the error's own words: nothing
+  proves its connection is gone. The verdict names the volume it finds out, so a download from a dropped NAS names the
+  NAS. A failure that only carries a bare `VolumeError` through the wait keeps its old wording; every transfer call site
+  that waits carries a `PathedVolumeError`.
 
 **Where it's asked, and why only there.** Only where a transfer meets the share, and only for calls that are safe to run
 again:
@@ -2695,10 +2991,11 @@ op", its compress bullet).
 reply never arrives may have happened or not: the drop can come before the server saw it, or after it performed it. Run
 again blind, a rename that happened re-copies the file and its landing meets OUR file at a name the caller believed
 free, which `land` rightly refuses as an unresolved clash: a copy that waited out the outage then failed with
-`DestinationExists` over its own file. Not rare: the live-SMB cell (`operations_host/backend_suites/smb_outage_test.rs`)
-hit it whenever the cut fell inside a landing of the concurrent window. And after a claimed name's clearing delete that
-went through, the temp is the destination's ONLY copy. So the landing stops at the step the transport cut off, and once
-the share is back it is settled from what the destination shows (`CutOffLanding::resume`):
+`DestinationExists` over its own file. Not rare: the live-SMB cell
+(`crates/cmdr-operations/tests/backend_suites/smb_outage_test.rs`) hit it whenever the cut fell inside a landing of the
+concurrent window. And after a claimed name's clearing delete that went through, the temp is the destination's ONLY
+copy. So the landing stops at the step the transport cut off, and once the share is back it is settled from what the
+destination shows (`CutOffLanding::resume`):
 
 - **The temp is there and whole** (exactly the size the write confirmed): it lands from where the cut left off, ❌ never
   streamed again. A first rename lands again from the top. After a clearing delete whose answer was lost, the name says
@@ -2710,7 +3007,9 @@ the share is back it is settled from what the destination shows (`CutOffLanding:
   and the new bytes are rescued and reported, their file untouched. After a swap's move aside whose answer was lost, the
   aside says what happened: there means it moved, and the rename alone lands; gone means it never did, and the move runs
   again. After the rename onto the vacated name, the rename again (`rename(force = false)`; a refusal puts the original
-  back).
+  back). A first rename that's asked again and refused looks once more: the one that timed out may have gone through
+  right after the settle looked (a WebDAV server that takes a minute to move a big file), and "the name is taken" is our
+  own file then. Same proof as below (`Landing::resumed`).
 - **The temp is gone**: the landing counts as DONE only on proof, all three of: nothing of ours discarded it (the
   landing notes every discard it asks for, which is why `land` never discards after a transport fault: on a late error
   the delete would reach a sibling's fresh session, find the landed temp gone, and the re-run would meet our own file as
@@ -2738,8 +3037,9 @@ landing, the same one a save during the copy falls into, and the outage only len
 need the conflict's view of the original carried down to every swap site and checked at every landing, ❌ not at the
 resume alone.
 
-A step of the settle that meets the transport again cuts the landing off again (bounded by `MAX_OUTAGES_PER_ITEM`, and
-for a blip with nothing to wait for by the file's attempts, § "Retrying one FILE"); one that meets a refusal settles by
+A step of the settle that meets the transport again cuts the landing off again, a stat or a byte compare that would have
+been the proof included (`CompareEnded::CutOff`: ❌ never read as "it's not ours", or the file runs again and meets its
+own bytes as somebody else's), bounded by the file's budget (§ "Retrying one FILE"); one that meets a refusal settles by
 the refusal rules. A Cancel, a give-up, or a drop that ends the wait AFTER a claimed name's way may have been cleared
 leaves the temp recorded as a landing, rescued when the share answers and kept for the next sweep that reaches it when
 it doesn't (`Landing`'s `Drop` hands a dropped one to the volume's next arrival), ❌ never cleaned as a partial. A
@@ -2750,11 +3050,15 @@ leaves the aside recorded for the volume's next arrival, whose sweep puts it bac
 the replacement whole); the temp, never the only copy, goes with the abandoned-write cleanup. ❗ Every original left at
 its aside this way is named by the operation's failure (`WriteOperationError::OriginalsKeptAside` around its cause) or
 its cancel's `recovered`: `DisplacedDestination::keep_for_arrival` notes it on `WriteOperationState::kept_originals`,
-and each terminal takes them (`recovered_name::take_kept_originals`). Without it the name stayed empty and the failure
-said only "lost the connection" (#1697). Each `RecoveredOriginal` carries a typed `KeptAsideReason`, set where it was
-kept, so the dialog picks its copy without reading the cause: `ReplaceInterrupted` for every original left at its aside
-for the sweep (`keep_for_arrival`, and `DisplacedDestination::restore` when the share doesn't answer), whose copy says
-Cmdr puts it back by itself; `FolderTookName` for one kept beside a taken name under ` (recovered)` (the local
+and each terminal takes them (`recovered_name::take_kept_originals`). ❗ Dropping a `DisplacedDestination` nobody
+settled does the same, since a Cancel or a last look's time limit can drop a put-back half-way; one dropped while its
+aside is being deleted keeps the record and reports nothing, because its replacement landed. Without it the name stayed
+empty and the failure said only "lost the connection" (#1697). Each `RecoveredOriginal` carries a typed
+`KeptAsideReason`, set where it was kept, so the dialog picks its copy without reading the cause: `InUse` for one
+something else held through every try (§ "Putting an original back that something holds"), whose copy says so and that
+Cmdr puts it back by itself; `ReplaceInterrupted` for every original left at its aside for the sweep
+(`keep_for_arrival`, and `DisplacedDestination::restore` when the share doesn't answer), whose copy says Cmdr puts it
+back by itself; `FolderTookName` for one kept beside a taken name under ` (recovered)` (the local
 `keep_as_recovered_sibling`, and `restore`'s refused rename), whose copy says to rename it back. Decision/Why: the
 auto-restore claim holds on every route (the Overwrite swap, the zip edit's remote swap, and the MTP-safe publish all
 set aside through `DisplacedDestination`, recorded with a home in the app's ledger), and the sweep never clobbers: a
@@ -2778,13 +3082,18 @@ transport (`interrupted_landing::create_went_unanswered`), the NEXT attempt (aft
 runs `settle_unanswered_create`: the file counts as done only when the name holds a file of exactly our size whose bytes
 equal the source's, compared in full by re-reading both. ❌ Never on size alone (a same-size file someone saved stays
 theirs, pinned), and never on mtime: the compound write stamps the source's dates in a separate request after the frame,
-which an unanswered write never reached. Anything less runs the file again and meets the ordinary clash, which also
-covers a 0-byte file our CREATE made without its WRITE: it can't be told from someone else's empty file, so it's
-reported, never claimed. A settled create gets its stamp again: the source's date and what the destination keeps on a
-write (staged flags only) go on by path through `Volume::apply_metadata` (idempotent), read off the settle's own source
-stream, and what's refused joins the loss note, ❌ never dropped silently. The SMB write fails its compound path with
-`DeviceDisconnected` when the stamp itself met the drop (`crates/cmdr-smb/DETAILS.md` § "Dates on copies"), so this is
-the path that puts its dates on. Pinned by
+which an unanswered write never reached. A look the transport cuts off proves nothing and is asked again after a wait
+(`Fault::Settle`). ❗ The create can also land AFTER that look (a NAS that catches up on what it was sent before it fell
+silent), and the one sent again then meets our own file: so a clash right after a look that found nothing earns one more
+look, by the same proof (`FileRun::meets_its_own_late_create`). And a file that's still "in use" is no answer yet: a
+server that fell silent keeps the session Cmdr gave up on for a moment, with the finished file open, so the look asks
+again for up to eight seconds (`interrupted_landing.rs::open_once_let_go`). Anything less runs the file again and meets
+the ordinary clash, which also covers a 0-byte file our CREATE made without its WRITE: it can't be told from someone
+else's empty file, so it's reported, never claimed. A settled create gets its stamp again: the source's date and what
+the destination keeps on a write (staged flags only) go on by path through `Volume::apply_metadata` (idempotent), read
+off the settle's own source stream, and what's refused joins the loss note, ❌ never dropped silently. The SMB write
+fails its compound path with `DeviceDisconnected` when the stamp itself met the drop (`crates/cmdr-smb/DETAILS.md` §
+"Dates on copies"), so this is the path that puts its dates on. Pinned by
 `copy_outage_tests.rs::a_settled_single_shot_write_gets_the_date_its_stamp_lost`.
 
 **Residual risk, accepted.** A byte-identical file someone else saved at the name during the outage is claimed as ours,
@@ -2794,12 +3103,42 @@ a drop swallowed.
 
 Pinned by `volume_outage_tests.rs` (the state machine: back, give-up, cancel, pause, sign-in, a queued job after a
 give-up, a Retry after one, a shared deadline, `through_outages`'s cap, a hung attempt abandoned, a cancel dropping one,
-the queued job's one look bounded too, and a late error: waited past at once on a newer generation, not on the same one,
-and capped) and `volume/copy_outage_tests.rs` (the real copy pipeline: both drivers, the give-up, a cancel during the
-wait, the start gate, a landing cut off before the server saw it, after it performed it, and after it performed it with
-the name then taken by someone else, a single-shot write the drop swallowed, with the name then taken by a
-different-size and a same-size file, and a late error in the concurrent window). `volume/copy_landing_race_tests.rs`
-pins a performed landing answered by a late error landing once, in both drivers.
+the queued job's one look bounded too, and a late error: waited past at once on a newer generation, after a wait on the
+same one, and capped) and `volume/copy_outage_tests.rs` (the real copy pipeline: both drivers, the give-up, a cancel
+during the wait, the start gate, a landing cut off before the server saw it, after it performed it, and after it
+performed it with the name then taken by someone else, a single-shot write the drop swallowed, with the name then taken
+by a different-size and a same-size file, and a late error in the concurrent window).
+`volume/copy_landing_race_tests.rs` pins a performed landing answered by a late error landing once, in both drivers. A
+server that goes silent with its session live: `volume/silent_server_tests.rs` (in virtual time, over
+`silent_server_test_support.rs`'s `SilentServer`) and, with the real SMB client,
+`tests/backend_suites/smb_silent_server_test.rs`.
+
+### A direct connection switched off
+
+A person can switch Cmdr's own connection to a share off while an operation runs on it (SMB only;
+`apps/desktop/src-tauri/src/network/DETAILS.md` § "Switched off closes at once"). It meets the engine as a transport
+fault (`VolumeError::DirectConnectionOff`) on a volume that reads `ConnectionState::SwitchedOff`, and it's the one loss
+nobody waits for:
+
+- **Settled like a drop**: a landing or a delete it cut off is as ambiguous, so the same proofs apply
+  (`interrupted_landing.rs`), and no half file ends up under its real name.
+- **Not retried and not waited out** (`TransportFault::may_pass`, `VolumeOutage`'s `NotWaitable`), and the operation
+  ends with `WriteOperationError::DirectConnectionOff` rather than "lost the connection".
+- **A temp left on the share** goes once another volume serves the same id (`in_flight_temps::keep_for_arrival`), at
+  once when that volume is already there.
+
+❗ **An operation runs on the volumes it was started on.** The registry hands out another volume under the same id a
+moment after the switch (the system mount, over the very same files), and an operation that looks its volume up only
+when its turn comes would carry on there by itself. So `spawn_managed` notes the volumes behind the operation's ids that
+have an `off_switch` (`held_volumes.rs`; ❌ no other, so a queue keeps no ejected drive alive), and every driver that
+needs one later asks `WriteOperationState::volume`, ❌ never the engine's `VolumeLookup` directly: a held volume that
+was switched off answers before the registry does. Undo looks volumes up item by item, so it goes through
+`crates/cmdr-operations/src/rollback/operation_lookup.rs`. An undo asked for AFTER the switch is a new operation, and
+runs on whatever serves the share then.
+
+Pinned by `held_volumes_tests.rs`, the `switch` cells of `volume/copy_outage_tests.rs`, `volume/move_outage_tests.rs`,
+and `volume/swap_outage_tests.rs`, and end to end by the app's
+`apps/desktop/src-tauri/src/network/smb_switched_off_test.rs`.
 
 ### Carrying a file on after a long outage
 
@@ -2859,7 +3198,7 @@ upload's completed parts could be).
 Pinned by `volume/copy_resume_tests.rs` (server-free, through the real pipeline: carried on from ~320 KiB with the
 source read once over, a file rewritten during the outage refused with nothing left, a destination that can't continue
 starting over), each backend's resume cell against its Docker fixture, and the app's live
-`operations_host/backend_suites/smb_outage_test.rs::smb_integration_a_download_carries_on_after_a_long_outage_instead_of_starting_over`
+`crates/cmdr-operations/tests/backend_suites/smb_outage_test.rs::smb_integration_a_download_carries_on_after_a_long_outage_instead_of_starting_over`
 (a 32 MiB SMB → local download cut half-way and kept out past the backend's own tries: under 1.3× the file sent, where
 starting over sent 1.58×), and its upload twin
 `smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_starting_over` (local → SMB with 2 MiB checkpoints:
@@ -2953,7 +3292,7 @@ at 45 KB/s.
   hazard the single-shot exemption already documents as unfixable.
 - **Re-armed per attempt** (`TaskProbe::arm_stall_abort`, which also restarts the stillness clock). One task copies one
   top-level source, which for a directory is many files with their own attempts; a token that stayed tripped would abort
-  every remaining child instantly and turn the retry budget into three no-ops.
+  every remaining child instantly.
 - **Only time the watchdog SAW counts** (`OperationProbe::forgive_unseen_time`). A tick landing `LATE_TICK_AFTER` (5 s)
   or more past its due time means the runtime or the process went unscheduled, and every task's stillness clock moves
   forward by the gap. ERR-P4GWB is why: the whole async runtime starved for ~10 minutes mid-move, `smb2`'s clocks
@@ -2974,11 +3313,10 @@ the abort only fires on a path that has been silent for three minutes, so the se
 working anyway. What it cannot cost is data at a real name — the write was staged, so the user's filename was never
 involved.
 
-**The worst case, stated.** A file on a proven-dead path would be aborted, retried, aborted, retried, aborted: three
-`STALL_ABORT_AFTER` windows plus the backoff, so **about nine minutes** before the operation reports the failure.
-Bounded where the incident was not (it needed a force-quit), and the UI heartbeats "stalled" throughout, but it is the
-obvious knob to tune: cap the stall-aborts per file at one, or shorten the window against the keepalive's own. On SMB it
-is rare in practice, because a session that reads `Dead` for long also fails its own requests
+**The worst case, stated.** A file on a proven-dead path is aborted and run again until its budget is spent, each hung
+run costing one `STALL_ABORT_AFTER` window of it: **about 18 minutes** before the operation says the server is lost (the
+first hang comes before the clock starts, and the last one may outlast it). The UI says it waits for the server from the
+first abort on. On SMB it is rare in practice, because a session that reads `Dead` for long also fails its own requests
 (`Error::ServerUnresponsive`) well inside 180 s, and the retry gets there first.
 
 **A cancel does not reach a wedged write itself; a second tier does.** The backend learns about a cancel through its
@@ -3001,18 +3339,18 @@ How progress stays honest across a retry, on both drivers: `transfer_driver/DETA
 
 ### Seeing it in a log
 
-A silent retry would make "this file took three tries" and "this file never happened" the same log line, so every
-attempt is visible: a `warn` per retry with the attempt number, the error, and the wait; an `info` when a file lands
-past attempt 1; an error-level line with the full task row when the watchdog ends a wait; `TaskPhase::WaitingToRetry`
-naming the backoff; and `retries=N` (plus `stall-aborts=N`) on every task row in `render_dump`.
+A silent retry would make "this file took three tries" and "this file never happened" the same log line, so every run is
+visible: a `warn` per run again with its number and the wait; an `info` when a file that ran again is written; an
+error-level line with the full task row when the watchdog ends a wait; `TaskPhase::WaitingToRetry` naming the backoff;
+and `retries=N` (plus `stall-aborts=N`) on every task row in `render_dump`.
 
-### Not done here: continuing PAST a file that fails every attempt
+### Not done here: continuing PAST a file that fails
 
-A file that exhausts its attempts still ends the operation, exactly as before. Skipping it and carrying on would need a
-terminal event shape that can say "finished, with N files missing", a frontend that shows which ones, and journal
-semantics for a partially-successful op — and, more importantly, a product decision about whether a user wants 700 files
-copied with three quietly absent. That is a bigger change than the retry policy asked for and a worse default to guess
-at, so it is deliberately left for David to call.
+A file that fails ends the operation. Skipping it and carrying on would need a terminal event shape that can say
+"finished, with N files missing", a frontend that shows which ones, and journal semantics for a partially-successful op
+— and, more importantly, a product decision about whether a user wants 700 files copied with three quietly absent. That
+is a bigger change than the retry policy asked for and a worse default to guess at, so it is deliberately left for David
+to call.
 
 ## Two tiers of cancel
 
@@ -3173,20 +3511,20 @@ paths instead (`commands/file_system/volume_copy.rs`'s `stat_source_paths`).
 
 **Decision**: a LOCAL volume's `max_concurrent_ops()` doesn't bound a REMOTE peer (`transfer_concurrency` in
 `volume/copy.rs`); the 32 ceiling stays. **Why**: measured, not argued
-(`operations_host/backend_suites/copy_concurrency_bench.rs` against a real QNAP over direct smb2 at ~3.7 ms RTT, plus
-Docker Samba for corroboration; tables in `docs/notes/transfer-concurrency-window-bench-2026-08-02.md`). The two sides
-report that number for unrelated reasons: `LocalPosixVolume`'s `clamp(logical_cpus / 2, 4, 16)` is a guard-rail against
-spawning hundreds of tasks and says nothing about a peer, while `SmbVolume`'s IS the `network.smbConcurrency` setting
-and `MtpVolume`'s 1 is a single USB bulk transport. A plain `min()` let the guard-rail win on every Mac Cmdr ships to (8
-on a 16-core M3 Max, 4 on an 8-core Air), so a setting advertised as 1-32 did nothing above 8. Worth 25% on an 8-core
-Mac (window 4 → 10, 4.700 → 3.522 s, spreads disjoint) and nothing measurable on a 16-core one — it is a defect fix, not
-a tuning change, and anyone measuring it on a high-core Mac will correctly see no difference and be wrong about the
-machines most users have. `Volume::operations_are_local()` (default `false`) carries the distinction; a remote cap
-always binds, in both directions, which is what keeps MTP's 1 routing a phone to the serial driver. ❌ Don't collapse
-this back to a `min()`, and ❌ don't "simplify" it by raising `LocalPosixVolume::max_concurrent_ops()` instead — that
-number also governs local→local copies, which nothing has measured. The 32 ceiling stays because the NAS plateaus at 12
-on both corpus shapes, so it is nowhere near binding on the deciding target; only Docker keeps climbing past it, and
-that is the loopback artifact below.
+(`crates/cmdr-operations/tests/backend_suites/copy_concurrency_bench.rs` against a real QNAP over direct smb2 at ~3.7 ms
+RTT, plus Docker Samba for corroboration; tables in `docs/notes/transfer-concurrency-window-bench-2026-08-02.md`). The
+two sides report that number for unrelated reasons: `LocalPosixVolume`'s `clamp(logical_cpus / 2, 4, 16)` is a
+guard-rail against spawning hundreds of tasks and says nothing about a peer, while `SmbVolume`'s IS the
+`network.smbConcurrency` setting and `MtpVolume`'s 1 is a single USB bulk transport. A plain `min()` let the guard-rail
+win on every Mac Cmdr ships to (8 on a 16-core M3 Max, 4 on an 8-core Air), so a setting advertised as 1-32 did nothing
+above 8. Worth 25% on an 8-core Mac (window 4 → 10, 4.700 → 3.522 s, spreads disjoint) and nothing measurable on a
+16-core one — it is a defect fix, not a tuning change, and anyone measuring it on a high-core Mac will correctly see no
+difference and be wrong about the machines most users have. `Volume::operations_are_local()` (default `false`) carries
+the distinction; a remote cap always binds, in both directions, which is what keeps MTP's 1 routing a phone to the
+serial driver. ❌ Don't collapse this back to a `min()`, and ❌ don't "simplify" it by raising
+`LocalPosixVolume::max_concurrent_ops()` instead — that number also governs local→local copies, which nothing has
+measured. The 32 ceiling stays because the NAS plateaus at 12 on both corpus shapes, so it is nowhere near binding on
+the deciding target; only Docker keeps climbing past it, and that is the loopback artifact below.
 
 **Decision**: nothing sizes the window off `smb2`'s credit budget, and there is no credit-based cap to add. **Why**: the
 two count different things. Credits are connection-wide flow control over write FRAMES, granted and spent per request

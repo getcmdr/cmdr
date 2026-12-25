@@ -18,8 +18,8 @@ use cmdr_index::testing::host::test_lock;
 use super::live_drive::{pattern_query_for, settled};
 use super::*;
 use crate::file_system::index_provider::AppVolumeProvider;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::search::live::{self, WalkEnding};
+use crate::volume_registry::get_volume_manager;
 
 /// How long the live cell waits for its answer: a run that walks nothing
 /// settles at once, so anything near this is the bug.

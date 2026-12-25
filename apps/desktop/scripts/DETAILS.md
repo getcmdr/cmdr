@@ -28,8 +28,8 @@ saved value on first run, and that saved `false` then beats the debug-build-on d
 `mcp/config.rs`) at every later launch. `mcp/config.rs::from_settings_and_env` reads `CMDR_MCP_ENABLED` ahead of the
 setting, so the export wins; `CMDR_MCP_ENABLED=0` still exercises the off path, and `CMDR_MCP_ENABLED=` (set, empty)
 skips the export and lets the stored `agents.enabled` and `developer.mcpEnabled` decide, to try the switches themselves.
-Release builds ignore the variable entirely (`mcp/config.rs`, one rule over `E2E_HONORED`). The deeper fix — not
-persisting registry defaults as explicit choices — is a known settings-store follow-up (see
+Release builds ignore the variable entirely (`src-tauri/src/settings/agent_access.rs`, one rule over `E2E_HONORED`). The
+deeper fix — not persisting registry defaults as explicit choices — is a known settings-store follow-up (see
 `src-tauri/src/settings/DETAILS.md`).
 
 ### Dev answers the terminal question for the app (`CLICOLOR_FORCE=1`)
@@ -190,6 +190,20 @@ Four things about it are load-bearing:
   list is version-independent: `kind` is a property of the key, not of a release.
 
 The two locale generators emit `#[rustfmt::skip]`, so they own their layout and need no Rust toolchain.
+
+## Setting link names
+
+`gen-setting-links.ts` writes `apps/website/src/lib/setting-links.generated.json`: every setting with a row in the
+Settings window, by section, with its English label. The website's page for setting links shows them
+(`apps/website/DETAILS.md` § Links to a setting).
+
+- It parses the registry through the defaults manifest's helpers, for the same reason, and throws on an entry it can't
+  read, so a setting never drops off the page unnoticed.
+- "Has a row" means not `hidden`, and not behind a capability only debug builds have (`DEV_BUILD_CAPABILITIES`). A
+  setting that only some OSes show is in.
+- A label with a `{platform, select}` block keeps an OS's own wording only where it differs.
+- A section name that matches no `settings.section.*` title is an error: the registry holds the name as an id, and the
+  page shows it as the title.
 
 ## The frontend SBOM plugin
 

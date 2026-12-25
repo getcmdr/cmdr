@@ -11,15 +11,18 @@ use super::move_same::move_within_same_volume_with_progress;
 use super::rename_merge_test_support::{exists, make_state, mkdir, write_file};
 use crate::Operations;
 use crate::event_sinks::CollectorEventSink;
-use crate::testing::TestOperations;
+use crate::journal;
+use crate::testing::{TestOperationLog, TestOperations};
 use cmdr_fs::app_path::AppPath;
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::store::{open_read_connection, read_operation};
+use cmdr_operation_log::types::{Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState};
 
 use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_local::LocalVolume;
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -100,6 +103,46 @@ impl Volume for CancelOnFirstRenameVolume {
     }
 }
 
+/// Merges `src/album` of `root` into `dst/album`, journaled under `op_id`, with a cancel right after
+/// the first child's rename (see `CancelOnFirstRenameVolume`).
+async fn merge_cancelled_after_one_child(
+    engine: &TestOperations,
+    op_id: &str,
+    root: &Path,
+) -> Result<(), WriteOperationError> {
+    let op = engine.register_state(op_id, make_state(engine));
+    let volume: Arc<dyn Volume> = Arc::new(CancelOnFirstRenameVolume {
+        engine: Operations::clone(engine),
+        inner: Arc::new(LocalVolume::local_folder(
+            "V",
+            root.to_path_buf(),
+            crate::host::testing::pane_order_host(),
+        )),
+        operation_id: op.id().clone(),
+        renames: AtomicUsize::new(0),
+    });
+    let config = VolumeCopyConfig {
+        conflict_resolution: ConflictResolution::Stop,
+        progress_interval_ms: 0,
+        ..VolumeCopyConfig::default()
+    };
+    let scope = op.state().scope();
+    journal::open_volume_op(scope, op.id(), OpKind::Move, Initiator::User, "v", Some("v"), 1);
+    let result = move_within_same_volume_with_progress(
+        Arc::new(CollectorEventSink::new()),
+        op.id().as_str(),
+        op.state(),
+        volume,
+        &crate::testing::app_paths_of(&[root.join("src/album")]),
+        &crate::testing::app_path_of(&root.join("dst")),
+        &config,
+    )
+    .await;
+    let status = journal::execution_status_from_error(result.as_ref().err());
+    journal::finalize_op(scope, OpKind::Move, status);
+    result
+}
+
 /// Cancel mid-merge keeps already-renamed children at the destination and does
 /// NOT delete a source dir that still holds unmoved children. The cancel is
 /// deterministically tied to the first child rename (see
@@ -117,35 +160,7 @@ async fn rename_merge_cancel_keeps_moved_children_and_preserves_source() {
     }
     mkdir(root, "dst/album");
 
-    let op = engine.register_state("rename-merge-cancel", make_state(&engine));
-    let volume: Arc<dyn Volume> = Arc::new(CancelOnFirstRenameVolume {
-        engine: Operations::clone(&engine),
-        inner: Arc::new(LocalVolume::local_folder(
-            "V",
-            root.to_path_buf(),
-            crate::host::testing::pane_order_host(),
-        )),
-        operation_id: op.id().clone(),
-        renames: AtomicUsize::new(0),
-    });
-
-    let events = Arc::new(CollectorEventSink::new());
-    let config = VolumeCopyConfig {
-        conflict_resolution: ConflictResolution::Stop,
-        progress_interval_ms: 0,
-        ..VolumeCopyConfig::default()
-    };
-
-    let result = move_within_same_volume_with_progress(
-        events.clone(),
-        op.id().as_str(),
-        op.state(),
-        Arc::clone(&volume),
-        &crate::testing::app_paths_of(&[root.join("src/album")]),
-        &crate::testing::app_path_of(&root.join("dst")),
-        &config,
-    )
-    .await;
+    let result = merge_cancelled_after_one_child(&engine, "rename-merge-cancel", root).await;
 
     assert!(
         matches!(result, Err(WriteOperationError::Cancelled { .. })),
@@ -169,5 +184,36 @@ async fn rename_merge_cancel_keeps_moved_children_and_preserves_source() {
     assert!(
         exists(root, "src/album"),
         "source dir holding unmoved children is never deleted on cancel"
+    );
+}
+
+/// The child that moved has no row of its own, so the history can't bring it back and has to say so.
+/// It read as undoable, and the undo did nothing and said nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merge_cancelled_after_its_first_child_says_it_cannot_be_undone() {
+    let log = TestOperationLog::new("rename-merge-cancel");
+    let engine = TestOperations::journaling_into(&log);
+    let dir = TempDir::new().unwrap();
+    let root = dir.path();
+    write_file(root, "src/album/a.txt", b"SRC");
+    write_file(root, "src/album/b.txt", b"SRC");
+    mkdir(root, "dst/album");
+
+    let result = merge_cancelled_after_one_child(&engine, "rename-merge-cancel-history", root).await;
+
+    assert!(
+        matches!(result, Err(WriteOperationError::Cancelled { .. })),
+        "{result:?}"
+    );
+    let conn = open_read_connection(log.db()).expect("read conn");
+    let row = read_operation(&conn, "rename-merge-cancel-history")
+        .expect("read op")
+        .expect("op row");
+    assert_eq!(
+        (row.rollback_state, row.not_rollbackable_reason),
+        (
+            RollbackState::NotRollbackable,
+            Some(NotRollbackableReason::DirectoryMerge)
+        )
     );
 }

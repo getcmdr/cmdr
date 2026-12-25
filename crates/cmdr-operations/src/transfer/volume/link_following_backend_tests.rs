@@ -468,14 +468,20 @@ async fn stamp_then_sweep_spares_a_link_target(source: Arc<dyn Volume>, root: &P
 
     let album = crate::testing::under_root(&*source, "src/album");
     let state = make_state(&TestOperations::new());
-    let carried = super::source_sweep::stamp_source(&source, &album).await.expect("stamp");
+    let carried = super::source_ledger::stamp_source(&source, &album)
+        .await
+        .expect("stamp");
     let left = super::source_sweep::sweep_carried_source(
         &state,
         &source,
         &album,
         &carried,
+        super::source_sweep::Sparing {
+            held: None,
+            skipped: &Default::default(),
+            locked: &crate::locked_sources::LockedPlan::none(),
+        },
         &Default::default(),
-        &crate::locked_sources::LockedPlan::none(),
     )
     .await
     .expect("sweep");
@@ -486,6 +492,9 @@ async fn stamp_then_sweep_spares_a_link_target(source: Arc<dyn Volume>, root: &P
         is_link(root, "src/album/link"),
         "the link was never carried, so it stays"
     );
+    let super::source_sweep::Swept::Through(left) = left else {
+        panic!("nothing stopped it: {left:?}");
+    };
     assert_eq!(left.appeared, 1, "and it's reported as left behind");
 }
 

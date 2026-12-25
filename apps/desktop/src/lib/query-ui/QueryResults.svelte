@@ -38,6 +38,7 @@
     import { resultColumnWidths } from './result-column-widths'
     import EmptyState from './EmptyState.svelte'
     import PathPills from './PathPills.svelte'
+    import TagDots from '#lib/file-explorer/selection/TagDots.svelte'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import {
         createAnnouncementThrottle,
@@ -126,6 +127,8 @@
          * Selection passes its own set ("all image files", etc.) here.
          */
         emptyExamples?: Array<{ label: string; mode: SearchMode; query: string }>
+        /** Example chips that go after those, defaults included. */
+        moreEmptyExamples?: Array<{ label: string; mode: SearchMode; query: string }>
         /** Path-pill click: the parent navigates to `ancestorPath` and closes the dialog. */
         onPickPath: (ancestorPath: string) => void
         /** Right-click on a row. Parent routes to the native context-menu factory. */
@@ -165,6 +168,7 @@
         onHover,
         onPickExample,
         emptyExamples,
+        moreEmptyExamples,
         onPickPath,
         onRowMenu,
         onReachEnd,
@@ -451,10 +455,12 @@
 <!-- Mid-truncating name. `useShortenMiddle` measures with pretext and snaps to '.' so the
      extension stays visible. Tooltip shows the full name only when truncation happened. -->
 {#snippet nameCell({ row }: ColumnListCellContext<SearchResultEntry>)}
-    <span
-        class="name-text"
-        use:useShortenMiddle={{ text: row.name, preferBreakAt: '.', startRatio: 0.7, tooltipWhenTruncated: true }}
-    ></span>
+    <span class="name-cell">
+        <span
+            class="name-text"
+            use:useShortenMiddle={{ text: row.name, preferBreakAt: '.', startRatio: 0.7, tooltipWhenTruncated: true }}
+        ></span><TagDots tags={row.tags} />
+    </span>
 {/snippet}
 
 <!-- The Path cell's content is a `PathPills` strip whose first pill carries
@@ -567,7 +573,14 @@
                 {/if}
             </div>
         {:else if !hasSearched && !query.trim() && isIndexReady && sizeFilter === 'any' && dateFilter === 'any'}
-            <EmptyState {aiEnabled} {aiBlocked} {indexEntryCount} examples={emptyExamples} onPick={onPickExample} />
+            <EmptyState
+                {aiEnabled}
+                {aiBlocked}
+                {indexEntryCount}
+                examples={emptyExamples}
+                moreExamples={moreEmptyExamples}
+                onPick={onPickExample}
+            />
         {:else if showingRows}
             <ColumnList
                 bind:this={columnList}
@@ -762,9 +775,16 @@
         color: var(--color-text-secondary);
     }
 
-    /* A block, so `useShortenMiddle` reads the track's width rather than its own text's. */
+    .name-cell {
+        display: flex;
+        align-items: center;
+    }
+
+    /* Takes all the dots leave, so `useShortenMiddle` reads the track's width rather than its own
+       text's. */
     .name-text {
-        display: block;
+        flex: 1;
+        min-width: 0;
         overflow: hidden;
         white-space: nowrap;
     }

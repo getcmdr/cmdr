@@ -11,14 +11,17 @@
 
 use std::sync::{Arc, Mutex};
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::super::event_sinks::{OperationEventSink, SinkDecorator};
 use super::super::skip_counts::ReasonCounts;
 use super::super::state::WriteOperationState;
+use super::super::transfer::volume::failed_path_text;
 use super::super::types::{
-    WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationPhase, WriteOperationType,
-    WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    CancelRollback, MayBeDeletedItems, RecoveredOriginal, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent,
+    WriteErrorEvent, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
+    WriteSourceItemDoneEvent,
 };
 
 /// The run's progress counters: what finished parts and skipped steps counted,
@@ -69,6 +72,20 @@ impl Rebase {
         self.estimate = (0, 0);
     }
 
+    /// The running part was stopped: what it counted so far is done, and the rest of it is still
+    /// to do. ❌ Never [`Self::end`], which made a cancelled folder read as copied whole.
+    pub(super) fn stop(&mut self) {
+        let (done, total) = match self.last.take() {
+            Some((files, files_total, bytes, bytes_total)) => ((files, bytes), (files_total, bytes_total)),
+            None => ((0, 0), self.estimate),
+        };
+        self.files_base += done.0;
+        self.bytes_base += done.1;
+        self.files_rest += total.0.saturating_sub(done.0);
+        self.bytes_rest += total.1.saturating_sub(done.1);
+        self.estimate = (0, 0);
+    }
+
     /// A step settled without a part running it (skipped, already gone).
     pub(super) fn settle_unrun(&mut self, bytes: u64) {
         self.files_rest = self.files_rest.saturating_sub(1);
@@ -112,6 +129,8 @@ pub(super) struct PartSink {
     rebase: Arc<Mutex<Rebase>>,
     reports: Mutex<Vec<WriteSourceItemDoneEvent>>,
     completed: Mutex<Option<WriteCompleteEvent>>,
+    /// What the driver's own cancel report says: the run says it in its one ending.
+    stopped: Mutex<Option<CancelRollback>>,
 }
 
 impl PartSink {
@@ -128,6 +147,7 @@ impl PartSink {
             rebase,
             reports: Mutex::new(Vec::new()),
             completed: Mutex::new(None),
+            stopped: Mutex::new(None),
         }
     }
 
@@ -142,6 +162,26 @@ impl PartSink {
             .lock_ignore_poison()
             .as_ref()
             .map_or(0, |c| c.bytes_processed)
+    }
+
+    /// What the driver said may be deleted for good, once, whether it completed or was stopped.
+    pub(super) fn take_may_be_deleted(&self) -> Option<MayBeDeletedItems> {
+        let mut items = None;
+        if let Some(completed) = self.completed.lock_ignore_poison().as_mut() {
+            MayBeDeletedItems::add(&mut items, completed.may_be_deleted.take());
+        }
+        if let Some(stopped) = self.stopped.lock_ignore_poison().as_mut() {
+            MayBeDeletedItems::add(&mut items, stopped.may_be_deleted.take());
+        }
+        items
+    }
+
+    /// The originals a stopped driver couldn't put back at their names, once.
+    pub(super) fn take_recovered(&self) -> Vec<RecoveredOriginal> {
+        self.stopped
+            .lock_ignore_poison()
+            .as_mut()
+            .map_or_else(Vec::new, |stopped| std::mem::take(&mut stopped.recovered))
     }
 
     /// The files the driver's completion said it left out, one by one inside a folder too, if
@@ -176,10 +216,33 @@ impl SinkDecorator for PartSink {
     fn emit_complete(&self, event: WriteCompleteEvent) {
         *self.completed.lock_ignore_poison() = Some(event);
     }
-    fn emit_cancelled(&self, _event: WriteCancelledEvent) {}
+    fn emit_cancelled(&self, event: WriteCancelledEvent) {
+        *self.stopped.lock_ignore_poison() = Some(event.rollback);
+    }
     fn emit_error(&self, _event: WriteErrorEvent) {}
     fn emit_settled(&self, _event: WriteSettledEvent) {}
     fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
         self.reports.lock_ignore_poison().push(event);
     }
 }
+
+/// The LAST verdict a driver gave `path` (a move speaks twice; the last wins).
+pub(super) fn report_of<'a>(
+    reports: &'a [WriteSourceItemDoneEvent],
+    path: &AppPath,
+) -> Option<&'a WriteSourceItemDoneEvent> {
+    let native = failed_path_text(path);
+    reports
+        .iter()
+        .rev()
+        .find(|r| r.source_path == native || r.source_path == path.wire())
+}
+
+/// [`report_of`]'s outcome.
+pub(super) fn verdict_of(reports: &[WriteSourceItemDoneEvent], path: &AppPath) -> Option<SourceItemOutcome> {
+    report_of(reports, path).map(|r| r.outcome)
+}
+
+#[cfg(test)]
+#[path = "part_sink_tests.rs"]
+mod tests;

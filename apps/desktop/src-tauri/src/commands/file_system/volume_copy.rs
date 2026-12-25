@@ -1,14 +1,13 @@
 //! Tauri commands for cross-volume copy/move operations.
 //!
-//! These are pass-throughs: they build the `TauriEventSink` at the edge and hand
+//! These are pass-throughs: they take the operation's sink (`event_sink`) at the edge and hand
 //! the whole routed transfer to `cmdr_operations::routing`, which owns the volume
 //! and destination-path resolution and the archive forks. That split is what lets
 //! a backend caller start the same transfer with its own injected sink.
 
 use crate::commands::wire_path;
 use crate::file_system::ScanConflict;
-use crate::operations_host::TauriEventSink;
-use crate::operations_host::{NotInstalled, operations, refuse_not_installed};
+use crate::operations_host::{NotInstalled, event_sink, operations, refuse_not_installed};
 use cmdr_operations::{
     CONFLICT_CHECK_BUDGET, CompressEncryption, OperationEventSink, Operations, SourceItemInput, VolumeCopyConfig,
     VolumeScanError, WriteOperationError, WriteOperationStartResult,
@@ -24,7 +23,6 @@ use cmdr_operation_log::types::Initiator;
 #[tauri::command]
 #[specta::specta]
 pub async fn copy_between_volumes(
-    app: tauri::AppHandle,
     source_volume_id: String,
     source_paths: Vec<String>,
     dest_volume_id: String,
@@ -32,7 +30,7 @@ pub async fn copy_between_volumes(
     config: Option<VolumeCopyConfig>,
     initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
     Box::pin(copy_between_volumes_on(
         operations(),
@@ -94,7 +92,6 @@ async fn copy_between_volumes_on(
 #[tauri::command]
 #[specta::specta]
 pub async fn move_between_volumes(
-    app: tauri::AppHandle,
     source_volume_id: String,
     source_paths: Vec<String>,
     dest_volume_id: String,
@@ -102,7 +99,7 @@ pub async fn move_between_volumes(
     config: Option<VolumeCopyConfig>,
     initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
     Box::pin(move_between_volumes_on(
         operations(),
@@ -169,7 +166,6 @@ pub(super) async fn move_between_volumes_on(
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_by_move(
-    app: tauri::AppHandle,
     volume_id: String,
     source_path: String,
     dest_path: String,
@@ -179,7 +175,7 @@ pub async fn rename_by_move(
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     engine
         .start_rename_by_move(
             events,
@@ -205,7 +201,6 @@ pub async fn rename_by_move(
 #[specta::specta]
 #[allow(clippy::too_many_arguments, reason = "Tauri commands require top-level arguments")]
 pub async fn compress_files(
-    app: tauri::AppHandle,
     source_volume_id: String,
     source_paths: Vec<String>,
     dest_volume_id: String,
@@ -216,7 +211,7 @@ pub async fn compress_files(
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     // Read at the edge as app paths, like every start's rows: a `..` refuses.
     let sources = wire_path::start_paths(source_paths.iter().map(String::as_str))?;
     let dest_zip_path = wire_path::transfer_destination(&dest_volume_id, dest_zip_path).await?;
@@ -434,7 +429,7 @@ mod tests {
             path.display().to_string().replace('\\', "/")
         }
         let scratch = cmdr_fs::testing::scratch_root();
-        crate::file_system::volume::manager::get_volume_manager().register_if_absent(
+        crate::volume_registry::get_volume_manager().register_if_absent(
             &cmdr_fs::testing::test_volume_id("root"),
             Arc::new(cmdr_local::LocalVolume::local_folder(
                 "Test root",

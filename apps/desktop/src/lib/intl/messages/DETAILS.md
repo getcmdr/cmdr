@@ -393,6 +393,28 @@ lookup, 567 of 1,743 keys (32.5 %) pointed at an image without their English (OC
 - **Paged surfaces lean on it**: every page of a paged surface (§ How a surface is framed) carries all the surface's
   keys, and the OCR is what puts each key on the page that shows it.
 
+### Private text stays out of the tracked files
+
+The macOS capture photographs a real Mac, and the volume chooser, Ask Cmdr's drive list, and the stale-drive dialog show
+its own mounted shares and cloud drives. The PNGs stay local, but `ocr-text.json` is public, so
+`apps/desktop/scripts/screenshot-privacy.ts` guards it twice:
+
+- **On the way in**: `refreshOcrText` replaces, in every line it just read, email addresses, private and link-local IPs
+  (with the share name in front), the account's temp folder id, and the names this machine would show: its SMB mounts
+  ("share on <any server>", since the dialogs name a server by address or by its discovered name), its
+  `~/Library/CloudStorage` accounts, and its home folder.
+- **In the repo**: `message-screenshots-fresh` fails on an email address, private IP, or temp folder id in any tracked
+  file here that isn't one of our samples (`example.com`, `testnas.local`, `192.168.50.x`). It names the file and line,
+  ❌ never the value, since CI logs are public too.
+
+**Gotcha: a name has no shape, so the check can't see one.** A share name OCR misread, a share unmounted between the
+capture and the coupling, and a local external disk's name all get through both. Read the diff of `ocr-text.json` before
+committing a capture.
+
+**Why the app still lists the real drives**: `list_locations` (`src-tauri/src/volumes/platform/macos/mod.rs`) doesn't
+gate mounts or cloud folders on an automated run. Gating them on `AutomatedRun::Capture` would close the gap above, but
+the chooser would lose its cloud group, whose texts couple to that picture, unless sample rows take their place.
+
 ### Another system's pictures
 
 macOS photographs the whole app. A key whose text differs on Linux (a `{platform, select, …}` block) would show a
@@ -456,8 +478,9 @@ longer existed. The report, the catalogs, and the rules are all tracked, so the 
 
 - a representative rule that is the first match for no catalog key (its family was renamed away, or earlier rules claim
   every key it matches),
-- a rule whose stand-in image the report doesn't have (it would couple nothing), and
-- an `@key.screenshot` naming an image the report doesn't have.
+- a rule whose stand-in image the report doesn't have (it would couple nothing),
+- an `@key.screenshot` naming an image the report doesn't have, and
+- a private address in a tracked file (§ Private text stays out of the tracked files).
 
 It warns on a rule every key of which has its own capture (it stands in for nothing), and on stale couplings. Findings
 are pure (`findStructuralProblems`); the exit codes are `CHECK_EXIT_WARN` / `CHECK_EXIT_ERROR`, both clear of Node's

@@ -12,6 +12,8 @@ pub(crate) enum Spec {
     Locked(String),
     /// A folder the walk listed but left some entries of out (hidden ones, junk).
     Hiding(String, Vec<Spec>),
+    /// An item its folder lists and no path reaches.
+    Unreached(SyncNode),
 }
 
 pub(crate) fn f(name: &str, size: u64, mtime: u64) -> Spec {
@@ -40,6 +42,14 @@ pub(crate) fn hiding(name: &str, children: Vec<Spec>) -> Spec {
     Spec::Hiding(name.to_string(), children)
 }
 
+/// `spec`'s file, as a row no path reaches.
+pub(crate) fn unreached(spec: Spec) -> Spec {
+    match spec {
+        Spec::Entry(node) => Spec::Unreached(node),
+        other => other,
+    }
+}
+
 pub(crate) fn locked(name: &str) -> Spec {
     Spec::Locked(name.to_string())
 }
@@ -61,6 +71,15 @@ pub(crate) fn tree(children: Vec<Spec>) -> SyncTree {
     builder.build()
 }
 
+/// A side that lists `children` and was cut off after them.
+pub(crate) fn cut_off(children: Vec<Spec>) -> SyncTree {
+    let mut builder = SyncTreeBuilder::new();
+    let root = builder.tree().root();
+    add(&mut builder, root, children);
+    builder.mark_may_hold_more();
+    builder.build()
+}
+
 /// A tree whose root couldn't be read.
 pub(crate) fn unreadable_root() -> SyncTree {
     let mut builder = SyncTreeBuilder::new();
@@ -73,7 +92,7 @@ fn add(builder: &mut SyncTreeBuilder, parent: NodeId, children: Vec<Spec>) {
     let nodes: Vec<SyncNode> = children
         .iter()
         .map(|spec| match spec {
-            Spec::Entry(node) => node.clone(),
+            Spec::Entry(node) | Spec::Unreached(node) => node.clone(),
             Spec::Dir(name, _) | Spec::Hiding(name, _) | Spec::Locked(name) => dir_node(name),
         })
         .collect();
@@ -89,6 +108,7 @@ fn add(builder: &mut SyncTreeBuilder, parent: NodeId, children: Vec<Spec>) {
                 add(builder, id, grandchildren);
                 builder.mark_left_out(id);
             }
+            Spec::Unreached(_) => builder.mark_unreached(id),
             Spec::Locked(_) => builder.mark_unreadable(id).expect("a folder"),
         }
     }

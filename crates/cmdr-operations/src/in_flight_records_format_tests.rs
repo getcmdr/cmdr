@@ -28,6 +28,7 @@ fn item(kind: ItemKind<PathBuf>, home: ItemHome, path: &str) -> Record {
         ItemHome::Local | ItemHome::Mount { .. } => RecordPath::Native(cmdr_fs::native_text::os_path_buf(text)),
     };
     Record::Tracked(TrackedItem {
+        hidden_link: false,
         kind: kind.map_destination(|destination| in_home(destination.to_str().expect("text"))),
         path: in_home(path),
         home: home.clone(),
@@ -146,6 +147,7 @@ fn a_volume_record_line_is_byte_identical_and_decodes_to_itself() {
 fn a_volume_record_whose_name_is_not_text_round_trips_as_its_escaped_spelling() {
     let path = AppPathBuf::from_native_posix(b"/srv/caf\xE9.cmdr-tmp-7", PathFlavor::Posix).expect("a POSIX path");
     let tracked = Record::Tracked(TrackedItem {
+        hidden_link: false,
         kind: ItemKind::Temp,
         home: ItemHome::VolumeSpace {
             volume_id: "smb-testnas".to_string(),
@@ -174,6 +176,7 @@ fn a_volume_record_whose_name_is_not_text_round_trips_as_its_escaped_spelling() 
 fn a_line_this_build_writes_is_tagged_and_reads_its_escapes_live() {
     let path = AppPathBuf::from_native_posix(b"/srv/caf\xE9.cmdr-tmp-8", PathFlavor::Posix).expect("a POSIX path");
     let record = Record::Tracked(TrackedItem {
+        hidden_link: false,
         kind: ItemKind::Temp,
         home: ItemHome::VolumeSpace {
             volume_id: "sftp-testnas".to_string(),
@@ -283,4 +286,28 @@ fn a_volume_space_record_matches_by_components() {
     assert!(record.names("smb-testnas", unused_root, &row_spelled("/srv//a/./b")));
     // A climb names nothing a record can match: no app path holds one (the row door refuses it).
     assert!(AppPath::from_listed_row("/srv/a/../a/b").is_err());
+}
+
+/// ❗ A link its volume's listings hide says so in its line, and only that one does: every other
+/// line stays as it was, and one without the word is no such link.
+#[test]
+fn a_line_says_when_its_item_may_be_a_hidden_link() {
+    let home = VolumeHome::new("smb-testnas");
+    let record = |home: &VolumeHome| {
+        let destination = volume_path("/photos/link");
+        volume_record(
+            home,
+            ItemKind::VolumeAside { destination },
+            &volume_path("/photos/x.cmdr-temp-1"),
+        )
+    };
+    let plain = record(&home).encode().expect("a line");
+    assert!(!plain.contains("hidden_link"), "{plain}");
+    let hidden = record(&home.of_a_hidden_link(true));
+    let line = hidden.encode().expect("a line");
+    let expected = plain
+        .strip_suffix('}')
+        .map(|open| format!("{open},\"hidden_link\":true}}"));
+    assert_eq!(Some(line.clone()), expected);
+    assert_eq!(Record::Tracked(serde_json::from_str(&line).expect("decodes")), hidden);
 }

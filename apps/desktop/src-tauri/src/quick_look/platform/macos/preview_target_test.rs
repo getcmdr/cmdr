@@ -13,7 +13,7 @@ use crate::quick_look::QuickLookOutcome;
 
 /// Registers a real local-FS "root" volume so the archive route finds a parent.
 fn ensure_root_volume() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalVolume;
     let scratch = cmdr_fs::testing::scratch_root();
     let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
@@ -155,8 +155,8 @@ fn a_request_a_newer_one_took_over_copies_nothing() {
 /// ADB, or an SFTP, S3, or WebDAV server) under `id`, holding one `name` with `content`,
 /// and returns that file's path as the pane hands it over.
 fn a_file_on_a_volume_macos_cant_open(id: &str, name: &str, content: &[u8]) -> AppPathBuf {
-    use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::volume::{InMemoryVolume, Volume as _};
+    use crate::volume_registry::get_volume_manager;
     use cmdr_fs::app_path::AppPath;
 
     let root = format!("mtp://{id}/1");
@@ -366,7 +366,7 @@ fn a_kept_copy_still_answers_too_large_once_the_limit_drops_below_it() {
 
 #[test]
 fn going_back_to_a_file_on_a_phone_reuses_its_copy_and_a_changed_one_is_pulled_again() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_fs::app_path::AppPath;
 
     let path = a_file_on_a_volume_macos_cant_open("ql-phone-reuse", "photo.txt", b"hello");

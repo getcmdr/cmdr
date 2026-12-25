@@ -54,14 +54,14 @@ const DECODER_INPUT_BUFFER: usize = 64 * 1024;
 /// `TooLarge`. It's per decoder: N concurrent reads can hold N windows.
 pub(super) const RAR5_WINDOW_LIMIT: u64 = 1 << 30;
 
-/// The most compressed bytes a RAR 2.9–4.x member may have: 256 MiB. compcol's
-/// `rar3` decoder holds the WHOLE compressed member in memory before it decodes a
-/// byte (verified by reading compcol 0.8.0's `rar3/decoder.rs`, 2026-11-28), so
-/// this is the memory it takes. Bigger members refuse `TooLarge`, checked against
-/// the header's packed size before reading. RAR 5, stored members, and RAR 2.x
-/// stream and aren't held to it. Lift it once compcol's `rar3` takes input
-/// incrementally.
-pub(super) const RAR3_MAX_BUFFERED_INPUT: u64 = 256 << 20;
+/// The largest PPMd model a RAR 2.9–4.x member may ask for: 128 MiB, the most
+/// `rar`'s own switch takes (`-mc<order>:<MiB>t+`, "1-128", per the RAR manual, read
+/// 2026-12-24), so every archive a RAR writer made reads. One byte of the compressed
+/// data sizes the model, up to 256 MiB, and the decoder allocates and zeroes it whole,
+/// so without a cap two bytes cost that much memory. compcol checks it at every block,
+/// before allocating; the answer is `TooLarge` (`rar/decode.rs`). It's per decoder: N
+/// concurrent reads can hold N models.
+pub(super) const RAR3_PPMD_MEMORY_LIMIT: usize = 128 << 20;
 
 /// The most bytes a RAR entry of UNKNOWN size (RAR 5 file flag 0x8, what `rar -si`
 /// writes) may unpack to, for `packed` bytes of data: 2,048 times its packed size,

@@ -39,13 +39,13 @@ use tauri::{AppHandle, Runtime};
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
-use crate::file_system::volume::manager::{ConnectionNews, connection_news, get_volume_manager};
 use crate::location::Location;
 use crate::location::resolve::{RootSources, VolumeFacts, volume_root};
 use crate::location::same_share::Via;
 use crate::saved_servers::{SavedPlaceDial, SavedPlaceRefusal, ServerConnectOutcome};
 use crate::tools::policy::ToolCtx;
 use crate::tools::{ToolError, ToolResult};
+use crate::volume_registry::{ConnectionNews, connection_news, get_volume_manager};
 
 /// How long a call waits for a dropped volume's reconnect to settle. The backoff
 /// cycle's first attempt goes out after 2 s; past this the model is told it's still
@@ -65,6 +65,8 @@ pub enum ConnectOutcome {
     /// The server, or the saved place's own settings, said no.
     Rejected,
     Unreachable,
+    /// The user switched direct connections off, and this share opens only through one.
+    DirectConnectionOff,
     NotSaved,
     Cancelled,
 }
@@ -125,6 +127,8 @@ pub(crate) enum Settled {
     NegotiationInvalid,
     /// The share only accepts encrypted connections, and the session agreed on no way to encrypt.
     EncryptionUnavailable,
+    /// The user switched direct connections off meanwhile.
+    SwitchedOff,
     StillReconnecting,
 }
 
@@ -225,8 +229,13 @@ async fn connect(ports: &impl ConnectPorts, asked: &str) -> ConnectAnswer {
                     reason: Some("encryption_unavailable"),
                     ..ConnectAnswer::of(ConnectOutcome::Rejected)
                 },
+                Settled::SwitchedOff => ConnectAnswer::of(ConnectOutcome::DirectConnectionOff),
                 Settled::StillReconnecting => ConnectAnswer::of(ConnectOutcome::StillReconnecting),
             }
+        }
+        // Its switch flipped a moment ago, and what serves the share next isn't in yet.
+        Standing::Registered(Some(ConnectionState::SwitchedOff)) => {
+            ConnectAnswer::of(ConnectOutcome::DirectConnectionOff)
         }
         Standing::Registered(Some(ConnectionState::NeedsSignIn)) => ConnectAnswer::of(ConnectOutcome::NeedsCredentials),
         Standing::Registered(Some(ConnectionState::NeedsHostKeyApproval)) => {
@@ -270,12 +279,19 @@ pub(crate) fn answer_dial(
 /// Each dial outcome's class and its wire name. ❗ Exhaustive, no `_ =>`: a new
 /// outcome is a compile error here until it's decided.
 pub(crate) fn classify(outcome: &ServerConnectOutcome) -> (ConnectOutcome, &'static str) {
-    use ConnectOutcome::{Cancelled, Connected, NeedsApproval, NeedsCredentials, Rejected, Unreachable};
+    use ConnectOutcome::{
+        Cancelled, Connected, DirectConnectionOff, NeedsApproval, NeedsCredentials, Rejected, Unreachable,
+    };
     match outcome {
         ServerConnectOutcome::Connected { .. } => (Connected, "connected"),
         ServerConnectOutcome::NeedsHostKeyApproval(_) => (NeedsApproval, "needs_host_key_approval"),
         ServerConnectOutcome::NeedsCertificateApproval(_) => (NeedsApproval, "needs_certificate_approval"),
         ServerConnectOutcome::NeedsCredentials => (NeedsCredentials, "needs_credentials"),
+        // SFTP's one refusal, under the names every other protocol answers with.
+        ServerConnectOutcome::NeedsSshSignIn { reason, .. } if reason.was_turned_down() => {
+            (Rejected, "authentication_rejected")
+        }
+        ServerConnectOutcome::NeedsSshSignIn { .. } => (NeedsCredentials, "needs_credentials"),
         ServerConnectOutcome::HostKeyRevoked(_) => (Rejected, "host_key_revoked"),
         ServerConnectOutcome::AuthenticationRejected => (Rejected, "authentication_rejected"),
         ServerConnectOutcome::AuthMethodUnsupported => (Rejected, "auth_method_unsupported"),
@@ -294,6 +310,7 @@ pub(crate) fn classify(outcome: &ServerConnectOutcome) -> (ConnectOutcome, &'sta
         ServerConnectOutcome::ReservedPortRequired => (Rejected, "reserved_port_required"),
         ServerConnectOutcome::NoNfsV3 => (Rejected, "no_nfs_v3"),
         ServerConnectOutcome::StartFolderOutsideRoot => (Rejected, "start_folder_outside_root"),
+        ServerConnectOutcome::DirectConnectionOff { .. } => (DirectConnectionOff, "direct_connection_off"),
         ServerConnectOutcome::TimedOut => (Unreachable, "timed_out"),
         ServerConnectOutcome::SignInHelperStuck => (Unreachable, "sign_in_helper_stuck"),
         ServerConnectOutcome::Unreachable => (Unreachable, "unreachable"),
@@ -338,6 +355,9 @@ fn detail(outcome: ConnectOutcome) -> &'static str {
         }
         ConnectOutcome::Rejected => "The server refused the connection; reason says why.",
         ConnectOutcome::Unreachable => "The server didn't answer; reason says how.",
+        ConnectOutcome::DirectConnectionOff => {
+            "The user switched direct connections off, and this share opens only through one. Nothing was dialed. Don't try again; tell the user, who can switch them back on by opening the share."
+        }
         ConnectOutcome::NotSaved => {
             "No saved server or share has this volumeId. list_volumes has the ids; only places the user saved can be connected."
         }
@@ -357,7 +377,7 @@ pub(crate) async fn settle(
     let wait = async {
         loop {
             match news.recv().await {
-                Ok(item) if item.volume_id == volume_id => match item.connection {
+                Ok(item) if item.volume_id.as_str() == volume_id => match item.connection {
                     VolumeConnection::Connected => return Settled::Live,
                     VolumeConnection::NeedsCredentials => return Settled::NeedsCredentials,
                     VolumeConnection::NeedsHostKeyApproval => return Settled::NeedsApproval,
@@ -416,6 +436,7 @@ impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
                 }
                 Standing::Registered(Some(ConnectionState::NeedsSignIn)) => Some(Settled::NeedsCredentials),
                 Standing::Registered(Some(ConnectionState::NeedsHostKeyApproval)) => Some(Settled::NeedsApproval),
+                Standing::Registered(Some(ConnectionState::SwitchedOff)) => Some(Settled::SwitchedOff),
                 Standing::Registered(Some(ConnectionState::Disconnected | ConnectionState::Saved))
                 | Standing::Absent => None,
             };

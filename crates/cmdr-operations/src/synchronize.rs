@@ -11,11 +11,14 @@
 //! this module adds is the order, the per-item re-check, and one queue row,
 //! progress stream, pause, and cancel over all of it.
 //!
-//! - `start.rs`: the start's refusals (a routed root, an unwritable side, a
-//!   step outside its root, the home folder) and the managed spawn.
+//! - `start.rs`: the start's refusals (writes into a routed root, an unwritable side,
+//!   a step outside its root, the home folder), the volume that serves each side, and
+//!   the managed spawn.
+//! - `plan.rs`: the steps resolved under their roots and put in run order.
 //! - `run.rs`: the admitted run: file deletes, then empty folders deepest
-//!   first, then copies batched per destination folder, each item re-checked
-//!   right before it acts. A run never deletes recursively.
+//!   first, then copies batched per destination folder, then the type
+//!   replacements (`run_replacement.rs`), each item re-checked right before it
+//!   acts. A run never deletes recursively.
 //! - `parts.rs`: each kind of work as an operation of its own in the journal,
 //!   which is what keeps undo's eligibility rules unchanged.
 //! - `part_sink.rs`: the sink a part's driver speaks into.
@@ -31,6 +34,7 @@ use super::types::SpaceShortfall;
 
 mod part_sink;
 mod parts;
+mod plan;
 mod retry;
 mod run;
 mod start;
@@ -131,7 +135,8 @@ pub enum SyncStep {
         /// The type replacement this delete makes room for (as on
         /// [`SyncStep::Copy`]). The unit's removals and copies go together: when
         /// no copy into it still has the source the plan saw, nothing of the
-        /// old entry is removed.
+        /// old entry is removed, and a permanent removal runs only once the
+        /// replacement is complete.
         replacement: Option<String>,
     },
 }
@@ -168,6 +173,9 @@ pub struct SyncRun {
     pub progress_interval_ms: u64,
     /// What a copy does when its destination looks too small.
     pub space_shortfall: SpaceShortfall,
+    /// The person was told that folders on a side may be links to other folders, and chose to go
+    /// on (`WriteOperationConfig::accept_hidden_links`).
+    pub accept_hidden_links: bool,
 }
 
 /// A started run: its operation, and the operations its parts journal as.
@@ -201,18 +209,48 @@ fn volume_id_of(run: &SyncRun, side: SyncSide) -> &str {
 }
 
 #[cfg(all(test, unix))] // Real symlinks through the local disk.
+mod archive_mirror_tests;
+#[cfg(all(test, unix))] // Real symlinks through the local disk.
+mod archive_source_tests;
+#[cfg(all(test, unix))] // Real symlinks through the local disk.
 mod broken_link_tests;
 #[cfg(test)]
 mod control_tests;
 #[cfg(test)]
+mod dead_link_tests;
+#[cfg(test)]
+mod look_alike_tests;
+#[cfg(test)]
 mod real_fat_tests;
+#[cfg(all(test, target_os = "macos"))] // Real disk images.
+mod real_image;
 #[cfg(test)]
 mod refused_by_rules_tests;
 #[cfg(test)]
 mod refused_folder_tests;
+#[cfg(test)]
+mod replacement_guard_tests;
+#[cfg(test)]
+mod replacement_moment_tests;
+#[cfg(test)]
+mod replacement_progress_tests;
+#[cfg(test)]
+mod replacement_review_tests;
+#[cfg(test)]
+mod replacement_space_tests;
+#[cfg(test)]
+mod replacement_sweep_tests;
+#[cfg(test)]
+mod replacement_test_support;
+#[cfg(test)]
+mod replacement_tests;
+#[cfg(test)]
+mod staged_volume_test_support;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod undo_tests;
+#[cfg(test)]
+mod worker_stack_tests;

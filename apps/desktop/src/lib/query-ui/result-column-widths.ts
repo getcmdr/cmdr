@@ -11,6 +11,7 @@
 
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import type { ColumnListColumn } from '#lib/ui/column-list-types.js'
+import { coloredTagCount, tagClusterWidthPx } from '#lib/file-explorer/selection/tag-dots-utils.js'
 import { sizeDisplayParts } from '#lib/ui/size-display.js'
 import { formattedDate } from '#lib/settings/reactive-settings.svelte.js'
 import { PILL_CHROME_PX, PILL_MIN_WIDTH_PX, PILL_SEPARATOR_GAP_PX, totalWidth } from './path-pills-layout'
@@ -74,7 +75,10 @@ export function resultColumnWidths(
   }
   return {
     icon,
-    name: { ...name, demand: ({ row, measure }) => measure.text(texts(row).name) },
+    name: {
+      ...name,
+      demand: ({ row, measure }) => measure.text(texts(row).name) + tagClusterWidthPx(coloredTagCount(row.tags)),
+    },
     path: {
       ...path,
       demand: ({ row, measure }) =>

@@ -102,7 +102,7 @@
     },
     {
       "name": "scroll_to",
-      "description": "Load the file window around an index in a large (paginated) directory so those rows appear in cmdr://state. Needed before move_cursor / select can reach a row outside the currently loaded range.",
+      "description": "Move the cursor to a row by index + rowRevision, which loads the rows around it into cmdr://state. move_cursor and select reach any row by name without it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -117,11 +117,16 @@
           "index": {
             "type": "integer",
             "description": "Zero-based index to scroll to"
+          },
+          "rowRevision": {
+            "type": "integer",
+            "description": "From the same cmdr://state read as index"
           }
         },
         "required": [
           "pane",
-          "index"
+          "index",
+          "rowRevision"
         ],
         "additionalProperties": false
       },
@@ -131,7 +136,7 @@
     },
     {
       "name": "move_cursor",
-      "description": "Focus a pane and move its cursor to a row, by zero-based index or by filename (give one). Flushes pane state, so a following copy / move / delete / rename acts on this row. A missing filename or out-of-range index is an honest error, never a silent no-op.",
+      "description": "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row, and so does a delete or compress with nothing selected.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -146,6 +151,10 @@
           "index": {
             "type": "integer",
             "description": "Zero-based index to move cursor to"
+          },
+          "rowRevision": {
+            "type": "integer",
+            "description": "Required with index, from the same cmdr://state read"
           },
           "filename": {
             "type": "string",
@@ -176,7 +185,7 @@
     },
     {
       "name": "select",
-      "description": "Select files in a pane by names, by an index range (start + count), or all; count=0 clears. Focuses the pane and flushes state, so a following copy / move / delete / compress acts on this selection. names errors if any name isn't in the listing.",
+      "description": "Focus a pane and select files in it by names (safest), an index range (start + count + rowRevision), or all; count=0 clears. A following copy / move / delete / compress acts on this selection.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -198,6 +207,10 @@
           "start": {
             "type": "integer",
             "description": "Zero-based start index"
+          },
+          "rowRevision": {
+            "type": "integer",
+            "description": "Required with start, from the same cmdr://state read"
           },
           "count": {
             "type": "integer",
@@ -1122,6 +1135,13 @@
               "dir"
             ],
             "description": "Filter by type. Omit for both."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Finder tags by name (for example \"Red\"): a match carries any of them. Mac drives only."
           },
           "scope": {
             "type": "string",
@@ -2466,7 +2486,7 @@
     },
     {
       "name": "folder_importance",
-      "description": "Explain one folder's importance: scored (0-1 score, signal breakdown, and whether it is stale since the latest scan), floored to zero by design (with the reason), or unscored. Works offline.",
+      "description": "Explain one folder's importance: scored (0-1 score, why, and whether it is stale since the latest scan), floored to zero by design (with the reason), or unscored. Works offline.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3220,7 +3240,7 @@
     },
     {
       "name": "move_items",
-      "description": "Move up to 200 items (one volume) into a folder by path. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) leaves a taken name where it is; keepBoth lands it as 'name (1)'. Never overwrites or follows a link. A folder holding protected entries (credentials, .env) moves only with the person's yes, and Cmdr's own data never moves: outcome.leftOut lists what stayed (null: unknown); tell the user. operations_rollback can undo it. dryRun plans only.",
+      "description": "Move up to 200 items (one volume) into a folder by path. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) leaves a taken name; keepBoth lands it as 'name (1)'. Never overwrites or follows a link. Protected entries (credentials, .env) move only with a yes, and never between volumes or on S3 (leavesBehind); Cmdr's own data never. outcome.leftOut lists what stayed (null: unknown); tell the user. operations_rollback can undo it. dryRun plans only.",
       "inputSchema": {
         "type": "object",
         "properties": {

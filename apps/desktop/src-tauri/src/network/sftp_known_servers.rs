@@ -19,9 +19,11 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::saved_server_fields::{self, OwnAddress, Relocation};
 use super::server_list_file;
+use super::server_list_file::{PersonEntry, PersonList};
 use crate::state_recovery::StateFile;
 
 use crate::ignore_poison::IgnorePoison;
@@ -134,6 +136,27 @@ pub struct KnownSftpServersStore {
     /// Every server, in the order they were first added.
     #[serde(default, deserialize_with = "crate::state_recovery::lenient_entries")]
     pub known_sftp_servers: Vec<KnownSftpServer>,
+}
+
+impl PersonList for KnownSftpServersStore {
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        self.known_sftp_servers
+            .iter()
+            .map(|entry| PersonEntry {
+                id: format!("{}@{}:{}", entry.username, entry.host, entry.port),
+                label: Some(entry.label()),
+                set: json!([
+                    entry.display_name,
+                    entry.remote_root,
+                    entry.start_folder,
+                    entry.key_file,
+                    entry.use_agent,
+                    entry.auto_reconnect,
+                    entry.pinned
+                ]),
+            })
+            .collect()
+    }
 }
 
 /// In-memory mirror of the file, so a picker render is not a disk read.
@@ -336,6 +359,32 @@ pub fn set_auto_reconnect(host: &str, port: u16, username: &str, on: bool) -> bo
         {
             Some(entry) => {
                 entry.auto_reconnect = on;
+                true
+            }
+            None => false,
+        }
+    };
+    if moved {
+        save();
+    }
+    moved
+}
+
+/// Records which keys `(host, port, username)` signs in with, answering whether an
+/// entry was there: what a sign-in picked, once it connected.
+///
+/// ❗ Its own writer, for the same reason as [`set_auto_reconnect`].
+pub fn set_keys(host: &str, port: u16, username: &str, key_file: Option<String>, use_agent: bool) -> bool {
+    let moved = {
+        let mut store = known().lock_ignore_poison();
+        match store
+            .known_sftp_servers
+            .iter_mut()
+            .find(|entry| same_server(entry, host, port, username))
+        {
+            Some(entry) => {
+                entry.key_file = key_file;
+                entry.use_agent = use_agent;
                 true
             }
             None => false,

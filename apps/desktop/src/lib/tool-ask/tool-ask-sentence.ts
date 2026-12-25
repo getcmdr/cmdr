@@ -7,10 +7,12 @@
 import type {
   AskFacts,
   IndexingAction,
+  LightWriteAction,
   PathWriteAction,
   PathWriteCaution,
   PathWriteCautionNote,
   PathWriteClash,
+  PathWriteLeavesBehind,
   PathWriteUndo,
   SettingValueFact,
 } from '#lib/ipc/bindings.js'
@@ -115,6 +117,16 @@ function cautionNote(caution: PathWriteCautionNote): string {
   })
 }
 
+/** What a move that copies leaves in its old place, or that Cmdr couldn't find out all of it. */
+function leavesBehindNote(left: PathWriteLeavesBehind): string {
+  if (left.first === null) return tString('ui.toolAsk.pathWrite.mayLeaveBehind')
+  return tString(left.mayBeMore ? 'ui.toolAsk.pathWrite.leavesBehindMaybeMore' : 'ui.toolAsk.pathWrite.leavesBehind', {
+    first: pathParam(left.first),
+    more: left.more,
+    moreText: formatInteger(left.more),
+  })
+}
+
 /** What a name already taken at the destination gets: folders merge, or (an agent's move on most routes) stay put. */
 function clashNote(onClash: PathWriteClash, foldersMerge: boolean): string {
   if (foldersMerge) {
@@ -145,6 +157,7 @@ function pathWriteSentence(facts: Extract<AskFacts, { kind: 'pathWrite' }>): Ask
     destinationVolume,
     onClash,
     cautions,
+    leavesBehind,
     undo,
     foldersMerge,
   } = facts
@@ -165,6 +178,7 @@ function pathWriteSentence(facts: Extract<AskFacts, { kind: 'pathWrite' }>): Ask
   }
   // Each caution names the item it's about; the facts list those items first.
   const notes: string[] = cautions.map(cautionNote)
+  if (leavesBehind !== null) notes.push(leavesBehindNote(leavesBehind))
   if (resolvedDestination !== null) {
     notes.push(tString('ui.toolAsk.pathWrite.resolvesTo', { path: pathParam(resolvedDestination) }))
   }
@@ -174,6 +188,41 @@ function pathWriteSentence(facts: Extract<AskFacts, { kind: 'pathWrite' }>): Ask
   return {
     title: tString(words.title, { count: itemCount }),
     body: tString(words.body, { ...count, destination: shownDestination === null ? '' : pathParam(shownDestination) }),
+    list,
+    notes,
+  }
+}
+
+const LIGHT_WRITE_WORDS: Record<LightWriteAction, { title: MessageKey; body: MessageKey }> = {
+  createFolder: { title: 'ui.toolAsk.lightWrite.createFolder.title', body: 'ui.toolAsk.lightWrite.createFolder.body' },
+  createFile: { title: 'ui.toolAsk.lightWrite.createFile.title', body: 'ui.toolAsk.lightWrite.createFile.body' },
+  tag: { title: 'ui.toolAsk.lightWrite.tag.title', body: 'ui.toolAsk.lightWrite.tag.body' },
+}
+
+/** A create or a tag an agent may not do by itself, as it asked for it: outside its places nothing was looked at yet. */
+function lightWriteSentence(facts: Extract<AskFacts, { kind: 'lightWrite' }>): AskSentence {
+  const { action, itemCount, items, leadsTo, undo } = facts
+  const words = LIGHT_WRITE_WORDS[action]
+  const [first] = items
+  const notes: string[] = []
+  if (leadsTo !== null) notes.push(tString('ui.toolAsk.pathWrite.resolvesTo', { path: pathParam(leadsTo) }))
+  notes.push(undo === null ? tString('ui.toolAsk.lightWrite.checkedAfterYes') : undoNote(undo, []))
+  if (action !== 'tag') {
+    return {
+      title: tString(words.title),
+      body: tString(words.body, { name: first.name, folder: pathParam(first.folder) }),
+      notes,
+    }
+  }
+  const list = items.map((item) =>
+    tString('ui.toolAsk.pathWrite.item', { name: item.name, folder: pathParam(item.folder) }),
+  )
+  if (itemCount > items.length) {
+    list.push(tString('ui.toolAsk.pathWrite.moreItems', { restText: formatInteger(itemCount - items.length) }))
+  }
+  return {
+    title: tString(words.title, { count: itemCount }),
+    body: tString(words.body, { count: itemCount, countText: formatInteger(itemCount) }),
     list,
     notes,
   }
@@ -233,6 +282,8 @@ export function askSentence(facts: AskFacts): AskSentence {
     }
     case 'pathWrite':
       return pathWriteSentence(facts)
+    case 'lightWrite':
+      return lightWriteSentence(facts)
     case 'tagRename':
       return {
         title: tString('ui.toolAsk.tagRename.title'),

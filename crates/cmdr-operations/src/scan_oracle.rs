@@ -10,7 +10,7 @@ use std::collections::HashSet;
 
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{CopyScanResult, ListingProgress, ScanRecorder, Volume, VolumeError};
+use cmdr_fs::volume::{CopyScanResult, ListingProgress, ScanRecorder, Volume, VolumeError, VolumeId};
 
 /// Totals returned by `scan_subtree_with_oracle`.
 ///
@@ -80,7 +80,7 @@ pub(super) async fn scan_subtree_with_oracle(
     let scan = OracleScan {
         listings,
         volume,
-        volume_id,
+        volume_id: VolumeId::from_wire(volume_id),
         is_cancelled,
         pause,
         on_progress,
@@ -110,7 +110,7 @@ pub(super) async fn scan_subtree_with_oracle(
 struct OracleScan<'s> {
     listings: &'s dyn ListingHost,
     volume: &'s dyn Volume,
-    volume_id: &'s str,
+    volume_id: VolumeId,
     is_cancelled: &'s (dyn Fn() -> bool + Sync),
     pause: Option<&'s super::scan_bridge::ScanPause>,
     on_progress: Option<&'s (dyn Fn(ListingProgress) + Sync)>,
@@ -154,7 +154,7 @@ fn shifted(baseline: ListingProgress, progress: ListingProgress) -> ListingProgr
     ListingProgress {
         files: baseline.files + progress.files,
         dirs: baseline.dirs + progress.dirs,
-        bytes: baseline.bytes + progress.bytes,
+        bytes: baseline.bytes.saturating_add(progress.bytes),
         ..progress
     }
 }
@@ -184,7 +184,7 @@ impl OracleScan<'_> {
         }
         // Load entries from oracle or the volume itself. The listing's own
         // progress reports stand on the baseline too.
-        let entries: Vec<FileEntry> = match self.listings.authoritative_listing(self.volume_id, path) {
+        let entries: Vec<FileEntry> = match self.listings.authoritative_listing(&self.volume_id, path) {
             Some(e) => e,
             None => {
                 let listing_progress = |p: ListingProgress| self.report(baseline, p);
@@ -257,11 +257,11 @@ impl OracleScan<'_> {
             };
             let ScanLevel { totals, tally, .. } = level;
             totals.file_count += 1;
-            totals.total_bytes += size;
-            totals.dedup_bytes += dedup_contribution;
+            totals.total_bytes = totals.total_bytes.saturating_add(size);
+            totals.dedup_bytes = totals.dedup_bytes.saturating_add(dedup_contribution);
             tally.files += 1;
             // Dedup'd climbing display, as for a folder (`fold_child`).
-            tally.bytes += dedup_contribution;
+            tally.bytes = tally.bytes.saturating_add(dedup_contribution);
             totals.per_path.push((
                 child_path,
                 CopyScanResult {
@@ -289,14 +289,14 @@ impl OracleScan<'_> {
         let ScanLevel { totals, tally, .. } = parent;
         totals.file_count += child.file_count;
         totals.dir_count += child.dir_count;
-        totals.total_bytes += child.total_bytes;
-        totals.dedup_bytes += child.dedup_bytes;
+        totals.total_bytes = totals.total_bytes.saturating_add(child.total_bytes);
+        totals.dedup_bytes = totals.dedup_bytes.saturating_add(child.dedup_bytes);
         tally.files += child.file_count;
         tally.dirs += child.dir_count;
         // The scan-phase climbing display is dedup'd so it converges with
         // the inode-dedup'd index estimate (the copy headline shows the
         // write footprint separately).
-        tally.bytes += child.dedup_bytes;
+        tally.bytes = tally.bytes.saturating_add(child.dedup_bytes);
         totals.per_path.push((
             descended.path,
             CopyScanResult {

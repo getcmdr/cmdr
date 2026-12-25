@@ -139,10 +139,15 @@ impl<'a> ResultStream<'a> {
     }
 
     /// Whether the cap has been reached. The walk carries on regardless:
-    /// convergence is the payoff, and a walk stopped at the cap would freeze
+    /// the next page needs what it finds, and a walk stopped at the cap would freeze
     /// "N so far" at a number that never becomes true.
     pub fn capped(&self) -> bool {
         self.emitted >= self.limit
+    }
+
+    /// Whether a row handed over now would be shown, so filling one in is worth it.
+    pub fn takes_rows(&self) -> bool {
+        !self.count_only && !self.capped()
     }
 
     /// Matches so far, the walk's past the cap included.

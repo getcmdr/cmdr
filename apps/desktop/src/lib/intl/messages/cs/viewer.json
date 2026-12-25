@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Tohle je odkaz, takže v něm není co zobrazit. Otevřete místo něj to, na co odkazuje.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Tento soubor je archivovaný, takže dokud se neobnoví, není co zobrazit. Obnovte ho v konzoli svého poskytovatele úložiště a pak ho otevřete znovu.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
@@ -598,5 +602,9 @@
   "viewer.error.deviceDisconnected": "Disk, telefon nebo server s tímto souborem se odpojil. Až se zase připojí, zkuste to znovu.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Přímá připojení byla vypnuta, takže Cmdr zastavil čtení tohoto souboru. Zkuste to znovu a soubor se přečte bez přímého připojení.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

@@ -23,6 +23,7 @@ size:      empty|tiny|small|large|huge|>NUMBERmb|>NUMBERgb|<NUMBERmb|>NUMBERmib|
 scope:     downloads|documents|desktop|dotfiles|PATH
 exclude:   dirname1 dirname2
 folders:   yes|no (OPTIONAL: yes = folders only, no = files only; omit to keep the user's current choice)
+tags:      Finder tag names, comma-separated (red, work)
 note:      brief limitation caveat if query involves unfilterable concepts
 label:     short human-friendly title for this search, max 40 chars, sentence case, no trailing punctuation
 
@@ -42,12 +43,15 @@ Copy the user's unit: \"MB\" → mb, \"MiB\" → mib.
 - `folders` is OPTIONAL. The user's current choice is shown below. Only set it when the intent is clearly only \
 folders (\"node_modules folders\", \"empty directories\") or only files (\"the pdf files\"). When in doubt, omit it.
 
+- Only set `tags` when the user says tag, tagged, or label, with the names as they wrote them; a color is its English name.
+
 Examples:
 \"recent invoices, I mark them acme\" → keywords: acme / type: documents / time: recent / label: Recent acme invoices
 \"\u{5927}\u{304d}\u{306a}\u{52d5}\u{753b}\u{3092}\u{524a}\u{9664}\u{3057}\u{305f}\u{3044}\" → type: videos / size: large / note: can't determine safe to delete / label: Large videos
 \"node_modules folders taking up space\" → keywords: node_modules / folders: yes / size: large / label: Large node_modules folders
 \"screenshots from this week\" → type: screenshots / time: this_week / label: Screenshots from this week
 \"package.json not in node_modules\" → keywords: package.json / exclude: node_modules / label: package.json outside node_modules
+\"PDFs tagged red or urgent\" → keywords: .pdf / tags: red, urgent / label: PDFs tagged red or urgent
 \"empty folders\" → folders: yes / size: empty / label: Empty folders
 \"videos over 2 GiB\" → type: videos / size: >2gib / label: Videos over 2 GiB
 \"ssh keys\" → type: ssh-keys / label: SSH keys

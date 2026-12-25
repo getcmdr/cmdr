@@ -14,15 +14,17 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
+use super::audience::Audience;
 use super::propose::{
     ApplyRefusal, ProposeReport, ResolvedGroup, apply_refusal_content, check_amendable, now_secs, sweep_for,
     write_group,
 };
-use super::server_plan::{ServerProblem, plan_server};
+use super::server_plan::{Known, ServerProblem, SshNames, plan_server};
 use crate::agent::AgentDb;
 use crate::agent::store::proposals::{GroupIntent, NewGroup};
 use crate::agent::suggested_ops::server::SavedServers;
 use crate::agent::types::TurnOrigin;
+use crate::network::ssh_config::ssh_hosts_now;
 use crate::tools::policy::{Caller, ToolCtx};
 use crate::tools::{ToolError, ToolResult};
 use cmdr_operation_log::types::Initiator;
@@ -44,6 +46,7 @@ pub fn propose_server_schema() -> Value {
             "host": { "type": "string" },
             "port": { "type": "integer" },
             "username": { "type": "string" },
+            "sshHost": text("SFTP adds: a name from list_ssh_hosts, in place of host, port, and username."),
             "share": { "type": "string" },
             "path": text("The remote root."),
             "url": { "type": "string" },
@@ -65,11 +68,11 @@ pub fn propose_server_schema() -> Value {
 /// The registry path: the agent's turn answers for itself, and an outside client counts as a turn a
 /// person started, since nothing else makes one call.
 pub async fn execute_propose_server<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
-    let origin = match ctx.caller {
+    let origin = match ctx.caller() {
         Caller::Agent { origin } => origin,
         Caller::External { .. } | Caller::Socket { .. } => TurnOrigin::Text,
     };
-    propose_server_in_thread(app, ctx.conversation_id, ctx.caller.initiator(), params, origin).await
+    propose_server_in_thread(app, ctx.conversation_id, ctx.caller().initiator(), params, origin).await
 }
 
 /// Stage a server suggestion in the chat thread that asked for it.
@@ -84,6 +87,11 @@ pub(crate) async fn propose_server_in_thread<R: Runtime>(
     if !origin.user_started() {
         return Ok(problem_content(&ServerProblem::RefusedInBackground));
     }
+    // An outside client's `sshHost` refuses unread: whether a name exists is an answer too.
+    let ssh = match proposer {
+        Initiator::Agent if params.get("sshHost").is_some() => SshNames::Known(ssh_hosts_now().await),
+        _ => SshNames::NotForThisCaller,
+    };
     let saved = SavedServers::now(app);
     let db_path = app
         .try_state::<AgentDb>()
@@ -94,7 +102,18 @@ pub(crate) async fn propose_server_in_thread<R: Runtime>(
     let outcome = tokio::task::spawn_blocking(move || {
         let conn = crate::agent::store::open_write_connection(&db_path)
             .map_err(|e| ServerRefusal::Apply(ApplyRefusal::Store(e)))?;
-        apply_server(&conn, &saved, &params, origin, conversation_id, proposer, now_secs())
+        apply_server(
+            &conn,
+            Known {
+                saved: &saved,
+                ssh: &ssh,
+            },
+            &params,
+            origin,
+            conversation_id,
+            proposer,
+            now_secs(),
+        )
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?;
@@ -117,7 +136,7 @@ pub(super) enum ServerRefusal {
 /// as it was. The report is `propose_suggestions`' own shape, one group long.
 pub(super) fn apply_server(
     conn: &Connection,
-    saved: &SavedServers,
+    known: Known<'_>,
     params: &Value,
     origin: TurnOrigin,
     conversation_id: Option<i64>,
@@ -127,11 +146,13 @@ pub(super) fn apply_server(
     if !origin.user_started() {
         return Err(ServerRefusal::Problem(ServerProblem::RefusedInBackground));
     }
-    let planned = plan_server(params, saved).map_err(ServerRefusal::Problem)?;
+    let audience = Audience::of(proposer);
+    let planned = plan_server(params, known).map_err(ServerRefusal::Problem)?;
     if let Some(group_id) = planned.group_id {
-        check_amendable(conn, 0, group_id, planned.sweep_id).map_err(ServerRefusal::Apply)?;
+        check_amendable(conn, audience, 0, group_id, planned.sweep_id).map_err(ServerRefusal::Apply)?;
     }
-    let sweep_id = sweep_for(conn, planned.sweep_id, conversation_id, None, now).map_err(ServerRefusal::Apply)?;
+    let sweep_id =
+        sweep_for(conn, audience, planned.sweep_id, conversation_id, None, now).map_err(ServerRefusal::Apply)?;
     let group = NewGroup {
         proposer,
         intent: GroupIntent::SaveServer {
@@ -232,6 +253,25 @@ fn problem_words(problem: &ServerProblem) -> (&'static str, String) {
         ServerProblem::AlreadySaved { server_id } => (
             "alreadySaved",
             format!("That server is saved already. Suggest a change to it instead, with editing: {server_id}."),
+        ),
+        // ❌ None of these four says what the name stands for: no address, no saved id (which
+        // `list_volumes` would turn into one), nothing about a proxy beyond that there is one.
+        ServerProblem::UnknownSshHost => (
+            "unknownSshHost",
+            "The user's SSH config has no such name. list_ssh_hosts shows the names it has.".into(),
+        ),
+        ServerProblem::SshHostProxied => (
+            "sshHostProxied",
+            "That name reaches its server through something else, which Cmdr doesn't support yet. Tell the user."
+                .into(),
+        ),
+        ServerProblem::SshHostUnusable => (
+            "sshHostUnusable",
+            "Cmdr can't use what the SSH config says for that name. Ask the user to add the server in Servers.".into(),
+        ),
+        ServerProblem::SshHostSaved => (
+            "alreadySaved",
+            "The server that name stands for is saved already. Tell the user it's in Servers.".into(),
         ),
         ServerProblem::NameTaken { name } => (
             "nameTaken",

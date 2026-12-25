@@ -25,7 +25,8 @@
 //!
 //! Every result carries a typed [`Coverage`] block so the model can voice the
 //! index's honesty (spec §2.4): the freshness token (`fresh` / `scanning` /
-//! `stale` / `off`, only `fresh` authoritative), a typed "no index" / "not in
+//! `stale` / `off`, only `fresh` authoritative, and only with no changes missed
+//! there, `read/missed.rs`), a typed "no index" / "not in
 //! index" state instead of a wrong empty listing, and each size's exact-vs-
 //! lower-bound / stale / updating flags straight from `DirStats`.
 //!
@@ -57,6 +58,7 @@ use crate::ctx::{CallCtx, ToolAnswer};
 use crate::host::{Host, IndexReads};
 use crate::json::{self, wire};
 use crate::place::{Location, LocationInput, LocationMissResult, Via, resolve};
+use crate::read::missed::MissedChanges;
 use crate::tool::{Failure, Tool};
 
 mod gate;
@@ -96,15 +98,46 @@ pub(crate) struct Shaping<'a> {
     pub names: Arc<NameCollator>,
     /// Folders lead under `sortBy: "name"`, unless the person turned "folders first" off.
     pub folders_first: bool,
+    /// Whether a link's row may say what the link leads to.
+    pub links: LinkRows,
+}
+
+/// What a link's row says about the place it leads to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LinkRows {
+    /// Whether that's a folder.
+    Followed,
+    /// Nothing but that it's a link. For a caller with a scope: it can put a link to anywhere in a
+    /// folder of its own, so a row that says "folder" would say what's there outside.
+    Unfollowed,
+}
+
+impl LinkRows {
+    /// What the caller of `call` may read off a link.
+    pub(crate) fn for_call(call: &CallCtx) -> Self {
+        match call.scope {
+            Some(_) => Self::Unfollowed,
+            None => Self::Followed,
+        }
+    }
+
+    /// The kind of a row with these two flags.
+    fn kind(self, is_directory: bool, is_symlink: bool) -> RowKind {
+        match self {
+            Self::Unfollowed if is_symlink => RowKind::Symlink,
+            Self::Followed | Self::Unfollowed => RowKind::of(is_directory, is_symlink),
+        }
+    }
 }
 
 impl<'a> Shaping<'a> {
-    pub(crate) fn of(host: &'a Host) -> Self {
+    pub(crate) fn of(host: &'a Host, links: LinkRows) -> Self {
         Self {
             budget: host.max_result_tokens(),
             days: host.days(),
             names: host.name_collator(),
             folders_first: host.directory_sort_mode() != DirectorySortMode::MixedWithFiles,
+            links,
         }
     }
 }
@@ -206,6 +239,8 @@ pub(crate) struct VolumeView {
     pub enabled: bool,
     /// The index's freshness token, or `None` when the path resolves to no volume.
     pub freshness: Option<Freshness>,
+    /// Why the index may have missed changes at the folder listed, however fresh it is.
+    pub missed: Option<MissedChanges>,
     /// The part of this view the model sees: the volume's id and how full it is.
     pub block: VolumeBlock,
     /// The ground a walker holds right now, so a folder it's moving can say so.
@@ -504,6 +539,8 @@ impl Tool for ListDir {
             &opts,
             LiveDeps {
                 cancel: &call.cancel,
+                walked: &call.walked,
+                links: LinkRows::for_call(call),
                 cfg: LIVE_READ,
             },
         )
@@ -544,7 +581,7 @@ fn answer_from_index(
     opts: &ListOptions,
 ) -> Result<Reading, Failure<ListDirRefusal>> {
     let stats = index.dir_stats(index_id, &location.path).map_err(Failure::internal)?;
-    let children: Vec<ChildEntry> = rows.iter().map(|row| child_from_row(row, shaping.days)).collect();
+    let children: Vec<ChildEntry> = rows.iter().map(|row| child_from_row(row, shaping)).collect();
     let folder = IndexedFolder {
         index,
         index_id,
@@ -665,16 +702,16 @@ fn join_child_path(parent: &str, name: &str) -> String {
 /// Map an index `EntryRow` into the model-facing child shape. Typed against the
 /// row's fields. A folder's `size` starts as its own logical size and is replaced
 /// by the recursive total in [`with_folder_sizes`]; a file's is already final.
-fn child_from_row(row: &cmdr_index::store::EntryRow, days: &dyn LocalDays) -> ChildEntry {
+fn child_from_row(row: &cmdr_index::store::EntryRow, shaping: &Shaping<'_>) -> ChildEntry {
     // The claim starts EXACT: this is the row's own inode size, which is settled and
     // complete. A folder's recursive total, and the caveats that come with it,
     // arrives in `with_folder_sizes`.
     ChildEntry::new(
         row.name.clone(),
-        RowKind::of(row.is_directory, row.is_symlink),
+        shaping.links.kind(row.is_directory, row.is_symlink),
         SizeClaim::exact(row.logical_size),
         row.modified_at,
-        days,
+        shaping.days,
     )
 }
 

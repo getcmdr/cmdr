@@ -152,6 +152,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Система Windows не повідомила, куди потрапив цей елемент. Можливо, його видалено остаточно. Подивіться в Кошику.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Читання елементів цієї операції…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -232,9 +236,21 @@
   "@operationLog.skipReason.noContent": {
     "sourceHash": "47499fd"
   },
+  "operationLog.skipReason.alsoPicked": "Cmdr пропустив цей елемент, бо він замінив би інший елемент, який ви вибрали.",
+  "@operationLog.skipReason.alsoPicked": {
+    "sourceHash": "c9afd9a"
+  },
+  "operationLog.skipReason.linkToDestination": "Cmdr пропустив цей елемент, бо це символічне посилання на те, що він замінив би.",
+  "@operationLog.skipReason.linkToDestination": {
+    "sourceHash": "5430ec4"
+  },
   "operationLog.skipReason.brokenLink": "Cmdr пропустив цей елемент через зламане символічне посилання.",
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
+  },
+  "operationLog.skipReason.linkNotHeld": "Cmdr пропустив цей елемент, бо місце призначення не може зберігати посилання.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
   },
   "operationLog.skipReason.alreadyGone": "Цей елемент уже був таким, як до операції.",
   "@operationLog.skipReason.alreadyGone": {
@@ -267,6 +283,18 @@
   "operationLog.skipReason.inUse": "Цей елемент щось використовувало, можливо, інша програма, тож Cmdr його залишив.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Цей елемент знову на початковому місці, але переміщену копію щось використовувало, тож вона теж лишилася. Закрийте програму, яка її використовує, і відкотіть решту.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Цей елемент знову на початковому місці, але Cmdr не вдалося прибрати переміщену копію, тож вона теж лишилася. Перевірте, чи дозволено вам її видаляти, і відкотіть решту.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Цей елемент знову на початковому місці, і переміщена копія теж лишилася. Щось із них відтоді змінилося, або Cmdr не зміг це перевірити, тож залишив обидва файли. Видаліть той, який вам не потрібен.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr не вдалося точно визначити за журналом операцій, де розташований цей елемент, тож Cmdr залишив його як є.",
   "@operationLog.skipReason.unreadablePath": {
@@ -323,6 +351,14 @@
   "operationLog.summary.archiveEdit": "Відредаговано архів",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
+  },
+  "operationLog.summary.archiveEditCanceled": "Редагування архіву скасовано",
+  "@operationLog.summary.archiveEditCanceled": {
+    "sourceHash": "9dd1217"
+  },
+  "operationLog.summary.archiveEditStopped": "Не вдалося завершити редагування архіву",
+  "@operationLog.summary.archiveEditStopped": {
+    "sourceHash": "f21f13f"
   },
   "operationLog.summary.archiveExtract": "Розпаковано архів",
   "@operationLog.summary.archiveExtract": {
@@ -479,6 +515,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Система Windows не повідомила, куди саме у Кошику потрапили ці елементи, тож Cmdr не може повернути їх назад. Але ви можете самостійно відновити їх із Кошика.} other {Система не повідомила, куди саме у Смітнику потрапили ці елементи, тож Cmdr не може повернути їх назад. Але ви можете самостійно відновити їх зі Смітника.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Система Windows не повідомила, куди потрапили деякі з цих елементів. Можливо, їх видалено остаточно, і Cmdr не може повернути їх назад. Подивіться в Кошику.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Підʼєднайте диск, який використовувала ця операція, а потім спробуйте ще раз.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

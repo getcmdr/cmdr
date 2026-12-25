@@ -1,21 +1,37 @@
 //! IPC for the reveal feature: the Settings rows' read/write pairs. The frontend's
-//! "I'm listening now" drain lives in `delivery`, since Windows has it too.
+//! "I'm listening now" drain is `crate::commands::platform::pending_reveals`, since Windows has it too.
 //!
 //! The two registration commands read through to the OS on every call. ❌ Never cache the
 //! answer in `settings.json`: the `NSFileViewer` key is machine state anyone can change
 //! from outside Cmdr, and a stored flag would show the user a switch that disagrees with
 //! their Mac. `DETAILS.md` § "Not a stored setting".
 
+use std::path::Path;
 use std::time::Duration;
 
 use cmdr_fs::deadline::blocking_with_timeout;
 
 use super::finder_extension::{FinderExtensionStatus, for_this_copy};
-use super::registration::{GlobalDomain, RevealHandlerBlocker, RevealHandlerStatus, RevealRegistration, own_bundle_id};
+use super::homebrew;
+use super::registration::{GlobalDomain, RevealHandlerBlocker, RevealHandlerStatus, RevealRegistration};
+use crate::prod_instance::platform::macos::own_bundle_id;
 
 /// Build the registration state machine over the real global domain.
 fn registration() -> RevealRegistration<GlobalDomain> {
-    RevealRegistration::new(GlobalDomain, own_bundle_id(), install_blocker())
+    RevealRegistration::new(GlobalDomain, own_bundle_id(), install_blocker(), installed_by_homebrew)
+}
+
+/// Homebrew's default prefixes: Apple silicon, then Intel. A custom one isn't looked for.
+const HOMEBREW_PREFIXES: [&str; 2] = ["/opt/homebrew", "/usr/local"];
+
+/// Whether Homebrew installed the copy this process runs from (`homebrew.rs` holds the rule).
+fn installed_by_homebrew() -> bool {
+    let Ok(bundle) = crate::install_location::running_bundle() else {
+        return false;
+    };
+    let caskrooms = HOMEBREW_PREFIXES.map(|prefix| Path::new(prefix).join("Caskroom"));
+    let quarantine = xattr::get(&bundle, "com.apple.quarantine").ok().flatten();
+    homebrew::installed(&bundle, &caskrooms, quarantine.as_deref())
 }
 
 /// Whether this copy of Cmdr is one we're willing to write into a machine-wide key.

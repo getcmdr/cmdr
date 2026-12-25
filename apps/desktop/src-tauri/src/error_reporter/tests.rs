@@ -13,6 +13,7 @@ use std::time::{Duration, SystemTime};
 use zip::{DateTime as ZipDateTime, ZipArchive};
 
 mod cap_tests;
+mod full_report_test;
 mod privacy_tests;
 mod provenance_tests;
 
@@ -35,7 +36,7 @@ fn sample_manifest() -> BundleManifest {
             indexing_enabled: true,
             ai_provider: "local".to_string(),
             mcp_enabled: false,
-            mcp_port: crate::mcp::config::DEFAULT_PORT,
+            mcp_port: crate::settings::agent_access::DEFAULT_PORT,
             verbose_logging: false,
             max_log_storage_mb: 200,
             error_reports_enabled: false,
@@ -789,7 +790,7 @@ mod settings_defaults_tests {
             "hardcoded default for indexing.enabled is true"
         );
         assert_eq!(resolved.ai_provider, "local");
-        assert_eq!(resolved.mcp_port, crate::mcp::config::DEFAULT_PORT);
+        assert_eq!(resolved.mcp_port, crate::settings::agent_access::DEFAULT_PORT);
         assert_eq!(resolved.max_log_storage_mb, 200);
         assert!(!resolved.error_reports_enabled);
     }
@@ -849,9 +850,24 @@ mod settings_defaults_tests {
 
         let resolved = ResolvedSettings::from_settings(&Settings::default());
         assert!(resolved.indexing_enabled, "type mismatch → hardcoded fallback applies");
-        assert_eq!(resolved.mcp_port, crate::mcp::config::DEFAULT_PORT);
+        assert_eq!(resolved.mcp_port, crate::settings::agent_access::DEFAULT_PORT);
 
         settings_defaults::reset_for_test();
+    }
+
+    /// A panic under the defaults' lock loses neither the values already there nor later ones.
+    #[test]
+    fn the_defaults_outlive_a_poisoned_lock() {
+        let _g = test_lock();
+        settings_defaults::record(HashMap::from([("ai.provider".to_string(), SettingValue::Bool(true))]));
+        settings_defaults::poison_for_test();
+        assert_eq!(settings_defaults::lookup_bool("ai.provider"), Some(true));
+
+        settings_defaults::record(HashMap::from([("ai.provider".to_string(), SettingValue::Bool(false))]));
+        assert_eq!(settings_defaults::lookup_bool("ai.provider"), Some(false));
+
+        settings_defaults::reset_for_test();
+        assert_eq!(settings_defaults::lookup_bool("ai.provider"), None);
     }
 
     /// A report says what Cmdr actually ran with, the organization's locks over the stored

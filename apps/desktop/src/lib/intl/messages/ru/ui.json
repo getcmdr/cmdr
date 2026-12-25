@@ -156,6 +156,10 @@
   "@ui.loadingIcon.readingTagsWhy": {
     "sourceHash": "10241fe"
   },
+  "ui.loadingIcon.readingTagsWhyFilter": "Это потому, что вы фильтруете файлы по тегам.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
   "ui.loadingIcon.readingTagsAria": "Чтение тегов",
   "@ui.loadingIcon.readingTagsAria": {
     "sourceHash": "42e0dd1"
@@ -416,6 +420,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} останется на месте.} one {{first} и еще {moreText} останутся на месте.} few {{first} и еще {moreText} останутся на месте.} many {{first} и еще {moreText} останутся на месте.} other {{first} и еще {moreText} останутся на месте.}} При таком перемещении личные данные, ссылки и часть кода, который запускается сам, остаются на прежнем месте.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} останется на месте, но таких объектов может быть больше.} one {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.} few {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.} many {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.} other {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.}} Cmdr не удалось заранее проверить все. При таком перемещении личные данные, ссылки и часть кода, который запускается сам, остаются на прежнем месте.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Некоторые объекты могут остаться на месте. Cmdr не удалось заранее проверить все, а при таком перемещении личные данные, ссылки и часть кода, который запускается сам, остаются на прежнем месте.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Если имя папки или файла там уже занято, объект останется на месте.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"
@@ -435,6 +451,34 @@
   "ui.toolAsk.pathWrite.undoUnknown": "Cmdr пока не знает, можно ли будет это отменить.",
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "Создать эту папку?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "В папке {folder} будет создана новая папка {name}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Создать этот файл?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "В папке {folder} будет создан новый пустой файл {name}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, =1 {Изменить теги этого объекта?} one {Изменить теги этих объектов?} few {Изменить теги этих объектов?} many {Изменить теги этих объектов?} other {Изменить теги этих объектов?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Теги изменятся у {countText} {count, plural, one {объекта} few {объектов} many {объектов} other {объекта}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr проверит это, когда вы разрешите.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
   },
   "ui.toolAsk.rollback.title": "Откатить операцию?",
   "@ui.toolAsk.rollback.title": {

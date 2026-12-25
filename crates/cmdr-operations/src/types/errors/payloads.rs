@@ -5,6 +5,7 @@
 //! `pub use payloads::*`, so every `types::` path holds and `bindings.ts` doesn't
 //! move.
 
+use cmdr_archive::read::QuarantineReason;
 use serde::{Deserialize, Serialize};
 
 /// Which half of a transfer refused the write, for [`super::WriteOperationError::ReadOnlyDevice`].
@@ -148,6 +149,19 @@ pub enum ArchiveNameRefusal {
     Empty,
 }
 
+impl super::WriteOperationError {
+    /// The refusal of `entry`, a name the archive reader quarantines for `reason`.
+    pub(crate) fn refused_entry_name(entry: String, reason: QuarantineReason) -> Self {
+        let reason = match reason {
+            QuarantineReason::ParentTraversal => ArchiveNameRefusal::ParentTraversal,
+            QuarantineReason::TooDeep => ArchiveNameRefusal::TooDeep,
+            QuarantineReason::TooLong => ArchiveNameRefusal::TooLong,
+            QuarantineReason::Empty => ArchiveNameRefusal::Empty,
+        };
+        Self::ArchiveEntryNameRefused { entry, reason }
+    }
+}
+
 /// Which limit of the archive reader a fresh archive would run into, for
 /// [`super::WriteOperationError::ArchiveTooBigToOpen`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -265,12 +279,20 @@ pub enum TrashRefusalKind {
     /// lock violation from the Shell). Retryable: closing it there lets the move through.
     InUse,
     /// macOS couldn't find a Trash for the item's volume
-    /// (`NSFeatureUnsupportedError`), or on Windows the item's drive has no Recycle Bin
-    /// that can take it (the Shell would have deleted it for good, so Cmdr stopped it).
+    /// (`NSFeatureUnsupportedError`), or on Windows the item's drive keeps no Recycle Bin
+    /// (the Shell would have deleted it for good, so Cmdr stopped it).
     /// On macOS it reads as "this volume doesn't have one", and that is what it says for
     /// a File Provider folder the app can't reach, which is why the UI treats it as
     /// permission-adjacent rather than as a fact about the disk.
     NoTrashForVolume,
+    /// The item is bigger than its drive's Recycle Bin takes, so the Shell would have deleted
+    /// it for good and Cmdr stopped it. A higher limit in the bin's Properties lets it
+    /// through, and a permanent delete still works. Only Windows reports it.
+    PastBinLimit,
+    /// The drive has a Recycle Bin, but the Shell wouldn't move the item into it and would have
+    /// deleted it for good, so Cmdr stopped it: a damaged bin, mostly. ❌ No surface offers a
+    /// permanent delete for it, since the bin can be repaired. Only Windows reports it.
+    BinRefused,
     /// The Recycle Bin can't take an item with this name: Windows' Shell reads a name ending in
     /// a period or space, or a device name (`aux.txt`), as another file, so Cmdr never asks it.
     /// A permanent delete still works, and so does a rename first. Only Windows reports it.
@@ -288,6 +310,58 @@ pub enum TrashRefusalKind {
     FinderNotAllowed,
     /// Anything else, including every Linux refusal.
     Other,
+}
+
+/// Every reason but `Other`, the one that opens the most doors for the user first: a batch of
+/// nine items where one was refused for permission is still a batch where granting a permission
+/// might help, and the majority answer would hide that. The reasons read from the item and where
+/// it sits come next, each naming a concrete fix the user can make; `FinderNotAllowed` and
+/// `CloudDriveRefused` sit with them, since each names its own way through (turning Automation
+/// back on; asking Finder).
+const RANKED_REFUSALS: [TrashRefusalKind; 12] = [
+    TrashRefusalKind::NotPermitted,
+    TrashRefusalKind::Locked,
+    TrashRefusalKind::FolderNotWritable,
+    TrashRefusalKind::OwnedByAnotherUser,
+    TrashRefusalKind::FinderNotAllowed,
+    TrashRefusalKind::CloudDriveRefused,
+    TrashRefusalKind::TrashNotWritable,
+    TrashRefusalKind::InUse,
+    TrashRefusalKind::PastBinLimit,
+    TrashRefusalKind::BinRefused,
+    TrashRefusalKind::NoTrashForVolume,
+    TrashRefusalKind::NameNotRecyclable,
+];
+
+/// How many of a trash's refused items one reason kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashRefusedReason {
+    /// Why they stayed.
+    pub reason: TrashRefusalKind,
+    /// How many top-level items it kept.
+    pub item_count: u32,
+}
+
+impl TrashRefusedReason {
+    /// Each reason among `reasons` once with its count, the strongest first
+    /// ([`RANKED_REFUSALS`]) and `Other` last.
+    pub(crate) fn grouped(reasons: impl IntoIterator<Item = (TrashRefusalKind, u32)>) -> Vec<Self> {
+        let mut groups: Vec<Self> = Vec::new();
+        for (reason, item_count) in reasons {
+            match groups.iter_mut().find(|group| group.reason == reason) {
+                Some(group) => group.item_count += item_count,
+                None => groups.push(Self { reason, item_count }),
+            }
+        }
+        groups.sort_by_key(|group| {
+            RANKED_REFUSALS
+                .iter()
+                .position(|ranked| *ranked == group.reason)
+                .unwrap_or(RANKED_REFUSALS.len())
+        });
+        groups
+    }
 }
 
 /// A file that exceeds the destination filesystem's per-file size limit.

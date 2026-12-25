@@ -15,7 +15,7 @@ use cmdr_fs::volume::{ShareLink, ShareLinkExpiry, Volume, VolumeError};
 use tauri::AppHandle;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 /// Mints a share link to the file at `path` on `volume_id`, valid for
 /// `expires_in`, and copies it to the clipboard.

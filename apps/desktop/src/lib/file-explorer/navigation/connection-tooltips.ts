@@ -5,7 +5,7 @@ import type { ConnectionState } from '../types'
 /**
  * What the row's connection dot says on hover, one sentence per state.
  *
- * ❗ Exhaustive over `ConnectionState` by a `Record`, so a seventh state can't
+ * ❗ Exhaustive over `ConnectionState` by a `Record`, so another state can't
  * compile until someone writes its words. The dot is the only thing on a server
  * row that says how live it is, and a state that quietly borrowed another's
  * sentence is how "signed out" came to read as "using system connection".
@@ -17,6 +17,7 @@ const CONNECTION_TOOLTIP_KEYS: Record<ConnectionState, MessageKey> = {
   needs_sign_in: 'fileExplorer.navigation.connectionTooltipNeedsSignIn',
   needs_host_key_approval: 'fileExplorer.navigation.connectionTooltipNeedsHostKey',
   saved: 'fileExplorer.navigation.connectionTooltipSaved',
+  switched_off: 'fileExplorer.navigation.connectionTooltipSwitchedOff',
 }
 
 /** What the dot needs to know about the volume besides its state. */

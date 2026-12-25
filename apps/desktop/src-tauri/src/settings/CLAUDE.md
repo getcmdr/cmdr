@@ -15,7 +15,9 @@ satisfies the live-apply rule below.
 - `archive_extensions.rs`: the Opening files rows folded into the backend's archive extensions (the startup seed).
 - `ask_cmdr.rs`: the AI and Ask Cmdr settings the agent reads fresh per send or wake (model, chat memory, efforts, the
   spend pause, proactive, wake delay), each with a pure `parse_*` half.
+- `agent_access.rs`: whether agents reach Cmdr (the `agents.enabled` rules, and the HTTP door's port).
 - `ai_gates.rs`: switches the AI gates read fresh (`askCmdr.enabled` via the policy `overlay`, held-"no" markers).
+- `go_to_latest_shortcut.rs`: the global Go to latest shortcut's default per OS.
 - `store_watch.rs`: saves `settings.json` the moment a fresh-read key reaches the shared store, then tells its owner.
 - `restricted_shortcuts.rs`: the viewer's read-only snapshot of `shortcuts.json` (its keys are remappable, and it has no
   store access); `lib/shortcuts/DETAILS.md` § "The viewer's keys".

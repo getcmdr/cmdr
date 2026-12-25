@@ -9,8 +9,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{ListingProgress, Volume, VolumeError};
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::entry::FileEntry;
 
 use super::path_exists;

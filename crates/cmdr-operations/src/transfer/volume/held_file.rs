@@ -8,6 +8,7 @@
 //! the links on the way to it. A server's stat follows those, so once the copy's folder is a
 //! link to the originals, "the copy" is an original.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -24,7 +25,7 @@ use cmdr_operation_log::types::SkipReason;
 use super::super::super::ledger::{WrittenFile, WrittenIdentity};
 use super::super::super::reversal::{PresentRecheck, recheck_volume, recheck_volume_link};
 use super::super::super::unblocked_removal::{NodeKind, RemovalRefused, delete_clearing_blockers};
-use super::source_sweep::SourceStamp;
+use super::source_ledger::SourceStamp;
 use crate::rt::Instant;
 
 /// How long a look at one folder answers for the files under it, once many held files get
@@ -62,7 +63,7 @@ impl HeldFile {
         &mut self,
         runtime: &Handle,
         volume: &Arc<dyn Volume>,
-        links: &mut LinksOnTheWay<'_>,
+        links: &mut LinksOnTheWay,
     ) -> ItemResult {
         let result = self.check_and_remove(runtime, volume, links).await;
         if matches!(result, ItemResult::Skipped(SkipReason::InUse)) {
@@ -76,17 +77,22 @@ impl HeldFile {
         &mut self,
         runtime: &Handle,
         volume: &Arc<dyn Volume>,
-        links: &mut LinksOnTheWay<'_>,
+        links: &mut LinksOnTheWay,
     ) -> ItemResult {
         let mut recheck = match self.recheck(&**volume).await {
             Ok(recheck) => recheck,
             Err(e) => return self.unread(&e),
         };
-        if self.was_held
-            && recheck == PresentRecheck::Act
-            && let Err(reason) = links.unchanged(&**volume, &self.file.path).await
-        {
-            recheck = PresentRecheck::Skip(reason);
+        if recheck == PresentRecheck::Act {
+            // Something held it, so every folder above it was noted then.
+            let unknown = match self.was_held {
+                true => Unknown::KeepsTheItem,
+                false => Unknown::SaysNothing,
+            };
+            let above = self.file.path.parent();
+            if let Err(reason) = links.unchanged(&**volume, above, unknown).await {
+                recheck = PresentRecheck::Skip(reason);
+            }
         }
         if let PresentRecheck::Skip(reason) = recheck {
             log::info!(
@@ -158,16 +164,26 @@ fn removal_result(path: &AppPath, removed: Result<(), RemovalRefused>) -> ItemRe
     }
 }
 
-/// The links on the way to the files something held, as the first refusal under each folder
-/// saw them. Asks nothing until a file is held.
+/// The links on the way to what a cancel takes back: none at a folder the operation made, and
+/// above those whatever the first refusal of a held file saw.
+///
+/// ❗ Asked for every item, held or not: a volume's file is known by its size alone and an empty
+/// folder by nothing, so each has to be where the operation made it.
 ///
 /// By what changed, ❌ not by a link's date as the history engine does: the waits are seconds,
 /// and a server's clock is often off by more.
-pub(super) struct LinksOnTheWay<'a> {
-    /// The folders this operation made, so none was a link, whatever a refusal finds there.
-    made_here: &'a [AppPathBuf],
-    /// Filled at the first refusal, from `made_here` first.
+pub(super) struct LinksOnTheWay {
+    /// The folders this operation made, none of them a link, and the ones a refusal noted.
     folders: HashMap<AppPathBuf, Seen>,
+}
+
+/// What a folder nobody noted comes to in [`LinksOnTheWay::unchanged`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unknown {
+    /// The person had it before the operation, link or not, so it says nothing.
+    SaysNothing,
+    /// It couldn't be read when a file under it was held, so nothing proves the way.
+    KeepsTheItem,
 }
 
 /// What stands where a folder on the way should be.
@@ -191,12 +207,16 @@ impl From<Way> for Seen {
     }
 }
 
-impl<'a> LinksOnTheWay<'a> {
-    pub(super) fn under(made_here: &'a [AppPathBuf]) -> Self {
-        Self {
-            made_here,
-            folders: HashMap::new(),
-        }
+impl LinksOnTheWay {
+    pub(super) fn under(made_here: &[AppPathBuf]) -> Self {
+        // Both spellings of each: the walk joins a folder's children under its canonical one.
+        let folders = made_here
+            .iter()
+            .flat_map(|made| [Some(made.clone()), made.to_canonical().ok().map(Cow::into_owned)])
+            .flatten()
+            .map(|made| (made, Seen::from(Way::Folder)))
+            .collect();
+        Self { folders }
     }
 
     /// Looks at every folder again before the next retry: what was seen before a wait says
@@ -211,10 +231,7 @@ impl<'a> LinksOnTheWay<'a> {
     /// Notes the folders above `path` that no held file noted yet. One that can't be read
     /// isn't noted, so a retry under it leaves the file.
     async fn note(&mut self, volume: &dyn Volume, path: &AppPath) {
-        for made in std::mem::take(&mut self.made_here) {
-            self.folders.insert(made.clone(), Seen::from(Way::Folder));
-        }
-        for folder in folders_above(volume, path) {
+        for folder in up_from(volume, path.parent()) {
             if !self.folders.contains_key(folder)
                 && let Ok(way) = way_at(volume, folder).await
             {
@@ -223,12 +240,20 @@ impl<'a> LinksOnTheWay<'a> {
         }
     }
 
-    /// `Ok` when every folder above `path` is as it was when a file under it was first held.
-    /// One that's a link now, or leads elsewhere, is [`SkipReason::Drift`].
-    async fn unchanged(&mut self, volume: &dyn Volume, path: &AppPath) -> Result<(), SkipReason> {
-        for above in folders_above(volume, path) {
+    /// `Ok` when `folder` and every one above it is as it was made or noted. One that's a link
+    /// now, or leads elsewhere, is [`SkipReason::Drift`].
+    pub(super) async fn unchanged(
+        &mut self,
+        volume: &dyn Volume,
+        folder: Option<&AppPath>,
+        unknown: Unknown,
+    ) -> Result<(), SkipReason> {
+        for above in up_from(volume, folder) {
             let Some(folder) = self.folders.get_mut(above) else {
-                return Err(SkipReason::UnverifiablePrecondition);
+                match unknown {
+                    Unknown::SaysNothing => continue,
+                    Unknown::KeepsTheItem => return Err(SkipReason::UnverifiablePrecondition),
+                }
             };
             if folder
                 .looked_at
@@ -248,9 +273,9 @@ impl<'a> LinksOnTheWay<'a> {
     }
 }
 
-/// Every folder above `path`, up to the volume's root.
-fn folders_above<'a>(volume: &'a dyn Volume, path: &'a AppPath) -> impl Iterator<Item = &'a AppPath> {
-    std::iter::successors(path.parent(), |above| above.parent()).take_while(|above| *above != volume.root())
+/// `folder` and every one above it, up to the volume's root.
+fn up_from<'a>(volume: &'a dyn Volume, folder: Option<&'a AppPath>) -> impl Iterator<Item = &'a AppPath> {
+    std::iter::successors(folder, |above| above.parent()).take_while(|above| *above != volume.root())
 }
 
 /// What stands at `folder` right now.

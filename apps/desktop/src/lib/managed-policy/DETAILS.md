@@ -54,9 +54,8 @@ window shows the backend's answer.
 
 ## Decisions
 
-- **The fetch lives in `initializeSettings`, not `initWindowSettings`.** The main window's layout reaches the store
-  through `initReactiveSettings()` directly, and applying the policy before `initialized` is what guarantees no consumer
-  (the updater's first `updates.autoCheck` read, the first `pushConfigToBackend()`) ever sees the unlocked value. Every
-  full window still gets it through `initWindowSettings()`.
+- **The fetch lives in `initializeSettings`, not `initWindowSettings`.** Applying the policy before `initialized` is
+  what guarantees no consumer (the updater's first `updates.autoCheck` read, the first `pushConfigToBackend()`) ever
+  sees the unlocked value, whichever call loads the store first.
 - **Pinned and narrowed render differently.** Disabling `ai.provider` whole under `DisableCloudAI` would also take away
   `local` and `off`, which the policy allows; the provider control rules out the `cloud` option itself.

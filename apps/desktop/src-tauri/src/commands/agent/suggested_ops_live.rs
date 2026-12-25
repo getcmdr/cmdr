@@ -122,7 +122,7 @@ pub async fn suggested_ops_live_facts(
     .ok_or(SuggestedOpsLiveFactsError::UnknownGroup)?;
 
     let volume_id = group.source_volume_id.as_str();
-    let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(volume_id) else {
+    let Some(volume) = crate::volume_registry::get_volume_manager().get(volume_id) else {
         return Err(match crate::unregistered_volumes::why_unregistered(volume_id).await {
             crate::unregistered_volumes::Unregistered::NotConnected => SuggestedOpsLiveFactsError::SourceNotConnected,
             crate::unregistered_volumes::Unregistered::Gone => SuggestedOpsLiveFactsError::SourceGone,
@@ -183,7 +183,7 @@ async fn new_name_states(
     let target = if same_volume {
         Some(source_volume)
     } else {
-        crate::file_system::volume::manager::get_volume_manager().get(target_id)
+        crate::volume_registry::get_volume_manager().get(target_id)
     };
     let Some(target) = target else {
         return landings
@@ -245,6 +245,7 @@ mod tests {
             modified: Some(1_700_000_000),
             inode: Some(12),
             is_directory: false,
+            is_link: false,
         });
         assert_eq!(
             serde_json::to_value(SuggestedOpLiveFact {
@@ -264,6 +265,7 @@ mod tests {
             modified: None,
             inode: None,
             is_directory: true,
+            is_link: false,
         });
         assert_eq!(
             serde_json::to_value(folder).unwrap(),
@@ -285,6 +287,7 @@ mod tests {
             modified: Some(1),
             inode: Some(inode),
             is_directory: false,
+            is_link: false,
         }
     }
 

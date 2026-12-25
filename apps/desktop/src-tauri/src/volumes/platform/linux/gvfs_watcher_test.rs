@@ -1,6 +1,6 @@
 use super::*;
-use crate::file_system::volume::manager::test_support::{RetiringVolume, TestVolumeRegistration};
 use crate::test_support::{TestDir, wait_until_async};
+use crate::volume_registry::test_support::{RetiringVolume, TestVolumeRegistration};
 use std::cell::RefCell;
 use std::fs;
 use std::io;
@@ -54,17 +54,11 @@ fn a_share_mounted_later_is_registered_and_its_unmount_noticed() {
 
     fs::create_dir(dir.join(SHARE)).unwrap();
     folder.look();
-    assert!(
-        get_volume_manager().get(id.as_str()).is_some(),
-        "the new share is registered"
-    );
+    assert!(get_volume_manager().get(&id).is_some(), "the new share is registered");
 
     fs::remove_dir(dir.join(SHARE)).unwrap();
     folder.look();
-    assert!(
-        get_volume_manager().get(id.as_str()).is_none(),
-        "and gone with its folder"
-    );
+    assert!(get_volume_manager().get(&id).is_none(), "and gone with its folder");
 }
 
 /// Only a share that came gets a direct connection, one that comes back included: a copy

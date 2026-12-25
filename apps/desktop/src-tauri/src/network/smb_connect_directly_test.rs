@@ -290,3 +290,40 @@ fn mounted_share(server: &str, share: &str) -> MountRead {
         port: 445,
     })
 }
+
+/// A guest's mount has no password to save, so asking for one had no answer: "Turn on direct
+/// connection" in the delete dialog ended at a sign-in on a share that connects by itself (#2298).
+#[tokio::test]
+async fn a_guests_mount_connects_as_a_guest_and_an_accounts_mount_asks() {
+    use cmdr_smb::volume::testing::memory_server::MemorySmbServer;
+
+    let _secrets = crate::test_support::isolate_secrets();
+    let server = MemorySmbServer::start(&["docs"]).await;
+    let port = server.port();
+    let mounted_as = move |account: Option<&'static str>| {
+        move |_: &str| {
+            MountRead::Smb(SmbMountInfo {
+                server: "127.0.0.1".to_string(),
+                share: "docs".to_string(),
+                subpath: None,
+                username: account.map(str::to_string),
+                port,
+            })
+        }
+    };
+    let limit = Duration::from_secs(3);
+    let dir = TestDir::new("connect_directly_guest");
+
+    let account = Registered::at("account", &dir);
+    let asked = connect_directly_unless_switched_off_within(&account.0, limit, mounted_as(Some("test_user_1"))).await;
+    assert!(
+        matches!(asked, Ok(UpgradeResult::CredentialsNeeded { .. })),
+        "{asked:?}"
+    );
+
+    let guest = Registered::at("guest", &dir);
+    let connected = connect_directly_unless_switched_off_within(&guest.0, limit, mounted_as(Some("GUEST"))).await;
+    assert!(matches!(connected, Ok(UpgradeResult::Success)), "{connected:?}");
+    let volume = get_volume_manager().get(&guest.0).expect("registered");
+    assert_eq!(volume.backend_kind(), cmdr_fs::volume::BackendKind::Smb);
+}

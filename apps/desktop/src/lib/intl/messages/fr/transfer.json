@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr ne peut pas ouvrir cette archive, mais d’autres apps le peuvent peut-être.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "L’archive est un zip : {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {fichier} many {fichiers} other {fichiers}} et {foldersText} {folders, plural, one {dossier} many {dossiers} other {dossiers}}} foldersOnly {{foldersText} {folders, plural, one {dossier} many {dossiers} other {dossiers}}} other {{filesText} {files, plural, one {fichier} many {fichiers} other {fichiers}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"
@@ -63,21 +71,25 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{countText} {count, plural, one {élément est apparu} many {éléments sont apparus} other {éléments sont apparus}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} pendant le déplacement et {count, plural, one {y reste} many {y restent} other {y restent}}.",
+  "transfer.appearedDuringMove": "{countText} {count, plural, one {élément est apparu} many {éléments sont apparus} other {éléments sont apparus}} dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}} pendant le déplacement et {count, plural, one {y reste} many {y restent} other {y restent}}.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{countText} {count, plural, one {élément a changé} many {éléments ont changé} other {éléments ont changé}} pendant le déplacement et {count, plural, one {reste} many {restent} other {restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}}.",
+  "transfer.changedDuringMove": "{countText} {count, plural, one {élément a changé} many {éléments ont changé} other {éléments ont changé}} pendant le déplacement et {count, plural, one {reste là où il est} many {restent là où ils sont} other {restent là où ils sont}}, dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : Cmdr n’a pas pu déterminer si {count, plural, one {cet élément avait changé} many {ces éléments avaient changé} other {ces éléments avaient changé}} pendant le déplacement.",
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {élément reste là où il est} many {éléments restent là où ils sont} other {éléments restent là où ils sont}}, dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}} : Cmdr n’a pas pu déterminer si {count, plural, one {cet élément avait changé} many {ces éléments avaient changé} other {ces éléments avaient changé}} pendant le déplacement.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : l’archive ne contient {count, plural, one {ni ses tags ni ses autres attributs} many {ni leurs tags ni leurs autres attributs} other {ni leurs tags ni leurs autres attributs}}.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {élément reste là où il est} many {éléments restent là où ils sont} other {éléments restent là où ils sont}}, dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}} : l’archive ne contient {count, plural, one {ni ses données supplémentaires d’autres apps (flux de données alternatifs) ni ses autres attributs} many {ni leurs données supplémentaires d’autres apps (flux de données alternatifs) ni leurs autres attributs} other {ni leurs données supplémentaires d’autres apps (flux de données alternatifs) ni leurs autres attributs}}.} other {{countText} {count, plural, one {élément reste là où il est} many {éléments restent là où ils sont} other {éléments restent là où ils sont}}, dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}} : l’archive ne contient {count, plural, one {ni ses tags ni ses autres attributs} many {ni leurs tags ni leurs autres attributs} other {ni leurs tags ni leurs autres attributs}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "cb6a7dd"
+  },
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {élément reste là où il est} many {éléments restent là où ils sont} other {éléments restent là où ils sont}}, dans {scope, select, manyFolders {« {folderName} » et d’autres dossiers source} other {« {folderName} »}} : le disque de destination ne peut pas stocker les données supplémentaires d’autres apps (flux de données alternatifs).",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "Cmdr n’a pas pu confirmer que les copies soient entièrement écrites sur {volumeName}. Si le disque a été débranché ou est défaillant, vérifiez les copies avant de vous y fier.",
   "@transfer.durabilityUnconfirmed": {
@@ -91,9 +103,17 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Cette destination ne peut pas stocker certains détails, que les éléments déplacés n’ont donc plus : {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} élément verrouillé est resté à sa place.} many {{countText} éléments verrouillés sont restés à leur place.} other {{countText} éléments verrouillés sont restés à leur place.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
+  },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} fichier est encore dans l’archive, car son nom ne peut pas être utilisé sans risque. Gardez l’archive pour ne pas le perdre.} many {{countText} fichiers sont encore dans l’archive, car leurs noms ne peuvent pas être utilisés sans risque. Gardez l’archive pour ne pas les perdre.} other {{countText} fichiers sont encore dans l’archive, car leurs noms ne peuvent pas être utilisés sans risque. Gardez l’archive pour ne pas les perdre.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
   },
   "transfer.systemLockedKept": "{count, plural, one {{countText} élément est verrouillé par macOS, il est donc resté à sa place.} many {{countText} éléments sont verrouillés par macOS, ils sont donc restés à leur place.} other {{countText} éléments sont verrouillés par macOS, ils sont donc restés à leur place.}}",
   "@transfer.systemLockedKept": {
@@ -119,9 +139,45 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {{countText} élément ignoré car il aurait remplacé un autre élément que vous avez choisi.} many {{countText} éléments ignorés car ils auraient remplacé d’autres éléments que vous avez choisis.} other {{countText} éléments ignorés car ils auraient remplacé d’autres éléments que vous avez choisis.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {{countText} élément ignoré à cause d’un lien symbolique vers ce qu’il aurait remplacé.} many {{countText} éléments ignorés à cause de liens symboliques vers ce qu’ils auraient remplacé.} other {{countText} éléments ignorés à cause de liens symboliques vers ce qu’ils auraient remplacé.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {{countText} élément ignoré à cause d’un lien symbolique rompu.} many {{countText} éléments ignorés à cause de liens symboliques rompus.} other {{countText} éléments ignorés à cause de liens symboliques rompus.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} élément ignoré car la destination ne peut pas contenir de liens.} many {{countText} éléments ignorés car la destination ne peut pas contenir de liens.} other {{countText} éléments ignorés car la destination ne peut pas contenir de liens.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
+  "transfer.outOfReach.item": "« {name} » dans « {folderName} »",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "{countText} de plus",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} élément est resté à sa place, tout comme le dossier qui le contient : {items}. Cet ordinateur ne peut pas l’ouvrir par son nom : souvent, un autre élément y porte un nom qui a l’air identique.} many {{countText} éléments sont restés à leur place, tout comme les dossiers qui les contiennent : {items}. Cet ordinateur ne peut pas les ouvrir par leur nom : souvent, un autre élément y porte un nom qui a l’air identique.} other {{countText} éléments sont restés à leur place, tout comme les dossiers qui les contiennent : {items}. Cet ordinateur ne peut pas les ouvrir par leur nom : souvent, un autre élément y porte un nom qui a l’air identique.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} élément n’a pas été inclus : {items}. Cet ordinateur ne peut pas l’ouvrir par son nom : souvent, un autre élément y porte un nom qui a l’air identique.} many {{countText} éléments n’ont pas été inclus : {items}. Cet ordinateur ne peut pas les ouvrir par leur nom : souvent, un autre élément y porte un nom qui a l’air identique.} other {{countText} éléments n’ont pas été inclus : {items}. Cet ordinateur ne peut pas les ouvrir par leur nom : souvent, un autre élément y porte un nom qui a l’air identique.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} élément dont le nom a l’air identique occupe déjà la place : {items}. Cmdr a donc laissé le nouvel élément où il était. Cet ordinateur ne peut pas ouvrir l’élément déjà présent, donc Cmdr ne peut pas non plus le remplacer.} many {{countText} éléments dont les noms ont l’air identiques occupent déjà la place : {items}. Cmdr a donc laissé les nouveaux éléments où ils étaient. Cet ordinateur ne peut pas ouvrir les éléments déjà présents, donc Cmdr ne peut pas non plus les remplacer.} other {{countText} éléments dont les noms ont l’air identiques occupent déjà la place : {items}. Cmdr a donc laissé les nouveaux éléments où ils étaient. Cet ordinateur ne peut pas ouvrir les éléments déjà présents, donc Cmdr ne peut pas non plus les remplacer.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Pour accéder à tous les éléments d’un partage réseau, connectez-vous-y directement dans Cmdr, ou renommez l’élément sur le serveur.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
   },
   "transfer.metadataClass.creationDates": "les dates de création",
   "@transfer.metadataClass.creationDates": {

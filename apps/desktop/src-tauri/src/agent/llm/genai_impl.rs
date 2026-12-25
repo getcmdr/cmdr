@@ -412,6 +412,7 @@ fn agent_part_to_genai(part: &AgentPart, replay: &Replay<'_>) -> Vec<ContentPart
         // Same contract as the digest above: the only place a sweep's outcomes become English.
         AgentPart::ProposalOutcomes(outcomes) => vec![ContentPart::Text(outcomes.render())],
         AgentPart::MemoryNotes(notes) => vec![ContentPart::Text(notes.render())],
+        AgentPart::AboutCard(card) => vec![ContentPart::Text(card.render())],
         // A nameless call never reaches the wire. Threads persisted before the inbound
         // guard still carry one, and every replay of it 400s, so this is what unwedges
         // them.

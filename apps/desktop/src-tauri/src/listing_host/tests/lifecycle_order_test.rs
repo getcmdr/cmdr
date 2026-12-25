@@ -5,7 +5,7 @@
 //!   gone.
 //! - A listing on a watchable volume arms its watch in the TEST binary too
 //!   (bookkeeping only, no OS stream: `file_system/DETAILS.md` § "Tests arm no OS
-//!   stream"), since the test binary's engine (`listing_host::test_listings`) carries
+//!   stream"), since the test binary's engine (`host_wiring::listing::test_listings`) carries
 //!   the watch observer. Tests lean on that
 //!   (`local_host_test::test_listing_watch_coverage_flips_with_watcher_lifecycle`,
 //!   `archive_watch_integration_test`), so an engine that armed only in the app
@@ -20,16 +20,16 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::support::{Heard, disarms_of, heard, record_disarms_of, record_lifecycle_of};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::watcher::WATCHER_MANAGER;
 use crate::listing_host::listings;
 use crate::test_support::wait_until_async;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_listing::ListingId;
-use cmdr_listing::testing::{TestListingGuard, read_to_end, request};
+use cmdr_listing::testing::{TestListingGuard, read_to_end, request, unique_listing_id};
 
-async fn stream(listing_id: &str, volume_id: &str, path: &Path) {
+async fn stream(listing_id: &ListingId, volume_id: &str, path: &Path) {
     read_to_end(
         listings(),
         &request(
@@ -43,7 +43,7 @@ async fn stream(listing_id: &str, volume_id: &str, path: &Path) {
 }
 
 /// Whether a watch is registered for `listing_id`.
-fn is_watching(listing_id: &str) -> bool {
+fn is_watching(listing_id: &ListingId) -> bool {
     WATCHER_MANAGER.read_ignore_poison().watches.contains_key(listing_id)
 }
 
@@ -71,7 +71,7 @@ const ARMS_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_streamed_listing_arms_its_watch_in_the_test_binary() {
     let (scratch, volume_id) = local_volume("arming-streamed");
-    let listing = TestListingGuard::adopt(listings(), unique_test_id("arming-streamed"));
+    let listing = TestListingGuard::adopt(listings(), unique_listing_id("arming-streamed"));
 
     stream(listing.id(), &volume_id, &scratch).await;
 
@@ -90,7 +90,7 @@ async fn a_streamed_listing_arms_its_watch_in_the_test_binary() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_watch_disarms_after_the_listing_left_the_cache() {
     let (scratch, volume_id) = local_volume("disarm-order");
-    let listing = TestListingGuard::adopt(listings(), unique_test_id("disarm-order"));
+    let listing = TestListingGuard::adopt(listings(), unique_listing_id("disarm-order"));
     stream(listing.id(), &volume_id, &scratch).await;
     wait_until_async(ARMS_WITHIN, "the streamed listing to arm its watch", || {
         is_watching(listing.id())
@@ -99,7 +99,7 @@ async fn the_watch_disarms_after_the_listing_left_the_cache() {
     record_lifecycle_of(listing.id());
     record_disarms_of(listing.id());
 
-    listings().end(&ListingId::new(listing.id()));
+    listings().end(listing.id());
 
     assert_eq!(
         disarms_of(listing.id()),

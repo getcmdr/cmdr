@@ -23,10 +23,11 @@
      *   - a pass running for the vol → "still indexing images, results may be incomplete".
      *   - no images enriched yet     → "not indexed yet", distinct from a genuine miss.
      *   - enriched but no match      → an honest "no text found".
+     *   - photos only in the cloud   → how many the index left out, beside whichever of those holds.
      *   - a network volume not opted in / paused → the network-voice hints.
      *
-     * Thumbnails reuse the EXISTING viewer preview scheme (`cmdr-media://` via
-     * `mediaUrl`), never a media_index-produced thumbnail file (media_index Decision 5). Each
+     * Thumbnails reuse the EXISTING viewer preview scheme (`cmdr-media://`, drawn by
+     * `PictureTile`), never a media_index-produced thumbnail file (media_index Decision 5). Each
      * displayed image mints a token; the component drops every token it minted when the
      * result set changes or it unmounts, so the backend token map never leaks.
      */
@@ -34,6 +35,7 @@
     import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
+    import { onlineOnlyLine } from '#lib/media-index/online-only.js'
     import Icon from '#lib/ui/Icon.svelte'
     import Spinner from '#lib/ui/Spinner.svelte'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
@@ -48,9 +50,8 @@
         type MediaIndexVolumeState,
         type OcrHit,
     } from '#lib/tauri-commands/index.js'
-    // The `cmdr-media://` URL is built ONLY via the viewer's `mediaUrl` (single source;
-    // see `routes/viewer/CLAUDE.md`), so the grid reuses the exact preview origin.
-    import { mediaUrl } from '../../routes/viewer/media-view'
+    import type { ImageThumbnail } from '#lib/ipc/bindings.js'
+    import PictureTile from '#lib/file-explorer/selection/PictureTile.svelte'
     import { parseOcrSnippet } from './ocr-snippet'
     import { resolveMediaHitPath } from './media-path'
     import { imageSearchOutcome, reportImageSearch } from './image-search-analytics'
@@ -100,8 +101,8 @@
         segments: ReturnType<typeof parseOcrSnippet>
         /** Why this tile matched — drives the "matched description" vs OCR-snippet reason line. */
         reason: MatchReason
-        /** `cmdr-media://` URL, or null when the image couldn't be tokenized (icon fallback). */
-        thumbUrl: string | null
+        /** What the backend can show for it: the picture, or why there's none. */
+        thumbnail: ImageThumbnail
     }
 
     /** One entry to render as a tile: its stored (index-relative) path, why it matched, and
@@ -246,15 +247,12 @@
                 // thumbnail token (byte read) and the open action hit the real file (a no-op
                 // passthrough for the local root, where the mount root is `/`).
                 const osPath = resolveMediaHitPath(mountRoot, entry.storedPath)
-                let thumbUrl: string | null = null
+                let thumbnail: ImageThumbnail = { type: 'noPicture' }
                 try {
-                    const token = await mediaIndexThumbnailToken(osPath)
-                    if (token !== null) {
-                        minted.push(token)
-                        thumbUrl = mediaUrl(token)
-                    }
+                    thumbnail = await mediaIndexThumbnailToken(osPath)
+                    if (thumbnail.type === 'picture') minted.push(thumbnail.token)
                 } catch {
-                    // No token → the tile falls back to a file glyph.
+                    // No answer → the tile falls back to a file glyph.
                 }
                 return {
                     path: osPath,
@@ -262,7 +260,7 @@
                     name: fileName(osPath),
                     segments: entry.snippet === null ? [] : parseOcrSnippet(entry.snippet),
                     reason: entry.reason,
-                    thumbUrl,
+                    thumbnail,
                 }
             }),
         )
@@ -332,6 +330,13 @@
     const enabled = $derived(volumeState?.enabled ?? false)
     const indexing = $derived(volumeState?.indexing ?? false)
     const enrichedCount = $derived(volumeState?.enrichedCount ?? 0)
+    // Photos the index left out because only the cloud has them, and whether that's all there is: then
+    // "not indexed yet" would promise what no indexing run brings.
+    const onlineOnly = $derived(onlineOnlyLine(volumeState?.onlineOnlyCount, tString))
+    const onlyCloudPhotos = $derived.by(() => {
+        const covered = volumeState?.coveredQualifyingCount ?? volumeState?.qualifyingCount ?? 0
+        return enrichedCount === 0 && onlineOnly !== null && (volumeState?.onlineOnlyCount ?? 0) >= covered
+    })
     // Network-only honesty (network enrichment): a network volume must be opted in, and it pauses when the
     // drive disconnects mid-pass (its already-indexed rows survive, so we still show them).
     const paused = $derived(volumeState?.paused ?? false)
@@ -344,16 +349,13 @@
 <!-- The thumbnail + filename shared by both grids (plain results and "similar" results). -->
 {#snippet tileFace(tile: Tile)}
     <span class="ir-thumb">
-        {#if tile.thumbUrl}
-            <!-- The filename is shown as visible text below (`.ir-name`), so the
-                 thumbnail is presentational — an empty alt avoids a redundant
-                 screen-reader announcement (axe image-redundant-alt). -->
-            <img src={tile.thumbUrl} alt="" loading="lazy" draggable="false" />
-        {:else}
-            <span class="ir-thumb-fallback">
-                <Icon name="file" size={24} aria-hidden="true" />
-            </span>
-        {/if}
+        <PictureTile path={tile.path} thumbnail={tile.thumbnail} iconSize={32}>
+            {#snippet fallback()}
+                <span class="ir-thumb-fallback">
+                    <Icon name="file" size={24} aria-hidden="true" />
+                </span>
+            {/snippet}
+        </PictureTile>
     </span>
     <span
         class="ir-name type-small"
@@ -420,6 +422,9 @@
                     <span>{tString('search.imageResults.indexing')}</span>
                 </p>
             {/if}
+            {#if enabled && onlineOnly}
+                <p class="ir-notice type-description">{onlineOnly}</p>
+            {/if}
 
             {#if hasHits}
                 <ul class="ir-grid" role="list">
@@ -458,6 +463,8 @@
                 </ul>
             {:else if loading}
                 <div class="ir-state"><Spinner size="sm" /></div>
+            {:else if enabled && !indexing && onlyCloudPhotos}
+                <!-- The line above says it all. -->
             {:else if enabled && !indexing && enrichedCount === 0}
                 <p class="ir-notice type-description">{tString('search.imageResults.notIndexed')}</p>
             {:else if enabled && !indexing}
@@ -602,12 +609,6 @@
         overflow: hidden;
         border-radius: var(--radius-sm);
         background: var(--color-bg-tertiary);
-    }
-
-    .ir-thumb img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
     }
 
     .ir-thumb-fallback {

@@ -58,8 +58,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
-use super::enrich::{self, EnrichGates, GcScope, PassHooks, enrich_and_gc_scoped, walk_image_entries_in_dirs};
+use super::enrich::{self, EnrichGates, GcScope, PassHooks, enrich_serially, walk_image_entries_in_dirs};
 use super::{
     BeginOutcome, EnrichProgressEmitter, EnrichProgressSink, EnrichTerminalGuard, FinishOutcome,
     MediaEnrichTerminalReason, MediaScheduler, NoopProgressSink, gate, load_statuses, network,
@@ -90,7 +91,7 @@ static IDLE_TICKS: cmdr_fs::log_rollup::LogRollup = cmdr_fs::log_rollup::LogRoll
 /// a scoped tick and a full recompute for the same volume don't share a coordinator slot
 /// — a `ScanCompleted` full pass must NEVER coalesce into a tick's slot and silently
 /// downgrade to a scoped tick (they serialize at the writer thread anyway).
-fn live_key(volume_id: &str) -> String {
+fn live_key(volume_id: &VolumeId) -> String {
     format!("{volume_id}#live")
 }
 
@@ -122,8 +123,8 @@ fn live_debounce_wait(last_started: Option<Instant>, now: Instant, window: Durat
 /// a minute per volume instead. The zero case still reaches the bundle (that ticks fire
 /// and enrich nothing is exactly the "why aren't my photos indexed?" evidence), just once
 /// per window rather than once per tick.
-fn log_idle_tick(volume_id: &str, touched: usize) {
-    if let Some(batch) = IDLE_TICKS.record(volume_id) {
+fn log_idle_tick(volume_id: &VolumeId, touched: usize) {
+    if let Some(batch) = IDLE_TICKS.record(volume_id.as_str()) {
         let rolled_up = if batch.is_rolled_up() {
             format!(" ×{} in {}s", batch.count, batch.elapsed.as_secs())
         } else {
@@ -138,13 +139,13 @@ fn log_idle_tick(volume_id: &str, touched: usize) {
 
 impl MediaScheduler {
     /// Accumulate `dirs` (touched directory paths) into the volume's pending live set.
-    fn accumulate_touched_dirs(&self, volume_id: &str, dirs: Vec<String>) {
+    fn accumulate_touched_dirs(&self, volume_id: &VolumeId, dirs: Vec<String>) {
         let mut pending = self.pending_touched_dirs.lock_ignore_poison();
-        pending.entry(volume_id.to_string()).or_default().extend(dirs);
+        pending.entry(volume_id.clone()).or_default().extend(dirs);
     }
 
     /// Drain and return the volume's pending touched dirs (empties the set).
-    fn take_touched_dirs(&self, volume_id: &str) -> HashSet<String> {
+    fn take_touched_dirs(&self, volume_id: &VolumeId) -> HashSet<String> {
         let mut pending = self.pending_touched_dirs.lock_ignore_poison();
         match pending.get_mut(volume_id) {
             Some(set) => std::mem::take(set),
@@ -163,7 +164,7 @@ impl MediaScheduler {
     /// full re-walk on the next importance bump.
     pub(crate) fn run_live_tick_blocking(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         touched_dirs: &HashSet<String>,
     ) -> Result<usize, String> {
         // Settle any purge this volume still owes before anything else (`purge.rs`). A
@@ -209,6 +210,12 @@ impl MediaScheduler {
         let (walked, images) = pool
             .with_conn(|conn| walk_image_entries_in_dirs(conn, &covered_dirs))
             .map_err(|e| format!("read pool error: {e}"))??;
+        // Refill the walked dirs' qualifying counts from this walk, right away and whatever the
+        // tick does next, as the full pass does: a photo that appears without its bytes, or leaves
+        // before it had an entry, moves them with nothing enriched or GC'd. `images` is the scoped
+        // walk over exactly these dirs, which keeps the patch complete per dir; the rest of the
+        // volume keeps its counts, since a full rebuild is the O(entries) walk the cache avoids.
+        super::super::coverage::patch_touched_dirs(volume_id, walked, &images);
 
         let statuses = load_statuses(&self.data_dir, volume_id);
         let writer = self
@@ -220,20 +227,31 @@ impl MediaScheduler {
             super::lifecycle::pass_gates(scores.as_ref(), &config, volume_id);
         let ordered = enrich::prioritized(&images, &folder_score);
 
+        // A live tick CLIP-embeds a new/changed image too (two-part staleness), so the
+        // just-indexed photo is semantically searchable without waiting for a full pass.
+        let clip_stamp = crate::media_index::clip::current_stamp(&self.data_dir);
+        let gates = EnrichGates {
+            should_enrich: &should_enrich,
+            is_excluded: &is_excluded,
+            // SCOPED GC: only rows under the dirs this tick WALKED are candidates, so a
+            // row in a dir the tick never walked — filtered out, or never touched at
+            // all — is never deleted (the scoped-GC data-safety trap).
+            gc_scope: GcScope::TouchedDirs(walked),
+            clip_stamp: clip_stamp.as_deref(),
+        };
+        let left_out = self.leave_out_online_only(volume_id, &ordered, &statuses, &gates, Some(walked));
+
         // Progress honesty: light up the indicator ONLY when the enrichable
         // subset is a real sweep, and never over a running full pass (whose own row this
         // tick must not stomp). The threshold gates BOTH the progress sink and the terminal
         // guard together — a row-clearing terminal on a silent tick would clear a visible
         // full-pass row.
-        let (subset_total, _) = enrich::enrichable_totals(&ordered, &should_enrich, &is_excluded);
+        let (subset_total, _) = enrich::enrichable_totals(left_out.rest(&ordered), &should_enrich, &is_excluded);
         let loud = tick_is_loud(subset_total, self.is_enriching(volume_id));
         let (progress, mut terminal): (Box<dyn EnrichProgressSink>, EnrichTerminalGuard) = if loud {
             (
-                Box::new(EnrichProgressEmitter::new(
-                    Arc::clone(&self.events),
-                    volume_id.to_string(),
-                )),
-                EnrichTerminalGuard::for_sink(Arc::clone(&self.events), volume_id.to_string()),
+                Box::new(EnrichProgressEmitter::new(Arc::clone(&self.events), volume_id.clone())),
+                EnrichTerminalGuard::for_sink(Arc::clone(&self.events), volume_id.clone()),
             )
         } else {
             (Box::new(NoopProgressSink), EnrichTerminalGuard::disabled())
@@ -245,25 +263,16 @@ impl MediaScheduler {
             cancel: &gate::should_stop,
             progress: progress.as_ref(),
         };
-        // A live tick CLIP-embeds a new/changed image too (two-part staleness), so the
-        // just-indexed photo is semantically searchable without waiting for a full pass.
-        let clip_stamp = crate::media_index::clip::current_stamp(&self.data_dir);
-        let summary = enrich_and_gc_scoped(
+        let summary = enrich_serially(
             &ordered,
+            &left_out,
             &statuses,
             self.backend.as_ref(),
             &writer,
-            &EnrichGates {
-                should_enrich: &should_enrich,
-                is_excluded: &is_excluded,
-                // SCOPED GC: only rows under the dirs this tick WALKED are candidates, so a
-                // row in a dir the tick never walked — filtered out, or never touched at
-                // all — is never deleted (the scoped-GC data-safety trap).
-                gc_scope: GcScope::TouchedDirs(walked),
-                clip_stamp: clip_stamp.as_deref(),
-            },
+            &gates,
             &hooks,
         )?;
+        super::super::coverage::online_only::add(volume_id, &summary.freed_since_asked);
         terminal.set(if summary.cancelled {
             MediaEnrichTerminalReason::Cancelled
         } else {
@@ -280,14 +289,6 @@ impl MediaScheduler {
             // The volume's embeddings changed; drop the resident vector cache so the next
             // find-similar / dedup reloads (as the full pass does).
             super::super::vector::cache::invalidate(&super::super::store::media_db_path(&self.data_dir, volume_id));
-            // The qualifying set shifted, but ONLY within the dirs this tick walked — patch
-            // just those in the cached counts instead of invalidating the whole volume (a
-            // full rebuild is the O(entries) cold walk the cache exists to avoid). A GC'd
-            // deletion or a new/changed image both move a walked dir's qualifying count, so
-            // this runs on the same condition as the vector invalidate. `images` is the
-            // scoped walk over `covered_dirs`, so patching exactly those dirs is what keeps
-            // the patch complete per dir; a no-op if no counts are cached yet.
-            super::super::coverage::patch_touched_dirs(volume_id, walked, &images);
         }
         // A tick that changed something always says so; one that didn't rolls up.
         if summary.enriched > 0 || summary.gc_count > 0 {
@@ -315,7 +316,7 @@ impl MediaScheduler {
 /// (`lifecycle::wire_volume`).
 pub(crate) fn start_live_follow(
     scheduler: Arc<MediaScheduler>,
-    volume_id: String,
+    volume_id: VolumeId,
     stop: &tokio_util::sync::CancellationToken,
 ) {
     let mut rx = lifecycle_bus::subscribe_dirs_changed(&volume_id);
@@ -338,7 +339,7 @@ pub(crate) fn start_live_follow(
 /// Request a coalesced live tick, accumulating `dirs` into the pending set. If this
 /// request starts the tick, drive it (plus any coalesced re-run, draining whatever
 /// accumulated meanwhile) on a blocking background task.
-fn spawn_live_tick(scheduler: Arc<MediaScheduler>, volume_id: String, dirs: Vec<String>) {
+fn spawn_live_tick(scheduler: Arc<MediaScheduler>, volume_id: VolumeId, dirs: Vec<String>) {
     let key = live_key(&volume_id);
     scheduler.accumulate_touched_dirs(&volume_id, dirs);
     if scheduler.coordinator.request(&key) == BeginOutcome::Coalesced {
@@ -387,13 +388,14 @@ fn spawn_live_tick(scheduler: Arc<MediaScheduler>, volume_id: String, dirs: Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     #[test]
     fn live_key_is_distinct_from_the_full_pass_key() {
         // The full pass coalesces on the bare volume id; the tick must NOT share that slot,
         // or a ScanCompleted full pass would silently downgrade to a scoped tick.
-        assert_ne!(live_key("root"), "root");
-        assert_eq!(live_key("root"), "root#live");
+        assert_ne!(live_key(&test_volume_id("root")), "root");
+        assert_eq!(live_key(&test_volume_id("root")), "root#live");
     }
 
     #[test]

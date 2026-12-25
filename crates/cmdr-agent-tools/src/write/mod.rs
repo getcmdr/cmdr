@@ -20,11 +20,14 @@ mod carried;
 mod compress;
 mod copy;
 mod create;
+#[cfg(test)]
+mod credit_tests;
 mod extract;
 mod gate;
 #[cfg(test)]
 mod host_tests;
 mod intent;
+mod light;
 mod move_items;
 mod place;
 mod rename;
@@ -45,6 +48,7 @@ pub(crate) use create::{CreateFileRequest, CreateFolderRequest, CreateRefusal};
 pub use create::{create_file, create_folder};
 pub(crate) use extract::{ExtractRefusal, ExtractRequest};
 pub use extract::{extract_archive, plan_extract};
+pub use light::{LightWrite, plan_light_write};
 pub use move_items::move_items;
 pub(crate) use rename::RenameRequest;
 pub use rename::{plan_rename, rename_items};

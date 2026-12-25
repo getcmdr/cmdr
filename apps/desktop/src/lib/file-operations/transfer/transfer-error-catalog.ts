@@ -7,6 +7,7 @@
 import { getMessage, tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { TransferOperationType } from '../write-operation-types'
+import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 
 /** Substitutes `{token}` placeholders in a catalog value with runtime strings. */
 function interpolate(template: string, params: Record<string, string> = {}): string {
@@ -59,4 +60,14 @@ export interface FriendlyErrorMessage {
   message: string
   /** Suggestion for what the user can do */
   suggestion: string
+}
+
+/**
+ * The key that runs `commandId` right now, display-formatted, or `undefined` once no key
+ * runs it, for a message that names it (its keyless sibling then names the command).
+ * Snapshot semantics are right here: a transient error string isn't a live-updating
+ * surface. ❌ Never a fall back to the default: a default the user removed runs nothing.
+ */
+export function liveShortcut(commandId: 'file.deletePermanently' | 'file.rename'): string | undefined {
+  return shortcutAsText(commandId, 'errorMessage')
 }

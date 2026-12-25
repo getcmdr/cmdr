@@ -43,8 +43,10 @@ use std::sync::{Arc, Mutex};
 use zeroize::Zeroizing;
 
 use super::{
-    ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveIndexCache, ArchiveNode, LocalFileSource,
+    ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveIndexCache, ArchiveNode, LinkPointsAt,
+    LocalFileSource,
 };
+use crate::read::HeaderTarget;
 use cmdr_fs::archive_format::has_supported_archive_extension;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -55,8 +57,8 @@ use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, LockedContainer, PasswordLocked,
-    ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeReadStream, WatchCoverage,
-    XattrNames,
+    ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeId, VolumeReadStream,
+    WatchCoverage, XattrNames,
 };
 use errors::to_volume_error;
 use paths::{entry_path, root_row_text};
@@ -234,6 +236,12 @@ impl ArchiveVolume {
         self.format
     }
 
+    /// Whether this volume reads its archive through `parent`, that very instance: a share
+    /// that left and came back is another one, and this volume still reads through the old.
+    pub fn reads_through(&self, parent: &Arc<dyn Volume>) -> bool {
+        Arc::ptr_eq(&self.parent, parent)
+    }
+
     /// `source` as this volume's archive: shifted past a self-extracting stub, else as is.
     pub(super) fn shifted(&self, source: Arc<dyn ArchiveByteSource>) -> Arc<dyn ArchiveByteSource> {
         shifted_by(self.sfx_offset, source)
@@ -271,7 +279,7 @@ impl ArchiveVolume {
     /// `sftp://…` / `smb://…` directory and log a warning per archive
     /// registration, which reads like a broken watch in an error report rather
     /// than the expected answer.
-    pub fn start_content_watch(&self, parent_volume_id: &str, coverage: WatchCoverage) {
+    pub fn start_content_watch(&self, parent_volume_id: &VolumeId, coverage: WatchCoverage) {
         if !self.parent_is_local() {
             return;
         }
@@ -285,7 +293,7 @@ impl ArchiveVolume {
         *watch = super::watch::start_watch(
             native,
             self.archive_path.clone(),
-            parent_volume_id.to_string(),
+            parent_volume_id.clone(),
             Arc::clone(&self.cache),
             self.host.clone(),
         )
@@ -630,6 +638,11 @@ impl Volume for ArchiveVolume {
         })
     }
 
+    /// Off the index the last lookup answered with: a listing, a scan, or a read of any entry.
+    fn unlisted_files(&self) -> usize {
+        self.cache.latest().map_or(0, |index| index.unlisted_files())
+    }
+
     fn scan_for_copy<'a>(
         &'a self,
         path: &'a AppPath,
@@ -708,17 +721,78 @@ impl Volume for ArchiveVolume {
         paths: &'a [AppPathBuf],
     ) -> Pin<Box<dyn Future<Output = Vec<AppPathBuf>> + Send + 'a>> {
         Box::pin(async move {
-            let mut ordered = paths.to_vec();
-            if let Ok(index) = self.index().await {
-                ordered.sort_by_cached_key(|path| {
-                    let position = self
-                        .inner_path(path)
-                        .ok()
-                        .and_then(|inner| index.stream_position(&inner));
-                    (position.is_none(), position)
-                });
+            let Ok(index) = self.index().await else {
+                return paths.to_vec();
+            };
+            // A path outside this archive names nothing in it, like the root.
+            let inner: Vec<String> = paths
+                .iter()
+                .map(|path| self.inner_path(path).unwrap_or_default())
+                .collect();
+            let inner: Vec<&str> = inner.iter().map(String::as_str).collect();
+            let mut ordered: Vec<_> = index.stream_positions(&inner).into_iter().zip(paths).collect();
+            ordered.sort_by_key(|(position, _)| (position.is_none(), *position));
+            ordered.into_iter().map(|(_, path)| path.clone()).collect()
+        })
+    }
+
+    /// Where a link points, exactly as the archive stores it. One nobody could make a
+    /// link of has nothing to copy (`NoContent`), a counted skip like a link the
+    /// destination can't hold.
+    fn read_link_target<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<PathBuf>, VolumeError>> + Send + 'a>> {
+        let inner = self.inner_path(path);
+        Box::pin(async move {
+            let inner = inner?;
+            let index = self.index().await?;
+            let points_at = match index.link_target_from_headers(&inner).map_err(to_volume_error)? {
+                HeaderTarget::Said(points_at) => points_at,
+                HeaderTarget::InData => {
+                    let (index, source, lease) = self.load().await?;
+                    let password = self.password_snapshot();
+                    let password = password.as_deref().map(String::as_str);
+                    let read = index.link_target(&inner, source, password, &self.host.runtime()).await;
+                    lease.close().await;
+                    read.map_err(to_volume_error)?
+                }
+            };
+            match points_at {
+                None => Ok(None),
+                Some(LinkPointsAt::Target(target)) => Ok(Some(PathBuf::from(&*target))),
+                Some(LinkPointsAt::Unreadable) => Err(VolumeError::NoContent(self.entry_path(&inner).row_text())),
             }
-            ordered
+        })
+    }
+
+    /// An archive comes from anyone.
+    fn links_land_last(&self) -> bool {
+        true
+    }
+
+    /// Off the index the scan right before read, with no round trip to check it: a copy
+    /// that acts on a stale answer gets no bytes for a link all the same.
+    fn links_among<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<AppPathBuf>> + Send + 'a>> {
+        Box::pin(async move {
+            let index = match self.cache.latest() {
+                Some(index) => index,
+                None => match self.index().await {
+                    Ok(index) => index,
+                    // Each source's own read says what's wrong.
+                    Err(_) => return Vec::new(),
+                },
+            };
+            let is_link = |path: &&AppPathBuf| {
+                let inner = self.inner_path(path).ok();
+                inner
+                    .and_then(|inner| index.get(&inner))
+                    .is_some_and(|node| node.is_symlink)
+            };
+            paths.iter().filter(is_link).cloned().collect()
         })
     }
 
@@ -809,6 +883,11 @@ impl Volume for ArchiveVolume {
     /// volume that holds it. See [`Volume::routes_over_a_parent`].
     fn routes_over_a_parent(&self) -> bool {
         true
+    }
+
+    /// Off the parsed index. One that can't be read says nothing was left out: its listings fail.
+    fn listings_end_early<'a>(&'a self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(async move { self.index().await.is_ok_and(|index| index.ends_early()) })
     }
 
     fn as_password_locked(&self) -> Option<&dyn PasswordLocked> {

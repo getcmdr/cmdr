@@ -1,8 +1,8 @@
 //! Serialization DTOs for the AI translation result.
 //!
-//! Pure data, no logic. `query_builder` fills them; `commands::search` re-exports
-//! them so the IPC surface is unchanged. specta names a type by its struct
-//! identity, not its module, so `bindings.ts` is unaffected by where they live.
+//! Pure data, no logic. `query_builder` fills them; the desktop's
+//! `ai::search_translation::TranslateResult` carries them over IPC. specta names a type by
+//! its struct identity, not its module, so `bindings.ts` is unaffected by where they live.
 
 use serde::Serialize;
 
@@ -21,6 +21,8 @@ pub struct TranslatedQuery {
     pub exclude_dir_names: Option<Vec<String>>,
     pub case_sensitive: Option<bool>,
     pub exclude_system_dirs: Option<bool>,
+    /// Finder tags, by name: a match carries any of them.
+    pub tags: Vec<String>,
 }
 
 /// Human-readable values so the frontend can populate filter UI.

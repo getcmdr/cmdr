@@ -31,7 +31,7 @@
 //! [`VisionError`] (never a panic or a hang): the read, the `CGImageSource` create,
 //! and the thumbnail decode each fail closed to [`VisionError::Decode`], and a Vision
 //! request failure to [`VisionError::Ocr`]. The scheduler logs it and marks the row
-//! `Failed`.
+//! `Failed`. A photo that's only in the cloud is never opened (`../platform/local_read.rs`).
 
 use std::sync::mpsc;
 use std::thread;
@@ -56,7 +56,7 @@ use objc2_vision::{
 };
 
 use super::{Analysis, ImageInput, MediaAnalysis, OcrResult, Tag, VisionBackend, VisionError};
-use crate::media_index::MAX_IMAGE_BYTES;
+use crate::media_index::backend::platform::local_read::{ImageFiles, read_local_image};
 
 /// The longest-edge pixel size the in-memory decode downscales to before OCR. Vision
 /// text recognition gains little above a few thousand pixels while a full-resolution
@@ -520,55 +520,6 @@ unsafe extern "C-unwind" {
     ) -> *mut CGContext;
 }
 
-/// Read a local image's compressed bytes, refusing anything but a regular file.
-///
-/// The index picks images by NAME, so a named pipe, a device link, or a symlink called
-/// `x.jpg` reaches here, and this read runs on the serialized Vision thread, where a hang
-/// wedges every pass after it. So the read fails closed on each:
-/// - `O_NOFOLLOW` refuses a symlink (`ELOOP`). The walk already drops symlink rows; this is
-///   the backstop for one swapped in since, which could point into an excluded folder.
-/// - `O_NONBLOCK` keeps the open itself from blocking on a FIFO with no writer.
-/// - The type check runs on the OPENED handle (`fstat`), so nothing can swap the path
-///   between the check and the read.
-/// - The read stops at the shared [`MAX_IMAGE_BYTES`] cap.
-pub(super) fn read_local_image(path: &str) -> Result<Vec<u8>, VisionError> {
-    use std::io::Read;
-    use std::os::unix::fs::OpenOptionsExt;
-
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path)
-        .map_err(|e| read_error(path, "open", &e))?;
-    let metadata = file.metadata().map_err(|e| read_error(path, "stat", &e))?;
-    if !metadata.file_type().is_file() {
-        return Err(VisionError::Decode(format!("'{path}' is not a regular file")));
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_IMAGE_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| read_error(path, "read", &e))?;
-    if bytes.len() as u64 > MAX_IMAGE_BYTES {
-        return Err(VisionError::Decode(format!(
-            "'{path}' is over the {MAX_IMAGE_BYTES}-byte cap"
-        )));
-    }
-    Ok(bytes)
-}
-
-/// Map a local read failure to its typed [`VisionError`]. An ENOENT-class failure is a
-/// VANISHED source (a file deleted between the index walk and its analyze, or an orphaned
-/// index row's phantom path), not a bad image: a typed `Missing` so the enrich core skips
-/// it quietly (DEBUG, no row) rather than a WARN + `Failed` row. Classified by the io
-/// error KIND, never a message match.
-fn read_error(path: &str, op: &str, e: &std::io::Error) -> VisionError {
-    if e.kind() == std::io::ErrorKind::NotFound {
-        VisionError::Missing(format!("{op} '{path}': {e}"))
-    } else {
-        VisionError::Decode(format!("{op} '{path}': {e}"))
-    }
-}
-
 /// Decode an image downscaled in-memory (no thumbnail files — media_index Decision 5),
 /// returning the `CGImage` for the Vision requests. Fails closed to a typed
 /// [`VisionError`] on any hostile input.
@@ -582,7 +533,7 @@ fn decode_thumbnail(path: &str, prefetched: Option<&[u8]>) -> Result<CFRetained<
     let bytes: &[u8] = match prefetched {
         Some(b) => b,
         None => {
-            owned = read_local_image(path)?;
+            owned = read_local_image(&ImageFiles, path)?;
             &owned
         }
     };

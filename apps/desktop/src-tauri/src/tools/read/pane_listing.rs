@@ -1,6 +1,7 @@
 //! Compact access to the focused pane's existing backend listing cache.
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::VolumeId;
 use std::collections::HashSet;
 
 use serde::Serialize;
@@ -8,7 +9,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::location::Location;
-use crate::tools::{ToolError, ToolResult};
+use crate::tools::{ToolCtx, ToolError, ToolResult};
 use crate::ui_state::PaneStateStore;
 use crate::ui_state::pane_state::PaneState;
 
@@ -26,12 +27,14 @@ pub(crate) struct PaneListingSource {
     modified: Option<u64>,
 }
 
-impl From<FileEntry> for PaneListingSource {
-    fn from(entry: FileEntry) -> Self {
+impl PaneListingSource {
+    /// A row of the pane's listing. What a link leads to is left out for a caller that doesn't read through
+    /// links (`ToolCtx::reads_through_links`).
+    fn of(entry: FileEntry, reads_through_links: bool) -> Self {
         Self {
             path: entry.path.wire().into_owned(),
             name: entry.listed_name().into_owned(),
-            is_directory: entry.is_directory,
+            is_directory: entry.is_directory && (reads_through_links || !entry.is_symlink),
             is_symlink: entry.is_symlink,
             size: entry.size,
             modified: entry.modified_at,
@@ -147,7 +150,7 @@ pub fn list_pane_files_schema() -> Value {
     serde_json::json!({ "type": "object", "properties": {}, "additionalProperties": false })
 }
 
-pub async fn execute_list_pane_files<R: Runtime>(app: &AppHandle<R>, _params: &Value) -> ToolResult {
+pub async fn execute_list_pane_files<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, _params: &Value) -> ToolResult {
     let store = app
         .try_state::<PaneStateStore>()
         .ok_or_else(|| ToolError::internal("Pane state isn't available yet"))?;
@@ -157,16 +160,17 @@ pub async fn execute_list_pane_files<R: Runtime>(app: &AppHandle<R>, _params: &V
         "right" => store.get_right(),
         _ => return Err(ToolError::internal("The focused pane isn't available yet")),
     };
+    ctx.refuse_if_the_pane_moved(&state.path, &[])?;
     let volume_id = state
         .volume_id
         .as_deref()
         .ok_or_else(|| ToolError::internal("The focused pane's volume isn't available yet"))?;
     let entries = crate::app_text::parse_on_volume(&state.path)
         .ok()
-        .and_then(|folder| crate::listing_host::listings().cached_entries(volume_id, &folder))
+        .and_then(|folder| crate::listing_host::listings().cached_entries(&VolumeId::from_wire(volume_id), &folder))
         .ok_or_else(|| ToolError::internal("The focused pane's listing isn't available yet"))?
         .into_iter()
-        .map(PaneListingSource::from)
+        .map(|entry| PaneListingSource::of(entry, ctx.reads_through_links()))
         .collect();
     let result = build_pane_listing(pane, &state, entries)?;
     serde_json::to_value(result).map_err(|error| ToolError::internal(error.to_string()))
@@ -218,6 +222,17 @@ mod tests {
         assert_eq!(result.returned, 200);
         assert!(result.truncated);
         assert_eq!(result.entries[0].name, "shot-0.png");
+    }
+
+    /// An agent working under a grant can put a link to anywhere in its own folder, so its row says no more
+    /// than that it's a link.
+    #[test]
+    fn a_link_row_says_what_it_leads_to_only_to_a_caller_that_reads_through_links() {
+        let link = |to_folder: bool| FileEntry::test_row("link", "/shots/link", to_folder, true);
+        let row = |to_folder, reads_through_links| PaneListingSource::of(link(to_folder), reads_through_links);
+        assert_eq!(row(true, false), row(false, false));
+        assert!(row(true, false).is_symlink);
+        assert!(row(true, true).is_directory);
     }
 
     /// A name or folder holding an escape (built by hand) reads shown

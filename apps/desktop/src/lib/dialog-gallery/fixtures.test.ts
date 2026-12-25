@@ -79,19 +79,27 @@ describe('the sign-in sheet fixtures answer what their rows advertise', () => {
     ['host-key-changed', 'connected'],
     ['certificate-first-contact', 'connected'],
     ['certificate-changed', 'connected'],
+    ['sign-in-ssh-keys-only', 'refused'],
+    ['sign-in-ssh-agent-empty', 'refused'],
+    ['sign-in-ssh-key-unreadable', 'refused'],
+    ['sign-in-ssh-both', 'refused'],
+    ['sign-in-ssh-passphrase', 'refused'],
   ]
 
   it.each(cases)('%s answers %s', async (stateId, kind) => {
     const request = serverSignInFixtures[stateId]?.request
     expect(request, `no fixture for ${stateId}`).toBeDefined()
     if (!request || request.mode === 'edit') throw new Error(`${stateId} has no attempt`)
-    const outcome = await request.attempt({
-      mode: 'add_smb',
-      address: 'testnas',
-      name: '',
-      username: null,
-      intent: 'open',
-    })
+    const outcome = await request.attempt(
+      {
+        mode: 'add_smb',
+        address: 'testnas',
+        name: '',
+        username: null,
+        intent: 'open',
+      },
+      new AbortController().signal,
+    )
     expect(outcome.kind).toBe(kind)
   })
 

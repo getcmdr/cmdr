@@ -7,11 +7,11 @@ Pull-tier docs for `lib/ask-cmdr/`. Must-knows live in `CLAUDE.md`. Backend:
 
 Wrappers in `../tauri-commands/ask-cmdr.ts`:
 
-- `sendAskCmdrMessage(conversationId, text, attachments, deniedNames)` — a plain specta command. `conversationId` is
-  `null` for a new thread; the resolved id comes back as the promise value, and the answer arrives on the subscription
-  below. It answers an `AskCmdrSendOutcome`: `accepted` with the id, or a typed refusal decided before the turn existed
-  (no consent, no slot, a local window too small). Those can't be streamed — half of them happen before there is a
-  thread to key an event on.
+- `sendAskCmdrMessage(conversationId, text, attachments, deniedNames, aboutHandoffId)` — a plain specta command.
+  `conversationId` is `null` for a new thread; the resolved id comes back as the promise value, and the answer arrives
+  on the subscription below. It answers an `AskCmdrSendOutcome`: `accepted` with the id, or a typed refusal decided
+  before the turn existed (no consent, no slot, a local window too small). Those can't be streamed — half of them happen
+  before there is a thread to key an event on.
 - `onAskCmdrTurn(cb)` — the subscription every turn's progress arrives on, rail sends and wakes alike.
 - `agentWakeStatus()` + `onAgentWakeStatus(cb)` — the wake indicator's seed and its subscription. See § The wake
   indicator.
@@ -62,6 +62,11 @@ window (120 s, which counts the provider's keep-alives the rail never sees), so 
 backend's typed terminal first and the watchdog only catches a backend that went away. A turn paused on spend has no
 watchdog (§ Spend pause).
 
+**A row is its item object** (`AskCmdrRail.svelte`'s `each` key, `rail-thread-rows.svelte.test.ts`). A thread load makes
+new items, so what somebody opened in one thread can't stay open in the next, and the reducer writes a turn's ids onto
+the item it already has, so a live row never remounts. ❌ Not an id (it lands mid-turn), ❌ not the position (a line
+going in above a live bubble moved it onto another element).
+
 **One bubble per turn, made of rounds.** An assistant item (`AssistantItem`, `ask-cmdr-messages.ts`) is one turn:
 `rounds` (one per model call: `{ messageId, text, calls }`), `turnId` (the opener row's id), and `stats`. A round's text
 renders BEFORE its calls whatever order the wire interleaved them in, because that is the order the stored row holds
@@ -86,7 +91,7 @@ stays simple:
 - `userPersisted` → the user item `sendMessage` typed for this turn (held by reference, never "the last user item") gets
   its id, and the streaming bubble its `turnId` (it arrives after round 1 streamed, on the first `End`). A turn nobody
   typed here (a wake, a rejected sweep's follow-up, a send from before a reload) has no such item, so the event's
-  `opener` view goes in above the streaming bubble as the item the fold would make of it (`openerItem`), unless the
+  `opener` view goes in above the streaming bubble as the item the fold would make of it (`openerItems`), unless the
   thread already shows that row. Patching the last user item instead gave an EARLIER turn's bubble this turn's id.
 - `toolCallStarted` → add a running line to the current round, idempotent by `callId` within the round (ERR-FRMAR).
 - `toolCallsResolved` → the round's stored truth, once per tool round: stamp its `messageId` (sealing it), set each
@@ -210,9 +215,14 @@ meanwhile was taken over by the old thread.
   stop and calls `cancelAskCmdr` at once. The backend registers the token before it answers, so that cancel always finds
   the turn (or `live: 0` if it already ended). A refusal withdraws it like any other stop. The watchdog's timeout takes
   the same path.
-- **Leaving the chat** (`leaveChat`, from New chat, a thread switch, and `discarded`) clears `activeSend`: a send still
-  in flight keeps its turn and its Stop, but its answer no longer puts its thread on screen, and its refusal paints into
-  nothing (it used to fail whatever turn the new chat had started).
+- **No second send starts before the id** (`askCmdrState.awaitingThread`): after a Stop the prompt box is free again,
+  but a send with no id would open a second thread for the same chat. `sendMessage` refuses it and Send is disabled,
+  text kept, until the answer (accepted, refused, or broken). It's the chat on screen's own wait: leaving the chat
+  clears it, so a new chat sends at once.
+- **Leaving the chat** (`leaveChat`, from New chat, a thread load that lands, and `discarded`; ❌ not a switch that's
+  still loading, since one that fails leaves the old chat on screen and its send must still find it) clears
+  `activeSend`: a send still in flight keeps its turn and its Stop, but its answer no longer puts its thread on screen,
+  and its refusal paints into nothing (it used to fail whatever turn the new chat had started).
 
 **Terminal events carry the turn's stats.** `done`, `failed`, and `stopped` carry `turn: TurnStats | null` (tool calls,
 wall time, summed tokens), `null` for a turn that ran no tool or a refusal from outside a turn. Each puts it on the
@@ -301,10 +311,10 @@ alone, with no group chrome.
   drives, the operation log, suggestions), plans, notes, and "other" (an unknown tool, and a line with no subject yet,
   so an unresolved call never breaks the header). Categories join with `formatUnitList`. "Working through" while any
   line runs.
-- **Open state lives outside the message list** (`ask-cmdr-tool-groups.svelte.ts`): `AskCmdrRail.svelte` keys messages
-  by index, so component state would jump on a prepend. A group is keyed by its first line's key once that round has a
-  row (`groupKey`; calls only append, so it holds for the turn), a line by its display key. A group with no key yet
-  can't be toggled. Nothing is persisted.
+- **Open state lives outside the message list** (`ask-cmdr-tool-groups.svelte.ts`): a "load earlier" page joins a turn's
+  halves into a new bubble, which would drop a component's own state. A group is keyed by its first line's key once that
+  round has a row (`groupKey`; calls only append, so it holds for the turn), a line by its display key. A group with no
+  key yet can't be toggled. Nothing is persisted.
 - **Lifecycle.** Live, an undecided group is open, and a toggle the person makes sticks. The turn's terminal (any kind,
   a pending stop's included) applies `askCmdr.toolGroupsOnAnswer` (Settings > Advanced > Ask Cmdr): `'collapse'` closes
   the turn's groups, `'keep'` freezes each as it stands (an untouched one stays open). A local Stop holds each untouched
@@ -338,6 +348,40 @@ on screen.
   facts-only tool. `notFound` (a thread deleted underneath) and `unavailable` each get one calm line.
 - **Copy** (`Button variant="secondary" size="mini"`, `copyToClipboard`) copies the raw JSON, which renders nowhere.
   "Copied" for two seconds; a clipboard that refuses says so.
+
+## A chat continued from a card
+
+"Continue in Ask Cmdr" on the "Tell me about this" card (#2471) opens a chat on the question "What is {name}?" and an
+answer card: the AI take, then Cmdr's facts behind one line. What the backend keeps, sends, and stores:
+`apps/desktop/src-tauri/src/about/DETAILS.md` § Continue in Ask Cmdr.
+
+- **One item, one view, three sources.** `{ kind: 'aboutCard', id, card }` comes from the handoff's answer
+  (`openNewChatFromCard`, `id: null`), the detail's `unsentCard` (`id: null`), or the stored row's `aboutCard` block
+  (`openerItems`, which gives that row TWO items: the card, then what the person typed). `userPersisted` stamps the card
+  on screen with the row's id (`storeCard`), so live equals reload.
+- **The id travels once.** `askCmdrState.aboutHandoffId` holds it until a send is accepted; from there the backend has
+  the card for the thread and the next message carries it without an id. A send the person stopped holds the next one
+  until its answer, as in every fresh chat (§ A send waiting for its thread id).
+- **A refused send keeps the card, the id, and the text**, like any refusal.
+- **`aboutCardGone`** is the one refusal nobody can fix by sending again. The bubble comes out of the thread and its
+  text and chips go back to the composer (`returnMessage`, `askCmdrState.returnedText`), where they outlive a fresh
+  "Continue in Ask Cmdr". The line under the card says so, with "Continue without the card" (`continueWithoutCard`: the
+  item attached instead, nothing sent). ❌ Never a silent send without the card.
+- **A card no stored message carries yet** (the first turn still runs, the provider refused it, or an early Stop) is
+  `ConversationDetailView::unsentCard`: the backend sends it with the thread's next message, so the rail draws it from
+  there on every load, with no id. Never beside its own stored row: the backend answers one or the other. A
+  `userPersisted` heard while a load is on its way back waits for it (`heardOpeners`), since the load may have read the
+  thread a moment before that row; applying it twice changes nothing.
+- **The rail opens such a chat at the top**: with only a card in it, the auto-scroll would land at the end of its facts.
+  The person's own send always scrolls to the bottom, wherever they were reading.
+- **`AskCmdrAboutCard.svelte`** reuses the card's own parts from `../about-this/` (`AboutSections`, `AboutRemoval`,
+  `AboutTakeTrust`), with labels above their answers under 360 px. Facts start folded, or open when there's no take. The
+  take and every item string are text nodes, ❌ never `renderAssistantMarkdown`. A fact's place opens through
+  `revealPath`.
+- **Find** sees the question, the take, and the facts while they're open. **Copy** is the take's text.
+
+Tests: `ask-cmdr-about-card.test.ts` (the state, over every refusal), `AskCmdrAboutCard.svelte.test.ts` (drawing, find,
+copy) and its a11y twin, `apps/desktop/test/e2e-playwright/about-this-verdict.spec.ts` (send and reload).
 
 ## What a wake's thread opens with
 
@@ -632,12 +676,8 @@ on purpose, since its text is the private raw result.
   supported (virtual-volume paths mis-resolve). A Finder drop uses the payload paths (genuine local absolute). Kinds are
   resolved backend-side (`ask_cmdr_resolve_attachments`) from known pane state, defaulting to file. The Tauri APIs load
   lazily and swallow failures, so the composer still mounts outside a Tauri webview (unit tests).
-- **A new chat handed an item from elsewhere** (`openNewChatWith(refs, draft)`, the "Tell me about this" card's
-  "Continue in Ask Cmdr"): `openNewChat`'s fresh chat, the refs staged, and `draft` in `askCmdrState.composerDraft`,
-  which the composer takes once into its text (unsent) and clears. ❌ Nothing is sent: the person's send is the egress
-  moment. ❌ The draft is a FIXED catalog string, never text from a file, a tool, or a model: a user turn is the most
-  trusted text the agent reads, so a card's facts or its AI take must never arrive there as the person's words. The
-  agent reads the item's facts itself, through `about_item`, as a tool result.
+- **A new chat handed an item from elsewhere** (`openNewChatWith(refs)`): `openNewChat` with the refs staged, an empty
+  prompt box, nothing sent. "Continue in Ask Cmdr" lands here only when its card had nothing to hand over yet.
 - Chips render the escaped basename (`attachmentBasename`) as plain `{text}` — filesystem names are
   attacker-controllable on a network share, so never `{@html}` (see the shared XSS-boundary rule).
 
@@ -954,17 +994,23 @@ headings; `ColumnList.cursorTarget`, claimed), so the preview follows the focuse
 is the list's cursor row (`cursorIndex`): a key moves the cursor by focusing the landing row's button. Hover doesn't
 move it: the highlight marks the row Space acts on.
 
-- **Thumbnails reuse the viewer's `cmdr-media://` preview scheme** through `mediaIndexThumbnailToken` + `mediaUrl`, the
-  same path `lib/search/ImageSearchResults.svelte` takes. They do NOT depend on media-index enrichment: the token is
+- **Thumbnails reuse the viewer's `cmdr-media://` preview scheme** through `mediaIndexThumbnailToken` and `PictureTile`,
+  the same path `lib/search/ImageSearchResults.svelte` takes. They do NOT depend on media-index enrichment: the token is
   minted from a magic-byte classification of the file itself, so a never-indexed image still previews.
 - **The dialog owns the token lifecycle.** The backend token map has no window-close choke point, so a missed drop leaks
   path mappings for the session. One mint pass per proposal; every token dropped when the review closes, when another
   proposal replaces it, or on unmount. A monotonic sequence number discards a late mint for a closed review (and drops
   what it minted).
-- **The mint effect depends on the proposal id ALONE.** Preflight mutates rows in place on every recheck, so reading the
-  rows reactively there would re-mint 50 tokens per watcher event; the row ids and paths are read through `untrack`.
+- **The mint effect depends on the proposal id ALONE**, and the pass it starts runs under `untrack`: it reads and writes
+  `thumbnails`, so a tracked one would re-run itself forever. Preflight mutates rows in place on every recheck, so
+  reading the rows reactively there would re-mint 50 tokens per watcher event; the row ids and paths are read through
+  `untrack`.
 - **No thumbnail degrades to a neutral glyph** (not an image, unreadable, on a drive that isn't mounted here): never a
   broken image, never an empty cell, and the row stays fully reviewable.
+- **A photo that's only in the cloud shows its type icon with the cloud badge**, and nothing downloads it
+  (`../file-explorer/selection/DETAILS.md` § "`PictureTile.svelte`"). The preview button's own label hides the badge's
+  name, so the badge describes the button (`aria-describedby`). Opening the preview still opens the viewer, which
+  downloads the file and says so: that's a person asking for it.
 - `source_path` + `volume_id` ride the row snapshot for this, and they are DISPLAY data. Apply still sends opaque row
   ids only, and the backend resolves every path from its own stored proposal.
 

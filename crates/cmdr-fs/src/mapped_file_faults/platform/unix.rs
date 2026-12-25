@@ -1,9 +1,7 @@
 //! What both Unixes share: the SIGBUS entry point, the one `mmap` that maps zeros over a page,
 //! and the test process's handler. Each arm answers only which page, from its own region reader.
 
-use std::sync::atomic::Ordering;
-
-use super::super::GENERATION;
+use super::super::announce_zeros;
 
 /// Called first by a SIGBUS handler. Maps zeros over the faulting page and answers `true` when
 /// the fault is a read of a read-only, file-backed page outside every loaded image; then the
@@ -20,18 +18,16 @@ pub unsafe fn recover(sig: libc::c_int, info: *const libc::siginfo_t) -> bool {
     }
     // SAFETY: the caller passes the kernel's `siginfo_t` for this SIGBUS, which is live for the
     // handler's duration.
-    let recovered = super::imp::recover_page(unsafe { &*info });
-    if recovered {
-        GENERATION.fetch_add(1, Ordering::SeqCst);
-    }
-    recovered
+    super::imp::recover_page(unsafe { &*info })
 }
 
-/// Maps one page of anonymous, read-only zeros over `page`.
+/// Maps one page of anonymous, read-only zeros over `page`, announced first: from the moment they're
+/// there, another thread can read them, and finish, without ever faulting.
 ///
 /// `MAP_FIXED` replaces exactly that page of the dead file mapping and nothing else, so its owner
 /// can later `munmap` the whole range as it always would.
 pub(crate) fn map_zeros_over(page: u64, page_size: u64) -> bool {
+    announce_zeros();
     // SAFETY: `page` is page-aligned and lies inside a file-backed, read-only, non-image region
     // the caller just looked up, so replacing it changes only memory whose next read would
     // otherwise kill the process. `mmap` is a raw syscall: async-signal-safe in practice.
@@ -71,5 +67,21 @@ pub(crate) fn install_test_handler() {
         action.sa_flags = libc::SA_SIGINFO;
         libc::sigemptyset(&mut action.sa_mask);
         libc::sigaction(libc::SIGBUS, &action, std::ptr::null_mut());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::generation;
+    use super::map_zeros_over;
+
+    /// Seen through a mapping that can't happen: the generation has moved by the time it's tried.
+    #[test]
+    #[cfg_attr(miri, ignore = "a fixed mapping, which Miri can't make")]
+    fn zeros_are_announced_before_any_thread_can_read_them() {
+        const PAGE: u64 = 0x4000;
+        let before = generation();
+        assert!(!map_zeros_over(PAGE + 1, PAGE), "no page starts at an odd address");
+        assert!(generation() > before);
     }
 }

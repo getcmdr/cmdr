@@ -12,7 +12,7 @@ Decision rationale for the Linux arm. `CLAUDE.md` holds the must-knows; the seam
 
 `linux_mounts` (`/proc/mounts` parsing + fstype lookup), `dirs`, `libc` (`poll`), `cmdr_local::space::get_volume_space` (free space, the reading `volumes::get_volume_space` re-exports on every OS;
 `crates/cmdr-local/DETAILS.md` § "Local volume space"), `zbus` (GVFS's mount
-tracker), and `crate::file_system::volume::{manager::get_volume_manager, LocalPosixVolume}`.
+tracker), and `crate::volume_registry::get_volume_manager`, and `crate::file_system::volume::LocalPosixVolume`.
 
 ## Decisions
 
@@ -60,7 +60,8 @@ attached volumes for that call, and the lookups (`get_mount_point`, `volume_uuid
 `gvfs_watcher.rs` subscribes on the session bus to `Mounted` and `Unmounted` from GVFS's mount tracker
 (`org.gtk.vfs.Daemon`, `/org/gtk/vfs/mounttracker`, `org.gtk.vfs.MountTracker`). A signal only means "look again": the
 folder names under `/run/user/<uid>/gvfs/` stay the one source of what's mounted, diffed against the last read. That
-covers a share anyone mounts or unmounts, Cmdr included.
+covers a share anyone mounts or unmounts, Cmdr included. `gvfs_tracker.rs` holds that address, and asks the same tracker
+which process serves a share, for the look at who has files open there (`file_system/volume/DETAILS.md` § "Eject").
 
 - **❌ Don't go back to inotify on that folder.** The share folders come and go inside `gvfsd-fuse`, not through the
   kernel, so inotify reports only the opens and reads of whoever lists the folder, and no create or delete (verified on
@@ -214,11 +215,10 @@ alphabetical by display name and says nothing about which root is canonical.
 **Why a shared function instead of a Linux copy**: the rule is a pure list transform over `(volume id, mount root)`
 pairs, not platform knowledge. What IS platform-specific is deriving the ID from a mount (`/proc/mounts` plus
 `/dev/disk/by-uuid` here, `getfsstat` plus the filesystem UUID on macOS), and that stays in each platform's module. The
-two `LocationInfo` structs stay separate; each implements `MountRootCandidate` so the collapse asks for the two fields
-it needs.
+collapse asks for the two fields it needs through `MountRootCandidate`, which `LocationInfo` implements.
 
 **What it does NOT do**: it never moves a pane and never makes a root unfindable. Collapsing only decides what the
-switcher lists; the registry keeps every mount root it learns about (`file_system/volume/DETAILS.md` § "A volume ID owns
+switcher lists; the registry keeps every mount root it learns about (`volume_registry/DETAILS.md` § "A volume ID owns
 a set of mount roots"), and the mount watchers' `register_if_absent` records a second mount as a fallback root when it
 arrives at runtime. The gap it leaves, same as macOS: mounts that already existed at launch are collapsed BEFORE
 `register_discovered_volumes` sees them, so only the canonical root is registered at startup.

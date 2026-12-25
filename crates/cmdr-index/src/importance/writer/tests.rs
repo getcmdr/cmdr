@@ -3,6 +3,8 @@
 //! A sibling file rather than an inline `mod tests`, matching the rest of the repo:
 //! reading the writer shouldn't mean scrolling past its test suite.
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::importance::store::{ImportanceStore, importance_db_path, open_read_connection};
 
@@ -15,7 +17,7 @@ fn wal_len(db_path: &Path) -> u64 {
 
 /// A fresh importance store + writer over a scratch volume.
 fn writer(dir: &Path) -> (ImportanceWriter, PathBuf) {
-    let db_path = importance_db_path(dir, "root");
+    let db_path = importance_db_path(dir, &test_volume_id("root"));
     ImportanceStore::open(&db_path).expect("open store");
     let w = ImportanceWriter::spawn(&db_path, None).expect("spawn writer");
     (w, db_path)
@@ -330,7 +332,7 @@ fn a_full_pass_stopped_mid_write_rolls_back_to_the_previous_pass() {
     const STOP_AT_TICK: usize = 20;
 
     let dir = tempfile::tempdir().expect("temp");
-    let db_path = importance_db_path(dir.path(), "root");
+    let db_path = importance_db_path(dir.path(), &test_volume_id("root"));
     ImportanceStore::open(&db_path).expect("open store");
     let mut conn = open_write_connection(&db_path).expect("write connection");
     let never = CancellationToken::new();

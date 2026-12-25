@@ -76,10 +76,10 @@ Desktop behavior moved on purpose in exactly these places, each a red-first comm
 ## The seam (`seam.rs`)
 
 Matching never moved into SQL: SQLite's `LIKE '%q%'` measured 1–3 s on 5 M rows, so the scan has always been an
-in-memory pass. A source HANDS OVER a built arena and answers the two questions it can't: which entry ids a scope path
-names (`SearchRows::resolve_scope`), and how big a folder is (`DirSizeSource::in_range` before the scan,
-`DirSizeSource::of` for the returned rows). Four calls per query, nanoseconds against a 100–400 ms scan; a per-row trait
-would be millions of virtual calls and, worse, a `dyn` iterator can't `par_chunks`.
+in-memory pass. A source HANDS OVER a built arena and answers the questions it can't: which entry ids a scope path names
+(`SearchRows::resolve_scope`), how big a folder is (`DirSizeSource::in_range` before the scan, `DirSizeSource::of` for
+the returned rows), and which Finder tags an entry has. A handful of calls per query, nanoseconds against a 100–400 ms
+scan; a per-row trait would be millions of virtual calls and, worse, a `dyn` iterator can't `par_chunks`.
 
 - **Two traits** because they read different stores (desktop: `entries` vs `dir_stats`) and, in a browser host, come
   from different producers.
@@ -100,13 +100,39 @@ would be millions of virtual calls and, worse, a `dyn` iterator can't `par_chunk
   walks live in `src/arena/paths.rs` under ranking and the scan. Why: a type the lower layer needs but the upper one
   defines welds the two into a circle, which `module-cycles` fails on (`scripts/check/checks/DETAILS.md` § "Rust module
   cycles").
+- **A source can say which of its rows another one answers for** (`SearchRows::left_out`, a `RowSet` by position; `None`
+  unless told otherwise). They're neither matched nor counted as hidden, so two sources that share a volume give each
+  entry once, and `CoveredHalf::merge` ranks their two answers as one search over all of it would (`src/seam/tests.rs`).
+  The desktop uses it for the index and what searches read off disk.
+- **Finder tags stay out of the arena**: few files have any, and a row is 40 bytes. `SearchRows::tagged` gives the ids
+  carrying a tag the query names, and the scan then visits those rows alone, so a tag search costs a lookup per tagged
+  file. `SearchRows::tags_of` fills the returned rows' dots. A source without tags keeps the default, none. What a tag
+  matches is `matcher::AskedTags`, asked beside `CompiledQuery` by every evaluator: the whole name, folded as Finder
+  folds it, any of several, the same as a pane's `tag:` filter. `TagCoverage` says when the tags couldn't answer.
 - **Errors are typed**: `SearchError::Query` (an invalid pattern or exclusion, or too broad) and
-  `SearchError::SourceUnreadable` (`SourceRead::Scope`, `SizeRange`, `SizeFill`). The desktop's live run maps the second
-  to `IndexUnreadable` with a sentence a person can act on.
+  `SearchError::SourceUnreadable` (`SourceRead::Scope`, `SizeRange`, `SizeFill`, `Tags`). The desktop's live run maps
+  the second to `IndexUnreadable` with a sentence a person can act on.
 - **`NameRules`** (`name_rules.rs`, a private leaf promised at the crate root) carries the default case rule, whether a
   pattern meets names in either Unicode normal form, and the `NameFold` an exclusion keys on. `NameRules::host()` is the
   `cfg`-derived desktop answer, pinned to the old answers by `the_host_rules_are_what_this_machine_always_answered`;
   `MACOS`, `LINUX`, and `WINDOWS` let any machine run any platform's rules (the host's goldens hold all three).
+
+## The scope text (`query::parse_scope`)
+
+Comma-separated parts, `!` for an exclude, `~` for the home folder, and quotes (`'…'` or `"…"`) that make everything
+inside them literal. The ⌘F box, the agent tools, and the MCP path door all read it here, so an agent's scope means what
+the box's does. The caller passes the `PathFlavor` (`HOST` in the app), and each reads a `\` outside quotes its own way:
+
+- **macOS and Linux**: `\` escapes the next character (`a\,b`, `My\ Folder`, `\\` for one `\`).
+- **Windows**: `\` is a separator, always, so `C:\Users\x` and `\\server\share` stay whole, and what comes back is the
+  app path (`C:/Users/x`), the spelling the router and the index's rows read (#1354). A share's `//` and a drive's `C:/`
+  typed with `/` read the same.
+- **Decision: on Windows, quotes are the escape for `,`, `'`, and `"`** (`"C:\a,b"`, `"C:\it's"`, `'say "hi"'`; no
+  Windows name holds a `"`, but a pattern could). **Why not keep `\,`**: a folder often ends in a separator, so
+  `C:\, D:\src` would become one folder named `C:, D:\src` that finds nothing. Quotes already worked, mean the same on
+  every platform, and leave a `\` one reading.
+- **`escape_scope_value` is the inverse per flavor** (backslashes, or quotes only around a value that needs them);
+  `an_escaped_value_reads_back_as_itself` holds both to any text.
 
 ## Rows held in memory (`memory.rs`)
 
@@ -168,6 +194,12 @@ re-exports), nine public modules, 86 items inside them. An item is `pub` only be
 - **A folded live answer** (raised 2026-12-19 to 38 / 12 / 127): `run::{LiveAnswer, AnswerEnding}`, the rows that had
   arrived and how the run ended, which a caller that can't listen (an agent's tool call) takes. The desktop's sink fills
   it (`apps/desktop/src-tauri/src/search/live/collect.rs`) and `cmdr-agent-tools`' `search` shapes it.
+- **Two sources as one answer** (raised 2026-12-23 to 39 / 12 / 133): `RowSet`, which a source fills to say `left_out`;
+  `CoveredHalf::merge`; and `SearchIndex::children_of` with `query::to_index_relative`, which the desktop lines up the
+  index and what a search read by, name by name.
+- **Finder tags** (raised 2026-12-24 to 40 / 12 / 137): `TagCoverage`, a wire type; `matcher::AskedTags`, the one tag
+  rule the host's index source, its in-memory reads, and its live walk all ask; and `ResultStream::takes_rows`, which
+  spares a walk past the row cap the tag reads.
 - **A recent search** (raised 2026-11-04 to 37 / 11 / 112): `history::*`, the entry, its cap, and the key helpers the
   desktop's Selection history shares. § "Recent searches".
 - **A source over rows in memory** (raised 2026-11-04 to 36 root promises): `MemorySource`, `MemoryRow`, and
@@ -178,13 +210,13 @@ Raise a ceiling only when the wider surface is genuinely better, said in the com
 ## A live run's reporting (`run.rs`)
 
 A live search answers over time, so its reporting is a seam of its own. The crate owns what a run SAYS; the host owns
-what it walks (desktop: `cmdr-index`'s cover walk, pumped by `apps/desktop/src-tauri/src/search/live.rs`).
+what it walks (desktop: `cmdr-index`'s ground reads, pumped by `apps/desktop/src-tauri/src/search/live.rs`).
 
 - **`SearchRuns`** is the registry as a value: register (a `RunOrigin::Dialog { order }` supersedes every dialog run of
   a smaller or equal order, and a late-arriving earlier one starts superseded; an `Agent` run neither supersedes nor is
   superseded), cancel one, cancel all, `cancel_dialog_runs_except`, and `is_live` (registered, not superseded, and its
   terminal fact not yet sent). The host holds one per process. Superseding is not cancelling: a superseded run stops
-  reporting and its walk keeps filling the index (Decision 11).
+  reporting and its walk goes on, so the search that took over can join it (Decision 11).
 - **`LiveRun::is_live` flips BEFORE the terminal fact goes out** (`ResultStream::finish` / `fail` call `mark_ended`
   first), ❌ never after, and ❌ never read off registration alone: the run deregisters only after it emitted. A caller
   that installs its listeners and then reads `true` is guaranteed the ending; "Open in pane" relies on it
@@ -314,9 +346,9 @@ exist. A directory is compared on its recursive size and a file on its own, so o
 folder around it. Unknown keys sort last in both directions (`sort_indices`), ties break on entry id, and the top-k is
 taken with `select_nth_unstable_by` so a broad query pays a partition rather than a full sort.
 
-**Over live-walked ground this filter can't apply**: a walked directory has no `dir_stats` row yet, which is Accepted
-difference 5 (§ The accepted differences below). The index half is exact; the walked half doesn't match directories on
-size.
+**Over live-walked ground this filter can't apply**: what a folder holds isn't known while it's being read, which is
+Accepted difference 5 (`apps/desktop/src-tauri/src/search/DETAILS.md` § The accepted differences). The index half is
+exact; the walked half doesn't match directories on size.
 
 ## The compiled query (`matcher.rs`)
 

@@ -270,8 +270,9 @@ The viewer renders images and PDFs inline instead of showing the binary warning,
   `resolve_token` / `drop_token` round it out. `read_image_dimensions` reads header-only pixel dimensions best-effort
   (the `image` crate; `None` for HEIC/SVG/errors).
 - `media_serve.rs`: what a request answers, framework-free: `parse_token_from_uri`, `resolve_range`, `serve_entry` (a
-  local file), `finish_volume_read`, and `serve_volume_inline` (a volume token read in one go, for a host with no
-  blocking threads), each ending in a `MediaAnswer` (body / 416 / 404 / 504).
+  local file, and one that must not download, by the files it's handed), `finish_volume_read`, and `serve_volume_inline`
+  (a volume token read in one go, for a host with no blocking threads), each ending in a `MediaAnswer` (body / 416 / 404
+  / 504).
 - `media_protocol.rs`: the async URI scheme handler, turning a `MediaAnswer` into an HTTP response; `handle_request` is
   the thin Tauri shell. It resolves the token (unknown -> 404), then runs its OWN
   `tauri::async_runtime::spawn_blocking` + `tokio::time::timeout` (expiry -> 504; deliberately NOT the command layer's
@@ -280,9 +281,11 @@ The viewer renders images and PDFs inline instead of showing the binary warning,
   200 when no range. `Content-Type` comes from the token's stored magic-byte MIME, never the extension. Registered once
   in the `lib.rs` builder chain via `register_asynchronous_uri_scheme_protocol(media_protocol::SCHEME, ...)`, before any
   window exists (correct: `viewer-*` windows are lazy and inherit the app-wide scheme).
-- `media.rs` also holds `MediaSource`: a token names a `Ready` file chosen at mint time, a `Deferred` source
-  (`DeferredMedia`) the handler fetches on the first request (a Markdown document's pictures, § "Markdown rendering"),
-  or `Volume` bytes read by position per request (§ "Media on a volume").
+- `media.rs` also holds `MediaSource`: a token names a `Ready` file chosen at mint time, an `OnDevice` file that serves
+  only while its bytes are on this device (a tile's picture, asked again at every request through
+  `cmdr_fs::cloud_files::read_on_device`), a `Deferred` source (`DeferredMedia`) the handler fetches on the first
+  request (a Markdown document's pictures, § "Markdown rendering"), or `Volume` bytes read by position per request (§
+  "Media on a volume").
 - `media_backend.rs`: `MediaBackend`, a no-op `FileViewerBackend` so a media session can fill the non-optional `backend`
   field without a text backend. Every text-shaped call returns empty/zero.
 - `media_session.rs`: the media-open path, kept out of `session.rs` so that file stays text-backend orchestration.
@@ -688,6 +691,14 @@ Classification per debounce window:
 - `Replaced` when the inode changed (rename + atomic replace, log rotation).
 - `MetadataOnly` when nothing observable changed.
 
+A batch is classified when it's an error (on Windows, a deleted folder's other answer), when it names the file, when it
+says events were lost (which names none), or when it says the folder around the file went (`concerns`): the debouncer
+then drops what it still held for the files in it, and on macOS `notify` 9 says so for a folder that was REPLACED too.
+Reads don't reach the watch: the debouncer's default event kinds leave them out. Windows (NTFS) and macOS report an
+append only once its writer closes the file, so tail mode lags a log that's held open (Windows CI, its
+`watch_answers_test` cell, 2026-12-23; macOS 27.0.1, an append and an `fsync` unheard for four seconds with `notify`
+8.2.2 and 9.0.1 alike, 2026-12-24). Linux reports each write.
+
 Per-session, a manager thread (`spawn_watcher_manager`) does the FSEvents subscribe itself (see the gotcha below), then
 consumes events on the subscription channel:
 
@@ -801,11 +812,12 @@ no OS stream"): every session test used to arm a real stream, and the five that 
 **Real-FSEvents delivery is proven in `watcher_test.rs` and nowhere else.** `watcher_observes_append_within_debounce`
 (one append → `Grew(n)` with `n` equal to the on-disk size), `watcher_debounces_rapid_writes` (50 writes in under 100 ms
 → one `Grew` at the final size, at most 5 leftovers), `watcher_observes_truncation_as_shrunk`, and
-`watcher_observes_inode_replace` cover the four classifications against a live stream. ❌ Don't add a second test that
-subscribes and waits for a `Grew`: the watcher observes the FILESYSTEM, so which thread, task, or runtime wrote the
-bytes is invisible to it, and a duplicate only adds another live FSEvents stream to the serialized `real-notify` group.
-A separate integration-test binary in the app crate made exactly that mistake and failed 22 of 113 sampled runs
-(2026-08-09 to 2026-08-23) while these four never failed once.
+`watcher_observes_inode_replace` cover the four classifications against a live stream. (`watcher/watch_answers_test.rs`,
+one level down, asks the real stream which changes name the file at all; on macOS it's `#[ignore]`d and run by hand.) ❌
+Don't add a second test that subscribes and waits for a `Grew`: the watcher observes the FILESYSTEM, so which thread,
+task, or runtime wrote the bytes is invisible to it, and a duplicate only adds another live FSEvents stream to the
+serialized `real-notify` group. A separate integration-test binary in the app crate made exactly that mistake and failed
+22 of 113 sampled runs (2026-08-09 to 2026-08-23) while these four never failed once.
 
 ## Compare by content
 

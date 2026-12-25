@@ -8,6 +8,7 @@ use crate::indexing::paths::app_text::native_name;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use cmdr_fs::finder_tags;
 use cmdr_fs::log_private::LogPrivate;
 use rusqlite::Connection;
 
@@ -453,6 +454,8 @@ fn handle_creation_or_modification(
     // On a volume without stable inodes (FAT/exFAT) store `inode: None`, so a
     // reused inode can never let the live rename pre-pass false-match a move.
     let inode = space.trust_inode(snap.inode);
+    // The event may be nothing but a tag change, and nothing else would tell.
+    let tags = finder_tags::try_read_tags(path).ok();
 
     // Live-path throttle: a regular file rewritten in place may be suppressed so
     // rapid rewrites collapse to ≤1 index write per THROTTLE_WINDOW. Only files
@@ -470,6 +473,7 @@ fn handle_creation_or_modification(
                 modified_at: snap.modified_at,
                 inode,
                 nlink: snap.nlink,
+                tags: tags.clone(),
             };
             matches!(
                 t.on_change(normalized, snap.logical_size.unwrap_or(0), payload, Instant::now()),
@@ -506,6 +510,7 @@ fn handle_creation_or_modification(
         modified_at: snap.modified_at,
         inode,
         nlink: snap.nlink,
+        tags,
     });
 
     // UpsertEntryV2 auto-propagates deltas in the writer, so no separate

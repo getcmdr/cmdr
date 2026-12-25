@@ -7,7 +7,8 @@
 //!
 //! Security: the URL carries an unguessable 128-bit token, never a path (see
 //! [`super::media`]). The handler resolves the token to a [`super::media::MediaEntry`];
-//! an unknown token is a **404**, so there's no way to name an arbitrary file. A
+//! an unknown token is a **404**, so there's no way to name an arbitrary file. A tile's
+//! token serves only bytes already on this device ([`MediaSource::OnDevice`]). A
 //! deferred token (an image in a Markdown document) first fetches its file under a stall
 //! rule ([`fetch_deferred`]), then serves it the same way. A volume token reads by
 //! position through its session's source ([`serve_volume`]), under a stall rule too.
@@ -61,10 +62,20 @@ fn respond(answer: MediaAnswer) -> Response<Vec<u8>> {
     }
 }
 
+/// Runs a local file's blocking read off the async threads, under the request's own timeout.
+async fn read_local(read: impl FnOnce() -> Response<Vec<u8>> + Send + 'static) -> Response<Vec<u8>> {
+    let read = tauri::async_runtime::spawn_blocking(read);
+    match tokio::time::timeout(MEDIA_READ_TIMEOUT, read).await {
+        Ok(Ok(resp)) => resp,
+        Ok(Err(_join_err)) => not_found(),
+        Err(_elapsed) => timed_out(),
+    }
+}
+
 /// Builds the HTTP response for a resolved entry + range, doing the blocking file read.
-/// The caller wraps this in `spawn_blocking` + timeout.
+/// The caller wraps this in [`read_local`].
 fn build_response(entry: &MediaEntry, range_header: Option<String>) -> Response<Vec<u8>> {
-    respond(serve_entry(entry, range_header.as_deref()))
+    respond(serve_entry(entry, None, range_header.as_deref()))
 }
 
 fn unsatisfiable(total: u64) -> Response<Vec<u8>> {
@@ -254,6 +265,11 @@ pub fn handle_request(
                 return;
             }
             MediaSource::Ready(entry) => entry,
+            MediaSource::OnDevice { entry, files } => {
+                let read = move || respond(serve_entry(&entry, Some(files.as_ref()), range_header.as_deref()));
+                responder.respond(read_local(read).await);
+                return;
+            }
             MediaSource::Deferred(deferred) => match fetch_deferred(deferred, VOLUME_STALL_LIMIT).await {
                 Ok(entry) => entry,
                 Err(failure) => {
@@ -262,13 +278,7 @@ pub fn handle_request(
                 }
             },
         };
-        let read = tauri::async_runtime::spawn_blocking(move || build_response(&entry, range_header));
-        let response = match tokio::time::timeout(MEDIA_READ_TIMEOUT, read).await {
-            Ok(Ok(resp)) => resp,
-            Ok(Err(_join_err)) => not_found(),
-            Err(_elapsed) => timed_out(),
-        };
-        responder.respond(response);
+        responder.respond(read_local(move || build_response(&entry, range_header)).await);
     });
 }
 

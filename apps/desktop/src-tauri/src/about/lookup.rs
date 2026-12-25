@@ -3,7 +3,7 @@
 //! ❌ No second gathering path: the same plan, jobs, budgets, and pool as the
 //! card (`route::gather_for`, then `session::run`), with a sink that keeps the
 //! card instead of streaming it. What leaves for the model goes through
-//! `model::for_model` behind `model::gate_within`, so the tool can't skip the
+//! `model::for_agent` behind `model::gate_within`, so the tool can't skip the
 //! sensitive gate either.
 
 use std::sync::{Arc, Mutex};
@@ -15,7 +15,7 @@ use cmdr_agent_tools::AboutLookup;
 use tokio_util::sync::CancellationToken;
 
 use super::event::{AboutRequest, AboutUpdate};
-use super::model::{for_model, gate_within};
+use super::model::{for_agent, gate_within};
 use super::registry::REGISTRY;
 use super::route::{Asking, NoCard, Placed, Started, gather_for};
 use super::session::{AboutSink, PROBE_BUDGET, Submit, Timing, run};
@@ -101,7 +101,7 @@ async fn look_up_with(
                             still_out.len()
                         );
                         Ok(AboutLookup {
-                            card: for_model(&card, &location.path, gated),
+                            card: for_agent(&card, &location.path, gated),
                             rows: kept.rows(),
                             still_out,
                             refused_in_background: asking == Asking::RefusedInBackground,

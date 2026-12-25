@@ -10,7 +10,7 @@
 //! So the entry points here shadow the crate's by name, dropping the manager
 //! argument and passing the app's parked one. A suite on this side gets the app's
 //! wiring by writing what it always wrote. Same shape as
-//! `operations_host/backend_suites/smb_test_support.rs`.
+//! `crates/cmdr-operations/tests/backend_suites/smb_test_support.rs`.
 
 pub(crate) use cmdr_mtp::testing::{ConnectedDevice, device_lock};
 
@@ -38,6 +38,7 @@ pub(crate) async fn volume_for(device: &ConnectedDevice, primed: Option<&str>) -
 
 /// Gives `folder` two items named `name`, the second being `other` on disk.
 /// Shadows the crate's [`cmdr_mtp::testing::make_twins`].
+#[cfg(all(test, unix))] // Its one caller, `mtp_twins_test.rs`, runs on macOS and Linux only.
 pub(crate) async fn make_twins(device: &ConnectedDevice, folder: &str, name: &str, other: &str) -> (u64, u64) {
     testing::make_twins(super::connection_manager(), device, folder, name, other).await
 }

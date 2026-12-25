@@ -5,7 +5,6 @@
 //! post-loop completion / cancel / rollback. The per-file work, empty-dir
 //! landing, and tracked rollback live in the submodules.
 
-use crate::scope::OpScope;
 use cmdr_fs::disk as fs;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -23,7 +22,7 @@ use super::super::ledger::CopyTransaction;
 use super::super::scan::scan_sources;
 use super::super::scan_dry_run::handle_dry_run;
 use super::super::scan_source_tracker::{FileVerdict, SourceItemTracker, top_level_source_path};
-use super::super::state::{OperationIntent, WindDown, WriteOperationState};
+use super::super::state::{OperationIntent, WriteOperationState};
 use super::super::transfer_sides::transfer_stop_event;
 use super::super::transfer_tree::{TreeLanding, TreeOrder};
 use super::super::types::{
@@ -33,21 +32,26 @@ use super::super::types::{
 };
 use super::super::unique_name::{create_unique_dir, next_available_name};
 use super::super::validation::{lands_on_itself, validate_file_sizes_for_filesystem};
+use super::links_left_out::LinksLeftOut;
 use super::named_destination::Landings;
 use super::transfer_driver::{DriverConfig, PostLoopIntent, SourceLeaves, TransferOutcome, drive_transfer_serial_sync};
 
+mod before_first_file;
 mod dest_chain;
 mod folder_metadata;
 mod rollback;
 mod scanned_dirs;
 mod settle;
 mod single_item;
+mod unreached_landing;
 
+use before_first_file::BeforeFirstFile;
 use cmdr_fs::log_private::LogPrivate;
 pub(super) use folder_metadata::apply_created_dirs_metadata;
-use rollback::rollback_with_progress;
+use rollback::roll_back_and_report;
 pub(super) use scanned_dirs::create_scanned_dirs_at_destination;
 pub(super) use settle::JournalDestUnder;
+use settle::{commit_journaling_created_dirs, fail_keeping_displaced_aside, stop_keeping_displaced_aside};
 pub(super) use single_item::copy_single_item;
 
 /// Rewrites `dest` by replacing the longest ancestor that appears as a key in
@@ -65,16 +69,11 @@ pub(super) fn apply_dir_remap(dest: &Path, dir_remap: &HashMap<PathBuf, PathBuf>
     if dir_remap.is_empty() {
         return dest.to_path_buf();
     }
-    // Find the longest mapped ancestor so nested redirects compose correctly.
-    let mut best: Option<(&PathBuf, &PathBuf)> = None;
-    for (from, to) in dir_remap {
-        if dest.starts_with(from) && best.is_none_or(|(b, _)| from.as_os_str().len() > b.as_os_str().len()) {
-            best = Some((from, to));
-        }
-    }
-    match best {
+    // The deepest mapped ancestor, so nested redirects compose correctly. Looked up, ❌ never
+    // searched: duplicating a big selection in place maps every item of it (#2462).
+    match dest.ancestors().find_map(|above| Some((above, dir_remap.get(above)?))) {
         Some((from, to)) => {
-            // `strip_prefix` can't fail here: `starts_with(from)` held above.
+            // `strip_prefix` can't fail here: `from` is one of its ancestors.
             let suffix = dest.strip_prefix(from).unwrap_or(Path::new(""));
             if suffix.as_os_str().is_empty() {
                 to.clone()
@@ -84,77 +83,6 @@ pub(super) fn apply_dir_remap(dest: &Path, dir_remap: &HashMap<PathBuf, PathBuf>
             }
         }
         None => dest.to_path_buf(),
-    }
-}
-
-/// Close out the copy's ledger: journal the destination directories it created,
-/// then commit so the `Drop` safety net doesn't remove what the user keeps.
-///
-/// The dir rows land AFTER the leaf files (which recorded themselves as they
-/// landed), so a `seq DESC` reversal removes files before their dirs.
-///
-/// Every terminal path goes through here, not only the successful one: a
-/// canceled copy KEEPS the directories it created, and without their rows a
-/// reversal from history puts every file back and leaves the destination's empty
-/// skeleton standing. An in-flight rollback removes them again, and the reversal
-/// reads those rows as already gone — the same way it already reads the file rows
-/// this copy journaled as they landed.
-fn commit_journaling_created_dirs(transaction: CopyTransaction, scope: &OpScope) {
-    crate::journal::record_created_dirs(scope, &transaction.created_dirs);
-    transaction.commit();
-}
-
-/// The STOPPED terminal path's close-out (a Cancel that keeps what landed): the
-/// same journaling, and the folder→file asides are kept the way a failure keeps
-/// them. A stop halfway through a folder that's replacing one of the user's files
-/// leaves that folder at the name with part of its subtree, so discarding the
-/// aside would delete the user's only copy for a folder they stopped. Returns
-/// each fallback name for the cancellation event the user reads.
-fn stop_keeping_displaced_aside(
-    transaction: CopyTransaction,
-    scope: &OpScope,
-    operation_id: &str,
-) -> Vec<super::super::types::RecoveredOriginal> {
-    crate::journal::record_created_dirs(scope, &transaction.created_dirs);
-    let recovered = transaction.commit_keeping_displaced_aside();
-    for kept in &recovered {
-        log::warn!(
-            "copy_files_with_progress: op={} stopped, so the original at {} is kept at {}",
-            operation_id,
-            LogPrivate::path(&kept.path),
-            LogPrivate::path(&kept.kept_at)
-        );
-    }
-    recovered
-}
-
-/// The FAILING terminal path's close-out: same journaling, but the folder→file
-/// asides are kept for the user instead of discarded, and whatever failed is
-/// re-labelled so the dialog can name where each file went.
-///
-/// A failure keeps every file that landed, which includes a folder that took one
-/// of the user's filenames with only part of its subtree in it
-/// (`ledger::CopyTransaction::commit_keeping_displaced_aside`). Ordinary
-/// failures displace nothing, and those get their own error back untouched.
-fn fail_keeping_displaced_aside(
-    transaction: CopyTransaction,
-    scope: &OpScope,
-    operation_id: &str,
-    error: WriteOperationError,
-) -> WriteOperationError {
-    crate::journal::record_created_dirs(scope, &transaction.created_dirs);
-    let recovered = transaction.commit_keeping_displaced_aside();
-    if recovered.is_empty() {
-        return error;
-    }
-    log::warn!(
-        "copy_files_with_progress: op={} kept {} displaced original(s) under a ` (recovered)` name",
-        operation_id,
-        recovered.len()
-    );
-    WriteOperationError::OriginalsKeptAside {
-        cause: Box::new(error),
-        recovered,
     }
 }
 
@@ -171,10 +99,12 @@ pub(crate) fn copy_files_with_progress_inner(
     config: &WriteOperationConfig,
 ) -> Result<(), WriteOperationError> {
     log::debug!(
-        "copy_files_with_progress: starting operation_id={}, {} sources",
-        operation_id,
+        "copy_files_with_progress: starting operation_id={operation_id}, {} sources",
         sources.len()
     );
+
+    // None of them replaces another (`picked_items.rs`).
+    state.picked.start_local(sources, || state.intent().is_cancelled());
 
     // Where each source lands, keyed on the source, so two sharing a name but
     // named apart never meet (`named_destination.rs`). `dir_remap` then only
@@ -182,6 +112,7 @@ pub(crate) fn copy_files_with_progress_inner(
     // folder→file Rename), keyed on those landings.
     let landings = Landings::new(sources, destination, &config.leaves);
     let mut dir_remap: HashMap<PathBuf, PathBuf> = HashMap::new();
+    let before = BeforeFirstFile::new(events, operation_id, state);
 
     // Handle dry-run mode
     if handle_dry_run(
@@ -194,19 +125,26 @@ pub(crate) fn copy_files_with_progress_inner(
         WriteOperationType::Copy,
         state.progress_interval,
         config.max_conflicts_to_show,
-    )? {
+    )
+    .map_err(|e| before.ended(e))?
+    {
         return Ok(());
     }
 
     // Phase 1: Scan (or reuse cached preview results)
+    let fresh_scan = || {
+        let kind = WriteOperationType::Copy;
+        scan_sources(sources, Some(destination), state, events, operation_id, kind).map_err(|e| before.ended(e))
+    };
     let mut scan_result = if let Some(preview_id) = &config.preview_id {
         // Try to reuse cached scan results from preview.
         // Volume scans (MTP, etc.) cache aggregate stats only (empty `files` list).
         // This per-file copy path needs the file list, so treat an empty-files cache
         // hit the same as a miss and fall through to a fresh local scan.
         let previews = state.scope().stores().previews();
+        before.carry_on()?;
         if let Some(cached) = previews
-            .take_cached_transfer_scan(preview_id, sources, state.os_junk)
+            .take_cached_transfer_scan(preview_id, sources, state.os_junk, &|| state.intent().is_cancelled())
             .filter(|c| !c.files.is_empty())
         {
             log::debug!(
@@ -218,36 +156,21 @@ pub(crate) fn copy_files_with_progress_inner(
             );
             cached
         } else {
+            before.carry_on()?;
             // Cache miss despite frontend coordination: scan may not have completed yet
             log::warn!(
                 "preview_id={} cache miss despite frontend coordination, starting fresh scan for operation_id={}",
                 preview_id,
                 operation_id
             );
-            scan_sources(
-                sources,
-                Some(destination),
-                state,
-                events,
-                operation_id,
-                WriteOperationType::Copy,
-            )?
+            fresh_scan()?
         }
     } else {
         // No preview ID, do normal scan
-        log::debug!(
-            "copy_files_with_progress: starting scan phase for operation_id={}",
-            operation_id
-        );
-        scan_sources(
-            sources,
-            Some(destination),
-            state,
-            events,
-            operation_id,
-            WriteOperationType::Copy,
-        )?
+        log::debug!("copy_files_with_progress: starting scan phase for operation_id={operation_id}");
+        fresh_scan()?
     };
+    before.carry_on()?;
     log::debug!(
         "copy_files_with_progress: scan complete for operation_id={}, files={}, bytes={}",
         operation_id,
@@ -261,12 +184,17 @@ pub(crate) fn copy_files_with_progress_inner(
     let tree = state.transfer_tree.reporter();
     let loops_left_out = scan_result.note_loops_left_out(&state.skips);
 
+    // What no path reaches stays out of the copy, and the completion names it.
+    crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
+    before.carry_on()?;
+
     // Pre-flight free-space check, before anything is written.
     log::debug!(
         "copy_files_with_progress: starting disk space check for operation_id={}",
         operation_id
     );
-    check_local_copy_space(destination, sources, &scan_result, config, state, operation_id)?;
+    check_local_copy_space(destination, sources, &scan_result, config, state, operation_id)
+        .map_err(|e| before.ended(e))?;
     log::debug!(
         "copy_files_with_progress: disk space check complete for operation_id={}",
         operation_id
@@ -309,6 +237,10 @@ pub(crate) fn copy_files_with_progress_inner(
     // `transfer/DETAILS.md` § "Self-collision (duplicating in place)".
     let mut duplicated_sources: HashSet<PathBuf> = HashSet::new();
     for source in sources {
+        // Per source: on a network drive each one is a round trip.
+        if state.stop_or_park_sync() {
+            return Err(before.stop(transaction));
+        }
         let Some(landing) = landings.root_of(source) else {
             continue;
         };
@@ -501,6 +433,10 @@ pub(crate) fn copy_files_with_progress_inner(
     };
 
     let mut file_iter = files_for_loop.iter();
+    let mut links = LinksLeftOut::new(sources, &scan_result.files);
+    if state.stop_or_park_sync() {
+        return Err(before.stop(transaction));
+    }
 
     let outcome = drive_transfer_serial_sync(
         events,
@@ -557,6 +493,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 &mut data_covered,
                 // Lands where it stays, so the ACL and flags go on at once.
                 None,
+                &mut links,
                 &row,
             )?;
             let bytes_delta = local_bytes.saturating_sub(ctx.bytes_done_so_far);
@@ -568,7 +505,7 @@ pub(crate) fn copy_files_with_progress_inner(
                     // A copy leaves its source exactly where it was.
                     source_removed: false,
                     outcome: finished.outcome,
-                    skip_reason: None,
+                    skip_reason: links.reason_for(&finished.source_path),
                 });
             }
 
@@ -624,25 +561,16 @@ pub(crate) fn copy_files_with_progress_inner(
                     operation_id,
                     transaction.created_files().len()
                 );
-                let reversal = rollback_with_progress(
-                    &mut transaction,
+                roll_back_and_report(
+                    transaction,
                     events,
                     operation_id,
-                    &WindDown::of(state),
-                    WriteOperationType::Copy,
+                    state,
                     files_done,
                     bytes_done,
                     file_count,
                     total_bytes,
                 );
-                commit_journaling_created_dirs(transaction, state.scope());
-
-                events.emit_cancelled(WriteCancelledEvent {
-                    operation_id: operation_id.to_string(),
-                    operation_type: WriteOperationType::Copy,
-                    files_processed: files_done,
-                    rollback: reversal.into_cancel_rollback(),
-                });
                 return Ok(());
             }
 
@@ -662,7 +590,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 &dir_remap,
             ) {
                 if matches!(e, WriteOperationError::Cancelled { .. }) {
-                    let recovered = stop_keeping_displaced_aside(transaction, state.scope(), operation_id);
+                    let recovered = stop_keeping_displaced_aside(transaction, state, operation_id);
                     events.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id.to_string(),
                         operation_type: WriteOperationType::Copy,
@@ -724,22 +652,28 @@ pub(crate) fn copy_files_with_progress_inner(
                 bytes_done
             );
 
+            let unreached = state.unreached_as_skipped();
             events.emit_complete(WriteCompleteEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Copy,
-                files_processed: files_done + loops_left_out,
-                files_skipped: outcome.files_skipped + loops_left_out,
+                files_processed: files_done + loops_left_out + unreached,
+                files_skipped: outcome.files_skipped + loops_left_out + unreached,
                 bytes_processed: bytes_done,
                 appeared_during_move: None,
                 top_level_skipped: Some(top_level_skipped),
                 refused: None,
+                may_be_deleted: None,
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 durability_unconfirmed,
                 locked_kept: None,
                 already_gone: None,
                 attribute_skips: None,
                 left_out: None,
-                skip_reasons: Vec::new(),
+                skip_reasons: state.skip_counts.take_reasons(),
+                out_of_reach: state.out_of_reach([]),
+                asked_about_archive: None,
+                kept_aside: Vec::new(),
+                unlisted_in_archive: 0,
             });
             Ok(())
         }
@@ -757,24 +691,16 @@ pub(crate) fn copy_files_with_progress_inner(
                         operation_id,
                         transaction.created_files().len()
                     );
-                    let reversal = rollback_with_progress(
-                        &mut transaction,
+                    roll_back_and_report(
+                        transaction,
                         events,
                         operation_id,
-                        &WindDown::of(state),
-                        WriteOperationType::Copy,
+                        state,
                         files_done,
                         bytes_done,
                         file_count,
                         total_bytes,
                     );
-                    commit_journaling_created_dirs(transaction, state.scope());
-                    events.emit_cancelled(WriteCancelledEvent {
-                        operation_id: operation_id.to_string(),
-                        operation_type: WriteOperationType::Copy,
-                        files_processed: files_done,
-                        rollback: reversal.into_cancel_rollback(),
-                    });
                 }
                 _ => {
                     // Stopped (or unknown): keep partial files, and every original a
@@ -785,7 +711,7 @@ pub(crate) fn copy_files_with_progress_inner(
                         operation_id,
                         transaction.created_files().len()
                     );
-                    let recovered = stop_keeping_displaced_aside(transaction, state.scope(), operation_id);
+                    let recovered = stop_keeping_displaced_aside(transaction, state, operation_id);
                     events.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id.to_string(),
                         operation_type: WriteOperationType::Copy,

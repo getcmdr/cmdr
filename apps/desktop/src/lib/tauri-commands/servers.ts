@@ -17,6 +17,7 @@ import type {
   SecretOffer,
   ServerConnectOutcome,
   ServerTarget,
+  SignInWith,
 } from '#lib/ipc/bindings.js'
 import { TypedFailure, failureOf } from '#lib/ipc/typed-failure.js'
 import { throwKeychainError } from '#lib/servers/keychain-failure.js'
@@ -97,14 +98,18 @@ export function newServerAttemptId(): string {
  *
  * `username` is the sheet's account field, which only an SMB share's sheet has;
  * SFTP, WebDAV, and S3 ignore it.
+ *
+ * `ssh` is what the person picked on an SFTP place's sheet, and all that dial offers;
+ * `null` walks everything the saved server has.
  */
 export async function connectSavedPlace(
   volumeId: string,
   attemptId: string,
   secret: SecretOffer | null = null,
   username: string | null = null,
+  ssh: SignInWith | null = null,
 ): Promise<ServerConnectOutcome> {
-  const result = await commands.connectSavedPlace(volumeId, attemptId, secret, username)
+  const result = await commands.connectSavedPlace(volumeId, attemptId, secret, username, ssh)
   if (result.status === 'error') throw new SavedPlaceFailure(result.error)
   return result.data
 }
@@ -120,14 +125,16 @@ export async function savedNfsPlaceForMount(mountedFrom: NfsMountSource): Promis
 
 /**
  * Dials a server the user just typed, in add mode. A successful dial registers
- * the volume AND saves the server, so its second use costs one keystroke.
+ * the volume AND saves the server, so its second use costs one keystroke. `ssh` says a
+ * typed secret is an SFTP key file's passphrase.
  */
 export async function connectServer(
   target: ServerTarget,
   attemptId: string,
   secret: SecretOffer | null = null,
+  ssh: SignInWith | null = null,
 ): Promise<ServerConnectOutcome> {
-  return await commands.connectServer(target, attemptId, secret)
+  return await commands.connectServer(target, attemptId, secret, ssh)
 }
 
 /**

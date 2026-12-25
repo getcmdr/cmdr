@@ -62,6 +62,7 @@ use std::sync::Mutex;
 
 use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
+use super::super::super::share_links::WayIn;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{VolumeCopyConfig, WriteOperationError};
 use super::super::dest_name_index::{DestLookup, DestNameIndex};
@@ -98,6 +99,10 @@ pub(super) struct RenameMergeCtx<'a> {
     /// `not_rollbackable` (moving the subtree back can't restore the overwritten
     /// entry). Shared across levels (every level reads the same `ctx`).
     pub overwrote: &'a std::sync::atomic::AtomicBool,
+    /// Set `true` once any child was renamed across, or an emptied source folder went, so a merge
+    /// that stops partway knows whether it did something an undo can't take back. Shared across
+    /// levels, as `overwrote` is.
+    pub moved_any: &'a std::sync::atomic::AtomicBool,
 }
 
 /// May this entry be MERGED into, rather than renamed as one opaque thing?
@@ -153,6 +158,10 @@ pub(super) async fn rename_merge_directory(
     dest_dir: &AppPath,
     note_both_halves: &NoteBothHalves<'_>,
 ) -> Result<(), WriteOperationError> {
+    // The start asked about the merges it could see; this one may have appeared since.
+    let direct = direct_way_through(ctx, source_dir, dest_dir).await?;
+    let direct = direct.as_ref().map(|volume| RenameMergeCtx { volume, ..*ctx });
+    let ctx = direct.as_ref().unwrap_or(ctx);
     let mut inside: Vec<MergeLevel> = Vec::new();
     let mut opening = Some(MergeInto {
         source: source_dir.to_owned(),
@@ -175,6 +184,42 @@ pub(super) async fn rename_merge_directory(
             return Ok(());
         }
     }
+}
+
+/// The direct connection a merge on a share the OS mounted runs over, where its links are told
+/// from its folders (`../../share_links.rs`). `None` where `ctx.volume` shows them itself, or the
+/// person agreed to go on without knowing.
+///
+/// # Errors
+///
+/// As `share_links::way_into`, and `DestinationExists` where either end turns out to be a link:
+/// nothing was renamed, and starting again asks what to do with it.
+async fn direct_way_through(
+    ctx: &RenameMergeCtx<'_>,
+    source_dir: &AppPath,
+    dest_dir: &AppPath,
+) -> Result<Option<Arc<dyn Volume>>, WriteOperationError> {
+    let Some(volume_id) = ctx
+        .state
+        .source_volume_id()
+        .filter(|_| crate::share_links::may_hide_links(ctx.volume.as_ref()))
+    else {
+        return Ok(None);
+    };
+    let folders = [source_dir.to_owned()];
+    let accepted = ctx.state.accepts_hidden_links();
+    let way = crate::share_links::way_into(ctx.state.scope().host(), volume_id, &folders, accepted).await?;
+    let WayIn::Direct { volume, .. } = way else {
+        return Ok(None);
+    };
+    for end in [source_dir, dest_dir] {
+        if volume.entry_kind(end).await.map_err(|e| map_rename_error(end, e))? != EntryKind::Directory {
+            return Err(WriteOperationError::DestinationExists {
+                path: failed_path_text(dest_dir),
+            });
+        }
+    }
+    Ok(Some(volume))
 }
 
 /// What hears `(source, dest)` for every child rename: the downloads watcher's ignore set.
@@ -319,7 +364,10 @@ impl MergeLevel {
                 // A dropped session's lost reply settles from both ends
                 // (`cut_off_rename.rs`).
                 match rename_riding_out_drops(ctx.state, ctx.volume, &child_source, &child_dest).await {
-                    Ok(()) => None,
+                    Ok(()) => {
+                        ctx.moved_any.store(true, std::sync::atomic::Ordering::Relaxed);
+                        None
+                    }
                     // The exact-match map missed it, but the backend rejects the
                     // name — a case-folded (SMB/APFS) or TOCTOU collision. Treat it
                     // as a late-detected conflict; the backend is the authority.
@@ -350,7 +398,8 @@ impl MergeLevel {
     /// never a file of its name (`Volume::delete_directory`).
     async fn finish(self, ctx: &RenameMergeCtx<'_>) {
         match ctx.volume.delete_directory(&self.source_dir, None).await {
-            Ok(()) | Err(VolumeError::NotFound(_)) => {}
+            Ok(()) => ctx.moved_any.store(true, std::sync::atomic::Ordering::Relaxed),
+            Err(VolumeError::NotFound(_)) => {}
             Err(_non_empty_or_other) => {
                 // Non-empty (children left behind) or a transient backend error:
                 // leave the directory in place. This is the intended outcome for any
@@ -466,6 +515,7 @@ async fn resolve_child(
         source_size_hint,
         None, // dest size hint: the resolver stats only on the Stop path
         source_is_directory_hint,
+        None,
     )
     .await;
 
@@ -639,6 +689,7 @@ async fn rename_replacing(
 ) -> Result<(), WriteOperationError> {
     match rename_riding_out_drops(ctx.state, ctx.volume, child_source, target).await {
         Ok(()) => {
+            ctx.moved_any.store(true, std::sync::atomic::Ordering::Relaxed);
             if let Some(displaced) = displaced {
                 displaced.discard(ctx.volume).await;
             }

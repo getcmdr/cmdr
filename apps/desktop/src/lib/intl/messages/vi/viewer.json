@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Đây là một liên kết nên không có nội dung để hiển thị. Hãy mở thứ mà liên kết trỏ tới.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Tệp này đang ở kho lưu trữ lạnh, nên chưa có gì để hiển thị cho đến khi tệp được khôi phục. Hãy khôi phục tệp trong bảng điều khiển của nhà cung cấp dịch vụ lưu trữ, rồi mở lại.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
@@ -596,5 +600,9 @@
   "viewer.error.deviceDisconnected": "Đã mất kết nối với ổ đĩa, điện thoại hoặc máy chủ chứa tệp này. Khi kết nối trở lại, hãy thử lại.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Kết nối trực tiếp đã được tắt, nên Cmdr đã dừng đọc tệp này. Hãy thử lại để đọc mà không dùng kết nối trực tiếp.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

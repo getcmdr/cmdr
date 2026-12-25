@@ -164,9 +164,9 @@ mod protected {
     use cmdr_fs::app_path::{AppPath, AppPathBuf};
     use cmdr_fs::entry::FileEntry;
     use cmdr_fs::testing::symlink;
-    use cmdr_fs::volume::DirectoryChange;
     use cmdr_fs::volume::host::VolumeHost;
     use cmdr_fs::volume::host::listings::ListingHost;
+    use cmdr_fs::volume::{DirectoryChange, VolumeId};
 
     use super::scratch_with_links;
     use crate::reading::{Lister, get_single_entry, list_directory_core, list_directory_with};
@@ -175,19 +175,19 @@ mod protected {
     struct PendingListings;
 
     impl ListingHost for PendingListings {
-        fn directory_changed(&self, _volume_id: &str, _parent_path: &AppPath, _change: DirectoryChange) {}
-        fn authoritative_listing(&self, _volume_id: &str, _path: &AppPath) -> Option<Vec<FileEntry>> {
+        fn directory_changed(&self, _volume_id: &VolumeId, _parent_path: &AppPath, _change: DirectoryChange) {}
+        fn authoritative_listing(&self, _volume_id: &VolumeId, _path: &AppPath) -> Option<Vec<FileEntry>> {
             None
         }
-        fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<String> {
+        fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<VolumeId> {
             Vec::new()
         }
-        fn open_listing_paths(&self, _volume_id: &str) -> Vec<AppPathBuf> {
+        fn open_listing_paths(&self, _volume_id: &VolumeId) -> Vec<AppPathBuf> {
             Vec::new()
         }
         fn refresh_archive_listings<'a>(
             &'a self,
-            _volume_id: &'a str,
+            _volume_id: &'a VolumeId,
             _archive_path: &'a AppPath,
         ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
             Box::pin(async {})

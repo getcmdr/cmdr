@@ -15,6 +15,8 @@ use std::sync::Arc;
 use std::sync::mpsc::sync_channel;
 use std::time::Duration;
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::live_emit::EmitPacer;
 use super::test_fixtures::{MockTree, ReadGate, dir, file, setup_writer};
 use super::{ScanProgress, ScanRoot, WalkHeartbeat, WalkPolicy, run_scan};
@@ -46,7 +48,7 @@ fn a_sparse_walk_hands_over_its_rows_before_it_ends() {
     let tree = tree.gated_at(root.join(LEAVES[9]), &gate);
 
     let (entries, batches) = sync_channel(8);
-    let work = crate::indexing::hold::VolumeWork::for_test("live-emit-test");
+    let work = crate::indexing::hold::VolumeWork::for_test(&test_volume_id("live-emit-test"));
     let reader = tree.reader(&work.cancel);
     let (writer, _db_path, _db_dir) = setup_writer();
 
@@ -92,7 +94,7 @@ fn the_last_partial_batch_still_arrives_when_the_walk_ends() {
         .dir_at(root.join("one"), vec![file("leaf.txt", 4)]);
 
     let (entries, batches) = sync_channel(8);
-    let work = crate::indexing::hold::VolumeWork::for_test("live-emit-test");
+    let work = crate::indexing::hold::VolumeWork::for_test(&test_volume_id("live-emit-test"));
     let reader = tree.reader(&work.cancel);
     let (writer, _db_path, _db_dir) = setup_writer();
 

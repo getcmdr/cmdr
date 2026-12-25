@@ -3,9 +3,11 @@
 
 use cmdr_fs::deadline::TimedOut;
 use cmdr_fs::entry::TagRef;
+use cmdr_listing::ListingId;
 
 use super::super::{
-    TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagsOnSelection, writer_edits,
+    SystemTagColorNames, TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagsOnSelection,
+    writer_edits,
 };
 
 /// Why Spotlight has no hits to give: off a Mac there is only "not here".
@@ -24,7 +26,7 @@ impl From<SpotlightRefusal> for TagRenameCountRefusal {
 }
 
 /// The `get_tags_on_selection` command. No item here carries a tag.
-pub(crate) async fn summarize_for_command(_listing_id: String, paths: Vec<String>) -> TimedOut<TagsOnSelection> {
+pub(crate) async fn summarize_for_command(_listing_id: ListingId, paths: Vec<String>) -> TimedOut<TagsOnSelection> {
     TimedOut {
         data: TagsOnSelection {
             item_count: u32::try_from(paths.len()).unwrap_or(u32::MAX),
@@ -42,7 +44,7 @@ pub(crate) async fn summarize_for_command(_listing_id: String, paths: Vec<String
 /// The first edit whose name can't be written, or whose color isn't one of Finder's.
 pub(crate) async fn edit_for_command(
     _app: tauri::AppHandle,
-    _listing_id: String,
+    _listing_id: ListingId,
     _paths: Vec<String>,
     edits: Vec<TagEditRequest>,
 ) -> Result<TimedOut<TagEditReply>, TagEditRefusal> {
@@ -72,8 +74,11 @@ pub(crate) fn merge_color(_to: &str, in_scope: Option<u8>) -> Option<u8> {
 }
 
 /// No system color tags off macOS.
-pub(crate) fn system_color_names() -> Vec<Vec<String>> {
-    vec![Vec::new(); 7]
+pub(crate) fn system_color_names() -> SystemTagColorNames {
+    SystemTagColorNames {
+        by_color: vec![Vec::new(); 7],
+        current_red: None,
+    }
 }
 
 /// The `get_tag_suggestions` command. No tags to suggest.

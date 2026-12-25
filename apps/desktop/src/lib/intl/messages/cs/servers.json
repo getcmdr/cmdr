@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Zapnout a otevřít",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Odpojit",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -130,6 +134,30 @@
   "servers.refusal.authMethodUnsupported": "Tento server používá způsob přihlášení, který Cmdr zatím nepodporuje.",
   "@servers.refusal.authMethodUnsupported": {
     "sourceHash": "48b9b15"
+  },
+  "servers.refusal.sshKeysOnly": "Tento server přijímá jen klíče SSH. Vyberte soubor s klíčem, nebo zapněte „Používat ssh-agent“.",
+  "@servers.refusal.sshKeysOnly": {
+    "sourceHash": "98e1a00"
+  },
+  "servers.refusal.sshKeysRejected": "Server {host} nepřijal vaše klíče SSH pro účet {username}.",
+  "@servers.refusal.sshKeysRejected": {
+    "sourceHash": "cf01d97"
+  },
+  "servers.refusal.sshAgentEmpty": "Váš ssh-agent nemá žádné klíče. Přidejte klíč pomocí ssh-add, nebo vyberte soubor s klíčem.",
+  "@servers.refusal.sshAgentEmpty": {
+    "sourceHash": "2ca2540"
+  },
+  "servers.refusal.sshKeyUnreadable": "Cmdr v tomto souboru s klíčem nemůže přečíst privátní klíč. Vyberte jiný soubor.",
+  "@servers.refusal.sshKeyUnreadable": {
+    "sourceHash": "56c8bdf"
+  },
+  "servers.refusal.keyPassphraseNeeded": "Tento soubor s klíčem je zamčený. Zadejte heslo ke klíči.",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "sourceHash": "d28c8eb"
+  },
+  "servers.refusal.keyPassphraseRejected": "Toto heslo ke klíči soubor s klíčem neodemkne.",
+  "@servers.refusal.keyPassphraseRejected": {
+    "sourceHash": "49e5ae1"
   },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {macOS nedůvěřuje certifikátu tohoto serveru. Přidejte ho do Klíčenky a pak to zkuste znovu.} windows {Systém Windows nedůvěřuje certifikátu tohoto serveru. Přidejte ho mezi důvěryhodné certifikáty v nástroji „Spravovat uživatelské certifikáty“ a pak to zkuste znovu.} other {Certifikát tohoto serveru není na tomto počítači důvěryhodný. Přidejte ho mezi důvěryhodné certifikáty systému a pak to zkuste znovu.}}",
   "@servers.refusal.certificateUntrusted": {
@@ -158,6 +186,14 @@
   "servers.refusal.unreachable": "Server {host} je pro Cmdr nedostupný.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "Přímá připojení ke sdíleným složkám SMB jsou vypnutá a sdílená složka „{share}“ zůstává jen v Cmdru, takže ji jinak otevřít nejde.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "Přímé připojení ke sdílené složce „{share}“ je vypnuté a tato složka zůstává jen v Cmdru, takže ji jinak otevřít nejde.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Pokud je server zapnutý, zkontrolujte, že má Cmdr povolené oprávnění „{localNetwork}“.",
   "@servers.refusal.localNetworkHint": {
@@ -399,6 +435,18 @@
   "@servers.sheet.addressHelpSftp": {
     "sourceHash": "1e21d29"
   },
+  "servers.sheet.addressHelpSshNames": "Název z vaší konfigurace SSH, název hostitele nebo celý řádek s příkazem ssh.",
+  "@servers.sheet.addressHelpSshNames": {
+    "sourceHash": "ed8a9d2"
+  },
+  "servers.sheet.sshHostThroughServer": "Připojuje se přes server {host}, což Cmdr zatím nepodporuje",
+  "@servers.sheet.sshHostThroughServer": {
+    "sourceHash": "f8f041a"
+  },
+  "servers.sheet.sshHostThroughCommand": "Připojuje se přes příkaz proxy, což Cmdr zatím nepodporuje",
+  "@servers.sheet.sshHostThroughCommand": {
+    "sourceHash": "0b85e3c"
+  },
   "servers.sheet.addressHelpSmb": "Název hostitele, IP adresa nebo zkopírovaná adresa smb://.",
   "@servers.sheet.addressHelpSmb": {
     "sourceHash": "4ab75e8"
@@ -543,6 +591,38 @@
   "servers.sheet.passphrase": "Heslo ke klíči",
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
+  },
+  "servers.sheet.sshKeysOnly": "Tento server přijímá jen klíče SSH.",
+  "@servers.sheet.sshKeysOnly": {
+    "sourceHash": "a92850b"
+  },
+  "servers.sheet.sshKeysHelp": "„Použít moje klíče SSH“ nabídne serveru všechny klíče, které má váš ssh-agent. „Vybrat soubor s klíčem…“ nabídne jen ten jeden klíč.",
+  "@servers.sheet.sshKeysHelp": {
+    "sourceHash": "1b81010"
+  },
+  "servers.sheet.useSshAgent": "Použít moje klíče SSH",
+  "@servers.sheet.useSshAgent": {
+    "sourceHash": "7db492b"
+  },
+  "servers.sheet.chooseKeyFile": "Vybrat soubor s klíčem…",
+  "@servers.sheet.chooseKeyFile": {
+    "sourceHash": "9a3961d"
+  },
+  "servers.sheet.useSshKey": "Použít místo toho klíč SSH",
+  "@servers.sheet.useSshKey": {
+    "sourceHash": "d6de1a2"
+  },
+  "servers.sheet.useOtherSshKey": "Použít místo toho jiný klíč",
+  "@servers.sheet.useOtherSshKey": {
+    "sourceHash": "ad090bc"
+  },
+  "servers.sheet.usePassword": "Použít místo toho heslo",
+  "@servers.sheet.usePassword": {
+    "sourceHash": "cd40fe2"
+  },
+  "servers.sheet.differentAccount": "Použít jiný účet…",
+  "@servers.sheet.differentAccount": {
+    "sourceHash": "919a709"
   },
   "servers.sheet.remember": "{platform, select, macos {Pamatovat si ve svazku klíčů} windows {Zapamatovat si heslo} linuxKde {Pamatovat si v úschovně KDE} other {Pamatovat si v klíčence}}",
   "@servers.sheet.remember": {

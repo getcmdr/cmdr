@@ -11,7 +11,7 @@ import { throwKeychainError } from '#lib/servers/keychain-failure.js'
 import { forwardIpc, unwrapVoidIpc } from './ipc-types'
 
 export type { HostKeyPrompt, KnownSftpServer, SftpHostKeyApprovalResult } from '#lib/ipc/bindings.js'
-export type { SftpHostKeyIdentity, SftpUnattendedReconnect } from '#lib/ipc/bindings.js'
+export type { SftpHostKeyIdentity, SftpSignInReply, SftpUnattendedReconnect, SignInWith } from '#lib/ipc/bindings.js'
 
 /**
  * Records a host key the user approved, and only if the server still presents it.
@@ -56,6 +56,12 @@ export const listTrustedSftpHostKeys = forwardIpc(() => commands.listTrustedSftp
  */
 export const saveSftpCredentials = unwrapVoidIpc(() => commands.saveSftpCredentials, throwKeychainError)
 
+/**
+ * Every host the person named in `~/.ssh/config`, resolved. Read afresh per call; empty when
+ * there's no such file.
+ */
+export const listSshConfigHosts = forwardIpc(() => commands.listSshConfigHosts)
+
 /** A saved server with every switch spelled out, which is what a picker or an edit form needs. */
 export type SavedSftpServer = KnownSftpServer & { autoReconnect: boolean; pinned: boolean }
 
@@ -94,3 +100,13 @@ export async function getKnownSftpServers(): Promise<SavedSftpServer[]> {
  * renders rather than polling; it can reach the Keychain.
  */
 export const getSftpUnattendedReconnect = forwardIpc(() => commands.getSftpUnattendedReconnect)
+
+/**
+ * Signs back in on a REGISTERED SFTP volume with what the person picked: a password, a key
+ * file's passphrase, their agent's keys, or a key file.
+ *
+ * SFTP's own beside `reconnectVolumeWithCredentials`, which can carry neither a key nor why
+ * the server said no. `attemptId` is the caller's, for `cancelServerConnect`. A picked key is
+ * saved on the server once it connected; a cancelled round saves nothing.
+ */
+export const signInToSftpVolume = forwardIpc(() => commands.signInToSftpVolume)

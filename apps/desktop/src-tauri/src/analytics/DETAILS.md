@@ -122,7 +122,7 @@ the app being open, never the person at the keyboard (same caveat as the session
 
 `install_channel.rs` probes once per process, on the first beat, in `spawn_blocking` under a 2 s timeout (the app may
 run from a hung network mount), and caches the answer, timeout included. Dev builds and non-macOS report `null` without
-probing. No `.app` bundle around `current_exe()` (`updater::platform::installer::running_bundle`) → `null`. Otherwise
+probing. No `.app` bundle around `current_exe()` (`install_location::running_bundle`) → `null`. Otherwise
 `"homebrew"` when `/opt/homebrew/Caskroom/cmdr` or `/usr/local/Caskroom/cmdr` is a dir, else `"direct"`. `cmdr` is the
 token of the official cask (`docs/guides/homebrew-cask.md`), and a third-party tap cask's Caskroom dir carries no tap
 prefix either, so installs from the retired `vdavid/tap` count too. The
@@ -233,12 +233,12 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
 - `search_cta_offered` / `search_cta_used` (frontend, same file): `cta` enum. See below.
 - `select_files_used` (frontend, `SelectionDialog.svelte` `commitMatches`): `mode` (the same `SearchMode` union:
   `filename` / `regex` / `ai`) + `action` (add/remove); never the pattern.
-- `file_transfer_completed` (backend, `operations_host/analytics.rs` `emit_completion_analytics`): `op` (copy/move),
+- `file_transfer_completed` (backend, `host_wiring/operations/analytics.rs` `emit_completion_analytics`): `op` (copy/move),
   `item_count` bucket, `had_conflicts` bool (proxied from `files_skipped > 0`); never names/paths.
 - `delete_used` (backend, same function): `trashed` bool, `item_count` bucket.
 - `archive_edit_completed` (backend, same function): `item_count` bucket.
 - `attributes_changed` (backend, same function): `item_count` bucket (items handled, folders included), `skip_reasons` (the `AttributeSkips` kinds that occurred, e.g. `["not_owner", "link"]`, never a count or a path).
-- `rename_used` / `folder_created` / `file_created` (backend, `apps/desktop/src-tauri/src/operations_host/events.rs`, from the
+- `rename_used` / `folder_created` / `file_created` (backend, `apps/desktop/src-tauri/src/host_wiring/operations/events.rs`, from the
   `InstantMutationFact` the `rename_managed` / `create_directory_managed` / `create_file_managed` wrappers report): `initiator` (the `Initiator` token:
   `user` / `ai_client` / `agent` / `agent_edited`), `target` (`volume` / `archive`), `outcome` (`done` / `failed`);
   never a name or a path. These three are INSTANT metadata ops (`manager::run_instant`) that return their `Result`
@@ -259,9 +259,9 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
 - `mtp_connected` (backend, `crates/cmdr-mtp/src/connection/mod.rs` `connect`): no device/product props.
 - `adb_connected` (backend, `crates/cmdr-adb/src/volume/mod.rs`): no serial/model/Android-version props. Rides the
   same `AnalyticsSink` seam as the other two crate-side connection events.
-- `tag_toggled` (backend, `apps/desktop/src-tauri/src/file_system/tags_io.rs` `toggle_color`, at its single exit): `action` (`applied` / `removed`),
+- `tag_toggled` (backend, `apps/desktop/src-tauri/src/file_system/tags_io.rs` `toggle_colors`, at its single exit): `action` (`applied` / `removed`),
   `color` (the Finder palette's canonical name, lowercased: a closed set of seven), `item_count` bucket, `succeeded`
-  bool; NEVER a tag's own text, which is user-authored content. `toggle_color` is the one op behind all three triggers
+  bool; NEVER a tag's own text, which is user-authored content. `toggle_colors` is the one op behind all three triggers
   (the seven keyboard commands, the context-menu circles, and the MCP `tag` tool), so instrumenting it covers them
   without any caller having to remember; the cost, accepted deliberately, is that the event can't say which trigger
   fired. macOS-only, like Finder tags themselves. `succeeded` is false for the partial-write case, where an earlier file
@@ -381,7 +381,10 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   that arm doesn't split further.
 - `settings_opened` (frontend, `#lib/settings/settings-window.ts` `openSettingsWindow`): `surface` enum (the
   `SettingsSurface` union in that file, one member per entry point); never the section. It sits in the
-  window helper every entry point funnels through, so it counts all dozen of them and covers a new one for free. Why
+  window helper every entry point funnels through, so it counts all dozen of them and covers a new one for free.
+  `external-link` is a `cmdr://settings/…` link from outside Cmdr (a support reply, the docs, the website): the count
+  says whether the links get used, ❌ never which setting one named, since a web page picks that text. A link held under
+  onboarding counts when it opens. Why
   `surface` is a required first param and why `section` stays out: `apps/desktop/src/lib/settings/DETAILS.md` § "Every
   open funnels through `openSettingsWindow`".
 - `tell_me_about_used` (frontend, `#lib/about-this/about-analytics.ts`, once per card at its close, from
@@ -397,7 +400,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `changeAttributes` for the Permissions line, or `none`), and `continued` bool. ❌ Never a path, name, URL, app, or the AI take's text. One event at the close,
   because only then is it known whether the take finished and what the person did next; `verdict_trust` is what says
   how many takes come from a model Cmdr can't vouch for.
-- `error_encountered` (backend, `apps/desktop/src-tauri/src/listing_host/events.rs`, the `AppHandle` wire's `emit_error`): `category` enum (from the
+- `error_encountered` (backend, `apps/desktop/src-tauri/src/host_wiring/listing/events.rs`, the `AppHandle` wire's `emit_error`): `category` enum (from the
   ListingError); never the path/message/provider.
 - `first_index_started` / `first_index_home_covered` / `first_index_completed` (backend, `first_index.rs`): no props on
   the first, a `duration_bucket` on the other two. See below.
@@ -446,7 +449,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `operation_rollback_run` reads against.
 - `operation_rollback_run` (backend, `crates/cmdr-operations/src/rollback.rs` `spawn_managed_inverse` hands
   `EngineEvents::rollback_settled` the initiator, whether the gate narrowed it, and the `RollbackReport`;
-  `operations_host/events.rs` `rollback_props` captures it, reading only counts and states): `initiator`
+  `host_wiring/operations/events.rs` `rollback_props` captures it, reading only counts and states): `initiator`
   (the `Initiator` token), `scope` (`all` / `partial`: whether the gate handed the run a narrowed selection),
   `item_count` bucket (items the run EXAMINED, reversed plus skipped; rows a selection left out aren't counted),
   `outcome` (`done` / `partial` / `cancelled` / `failed`, read off the `RollbackReport`: a cancel wins, then

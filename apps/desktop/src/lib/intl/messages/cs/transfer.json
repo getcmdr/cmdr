@@ -31,6 +31,14 @@
   "@transfer.compress.leftOutWhy": {
     "sourceHash": "7c660aa"
   },
+  "transfer.compress.madeAnyway": "Cmdr tento archiv nedokáže otevřít, jiné aplikace ale možná ano.",
+  "@transfer.compress.madeAnyway": {
+    "sourceHash": "7dcf90e"
+  },
+  "transfer.compress.madeZip": "Archiv je zip: {name}.",
+  "@transfer.compress.madeZip": {
+    "sourceHash": "840d8f5"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}} a {foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}} foldersOnly {{foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}} other {{filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"
@@ -63,21 +71,25 @@
   "@transfer.fileOnly.mixedMove": {
     "sourceHash": "1457a4f"
   },
-  "transfer.appearedDuringMove": "{count, plural, one {{countText} položka se během přesunu objevila} few {{countText} položky se během přesunu objevily} many {{countText} položky se během přesunu objevilo} other {{countText} položek se během přesunu objevilo}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}} a {count, plural, one {zůstává} few {zůstávají} many {zůstává} other {zůstává}} na místě.",
+  "transfer.appearedDuringMove": "{count, plural, one {{countText} položka se během přesunu objevila} few {{countText} položky se během přesunu objevily} many {{countText} položky se během přesunu objevilo} other {{countText} položek se během přesunu objevilo}} {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}} a {count, plural, one {zůstává} few {zůstávají} many {zůstává} other {zůstává}} tam.",
   "@transfer.appearedDuringMove": {
-    "sourceHash": "b884882"
+    "sourceHash": "092a45f"
   },
-  "transfer.changedDuringMove": "{count, plural, one {{countText} položka se během přesunu změnila a zůstává} few {{countText} položky se během přesunu změnily a zůstávají} many {{countText} položky se během přesunu změnilo a zůstává} other {{countText} položek se během přesunu změnilo a zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}.",
+  "transfer.changedDuringMove": "{count, plural, one {{countText} položka se během přesunu změnila a zůstává} few {{countText} položky se během přesunu změnily a zůstávají} many {{countText} položky se během přesunu změnilo a zůstává} other {{countText} položek se během přesunu změnilo a zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}.",
   "@transfer.changedDuringMove": {
-    "sourceHash": "b446f54"
+    "sourceHash": "ac397e5"
   },
-  "transfer.unprovenDuringMove": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}: Cmdr nemohl zjistit, jestli se {count, plural, one {položka během přesunu změnila} few {položky během přesunu změnily} many {položky během přesunu změnily} other {položky během přesunu změnily}}.",
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}: Cmdr nemohl zjistit, jestli se {count, plural, one {položka během přesunu změnila} few {položky během přesunu změnily} many {položky během přesunu změnily} other {položky během přesunu změnily}}.",
   "@transfer.unprovenDuringMove": {
-    "sourceHash": "192fa4f"
+    "sourceHash": "8ba6127"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}: v archivu nejsou {count, plural, one {její} few {jejich} many {jejich} other {jejich}} značky nebo jiné atributy.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}: v archivu nejsou {count, plural, one {její} few {jejich} many {jejich} other {jejich}} další data z jiných aplikací (alternativní datové proudy) nebo jiné atributy.} other {{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}: v archivu nejsou {count, plural, one {její} few {jejich} many {jejich} other {jejich}} značky nebo jiné atributy.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "cb6a7dd"
+  },
+  "transfer.notHeldByDrive": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}: cílový disk neumí uložit další data z jiných aplikací (alternativní datové proudy).",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "Cmdr nedostal potvrzení, že jsou kopie v umístění {volumeName} úplně zapsané. Pokud byl disk odpojen nebo selhává, zkontrolujte je, než se na ně budete spoléhat.",
   "@transfer.durabilityUnconfirmed": {
@@ -91,9 +103,17 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Tento cíl neumí uložit některé podrobnosti o souborech, takže je přesunuté položky už nemají: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} zamčená položka zůstala na místě.} few {{countText} zamčené položky zůstaly na místě.} many {{countText} zamčené položky zůstalo na místě.} other {{countText} zamčených položek zůstalo na místě.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
+  },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} soubor zůstal v archivu, protože jeho název není bezpečné použít. Archiv si nechte, ať o tento soubor nepřijdete.} few {{countText} soubory zůstaly v archivu, protože jejich názvy není bezpečné použít. Archiv si nechte, ať o ně nepřijdete.} many {{countText} souboru zůstalo v archivu, protože názvy není bezpečné použít. Archiv si nechte, ať o ně nepřijdete.} other {{countText} souborů zůstalo v archivu, protože jejich názvy není bezpečné použít. Archiv si nechte, ať o ně nepřijdete.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
   },
   "transfer.systemLockedKept": "{count, plural, one {{countText} položka je zamčená systémem macOS, takže zůstala na místě.} few {{countText} položky jsou zamčené systémem macOS, takže zůstaly na místě.} many {{countText} položky je zamčeno systémem macOS, takže zůstalo na místě.} other {{countText} položek je zamčeno systémem macOS, takže zůstaly na místě.}}",
   "@transfer.systemLockedKept": {
@@ -119,9 +139,45 @@
   "@transfer.skipReason.noContent": {
     "sourceHash": "3fddd94"
   },
+  "transfer.skipReason.alsoPicked": "{count, plural, one {Cmdr přeskočil {countText} položku, protože by nahradila jinou položku, kterou jste vybrali.} few {Cmdr přeskočil {countText} položky, protože by nahradily jiné položky, které jste vybrali.} many {Cmdr přeskočil {countText} položky, protože by nahradily jiné položky, které jste vybrali.} other {Cmdr přeskočil {countText} položek, protože by nahradily jiné položky, které jste vybrali.}}",
+  "@transfer.skipReason.alsoPicked": {
+    "sourceHash": "50af998"
+  },
+  "transfer.skipReason.linkToDestination": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli symbolickému odkazu na to, co by nahradil.} few {Cmdr přeskočil {countText} položky kvůli symbolickým odkazům na to, co by nahradily.} many {Cmdr přeskočil {countText} položky kvůli symbolickým odkazům na to, co by nahradily.} other {Cmdr přeskočil {countText} položek kvůli symbolickým odkazům na to, co by nahradily.}}",
+  "@transfer.skipReason.linkToDestination": {
+    "sourceHash": "802fc59"
+  },
   "transfer.skipReason.brokenLink": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli nefunkčnímu symbolickému odkazu.} few {Cmdr přeskočil {countText} položky kvůli nefunkčním symbolickým odkazům.} many {Cmdr přeskočil {countText} položky kvůli nefunkčním symbolickým odkazům.} other {Cmdr přeskočil {countText} položek kvůli nefunkčním symbolickým odkazům.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr přeskočil {countText} položku, protože cíl neumí uložit odkazy.} few {Cmdr přeskočil {countText} položky, protože cíl neumí uložit odkazy.} many {Cmdr přeskočil {countText} položky, protože cíl neumí uložit odkazy.} other {Cmdr přeskočil {countText} položek, protože cíl neumí uložit odkazy.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
+  "transfer.outOfReach.item": "„{name}“ ve složce „{folderName}“",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "ještě {countText}",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} položka zůstala na místě i se svou složkou: {items}. Tento počítač ji podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} few {{countText} položky zůstaly na místě i se svými složkami: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} many {{countText} položky zůstalo na místě i se svými složkami: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} other {{countText} položek zůstalo na místě i se svými složkami: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} položka byla vynechána: {items}. Tento počítač ji podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} few {{countText} položky byly vynechány: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} many {{countText} položky bylo vynecháno: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} other {{countText} položek bylo vynecháno: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {Místo už zabírá {countText} položka, jejíž název vypadá stejně: {items}. Cmdr proto nechal novou položku tam, kde byla. Tu původní tento počítač nedokáže otevřít, takže ji Cmdr nemůže ani nahradit.} few {Místo už zabírají {countText} položky, jejichž názvy vypadají stejně: {items}. Cmdr proto nechal nové položky tam, kde byly. Ty původní tento počítač nedokáže otevřít, takže je Cmdr nemůže ani nahradit.} many {Místo už zabírá {countText} položky, jejichž názvy vypadají stejně: {items}. Cmdr proto nechal nové položky tam, kde byly. Ty původní tento počítač nedokáže otevřít, takže je Cmdr nemůže ani nahradit.} other {Místo už zabírá {countText} položek, jejichž názvy vypadají stejně: {items}. Cmdr proto nechal nové položky tam, kde byly. Ty původní tento počítač nedokáže otevřít, takže je Cmdr nemůže ani nahradit.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Pokud se chcete dostat ke všem položkám ve sdílené složce v síti, připojte se k ní v Cmdr přímo, nebo položku přejmenujte na serveru.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
   },
   "transfer.metadataClass.creationDates": "data vytvoření",
   "@transfer.metadataClass.creationDates": {

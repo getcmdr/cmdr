@@ -110,6 +110,13 @@ describe('treeRowTips', () => {
     expect(treeRowTips(fileRow(1, { otherEnd: '/src/b.txt' }), 'rename')).toEqual(['To /src/b.txt'])
   })
 
+  it('says which item of a trash Windows may have deleted for good, and only that one', () => {
+    const notice = 'Windows didn’t say where it put this, so it may be deleted for good. Look in the Recycle Bin.'
+    expect(treeRowTips(fileRow(1, { outcome: 'done', otherEnd: null }), 'trash', true)).toContain(notice)
+    expect(treeRowTips(fileRow(1, { outcome: 'done', otherEnd: '/bin/a.txt' }), 'trash', true)).not.toContain(notice)
+    expect(treeRowTips(fileRow(1, { outcome: 'done', otherEnd: null }), 'trash')).not.toContain(notice)
+  })
+
   it('says why a folder won’t unfold, about the operation and never this folder', () => {
     const capped = folderRow(1, { expandable: false, unexpandable: 'capped' })
     expect(treeRowTips(capped, 'trash')[0]).toContain('this operation held a folder of over 50,000 files')
@@ -128,11 +135,17 @@ describe('the words never blame the person or reach for "error" and "failed"', (
     'failed',
     'locked',
     'inUse',
+    'movedCopyInUse',
+    'movedCopyStays',
+    'bothKept',
     'unreadablePath',
     'targetChanged',
     'nameRefused',
     'noContent',
     'brokenLink',
+    'linkNotHeld',
+    'linkToDestination',
+    'alsoPicked',
   ]
   const unexpandable: UnexpandableReason[] = ['empty', 'notRecorded', 'capped']
 

@@ -108,6 +108,7 @@ describe('askSentence', () => {
         destinationVolume: 'Macintosh HD',
         onClash: 'skip',
         cautions: [],
+        leavesBehind: null,
         undo: 'yes',
         foldersMerge: true,
         ...facts,
@@ -207,6 +208,41 @@ describe('askSentence', () => {
       expect(note('landsInPrivateData', 1)).toBe(
         'Moving this would put something in /a/proj/deploy/.env and 1 more, among private data like a browser’s saved logins, mail, or keys.',
       )
+    })
+
+    describe('a move that copies leaves private data where it is (#2276)', () => {
+      const why = 'A move like this leaves private data, links, and some code that runs by itself behind.'
+      const note = (first: string | null, more: number, mayBeMore: boolean) =>
+        askSentence(pathWrite({ action: 'move', leavesBehind: { first, more, mayBeMore } })).notes?.[0]
+
+      it('names the one entry that stays, with no number', () => {
+        expect(note('/a/proj/.env', 0, false)).toBe(`/a/proj/.env stays where it is. ${why}`)
+      })
+
+      it('names the first of several and counts the rest, with a thousands separator', () => {
+        expect(note('/a/proj/.env', 1, false)).toBe(`/a/proj/.env and 1 more stay where they are. ${why}`)
+        expect(note('/a/proj/.env', 1200, false)).toBe(`/a/proj/.env and 1,200 more stay where they are. ${why}`)
+      })
+
+      it('says there may be more when Cmdr couldn’t look everywhere, never that this is all', () => {
+        expect(note('/a/proj/.env', 0, true)).toBe(
+          `/a/proj/.env stays where it is, and there may be more. Cmdr couldn’t check everything up front. ${why}`,
+        )
+        expect(note('/a/proj/.env', 2, true)).toBe(
+          `/a/proj/.env and 2 more stay where they are, and there may be others. Cmdr couldn’t check everything up front. ${why}`,
+        )
+      })
+
+      it('says some may stay when it found none in the part it looked at', () => {
+        expect(note(null, 0, true)).toBe(
+          'Some items may stay where they are. Cmdr couldn’t check everything up front, and a move like this leaves private data, links, and some code that runs by itself behind.',
+        )
+      })
+
+      it('says nothing when everything moves', () => {
+        const notes = askSentence(pathWrite({ action: 'move' })).notes?.join(' ')
+        expect(notes).not.toContain('A move like this')
+      })
     })
 
     it('a move whose folders don’t merge says a taken folder stays where it is', () => {
@@ -324,6 +360,45 @@ describe('askSentence', () => {
       const sentence = askSentence(rollback({ rest: true, startedBy: 'user' }))
       expect(sentence.notes?.[0]).toBe('Started by: You')
       expect(sentence.notes?.[1]).toBe('Part of it was already rolled back, so this picks up the rest.')
+    })
+  })
+
+  describe('a create or a tag an agent may not do by itself', () => {
+    function lightWrite(facts: Partial<Extract<AskFacts, { kind: 'lightWrite' }>>): AskFacts {
+      return {
+        kind: 'lightWrite',
+        action: 'createFolder',
+        itemCount: 1,
+        items: [{ name: 'Invoices', folder: '/Users/me/Documents', newName: null }],
+        leadsTo: null,
+        undo: null,
+        ...facts,
+      }
+    }
+
+    it('names the new entry and its folder, and says nothing was checked yet', () => {
+      for (const action of ['createFolder', 'createFile'] as const) {
+        const sentence = askSentence(lightWrite({ action }))
+        expect(sentence.body).toContain('Invoices')
+        expect(sentence.body).toContain('/Users/me/Documents')
+        expect(sentence.list).toBeUndefined()
+        expect(sentence.notes).toEqual(['Cmdr checks this when you say yes.'])
+      }
+    })
+
+    it('says where a link leads, since the path as written hides it', () => {
+      expect(askSentence(lightWrite({ leadsTo: '/Users/me/Private' })).notes?.[0]).toContain('/Users/me/Private')
+    })
+
+    it('a place the agent has, but beyond undo, says so instead', () => {
+      expect(askSentence(lightWrite({ undo: 'no' })).notes).toEqual(['Part of this can’t be undone.'])
+    })
+
+    it('a tag lists its items and counts the rest', () => {
+      const sentence = askSentence(lightWrite({ action: 'tag', itemCount: 1200 }))
+      expect(sentence.body).toContain('1,200')
+      expect(sentence.list).toHaveLength(2)
+      expect(sentence.list?.[1]).toContain('1,199')
     })
   })
 })

@@ -1371,13 +1371,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "開啟一個關於這個項目的新 Ask Cmdr 對話。在你自己傳送之前，什麼都不會送出。",
+  "aboutThis.action.continueInAskCmdrTooltip": "開啟一個新的 Ask Cmdr 對話，從這張卡片開始。在你提問之前，什麼都不會送出。",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "多跟我說說這個。",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "名稱",
   "@aboutThis.label.name": {

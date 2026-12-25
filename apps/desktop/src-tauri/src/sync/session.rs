@@ -351,6 +351,8 @@ impl SyncSessions {
 
     /// Ends every session: the main window closed.
     pub(crate) fn close_all(&self) {
+        #[cfg(test)]
+        crate::test_support::note_effect("sync sessions closed");
         let all: Vec<Arc<Session>> = std::mem::take(&mut *self.sessions.lock_ignore_poison());
         for session in all {
             let _ = cancel_job(&session);
@@ -727,8 +729,8 @@ pub(crate) async fn resolve_sides(left: &SyncLocation, right: &SyncLocation) -> 
 /// volume that lists the folder (an archive's when one serves it) and the route.
 pub(crate) async fn resolve_side(location: &SyncLocation, side: SyncSide) -> Result<Side, SyncError> {
     let root =
-        crate::commands::wire_path::read_on_volume(&location.path).map_err(|_| SyncError::InvalidPath { side })?;
-    let resolved = crate::file_system::volume::manager::get_volume_manager()
+        cmdr_fs::app_path::app_text::read_on_volume(&location.path).map_err(|_| SyncError::InvalidPath { side })?;
+    let resolved = crate::volume_registry::get_volume_manager()
         .resolve_to_list(&location.volume_id, &root)
         .await;
     let volume = resolved.volume.ok_or(SyncError::VolumeNotFound { side })?;

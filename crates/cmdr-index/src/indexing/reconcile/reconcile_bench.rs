@@ -182,6 +182,7 @@ mod bench {
                         modified_at: Some(1_700_000_001),
                         inode: None,
                         nlink: None,
+                        tags: None,
                     })
                     .unwrap();
                 changed += 1;

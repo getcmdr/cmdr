@@ -19,25 +19,12 @@ use cmdr_fs::volume::host::VolumeHost;
 
 use crate::fault_guard::FaultWatch;
 use crate::repo::RepoCache;
-use crate::test_fixtures::{Fixture, git_cli};
+use crate::test_fixtures::{Fixture, git_cli, incompressible};
 use crate::{GitPortal, no_git_state_sink};
 
 /// Big enough that most of the pack isn't resident when the disk goes: 8 MiB of bytes zlib can't
 /// shrink.
 const BLOB_BYTES: usize = 8 * 1024 * 1024;
-
-/// Bytes no compressor shrinks, without a `rand` dependency: xorshift64.
-fn incompressible(len: usize) -> Vec<u8> {
-    let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
-    (0..len)
-        .map(|_| {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            state as u8
-        })
-        .collect()
-}
 
 #[test]
 #[ignore = "attaches a real HFS+ disk image via hdiutil; run with --run-ignored"]

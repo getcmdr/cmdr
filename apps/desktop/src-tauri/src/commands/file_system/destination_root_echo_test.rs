@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{InMemoryVolume, Volume};
+use crate::volume_registry::get_volume_manager;
 
 use super::{DestinationRootEcho, destination_root_echo};
 

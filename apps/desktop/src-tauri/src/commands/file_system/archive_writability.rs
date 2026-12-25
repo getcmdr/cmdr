@@ -4,7 +4,7 @@
 //! routed the archive, and answers from that. `crates/cmdr-archive/DETAILS.md` §
 //! "Archive extensions the person added".
 
-use crate::file_system::volume::manager::{ArchiveWritability, get_volume_manager};
+use crate::volume_registry::{ArchiveWritability, get_volume_manager};
 
 /// How writes into the archive at `path` (the archive file, or any path inside it) on
 /// `volume_id` go: `writable` for a zip on the archive route, `writableDocument` for a

@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Напишите, почему, и агент это запомнит. Дальше он будет учитывать вашу причину и не предложит то же самое снова.",
+  "suggestedOps.rejectWithReason.info": "Напишите, почему, и Cmdr это запомнит. Дальше он будет учитывать вашу причину и не предложит то же самое снова.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Зачем указывать причину",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Например: серверы я добавляю вручную",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr добавляет вашу причину в заметки о вас и отправляет их в ваш сервис ИИ с каждым сообщением. Не указывайте пароли.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Отменить",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "Cmdr убрал часть вашей причины: она похожа на адрес или пароль. Остальное он запомнил.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "Cmdr не сохранил вашу причину: она похожа на адрес или пароль. Предложение все равно отклонено.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "Откуда",
   "@suggestedOps.facts.from": {
@@ -318,7 +334,7 @@
   },
   "suggestedOps.rowGone": "Объекта «{name}» там больше нет: после предложения его переместили или удалили.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Перемещено или удалено",
   "@suggestedOps.fileMissing": {
@@ -428,6 +444,14 @@
   "@suggestedOps.refusal.serverChanged.suggestion": {
     "sourceHash": "b680856"
   },
+  "suggestedOps.refusal.sshConfigChanged.message": "Запись {alias} в вашей конфигурации SSH изменилась после того, как ИИ это предложил, поэтому Cmdr ничего не сохранил.",
+  "@suggestedOps.refusal.sshConfigChanged.message": {
+    "sourceHash": "069a03d"
+  },
+  "suggestedOps.refusal.sshConfigChanged.suggestion": "Попросите агента сделать новое предложение или добавьте сервер в списке «Серверы».",
+  "@suggestedOps.refusal.sshConfigChanged.suggestion": {
+    "sourceHash": "b7cd38f"
+  },
   "suggestedOps.refusal.alreadySaved.message": "Этот сервер уже есть в вашем списке «Серверы», поэтому Cmdr ничего не сохранил.",
   "@suggestedOps.refusal.alreadySaved.message": {
     "sourceHash": "111276b"
@@ -483,6 +507,14 @@
   "suggestedOps.server.newAddressTooltip": "По этому адресу нет ни одного из ваших сохраненных серверов. Проверьте, тот ли это адрес.",
   "@suggestedOps.server.newAddressTooltip": {
     "sourceHash": "16d851c"
+  },
+  "suggestedOps.server.matchesSshHost": "Соответствует записи {alias} в вашей конфигурации SSH",
+  "@suggestedOps.server.matchesSshHost": {
+    "sourceHash": "024ac8d"
+  },
+  "suggestedOps.server.asksHowToSignIn": "Cmdr спросит, как войти, когда вы подключитесь впервые.",
+  "@suggestedOps.server.asksHowToSignIn": {
+    "sourceHash": "88e95b8"
   },
   "suggestedOps.server.sharesAffected": "Это изменение затрагивает {countText} {count, plural, one {сохраненную общую папку} few {сохраненные общие папки} many {сохраненных общих папок} other {сохраненной общей папки}} на этом сервере.",
   "@suggestedOps.server.sharesAffected": {

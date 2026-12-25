@@ -93,7 +93,7 @@ async fn webdav_integration_connecting_registers_the_volume_and_remembers_the_se
 
     let volume_id = connected(&target, "Fixture server", "webdav-register").await;
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(&volume_id).expect("a connect registers the volume it made");
     assert!(
         volume
@@ -141,9 +141,7 @@ async fn webdav_integration_a_refused_password_registers_and_remembers_nothing()
 
     let volume_id = cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &params.username).into_unswept();
     assert!(
-        crate::file_system::volume::manager::get_volume_manager()
-            .get(&volume_id)
-            .is_none(),
+        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
         "❗ a refused dial registers nothing"
     );
     assert!(saved(&target).is_none(), "❗ and remembers no server");
@@ -163,7 +161,7 @@ async fn webdav_integration_disconnecting_drops_the_client_and_unregisters_the_v
     let target = stock_target();
     let params = target.params();
     let volume_id = connected(&target, "fixture", "webdav-disconnect").await;
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(&volume_id).expect("just registered");
 
     let disconnected = tokio::time::timeout(Duration::from_secs(5), webdav_volume_wiring::disconnect(&volume_id))
@@ -200,7 +198,7 @@ async fn webdav_integration_forgetting_a_server_drops_its_client_and_unregisters
     let _secrets = crate::test_support::isolate_secrets();
     let target = stock_target();
     let volume_id = connected(&target, "fixture", "webdav-forget").await;
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     assert!(manager.get(&volume_id).is_some(), "just registered");
 
     let forgotten = tokio::time::timeout(
@@ -235,7 +233,7 @@ async fn webdav_integration_the_reconnect_switch_moves_the_saved_entry_and_the_l
     let _secrets = crate::test_support::isolate_secrets();
     let target = stock_target();
     let volume_id = connected(&target, "fixture", "webdav-auto-reconnect").await;
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(&volume_id).expect("just registered");
     let webdav = volume.as_any().downcast_ref::<WebdavVolume>().expect("a WebDAV volume");
     let switch = || saved(&target).expect("still saved").auto_reconnect;
@@ -335,9 +333,7 @@ async fn a_connect_that_ends_takes_its_attempt_entry_with_it_and_registers_nothi
     );
 
     assert!(
-        crate::file_system::volume::manager::get_volume_manager()
-            .get(&volume_id)
-            .is_none(),
+        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
         "❗ a connect that didn't come up registers nothing"
     );
     assert!(
@@ -508,8 +504,8 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
     else {
         panic!("a fixture with its password stored must connect");
     };
-    let manager = crate::file_system::volume::manager::get_volume_manager();
-    let narrow = manager.get(volume_id.as_str()).expect("just registered");
+    let manager = crate::volume_registry::get_volume_manager();
+    let narrow = manager.get(&volume_id).expect("just registered");
     let client_before = narrow
         .as_any()
         .downcast_ref::<WebdavVolume>()
@@ -522,7 +518,7 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
     let outcome = webdav_volume_wiring::save_without_connecting(edited(&target, "/")).await;
 
     assert_eq!(outcome, SavedServerOutcome::Saved);
-    let wide = manager.get(volume_id.as_str()).expect("still registered");
+    let wide = manager.get(&volume_id).expect("still registered");
     let wide_root = format!("{prefix}/");
     assert_eq!(
         wide.root(),
@@ -592,7 +588,7 @@ async fn webdav_integration_a_connected_root_the_server_lacks_is_refused_and_wri
         target.root,
         "❗ a refusal writes nothing"
     );
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     assert_eq!(
         &*cmdr_operations::testing::std_view(manager.get(&volume_id).expect("still registered").root()),
         Path::new(&app_path(&params, &target.root))

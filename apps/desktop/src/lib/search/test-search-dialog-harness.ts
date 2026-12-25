@@ -127,7 +127,9 @@ export const prepareSearchIndexMock = vi.fn(
     Promise.resolve({ ready: true, entryCount: 1234 }),
 )
 
-export const translateSearchQueryMock = vi.fn(() => Promise.resolve({ display: {}, query: {} } as TranslateResult))
+export const translateSearchQueryMock = vi.fn(() =>
+  Promise.resolve({ display: {}, query: { tags: [] as string[] } } as TranslateResult),
+)
 
 export const addRecentSearchMock = vi.fn(() => Promise.resolve())
 
@@ -217,7 +219,7 @@ export function tauriCommandsMock(): Record<string, unknown> {
     mediaIndexSearchOcr: mediaSearchOcrMock,
     mediaIndexSearchSemantic: mediaSearchSemanticMock,
     mediaIndexVolumeState: mediaVolumeStateMock,
-    mediaIndexThumbnailToken: vi.fn(() => Promise.resolve(null)),
+    mediaIndexThumbnailToken: vi.fn(() => Promise.resolve({ type: 'noPicture' })),
     mediaIndexDropThumbnailTokens: vi.fn(() => Promise.resolve()),
   }
 }

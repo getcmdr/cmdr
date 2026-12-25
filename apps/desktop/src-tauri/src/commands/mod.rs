@@ -26,6 +26,7 @@ pub mod go_to_path;
 pub mod icons;
 pub mod importance;
 pub mod indexing;
+pub mod known_dialogs;
 pub mod licensing;
 pub mod logging;
 pub mod mcp;
@@ -44,7 +45,9 @@ pub mod nfs;
 // Cmdr's own "open with this app" rules (`../file_system/open_rules/`).
 pub mod open_rules;
 pub mod operation_log;
+pub mod platform;
 pub mod quick_look;
+pub mod refused_proxy;
 pub mod rename;
 pub mod restricted_paths;
 pub mod search;
@@ -62,8 +65,6 @@ pub mod settings;
 pub mod share_link;
 // The protocol-agnostic server family, over the per-protocol wiring.
 pub mod servers;
-// The IPC side of a mutation's late end: the engine hands it to a callback, this broadcasts it.
-pub(crate) mod settled;
 pub mod sftp;
 pub mod smb_diagnostics;
 // Synchronize folders (⌘S): the dialog's sessions and presets.

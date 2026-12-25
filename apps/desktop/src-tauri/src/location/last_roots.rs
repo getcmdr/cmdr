@@ -14,7 +14,8 @@
 //! spelling) is "shared": the registry knows it this run (`has_shared_identity`), and this
 //! file remembers it for good, so a clone plugged in alone next week can't take an undo
 //! meant for its twin. A shared id gets no rebase: an undo acts on the stored path or
-//! refuses, as it would with no saved roots.
+//! refuses, as it would with no saved roots. The one exception is a share at a Windows drive
+//! letter or UNC root, whose id names the share itself ([`mapped_share_move`]).
 //!
 //! `volume-roots.json` in the app data dir holds, per volume id, its last [`ROOTS_KEPT`]
 //! roots, when it was last seen, and whether it was ever shared, for at most [`MAX_VOLUMES`]
@@ -32,8 +33,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::volume::app_paths::RootMove;
 
 /// Filename inside `{app_data_dir}/`.
@@ -248,9 +249,52 @@ fn write_now() {
 pub(crate) fn root_move(volume_id: &str) -> Option<RootMove> {
     let manager = get_volume_manager();
     let live = manager.get(volume_id)?.root().wire().into_owned();
-    let shared = manager.has_shared_identity(volume_id) || with_saved(|roots| roots.is_shared(volume_id));
     let earlier = super::facts::earlier_roots_of(volume_id, &live);
+    if let Some(mapped) = mapped_share_move(volume_id, &live, &earlier) {
+        return Some(mapped);
+    }
+    let shared = manager.has_shared_identity(volume_id) || with_saved(|roots| roots.is_shared(volume_id));
     eligible_move(live, earlier, shared)
+}
+
+/// [`root_move`]'s answer for a share Windows serves at a drive letter or its UNC root, `None`
+/// for any other volume: what an operation starting now takes its paths by, where the
+/// saved-roots rebase of a disk is for tabs and undos alone.
+pub(crate) fn share_root_move(volume_id: &str) -> Option<RootMove> {
+    let live = get_volume_manager().get(volume_id)?.root().wire().into_owned();
+    mapped_share_move(volume_id, &live, &super::facts::earlier_roots_of(volume_id, &live))
+}
+
+/// `path` where its share answers now ([`share_root_move`]), or as it came: for a read that asks
+/// the volume by id and hands it a path as a pane spells it.
+pub(crate) fn at_serving_root(volume_id: &str, path: cmdr_fs::app_path::AppPathBuf) -> cmdr_fs::app_path::AppPathBuf {
+    share_root_move(volume_id)
+        .and_then(|roots| roots.rebase(&path.wire()))
+        .and_then(|text| crate::app_text::parse_on_volume(&text).ok())
+        .unwrap_or(path)
+}
+
+/// The share's id names its server and share, so every letter or UNC root it has now or had
+/// before is that one tree, ❌ never a clone's, and holding two at once says nothing (#1905). A
+/// path recorded at a letter that maps another share today still means this one.
+fn mapped_share_move(volume_id: &str, live: &str, earlier: &[String]) -> Option<RootMove> {
+    use cmdr_fs::volume::VolumeScheme;
+    use cmdr_fs::volume::windows_volume_ids::is_mapped_share_root;
+
+    if VolumeScheme::of(volume_id) != VolumeScheme::Smb || !is_mapped_share_root(live) {
+        return None;
+    }
+    let known = get_volume_manager().known_roots(volume_id);
+    let mut roots: Vec<String> = Vec::new();
+    for root in (earlier.iter().cloned()).chain(known.iter().map(|root| root.wire().into_owned())) {
+        if root != live && is_mapped_share_root(&root) && !roots.contains(&root) {
+            roots.push(root);
+        }
+    }
+    (!roots.is_empty()).then(|| RootMove {
+        live: live.to_string(),
+        earlier: roots,
+    })
 }
 
 /// The pure half of [`root_move`].
@@ -325,6 +369,50 @@ mod tests {
             Some("/media/u/B/report.pdf")
         );
         assert_eq!(eligible_move("/media/u/B".into(), Vec::new(), false), None);
+    }
+
+    /// #1905: a tab, a queued operation, or an undo recorded at one of a share's roots finds the
+    /// share at the one that serves now, with every other root it has or had.
+    #[test]
+    fn a_mapped_share_moves_between_its_own_letters_and_its_unc_root() {
+        use crate::volume_registry::test_support::RetiringVolume;
+        let id = cmdr_fs::volume::smb_volume_id("last-roots.testnas.local", 445, "public");
+        let unc = "//last-roots.testnas.local/public/";
+        let manager = get_volume_manager();
+        manager.register(&id, RetiringVolume::at("Z:/").0);
+        manager.register_if_absent(&id, RetiringVolume::at(unc).0);
+        let earlier = ["Y:/".to_string(), "/Volumes/public".to_string()];
+        let moves = mapped_share_move(id.as_str(), "Z:/", &earlier).expect("held other roots");
+        assert!(share_root_move(id.as_str()).is_some(), "asked by id alone");
+        manager.unregister(&id);
+
+        assert_eq!(moves.rebase(&format!("{unc}a/b.txt")).as_deref(), Some("Z:/a/b.txt"));
+        assert_eq!(moves.rebase("Y:/a").as_deref(), Some("Z:/a"));
+        let other_share = "//last-roots.testnas.local/public2/a";
+        for elsewhere in ["Z:/a", "X:/a", other_share, "/Volumes/public/a"] {
+            assert_eq!(moves.rebase(elsewhere), None, "{elsewhere}");
+        }
+        // After the letter went, its paths are the share's, whatever the letter maps now.
+        let moves = mapped_share_move(id.as_str(), unc, &["Z:/".into()]).expect("had a letter");
+        assert_eq!(moves.rebase("Z:/a"), Some(format!("{unc}a")));
+    }
+
+    /// macOS and Linux mount a share at a path, where the saved-roots rules decide as before, and
+    /// a disk's two letters may be two disks.
+    #[test]
+    fn no_other_volume_moves_as_a_mapped_share() {
+        let share = cmdr_fs::volume::smb_volume_id("last-roots.testnas.local", 445, "other");
+        for (id, live, before) in [
+            (share.as_str(), "/Volumes/other-1", "/Volumes/other"),
+            (share.as_str(), "/run/user/1000/gvfs/other", "/mnt/other"),
+            ("vol-clone", "E:/", "F:/"),
+        ] {
+            assert_eq!(
+                mapped_share_move(id, live, &[before.to_string()]),
+                None,
+                "{id} at {live}"
+            );
+        }
     }
 
     #[test]

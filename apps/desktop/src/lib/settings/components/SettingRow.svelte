@@ -17,6 +17,7 @@
     import { isSettingLocked } from '#lib/managed-policy/managed-policy.svelte.js'
     import { registerSectionRow } from './section-rows.svelte'
     import { placeDescription } from './description-placement'
+    import { hasSettingLinkHost } from './setting-link-host'
 
     interface Props {
         id: SettingId
@@ -96,6 +97,14 @@
         }),
     )
 
+    // A disabled control leaves the Tab order, and with it the row's only way to the keyboard's
+    // context menu, so the row itself takes the stop, unless its ⓘ already is one.
+    const inLinkHost = hasSettingLinkHost()
+    const takesFocus = $derived(inLinkHost && disabled && placed.tip === '')
+    const labelId = $derived(`${settingAnchorId(id)}-label`)
+    const reasonId = $derived(`${settingAnchorId(id)}-disabled-reason`)
+    const reasonTargetId = $derived(disabledNote ? disabledNoteId(id) : disabledReason ? reasonId : undefined)
+
     // Get highlighted label segments based on search query
     const labelSegments = $derived.by(() => {
         if (!searchQuery.trim()) {
@@ -122,12 +131,22 @@
 
 <!-- Every row carries its deep-link anchor, so a surface elsewhere in the app can send
      the user straight to one setting. `settingAnchorId` is the one definition of the
-     convention; the `<label for>` above keeps naming the control, not this row. -->
-<div class="setting-row" id={settingAnchorId(id)} class:disabled>
+     convention; the `<label for>` above keeps naming the control, not this row.
+     `data-setting-id` is what `SettingLinkMenu` finds the row by. -->
+<div
+    class="setting-row focus-ring"
+    id={settingAnchorId(id)}
+    data-setting-id={id}
+    class:disabled
+    role={takesFocus ? 'group' : undefined}
+    tabindex={takesFocus ? 0 : undefined}
+    aria-labelledby={takesFocus ? labelId : undefined}
+    aria-describedby={takesFocus ? reasonTargetId : undefined}
+>
     <div class="setting-header">
         <div class="setting-label-column">
             <div class="setting-label-wrapper">
-                <label class="setting-label type-field-label" for={id}
+                <label class="setting-label type-field-label" id={labelId} for={id} data-setting-label
                     >{#each labelSegments as segment, i (i)}{#if segment.matched}<mark class="search-highlight"
                                 >{segment.text}</mark
                             >{:else}{segment.text}{/if}{/each}</label
@@ -147,7 +166,7 @@
                     </button>
                 {/if}
                 {#if disabled && disabledReason}
-                    <span class="disabled-badge">{disabledReason}</span>
+                    <span class="disabled-badge" id={reasonId}>{disabledReason}</span>
                 {/if}
                 {#if requiresRestart}
                     <span class="restart-badge">{tString('settings.control.restartRequired')}</span>

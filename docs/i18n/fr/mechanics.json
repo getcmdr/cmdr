@@ -11,8 +11,8 @@
       "why": "a no-break space (U+00A0) precedes ; ! and ? (a value that is only the mark stays out, and so do the product name SDKMAN! and a glob negation like !*.tmp, which the user types verbatim)"
     },
     {
-      "pattern": "(?<!\\u00a0):(?=\\s|$)",
-      "why": "a no-break space (U+00A0) precedes a colon (times, URLs, and ratios keep theirs tight)"
+      "pattern": "(?<!\\u00a0)(?<!Saisissez tag):(?=\\s|$)",
+      "why": "a no-break space (U+00A0) precedes a colon (times, URLs, and ratios keep theirs tight, and so does the filter prefix tag: in « Saisissez tag: », which the user types verbatim)"
     },
     { "pattern": "[\\d\\uFFFC] ?%", "why": "a no-break space (U+00A0) goes between a number and % (42 %)" },
     { "pattern": "\\b\\d+x\\b", "why": "a multiplier spells out fois (4 fois), never 4x" }

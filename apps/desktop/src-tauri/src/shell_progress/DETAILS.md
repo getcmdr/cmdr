@@ -2,7 +2,7 @@
 
 ## The flow
 
-1. `operations_host` hands every relevant engine fact to `note_operations` / `note_progress` / `note_completed`.
+1. `host_wiring::operations` hands every relevant engine fact to `note_operations` / `note_progress` / `note_completed`.
 2. Each fact updates the `Aggregate` under the hub's mutex and recomputes the summary. Only a CHANGED summary (a new
    whole percent, tone, or visibility) wakes the worker, so the 200 ms progress ticks of a big copy cost a map update,
    not a thread wake.
@@ -16,7 +16,7 @@
 - **Decision: the main window carries it on every OS.** On macOS and Linux the bar is app-wide, so any window would do;
   on Windows it's per taskbar button, and the main window's is the one people look at. The main window exists hidden
   from launch (`tauri.conf.json`), so it's always there to call.
-- **Decision: fed from `operations_host`, not a frontend listener.** Business logic stays in Rust, and the bar shows even
+- **Decision: fed from `host_wiring::operations`, not a frontend listener.** Business logic stays in Rust, and the bar shows even
   with no window open.
 
 ## The aggregate

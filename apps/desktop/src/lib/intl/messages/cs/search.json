@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Toto hledání jste zastavili, takže ukazuje, co Cmdr do té doby našel. Vše, co cestou přečetl, zůstává uložené, takže další hledání naváže tam, kde přestal.",
+  "search.coverage.walk.cancelled": "Toto hledání jste zastavili, takže ukazuje, co Cmdr do té doby našel. Zbytek najdete, když budete hledat znovu.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Toto hledání se předčasně zastavilo, takže {drive} může obsahovat ještě další výsledky. Další hledání naváže tam, kde přestalo.",
+  "search.coverage.walk.interrupted": "Toto hledání se předčasně zastavilo, takže {drive} může obsahovat ještě další výsledky. Zbytek najdete, když budete hledat znovu.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Některé složky přestaly odpovídat, takže je Cmdr vynechal a tento seznam nemusí být úplný. Další hledání je zkusí znovu.",
   "@search.coverage.walk.abandoned": {
@@ -202,6 +202,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, one {Na tomto disku přestalo odpovídat jedno místo, takže ho Cmdr vynechal a tento seznam nemusí být úplný. Cmdr se k tomuto místu později vrátí a další hledání ho zkusí znovu.} few {Na tomto disku přestala odpovídat {countText} místa, takže je Cmdr vynechal a tento seznam nemusí být úplný. Cmdr se k těmto místům později vrátí a další hledání je zkusí znovu.} many {Na tomto disku přestalo odpovídat {countText} místa, takže je Cmdr vynechal a tento seznam nemusí být úplný. Cmdr se k těmto místům později vrátí a další hledání je zkusí znovu.} other {Na tomto disku přestalo odpovídat {countText} míst, takže je Cmdr vynechal a tento seznam nemusí být úplný. Cmdr se k těmto místům později vrátí a další hledání je zkusí znovu.}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "Cmdr ještě čte značky pro {drive}, takže tu některé soubory se značkami zatím můžou chybět.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "Cmdr nezná všechny značky pro {drive}, takže tam toto hledání může některé soubory se značkami vynechat.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "Cmdr nezná značky pro {drive}, takže tam toto hledání soubory se značkami nenajde.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "S plným přístupem k disku může Cmdr prohledávat i takové složky.",
   "@search.coverage.deniedFullDiskAccess": {

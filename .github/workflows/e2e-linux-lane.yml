@@ -1,10 +1,10 @@
 name: Linux E2E lane
 
 # The Playwright E2E lane on Linux, called by `ci.yml` (`desktop-e2e-linux`): one job builds the
-# app in Docker and hands the binary over as an artifact, then three jobs each run a third of the
+# app in Docker and hands the binary over as an artifact, then four jobs each run a quarter of the
 # suite against it in their own container (`e2e-linux.sh --build-app-only`, then `--test-only
-# --shard i/3`). Built once, so the ~5.5 min `e2e`-profile build isn't paid three times; split,
-# so the ~8.5 min of tests on one worker run as three ~3 min slices. Its own file so an edit here
+# --shard i/4`). Built once, so the ~8 min build isn't paid four times; split, so the ~14 min of tests
+# on one worker run as four slices of ~4 min. Its own file so an edit here
 # reruns this lane alone (the `desktop` filter in `ci.yml` lists it). The base image job it waits
 # for stays in `ci.yml` (`e2e-base-image`): OpenSSF Scorecard waives a job's `packages: write`
 # only in a workflow it recognizes as packaging, which `ci.yml` is and this file isn't.
@@ -112,11 +112,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # A third of the suite each (Playwright `--shard`, by spec file), in its own container on its
-  # own runner, against the build job's binary. ~3 min of tests plus ~2 min of setup (the base
-  # image pull, the in-container `pnpm install`, the fixture stacks).
+  # A quarter of the suite each (Playwright `--shard`, by spec file), in its own container on its
+  # own runner, against the build job's binary. ~4 min of tests plus ~2 min of setup (the base
+  # image pull, the in-container `pnpm install`, the fixture stacks). Red when the slices miss a test.
   tests:
-    name: Playwright tests (${{ matrix.shard }}/3)
+    name: Playwright tests (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -127,7 +127,7 @@ jobs:
       # Every slice runs to the end, so a red run names every failing spec, not one slice's.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: Checkout code
@@ -151,11 +151,15 @@ jobs:
         run: docker login ghcr.io --username "$ACTOR" --password-stdin <<<"$TOKEN"
 
       - name: Run this slice of the E2E tests in Docker
-        run: ./scripts/e2e-linux.sh --test-only --shard "${{ matrix.shard }}/3"
+        run: ./scripts/e2e-linux.sh --test-only --shard "${{ matrix.shard }}/${{ strategy.job-total }}"
         working-directory: ./apps/desktop
         env:
           TARGET_VOLUME: /tmp/cmdr-docker-cache/target
           E2E_BASE_REGISTRY: ghcr.io/${{ github.repository_owner }}
+          # Each slice's share of the tests, one number per slice, so they end about together. Even
+          # shares left the last slice twice as long as the second. The run checks that no test falls out.
+          # `apps/desktop/test/e2e-linux/DETAILS.md` § CI: build once, test in four slices.
+          PWTEST_SHARD_WEIGHTS: '24:35:19:22'
 
       # ❗ The path is the Playwright `outputDir`, which for THIS lane is
       # `./test-results` resolved against the config's own directory

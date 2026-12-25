@@ -32,7 +32,7 @@ pub(crate) fn smb_mounts_from_host(targets: &[SmbServer]) -> Vec<String> {
     let from_targets = |path: &String| {
         smb_mount_info_at(path).is_some_and(|info| server_identity::mount_is_from(&info, targets, &hosts))
     };
-    let mut mounts = server_identity::smb_mounts_from(targets);
+    let mut mounts = super::unix::smb_mounts_from_host(targets);
     mounts.retain(|path| !is_gvfs_share(path));
     mounts.extend(gvfs.into_iter().filter(from_targets));
     mounts
@@ -50,11 +50,6 @@ pub(crate) fn remember_os_sign_in(_server: &str, _username: &str, _password: &st
 
 /// Nothing was handed over.
 pub(crate) fn forget_os_sign_in(_server: &str) {}
-
-/// GVFS keeps no sign-in Cmdr reads.
-pub(crate) fn os_saved_account(_server: &str) -> Option<String> {
-    None
-}
 
 /// No sign-in helper.
 pub(crate) fn sign_in_helper_pid() -> Option<u32> {

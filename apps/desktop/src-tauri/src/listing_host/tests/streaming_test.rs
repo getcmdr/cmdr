@@ -11,16 +11,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio_util::sync::CancellationToken;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::listing_host::listings;
 use crate::priority::foreground;
 use crate::test_support::{TestDir, wait_until_async};
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{ListingProgress, Volume, VolumeError};
-use cmdr_listing::ListingId;
-use cmdr_listing::testing::{TestEngine, TestListingGuard, request};
+use cmdr_listing::testing::{TestEngine, TestListingGuard, request, unique_listing_id};
 use cmdr_local::LocalVolume;
 
 /// Budget for a read to reach the backend.
@@ -39,7 +37,7 @@ async fn a_local_directory_read_emits_progress_events() {
     }
 
     let volume_id = &format!("test-local-progress-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("streaming-local-progress"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("streaming-local-progress"));
     engine.volumes.register(
         volume_id,
         Arc::new(LocalVolume::local_folder(
@@ -89,7 +87,7 @@ async fn a_local_directory_read_emits_progress_events() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_listing_holds_a_foreground_lease_for_its_whole_duration() {
     let volume_id = &format!("test-lease-{}", uuid::Uuid::new_v4());
-    let listing = TestListingGuard::adopt(listings(), unique_test_id("streaming-lease"));
+    let listing = TestListingGuard::adopt(listings(), unique_listing_id("streaming-lease"));
 
     let volume = Arc::new(WaitsForCancel::new());
     let started = Arc::clone(&volume.started);
@@ -108,7 +106,7 @@ async fn a_listing_holds_a_foreground_lease_for_its_whole_duration() {
     let read = {
         let state = Arc::clone(&state);
         let volume_id = volume_id.clone();
-        let listing_id = listing.id().to_string();
+        let listing_id = listing.id().clone();
         tokio::spawn(async move {
             listings()
                 .read_with(&state, &request(&listing_id, &volume_id, "/"))
@@ -141,7 +139,7 @@ async fn a_listing_holds_a_foreground_lease_for_its_whole_duration() {
         "the listing stamped the share, so the debounce keeps background work off it afterwards"
     );
 
-    listings().end(&ListingId::new(listing.id()));
+    listings().end(listing.id());
     get_volume_manager().unregister(volume_id);
 }
 

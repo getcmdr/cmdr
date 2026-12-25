@@ -36,10 +36,10 @@ interface CommandMatch {
 interface CommandArgsOverrides {
   'view.setMode': { pane: PaneId; mode: ViewMode; fromMenu: boolean } // fromMenu: skip vs push menu state
   'sort.set': { pane: PaneId; column: SortColumn; order: 'asc' | 'desc' }
-  'selection.mcpSelect': { pane: PaneId; start: number; count: number | 'all'; mode: McpSelectMode }
+  'selection.mcpSelect': { pane: PaneId; rows: McpSelectRows; mode: McpSelectMode } // a range carries its rowRevision
   'selection.mcpSelectByNames': { pane: PaneId; names: string[]; mode: McpSelectMode }
-  'cursor.moveTo': { pane: PaneId; to: number | string }
-  'cursor.scrollTo': { pane: PaneId; index: number }
+  'cursor.moveTo': { pane: PaneId; to: McpRowNumber | string }
+  'cursor.scrollTo': { pane: PaneId; to: McpRowNumber | string }
   'volume.selectByName': { pane: PaneId; name?: string; volumeId?: string; mcpRequestId?: string } // id wins; the MCP reply's round-trip id
   'tab.mcpAction':
     | { pane: PaneId; action: McpTabAction; tabId?: string; pinned?: boolean; mcpRequestId?: undefined }
@@ -105,12 +105,13 @@ shortcut documentation and Settings panes.
 **Conditional palette rows.** A source may carry a `paletteCondition` (a `PaletteCondition` member:
 `focusedPaneSharesLinks`, `focusedPaneOnSmbShare` (the focused pane's share's "Show “..”" switch),
 `focusedPaneChangesAttributes` (answered by the same per-pane rule that greys the File menu item,
-`#lib/file-explorer/pane/volume/focused-pane-availability.svelte.ts`), or `trashUndoAvailable`, which hides
-`edit.undoTrash` exactly while its Edit menu item is greyed out), and the palette shows it only while that holds.
-`CommandPalette.svelte` answers each one through its `PALETTE_CONDITIONS` record when it searches, so a new member
-doesn't compile until it's answered there. Without `holds`, `getPaletteCommands` counts every conditional row as shown,
-which is what pruning stale recents wants. Every other surface (Settings, help, MCP) lists the command regardless, and
-its handler still checks: the palette knows the pane, not the cursor row.
+`#lib/file-explorer/pane/volume/focused-pane-availability.svelte.ts`), `focusedPaneHoldsTags` (the same way, for "Filter
+by tag…"), or `trashUndoAvailable`, which hides `edit.undoTrash` exactly while its Edit menu item is greyed out), and
+the palette shows it only while that holds. `CommandPalette.svelte` answers each one through its `PALETTE_CONDITIONS`
+record when it searches, so a new member doesn't compile until it's answered there. Without `holds`,
+`getPaletteCommands` counts every conditional row as shown, which is what pruning stale recents wants. Every other
+surface (Settings, help, MCP) lists the command regardless, and its handler still checks: the palette knows the pane,
+not the cursor row.
 
 `command-ids.ts::COMMAND_IDS` is also the backend's command-breadcrumb vocabulary. `src-tauri/build.rs` parses the tuple
 into an `OUT_DIR` Rust slice, and `error_reporter/breadcrumbs.rs` retains a command event only when its id is in that

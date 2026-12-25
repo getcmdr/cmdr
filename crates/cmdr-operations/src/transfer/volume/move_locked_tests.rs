@@ -182,7 +182,11 @@ async fn a_skipped_locked_folder_fills_both_bars_once() {
         );
         (files, bytes) = (tick.files_done, tick.bytes_done);
     }
-    let last = ticks.last().expect("the move reported");
+    // The stage after it counts the originals it removes, by what was picked.
+    let last = ticks
+        .iter()
+        .rfind(|tick| tick.phase == WriteOperationPhase::Copying)
+        .expect("the copy reported");
     assert_eq!((last.files_done, last.bytes_done), (4, 7_000), "every file counted");
     assert_eq!((last.files_total, last.bytes_total), (4, 7_000));
     assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1);

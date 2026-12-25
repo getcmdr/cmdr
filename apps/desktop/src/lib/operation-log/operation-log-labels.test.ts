@@ -71,6 +71,16 @@ describe('operationSummary', () => {
     expect(summary).toBe('Moved 1 item, then stopped (1,200 planned)')
   })
 
+  it('never says an archive was edited by an edit that ended early', () => {
+    // An edit rewrites the zip in one go at its end, so a delete canceled inside one changed nothing.
+    // It read "Edited an archive, then canceled (0 planned)".
+    const summary = (executionStatus: ExecutionStatus) =>
+      operationSummary({ kind: 'archiveEdit', archiveSubkind: 'edit', itemCount: 0, itemsDone: 0, executionStatus })
+    expect(summary('canceled')).toBe('Canceled editing an archive')
+    expect(summary('failed')).toBe('Couldn’t finish editing an archive')
+    expect(summary('done')).toBe('Edited an archive')
+  })
+
   it('keeps the planned count for an operation still under way', () => {
     for (const executionStatus of ['queued', 'running'] as const) {
       const summary = operationSummary({
@@ -234,6 +244,10 @@ describe('rollbackRefusalNotice', () => {
         'trashLocationUnknown',
         'The system didn’t say where in the trash these items went, so Cmdr can’t put them back. You can still restore them from the trash yourself.',
       ],
+      [
+        'mayBeDeletedForGood',
+        'Windows didn’t say where it put some of these items, so they may be deleted for good and Cmdr can’t put them back. Look in the Recycle Bin.',
+      ],
     ]
     for (const [reason, notice] of cases) {
       expect(tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason }))).toBe(notice)
@@ -250,6 +264,7 @@ describe('rollbackRefusalNotice', () => {
       'directoryMerge',
       'stagedConflictResolved',
       'trashLocationUnknown',
+      'mayBeDeletedForGood',
     ]
     for (const reason of reasons) {
       const sentence = tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason })).toLowerCase()

@@ -4,7 +4,7 @@
 use crate::classify::{apply_content, classify};
 use crate::model::{CompareBy, CompareOptions, ContentOutcome, PlanAction, SyncMode, SyncPairs, SyncTree, Verdict};
 use crate::plan::{plan, set_action};
-use crate::test_trees::{d, entry, f, hiding, locked, path, row_at, tree};
+use crate::test_trees::{cut_off, d, entry, f, hiding, locked, path, row_at, tree, unreached};
 use crate::view::{SyncCounts, SyncRowRange, SyncShowFilters, SyncView, UndecidedReason};
 
 fn options() -> CompareOptions {
@@ -431,6 +431,75 @@ fn an_undecided_row_says_why() {
     let mirror = reasons(left, right, SyncMode::MirrorRight, CompareBy::DateAndSize);
     assert_eq!(reason_of(&mirror, "shut/x"), Some(UndecidedReason::FolderNotRead));
     assert_eq!(reason_of(&mirror, "conflict"), None, "a mirror replaces it");
+}
+
+/// A file against a folder that holds one nobody could read: the row says that, since a mirror
+/// replaces any other folder there. One that only holds left-out items keeps the plain reason.
+#[test]
+fn a_conflict_over_an_unread_folder_says_so() {
+    let left = tree(vec![f("deep", 1, 1), f("hides", 1, 1)]);
+    let right = tree(vec![
+        d("deep", vec![d("sub", vec![locked("shut")]), f("a", 1, 1)]),
+        hiding("hides", vec![f("b", 1, 1)]),
+    ]);
+    let mirror = reasons(left, right, SyncMode::MirrorRight, CompareBy::DateAndSize);
+    for at in ["deep", "deep/sub", "deep/sub/shut", "deep/a"] {
+        assert_eq!(reason_of(&mirror, at), Some(UndecidedReason::FolderNotRead), "{at}");
+    }
+    for at in ["hides", "hides/b"] {
+        assert_eq!(reason_of(&mirror, at), Some(UndecidedReason::KindsDiffer), "{at}");
+    }
+}
+
+/// A cut-off archive lists what came before the cut. What only the other side holds may have come
+/// after it, so nothing there goes, and the row says so. What's listed compares as ever, and a
+/// folder that lists in part takes no file's place.
+#[test]
+fn what_a_cut_off_side_lacks_is_left_alone() {
+    let left = cut_off(vec![
+        d("docs", vec![f("a", 1, 1), f("new", 1, 1)]),
+        d("swap", vec![f("x", 1, 1)]),
+        f("file", 1, 1),
+    ]);
+    let right = tree(vec![
+        d("docs", vec![f("a", 2, 0), f("b", 1, 1)]),
+        d("only-here", vec![f("c", 1, 1)]),
+        f("swap", 1, 1),
+        d("file", vec![f("in", 1, 1)]),
+    ]);
+    let mut pairs = classify(&left, &right, &options());
+    plan(&mut pairs, SyncMode::MirrorRight);
+    let gone: Vec<String> = (pairs.iter())
+        .filter(|(_, row)| row.action == PlanAction::DeleteRight)
+        .map(|(id, _)| path(&pairs, &left, &right, id))
+        .collect();
+    assert_eq!(gone, ["file/in"], "a file the archive does list replaces a folder");
+
+    let mirror = reasons(left, right, SyncMode::MirrorRight, CompareBy::DateAndSize);
+    for at in ["docs/b", "only-here", "only-here/c", "swap", "swap/x"] {
+        assert_eq!(reason_of(&mirror, at), Some(UndecidedReason::FolderNotRead), "{at}");
+    }
+    for at in ["docs", "docs/a", "docs/new", "file"] {
+        assert_eq!(reason_of(&mirror, at), None, "{at}");
+    }
+}
+
+/// A file no lookup finds, and the other side's file of that name, are left alone for the name's
+/// sake. Both once said "a folder here couldn't be read", though every folder was.
+#[test]
+fn a_row_no_path_reaches_says_its_the_name_not_a_folder() {
+    let name = "cafe\u{301}.txt";
+    let left = tree(vec![unreached(f(name, 1, 1)), f("plain", 1, 1)]);
+    let right = tree(vec![f("caf\u{e9}.txt", 1, 1), f("plain", 1, 1)]);
+    for (left, right) in [(left.clone(), right.clone()), (right, left)] {
+        let rows = reasons(left, right, SyncMode::MirrorRight, CompareBy::DateAndSize);
+        let why: Vec<_> = rows.iter().filter(|(path, _)| path.starts_with("caf")).collect();
+        assert_eq!(why.len(), 2, "{rows:?}");
+        for (path, reason) in why {
+            assert_eq!(*reason, Some(UndecidedReason::NameOutOfReach), "{path:?}");
+        }
+        assert_eq!(reason_of(&rows, "plain"), None);
+    }
 }
 
 #[test]

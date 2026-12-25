@@ -86,8 +86,9 @@ async fn cross_volume_move_cancel_between_sources_emits_cancelled_event() {
 
 /// Cancel mid-move (after some sources copied): every landed copy stays at the
 /// destination, and so does every original no barrier proved yet, so a file is
-/// in both places or only at its source, ❌ never neither. The cancel says how
-/// many originals it kept beside their copies (#1148, `held_sweeps.rs`).
+/// in both places or only at its source, ❌ never neither. The cancel counts every
+/// picked item still in its old place, the ones it never got to included
+/// (`held_sweeps.rs`): that's what the person finds there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cross_volume_move_cancel_mid_batch_keeps_the_held_originals() {
     let engine = TestOperations::new();
@@ -165,8 +166,100 @@ async fn cross_volume_move_cancel_mid_batch_keeps_the_held_originals() {
     assert_eq!(cancelled.len(), 1);
     assert_eq!(
         cancelled[0].rollback.originals_still_in_place.map(|kept| kept.count),
-        Some(copied as u32),
-        "the cancel says how many originals it kept beside their copies"
+        Some(5),
+        "all five are still in place, whether their copy landed or not"
+    );
+}
+
+/// A Cancel while the move is still copying, with no landed original waiting for its sweep: a
+/// plain Cancel, which has nothing to say about removing originals. ❌ Not even because an earlier
+/// folder stands, for a clash the person skipped in it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_while_copying_never_says_it_was_removing_the_originals() {
+    /// Cancels at the second verdict of the first source: its sweep is over, and the next copy
+    /// hasn't started.
+    struct CancelOnceSwept {
+        inner: CancelAfterFirstSink,
+        verdicts: AtomicUsize,
+    }
+    impl OperationEventSink for CancelOnceSwept {
+        fn emit_source_item_done(&self, _e: crate::types::WriteSourceItemDoneEvent) {
+            if self.verdicts.fetch_add(1, Ordering::SeqCst) == 1 {
+                self.inner.intent.set_for_test(crate::OperationIntent::Stopped);
+            }
+        }
+        fn emit_cancelled(&self, e: WriteCancelledEvent) {
+            self.inner.emit_cancelled(e);
+        }
+        fn emit_settled(&self, _e: crate::types::WriteSettledEvent) {}
+        fn emit_progress(&self, _e: crate::types::WriteProgressEvent) {}
+        fn emit_complete(&self, e: WriteCompleteEvent) {
+            self.inner.emit_complete(e);
+        }
+        fn emit_error(&self, e: crate::types::WriteErrorEvent) {
+            self.inner.emit_error(e);
+        }
+        fn emit_conflict(&self, _e: crate::ArmedConflict) {}
+        fn emit_conflict_resolved(&self, _e: crate::types::WriteConflictResolvedEvent) {}
+        fn emit_scan_progress(&self, _e: crate::types::ScanProgressEvent) {}
+        fn emit_scan_conflict(&self, _c: crate::types::ConflictInfo) {}
+        fn emit_dry_run_complete(&self, _r: crate::types::DryRunResult) {}
+    }
+
+    let engine = TestOperations::new();
+    let (source, dest) = make_volumes();
+    for volume in [&source, &dest] {
+        volume.create_directory(app_path!("/kept")).await.unwrap();
+        volume
+            .create_file(app_path!("/kept/taken.txt"), b"taken")
+            .await
+            .unwrap();
+    }
+    source.create_file(app_path!("/kept/new.txt"), b"new").await.unwrap();
+    source.create_file(app_path!("/next.txt"), b"next").await.unwrap();
+    // A barrier after every source, so none waits for its sweep.
+    let mut state = engine.new_operation_state(std::time::Duration::ZERO);
+    state.barriers = cmdr_fs::durable::DeviceBarriers::with_interval(std::time::Duration::ZERO);
+    let state = Arc::new(state);
+    let events = Arc::new(CancelOnceSwept {
+        inner: CancelAfterFirstSink {
+            inner: CollectorEventSink::new(),
+            intent: state.intent().clone(),
+        },
+        verdicts: AtomicUsize::new(0),
+    });
+
+    let ended = move_volumes_with_progress(
+        events.clone(),
+        "op-move-cancel-copying",
+        &state,
+        Arc::clone(&source),
+        &crate::testing::app_paths_of(&[PathBuf::from("/kept"), PathBuf::from("/next.txt")]),
+        Arc::clone(&dest),
+        &crate::testing::app_path_of(Path::new("/")),
+        &VolumeCopyConfig {
+            conflict_resolution: crate::types::ConflictResolution::Skip,
+            ..VolumeCopyConfig::default()
+        },
+    )
+    .await;
+
+    assert!(ended.is_err());
+    assert!(
+        source.exists(app_path!("/kept/taken.txt")).await,
+        "the skipped one stays"
+    );
+    assert!(!source.exists(app_path!("/kept/new.txt")).await, "its folder was swept");
+    assert!(
+        !dest.exists(app_path!("/next.txt")).await,
+        "and the next copy never started"
+    );
+    let cancelled = events.inner.inner.cancelled.lock().unwrap();
+    assert_eq!(cancelled.len(), 1);
+    assert!(
+        cancelled[0].rollback.originals_still_in_place.is_none(),
+        "{:?}",
+        cancelled[0].rollback
     );
 }
 

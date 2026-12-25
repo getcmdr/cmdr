@@ -135,7 +135,7 @@ async fn a_lifted_requirement_lets_the_listing_through() {
 async fn a_flip_moves_every_smb_mount_behind_the_gate_and_back() {
     let share = TestDir::new("smb-gate-flip-share");
     let disk = TestDir::new("smb-gate-flip-disk");
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let (share_id, disk_id) = ("test-smb-gate-flip-share", "test-smb-gate-flip-disk");
     cmdr_smb::SmbEncryption::set_required(false);
     manager.register(
@@ -195,4 +195,21 @@ async fn the_gate_stands_only_for_an_smb_mount_under_the_requirement() {
             .as_ref()
     ));
     cmdr_smb::SmbEncryption::set_required(false);
+}
+
+/// The registry survives a mount root holding a `..`: building its volume answers `None` (and
+/// logs why) instead of panicking, so a registration sweep or a mount event goes on without it.
+#[test]
+#[cfg(unix)] // POSIX-only: mount roots spelled the POSIX way.
+fn the_registry_survives_a_dot_dot_mount_root() {
+    use std::path::Path;
+
+    for root in [Path::new("/Volumes/.."), Path::new("/Volumes/../X"), Path::new("")] {
+        assert!(
+            crate::volumes::local_volume_on_mount("other", root, MountClass::LocalDisk).is_none(),
+            "{root:?}"
+        );
+        assert!(mount_volume("share", root, MountClass::LocalDisk).is_none(), "{root:?}");
+        assert!(mount_volume("share", root, MountClass::SmbShare).is_none(), "{root:?}");
+    }
 }

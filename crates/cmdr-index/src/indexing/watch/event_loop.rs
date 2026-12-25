@@ -18,6 +18,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use super::watcher;
@@ -229,7 +230,7 @@ fn eta_phrase(remaining: usize, drained: usize, elapsed_secs: f64) -> String {
 
 /// Configuration for a replay event loop.
 pub(crate) struct ReplayConfig {
-    pub(crate) volume_id: String,
+    pub(crate) volume_id: VolumeId,
     /// The volume's path space. Journal replay only runs for a `has_event_journal()`
     /// volume (the boot disk today), so this is `root` in practice; it's threaded
     /// rather than hardcoded so the replay resolves in the same space as the live

@@ -64,6 +64,8 @@ type websiteServingProbe struct {
 	wantStatus int
 	// wantEmptyBody: the answer carries no body at all (a bare status).
 	wantEmptyBody bool
+	// wantBody: the body must contain this, which tells one page from another. Empty means unchecked.
+	wantBody string
 	// wantHeaders: each header must contain its value (case-sensitive substring).
 	wantHeaders map[string]string
 	// wantNoHeaders: each header must be absent.
@@ -71,6 +73,9 @@ type websiteServingProbe struct {
 	// needsDemo: the probe only means something when the image holds a demo build, so it runs only then.
 	needsDemo bool
 }
+
+// websiteSettingLinkMarker is on `src/pages/go/settings.astro` and no other page.
+const websiteSettingLinkMarker = "data-setting-link-page"
 
 // websiteServingProbes are the nginx behaviors a build can't prove.
 //
@@ -84,7 +89,26 @@ type websiteServingProbe struct {
 //
 // `/download-fixture` offers Windows and Linux buttons from a frozen every-OS release for the E2E, so production
 // answers it with the site's 404 (nginx.conf), never the page.
+//
+// Every path below `/go/settings/` answers with the one page that reads the setting's ID off the address, under the
+// site's own headers. The IDs have dots, so a path may look like an image or a data file (issue #2420).
 var websiteServingProbes = []websiteServingProbe{
+	{path: "/go/settings", wantStatus: http.StatusOK, wantBody: websiteSettingLinkMarker},
+	{path: "/go/settings/", wantStatus: http.StatusOK, wantBody: websiteSettingLinkMarker},
+	{
+		path:       "/go/settings/indexing/drive-indexing/indexing.askForEachDrive",
+		wantStatus: http.StatusOK,
+		wantBody:   websiteSettingLinkMarker,
+		wantHeaders: map[string]string{
+			"Content-Type":            "text/html",
+			"Cache-Control":           "no-cache",
+			"Content-Security-Policy": "connect-src 'self' https://api.getcmdr.com",
+			"X-Frame-Options":         "SAMEORIGIN",
+		},
+	},
+	{path: "/go/settings/any.html/some.json/?r=x", wantStatus: http.StatusOK, wantBody: websiteSettingLinkMarker},
+	{path: "/go/settings/stale/some.png", wantStatus: http.StatusOK, wantBody: websiteSettingLinkMarker},
+	{path: "/go/settingsx", wantStatus: http.StatusNotFound},
 	{path: "/download-fixture/", wantStatus: http.StatusNotFound},
 	{path: "/download-fixture", wantStatus: http.StatusNotFound},
 	{path: "/download-fixture/index.html", wantStatus: http.StatusNotFound},
@@ -202,6 +226,9 @@ func runWebsiteServingProbe(client *http.Client, baseURL string, probe websiteSe
 	}
 	if probe.wantEmptyBody && len(body) > 0 {
 		failures = append(failures, fmt.Sprintf("%s: %d-byte body (%s), want none", probe.path, len(body), resp.Header.Get("Content-Type")))
+	}
+	if !strings.Contains(string(body), probe.wantBody) {
+		failures = append(failures, fmt.Sprintf("%s: the body doesn't contain %q", probe.path, probe.wantBody))
 	}
 	for name, want := range probe.wantHeaders {
 		if got := resp.Header.Get(name); !strings.Contains(got, want) {

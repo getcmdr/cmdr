@@ -5,9 +5,11 @@
 //! this crate can't name: the app maps one onto the other in `tools/hosted/`, and a
 //! core-only binary builds them its own way.
 
-use cmdr_grants::AgentRef;
+use std::sync::Arc;
+
+use cmdr_grants::{AgentRef, ResolvedScope};
 use cmdr_operation_log::types::Initiator;
-use cmdr_operations::{CarriedProtected, ConflictResolution, ExpectedSources, PlannedWrite, Reversibility};
+use cmdr_operations::{CarriedProtected, ConflictResolution, ExpectedSources, LeftBehind, PlannedWrite, Reversibility};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -35,6 +37,35 @@ pub struct CallCtx {
     /// Which outside agent made this call, when one did (the agent socket). `None` for Ask Cmdr and the debug HTTP
     /// door. A tool that records what it does credits this agent.
     pub agent: Option<AgentRef>,
+    /// What a person allowed the agent behind this call to see and touch, for a caller working
+    /// under a grant. `None` for every other caller, which no scope limits. The host's path door
+    /// has already kept the call's own places inside it; a tool that names places it wasn't given
+    /// filters them through this.
+    pub scope: Option<Arc<ResolvedScope>>,
+    /// The places the host's door walked for this call, so nothing resolves them a second time.
+    pub walked: WalkedPlaces,
+}
+
+/// Places the host's path door resolved for one call: physical, on the volume's own spelling, each
+/// judged against the caller's scope and the Full Disk Access question on the way. A handler reads
+/// one as it stands: a second walk would cost again, and could come out somewhere nobody judged.
+/// Empty for a caller with no grant, whose handlers walk for themselves.
+#[derive(Debug, Clone, Default)]
+pub struct WalkedPlaces(Arc<[String]>);
+
+impl WalkedPlaces {
+    /// These places, as the app text the door handed on.
+    pub fn new(places: Vec<String>) -> Self {
+        Self(places.into())
+    }
+
+    /// Whether `path` is one of them, or a folder above one (an archive holding the asked place):
+    /// the walk went through it.
+    pub(crate) fn hold(&self, path: &str) -> bool {
+        self.0
+            .iter()
+            .any(|walked| cmdr_fs::volume::app_paths::path_is_under(walked, path))
+    }
 }
 
 impl CallCtx {
@@ -115,6 +146,11 @@ pub struct WriteIntent {
     /// without one the engine walks again after admission and refuses. Empty
     /// for anything else.
     pub carried: Vec<CarriedProtected>,
+    /// What a move that COPIES (between two volumes or disks, or inside a bucket) would leave where
+    /// it is, as a bounded look found it (`Operations::a_move_leaves_behind`). `None` for a move
+    /// that renames and for every other write. ❗ For the question and the answer to say, ❌ never
+    /// something a yes lets through: such an entry stays whoever agrees.
+    pub leaves_behind: Option<LeftBehind>,
     /// Whether a source folder meeting a same-named folder at the destination merges into it: a
     /// copy, and an agent's move only between two volumes that aren't both local disks
     /// (`Operations::move_merges_folders`). Elsewhere an agent's move leaves such a folder where

@@ -8,9 +8,12 @@ use crate::indexing::read::enrichment::{
 };
 use crate::indexing::store::{EntryRow, IndexStore, ROOT_ID};
 use crate::indexing::stress_test_helpers::check_db_consistency;
+use crate::indexing::volume::IndexVolumeKind;
 use crate::indexing::writer::AggSource;
 use crate::indexing::writer::IndexWriter;
 use crate::indexing::writer::tests::settle_the_writer;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::root_volume_id;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -55,11 +58,11 @@ fn mark_scan_completed(db_path: &Path) {
 /// Install a root ReadPool so verify_and_correct can read the DB.
 fn install_read_pool(db_path: &Path) {
     let pool = Arc::new(ReadPool::new(db_path.to_path_buf()).unwrap());
-    install_pool_for(crate::ROOT_VOLUME_ID, pool);
+    install_pool_for(&root_volume_id(), pool);
 }
 
 fn remove_read_pool() {
-    uninstall_read_pool(crate::ROOT_VOLUME_ID);
+    uninstall_read_pool(&root_volume_id());
 }
 
 /// Insert the parent directory chain for a filesystem path into the DB.
@@ -103,6 +106,7 @@ fn insert_children_from_disk(writer: &IndexWriter, parent_id: i64, dir_path: &Pa
             modified_at: snap.modified_at,
             inode: snap.inode,
             nlink: snap.nlink,
+            tags: None,
         });
     }
     writer.flush_blocking().unwrap();
@@ -112,11 +116,11 @@ fn insert_children_from_disk(writer: &IndexWriter, parent_id: i64, dir_path: &Pa
 /// `/`-rooted path space. The hot path every local navigation takes.
 async fn verify_root(dir: &Path, writer: &IndexWriter) -> Vec<String> {
     verify_and_correct(
-        crate::ROOT_VOLUME_ID,
+        &root_volume_id(),
         &native_text(dir),
         &IndexPathSpace::root(),
         writer,
-        &VolumeWork::for_test(crate::ROOT_VOLUME_ID),
+        &VolumeWork::for_test(&root_volume_id()),
     )
     .await
 }
@@ -377,6 +381,7 @@ fn verify_new_dir_credits_ancestors_exactly_once() {
 /// except the boot disk.
 #[test]
 fn verify_corrects_a_mount_rooted_volumes_own_index() {
+    let volume_id = test_volume_id(VOLUME);
     let _pool_guard = READ_POOL_TEST_MUTEX.lock().unwrap();
     const VOLUME: &str = "test-mount-volume";
 
@@ -390,7 +395,7 @@ fn verify_corrects_a_mount_rooted_volumes_own_index() {
     let (writer, db_path, _db_dir) = setup_writer();
     let parent_id = ensure_path_in_db(&db_path, Path::new("/sub"), &writer);
     insert_children_from_disk(&writer, parent_id, &sub);
-    install_pool_for(VOLUME, Arc::new(ReadPool::new(db_path.clone()).unwrap()));
+    install_pool_for(&volume_id, Arc::new(ReadPool::new(db_path.clone()).unwrap()));
 
     // A new file appears after indexing.
     fs::write(sub.join("new_file.txt"), "new content").unwrap();
@@ -398,17 +403,17 @@ fn verify_corrects_a_mount_rooted_volumes_own_index() {
     let space = IndexPathSpace::mount_rooted(native_text(mount.path()).into_owned());
     let rt = tokio::runtime::Runtime::new().unwrap();
     let paths = rt.block_on(verify_and_correct(
-        VOLUME,
+        &volume_id,
         &native_text(&sub),
         &space,
         &writer,
-        &VolumeWork::for_test(crate::ROOT_VOLUME_ID),
+        &VolumeWork::for_test(&root_volume_id()),
     ));
 
     writer.flush_blocking().unwrap();
     let children_after = list_db_children_on(&db_path, parent_id);
 
-    uninstall_read_pool(VOLUME);
+    uninstall_read_pool(&volume_id);
     writer.shutdown();
 
     assert!(!paths.is_empty(), "the verifier must report the directory it corrected");
@@ -424,6 +429,7 @@ fn verify_corrects_a_mount_rooted_volumes_own_index() {
 /// space it resolves nothing and the new subtree stays empty in the index.
 #[test]
 fn verify_scans_a_new_directory_into_a_mount_rooted_volumes_index() {
+    let volume_id = test_volume_id(VOLUME);
     let _pool_guard = READ_POOL_TEST_MUTEX.lock().unwrap();
     const VOLUME: &str = "test-mount-volume-newdir";
 
@@ -435,7 +441,7 @@ fn verify_scans_a_new_directory_into_a_mount_rooted_volumes_index() {
     let (writer, db_path, _db_dir) = setup_writer();
     let parent_id = ensure_path_in_db(&db_path, Path::new("/sub"), &writer);
     insert_children_from_disk(&writer, parent_id, &sub);
-    install_pool_for(VOLUME, Arc::new(ReadPool::new(db_path.clone()).unwrap()));
+    install_pool_for(&volume_id, Arc::new(ReadPool::new(db_path.clone()).unwrap()));
 
     // A whole new directory tree appears after indexing.
     let new_dir = sub.join("new_dir");
@@ -445,11 +451,11 @@ fn verify_scans_a_new_directory_into_a_mount_rooted_volumes_index() {
     let space = IndexPathSpace::mount_rooted(native_text(mount.path()).into_owned());
     let rt = tokio::runtime::Runtime::new().unwrap();
     let paths = rt.block_on(verify_and_correct(
-        VOLUME,
+        &volume_id,
         &native_text(&sub),
         &space,
         &writer,
-        &VolumeWork::for_test(crate::ROOT_VOLUME_ID),
+        &VolumeWork::for_test(&root_volume_id()),
     ));
 
     writer.flush_blocking().unwrap();
@@ -461,7 +467,7 @@ fn verify_scans_a_new_directory_into_a_mount_rooted_volumes_index() {
         .clone();
     let grandchildren = list_db_children_on(&db_path, new_dir_row.id);
 
-    uninstall_read_pool(VOLUME);
+    uninstall_read_pool(&volume_id);
     writer.shutdown();
 
     assert!(new_dir_row.is_directory);
@@ -689,10 +695,10 @@ fn a_verification_holds_its_volume_until_its_walk_is_done() {
     install_read_pool(&db_path);
     let fresh = fs_root.path().join("fresh");
     let park = scanner::park::ParkHandle::arm(&fresh, 0);
-    let volume = VolumeWork::for_test(crate::ROOT_VOLUME_ID);
+    let volume = VolumeWork::for_test(&root_volume_id());
 
     maybe_verify(
-        crate::ROOT_VOLUME_ID.to_string(),
+        root_volume_id(),
         native_text(fs_root.path()).into_owned(),
         IndexPathSpace::root(),
         writer.clone(),
@@ -707,13 +713,13 @@ fn a_verification_holds_its_volume_until_its_walk_is_done() {
     drop(volume);
 
     assert_eq!(
-        hold::wait_until_released(crate::ROOT_VOLUME_ID, std::time::Duration::ZERO),
+        hold::wait_until_released(&root_volume_id(), std::time::Duration::ZERO),
         Release::StillHeld(vec![(HoldKind::WalkerWorker, 1), (HoldKind::Verifier, 1)]),
         "the verification and its walk still read the volume"
     );
     drop(park);
     assert_eq!(
-        hold::wait_until_released(crate::ROOT_VOLUME_ID, std::time::Duration::from_secs(10)),
+        hold::wait_until_released(&root_volume_id(), std::time::Duration::from_secs(10)),
         Release::Released,
         "and let go once the walk is done"
     );
@@ -740,14 +746,14 @@ fn a_listing_of_ground_a_walk_is_covering_writes_nothing() {
     // A real walk, holding a real claim on that ground for the whole assertion.
     let walk = crate::indexing::lifecycle::cover::start(
         crate::indexing::lifecycle::cover::CoverContext {
-            volume_id: crate::ROOT_VOLUME_ID.to_string(),
+            volume_id: root_volume_id(),
             writer: writer.clone(),
             space: IndexPathSpace::root(),
-            kind: crate::indexing::volume::IndexVolumeKind::Local,
+            kind: IndexVolumeKind::Local,
             flush: crate::indexing::lifecycle::cover::FlushOnFinish::default(),
             for_whom: crate::indexing::lifecycle::cover::WalkFor::TheIndex,
-            work: VolumeWork::for_test(crate::ROOT_VOLUME_ID),
-            branches: crate::indexing::watch::branches::live_for(crate::ROOT_VOLUME_ID),
+            work: VolumeWork::for_test(&root_volume_id()),
+            branches: crate::indexing::watch::branches::live_for(&root_volume_id()),
         },
         vec![native_text(&fs_root.path().join("claimed")).into_owned()],
         crate::indexing::read::coverage::CoverageDimension::Listing,
@@ -853,4 +859,86 @@ fn in_flight_slot_is_freed_even_when_the_panic_poisoned_the_state_lock() {
         state.recent.iter().any(|(p, _)| p == dir_path),
         "the path must still be recorded as recently verified"
     );
+}
+
+/// Opening a folder catches a tag change nothing watched, on a file and on a subfolder.
+#[cfg(target_os = "macos")]
+#[test]
+fn verify_detects_a_tag_change_on_a_file_and_on_a_folder() {
+    let _pool_guard = READ_POOL_TEST_MUTEX.lock().unwrap();
+    let fs_root = test_tempdir();
+    fs::write(fs_root.path().join("file.txt"), "hello").unwrap();
+    fs::create_dir(fs_root.path().join("folder")).unwrap();
+
+    let (writer, db_path, _db_dir) = setup_writer();
+    let parent_id = ensure_path_in_db(&db_path, fs_root.path(), &writer);
+    insert_children_from_disk(&writer, parent_id, fs_root.path());
+    install_read_pool(&db_path);
+
+    let red = vec![TagRef {
+        name: "Red".to_string(),
+        color: 6,
+    }];
+    for name in ["file.txt", "folder"] {
+        cmdr_fs::testing::metadata_fixture::set_finder_tags(&fs_root.path().join(name), &red);
+    }
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(verify_root(fs_root.path(), &writer));
+    writer.flush_blocking().unwrap();
+
+    for row in list_db_children_on(&db_path, parent_id) {
+        assert_eq!(row.tags, red, "{}", row.name);
+    }
+    remove_read_pool();
+    writer.shutdown();
+}
+
+/// A share's index keeps no tags, though macOS serves them through the mount. Reading them here put a
+/// tag on the few files somebody happened to open the folder of, so a search by tag found those and
+/// said Cmdr knows no tags there, and every folder opened cost the server a request per file.
+#[cfg(target_os = "macos")]
+#[test]
+fn opening_a_folder_on_a_share_reads_no_tags() {
+    use cmdr_fs::app_path::AppPath;
+
+    const VOLUME: &str = "test-share-without-tags";
+    let volume_id = test_volume_id(VOLUME);
+    let _pool_guard = READ_POOL_TEST_MUTEX.lock().unwrap();
+    let mount = test_tempdir();
+    let sub = mount.path().join("sub");
+    fs::create_dir(&sub).unwrap();
+    fs::write(sub.join("known.txt"), "hello").unwrap();
+
+    let (writer, db_path, _db_dir) = setup_writer();
+    let parent_id = ensure_path_in_db(&db_path, Path::new("/sub"), &writer);
+    insert_children_from_disk(&writer, parent_id, &sub);
+    install_pool_for(&volume_id, Arc::new(ReadPool::new(db_path.clone()).unwrap()));
+
+    fs::write(sub.join("new.txt"), "new").unwrap();
+    let red = [TagRef {
+        name: "Red".to_string(),
+        color: 6,
+    }];
+    for name in ["known.txt", "new.txt"] {
+        cmdr_fs::testing::metadata_fixture::set_finder_tags(&sub.join(name), &red);
+    }
+    let mount_text = native_text(mount.path()).into_owned();
+    let root = AppPath::from_normalized(&mount_text).expect("canonical");
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(verify_and_correct(
+        &volume_id,
+        &native_text(&sub),
+        &IndexPathSpace::for_volume(IndexVolumeKind::Smb, root, true),
+        &writer,
+        &VolumeWork::for_test(&root_volume_id()),
+    ));
+    writer.flush_blocking().unwrap();
+    let rows = list_db_children_on(&db_path, parent_id);
+    uninstall_read_pool(&volume_id);
+    writer.shutdown();
+
+    assert_eq!(rows.len(), 2, "the new file still lands in the index");
+    for row in rows {
+        assert_eq!(row.tags, [], "{}", row.name);
+    }
 }

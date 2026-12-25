@@ -115,6 +115,10 @@ const EXPECTED_DEV_ONLY_TOOL_NAMES: &[&str] = &[
     "resolve_conflict",
 ];
 
+/// Ask Cmdr's alone: an outside client is never told these exist. Read the handler: `list_ssh_hosts`
+/// (`tools/ssh_hosts.rs`) answers the alias names of `~/.ssh/config` and their count, nothing else.
+const EXPECTED_ASK_CMDR_ONLY_TOOL_NAMES: &[&str] = &["list_ssh_hosts"];
+
 /// The name of every table entry with this class.
 fn names_of(matches_class: impl Fn(Access) -> bool) -> BTreeSet<String> {
     ToolId::KNOWN
@@ -154,6 +158,11 @@ fn each_hand_authored_class_is_exactly_its_allowlist() {
         set(EXPECTED_DEV_ONLY_TOOL_NAMES),
         "DevOnly drifted from its allowlist"
     );
+    assert_eq!(
+        names_of(|access| matches!(access, Access::AskCmdrOnly(_))),
+        set(EXPECTED_ASK_CMDR_ONLY_TOOL_NAMES),
+        "AskCmdrOnly drifted from its allowlist"
+    );
 }
 
 /// No hidden splits: a tool is reachable by both callers, or its table entry says why not.
@@ -172,6 +181,11 @@ fn every_tool_is_reachable_by_both_callers_or_carries_a_reason() {
                 assert!(!agent_reaches, "'{name}' is DevOnly, so never the agent's");
                 assert!(client_reaches, "'{name}' is for direct mode");
             }
+            (Access::AskCmdrOnly(reason), _) => {
+                assert!(!reason.trim().is_empty(), "'{name}' gives no reason");
+                assert!(!reason.contains('\n'), "'{name}' takes more than one line");
+                assert!(agent_reaches && !client_reaches, "'{name}' is Ask Cmdr's alone");
+            }
             (_, Load::Meta(reason)) => {
                 assert!(!reason.trim().is_empty(), "'{name}' gives no reason");
                 assert!(agent_reaches, "'{name}' is the agent's");
@@ -184,15 +198,81 @@ fn every_tool_is_reachable_by_both_callers_or_carries_a_reason() {
 /// Every listed tool dispatches, and every non-`Meta` entry is listed: "callable but not listed" is the
 /// drift one table exists to prevent.
 #[test]
-fn an_outside_client_lists_the_whole_table_but_meta() {
+fn an_outside_client_lists_the_whole_table_but_ask_cmdrs_own() {
     let listed: BTreeSet<String> = every_listed_tool().into_iter().map(|tool| tool.name).collect();
     let table: BTreeSet<String> = ToolId::KNOWN
         .iter()
         .map(|tool| tool.as_wire_name())
         .filter(|name| !matches!(tool_load(name), Some(Load::Meta(_))))
+        .filter(|name| !EXPECTED_ASK_CMDR_ONLY_TOOL_NAMES.contains(name))
         .map(str::to_owned)
         .collect();
     assert_eq!(listed, table);
+}
+
+/// ❗ Neither listed, nor described, nor callable, direct mode included: what comes back is what a
+/// made-up name gets, so a client can't even tell the user has an SSH config to ask about.
+#[tokio::test]
+async fn an_outside_client_cant_find_or_call_what_is_ask_cmdrs_alone() {
+    let listed = serde_json::to_string(&every_listed_tool()).expect("json");
+    for word in ["list_ssh_hosts", "sshHost", "SSH config"] {
+        assert!(!listed.contains(word), "tools/list says {word}");
+    }
+    let app = tauri::test::mock_app();
+    let socket = Caller::Socket {
+        standing: cmdr_grants::Standing::Ungranted,
+    };
+    for caller in [DIRECT, OFF_DIRECT, socket] {
+        let ctx = crate::tools::ToolCtx::for_test(caller, tokio_util::sync::CancellationToken::new());
+        let call = async |name: &str, params: serde_json::Value| {
+            crate::tools::execute_tool(app.handle(), &ctx, name, &params)
+                .await
+                .expect_err("refused")
+        };
+        let real = call("list_ssh_hosts", serde_json::json!({})).await;
+        let made_up = call("list_tls_hosts", serde_json::json!({})).await;
+        assert_eq!(
+            real.message.replace("list_ssh_hosts", "list_tls_hosts"),
+            made_up.message
+        );
+        assert_eq!((real.code, real.data), (made_up.code, made_up.data), "{caller:?}");
+
+        let named = call(
+            "propose_server",
+            serde_json::json!({ "protocol": "sftp", "sshHost": "testnas" }),
+        )
+        .await;
+        let accepted = named
+            .data
+            .as_ref()
+            .map(|data| data["accepted"].to_string())
+            .unwrap_or_default();
+        assert!(!accepted.contains("sshHost"), "{caller:?}: {accepted}");
+    }
+}
+
+/// Ask Cmdr runs it only when the user asked, and its schema says where the name goes.
+#[test]
+fn ask_cmdrs_own_tools_wait_for_a_turn_the_user_started() {
+    for name in EXPECTED_ASK_CMDR_ONLY_TOOL_NAMES {
+        let facts = CallFacts::access_only(tool_access(name).expect("listed"));
+        for origin in [TurnOrigin::Text, TurnOrigin::Resume] {
+            assert_eq!(admit(Caller::Agent { origin }, &facts), Verdict::Allow);
+        }
+        for origin in [TurnOrigin::Wake, TurnOrigin::Outcomes] {
+            assert_eq!(
+                admit(Caller::Agent { origin }, &facts),
+                Verdict::Refuse(Refusal::InBackground)
+            );
+        }
+        assert_eq!(tool_load(name), Some(Load::Deferred));
+    }
+    let schema = crate::tools::tool_schema("propose_server").expect("a schema");
+    assert!(
+        schema["properties"]["sshHost"]["description"]
+            .to_string()
+            .contains("list_ssh_hosts")
+    );
 }
 
 /// The contents class reads as `Read` for the agent, on every origin, and off direct mode an outside
@@ -336,13 +416,7 @@ async fn an_outside_client_cant_reach_the_pair_in_or_out_of_direct_mode() {
     for name in meta_names() {
         assert!(!listed.contains(&name), "'{name}' is listed");
         for caller in [OFF_DIRECT, DIRECT] {
-            let ctx = crate::tools::ToolCtx {
-                caller,
-                cancel: tokio_util::sync::CancellationToken::new(),
-                conversation_id: None,
-                asked: None,
-                agent: None,
-            };
+            let ctx = crate::tools::ToolCtx::for_test(caller, tokio_util::sync::CancellationToken::new());
             let params = serde_json::json!({ "names": ["copy"], "name": "copy" });
             let answer = crate::tools::execute_tool(app.handle(), &ctx, &name, &params).await;
             assert!(answer.is_err(), "'{name}' answered {caller:?}: {answer:?}");
@@ -511,13 +585,7 @@ fn the_pair_is_exactly_the_two_read_tools_the_design_names() {
 #[tokio::test]
 async fn propose_server_treats_an_outside_client_as_a_turn_a_person_started() {
     let app = tauri::test::mock_app();
-    let ctx = crate::tools::ToolCtx {
-        caller: OFF_DIRECT,
-        cancel: tokio_util::sync::CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = crate::tools::ToolCtx::for_test(OFF_DIRECT, tokio_util::sync::CancellationToken::new());
     let answer = crate::tools::execute_tool(
         app.handle(),
         &ctx,

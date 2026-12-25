@@ -60,6 +60,16 @@ present, and no registry hive.
     reports that it packs and then shows nothing: the checklist has a step for it.
   - The same schema has `DesktopBackground`, which the package leaves out, as the NSIS verbs do.
   - A `release` and a `dev` package on one machine declare the same class, and Windows picks one.
+- **`uap3:Protocol` with `Parameters`** (`--link "%1"`) registers `cmdr://`. `Parameters` works only for packaged
+  full-trust apps, and is what should make the link arrive on the command line, as from a registry key, so the package
+  and the NSIS install share one road in (`apps/desktop/src-tauri/src/shell_open/DETAILS.md` § "A link on the command
+  line"). **Unverified**: Microsoft Learn only says the parameters go "to your application as event arguments"
+  ("Integrate your desktop app with Windows by using packaging extensions", read 2026-12-24). If a Store install opens
+  Cmdr on a link without Settings, the link came as an activation instead (`AppInstance.GetActivatedEventArgs`), and the
+  Windows arm of `shell_open` has to read it there. The Windows checklist has the step.
+  - Declared only for an identity with `claimsLinks` in `identity.json`. The dev one has none: registered beside an
+    installed Cmdr, it would compete for the person's links. The tool checks the packed manifest both ways.
+  - So MakeAppx's schema check first sees this block in a package with the release identity, not in the dev artifact.
 - **No line for the jump list**, which needs none. File associations come later.
 - **WebView2**: not bundled. The Evergreen runtime ships with Windows 11 and every supported Windows 10 (D4), and the
   NSIS installer's bootstrapper isn't available inside an MSIX.
@@ -141,4 +151,5 @@ with no package folder left.
 The manifest's `Extensions` pack: `windows-store-package.yml` built the handler DLL, packed it with winapp's MakeAppx,
 which holds the manifest to its schema, and `verify-msix` passed (run 51243048875, 2026-12-23).
 
-Not verified: a Store upload (needs the Partner Center identity) and "Open in Cmdr" in Explorer's menu.
+Not verified: a Store upload (needs the Partner Center identity) "Open in Cmdr" in Explorer's menu, and a `cmdr://` link
+reaching the packaged app.

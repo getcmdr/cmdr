@@ -14,7 +14,7 @@ use std::time::Duration;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::{TestDir, symlink};
+use cmdr_fs::testing::{PlayedTwin, TestDir, symlink};
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_local::LocalPosixVolume;
 use cmdr_operation_log::types::SkipReason;
@@ -508,6 +508,35 @@ async fn a_moved_link_to_a_folder_stays_when_something_in_it_was_left_out() {
         assert!(is_link(tmp.join(link)), "{picked}: the link leads to what stayed");
         assert!(is_link(tmp.join("tree/sub/gone")), "{picked}");
         assert!(tmp.join("tree/a.txt").exists(), "{picked}: the target is never swept");
+        let done = events.source_items_done.lock_ignore_poison();
+        assert!(done.iter().all(|event| !event.source_removed), "{picked}: {done:?}");
+    }
+}
+
+/// The same for a file in there that no lookup finds (#2283), which a move can't take along either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_moved_link_to_a_folder_stays_when_nothing_opens_a_file_in_it() {
+    for picked in ["/linked", "/holder"] {
+        let tmp = TestDir::new("link_to_unreachable");
+        std::fs::create_dir_all(tmp.join("tree")).expect("mkdir");
+        std::fs::create_dir(tmp.join("holder")).expect("mkdir");
+        std::fs::write(tmp.join("tree/a.txt"), "a").expect("a file");
+        std::fs::write(tmp.join("tree/other"), "other").expect("the file nothing opens");
+        symlink("tree", tmp.join("linked")).expect("a link to a folder");
+        symlink("../tree", tmp.join("holder/linked")).expect("a link to a folder");
+        let link = tmp.join(match picked {
+            "/linked" => "linked",
+            _ => "holder/linked",
+        });
+        let _played = PlayedTwin::of(&link, "other", "cafe\u{301}.txt");
+        let dest = share().await;
+        let at = crate::testing::app_path_of(&tmp.join(&picked[1..])).wire().into_owned();
+        let (result, events) = run(Verb::Move, local(&tmp), &[&at], dest.clone(), ConflictResolution::Stop).await;
+
+        assert!(result.is_ok(), "{picked}: {result:?}");
+        assert_eq!(completion(&events).files_skipped, 1, "{picked}");
+        assert!(is_link(link), "{picked}: the link leads to what stayed");
+        assert!(tmp.join("tree/other").exists(), "{picked}");
         let done = events.source_items_done.lock_ignore_poison();
         assert!(done.iter().all(|event| !event.source_removed), "{picked}: {done:?}");
     }

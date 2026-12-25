@@ -18,18 +18,26 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::super::super::in_flight_temps::{self, ItemKind, NotOnDisk, TrackedRecord, VolumeHome};
+use super::super::super::journal;
+use super::super::super::put_back::put_back_on_volume;
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::{KeptAsideReason, RecoveredOriginal};
+use super::super::super::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
 use super::super::recovered_name::{rescue_out_of_temp_space, take_kept_originals};
+use super::super::retry::WaitBudget;
 use super::super::staged_paths::aside_sibling;
-use super::super::volume_outage::{OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
+use super::super::volume_outage::{
+    OutageEnd, OutageFailure, StartedOn, cancelled, last_look, lost_connection, run_again, wait_after_failure,
+};
 use super::cleanup::{TreeRemoval, remove_tree};
 use super::transfer_error::{FailedAt, PathRole, PathedVolumeError, failed_path_text};
+use crate::hidden_links::may_be_a_hidden_link;
+use crate::share_links::{WayIn, may_hide_links, way_into};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::staging::StagingClaim;
 use cmdr_fs::volume::{Presence, Volume, VolumeError};
+use cmdr_operation_log::types::NotRollbackableReason;
 
 /// The destination an Overwrite is about to replace, renamed out of the way
 /// rather than deleted.
@@ -64,7 +72,16 @@ pub(crate) struct DisplacedDestination {
     /// scratch name with nothing that knows what it is. `None` for an operation
     /// that never named its destination volume, which production always does.
     record: Option<TrackedRecord<AppPathBuf>>,
+    /// What the person reads when it stays at its aside for the next sweep.
+    waits_because: KeptAsideReason,
+    /// Whether what replaced it is at its name, so nobody misses it where it is.
+    replaced: bool,
     state: Arc<WriteOperationState>,
+    /// The share's direct connection, for a folder on a mounted share: it takes a link inside as
+    /// a link, where the mount calls it a folder (`../../share_links.rs`).
+    direct: Option<Arc<dyn Volume>>,
+    /// It may be a link that the volume's listings don't mark, which its record says too.
+    hidden_link: bool,
 }
 
 /// Hand-rolled: the operation's state has no `Debug`, and the two paths are the
@@ -77,6 +94,29 @@ impl std::fmt::Debug for DisplacedDestination {
             .field("is_directory", &self.is_directory)
             .finish()
     }
+}
+
+/// The direct connection a replaced folder on a mounted share goes over, `None` where `volume`
+/// itself shows its links.
+///
+/// # Errors
+///
+/// As `share_links::way_into`: the folder is still in place.
+async fn direct_way_out(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    folder: &AppPath,
+) -> Result<Option<Arc<dyn Volume>>, WriteOperationError> {
+    // Without an id there's no share to name.
+    let Some(volume_id) = state.dest_volume_id().filter(|_| may_hide_links(&**volume)) else {
+        return Ok(None);
+    };
+    let folders = [folder.to_owned()];
+    let way = way_into(state.scope().host(), volume_id, &folders, state.accepts_hidden_links()).await?;
+    Ok(match way {
+        WayIn::AsAsked => None,
+        WayIn::Direct { volume, .. } => Some(volume),
+    })
 }
 
 /// Renames whatever is at `original` to a `.cmdr-temp-<uuid>` sibling, so the
@@ -104,6 +144,21 @@ pub(crate) async fn displace_destination(
     original_app: &AppPath,
     is_directory: bool,
 ) -> Result<Option<DisplacedDestination>, PathedVolumeError> {
+    displace_destination_as(state, volume, original_app, is_directory, |destination| {
+        ItemKind::VolumeAside { destination }
+    })
+    .await
+}
+
+/// [`displace_destination`] for a caller whose aside earns another rule at a sweep: `kind` makes
+/// its record's kind from the place it belongs.
+pub(crate) async fn displace_destination_as(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    original_app: &AppPath,
+    is_directory: bool,
+    kind: impl FnOnce(AppPathBuf) -> ItemKind<AppPathBuf>,
+) -> Result<Option<DisplacedDestination>, PathedVolumeError> {
     // A folder aside goes as a tree once its replacement lands
     // ([`DisplacedDestination::discard`]), so one with a drive mounted inside it
     // is refused before it's set aside.
@@ -112,37 +167,35 @@ pub(crate) async fn displace_destination(
             .await
             .map_err(|refusal| PathedVolumeError::refused(original_app, refusal))?;
     }
-    let (aside, aside_app) = mint_aside(original_app, state);
-    // On disk before the rename below puts the original here (`track_in`). The
-    // rename goes ahead whether or not the line made it.
-    let record = match state.dest_volume_id() {
-        Some(volume_id) => Some(
-            in_flight_temps::track_in(
-                state,
-                VolumeHome::new(volume_id),
-                ItemKind::VolumeAside {
-                    destination: original_app.to_owned(),
-                },
-                &aside_app,
-            )
+    let direct = if is_directory {
+        direct_way_out(state, volume, original_app)
             .await
-            .0,
-        ),
-        None => None,
+            .map_err(|refusal| PathedVolumeError::refused(original_app, refusal))?
+    } else {
+        None
     };
-    let displaced = DisplacedDestination::new(aside, aside_app, original_app, is_directory, record, state);
+    let mut displaced =
+        DisplacedDestination::recorded(state, volume, original_app, is_directory, kind(original_app.to_owned())).await;
+    displaced.direct = direct;
     let volumes = [volume];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(&volumes);
-        let mut error = match volume
-            .rename(&displaced.original_app, &displaced.aside_app, false)
-            .await
-        {
+        let renaming = volume.rename(&displaced.original_app, &displaced.aside_app, false);
+        let renamed = match budget.runs_again() {
+            0 => renaming.await,
+            _ => run_again(state, renaming).await.unwrap_or_else(|| Err(cancelled())),
+        };
+        let mut error = match renamed {
             Ok(()) => return Ok(Some(displaced)),
             Err(VolumeError::NotFound(_)) => {
                 displaced.forget();
                 return Ok(None);
+            }
+            // Stopped before the server answered: it may have moved.
+            Err(stopped) if budget.runs_again() > 0 && matches!(stopped, VolumeError::Cancelled(_)) => {
+                last_look(state, OutageEnd::Cancelled, settle_unfinished_aside(displaced, volume)).await;
+                return Err(PathedVolumeError::new(PathRole::Destination, original_app, stopped));
             }
             Err(refused) if refused.transport_fault().is_none() => {
                 displaced.forget();
@@ -153,12 +206,15 @@ pub(crate) async fn displace_destination(
         let mut started_on = started_on;
         // The server may have performed it: wait, then ask the aside.
         let ended = loop {
-            match wait_after_failure(state, &error, &volumes, &started_on, &mut outages).await {
+            match wait_after_failure(state, &error, &volumes, &started_on, &budget).await {
                 OutageEnd::Back => {}
                 ended => break ended,
             }
             started_on = StartedOn::now(&volumes);
-            match volume.get_metadata(&displaced.aside_app).await {
+            let Some(looked) = run_again(state, volume.get_metadata(&displaced.aside_app)).await else {
+                break OutageEnd::Cancelled;
+            };
+            match looked {
                 Ok(_) => return Ok(Some(displaced)),
                 Err(VolumeError::NotFound(_)) => break OutageEnd::Back,
                 Err(stat) if stat.transport_fault().is_some() => error = stat,
@@ -174,7 +230,7 @@ pub(crate) async fn displace_destination(
             // The aside isn't there, so the rename never happened: run it again.
             continue;
         }
-        settle_unfinished_aside(displaced, volume).await;
+        last_look(state, ended, settle_unfinished_aside(displaced, volume)).await;
         let failure = PathedVolumeError::new(PathRole::Destination, original_app, error);
         return Err(match ended {
             OutageEnd::Cancelled => failure.into_cancelled(),
@@ -207,14 +263,6 @@ async fn settle_unfinished_aside(displaced: DisplacedDestination, volume: &Arc<d
             }
         }
         Err(_) => displaced.keep_for_arrival(),
-    }
-}
-
-/// Drops a record for a rename that never happened, so nothing is claimed to be
-/// on disk that isn't.
-fn retire(state: &Arc<WriteOperationState>, record: Option<&TrackedRecord<AppPathBuf>>) {
-    if let Some(record) = record {
-        in_flight_temps::retire(state, record);
     }
 }
 
@@ -264,8 +312,54 @@ impl DisplacedDestination {
             _aside: aside,
             is_directory,
             record,
+            waits_because: KeptAsideReason::ReplaceInterrupted,
+            replaced: false,
             state: Arc::clone(state),
+            direct: None,
+            hidden_link: false,
         }
+    }
+
+    /// The volume that takes down what was set aside: the share's direct connection for a folder
+    /// on a mount that calls links folders, else `volume`, which it was set aside on.
+    pub(crate) fn way_out(&self, volume: &Arc<dyn Volume>) -> Arc<dyn Volume> {
+        Arc::clone(self.direct.as_ref().unwrap_or(volume))
+    }
+
+    /// Mints the aside for `original_app` and records it as `kind`, moving nothing. The line is
+    /// on disk before this resolves (`track_in`), so the caller's rename can't outrun it; the
+    /// rename goes ahead whether or not the line made it.
+    pub(crate) async fn recorded(
+        state: &Arc<WriteOperationState>,
+        volume: &Arc<dyn Volume>,
+        original_app: &AppPath,
+        is_directory: bool,
+        kind: ItemKind<AppPathBuf>,
+    ) -> Self {
+        let (aside, aside_app) = mint_aside(original_app, state);
+        let hidden_link = may_be_a_hidden_link(&**volume, original_app).await;
+        let record = match state.dest_volume_id() {
+            Some(volume_id) => {
+                let home = VolumeHome::new(volume_id).of_a_hidden_link(hidden_link);
+                Some(in_flight_temps::track_in(state, home, kind, &aside_app).await.0)
+            }
+            None => None,
+        };
+        let mut recorded = Self::new(aside, aside_app, original_app, is_directory, record, state);
+        recorded.hidden_link = hidden_link;
+        recorded
+    }
+
+    /// Records this aside as `kind` from here on: the new line first, then the old one retires,
+    /// so a crash in between leaves both, never neither.
+    pub(crate) async fn record_as(&mut self, kind: ItemKind<AppPathBuf>) {
+        let Some(volume_id) = self.state.dest_volume_id() else {
+            return;
+        };
+        let home = VolumeHome::new(volume_id).of_a_hidden_link(self.hidden_link);
+        let (record, _) = in_flight_temps::track_in(&self.state, home, kind, &self.aside_app).await;
+        self.retire_record();
+        self.record = Some(record);
     }
 
     /// Records where a file→file Overwrite's landing is about to set the user's
@@ -281,11 +375,14 @@ impl DisplacedDestination {
     /// must ❌ not be renamed.
     pub(crate) async fn hold_for_swap(
         state: &Arc<WriteOperationState>,
+        volume: &Arc<dyn Volume>,
         home: Option<VolumeHome>,
         original_app: &AppPath,
         replacement_size: u64,
     ) -> Result<Self, NotOnDisk> {
         let (aside, aside_app) = mint_aside(original_app, state);
+        let hidden_link = may_be_a_hidden_link(&**volume, original_app).await;
+        let home = home.map(|home| home.of_a_hidden_link(hidden_link));
         let record = in_flight_temps::hold_aside(state, home, &aside_app, original_app, replacement_size).await?;
         Ok(Self::new(aside, aside_app, original_app, false, record, state))
     }
@@ -297,8 +394,15 @@ impl DisplacedDestination {
 
     /// Nothing was set aside after all: its record goes, so nothing is claimed
     /// to be on disk that isn't.
-    pub(crate) fn forget(self) {
-        retire(&self.state, self.record.as_ref());
+    pub(crate) fn forget(mut self) {
+        self.retire_record();
+    }
+
+    /// Nothing is at the aside any more, or never was.
+    fn retire_record(&mut self) {
+        if let Some(record) = self.record.take() {
+            in_flight_temps::retire(&self.state, &record);
+        }
     }
 
     /// Whether it was set aside can't be told while the share is out (or it
@@ -306,15 +410,23 @@ impl DisplacedDestination {
     /// sweep settles it, and the operation's failure or stop names the aside
     /// as where the original is (`WriteOperationState::kept_originals`), so the
     /// person whose file's name is empty knows where it went.
-    pub(crate) fn keep_for_arrival(self) {
+    ///
+    /// ❗ Dropping it does this too: a settle cut short (a Cancel, or the limit on a
+    /// last look at a server that isn't answering) leaves the original at its aside,
+    /// and nobody would have known until the next launch.
+    pub(crate) fn keep_for_arrival(mut self) {
         self.report_kept_at(&self.aside_app);
-        self.keep_record_for_arrival();
+        self.hand_record_over();
     }
 
     /// The record waits for the share's next arrival; the caller names where
     /// the original is itself.
-    fn keep_record_for_arrival(self) {
-        if let Some(record) = self.record {
+    pub(crate) fn keep_record_for_arrival(mut self) {
+        self.hand_record_over();
+    }
+
+    fn hand_record_over(&mut self) {
+        if let Some(record) = self.record.take() {
             in_flight_temps::keep_for_arrival(&self.state, record);
         }
     }
@@ -325,11 +437,7 @@ impl DisplacedDestination {
         self.state
             .kept_originals
             .lock_ignore_poison()
-            .push(RecoveredOriginal::at(
-                &self.original_app,
-                kept_at,
-                KeptAsideReason::ReplaceInterrupted,
-            ));
+            .push(RecoveredOriginal::at(&self.original_app, kept_at, self.waits_because));
     }
 
     /// The replacement landed, so the entry it replaced goes. Best-effort: a
@@ -338,27 +446,36 @@ impl DisplacedDestination {
     ///
     /// A folder goes as a tree, and only here: the user answered Overwrite on a
     /// prompt naming both types, and what replaced it has fully landed.
-    pub(crate) async fn discard(self, volume: &Arc<dyn Volume>) {
+    pub(crate) async fn discard(mut self, volume: &Arc<dyn Volume>) {
+        self.replaced = true;
         let removed = if self.is_directory {
-            remove_tree(volume, &self.aside_app, TreeRemoval::UserChoseOverwriteAcrossTypes)
-                .await
-                .map_err(|e| e.error)
+            remove_tree(
+                &self.way_out(volume),
+                &self.aside_app,
+                TreeRemoval::UserChoseOverwriteAcrossTypes,
+            )
+            .await
+            .map_err(|e| e.error)
         } else {
             volume.delete(&self.aside_app).await
         };
         match removed {
-            Ok(()) => retire(&self.state, self.record.as_ref()),
+            Ok(()) => self.retire_record(),
             Err(e) => {
                 log::warn!(
                     target: "copy",
                     "couldn't remove the displaced destination at {}: {e}. It keeps its record.",
                     LogPrivate::path(&self.aside_app), e = LogError(&e)
                 );
-                if let Some(record) = self.record {
-                    in_flight_temps::keep_for_arrival(&self.state, record);
-                }
+                self.keep_record_for_arrival();
             }
         }
+    }
+
+    /// The rename back to its name, tried again while something else holds the file
+    /// (`crate::put_back`), and never over anything.
+    async fn rename_home(&self, volume: &Arc<dyn Volume>) -> Result<(), VolumeError> {
+        put_back_on_volume(&self.state, volume.as_ref(), &self.aside_app, &self.original_app).await
     }
 
     /// The replacement couldn't take the name, so the user's file goes back to
@@ -370,8 +487,8 @@ impl DisplacedDestination {
     /// its new bytes leave temp space under a ` (recovered)` name, and the
     /// original, still recognizable as the aside, goes home later on its own.
     #[must_use = "an original that couldn't go back must be kept for the volume's next sweep"]
-    pub(crate) async fn put_back(self, volume: &Arc<dyn Volume>) -> Option<Self> {
-        let back = match volume.rename(&self.aside_app, &self.original_app, false).await {
+    pub(crate) async fn put_back(mut self, volume: &Arc<dyn Volume>) -> Option<Self> {
+        let back = match self.rename_home(volume).await {
             Ok(()) => true,
             Err(cut_off) if cut_off.transport_fault().is_some() => matches!(
                 volume.get_metadata(&self.aside_app).await,
@@ -384,11 +501,14 @@ impl DisplacedDestination {
                     LogPrivate::path(&self.aside_app),
                     LogPrivate::path(&self.original_app), e = LogError(&e)
                 );
+                if e.is_in_use() {
+                    self.waits_because = KeptAsideReason::InUse;
+                }
                 false
             }
         };
         if back {
-            retire(&self.state, self.record.as_ref());
+            self.retire_record();
             None
         } else {
             Some(self)
@@ -399,9 +519,12 @@ impl DisplacedDestination {
     ///
     /// `None` when it did. `Some(kept)` when it couldn't, and the caller has to
     /// name `kept.at` in the failure the user reads, because it is the only
-    /// place their file is. Two ways, told apart by `kept.reason`: the share
+    /// place their file is. Three ways, told apart by `kept.reason`: the share
     /// stopped answering, so the bytes wait at the aside for its return
-    /// ([`KeptAsideReason::ReplaceInterrupted`]); or the rename back was
+    /// ([`KeptAsideReason::ReplaceInterrupted`]); something else still holds the
+    /// file after the tries, so they wait there for the next sweep, ❌ never under
+    /// a ` (recovered)` name whose hold may end a moment later
+    /// ([`KeptAsideReason::InUse`]); or the rename back was
     /// REFUSED (a folder holds the name), so they wear a ` (recovered)` name
     /// beside it, or the aside's if even that refused
     /// ([`KeptAsideReason::FolderTookName`]).
@@ -412,14 +535,14 @@ impl DisplacedDestination {
     /// more; a share that doesn't answer keeps the record for its next arrival,
     /// and the bytes are where the aside is. A rescue on the raw error would
     /// report a file that was already home as kept under its scratch name.
-    pub(crate) async fn restore(self, volume: &Arc<dyn Volume>) -> Option<KeptAside> {
-        let mut result = volume.rename(&self.aside_app, &self.original_app, false).await;
+    pub(crate) async fn restore(mut self, volume: &Arc<dyn Volume>) -> Option<KeptAside> {
+        let mut result = self.rename_home(volume).await;
         if let Err(cut_off) = &result
             && cut_off.transport_fault().is_some()
         {
             match volume.get_metadata(&self.aside_app).await {
                 Err(VolumeError::NotFound(_)) => result = Ok(()),
-                Ok(_) => result = volume.rename(&self.aside_app, &self.original_app, false).await,
+                Ok(_) => result = self.rename_home(volume).await,
                 Err(_) => {
                     let at = self.aside_app.clone();
                     self.keep_record_for_arrival();
@@ -432,7 +555,7 @@ impl DisplacedDestination {
         }
         match result {
             Ok(()) => {
-                retire(&self.state, self.record.as_ref());
+                self.retire_record();
                 None
             }
             Err(e) => {
@@ -442,16 +565,22 @@ impl DisplacedDestination {
                     LogPrivate::path(&self.aside_app),
                     LogPrivate::path(&self.original_app), e = LogError(&e)
                 );
+                if e.is_in_use() {
+                    let at = self.aside_app.clone();
+                    self.keep_record_for_arrival();
+                    return Some(KeptAside {
+                        at,
+                        reason: KeptAsideReason::InUse,
+                    });
+                }
                 let kept_at = rescue_out_of_temp_space(volume.as_ref(), &self.aside_app, &self.original_app).await;
                 // The rescue either gave the bytes a real name or left them on
                 // the aside. Still on the aside means the sweep is the next one
                 // to try, so the record stays.
                 if kept_at == self.aside_app {
-                    if let Some(record) = self.record {
-                        in_flight_temps::keep_for_arrival(&self.state, record);
-                    }
+                    self.keep_record_for_arrival();
                 } else {
-                    retire(&self.state, self.record.as_ref());
+                    self.retire_record();
                 }
                 Some(KeptAside {
                     at: kept_at,
@@ -459,6 +588,16 @@ impl DisplacedDestination {
                 })
             }
         }
+    }
+}
+
+impl Drop for DisplacedDestination {
+    /// Nobody settled it: see [`DisplacedDestination::keep_for_arrival`].
+    fn drop(&mut self) {
+        if self.record.is_some() && !self.replaced {
+            self.report_kept_at(&self.aside_app);
+        }
+        self.hand_record_over();
     }
 }
 
@@ -576,16 +715,23 @@ async fn settle_after_landing(
     recovered: &mut Vec<RecoveredOriginal>,
 ) {
     match volume.presence(&displaced.original_app).await {
-        Presence::Present => displaced.discard(volume).await,
+        Presence::Present => replaced_for_good(displaced, volume).await,
         // ❗ A stat that follows links (SFTP's) finds nothing at a broken link that
         // landed as itself, and it holds the name all the same.
         Presence::Absent => match volume.entry_kind(&displaced.original_app).await {
-            Ok(_) => displaced.discard(volume).await,
+            Ok(_) => replaced_for_good(displaced, volume).await,
             Err(VolumeError::NotFound(_)) => restore_into(displaced, volume, recovered).await,
             Err(_) => displaced.keep_record_for_arrival(),
         },
         Presence::Unknown => displaced.keep_record_for_arrival(),
     }
+}
+
+/// Drops one aside whose replacement is in. An undo can take the replacement away, ❌ but never
+/// bring back what it replaced, and no row says so: a folder's rows each name a file inside it.
+async fn replaced_for_good(displaced: DisplacedDestination, volume: &Arc<dyn Volume>) {
+    journal::note_not_rollbackable(displaced.state.scope(), NotRollbackableReason::Overwrote);
+    displaced.discard(volume).await;
 }
 
 /// Puts one aside back, noting it in `recovered` when it had to settle for a

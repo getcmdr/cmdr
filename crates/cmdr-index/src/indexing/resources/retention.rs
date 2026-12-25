@@ -35,6 +35,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 use crate::indexing::lifecycle::state;
 use crate::indexing::volume::ROOT_VOLUME_ID;
@@ -50,7 +51,7 @@ pub(crate) const MAX_EXTERNAL_INDEX_DBS: usize = 32;
 /// last-modified time (the LRU key).
 #[derive(Debug, Clone)]
 pub(crate) struct IndexDbFile {
-    pub(crate) volume_id: String,
+    pub(crate) volume_id: VolumeId,
     pub(crate) path: PathBuf,
     pub(crate) modified: SystemTime,
 }
@@ -71,13 +72,13 @@ pub(crate) struct IndexDbFile {
 /// LRU (touch on read, not just write). The COUNT cap is the simple, safe v1.
 pub(crate) fn select_evictions<'a>(
     candidates: &'a [IndexDbFile],
-    registered: &[String],
+    registered: &[VolumeId],
     cap: usize,
 ) -> Vec<&'a IndexDbFile> {
     // Offline candidates only: a registered (live) volume's DB is never evicted.
     let mut offline: Vec<&IndexDbFile> = candidates
         .iter()
-        .filter(|c| c.volume_id != ROOT_VOLUME_ID && !registered.iter().any(|r| r == &c.volume_id))
+        .filter(|c| c.volume_id.as_str() != ROOT_VOLUME_ID && !registered.contains(&c.volume_id))
         .collect();
 
     // Total kept = live (registered, non-root, on-disk) + offline. We can only
@@ -86,7 +87,7 @@ pub(crate) fn select_evictions<'a>(
     // live volumes simply evicts every offline DB (the safe outcome).
     let live_on_disk = candidates
         .iter()
-        .filter(|c| c.volume_id != ROOT_VOLUME_ID && registered.iter().any(|r| r == &c.volume_id))
+        .filter(|c| c.volume_id.as_str() != ROOT_VOLUME_ID && registered.contains(&c.volume_id))
         .count();
 
     let total = live_on_disk + offline.len();
@@ -104,7 +105,7 @@ pub(crate) fn select_evictions<'a>(
 /// with its mtime. Skips entries we can't stat (logged) and non-index files.
 fn enumerate_external_index_dbs(drive_index_dir: &Path) -> Vec<IndexDbFile> {
     let mut dbs = enumerate_index_dbs(drive_index_dir);
-    dbs.retain(|db| db.volume_id != ROOT_VOLUME_ID);
+    dbs.retain(|db| db.volume_id.as_str() != ROOT_VOLUME_ID);
     dbs
 }
 
@@ -138,7 +139,7 @@ fn enumerate_index_dbs(drive_index_dir: &Path) -> Vec<IndexDbFile> {
             }
         };
         out.push(IndexDbFile {
-            volume_id: volume_id.to_string(),
+            volume_id,
             path,
             modified,
         });
@@ -170,7 +171,7 @@ pub(crate) fn total_index_db_bytes() -> u64 {
 /// The id of every volume a "clear everything" sweep would take something from,
 /// `root` included and in no particular order. What the sweep needs on top of
 /// the registry, which only knows the volumes that are live right now.
-pub(crate) fn volume_ids_on_disk() -> Vec<String> {
+pub(crate) fn volume_ids_on_disk() -> Vec<VolumeId> {
     let Some(dirs) = dirs_for_sweep("list the index databases on disk") else {
         return Vec::new();
     };
@@ -204,7 +205,7 @@ pub(crate) fn enforce_external_index_cap() {
 
 /// [`enforce_external_index_cap`] over a data dir, a registry snapshot, and a cap
 /// passed in, so a test can drive an eviction without 33 databases.
-fn evict_over_cap(dirs: &StoreDirs, registered: &[String], cap: usize) {
+fn evict_over_cap(dirs: &StoreDirs, registered: &[VolumeId], cap: usize) {
     let candidates = enumerate_external_index_dbs(&dirs.drive_index);
     let evictions = select_evictions(&candidates, registered, cap);
 
@@ -248,11 +249,11 @@ pub(crate) fn sweep_legacy_scheme_dbs() {
 }
 
 /// [`sweep_legacy_scheme_dbs`] over a data dir and a registry snapshot passed in.
-fn sweep_legacy_scheme_dbs_in(dirs: &StoreDirs, registered: &[String]) {
-    let stale: Vec<String> = volume_files::volume_ids_on_disk(dirs, Removal::Unreachable)
+fn sweep_legacy_scheme_dbs_in(dirs: &StoreDirs, registered: &[VolumeId]) {
+    let stale: Vec<VolumeId> = volume_files::volume_ids_on_disk(dirs, Removal::Unreachable)
         .into_iter()
-        .filter(|volume_id| cmdr_fs::volume::is_legacy_volume_id(volume_id))
-        .filter(|volume_id| !registered.iter().any(|live| live == volume_id))
+        .filter(|volume_id| cmdr_fs::volume::is_legacy_volume_id(volume_id.as_str()))
+        .filter(|volume_id| !registered.contains(volume_id))
         .collect();
     if stale.is_empty() {
         return;
@@ -274,10 +275,12 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
-    fn db(volume_id: &str, mtime_secs: u64) -> IndexDbFile {
+    use cmdr_fs::testing::test_volume_id;
+
+    fn db(id: &str, mtime_secs: u64) -> IndexDbFile {
         IndexDbFile {
-            volume_id: volume_id.to_string(),
-            path: PathBuf::from(format!("/data/index-{volume_id}.db")),
+            volume_id: test_volume_id(id),
+            path: PathBuf::from(format!("/data/index-{id}.db")),
             modified: SystemTime::UNIX_EPOCH + Duration::from_secs(mtime_secs),
         }
     }
@@ -307,7 +310,7 @@ mod tests {
         // though by mtime it's the LRU. cap=1, so we still need to shed one;
         // the oldest *offline* one (smb-old) goes instead.
         let candidates = vec![db("smb-live", 1), db("smb-old", 2), db("smb-new", 3)];
-        let registered = vec!["smb-live".to_string()];
+        let registered = vec![test_volume_id("smb-live")];
         let evicted = paths(&select_evictions(&candidates, &registered, 1));
         assert!(
             !evicted.contains(&PathBuf::from("/data/index-smb-live.db")),
@@ -336,7 +339,7 @@ mod tests {
     fn all_offline_evicted_when_live_volumes_fill_the_cap() {
         // 2 live externals already meet cap=2; every offline DB is then evicted.
         let candidates = vec![db("smb-live1", 10), db("smb-live2", 11), db("smb-cold", 1)];
-        let registered = vec!["smb-live1".to_string(), "smb-live2".to_string()];
+        let registered = vec![test_volume_id("smb-live1"), test_volume_id("smb-live2")];
         let evicted = paths(&select_evictions(&candidates, &registered, 2));
         assert_eq!(evicted, vec![PathBuf::from("/data/index-smb-cold.db")]);
     }
@@ -457,6 +460,6 @@ mod tests {
 
         let mut ids = volume_ids_on_disk();
         ids.sort();
-        assert_eq!(ids, vec!["root".to_string(), "smb-nas".to_string()]);
+        assert_eq!(ids, vec![test_volume_id("root"), test_volume_id("smb-nas")]);
     }
 }

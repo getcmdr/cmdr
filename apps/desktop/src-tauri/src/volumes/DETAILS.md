@@ -9,8 +9,12 @@ Depth and rationale for the seam and the macOS arm. `CLAUDE.md` holds the must-k
 table's identity and rows, the live space reading, the watcher's start and stop, and `NETWORK_FS_TYPE`, which the
 synthetic `network` volume reports), and `mod.rs` re-exports them, so a caller asks `crate::volumes` and never names an
 OS. The model (`LocationInfo`, `LocationCategory`, `SmbMountInfo`, `NetworkMount`, `DEFAULT_VOLUME_ID`) is defined once
-in `model.rs`: the frontend reads one shape everywhere, and a field one OS forgets is a compile error, not a drifted
-twin.
+for every OS: the frontend reads one shape everywhere, and a field one OS forgets is a compile error, not a drifted
+twin. `model.rs` holds it, except the row itself (`LocationInfo`, `LocationCategory`), which it re-exports.
+
+**Decision**: the row lives in `cmdr-fs` (`crates/cmdr-fs/src/volume/location.rs`), with the `FavoriteTarget` it
+carries. **Why**: `favorites` decides each favorite's reach from the rows beside it, while discovery reads `favorites`.
+With the row in the app, one of the two would use the other in a circle.
 
 **Decision**: `model.rs` is a leaf, and the seam takes the watcher's start and stop from each arm's `watcher` module,
 ❌ never through the arm's root. **Why**: the watchers announce through `volume_broadcast`, which lists through
@@ -42,10 +46,10 @@ for archive-inner paths.
 ### Mount text is native
 
 The mount table, NSWorkspace's notifications, GVFS's folder, and the `LocationInfo` rows built from them carry a mount
-point as a `String` in the OS's own spelling. `mount_text::os_mount_path` is its one crossing to a `Path` (the
+point as a `String` in the OS's own spelling. `os_mount_path` (`crates/cmdr-fs/src/app_path/mount_text.rs`, re-exported here) is its one crossing to a `Path` (the
 registry's OS-event entry points, `mount_registration`, the eject chain, the startup sweep in `file_system/mod.rs`):
 named so the native reading stays greppable until discovery carries `PathBuf`s from where it reads them. ❌ Never app text: a stored favorite crosses through
-`Favorite::native_path` (`from_literal_store`, then `to_native`), wire text at `commands::wire_path::native`.
+`Favorite::native_path` (`from_literal_store`, then `to_native`), wire text at `crate::wire_path::native`.
 
 ## Windows: a volume per drive
 
@@ -106,7 +110,8 @@ only the index (fixes the cheapest store and leaves every store holding user int
 - **Two letters on one share or one folder of it** (`net use V: …` and `net use W: …` to the same place) are one id, so
   `windows_volume_ids::with_aliases` keeps the first letter by name as the row and makes the other an alias too, the
   UNC root listed once (#1495): one row per id, and `W:/x` still resolves to a row rooted at `W:/`. In the registry `W:/`
-  is a fallback root of `V:/`'s volume, like the UNC root. Its leave is gone at once (`sort_leaving` probes and keeps
+  is a fallback root of `V:/`'s volume, like the UNC root, in whichever order they registered
+  (`volume_registry/DETAILS.md` § "A mapped letter serves its share"). Its leave is gone at once (`sort_leaving` probes and keeps
   only a UNC alias), and `V:/` leaving promotes `W:/`, which the next read lists as the row (same root and id, so no
   arrival).
 - **A drive mapped to a folder below a share** (`net use W: \\server\share\sub`) is a volume of its own, keyed on the
@@ -128,10 +133,12 @@ only the index (fixes the cheapest store and leaves every store holding user int
 - **Names** read like Explorer's This PC (`build (D:)`, `D:` with no label, `media (\\server) (Z:)`); words around
   them are the frontend's. An empty optical drive or card reader lists nothing until media is in.
 - **A path that moved roots** (a stick back on another letter) follows its disk through `location/last_roots.rs`: the
-  tab restore and the undo planner rebase a recorded path onto the volume's live root.
+  tab restore and the undo planner rebase a recorded path onto the volume's live root. A share at a letter or UNC root
+  always does, however many it has: its id names the share (`volume_registry/DETAILS.md` § "A mapped letter serves its
+  share").
   - **Decision/Why: only an id that is provably one disk rebases.** An id the registry ever saw at two roots at once
-    (`VolumeManager::has_shared_identity`: a `dd` clone, a double mount, a btrfs subvolume or bind mount, a mapped
-    share beside its UNC alias) is marked shared in `volume-roots.json` for good and never rebases: an undo then acts
+    (`VolumeManager::has_shared_identity`: a `dd` clone, a double mount, a btrfs subvolume or bind mount) is
+    marked shared in `volume-roots.json` for good and never rebases: an undo then acts
     on the stored path or refuses, as before the rebase existed. Without it, a clone plugged in alone could take the
     undo meant for its twin, since a block clone also carries the same size, mtime, and inode.
   - **Decision/Why: a restored tab waits for the startup sweep.** `live_volume_path` answers at once for a registered
@@ -144,14 +151,10 @@ only the index (fixes the cheapest store and leaves every store holding user int
 ## Windows: drive arrival and removal
 
 `platform/windows/watcher/` (task 39a): a drive arriving or leaving reaches the volume list, the panes, and the index by
-subscription, and Windows' "Safely remove" goes through while Cmdr shows the drive. `platform/startup/windows.rs`
-starts it. Nothing did until #1481, and no lint said so, for two reasons: the app's crate-wide Windows
-`expect(dead_code)`, and, on EVERY OS, the seam's `const _: fn(&AppHandle) = start_volume_watcher;` pin, which rustc
-counts as a use (verified with rustc 1.100 on a two-function crate, 2026-11-25: the pinned fn didn't warn, an unpinned
-one did). So the watcher's pins sit in an `_`-named fn (`_startup_signatures`), which checks the signature without
-being a use, and `volumes/platform/` and `platform/startup/` carry `#![warn(dead_code)]` over the Windows `expect`.
-`apps/desktop/src-tauri/src/platform/startup/seams_test.rs` pins each install-at-startup call in its OS's file. ⚠️ The other facades' `const _`
-pins (`crash_reporter/platform`, `drag/platform`, `updater/platform`, …) still hide an uncalled seam fn.
+subscription, and Windows' "Safely remove" goes through while Cmdr shows the drive. `platform_startup/platform/windows.rs`
+starts it. Nothing did until #1481, and no lint said so. Now a seam fn nothing calls warns on every OS, because its pin
+isn't a use (`docs/guides/platform-seams.md` § The shape), and
+`apps/desktop/src-tauri/src/platform_startup/seams_test.rs` pins each install-at-startup call in its OS's file.
 
 - **Shape.** A `drive-events` thread owns a hidden top-level window (`window.rs`); a `drive-events-worker` thread does
   every read (`worker.rs`). The window reads nothing from a drive (a dead network drive would hang the procedure, and
@@ -293,7 +296,7 @@ pins (`crash_reporter/platform`, `drag/platform`, `updater/platform`, …) still
 - **CloudDrive**: iCloud at `~/Library/Mobile Documents/…`, providers at `~/Library/CloudStorage/`, and a mount a cloud
   provider's own filesystem serves (`is_cloud_mount`).
 - **Network**: SFTP and WebDAV places, from the servers arm below. (The synthetic `Servers` row carries it too, but
-  that row is minted in `commands/volumes.rs`, not by this module.)
+  that row is minted in `location/path_volume.rs`, not by this module.)
 - **MobileDevice**: MTP and ADB storages, appended by `device_volumes.rs`.
 
 Provider identity lives in `cmdr_fs::cloud_provider`, not here: `CloudProvider::from_cloud_storage_dir` maps
@@ -476,8 +479,8 @@ lexicographically. `list_locations` then dedupes on ID as well as path (favorite
 
 The collapse lives in `cmdr-fs` rather than here because it's a pure list transform over `(volume id, mount root)`
 pairs, and Linux needs the identical rule (`platform/linux/DETAILS.md`): bind mounts and container mounts make "one ID,
-several roots" routine there. Each platform implements `MountRootCandidate` on its own `LocationInfo` and keeps its own
-platform-specific ID derivation. A second copy would rot independently, which is the whole reason the two enumerations
+several roots" routine there. `LocationInfo` implements `MountRootCandidate` there, and each platform keeps its own
+ID derivation. A second copy would rot independently, which is the whole reason the two enumerations
 share this one.
 
 **Why**: a volume ID is identity, and one filesystem can legitimately be mounted twice: macOS mounts the same SMB share
@@ -493,7 +496,7 @@ downstream keys on the ID:
 
 The shortest path wins because macOS suffixes the LATER mount, so the shortest is the original: the root every saved
 path, favorite, and index row already refers to. The choice is pure and order-independent, so discovery order can't
-decide identity. Registration keeps the incumbent on a conflict too (`file_system/volume/DETAILS.md` § "Key
+decide identity. Registration keeps the incumbent on a conflict too (`volume_registry/DETAILS.md` § "Key
 decisions"), so no single source has to get this right alone.
 
 **A dropped mount that provably names the survivor's own folder becomes its alias root** (`LocationInfo::alias_roots`,
@@ -505,7 +508,7 @@ keeps the trait's default (`None`, no aliases), since a bind mount of a subfolde
 
 **Publishing one location is not the same as forgetting the others.** The registry keeps every mount root that carries
 an ID and promotes a survivor when the active one dies, so the shortest-path rule here is the tie-break among live
-roots rather than a permanent binding: `file_system/volume/DETAILS.md` § "A volume ID owns a set of mount roots". This
+roots rather than a permanent binding: `volume_registry/DETAILS.md` § "A volume ID owns a set of mount roots". This
 collapse stays purely about what the switcher SHOWS, and it still runs without touching any mount.
 
 ## Hung mounts
@@ -920,7 +923,7 @@ the anchor (both path directions, and how a promotion between mount roots resolv
 IPC compatibility without a frontend migration.
 
 **Gotcha**: The watcher registers/unregisters volumes with `VolumeManager` directly (tight coupling to
-`file_system::volume::manager::get_volume_manager()`).
+`volume_registry::get_volume_manager()`).
 **Why**: A mounting volume must be immediately available for file operations. Emitting only a Tauri event and letting the
 frontend trigger registration would open a race window where ops fail because the volume isn't registered yet. Direct
 registration ensures that by the time the frontend gets `volume-mounted`, the volume is usable.
@@ -937,7 +940,7 @@ Keep both cheap: `register_mount_root` is microseconds,
 `try_upgrade_smb_mount` and `emit_volumes_changed` both `tauri::async_runtime::spawn`, and `app.emit` is non-blocking.
 Don't add blocking I/O here without moving it onto a background task. The rename block does exactly that: following a
 rename derives an id (an NSURL read) and restarts the drive's index (a drain of up to seconds), so it hands
-`handle_volume_renamed` a thread of its own (`file_system/volume/DETAILS.md` § "A renamed drive").
+`handle_volume_renamed` a thread of its own (`volume_registry/DETAILS.md` § "A renamed drive").
 
 **Gotcha**: `userInfo` is downcast with `Retained::cast_unchecked` to `NSDictionary<NSString, NSURL>`.
 **Why**: AppKit documents the values under `NSWorkspaceVolumeURLKey` and, on a rename, `NSWorkspaceVolumeOldURLKey` as
@@ -949,4 +952,4 @@ future macOS version breaks it.
 ## Dependencies
 
 - External: `dirs`, `objc2`, `objc2_foundation`, `objc2_app_kit` (`NSWorkspace`), `block2` (`RcBlock`).
-- Internal: `crate::file_system::volume::{manager::get_volume_manager, LocalPosixVolume}`, `crate::icons::get_icon_for_path`.
+- Internal: `crate::volume_registry::get_volume_manager`, `crate::file_system::volume::LocalPosixVolume`, `crate::icons::get_icon_for_path`.

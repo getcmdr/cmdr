@@ -2,29 +2,30 @@
 //! `file_system::tag_editor` and the engine's `start_tag_rename`. Off macOS they answer
 //! "nothing to do".
 
+use cmdr_listing::ListingId;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
 use cmdr_fs::deadline::TimedOut;
 use cmdr_fs::entry::TagRef;
-use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_operation_log::types::Initiator;
-use cmdr_operations::{OperationEventSink, TagRenameConfig, WriteOperationError, WriteOperationStartResult};
+use cmdr_operations::{OperationEventSink, WriteOperationError, WriteOperationStartResult};
 use tokio_util::sync::CancellationToken;
 
 use crate::file_system::tag_editor::{
-    TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagRenameCountReply, TagRenameRequest,
-    TagsOnSelection, engine_reach, engine_rename,
+    SystemTagColorNames, TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagRenameCountReply,
+    TagRenameRequest, TagsOnSelection, engine_rename, rename_config,
 };
 use crate::ignore_poison::IgnorePoison;
-use crate::operations_host::{TauriEventSink, operations, refuse_not_installed};
+use crate::operations_host::{event_sink, operations, refuse_not_installed};
 
 /// Every name macOS gives the seven system color tags, in every language it ships: per color
 /// index 1-7 (slot 0 is gray), so a tag Finder wrote as "Piros" draws as the red dot whatever the
-/// app's language. Empty lists off macOS, or where Finder's table moved.
+/// app's language, plus red's name on this Mac today. Empty off macOS, or where Finder's table
+/// moved.
 #[tauri::command]
 #[specta::specta]
-pub fn get_system_tag_color_names() -> Vec<Vec<String>> {
+pub fn get_system_tag_color_names() -> SystemTagColorNames {
     crate::file_system::tag_editor::system_color_names()
 }
 
@@ -74,7 +75,6 @@ pub fn cancel_tag_rename_count(request_id: String) {
 #[tauri::command]
 #[specta::specta]
 pub async fn start_tag_rename(
-    app: tauri::AppHandle,
     volume_id: String,
     request: TagRenameRequest,
     progress_interval_ms: u64,
@@ -82,32 +82,8 @@ pub async fn start_tag_rename(
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     let engine = operations().map_err(refuse_not_installed)?;
     let config = rename_config(volume_id.clone(), request, progress_interval_ms).await?;
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(refuse_not_installed)?;
     engine.start_tag_rename(events, volume_id, config, initiator).await
-}
-
-/// The engine's config for `request`, or the typed refusal a start makes.
-pub(crate) async fn rename_config(
-    volume_id: String,
-    request: TagRenameRequest,
-    progress_interval_ms: u64,
-) -> Result<TagRenameConfig, WriteOperationError> {
-    let rename = engine_rename(&request).map_err(|_| WriteOperationError::InvalidName {
-        path: request.to.clone(),
-        message: ErrorDetail::path(request.to.clone()),
-    })?;
-    // No cancel here: the dialog's count already searched, and the deadline bounds this one.
-    let reach = engine_reach(&volume_id, &request, &CancellationToken::new())
-        .await
-        .map_err(|_| WriteOperationError::AttributesUnavailable {
-            path: request.folder.clone(),
-            reason: cmdr_fs::metadata::AttributesUnavailable::NotSupportedHere,
-        })?;
-    Ok(TagRenameConfig {
-        rename,
-        reach,
-        progress_interval_ms,
-    })
 }
 
 /// What `paths` (rows of `listing_id`) carry: each tag once, with how many items carry it,
@@ -115,7 +91,7 @@ pub(crate) async fn rename_config(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_tags_on_selection(listing_id: String, paths: Vec<String>) -> TimedOut<TagsOnSelection> {
-    crate::file_system::tag_editor::summarize_for_command(listing_id, paths).await
+    crate::file_system::tag_editor::summarize_for_command(ListingId::from_wire(listing_id), paths).await
 }
 
 /// Applies the popover's staged `edits` to `paths`: one write per item, preserving every
@@ -129,7 +105,7 @@ pub async fn edit_tags(
     paths: Vec<String>,
     edits: Vec<TagEditRequest>,
 ) -> Result<TimedOut<TagEditReply>, TagEditRefusal> {
-    crate::file_system::tag_editor::edit_for_command(app, listing_id, paths, edits).await
+    crate::file_system::tag_editor::edit_for_command(app, ListingId::from_wire(listing_id), paths, edits).await
 }
 
 /// The names the popover suggests: tags Cmdr has shown or written, Finder's own list

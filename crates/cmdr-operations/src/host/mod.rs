@@ -102,6 +102,9 @@ pub struct EngineHost {
     /// instead of `cmdr_fs::durable::BARRIER_INTERVAL`'s real-clock two seconds.
     #[cfg(any(test, feature = "testing"))]
     barrier_interval: Option<std::time::Duration>,
+    /// Test seam: the picked items a local move takes for another disk's.
+    #[cfg(test)]
+    on_another_disk: Option<fn(&Path) -> bool>,
 }
 
 impl EngineHost {
@@ -127,6 +130,8 @@ impl EngineHost {
             home_on_volume: None,
             #[cfg(any(test, feature = "testing"))]
             barrier_interval: None,
+            #[cfg(test)]
+            on_another_disk: None,
         }
     }
 
@@ -189,6 +194,21 @@ impl EngineHost {
     pub(crate) fn with_barrier_interval(mut self, interval: std::time::Duration) -> Self {
         self.barrier_interval = Some(interval);
         self
+    }
+
+    /// Takes every picked item `on_another_disk` answers for to be on another disk than a local
+    /// move's destination, so the move copies through staging though there's one disk. Test seam.
+    #[cfg(test)]
+    pub(crate) fn with_items_on_another_disk(mut self, on_another_disk: fn(&Path) -> bool) -> Self {
+        self.on_another_disk = Some(on_another_disk);
+        self
+    }
+
+    /// Whether a test puts the picked item at `path` on another disk.
+    #[cfg(test)]
+    pub(crate) fn is_on_another_disk(&self, path: &Path) -> bool {
+        self.on_another_disk
+            .is_some_and(|on_another_disk| on_another_disk(path))
     }
 
     /// A new operation's device barriers: on the real interval, or on a test's.

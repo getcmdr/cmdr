@@ -35,6 +35,7 @@ use cmdr_fs::metadata::{CarriedMetadata, ClassOutcome, MetadataClasses};
 
 use super::super::super::metadata_losses::FolderLosses;
 use super::super::super::state::WriteOperationState;
+use super::super::retry::WaitBudget;
 use super::super::volume_outage::{OutageEnd, StartedOn, wait_after_shortfall};
 use cmdr_fs::volume::Volume;
 
@@ -81,6 +82,16 @@ impl FolderMetadata {
     /// has just finished filling.
     pub(super) fn note_filled(&mut self, dest: AppPathBuf, source: AppPathBuf, dates: SourceFolderDates) {
         self.folders.push(FilledFolder { dest, source, dates });
+    }
+
+    /// Where the noted folders landed.
+    pub(super) fn destinations(&self) -> Vec<AppPathBuf> {
+        self.folders.iter().map(|folder| folder.dest.clone()).collect()
+    }
+
+    /// Leaves the folder at `dest` as it is.
+    pub(super) fn forget(&mut self, dest: &AppPath) {
+        self.folders.retain(|folder| *folder.dest != *dest);
     }
 
     /// Puts every noted folder's metadata on `dest_volume`, deepest first: its
@@ -148,7 +159,7 @@ async fn stamp_through_outages(
     stamping: &mut Stamping,
 ) -> Option<(CarriedMetadata, Stamped)> {
     let volumes = [source_volume, dest_volume];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(&volumes);
         let (carried, asked_the_source) = source_set(source_volume, dest_volume, folder, state).await;
@@ -160,7 +171,7 @@ async fn stamp_through_outages(
         if !stamping.waiting || !(asked_the_source || outcome.came_up_short()) {
             return Some((carried, outcome));
         }
-        match wait_after_shortfall(state, &volumes, &started_on, &mut outages).await {
+        match wait_after_shortfall(state, &volumes, &started_on, &budget).await {
             OutageEnd::Back => {}
             OutageEnd::NotWaitable => return Some((carried, outcome)),
             OutageEnd::GaveUp { .. } => {

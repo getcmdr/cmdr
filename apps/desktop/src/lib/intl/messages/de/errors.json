@@ -1377,6 +1377,82 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Ordner hier könnten Links zu anderen Ordnern sein",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Die Freigabe „{share}“ zeigt Links zu anderen Ordnern als normale Ordner an, und nur ihr Server kann sie auseinanderhalten. Cmdr kann ihn nicht fragen, solange die direkte Verbindung ausgeschaltet ist, und hat deshalb gestoppt, bevor etwas entfernt wurde.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Die Freigabe „{share}“ zeigt Links zu anderen Ordnern als normale Ordner an, und ihr Server ist zu alt, um sie auseinanderzuhalten. Wenn ein ausgewählter Ordner ein Link ist oder einen enthält, werden beim Fortfahren auch die Dateien entfernt, zu denen dieser Link führt.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Die Freigabe „{share}“ zeigt Links zu anderen Ordnern als normale Ordner an, und Cmdr muss sich erst anmelden, bevor es den Server fragen kann, was ein Link ist. Wenn ein ausgewählter Ordner ein Link ist oder einen enthält, werden beim Fortfahren auch die Dateien entfernt, zu denen dieser Link führt.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Die Freigabe „{share}“ zeigt Links zu anderen Ordnern als normale Ordner an, und Cmdr konnte sich nicht direkt mit dem Server verbinden, um zu fragen, was ein Link ist. Wenn ein ausgewählter Ordner ein Link ist oder einen enthält, werden beim Fortfahren auch die Dateien entfernt, zu denen dieser Link führt.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Schalte die direkte Verbindung für diese Freigabe ein, dann bringt Cmdr dich zur selben Frage zurück.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Direkte Verbindungen sind für alle Freigaben ausgeschaltet. Du kannst sie nur für diese Freigabe einschalten, dann bringt Cmdr dich zur selben Frage zurück.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Fahre nur fort, wenn du weißt, dass dort keine Links enthalten sind.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.title": "Diese beiden Ordner sind derselbe",
+  "@errors.write.foldersMayBeLinks.sameFolder.title": {
+    "sourceHash": "4ad19a4"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.message": "„{name}“ und „{other}“ sind auf dem Server derselbe Ordner: Einer ist ein Link zum anderen, und Cmdr kann nicht erkennen, welcher. Wenn du fortfährst, verschwinden die Dateien aus beiden.",
+  "@errors.write.foldersMayBeLinks.sameFolder.message": {
+    "sourceHash": "4a2ef74"
+  },
+  "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Wenn du die Dateien behalten möchtest, brich ab und entferne den Link direkt auf dem Server.",
+  "@errors.write.foldersMayBeLinks.sameFolder.suggestion": {
+    "sourceHash": "31ec06b"
+  },
+  "errors.write.linkOnMount.title": "Cmdr hat einen Link in Ruhe gelassen",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "62226d1"
+  },
+  "errors.write.linkOnMount.message": "„{name}“ ist ein Link in der Freigabe „{share}“. Ohne direkte Verbindung würde jede Änderung die Datei oder den Ordner treffen, zu dem er führt. Deshalb hat Cmdr beides nicht angerührt.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "32907c8"
+  },
+  "errors.write.linkOnMount.suggestion": "Verbinde dich direkt mit der Freigabe und versuche es noch einmal, oder ändere den Link direkt auf dem Server.",
+  "@errors.write.linkOnMount.suggestion": {
+    "sourceHash": "42e5e53"
+  },
+  "errors.write.linkActsOnTarget.message": "„{name}“ ist ein Link, den nur der Server selbst ändern kann. Alles, was Cmdr damit macht, würde die Datei oder den Ordner treffen, zu dem er führt. Deshalb hat Cmdr beides nicht angerührt.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "325cc91"
+  },
+  "errors.write.linkActsOnTarget.suggestion": "Ändere oder entferne den Link direkt auf dem Server und versuche es dann noch einmal.",
+  "@errors.write.linkActsOnTarget.suggestion": {
+    "sourceHash": "3f6ec97"
+  },
+  "errors.write.linkLeadsBack.title": "Ein Link hier führt zurück in seinen eigenen Ordner",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Es wurde nichts gelöscht. „{name}“ in „{folder}“ ist ein Link, der zurück zu „{target}“ führt, und nur der Server kann ihn entfernen.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Entferne den Link direkt auf dem Server und versuche es dann noch einmal.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Verknüpfungsschleife erkannt",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1785,6 +1861,18 @@
   "@errors.write.archiveEncryptedEntry.suggestion": {
     "sourceHash": "349350a"
   },
+  "errors.write.archiveChangedMeanwhile.title": "Das Zip hat sich inzwischen geändert",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "45f034a"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "Das Zip unter {path} hat sich geändert, während Cmdr daran gearbeitet hat, deshalb hat Cmdr es in Ruhe gelassen. Deine Änderung ist nicht darin.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "b48720a"
+  },
+  "errors.write.archiveChangedMeanwhile.suggestion": "Das Zip ist nicht mehr das, mit dem du angefangen hast. Schau nach, was jetzt darin ist, bevor du es noch einmal änderst.",
+  "@errors.write.archiveChangedMeanwhile.suggestion": {
+    "sourceHash": "3b9bffd"
+  },
   "errors.write.archiveEntryUnderFile.title": "Cmdr kann kein Objekt in eine Datei legen",
   "@errors.write.archiveEntryUnderFile.title": {
     "sourceHash": "e0d0138"
@@ -1796,6 +1884,18 @@
   "errors.write.archiveEntryUnderFile.suggestion": "Benenne diese Datei im Zip um, oder lege das Objekt woanders ab. Versuche es danach noch einmal.",
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
+  },
+  "errors.write.archiveEntryNotFound.title": "Objekt in diesem Zip nicht gefunden",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr konnte {name} in {path} nicht finden. Das Zip hat sich vielleicht geändert, seit Cmdr den Inhalt angezeigt hat. Cmdr hat es so gelassen, wie es war.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Sieh nach, was das Zip jetzt enthält, und versuche es dann noch einmal.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
   },
   "errors.write.invalidName.title": "Ungültiger Dateiname",
   "@errors.write.invalidName.title": {
@@ -1840,6 +1940,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Der Papierkorb kann # Objekt wegen seines Namens nicht aufnehmen, deshalb ist es geblieben, wo es war.} other {Der Papierkorb kann # Objekte wegen ihrer Namen nicht aufnehmen, deshalb sind sie geblieben, wo sie waren.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# Objekt ist zu groß für den Papierkorb, deshalb ist es geblieben, wo es war.} other {# Objekte sind zu groß für den Papierkorb, deshalb sind sie geblieben, wo sie waren.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {Der Papierkorb auf diesem Laufwerk hat # Objekt nicht angenommen, deshalb hat Cmdr es gelassen, wo es war.} other {Der Papierkorb auf diesem Laufwerk hat # Objekte nicht angenommen, deshalb hat Cmdr sie gelassen, wo sie waren.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Eine andere App hat # Objekt geöffnet, deshalb ist es geblieben, wo es war.} other {Eine andere App hat # Objekte geöffnet, deshalb sind sie geblieben, wo sie waren.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -1888,6 +1996,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows verwechselt einen Namen, der mit einem Punkt oder Leerzeichen endet, oder einen reservierten wie „aux“ mit etwas anderem. Benenne die Objekte zuerst um oder lösche sie mit dem Befehl „Endgültig löschen“.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Erhöhe das Limit in den Eigenschaften des Papierkorbs und versuche es dann noch einmal. Oder lösche die Objekte mit {deletePermanentlyKey} endgültig.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Erhöhe das Limit in den Eigenschaften des Papierkorbs und versuche es dann noch einmal. Oder lösche die Objekte mit dem Befehl „Endgültig löschen“.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Der Papierkorb ist vielleicht beschädigt. Leere ihn in Windows und versuche es dann noch einmal. Wenn das nicht hilft, prüfe das Laufwerk: Öffne seine Eigenschaften und wähle Tools > Prüfen. Bei einem Ordner ist vielleicht etwas darin in einer anderen App geöffnet.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Dein Cloud-Speicher hat Cmdr # Objekt nicht in den Papierkorb bewegen lassen.} other {Dein Cloud-Speicher hat Cmdr # Objekte nicht in den Papierkorb bewegen lassen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2429,9 +2549,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Das Dateisystem am Ziel kann keine symbolischen Verknüpfungen speichern, darum hat Cmdr die Verknüpfung nicht unter {path} angelegt. Dort hat sich nichts geändert.",
+  "errors.write.linksNotSupported.message": "Das Dateisystem am Ziel kann keine Verknüpfungen speichern, darum hat Cmdr diese Verknüpfung nicht unter {path} angelegt. Dort hat sich nichts geändert.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopiere auf ein Laufwerk, das mit APFS oder Mac OS Extended formatiert ist, oder lass die Verknüpfung beim Kopieren weg.} windows {Kopiere auf ein Laufwerk, das mit NTFS formatiert ist, oder lass die Verknüpfung beim Kopieren weg.} other {Kopiere auf ein Laufwerk mit einem Linux-Dateisystem wie ext4, oder lass die Verknüpfung beim Kopieren weg.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2485,6 +2605,50 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Dieser Computer kann das Objekt nicht öffnen",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "{path} ist da, aber dieser Computer kann das Objekt nicht über den Namen öffnen: Oft liegt dort noch ein Objekt, dessen Name gleich aussieht. Es wurde nichts geändert.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Um alle Objekte auf einer Netzwerkfreigabe zu erreichen, verbinde dich in Cmdr direkt mit ihr, oder benenne das Objekt auf dem Server um.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Ein Ordner ist noch da",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "{path} ist noch da, weil der Ordner nicht leer ist. Vielleicht ist während des Löschens etwas dazugekommen.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "{path} ist noch da.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "Alles andere, was ging, hat Cmdr gelöscht.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Sieh zuerst in den Ordner. Wenn du den Inhalt nicht brauchst, lösche den Ordner noch einmal.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
+  "errors.write.nameOutOfReach.title": "Dieser Name ist bereits vergeben",
+  "@errors.write.nameOutOfReach.title": {
+    "sourceHash": "3bb7d91"
+  },
+  "errors.write.nameOutOfReach.message": "Der Ordner enthält bereits ein Objekt namens „{name}“. Der Name sieht gleich aus, ist aber anders gespeichert, und Cmdr kann dieses Objekt über diese Verbindung nicht erreichen, deshalb wurde nichts geändert.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "bbee667"
+  },
+  "errors.write.nameOutOfReach.suggestion": "Wähle einen anderen Namen. Oder verbinde dich, wenn das eine Netzwerkfreigabe ist, in Cmdr direkt mit ihr, um dieses Objekt zu erreichen.",
+  "@errors.write.nameOutOfReach.suggestion": {
+    "sourceHash": "06e277f"
+  },
   "errors.write.newDataKeptAt.title": "Deine neue Datei liegt unter einem anderen Namen",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"
@@ -2533,6 +2697,34 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Deine Originaldatei war in Verwendung, vielleicht durch eine andere App, deshalb konnte Cmdr sie nicht nach {path} zurücklegen. Sie liegt sicher unter {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# deiner Originaldateien war in Verwendung, vielleicht durch eine andere App, deshalb konnte Cmdr sie nicht unter ihrem Namen zurücklegen. Sie ist sicher; die technischen Details unten zeigen, wo sie liegt.} other {# deiner Originaldateien waren in Verwendung, vielleicht durch eine andere App, deshalb konnte Cmdr sie nicht unter ihren Namen zurücklegen. Sie sind sicher; die technischen Details unten führen jede einzelne auf.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Schließe die App, die sie verwendet. Cmdr legt deine Datei von selbst zurück, spätestens beim nächsten Start von Cmdr. Wenn du sie jetzt prüfen willst, öffne {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Schließe die App, die sie verwendet. Cmdr legt deine Dateien von selbst zurück, spätestens beim nächsten Start von Cmdr. Wenn du sie jetzt prüfen willst: In den technischen Details unten steht, wo jede Datei liegt.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} ist wieder da, weil der Ersatz nicht vollständig war. Was vom Ordner schon angekommen war, liegt jetzt unter {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "ce40176"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "{path} ist ersetzt. Was vom alten Objekt übrig ist, liegt jetzt unter {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "bbc6909"
+  },
+  "errors.write.originalsKeptAside.nameTaken": "Den Namen {path} hat jetzt etwas anderes, deshalb liegt das bisherige Objekt unter {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Die Kopie ist am Ziel, aber das Original ist noch da",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2544,6 +2736,14 @@
   "errors.write.sourceNotRemoved.suggestion": "Um das Bewegen abzuschließen, lösche das Original selbst.",
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Die direkte Verbindung von Cmdr zu {volumeName} wurde ausgeschaltet, bevor das Bewegen fertig war.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Alles ist unter {landedAt} angekommen. Das Zip unter {path} hat sich inzwischen geändert, deshalb hat Cmdr nichts daraus entfernt.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "2e0cc4b"
   },
   "errors.write.newFilesKept.landing.one": "{name} liegt vollständig auf {volumeName}, vorerst unter einem temporären Namen. Den richtigen Namen bekommt die Datei, wenn Cmdr sich das nächste Mal mit {volumeName} verbindet.",
   "@errors.write.newFilesKept.landing.one": {
@@ -2693,6 +2893,10 @@
   "@errors.volume.linkTargetUnreachable": {
     "sourceHash": "27e854a"
   },
+  "errors.volume.linkActsOnTarget": "Das ist ein Link, den nur der Server selbst ändern kann. Deshalb hat Cmdr weder ihn noch das Objekt angerührt, zu dem er führt.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "9bafe4e"
+  },
   "errors.volume.deviceSessionReset": "Das Gerät hat seine Verbindung neu gestartet. Warte ein paar Sekunden und versuche es dann erneut.",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "e5ad77d"
@@ -2820,6 +3024,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS wollte das nicht in den Papierkorb bewegen.} windows {Windows wollte das nicht in den Papierkorb bewegen.} other {Cmdr konnte das nicht in den Papierkorb bewegen.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Das ist zu groß für den Papierkorb, deshalb ist es geblieben, wo es war. Erhöhe das Limit in den Eigenschaften des Papierkorbs oder lösche es endgültig.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Der Papierkorb auf diesem Laufwerk hat das nicht angenommen, deshalb hat Cmdr es gelassen, wo es war. Der Papierkorb ist vielleicht beschädigt: Leere ihn in Windows und versuche es dann noch einmal.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr hat seinen Server nicht erreicht. Prüfe deine Internetverbindung und versuche es noch einmal.",
   "@errors.serverRequest.unreachable": {
@@ -3169,9 +3381,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Direkte Verbindung ausgeschaltet",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Direkte Verbindungen wurden ausgeschaltet, deshalb hat Cmdr die Verbindung getrennt, über die es `{path}` gelesen hat.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Navigiere erneut zu diesem Ordner, um ihn ohne direkte Verbindung zu öffnen. Wenn die Freigabe nicht mehr verbunden ist, öffne sie unter **Server**. Dort kannst du direkte Verbindungen wieder einschalten.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Die Verbindung zu dieser Freigabe lässt sich nicht verschlüsseln und in Cmdr ist „SMB-Verschlüsselung immer verlangen“ eingeschaltet.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Direkte Verbindungen wurden gerade ausgeschaltet, deshalb weiß Cmdr nicht, ob das noch geklappt hat. Sieh im Ordner nach und versuche es sonst noch einmal.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Der Server hat die Sicherheitseinstellungen, die mit Cmdr vereinbart waren, nicht bestätigt, deshalb hat Cmdr die Verbindung getrennt.",
   "@errors.volume.negotiationInvalid": {
@@ -3192,6 +3420,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.} linuxGnome {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.} linuxKde {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch unter „Cmdr einrichten“ ausschalten.} other {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Direkte Verbindungen wurden ausgeschaltet",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr hat die direkte Verbindung zu {volumeName} getrennt, deshalb wurde der Vorgang mittendrin gestoppt. Was schon erledigt war, bleibt erledigt, und alles andere ist unberührt.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Um den Rest zu erledigen, starte den Vorgang noch einmal. Wenn {volumeName} nicht mehr verbunden ist, öffne die Freigabe zuerst unter „Server“.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Der Server hat diese Verbindung nicht bestätigt",
   "@errors.listing.smbNegotiationInvalid.title": {

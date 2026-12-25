@@ -322,6 +322,14 @@ pub enum VolumeError {
     /// deleted for the person: those objects are real, and only another tool can
     /// name them.
     HoldsUnlistedItems(String),
+    /// The item is a link, and this server (Samba 4.20 and 4.21) or the OS's mount of it would act on
+    /// what it leads to, so nothing was done to either. Carries the link's path.
+    ///
+    /// ❌ Never [`PermissionDenied`](Self::PermissionDenied), which sends the person after rights
+    /// that wouldn't change it: only the server itself can change such a link. Raised by a delete, a
+    /// rename, and an xattr write on SMB (`cmdr-smb` `link_sense.rs`) and on a local path of a
+    /// mounted share (`dir_read::hidden_loops::refuse_acting_through`).
+    LinkActsOnTarget(String),
     /// The destination can't promise that something new leaves what already holds
     /// its name alone, so nothing was put there. Carries the path that was asked for.
     ///
@@ -361,6 +369,14 @@ pub enum VolumeError {
     /// [`EncryptionRequired`](Self::EncryptionRequired) is Cmdr's: the same server answers the
     /// same until its settings change, so it's ❌ never retried. SMB-only.
     EncryptionUnavailable(String),
+    /// A person switched Cmdr's own connection to this share off, so Cmdr closed it and won't
+    /// open it again by itself. Carries the share's name.
+    ///
+    /// ❗ A [`transport_fault`](Self::transport_fault): what a call in flight had done is as
+    /// unknown as after any dropped connection, so whatever settles a cut-off call settles this
+    /// one. ❌ Never retried, waited out, or carried on over the OS mount, though: the answer
+    /// changes only when a person switches it on again. SMB-only.
+    DirectConnectionOff(String),
     /// The destination took every byte of a write, then never confirmed it stored
     /// them. Carries what the backend reported, for the technical-details panel.
     ///
@@ -461,6 +477,7 @@ impl ErrorLogText for VolumeError {
                 "Holds only items under names no path can address: ",
                 LogPrivate::dir_path(path),
             ),
+            Self::LinkActsOnTarget(path) => ("A link acted through to its target: ", LogPrivate::path(path)),
             Self::NoOverwriteGuard(path) => (
                 "The destination can't promise to leave a taken name alone: ",
                 LogPrivate::path(path),
@@ -473,6 +490,7 @@ impl ErrorLogText for VolumeError {
                 "The share only accepts encryption this connection couldn't agree on: ",
                 LogPrivate::path(path),
             ),
+            Self::DirectConnectionOff(share) => ("Direct connections are switched off: ", LogPrivate::volume(share)),
             Self::ShareListRefused(refusal) => {
                 out.write_str("Share list refused (")?;
                 out.write_str(refusal.error.kind())?;
@@ -604,6 +622,7 @@ impl VolumeError {
             // Windows' sharing and lock violations: another app holds the file open, the
             // fact an SMB share's sharing violation states. ❌ Never `EBUSY` (`Busy`): that's
             // a busy mount or device, which no app closing fixes.
+            _ if crate::link_refusal::is_acts_on_target(err) => Self::LinkActsOnTarget(located()),
             _ if OsErrorClass::of_io(err) == Some(OsErrorClass::InUseByAnotherApp) => Self::FileInUse(located()),
             _ => Self::from_io_without_path(err),
         }

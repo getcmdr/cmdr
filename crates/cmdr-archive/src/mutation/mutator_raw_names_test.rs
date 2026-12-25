@@ -5,6 +5,7 @@
 //! non-ASCII name in the archive (#514). Deletes and renames match the name the
 //! READER shows, so a pick by its displayed name finds its entry.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -132,6 +133,22 @@ fn a_shift_jis_entry_deletes_by_the_name_the_reader_shows() {
     assert_eq!(shown_names(&path), vec!["ascii.txt"]);
 }
 
+/// `写真表` ends in a `\` byte in Shift-JIS, which the `zip` crate takes for a folder's: the delete
+/// then left the file in place without a word.
+#[test]
+fn a_shift_jis_file_whose_last_byte_is_a_backslash_deletes() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let mut bytes = build_zip(&[stored("abcdef", "a file"), stored("ascii.txt", "other")]);
+    patch_equal_len(&mut bytes, b"abcdef", b"\x8e\xca\x90\x5e\x95\x5c");
+    let path = tmp.path().join("sjis.zip");
+    std::fs::write(&path, bytes).expect("write the fixture");
+    assert_eq!(shown_names(&path), vec!["ascii.txt", "写真表"]);
+
+    delete(&path, "写真表");
+
+    assert_eq!(shown_names(&path), vec!["ascii.txt"]);
+}
+
 #[test]
 fn a_shift_jis_entry_renames_by_the_name_the_reader_shows() {
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -148,6 +165,23 @@ fn a_shift_jis_entry_renames_by_the_name_the_reader_shows() {
     let renamed = stored_name(&path, "写真.txt".as_bytes()).expect("the renamed entry is UTF-8");
     assert_ne!(renamed.flags & GP_FLAG_UTF8, 0);
     assert_eq!(read_entry(&path, "写真.txt"), b"shift-jis body");
+}
+
+/// The rename writes its name as UTF-8 beside another Shift-JIS one, and each
+/// reads by its own flag. Read by one encoding for the whole zip, the edited zip
+/// didn't open in Cmdr anymore.
+#[test]
+fn a_shift_jis_zip_still_browses_with_a_renamed_entry_in_it() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let path = shift_jis_zip(tmp.path(), &["ascii.txt"]);
+
+    let changeset = Changeset {
+        renames: vec![("ascii.txt".to_string(), "写真.txt".to_string())],
+        ..Default::default()
+    };
+    apply(&path, &changeset, &NoHooks).expect("the rename applies");
+
+    assert_eq!(shown_names(&path), vec!["写真.txt", SHIFT_JIS_SHOWN]);
 }
 
 #[test]
@@ -217,7 +251,12 @@ fn shown_names_pair_up_with_the_writers_entries_behind_a_prefix() {
     bytes.extend(std::fs::read(&path).expect("read the fixture"));
     std::fs::write(&path, &bytes).expect("write the prefixed fixture");
 
-    let shown: HashMap<u64, String> = crate::mutation::plan::shown_names(&path).into_iter().collect();
+    let source = crate::LocalFileSource::open(&path).expect("open the source");
+    let shown: HashMap<u64, String> = crate::read::zip_names(&source)
+        .expect("the names read")
+        .into_iter()
+        .map(|entry| (entry.header_offset, entry.name))
+        .collect();
     let mut archive = ZipArchive::new(File::open(&path).expect("open the zip")).expect("the zip parses");
     let paired: Vec<Option<&str>> = (0..archive.len())
         .map(|i| {

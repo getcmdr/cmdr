@@ -2,6 +2,7 @@
 //! `get_dir_stats*`, and the write engine's dialogs, and every write recounts
 //! the folders above it.
 
+use cmdr_fs::testing::test_volume_id;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -234,7 +235,7 @@ fn enrich_writes_only_folders_that_are_not_symlinks() {
         FileEntry::test_row("a.txt", "/Users/you/a.txt", false, false),
         FileEntry::test_row("link", "/Users/you/Documents", true, true),
     ];
-    sizes.enrich("root", &mut entries);
+    sizes.enrich(&test_volume_id("root"), &mut entries);
     assert_eq!(entries[0].recursive_size, Some(7));
     assert_eq!(entries[1].recursive_size, None);
     assert_eq!(entries[2].recursive_size, None);

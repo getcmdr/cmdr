@@ -1,37 +1,39 @@
 # Shell open
 
-Windows' ways into a running Cmdr from the shell: "Open in Cmdr" on a folder, a drive, or a folder's background in
-Explorer, the taskbar button's jump list (recent paths plus two tasks), and a second launch. Each starts `Cmdr.exe` with
-an argument line; the new process hands it to the running Cmdr over a named pipe and exits. macOS and Linux arms do
-nothing.
+The OS shell's ways into a running Cmdr that start a process: on Windows "Open in Cmdr" in Explorer, the taskbar button's
+jump list, a `cmdr://` link, and a second launch; on Linux a link and a second launch. The new process hands its argument
+line to the running Cmdr (a named pipe, a Unix socket) and exits. The macOS arm does nothing.
 
 ## Module map
 
-- `mod.rs` + `platform/mod.rs`: the seam (six calls). `platform/windows/mod.rs`: the glue startup, the reveal drain,
-  the menu rebuild, and exit call.
-- Pure, tested on every host: `request.rs` (`--open <path>`, `--task <name>` → `ShellRequest`), `wire.rs` (the framed
-  JSON message, the per-data-dir pipe name), `jump_list.rs` (the list as data).
-- Win32: `pipe.rs` (sender, server), `taskbar.rs` (`ICustomDestinationList`).
+- `mod.rs` + `platform/mod.rs`: the seam (six calls). `restart_args.rs`: which arguments a restart keeps, on every OS.
+- Shared by both arms, tested on every host: `request.rs` (`--open`, `--task`, `--link`, `--background` →
+  `ShellRequest`), `wire.rs` (the framed JSON message), `handoff.rs` (both ends of the exchange, the stop at exit).
+- `platform/windows/`: `mod.rs` (glue), `jump_list.rs` + `native.rs` (pure, every host tests them), `pipe.rs`,
+  `taskbar.rs`. `platform/linux/`: `mod.rs` (glue), `socket.rs`, `activation.rs` (the token that lets a window come
+  forward).
 
 ## Must-knows
 
-- **The pure files load under `test` on every host** (`platform/mod.rs`), so macOS and Linux CI pin them. ❌ Don't put
-  OS calls in them.
-- **The hand-off runs BEFORE the instance lock and the logger** (`lib.rs`): a process that hands off touches neither, so
-  `pipe::send` logs nothing. It runs again on a refused lock, for a Cmdr still opening its pipe.
-- **Exit stops the pipe answering** (`stop_answering` at `RunEvent::Exit`): Tauri's restart starts the next Cmdr first,
-  and it must not hand off to the one leaving. ❌ Don't ack before checking.
-- **Paths go to `reveal::delivery` native, as Explorer spelled them**, with `RevealOrigin::OpenInCmdr`, like macOS's
-  service: the focused pane, each folder in a new tab. The door crosses them to app paths. A cold launch PARKS
-  (`park_requests`, no raise: startup shows the window); a task parks here until the drain calls `drain_pending_task`.
-- **A pipe message is untrusted** (any process of this user can connect): capped, versioned, and it can only do what a
-  launch can. The sender opens with `SECURITY_IDENTIFICATION`.
+- **❗ A web page writes the text after `--link`**, and Windows pastes it into the command line raw, quotes included. So
+  the flag ends the reading: everything after it is the link. ❌ Never read an argument past it, here or anywhere
+  (`cmdr_cli::launch_mode`), and ❌ never log it. `settings_link` alone judges it.
+- **❌ No OS calls in the pure files**: macOS and Linux CI pin them.
+- **The hand-off runs BEFORE the instance lock and the logger** (`lib.rs`), so sending logs nothing. It runs again on a
+  refused lock, for a Cmdr still opening its end.
+- **Exit stops the answering** (`stop_answering` at `RunEvent::Exit`): Tauri's restart starts the next Cmdr first, and
+  it must not hand off to the one leaving. ❌ Don't ack before checking.
+- **A message is untrusted** (any process of this user can connect): capped, versioned, and it can only do what a
+  launch can.
+- **A new flag needs an answer in `restart_args.rs`**: a restart must not repeat a one-time request.
+- **❌ Don't raise the wire version for a new kind.** An older Cmdr refuses the kind unacked, and the sender falls back
+  (`ShellRequest::for_an_older_cmdr`).
+- **Windows paths go to `reveal::delivery` native**, with `RevealOrigin::OpenInCmdr`. A cold launch PARKS
+  (`park_requests`, no raise: startup shows the window); a task parks here until `drain_pending_task`.
 - **❗ `"%V"` on a drive arrives as `C:"`** (the C runtime reads `\"` as a quote); `request.rs` repairs it, and
   `jump_list::quote_arg` doubles trailing backslashes.
 - **❗ `AppendCategory` refuses the whole category if it holds an item the person removed**: `without_removed` first.
-- **Task labels reuse the menu's `menu.*` keys**; task ids are menu command ids (both pinned by tests).
+- **The Store build's Explorer item is a DLL**, `crates/cmdr-explorer-command/`, writing `--open` lines
+  (`request_tests.rs` holds the flag and the cap together).
 
-- **The Store build's Explorer item is a DLL**, `crates/cmdr-explorer-command/`. It writes `--open` lines `request.rs`
-  reads; `request_tests.rs` holds the flag and the cap together.
-
-Decisions, the installer verbs, MSIX, and the Windows checklist: `DETAILS.md`.
+Decisions, the installer keys, MSIX, the Linux packages, and the Windows checklist: `DETAILS.md`.

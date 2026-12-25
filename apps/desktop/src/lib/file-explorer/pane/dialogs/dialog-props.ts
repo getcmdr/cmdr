@@ -14,13 +14,17 @@ import type {
   AlreadyGone,
   AttributeChangeRequest,
   AttributeSkips,
+  AskedAboutArchive,
   LeftOutOfArchive,
   AppearedDuringMove,
   MetadataLeftBehind,
   DurabilityUnconfirmed,
   LockedKept,
+  RecoveredOriginal,
   SkipReasonCount,
+  OutOfReach,
   TopLevelSkipped,
+  MayBeDeletedItems,
   TrashRefusedItems,
   OpKind,
   SpaceShortfall,
@@ -31,6 +35,7 @@ import type { CloudOnlineOnlyExtent, DeleteItems } from '#lib/file-operations/de
 import type { OverviewRead } from '#lib/file-operations/attributes/overview-read.js'
 import type { TransferOperationType, ConflictResolution, WriteOperationError } from '../../types'
 import type { DuplicateFollowUp } from '../file-operations/duplicate-rename'
+import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
 import type { FilePaneAPI } from '../types'
 import type { PaneRevealAPI } from '../../navigation/navigate-and-select'
 
@@ -63,6 +68,10 @@ export interface TransferConfirmPayload {
   compressEncryptFilenames?: boolean
   /** Compress only: "Move into the archive", sent only as `true`. */
   compressMovesSources?: boolean
+  /** Move only, sent only as `true`: the person confirmed with the line about extra data the
+   *  destination can't store on screen (`transfer-left-behind-streams.svelte.ts`). Absent, the move
+   *  keeps every original that would lose some. */
+  warnedOfLostStreams?: boolean
   /** Rename mode only: the leaf of the edited path, which the source moves under
    *  into `destination` (then the folder part alone). */
   newName?: string
@@ -80,6 +89,9 @@ export interface TransferConfirmPayload {
 /** Who waits on a confirm's start: an MCP `dialog_confirm`, by its round-trip id. */
 export interface ConfirmOrigin {
   mcpRequestId?: string
+  /** The person read that folders here may be links to other folders, and pressed Delete all the
+   *  same. ❌ Never set for an agent's press: nobody told a person. */
+  acceptHiddenLinks?: boolean
 }
 
 /** How a programmatic confirm presses the button: Confirm, or (with
@@ -162,6 +174,9 @@ export interface TransferCompletePayload {
    *  a trash the OS took in full, which is the ordinary case. A refusal here is NOT a skip: the
    *  items are still in the pane, so the completion can't read as a clean success. */
   refused: TrashRefusedItems | null
+  /** What a trash reported done that may be deleted for good. `null` on every other ending, which
+   *  is the ordinary case. */
+  mayBeDeleted: MayBeDeletedItems | null
   /** What the destination couldn't store of the sources' metadata. `null` when nothing worth
    *  keeping stayed behind, which is the ordinary case. */
   metadataLeftBehind: MetadataLeftBehind | null
@@ -183,6 +198,17 @@ export interface TransferCompletePayload {
   /** Why a copy, move, or synchronize run left items out, counted per typed reason. Empty when no
    *  reason came up; the rest of `filesSkipped` were files that already existed. */
   skipReasons: SkipReasonCount[]
+  /** What stayed behind because no path on this computer reaches it. `null` when everything was in
+   *  reach, which is the ordinary case. */
+  outOfReach: OutOfReach | null
+  /** How a compress went on after asking about an archive Cmdr couldn't open. `null` on every
+   *  other ending, and when it never asked. */
+  askedAboutArchive: AskedAboutArchive | null
+  /** The entries a synchronize run kept under another name while it replaced one kind with the
+   *  other. Absent on every other ending. */
+  keptAside?: RecoveredOriginal[]
+  /** How many files the archive the items came from still holds that no pane shows. Zero outside one. */
+  unlistedInArchive: number
 }
 
 /**
@@ -219,6 +245,12 @@ export interface TransferProgressPropsData {
   osJunkFiles?: OsJunkFiles
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
+  /** The person chose to go on where nobody can tell a share's links from its folders. */
+  acceptHiddenLinks?: boolean
+  /** The dialog this start was confirmed in, to open again once a share's direct connection can
+   *  tell links from folders. Absent for a start no dialog asked about (a paste, a drop with
+   *  confirmations skipped still has one). */
+  askedIn?: ConfirmedDialog
   /** Compress only: the zip's password. Lives in this birth slot until it's nulled on
    *  cancel, completion, or an error, and NEVER reaches a retry or an archive-password
    *  re-dispatch (`dialog-state.svelte.ts::retryPropsFrom`): an encrypted compress is
@@ -229,6 +261,9 @@ export interface TransferProgressPropsData {
   /** Compress only: "Move into the archive". The originals go through the ordinary delete
    *  flow once the archive is written and checked (`compress-move-sources.ts`). */
   compressMovesSources?: boolean
+  /** Move only: the person was told what the move loses (`TransferConfirmPayload`). ❌ Never
+   *  reaches a retry, where no line is on screen (`dialog-state.svelte.ts::retryPropsFrom`). */
+  warnedOfLostStreams?: boolean
   /** Set on the delete (or trash) of a moving compress's originals: that compress's operation
    *  id. A permanent delete then keeps every original that changed since it was packed. */
   packedBy?: string
@@ -346,6 +381,11 @@ export interface AlertDialogPropsData {
   /** A path the alert is about, shown as a copyable block instead of inside `message`. */
   path?: string
 }
+
+/** A confirmation dialog as it opened, ready to open again. */
+export type ConfirmedDialog =
+  | { kind: 'delete'; props: DeleteDialogPropsData }
+  | { kind: 'transfer'; props: TransferDialogPropsData }
 
 export interface TransferErrorPropsData {
   operationType: TransferOperationType

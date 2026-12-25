@@ -214,6 +214,22 @@ staying silent, and the hand-off to the results area). The tier-3 a11y block in 
 states, the collapsed one included: the wrapper has to be mounted BEFORE the sentence arrives or the live region
 announces nothing, the same reason `CoverageNote` never unmounts.
 
+### Searching by Finder tag
+
+`search-tags.ts` reads `tag:red,"To do"` out of the search text with the pane filter's own grammar
+(`../file-explorer/pane/type-to-jump/tag-filter-grammar.ts`), in every mode: `buildRunQuery` sends the tags as
+`query.tags` and the rest as the pattern. The bar, the chips, and recent searches keep the text as typed. A `tag:`
+nobody finished, with no name beside it, stays plain text, since an empty name would ask for every file. Where files
+have no Finder tags (`colorTags`), `tag:` is always plain text. The AI's tags come back as a `tag:` word in front of its
+pattern (`ai-translate.ts`), so one reader serves both. The image grid stays out of a search by tag: the words it would
+look for inside images are the `tag:` syntax itself.
+
+The empty dialog's last example (`tagExamples`, handed over as `emptyState.moreExamples`) is what says the syntax
+exists: a search for the red tag, where files have Finder tags. A tag matches by the name on the file, and Finder writes
+the system's own word there, so the example is `tag:rot` on a German Mac whatever Cmdr speaks. The name was read at
+launch with the other color names (`../file-explorer/selection/DETAILS.md` § "Tag colors, dots, and pills"), so opening
+the dialog asks for nothing, and with no known name there's no example.
+
 ### The image grid answers two settings
 
 `ImageSearchResults.svelte` is gated by `mediaIndex.enabled` AND `mediaIndex.showInSearch`, folded into one
@@ -227,6 +243,11 @@ Either gate off is a true no-op, not a hidden render: the effect returns before 
 are subscribed individually, so a flip applies live with no restart. Keep the two conditions folded into `gridEnabled`
 rather than repeated at each site: a render gate that outlives its work gate is how a hidden surface keeps costing IPC.
 `ImageSearchResults.gating.test.ts` pins all of it (no section, zero IPC, tokens released on a live flip).
+
+A tile is a `PictureTile` (`../file-explorer/selection/DETAILS.md` § "`PictureTile.svelte`"): a photo that's only in the
+cloud shows its type icon with the cloud badge, so looking at a grid of results downloads nothing. The section also says
+how many photos the index left out for being only in the cloud, and with nothing else to index that line replaces "not
+indexed yet", which would promise a run that brings nothing.
 
 **Decision / why `showInSearch` defaults OFF.** David's call (2026-09-06): image match quality isn't good enough yet to
 take that much room above the file results unasked. Two consequences are accepted, not overlooked: a user who already
@@ -253,6 +274,11 @@ indexing or Enter for `uncovered`, Enter for `unresolved`), and only then is it 
 themselves (the FDA button, "Index this drive", "Press Enter") stay visible outside the tooltip. Both lists are checked
 independently rather than as an either/or: they're mutually exclusive today by construction, and a reader that assumed
 so would go silent if that changed.
+
+**A search by tag adds one line about the drive** (`note.tagCoverage`): its tags are still being read, only part of them
+ever was (`partlyRead`: a few tagged files can sit right below, so it says the search can miss some), or Cmdr has none
+for it. It names the drive, holds no folders, and offers nothing, so a note with nothing else in it shows no "press
+Enter". The backend sends it only when the query had tags (`src-tauri/src/search/DETAILS.md` § Finder tags).
 
 The per-drive offer ("Index this drive") shows only for an **uncovered** gap (an unresolved path is on a drive that's
 already indexed, so there's nothing to turn on), only for a drive the live volume list can name, and never for a drive
@@ -725,12 +751,13 @@ land in the store and never reach the screen.
 
 **The ending is what fills the pane, because a walk can't be widened mid-flight.** `ResultStream` takes its row cap from
 the query it STARTED with (the dialog's `limit: 30`) while `match_count` keeps climbing, so a handed-off walk streams 30
-rows under a toast counting thousands. Everything the walk reads lands in the index on the way, so `takeSettled` asks
-the index for the whole set and replaces the snapshot's rows (`snapshot-fill.ts`). Until it ends, the pane and the toast
-disagree by however much the walk has found; both numbers are true, and the gap closes at the end.
+rows under a toast counting thousands. The backend keeps everything the walk reads for a while
+(`apps/desktop/src-tauri/src/search/DETAILS.md` § What a read finds), so `takeSettled` asks for the whole set and
+replaces the snapshot's rows (`snapshot-fill.ts`). Until it ends, the pane and the toast disagree by however much the
+walk has found; both numbers are true, and the gap closes at the end.
 
-❗ **The top-up only ever ADDS.** An index that hasn't caught up with the walk it just finished answers with fewer rows
-than the pane is showing, and applying that would take files off a screen the user is selecting from.
+❗ **The top-up only ever ADDS.** A walk too big to keep in memory, or one stopped by its drive leaving, can answer with
+fewer rows than the pane is showing, and applying that would take files off a screen the user is selecting from.
 `fillSnapshotFromIndex` drops any answer no bigger than what's there.
 
 ## Snapshot store

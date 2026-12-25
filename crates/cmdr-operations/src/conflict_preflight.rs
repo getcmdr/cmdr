@@ -23,7 +23,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::{ErrorLogText, ErrorText, LogError, write_plain};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{ScanConflict, Volume, VolumeError};
+use cmdr_fs::volume::{ScanConflict, Volume, VolumeError, VolumeId};
 
 use super::host::{EngineHost, UnregisteredVolume};
 use super::routing::{landings_on_a_source, resolve_dest_path};
@@ -157,6 +157,13 @@ impl crate::Operations {
             LogPrivate::dir_path(dest_path.as_str()),
             volume_id
         );
+
+        // Both ends as the transfer itself takes them (`serving_root.rs`).
+        let dest_path = self.serving_root(&volume_id).place_text(dest_path);
+        let source_paths = match &source_volume_id {
+            Some(source) => source_paths.map(|paths| self.serving_root(source).places(paths)),
+            None => source_paths,
+        };
 
         // Resolve the destination so a conflict scan against an archive-inner dest
         // routes to its ArchiveVolume (consistent with the copy op's routing).
@@ -532,9 +539,10 @@ fn stats_from_watched_panes(
         }
     }
 
+    let source_volume_id = VolumeId::from_wire(source_volume_id);
     let mut answered = Vec::new();
     for (parent, children) in by_parent {
-        let listing = listings.authoritative_listing(source_volume_id, parent);
+        let listing = listings.authoritative_listing(&source_volume_id, parent);
         let by_name: HashMap<std::borrow::Cow<'_, str>, &FileEntry> = listing
             .iter()
             .flatten()

@@ -154,7 +154,17 @@ describe('NewEntryNameCheck', () => {
   function diff(listingId: string): DirectoryDiff {
     return {
       listingId,
-      batches: [{ fromSequence: 0, sequence: 1, totalCount: 0, hiddenCount: 0, changes: [], effectiveSortBy: null }],
+      batches: [
+        {
+          fromSequence: 0,
+          sequence: 1,
+          totalCount: 0,
+          hiddenCount: 0,
+          unlistedCount: 0,
+          changes: [],
+          effectiveSortBy: null,
+        },
+      ],
     }
   }
 

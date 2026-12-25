@@ -12,9 +12,10 @@ statically built. Its markdown may use tables.
   `docs/guides/writing-blog-posts.md`.
 - `src/lib/`: typed page content (`roadmap.ts`, `trust*.ts`, and so on), edited there, never in the page. `changelog.ts`
   renders `CHANGELOG.md`. [DETAILS.md](DETAILS.md) § Patterns.
-- `src/components/DevTodo.astro`: dev-only ⚠️ callout for David. [DETAILS.md](DETAILS.md) § Dev-only task callouts.
-- `src/dev/blog-editor/`: dev-only Markdown editor at `/dev/blog` (Vite middleware).
+- `src/components/DevTodo.astro`: dev-only callout for David. DETAILS § Dev-only task callouts.
+- `src/dev/blog-editor/`: dev-only editor at `/dev/blog`.
 - `src/pages/llms.txt.ts` / `llms-full.txt.ts`: agent-facing product descriptions; keep synced with product facts.
+- `src/pages/go/settings.astro`: every `/go/settings/…` link. [DETAILS.md](DETAILS.md) § Links to a setting.
 - `/demo/` (`src/plugins/demo.ts`), live in the hero. [DETAILS.md](DETAILS.md) § Browser demo.
 
 ## Deployment
@@ -66,6 +67,7 @@ Color scheme.
 - `astro.config.ts` needs `site` for RSS and OG URLs.
 - Keep `compressHTML: true` (Astro 7's `'jsx'` breaks home + pricing).
 - **A new fetch origin goes in `connect-src`** (`nginx-security-headers.conf`), or prod silently blocks it.
-  [DETAILS.md](DETAILS.md) § Security headers.- Remark42 comments are off in dev: `docs/guides/deploying-remark42.md`.
+  [DETAILS.md](DETAILS.md) § Security headers.
+- Remark42 comments are off in dev: `docs/guides/deploying-remark42.md`.
 
-Patterns, analytics, baselines: `DETAILS.md`. Read it before any non-trivial work here.
+Read `DETAILS.md` before any non-trivial work here.

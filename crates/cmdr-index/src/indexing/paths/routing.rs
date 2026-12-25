@@ -26,8 +26,9 @@
 
 use crate::indexing::host;
 use crate::indexing::scanner::ExclusionScope;
-use crate::indexing::volume::{ROOT_VOLUME_ID, VolumeId};
+use crate::indexing::volume::ROOT_VOLUME_ID;
 use cmdr_fs::firmlinks;
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 
 /// Resolve a filesystem path to its index volume id.
 ///
@@ -74,7 +75,7 @@ pub(crate) fn volume_id_for_local_path(path: &str) -> VolumeId {
     if let Some(mount_id) = external_mount_volume_id_for_path(path) {
         return mount_id;
     }
-    ROOT_VOLUME_ID.to_string()
+    root_volume_id()
 }
 
 /// Resolve a path on a filesystem mounted inside the boot tree (an sshfs or rclone
@@ -148,7 +149,7 @@ fn mtp_volume_id_for_path(path: &str) -> Option<VolumeId> {
     let mut parts = without_scheme.splitn(3, '/');
     let device_id = parts.next().filter(|s| !s.is_empty())?;
     let storage_id = parts.next()?.parse::<u32>().ok()?;
-    Some(cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id).into_unswept())
+    Some(cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id))
 }
 
 /// Map an `adb://<serial>[/…]` path to that phone's volume id, or `None` for any
@@ -160,7 +161,7 @@ fn mtp_volume_id_for_path(path: &str) -> Option<VolumeId> {
 /// volume and keeps the index), and a registry match would send its paths to
 /// `root` the moment the cable came out.
 fn adb_volume_id_for_path(path: &str) -> Option<VolumeId> {
-    cmdr_fs::volume::adb_serial_of_path(path).map(|serial| cmdr_fs::volume::adb_volume_id(serial).into_unswept())
+    cmdr_fs::volume::adb_serial_of_path(path).map(cmdr_fs::volume::adb_volume_id)
 }
 
 /// Strip an `adb://<serial>[/…]` path to the device path the phone's index stores
@@ -171,9 +172,9 @@ fn adb_volume_id_for_path(path: &str) -> Option<VolumeId> {
 /// vocabulary a scheme-free path is the Mac's boot disk, never a phone (unlike
 /// MTP, no self-mutation notify hands this index a bare path). The strip itself is
 /// the shared mount-root one, against the root `adb_app_root` mints.
-fn adb_index_relative_path(volume_id: &str, abs_path: &str) -> Option<String> {
+fn adb_index_relative_path(volume_id: &VolumeId, abs_path: &str) -> Option<String> {
     let serial = cmdr_fs::volume::adb_serial_of_path(abs_path)?;
-    if cmdr_fs::volume::adb_volume_id(serial).into_unswept() != volume_id {
+    if cmdr_fs::volume::adb_volume_id(serial) != *volume_id {
         return None;
     }
     crate::indexing::transports::smb::watch::index_relative_path(&cmdr_fs::volume::adb_app_root(serial), abs_path)
@@ -187,8 +188,8 @@ fn adb_index_relative_path(volume_id: &str, abs_path: &str) -> Option<String> {
 /// tier that matters), but no path can sit at that root, so the root-position
 /// pseudo-filesystem rule simply never fires. That's inert in practice — the same
 /// registry lookup in [`index_read_path`] runs a moment later and drops the path.
-pub(crate) fn exclusion_scope_for_volume(volume_id: &str) -> ExclusionScope {
-    if volume_id == ROOT_VOLUME_ID {
+pub(crate) fn exclusion_scope_for_volume(volume_id: &VolumeId) -> ExclusionScope {
+    if volume_id.as_str() == ROOT_VOLUME_ID {
         return match root_mount_root() {
             Some(root) => ExclusionScope::mount_rooted(root),
             None => ExclusionScope::boot_disk(),
@@ -223,8 +224,12 @@ pub(crate) fn exclusion_scope_for_volume(volume_id: &str) -> ExclusionScope {
 ///   mount-relative path via the shared [`index_relative_path`](crate::indexing::transports::smb::watch::index_relative_path). A
 ///   path that isn't under the mount root yields `None` (drop it rather than
 ///   mis-root it at `ROOT_ID`).
-pub(crate) fn index_read_path_pure(volume_id: &str, normalized_abs: &str, mount_root: Option<&str>) -> Option<String> {
-    if volume_id == ROOT_VOLUME_ID {
+pub(crate) fn index_read_path_pure(
+    volume_id: &VolumeId,
+    normalized_abs: &str,
+    mount_root: Option<&str>,
+) -> Option<String> {
+    if volume_id.as_str() == ROOT_VOLUME_ID {
         return root_read_path(normalized_abs);
     }
     // MTP: the index `ROOT_ID` is the storage root and the volume namespace is
@@ -237,7 +242,7 @@ pub(crate) fn index_read_path_pure(volume_id: &str, normalized_abs: &str, mount_
     }
     // ADB: the index `ROOT_ID` is the device's `/`, under `adb://<serial>`. Pure
     // over the path, so an unplugged phone's index still answers for its paths.
-    if cmdr_fs::volume::VolumeScheme::of(volume_id) == cmdr_fs::volume::VolumeScheme::Adb {
+    if cmdr_fs::volume::VolumeScheme::of(volume_id.as_str()) == cmdr_fs::volume::VolumeScheme::Adb {
         return adb_index_relative_path(volume_id, normalized_abs);
     }
     let mount_root = mount_root?;
@@ -262,7 +267,7 @@ fn root_read_path(abs_path: &str) -> Option<String> {
 /// device/storage, or malformed) — the caller then skips, like an unindexed
 /// volume. A plain `/inner` path (already storage-relative, e.g. from a
 /// self-mutation notify) is accepted as-is for this MTP volume.
-fn mtp_index_relative_path(volume_id: &str, abs_path: &str) -> Option<String> {
+fn mtp_index_relative_path(volume_id: &VolumeId, abs_path: &str) -> Option<String> {
     // Already storage-relative (no scheme): trust it for this MTP volume.
     if !abs_path.starts_with("mtp://") {
         return abs_path.starts_with('/').then(|| abs_path.to_string());
@@ -270,7 +275,7 @@ fn mtp_index_relative_path(volume_id: &str, abs_path: &str) -> Option<String> {
     // Scheme form: confirm the device/storage prefix matches this volume id, then
     // return the inner remainder rooted at `/`.
     let path_volume_id = mtp_volume_id_for_path(abs_path)?;
-    if path_volume_id != volume_id {
+    if path_volume_id != volume_id.clone() {
         return None;
     }
     let without_scheme = abs_path.strip_prefix("mtp://")?;
@@ -292,8 +297,8 @@ fn mtp_index_relative_path(volume_id: &str, abs_path: &str) -> Option<String> {
 /// `None` means "this path isn't resolvable in this volume's index" (unknown
 /// volume, or a path outside the mount root) — the caller then skips, exactly
 /// like an unindexed volume.
-pub(crate) fn index_read_path(volume_id: &str, abs_path: &str) -> Option<String> {
-    if volume_id == ROOT_VOLUME_ID {
+pub(crate) fn index_read_path(volume_id: &VolumeId, abs_path: &str) -> Option<String> {
+    if volume_id.as_str() == ROOT_VOLUME_ID {
         return root_read_path(abs_path);
     }
     let mount_root = host::volumes::current()
@@ -311,8 +316,8 @@ pub(crate) fn index_read_path(volume_id: &str, abs_path: &str) -> Option<String>
 /// `None` when the host has no root for the volume (it isn't mounted). macOS only, like its
 /// one caller (`importance::last_used`'s Spotlight sampling).
 #[cfg(target_os = "macos")]
-pub(crate) fn local_path_of(volume_id: &str, index_relative: &str) -> Option<String> {
-    if volume_id == ROOT_VOLUME_ID {
+pub(crate) fn local_path_of(volume_id: &VolumeId, index_relative: &str) -> Option<String> {
+    if volume_id.as_str() == ROOT_VOLUME_ID {
         return Some(index_relative.to_string());
     }
     let volume = host::volumes::current().get(volume_id)?;
@@ -326,6 +331,7 @@ pub(crate) fn local_path_of(volume_id: &str, index_relative: &str) -> Option<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     /// The read-side path transform routes by volume: `root` passes the absolute
     /// path through (its index is rooted at `/`), while a non-root SMB volume
@@ -334,22 +340,23 @@ mod tests {
     /// fixes the SMB read-side gap where a mount-absolute path resolved to nothing.
     #[test]
     fn index_read_path_routes_root_vs_smb() {
+        let volume_id = test_volume_id("smb-nas");
         // Root: on macOS and Linux the absolute path is already index-rooted (no mount_root
         // needed); on Windows `root` is the system drive, stripped like any mount.
         match root_mount_root() {
             None => assert_eq!(
-                index_read_path_pure(ROOT_VOLUME_ID, "/Users/me/project", None),
+                index_read_path_pure(&root_volume_id(), "/Users/me/project", None),
                 Some("/Users/me/project".to_string()),
                 "root passes the absolute path straight through",
             ),
             Some(system) => {
                 assert_eq!(
-                    index_read_path_pure(ROOT_VOLUME_ID, &format!("{system}Users/me"), None),
+                    index_read_path_pure(&root_volume_id(), &format!("{system}Users/me"), None),
                     Some("/Users/me".to_string()),
                     "root strips the system drive",
                 );
                 assert_eq!(
-                    index_read_path_pure(ROOT_VOLUME_ID, "Q:/Users/me", None),
+                    index_read_path_pure(&root_volume_id(), "Q:/Users/me", None),
                     None,
                     "another drive's path is not root's",
                 );
@@ -358,25 +365,25 @@ mod tests {
 
         // SMB: strip the mount root to a mount-relative path.
         assert_eq!(
-            index_read_path_pure("smb-nas", "/Volumes/share/sub/deep", Some("/Volumes/share")),
+            index_read_path_pure(&volume_id, "/Volumes/share/sub/deep", Some("/Volumes/share")),
             Some("/sub/deep".to_string()),
             "an SMB volume maps the mount-absolute path to mount-relative",
         );
         assert_eq!(
-            index_read_path_pure("smb-nas", "/Volumes/share", Some("/Volumes/share")),
+            index_read_path_pure(&volume_id, "/Volumes/share", Some("/Volumes/share")),
             Some("/".to_string()),
             "the share mount root maps to the index ROOT_ID path",
         );
 
         // SMB with no known mount root (volume not registered) ⇒ can't map ⇒ None.
         assert_eq!(
-            index_read_path_pure("smb-nas", "/Volumes/share/sub", None),
+            index_read_path_pure(&volume_id, "/Volumes/share/sub", None),
             None,
             "without a mount root an SMB path can't be index-rooted",
         );
         // A path outside the mount root ⇒ None (don't mis-root it at ROOT_ID).
         assert_eq!(
-            index_read_path_pure("smb-nas", "/Volumes/other/x", Some("/Volumes/share")),
+            index_read_path_pure(&volume_id, "/Volumes/other/x", Some("/Volumes/share")),
             None,
             "a path outside the mount root must not resolve",
         );
@@ -388,45 +395,45 @@ mod tests {
     /// `None`. This is the MTP analogue of the SMB strip above.
     #[test]
     fn index_read_path_routes_mtp() {
-        let vid = "mtp-PIXEL7:65537";
+        let vid = test_volume_id("mtp-PIXEL7:65537");
 
         // Storage root → "/".
         assert_eq!(
-            index_read_path_pure(vid, "mtp://mtp-PIXEL7/65537", None),
+            index_read_path_pure(&vid, "mtp://mtp-PIXEL7/65537", None),
             Some("/".to_string()),
             "the storage root maps to the index ROOT_ID path",
         );
         // Nested dir → the inner path rooted at "/".
         assert_eq!(
-            index_read_path_pure(vid, "mtp://mtp-PIXEL7/65537/DCIM/Camera", None),
+            index_read_path_pure(&vid, "mtp://mtp-PIXEL7/65537/DCIM/Camera", None),
             Some("/DCIM/Camera".to_string()),
             "a nested MTP path maps to its storage-relative inner path",
         );
         // Already storage-relative (e.g. from a self-mutation notify) → as-is.
         assert_eq!(
-            index_read_path_pure(vid, "/DCIM", None),
+            index_read_path_pure(&vid, "/DCIM", None),
             Some("/DCIM".to_string()),
             "a storage-relative path is accepted for this MTP volume",
         );
 
         // A path on a DIFFERENT storage of the same device ⇒ None.
         assert_eq!(
-            index_read_path_pure(vid, "mtp://mtp-PIXEL7/65538/DCIM", None),
+            index_read_path_pure(&vid, "mtp://mtp-PIXEL7/65538/DCIM", None),
             None,
             "a different storage must not resolve onto this volume's index",
         );
         // A path on a DIFFERENT device ⇒ None.
         assert_eq!(
-            index_read_path_pure(vid, "mtp://mtp-OTHER/65537/DCIM", None),
+            index_read_path_pure(&vid, "mtp://mtp-OTHER/65537/DCIM", None),
             None,
             "a different device must not resolve onto this volume's index",
         );
 
         // A serial-based volume id with a `:` in the device part still round-trips
         // (the volume id and the path's device segment match verbatim).
-        let colon_vid = "mtp-AA:BB:65537";
+        let colon_vid = test_volume_id("mtp-AA:BB:65537");
         assert_eq!(
-            index_read_path_pure(colon_vid, "mtp://mtp-AA:BB/65537/Music", None),
+            index_read_path_pure(&colon_vid, "mtp://mtp-AA:BB/65537/Music", None),
             Some("/Music".to_string()),
             "a serial device id containing a colon maps correctly",
         );
@@ -440,7 +447,7 @@ mod tests {
     fn index_read_path_routes_adb() {
         use cmdr_fs::volume::{adb_app_root, adb_volume_id};
 
-        let vid = adb_volume_id("R58M1").into_unswept();
+        let vid = adb_volume_id("R58M1");
         assert_eq!(
             index_read_path_pure(&vid, &adb_app_root("R58M1"), None),
             Some("/".to_string()),
@@ -476,18 +483,18 @@ mod tests {
         use cmdr_fs::volume::{adb_app_root, adb_volume_id};
 
         let _serialized = crate::indexing::handle::test_lock();
-        let phone = adb_volume_id("R58M1").into_unswept();
+        let phone = adb_volume_id("R58M1");
         assert_eq!(volume_id_for_local_path(&adb_app_root("R58M1")), phone);
         assert_eq!(volume_id_for_local_path("adb://R58M1/sdcard/DCIM"), phone);
         assert_eq!(
             volume_id_for_local_path("adb://192.168.1.5:5555/sdcard"),
-            adb_volume_id("192.168.1.5:5555").into_unswept(),
+            adb_volume_id("192.168.1.5:5555"),
             "a wireless phone's serial carries its port",
         );
         assert_ne!(volume_id_for_local_path("adb://OTHER/sdcard"), phone);
         assert_eq!(
             volume_id_for_local_path("adb://"),
-            ROOT_VOLUME_ID,
+            root_volume_id(),
             "a path naming no phone is nobody's"
         );
     }
@@ -502,7 +509,7 @@ mod tests {
         use cmdr_fs::volume::{sftp_app_root, sftp_volume_id, webdav_app_root, webdav_volume_id};
 
         let _serialized = crate::indexing::handle::test_lock();
-        let sftp = sftp_volume_id("testnas.local", 22, "test_user_1").into_unswept();
+        let sftp = sftp_volume_id("testnas.local", 22, "test_user_1");
         assert_eq!(
             volume_id_for_local_path(&sftp_app_root("testnas.local", 22, "test_user_1")),
             sftp
@@ -534,7 +541,7 @@ mod tests {
                 "{}/dav/x",
                 webdav_app_root("cloud.example", 443, "test_user_1")
             )),
-            webdav_volume_id("cloud.example", 443, "test_user_1").into_unswept(),
+            webdav_volume_id("cloud.example", 443, "test_user_1"),
         );
         for nobodys in [
             "sftp://",
@@ -544,7 +551,7 @@ mod tests {
         ] {
             assert_eq!(
                 volume_id_for_local_path(nobodys),
-                ROOT_VOLUME_ID,
+                root_volume_id(),
                 "a malformed server path ({nobodys}) names no account"
             );
         }
@@ -576,8 +583,14 @@ mod tests {
         let cloud_id = "cloud-routing-test";
         let provider = FakeVolumeProvider::shared();
         provider
-            .register(ext_id, Arc::new(InMemoryVolume::new("Ext").with_root(ext_root)))
-            .register(cloud_id, Arc::new(InMemoryVolume::new("Cloud").with_root(cloud_root)));
+            .register(
+                &test_volume_id(ext_id),
+                Arc::new(InMemoryVolume::new("Ext").with_root(ext_root)),
+            )
+            .register(
+                &test_volume_id(cloud_id),
+                Arc::new(InMemoryVolume::new("Cloud").with_root(cloud_root)),
+            );
 
         let _serialized = crate::indexing::handle::test_lock();
         let _installed = volumes::install_for_test(provider);
@@ -585,26 +598,26 @@ mod tests {
         // A path under the external mount → the mount's registered id.
         assert_eq!(
             volume_id_for_local_path(&format!("{ext_root}/sub/deep")),
-            ext_id,
+            test_volume_id(ext_id),
             "an external-mount path routes to the mount's own index",
         );
         // The mount root itself → the mount's id.
         assert_eq!(
             volume_id_for_local_path(ext_root),
-            ext_id,
+            test_volume_id(ext_id),
             "the mount root routes to its id"
         );
         // A boot-disk path → root.
         assert_eq!(
             volume_id_for_local_path("/Users/routingtest/project"),
-            ROOT_VOLUME_ID,
+            root_volume_id(),
             "a boot-disk path stays on root",
         );
         // A cloud-drive path (registered, but root's index owns it) → root, NOT the
         // cloud volume's id.
         assert_eq!(
             volume_id_for_local_path(&format!("{cloud_root}/x")),
-            ROOT_VOLUME_ID,
+            root_volume_id(),
             "a cloud-drive folder stays on root so its sizes survive",
         );
     }
@@ -614,18 +627,19 @@ mod tests {
     /// paths don't.
     #[test]
     fn mtp_volume_id_for_path_maps_scheme_paths() {
+        let mtp_pixel7_65537 = test_volume_id("mtp-PIXEL7:65537");
         assert_eq!(
             mtp_volume_id_for_path("mtp://mtp-PIXEL7/65537/DCIM/Camera"),
-            Some("mtp-PIXEL7:65537".to_string()),
+            Some(mtp_pixel7_65537.clone()),
         );
         assert_eq!(
             mtp_volume_id_for_path("mtp://mtp-PIXEL7/65537"),
-            Some("mtp-PIXEL7:65537".to_string()),
+            Some(mtp_pixel7_65537.clone()),
         );
         // A serial device id containing a colon round-trips into the volume id.
         assert_eq!(
             mtp_volume_id_for_path("mtp://mtp-AA:BB/65537/x"),
-            Some("mtp-AA:BB:65537".to_string()),
+            Some(test_volume_id("mtp-AA:BB:65537")),
         );
         // Non-MTP and malformed paths don't resolve.
         assert_eq!(mtp_volume_id_for_path("/Users/me"), None);
@@ -633,7 +647,7 @@ mod tests {
         // One storage has one id, the one it registers under, however the number is written.
         assert_eq!(
             mtp_volume_id_for_path("mtp://mtp-PIXEL7/065537/x"),
-            Some("mtp-PIXEL7:65537".to_string())
+            Some(mtp_pixel7_65537.clone())
         );
         assert_eq!(mtp_volume_id_for_path("mtp://"), None);
     }

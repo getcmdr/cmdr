@@ -4,8 +4,8 @@
  * new kind of change fails the typecheck until it has words. Which version gets which one is
  * `change_since`'s call (`src-tauri/src/ai/cloud_consent.rs`), the only place that maps versions.
  *
- * ❗ The notice names exactly what changed for THAT person, and calls it the only update only if
- * it is: `src-tauri/src/ai/DETAILS.md` § Cloud AI consent. Tone: `docs/style-guide.md` § Writing.
+ * ❗ The notice names exactly what's new for THAT person, and says nothing else is only if that's
+ * true: `src-tauri/src/ai/DETAILS.md` § Cloud AI consent. Tone: `docs/style-guide.md` § Writing.
  */
 
 import type { CloudAiConsentChange } from '#lib/ipc/bindings.js'

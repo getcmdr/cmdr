@@ -158,13 +158,7 @@ fn seed_with(data_dir: &TestDir, ops: &[Op], names_of: impl Fn(&Op) -> Vec<Strin
 /// One call through `execute_tool`, as an outside client (both tools are `Read`).
 async fn call(name: &str, params: Value) -> String {
     let app = tauri::test::mock_app();
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(Caller::External { direct: false }, CancellationToken::new());
     shape(crate::tools::execute_tool(app.handle(), &ctx, name, &params).await).to_string()
 }
 

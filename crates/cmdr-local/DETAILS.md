@@ -19,11 +19,11 @@ arms through this one.
 were the app's LOCAL machinery rather than a protocol: the pane patch after a mutation, the watch-coverage oracle, and
 the panes' name order, plus space, macOS metadata, and the mount probes. The first three are `ListingHost` calls
 (`directory_changed`, `local_watch_coverage`, `sort_listing`; the app answers them in
-`apps/desktop/src-tauri/src/listing_host/backends.rs`), and the rest is OS-probe code that lives here, so the backend
-names nothing in the app. `patch_listing_after_local_mutation` stays the backend's own: it `std::fs`-stats the changed
-entry, which no backend on a protocol can do, and names the folder to the host by its app path (POSIX: the native path
-through `from_native`, a name that isn't Unicode text with its escape; a path it refuses keys no pane, so its patch is
-skipped and logged). The host is a required argument, ❗ never a default: a production volume on
+`apps/desktop/src-tauri/src/host_wiring/listing/backends.rs`), and the rest is OS-probe code that lives here, so the
+backend names nothing in the app. `patch_listing_after_local_mutation` stays the backend's own: it `std::fs`-stats the
+changed entry, which no backend on a protocol can do, and names the folder to the host by its app path (POSIX: the
+native path through `from_native`, a name that isn't Unicode text with its escape; a path it refuses keys no pane, so
+its patch is skipped and logged). The host is a required argument, ❗ never a default: a production volume on
 `VolumeHost::detached()` would silently turn off the scan oracle's fast path and leave panes stale after every local
 copy. The git portal is ❌ not a coupling: it reaches a repo's virtual trees through a route plus a listing overlay, and
 `local_posix.rs` names git nowhere (`apps/desktop/src-tauri/src/file_system/git/DETAILS.md` § "Two seams, no hooks").
@@ -157,7 +157,8 @@ decides: `crates/cmdr-fs/DETAILS.md` § "Two Unicode forms of one name".
 **Two files under one listed name.** `twin_names.rs` answers which of some paths can reach another file than their
 row's, and which new names a folder holds only out of a lookup's reach, from the folder's own names. Why, and who
 refuses on it: `crates/cmdr-operations/DETAILS.md` § "Two files under one listed name".
-`cmdr_fs::testing::PretendListing` stands in for a doubled listing in tests, since no local disk makes one.
+`cmdr_fs::testing::PretendListing` stands in for a doubled listing in tests, since no local disk makes one, and
+`PlayedTwin` for a folder that really lists one entry as another.
 
 **Which dates a listing claims.** `supported_dates_of(dir)` is `LocalPosixVolume::supported_dates`'s answer, run on
 `spawn_blocking` beside the listing: Added iff `bulk_eligible` (the lister's own predicate), Created iff the folder's
@@ -329,6 +330,12 @@ crate's own and the app's (through `testing`, § "A consumer's test build is a t
 `space::tests::a_test_build_answers_a_space_query_without_nsurl` pins it. Verified 2026-10-14 with a tripwire on every
 NSURL resource lookup: none of the 54 tests in the five suites #357 named reaches one.
 
+### The budget for throwaway copies
+
+`space::budget_at(dir)` is the smaller of 1% of the drive holding `dir` and 10% of its free space, zero when the drive
+can't be asked. `space/budget/platform/` reads the drive cheaply: `live_volume_space` on macOS, ❗ with no `statvfs`
+fallback, so a drive that won't say keeps no copies; `get_space_info_for_path` on Linux and Windows.
+
 ### Live volume space
 
 `live_space.rs::live_volume_space(path)` is what the space poller reads every 2 s (through `Volume::get_live_space_info`
@@ -427,6 +434,9 @@ nearly every method and hide which answers are real.
   Locked) refuses as `PermissionDenied` before any call, standing in for macOS's `EPERM`: `std::fs::remove_file` would
   delete it, so a move's sweep would take an original nobody agreed to (#1331). `clear_blockers` clears the attribute
   for a consented move or a reversal's retry (`crates/cmdr-operations/DETAILS.md` § "Moving Locked items").
+- **Its removals and renames ask `refuse_acting_through` first, as `LocalPosixVolume`'s do**, though no Windows mount
+  gives a link away today, so the question costs nothing: a played share (`cmdr_fs::testing::hide_links_under`) meets
+  one door on every OS.
 - **Links** (`src/platform/local_windows/links.rs`): `read_link_target` reads the entry's reparse tag
   (`FileAttributeTagInfo` on a handle that opens the reparse point itself) and tells links from the rest by Windows' own
   rule, the tag's name-surrogate bit (`src/platform/reparse.rs`, pure, pinned on every OS): a symlink and a junction
@@ -442,12 +452,13 @@ nearly every method and hide which answers are real.
   there; only the separator moves, never the target's meaning
   (`local_windows_test::a_symlink_is_a_folder_link_exactly_when_its_target_is_a_folder` opens a link made from a `/`
   target). **Decision**: a filesystem without links (`ERROR_NOT_SUPPORTED`, `ERROR_INVALID_FUNCTION`) answers
-  `NotSupported`, which the engine reports as `LinksNotSupported`; no privilege to make links
-  (`ERROR_PRIVILEGE_NOT_HELD`: no Developer Mode, not elevated) answers `PermissionDenied` carrying that code, which the
-  engine reports as `LinksNeedDeveloperMode` (`reparse.rs`' `needs_link_privilege`, #1376), since the drive holds links
-  and the person can allow them; ❌ never elevate, and ❌ never fall back to a junction. **Why**: a junction is a
-  different thing (folders only, absolute targets, resolved by the server on a share), so a copy that quietly made one
-  would land something other than what the source holds. An access refusal stays a permission refusal.
+  `NotSupported`, which the engine leaves out and counts (or reports as `LinksNotSupported` for one link picked alone);
+  no privilege to make links (`ERROR_PRIVILEGE_NOT_HELD`: no Developer Mode, not elevated) answers `PermissionDenied`
+  carrying that code, which the engine reports as `LinksNeedDeveloperMode` (`reparse.rs`' `needs_link_privilege`,
+  #1376), since the drive holds links and the person can allow them; ❌ never elevate, and ❌ never fall back to a
+  junction. **Why**: a junction is a different thing (folders only, absolute targets, resolved by the server on a
+  share), so a copy that quietly made one would land something other than what the source holds. An access refusal stays
+  a permission refusal.
 - **A local copy's link** (`LocalLink`, `links.rs`, #1376): the write engine's local copy reads a link at the source and
   makes the SAME kind at the destination: a junction as a junction (its whole reparse data buffer read with
   `FSCTL_GET_REPARSE_POINT` and written onto a fresh empty folder with `FSCTL_SET_REPARSE_POINT`, the folder removed
@@ -461,7 +472,9 @@ nearly every method and hide which answers are real.
   names a volume GUID for, its bin not turned off), which the app's switcher row and the Recycle Bin arm's refusal read
   too, so the three can't disagree (#1332). A share's mount class says no first, with no call to it; the rest reads live
   (no disk I/O), so an Explorer setting counts at the next question. Its size limit, per item, is
-  `DriveBin::limit_bytes`.
+  `DriveBin::limit_bytes`. Whether the bin's folders on the disk still work is `DriveBin::opens`, which opens them with
+  the rights a recycle needs and writes nothing: ❌ not part of `has_trash`, since a damaged bin is one to repair, and a
+  drive "without a bin" would offer to delete for good.
 - **The reader** is `reading.rs` with a Windows arm (`src/reading/platform/windows.rs`): no added date,
   `FILE_ATTRIBUTE_HIDDEN` as `is_hidden` (Windows rows carry no `listed_flags`; macOS rows carry the four BSD user flags
   from `st_flags` through `UserFlags::from_st_flags`, on both the bulk and `read_dir` paths, `None` when none are set;
@@ -665,16 +678,19 @@ cross to the OS once per call.
 `read_link_target` and `create_symlink` are the local half of `Volume`'s link seam, and they store and read a target
 verbatim, ❌ never resolved (the transfer side: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A copy
 carries a link as the link"). `readlink`'s `EINVAL` means "no link here" (`None`). `can_hold_links` answers for the
-backend, but exFAT under a local volume refuses with `EPERM`, `ENOTSUP`, or `EOPNOTSUPP`, so `create_symlink` turns
-those into `NotSupported`. ❗ `ENOTSUP` and `EOPNOTSUPP` are one number on Linux and two on macOS, so that test compares
-values: a `matches!` pattern naming both doesn't compile on Linux. The copy scan counts a nested link, so totals agree
-with the preview and `scan_walk`.
+backend, but a filesystem under a local volume may have none: `create_symlink` turns `ENOTSUP`, `EOPNOTSUPP`, and
+`ENOSYS` into `NotSupported`, and `EPERM` only on Linux's FAT or exFAT mounts, whose drivers answer it
+(`refused_by_a_fat_driver`, shared with the engine); an immutable folder's `EPERM` stays a permission refusal. ❗
+`ENOTSUP` and `EOPNOTSUPP` are one number on Linux and two on macOS, so that test compares values: a `matches!` pattern
+naming both doesn't compile on Linux. The copy scan counts a nested link, so totals agree with the preview and
+`scan_walk`.
 
 `parent_for_dot_dot` (Unix) answers a typed `..` as the kernel does: past a link, the TARGET's parent
 (`cmdr_fs::volume::dot_dot::parent_across_links`). It reads links anywhere on the machine (`to_native` then `readlink`),
-not under the volume's root alone, since a target can leave it. The Windows volume keeps the trait's lexical default on
-purpose: Win32 resolves `..` by text before the disk sees it, junctions and directory symlinks included (ran, the
-app-path plan's review round 3).
+not under the volume's root alone, since a target can leave it. `resolved_path` is the same reach for a whole path:
+`cmdr_fs::disk::canonicalize` on both platforms, less macOS's Data volume prefix, and it can leave the root too. The
+Windows volume keeps the trait's lexical default on purpose: Win32 resolves `..` by text before the disk sees it,
+junctions and directory symlinks included (ran, the app-path plan's review round 3).
 
 ## Changing attributes
 
@@ -752,11 +768,11 @@ Both siblings answer "Change attributes" through `attributes.rs`: three `Volume`
 - **The cells that need the app's real host stay app-side**, in
   `apps/desktop/src-tauri/src/listing_host/tests/local_host_test.rs` (every OS): the watch-coverage answer following the
   real OS watcher, the panes' name order, and a mutation reaching the pane through the app's composer. They assert on
-  `listing_host::backends::AppListings`, so they live beside it.
+  `host_wiring::listing::backends::AppListings`, so they live beside it.
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to its measured surface (13 root promises, ten public modules, 43 items, no
+`index-crate-isolation` holds this crate to its measured surface (13 root promises, ten public modules, 44 items, no
 handle), with no headroom. A backend's API is the `Volume` trait, `cmdr-fs`'s promise, so everything counted serves an
 app read of a local disk that doesn't go through a volume:
 
@@ -771,8 +787,9 @@ app read of a local disk that doesn't go through a volume:
   Windows, the app spelling its events come back in; the identity elsewhere), added for the Windows watch (#1330).
   `get_single_entry` answers `NotFound` for a Windows name the folder holds under another spelling
   (`platform::named_exactly`), so a case-only rename's old name reads as gone to the watcher.
-- **`space`** (`get_space_info_for_path`, `get_volume_space`) and **`live_space`** (`live_volume_space`,
-  `expect_space_change`): the index's tier-2 progress, the copy pre-flight, the IPC command, and the space poller.
+- **`space`** (`get_space_info_for_path`, `get_volume_space`, `budget_at`) and **`live_space`** (`live_volume_space`,
+  `expect_space_change`): the index's tier-2 progress, the copy pre-flight, the IPC command, the space poller, and what
+  throwaway copies may fill (the viewer's kept copies and the nested-archive scratch).
 - **`mounts`** (`list`, `is_mount_point`): the one door to the mount table, per OS behind `mounts/platform/`, so the
   write engine's mount guards never name the OS. The app's Windows drive list reads its letters and folder mounts from
   `list` too, so the Windows arm's letter and GUID-sweep helpers stay private. Raised the ceiling by one module and two

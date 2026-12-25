@@ -287,7 +287,7 @@ mod tests {
     /// correctly, or if the cast/key lookup is wrong, this test catches it.
     #[test]
     fn end_to_end_post_notification_runs_handler() {
-        use crate::file_system::volume::manager::get_volume_manager;
+        use crate::volume_registry::get_volume_manager;
 
         // Ensure the observer is wired up. Idempotent, safe to call from
         // multiple tests; only the first call actually installs.
@@ -297,8 +297,8 @@ mod tests {
         let volume_id = super::super::volume_id_for_mount(volume_path);
 
         // Start clean.
-        get_volume_manager().unregister(volume_id.as_str());
-        assert!(get_volume_manager().get(volume_id.as_str()).is_none());
+        get_volume_manager().unregister(&volume_id);
+        assert!(get_volume_manager().get(&volume_id).is_none());
 
         // Build and post the notification on the actual NSWorkspace center
         // (same channel real mount events arrive on).
@@ -308,11 +308,11 @@ mod tests {
         center.postNotification(&notification);
 
         assert!(
-            get_volume_manager().get(volume_id.as_str()).is_some(),
+            get_volume_manager().get(&volume_id).is_some(),
             "observer block did not fire for posted NSWorkspaceDidMountNotification"
         );
 
         // Cleanup.
-        get_volume_manager().unregister(volume_id.as_str());
+        get_volume_manager().unregister(&volume_id);
     }
 }

@@ -2,6 +2,7 @@
 //! difference.
 
 use super::*;
+use cmdr_fs::os_error::OsErrorClass;
 use std::fs;
 use std::path::PathBuf;
 
@@ -67,8 +68,11 @@ fn a_file_already_gone_counts_as_done_rather_than_a_skip() {
     let recorded = WrittenFile::local(file.clone());
     fs::remove_file(&file).unwrap();
 
-    let mut tally = ReversalTally::default();
-    tally.record(remove_local_file(&recorded, &mut LastTry::default(), &OnDisk), &file);
+    let mut tally = ReversalTally::<PathBuf>::default();
+    tally.record(
+        remove_local_file(&recorded, &mut LastTry::default(), &OnDisk),
+        file.clone(),
+    );
     let report = tally.into_cancel_rollback();
 
     assert_eq!(report.reversed, 1, "the desired end state already held");
@@ -160,20 +164,20 @@ fn a_volume_file_the_backend_now_reports_at_another_size_is_left_alone() {
 fn the_reported_outcome_follows_what_the_reversal_managed() {
     let path = PathBuf::from("/a/one.txt");
 
-    let empty = ReversalTally::default().into_cancel_rollback();
+    let empty = ReversalTally::<PathBuf>::default().into_cancel_rollback();
     assert_eq!(
         empty.outcome,
         CancelRollbackOutcome::RolledBack,
         "an empty ledger is vacuously fully reversed"
     );
 
-    let mut full = ReversalTally::default();
-    full.record(ItemResult::Reversed, &path);
+    let mut full = ReversalTally::<PathBuf>::default();
+    full.record(ItemResult::Reversed, path.clone());
     assert_eq!(full.into_cancel_rollback().outcome, CancelRollbackOutcome::RolledBack);
 
-    let mut with_a_skip = ReversalTally::default();
-    with_a_skip.record(ItemResult::Reversed, &path);
-    with_a_skip.record(ItemResult::Skipped(SkipReason::Drift), &path);
+    let mut with_a_skip = ReversalTally::<PathBuf>::default();
+    with_a_skip.record(ItemResult::Reversed, path.clone());
+    with_a_skip.record(ItemResult::Skipped(SkipReason::Drift), path.clone());
     let report = with_a_skip.into_cancel_rollback();
     assert_eq!(report.outcome, CancelRollbackOutcome::PartiallyRolledBack);
     assert_eq!(report.reversed, 1);
@@ -181,7 +185,7 @@ fn the_reported_outcome_follows_what_the_reversal_managed() {
     assert_eq!(report.skips[0].count, 1);
     assert_eq!(report.skips[0].example_name, "one.txt");
 
-    let mut stopped_at_once = ReversalTally::default();
+    let mut stopped_at_once = ReversalTally::<PathBuf>::default();
     stopped_at_once.mark_canceled();
     assert_eq!(
         stopped_at_once.into_cancel_rollback().outcome,
@@ -189,8 +193,8 @@ fn the_reported_outcome_follows_what_the_reversal_managed() {
         "a reversal stopped before it reached an item undid nothing"
     );
 
-    let mut stopped_partway = ReversalTally::default();
-    stopped_partway.record(ItemResult::Reversed, &path);
+    let mut stopped_partway = ReversalTally::<PathBuf>::default();
+    stopped_partway.record(ItemResult::Reversed, path.clone());
     stopped_partway.mark_canceled();
     assert_eq!(
         stopped_partway.into_cancel_rollback().outcome,

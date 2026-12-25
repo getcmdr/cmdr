@@ -120,7 +120,7 @@ pub fn move_license_key_into_secret_store(app: &tauri::AppHandle) {
 }
 
 /// Removes the stored key from the secret store and `license.json`. Called by `reset_license`.
-pub(super) fn clear_stored_license(app: &tauri::AppHandle) {
+pub(super) fn clear_stored_license<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     if let Ok(store) = license_store(app) {
         clear(&*store, crate::secrets::store());
         save_license_file(&store);

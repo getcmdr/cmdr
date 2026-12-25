@@ -25,6 +25,9 @@ import (
 // Both are counted per file against `platform-cfg-placement-allowlist.json`, seeded at the
 // convention's introduction, so the numbers only go down. Test code is out of jurisdiction:
 // a test of one OS's behavior is allowed to say so.
+//
+// It also refuses a third thing, with no allowlist: a seam of the app pinning a signature in a
+// `const _` (`seamPinsThatUseIn`), which would switch `dead_code` off for the pinned function.
 
 // platformCfgAllowlistRelPath is where the per-file budget lives.
 const platformCfgAllowlistRelPath = "scripts/check/checks/platform-cfg-placement-allowlist.json"
@@ -70,13 +73,15 @@ func RunPlatformCfgPlacement(ctx *CheckContext) (CheckResult, error) {
 	}
 
 	var sites []platformCfgSite
+	var usingPins []string
 	scanned := 0
 	for _, root := range roots {
-		rootSites, rootScanned, scanErr := scanForPlatformCfgs(ctx.RootDir, root)
+		rootSites, rootPins, rootScanned, scanErr := scanForPlatformCfgs(ctx.RootDir, root)
 		if scanErr != nil {
 			return CheckResult{}, fmt.Errorf("failed to scan Rust files: %w", scanErr)
 		}
 		sites = append(sites, rootSites...)
+		usingPins = append(usingPins, rootPins...)
 		scanned += rootScanned
 	}
 	counts := countPlatformCfgsPerFile(sites)
@@ -91,9 +96,15 @@ func RunPlatformCfgPlacement(ctx *CheckContext) (CheckResult, error) {
 	}
 	staleMsg := formatPlatformCfgStaleness(staleChanges, ctx.CI)
 
+	var problems []string
 	if over := platformCfgsOverBudget(sites, counts, allowlist); len(over) > 0 {
-		parts := appendNonEmpty([]string{formatPlatformCfgsOverBudget(over, counts, allowlist)}, staleMsg)
-		return CheckResult{}, fmt.Errorf("%s", strings.Join(parts, "\n"))
+		problems = append(problems, formatPlatformCfgsOverBudget(over, counts, allowlist))
+	}
+	if len(usingPins) > 0 {
+		problems = append(problems, formatSeamPinsThatUse(usingPins))
+	}
+	if len(problems) > 0 {
+		return CheckResult{}, fmt.Errorf("%s", strings.Join(appendNonEmpty(problems, staleMsg), "\n"))
 	}
 
 	var total platformCfgCounts
@@ -112,10 +123,11 @@ func RunPlatformCfgPlacement(ctx *CheckContext) (CheckResult, error) {
 	return Success(okMsg), nil
 }
 
-// scanForPlatformCfgs returns every counted site under one source root, and how many
-// production files it read.
-func scanForPlatformCfgs(rootDir, srcDir string) ([]platformCfgSite, int, error) {
+// scanForPlatformCfgs returns every counted site and every seam pin that's a use under one
+// source root, and how many production files it read.
+func scanForPlatformCfgs(rootDir, srcDir string) ([]platformCfgSite, []string, int, error) {
 	var sites []platformCfgSite
+	var usingPins []string
 	scanned := 0
 	err := corpus.WalkDir(srcDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -135,9 +147,10 @@ func scanForPlatformCfgs(rootDir, srcDir string) ([]platformCfgSite, int, error)
 		}
 		relPath = filepath.ToSlash(relPath)
 		sites = append(sites, platformCfgSitesIn(relPath, source)...)
+		usingPins = append(usingPins, seamPinsThatUseIn(relPath, source)...)
 		return nil
 	})
-	return sites, scanned, err
+	return sites, usingPins, scanned, err
 }
 
 // platformCfgSitesIn finds the counted cfgs in one file's source. Comments and string
@@ -474,6 +487,47 @@ func endOfCfgString(src string, i int) int {
 		}
 	}
 	return -1
+}
+
+// ── Signature pins ───────────────────────────────────────────────────
+
+// appSeamModRs matches the app's seam facades. The crates' ones still pin in `const _`
+// (`DETAILS.md` § "Platform cfg placement").
+var appSeamModRs = regexp.MustCompile(`^apps/desktop/src-tauri/src/(.*/)?platform/mod\.rs$`)
+
+// constUnderscore finds a `const _: T`, up to where T starts.
+var constUnderscore = regexp.MustCompile(`(?m)^[ \t]*const\s+_\s*:\s*`)
+
+// constAssert is the rest of a `const _: () = assert!(…);`, which pins nothing. Any other unit
+// constant can: `const _: () = { let _: fn() = f; };` uses `f` too.
+var constAssert = regexp.MustCompile(`^\(\s*\)\s*=\s*assert!`)
+
+// seamPinsThatUseIn returns, as `file:line`, every `const _` but an assertion in an app seam's
+// `mod.rs`. rustc counts what one names as used, on every OS, so a seam function nothing calls
+// never warns: a Windows drive watcher shipped with nothing starting it (#1481). The same pin
+// inside `fn _signatures()` checks the signature and uses nothing.
+func seamPinsThatUseIn(relPath, source string) []string {
+	if !appSeamModRs.MatchString(relPath) {
+		return nil
+	}
+	masked, _ := maskRustSource(source)
+	lineStarts := lineStartOffsets(source)
+	var pins []string
+	for _, m := range constUnderscore.FindAllStringIndex(masked, -1) {
+		if constAssert.MatchString(masked[m[1]:]) {
+			continue
+		}
+		pins = append(pins, fmt.Sprintf("%s:%d", relPath, lineForOffset(lineStarts, m[1])))
+	}
+	return pins
+}
+
+func formatSeamPinsThatUse(pins []string) string {
+	return fmt.Sprintf(
+		"%d signature %s in a `const _`, which rustc counts as a use, so nothing warns when no code calls the function. "+
+			"Move each into the seam's `fn _signatures()`, as `let _: fn(..) = f;` (docs/guides/platform-seams.md § The shape):\n  - %s",
+		len(pins), Pluralize(len(pins), "pin", "pins"), strings.Join(pins, "\n  - "),
+	)
 }
 
 // ── The allowlist ────────────────────────────────────────────────────

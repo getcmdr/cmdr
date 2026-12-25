@@ -14,6 +14,8 @@ use cmdr_fs::volume::VolumeError;
 use openssh_sftp_client::Error as SftpError;
 use openssh_sftp_client::error::SftpErrorKind;
 
+use crate::auth::SignInRefusal;
+
 /// Why a connection attempt didn't produce a working session.
 ///
 /// A typed value rather than a message, because the app branches on it: three of
@@ -34,12 +36,10 @@ pub enum SftpConnectError {
         /// Its OpenSSH `SHA256:…` fingerprint, for the record the user checks.
         fingerprint: String,
     },
-    /// Every rung of the auth ladder was refused. Retrying with the same secret
-    /// can only fail again, and on some servers it locks the account.
-    AuthenticationRejected,
-    /// A rung that needs a secret had none, so nothing could be tried. Only the
-    /// user moves this forward.
-    NeedsCredentials,
+    /// The server is up and didn't let us in: what it takes, and why not. ❗ Only the
+    /// user moves this forward, since retrying with the same secret can lock the
+    /// account.
+    SignInRefused(SignInRefusal),
     /// The SSH transport or the SFTP subsystem itself refused.
     Transport(String),
     /// The user called the connect off. ❗ Its own variant rather than a

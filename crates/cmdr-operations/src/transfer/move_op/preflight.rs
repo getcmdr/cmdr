@@ -9,13 +9,13 @@ use cmdr_fs::metadata::{FolderAcls, RemovalLock};
 use crate::locked_sources::{classify_in, classify_of};
 use crate::preflight::{Preflight, SourceEntry, each_source};
 use crate::types::{TransferLeaves, WriteOperationError};
-use crate::validation::lands_on_itself;
+use crate::validation::is_already_in_place;
 
 /// One top-level source of a local move, as its pre-flight read it.
 #[derive(Debug)]
 pub(crate) struct MoveSource {
     pub(crate) entry: SourceEntry,
-    /// It already lives where it was asked to go (`validation::lands_on_itself`): a
+    /// It already lives where it was asked to go (`validation::is_already_in_place`): a
     /// duplicate that reports itself done, ❌ never a conflict.
     pub(crate) lands_on_itself: bool,
     /// What `rename(2)` would meet on it (`locked_sources.rs`); `Free` for one that
@@ -49,7 +49,7 @@ pub(crate) fn gather(
         let lands_on_itself = leaves
             .leaf_of(source)
             // allowed-std-join: the local move engine's native paths
-            .is_some_and(|leaf| lands_on_itself(source, &destination.join(leaf)));
+            .is_some_and(|leaf| is_already_in_place(source, &destination.join(leaf)));
         let acls = source.parent().and_then(|folder| folder_acls.get(folder));
         let lock = match entry.lstat() {
             Some(lstat) if !lands_on_itself => match acls {

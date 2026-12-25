@@ -4,8 +4,8 @@
 //! isn't connected, an ejected drive. Its last-scan facts (`Index::status`), and
 //! the per-path reads (`read/queries.rs`'s `IndexReader`), over the same file.
 //!
-//! - **Read-only, and never repaired.** `SQLITE_OPEN_READ_ONLY`, no `create_tables`,
-//!   no schema stamp. A database this build can't read (another schema, not a
+//! - **Read-only, and never repaired.** `SQLITE_OPEN_READ_ONLY`, and nothing written
+//!   but the one column a v16 index lacks (`IndexStore::open_stored`). A database this build can't read (another schema, not a
 //!   database at all) is REFUSED, typed, and left exactly as it was: the rebuild
 //!   is a live start's call (`IndexStore::open`), ❌ never a reader's.
 //! - **Nothing is stood up.** No instance is registered and no read pool is
@@ -18,6 +18,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use super::{IndexStatus, IndexStore, SCHEMA_VERSION, register_platform_case_collation};
@@ -52,7 +53,7 @@ impl StoredIndex {
         if !db_path.is_file() {
             return Err(StoredIndexRefusal::Missing);
         }
-        let conn = IndexStore::open_read_connection(db_path).map_err(|_| StoredIndexRefusal::Unreadable)?;
+        let conn = IndexStore::open_stored(db_path).map_err(|_| StoredIndexRefusal::Unreadable)?;
         register_platform_case_collation(&conn).map_err(|_| StoredIndexRefusal::Unreadable)?;
         match IndexStore::read_meta_value(&conn, "schema_version") {
             Ok(Some(version)) if version == SCHEMA_VERSION => Ok(Self { conn }),
@@ -63,7 +64,7 @@ impl StoredIndex {
     }
 
     /// The configured drive-index database for `volume_id`.
-    pub(crate) fn open_for_volume(volume_id: &str) -> Result<Self, StoredIndexRefusal> {
+    pub(crate) fn open_for_volume(volume_id: &VolumeId) -> Result<Self, StoredIndexRefusal> {
         let dirs = crate::volume_files::StoreDirs::configured().map_err(|_| StoredIndexRefusal::Missing)?;
         Self::open(&dirs.db_path(crate::volume_files::VolumeStore::Index, volume_id))
     }

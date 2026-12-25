@@ -44,6 +44,7 @@
     import { cancelConflictPrompt } from '#lib/file-operations/operation-conflict.svelte.js'
     import { cancelSourcesGonePrompt } from '#lib/file-operations/sources-gone.svelte.js'
     import { cancelLockedSourcesPrompt } from '#lib/file-operations/locked-sources.svelte.js'
+    import { cancelUnopenableArchivePrompt } from '#lib/file-operations/unopenable-archive.svelte.js'
     import { goToPath } from '#lib/go-to-path/go-to-path.js'
     import {
         getFocusedPanePath,
@@ -55,8 +56,11 @@
     import OperationConflictDialog from '#lib/file-operations/OperationConflictDialog.svelte'
     import ToolAskHost from '#lib/tool-ask/ToolAskHost.svelte'
     import { abandonToolAsk } from '#lib/tool-ask/tool-ask.svelte.js'
+    import OpenManyPrompt from '#lib/file-explorer/pane/opening/OpenManyPrompt.svelte'
+    import { answerOpenMany } from '#lib/file-explorer/pane/opening/open-many-prompt.svelte.js'
     import SourcesGonePrompt from '#lib/file-operations/SourcesGonePrompt.svelte'
     import LockedSourcesPrompt from '#lib/file-operations/LockedSourcesPrompt.svelte'
+    import UnopenableArchivePrompt from '#lib/file-operations/UnopenableArchivePrompt.svelte'
     import StaleDriveDialog from '#lib/indexing/StaleDriveDialog.svelte'
     import { initPathLimits } from '#lib/utils/filename-validation.js'
     import { initShortcutDispatch, destroyShortcutDispatch } from '#lib/shortcuts/shortcut-dispatch.js'
@@ -95,6 +99,7 @@
     import { SOFT_DIALOG_REGISTRY } from '#lib/ui/dialog-registry.js'
     import { isAnySoftDialogOpen, isAnySoftDialogOpenBesides } from '#lib/ui/open-dialogs.svelte.js'
     import { setOnboardingShowing } from '#lib/updates/updater.svelte.js'
+    import { setWizardShowingForSettingsLink } from '#lib/settings/settings-link.js'
     import { setWizardShowingForDownloadNotice } from '#lib/onboarding/local-download-notice.js'
     import { initSystemStrings } from '#lib/system-strings.svelte.js'
     import {
@@ -371,14 +376,15 @@
     }
 
     /**
-     * Flips the wizard's visibility. The updater and the local-AI download notice each
-     * read their own mirror of the flag (to hold their toast back while onboarding is up),
-     * so all three always move together; every wizard open and close goes through here.
+     * Flips the wizard's visibility. The updater, the local-AI download notice, and settings
+     * links each read their own mirror of the flag (to hold back while onboarding is up),
+     * so all of them always move together; every wizard open and close goes through here.
      */
     function setOnboardingVisible(visible: boolean): void {
         showOnboarding = visible
         setOnboardingShowing(visible)
         setWizardShowingForDownloadNotice(visible)
+        setWizardShowingForSettingsLink(visible)
     }
 
     /**
@@ -1070,11 +1076,17 @@
             <DialogBoundary name="toolAsk" onClose={abandonToolAsk}>
                 <ToolAskHost />
             </DialogBoundary>
+            <DialogBoundary name="openManyFiles" onClose={() => { answerOpenMany(false) }}>
+                <OpenManyPrompt />
+            </DialogBoundary>
             <DialogBoundary name="sourcesGone" onClose={() => void cancelSourcesGonePrompt()}>
                 <SourcesGonePrompt />
             </DialogBoundary>
             <DialogBoundary name="lockedSources" onClose={() => void cancelLockedSourcesPrompt()}>
                 <LockedSourcesPrompt />
+            </DialogBoundary>
+            <DialogBoundary name="unopenableArchive" onClose={() => void cancelUnopenableArchivePrompt()}>
+                <UnopenableArchivePrompt />
             </DialogBoundary>
         {/if}
 

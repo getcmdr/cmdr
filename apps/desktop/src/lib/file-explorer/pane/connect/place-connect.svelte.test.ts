@@ -13,7 +13,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushSync } from 'svelte'
 import type { VolumeInfo } from '../../types'
 
-const { connectPlace, cancelPlaceConnect, resolveValidPath } = vi.hoisted(() => ({
+const { connectPlace, cancelPlaceConnect, resolveValidPath, allowDirectConnection } = vi.hoisted(() => ({
+  allowDirectConnection: vi.fn().mockResolvedValue(undefined),
   connectPlace: vi.fn(),
   cancelPlaceConnect: vi.fn().mockResolvedValue(undefined),
   resolveValidPath: vi.fn(),
@@ -21,7 +22,9 @@ const { connectPlace, cancelPlaceConnect, resolveValidPath } = vi.hoisted(() => 
 
 vi.mock('#lib/servers/connect-flow.js', () => ({ connectPlace, cancelPlaceConnect }))
 vi.mock('../../navigation/path-resolution', () => ({ resolveValidPath }))
+vi.mock('../../network/allow-direct-connection', () => ({ allowDirectConnection }))
 vi.mock('#lib/servers/connect-refusals.js', () => ({
+  wordDirectConnectionOff: ({ share, scope }: { share: string; scope: string }) => `${share} is off for ${scope}`,
   wordPaneRefusal: (kind: string, subject: { host: string; username: string; name: string }) =>
     `${kind} for ${subject.username} at ${subject.host}, named ${subject.name}`,
 }))
@@ -215,6 +218,34 @@ describe('createPlaceConnect', () => {
     expect(connectPlace).toHaveBeenCalledTimes(2)
   })
 
+  it('offers to switch direct connections on for a share they keep shut, then opens it', async () => {
+    const directOff = { server: '192.168.50.10', share: 'media', scope: 'every_share' }
+    info = {
+      ...savedPlace,
+      id: 'smb-media',
+      name: 'media',
+      fsType: 'smbfs',
+      path: 'smb-in-app://192.168.50.10:445/media',
+    }
+    connectPlace.mockResolvedValue({ kind: 'refused', refusal: 'direct_connection_off', directOff })
+    const { sub } = create()
+    await vi.waitFor(() => {
+      expect(sub.state?.kind).toBe('refused')
+    })
+    if (sub.state?.kind !== 'refused') throw new Error('not refused')
+    expect(sub.state.refusal).toBe('media is off for every_share')
+    // ❌ No Try again: only the switch changes the answer.
+    expect(sub.state.retry).toBeUndefined()
+
+    connectPlace.mockResolvedValue({ kind: 'connected', volumeId: 'smb-media' })
+    sub.state.switchOnDirect?.()
+    await vi.waitFor(() => {
+      expect(connectPlace).toHaveBeenCalledTimes(2)
+    })
+    expect(allowDirectConnection).toHaveBeenCalledWith(directOff)
+    expect(allowDirectConnection.mock.invocationCallOrder[0]).toBeLessThan(connectPlace.mock.invocationCallOrder[1])
+  })
+
   it('words a refusal for an account that is an email address from its own host and account', async () => {
     // Email logins are common on WebDAV hosts. A path that didn't parse put the
     // place's display name in for both, on every refused dial.
@@ -294,6 +325,17 @@ describe('createPlaceConnect', () => {
    * a place the pane left: it must neither replace the new dial's spinner with "Not
    * connected" nor, had it connected, send the pane back to the old address.
    */
+  /** "Use a different account…": the add sheet connected another place of the same server. */
+  it('goes to the place another account opened from the sheet', async () => {
+    const root = 'sftp://test_user_2@testnas.local:22/'
+    connectPlace.mockResolvedValueOnce({ kind: 'connected_elsewhere', place: { volumeId: 'sftp-other', root } })
+    const { sub, enter } = create()
+    await vi.waitFor(() => {
+      expect(enter).toHaveBeenCalledWith({ volumeId: 'sftp-other', volumePath: root, targetPath: root })
+    })
+    expect(sub.state).toBeNull()
+  })
+
   for (const late of [{ kind: 'cancelled' }, { kind: 'connected', volumeId: savedPlace.id }] as const) {
     it(`ignores the ${late.kind} answer of a dial to a place the pane already left`, async () => {
       let answerOldDial!: (result: typeof late) => void
@@ -491,6 +533,26 @@ describe('createPlaceConnect: a saved SMB share', () => {
       volumePath: '/Volumes/testshare',
       targetPath: '/Volumes/testshare',
     })
+  })
+
+  /**
+   * A pane opened at `\\server\share\docs` before the share had a drive letter holds that path as its
+   * root (no row named one yet). It keeps its folder once the letter's row arrives, where it used to
+   * land at the top of the share (#1905, seen on Windows 10).
+   */
+  it('keeps the folder of a pane on the share’s UNC root when a drive letter starts serving it', () => {
+    shareInfo = {
+      ...savedShare,
+      path: 'Z:/',
+      aliasRoots: ['//testnas.local/testshare/'],
+      category: 'network',
+      connectionState: 'direct',
+    }
+    volumePath = '//testnas.local/testshare/docs'
+    currentPath = volumePath
+    enteredPath = volumePath
+    const enter = create()
+    expect(enter).toHaveBeenCalledWith({ volumeId: savedShare.id, volumePath: 'Z:/', targetPath: 'Z:/docs' })
   })
 
   /**

@@ -331,6 +331,7 @@ mod tests {
                 physical_size: Some(4096),
                 modified_at: None,
                 inode: None,
+                tags: Vec::new(),
             })
             .collect();
         writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -389,6 +390,7 @@ mod tests {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         }];
         entries.extend((0..60_000).map(|i| EntryRow {
             id: 101 + i,
@@ -400,6 +402,7 @@ mod tests {
             physical_size: Some(4096),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         }));
         writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
         writer.send(WriteMessage::DeleteSubtreeById(dir_id)).unwrap();
@@ -457,6 +460,7 @@ mod tests {
                     physical_size: Some(4096),
                     modified_at: None,
                     inode: None,
+                    tags: Vec::new(),
                 })
                 .collect()
         };

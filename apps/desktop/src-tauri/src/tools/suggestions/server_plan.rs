@@ -5,7 +5,7 @@
 //! saved-server checks (an edit can't move a server, an add can't be one already saved, and no
 //! name can be another saved server's). The field map and why: `DETAILS.md` § Proposing a server.
 
-use cmdr_fs::validation::{PlainLeafRefusal, validate_plain_leaf};
+use cmdr_fs::validation::{PlainLeafRefusal, is_invisible_format, validate_plain_leaf};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -14,6 +14,7 @@ use crate::agent::store::proposals::{ServerDraft, ServerEdit};
 use crate::agent::suggested_ops::server::{AddClash, SFTP_PORT, SMB_PORT, SavedServers};
 use crate::agent::types::DraftProtocol;
 use crate::network::saved_server_fields;
+use crate::network::ssh_config::SshHost;
 
 /// The remote root the add form saves when its folder field stays empty (`normalizeRoot`).
 const DEFAULT_ROOT: &str = "/";
@@ -32,6 +33,7 @@ pub(super) enum Field {
     Host,
     Port,
     Username,
+    SshHost,
     Share,
     Path,
     Url,
@@ -44,11 +46,12 @@ pub(super) enum Field {
 }
 
 impl Field {
-    const ALL: [Field; 13] = [
+    const ALL: [Field; 14] = [
         Field::Name,
         Field::Host,
         Field::Port,
         Field::Username,
+        Field::SshHost,
         Field::Share,
         Field::Path,
         Field::Url,
@@ -66,6 +69,7 @@ impl Field {
             Field::Host => "host",
             Field::Port => "port",
             Field::Username => "username",
+            Field::SshHost => "sshHost",
             Field::Share => "share",
             Field::Path => "path",
             Field::Url => "url",
@@ -115,7 +119,7 @@ fn field_map(protocol: DraftProtocol) -> FieldMap {
             identity: &[Host, Port, Username],
         },
         DraftProtocol::Sftp => FieldMap {
-            add: &[Host, Port, Username, Path, StartFolder, Name],
+            add: &[Host, Port, Username, SshHost, Path, StartFolder, Name],
             required: &[Host, Username],
             edit: &[Name, Path, StartFolder],
             identity: &[Host, Port, Username],
@@ -208,6 +212,15 @@ pub(super) enum ServerProblem {
     AlreadySaved {
         server_id: String,
     },
+    /// `sshHost` names nothing in the user's SSH config.
+    UnknownSshHost,
+    /// The alias goes through another server or a program, so Cmdr can't connect it yet.
+    SshHostProxied,
+    /// What the config says for the alias isn't an address and account a card can show plainly.
+    SshHostUnusable,
+    /// The alias leads to a server that's saved already. ❗ Without its id, unlike
+    /// [`ServerProblem::AlreadySaved`]: the id would say which address the alias stands for.
+    SshHostSaved,
     /// A name another saved server already wears, folded.
     NameTaken {
         name: String,
@@ -240,6 +253,7 @@ struct Ask {
     host: Option<String>,
     port: Option<u16>,
     username: Option<String>,
+    ssh_host: Option<String>,
     share: Option<String>,
     path: Option<String>,
     url: Option<String>,
@@ -258,6 +272,7 @@ impl Ask {
             Field::Host => self.host.is_some(),
             Field::Port => self.port.is_some(),
             Field::Username => self.username.is_some(),
+            Field::SshHost => self.ssh_host.is_some(),
             Field::Share => self.share.is_some(),
             Field::Path => self.path.is_some(),
             Field::Url => self.url.is_some(),
@@ -271,8 +286,25 @@ impl Ask {
     }
 }
 
+/// The user's SSH config, as this caller may name from it.
+#[derive(Debug, Clone)]
+pub(super) enum SshNames {
+    /// Ask Cmdr's: the config's hosts, resolved here and ❌ never told back.
+    Known(Vec<SshHost>),
+    /// An outside client's `sshHost` is no field at all, the same answer whatever it names.
+    NotForThisCaller,
+}
+
+/// What a call is checked against, read once for it.
+#[derive(Clone, Copy)]
+pub(super) struct Known<'a> {
+    pub saved: &'a SavedServers,
+    pub ssh: &'a SshNames,
+}
+
 /// Check a `propose_server` call against what's saved.
-pub(super) fn plan_server(params: &Value, saved: &SavedServers) -> Result<PlannedServer, ServerProblem> {
+pub(super) fn plan_server(params: &Value, known: Known<'_>) -> Result<PlannedServer, ServerProblem> {
+    let Known { saved, ssh } = known;
     let object = params.as_object().ok_or(ServerProblem::Malformed)?;
     if let Some(key) = object
         .keys()
@@ -291,12 +323,12 @@ pub(super) fn plan_server(params: &Value, saved: &SavedServers) -> Result<Planne
     if ask.group_id.is_some() && ask.sweep_id.is_none() {
         return Err(ServerProblem::GroupIdWithoutSweep);
     }
-    check_shape(&ask, protocol)?;
+    check_shape(&ask, protocol, ssh)?;
     check_values(&ask)?;
 
     let (draft, edit, own_row) = match &ask.editing {
         Some(editing) => plan_edit(&ask, protocol, editing, saved)?,
-        None => plan_add(&ask, protocol, saved)?,
+        None => plan_add(&ask, protocol, saved, ssh)?,
     };
     if let Some(name) = &ask.name {
         check_name_free(name, own_row.as_deref(), saved)?;
@@ -324,11 +356,15 @@ pub(super) fn plan_server(params: &Value, saved: &SavedServers) -> Result<Planne
 
 /// Every field the call names is one this protocol takes for an add (or an edit), and an add
 /// names every field it needs.
-fn check_shape(ask: &Ask, protocol: DraftProtocol) -> Result<(), ServerProblem> {
+fn check_shape(ask: &Ask, protocol: DraftProtocol, ssh: &SshNames) -> Result<(), ServerProblem> {
     let map = field_map(protocol);
+    let by_ssh_name = ask.has(Field::SshHost) && map.add.contains(&Field::SshHost) && matches!(ssh, SshNames::Known(_));
+    // An SSH name says all three, so one beside it would be a second answer to the same question.
+    let said_by_the_name = |field: &Field| matches!(field, Field::Host | Field::Port | Field::Username);
     let allowed = |field: &Field| match ask.editing {
         Some(_) => map.edit.contains(field) || map.identity.contains(field),
-        None => map.add.contains(field),
+        None if *field == Field::SshHost => by_ssh_name,
+        None => map.add.contains(field) && !(by_ssh_name && said_by_the_name(field)),
     };
     if let Some(field) = Field::ALL.iter().find(|field| ask.has(**field) && !allowed(field)) {
         return Err(ServerProblem::UnboundField {
@@ -340,7 +376,11 @@ fn check_shape(ask: &Ask, protocol: DraftProtocol) -> Result<(), ServerProblem> 
             // A bucket under no saved account would be a new account, which only the user adds.
             return Err(ServerProblem::ProtocolNotProposable);
         }
-        if let Some(field) = map.required.iter().find(|field| !ask.has(**field)) {
+        if let Some(field) = map
+            .required
+            .iter()
+            .find(|field| !ask.has(**field) && !(by_ssh_name && said_by_the_name(field)))
+        {
             return Err(ServerProblem::MissingField { field: field.key() });
         }
     }
@@ -470,6 +510,7 @@ fn plan_add(
     ask: &Ask,
     protocol: DraftProtocol,
     saved: &SavedServers,
+    ssh: &SshNames,
 ) -> Result<(ServerDraft, Option<ServerEdit>, Option<String>), ServerProblem> {
     let mut draft = ServerDraft {
         display_name: ask.name.clone(),
@@ -487,6 +528,9 @@ fn plan_add(
         start_folder: ask.start_folder.clone(),
         ..ServerDraft::new(protocol)
     };
+    if let Some(alias) = &ask.ssh_host {
+        draft = with_ssh_host(draft, alias, ssh)?;
+    }
     match protocol {
         DraftProtocol::Smb => draft.port = Some(draft.port.unwrap_or(SMB_PORT)),
         DraftProtocol::Sftp => {
@@ -508,6 +552,7 @@ fn plan_add(
     check_start_folder(&draft)?;
     let placed = saved.place_add(&draft).map_err(|clash| match clash {
         AddClash::UnknownAccount { id } => ServerProblem::UnknownServer { id },
+        AddClash::AlreadySaved { .. } if ask.ssh_host.is_some() => ServerProblem::SshHostSaved,
         AddClash::AlreadySaved { server_id } => ServerProblem::AlreadySaved { server_id },
         AddClash::Unkeyable => ServerProblem::BadField {
             field: Field::Url.key(),
@@ -515,6 +560,46 @@ fn plan_add(
         },
     })?;
     Ok((draft, None, placed.own_row))
+}
+
+/// `draft` at the server `alias` stands for: its address, account, and key file, beside the alias
+/// itself, which the approval resolves again.
+fn with_ssh_host(draft: ServerDraft, alias: &str, ssh: &SshNames) -> Result<ServerDraft, ServerProblem> {
+    let SshNames::Known(hosts) = ssh else {
+        return Err(ServerProblem::UnboundField {
+            field: Field::SshHost.key().to_string(),
+        });
+    };
+    let host = hosts
+        .iter()
+        .find(|host| host.alias == alias)
+        .ok_or(ServerProblem::UnknownSshHost)?;
+    if host.proxy.is_some() {
+        return Err(ServerProblem::SshHostProxied);
+    }
+    // The card's own rules, on values the model never sees: what a reviewer reads is what lands.
+    let plain = check_host(&host.host).is_ok()
+        && validate_plain_leaf(&host.username).is_ok()
+        && host
+            .key_file
+            .as_ref()
+            .is_none_or(|path| path.len() <= MAX_PATH_BYTES && !path.chars().any(hides_itself));
+    if !plain {
+        return Err(ServerProblem::SshHostUnusable);
+    }
+    Ok(ServerDraft {
+        host: Some(host.host.clone()),
+        port: Some(host.port),
+        username: Some(host.username.clone()),
+        key_file: host.key_file.clone(),
+        ssh_host: Some(host.alias.clone()),
+        ..draft
+    })
+}
+
+/// Whether a character would make a path read as something it isn't.
+fn hides_itself(ch: char) -> bool {
+    ch.is_control() || is_invisible_format(ch)
 }
 
 /// A change to a saved place: its address and who it signs in as stay exactly as saved, and
@@ -616,8 +701,12 @@ fn check_name_free(name: &str, own_row: Option<&str>, saved: &SavedServers) -> R
     }
 }
 
-/// What a card with no name leads with.
+/// What a card with no name leads with: the SSH name it came from, which is all the model may read
+/// back, else the address.
 fn address_of(draft: &ServerDraft) -> String {
+    if let Some(alias) = &draft.ssh_host {
+        return alias.clone();
+    }
     let address = match draft.protocol {
         DraftProtocol::Webdav => draft.url.clone(),
         DraftProtocol::S3 => draft.bucket.clone(),

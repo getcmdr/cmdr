@@ -71,6 +71,7 @@ pub(super) fn failure_token(error: &ViewerError) -> &'static str {
         ViewerError::LinkNeedsConsent => "link_needs_consent",
         ViewerError::PermissionDenied { .. } => "permission_denied",
         ViewerError::DeviceDisconnected => "device_disconnected",
+        ViewerError::DirectConnectionOff => "direct_connection_off",
         // Only an "Open with" pull checks for room, so a viewer open never carries it.
         ViewerError::NotEnoughSpace { .. } => "not_enough_space",
     }

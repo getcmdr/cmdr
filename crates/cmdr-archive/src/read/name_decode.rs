@@ -14,6 +14,7 @@ use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use cmdr_fs::numbered_names::{numbered_name, split_extension, split_sequence};
 
 use super::error::ArchiveError;
+use super::link_target::LinkTarget;
 use super::name::{SanitizedName, sanitize_entry_name};
 use super::name_detect;
 use super::name_encoding::ByteEncoding;
@@ -31,13 +32,28 @@ pub(super) struct UndecodedName {
 /// a name of `entries` that was text already keeping its own.
 pub(super) fn decode_names<H>(entries: &mut [(RawEntry, H)], undecoded: &[UndecodedName]) -> Result<(), ArchiveError> {
     if undecoded.is_empty() {
+        decode_targets(entries, None);
         return Ok(());
     }
     let encoding = shared_encoding(undecoded.iter().map(|name| &name.bytes));
     for name in undecoded {
         entries[name.entry].0.name = encoding.decode(&name.bytes);
     }
-    keep_apart(entries, undecoded)
+    let numbered_any = keep_apart(entries, undecoded)?;
+    decode_targets(entries, (!numbered_any).then_some(encoding));
+    Ok(())
+}
+
+/// Reads the links' targets that aren't text in `encoding`, the one the names were in, so
+/// that a link still says what its file is called now. Without one (no name to tell it by,
+/// or a name that was numbered, so a target may mean either file) such a link is
+/// unreadable, ❌ never a guess that leads nowhere.
+fn decode_targets<H>(entries: &mut [(RawEntry, H)], encoding: Option<ByteEncoding>) {
+    for (entry, _) in entries {
+        if let Some(link) = entry.link.take_if(|link| matches!(link, LinkTarget::Undecoded(_))) {
+            entry.link = Some(link.decoded(encoding));
+        }
+    }
 }
 
 /// The encoding `names` read in. Shift_JIS needs one name only it explains, since
@@ -54,8 +70,9 @@ fn shared_encoding<B: AsRef<[u8]>>(names: impl Iterator<Item = B> + Clone) -> By
 /// tar holding two versions of a file, and the later one wins.
 ///
 /// Folders whose names decode alike stay one folder, which loses nothing. Only
-/// paths outside ASCII are looked at: an ASCII one has one spelling.
-fn keep_apart<H>(entries: &mut [(RawEntry, H)], undecoded: &[UndecodedName]) -> Result<(), ArchiveError> {
+/// paths outside ASCII are looked at: an ASCII one has one spelling. Answers whether it
+/// numbered any.
+fn keep_apart<H>(entries: &mut [(RawEntry, H)], undecoded: &[UndecodedName]) -> Result<bool, ArchiveError> {
     let mut raw: Vec<Option<&[u8]>> = vec![None; entries.len()];
     for name in undecoded {
         raw[name.entry] = Some(&name.bytes);
@@ -72,6 +89,7 @@ fn keep_apart<H>(entries: &mut [(RawEntry, H)], undecoded: &[UndecodedName]) -> 
             }
         }
     }
+    let mut numbered_any = false;
     for was_text in [true, false] {
         for (index, (entry, _)) in entries.iter_mut().enumerate() {
             if raw[index].is_none() == was_text
@@ -81,11 +99,12 @@ fn keep_apart<H>(entries: &mut [(RawEntry, H)], undecoded: &[UndecodedName]) -> 
                 let bytes = raw[index].unwrap_or(entry.name.as_bytes());
                 if let Some(numbered) = claims.claim_file(&path, bytes, was_text)? {
                     entry.name = numbered;
+                    numbered_any = true;
                 }
             }
         }
     }
-    Ok(())
+    Ok(numbered_any)
 }
 
 /// The path the tree will hold `name` at, when another name could spell it too.

@@ -59,14 +59,14 @@ use super::host::pulls::{PreviewTemp, TempRemoval};
 use super::pending_open::PendingOpen;
 use super::volume_error::map_volume_error;
 use crate::file_system::volume::RoutedKind;
-use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
+use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
 
 // Draining a volume's read stream into the temp, under the cap.
 #[path = "materialize_stream.rs"]
 mod stream;
 
 use stream::stream_to_file;
-pub(crate) use stream::{StreamedMember, stream_member_to_temp_in};
+pub(crate) use stream::{StreamedMember, stream_member_to_temp_in, unless_stopped};
 
 /// Max bytes to materialize for a single preview. Above this the open is refused
 /// (typed) before any extraction, which doubles as the zip-bomb guard.

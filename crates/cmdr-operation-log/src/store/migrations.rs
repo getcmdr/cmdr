@@ -27,7 +27,7 @@
 //! the prior steps produced, so it must be written against that shape, not the
 //! latest structs.
 
-use rusqlite::{Connection, Transaction};
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use super::OperationLogStoreError;
 
@@ -93,6 +93,21 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "operation_items.source_mtime: the original's own date, for a copy's undo to check",
         up: migrate_v9_source_mtime,
     },
+    Migration {
+        version: 10,
+        description: "operation_items.came_home: a move back whose file is home while its moved copy stayed",
+        up: migrate_v10_came_home,
+    },
+    Migration {
+        version: 11,
+        description: "operation_agents: which outside agent an operation is credited to",
+        up: migrate_v11_operation_agents,
+    },
+    Migration {
+        version: 12,
+        description: "operation_items.outcome may read pending: a metadata write recorded before it happens",
+        up: migrate_v12_pending_outcome,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a
@@ -128,7 +143,12 @@ pub fn run_migrations(conn: &Connection, migrations: &[Migration]) -> Result<(),
         // The ladder runs while the app launches, so a slow step is a slow launch:
         // every step logs what it cost.
         let started = cmdr_fs::rt::now();
-        let tx = conn.unchecked_transaction()?;
+        // The write lock first, then the version again: another process may have run this step
+        // since we read it, and running it twice would fail and leave us without a history.
+        let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+        if read_schema_version(&tx)? >= migration.version {
+            continue;
+        }
         (migration.up)(&tx)?;
         stamp_schema_version(&tx, migration.version)?;
         tx.commit()?;
@@ -422,4 +442,50 @@ fn migrate_v8_packed_originals(tx: &Transaction<'_>) -> rusqlite::Result<()> {
 /// row, never filtered on. Constant-time on any journal.
 fn migrate_v9_source_mtime(tx: &Transaction<'_>) -> rusqlite::Result<()> {
     tx.execute_batch("ALTER TABLE operation_items ADD COLUMN source_mtime INTEGER;")
+}
+
+/// Version 10: remember a move back that got halfway, its file home and its moved copy still
+/// there, as JSON text (`store/came_home.rs`, the one place that spells it) (#2299).
+///
+/// The next undo deletes the moved copy only when this proves both files are the two it left.
+/// Only the rollback engine writes it, on the original op's rows. Nullable, no default, and
+/// **no backfill**: an older half-done row can't say what came home, so its undo finds the
+/// place taken and keeps both files, as it always did. No index: read per item alongside the
+/// row, never filtered on. Constant-time on any journal.
+fn migrate_v10_came_home(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch("ALTER TABLE operation_items ADD COLUMN came_home TEXT;")
+}
+
+/// Version 11: record WHICH outside agent an operation is credited to (#1994), beside its
+/// `initiator`, which says only that one did (`aiClient`).
+///
+/// A side table, so the write engine stays blind to agents: the host credits an operation
+/// through the writer, and only a credited one has a row. `agent_id` is a hash of what the OS
+/// proves; `agent_label` the name it proves, `verified` how far to trust that name; and
+/// `client_name` only what the agent calls itself.
+///
+/// The row goes with its operation (`ON DELETE CASCADE`: every connection enforces foreign
+/// keys). **No backfill**: an older operation never recorded its agent, so it reads as having
+/// none. Constant-time on any journal.
+fn migrate_v11_operation_agents(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE operation_agents (
+             op_id       TEXT    PRIMARY KEY REFERENCES operations(op_id) ON DELETE CASCADE,
+             agent_id    TEXT    NOT NULL,
+             agent_label TEXT    NOT NULL,
+             verified    INTEGER NOT NULL,
+             client_name TEXT
+         ) WITHOUT ROWID;
+         CREATE INDEX operation_agents_agent ON operation_agents (agent_id);",
+    )
+}
+
+/// Version 12: a row's `outcome` may read `pending`: a tag write or an attributes change is
+/// recorded before it happens (#2139).
+///
+/// Nothing to transform: `outcome` is free text, and no older row is pending. The step is here for
+/// its number alone. An older build can't read the token, and would show or drop such a row, so it
+/// has to refuse the file.
+fn migrate_v12_pending_outcome(_tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    Ok(())
 }

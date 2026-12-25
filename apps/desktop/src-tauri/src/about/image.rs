@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 use cmdr_about::fact::{Fact, UnknownWhy};
 use cmdr_about::payload::ImageContents;
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::media_index::read::{ImageFacts, MediaIndex};
 
 use crate::tools::sensitive::{classify, refuse_private_key_text};
@@ -23,7 +24,7 @@ pub(crate) struct ImagePlace {
     pub(crate) data_dir: PathBuf,
     /// The volumes whose image index may hold it, first match wins: the item's
     /// own, then the drive index's (the boot disk's index walks a cloud drive).
-    pub(crate) volume_ids: Vec<String>,
+    pub(crate) volume_ids: Vec<VolumeId>,
     /// The picture's path, as the index stored it.
     pub(crate) path: String,
 }
@@ -31,9 +32,9 @@ pub(crate) struct ImagePlace {
 impl ImagePlace {
     /// `volume_id`, then `index_id` when it's another volume.
     pub(crate) fn new(data_dir: PathBuf, volume_id: &str, index_id: &str, path: &str) -> Self {
-        let mut volume_ids = vec![volume_id.to_string()];
+        let mut volume_ids = vec![VolumeId::from_wire(volume_id)];
         if index_id != volume_id {
-            volume_ids.push(index_id.to_string());
+            volume_ids.push(VolumeId::from_wire(index_id));
         }
         Self {
             data_dir,
@@ -82,6 +83,7 @@ fn fact_of(facts: &ImageFacts) -> Fact<ImageContents> {
 #[cfg(test)]
 mod tests {
     use cmdr_about::text::ItemText;
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_index::media_index::testing::seed_ocr_row;
 
     use super::*;
@@ -95,7 +97,12 @@ mod tests {
     fn an_indexed_picture_shows_its_recognized_text() {
         let dir = TestDir::new("about-image-indexed");
         let path = "/Users/someone/Pictures/receipt.png";
-        seed_ocr_row(&dir, "root", path, "Corner Cafe\nLatte 45.00\nTotal 45.00\nThanks");
+        seed_ocr_row(
+            &dir,
+            &test_volume_id("root"),
+            path,
+            "Corner Cafe\nLatte 45.00\nTotal 45.00\nThanks",
+        );
 
         let Fact::Known(contents) = image_contents_fact(&place(&dir, path), true) else {
             panic!("an indexed picture is known");
@@ -113,7 +120,7 @@ mod tests {
             image_contents_fact(&place(&dir, path), true),
             Fact::unknown(UnknownWhy::NotIndexed)
         );
-        seed_ocr_row(&dir, "root", path, "words");
+        seed_ocr_row(&dir, &test_volume_id("root"), path, "words");
         assert_eq!(
             image_contents_fact(&place(&dir, path), false),
             Fact::unknown(UnknownWhy::IndexingOff),
@@ -127,7 +134,7 @@ mod tests {
     fn the_index_volume_answers_after_the_items_own() {
         let dir = TestDir::new("about-image-index-volume");
         let path = "/Users/someone/Library/CloudStorage/Drive/scan.png";
-        seed_ocr_row(&dir, "root", path, "Lease agreement");
+        seed_ocr_row(&dir, &test_volume_id("root"), path, "Lease agreement");
         let place = ImagePlace::new(dir.as_ref().to_path_buf(), "cloud-drive", "root", path);
         assert!(matches!(image_contents_fact(&place, true), Fact::Known(_)));
     }
@@ -136,7 +143,7 @@ mod tests {
     fn a_protected_path_is_never_looked_up() {
         let dir = TestDir::new("about-image-protected");
         let path = "/Users/someone/.ssh/key-photo.png";
-        seed_ocr_row(&dir, "root", path, "secret words");
+        seed_ocr_row(&dir, &test_volume_id("root"), path, "secret words");
         assert_eq!(
             image_contents_fact(&place(&dir, path), true),
             Fact::unknown(UnknownWhy::Protected)
@@ -153,7 +160,7 @@ mod tests {
             "{}\n-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA==",
             "line\n".repeat(50)
         );
-        seed_ocr_row(&dir, "root", path, &text);
+        seed_ocr_row(&dir, &test_volume_id("root"), path, &text);
         assert_eq!(
             image_contents_fact(&place(&dir, path), true),
             Fact::unknown(UnknownWhy::Protected)

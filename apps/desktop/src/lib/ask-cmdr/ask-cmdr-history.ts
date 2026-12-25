@@ -28,7 +28,7 @@ export function buildRailMessages(detail: ConversationDetailView): RailMessage[]
     const running = since !== null && message.seq > since
     if (message.role === 'user') {
       open = null
-      out.push(openerItem(message))
+      out.push(...openerItems(message))
     } else if (message.role === 'assistant') {
       if (open?.turnId !== message.turnId) {
         open = emptyBubble(message.turnId)
@@ -43,6 +43,8 @@ export function buildRailMessages(detail: ConversationDetailView): RailMessage[]
   for (const bubble of out) {
     if (bubble.kind === 'assistant' && !bubble.streaming) bubble.rounds = settleRounds(bubble.rounds)
   }
+  // The card the thread's next message carries: nothing stored holds it yet, so it has no row's id.
+  if (detail.unsentCard) out.push({ kind: 'aboutCard', id: null, card: detail.unsentCard })
   return out.filter((item) => item.kind !== 'assistant' || item.rounds.length > 0)
 }
 
@@ -65,13 +67,17 @@ function addRound(bubble: AssistantItem, message: MessageView, running: boolean)
 
 /** The row that opens a turn. A wake opens its thread with a structured digest rather than typed
  * prose, and a rejected sweep opens its follow-up turn with the decisions, so the user-role row
- * can carry either. Those win when they're there: neither also types something. */
-export function openerItem(message: MessageView): RailMessage {
+ * can carry either. Those win when they're there: neither also types something. A chat continued
+ * from a "Tell me about this" card opens with the card AND what the person typed under it, both off
+ * the one row. */
+export function openerItems(message: MessageView): RailMessage[] {
   const digest = message.blocks.find((b) => b.type === 'wakeDigest')
-  if (digest) return { kind: 'wakeDigest', id: message.id, folders: digest.folders, rollups: digest.rollups }
+  if (digest) return [{ kind: 'wakeDigest', id: message.id, folders: digest.folders, rollups: digest.rollups }]
   const decisions = message.blocks.find((b) => b.type === 'proposalDecisions')
-  if (decisions) return { kind: 'proposalDecisions', id: message.id, decisions: decisions.decisions }
-  return { kind: 'user', id: message.id, text: joinText(message), attachments: [] }
+  if (decisions) return [{ kind: 'proposalDecisions', id: message.id, decisions: decisions.decisions }]
+  const typed: RailMessage = { kind: 'user', id: message.id, text: joinText(message), attachments: [] }
+  const about = message.blocks.find((b) => b.type === 'aboutCard')
+  return about ? [{ kind: 'aboutCard', id: message.id, card: about.card }, typed] : [typed]
 }
 
 function emptyBubble(turnId: number | null): AssistantItem {

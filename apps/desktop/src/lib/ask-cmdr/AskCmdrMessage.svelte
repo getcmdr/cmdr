@@ -21,12 +21,14 @@
     import AskCmdrTurnStats from './AskCmdrTurnStats.svelte'
     import type { RevealPath } from './ask-cmdr-tool-line'
     import AskCmdrAttachmentChip from './AskCmdrAttachmentChip.svelte'
+    import AskCmdrAboutCard from './AskCmdrAboutCard.svelte'
     import AskCmdrWakeDigest from './AskCmdrWakeDigest.svelte'
     import AskCmdrProposalDecisions from './AskCmdrProposalDecisions.svelte'
     import { formatInteger } from '#lib/intl/number-format.js'
-    import { askCmdrState, sendMessage, undoRename, type RailMessage } from './ask-cmdr-trigger.svelte'
+    import { askCmdrState, continueWithoutCard, sendMessage, undoRename, unstoredCard, type RailMessage } from './ask-cmdr-trigger.svelte'
     import AskCmdrLimitNotice from './AskCmdrLimitNotice.svelte'
     import CopyButton from '#lib/ui/CopyButton.svelte'
+    import LinkButton from '#lib/ui/LinkButton.svelte'
     import { messageMarkdown } from './ask-cmdr-message-copy'
 
     interface Props {
@@ -118,6 +120,20 @@
             {/if}
         </div>
     </div>
+{:else if message.kind === 'aboutCard'}
+    <!-- The card this chat continued from: its question on the person's side, its answer below. -->
+    <div class="msg user">
+        <div class="user-stack">
+            <div class="bubble-wrap">
+                <div class="bubble type-small" data-text-region data-find-region>{tString('askCmdr.aboutCard.question', {
+                        name: message.card.item.name,
+                    })}</div>
+            </div>
+        </div>
+    </div>
+    <div class="msg">
+        <AskCmdrAboutCard card={message.card} {revealPath} />
+    </div>
 {:else if message.kind === 'wakeDigest'}
     <!-- The opener of a thread the agent started for itself. Full width rather than a
          right-aligned bubble: nobody typed it, so it doesn't belong on the user's side. -->
@@ -200,6 +216,9 @@
                 <!-- The provider's own wording, so the user sees what to fix. Plain {text}
                      (Svelte auto-escapes) — never {@html}; this string is untrusted. -->
                 <span class="error-detail type-fine-print">{message.detail}</span>
+            {/if}
+            {#if message.errorKind === 'aboutCardGone' && unstoredCard() !== null}
+                <span><LinkButton onclick={continueWithoutCard}>{tString('askCmdr.aboutCard.continueWithout')}</LinkButton></span>
             {/if}
         </div>
     </div>
@@ -485,6 +504,11 @@
         padding: var(--spacing-xs) var(--spacing-sm);
         background: var(--color-bg-tertiary);
         border-radius: var(--radius-md);
+    }
+
+    /* A long line would squeeze the glyph to a dot. */
+    .msg.error > :global(svg) {
+        flex: none;
     }
 
     .error-stack {

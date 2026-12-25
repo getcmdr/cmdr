@@ -15,10 +15,16 @@
 //! can't observe the schedule, so the request is remembered and run by whoever was
 //! in the way, on their way out.
 //!
+//! A START can be turned away at the same door, by a walk the stop before it cancelled and
+//! that hasn't noticed yet. It remembers its walk the same way (`state/startup.rs`), so
+//! turning a drive off and straight back on ends with a walked drive.
+//!
 //! The request itself lives in the claim table (`cover/live.rs`), beside the
 //! holders it is waiting for, so "may it start" is one question rather than two
 //! that can disagree. What lives here is what the request MEANS and what running
 //! it does.
+
+use cmdr_fs::volume::VolumeId;
 
 /// Why a (re)scan didn't start.
 ///
@@ -98,37 +104,35 @@ pub(crate) enum RescanOutcome {
 /// a truncating rescan landing in that window would stamp the old scan's marker
 /// onto the new scan's partial index. Guarded by
 /// `tests::every_whole_volume_holder_runs_the_rescan_it_owes`.
-pub(in crate::indexing) fn run_if_owed(volume_id: &str) {
+pub(in crate::indexing) fn run_if_owed(volume_id: &VolumeId) {
+    // A first index waits for ground its own way: it resumes, ❌ never rescans.
+    super::completion_retry::the_ground_came_free(volume_id);
     if !super::cover::a_rescan_can_start(volume_id) {
         return;
     }
-    let volume_id = volume_id.to_string();
+    let volume_id = volume_id.clone();
     crate::indexing::host::runtime::spawn(async move { run_owed_now(&volume_id) });
 }
 
 /// The scan itself, run on whatever thread calls this. [`run_if_owed`] is the
 /// production door; this is what it does once it's off the holder's thread, and
 /// what a test drives when it wants the answer without waiting for a task.
-pub(in crate::indexing) fn run_owed_now(volume_id: &str) {
-    if !super::cover::take_rescan(volume_id) {
-        return;
-    }
-    // The master switch outranks a request made before it went off. Dropping the
-    // request rather than re-remembering it matches what master-off does to every
-    // other pending intent: the volumes to resume are recomputed from per-drive
-    // intent when it comes back on.
-    if !super::master::master_enabled() {
-        log::info!("Rescan request: dropping '{volume_id}'s remembered scan, drive indexing is off");
-        return;
-    }
-    match super::state::force_scan(volume_id) {
-        Ok(RescanOutcome::Started) => log::info!("Rescan request: '{volume_id}' got the scan it was waiting for"),
-        // `force_scan` put the request back, so whoever holds the ground now
+///
+/// The request is spent only with the volume's manager in hand
+/// (`state::run_the_owed_scan`). One that finds the manager out for something else stays
+/// remembered, and whoever hands that manager back asks again.
+pub(in crate::indexing) fn run_owed_now(volume_id: &VolumeId) {
+    match super::state::run_the_owed_scan(volume_id) {
+        Ok(None) => {}
+        Ok(Some(RescanOutcome::Started)) => {
+            log::info!("Rescan request: '{volume_id}' got the scan it was waiting for");
+        }
+        // The attempt put the request back, so whoever holds the ground now
         // carries it out.
-        Ok(RescanOutcome::DeferredUntilSearchEnds) => {
+        Ok(Some(RescanOutcome::DeferredUntilSearchEnds)) => {
             log::info!("Rescan request: '{volume_id}' is still being walked; its scan waits for that walk");
         }
-        Ok(RescanOutcome::DeferredUntilScanEnds) => {
+        Ok(Some(RescanOutcome::DeferredUntilScanEnds)) => {
             log::info!("Rescan request: '{volume_id}' is still being rebuilt; its scan waits for that run");
         }
         Err(e) => log::warn!("Rescan request: '{volume_id}' couldn't take its remembered scan: {e}"),

@@ -3,7 +3,7 @@
 //! after its own write through it, and the copy engine's fresh-listing oracle
 //! asks it.
 //!
-//! ❗ The desktop does NOT use this: its `listing_host::backends::AppListings`
+//! ❗ The desktop does NOT use this: its `host_wiring::listing::backends::AppListings`
 //! sends every change through a composer (the drive index, the cloud badges,
 //! then the panes) and answers local watch coverage from FSEvents, neither of
 //! which this engine knows about.
@@ -17,7 +17,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::rt::{Runtime, time};
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{DirectoryChange, DirectoryRead, SupportedDates};
+use cmdr_fs::volume::{DirectoryChange, DirectoryRead, SupportedDates, VolumeId};
 
 use cmdr_listing::{DirectorySortMode, EffectiveSort, Listings, SortColumn, SortOrder, TagReads, sort_entries};
 
@@ -66,14 +66,14 @@ impl BackendListings {
 }
 
 impl ListingHost for BackendListings {
-    fn begin_directory_read(&self, volume_id: &str, parent_path: &AppPath) -> DirectoryRead {
+    fn begin_directory_read(&self, volume_id: &VolumeId, parent_path: &AppPath) -> DirectoryRead {
         match self.listings.get() {
             Some(listings) => listings.begin_directory_read(volume_id, parent_path),
             None => DirectoryRead::undated(),
         }
     }
 
-    fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
+    fn directory_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange) {
         let feed = self.sizes.get();
         if let Some(feed) = feed {
             feed.sizes.changed(parent_path, &change);
@@ -87,7 +87,7 @@ impl ListingHost for BackendListings {
         };
         if feed.sizes.note_moved(parent_path) {
             let (sizes, sink, listings) = (Arc::clone(&feed.sizes), Arc::clone(&feed.sink), listings.clone());
-            let volume_id = volume_id.to_string();
+            let volume_id = volume_id.clone();
             drop(feed.runtime.spawn(async move {
                 // allowed-test-sleep: the gather window is product behavior, not a test wait.
                 time::sleep(SIZES_GATHER).await;
@@ -96,18 +96,18 @@ impl ListingHost for BackendListings {
         }
     }
 
-    fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
+    fn authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
         self.listings.get()?.authoritative_listing(volume_id, path)
     }
 
-    fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<String> {
+    fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<VolumeId> {
         self.listings
             .get()
             .map(|l| l.volume_ids_with_listings(volume_id_prefix))
             .unwrap_or_default()
     }
 
-    fn open_listing_paths(&self, volume_id: &str) -> Vec<AppPathBuf> {
+    fn open_listing_paths(&self, volume_id: &VolumeId) -> Vec<AppPathBuf> {
         self.listings
             .get()
             .map(|l| l.open_listing_paths(volume_id))
@@ -116,7 +116,7 @@ impl ListingHost for BackendListings {
 
     fn refresh_archive_listings<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {

@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Slå på och öppna",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Koppla från",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -130,6 +134,30 @@
   "servers.refusal.authMethodUnsupported": "Den här servern använder en inloggningsmetod som Cmdr inte stöder än.",
   "@servers.refusal.authMethodUnsupported": {
     "sourceHash": "48b9b15"
+  },
+  "servers.refusal.sshKeysOnly": "Den här servern godtar bara SSH-nycklar. Välj en nyckelfil eller slå på ”Använd ssh-agent”.",
+  "@servers.refusal.sshKeysOnly": {
+    "sourceHash": "98e1a00"
+  },
+  "servers.refusal.sshKeysRejected": "{host} godtog inte dina SSH-nycklar för {username}.",
+  "@servers.refusal.sshKeysRejected": {
+    "sourceHash": "cf01d97"
+  },
+  "servers.refusal.sshAgentEmpty": "Det finns inga nycklar i din ssh-agent. Lägg till en med ssh-add eller välj en nyckelfil.",
+  "@servers.refusal.sshAgentEmpty": {
+    "sourceHash": "2ca2540"
+  },
+  "servers.refusal.sshKeyUnreadable": "Cmdr kan inte läsa någon privat nyckel från den här nyckelfilen. Välj en annan.",
+  "@servers.refusal.sshKeyUnreadable": {
+    "sourceHash": "56c8bdf"
+  },
+  "servers.refusal.keyPassphraseNeeded": "Den här nyckelfilen är låst. Skriv nyckelns lösenfras.",
+  "@servers.refusal.keyPassphraseNeeded": {
+    "sourceHash": "d28c8eb"
+  },
+  "servers.refusal.keyPassphraseRejected": "Den lösenfrasen låser inte upp nyckelfilen.",
+  "@servers.refusal.keyPassphraseRejected": {
+    "sourceHash": "49e5ae1"
   },
   "servers.refusal.certificateUntrusted": "{platform, select, macos {macOS litar inte på den här serverns certifikat. Lägg till det i Nyckelhanterare och försök sedan igen.} windows {Windows litar inte på den här serverns certifikat. Lägg till det bland dina betrodda certifikat i ”Hantera användarcertifikat” och försök sedan igen.} other {Den här serverns certifikat är inte betrott på den här datorn. Lägg till det bland systemets betrodda certifikat och försök sedan igen.}}",
   "@servers.refusal.certificateUntrusted": {
@@ -158,6 +186,14 @@
   "servers.refusal.unreachable": "Cmdr kunde inte nå {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "Direktanslutningar till delade SMB-mappar är avstängda och ”{share}” finns bara inuti Cmdr, så det finns inget annat sätt att öppna den delade mappen.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "Direktanslutningen är avstängd för ”{share}” och den här delade mappen finns bara inuti Cmdr, så det finns inget annat sätt att öppna den.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Om servern är påslagen, kontrollera att Cmdr tillåts under {localNetwork}.",
   "@servers.refusal.localNetworkHint": {
@@ -399,6 +435,18 @@
   "@servers.sheet.addressHelpSftp": {
     "sourceHash": "1e21d29"
   },
+  "servers.sheet.addressHelpSshNames": "Ett namn från din SSH-konfiguration, ett värdnamn eller en hel ssh-rad.",
+  "@servers.sheet.addressHelpSshNames": {
+    "sourceHash": "ed8a9d2"
+  },
+  "servers.sheet.sshHostThroughServer": "Går via {host}, vilket Cmdr inte stöder än",
+  "@servers.sheet.sshHostThroughServer": {
+    "sourceHash": "f8f041a"
+  },
+  "servers.sheet.sshHostThroughCommand": "Går via ett proxykommando, vilket Cmdr inte stöder än",
+  "@servers.sheet.sshHostThroughCommand": {
+    "sourceHash": "0b85e3c"
+  },
   "servers.sheet.addressHelpSmb": "Ett värdnamn, en IP-adress eller en smb://-adress du har kopierat.",
   "@servers.sheet.addressHelpSmb": {
     "sourceHash": "4ab75e8"
@@ -543,6 +591,38 @@
   "servers.sheet.passphrase": "Nyckelns lösenfras",
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
+  },
+  "servers.sheet.sshKeysOnly": "Den här servern godtar bara SSH-nycklar.",
+  "@servers.sheet.sshKeysOnly": {
+    "sourceHash": "a92850b"
+  },
+  "servers.sheet.sshKeysHelp": "”Använd mina SSH-nycklar” erbjuder servern alla nycklar i din ssh-agent. ”Välj en nyckelfil…” erbjuder bara den nyckeln.",
+  "@servers.sheet.sshKeysHelp": {
+    "sourceHash": "1b81010"
+  },
+  "servers.sheet.useSshAgent": "Använd mina SSH-nycklar",
+  "@servers.sheet.useSshAgent": {
+    "sourceHash": "7db492b"
+  },
+  "servers.sheet.chooseKeyFile": "Välj en nyckelfil…",
+  "@servers.sheet.chooseKeyFile": {
+    "sourceHash": "9a3961d"
+  },
+  "servers.sheet.useSshKey": "Använd en SSH-nyckel i stället",
+  "@servers.sheet.useSshKey": {
+    "sourceHash": "d6de1a2"
+  },
+  "servers.sheet.useOtherSshKey": "Använd en annan nyckel i stället",
+  "@servers.sheet.useOtherSshKey": {
+    "sourceHash": "ad090bc"
+  },
+  "servers.sheet.usePassword": "Använd ett lösenord i stället",
+  "@servers.sheet.usePassword": {
+    "sourceHash": "cd40fe2"
+  },
+  "servers.sheet.differentAccount": "Använd ett annat konto…",
+  "@servers.sheet.differentAccount": {
+    "sourceHash": "919a709"
   },
   "servers.sheet.remember": "{platform, select, macos {Kom ihåg i nyckelringen} windows {Kom ihåg lösenord} linuxKde {Kom ihåg i KDE:s plånbok} other {Kom ihåg i nyckelringen}}",
   "@servers.sheet.remember": {

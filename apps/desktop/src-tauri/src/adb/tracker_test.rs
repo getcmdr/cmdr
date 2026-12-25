@@ -16,9 +16,9 @@ use super::device_provider::{self, AdbDeviceProvider};
 use super::test_support::{dial, phone};
 use super::volume_wiring::{apply_settings_at, start_tracker_at};
 use crate::device_volumes::DeviceVolumeProvider;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::test_support::wait_until_async;
 use crate::volume_broadcast::volumes_changed_requests;
+use crate::volume_registry::get_volume_manager;
 
 /// A backstop, far above a push crossing loopback, which lands in milliseconds.
 const PUSH_BUDGET: Duration = Duration::from_secs(5);

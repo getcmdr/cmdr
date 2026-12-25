@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Wenn Cmdr nachschlägt, was eine Datei oder ein Ordner ist, dieselben Fakten, die „Erzähl mir etwas darüber“ sendet, ohne den Blick hinein",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Wenn Cmdr nachschlägt, was eine Datei oder ein Ordner ist, dieselben Fakten, die „Erzähl mir etwas darüber“ sendet, außer dem Blick hinein und der Angabe, wie oft du einen Ordner in Cmdr öffnest. Wenn du von der Karte aus in Ask Cmdr weitermachst, wird auch gesendet, was die KI auf die Karte geschrieben hat, und das kann beides erwähnen: was in der Datei steht und wie oft du den Ordner öffnest",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Angaben zu Fotos und Songs, wenn eine Umbenennung sie verwendet: Aufnahmedatum, Kamera, Titel, Interpret, Album und Ähnliches",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -194,6 +194,10 @@
   "ai.cloudConsent.askCmdr.item.appState": "Was Cmdr gerade macht: laufende und frühere Vorgänge, offene Dialoge, Favoriten, gespeicherte Orte, Laufwerksindizierung und welche Ordner am wichtigsten sind",
   "@ai.cloudConsent.askCmdr.item.appState": {
     "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.sshNames": "Die Servernamen in deiner SSH-Konfiguration, wenn Cmdr dort einen Server sucht, um ihn für dich hinzuzufügen. Nur die Namen, nie die Adressen, Benutzernamen oder Schlüssel dahinter",
+  "@ai.cloudConsent.askCmdr.item.sshNames": {
+    "sourceHash": "162d6fe"
   },
   "ai.cloudConsent.askCmdr.item.settings": "Deine Cmdr-Einstellungen und Tastaturkurzbefehle, auch die für die Bildindizierung gewählten Ordner und die Adresse deines KI-Dienstes. Alles, was nach einem Passwort, Schlüssel oder Token aussieht, wird unkenntlich gemacht, ebenso deine E-Mail-Adresse",
   "@ai.cloudConsent.askCmdr.item.settings": {
@@ -206,6 +210,10 @@
   "ai.cloudConsent.askCmdr.item.memory": "Die Notizen, die Cmdr über dich führt, bei jeder Nachricht erneut gesendet",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
+  },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Was du in deine eigene Datei CMDR.md geschrieben hast, falls es sie gibt, bei jeder Nachricht erneut gesendet",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
   },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr sendet nie ganze Dateien, Fotos oder Miniaturen. Wenn es mehr über eine Datei wissen muss, kann es einen begrenzten Teil davon lesen: ein paar Zeilen Text, einige Seiten eines PDFs samt Titel und Autor, die Blattnamen und einige Zeilen einer Tabelle, einen Teil des Textes in einem Office-Dokument (wie einer Word-Datei oder einer Präsentation), die Liste der Dateien in einem Archiv oder die Kameraangaben eines Fotos, einschließlich des Aufnahmeorts. Die Fotosuche funktioniert genauso: Der Text, den Cmdr in den passenden Fotos erkannt hat, und deren Tags gehen an deinen Anbieter, damit er sie finden kann.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
@@ -243,17 +251,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Die Liste „Was Cmdr sendet“ ist zu 99 % dieselbe wie in der Version, der du früher zugestimmt hast. Neu ist nur, dass der Agent jetzt in Tabellen, Dokumente und Präsentationen hineinschauen kann, um dir zu helfen, sie besser zu ordnen usw. Wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
+  "ai.cloudConsent.changed.documents.body": "Die Liste „Was Cmdr sendet“ ist zu 99 % dieselbe wie in der Version, der du früher zugestimmt hast. Neu sind nur vier Dinge. Der Agent kann jetzt in Tabellen, Dokumente und Präsentationen hineinschauen, um dir zu helfen, sie besser zu ordnen usw. Wenn du von einer Karte von „Erzähl mir etwas darüber“ aus in Ask Cmdr weitermachst, wird auch gesendet, was die KI auf die Karte geschrieben hat. Ask Cmdr kann die Servernamen in deiner SSH-Konfiguration nachschlagen, wenn du es bittest, einen Server davon hinzuzufügen. Und die Liste nennt jetzt auch deine Datei CMDR.md, falls es sie gibt: Cmdr hat sie schon bisher gesendet, wenn du gechattet hast, und sendet sie künftig auch, wenn es von selbst einen Chat beginnt. Wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "2c5ae68"
   },
   "ai.cloudConsent.changed.fileFacts.title": "Cloud-KI ist ausgeschaltet, weil sich geändert hat, was Cmdr sendet",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Die Liste „Was Cmdr sendet“ ist zu 99 % dieselbe wie in der Version, der du früher zugestimmt hast. Neu ist nur, dass der Agent jetzt Infos zu deinen Dateien nachschlagen kann, zum Beispiel von wo du sie heruntergeladen hast, wer sie signiert hat, welchen Git-Status sie haben und was in Dokumenten steht. Wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
+  "ai.cloudConsent.changed.fileFacts.body": "Die Liste „Was Cmdr sendet“ ist zu 99 % dieselbe wie in der Version, der du früher zugestimmt hast. Neu sind nur vier Dinge. Der Agent und „Erzähl mir etwas darüber“ können jetzt Infos zu deinen Dateien nachschlagen, zum Beispiel von wo du sie heruntergeladen hast, wer sie signiert hat, welchen Git-Status sie haben und was in Dokumenten steht. Wenn du von einer Karte von „Erzähl mir etwas darüber“ aus in Ask Cmdr weitermachst, wird auch gesendet, was die KI auf die Karte geschrieben hat. Ask Cmdr kann die Servernamen in deiner SSH-Konfiguration nachschlagen, wenn du es bittest, einen Server davon hinzuzufügen. Und die Liste nennt jetzt auch deine Datei CMDR.md, falls es sie gibt: Cmdr hat sie schon bisher gesendet, wenn du gechattet hast, und sendet sie künftig auch, wenn es von selbst einen Chat beginnt. Wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "8d29e9e"
   },
   "ai.cloudConsent.changed.several.body": "Seit der Version, der du früher zugestimmt hast, hat sich so einiges geändert. Schau dir die Liste unten an, und wenn das für dich okay ist, schalte Cloud-KI wieder ein.",
   "@ai.cloudConsent.changed.several.body": {

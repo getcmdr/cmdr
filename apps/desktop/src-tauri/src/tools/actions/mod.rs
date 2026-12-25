@@ -26,6 +26,7 @@ mod image_look;
 pub(crate) mod indexing;
 pub(crate) mod memory;
 pub(crate) mod multi_rename;
+mod named_results;
 pub(crate) mod nav;
 pub(crate) mod photos;
 pub(crate) mod quit;
@@ -39,12 +40,15 @@ pub(crate) mod view;
 pub(crate) use ack::{
     AckSignal, DEFAULT_ACK_TIMEOUT, NAV_ACK_TIMEOUT, snapshot_generation, snapshot_window_count, wait_for_ack,
 };
+use named_results::{ambiguous_name, pane_target_paths, shows_search_results};
 pub use tool_error::{ToolError, ToolResult};
 
 #[cfg(test)]
 mod action_row_tests;
 #[cfg(test)]
 mod round_trip_tests;
+#[cfg(test)]
+mod row_number_tests;
 #[cfg(test)]
 mod tests;
 
@@ -175,6 +179,24 @@ pub(super) fn required_pane_param(params: &Value) -> Result<&str, ToolError> {
     }
 }
 
+/// The `rowRevision` a row number must come with (#2284): the number says which row, and only the
+/// revision `cmdr://state` showed beside it says of which list. The window compares it with the rows
+/// it shows (`rowsChanged` for an old one); a missing one never gets that far. `with` names the
+/// parameter that needs it.
+pub(super) fn row_revision_param(params: &Value, with: &str) -> Result<u64, ToolError> {
+    params.get("rowRevision").and_then(Value::as_u64).ok_or_else(|| {
+        ToolError::refused(
+            refusal_tokens::INVALID_PARAMS,
+            format!(
+                "'{with}' needs 'rowRevision', the integer cmdr://state shows for that pane: rows move, and without it the \
+                 number could be another file. Nothing happened. Read cmdr://state and pass both, or name the file, which \
+                 needs none."
+            ),
+        )
+        .fact("missingProperties", ["rowRevision"])
+    })
+}
+
 /// Refuses a tool that acts on a pane's selection when that pane has none. Falling back to the
 /// cursor would aim at whatever the row happens to be: `select` left, `nav_to_path` right, and
 /// `tag clear` wipes the right pane's cursor item, a file nobody asked about.
@@ -204,9 +226,10 @@ pub(super) async fn flush_pane_state<R: Runtime>(app: &AppHandle<R>, pane: &str)
         .map(|_| ())
 }
 
-/// The one row called `name`, or `None`. Never `..` or a kind's trailing action row: neither is an
-/// item to act on. Search results come from many folders, so several rows can share a name, and the
-/// name alone can't say which file is meant: refused, with their paths.
+/// The one LOADED row called `name`, or `None`. Never `..` or a kind's trailing action row: neither is
+/// an item to act on. Several rows sharing a name are refused with their paths. ❗ Search results
+/// can hold another one past the loaded rows, so a tool that takes names goes through
+/// [`pane_target_paths`].
 pub(super) fn row_named<'a>(state: &'a PaneState, name: &str) -> Result<Option<&'a PaneFileEntry>, ToolError> {
     let mut rows = state
         .files
@@ -216,14 +239,7 @@ pub(super) fn row_named<'a>(state: &'a PaneState, name: &str) -> Result<Option<&
     let mut paths = vec![first.path.as_str()];
     paths.extend(rows.map(|f| f.path.as_str()).filter(|path| *path != first.path));
     if paths.len() > 1 {
-        return Err(ToolError::refused(
-            refusal_tokens::AMBIGUOUS_NAME,
-            format!(
-                "{} rows are called '{name}', so nothing happened. Select the one you mean by its row number.",
-                paths.len()
-            ),
-        )
-        .fact("paths", json!(paths)));
+        return Err(ambiguous_name(name, paths.len(), &paths));
     }
     Ok(Some(first))
 }
@@ -292,7 +308,7 @@ pub(super) fn resolve_pane_target_paths(state: &PaneState, names: Option<&[Strin
 /// `~/Downloads` and the frontend only understands absolute paths. Virtual paths
 /// (`mtp://…`, direct-SMB) never start with `~`, so they pass through untouched.
 fn expand_user_path(path: &str) -> String {
-    crate::commands::file_system::expand_tilde(path)
+    cmdr_fs::tilde::expand_tilde(path)
 }
 
 // ── Fitting a result to the caller's context ──────────────────────────────────
@@ -344,8 +360,8 @@ pub(crate) fn is_virtual_path(path: &str) -> bool {
 async fn validate_path_exists(path: &str) -> Result<(), ToolError> {
     // Read as a volume's path (a POSIX `/x` on Windows is a share's or a phone's), then the
     // route gate over the app path.
-    let routed = crate::commands::wire_path::read_on_volume(path)
-        .is_ok_and(|place| crate::file_system::volume::manager::app_path_routes_over_its_parent(&place));
+    let routed = crate::wire_path::read_on_volume(path)
+        .is_ok_and(|place| crate::volume_registry::app_path_routes_over_its_parent(&place));
     if is_virtual_path(path) || routed {
         return Ok(());
     }
@@ -572,7 +588,7 @@ where
     F: Fn(&str, &str) -> Option<Result<T, E>> + Send + 'static,
 {
     // With no window there's no frontend to answer, and an emit would go nowhere.
-    if crate::background::is_windowless() {
+    if crate::main_window_visibility::is_windowless() {
         return Err(crate::tools::ask::no_window());
     }
     let request_id = uuid::Uuid::new_v4().to_string();

@@ -78,15 +78,6 @@ fn the_channel_window_is_raised_well_past_the_library_default() {
     );
     assert_eq!(build_config(&[]).window_size, CHANNEL_WINDOW_BYTES);
 }
-
-#[test]
-fn rsa_signs_with_a_hash_openssh_still_accepts() {
-    // `None` maps to the legacy SHA-1 `ssh-rsa`, which OpenSSH has refused since
-    // 8.8, so an RSA-only server would reject every key we offered.
-    assert_eq!(rsa_hash_alg(Algorithm::Rsa { hash: None }), Some(HashAlg::Sha512));
-    assert_eq!(rsa_hash_alg(Algorithm::Ed25519), None);
-}
-
 // ── Calling a connect off ────────────────────────────────────────────
 
 /// The address every dial below aims at: reserved for documentation (RFC 5737),

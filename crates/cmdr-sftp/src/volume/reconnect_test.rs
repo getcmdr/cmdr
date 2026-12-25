@@ -24,12 +24,12 @@ use cmdr_fs::volume::host::credentials::{
 };
 use cmdr_fs::volume::host::events::{RecordingVolumeEvents, VolumeConnection, VolumeEventSink};
 use cmdr_fs::volume::host::host_keys::InMemoryHostKeys;
-use cmdr_fs::volume::{SignInShape, Volume};
+use cmdr_fs::volume::{SignInShape, SshAsk, Volume};
 
 use super::super::test_support::{TEST_ROOT, make_test_volume_with};
 use super::super::testing::*;
 use super::super::{ConnectionState, SftpVolume};
-use crate::auth::{AuthRungUsed, UnattendedReconnect};
+use crate::auth::{AcceptedMethods, AuthRungUsed, UnattendedReconnect};
 
 const FIXTURE: &str = "sftp-servers/start.sh (sftp-fixture)";
 
@@ -328,7 +328,10 @@ fn every_rung_offers_only_the_secret_that_could_mend_it() {
             AuthRungUsed::KeyFile {
                 passphrase_protected: true,
             },
-            SignInShape::KeyPassphrase,
+            SignInShape::Ssh {
+                ask: SshAsk::KeyPassphrase,
+                password_accepted: false,
+            },
         ),
         (AuthRungUsed::Password, SignInShape::Password),
         (AuthRungUsed::KeyboardInteractive, SignInShape::Password),
@@ -346,10 +349,10 @@ fn every_rung_offers_only_the_secret_that_could_mend_it() {
 /// agent rung, and one going away drops it back. A prompt captured when the
 /// volume was opened is a prediction about a session that no longer exists, and
 /// it goes wrong in both directions — a stale `Nothing` leaves a volume that now
-/// wants a password with no way in at all, and a stale `KeyPassphrase` asks for a
-/// secret the session doesn't use.
+/// wants a password with no way in at all, and a stale `Password` asks for a secret
+/// the session doesn't use.
 ///
-/// `set_auth_rung` is the same call `reconnect.rs` makes when a fresh dial proves
+/// `signed_in` is the same call `reconnect.rs` makes when a fresh dial proves
 /// itself on a different rung, so this is that moment with the wire left out.
 #[test]
 fn the_prompt_follows_the_rung_the_last_dial_landed_on() {
@@ -363,7 +366,9 @@ fn the_prompt_follows_the_rung_the_last_dial_landed_on() {
 
     // The identity the agent was holding goes away, and the next dial proves
     // itself with the stored password instead.
-    volume.inner.set_auth_rung(AuthRungUsed::Password);
+    volume
+        .inner
+        .signed_in(AuthRungUsed::Password, AcceptedMethods::default());
 
     assert_eq!(
         asked_the_way_the_app_asks.sign_in_prompt(),
@@ -877,11 +882,13 @@ async fn the_readiness_answer_follows_the_toggle_the_rung_and_the_store() {
     assert_eq!(volume.unattended_reconnect().await, UnattendedReconnect::TurnedOff);
     let reads_after_off = credentials.reads();
 
-    volume.inner.set_auth_rung(AuthRungUsed::Agent);
+    volume.inner.signed_in(AuthRungUsed::Agent, AcceptedMethods::default());
     volume.set_auto_reconnect(true);
     assert_eq!(volume.unattended_reconnect().await, UnattendedReconnect::Ready);
 
-    volume.inner.set_auth_rung(AuthRungUsed::KeyboardInteractive);
+    volume
+        .inner
+        .signed_in(AuthRungUsed::KeyboardInteractive, AcceptedMethods::default());
     assert_eq!(volume.unattended_reconnect().await, UnattendedReconnect::RungCannot);
     assert_eq!(
         credentials.reads(),

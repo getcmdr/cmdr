@@ -392,6 +392,10 @@ fn the_engines_refusals_map_onto_our_tokens_and_the_rest_is_the_hosts() {
         token(MutationError::AlreadyExists { name: "a".into() }),
         "alreadyExists"
     );
+    assert_eq!(
+        token(MutationError::NameOutOfReach { name: "a".into() }),
+        "alreadyExists"
+    );
     assert_eq!(token(MutationError::NotFound { path: "/x".into() }), "parentNotFound");
     assert_eq!(
         token(MutationError::ParentNotWritable { path: "/x".into() }),

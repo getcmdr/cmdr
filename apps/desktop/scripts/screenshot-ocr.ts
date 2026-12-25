@@ -12,6 +12,8 @@
  *  - An image that isn't on disk (CI, a checkout without the PNGs) keeps its entry.
  *  - Off macOS, or with no `swiftc`, nothing is read and every entry stays: a clean skip.
  *  - An entry for a screenshot the report no longer names is dropped.
+ *  - A line just read has the developer's own addresses and names replaced before it's kept
+ *    (`screenshot-privacy.ts`): the pictures come from a real machine, and this file is public.
  *
  * A Linux capture reads its own images as it ends, inside its container, with Tesseract
  * (`readWithTesseract`), into `screenshots/linux/ocr-text.json`. One engine per folder keeps each
@@ -27,6 +29,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { type PrivateName, privateNamesOnThisMachine, redactLine } from './screenshot-privacy.ts'
 
 /** One screenshot's text, and the image it was read from. */
 export interface OcrEntry {
@@ -153,6 +156,7 @@ export const readWithTesseract: OcrEngine = (paths, log) => {
  * Brings the tracked text up to date with the images in `screenshotsDir`, reading only the
  * ones that changed. Returns the new file contents; the caller writes it.
  * @param wanted every screenshot the capture report names
+ * @param privateNames the names to keep out of the text, asked only when there's an image to read
  */
 export function refreshOcrText(
   screenshotsDir: string,
@@ -160,6 +164,7 @@ export function refreshOcrText(
   existing: OcrText,
   log: (line: string) => void,
   engine: OcrEngine = readWithVision,
+  privateNames: () => PrivateName[] = privateNamesOnThisMachine,
 ): OcrText {
   const toRead = imagesToRead(wanted, existing, (file) => sha256Of(join(screenshotsDir, file)))
   const fresh: OcrText = {}
@@ -168,9 +173,10 @@ export function refreshOcrText(
       toRead.map(({ file }) => join(screenshotsDir, file)),
       log,
     )
+    const names = privateNames()
     for (const { file, sha256 } of toRead) {
       const lines = read.get(join(screenshotsDir, file))
-      if (lines !== undefined) fresh[file] = { sha256, lines }
+      if (lines !== undefined) fresh[file] = { sha256, lines: lines.map((line) => redactLine(line, names)) }
     }
   }
   return mergeOcrText(wanted, existing, fresh)

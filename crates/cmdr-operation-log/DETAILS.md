@@ -23,6 +23,13 @@ browser demo, where `std`'s clock and tokio's timer trap; natively each is the s
   equality keeps the file `sqlite3`-openable.
 - **One writer thread, one cross-volume DB, NO per-volume registry.** `record_items` BLOCKS under backpressure
   (lossless); a DB error drops that ONE row, and the completeness check degrades the op rather than under-reversing it.
+- **The flush timer holds the lock every op records under, so ❌ it never blocks on the writer.** It offers rows, and
+  waits for a writer that's behind only with nothing locked (§ "When a waiting row reaches the writer"). Nor does an op
+  hold it while a chunk of its rows commits (§ "A metadata write is recorded before it happens").
+- **A `pending` row is in no read but the undo's.** It says a metadata write was about to happen, and nobody knows
+  whether it did, so a person or an agent must never see it as done. Every SQL read of `operation_items` that answers
+  them takes `store::IS_HISTORY_SQL`, and `ItemOutcome::Pending` refuses to be serialized, so a read that forgets it
+  fails rather than lies.
 - **Classification is typed end to end**: every `kind`, `initiator`, status, `row_role`, `outcome`, and
   `rollback_skip_reason` is a `types.rs` enum with a stable token, mapped ONLY there. Renaming a token is a schema
   change; renaming a variant is free.
@@ -42,6 +49,8 @@ browser demo, where `std`'s clock and tokio's timer trap; natively each is the s
 - **The engine PLANS; an injected `RollbackRunner` acts** (this crate can't reach the executor). Pause parks BEFORE the
   item is verified (a stale verification must never authorize a destructive act), and a reversal's "should I stop?" is
   NOT `is_cancelled` (`StopMeans`). § "Planner here, executor injected".
+- **Which agent did it is a side table the host fills** (`operation_agents`), before or after the operation's row opens.
+  The engine never hears of an agent, and a self-declared name is stored only as `client_name`. § "Which agent did it".
 - **Op ids are UUIDv7 (`new_operation_id`), never v4**: same-second ops order by `op_id`, and only v7 sorts by time.
 - **The journal records what SURVIVES an operation, whatever its terminal state**: a canceled copy's files AND the dirs
   it created, never the mid-write partial (both terminal paths remove it).
@@ -179,9 +188,10 @@ two data-safety guards").
 
 ## Schema
 
-Five tables plus `meta` (the migration anchor). Full DDL: `store/migrations.rs` (`migrate_v1_initial`, then each
-appended step). The shape and its non-obvious choices (the fourth, `operation_tree_dirs`, has its own § "Tree summary",
-and the fifth, `operation_originals`, § "A compress's originals must still be there"):
+Six tables plus `meta` (the migration anchor). Full DDL: `store/migrations.rs` (`migrate_v1_initial`, then each appended
+step). The shape and its non-obvious choices (the fourth, `operation_tree_dirs`, has its own § "Tree summary", the
+fifth, `operation_originals`, § "A compress's originals must still be there", and the sixth, `operation_agents`, §
+"Which agent did it"):
 
 - **`dirs` — interned directory prefixes.** `dir_id`, `volume_id`, nullable `parent_dir_id`, `name`, `name_folded`. A
   1M-file operation under one tree shares a handful of directories; interning stores each hot dir once, forever (reused
@@ -213,8 +223,9 @@ and the fifth, `operation_originals`, § "A compress's originals must still be t
     Split on `/` like the rest, they came back as `/C:/x/y` and `/srv/share/x`, paths a rollback would hand a volume
     that never held them. Only under the Windows rules (`PathFlavor::HOST`): on macOS and Linux `C:/x` is relative text
     and a leading `//` is the `/` root, so every POSIX row keeps its bytes. No migration: no Windows install has rows.
-    The leaf joins by `join_leaf_text` (`Path::join`'s rule over `/` alone; `Path::join` wrote `C:/x\a` there). Pinned
-    by `a_drive_or_unc_path_is_one_root_name_on_windows` (on every OS, through `intern_dir_as`) and its POSIX twin.
+    The leaf joins by `join_leaf_text` (`Path::join`'s rule over `/` alone; `Path::join` wrote `C:/x\a` there), and the
+    item tree by `tree/read.rs`'s `join_path`, which answers as `reconstruct_dir_path` does. Pinned by
+    `a_drive_or_unc_path_is_one_root_name_on_windows` (on every OS, through `intern_dir_as`) and its POSIX twin.
 - **`operations` — one row per batch.** `op_id` (the pipeline UUID), typed `kind` + nullable `archive_subkind`,
   `initiator`, the two-axis status (`execution_status` + `rollback_state` + nullable `not_rollbackable_reason`),
   `rolls_back_op_id` (the rollback linkage), source/dest volume ids, timestamps, `item_count` (the **planned** total,
@@ -225,7 +236,7 @@ and the fifth, `operation_originals`, § "A compress's originals must still be t
   (`TreeSummaryState`, `built` or NULL) and `outcome_generation`.
 - **`OperationRow.inverse_op_id` is read-side only, and every reader fills it.** It's the mirror of the stored
   `rolls_back_op_id` (the newest operation reversing THIS one), resolved through the partial `operations_rolls_back`
-  index by `store::fill_from_inverses` right after the mapper runs, because the mapper holds a `Row` and not the
+  index by `store::fill_beside_the_row` right after the mapper runs, because the mapper holds a `Row` and not the
   connection. Every reader that hands an `OperationRow` out calls it, so a `None` always means "nothing reverses this"
   rather than "this reader did not look". While a row reads `rolling_back` the field names the LIVE reversal, which is
   what lets the history dialog offer it Pause and Cancel without a second round trip. A reversal that still waits in the
@@ -245,25 +256,29 @@ and the fifth, `operation_originals`, § "A compress's originals must still be t
   write, both set or both NULL, only on a `tag` op's rows (§ "A tag write restores the exact prior value"). The nullable
   `attrs_before` + `attrs_after` TEXT pair (v7) is an attributes change's values, same rules (§ "An attributes change
   restores the exact prior state"). The nullable `source_mtime` (v9) is a copied file's ORIGINAL's own date, beside
-  `mtime`, which on most rows is the landed copy's (§ "A copy's original must still be there"). Directories the op
-  created are **first-class `dir` rows** sequenced after their contents, so a `seq DESC` rollback removes files before
-  the dirs that held them. Names are indexed folded (search) and, unlike dirs, **not interned** — a b-tree handles the
-  massive duplication across a large op fine, and names must stay directly queryable. The nullable `self_dir_id` (v6) is
-  a DIR row's own folder on the op's tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`, `(source_name_folded)`,
-  partial `(dest_name_folded)`, and `(op_id, source_dir_id, source_name_folded)` plus partial
-  `(op_id, dest_dir_id, dest_name_folded)`, which serve "this folder's files of this op, in name order" and which the
-  writer builds after open, outside the ladder (§ "Tree summary").
+  `mtime`, which on most rows is the landed copy's (§ "A copy's original must still be there"). The nullable `came_home`
+  TEXT (v10) is both files' looks after a move back that couldn't remove the moved copy (§ "A move back that's half
+  done"). An `outcome` may read `pending` (v12, a step that changes no table and is there so an older build refuses the
+  file): § "A metadata write is recorded before it happens". Directories the op created are **first-class `dir` rows**
+  sequenced after their contents, so a `seq DESC` rollback removes files before the dirs that held them. Names are
+  indexed folded (search) and, unlike dirs, **not interned** — a b-tree handles the massive duplication across a large
+  op fine, and names must stay directly queryable. The nullable `self_dir_id` (v6) is a DIR row's own folder on the op's
+  tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`, `(source_name_folded)`, partial `(dest_name_folded)`, and
+  `(op_id, source_dir_id, source_name_folded)` plus partial `(op_id, dest_dir_id, dest_name_folded)`, which serve "this
+  folder's files of this op, in name order" and which the writer builds after open, outside the ladder (§ "Tree
+  summary").
 
 ## The writer (`writer.rs`)
 
 One dedicated OS thread owns the single write connection; the cloneable `OperationLogWriter` handle is the only way in.
 Message surface: `OpenOperation` (insert the header, `Running`, its tree summary `built`), `RecordItems` (batched insert
-of a slice in one transaction, interning dirs + folding names), `FinalizeOperation` (write terminal state, return
-per-`row_role` durable counts), `SetRollbackState` and `SetItemOutcomes` (the rollback engine's two writes, each a
-barrier), `FillSelfDirs` and `WriteTreeSummary` (a tree backfill's two writes, each a barrier,
-`src/writer/backfill.rs`), `BuildTreeIndexes`, `Prune` (retention), `Flush` (barrier), `Shutdown`. `RecordItems` and
-`SetItemOutcomes` carry the op's tree-summary delta in their own transaction (`src/writer/tree_summary.rs`, § "Tree
-summary").
+of a slice in one transaction, interning dirs + folding names), `IntendItems` (a chunk of pending rows, all or none, a
+barrier) and `SettleItems` (what became of them; `src/writer/intend.rs`), `FinalizeOperation` (write terminal state,
+return per-`row_role` durable counts), `SetRollbackState` and `SetItemOutcomes` (the rollback engine's two writes, each
+a barrier), `FillSelfDirs` and `WriteTreeSummary` (a tree backfill's two writes, each a barrier,
+`src/writer/backfill.rs`), `BuildTreeIndexes`, `Prune` (retention), `Flush` (barrier), `Shutdown`. `RecordItems`,
+`SettleItems`, and `SetItemOutcomes` carry the op's tree-summary delta in their own transaction
+(`src/writer/tree_summary.rs`, § "Tree summary").
 
 - **Lossless with backpressure.** The channel is a bounded `sync_channel`; `record_items` blocks briefly if the writer
   falls behind rather than dropping. Safe for "logging never slows an op": a batched row insert is far cheaper than the
@@ -292,7 +307,7 @@ two-axis status, and computed rollback eligibility — without measurably slowin
 
 **The journal lives in an `OperationLog` handle** (`handle.rs`): its slot, the recording gate, and the writer. The app
 builds ONE (`operation_log_host::install`, first thing in `setup`), hands it to the write engine
-(`operations_host::install`), and opens it late (`OperationLog::open`, from `operation_log_host::start`).
+(`host_wiring::operations::install`), and opens it late (`OperationLog::open`, from `operation_log_host::start`).
 `OperationLog::journal_open` returns an `OpJournal`, the operation's journal fixed at open, and the write engine keeps
 it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) for every record, note, and the finalize.
 
@@ -340,10 +355,16 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
 - **A driver's note beats the rule, `note_not_rollbackable`** — some reasons aren't derivable from the item rows at all,
   so the DRIVER states them and `finalize` takes the note over `compute_eligibility`. Two are move-shaped:
   `directory_merge` and `staged_conflict_resolved` (see §§ "Why a directory merge isn't reversible" and "A staged write
-  records where the file will LIVE"). The third, `trash_location_unknown`, is a trash row with no in-trash location to
-  restore from (`cmdr-operations` `journal::record_trashed`; Linux's XDG trash when the layout doesn't show it). First
-  note wins, and it's op-wide, like every other eligibility input: one merged item makes the whole operation
-  unreversible.
+  records where the file will LIVE"). `trash_location_unknown` is a trash row with no in-trash location to restore from
+  (`cmdr-operations` `journal::record_trashed`; Linux's XDG trash when the layout doesn't show it). `overwrote` is noted
+  too where a FOLDER took a file's place: its rows each name a file in the folder, and none replaced anything. Only once
+  the file set aside is dropped for good (`transfer/copy/settle.rs::commit_journaling_created_dirs`,
+  `transfer/volume/displaced_destination.rs::replaced_for_good`): one put back, or kept beside the folder after a stop,
+  isn't lost. First note wins, and it's op-wide, like every other eligibility input: one merged item makes the whole
+  operation unreversible.
+- **Its own rollback, `record_own_rollback`** — a Cancel that rolls back is no operation of its own, so the driver hands
+  over what that did, and `finalize` writes it on the rows and picks the state (§ "A rollback that was part of a
+  cancel"). A note or an overwrite still wins over it, and completeness is checked after it.
 - **Completeness, `apply_completeness`** — the per-`row_role` issued-vs-written check. The `WriterJournal` accumulates
   the count of `record_item` calls it ISSUED per role; `finalize` compares them to the writer's durable counts and, on a
   shortfall, downgrades: a missing `rollback_unit` row ⇒ `not_rollbackable(journal_incomplete)` (a lossy journal must
@@ -351,24 +372,159 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   (`search_row_incomplete`). Compared against ISSUED, never the planned `item_count`. The correcting re-finalize fires
   only on a real drop, so it's rare.
 
-The `WriterJournal` also **batches** rows (a per-op buffer flushed at `RECORD_BATCH` or finalize, so a huge op coalesces
-into batched writer transactions) and **auto-assigns `seq`** in recording order, so record points never track it. A row
-costs the op a buffer push, never a transaction: at 200,000 moved items the journal was ~1.6% of the rename loop's
-thread, the rest the writer's own (`docs/notes/move-start-200k-2026-12-13.md`, #1968). **A crash mid-batch loses the
-unsent tail and nothing else**: the next launch finds whole committed batches only, and ends the op as rollbackable as
-missing rows allow (§ "Operations a crash interrupted": a move never, a plain copy for what it kept). Pinned by
-`capture/tests.rs::a_crash_mid_batch_keeps_whole_batches_and_no_move_claims_a_rollback`.
+The `WriterJournal` also **batches** rows and **auto-assigns `seq`** in recording order, so record points never track it
+(§ "When a waiting row reaches the writer").
+
+### When a waiting row reaches the writer
+
+A recorded row waits in memory (`src/capture/open_ops.rs`), and whichever of these comes first hands it to the writer,
+with every other row its op has waiting:
+
+- **512 rows wait** (`RECORD_BATCH`), so a huge op coalesces into batched writer transactions. A row costs the op a
+  buffer push, never a transaction: at 200,000 moved items the journal was ~1.6% of the rename loop's thread, the rest
+  the writer's own (`docs/notes/move-start-200k-2026-12-13.md`, #1968).
+- **250 ms passed since the first of them was recorded** (`FLUSH_INTERVAL`), on the timer's own thread
+  (`operation-log-flush`), so it holds for an op that stands still too: a big file, a clash waiting for its person, a
+  server that hangs (#2154). With no row waiting the thread sleeps with no timeout and costs nothing.
+- **The op finalizes.**
+
+**A staged move's rows wait longer: until its files are in place** (`OpJournal::hold_rows`, then `release_rows`;
+`transfer/move_op/cross_fs.rs`). It records each file under its final path while the copy still sits in
+`.cmdr-staging-<op_id>/` (§ "A staged write records where the file will LIVE"), and a crash there throws the copies away
+with every original still home. Written early, those rows would list files as moved that never left. So neither the
+timer nor a full batch takes them; the op's end does, less what a retraction took back. A release goes over in batches
+of 512, so a crash right after it keeps those already written. ❗ Only up to 65,536 rows (`HELD_BATCH`), which keeps a
+move of millions from holding a row in memory for each: a bigger one that crashes while it copies does list some. It's
+never undoable, so only the list is wrong.
+
+**So a crash loses the rows of the last 250 ms or so, and nothing else** (a staged move's: all it held): the next launch
+finds whole committed batches only, and ends the op as rollbackable as missing rows allow (§ "Operations a crash
+interrupted": a move never, a plain copy for what it kept). A writer that's behind (a long prune, an index build,
+another program holding the write lock) widens that by however far, and macOS lets the timer run late for a process it
+treats as background (400–450 ms measured, not 250: macOS 27.0, `taskpolicy -b`, 2026-12-23). Like any SQLite commit
+under WAL with `synchronous = NORMAL`, a flushed row survives the app dying; after a power cut the newest commits can be
+gone.
+
+**A batch waits for a program that holds the write lock** (a database browser, `sqlite3`) up to the 5 s busy timeout,
+since every write transaction begins IMMEDIATE (`store/connection.rs`). ❌ Not a deferred one: it reads before it
+writes, so SQLite refuses its first write at once and the batch loses every row. Pinned by
+`writer/tests.rs::a_batch_waits_for_another_program_to_let_go_of_the_history`.
+
+**What the timer can't see: rows the write engine hasn't recorded yet.** Two record late, and a crash before that loses
+more than the last moment: a volume transfer (a server, a phone) records a top-level source's files when that source is
+done, so ONE big folder's rows all come at its end; and a copy's created folders come after its files.
+
+How the timer, a full batch, the op's end, and a retraction stay out of each other's way:
+
+- **One lock over every open op's rows.** The timer takes rows and queues them without letting go of it. So whoever
+  takes rows next finds each one either still waiting or already queued ahead, and nothing is written twice, lost, or
+  out of `seq` order. A finalize removes the op under that lock, so the timer can't reach an op that ended.
+- **The timer only OFFERS** (`writer/offer.rs`, a `try_send`): ❌ never a blocking send, since every op records under
+  the lock it holds. Without room the rows go back and wait on.
+- **After offering it waits, with nothing locked, until the writer has caught up.** ❗ Else a writer that stands still
+  for minutes would find a message per op per tick in its bounded queue, and once that's full an op's own batch blocks
+  on the database.
+- **A row for an op that isn't open is dropped with a warning**: its counts are settled, and a fresh accumulator would
+  start `seq` at 0 again and get flushed.
+
+The browser build has no timer: no thread to run it on, and its database lives in the page's memory anyway.
+
+Pinned by `src/capture/flush_tests.rs`, whose clock moves by hand (`WriterJournal::stepped`), with the timer's thread
+run against a writer that only queues (`writer/offer.rs`'s `HeldWriter`); by
+`capture/tests.rs::a_crash_mid_batch_keeps_whole_batches_and_no_move_claims_a_rollback`; and through the real engine by
+`cmdr-operations`' `journal_capture_tests.rs::a_copy_waiting_on_a_clash_has_its_landed_files_in_the_history`.
+
+### A metadata write is recorded before it happens
+
+A tag write or an attributes change destroys the one thing its undo needs, the value before, and nothing left on disk
+says it was there. So their rows don't follow the write, they lead it (`OpJournal::intend`, `src/capture/intended.rs`):
+
+1. The caller hands over a chunk of up to 256 rows (`OpJournal::INTENDED_CHUNK`), in the order it's about to write their
+   items, each with the value before and the one the write is to leave.
+2. The journal gives them their `seq`s, and the writer commits them as `pending`, all of them or none. `intend` returns
+   once they're committed.
+3. The caller writes the items, and reports each write that landed, with what it LEFT (`IntendedRows::wrote`).
+4. `settle` says the rest in one message: a reported row turns `done`, with another result than intended where there was
+   one, and a row nobody reported goes, as if it had never been recorded.
+
+**A row stays `pending` when nobody can say whether its write landed**: the app died in the chunk, or the volume left in
+the middle of that one write (`IntendedRows::in_doubt`). The undo finds out by looking at the item (§ "A tag write
+restores the exact prior value", § "An attributes change restores the exact prior state"):
+
+- It holds exactly `after`: the write landed, and is undone like any.
+- It holds `before`: the write never happened. The row goes, and no count, report, or inverse row mentions it
+  (`bookkeeping.rs::never_happened`). A pass that met only such rows finishes a partly undone op.
+- Anything else is skipped with its reason, as ever, and is history from then on.
+
+**Until then no read shows it**: not the item list and its count, not a search, not the tree, its summary, or its
+backfill, nor "where an item landed" (`IS_HISTORY_SQL`). Decision/Why hidden rather than worded: the person can't act on
+"maybe", and the detail of an interrupted op already says it may be missing something. The op offers its undo all the
+same, also with nothing else in it. An undo of PICKED items leaves the pending ones alone (`PageFilter::admits`), since
+nobody could pick them, so the op stays partial and "Roll back the rest" takes them.
+
+- **The caller's half is one per host**: `crates/cmdr-operations/src/journal_in_place.rs` for Change attributes and the
+  tag rename, `tags_journal.rs` beside the app's tag writers. Both wait for the commit on a blocking thread. ❗ The two
+  walks read each item AGAIN right before its write: the rest of the chunk, or a pause, sits between. The app's writers
+  don't: they have no pause, and write from the one read of the whole selection their action decides on (a toggle asks
+  what ALL files carry), so a tag another app sets in between is overwritten.
+- **❌ No lock is held while the chunk commits.** The `seq`s are taken under the ops lock, the wait comes after it, and
+  the counts after that.
+- **A history that can't take the chunk costs one wait** (up to the 5 s busy timeout), ❌ never one per chunk: from
+  there on the op records each write after it (`OpAccum::records_after`), like every other kind. What doesn't go in then
+  ends the op as `journal_incomplete`, through the completeness check. A chunk goes in whole or not at all, so nobody
+  writes on half a promise.
+- **The completeness check counts a pending row as written.** A settle the database refuses leaves its rows pending,
+  which is still true of them, so the op stays undoable. The writer keeps what was refused and says it again before an
+  operation ends (`writer/intend.rs::settle_again`), so a file another program holds for a moment leaves nothing in
+  doubt.
+- **It covers the app dying, ❌ not a power cut.** `synchronous = NORMAL` commits without flushing the disk, so after a
+  power cut the newest commits can be gone, a chunk's rows with them, while its writes are on disk. Those files then
+  have no undo. Flushing per chunk would cost every edit a disk flush per 256 files for that.
+- **Not for a kind whose items say what happened.** A copy, a move, or a trash leaves its evidence on disk, and its rows
+  aren't the only record of what was there.
+
+Pinned by `src/capture/intended_tests.rs` (durable before the first write, unseen, settled three ways, settled at the
+end after a refusal, a file that takes no rows, nobody else waiting), `planner_tests/pending_tests.rs` (what the undo
+does with each), and end to end, a crash before, inside, and after a chunk:
+`crates/cmdr-operations/src/attributes/crash_tests.rs` and `tag_rename/crash_tests.rs`.
 
 ### Why a reader waits for `write-settled`
 
 **A reader can only trust an op's rows once `write-settled` has fired**, and that is a consequence of the batching
-above, not a nicety. An op smaller than `RECORD_BATCH` (512 rows) has its whole tail sitting in the in-memory buffer
-until `finalize` flushes it, and every write path emits its terminal event (`write-complete` / `write-cancelled` /
+above, not a nicety. An op's newest rows sit in memory until `finalize` flushes them (all of them, for an op quicker
+than `FLUSH_INTERVAL`), and every write path emits its terminal event (`write-complete` / `write-cancelled` /
 `write-error`) from inside the handler, BEFORE `journal::finalize_op` runs. `finalize_operation` then blocks on the
 writer thread's reply, so it doubles as the durability barrier, and only after it returns does the `WriteSettledGuard`
-drop and emit `write-settled`. So a frontend reading `get_operation_log_detail` on a terminal event sees an EMPTY page
-for any ordinary-sized op. The frontend side of this contract lives in
+drop and emit `write-settled`. So a frontend reading `get_operation_log_detail` on a terminal event sees a page that
+misses its last rows, and an EMPTY one for a quick op. The frontend side of this contract lives in
 `apps/desktop/src/lib/file-operations/settled-operations.ts`.
+
+### A rollback that was part of a cancel
+
+A cancelled copy or move that rolls back reverses its own in-memory ledger
+(`crates/cmdr-operations/src/transfer/DETAILS.md` § "What a reversal does with that identity"), and starts no inverse
+operation. It hands the journal an `OwnRollback` right before `write-cancelled` tells the person the same
+(`cmdr-operations`' `journal_own_rollback.rs`): how it ended, and each item it decided by where that had LANDED. So the
+history ends up as after a Roll back of its own: `rolled_back` and `partially_rolled_back` in the same sense, each row's
+outcome with its skip reason, "Roll back the rest" for what stayed. ❗ Without it the operation still reads as undoable
+with every row `done`, and an undo pressed days later takes back whatever a later operation put at those paths.
+
+- **It waits until `finalize`** (`capture/own_rollback.rs`). The rows of the folders the operation made are only
+  recorded after its rollback, and rows can still sit in the journal's buffer.
+- **The writer finds the rows by destination** (`writer/own_rollback.rs`), one pass over the operation's rows by
+  interned folder, and changes them through `apply_set_item_outcomes`, so the tree summary moves in the same
+  transaction. An item with no row (a merge's child) changes nothing.
+- **`rolled_back` takes two words for it**: the rollback's own, and no row still waiting for an undo. A rollback stopped
+  before it did anything leaves the operation `rollbackable`.
+- **A reason against undoing it stands** (`overwrote`, a merge): what was replaced isn't back. The rows still say what
+  became of each item.
+- **Outcomes that couldn't be written end as `journal_incomplete`**: rows that say `done` about items that are home are
+  the very thing this is for.
+- A staged move that stopped with nothing at the destination took its rows back already, so it hands over the outcome
+  alone (`transfer/move_op/cross_fs_stop.rs`).
+
+Pinned by `crates/cmdr-operations/src/own_rollback_tests.rs` (a copy and a move on the disk, a copy between volumes) and
+`src/capture/own_rollback_tests.rs`.
 
 ### Per-kind record points and granularity
 
@@ -385,7 +541,7 @@ pinned through the real capture paths, resolved to full paths, in
   naming the destination it was MEANT to reach, so a dest never proves a row landed. Copy, move, delete, and trash
   journal only what landed: a file skipped on a conflict, or a folder that already existed, has no row.
 - **`search_only` rows include `dir` rows**: the drive index enumerates every descendant, folders included
-  (`apps/desktop/src-tauri/src/operations_host/index.rs`, `enumerate_from_id`).
+  (`apps/desktop/src-tauri/src/host_wiring/operations/index.rs`, `enumerate_from_id`).
 
 The per-kind record points:
 
@@ -405,15 +561,20 @@ The per-kind record points:
 - **same-FS move + trash** — the **top-level** `rollback_unit` row (one rename-back / one restore reverses the whole
   subtree) at `transfer/move_op/` / `delete/trash.rs`. A move records where the item LANDED (a conflict can send it
   aside to a fresh `name (N)`), for the unit row and the search-leaf rebase alike; recording the name that was taken
-  aims the reversal at a file the operation never touched. A merge is not reversible at all — see § "Why a directory
-  merge isn't reversible". Trash also captures the OS `resultingItemURL` (the in-trash location) as the row's dest, so
-  the rollback restore knows where to move it back from. The subtree's `search_only` leaves come from the **drive
-  index**, not a filesystem walk — see § Search-leaf enumeration.
+  aims the reversal at a file the operation never touched. A moved or copied LINK's row has no size, since a volume
+  lists none for a link and the undo's recheck would read one as a change; its date and node still prove it. A merge is
+  not reversible at all — see § "Why a directory merge isn't reversible". Trash also captures the OS `resultingItemURL`
+  (the in-trash location) as the row's dest, so the rollback restore knows where to move it back from. The subtree's
+  `search_only` leaves come from the **drive index**, not a filesystem walk — see § Search-leaf enumeration.
 - **cross-FS move** — per-leaf via `copy_single_item` (it stages a copy), same as copy; the op's `kind` is `move`. The
   rows name the FINAL destination, never the staging path, and a phase-3 conflict makes the op not-rollbackable — see §
   "A staged write records where the file will LIVE". It records **created-directory rows** too, rebased through the same
   `staging_dir → destination` arithmetic phase 4's flush already uses; without them a reversal restores every file and
-  leaves the moved folder's empty skeleton at the destination.
+  leaves the moved folder's empty skeleton at the destination. **An EMPTY folder it moved is no such row**: nothing in
+  it would bring it home, so its row names where it came from, like a file's, with its landed node and no size or date
+  (`transfer/move_op/cross_fs_folders.rs`; between volumes `transfer/volume/held_sweeps.rs::record_folders`). Empty
+  means the scan found no file and no folder in it (on a volume: the copy put nothing in it), and it landed as itself:
+  one merged into a folder that stood there gets no row at all, as before.
 - **batch rename** (Ask Cmdr's reviewed plans, `rename/bulk.rs::record_bulk_rename_outcomes`) — one `rollback_unit` row
   per APPLIED row, source → destination, with the size + mtime the review preflight already fingerprinted (no new stat).
   **The mtime crosses a unit boundary here and `journal_snapshot` owns the conversion**: a local fingerprint holds
@@ -425,8 +586,9 @@ The per-kind record points:
   backend that reports no mtime records `None` and falls back to the size-only check. ❗ A folder's row says `dir`
   (`recorder.rs::entry_type_of`): it has no size or mtime, so recorded as a file it was `UnverifiablePrecondition` and
   undo left every renamed folder under its new name.
-- **tag** — not an engine op: the app's tag writers collect what they changed and journal it as one `tag` op through
-  `OperationLog::journal_open` once the action ends (§ "A tag write restores the exact prior value").
+- **tag** and **attributes** — a chunk at a time, before its files are written (§ "A metadata write is recorded before
+  it happens"). The app's own tag writers aren't an engine op: they open one `tag` op through
+  `OperationLog::journal_open` with their first write (§ "A tag write restores the exact prior value").
 - **compress** (`archive_edit`) — spawns directly (not through `start_write_operation`), so `copy_into.rs`'s deferred
   carries its OWN open/finalize bracket. The compress driver supplies the `archive_edit` subkind + a net-new flag
   (probed before the seed overwrites the target) via `ArchiveProvenance`. The subkind is written when the row OPENS, so
@@ -440,9 +602,9 @@ The per-kind record points:
 ### Search-leaf enumeration (`crates/cmdr-operations/src/journal_search.rs`)
 
 For same-FS move + trash, the subtree's descendant leaves are read from the DRIVE INDEX (zero extra filesystem I/O,
-through the engine's `OperationIndex::search_leaves`, whose app answer and its gates live in `operations_host/index.rs`)
-and recorded as `search_only` rows so "when did I trash `dog.jpg`" hits inside a trashed folder. Two hard ordering
-rules:
+through the engine's `OperationIndex::search_leaves`, whose app answer and its gates live in
+`host_wiring/operations/index.rs`) and recorded as `search_only` rows so "when did I trash `dog.jpg`" hits inside a
+trashed folder. Two hard ordering rules:
 
 - **Enumerate BEFORE the OS mutation**, buffered in memory: the index reconciler prunes the subtree the instant it sees
   the trash/rename FSEvent, so a later read would find the rows gone and wrongly stamp `full`.
@@ -552,7 +714,9 @@ A move whose source folder collides with a folder at the destination MERGES, chi
 touched, so reversing the row (a rename-back of the whole folder) would carry them to the source and leave nothing at
 the destination. Both merging paths therefore call `journal::note_not_rollbackable(DirectoryMerge)` at the merge branch:
 `transfer/move_op/` (same-FS and the cross-FS phase-3 merge) and `transfer/volume/move_same.rs` (same-volume
-rename-merge).
+rename-merge). **A merge that stops partway notes it too**, on its way out: its one row is only written at the end, so
+the children that moved have none, and without the note an undo does nothing and says it went well. One that stops
+before it moved anything notes nothing.
 
 **The disqualifying condition is "merged", NOT "overwrote something".** A merge that overwrites nothing has the same
 single row and the same failure: pre-existing `B/A` holding a dest-only `x`, source `A/` holding only `y`, the merge
@@ -582,21 +746,23 @@ path holding a STRANGER's file, and since a move's inverse is a restore-move, a 
 duplicate) would carry that stranger's file off to the source.
 
 **A retracted source is rollbackable.** A Skip (or, for an op that requires a rollbackable result, any clash met in
-phase 3) discards the staged copy of a source, and the engine then calls `OpJournal::retract_source` for it: the journal
-takes back every row recorded for that source and everything under it, so nothing names a destination the move never
-reached, and the op stays eligible. The retraction is the writer message `RetractSource` (`src/writer/retract.rs`),
-queued behind the rows already sent, plus a sweep of the journal's own unsent buffer. It runs in ONE transaction with
-its summary change: the rows go, the folders they left empty lose their `operation_tree_dirs` rows (and their parents'
-`child_dirs`), so the summary still equals a from-scratch aggregate. A retracted DIR row can't do that (its folder's
-`self_seq` can't be unset by a delta), so the op's summary goes unbuilt and the next open rebuilds it. The issued counts
-drop by what was taken back, so completeness never reads a retraction as a dropped row. `retract_source` answers `false`
-when the writer couldn't say the rows are gone, and the caller then notes `StagedConflictResolved` as it always did. It
-answers how many rows went, and a caller that staged something for the source treats zero as unconfirmed too (a key that
-matched nothing leaves the rows). Any thread may call it: a per-op send-order lock is held across `record_items`' taking
-a batch and sending it and across a retraction's sweep and send, so no batch lands after the retraction that should
-cover it. Without a retraction (an op that doesn't require a rollbackable result) those rows still name the naive final
-path, so history and name search for such an operation point at a location the file isn't at, and the not-rollbackable
-flag keeps that from doing harm.
+phase 3) discards the staged copy of a source, and a staged move that stops leaves behind whatever never arrived. The
+engine then calls `OpJournal::retract_sources` for them, in one batch: the journal takes back every row recorded for
+each source and everything under it, so nothing names a destination the move never reached, and the op stays eligible.
+The retraction is the writer message `RetractSources` (`src/writer/retract.rs`), one pass over the op's rows however
+many sources it names (a canceled selection can leave thousands), queued behind the rows already sent, plus a sweep of
+the rows still waiting in the journal. It runs in ONE transaction with its summary change: the rows go, the folders they
+left empty lose their `operation_tree_dirs` rows (and their parents' `child_dirs`), so the summary still equals a
+from-scratch aggregate. A retracted DIR row can't do that (its folder's `self_seq` can't be unset by a delta), so the
+op's summary goes unbuilt and the next open rebuilds it. The issued counts drop by what was taken back, so completeness
+never reads a retraction as a dropped row. `retract_sources` answers `None` when the writer couldn't say the rows are
+gone, and the caller then notes `StagedConflictResolved`. Otherwise it answers how many rows went per source, and a
+caller that staged something for the source treats zero as unconfirmed too (a key that matched nothing leaves the rows).
+Any thread may call it: a per-op send-order lock is held across `record_items`' taking a batch and sending it and across
+a retraction's sweep and send, so no batch lands after the retraction that should cover it (the flush timer queues what
+it takes before a sweep can start). Without a retraction (an op that doesn't require a rollbackable result) those rows
+still name the naive final path, so history and name search for such an operation point at a location the file isn't at,
+and the not-rollbackable flag keeps that from doing harm.
 
 ### Provenance — initiator threads through every write-start command
 
@@ -605,6 +771,41 @@ threading) plus the volume commands (`copy_between_volumes`, `move_between_volum
 `run_instant` commands (`create`, `rename`). The FE `mcp-listeners.ts` tags MCP-originated write dispatches `ai_client`
 (threaded through the typed command bus alongside `onConflict`, mirroring navigation's `source: 'mcp'`). The one gap: an
 into-archive-edit via a volume command defaults to `user` (see the bypass boundary above).
+
+### Which agent did it
+
+`initiator` says an outside client started an operation (`ai_client`); `operation_agents` (v11) says which one: one row
+per credited operation, with `agent_id`, `agent_label`, `verified`, and the nullable `client_name`. `OperationRow.agent`
+carries it on every read, `OperationSearchFilters::agent_id` asks for one agent's operations, and `operations_get` and
+`operations_list` say it only of a credited one. The app's half (who the agent is, and `AgentOps`) is
+`apps/desktop/src-tauri/src/grants/DETAILS.md` § "Which agent did it".
+
+- **A side table, credited by the host** (Decision/Why): the write engine stays blind to callers. A column on
+  `operations` would have to come through every start, as `Initiator` does; here the engine opens the row as ever, and
+  the host tells the writer (`OperationLogWriter::attribute_operation`).
+- **A credit can come before the row** (Gotcha/Why): a queued operation opens its row only when it RUNS, minutes after
+  its start answered, or never. An insert right after the start would find no operation to belong to, and be lost for
+  every operation that waited in the queue. So the writer holds such a credit in memory and stores it in the open's own
+  transaction (`src/writer/attribution.rs`). `release_attributions` drops what's held for operations that are over, and
+  its `done` tells the host the rest is stored. It never waits: a writer too far behind answers `false`, and the host
+  asks again later, since it asks from inside the queue's own announcement. Past 16,384 held the oldest goes, with a
+  warning.
+- **No row, no credit**: with recording off, or for an operation cancelled in the queue, nothing is stored and nothing
+  is said.
+- **A credit costs its operation nothing, stored or read**: one that can't be stored logs and is dropped, and the row
+  opens regardless. When the open's transaction fails with the credit in it, the row opens again by itself: SQLite ends
+  the WHOLE transaction on a full disk, so catching the credit's own error isn't enough. One that can't be read logs and
+  reads as no agent (`agents::fill`), since a rollback reads its operation through the same function.
+- **The first credit stands**, and the credit goes with its operation: `ON DELETE CASCADE`, so no prune path can forget
+  it (every connection sets `foreign_keys = ON`).
+- **`agent_label` is the name the OS gives the agent; `client_name` is what the agent calls itself**, ❌ never stored or
+  shown as its name. `verified` travels with the name because a record outlives the agent's key: an unsigned program's
+  name is its file name, which anyone picks, and nothing later could tell that from a proven one (an `agent_id` is a
+  hash).
+- **No backfill**: an operation from before v11 reads as having no agent, even an `ai_client` one.
+- **How the step is proven** (`src/store/agents_tests.rs`): from the version before with rows in it (every row of every
+  table compared), a second start, a cut-off with part of the step already in the WAL, and an older build, which refuses
+  the file and leaves every byte.
 
 ### Row-volume tradeoff
 
@@ -702,9 +903,9 @@ it), feeding a `partially_rolled_back` result.
 (`crates/cmdr-operations/src/reversal.rs`, and `transfer/DETAILS.md` § "What a reversal does with that identity").
 `verify_snapshot`, `SnapshotVerdict`, `SkipReason`, and `SkipTally` have one definition each: a user shouldn't meet two
 answers to "did this file change". The in-flight side reports its verdicts on the `write-cancelled` event rather than
-storing them, and adds a local-only node-id check of its own (`dev+ino`, good for the minutes a transfer runs). This
-path's node check is the row's recorded `NodeIdentity` (§ "A landed item must still be the node that landed"). ❌ Don't
-fork any of them.
+storing them (it hands them to the journal beside that, § "A rollback that was part of a cancel"), and adds a local-only
+node-id check of its own (`dev+ino`, good for the minutes a transfer runs). This path's node check is the row's recorded
+`NodeIdentity` (§ "A landed item must still be the node that landed"). ❌ Don't fork any of them.
 
 1. **Snapshot recheck** (`verify_snapshot`). The item must still match the size/mtime the journal recorded. Every
    recorded field must have a present, equal live value; a recorded field whose live counterpart is absent (an MTP/SMB
@@ -766,10 +967,24 @@ things a rerun alone doesn't catch, so every retry handles them:
 
 A pause parks before each try, and a stop ends the waiting within 25 ms.
 
-**The waiting is bounded over the run**: the tries on the spot share three seconds per phase (files, then folders), so
-thousands of held files cost one extra call each, never half a second each. A wait ends by the clock, ❌ never by adding
-up naps: macOS stretches a background process's 25 ms nap to about 160 ms (measured 2026-12-23, macOS 27.0, `agents`
-account), which made every wait six times as long.
+**The waiting is bounded over the run**: the tries on the spot share three seconds per phase (files, folders, and a
+rotation's way back), so thousands of held files cost one extra call each, never half a second each. A wait ends by the
+clock, ❌ never by adding up naps: macOS stretches a background process's 25 ms nap to about 160 ms (measured
+2026-12-23, macOS 27.0, `agents` account), which made every wait six times as long.
+
+**A wait that lasts says what for** (`src/rollback/wait_notice.rs`). Once a run has waited half a second in all, the
+runner hears which item it waits for (`RollbackRunner::report_waiting`), and hears `None` each time a wait ends. ❌
+Never later: the try after it can take long on a slow server, and a pause parks there, and neither waits for the item.
+The window bridges the short gaps between waits. The in-flight reversals tell their operation the same way, and both end
+up as the wait reason `InUse` (`crates/cmdr-operations/DETAILS.md` § "Naming a wait").
+
+- **Counted over the run, by the waits as planned.** One item's three waits are exactly the half second, so a count per
+  item would speak only at the very end. A late wakeup counts for nothing, so a short hold stays silent on a busy
+  machine too.
+- **A name the person knows.** An item on a rotation's private name goes by the one it's about to get back
+  (`target.rs::known_name`).
+- **One name, or a count.** The first item told of is named. From the second on, the line counts what's in use, and it
+  never goes back to a name in that run, or a folder of busy files would flick through their names.
 
 Not every item gets every try (`Retries::of`):
 
@@ -777,12 +992,155 @@ Not every item gets every try (`Retries::of`):
   rename frees, access a folder gives back).
 - **Folders only on the spot**: they already go last, deepest first.
 - **A compress's archive only at the end**: each try checks every original it packed, which can take minutes.
-- **A restore to another volume not at all**: it copies the file home and then deletes it here. When that delete met the
-  holder, a second run would find its own copy at home and report the place as taken. It's still reported as `InUse`.
+
+A restore to another volume copies the file home and then deletes it here. When that delete meets the holder, the next
+try finds the file home already and only has the delete left: § "A move back that's half done".
 
 On a stop, what was held back is recorded as `InUse` (it was), and the item the stop interrupted as nothing. The
 in-flight reversals use the same waits: `crates/cmdr-operations/src/transfer/DETAILS.md` § "What a reversal does with
 that identity".
+
+### A rotation comes back whole, or stays
+
+A batch rename swaps two names (or turns a longer cycle, or changes only a name's case) through a private name,
+`.cmdr-bulk-rename-…`, and journals each hop. The undo runs the hops backwards, so its first one puts an item back on
+the private name and its last one takes it off again. When an item in between can't go back (edited since, held by
+another app), the last hop finds its place taken. Without a guard the item stays on the private name, hidden: after a
+swap of two files, editing one and pressing undo made the other disappear from the pane.
+
+So `src/rollback/rotation.rs` holds a rotation together for as long as its first item is on the private name, which it
+opens with and ends at the row that went onto that name (`last_seq`):
+
+- **It's home**: every row is booked as it went. The first item took two hops, so its second is booked uncounted
+  (`record_uncounted`): a report counts items.
+- **It isn't**: every hop already undone is done again the other way round, newest first, through the same checks as any
+  undo (`go_forward_again` reverses the flipped row). Each item is back under the name it had before the undo, and
+  booked once, with a reason. The refused last hop is ❌ not booked: its row still waits, so "Roll back the rest" has
+  the whole rotation again.
+- **The undo stops, or a selection leaves the last hop out**: the same way back, and after a stop nothing is booked for
+  the items that went there and back.
+- **Its first item never went onto the private name** (it was the one held, or it's gone): nobody is hidden, so there's
+  no rotation to hold together. The rows between are undone like a chain's, so with one item of a swap deleted, the
+  other goes home. The last hop is left alone (`has_nothing_to_bring_home`), as it is when a selection takes it without
+  the first: tried, it would find another item at its old name and be booked as already gone.
+
+What keeps the item from staying hidden on the way:
+
+- **The way back has its own waits** (`WaitPhase::WayBack`), and ❌ neither a stop nor a pause cuts them short. They're
+  bounded, and an undo that used its allowance up on held files still gets them.
+- **A pause doesn't park the run while an item is on the private name** (`holds_one_away`, `InUseWaits::set_parks`): it
+  parks after the rotation.
+- **A quit in the middle** is finished by the next undo, which reads off the rows where each item is. A hop that went
+  back is written down at once as `skipped` with `AlreadyGone`: it's back, and it still waits. Right before the last hop
+  they all turn `rolled_back`, and right before one goes forward again, `done`.
+
+One case is left: the item in the middle can't go home, and then something holds the first one, or takes its name, for
+longer than the way back waits (about half a second). It stays on the private name, and the report names it there. The
+write engine's leftover sweep gives it a name as soon as it can (next section), and "Roll back the rest" brings it home.
+
+Before the first item steps onto the private name, the planner asks its runner to write down where it belongs
+(`RollbackRunner::about_to_hide`). A runner that can't answers `false`, and the item stays where it is, reported as
+`Failed`.
+
+**Version 0.65 and older undid a rotation hop by hop** and booked each hop on its own. That could leave an item on the
+private name with its first row `rolled_back`, or call the last hop done because another item was at its old name.
+`rejoin_halves` makes both ends wait again before a resumed undo starts, so it treats them as one rotation.
+
+Pinned by `crates/cmdr-operations/src/rollback/planner_tests/rename_states_tests.rs`: every state of the items of a
+swap, a three-way cycle, a chain, and a case change, with a quit or a stop at every rename, an item deleted before the
+next undo, any choice of rows after a quit, and what 0.65 left. Set its `THOROUGH` for a change in here.
+`crates/cmdr-operations/src/rename/batch_order_tests/stuck_undo_tests.rs` runs a few through the whole engine.
+
+### An item that was stuck under a private name
+
+A crash, or a drive that went, can leave a rotation's first item on the private name, in the rename or in its undo. The
+write engine's leftover sweep gives it a name again (`crates/cmdr-operations/DETAILS.md` § "An item parked under a
+private name"), often before this log is open and long after the operation ended.
+`OperationLog::note_back_from_private_name` makes the rename's rows say where it is (`src/writer/private_names.rs`),
+found by the private name, whose random part makes it one of a kind:
+
+- **No row leads off that name**: the rename was cut off. The missing hop joins as the last row, so an undo has the
+  whole rotation. Where the steps before it are lost too, the item's old name turns out taken, and the undo says so.
+- **One does, and the item is home**: an undo was cut off right before its last step. It's home because its old name was
+  free, so everything between had gone back: the rotation's rows are done.
+- **One does, and it's anywhere else** (the name it had before the undo, or a ` (recovered)` one): that row leads there
+  now and waits again, so the next undo starts from where the item is.
+- **No row knows the name**: a crash took them all, as it does in a batch of fewer than 512 steps. The history says it
+  has no items, and undoing it moves nothing.
+
+A note that comes before `open` waits in the handle, and `open` writes it down before the log is reachable, so no undo
+reads the rows first. The op's tree summary is marked unbuilt, and the next view of it counts afresh. An operation whose
+undo is running right now keeps its own books.
+
+Pinned by `crates/cmdr-operations/src/rename/batch_order_tests/cut_off_tests.rs`.
+
+### A name the batch handed on
+
+In `a → b, b → c`, two items had the name `b`. A rename's row records no node, and a folder's no size or date either, so
+the recheck can't say which of the two is there now. The batch's own rows can:
+
+- **An item found at neither end is gone**, even when its old name is taken by another that couldn't go back:
+  `Vanished`, ❌ not `AlreadyGone` (`src/rollback/names.rs`, which remembers whose items stayed in this run).
+- **The next undo never takes the wrong item home** (`names::is_given_back`). When an earlier one gave a name back to
+  the item that had it first (`store::name_given_back`), what's there isn't the later row's item, so that row only asks
+  whether its item is home already or gone (`inverse::moved_on`). A quit can come before that item's row says it's back;
+  then an earlier `Vanished` on the later row and nothing left at the first one's new name say so.
+- **A file goes by its own size and date first**: it counts as the first one's only if it looks like it. Version 0.65
+  called an item back that was gone when another one was at its old name.
+
+❗ So a rename's undo writes each row down before the next hop, ❌ never a page at a time: with a folder of a chain
+deleted, a quit would leave nothing to say so, and the next undo would give its old name to its neighbor.
+
+Names match folded, the way the batch's plan matched them.
+
+### A move back that's half done
+
+Undoing a move between two volumes, or on a store that renames by copying (S3, `renames_can_copy`), copies the file home
+and then deletes the moved copy. When that delete is refused (another app holds the copy, or the server doesn't allow
+it), the file is in both places. The next undo then finds something at the old name, and "the name is taken" would leave
+the copy there for good. So `src/rollback/came_home.rs` finishes it. ❗ **It's the one place an undo deletes a file
+because of what stands somewhere else**, and it does that only on a record's word:
+
+- **The runner answers `ActRefusal::MovedCopyStays`** with both files' looks (`HalfMoved`: size, date, node), read after
+  the copy landed, and the planner stores them on the row (`operation_items.came_home`, `src/store/came_home.rs`) with
+  the time. The skip is `MovedCopyInUse`, which gets the retries above, or `MovedCopyStays` for any other refusal.
+- **A moved copy saved over while its bytes were on their way home** isn't deleted in the first place: the save isn't in
+  what came home. `move_file_across_volumes` looks at it before the read and again before the delete, and a different
+  look is `BothKept` (`HalfMoved::refused` is `None`).
+- **The record is written down at once** (`bookkeeping::write_down_now`), ❌ not with the page: a big undo that a crash
+  cuts off has to know its own file at home again.
+- **The next try deletes the moved copy only when both files are still exactly those** (`FileLook::is_still`: a size AND
+  a date on both, plus the node where the volume has one), no link made since joins the two places (`LinksSinceCopy`),
+  they aren't one node, **and they hold the same bytes** (`RollbackRunner::holds_the_same`, `cmdr-fs`'
+  `content_compare`), after which the looks and links are checked once more. The moved copy also passes the row's own
+  snapshot check first, as on any undo.
+- **Any doubt keeps both files** and says so (`SkipReason::BothKept`): a changed file on either side, a volume that
+  couldn't answer, a file without a date. A moved copy that something holds so that nobody may read it (Windows) is
+  still in use, `MovedCopyInUse`.
+- **A row without a record** (written before v10, a damaged one, or the app quit between the delete and the record) is
+  an occupied restore target, as ever: `RestoreTargetOccupied`, nothing deleted.
+
+**Decision/Why: any link counts where a file has no node.** A path that leads to the other file makes the two look alike
+and hold the same bytes, since they're one. Where the volume names a node, that can't pass. A server mostly doesn't, and
+there the date of a link is a weak word: one moved into place keeps its old date, and the server's clock isn't this
+computer's. So a link at such a file's place or on the way to it, however old, keeps both (`none_leads_to`), at the cost
+of an undo behind a server's link that never finishes by itself.
+
+**Decision/Why: the bytes, and not the looks alone.** A look can lie on both sides. A tag editor saves in place at the
+same size and puts the date back, so size, date, and node all hold while the only copy of the edit is the one about to
+go. And a store that dates a file by itself, in whole seconds, can't show a second save within that second: a WebDAV
+server without `X-OC-Mtime` (Apache's `mod_dav`), a phone or an SFTP server that doesn't take the date it's handed. ❌
+Not S3, where every copy Cmdr makes carries its original's date. Keeping both there instead would leave exactly those
+moves unfinished for good, which is what the record is for. It costs one read of both files, which only a refused delete
+pays.
+
+**A retry on the spot reads only files up to 16 MB** (`READ_ON_THE_SPOT`), and goes by the looks for a bigger one: it
+comes at most half a second after the copy home, and up to three times. That half second is the residual, the one every
+move between two drives has between its copy and its delete.
+
+Pinned by `planner_tests/came_home_tests.rs` (held once then done, either file edited, replaced, or undated, other bytes
+behind the same look, a crash or an app restart between, a row without the record, S3, and a refused right) and the
+migration tests in `src/store/`.
 
 ### What counts as already gone
 
@@ -845,7 +1203,9 @@ original is there, a file, at the recorded size and date.
   copy (a sync tool, a restore), or a server whose clock runs behind by more than the time since the edit.
 - **Before v9, a row with both ends on a local path does tell**: the native engine wrote the original's date to `mtime`,
   so `original_date` reads it there, going by both volumes' `local_path`, as the engines' own fork does
-  (`native_roots`).
+  (`native_roots`). ❌ Not for a copied link that's still a link: a volume copy between two local disks (a mirror) makes
+  a new link with a date of its own, so its undo would keep every link. An original link that's a file by now still goes
+  by that date, and so stays.
 - **A date that moves on its own keeps the copy.** FAT stores local wall-clock time, so its files can read an hour off
   after a daylight saving switch, and a phone's after either side changes its time zone. Cmdr can't tell that from an
   edit exactly an hour later (a script that rewrites a file every hour makes one), so it doesn't try.
@@ -1066,10 +1426,12 @@ context-menu circles (`user`), and the `tag` tool (`agent` or `ai_client`, by ca
 - **The runner tells the panes**: a tag lands with no new size (and on a QNAP no new date), so `ReversalRunner` asks
   `ListingHost::row_xattrs_may_have_changed` after each write, the same door the share watcher uses. The reversal runs
   as its own `WriteOperationType::Tag`, so the queue, the quit prompt, and the corner chip name it as a tag change.
-- **One user action is one op.** A `toggle` of two colors makes a pass per color; the app merges them per file (first
-  before, last after) and drops a file that ended where it started. A file whose value can't be read isn't written at
-  all (the app's typed skip), so there's never a change with no before. A write that failed partway still journals the
-  files before it, under a `failed` op.
+- **One user action is one op**, open before its first write (§ "A metadata write is recorded before it happens"), and
+  one write per file: a `toggle` of two colors works out both first, and a file that would end where it started isn't
+  written. A file whose value can't be read isn't written at all (the app's typed skip), so there's never a change with
+  no before. A write that failed partway keeps the files before it, under a `failed` op.
+- **On a `pending` row, no attribute is `before` too** when `before` is the empty array: that's how a file without one
+  was recorded, so its write never came.
 
 Pinned by `crates/cmdr-operations/src/rollback/planner_tests/tag_tests.rs` (restore, retagged since, gone, already back,
 the undo refused a rollback of its own, a row with no values) and `tags_journal_test.rs` beside the app's writer (exact
@@ -1095,18 +1457,19 @@ change left as it was journals nothing.
   `Failed`. Act: `InverseAct::WriteAttributes`; the executor notifies the item's folder (`Modified`), since a write
   doesn't (`crates/cmdr-fs/DETAILS.md` § "Changing attributes").
 - **The order is the forward walk's, reversed** (Decision/Why). The walk orders each folder's write against its contents
-  by whether its owner can enter it (`crates/cmdr-operations/src/attributes/DETAILS.md` § "Access order"), journaling
-  each item right after its write, so `seq` is write order. The undo streams `seq DESC`, which gives a revoked folder
-  its access back before its contents and takes a granted one's away after them. ❗ So this kind's folder rows stay in
-  the stream: most kinds hold folders back for a deepest-first sweep after the files (§ "Streaming + ordering"), which
-  here would restore a `000` folder AFTER the items it locks away, skipping each as `Failed`.
+  by whether its owner can enter it (`crates/cmdr-operations/src/attributes/DETAILS.md` § "Access order"), and records
+  each chunk in that order, so `seq` is write order. The undo streams `seq DESC`, which gives a revoked folder its
+  access back before its contents and takes a granted one's away after them. ❗ So this kind's folder rows stay in the
+  stream: most kinds hold folders back for a deepest-first sweep after the files (§ "Streaming + ordering"), which here
+  would restore a `000` folder AFTER the items it locks away, skipping each as `Failed`.
   `action_table.rs::sweeps_folders_last` decides it per kind, exhaustively. No kind-specific sort: the journal's order
   IS the plan.
 - **No redo.** Its inverse is an `attributes` op whose rows hold the values swapped (what it wrote over what it found),
   as a record only: an undo is never rolled back (§ "No rollback of a rollback"), so the swap is never checked. A
   reversal's write that lands something other than `before` (setgid dropped again) still counts reversed.
-- **An interrupted change stays rollbackable** (`interrupted.rs`): each item journals right after its write, so a crash
-  leaves exactly the items it changed.
+- **An interrupted change stays rollbackable** (`interrupted.rs`): each item was recorded before its write (§ "A
+  metadata write is recorded before it happens"), so what the log holds is every item the change reached, undoable one
+  by one.
 
 Pinned by `crates/cmdr-operations/src/rollback/planner_tests/attributes_tests.rs` (exact restore, a mode or a flag
 changed since, gone, already back, a folder where a file was, a row with no values, a Locked file, no redo, and both
@@ -1122,12 +1485,14 @@ created-in-place override below and is the ONE per-item decision: the reversal a
 
 - **copy** → file: `RemoveCopyIfOriginalStays` (delete the copied dest if it's still the node that landed, still matches
   the snapshot, AND its original is still there, § "A copy's original must still be there"); dir: the created dir is
-  `RemoveDirIfEmpty`. A copy of a whole tree removes its copied files, then its created dirs.
+  `RemoveDirIfEmpty`. A copy of a whole tree removes its copied files, then its created dirs. A folder has no snapshot,
+  so it has to be the one that was made (`LinksSinceCopy::reach_the_folder_made`), else it stays (`Drift`).
 - **create_file** → `RemoveFileIfUnchanged` (delete the created file only if unchanged).
 - **compress** (`archive_edit`) → `RemoveArchiveIfOriginalsStay` (delete the net-new archive only if it's unchanged — a
   later zip-edit drifts it, so it's left untouched — AND every original it packed is still there, § "A compress's
   originals must still be there").
-- **create_folder** → `RemoveDirIfEmpty` (remove only if still empty — a file added since ⇒ keep, partial).
+- **create_folder** → `RemoveDirIfEmpty` (remove only if still empty and still the folder that was made — a file added
+  since ⇒ keep, partial).
 - **move / trash / rename** → `RestoreMove` (move the item back FROM where it landed, `dest`, TO its original, `source`,
   and only the node that landed there when the row recorded it, § "A trashed item must still be the one trashed") —
   **except a directory the operation CREATED**, which is removed like a copy's. `record_created_dirs` writes the created
@@ -1140,7 +1505,15 @@ created-in-place override below and is the ONE per-item decision: the reversal a
   in-trash location; a same-volume undo is a `rename`, a cross-volume one goes through
   `transfer::volume::move_file_across_volumes` — the bytes land whole at the target (staged on a `.cmdr-tmp-*` and
   renamed into place) before the source side goes, so a stop mid-file leaves the source untouched and no partial behind.
-  A cross-volume restore of a DIRECTORY row is refused: those are recorded per leaf, so one is a journal-shape bug.
+  A link that no rename carries home is made there again as itself, then removed here, ❌ never followed: its bytes are
+  those of what it leads to. **A DIRECTORY row crosses volumes only for an empty folder** (`inverse.rs`,
+  `cmdr-operations`' `rollback/empty_folder.rs`; also on one volume where no rename carries it,
+  `RollbackRunner::one_rename_carries`: an object store, or two disks under `root`): made at home, then removed here,
+  each only while it's empty, ❌ never recursively. One with something in it by now stays (`DirNotEmpty`): its files
+  were somebody else's doing. Where a MOVE's folder finds a real folder at home (a file's undo just made it, or the
+  person did) and is empty itself, it goes and counts as done; anything else at home is `RestoreTargetOccupied`. A
+  rename's and a trash's folder never give way like that, nor does one a MOVE renamed on its own disk: that folder is
+  the item itself, tags and dates included, and stays (`RestoreTargetOccupied`).
 - **tag** → `RestoreTags` (write the file's prior Finder-tags value back, only while it still holds the value the write
   left, § "A tag write restores the exact prior value"). Its inverse is a `tag` op too, rows swapped.
 - **attributes** → `RestoreAttributes` (write the item's prior mode, flags, and DOS attributes back, only while it still
@@ -1162,7 +1535,7 @@ name search shows one; `get_operation` still reads one by id.
   undo held every row back as `Failed`. A redo that never worked was a dead button, and making it work is a feature
   nobody asked for.
 - **The inverse's rows stay**, internally: the startup reconcile reads every inverse's `done` rows (§ "The
-  `rolling_back` state machine"), `OperationRow.inverse_op_id` (`store::fill_from_inverses`) is how the dialog's
+  `rolling_back` state machine"), `OperationRow.inverse_op_id` (`store::fill_beside_the_row`) is how the dialog's
   `RollbackControls` find the running reversal, and retention guards a rolling-back op's inverse target.
 - Pinned by `crates/cmdr-operations/src/rollback/planner_tests/redo_tests.rs` (move, rename, copy, and a stored
   `rollbackable` refused first), `tag_tests.rs::the_undo_of_a_tag_write_is_never_rolled_back`, the MCP cell
@@ -1192,9 +1565,12 @@ op's folder rows stay in the `seq DESC` stream instead (`sweeps_folders_last`, �
 exact prior state"), and so do a `rename`'s: each row is one hop of a whole item, and names that depend on each other
 (`a → b, b → c`, a swap's hops) are free again only in the exact reverse of the order they ran.
 
+**Deepest means where a folder stands NOW**, not where its home is: an empty folder goes home from inside the ones
+around it, and a parent tried before that would stay.
+
 ❗ **A move sweeps a folder early when it stands on a name an item goes back to** (`folder_sweep.rs`,
 `HeldFolders::in_the_way_of`). A batch of renames on a volume that copies is ONE move whose names can chain, so `b`
-going home from `c` finds the folder `a` landed as still on `b`. The topmost folder the op made at or above the item's
+going home from `c` finds the folder `a` landed as still on `b`. The topmost folder the op landed at or above the item's
 original place goes first, with everything held under it: the rows stream newest first, so its contents are through
 already. Held to the end instead, a file's old name stayed taken by an empty folder, and the undo left the rest of the
 chain under its new names. Pinned by `crates/cmdr-operations/src/rename/batch_order_tests.rs`. The sweep waits for the
@@ -1275,9 +1651,9 @@ the helper to exist: whoever moves this loop must carry the three lines across, 
 racing the engine. The deferred-directory phase is deliberately NOT paced (it removes empty leftovers, so a window there
 is dead time for a spec). A Rust test paces a reversal on its own engine: a planner cell in `cmdr-operations` sets the
 pace with `host::testing::SettablePacing`, so two paced cells never share a value. The app's `test_mode` answer is one
-process-wide value, so the two app-side pins that read it (`operations_host/pacing.rs`, `operations_host/mod.rs`) take
-it through `test_mode::pace_rollback_for_test`, which serializes them. Hook conventions: `docs/testing.md` § "E2E
-env-var hooks".
+process-wide value, so the two app-side pins that read it (`host_wiring/operations/pacing.rs`,
+`host_wiring/operations/mod.rs`) take it through `test_mode::pace_rollback_for_test`, which serializes them. Hook
+conventions: `docs/testing.md` § "E2E env-var hooks".
 
 ### Undoing a job: several operations, newest first
 
@@ -1410,11 +1786,15 @@ op ended):
   note finalize never got, and guessing could carry untouched files away; every other kind (a copy without overwrites,
   trash, rename, create, tag) ⇒ `rollbackable`, since every inverse rechecks before it acts and the rows the crash lost
   simply aren't reversed.
+- A tag or attributes edit gets its `items_done` from its rows, since one row is one item there: the history said
+  "Changed the tags on 0 items" about an edit that had changed thousands. An item in doubt isn't counted. Any other kind
+  keeps 0, and so does an undo: `store/brought_back.rs` reads an interrupted one's as "never written".
 - An interrupted INVERSE ends the same way but keeps its stored state: it's never rolled back, and its original's state
   is the reconcile's call.
 - Search coverage becomes `top_level_only(interrupted)`: rows the op never got to write are missing, and a coverage note
   it held never reached finalize, so it can't honestly claim `full`. The tree words a folder unit with no recorded
-  contents as `NotRecorded` off the same coverage (`src/tree/layout/rows.rs`).
+  contents as `NotRecorded` off the same coverage (`src/tree/layout/rows.rs`), and a renamed folder always: a rename
+  never looks inside, so ❌ it can't be called empty.
 - `operations` has no status index: the step scans it once per launch, as `ops_in_rolling_back` does (the table is small
   next to its items).
 
@@ -1489,12 +1869,19 @@ move, `undoing_a_volume_copy_keeps_a_file_edited_since_at_the_same_length`, and 
 to end by `s3_engine_integration_test.rs::s3_integration_a_finished_copy_onto_a_bucket_rolls_back_*`, whose tree is
 dated days back so the listing and the HEAD can't coincide.
 
-**Remaining gap, one path**: a cross-volume MOVE interrupted mid-directory journals nothing for the children it already
-finished. Unlike the copy's, those aren't a completed unit of work — the source sweep runs per top-level source after
-its whole subtree lands, so each child exists at BOTH ends. A move row's inverse is a restore, which would find the
-source occupied and skip, so the rows could only ever report a partial they can't fix. The honest answer is a per-item
-inverse the schema can't express today; the copy path, where an interrupted child IS a finished copy, journals from its
-failure arms.
+**A cross-volume MOVE stopped partway journals exactly what moved**: each file whose original its sweep removed, and
+each folder the copy made that holds nothing else (`held_sweeps.rs::journal_what_went`), so an undo brings those files
+home. A file still at BOTH ends has no row: a move row's inverse is a restore, which would find the source occupied and
+skip. **Remaining gap**: its landed copy stays at the destination after the undo. Taking it away safely needs a per-item
+inverse the schema can't express today ("remove the copy while its original stays", on a move); the copy path, where an
+interrupted child IS a finished copy, journals from its failure arms. Pinned by
+`crates/cmdr-operations/src/transfer/volume/move_sweep_stop_tests.rs`.
+
+**A row names the original by its own name** (`crates/cmdr-operations/src/journal_landed_from.rs`): a file that landed
+as `a (1).txt` beside a taken name came from `a.txt`. Rebasing the landing's name onto the source folder sent a move's
+undo home under a name the file never had, and made a copy's undo look for an original that isn't there and keep the
+copy. Only a landing its place doesn't explain is noted, so a big transfer keeps no second list of paths. Pinned by
+`crates/cmdr-operations/src/journal_capture_volume_tests.rs::a_copy_that_kept_both_names_goes_back_whole`.
 
 The `InMemoryVolume` fixtures are case- and normalization-sensitive, so they stand in for SFTP to Linux and S3; the
 case-insensitive side of the self-collision guard runs on the real macOS temp dir (`case_twin_tests.rs`), which returns
@@ -1614,6 +2001,8 @@ subtree totals in `operation_tree_dirs`, kept exact by the writer.
   counts them), `units_rolled_back`, `units_held_back`, `units_unfinished` (all over `rollback_unit` rows, housekeeping
   included), and `housekeeping_waiting` (why "Roll back the rest" still has work at 0 of 0). Per-skip-reason counts are
   NOT stored per folder; a row carries its own.
+- **❌ Never write an outcome with raw SQL on an op whose summary is built**: the startup reconcile reads the summary
+  instead of the rows (§ "The `rolling_back` state machine + startup reconcile"), so it would settle on the old outcome.
 - **A DIR row is its own folder.** `operation_items.self_dir_id` is the folder at the row's AXIS-side path, interned by
   the writer at insert (`store::intern_child_dir`, the child of the already interned parent, so a `scheme://` root
   survives). The row counts in that folder's subtree, never its parent's, so unchecking a trashed folder subtracts
@@ -1866,9 +2255,10 @@ switch and retention limits from settings, and the runtime retention runs on. Th
 the write engine, whose `OperationVolumes` is its supertrait.
 
 - **Decision: the log spawns only on what its host passes in.** Retention runs on the `Handle` its host passes in
-  (`retention.rs`), the rollback planner's spawn is injected, and the writer is a named `std::thread::Builder` thread.
-  Why: the one pool everything shares is the host's call, as in the engine. The crate's `clippy.toml` refuses the
-  ambient spawns.
+  (`retention.rs`), the rollback planner's spawn is injected, and the writer and the flush timer are named
+  `std::thread::Builder` threads (the timer because a runtime's workers can all be busy with the ops it covers). Why:
+  the one pool everything shares is the host's call, as in the engine. The crate's `clippy.toml` refuses the ambient
+  spawns.
 
 - **Decision: wire types document themselves at the type, not per field.** Why: the `serde` + `specta` types
   (`OperationRow`, `OperationDetail`, `OperationItemView`, `RollbackRefusal`, `RollbackDispatch`, `SkipBreakdown`, the
@@ -1880,7 +2270,7 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 99
+`index-crate-isolation` holds the surface to 11 root promises, 9 `OperationLog` methods, seven public modules, and 109
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
@@ -1892,14 +2282,23 @@ other read answers by an item's DESTINATION, and the rule that keeps the answer 
 it recorded) sits beside the schema that stores the node, where a host reading raw rows would have to re-derive it, and
 raised by one for the app's activity view (`query::operations_started_by`): a keyset feed over several initiators, which
 neither the offset-paged recent feed nor the single-initiator, end-ordered search answers, and raised by one for the
-waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds")
-(`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays `#[cfg(test)]`
-(`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises nothing to no
-caller. By module:
+waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds"), raised by three for what
+the runner answers about a move back that's half done and what its row keeps (`rollback::HalfMoved`, `store::FileLook`,
+`store::CameHome`; § "A move back that's half done"), raised by two for what a person reads during the waits
+(`ItemsInUse`, which rides the write engine's progress events, and `WaitPhase`, which of the run's three allowances a
+wait comes off), raised by three for the credit a host gives an operation (`types::OperationAgent`, the writer's
+`attribute_operation` and `release_attributions`; § "Which agent did it"), and raised by a method and two items for an
+item a batch rename left hidden (`note_back_from_private_name` with `writer::BackFromPrivateName`, and
+`rollback::HiddenItem`; § "An item that was stuck under a private name")
+(`scripts/check/checks/index-crate-isolation-ceilings.go`). `capture::IntendedRows`, a chunk of rows on its way from
+intended to settled, came in without a raise: `compute_eligibility`, which nothing outside ever called, went
+crate-private for it. A helper only this crate's tests call stays `#[cfg(test)]` (`OperationLogStore::conn` and
+`schema_version`, `query::coverage_is_complete`), so the count promises nothing to no caller. By module:
 
 - **Root**: `OperationLog` (the handle), `OpJournal`, `OpenError`, `new_operation_id`, and the seven modules below. The
-  handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, and
-  `tree_backfills`; an `OpJournal` records, notes, and finalizes its one operation.
+  handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, `would_journal`
+  (whether an operation opened now would be recorded, for a host that lets only undoable work run unasked),
+  `tree_backfills`, and `note_back_from_private_name`; an `OpJournal` records, notes, and finalizes its one operation.
 - **`store`**: the DB path, `fold_name`, the error type, the row types, the migration ladder, and the low-level reads
   the IPC commands, the MCP tools, the dump tool, and the planner's app-side cells use.
 - **`query`**: the paged history read and indexed name search behind the IPC commands and MCP tools, the item tree's

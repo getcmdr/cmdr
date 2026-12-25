@@ -1,3 +1,5 @@
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 
 /// Seed a tiny MTP-shaped index: ROOT(1) → "DCIM"(dir, handle=10) →
@@ -21,6 +23,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: Some(10),
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -32,6 +35,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: Some(100),
             modified_at: None,
             inode: Some(11),
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -43,6 +47,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
             physical_size: Some(5),
             modified_at: None,
             inode: Some(12),
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &rows).expect("seed rows");
@@ -237,6 +242,7 @@ fn an_escape_range_device_name_keys_its_row_as_the_walk_did() {
         physical_size: None,
         modified_at: None,
         inode: Some(13),
+        tags: Vec::new(),
     };
     IndexStore::insert_entries_v2_batch(&conn, &[folder]).expect("seed the walked folder");
     let app = |text: &str| AppPathBuf::from_native_text(text, Namer::Units, PathFlavor::Posix).expect("an app path");
@@ -261,7 +267,7 @@ fn an_escape_range_device_name_keys_its_row_as_the_walk_did() {
     }
 
     assert_eq!(
-        mtp_url_for("mtp-PIXEL7:65537", &app(&format!("/{listed}"))),
+        mtp_url_for(&test_volume_id("mtp-PIXEL7:65537"), &app(&format!("/{listed}"))),
         format!(
             "mtp://mtp-PIXEL7/65537/{}",
             app(&format!("/{listed}")).wire().trim_start_matches('/')
@@ -272,12 +278,12 @@ fn an_escape_range_device_name_keys_its_row_as_the_walk_did() {
 
 #[test]
 fn mtp_url_for_builds_the_listing_cache_key() {
-    let vid = "mtp-PIXEL7:65537";
-    assert_eq!(mtp_url_for(vid, &storage_path("/")), "mtp://mtp-PIXEL7/65537");
-    assert_eq!(mtp_url_for(vid, &storage_path("/DCIM")), "mtp://mtp-PIXEL7/65537/DCIM");
+    let vid = test_volume_id("mtp-PIXEL7:65537");
+    assert_eq!(mtp_url_for(&vid, &storage_path("/")), "mtp://mtp-PIXEL7/65537");
+    assert_eq!(mtp_url_for(&vid, &storage_path("/DCIM")), "mtp://mtp-PIXEL7/65537/DCIM");
     // A serial device id containing a colon round-trips into the URL.
     assert_eq!(
-        mtp_url_for("mtp-AA:BB:65537", &storage_path("/Music")),
+        mtp_url_for(&test_volume_id("mtp-AA:BB:65537"), &storage_path("/Music")),
         "mtp://mtp-AA:BB/65537/Music"
     );
 }
@@ -286,23 +292,23 @@ fn mtp_url_for_builds_the_listing_cache_key() {
 
 #[test]
 fn buffer_accumulates_then_discard_clears_it() {
-    let vid = "mtp-buffer-discard-test";
-    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(vid);
+    let vid = test_volume_id("mtp-buffer-discard-test");
+    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(&vid);
     for i in 0..3 {
         buffer_change_during_scan(
-            vid,
+            &vid,
             BufferedChange::Upsert(upsert(&format!("/f{i}.txt"), 100 + i, false, Some(1))),
         );
     }
-    buffer_change_during_scan(vid, BufferedChange::Remove(50));
+    buffer_change_during_scan(&vid, BufferedChange::Remove(50));
     {
         let buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
-        assert_eq!(buf.get(vid).map(|b| b.changes.len()), Some(4), "four buffered");
-        assert!(!buf.get(vid).unwrap().overflowed);
+        assert_eq!(buf.get(&vid).map(|b| b.changes.len()), Some(4), "four buffered");
+        assert!(!buf.get(&vid).unwrap().overflowed);
     }
-    discard_buffered_mtp_changes(vid);
+    discard_buffered_mtp_changes(&vid);
     assert!(
-        SCAN_CHANGE_BUFFER.lock_ignore_poison().get(vid).is_none(),
+        SCAN_CHANGE_BUFFER.lock_ignore_poison().get(&vid).is_none(),
         "discard must clear the buffer",
     );
 }
@@ -312,26 +318,26 @@ fn buffer_holds_raw_upsert_handles_for_post_scan_resolve() {
     // The gate-before-resolve fix buffers a RAW (storage_id, handle), not a
     // resolved upsert — no device round trip during a scan. Confirm the
     // variant accumulates and the replay-partition sees it as a to-resolve.
-    let vid = "mtp-buffer-handle-test";
-    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(vid);
+    let vid = test_volume_id("mtp-buffer-handle-test");
+    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(&vid);
     buffer_change_during_scan(
-        vid,
+        &vid,
         BufferedChange::UpsertHandle {
             storage_id: 65537,
             handle: 42,
         },
     );
     buffer_change_during_scan(
-        vid,
+        &vid,
         BufferedChange::UpsertHandle {
             storage_id: 65537,
             handle: 43,
         },
     );
-    buffer_change_during_scan(vid, BufferedChange::Remove(7));
+    buffer_change_during_scan(&vid, BufferedChange::Remove(7));
     {
         let buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
-        let changes = &buf.get(vid).expect("buffer present").changes;
+        let changes = &buf.get(&vid).expect("buffer present").changes;
         assert_eq!(changes.len(), 3);
         let raw_handles: Vec<u32> = changes
             .iter()
@@ -342,7 +348,7 @@ fn buffer_holds_raw_upsert_handles_for_post_scan_resolve() {
             .collect();
         assert_eq!(raw_handles, vec![42, 43], "both raw handles buffered, in order");
     }
-    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(vid);
+    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(&vid);
 }
 
 #[test]
@@ -350,36 +356,36 @@ fn buffer_gate_returns_false_for_an_unregistered_volume() {
     // `buffer_mtp_handle_if_scanning` must NOT buffer (and must return false,
     // so the caller resolves live) when the volume has no Running index — the
     // device-free fast path. A never-registered volume id exercises this.
-    let vid = "mtp-never-registered-gate:65537";
-    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(vid);
+    let vid = test_volume_id("mtp-never-registered-gate:65537");
+    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(&vid);
     assert!(
-        !buffer_mtp_handle_if_scanning(vid, 65537, 99),
+        !buffer_mtp_handle_if_scanning(&vid, 65537, 99),
         "no Running index ⇒ don't buffer, let the caller resolve live",
     );
     assert!(
-        SCAN_CHANGE_BUFFER.lock_ignore_poison().get(vid).is_none(),
+        SCAN_CHANGE_BUFFER.lock_ignore_poison().get(&vid).is_none(),
         "nothing buffered for an unregistered volume",
     );
 }
 
 #[test]
 fn buffer_overflow_sets_the_flag_and_stops_growing() {
-    let vid = "mtp-buffer-overflow-test";
-    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(vid);
+    let vid = test_volume_id("mtp-buffer-overflow-test");
+    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(&vid);
     {
         let mut buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
-        let entry = buf.entry(vid.to_string()).or_default();
+        let entry = buf.entry(vid.clone()).or_default();
         entry.changes.reserve(MAX_BUFFERED_CHANGES);
         for _ in 0..MAX_BUFFERED_CHANGES {
             entry.changes.push(BufferedChange::Remove(1));
         }
     }
-    buffer_change_during_scan(vid, BufferedChange::Remove(2));
+    buffer_change_during_scan(&vid, BufferedChange::Remove(2));
     {
         let buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
-        let b = buf.get(vid).expect("buffer present");
+        let b = buf.get(&vid).expect("buffer present");
         assert!(b.overflowed, "hitting the cap must set overflow");
         assert_eq!(b.changes.len(), MAX_BUFFERED_CHANGES, "must not grow past the cap");
     }
-    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(vid);
+    SCAN_CHANGE_BUFFER.lock_ignore_poison().remove(&vid);
 }

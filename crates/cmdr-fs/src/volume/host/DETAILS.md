@@ -37,8 +37,8 @@ field.
 
 `cmdr-index` does the opposite — process-wide statics behind accessors — and its own docs are explicit that this is a
 concession to ~50 pre-existing globals rather than the shape it would choose fresh. Backends have no such legacy: the
-app already constructs every one of them (`connect_smb_volume`, `manager/archive_routing.rs`), so there's a constructor
-to thread a value through.
+app already constructs every one of them (`connect_smb_volume`, `volume_registry/archive_routing.rs`), so there's a
+constructor to thread a value through.
 
 What that buys:
 
@@ -150,8 +150,9 @@ mark an upload as Cmdr's, so the only way a later launch can abort a leftover, a
 rather than a trait for the same reason as the runtime: the backend owns its file format, and a trait would only wrap
 `std::fs`.
 
-`None` without a root, which is every host but the app's installed one (`volume_host::install`), so a test binary keeps
-backend state in memory and never writes into the real data dir. ❌ A backend never falls back to a path of its own.
+`None` without a root, which is every host but the app's installed one (`host_wiring::volumes::install`), so a test
+binary keeps backend state in memory and never writes into the real data dir. ❌ A backend never falls back to a path of
+its own.
 
 ### `VolumeEventSink`
 
@@ -358,7 +359,7 @@ performs itself, from `Volume::on_superseded`, because the id lives on under the
 replace rather than a removal.
 
 **Never on a replace, and pinned by tests rather than by a rule.** A re-root hands the id to another instance of a share
-that is still live and still watching, so retiring there stands a healthy volume down. `manager.rs`'s
+that is still live and still watching, so retiring there stands a healthy volume down. `volume_registry/tests.rs`'s
 `replacing_a_volume_at_its_own_root_retires_nobody` and `roots.rs`'s `promoting_a_surviving_mount_retires_nobody` both
 go red on an over-eager fix.
 
@@ -440,15 +441,15 @@ surfaces at the end of a move: check every `[\`Type::method\`]` link for an app-
 
 ## Where the app answers each seam
 
-`apps/desktop/src-tauri/src/volume_host.rs` builds the one host and hands it out; each answer is a small adapter next to
-the subsystem that can actually give it.
+`apps/desktop/src-tauri/src/host_wiring/volumes.rs` builds the one host and `volume_host::host()` hands it out; each
+answer is a small adapter next to the subsystem that can actually give it.
 
-- `ListingHost` ⇒ `listing_host::backends::AppListings`
+- `ListingHost` ⇒ `host_wiring::listing::backends::AppListings`
 - `VolumeEventSink` ⇒ `events::volume_mapping::TauriVolumeEvents`
 - `CredentialStore` ⇒ `network::credential_store::KeychainCredentials`
 - `HostKeys` ⇒ `network::sftp_host_keys::AppHostKeys`
 - `TrustedCertificates` ⇒ `network::webdav_certificates::AppTrustedCertificates`
-- `IndexNotifier` ⇒ `index_host::VolumeIndexNotifier`
+- `IndexNotifier` ⇒ `host_wiring::index::VolumeIndexNotifier`
 - `UserActivity` ⇒ `priority::host_policy::AppUserActivity`
 - `AnalyticsSink` ⇒ `analytics::volume_sink::SpooledVolumeAnalytics`
 - `BackendSettings` ⇒ `file_system::backend_settings::AppBackendSettings`

@@ -10,6 +10,7 @@
 //! don't fight over the singleton.
 use super::*;
 use crate::indexing::store::ScanCalibrationKind;
+use cmdr_fs::testing::test_volume_id;
 
 fn last_phase(stats: &DebugStats) -> ActivityPhase {
     let history = stats.phase_history.lock().expect("phase_history poisoned");
@@ -245,12 +246,12 @@ fn a_whole_volume_walk_reports_the_volume_root_as_its_ground() {
     use crate::indexing::events::{RecordingSink, announce_whole_volume_walk};
 
     let sink = RecordingSink::new();
-    announce_whole_volume_walk(&sink, "root", "/".to_string());
+    announce_whole_volume_walk(&sink, &test_volume_id("root"), "/".to_string());
 
     assert_eq!(
         sink.events(),
         vec![IndexEvent::CoverageBranchStarted {
-            volume_id: "root".to_string(),
+            volume_id: test_volume_id("root"),
             roots: vec!["/".to_string()],
         }],
     );
@@ -265,7 +266,7 @@ fn a_whole_volume_walk_leaves_its_end_to_the_run_that_owns_it() {
     use crate::indexing::events::{RecordingSink, announce_whole_volume_walk};
 
     let sink = RecordingSink::new();
-    announce_whole_volume_walk(&sink, "smb-nas", "/Volumes/nas".to_string());
+    announce_whole_volume_walk(&sink, &test_volume_id("smb-nas"), "/Volumes/nas".to_string());
 
     assert!(
         !sink

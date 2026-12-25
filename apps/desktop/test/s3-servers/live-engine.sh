@@ -12,8 +12,10 @@
 #   CMDR_S3_LIVE_FLOWS="pause,1,005" ./live-engine.sh b2 keeps_the_users_data_safe
 #                                             # only the flows whose names hold a piece
 #
-# The cells live in `crates/cmdr-operations/src/
-# backend_suites/s3_live_engine_test.rs` and are named `s3_live_engine_*`.
+# The cells are named `s3_live_engine_*` and live in
+# `crates/cmdr-operations/tests/backend_suites/s3_live_engine_test.rs`, all but the one
+# that compares requests with the app's cost estimate
+# (`apps/desktop/src-tauri/src/operations_host/backend_suites/s3_cost_integration_test.rs`).
 # Each prints `LIVE [<account>] <flow>: ok in …` or `FAILED …` per pair, and
 # removes everything it wrote under `cmdr-live/<run>/` after each flow. The
 # variables come from `live-env.sh` beside this script.
@@ -36,4 +38,11 @@ cd "$REPO_ROOT"
 # `cargo test`, not nextest: the workspace's 8 s cap would cut a live upload
 # (the scenarios lift their own waits to ten minutes under CMDR_S3_LIVE=1).
 # One cell at a time: the cells share buckets and the uplink.
-cargo test -p cmdr --lib "s3_live_engine_${filter}" -- --test-threads=1 --nocapture
+# Both crates run even when the first one's cells fail; the script fails if either did.
+status=0
+cargo test -p cmdr-operations --test backend_suites "s3_live_engine_${filter}" -- --test-threads=1 --nocapture || status=$?
+# Building the app is worth it only for its one cell.
+if [[ "s3_live_engine_sends_what_the_estimate_counts" == *"s3_live_engine_${filter}"* ]]; then
+    cargo test -p cmdr --lib "s3_live_engine_${filter}" -- --test-threads=1 --nocapture || status=$?
+fi
+exit "$status"

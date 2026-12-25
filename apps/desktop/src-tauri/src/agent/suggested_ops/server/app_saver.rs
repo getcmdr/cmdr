@@ -6,6 +6,7 @@ use futures_util::future::BoxFuture;
 
 use super::{SaveResult, SavedServers, ServerSave, ServerSaver};
 use crate::network::manual_servers::{self, HostEdit};
+use crate::network::ssh_config::{SshHost, ssh_hosts_blocking};
 use crate::saved_servers::{save_place_edit, save_target, smb_hosts};
 
 /// The app's saved-server stores and save cores.
@@ -22,6 +23,10 @@ impl AppSaver {
 impl ServerSaver for AppSaver {
     fn saved(&self) -> SavedServers {
         SavedServers::now(&self.app)
+    }
+
+    fn ssh_host(&self, alias: &str) -> Option<SshHost> {
+        ssh_hosts_blocking().into_iter().find(|host| host.alias == alias)
     }
 
     fn save(&self, save: ServerSave) -> BoxFuture<'static, SaveResult> {

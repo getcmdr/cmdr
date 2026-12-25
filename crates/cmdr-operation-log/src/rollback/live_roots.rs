@@ -153,6 +153,7 @@ mod tests {
             dest_identity: None,
             tags: None,
             attributes: None,
+            came_home: None,
         })
     }
 

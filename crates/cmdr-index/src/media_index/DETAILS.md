@@ -303,6 +303,35 @@ indexing is off by default, so that second group is nearly everyone. The fronten
 the key once with the same rule; the Rust fallback covers the launch before that migration runs, so the two can't
 disagree.
 
+### Photos only in the cloud
+
+A cloud provider (iCloud Drive, Dropbox, Google Drive, OneDrive) keeps some photos as stubs, and reading one downloads
+it. Nobody who turned image indexing on asked for that, so the index never does: it leaves such a photo out, says how
+many, and indexes it once its bytes are here ([#2421](https://github.com/getcmdr/cmdr/issues/2421)).
+
+- **Two asks.** A local pass asks where the bytes of every image it would read are, by metadata alone, before its work
+  starts (`scheduler/online_only.rs`): an up-to-date photo isn't asked about. The engine's read asks again
+  (`backend/DETAILS.md` § The one local read), since a provider can free a file in between.
+- **A state of its own.** ❌ No row, never `Failed`, no attempt used up, and in no pass's total, so a pass over a folder
+  of only such photos ends at once. `accounted` doesn't move, so nothing reads "all indexed" by it; the readers take the
+  count beside it.
+- **"Couldn't tell" isn't "only in the cloud".** Nothing opens such a photo, and nothing claims a cloud for it: it stays
+  waiting, uncounted, and the next pass asks again.
+- **A freed photo keeps its entry**, and so stays findable. Freeing one can move its date (never its size), and an OS
+  upgrade outdates every stamp, so a pass often finds it "changed". It's left out like any other, ❌ never re-read into
+  a failure that would wipe its text, and it stays in the GC `current` set. No path deletes a row for being in the
+  cloud. The file badge says `indexed` for it while the size holds (`file_status.rs`).
+- **The count** (`coverage/online_only.rs`) is per folder and only over photos with no entry. A full pass replaces it
+  and a live tick patches the folders it walked, both before their work, which can take hours; a photo freed under a
+  running pass is added at its end. Asking costs about 2.3 µs a photo, so 0.22 s for 100,000 on a local disk, a tenth of
+  reading them (verified on macOS 27.2, an M-series Mac's SSD with warm caches, dev build, 2026-12-24). It isn't stored,
+  so a restart says `None` (unknown, ❌ never `0`) until the launch pass has asked. The drive's number is filtered
+  through the coverage rule at read time, and excluding a folder drops its counts, so a narrowed setting doesn't leave
+  photos behind that nobody asked for.
+- **It comes back by itself.** A download makes a filesystem event in its folder, changed row or not, and the live tick
+  indexes the photo; a missed event waits for the next pass.
+- **Shares keep their own fetch** and never meet a stub.
+
 ### The importance "has scored" detection
 
 `media_index` decides "has importance scored this volume?" via `ImportanceIndex::is_scored` — used by BOTH
@@ -317,12 +346,13 @@ only guard.
 
 ## Covered-count preview + honest progress (`coverage/`, `apps/desktop/src-tauri/src/commands/media_index/state.rs`)
 
-`coverage/` is five files: `mod.rs` (the coverage RULE — `covered_in_scope`, `partition_stored`, `stored_row_survives` —
+`coverage/` is six files: `mod.rs` (the coverage RULE — `covered_in_scope`, `partition_stored`, `stored_row_survives` —
 plus `folder_coverage`, the one read that joins both halves), `scores.rs` (the importance score cache, § The importance
 score cache), `eligible.rs` (the denominator cache, described here), `accounted.rs` (the numerator cache, § The
-per-folder accounted aggregate), and `rollup.rs` (the subtree arithmetic both caches share). Everything a host may name
-is re-exported from `mod.rs`; `eligible`, `rollup`, and `scores`' internals are private, and `accounted` is visible only
-inside `media_index` because the writer thread mutates it directly.
+per-folder accounted aggregate), `online_only.rs` (§ Photos only in the cloud), and `rollup.rs` (the subtree arithmetic
+both caches share). Everything a host may name is re-exported from `mod.rs`; `eligible`, `rollup`, and `scores`'
+internals are private, and `accounted` is visible only inside `media_index` because the writer thread mutates it
+directly.
 
 ### The importance score cache
 
@@ -409,14 +439,14 @@ instead: a full/network pass calls `coverage::replace_from_entries` with its who
 IMMEDIATELY after the walk (not at the pass's end), so readers have the denominator for the pass's whole duration and a
 cancelled or paused pass still leaves correct counts behind. A live tick calls `coverage::patch_touched_dirs` to replace
 just the counts for the dirs it re-walked (a tick can't rebuild the whole cache — it only walked the touched dirs).
-`patch_touched_dirs` runs on the SAME `enriched > 0 || gc_count > 0` condition the live tick's vector-cache invalidate
-does: both a GC'd deletion and a new/changed image move a touched dir's qualifying count. ❗ The dirs it is handed must
-be exactly the ones the walk covered — the tick's COVERAGE-FILTERED set, never its raw touched set — because the patch
-replaces each dir it is given with a count taken from that walk, so a dir the walk skipped would be replaced by zero.
-The flip side is that an uncovered dir's count goes stale until a full pass refills it (`scheduler/DETAILS.md` § The
-coverage filter). `coverage::invalidate` survives for the rare reclaim / retro-delete prunes: those change no index rows
-(only stored `media.db` rows), so the qualifying set is actually unchanged and invalidate is conservative — a cheap cold
-rebuild on a rare user action rather than a stale count.
+Every tick calls it right after its walk, whatever it goes on to do: a photo that appears without its bytes, or leaves
+before it had an entry, moves the count with nothing enriched or GC'd. When no count moved it copies nothing. ❗ The
+dirs it is handed must be exactly the ones the walk covered — the tick's COVERAGE-FILTERED set, never its raw touched
+set — because the patch replaces each dir it is given with a count taken from that walk, so a dir the walk skipped would
+be replaced by zero. The flip side is that an uncovered dir's count goes stale until a full pass refills it
+(`scheduler/DETAILS.md` § The coverage filter). `coverage::invalidate` survives for the rare reclaim / retro-delete
+prunes: those change no index rows (only stored `media.db` rows), so the qualifying set is actually unchanged and
+invalidate is conservative — a cheap cold rebuild on a rare user action rather than a stale count.
 
 An `ext` column + partial index in the drive index to prune this cold walk was measured on copies of the real dev DBs
 and skipped: 6.4x on the root DB but ~nothing on the image-dense NAS, for a schema bump and +58 MB, against a walk that
@@ -479,9 +509,10 @@ volume; a network volume's mount-root mapping is a later slice, so the file over
 
 - `media_index_file_status(volume_id, paths) -> Vec<FileIndexStatus>`, one per input path IN ORDER.
   `FileIndexStatus { path, state }` with `state` a camelCase enum: `indexed` (a `done` row, current per
-  `needs_enrichment`), `stale` (a stored row the live `(mtime, size)` or the analyze engine stamp made stale), `failed`
-  (a `failed` row), `pending` (an eligible image the coverage gate would enrich but which has no row yet), `excluded`
-  (an indexable image the gate would NOT enrich — out of scope / below threshold / under an excluded folder),
+  `needs_enrichment`, or freed at the size it was indexed with), `stale` (a stored row the live `(mtime, size)` or the
+  analyze engine stamp made stale), `failed` (a `failed` row), `pending` (an eligible image the coverage gate would
+  enrich but which has no row yet), `onlineOnly` (the same, with its bytes only in the cloud, asked live per path),
+  `excluded` (an indexable image the gate would NOT enrich — out of scope / below threshold / under an excluded folder),
   `notApplicable` (not a qualifying image → no badge). Backend does ALL classification: a bounded, dir-scoped
   `walk_image_entries_in_dirs` supplies each path's live `(mtime, size)` + sibling-aware qualification, `media.db`
   supplies the stored row, and `local_should_enrich` + the live exclusion veto split `pending` from `excluded` (only for
@@ -491,8 +522,8 @@ volume; a network volume's mount-root mapping is a later slice, so the file over
   `MediaScheduler::current_analysis_stamp`; a missing scheduler falls back to each row's own stamp (only `(mtime, size)`
   staleness).
 - `media_index_folder_coverage(volume_id, folder_paths) -> Vec<FolderCoverage>`, one per input folder in order.
-  `FolderCoverage { path, eligible, accounted }` (subtree totals). The frontend derives the two-state folder badge
-  (`accounted == eligible` vs `<`, no badge when `eligible == 0`) and the `accounted/eligible` tooltip. It is one
+  `FolderCoverage { path, eligible, accounted, onlineOnly }` (subtree totals). The frontend derives the two-state folder
+  badge (`accounted == eligible` vs `<`, no badge when `eligible == 0`) and the `accounted/eligible` tooltip. It is one
   `coverage::folder_coverage(data_dir, volume_id, folders)` call, which seeds the accounted aggregate itself if the
   writer hasn't spawned, then reads the cached rollups.
 
@@ -603,7 +634,8 @@ collects any stale row), and counts it as processed so `done` still reaches `tot
 vanished source via `FetchError::NotFound` (same quiet skip). The too-small-image skip is a sibling quiet case: it
 writes an empty `Done` row instead. Pinned by
 `enrich_tests::a_vanished_image_still_completes_the_pass_at_done_equals_total` and
-`enrichable_totals_excludes_deferred_and_excluded_images`.
+`enrichable_totals_excludes_deferred_and_excluded_images`. A photo that's only in the cloud was never in the subset (§
+Photos only in the cloud).
 
 ## The IPC surface (`../commands/media_index/`)
 
@@ -612,10 +644,11 @@ the covered-count preview), `reclaim.rs` (the outside-the-setting preview and pr
 overlay + per-folder badge), `clip_model.rs` (install state, download, delete), `thumbnail.rs` (grid tokens), and
 `policy.rs` for the coverage-CHANGING setters, each of which decides whether the change BROADENS coverage and needs an
 immediate pass through a pure `*_should_kick` fn tested in `apps/desktop/src-tauri/src/commands/media_index/tests.rs`.
-`mod.rs` keeps only what several of them need (the hit-limit clamp, the ONE enabled-volume rule) and glob-re-exports
-every module, so each command keeps its `commands::media_index::<name>` path in `ipc.rs` — the glob is deliberate:
-`#[tauri::command]` also generates hidden `__cmd__*` / `__tauri_command_name_*` macros that `generate_handler!` resolves
-through the same path.
+The per-volume state itself, the ONE enabled-volume rule, and the shared query budget are
+`apps/desktop/src-tauri/src/media_index_state.rs`, since the agent tools read the state too. `mod.rs` keeps the
+hit-limit clamp and glob-re-exports every module, so each command keeps its `commands::media_index::<name>` path in
+`ipc.rs` — the glob is deliberate: `#[tauri::command]` also generates hidden `__cmd__*` / `__tauri_command_name_*`
+macros that `generate_handler!` resolves through the same path.
 
 Every command is `async` + `spawn_blocking` (a sync `#[tauri::command]` would block the IPC thread), offline-capable,
 and registered in the `ipc.rs` manifest — regen the typed bindings with `pnpm bindings:regen` after any command change.
@@ -650,7 +683,7 @@ and registered in the `ipc.rs` manifest — regen the typed bindings with `pnpm 
   `ReclaimPreview { total_stored, covered_stored, doomed_count, estimated_bytes, pending }`,
   `ReclaimResult { deleted_rows, freed_bytes: Option<u64> }` (`None` when a `VACUUM` didn't run, so no size is honest)
   with `ReclaimError::NotDeleted` when any volume's rows stayed, and
-  `MediaIndexVolumeState { enabled, indexing, enriched_count, qualifying_count, covered_qualifying_count, kept_count, waiting_for_importance, network_opt_in, always_indexed, paused }`.
+  `MediaIndexVolumeState { enabled, indexing, enriched_count, qualifying_count, covered_qualifying_count, kept_count, online_only_count, waiting_for_importance, network_opt_in, always_indexed, paused }`.
 
 ### Threshold-aware volume state
 

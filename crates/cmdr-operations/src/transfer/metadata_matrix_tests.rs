@@ -9,7 +9,7 @@
 //!
 //! The fixture is `cmdr_fs::testing::metadata_fixture` (macOS). Elsewhere: the
 //! extract cell in `volume/copy_extract_out_tests.rs`, the APFS → HFS+ cell in
-//! `real_image.rs`, the SMB cells in `operations_host/backend_suites/network_dates_test_support.rs`, and
+//! `real_image.rs`, the SMB cells in `crates/cmdr-operations/tests/backend_suites/network_dates_test_support.rs`, and
 //! the resource-fork cells in `metadata_fork_tests.rs`.
 
 #[cfg(target_os = "macos")]
@@ -782,7 +782,7 @@ mod macos {
         let complete = events.complete.lock_ignore_poison().clone();
         assert_eq!(complete.len(), 1);
         assert_eq!(complete[0].files_skipped, 1);
-        assert_eq!(complete[0].files_processed, 1);
+        assert_eq!(complete[0].files_processed, 2, "the one that moved and the Locked one");
         assert_eq!(
             complete[0].locked_kept,
             Some(LockedKept {
@@ -1025,7 +1025,7 @@ mod macos {
         assert!(!dst.join("locked.txt").exists());
         assert!(dst.join("plain.txt").is_file() && !plain.exists(), "the rest moved");
         let complete = events.complete.lock_ignore_poison().clone();
-        assert_eq!(complete[0].files_processed, 1);
+        assert_eq!(complete[0].files_processed, 2, "the one that moved and the Locked one");
         assert_eq!(complete[0].files_skipped, 1);
         assert_eq!(
             complete[0].locked_kept,

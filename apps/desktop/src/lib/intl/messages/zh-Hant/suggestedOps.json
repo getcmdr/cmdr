@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "說明理由，代理程式就會記住。它之後的建議會參考你的理由，不會再給出同樣的建議。",
+  "suggestedOps.rejectWithReason.info": "說明理由，Cmdr 就會記住。它之後的建議會參考你的理由，不會再給出同樣的建議。",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "為什麼要說明理由",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "例如：伺服器我會自己加入",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "Cmdr 會把你的理由加進關於你的筆記，並隨每則訊息傳送到你的 AI 服務。請不要寫密碼。",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "取消",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "你的理由裡有一部分看起來像位址或密碼，Cmdr 沒有保留。其餘的它會記住。",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "你的理由看起來像位址或密碼，Cmdr 沒有保留。這項建議仍然已拒絕。",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "來源",
   "@suggestedOps.facts.from": {
@@ -316,9 +332,9 @@
   "@suggestedOps.factChangedTooltip": {
     "sourceHash": "8bf4166"
   },
-  "suggestedOps.rowGone": "「{name}」已經不在那裡了：建議提出後，它已被移走或刪除。",
+  "suggestedOps.rowGone": "項目「{name}」已經不在那裡了：建議提出後，它已被移走或刪除。",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "已移走或刪除",
   "@suggestedOps.fileMissing": {
@@ -428,6 +444,14 @@
   "@suggestedOps.refusal.serverChanged.suggestion": {
     "sourceHash": "b680856"
   },
+  "suggestedOps.refusal.sshConfigChanged.message": "AI 提出這項建議之後，你 SSH 設定檔裡的 {alias} 有了更動，所以 Cmdr 什麼都沒有儲存。",
+  "@suggestedOps.refusal.sshConfigChanged.message": {
+    "sourceHash": "069a03d"
+  },
+  "suggestedOps.refusal.sshConfigChanged.suggestion": "請讓代理程式再建議一次，或是在「伺服器」裡加入這個伺服器。",
+  "@suggestedOps.refusal.sshConfigChanged.suggestion": {
+    "sourceHash": "b7cd38f"
+  },
   "suggestedOps.refusal.alreadySaved.message": "這個伺服器已經在你的「伺服器」列表裡了，所以 Cmdr 什麼都沒有儲存。",
   "@suggestedOps.refusal.alreadySaved.message": {
     "sourceHash": "111276b"
@@ -483,6 +507,14 @@
   "suggestedOps.server.newAddressTooltip": "你儲存的伺服器都不在這個位址。請確認這就是你要的那一個。",
   "@suggestedOps.server.newAddressTooltip": {
     "sourceHash": "16d851c"
+  },
+  "suggestedOps.server.matchesSshHost": "和你 SSH 設定檔裡的 {alias} 相符",
+  "@suggestedOps.server.matchesSshHost": {
+    "sourceHash": "024ac8d"
+  },
+  "suggestedOps.server.asksHowToSignIn": "你第一次連線時，Cmdr 會問你要怎麼登入。",
+  "@suggestedOps.server.asksHowToSignIn": {
+    "sourceHash": "88e95b8"
   },
   "suggestedOps.server.sharesAffected": "這項更改會影響這個伺服器上已儲存的 {countText} 個{count, plural, other {共享資料夾}}。",
   "@suggestedOps.server.sharesAffected": {

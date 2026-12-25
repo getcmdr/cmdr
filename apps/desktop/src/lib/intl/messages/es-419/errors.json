@@ -391,6 +391,38 @@
   "@errors.write.destinationNotAFolder.message": {
     "sourceHash": "33614a7"
   },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y solo su servidor puede distinguirlos. Cmdr no puede preguntarle mientras la conexión directa está desactivada, así que se detuvo antes de eliminar nada.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "3496f77"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y su servidor es demasiado antiguo para distinguirlos. Si una carpeta que elegiste es un enlace o contiene alguno, al continuar también se eliminarán los archivos a los que lleva ese enlace.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "d86961d"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y Cmdr necesita iniciar sesión antes de poder preguntar a su servidor cuáles son enlaces. Si una carpeta que elegiste es un enlace o contiene alguno, al continuar también se eliminarán los archivos a los que lleva ese enlace.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "b5fd6f3"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y Cmdr no pudo conectarse directamente a su servidor para preguntar cuáles son enlaces. Si una carpeta que elegiste es un enlace o contiene alguno, al continuar también se eliminarán los archivos a los que lleva ese enlace.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "3dbb5a5"
+  },
+  "errors.write.linkOnMount.title": "Cmdr no tocó un enlace",
+  "@errors.write.linkOnMount.title": {
+    "sourceHash": "130c2a9"
+  },
+  "errors.write.linkOnMount.message": "“{name}” es un enlace del recurso compartido “{share}”. Sin una conexión directa, cualquier cambio afectaría al archivo o la carpeta a los que lleva, así que Cmdr no tocó ninguno de los dos.",
+  "@errors.write.linkOnMount.message": {
+    "sourceHash": "6c2af16"
+  },
+  "errors.write.linkActsOnTarget.message": "“{name}” es un enlace que solo el propio servidor puede cambiar. Cualquier cosa que Cmdr hiciera con él afectaría al archivo o la carpeta a los que lleva, así que Cmdr no tocó ninguno de los dos.",
+  "@errors.write.linkActsOnTarget.message": {
+    "sourceHash": "b76a0f8"
+  },
+  "errors.write.linkLeadsBack.message": "No se eliminó nada. “{name}”, en “{folder}”, es un enlace que vuelve a “{target}”, y solo el servidor puede eliminarlo.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "1589b23"
+  },
   "errors.write.symlinkLoop.title": "Se detectó un bucle de enlaces",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "76fafe1"
@@ -535,6 +567,22 @@
   "@errors.write.writeError.title.compress": {
     "sourceHash": "016474b"
   },
+  "errors.write.archiveEntryNotFound.title": "No se pudo encontrar el elemento en este zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "72d2970"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr no encontró {name} en {path}. Puede que el zip haya cambiado desde que Cmdr mostró su contenido. Cmdr lo dejó como estaba.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "8bf9a9e"
+  },
+  "errors.write.archiveChangedMeanwhile.title": "El zip cambió mientras tanto",
+  "@errors.write.archiveChangedMeanwhile.title": {
+    "sourceHash": "f3e92ce"
+  },
+  "errors.write.archiveChangedMeanwhile.message": "El zip {path} cambió mientras Cmdr trabajaba en él, así que Cmdr no lo tocó. Tu cambio no está en él.",
+  "@errors.write.archiveChangedMeanwhile.message": {
+    "sourceHash": "61bb695"
+  },
   "errors.write.trashRefused.title": "{platform, select, windows {No se pudo mover a la Papelera de reciclaje} other {No se pudo mover al basurero}}",
   "@errors.write.trashRefused.title": {
     "sourceHash": "953a646"
@@ -566,6 +614,14 @@
   "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {La Papelera de reciclaje no puede admitir # elemento por su nombre, así que se quedó donde estaba.} many {La Papelera de reciclaje no puede admitir # elementos por sus nombres, así que se quedaron donde estaban.} other {La Papelera de reciclaje no puede admitir # elementos por sus nombres, así que se quedaron donde estaban.}}",
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "a7c98dd"
+  },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# elemento es demasiado grande para la Papelera de reciclaje, así que se quedó donde estaba.} many {# elementos son demasiado grandes para la Papelera de reciclaje, así que se quedaron donde estaban.} other {# elementos son demasiado grandes para la Papelera de reciclaje, así que se quedaron donde estaban.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "c1f2703"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {La Papelera de reciclaje de esta unidad no admitió # elemento, así que Cmdr lo dejó donde estaba.} many {La Papelera de reciclaje de esta unidad no admitió # elementos, así que Cmdr los dejó donde estaban.} other {La Papelera de reciclaje de esta unidad no admitió # elementos, así que Cmdr los dejó donde estaban.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "092ab47"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Otra app tiene abierto # elemento, así que se quedó donde estaba.} many {Otra app tiene abiertos # elementos, así que se quedaron donde estaban.} other {Otra app tiene abiertos # elementos, así que se quedaron donde estaban.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -823,9 +879,9 @@
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "8cdc112"
   },
-  "errors.write.linksNotSupported.message": "El sistema de archivos del destino no puede guardar enlaces simbólicos, así que Cmdr no puso el enlace en {path}. Ahí no cambió nada.",
+  "errors.write.linksNotSupported.message": "El sistema de archivos del destino no puede guardar enlaces, así que Cmdr no puso este enlace en {path}. Ahí no cambió nada.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "f1406aa"
+    "sourceHash": "384f23b"
   },
   "errors.write.holdsProtected.message": "Al mover esto, también se movería {path}, y se trata de datos privados. Un agente no puede moverlo sin que digas que sí, así que no se movió nada.",
   "@errors.write.holdsProtected.message": {
@@ -834,6 +890,22 @@
   "errors.write.landsProtected.message": "Al mover esto, algo acabaría en {path}, donde los programas se inician por su cuenta o hay datos privados. Un agente no puede ponerlo ahí sin que digas que sí, así que no se movió nada.",
   "@errors.write.landsProtected.message": {
     "sourceHash": "11c9145"
+  },
+  "errors.write.itemOutOfReach.title": "Esta computadora no puede abrir ese elemento",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "a2d720b"
+  },
+  "errors.write.itemOutOfReach.message": "El elemento {path} está ahí, pero esta computadora no puede abrirlo por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual. No se cambió nada.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "bfddcdb"
+  },
+  "errors.write.folderStayed.rest": "Cmdr eliminó todo lo demás que pudo.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "413ef7f"
+  },
+  "errors.write.nameOutOfReach.message": "La carpeta ya contiene un elemento llamado “{name}”. Su nombre parece igual, pero está guardado de forma distinta, y Cmdr no puede acceder a ese elemento con esta conexión, así que no se cambió nada.",
+  "@errors.write.nameOutOfReach.message": {
+    "sourceHash": "39fa90a"
   },
   "errors.write.newDataKeptAt.title": "Tu archivo nuevo quedó con otro nombre",
   "@errors.write.newDataKeptAt.title": {
@@ -850,6 +922,22 @@
   "errors.write.originalsKeptAside.replaceInterrupted.message.many": "{count, plural, one {Se cortó la conexión mientras Cmdr reemplazaba # archivo, así que su original ahora tiene un nombre temporal. No se descartó nada; los detalles técnicos de abajo dicen dónde está.} many {Se cortó la conexión mientras Cmdr reemplazaba # archivos, así que sus originales ahora tienen nombres temporales. No se descartó nada; los detalles técnicos de abajo los enumeran todos.} other {Se cortó la conexión mientras Cmdr reemplazaba # archivos, así que sus originales ahora tienen nombres temporales. No se descartó nada; los detalles técnicos de abajo los enumeran todos.}}",
   "@errors.write.originalsKeptAside.replaceInterrupted.message.many": {
     "sourceHash": "cf06ca7"
+  },
+  "errors.write.sourceNotRemoved.directConnectionOff": "La conexión directa de Cmdr con {volumeName} se desactivó antes de que terminara el movimiento.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "691b69b"
+  },
+  "errors.write.sourceNotRemoved.zipChanged": "Todo llegó a {landedAt}. El zip {path} cambió mientras tanto, así que Cmdr no quitó nada de él.",
+  "@errors.write.sourceNotRemoved.zipChanged": {
+    "sourceHash": "a2e7e4e"
+  },
+  "errors.write.originalsKeptAside.replacementUnfinished": "{path} vuelve a estar en su lugar, porque su reemplazo no se completó. La parte de la carpeta que ya había llegado está ahora en {keptAt}.",
+  "@errors.write.originalsKeptAside.replacementUnfinished": {
+    "sourceHash": "cc5976a"
+  },
+  "errors.write.originalsKeptAside.leftOfReplaced": "Se reemplazó {path}. Lo que quedaba del elemento anterior está ahora en {keptAt}.",
+  "@errors.write.originalsKeptAside.leftOfReplaced": {
+    "sourceHash": "4aa1107"
   },
   "errors.write.newFilesKept.rescued.one": "Cmdr guardó un archivo nuevo completo en {volumeName} como {name}, porque el archivo no pudo recibir su nombre definitivo. Compruébalo y después ponle el nombre que quieras.",
   "@errors.write.newFilesKept.rescued.one": {
@@ -943,6 +1031,10 @@
   "@errors.volume.deviceDisconnected": {
     "sourceHash": "3b6e330"
   },
+  "errors.volume.linkActsOnTarget": "Esto es un enlace que solo el propio servidor puede cambiar, así que Cmdr no tocó ni el enlace ni el elemento al que lleva.",
+  "@errors.volume.linkActsOnTarget": {
+    "sourceHash": "2cc5fee"
+  },
   "errors.volume.deviceSessionReset": "El dispositivo reinició su conexión. Espera unos segundos y vuelve a intentarlo.",
   "@errors.volume.deviceSessionReset": {
     "sourceHash": "55377d2"
@@ -962,6 +1054,14 @@
   "errors.volume.sourceChanged": "El archivo “{path}” cambió mientras Cmdr hacía la copia, así que Cmdr no guardó nada. Vuelve a intentarlo para copiar la versión nueva.",
   "@errors.volume.sourceChanged": {
     "sourceHash": "899c296"
+  },
+  "errors.mutation.trashPastBinLimit": "Esto es demasiado grande para la Papelera de reciclaje, así que se quedó donde estaba. Aumenta el límite en las Propiedades de la Papelera de reciclaje o elimínalo permanentemente.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "bfea8aa"
+  },
+  "errors.mutation.trashBinRefused": "La Papelera de reciclaje de esta unidad no admitió esto, así que Cmdr lo dejó donde estaba. Puede que esté dañada: vacíala en Windows e inténtalo de nuevo.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "70e7b2e"
   },
   "errors.eject.unmountRefusedBySystem": "{platform, select, macos {macOS todavía está usando algo ahí. Espera un minuto y vuelve a intentarlo.} windows {Windows todavía está usando algo ahí. Espera un minuto y vuelve a intentarlo.} other {Esta computadora todavía está usando algo ahí. Espera un minuto y vuelve a intentarlo.}}",
   "@errors.eject.unmountRefusedBySystem": {
@@ -1159,6 +1259,14 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c7798cd"
   },
+  "errors.listing.smbDirectConnectionOff.explanation": "Se desactivaron las conexiones directas, así que Cmdr cerró la que estaba usando para leer `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "55cd517"
+  },
+  "errors.volume.directConnectionOff": "Se acaban de desactivar las conexiones directas, así que Cmdr no sabe si el cambio se hizo. Compruébalo en la carpeta y, si no, inténtalo de nuevo.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "b35602b"
+  },
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configuración.} linuxGnome {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Preferencias.} linuxKde {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configurar Cmdr.} other {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configuración.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "836c7ae"
@@ -1170,6 +1278,14 @@
   "errors.volume.negotiationInvalid": "El servidor no confirmó la configuración de seguridad que acordó con Cmdr, así que Cmdr cerró la conexión.",
   "@errors.volume.negotiationInvalid": {
     "sourceHash": "b259e98"
+  },
+  "errors.write.directConnectionOff.title": "Se desactivaron las conexiones directas",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "f44be1f"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr cerró su conexión directa con {volumeName}, así que la operación se detuvo a medias. Lo que ya estaba hecho se mantiene, y no se tocó nada más.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "c33edef"
   },
   "errors.listing.smbNegotiationInvalid.explanation": "El servidor no confirmó la configuración de seguridad que acordó con Cmdr, así que Cmdr cerró la conexión y no abrió `{path}`. Puede deberse a un servidor que no funciona bien o a que alguien esté manipulando la conexión.",
   "@errors.listing.smbNegotiationInvalid.explanation": {

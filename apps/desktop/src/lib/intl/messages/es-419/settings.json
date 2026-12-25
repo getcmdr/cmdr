@@ -27,9 +27,9 @@
   "@settings.appearance.appColor.description": {
     "sourceHash": "76afbf9"
   },
-  "settings.appearance.dateColors.description": "Colorea las fechas de modificación en la lista por antigüedad. App atenúa las fechas más antiguas hacia el color de texto predeterminado. Marchitamiento va de verde para archivos recientes a amarillo para los que envejecen y marrón para los antiguos.",
+  "settings.appearance.dateColors.description": "Colorea las fechas por antigüedad en todo Cmdr. App atenúa las fechas más antiguas hacia el color de texto predeterminado. Marchitamiento va de verde para archivos recientes a amarillo para los que envejecen y marrón para los antiguos.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "eb695de"
+    "sourceHash": "e9a087c"
   },
   "settings.appearance.dateTimeFormat.opt.system": "Predeterminado del sistema",
   "@settings.appearance.dateTimeFormat.opt.system": {
@@ -211,9 +211,9 @@
   "@settings.ai.cloudProviderConfigs.description": {
     "sourceHash": "6dbd153"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. El montaje del sistema se mantiene para el Finder y otras apps.} windows {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. La conexión del sistema se mantiene para el Explorador de archivos y otras apps.} other {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. El montaje del sistema se mantiene para tu administrador de archivos y otras apps.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. El montaje del sistema se mantiene para el Finder y otras apps. Al desactivarlo, las conexiones directas se cierran de inmediato, incluso durante una transferencia.} windows {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. La conexión del sistema se mantiene para el Explorador de archivos y otras apps. Al desactivarlo, las conexiones directas se cierran de inmediato, incluso durante una transferencia.} other {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. El montaje del sistema se mantiene para tu administrador de archivos y otras apps. Al desactivarlo, las conexiones directas se cierran de inmediato, incluso durante una transferencia.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "1065a40"
+    "sourceHash": "593151e"
   },
   "settings.network.smbInAppOnly.description": "{platform, select, macos {Cuando está activado, los recursos compartidos a los que se conecta Cmdr nunca aparecen en tu Mac: no se montan en el Finder y sus archivos solo se abren dentro de Cmdr. Los recursos compartidos que tu Mac montó por su cuenta siguen como están.} windows {Cuando está activado, los recursos compartidos a los que se conecta Cmdr nunca aparecen en tu PC: no hay ninguna conexión en el Explorador de archivos y sus archivos solo se abren dentro de Cmdr. Los recursos compartidos a los que tu PC se conectó por su cuenta siguen como están.} other {Cuando está activado, los recursos compartidos a los que se conecta Cmdr nunca aparecen en tu computadora: no se montan en tu administrador de archivos y sus archivos solo se abren dentro de Cmdr. Los recursos compartidos que tu computadora montó por su cuenta siguen como están.}}",
   "@settings.network.smbInAppOnly.description": {
@@ -343,6 +343,10 @@
   "@settings.revealHandler.description": {
     "sourceHash": "d46bf80"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Instalaste Cmdr con Homebrew, así que desactiva esto antes de ejecutar “brew uninstall”.</lead> macOS sigue enviando “Mostrar en el Finder” aquí, y sin Cmdr esos clics no hacen nada, sin avisar.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "94dabdc"
+  },
   "settings.behavior.textEditorApp.systemDefault": "Predeterminado del sistema ({app})",
   "@settings.behavior.textEditorApp.systemDefault": {
     "sourceHash": "d2bb44a"
@@ -358,6 +362,10 @@
   "settings.behavior.openTerminalHereToastSeen.description": "La primera vez que abres una carpeta en un terminal, Cmdr te dice qué app usó y dónde elegir otra. Desactiva esto para volver a ver el aviso.",
   "@settings.behavior.openTerminalHereToastSeen.description": {
     "sourceHash": "9e1f1a8"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "La primera vez que presionas Intro con varios archivos seleccionados, Cmdr te indica la opción que los abre todos. Desactiva esto para volver a ver el aviso.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "96ae150"
   },
   "settings.behavior.dockPinNudgeOfferedAt.description": "Cuándo se hizo la oferta única de agregar Cmdr al Dock.",
   "@settings.behavior.dockPinNudgeOfferedAt.description": {
@@ -430,6 +438,18 @@
   "settings.control.resetToDefault": "Restablecer al valor predeterminado",
   "@settings.control.resetToDefault": {
     "sourceHash": "82bbff8"
+  },
+  "settings.control.copyLink": "Copiar enlace a esta opción",
+  "@settings.control.copyLink": {
+    "sourceHash": "6b8c3ef"
+  },
+  "settings.control.linkCopied": "Se copió el enlace a esta opción.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "f6d87a9"
+  },
+  "settings.control.linkCopyRefused": "El portapapeles no aceptó el enlace. ¿Lo intentas de nuevo?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "2b4ce05"
   },
   "settings.control.customValuePlaceholder": "Ingresa un valor personalizado",
   "@settings.control.customValuePlaceholder": {

@@ -5,6 +5,8 @@
 
 use std::collections::HashSet;
 
+use cmdr_fs::entry::TagRef;
+
 use crate::indexing::metadata::MetadataSnapshot;
 use crate::indexing::store;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
@@ -18,6 +20,9 @@ pub(crate) struct LiveChild {
     pub is_directory: bool,
     pub is_symlink: bool,
     pub snap: MetadataSnapshot,
+    /// Its Finder tags, or `None` when the walk leaves them to the tag pass: a full rescan does,
+    /// and so does a drive read over a protocol, which has none.
+    pub tags: Option<Vec<TagRef>>,
 }
 
 /// Whether this diff may delete the DB rows its live listing didn't mention.
@@ -70,7 +75,7 @@ pub(crate) struct DirDiff<'a> {
 ///
 /// Writes NOTHING for an unchanged row (the no-op-cheap property the perf bench
 /// relied on): a matched row is re-UPSERTed only when its size/mtime (file) or
-/// mtime (dir/symlink) actually differs, so a rescan over an unchanged tree
+/// mtime (dir/symlink) or its Finder tags actually differ, so a rescan over an unchanged tree
 /// issues zero entry-row writes and never touches the catastrophic
 /// `INSERT OR REPLACE`/`platform_case` path. That holds for hardlinks too: a
 /// row the writer deduped to NULL sizes compares on mtime alone, so the pass
@@ -130,6 +135,9 @@ pub(crate) fn diff_dir_against_db<'a>(
                     || snap.modified_at != db_row.modified_at
             };
 
+            // Finder tags move neither the size nor the mtime.
+            let changed = changed || child.tags.as_ref().is_some_and(|tags| *tags != db_row.tags);
+
             if changed {
                 // Type change (file↔dir): delete first so counts propagate correctly.
                 // Dir→file: DeleteSubtreeById removes children + propagates negative deltas.
@@ -153,6 +161,7 @@ pub(crate) fn diff_dir_against_db<'a>(
                     modified_at: snap.modified_at,
                     inode: snap.inode,
                     nlink: snap.nlink,
+                    tags: child.tags.clone(),
                 });
                 updated += 1;
             }
@@ -180,6 +189,7 @@ pub(crate) fn diff_dir_against_db<'a>(
                 modified_at: snap.modified_at,
                 inode: snap.inode,
                 nlink: snap.nlink,
+                tags: child.tags.clone(),
             });
             // UpsertEntryV2 auto-propagates deltas in the writer.
             added += 1;

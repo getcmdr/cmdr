@@ -25,14 +25,21 @@ export interface ImageIndexDriveStateInputs {
  * scored the volume yet (no honest total — the index is offline / still scanning). `total` is
  * the qualifying images in the COVERED folders (`coveredQualifyingCount`), falling back to the
  * whole-volume `qualifyingCount` before importance narrows it; `done` is the enriched count
- * clamped to `total` (mirrors the `media-enrich-state` snapshot convention). A narrow scope
+ * without the rows kept from a broader setting, clamped to `total` (mirrors the `media-enrich-state` snapshot convention). A narrow scope
  * makes `total` the in-scope denominator, so a drive can honestly reach `done` at any scope
- * rather than reading "indexing" forever.
+ * rather than reading "indexing" forever. `onlineOnly` of the total are only in the cloud, so
+ * they're neither done nor work that's left.
  */
-export function imageIndexDriveCoverage(volumeState: MediaIndexVolumeState): { done: number; total: number } | null {
+export function imageIndexDriveCoverage(
+  volumeState: MediaIndexVolumeState,
+): { done: number; total: number; onlineOnly: number } | null {
   const total = volumeState.coveredQualifyingCount ?? volumeState.qualifyingCount
   if (total == null) return null
-  return { done: Math.min(volumeState.enrichedCount, total), total }
+  const onlineOnly = Math.min(volumeState.onlineOnlyCount ?? 0, total)
+  // Rows an earlier, broader setting left are searchable, but they're no progress on this total.
+  const kept = volumeState.coveredQualifyingCount == null ? 0 : (volumeState.keptCount ?? 0)
+  const enriched = Math.max(0, volumeState.enrichedCount - kept)
+  return { done: Math.min(enriched, total - onlineOnly), total, onlineOnly }
 }
 
 /**
@@ -40,11 +47,12 @@ export function imageIndexDriveCoverage(volumeState: MediaIndexVolumeState): { d
  *
  * - `off`: image search is disabled, or the volume isn't image-indexed yet (no honest total).
  * - `indexing`: a pass is actively enriching this volume, OR the covered set isn't fully
- *   enriched (`done < total`) — there's still work to do.
- * - `done`: idle and every covered image is enriched.
+ *   enriched (`done + onlineOnly < total`) — there's still work to do.
+ * - `done`: idle with nothing left to do. The tooltip says so when that isn't every image, because
+ *   some are only in the cloud.
  *
  * A PAUSED pass reads as `indexing`, not `done`: `enrichActivity.paused` is non-null so the
- * "actively enriching" branch is false, but `done < total` keeps it yellow (work remains).
+ * "actively enriching" branch is false, but the work that remains keeps it yellow.
  */
 export function imageIndexDriveState({
   enabled,
@@ -55,6 +63,6 @@ export function imageIndexDriveState({
   const coverage = imageIndexDriveCoverage(volumeState)
   if (coverage === null) return 'off'
   const activelyEnriching = enrichActivity !== undefined && enrichActivity.paused === null
-  if (activelyEnriching || coverage.done < coverage.total) return 'indexing'
+  if (activelyEnriching || coverage.done + coverage.onlineOnly < coverage.total) return 'indexing'
   return 'done'
 }

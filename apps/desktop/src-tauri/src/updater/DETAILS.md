@@ -335,9 +335,11 @@ policy are the macOS code, unchanged. What differs lives in `handoff.rs`, `insta
   `updater_builder().target(<the manifest key>).pubkey(<the verifying key>)`, then
   `restore_update` on a one-platform manifest of exactly the verified offer, then `Update::install(bytes)`. The plugin
   re-verifies the bytes under that key and re-checks the signed version (`restore_update` always requires it). Windows:
-  it starts the NSIS installer in passive mode with `/UPDATE` and the restart args, then `process::exit(0)`; the
+  it starts the NSIS installer in passive mode with `/UPDATE` and, after `/ARGS`, the args to restart with, then `process::exit(0)`; the
   installer reopens Cmdr. Linux: it replaces the AppImage file, and Cmdr restarts itself. A hand-off that fails logs at
-  error and still restarts Cmdr on the old version.
+  error and still restarts Cmdr on the old version. Those args are `app.env()`'s, which never hold a settings link: a
+  web page wrote it, so it must not reach an installer's command line (`../shell_open/DETAILS.md` § "What a restart
+  keeps").
 - **The plugin does nothing else.** It's registered off macOS in every build (it makes no request of its own), and the
   webview holds no `updater:` permission, so nothing can call its check or `downloadAndInstall`. Its `endpoints` in
   `tauri.conf.json` are unused but must stay non-empty: `UpdaterBuilder::build` refuses an empty list.
@@ -401,8 +403,8 @@ Optional data that's bad is dropped with a warn and never blocks an update.
 - `reqwest`: HTTP client for manifest + tarball download, through `server_request::send` (`Egress::UpdateCheck`,
   `Egress::UpdateDownload`).
 - `cmdr-update-manifest`: the `latest.json` reader, shared with the release gate.
-- `platform/macos/installer.rs`'s `running_bundle()` is crate-visible: `dock/`, `cli/`, and `install_location` ask it
-  where the running bundle is.
+- `crate::install_location::running_bundle()` (macOS): where the running bundle is, shared with `dock/`, `cli/`, and
+  `analytics/`.
 - `minisign-verify`: signature verification.
 - `tauri-plugin-updater` (off macOS): the installer hand-off only.
 - `cmdr-update-trust`: tarball extraction, the bundle's version, and the Apple code-signature check.

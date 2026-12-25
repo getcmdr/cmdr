@@ -163,6 +163,7 @@ const MAC_ONLY_PLAIN_VALUES: Readonly<Record<string, string>> = {
   'fileExplorer.tags.skipped': '`colorTags`: only macOS tags files',
   'fileExplorer.tagRename.': '`colorTags`: the rename dialog opens from the tag editor, macOS only',
   'commands.tagsEdit.': '`colorTags`: the tag editor command exists only on macOS',
+  'commands.paneFilterByTag.': '`colorTags`: the tag filter command exists only on macOS',
   'settings.listing.showTags.description': '`colorTags`: the setting needs the capability',
   'fileExplorer.functionKeyBar.terminalLabel':
     '`openTerminalHere` (macOS and Windows): “Terminal” is the generic kind of app here, the word Windows Terminal uses too',

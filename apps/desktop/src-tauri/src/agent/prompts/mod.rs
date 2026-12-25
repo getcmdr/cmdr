@@ -164,6 +164,16 @@ mod tests {
         );
     }
 
+    /// No agent gets how often or how recently a person opens a folder (`docs/security.md`
+    /// § Folder-importance visit signal), so no turn's prompt speaks of it, one Cmdr starts included.
+    #[test]
+    fn no_turns_prompt_speaks_of_visits() {
+        for prompt in [system_prompt().into_owned(), followup("")] {
+            // allowed-error-string-match: our own prompt's text is what's under test, never an error.
+            assert!(!prompt.to_lowercase().contains("visit"), "{prompt}");
+        }
+    }
+
     #[test]
     fn the_followup_wraps_the_decisions_it_is_given() {
         let out = followup("turned down: trash 3 item(s) under /tmp\n");

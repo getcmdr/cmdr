@@ -94,7 +94,7 @@ pub(crate) struct RevealPlan {
 ///
 /// A cold launch delivers the event long before the webview mounts, so the arriving
 /// requests are parked here and the frontend drains them once its listeners are up
-/// (`commands::drain_pending_reveals`). A `Vec`, not an `Option`: two reveals can land
+/// (`commands::platform::pending_reveals`). A `Vec`, not an `Option`: two reveals can land
 /// back to back during a cold launch, and the second must not erase the first.
 #[derive(Default)]
 pub struct PendingReveals {
@@ -343,6 +343,16 @@ fn at_tab_limit(index: usize) -> AtTabLimit {
 /// round-trip both happen on the async runtime.
 #[cfg(target_os = "macos")]
 pub fn on_urls_opened(app: &AppHandle<Wry>, urls: Vec<tauri::Url>) {
+    // `cmdr://` links open Settings and never a pane, so they leave here for a door of their own.
+    let (links, urls): (Vec<_>, Vec<_>) = urls
+        .into_iter()
+        .partition(|url| url.scheme() == crate::settings_link::parse::SCHEME);
+    for link in &links {
+        crate::settings_link::open_settings_link(app, link.as_str());
+    }
+    if urls.is_empty() {
+        return;
+    }
     let requests = requests_from_urls(&urls);
     if requests.is_empty() {
         log::debug!(target: "reveal", "An open event carried nothing to show; ignoring");
@@ -361,7 +371,7 @@ pub fn on_urls_opened(app: &AppHandle<Wry>, urls: Vec<tauri::Url>) {
 pub(crate) fn take_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) {
     // With the main window gone in the background, the raise rebuilds it, and the requests
     // park until its frontend drains them.
-    if crate::background::is_windowless() {
+    if crate::main_window_visibility::is_windowless() {
         if let Err(err) = crate::background::open_main_window(app) {
             log::warn!(target: "reveal", "Couldn't open the main window for a reveal: {err}");
         }
@@ -374,6 +384,8 @@ pub(crate) fn take_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) 
 /// The main window went away while Cmdr keeps running: what arrives next parks until a rebuilt
 /// window's frontend drains it.
 pub(crate) fn forget_frontend() {
+    #[cfg(test)]
+    crate::test_support::note_effect("reveals park");
     PENDING.forget_frontend();
 }
 
@@ -548,24 +560,15 @@ fn finder_key_is_ours() -> bool {
     return false;
 }
 
-/// Deliver any reveal that arrived before this window could act on it.
-///
-/// Called once per main-window lifetime, after the `mcp-*` listeners are up. It also
-/// arms the direct path: from here on a reveal is delivered as it arrives instead of
-/// being parked. On Windows it also runs a parked jump-list task (`crate::shell_open`).
-///
-/// Returns immediately; the pane move runs on the async runtime, because the frontend
-/// that has to answer it is the same frontend that would be waiting on this call.
-#[tauri::command]
-#[specta::specta]
-pub async fn drain_pending_reveals(app: AppHandle) {
-    crate::shell_open::drain_pending_task(&app);
+/// Deliver what [`PENDING`] parked, and deliver directly from here on. The half of
+/// `commands::platform::pending_reveals::drain_pending_reveals` that's about reveals.
+pub(crate) fn drain(app: &AppHandle) {
     let requests = PENDING.drain();
     if requests.is_empty() {
         return;
     }
     log::info!(target: "reveal", "Frontend is up; delivering {} parked request(s)", requests.len());
-    spawn_delivery(&app, requests);
+    spawn_delivery(app, requests);
 }
 
 /// What a run of pane moves came to.

@@ -11,8 +11,10 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::super::ending_said::EndingSaid;
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{self, OperationDescriptor};
+use super::super::share_links::WayIn;
 use super::super::source_binding::{ExpectedSources, retain_bound_sources_on};
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::{path_summary_at, volume_items_at};
@@ -131,6 +133,11 @@ async fn drive_volume_delete(op: DeferredDelete) {
         initiator,
         expected_sources,
     } = op;
+    // Again now: the share's letter may have gone or changed while this waited, and at its old
+    // root every file would read as already gone (`../serving_root.rs`).
+    let root = ops.serving_root(&volume_id);
+    let sources = root.places(sources);
+    let expected_sources = root.bound(expected_sources);
     let task_guard = manager::ManagedTaskGuard::new(ops.manager(), operation_id.clone());
     // Fires `write-settled` at end of scope, AFTER the terminal event and AFTER
     // `on_settled`'s cache cleanup (this guard drops last). The FE ordering
@@ -166,6 +173,7 @@ async fn drive_volume_delete(op: DeferredDelete) {
         sources.len() as u64,
     );
 
+    let (events, ending) = EndingSaid::over(events);
     let mut originals_gone = None;
     let execution_status = run_volume_delete(
         &*events,
@@ -181,6 +189,9 @@ async fn drive_volume_delete(op: DeferredDelete) {
     match originals_gone {
         Some(gone) => journal::finalize_op_counting(state.scope(), OpKind::Delete, execution_status, gone),
         None => journal::finalize_op(state.scope(), OpKind::Delete, execution_status),
+    }
+    if matches!(execution_status, ExecutionStatus::Canceled) {
+        ending.say_cancelled(operation_id.as_str(), WriteOperationType::Delete);
     }
 
     task_guard.disarm();
@@ -202,8 +213,29 @@ async fn run_volume_delete(
     expected_sources: Option<&ExpectedSources>,
     originals_gone: &mut Option<OriginalsGone>,
 ) -> ExecutionStatus {
-    // Plain `get`: `delete_files_start` sent an in-zip batch to the archive-edit driver.
-    let Some(volume) = state.scope().host().volumes().get(volume_id) else {
+    state.note_hidden_links_accepted(config.accept_hidden_links);
+    let host = state.scope().host();
+    // By id, not by path: `delete_files_start` sent an in-zip batch to the archive-edit driver.
+    let volume = match state.held_volumes.switched_off(volume_id) {
+        // The connection it started on: it ends there and says why (`../held_volumes.rs`).
+        Some(off) => Some(off),
+        // Asked again now: the delete may have waited behind others, and the share's direct
+        // connection may have gone since its start (`share_links.rs`). ❗ The very volume that was
+        // asked, ❌ never whichever serves the id a moment later.
+        None => match crate::share_links::way_into(host, volume_id, &sources, config.accept_hidden_links).await {
+            Ok(WayIn::Direct { volume, .. }) => Some(volume),
+            Ok(WayIn::AsAsked) => state.volume(volume_id),
+            Err(refusal) => {
+                events.emit_error(WriteErrorEvent::new(
+                    op_id.to_string(),
+                    WriteOperationType::Delete,
+                    refusal,
+                ));
+                return ExecutionStatus::Failed;
+            }
+        },
+    };
+    let Some(volume) = volume else {
         let first_source = sources
             .first()
             .map_or_else(|| volume_id.to_string(), |p| failed_path_text(p));
@@ -217,11 +249,9 @@ async fn run_volume_delete(
 
     // An item that's already gone is done (`already_gone.rs`).
     let already_gone::VolumeGoneSplit { split, probed } =
-        already_gone::split_on(volume.as_ref(), events, op_id, &sources).await;
-    if split.kept.is_empty()
-        && let Some(gone) = split.already_gone
-    {
-        already_gone::complete_all_gone(events, op_id, WriteOperationType::Delete, gone);
+        already_gone::split_on(state, volume.as_ref(), events, op_id, &sources).await;
+    if split.kept.is_empty() && !sources.is_empty() {
+        already_gone::complete_all_gone(state, events, op_id, WriteOperationType::Delete, split.already_gone);
         return ExecutionStatus::Done;
     }
     let sources = split.select(&sources);
@@ -245,6 +275,17 @@ async fn run_volume_delete(
         Err(ended) => return journal::execution_status_from_error(ended.outcome().as_ref().err()),
     };
 
+    // A picked link its mount gives away: a delete there takes what it leads to.
+    if let Err(refusal) = crate::share_links::refuse_picked_links(state, volume_id, &*volume, &sources).await {
+        events.emit_error(WriteErrorEvent::new(
+            op_id.to_string(),
+            WriteOperationType::Delete,
+            refusal,
+        ));
+        return ExecutionStatus::Failed;
+    }
+
+    let asked = Arc::clone(&volume);
     let deleted = match &config.packed_by {
         // A compress's originals: only what it packed, while it's still that. A dry
         // run removes nothing, so it scans like any other.
@@ -262,6 +303,7 @@ async fn run_volume_delete(
         Ok(()) => ExecutionStatus::Done,
         Err(ref error) if matches!(error, WriteOperationError::Cancelled { .. }) => ExecutionStatus::Canceled,
         Err(error) => {
+            let error = crate::share_links::name_the_way_out(host, volume_id, &*asked, error).await;
             events.emit_error(WriteErrorEvent::new(
                 op_id.to_string(),
                 WriteOperationType::Delete,

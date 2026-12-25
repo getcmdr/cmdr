@@ -11,6 +11,8 @@ use std::sync::Arc;
 use super::super::OperationEventSink;
 use super::super::conflict::{ApplyToAll, IncomingItem};
 use super::super::state::WriteOperationState;
+use cmdr_fs::listed_once::is_out_of_reach;
+
 use super::super::types::{ConflictResolution, TransferLeaves, WriteOperationError};
 use super::conflicts::{ArchiveClash, ConflictMode, conditional_overwrites, find_unique_inner, resolve_effective};
 use super::edit_error::EditError;
@@ -25,6 +27,9 @@ use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, LocalFileSour
 pub(super) struct CopyIntoPlan {
     pub(super) changeset: Changeset,
     pub(super) skipped_count: usize,
+    /// The local items no path reaches, a path per listed row (`cmdr_fs::listed_once`). In
+    /// `skipped_count` too.
+    pub(super) unreached: Vec<PathBuf>,
 }
 
 /// What to plan: the sources, where they go, who hears how far the walk got, and what stops it.
@@ -210,8 +215,17 @@ fn build_copy_into_changeset_inner(
                         }
                     }
                 } else if file_type.is_file() {
-                    // Only the tally reads the size, so a file that won't say counts none.
-                    on_walked(walked.file(entry.metadata().map_or(0, |meta| meta.len())));
+                    let size = match entry.metadata() {
+                        Ok(meta) => meta.len(),
+                        // Listed, and no lookup finds it: it stays out, ❌ never the end of the edit.
+                        Err(error) if is_out_of_reach(entry.path(), &error) => {
+                            plan.unreached.push(entry.path().to_path_buf());
+                            continue;
+                        }
+                        // Only the tally reads the size, so a file that won't say counts none.
+                        Err(_) => 0,
+                    };
+                    on_walked(walked.file(size));
                     plan_file_add(at, archive_path, index.current(), mode, &mut plan)?;
                 } else {
                     // A symlink or special file (fifo/socket/device) inside the
@@ -226,6 +240,7 @@ fn build_copy_into_changeset_inner(
             // A link back up its own path, on a share that lists it as a folder:
             // left out like any link, so a move keeps its source.
             plan.skipped_count += walk.loops_left_out();
+            plan.unreached.extend_from_slice(walk.unreached());
         } else if meta.is_file() {
             on_walked(walked.file(meta.len()));
             let at = Arriving {
@@ -263,7 +278,8 @@ fn build_copy_into_changeset_inner(
             // Set there too, from the archive's name.
             document: false,
         },
-        skipped_count: plan.skipped_count,
+        skipped_count: plan.skipped_count + plan.unreached.len(),
+        unreached: plan.unreached,
     })
 }
 
@@ -340,6 +356,7 @@ struct Planned {
     /// A conflict resolved to Skip, a symlink or special file a zip can't hold,
     /// or an earlier item a later one replaced: each keeps a move's sources.
     skipped_count: usize,
+    unreached: Vec<PathBuf>,
 }
 
 impl Planned {

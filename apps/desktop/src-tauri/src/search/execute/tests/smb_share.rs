@@ -32,6 +32,7 @@
 //! `cargo nextest run -E 'test(smb_integration_a_live_search)' --run-ignored only`.
 
 use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
+use cmdr_fs::testing::test_volume_id;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -46,8 +47,8 @@ use cmdr_smb::volume::{MountAnchor, SmbConnectionParams, SmbVolume, connect_smb_
 use super::live_drive::{MOUNT_PREFIX, pattern_query_for, settled};
 use super::*;
 use crate::file_system::index_provider::AppVolumeProvider;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::search::live::{self, WalkEnding};
+use crate::volume_registry::get_volume_manager;
 
 /// The folder from the report, composed (NFC): how the share stores it.
 const NFC_FOLDER: &str = "Testf\u{f6}retag AB";
@@ -181,7 +182,7 @@ async fn smb_integration_a_live_search_scoped_to_an_accented_folder_finds_its_fi
         "a share's scope never goes through realpath"
     );
     let answer = search(scope.clone(), "faktura").await;
-    let walked = index.volume_ids().contains(&share.volume_id);
+    let indexed = index.volume_ids().contains(&test_volume_id(&share.volume_id));
     share.clean_up().await;
 
     assert_eq!(
@@ -202,10 +203,10 @@ async fn smb_integration_a_live_search_scoped_to_an_accented_folder_finds_its_fi
         "{:?}",
         coverage.unresolved_scopes
     );
-    assert!(walked, "the walk stood the share's index up");
+    assert!(!indexed, "a search reads the share and leaves the drive index alone");
 
     volumes::forget_volume_for_test(&share.volume_id);
-    let _ = index.forget_volume(&share.volume_id);
+    let _ = index.forget_volume(&test_volume_id(&share.volume_id));
 }
 
 /// The NFD spelling smbfs used to hand over names a folder this Samba doesn't
@@ -258,5 +259,5 @@ async fn smb_integration_a_live_search_scoped_to_the_nfd_spelling_names_the_fold
     );
 
     volumes::forget_volume_for_test(&share.volume_id);
-    let _ = index.forget_volume(&share.volume_id);
+    let _ = index.forget_volume(&test_volume_id(&share.volume_id));
 }

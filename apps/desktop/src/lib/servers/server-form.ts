@@ -167,6 +167,26 @@ export function formFromPrefill(address: string): ServerForm {
 }
 
 /**
+ * The address the add sheet opens on for ANOTHER account of a saved server, or `null` for a
+ * protocol whose account isn't part of what names the place.
+ *
+ * ❗ It names no account, ❌ never the saved one: that server is saved already, and signing in
+ * to it again is the sheet this came from. A Nextcloud or ownCloud URL ends in the account's own
+ * folder, so that goes too.
+ */
+export function addressForAnotherAccount(
+  protocol: ServerProtocol,
+  address: string,
+  username: string | undefined,
+): string | null {
+  if (protocol === 'sftp') return `sftp://${address}`
+  if (protocol !== 'webdav') return null
+  const ownFolder = username ? `/remote.php/dav/files/${encodeURIComponent(username)}` : null
+  const trimmed = address.replace(/\/+$/, '')
+  return ownFolder && trimmed.endsWith(ownFolder) ? `${trimmed.slice(0, -ownFolder.length)}/` : address
+}
+
+/**
  * The dial target this form names, or `null` when it names none.
  *
  * `null` covers both an address that doesn't parse and SMB, whose connect is a

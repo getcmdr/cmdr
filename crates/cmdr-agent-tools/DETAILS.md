@@ -16,9 +16,9 @@ pane-driven handlers, a crate for path-addressed ones".
   `tags.rs`, `content_gate.rs`) and `HostBuilder`.
 - **place/**: `Location`, the one pure resolver over `VolumeFacts`, the miss shape, and the same-share proof. The app
   re-exports it under `crate::location::*` and answers the `VolumeFacts` seam.
-- **read/**: the path-addressed reads: `about_item`, `search`, `sizes.rs` (`folder_sizes`: many sizes, each with its
-  coverage, no live walk), and `listing/` (`list_dir`: the index, one bounded live read, or an offline index, with
-  honest coverage; `stat.rs`: the bounded stat both reuse).
+- **read/**: the path-addressed reads: `about_item`, `search`, `missed.rs` (when a fresh index can't vouch), `sizes.rs`
+  (`folder_sizes`: many sizes, each with its coverage, no live walk), and `listing/` (`list_dir`: the index, one bounded
+  live read, or an offline index, with honest coverage; `stat.rs`: the bounded stat both reuse).
 - **write/**: the write tools (`create_*`, `tag_items`, and `copy`, `move`, `trash`, `rename`, `compress` `_items`, and
   `extract_archive`) and the transfer layer they run on (gate over every end, held destination). **path_fields.rs**:
   path fields off request types.
@@ -109,6 +109,16 @@ none, which the caller answers as "unavailable"):
   pane `tag` tool makes too. **Decision: the seam's `TagAction` / `TagColor` are plain facts, and the request has its
   own enums** (`crates/cmdr-agent-tools/src/write/tag.rs`), since a request's enums are the tool's own types.
 
+- **`OperationCredit`** (`operation_credit.rs`): which outside agent started an operation, told to the host beside the
+  start, for a call whose `CallCtx.agent` is set. Every start in the crate makes a `Credited`: before an engine call
+  that takes the operation's id (a create, a one-call rename), right after one that answers it (everything else), and
+  for a rollback from the undo's own start hook, so the reversal is credited while it waits. The engine never hears of
+  an agent. **Decision: a guard, not a call after the start**, because a client that disconnects drops its call
+  mid-await: the credit is there first, and the drop still tells the host the call is done starting. A host without the
+  seam credits nothing, and the tools work the same. ⚠️ A write tool that starts something new owes a `Credited` and a
+  line in `src/write/credit_tests.rs`. The app's half: `apps/desktop/src-tauri/src/grants/DETAILS.md` § "Which agent did
+  it".
+
 **In the app** (`apps/desktop/src-tauri/src/tools/hosted/mod.rs`): `host(app)` manages a `HostSlot` on the app on first
 use (so a test's bare `tauri::test::mock_app()` gets one the same way), builds it in `build_host`, and caches it only
 once the write engine is installed. Freezing a host built before `install` would keep its "nothing running" answer
@@ -139,6 +149,24 @@ location contract.
 - **The `VolumeFacts` seam** (`src/host/volume_facts.rs`, `VolumeFactsSource`): `Host::volume_facts()` answers the
   host's snapshot, `None` when a host supplies none. The app answers it in
   `apps/desktop/src-tauri/src/tools/hosted/volume_facts.rs` over `facts::now`.
+
+## The one walk (`crates/cmdr-agent-tools/src/place/walk.rs`)
+
+`physical_place` crosses a request's path to where it physically is: `request_steps` reads the text, then
+`cmdr_fs::physical_walk` goes one name at a time. For each place, the caller's check comes first, then the host's
+`DiskAccess::before_touch`, then the look. `list_dir`'s gate calls it with a check that lets everything by; the app's
+path door calls it with an agent's scope as the check, so a name past the scope's edge is never touched
+(`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes). ❌ Never a second walk over a request's path.
+
+- **A stop carries where it stopped and the names left** (`PlaceStop`), so a caller can say what a place it never looked
+  at would have been.
+- **`CallCtx.walked` holds the places the door already walked.** `list_dir`'s gate skips its own walk for one of those,
+  or for a place below one. The Full Disk Access question was asked on the way, and `after_denial` still answers a
+  refusal.
+- **With a scope, a link's row says only that it's a link** (`LinkRows`): the caller can put a link to anywhere in its
+  own folder, so "a folder is behind it" would be an answer about a place outside.
+- **`CallCtx.scope`** is the agent's scope, `None` for every caller without a grant. The tools that must filter by it
+  read it here (#1994's G4b).
 
 **Decision: a `ShareIdentity` is built from proven facts, ❌ not stored text.** The crate compares a `ServerGuidFact`
 (the GUID's canonical text, whether the server minted it, whether a signed-in session recorded it) and an account the
@@ -176,9 +204,10 @@ is the crate's, so the app's callers read `crate::location::facts::now()` until 
     call the next try "the rest".
   - **The wait.** Subscribe first, read, then `select!` over the signal (bounded by the deadline) and the call's Stop;
     each wake re-reads once. It returns when the op settles, is unknown, is paused, or parks on a question
-    (`pendingQuestion`: `conflict`, `sourcesGone`, `lockedSources`, the engine's armed slots), with `waited` only when
-    the deadline (`timedOut`) or the Stop (`cancelled`) ended it. A closed signal falls back to waiting out the
-    deadline, ❌ never a spin. `waitSeconds` caps at 55, under an MCP client's usual minute.
+    (`pendingQuestion`: `conflict`, `sourcesGone`, `lockedSources`, `unopenableArchive`, the engine's armed slots; the
+    last is only the person's to answer), with `waited` only when the deadline (`timedOut`) or the Stop (`cancelled`)
+    ended it. A closed signal falls back to waiting out the deadline, ❌ never a spin. `waitSeconds` caps at 55, under
+    an MCP client's usual minute.
   - **No wrong zero**: a total the scan hasn't counted is `null`, and a count the source doesn't keep (the journal has
     no skip count) is left out. Sizes carry `…Human` twins and progress a `spoken` line.
 
@@ -245,8 +274,9 @@ and the engine's `plan_reversibility` verdict), so a `dryRun` answers the plan a
   another the `started` shape; the zip edit itself is pinned by the engine's cells.
 - **`tag_items` never reports an `OK` on nothing done**: every file left alone (an unreadable or undecodable value, a
   volume that stores no tags) is the refusal `nothingTagged`; a partial write answers what changed, the skips (ten
-  named, the rest counted), and `stoppedAt`; files already as asked count as `alreadyAsAsked` and journal nothing.
-  `clear` takes no colors, `set` and `toggle` need at least one.
+  named, the rest counted), and `stoppedAt`; files already as asked count as `alreadyAsAsked` and journal nothing. A
+  first write the share left in the middle of answers `tagged: 0` with its `stoppedAt` and `operationId`, ❌ never
+  "nothing changed": the file may hold the new tags. `clear` takes no colors, `set` and `toggle` need at least one.
 - **Path fields come from the types** (`path_fields.rs`): `WriteTargetText` (a create's `parent`) and `WriteSourceText`
   (a tag's `paths`) are strings on the wire, marked in the derived schema with `x-cmdr-path`, which the tidy pass
   strips; `path_fields(tool)` walks the raw schema (arrays as `*`, options and branches included) and the app's path
@@ -302,11 +332,14 @@ and the journal call it a copy, so undo and `operation_status` read it as one).
   GiB declared (`tooManyEntries`, `tooLarge`; `Limits` in `extract.rs`, a person extracts past them in Cmdr). The byte
   cap is by what the archive declares: free space is the engine's refusal at the start.
 - **Hostile names are the layer's and the reader's, in this order**: the reader's sanitizer drops a `..` member or an
-  over-deep one from the tree (counted in the answer's `archiveEntriesRejected`, never named: a name is untrusted text),
-  and reads an absolute name as relative, so it lands inside the destination. A top-level entry is gated as a source
-  (`.ssh` refuses `protected`, wherever it sits and in whatever case) and as a landing (`LaunchAgents` refuses
-  `writeProtected`); a deeper one is judged by the engine where it lands, left out and listed in `operation_status`'s
-  `outcome.leftOut`. A link member stays in the archive. ❌ Nothing here classifies a name.
+  over-deep one from the tree, and a file whose place another entry has. The answer's `archiveEntriesRejected` counts
+  those files (❌ not entries: a folder holds nothing to miss), off the same `ArchiveIndex::unlisted_files` the window's
+  count is, never named, since a name is untrusted text. An archive holding nothing else refuses `emptyArchive` with the
+  same count, ❌ never as an empty one. The reader reads an absolute name as relative, so it lands inside the
+  destination. A top-level entry is gated as a source (`.ssh` refuses `protected`, wherever it sits and in whatever
+  case) and as a landing (`LaunchAgents` refuses `writeProtected`); a deeper one is judged by the engine where it lands,
+  left out and listed in `operation_status`'s `outcome.leftOut`. A link member stays in the archive. ❌ Nothing here
+  classifies a name.
 - **A bomb is judged from the directory before a byte lands** (`crates/cmdr-agent-tools/src/write/extract/shape.rs`,
   `looksLikeBomb`, with `sign` and the declared and packed sizes): `ratio` (the whole archive past 200 to 1),
   `entryRatio` (one entry past 500 to 1), `nestedArchive` (an entry named like an archive, 16 KiB or more, shrinking
@@ -332,21 +365,28 @@ and the journal call it a copy, so undo and `operation_status` read it as one).
 
 A rollback is a write, so it plans, asks, and runs like one, but over the journal and the engine's own undo instead of a
 `WriteIntent`: `plan_rollback` (the host's ask) and the tool's run share `plan_for`, which refuses `stillRunning` for an
-operation the engine holds (queued, running, paused), then runs `Operations::rollback_gate` (the gate a dispatch runs:
-`unknownOperation`, `alreadyRollingBack`, `alreadyRolledBack`, `isARollback`, `notRollbackable` with its reason,
-`volumeUnavailable`), so a refusal comes before anyone is asked. The answer is `undo_operations`' tally, credited to
-`CallCtx.initiator`; `dryRun` answers what would come back and whether it needs a person's yes, and starts nothing.
+operation the engine holds (queued, running, paused) or the journal has no ending of yet (the app's own tag edits, which
+the engine doesn't know), then runs `Operations::rollback_gate` (the gate a dispatch runs: `unknownOperation`,
+`alreadyRollingBack`, `alreadyRolledBack`, `isARollback`, `notRollbackable` with its reason, `volumeUnavailable`), so a
+refusal comes before anyone is asked. The answer is `undo_operations`' tally, credited to `CallCtx.initiator`; `dryRun`
+answers what would come back and whether it needs a person's yes, and starts nothing.
+
+An operation that just ended is still on the engine's list for a moment, after its end is journaled and announced, and
+`operation_status` calls it settled from then on. A rollback asked for in that moment (the settled record or the journal
+says it ended) waits up to a second for `Operations::operation_left_the_list`, then goes on, or answers `stillRunning`
+if it's still there, or if the call was stopped meanwhile: nothing had started. ❌ Never roll back before it has left:
+it may still hold its place in the queue. One that's really running, queued, or paused is refused at once.
 
 - **Whose operation decides who may say yes.** A person's yes (`Consent::AgreedRollback`, which carries the operation id
   the question named, and the protected ground it named; a yes to another id is the host's break) covers any operation.
   With nobody to ask, a call runs only when NO agent is identified (`CallCtx.agent` is `None`: the debug door in a build
   that honors direct mode, the one source of `NobodyToAsk`) and the operation is its own `Initiator` kind's. Anything
   else, a person's operation, Ask Cmdr's, another kind's, or any identified (socket) agent's, refuses `needsPerson` with
-  `startedBy`. Why: the journal records the initiator but not WHICH agent, so "own kind" for a socket agent would let
-  one outside client undo another's unasked. The loosening to "the same agent id may undo its own, unasked" lands with
-  #1994 G5a1 (`docs/specs/agent-grants-plan.md`), which records the agent per operation. The question names who started
-  the operation and how it ended (`AskFacts::Rollback`, worded from the journal's own one-line summary, so a copy
-  cancelled at 2 of 3 reads "Copied 2 items, then canceled (3 planned)").
+  `startedBy`. Why: "own kind" for a socket agent would let one outside client undo another's unasked. The journal says
+  which agent started an operation (`OperationRow.agent`), but recording it loosens nothing: an agent's undo of its own
+  work with nobody asked takes a grant, inside its places (#1994 G10, `docs/specs/agent-grants-plan.md`). The question
+  names who started the operation and how it ended (`AskFacts::Rollback`, worded from the journal's own one-line
+  summary, so a copy cancelled at 2 of 3 reads "Copied 2 items, then canceled (3 planned)").
 - **A restore is a write into a place.** A move, trash, or rename taken back puts an entry where it was, so the plan
   walks the journal's restore targets (each moved row's original place, minus places under another, up to 20,000 rows,
   else `restoreUnchecked`) through `ContentGate::write_target`: Cmdr's own data refuses `writeProtected` and an
@@ -435,6 +475,10 @@ whatever keeps a copy or a move safe lives in the layer, so no tool can run arou
   turns them into one caution per source and side, about the item the person named, with the first entry inside and how
   many more. A start with nobody asked refuses `needsPerson`. A folder on S3 renames by copying, so its move leaves such
   entries out, and the question never offers to take them along.
+- **A move that copies says what it leaves** (`WriteIntent::leaves_behind`, the engine's `a_move_leaves_behind`; #2276):
+  the question shows it, and the answer carries it as `leavesBehind` (`items`, `total`, `complete`) in a `dryRun` and
+  again in `started`, since with nobody to ask the agent is the only one who hears it. Left out when everything moves.
+  ❗ It's no caution: it needs no yes, and a yes lets nothing through. What really stayed is `outcome.leftOut`.
 - **Ground under a place is a caution, not a name** (`holds_under`, `gate::cautions_under`): a source that MOVES holds
   protected ground when it sits above an anchored rule; a folder LANDING (a source folder meeting a folder already at
   the destination, where folders merge: a copy, or an agent's move between two volumes that aren't both local disks,
@@ -468,7 +512,7 @@ whatever keeps a copy or a move safe lives in the layer, so no tool can run arou
 - **Links**: an agent's transfer never dereferences a link inside a tree. The engine decides per entry from the entry's
   own type: a link it can't land as a link stays at the source, counted `link`, and a share whose listings hide links is
   asked per entry (`crates/cmdr-operations/DETAILS.md` § "An agent's write: answers at start"). A person's transfer
-  follows as before. What stays open (pre-4.23 Samba, a selected remote link, hard links) is in `docs/threat-model.md` §
+  follows as before. What stays open (pre-4.22 Samba, a selected remote link, hard links) is in `docs/threat-model.md` §
   "8. Cloud AI providers and prompt injection".
 - **Which gate fn each start calls**: `check_leaving_sources` for a trash's and a rename's sources (❌ never
   `check_sources` alone); `check_sources` for a compress, which reads in place; `check_new_path` for a new name. The
@@ -495,9 +539,9 @@ lookup).
 
 `search` is a typed `Tool` (`src/read/search.rs`: `SearchRequest` in, `SearchAnswer` out, `SearchRefusal` for what it
 refuses). It runs the same live path a person's search takes, through the host's `LiveSearch` seam (`run_live_collected`
-in the app: the index where it covers the scope, a walk for the rest). Where it covers (`volumeId`, a scope under a dead
-mount) is `src/read/search/placement.rs`, through the one place resolver (`apps/desktop/src-tauri/src/tools/DETAILS.md`
-§ The location contract); `ai_search` routes by its scope only.
+in the app: the index where it covers the scope, a walk for the rest, which writes nothing to the index). Where it
+covers (`volumeId`, a scope under a dead mount) is `src/read/search/placement.rs`, through the one place resolver
+(`apps/desktop/src-tauri/src/tools/DETAILS.md` § The location contract); `ai_search` routes by its scope only.
 
 - **`ai_search` stays in the app**, because it calls the model. It reaches the run and the shaping through the crate's
   `run_search` and `shape_ai_search` (and `row_limit` / `wait_budget`, so its caps are `search`'s), so the two tools
@@ -515,10 +559,10 @@ pure, so every rule below is unit-tested against fabricated answers with no harn
 
 ```
 { targetVolumeId, matchCount, matchCountHuman, returned, truncated,
-  entries: [{ name, path, parentPath, isDirectory, sizeBytes, sizeHuman, modified, modifiedHuman }],
-  coverage: { complete, stillWalking, foldersFound, capped, hiddenByExcludes,
+  entries: [{ name, path, parentPath, isDirectory, sizeBytes, sizeHuman, modified, modifiedHuman, tags? }],
+  coverage: { complete, missedChanges?, groundCovered?, stillWalking, foldersFound, capped, hiddenByExcludes,
               permissionDenied[], offLimits[], declined[], stillCovering[], unresolvedScopes[],
-              abandonedGround, abandonedLocations, failedRoots[] },
+              abandonedGround, abandonedLocations, failedRoots[], tagCoverage? },
   notes: [ "…" ] }
 ```
 
@@ -539,20 +583,49 @@ with when its index was last walked.
   with it.
 - **`coverage.complete` is the one field to read before saying "that's all of them"**: settled, walk finished (or
   nothing to walk), and `permissionDenied` / `offLimits` / `declined` / `stillCovering` / `unresolvedScopes` /
-  `abandonedGround` all clear. It exists because an eight-way conjunction is one a model gets wrong once in ten. The
-  eight stay beside it, because each one is a different sentence to the user.
+  `abandonedGround` all clear, no `missedChanges`, and no `tagCoverage` (a search by `tags` the drive's index couldn't
+  answer in full). It exists because a conjunction that long is one a model gets wrong once in ten. The fields stay
+  beside it, because each one is a different sentence to the user.
 - **`capped` and `hiddenByExcludes` deliberately don't clear `complete`.** Neither is ground Cmdr failed to cover: the
   first stopped the rows and not the count, the second is the caller's own filter. Both still make the number a floor,
   which is why `matchCountHuman` wears `≥` for the first and the second always gets a note.
 - **The uncertainty rides INSIDE `matchCountHuman`** (`≥ 1,240 matches` versus `1,240 matches`), because a flag a
-  sibling field carries is a flag the model sheds the moment it restates the number. It is `≥` whenever `complete` is
-  false or the cap was hit.
+  sibling field carries is a flag the model sheds the moment it restates the number. It is `≥` whenever ground went
+  uncovered or the cap was hit, and `~` when missed changes are all that's in doubt, since they put a count off either
+  way. `groundCovered`, present only beside `missedChanges`, tells the two apart for a reader that counts (the rail's
+  line, `apps/desktop/src-tauri/src/agent/line/outcome.rs`).
 - **`sizeHuman` / `modifiedHuman` come from `cmdr_search::query::format_size` and the host's calendar**, the dialog's
   own pair. ❌ Never a second formatter. `iconId` is dropped: a model can't render an icon. An absent size stays absent,
   ❌ never `0` (a NULL logical size is a hardlink-deduped row).
 - **`notes` keeps the authored prose beside the typed flags**, because one line is genuinely actionable copy no flag
   replaces ("granting Cmdr Full Disk Access … opens them"). Same pattern as `SearchPhotosResult::ImageIndexingOff`'s
   `note`. ❌ Not a `summary` field: it never restates what the fields already carry.
+
+## When a fresh index missed changes (`crates/cmdr-agent-tools/src/read/missed.rs`)
+
+The OS sometimes drops change events and names a folder to look through again. Cmdr rescans a deep one within minutes
+and sweeps the boot disk for a near-root one at most once a day, and the badge stays green meanwhile, both by decision
+(`crates/cmdr-index/src/indexing/reconcile/reconciler/rescan/DETAILS.md`). So `fresh` can still list a folder that's
+gone, and an agent that trusts it suggests deleting it (#2020). `IndexVolumeFact::missed_on(ground)` is the one answer
+every read here asks (#2152):
+
+- **`SignalsLost`**: the volume counted a lost signal since its last full scan. Nothing says where, so it covers the
+  whole volume.
+- **`RescanDue`**: a rescan is queued or running at, under, or above the ground asked about. Both ways, because a
+  folder's total and a search under it hold what's below; a sibling folder keeps its certainty.
+- **Who says it**: `list_dir` and `folder_sizes` in `coverage` (`authoritative: false` plus the note, while
+  `indexStatus` stays `fresh`: the badge's own word), the app's `find_copies` through `IndexVolumeFact::coverage`, and
+  both search tools (`complete: false`, `missedChanges`, and the same note).
+- **Who doesn't**: a live read, a volume that lost nothing (byte for byte the answer it always gave), an offline index
+  (its own note says more), and a search that walked its whole scope off the drive (`CoverageKind::Live`).
+- **The order matters**: every read asks for the index's standing BEFORE its rows, so a rescan that ends in between
+  can't vouch for rows read without it. A search can run for a minute, so it asks after its run too, and either answer
+  is enough. `LiveSearch::volume_of` names the volume before the run does.
+- **Spelling doesn't hide a rescan**: paths are compared folded (`cmdr_fs::name_fold`), since the index finds a folder
+  in any case and Unicode form where the OS does.
+- **The note names `about_item`**: it asks the disk, answers `notFound` for what's gone, and leaves a cloud-only file's
+  bytes alone. ❌ Not `inspect_file`, whose content read downloads one, and ❌ not the `indexing` tool's rescan: a full
+  walk of a boot disk takes about 20 minutes and a person's yes.
 
 ## `list_dir` (`read/listing/`)
 
@@ -584,8 +657,8 @@ Moved from the app, then typed (a `Tool`, `ListDir`): its words are unchanged, b
   (the privacy and scanner gate), `live_miss.rs` (the misses a read answers instead of rows), `source.rs` (the
   `coverage` block), and `rows.rs` (a child row and the claim its size carries). The rules: the app's `tools/DETAILS.md`
   § The location contract.
-- **The privacy gate asks the host's `DiskAccess`**: `before_touch` for every place the link walk visits, BEFORE `lstat`
-  touches it; `after_denial` once the OS refuses one. ❌ Never `canonicalize` first.
+- **The privacy gate asks the host's `DiskAccess`** through the one walk (§ The one walk): `before_touch` for every
+  place it visits, BEFORE `lstat` touches it; `after_denial` once the OS refuses one. ❌ Never `canonicalize` first.
 - **One read per volume, abandoned at the deadline**: `live::run_bounded` claims a slot per volume (`IN_FLIGHT`), runs
   the read on the host's runtime (`Host::runtime`: a turn's runtime ends with the turn, and an abandoned read must still
   finish to free its slot), asks it to stop at the cooperative deadline, and abandons it after the grace. The gate's
@@ -620,8 +693,8 @@ How big each of up to 200 files and folders is, with the coverage each size earn
   `offlineIndex`; `indexStatus`; `authoritative`; `asOf`; `note`), the qualifier rides inside `sizeHuman` (`≥` for a
   lower bound, `~` while the indexer can still move it, motion first), and `sizeIsStale` names a total from an older
   epoch. A folder's `fileCount` and `folderCount` come from the same stats, so they're floors whenever
-  `sizeIsLowerBound` is. `authoritative` means "the size stated is vouched for": a fresh index that holds the row, or a
-  stat just now; a row with no size is never authoritative.
+  `sizeIsLowerBound` is. `authoritative` means "the size stated is vouched for": a fresh index that holds the row and
+  missed no changes there (§ When a fresh index missed changes), or a stat just now that found a size.
 - **`combined`** (more than one path asked, at least one sized) sums the sized rows shown, and wears `≥` when any shown
   row has no size (a floor) or a lower-bound total, `~` when any is moving.
 - **The live stat** (`stat_places`) is one bounded task per volume over all of its waiting paths: the host's runtime,
@@ -696,7 +769,7 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
 ## The public surface
 
 Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/checks/index-crate-isolation-ceilings.go`):
-57 root promises, five public modules, 71 items in them. Item by item:
+59 root promises, five public modules, 77 items in them. Item by item:
 
 - **Shared shapers (8)**: `is_false`, `holds_escape`, `shown`, `shown_opt`, `shown_location` (the `location` serializer
   the app's pane tools share), `string_list_param`, `status_token`, `freshness_token`. The app's tools and the crate's
@@ -711,19 +784,20 @@ Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/chec
   one spoken-size formatter (`≥` and `~` inside the string) the app's about card shares with `list_dir`; and the four
   fns `ai_search` (which stays in the app because it calls the model) reaches the run and the shaping through:
   `run_search`, `shape_ai_search`, `row_limit`, and `wait_budget`.
-- **`pub mod write` (17 items)**: the nine write tools' handlers, `plan_trash`, `plan_rename`, `plan_compress`, and
-  `plan_extract` (the ask's plan for a tool that doesn't ride `plan_transfer`'s request), and the transfer layer's
-  `TransferKind`, `plan_transfer`, and `start_transfer`.
+- **`pub mod write` (19 items)**: the nine write tools' handlers, `LightWrite` and `plan_light_write` (what a create or
+  a tag would do and whether undo can reverse it, for a host that decides whether to ask), `plan_trash`, `plan_rename`,
+  `plan_compress`, and `plan_extract` (the ask's plan for a tool that doesn't ride `plan_transfer`'s request), and the
+  transfer layer's `TransferKind`, `plan_transfer`, and `start_transfer`.
 
-- **Call types (6)**: `CallCtx`, `Consent`, `WriteIntent`, `ToolFailure`, `ToolAnswer`, every handler's signature, and
-  `Caution`, a `WriteIntent` field the host's question words.
+- **Call types (7)**: `CallCtx`, `Consent`, `WriteIntent`, `ToolFailure`, `ToolAnswer`, every handler's signature,
+  `Caution`, a `WriteIntent` field the host's question words, and `WalkedPlaces`, which the host's path door fills.
 - **The host (2)**: `Host`, `HostBuilder`. No `HandleType`: `Host` is a struct of values and seams, not a handle with
   behavior.
-- **Seams (15)**: `VolumeFactsSource`; `DiskAccess` and its `DiskAccessFact`; `OperationLogReads`, `SettledOps`, and the
-  two types a `SettledOps` host fills, `SettledOp` and `SettledEnding`; `IndexReads` and its `IndexVolumeFact`,
-  `LiveListing`, and `Space`; `LiveSearch` and its `LiveSearchError`; `About` and the `AboutLookup` it answers. A host
-  implements or builds each, so each is a promise by nature; each later seam adds its trait (and its answer type, if it
-  has one).
+- **Seams (16)**: `OperationCredit`; `VolumeFactsSource`; `DiskAccess` and its `DiskAccessFact`; `OperationLogReads`,
+  `SettledOps`, and the two types a `SettledOps` host fills, `SettledOp` and `SettledEnding`; `IndexReads` and its
+  `IndexVolumeFact`, `LiveListing`, and `Space`; `LiveSearch` and its `LiveSearchError`; `About` and the `AboutLookup`
+  it answers. A host implements or builds each, so each is a promise by nature; each later seam adds its trait (and its
+  answer type, if it has one).
 - **The fitter and estimate (5)**: `fit_to_result_budget`, `FittedItems`, `estimate_serialized_tokens`,
   `estimate_tokens_str`, `CHARS_PER_TOKEN_ESTIMATE`. Single-sourced here for the app's agent and tools alike.
 - **The `Tags` seam (7)**: the trait and the six types it speaks (`TagChange`, `TagAction`, `TagColor`, `TagsWritten`,
@@ -738,11 +812,12 @@ Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/chec
 - **The typed tools' token list (1)**: `refusal_tokens()`, the refusal tokens the crate's typed tools can answer, which
   the app's `tools/refusal_tokens.rs` checks itself against (one token, one meaning, across every door). The unit and
   the adapter (`Tool`, `json::run`) stay crate-private: the surface is still one handler fn and one schema fn per tool.
-- **`pub mod place` (19 items)**: `Location`, `LocationInput`, `ResolvedLocation`, `LocationMiss`, `NearbyVolume`,
-  `resolve`, `volume_root`, `RootSources`, `VolumeFact`, `VolumeFacts`, `IndexSources`, `LocationMissResult`,
-  `MissToken`, `volume_not_connected`, `ShareIdentity`, `ServerGuidFact`, `Via`, `VolumeKind`, `connection_state_token`.
-  The resolver's whole contract: dozens of app callers and every later path tool speak it, so it's one module rather
-  than a facade. `nearby` stays crate-private (only the miss builder calls it).
+- **`pub mod place` (23 items)**: the one walk (`request_steps`, `RequestSteps`, `physical_place`, `PlaceStop`), and
+  `Location`, `LocationInput`, `ResolvedLocation`, `LocationMiss`, `NearbyVolume`, `resolve`, `volume_root`,
+  `RootSources`, `VolumeFact`, `VolumeFacts`, `IndexSources`, `LocationMissResult`, `MissToken`, `volume_not_connected`,
+  `ShareIdentity`, `ServerGuidFact`, `Via`, `VolumeKind`, `connection_state_token`. The resolver's whole contract:
+  dozens of app callers and every later path tool speak it, so it's one module rather than a facade. `nearby` stays
+  crate-private (only the miss builder calls it).
 
 Each later tool adds one fn to `schemas` and one to its family's module (and a family's first tool one public module);
 its request type, refusal, and `Tool` impl stay private: raise the ceiling in the same commit, adding the item here.

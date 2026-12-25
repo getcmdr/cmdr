@@ -13,8 +13,8 @@ vi.mock('#lib/ui/toast/index.js', () => ({ dismissToast: (): void => {}, addToas
 import UnsavedListToastContent from './UnsavedListToastContent.svelte'
 
 const shapes: UnsavedList[] = [
-  { list: 'smb_servers', reason: 'blocked' },
-  { list: 'smb_shares', reason: 'not_loaded' },
+  { list: 'smb_servers', reason: 'blocked', change: { kind: 'added', name: 'testnas.local' }, serial: 1 },
+  { list: 'smb_shares', reason: 'not_loaded', change: { kind: 'other' }, serial: 2 },
 ]
 
 beforeEach(() => {

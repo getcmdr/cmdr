@@ -52,6 +52,11 @@ pub enum ConnectionState {
     /// in front of a possible man-in-the-middle is how a password gets typed
     /// into one.
     NeedsHostKeyApproval,
+    /// SMB only: a person switched Cmdr's own connection to the share off, and this
+    /// volume's session was closed for good. The registry serves the share another way
+    /// by now (its OS mount) or not at all, so only work that still holds this volume
+    /// reads it: ❗ that work stops, ❌ it never dials or waits.
+    SwitchedOff,
     /// A saved place that isn't connected and has nothing in flight: the greyed
     /// switcher row with the hollow dot. Activating it dials.
     Saved,
@@ -377,12 +382,16 @@ impl BackendKind {
 /// so a value stored earlier describes a session that may no longer exist, and it
 /// goes wrong in both directions: a stale [`Nothing`](Self::Nothing) leaves a
 /// volume that now wants a password with no way in, and a stale
-/// [`KeyPassphrase`](Self::KeyPassphrase) asks for a secret the session doesn't
-/// use. [`Volume::sign_in_prompt`](super::Volume::sign_in_prompt) is the read.
+/// [`Password`](Self::Password) asks for a secret the session doesn't use.
+/// [`Volume::sign_in_prompt`](super::Volume::sign_in_prompt) is the read.
+///
+/// ❗ A saved place that isn't connected has no volume to ask, so ITS shape rides
+/// the answer of the dial that needed a person
+/// (`ServerConnectOutcome::NeedsSshSignIn` in the app).
 ///
 /// ❗ **Whether the username is editable is a property of the VARIANT, not of the
-/// sheet's mode.** [`Password`](Self::Password) and
-/// [`KeyPassphrase`](Self::KeyPassphrase) render it read-only, because SFTP's and
+/// sheet's mode.** [`Password`](Self::Password) and [`Ssh`](Self::Ssh) render it
+/// read-only, because SFTP's and
 /// WebDAV's `reconnect_with_credentials` refuse a changed username: the volume id
 /// IS the account, and authenticating as somebody else under this volume's name
 /// would index another account's files.
@@ -412,13 +421,21 @@ pub enum SignInShape {
     /// account, so a user who declined to remember it stays declined
     /// (`crates/cmdr-sftp/DETAILS.md` § "The two switches").
     Password,
-    /// The passphrase on a key file, under a read-only username.
+    /// An SSH server that takes keys, under a read-only username: the ssh-agent, a
+    /// key file, a key file's passphrase, and a password where the server takes one
+    /// too. A server that takes only a password is [`Password`](Self::Password).
     ///
-    /// ❗ Same rule as [`Password`](Self::Password), refresh included: this is
-    /// NOT a never-save variant. Encrypting a key asks that the passphrase not be
-    /// left lying around, and a user who chose to remember it has already
-    /// answered that question themselves.
-    KeyPassphrase,
+    /// ❗ Same rule as [`Password`](Self::Password) for a typed passphrase, refresh
+    /// included: this is NOT a never-save variant. Encrypting a key asks that the
+    /// passphrase not be left lying around, and a user who chose to remember it has
+    /// already answered that question themselves.
+    Ssh {
+        /// What to ask for first.
+        ask: SshAsk,
+        /// Whether the server takes a typed password as well. ❗ `false` means ❌ no
+        /// password box at all: nothing typed there could work.
+        password_accepted: bool,
+    },
     /// An S3 secret access key, under the access key id it belongs to, read-only.
     ///
     /// ❗ Read-only for [`Password`](Self::Password)'s reason: the access key id
@@ -431,4 +448,16 @@ pub enum SignInShape {
         /// Whether the sheet offers "Connect as guest" beside the two fields.
         guest_allowed: bool,
     },
+}
+
+/// Which question an [`SignInShape::Ssh`] sheet opens on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum SshAsk {
+    /// Which key to use: the ones in the ssh-agent, or a key file.
+    Keys,
+    /// The account's password.
+    Password,
+    /// The passphrase on the key file.
+    KeyPassphrase,
 }

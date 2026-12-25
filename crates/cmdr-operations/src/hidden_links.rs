@@ -72,8 +72,7 @@ pub(crate) async fn as_met_at_a_clash<'e>(
 /// (`transfer/volume/merge.rs`), so a Samba link to a FILE is a link too: one `entry_kind` per
 /// listed entry there, none on a backend whose listings mark links: one round trip per entry, so
 /// an agent's copy off an SMB share pays about one extra stat per file (unmeasured; a person's copy
-/// pays nothing). Samba older than 4.23 answers the stat through the link, so nothing marks its
-/// links (an accepted limit, `docs/threat-model.md`).
+/// pays nothing). Some links a Samba names to nobody (an accepted limit, `docs/threat-model.md`).
 pub(crate) async fn mark_every_hidden_link(volume: &dyn Volume, entries: &mut [FileEntry]) -> Result<(), VolumeError> {
     if volume.backend_kind().listings_mark_links() {
         return Ok(());
@@ -90,4 +89,42 @@ pub(crate) async fn mark_every_hidden_link(volume: &dyn Volume, entries: &mut [F
         }
     }
     Ok(())
+}
+
+/// Whether a forced rename onto `path` replaces what's AT that name, in one step. Not where a link
+/// may sit there that `volume` doesn't list as one: Samba 4.22 and later rename and delete a link as
+/// itself, but swap a file in where the link LEADS, so its target's bytes went (#2298). There the
+/// caller sets the old entry aside, lands, and then removes it: the link goes, its target stays.
+/// One `entry_kind` per replaced file on such a backend, none anywhere else.
+///
+/// # Errors
+///
+/// The transport failed under the question (`VolumeError::transport_fault`): nothing was replaced,
+/// and it's to be asked again once the volume is back.
+pub(crate) async fn replaces_in_one_step(volume: &dyn Volume, path: &AppPath) -> Result<bool, VolumeError> {
+    if !volume.supports_atomic_replace_rename() {
+        return Ok(false);
+    }
+    if volume.backend_kind().listings_mark_links() {
+        return Ok(true);
+    }
+    match volume.entry_kind(path).await {
+        // Gone by now: nothing to go through.
+        Ok(EntryKind::File | EntryKind::Directory) | Err(VolumeError::NotFound(_)) => Ok(true),
+        Err(fault) if fault.transport_fault().is_some() => Err(fault),
+        // "Won't say" is ❌ never "no link".
+        Ok(EntryKind::Symlink) | Err(_) => Ok(false),
+    }
+}
+
+/// Whether what's at `path` is a link that `volume`'s listings call the file or folder it leads to.
+/// "Won't say" counts as one. For the record of an item about to move to a name of Cmdr's own: a
+/// sweep that meets the share on the OS's mount would move what the link leads to
+/// (`in_flight_sweep.rs`). One `entry_kind` on such a backend, none anywhere else.
+pub(crate) async fn may_be_a_hidden_link(volume: &dyn Volume, path: &AppPath) -> bool {
+    !volume.backend_kind().listings_mark_links()
+        && !matches!(
+            volume.entry_kind(path).await,
+            Ok(EntryKind::File | EntryKind::Directory) | Err(VolumeError::NotFound(_))
+        )
 }

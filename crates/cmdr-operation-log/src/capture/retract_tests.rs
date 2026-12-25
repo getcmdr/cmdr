@@ -1,13 +1,14 @@
-//! Taking back a staged write's rows (`OperationJournal::retract_source`): the buffered ones and
+//! Taking back a staged write's rows (`OperationJournal::retract_sources`): the buffered ones and
 //! the durable ones go, the op keeps its eligibility, and the tree summary stays exactly what
 //! the surviving rows add up to.
 
+use super::open_ops::RECORD_BATCH;
 use super::*;
 use crate::store::{open_read_connection, operation_log_db_path, read_operation, read_operation_items};
 use crate::tree::summary::{aggregate_op, read_tree_dirs};
 use crate::types::{EntryType, Initiator, ItemOutcome, OperationId};
 
-fn temp_writer() -> (tempfile::TempDir, OperationLogWriter, std::path::PathBuf) {
+pub(super) fn temp_writer() -> (tempfile::TempDir, OperationLogWriter, std::path::PathBuf) {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = operation_log_db_path(dir.path());
     drop(crate::store::OperationLogStore::open(&path, &|_| None).expect("open store"));
@@ -15,7 +16,7 @@ fn temp_writer() -> (tempfile::TempDir, OperationLogWriter, std::path::PathBuf) 
     (dir, writer, path)
 }
 
-fn open_move(journal: &WriterJournal, op_id: &str) {
+pub(super) fn open_move(journal: &WriterJournal, op_id: &str) {
     journal.open(OpenOperation {
         op_id: OperationId::from_wire(op_id),
         kind: OpKind::Move,
@@ -31,7 +32,7 @@ fn open_move(journal: &WriterJournal, op_id: &str) {
 }
 
 /// A staged file row: the source's own path, the destination it will live at.
-fn staged(seq: i64, src_dir: &str, name: &str, dest_dir: &str) -> JournalItem {
+pub(super) fn staged(seq: i64, src_dir: &str, name: &str, dest_dir: &str) -> JournalItem {
     JournalItem {
         seq,
         entry_type: EntryType::File,
@@ -53,7 +54,12 @@ fn staged(seq: i64, src_dir: &str, name: &str, dest_dir: &str) -> JournalItem {
     }
 }
 
-fn done() -> FinalizeInputs {
+/// One picked item in `/src`, as the engine names it to a retraction.
+fn picked(name: &str) -> Vec<(String, String)> {
+    vec![("/src".to_string(), name.to_string())]
+}
+
+pub(super) fn done() -> FinalizeInputs {
     FinalizeInputs {
         execution_status: ExecutionStatus::Done,
         kind: OpKind::Move,
@@ -82,7 +88,7 @@ fn survivors(path: &std::path::Path, op_id: &str) -> Vec<String> {
 #[test]
 fn a_retracted_source_leaves_the_op_rollbackable_with_only_the_rows_that_landed() {
     let (_dir, writer, path) = temp_writer();
-    let journal = WriterJournal::new(writer.clone());
+    let journal = WriterJournal::stepped(writer.clone());
     let op = OperationId::from_wire("op-retract");
     open_move(&journal, "op-retract");
 
@@ -95,12 +101,12 @@ fn a_retracted_source_leaves_the_op_rollbackable_with_only_the_rows_that_landed(
     };
     journal.record_items(&op, clash(0..40));
     journal.record_items(&op, vec![staged(40, "/src", "kept.txt", "/dst")]);
-    journal.send_buffered(&op);
+    journal.flush_by_timer();
     journal.record_items(&op, clash(41..60));
 
     assert_eq!(
-        journal.retract_source(&op, "root", "/src", "album"),
-        Some(59),
+        journal.retract_sources(&op, "root", picked("album")),
+        Some(vec![59]),
         "every row of the source, durable and buffered"
     );
     journal.finalize(&op, done());
@@ -125,7 +131,7 @@ fn a_retracted_source_leaves_the_op_rollbackable_with_only_the_rows_that_landed(
 #[test]
 fn a_retraction_stops_at_the_end_of_the_name_and_the_edge_of_the_volume() {
     let (_dir, writer, path) = temp_writer();
-    let journal = WriterJournal::new(writer.clone());
+    let journal = WriterJournal::stepped(writer.clone());
     let op = OperationId::from_wire("op-edge");
     open_move(&journal, "op-edge");
 
@@ -142,8 +148,8 @@ fn a_retraction_stops_at_the_end_of_the_name_and_the_edge_of_the_volume() {
             other_volume,
         ],
     );
-    journal.send_buffered(&op);
-    assert!(journal.retract_source(&op, "root", "/src", "album").is_some());
+    journal.flush_by_timer();
+    assert!(journal.retract_sources(&op, "root", picked("album")).is_some());
     journal.finalize(&op, done());
     writer.flush_blocking().expect("flush");
 
@@ -157,15 +163,15 @@ fn a_retraction_stops_at_the_end_of_the_name_and_the_edge_of_the_volume() {
 #[test]
 fn retracting_a_source_nothing_recorded_changes_nothing() {
     let (_dir, writer, path) = temp_writer();
-    let journal = WriterJournal::new(writer.clone());
+    let journal = WriterJournal::stepped(writer.clone());
     let op = OperationId::from_wire("op-none");
     open_move(&journal, "op-none");
     journal.record_items(&op, vec![staged(0, "/src", "a.txt", "/dst")]);
-    journal.send_buffered(&op);
+    journal.flush_by_timer();
 
     assert_eq!(
-        journal.retract_source(&op, "root", "/src", "nowhere"),
-        Some(0),
+        journal.retract_sources(&op, "root", picked("nowhere")),
+        Some(vec![0]),
         "nothing matched, and it says so"
     );
     journal.finalize(&op, done());
@@ -180,13 +186,13 @@ fn retracting_a_source_nothing_recorded_changes_nothing() {
 #[test]
 fn a_retraction_the_writer_cant_make_is_reported_so_the_caller_voids_the_op() {
     let (_dir, writer, _path) = temp_writer();
-    let journal = WriterJournal::new(writer.clone());
+    let journal = WriterJournal::stepped(writer.clone());
     let op = OperationId::from_wire("op-gone");
     open_move(&journal, "op-gone");
     writer.shutdown();
 
     assert!(
-        journal.retract_source(&op, "root", "/src", "album").is_none(),
+        journal.retract_sources(&op, "root", picked("album")).is_none(),
         "a writer that's gone can't say the rows are gone"
     );
 }
@@ -194,7 +200,7 @@ fn a_retraction_the_writer_cant_make_is_reported_so_the_caller_voids_the_op() {
 #[test]
 fn a_retracted_folder_row_marks_the_summary_unbuilt_rather_than_leaving_it_wrong() {
     let (_dir, writer, path) = temp_writer();
-    let journal = WriterJournal::new(writer.clone());
+    let journal = WriterJournal::stepped(writer.clone());
     let op = OperationId::from_wire("op-dir");
     open_move(&journal, "op-dir");
     let folder = JournalItem {
@@ -202,9 +208,9 @@ fn a_retracted_folder_row_marks_the_summary_unbuilt_rather_than_leaving_it_wrong
         ..staged(0, "/src", "album", "/dst")
     };
     journal.record_items(&op, vec![folder, staged(1, "/src/album", "a.txt", "/dst/album")]);
-    journal.send_buffered(&op);
+    journal.flush_by_timer();
     // A folder's own `self_seq` can't be unset by a delta.
-    assert!(journal.retract_source(&op, "root", "/src", "album").is_some());
+    assert!(journal.retract_sources(&op, "root", picked("album")).is_some());
     journal.finalize(&op, done());
     writer.flush_blocking().expect("flush");
 
@@ -221,11 +227,11 @@ fn a_retracted_folder_row_marks_the_summary_unbuilt_rather_than_leaving_it_wrong
 }
 
 /// The same edges as the durable cell, with every row still in the journal's buffer: what
-/// `SourceItem::covers` decides.
+/// `SourceItems::covering` decides.
 #[test]
 fn a_retraction_stops_at_the_end_of_the_name_and_the_edge_of_the_volume_in_the_buffer_too() {
     let (_dir, writer, path) = temp_writer();
-    let journal = WriterJournal::new(writer.clone());
+    let journal = WriterJournal::stepped(writer.clone());
     let op = OperationId::from_wire("op-edge-buffered");
     open_move(&journal, "op-edge-buffered");
     let other_volume = JournalItem {
@@ -242,7 +248,7 @@ fn a_retraction_stops_at_the_end_of_the_name_and_the_edge_of_the_volume_in_the_b
         ],
     );
 
-    assert_eq!(journal.retract_source(&op, "root", "/src", "album"), Some(1));
+    assert_eq!(journal.retract_sources(&op, "root", picked("album")), Some(vec![1]));
     journal.finalize(&op, done());
     writer.flush_blocking().expect("flush");
 
@@ -262,7 +268,7 @@ fn a_retraction_on_another_thread_never_lets_a_batch_land_after_it() {
     // 8 s timeout), so a round sends ONE full batch: the only drain a retraction can race, and it
     // carries the source's still-buffered rows with it.
     let (_dir, writer, path) = temp_writer();
-    let journal = std::sync::Arc::new(WriterJournal::new(writer.clone()));
+    let journal = Arc::new(WriterJournal::new(writer.clone()));
     for round in 0..20 {
         let op_name = format!("op-threads-{round}");
         let op = OperationId::from_wire(&op_name);
@@ -294,7 +300,7 @@ fn a_retraction_on_another_thread_never_lets_a_batch_land_after_it() {
             })
         };
         assert!(
-            journal.retract_source(&op, "root", "/src", "album").is_some(),
+            journal.retract_sources(&op, "root", picked("album")).is_some(),
             "round {round}"
         );
         filler.join().expect("the filler finished");
@@ -312,4 +318,45 @@ fn a_retraction_on_another_thread_never_lets_a_batch_land_after_it() {
             "round {round}: the other source keeps every row"
         );
     }
+}
+
+/// Many sources go in one retraction, each answering for its own rows, durable and buffered alike;
+/// one with no rows says zero beside the others.
+#[test]
+fn one_retraction_takes_back_many_sources_and_counts_each() {
+    let (_dir, writer, path) = temp_writer();
+    let journal = WriterJournal::stepped(writer.clone());
+    let op = OperationId::from_wire("op-many");
+    open_move(&journal, "op-many");
+    journal.record_items(
+        &op,
+        vec![
+            staged(0, "/src", "one.txt", "/dst"),
+            staged(1, "/src/album", "a.txt", "/dst/album"),
+            staged(2, "/src/album/disc", "b.txt", "/dst/album/disc"),
+            staged(3, "/src", "kept.txt", "/dst"),
+        ],
+    );
+    journal.flush_by_timer();
+    journal.record_items(
+        &op,
+        vec![
+            staged(4, "/src/album/disc", "c.txt", "/dst/album/disc"),
+            staged(5, "/src/kept", "one.txt", "/dst/kept"),
+        ],
+    );
+
+    let sources = ["one.txt", "album", "nowhere"].map(picked).concat();
+    assert_eq!(journal.retract_sources(&op, "root", sources), Some(vec![1, 3, 0]));
+    journal.finalize(&op, done());
+    writer.flush_blocking().expect("flush");
+
+    assert_eq!(survivors(&path, "op-many"), vec!["kept.txt", "one.txt"]);
+    let conn = open_read_connection(&path).expect("read conn");
+    let row = read_operation(&conn, "op-many").expect("read").expect("row");
+    assert_eq!(row.rollback_state, RollbackState::Rollbackable);
+    assert_eq!(
+        read_tree_dirs(&conn, "op-many").expect("summary"),
+        aggregate_op(&conn, "op-many").expect("aggregate")
+    );
 }

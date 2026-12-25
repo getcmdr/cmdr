@@ -21,6 +21,7 @@ import { renderMountError } from '../../network/mount-error-messages'
 import { createShareMount, MOUNT_SLOW_AFTER_MS, type ShareMount, type ShareMountServer } from './share-mount.svelte'
 
 const h = vi.hoisted(() => ({
+  allowDirectConnection: vi.fn(() => Promise.resolve()),
   mountNetworkShare: vi.fn(),
   cancelServerConnect: vi.fn(() => Promise.resolve(true)),
   saveSmbCredentials: vi.fn(() => Promise.resolve()),
@@ -49,6 +50,7 @@ vi.mock('#lib/settings/network-settings.js', () => ({ getMountTimeoutMs: () => 1
 vi.mock('#lib/logging/logger.js', () => ({
   getAppLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: h.warn, error: vi.fn() }),
 }))
+vi.mock('../../network/allow-direct-connection', () => ({ allowDirectConnection: h.allowDirectConnection }))
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: h.addToast }))
 
 /** The address the controller mounts by, which is NOT the name a person knows the host by. */
@@ -347,6 +349,30 @@ describe('a mount that stopped short', () => {
     expect(state.retry).toBeTypeOf('function')
     expect(state.back).toBeTypeOf('function')
     expect(h.openSignInSheet, 'no credential answers it').not.toHaveBeenCalled()
+  })
+
+  it('offers to switch direct connections on, then mounts again', async () => {
+    const off: MountError = { type: 'direct_connection_off', server: ADDRESS, share: 'testshare', scope: 'this_share' }
+    h.mountNetworkShare.mockRejectedValueOnce(refused(off)).mockResolvedValueOnce({
+      mountPath: 'smb-in-app://192.168.50.10:445/testshare',
+      alreadyMounted: false,
+    })
+    const { mount } = create()
+
+    await mount.mount(testshare, null)
+
+    const state = mount.view?.state
+    expect(state?.kind).toBe('refused')
+    if (state?.kind !== 'refused') return
+    expect(state.refusal).toContain('testshare')
+    expect(state.retry, 'the same mount would only be refused again').toBeUndefined()
+    expect(h.openSignInSheet, 'no credential answers it').not.toHaveBeenCalled()
+
+    state.switchOnDirect?.()
+    await vi.waitFor(() => {
+      expect(h.mountNetworkShare).toHaveBeenCalledTimes(2)
+    })
+    expect(h.allowDirectConnection).toHaveBeenCalledWith(off)
   })
 
   it('logs a refusal as its typed JSON with the server marked, never "[object Object]"', async () => {

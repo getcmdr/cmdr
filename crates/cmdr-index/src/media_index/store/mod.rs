@@ -62,6 +62,7 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use half::f16;
 use rusqlite::Connection;
 
@@ -256,7 +257,7 @@ pub(crate) fn needs_clip(stored: Option<&MediaStatusRow>, clip_stamp: Option<&st
 
 /// Resolve the `media.db` path for a volume, beside the index's `index-{id}.db` and
 /// `importance-{id}.db` in the app data dir.
-pub fn media_db_path(data_dir: &Path, volume_id: &str) -> PathBuf {
+pub fn media_db_path(data_dir: &Path, volume_id: &VolumeId) -> PathBuf {
     crate::volume_files::VolumeStore::Media.db_path(data_dir, volume_id)
 }
 

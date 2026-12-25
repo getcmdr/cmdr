@@ -280,6 +280,7 @@ describe('an answer to a suggestion', () => {
       turnInFlightSinceSeq: null,
       turnInFlightRun: null,
       spendQuestion: null,
+      unsentCard: null,
     }
   }
 

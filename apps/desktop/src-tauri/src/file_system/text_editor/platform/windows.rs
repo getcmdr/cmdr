@@ -1,9 +1,9 @@
 //! The Windows half of `text_editor/mod.rs`: the plain-text handlers the Shell lists (File
 //! Explorer's "Open with" for a `.txt`), and handing a file to the chosen one.
 //!
-//! - The list is `platform::assoc::apps_for("txt")`; its marked default is the "System default
-//!   (…)" row, and F4's `system` choice opens the file in it whatever the file's own type, as
-//!   macOS's `open -t` does.
+//! - The list is `shell_handlers_windows::apps_for("txt")`; its marked default is the
+//!   "System default (…)" row, and F4's `system` choice opens the file in it whatever the file's
+//!   own type, as macOS's `open -t` does.
 //! - A listed handler gets the file through `IAssocHandler::Invoke`; a program picked by hand
 //!   starts with the file as its one argument, in the file's folder. ❌ No command line is ever
 //!   built by hand: `std::process::Command` quotes the argument.
@@ -17,7 +17,7 @@ use super::super::{
     EditorOpenOutcome, EditorOpenReport, OpenInEditorError, SYSTEM_DEFAULT_CHOICE, TextEditorApp, TextEditorList,
 };
 use super::windows_rules::{DefaultEditor, WindowsEditor, chosen_id, default_editor, notepad_plan, resolve};
-use crate::platform::assoc::{self, AssocApp};
+use crate::file_system::open_with::shell_handlers_windows::{self, AssocApp};
 
 /// The type whose handlers F4 offers.
 const PLAIN_TEXT: &str = "txt";
@@ -95,7 +95,7 @@ fn row(app: &AssocApp) -> TextEditorApp {
 /// Blocks on a Shell thread; the command bounds it.
 pub fn list_text_editors(setting: &str) -> TextEditorList {
     let asked = crate::platform::shell::blocking_on_shell_thread("text-editors", || {
-        assoc::apps_for(PLAIN_TEXT, Some(ICON_SIZE))
+        shell_handlers_windows::apps_for(PLAIN_TEXT, Some(ICON_SIZE))
     });
     // No answer is no claim about which editors exist: an empty list with nothing chosen, which
     // the row shows as the default without writing anything.
@@ -145,6 +145,10 @@ struct Launched {
 ///
 /// [`OpenInEditorError::NoPlainPath`] for a path an editor can't take, before anything launches;
 /// `LaunchRefused` when the Shell or the program refused; `TimedOut` past [`OPEN_TIMEOUT`].
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 pub async fn open_in_editor(
     path: String,
     setting: String,
@@ -153,7 +157,7 @@ pub async fn open_in_editor(
     use crate::platform::shell::{HANDOFF_LINGER, ShellWait, on_shell_thread_lingering};
     use cmdr_fs::app_path::NativeRefusal;
 
-    let app_path = crate::commands::wire_path::app_path(&path)
+    let app_path = crate::wire_path::app_path(&path)
         .ok()
         .flatten()
         .ok_or(OpenInEditorError::LaunchRefused { errno: None })?;
@@ -198,7 +202,7 @@ fn launch(
 ) -> Result<Launched, OpenInEditorError> {
     // A broken lookup is told apart from "nothing claims plain text": neither may reset the
     // choice, and both fall back to Notepad, ❌ never the file's own verb.
-    let asked = assoc::apps_for(PLAIN_TEXT, None);
+    let asked = shell_handlers_windows::apps_for(PLAIN_TEXT, None);
     if let Err(refusal) = &asked {
         log::warn!(target: "text_editor", "The plain-text handler lookup broke: {refusal:?}");
     }
@@ -222,7 +226,8 @@ fn launch(
             let marked: Vec<(&str, bool)> = apps.iter().map(|app| (app.id.as_str(), app.is_default)).collect();
             match default_editor(lookup_ok.then_some(marked.as_slice())) {
                 DefaultEditor::Handler(id) => {
-                    assoc::invoke(PLAIN_TEXT, &id, std::slice::from_ref(&paths.item)).map_err(refused)?;
+                    shell_handlers_windows::invoke(PLAIN_TEXT, &id, std::slice::from_ref(&paths.item))
+                        .map_err(refused)?;
                     apps.iter().find(|app| app.id == id).map(|app| app.name.clone())
                 }
                 DefaultEditor::Notepad => {
@@ -233,7 +238,7 @@ fn launch(
             }
         }
         WindowsEditor::Handler(id) => {
-            assoc::invoke(PLAIN_TEXT, id, std::slice::from_ref(&paths.item)).map_err(refused)?;
+            shell_handlers_windows::invoke(PLAIN_TEXT, id, std::slice::from_ref(&paths.item)).map_err(refused)?;
             apps.iter().find(|app| &app.id == id).map(|app| app.name.clone())
         }
         WindowsEditor::Program(program) => {

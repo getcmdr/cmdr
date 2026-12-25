@@ -19,6 +19,8 @@ export interface ListingPresentationDeps {
   getTotalCount: () => number
   /** Hidden items an empty listing hides, for the empty state. */
   getHiddenCount: () => number
+  /** Files the listing's archive holds and no pane can show, for the line above the list. */
+  getUnlistedCount: () => number
   getLoading: () => boolean
   /** The `..` row the CURRENT path asks for, which moves before its listing lands. */
   getParentRow: () => ParentRow
@@ -45,6 +47,8 @@ export interface ListingPresentation {
   readonly totalCount: number
   /** The hidden items an empty `listingId` hides, paired with `totalCount`. */
   readonly hiddenCount: number
+  /** The files the archive of `listingId` can't show, kept through a load so the line above the list doesn't blink. */
+  readonly unlistedCount: number
   /**
    * The `..` row paired with `listingId`. It is part of that listing: the current
    * path's `..` over the previous rows can repeat one of them (`/a` → `/a/b/c` makes
@@ -71,6 +75,7 @@ export function createListingPresentation(deps: ListingPresentationDeps): Listin
   let settledListingId = $state('')
   let settledTotalCount = $state(0)
   let settledHiddenCount = $state(0)
+  let settledUnlistedCount = $state(0)
   let settledParentRow = $state<ParentRow>(NO_PARENT)
   let settledEffectiveSortBy = $state<SortColumn | null>(null)
   let settledVolumeId = $state('')
@@ -97,6 +102,7 @@ export function createListingPresentation(deps: ListingPresentationDeps): Listin
         settledListingId = listingId
         settledTotalCount = deps.getTotalCount()
         settledHiddenCount = deps.getHiddenCount()
+        settledUnlistedCount = deps.getUnlistedCount()
         settledParentRow = deps.getParentRow()
         settledEffectiveSortBy = deps.getEffectiveSortBy()
         settledVolumeId = deps.getListingVolumeId()
@@ -131,6 +137,10 @@ export function createListingPresentation(deps: ListingPresentationDeps): Listin
     get hiddenCount() {
       if (!showsRows()) return 0
       return deps.getLoading() ? settledHiddenCount : deps.getHiddenCount()
+    },
+    get unlistedCount() {
+      if (!showsRows()) return 0
+      return deps.getLoading() ? settledUnlistedCount : deps.getUnlistedCount()
     },
     get parentRow() {
       if (!showsRows()) return NO_PARENT

@@ -11,6 +11,7 @@
 #![cfg(test)]
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::test_volume_id;
 use std::path::{Path, PathBuf};
 
 use crate::file_system::volume::{StreamLength, Volume, WriteMode};
@@ -297,7 +298,10 @@ async fn the_listing_oracle_declines_an_overlay_decorated_dot_git_listing() {
 
     assert!(
         crate::listing_host::listings()
-            .authoritative_listing(crate::file_system::volume::DEFAULT_VOLUME_ID, &app(&dot_git))
+            .authoritative_listing(
+                &test_volume_id(crate::file_system::volume::DEFAULT_VOLUME_ID),
+                &app(&dot_git)
+            )
             .is_none(),
         "a pane's decorated listing must never substitute for a walker's read"
     );

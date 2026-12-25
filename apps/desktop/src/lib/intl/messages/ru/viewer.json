@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Это ссылка, в ней самой показывать нечего. Откройте то, на что она указывает.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Этот файл находится в архивном хранилище, поэтому показать его можно будет только после восстановления. Восстановите файл в консоли поставщика хранилища и откройте его снова.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
@@ -597,5 +601,9 @@
   "viewer.error.deviceDisconnected": "Диск, телефон или сервер с этим файлом отключился. Когда он снова будет подключен, попробуйте еще раз.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Прямые подключения были выключены, поэтому Cmdr перестал читать этот файл. Попробуйте еще раз, уже без прямого подключения.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

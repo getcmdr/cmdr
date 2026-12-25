@@ -21,6 +21,7 @@ fn seed_listed_tree(db_path: &Path, writer: &IndexWriter) -> (i64, i64) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         store::EntryRow {
             id: 20,
@@ -32,6 +33,7 @@ fn seed_listed_tree(db_path: &Path, writer: &IndexWriter) -> (i64, i64) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(WriteMessage::InsertEntriesV2(entries)).unwrap();
@@ -84,6 +86,7 @@ fn discover_new_dir_under(parent_id: i64, writer: &IndexWriter) {
             modified_at: None,
             inode: None,
             nlink: None,
+            tags: None,
         })
         .unwrap();
 }

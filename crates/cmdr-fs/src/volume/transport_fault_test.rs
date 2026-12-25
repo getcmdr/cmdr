@@ -37,6 +37,25 @@ fn transport_blips_are_transport_faults() {
     );
 }
 
+/// A connection a person switched off cuts a call off like any other, so what it did is
+/// unknown. But it's their decision: the one fault nothing retries or waits out.
+#[test]
+fn only_a_switched_off_connection_is_a_fault_that_never_passes() {
+    let switched_off = VolumeError::DirectConnectionOff("docs".into()).transport_fault();
+    assert_eq!(switched_off, Some(TransportFault::SwitchedOff));
+    assert!(!TransportFault::SwitchedOff.may_pass());
+    for fault in [
+        TransportFault::Timeout,
+        TransportFault::ConnectionLost,
+        TransportFault::SessionReset,
+        TransportFault::StaleHandle,
+        TransportFault::PauseOutlasted,
+        TransportFault::OsTransport(OsErrorClass::ConnectionReset),
+    ] {
+        assert!(fault.may_pass(), "{fault:?}");
+    }
+}
+
 /// Through this OS's own code for each class, so Windows' Win32 and Winsock codes are held
 /// to the same answers as the errnos. Includes a write onto a share whose server went away
 /// mid-request (`BrokenPipe`: the sender's own send broke).

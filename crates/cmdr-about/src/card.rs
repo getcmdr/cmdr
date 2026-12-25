@@ -5,7 +5,7 @@
 //! the card draws only rows that can have an answer: a row that can't apply is
 //! left out, never drawn as "not applicable". A boring card is short.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::digest::{AppData, FolderDigest};
 use crate::fact::{AboutTarget, Fact, FactKind, UnknownWhy};
@@ -18,7 +18,7 @@ use crate::sniff::RealType;
 use crate::text::ItemText;
 
 /// One answered fact: what a gathering job returns and what the card receives.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "kind", content = "fact", rename_all = "camelCase")]
 pub enum AboutFact {
     /// Name, sizes, dates.
@@ -231,7 +231,7 @@ pub struct PlanInput<'a> {
 }
 
 /// A section of the card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum Section {
     /// Where it came from.
@@ -250,7 +250,7 @@ pub enum Section {
 }
 
 /// One section with its rows, in display order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PlannedSection {
     /// Which section.
@@ -302,7 +302,7 @@ impl AboutPlan {
 
 /// What a volume can't answer, as parts the frontend words once at the top of the
 /// card ("On Naspolya, Cmdr can see the name, size, and dates").
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeNote {
     /// The volume's name.
@@ -312,7 +312,7 @@ pub struct VolumeNote {
 }
 
 /// How much of the card a volume answers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum VolumeLimit {
     /// The name, size, and dates.

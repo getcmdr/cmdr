@@ -20,12 +20,13 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use cmdr_fs::volume::VolumeId;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::{ToolError, ToolResult};
-use crate::commands::media_index::MediaIndexVolumeState;
+use crate::media_index_state::MediaIndexVolumeState;
 use crate::security_log::ContentTool;
 use crate::tools::resources::volumes::{VolumeKind, snapshot_volumes};
 use crate::tools::sensitive::{Protected, classify, note_refusal, refuse_private_key_text};
@@ -96,14 +97,18 @@ pub struct VolumeCoverage {
     pub volume: String,
     /// Whether an enrichment pass is running for this volume right now.
     pub indexing: bool,
-    /// How many images are already enriched (searchable) on this volume.
+    /// How many of those images are already enriched (searchable).
     pub enriched_count: u64,
     /// How many images qualify for enrichment per the drive index — the honest denominator.
     /// `None` when the index isn't ready (offline / still scanning).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub qualifying_count: Option<u64>,
+    /// How many of the rest are only in the cloud, so the index never looked inside them. Absent
+    /// when there are none, or no pass has asked yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub online_only_count: Option<u64>,
     /// `true` when this volume's coverage is a lower bound (still indexing, or fewer enriched
-    /// than qualify), so any empty or short result may be incomplete.
+    /// than qualify, cloud-only photos included), so any empty or short result may be incomplete.
     pub incomplete: bool,
 }
 
@@ -313,31 +318,55 @@ pub(super) fn derive_coverage(volume: &str, state: &MediaIndexVolumeState) -> Vo
     // `covered_qualifying_count` is the scope-aware count the settings progress line
     // already uses; fall back to the volume total only when it isn't available.
     let denominator = state.covered_qualifying_count.or(state.qualifying_count);
-    let incomplete = state.indexing || denominator.is_some_and(|q| state.enriched_count < q);
+    // The same for what's done: entries a broader setting left stay searchable, but they'd hide
+    // the photos still waiting in the folders the setting covers now.
+    let enriched_count = match state.covered_qualifying_count {
+        Some(_) => state.enriched_count.saturating_sub(state.kept_count.unwrap_or(0)),
+        None => state.enriched_count,
+    };
+    let incomplete = state.indexing || denominator.is_some_and(|q| enriched_count < q);
     VolumeCoverage {
         volume: volume.to_string(),
         indexing: state.indexing,
-        enriched_count: state.enriched_count,
+        enriched_count,
         qualifying_count: denominator,
+        online_only_count: state.online_only_count.filter(|count| *count > 0),
         incomplete,
     }
 }
 
+impl VolumeCoverage {
+    /// Whether indexing still has work here. A photo that's only in the cloud isn't work: the
+    /// index leaves it out until its bytes are on the disk.
+    fn is_still_indexing(&self) -> bool {
+        let settled = self.enriched_count + self.online_only_count.unwrap_or(0);
+        self.indexing || (self.incomplete && self.qualifying_count.is_none_or(|q| settled < q))
+    }
+}
+
 /// The coverage caveat to relay, if any: OCR degradation leads (it changes what was
-/// searched), then a still-indexing note when any searched volume is incomplete.
+/// searched), or else a still-indexing note when any searched volume has work left. Then how many
+/// photos are only in the cloud, which is true beside either.
 /// `image_facts` shares this with `degraded_to_ocr: false` (it never runs a CLIP query).
 pub(super) fn build_note(degraded_to_ocr: bool, coverage: &[VolumeCoverage]) -> Option<String> {
+    let mut notes = Vec::new();
     if degraded_to_ocr {
-        return Some(
+        notes.push(
             "No photo-search model is installed, so this searched in-image text only, not descriptions. \
              The user can add description search under Settings › AI › Image search."
                 .to_string(),
         );
+    } else if coverage.iter().any(VolumeCoverage::is_still_indexing) {
+        notes.push("Some volumes are still indexing, so these results may be incomplete.".to_string());
     }
-    if coverage.iter().any(|c| c.incomplete) {
-        return Some("Some volumes are still indexing, so these results may be incomplete.".to_string());
+    let online_only: u64 = coverage.iter().filter_map(|c| c.online_only_count).sum();
+    if online_only > 0 {
+        notes.push(format!(
+            "This leaves out {} stored only in the cloud, which Cmdr doesn't download to look inside.",
+            cmdr_fs::pluralize::pluralize_grouped(online_only, "photo")
+        ));
     }
-    None
+    (!notes.is_empty()).then(|| notes.join(" "))
 }
 
 // ── Schema + handler ──────────────────────────────────────────────────────────
@@ -400,7 +429,7 @@ pub async fn execute_search_photos<R: Runtime>(app: &AppHandle<R>, params: &Valu
     // Per-volume coverage from `media_index`'s own derivation (one source of truth).
     let mut coverage = Vec::new();
     for vid in &volumes {
-        if let Ok(state) = crate::commands::media_index::volume_state(app, vid).await {
+        if let Ok(state) = crate::media_index_state::volume_state(app, &VolumeId::from_wire(vid)).await {
             coverage.push(derive_coverage(vid, &state));
         }
     }
@@ -485,7 +514,7 @@ fn run_search(
     let mut all = Vec::new();
     let mut hidden = Vec::new();
     for vid in volumes {
-        let index = MediaIndex::open(data_dir, vid);
+        let index = MediaIndex::open(data_dir, &VolumeId::from_wire(vid));
         let mut fetch = limit;
         loop {
             let semantic = match &query_vec {

@@ -165,9 +165,7 @@ async fn the_dial_reads_the_switch_again_at_act_time() {
         "must return before any connect attempt; took {elapsed:?}"
     );
     assert!(
-        crate::file_system::volume::manager::get_volume_manager()
-            .get(&volume_id)
-            .is_none(),
+        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
         "nothing may be registered for a share that stays on the OS mount"
     );
 }

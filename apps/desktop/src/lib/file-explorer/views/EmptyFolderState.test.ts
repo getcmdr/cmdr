@@ -35,10 +35,10 @@ describe('EmptyFolderState', () => {
     resetShortcut('view.showHidden')
   })
 
-  function paragraphs(hiddenCount: number, emptyText?: string): () => string[] {
+  function paragraphs(hiddenCount: number, emptyText?: string, isFiltered = false): () => string[] {
     const target = document.createElement('div')
     document.body.appendChild(target)
-    const component = mount(EmptyFolderState, { target, props: { hiddenCount, emptyText } })
+    const component = mount(EmptyFolderState, { target, props: { hiddenCount, emptyText, isFiltered } })
     flushSync()
     cleanups.push(() => {
       void unmount(component)
@@ -46,6 +46,15 @@ describe('EmptyFolderState', () => {
     })
     return () => Array.from(target.querySelectorAll('p'), (p) => p.textContent)
   }
+
+  it('says nothing matches the filter, and how to clear it, over any other empty text', () => {
+    const lines = paragraphs(0, 'No servers yet', true)().map((line) => line.trim())
+    expect(lines).toEqual(['Nothing here matches this filter', 'Press Esc to see every file again'])
+  })
+
+  it('names the hidden items a filter matches rather than calling it unmatched', () => {
+    expect(paragraphs(2, undefined, true)()[0]).toBe('There are 2 hidden items in this folder.')
+  })
 
   it('says "Empty folder" when nothing is hidden', () => {
     expect(paragraphs(0)()).toEqual(['Empty folder'])

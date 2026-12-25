@@ -1,7 +1,7 @@
 //! The command line `Cmdr.exe` starts with, in UTF-16 units: a Windows path may hold units that
 //! aren't valid Unicode, so nothing here goes through `String`.
 
-/// Show the path that follows. The app reads it in `shell_open/platform/windows/request.rs`,
+/// Show the path that follows. The app reads it in `shell_open/platform/request.rs`,
 /// whose tests hold the two spellings together.
 pub const OPEN_FLAG: &str = "--open";
 

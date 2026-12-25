@@ -45,6 +45,7 @@ export { findConflictsForShortcut, getConflictCount, getConflictingCommandIds } 
 // `lookupCommand` / `init` / `destroy` from `shortcut-dispatch` directly).
 export {
   eventMatchesCommand,
+  eventMatchesDefaultKey,
   comboMatchesCommand,
   resolveKeyCombo,
   isBoundByAnyCommand,

@@ -16,25 +16,29 @@ use std::path::PathBuf;
 use tokio::time::Duration;
 
 use super::file_system::expand_tilde;
-use super::settled::broadcast_settled;
 use crate::file_system::volume::io_budget_for_volume;
 use crate::operations_host::{operations, refuse_instant_not_installed, wire};
 use crate::s3_costs;
+use crate::settled::broadcast_settled;
 use cmdr_fs::deadline::timeout_detached_typed;
 use cmdr_fs::volume::VolumeId;
 use cmdr_operations::{
-    MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled, RenameValidityResult, reply_within,
-    trash_dir_for_path,
+    MUTATION_REPLY_DEADLINE, MayBeDeletedItems, MutationError, MutationReply, MutationSettled, RenameValidityResult,
+    reply_within, trash_dir_for_path,
 };
 
 // ============================================================================
 // Rename operations
 // ============================================================================
 
-/// Moves a file or directory to the macOS Trash via NSFileManager.
+/// Moves one file or folder to the OS's trash. Answers with the item when nobody can say
+/// that it's in the trash at all (`MayBeDeletedItems`), for the caller to tell the person.
 #[tauri::command]
 #[specta::specta]
-pub async fn move_to_trash(path: String, initiator: cmdr_operation_log::types::Initiator) -> Result<(), MutationError> {
+pub async fn move_to_trash(
+    path: String,
+    initiator: cmdr_operation_log::types::Initiator,
+) -> Result<Option<MayBeDeletedItems>, MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
     // Read at the command edge (`wire_path`): a `..` refuses before anything goes, and the
     // path crosses down once; text naming no file here is nothing to trash.
@@ -54,7 +58,7 @@ pub async fn move_to_trash(path: String, initiator: cmdr_operation_log::types::I
     )
     .await
     {
-        Ok(Ok(result)) => result.map(|_in_trash| ()),
+        Ok(Ok(result)) => result,
         Ok(Err(join_err)) => Err(MutationError::Unexpected {
             detail: format!("the trash task didn't finish: {join_err}").into(),
         }),
@@ -318,8 +322,8 @@ mod tests {
     /// fails loudly rather than quietly.
     #[tokio::test]
     async fn a_volume_serving_its_own_io_skips_the_local_rename_preflight() {
-        use crate::file_system::volume::manager::get_volume_manager;
         use crate::test_support::CapabilityStub;
+        use crate::volume_registry::get_volume_manager;
         use std::sync::Arc;
 
         let volume_id = "sftp-preflight-skip-test";
@@ -425,9 +429,9 @@ mod tests {
         state: Option<crate::file_system::volume::ConnectionState>,
         delay: Duration,
     ) {
-        use crate::file_system::volume::manager::get_volume_manager;
         use crate::file_system::volume::{InMemoryVolume, Volume};
         use crate::test_support::SlowVolume;
+        use crate::volume_registry::get_volume_manager;
 
         use std::sync::Arc;
 
@@ -471,9 +475,9 @@ mod tests {
     /// reply says it's still running, and the settle says it landed.
     #[tokio::test(start_paused = true)]
     async fn a_slow_rename_replies_still_running_then_settles_landed() {
-        use crate::file_system::volume::manager::get_volume_manager;
         use crate::file_system::volume::{ConnectionState, InMemoryVolume, Volume};
         use crate::test_support::SlowVolume;
+        use crate::volume_registry::get_volume_manager;
         use cmdr_operations::testing::MutationSettledOutcome;
 
         use std::sync::Arc;

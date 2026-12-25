@@ -23,6 +23,7 @@ use cmdr_sync::model::{CompareBy, CompareOptions, NodeKind, SyncNode, Verdict};
 
 use crate::Inner;
 use crate::ListingLookupError;
+use crate::listing_id::ListingId;
 use crate::visible_rows::VisibleRows;
 use cmdr_fs::entry::FileEntry;
 
@@ -99,9 +100,9 @@ impl Inner {
     /// Compares the files two panes show and answers which rows each should mark.
     pub(crate) fn compare_directories(
         &self,
-        left_listing_id: &str,
+        left_listing_id: &ListingId,
         left_include_hidden: bool,
-        right_listing_id: &str,
+        right_listing_id: &ListingId,
         right_include_hidden: bool,
         mode: CompareDirectoriesMode,
     ) -> Result<CompareDirectoriesResult, ListingLookupError> {

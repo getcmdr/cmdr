@@ -132,9 +132,9 @@
   "@suggestedOps.rejectWithReason": {
     "sourceHash": "f24a68c"
   },
-  "suggestedOps.rejectWithReason.info": "Diga o porquê, e o agente se lembra disso. As próximas sugestões levam o seu motivo em conta, então ele não vai sugerir a mesma coisa de novo.",
+  "suggestedOps.rejectWithReason.info": "Diga o porquê, e o Cmdr se lembra disso. As próximas sugestões levam o seu motivo em conta, então ele não vai sugerir a mesma coisa de novo.",
   "@suggestedOps.rejectWithReason.info": {
-    "sourceHash": "c4e2919"
+    "sourceHash": "70c0abe"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Por que dar um motivo",
   "@suggestedOps.rejectWithReason.infoLabel": {
@@ -152,9 +152,25 @@
   "@suggestedOps.rejectWithReason.placeholder": {
     "sourceHash": "2f41b7a"
   },
+  "suggestedOps.rejectWithReason.serverPlaceholder": "Por exemplo: prefiro adicionar servidores por conta própria",
+  "@suggestedOps.rejectWithReason.serverPlaceholder": {
+    "sourceHash": "d7ba0e2"
+  },
+  "suggestedOps.rejectWithReason.note": "O Cmdr adiciona o seu motivo às anotações dele sobre você e as envia ao seu serviço de IA com cada mensagem. Não inclua senhas.",
+  "@suggestedOps.rejectWithReason.note": {
+    "sourceHash": "1ec9c2f"
+  },
   "suggestedOps.rejectWithReason.cancel": "Cancelar",
   "@suggestedOps.rejectWithReason.cancel": {
     "sourceHash": "19766ed"
+  },
+  "suggestedOps.reasonPartLeftOut": "O Cmdr deixou de fora uma parte do seu motivo, porque parecia um endereço ou uma senha. Do resto, ele se lembra.",
+  "@suggestedOps.reasonPartLeftOut": {
+    "sourceHash": "b5411c8"
+  },
+  "suggestedOps.reasonLeftOut": "O Cmdr não salvou o seu motivo, porque parecia um endereço ou uma senha. A sugestão foi recusada mesmo assim.",
+  "@suggestedOps.reasonLeftOut": {
+    "sourceHash": "9e9d939"
   },
   "suggestedOps.facts.from": "De",
   "@suggestedOps.facts.from": {
@@ -318,7 +334,7 @@
   },
   "suggestedOps.rowGone": "“{name}” não está mais lá: algo moveu ou apagou o item desde a sugestão.",
   "@suggestedOps.rowGone": {
-    "sourceHash": "f2263f8"
+    "sourceHash": "055b56b"
   },
   "suggestedOps.fileMissing": "Movido ou apagado",
   "@suggestedOps.fileMissing": {
@@ -428,6 +444,14 @@
   "@suggestedOps.refusal.serverChanged.suggestion": {
     "sourceHash": "b680856"
   },
+  "suggestedOps.refusal.sshConfigChanged.message": "{alias} mudou na sua configuração SSH desde que a IA fez esta sugestão, então o Cmdr não salvou nada.",
+  "@suggestedOps.refusal.sshConfigChanged.message": {
+    "sourceHash": "069a03d"
+  },
+  "suggestedOps.refusal.sshConfigChanged.suggestion": "Peça ao agente para sugerir de novo, ou adicione o servidor na lista Servidores.",
+  "@suggestedOps.refusal.sshConfigChanged.suggestion": {
+    "sourceHash": "b7cd38f"
+  },
   "suggestedOps.refusal.alreadySaved.message": "Este servidor já está na sua lista Servidores, então o Cmdr não salvou nada.",
   "@suggestedOps.refusal.alreadySaved.message": {
     "sourceHash": "111276b"
@@ -484,6 +508,14 @@
   "suggestedOps.server.newAddressTooltip": "Nenhum dos seus servidores salvos está neste endereço. Confira se é o servidor que você quer.",
   "@suggestedOps.server.newAddressTooltip": {
     "sourceHash": "16d851c"
+  },
+  "suggestedOps.server.matchesSshHost": "Corresponde a {alias} na sua configuração SSH",
+  "@suggestedOps.server.matchesSshHost": {
+    "sourceHash": "024ac8d"
+  },
+  "suggestedOps.server.asksHowToSignIn": "O Cmdr vai perguntar como iniciar a sessão quando você se conectar pela primeira vez.",
+  "@suggestedOps.server.asksHowToSignIn": {
+    "sourceHash": "88e95b8"
   },
   "suggestedOps.server.sharesAffected": "Esta mudança afeta {countText} {count, plural, one {compartilhamento salvo} many {compartilhamentos salvos} other {compartilhamentos salvos}} neste servidor.",
   "@suggestedOps.server.sharesAffected": {

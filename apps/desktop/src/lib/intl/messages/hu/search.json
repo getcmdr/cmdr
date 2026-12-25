@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Leállítottad ezt a keresést, ezért azt látod, amit a Cmdr addig talált. Amit közben elolvasott, az megmarad, így egy újabb keresés onnan folytatja.",
+  "search.coverage.walk.cancelled": "Leállítottad ezt a keresést, ezért azt látod, amit a Cmdr addig talált. A többihez keress újra.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Ez a keresés korábban véget ért, szóval lehet még több is itt: {drive}. Ha újra keresel, onnan folytatja, ahol abbahagyta.",
+  "search.coverage.walk.interrupted": "Ez a keresés korábban véget ért, szóval lehet még több is itt: {drive}. A többihez keress újra.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Néhány mappa nem válaszolt tovább, így a Cmdr nélkülük ment tovább, és ez a lista talán hiányos. Ha újra keresel, kapnak még egy esélyt.",
   "@search.coverage.walk.abandoned": {
@@ -202,6 +202,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, one {A meghajtó egyik helye nem válaszolt tovább, ezért a Cmdr nélküle ment tovább, és ez a lista rövidebb lehet a valósnál. A Cmdr később visszatér rá, és egy újabb keresés is ad neki még egy esélyt.} other {A meghajtó {countText} helye nem válaszolt tovább, ezért a Cmdr nélkülük ment tovább, és ez a lista rövidebb lehet a valósnál. A Cmdr később visszatér rájuk, és egy újabb keresés is ad nekik még egy esélyt.}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "A Cmdr még olvassa a címkéket itt: {drive}. Ezért néhány címkézett fájl egyelőre hiányozhat a találatok közül.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "A Cmdr nem ismeri az összes címkét itt: {drive}. Ezért ez a keresés ott kihagyhat címkézett fájlokat.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "A Cmdr nem ismeri a címkéket itt: {drive}. Ezért ez a keresés ott nem talál címkézett fájlokat.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "Teljes lemezhozzáféréssel a Cmdr az ilyen mappákban is tud keresni.",
   "@search.coverage.deniedFullDiskAccess": {

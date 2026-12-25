@@ -17,6 +17,7 @@
 
 import {
   asSavedPlaceRefusal,
+  cancelServerConnect,
   connectSavedPlace,
   connectServer,
   connectToServer,
@@ -29,6 +30,7 @@ import {
   reconnectVolumeWithCredentials,
   rememberVolumeSignIn,
   savedServerId,
+  signInToSftpVolume,
   updateSavedServer,
   type SavedServer,
   type SecretOffer,
@@ -42,9 +44,10 @@ import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import type { NetworkHost } from '#lib/file-explorer/types.js'
 import type { ServerProtocol } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
-import type { SignInSeamRequest, SignInSeamResult } from './connect-flow'
+import type { ConnectedPlace, SignInSeamRequest, SignInSeamResult } from './connect-flow'
 import type { ConnectRefusalKind } from './connect-refusals'
 import { parseServerAddress } from './address-parser'
+import { addressForAnotherAccount } from './server-form'
 import { parseServerPath, serverProtocolOfVolumeId } from './server-path-utils'
 import type {
   SignInAttempt,
@@ -89,12 +92,7 @@ export interface AddedServer {
   name: string
 }
 
-/** The place an add just connected to, for the caller to put a pane on. */
-export interface ConnectedPlace {
-  volumeId: string
-  /** The place's app root. A pane handed the root lands on its start folder. */
-  root: string
-}
+export type { ConnectedPlace }
 
 /**
  * Opens add mode. `prefill` is an address the caller already has (a pasted link,
@@ -125,7 +123,7 @@ export async function openAddServerSheet(options: {
     mode: 'add',
     prefill: options.prefill,
     protocol: options.protocol,
-    attempt: (submission) => attemptAdd(submission, options.onSmbHandOff),
+    attempt: (submission, signal) => attemptAdd(submission, options.onSmbHandOff, signal),
   })
   if (result.kind === 'connected') {
     const root = await placeRootOf(result.volumeId)
@@ -182,10 +180,15 @@ export async function openEditServerSheet(server: SavedServer, placeVolumeId?: s
  * renders, ❌ never derives it from a protocol, a rung, or a connect result: a
  * backend that authenticates per connection can prove itself differently each
  * dial, so an answer kept from earlier describes a session that may be gone.
+ *
+ * ❗ An SFTP dial that was just refused is the exception, and the newer truth: it carries
+ * what the server said it takes, while a place that isn't connected has no volume for the
+ * backend to ask.
  */
 export async function openSignInForPlace(request: SignInSeamRequest): Promise<SignInSeamResult> {
   const { volumeId, registered, firstOutcome } = request
-  const shape = await getVolumeSignInState(volumeId)
+  const shape =
+    firstOutcome?.outcome === 'needs_ssh_sign_in' ? firstOutcome.shape : await getVolumeSignInState(volumeId)
   if (shape.kind === 'nothing') {
     // ❗ The guard lives HERE rather than in each caller: `nothing` means no
     // secret a person could type would help (a key-only or agent-only server,
@@ -219,10 +222,62 @@ export async function openSignInForPlace(request: SignInSeamRequest): Promise<Si
     attempt: withRememberFlip({
       volumeId,
       remembered,
-      attempt: registered ? mendAttempt(volumeId, endpoint) : dialSavedPlaceAttempt(volumeId),
+      attempt: attemptFor({ volumeId, registered, endpoint }),
     }),
   })
+  if (result.kind === 'different_account') return await addAnotherAccount(endpoint)
   return result.kind === 'connected' ? { signedIn: true, volumeId: result.volumeId } : { signedIn: false }
+}
+
+/** The command a round goes through: a REGISTERED volume is mended, an absent one dialed. */
+function attemptFor(place: { volumeId: string; registered: boolean; endpoint: SignInEndpoint }): SignInAttempt {
+  if (!place.registered) return dialSavedPlaceAttempt(place.volumeId)
+  return place.endpoint.protocol === 'sftp'
+    ? mendSftpAttempt(place.volumeId, place.endpoint)
+    : mendAttempt(place.volumeId, place.endpoint)
+}
+
+/**
+ * "Use a different account…": the add sheet at the same address, with no account in it.
+ *
+ * ❗ The saved server stays as it is. Another account is another place (the account is part
+ * of the volume id), so this adds one, and the pane goes to it if it opened.
+ */
+async function addAnotherAccount(endpoint: SignInEndpoint): Promise<SignInSeamResult> {
+  const prefill = addressForAnotherAccount(endpoint.protocol, endpoint.address, endpoint.username)
+  if (prefill === null) return { signedIn: false }
+  let instead: ConnectedPlace | undefined
+  await openAddServerSheet({
+    prefill,
+    // The prefill names SFTP or WebDAV, and only the person moves the toggle off it.
+    onSmbHandOff: () => {
+      log.info('An SMB server was added from another server’s sign-in; its shares are in the Servers list')
+    },
+    onConnected: (place) => {
+      instead = place
+    },
+  })
+  return instead ? { signedIn: false, instead } : { signedIn: false }
+}
+
+/**
+ * An attempt id that calls its own dial off when the sheet closes on it.
+ *
+ * ❗ Without it a closed sheet left the dial running, and it then connected and SAVED a
+ * server, or a key, the person had just cancelled.
+ */
+function cancelableAttemptId(signal: AbortSignal): string {
+  const attemptId = newServerAttemptId()
+  signal.addEventListener(
+    'abort',
+    () => {
+      cancelServerConnect(attemptId).catch((e: unknown) => {
+        log.warn('Calling off the closed sheet’s dial broke down: {error}', { error: e })
+      })
+    },
+    { once: true },
+  )
+  return attemptId
 }
 
 /**
@@ -243,13 +298,13 @@ export async function openSignInForPlace(request: SignInSeamRequest): Promise<Si
  */
 function withRememberFlip(options: { volumeId: string; remembered: boolean; attempt: SignInAttempt }): SignInAttempt {
   let stored = options.remembered
-  return async (submission) => {
+  return async (submission, signal) => {
     const wanted = submission.mode === 'sign-in' ? (submission.secret?.remember ?? stored) : stored
     if (stored && !wanted) {
       await forgetServerSecret(options.volumeId)
       stored = false
     }
-    return await options.attempt(submission)
+    return await options.attempt(submission, signal)
   }
 }
 
@@ -284,6 +339,7 @@ function refusalFrom(outcome: ServerConnectOutcome | undefined): ConnectRefusalK
 async function attemptAdd(
   submission: SignInSubmission,
   onSmbHandOff: (handOff: SmbHandOff) => void,
+  signal: AbortSignal,
 ): Promise<SignInAttemptOutcome> {
   if (submission.mode === 'add_smb') return await attemptAddSmb(submission, onSmbHandOff)
   if (submission.mode !== 'add') return { kind: 'refused', refusal: 'needs_credentials' }
@@ -295,8 +351,10 @@ async function attemptAdd(
       .filter((volume) => isLiveSession(volume.connectionState))
       .map((volume) => volume.id),
   )
-  const attemptId = newServerAttemptId()
-  const outcome = readConnectOutcome(await connectServer(submission.target, attemptId, submission.secret))
+  const attemptId = cancelableAttemptId(signal)
+  const outcome = readConnectOutcome(
+    await connectServer(submission.target, attemptId, submission.secret, submission.ssh ?? null),
+  )
   // A WebDAV or S3 connect asks the store before it dials, so "needs credentials"
   // with an empty field is the field, not the server: word it as such.
   if (
@@ -421,11 +479,12 @@ async function savedIdOf(target: ServerTarget): Promise<string | null> {
 
 /** An absent place: the first dial, now carrying whatever the user typed. */
 function dialSavedPlaceAttempt(volumeId: string): SignInAttempt {
-  return async (submission) => {
+  return async (submission, signal) => {
     if (submission.mode !== 'sign-in') return { kind: 'refused', refusal: 'needs_credentials' }
-    const attemptId = newServerAttemptId()
+    const attemptId = cancelableAttemptId(signal)
+    const { secret, username, ssh = null } = submission
     try {
-      return readConnectOutcome(await connectSavedPlace(volumeId, attemptId, submission.secret, submission.username))
+      return readConnectOutcome(await connectSavedPlace(volumeId, attemptId, secret, username, ssh))
     } catch (e) {
       // ❗ A typed refusal means the place's standing moved while the sheet was
       // open (`volumes-changed` is debounced). Another dial registered it, so the
@@ -480,6 +539,31 @@ function mendAttempt(volumeId: string, endpoint: SignInEndpoint): SignInAttempt 
     } catch (e) {
       return { kind: 'refused', refusal: mendRefusal(e) }
     }
+  }
+}
+
+/**
+ * {@link mendAttempt} for SFTP, whose rounds can carry a key and whose refusals say what the
+ * server takes. The same "Try again" after a refused save, by the same rule.
+ */
+function mendSftpAttempt(volumeId: string, endpoint: SignInEndpoint): SignInAttempt {
+  let unsaved: string | null = null
+  return async (submission, signal) => {
+    if (submission.mode !== 'sign-in') return { kind: 'refused', refusal: 'needs_credentials' }
+    const { secret, ssh = { kind: 'password' } } = submission
+    if (secret !== null && secret.secret === unsaved) {
+      try {
+        const kept = await rememberVolumeSignIn(volumeId, endpoint.username ?? '', secret.secret, secret.remember)
+        return { kind: 'connected', volumeId, ...(kept.rememberRefused && { rememberRefused: true as const }) }
+      } catch (e) {
+        return { kind: 'refused', refusal: mendRefusal(e) }
+      }
+    }
+    const reply = await signInToSftpVolume(volumeId, ssh, secret, cancelableAttemptId(signal))
+    const outcome = readConnectOutcome(reply.outcome)
+    if (outcome.kind !== 'connected' || !reply.rememberRefused) return outcome
+    unsaved = secret?.secret ?? null
+    return { ...outcome, rememberRefused: true }
   }
 }
 

@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_local::LocalVolume;
 use cmdr_operation_log::types::Initiator;

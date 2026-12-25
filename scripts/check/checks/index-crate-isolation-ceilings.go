@@ -153,9 +153,18 @@ var surfaceGuardedCrates = []struct {
 		// ROOT PROMISE, never `SubsystemItems`. Why, in the audit doc below, under
 		// "Which of the check's counters a new item spends is not a choice".
 		HandleType: "Index",
+		//
+		// Raised on 2026-12-23, `HandleMethods` 43 -> 44 and `RootPromises` 53 -> 59, for ONE
+		// concept (#2150): reading uncovered folders WITHOUT writing them down.
+		// `Index::read_ground` is what search calls instead of `cover`, so that a search never
+		// puts back what somebody told the index to leave out. Its six types are the read
+		// (`GroundRead`), what it's asked (`GroundRoot`), what it hands over (`GroundBatch`,
+		// with `GroundEntry` and `GroundRootSeen` in it), and how it ended (`GroundOutcome`).
+		// Why it's neither a flag on `cover` nor `CoveredEntry` again, in the audit doc below
+		// under "Coverage".
 		Ceilings: surfaceCeilings{
-			RootPromises:   53,
-			HandleMethods:  43,
+			RootPromises:   59,
+			HandleMethods:  44,
 			PublicModules:  17,
 			SubsystemItems: 158,
 		},
@@ -213,13 +222,19 @@ var surfaceGuardedCrates = []struct {
 		// into one, because the instance is built BEFORE the edit is checked while the
 		// redial params may only move once it is accepted.
 		//
+		// Signing in with a picked key costs a net two: the vocabulary the app's wiring
+		// and its IPC share (`auth::{AcceptedMethods, SignInWith, SignInRound,
+		// SignInReason, SignInRefusal}` with their three questions, `SignInAnswer`,
+		// `sign_in_to_sftp_volume`, `SftpVolume::{sign_in, redial_params}`), paid for by
+		// narrowing the ladder, the reconnect policy, and the dial to `pub(crate)`.
+		//
 		// Item-by-item, and what each module is for: `crates/cmdr-sftp/DETAILS.md`
 		// § "The public surface is capped".
 		Name: "cmdr-sftp",
 		Ceilings: surfaceCeilings{
 			RootPromises:   10,
 			PublicModules:  3,
-			SubsystemItems: 27,
+			SubsystemItems: 29,
 		},
 	},
 	{
@@ -449,11 +464,16 @@ var surfaceGuardedCrates = []struct {
 		// before a watcher's tag re-read, so no tag I/O happens for a pane that wants none).
 		// Root: `ListingWants` (`set_wants`'s argument) and `TagReads` (`EffectiveSort::resolve`'s
 		// answer about the volume). Seam: `TagReader` and its no-op `NoTags`.
+		//
+		// One method and two root promises, 2026-12-24 (#2130, filtering a pane by tags; its plan
+		// names each): `tags` (which tags the rows carry, once all are read: ❌ not a fold into
+		// `stats`, which answers at once) with its row `ListingTag`, and `PaneFilter`
+		// (`set_name_filter_guarded`'s argument, in the pattern's place).
 		Name:       "cmdr-listing",
 		HandleType: "Listings",
 		Ceilings: surfaceCeilings{
-			RootPromises:   45,
-			HandleMethods:  53,
+			RootPromises:   47,
+			HandleMethods:  54,
 			PublicModules:  1,
 			SubsystemItems: 22,
 		},
@@ -597,7 +617,7 @@ var surfaceGuardedCrates = []struct {
 		Ceilings: surfaceCeilings{
 			RootPromises:   13,
 			PublicModules:  10,
-			SubsystemItems: 43,
+			SubsystemItems: 44, // One more on 2026-12-24, `space::budget_at` (#2051): the viewer and the archive scratch share it.
 		},
 	},
 	{
@@ -621,7 +641,8 @@ var surfaceGuardedCrates = []struct {
 		// planner, its `RollbackRunner` / `VolumeLookup` traits, and the fail-safe
 		// verdicts the engine's in-flight reversals share), and `retention`.
 		// `HandleMethods` counts `detached`, `open`, `set_recording`, `writer`,
-		// `spawn_retention`, `journal_open`, and `tree_backfills`; the `testing`-gated `set_journal`
+		// `spawn_retention`, `journal_open`, `tree_backfills`, and
+		// `note_back_from_private_name`; the `testing`-gated `set_journal`
 		// counts apart. Item-by-item:
 		// `crates/cmdr-operation-log/DETAILS.md` § "The public surface is capped".
 		//
@@ -662,13 +683,48 @@ var surfaceGuardedCrates = []struct {
 		// again. The in-flight reversals in `cmdr-operations` wait by it too, like they share
 		// `SkipTally`; a copy there would let a cancel and a Roll back give up at different
 		// points on the same file.
+		//
+		// Raised 99 -> 102 on 2026-12-23 for a move back that's half done (#2299): in
+		// `rollback`, `HalfMoved`, what the runner answers when the file is home and the moved
+		// copy stays, and in `store`, `FileLook`, each file's size, date, and node. The runner
+		// lives in `cmdr-operations` and is the only one that sees both files right around the
+		// copy; the planner stores the looks and may delete a file on their word, so one type
+		// has to carry them across. `CameHome`, both looks with their time, is a field of the item
+		// row the history reads already answer.
+		//
+		// Raised 102 -> 104 on 2026-12-23 for what a person reads during those waits (#2349):
+		// in `rollback`, `ItemsInUse` (one name, or a count), which rides the write engine's
+		// progress events to the window, and `WaitPhase`, which of a run's two allowances a
+		// wait comes off. One notice spans a whole run, so its files and folders share an
+		// `InUseWaits`, and the caller has to say which it's on.
+		//
+		// Raised 104 -> 107 on 2026-12-23 for which agent did an operation (#1994, G5a1): in `types`,
+		// `OperationAgent`, a field of the wire row; on the writer, `attribute_operation` and
+		// `release_attributions`. The host credits an operation beside the engine's start, so the
+		// engine never hears of an agent, and no existing verb writes to an operation another caller
+		// opens, let alone one that isn't open yet.
+		//
+		// Raised 107 -> 109 items and 7 -> 8 handle methods on 2026-12-23 for an item a batch
+		// rename left hidden (#2377). `OperationLog::note_back_from_private_name` and its
+		// `writer::BackFromPrivateName`: the write engine's leftover sweep gives such an item a
+		// name long after the rename ended, often before the log opens, and the rename's rows
+		// have to follow or its undo takes another item for it. No open journal can carry it, and
+		// the writer isn't reachable yet, so only the handle can keep it for `open`.
+		// `rollback::HiddenItem`: what the runner writes down before an undo hides an item, whose
+		// two names only the planner knows.
+		//
+		// Raised `HandleMethods` 8 -> 9 on 2026-12-23 for agent grants (#1994, G4a3):
+		// `would_journal`, whether an operation opened now would be recorded. An agent's
+		// write runs unasked only when it can be undone, so its host asks this before
+		// anything starts. `journal_open` answers it too late, and `writer` stays `Some`
+		// with recording switched off, so neither can stand in for it.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
-			HandleMethods:  7,
+			HandleMethods:  9,
 			PublicModules:  7,
-			SubsystemItems: 99,
+			SubsystemItems: 109,
 		},
 	},
 	{
@@ -676,6 +732,11 @@ var surfaceGuardedCrates = []struct {
 		// the bench moved in and the test-only verbs left the handle; each time set
 		// to exactly what the crate exposes, with no headroom (David approved the
 		// rule in the #415 plan).
+		//
+		// Raised by one handle method on 2026-12-23 for `undo_operations_announced` (#1994, G5a1):
+		// `undo_operations` telling each reversal's own operation id as it starts. A reversal can
+		// wait in the queue past its caller's own wait, and until it runs nothing else names it, so
+		// a caller that has to record whose it is had no way to.
 		//
 		// Raised to 60 handle methods on 2026-11-18 for `name_rules_at` (#942, task
 		// 14): which names a folder's filesystem takes. The engine's create and
@@ -801,8 +862,9 @@ var surfaceGuardedCrates = []struct {
 		// bench's door is `testing::bench`, gated. `HandleMethods` counts the verbs
 		// the app's IPC commands, MCP tools, quit gate, and drag-out call
 		// one-to-one, `host` among them (the MCP rollback takes its sink factory).
-		// The entry points only app-side TEST cells drive from outside (a routed
-		// start, the queue's raw pause gate) are `testing` functions instead. The
+		// The entry points only TEST cells drive from outside (the server suites in
+		// `tests/backend_suites/` and the app's: a routed start, the queue's raw pause
+		// gate) are `testing` functions instead. The
 		// `testing`-gated module and methods count apart. Item-by-item:
 		// `crates/cmdr-operations/DETAILS.md` § "The public surface is capped".
 		//
@@ -833,11 +895,47 @@ var surfaceGuardedCrates = []struct {
 		// `find_stream_left_behind` looks through the finished preview's items, which only the
 		// engine holds, and the look has to end when an operation takes them. No existing verb
 		// reads a preview's paths, and `naming_in_folder` answers for a folder alone.
+		//
+		// Raised to 126 root promises and 71 methods on 2026-12-23 for #2276: an agent's move
+		// that copies leaves private data behind, and its question has to say so first.
+		// `a_move_leaves_behind` and its answer `LeftBehind` (what stays, and whether the bounded
+		// look covered everything). `protected_a_move_carries` can't answer it: what that one
+		// finds becomes permission, and what stays must ❌ never turn into a yes that takes it.
+		//
+		// Raised to 130 root promises and 73 methods on 2026-12-23 for asking about an
+		// archive Cmdr couldn't open (#2306): `answer_unopenable_archive` and
+		// `pending_unopenable_archive`, the answer and the late-arriving read every parked
+		// question has, and the four types that cross the wire (`WriteUnopenableArchiveEvent`,
+		// `UnopenableArchiveAnswer`, `UnopenableArchiveAnswerOutcome`, and `AskedAboutArchive`
+		// on the completion). Folding it into the Locked question's verbs would let one
+		// question take the other's answer.
+		//
+		// Raised to 131 root promises on 2026-12-23 for an item Windows may have deleted for good
+		// (#2301): `MayBeDeletedItems`, which the trash's endings carry and the app's
+		// `move_to_trash` command returns, so it has to name it. Where the item landed
+		// (`TrashLanding`) stays private.
+		//
+		// Raised to 132 root promises and 74 methods on 2026-12-23 for links a mounted share
+		// hides (#2298): `hidden_links_guard`, so the delete dialog says before the press what
+		// the start would refuse, off the same decision (a second one app-side could drift, and
+		// a drift here deletes files nobody picked), and `LinkDoubt`, why nobody can tell a
+		// share's links from its folders, which `OperationVolumes::connect_share` answers with
+		// and the dialogs word.
+		//
+		// Raised to 75 methods on 2026-12-23 for `operation_left_the_list` (#2342): resolves
+		// once the engine let go of an operation. Its end is announced a moment before, so an
+		// agent that takes it back right away has to wait, and only the engine knows when the
+		// record goes. A caller polling `list_operations` would be the alternative.
+		//
+		// Raised to 133 root promises on 2026-12-23 for `RenamedItemBack` (#2377): what the
+		// host hears when the leftover sweep gave an item back its name that a batch rename had
+		// left hidden. Its own type, ❌ not a `KeptLeftover`: that notice names a drive and is
+		// silent for the startup disk, where this one matters most.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   125,
-			HandleMethods:  70,
+			RootPromises:   133,
+			HandleMethods:  76,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},
@@ -905,11 +1003,25 @@ var surfaceGuardedCrates = []struct {
 		// Raised 2026-12-19, `SubsystemItems` 125 -> 127 (#1993, M4), by the folded answer a
 		// live run hands a caller that can't listen: `LiveAnswer` and `AnswerEnding`, which
 		// the host's fold fills and `cmdr-agent-tools`' `search` shapes for a model.
+		//
+		// Raised 2026-12-23, `RootPromises` 38 -> 39 and `SubsystemItems` 127 -> 133
+		// (#2150), when what a search reads off disk stopped going into the index: two
+		// sources answer for one volume, so one says which rows it leaves out (`RowSet`
+		// with `insert` and `contains`), and their answers become one
+		// (`CoveredHalf::merge`). The host lines the two up name by name
+		// (`SearchIndex::children_of`) by the paths an arena speaks
+		// (`query::to_index_relative`).
+		//
+		// Raised 2026-12-24, `RootPromises` 39 -> 40 and `SubsystemItems` 133 -> 137
+		// (#2162), for search by Finder tag: `TagCoverage`, whether a drive's tags could
+		// answer, which goes over the wire; `AskedTags` with `of` and `pass`, the one
+		// tag rule all three of the host's evaluators ask; and `ResultStream::takes_rows`,
+		// so a walk past the row cap doesn't read tags nobody will see.
 		Name: "cmdr-search",
 		Ceilings: surfaceCeilings{
-			RootPromises:   38,
+			RootPromises:   40,
 			PublicModules:  12,
-			SubsystemItems: 127,
+			SubsystemItems: 137,
 		},
 	},
 	{
@@ -966,9 +1078,13 @@ var surfaceGuardedCrates = []struct {
 		// matcher with what a caller hands it (names, volumes, sets), and the one glob
 		// translation search's name pattern shares. Flat, with no public module. A new
 		// item is argued in `crates/cmdr-scope/DETAILS.md` first.
+		//
+		// Raised on 2026-12-23, `RootPromises` 16 -> 19, for what an index that leaves
+		// folders out asks (#2150): `folder_line` with its typed refusal, and `Inside`,
+		// whether an excluded folder can be skipped whole.
 		Name: "cmdr-scope",
 		Ceilings: surfaceCeilings{
-			RootPromises:   16,
+			RootPromises:   19,
 			PublicModules:  0,
 			SubsystemItems: 0,
 		},
@@ -1312,11 +1428,21 @@ var surfaceGuardedCrates = []struct {
 		// so nobody is asked about what can't run), and `RollbackPlan` (what that plan answers, which
 		// the host words as a question). Its request, answer, and refusals stay crate-private.
 		// 57 root promises, 71 items.
+		//
+		// G5a1 (#1994) adds one root promise, `OperationCredit`: the seam that tells the host which
+		// outside agent started an operation, so the write engine never hears of one.
+		//
+		// The agent path door (#1994, G4a3) raised three: `place` 19 -> 23, the one walk a
+		// request's path takes (`request_steps`, `RequestSteps`, `physical_place`, `PlaceStop`),
+		// shared by `list_dir` and the app's door so there's no second walk to drift; `write`
+		// 17 -> 19 (`LightWrite`, `plan_light_write`: what a create or tag would do, for a host
+		// deciding whether to ask); and the root's `WalkedPlaces`, a `CallCtx` field the door
+		// fills. 59 root promises, 77 items.
 		Name: "cmdr-agent-tools",
 		Ceilings: surfaceCeilings{
-			RootPromises:   57,
+			RootPromises:   59,
 			PublicModules:  5,
-			SubsystemItems: 71,
+			SubsystemItems: 77,
 		},
 	},
 }

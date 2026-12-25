@@ -236,33 +236,35 @@ impl SmbVolumeInner {
 /// held reader, which holds only the share, reopens through a link the same way
 /// (`random_reader.rs`).
 impl SmbVolume {
-    /// [`SmbVolumeInner::or_through_link`].
-    pub(super) async fn or_through_link<T, F>(
+    /// [`SmbVolumeInner::or_through_link`]. A plain function that boxes `first`, ❌ not an
+    /// `async fn`, which would keep the whole call by value at each level below
+    /// (`cmdr_operations`' `transfer/volume/DETAILS.md` § "A copy fits a worker's stack").
+    pub(super) fn or_through_link<T, F>(
         &self,
         generation: SessionGeneration,
         smb_path: &str,
         first: impl Future<Output = Result<T, smb2::Error>>,
         op: F,
-    ) -> Result<T, smb2::Error>
+    ) -> impl Future<Output = Result<T, smb2::Error>>
     where
         F: for<'c> FnOnce(&'c mut SmbClient, &'c mut Tree, &'c str) -> LinkCall<'c, T>,
     {
-        self.inner.or_through_link(generation, smb_path, first, op).await
+        self.inner.or_through_link(generation, smb_path, Box::pin(first), op)
     }
 
-    /// [`SmbVolumeInner::around_link`].
-    pub(super) async fn around_link<T, F>(
+    /// [`SmbVolumeInner::around_link`], `first` boxed for the same reason.
+    pub(super) fn around_link<T, F>(
         &self,
         route: LinkRoute,
         generation: SessionGeneration,
         smb_path: &str,
         first: impl Future<Output = Result<T, smb2::Error>>,
         op: F,
-    ) -> Result<T, smb2::Error>
+    ) -> impl Future<Output = Result<T, smb2::Error>>
     where
         F: for<'c> FnOnce(&'c mut SmbClient, &'c mut Tree, &'c str) -> LinkCall<'c, T>,
     {
-        self.inner.around_link(route, generation, smb_path, first, op).await
+        self.inner.around_link(route, generation, smb_path, Box::pin(first), op)
     }
 }
 

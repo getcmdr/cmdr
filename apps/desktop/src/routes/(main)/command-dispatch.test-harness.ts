@@ -216,7 +216,6 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'openItemUnderCursorInDefaultApp',
     'openFolderUnderCursorInNewTab',
     'moveCursor',
-    'scrollTo',
     'showServersInFocusedPane',
     'openSmbHandOffInFocusedPane',
     'selectAddedServerInFocusedPane',
@@ -233,6 +232,7 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'getCursorRowForTerminal',
     'toggleTagOnFocusedSelection',
     'openTagEditorPopover',
+    'openTagFilterPopover',
     'openCopyDialog',
     'duplicateInPlace',
     'openMoveDialog',
@@ -391,7 +391,6 @@ export const DELEGATE_ROWS: DelegateRow[] = [
   {
     id: 'view.toggleColumnTags',
     expect: (e) => {
-      // No pane: the focused one.
       expect(e.toggleColumn).toHaveBeenCalledExactlyOnceWith('tags')
     },
   },
@@ -453,6 +452,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'pane.copyPathRightToLeft',
     expect: (e) => {
       expect(e.copyPathBetweenPanes).toHaveBeenCalledExactlyOnceWith({ source: 'right', target: 'left' })
+    },
+  },
+  {
+    id: 'pane.filterByTag',
+    expect: (e) => {
+      expect(e.openTagFilterPopover).toHaveBeenCalledOnce()
     },
   },
   {
@@ -613,12 +618,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     },
   },
 
-  // --- Cursor (scrollTo is fire-and-forget; the two round-trip ids are pinned separately) ---
+  // --- Cursor (`cursor.moveTo` is pinned separately, for its await) ---
   {
     id: 'cursor.scrollTo',
-    args: { pane: 'left', index: 7 },
+    args: { pane: 'left', to: { index: 7, rowRevision: 3 } },
     expect: (e) => {
-      expect(e.scrollTo).toHaveBeenCalledExactlyOnceWith('left', 7)
+      expect(e.moveCursor).toHaveBeenCalledExactlyOnceWith('left', { index: 7, rowRevision: 3 }, 'tool')
     },
   },
 
@@ -900,9 +905,9 @@ export const DELEGATE_ROWS: DelegateRow[] = [
   },
   {
     id: 'selection.mcpSelect',
-    args: { pane: 'left', start: 2, count: 5, mode: 'add' },
+    args: { pane: 'left', rows: { start: 2, count: 5, rowRevision: 7 }, mode: 'add' },
     expect: (e) => {
-      expect(e.handleMcpSelect).toHaveBeenCalledExactlyOnceWith('left', 2, 5, 'add')
+      expect(e.handleMcpSelect).toHaveBeenCalledExactlyOnceWith('left', { start: 2, count: 5, rowRevision: 7 }, 'add')
     },
   },
 

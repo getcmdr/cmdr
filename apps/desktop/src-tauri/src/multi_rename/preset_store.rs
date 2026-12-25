@@ -9,8 +9,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::ignore_poison::IgnorePoison;
+use crate::state_recovery::person_list::{PersonEntry, PersonList};
+use crate::state_recovery::unsaved::{SavedList, UnsavedReason, save_list, save_seeded_list};
 use crate::state_recovery::{StateFile, StateRead};
 
 use super::presets::{MultiRenamePreset, PresetList, PresetSeed, seed_in};
@@ -35,6 +38,24 @@ struct Envelope<C> {
     #[serde(default)]
     entries: C,
 }
+
+impl PersonList for Envelope<Vec<MultiRenamePreset>> {
+    const ORDERED: bool = true;
+
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        self.entries
+            .iter()
+            .map(|preset| PersonEntry {
+                id: preset.id.clone(),
+                label: Some(preset.name.clone()),
+                set: json!(preset),
+            })
+            .collect()
+    }
+}
+
+/// How a changed list is written: `save_list` for the person's edit, `save_seeded_list` for the seeds.
+type SavePresets = fn(&Path, SavedList, &Envelope<Vec<MultiRenamePreset>>) -> Result<(), UnsavedReason>;
 
 /// The presets list. Loaded at startup; read and written through
 /// `crate::commands::multi_rename`.
@@ -89,19 +110,20 @@ impl PresetStore {
         op: &str,
         change: impl FnOnce(&mut Vec<MultiRenamePreset>) -> bool,
     ) -> Vec<MultiRenamePreset> {
-        self.update(path, op, |list| change(&mut list.entries))
+        self.update(path, op, save_list, |list| change(&mut list.entries))
     }
 
     /// Puts the seeds in when this list never took them (`seed_in`), then answers
     /// the list.
     pub(crate) fn seed_at(&self, path: Option<&Path>, seeds: Vec<PresetSeed>, max: usize) -> Vec<MultiRenamePreset> {
-        self.update(path, "seeding", |list| seed_in(list, seeds, max))
+        self.update(path, "seeding", save_seeded_list, |list| seed_in(list, seeds, max))
     }
 
     fn update(
         &self,
         path: Option<&Path>,
         op: &str,
+        save: SavePresets,
         change: impl FnOnce(&mut PresetList) -> bool,
     ) -> Vec<MultiRenamePreset> {
         let (snapshot, changed) = {
@@ -111,7 +133,7 @@ impl PresetStore {
         };
         if changed && let Some(path) = path {
             let _disk = self.disk.lock_ignore_poison();
-            if let Err(e) = write(path, &snapshot) {
+            if let Err(e) = write(path, &snapshot, save) {
                 // The person hears it through the unsaved-list notice, with "Try again".
                 log::warn!(target: LOG_TARGET, "Couldn't write the multi-rename presets after {op}: {e:?}");
             }
@@ -188,15 +210,11 @@ fn read(path: &Path) -> PresetList {
     }
 }
 
-fn write(path: &Path, list: &PresetList) -> Result<(), crate::state_recovery::unsaved::UnsavedReason> {
+fn write(path: &Path, list: &PresetList, save: SavePresets) -> Result<(), UnsavedReason> {
     let envelope = Envelope {
         schema_version: SCHEMA_VERSION,
         seeded: list.seeded,
-        entries: &list.entries,
+        entries: list.entries.clone(),
     };
-    crate::state_recovery::unsaved::save_list(
-        path,
-        crate::state_recovery::unsaved::SavedList::MultiRenamePresets,
-        &envelope,
-    )
+    save(path, SavedList::MultiRenamePresets, &envelope)
 }

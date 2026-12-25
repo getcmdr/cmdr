@@ -60,7 +60,7 @@ Flow (in `open_session_inner`, before the media/text split):
    from `viewer_open` (command → FE `viewerOpen` wrapper → the viewer window's `volume` URL param, sourced from the
    opening pane's DRIVE volume id), so a `.zip` on a REMOTE parent (direct SMB / MTP) is pulled through that parent's
    `read_range`, not a hardcoded `"root"`. `requested` is the app path `viewer_open` read at the command edge
-   (`commands::file_viewer::sent_path`), and `volume::manager::app_path_routes_over_its_parent` gates the resolve; the
+   (`commands::file_viewer::sent_path`), and `volume_registry::app_path_routes_over_its_parent` gates the resolve; the
    confirm inside `resolve` handles a mislabeled or remote-only archive and a `.git` that isn't a repository.
 2. For a routed path it reads the entry's `get_metadata` (from the archive's central directory or the portal's tree
    entry, never a decompression or a blob read). A directory entry → `ViewerError::IsDirectory`. A size over the cap →
@@ -109,16 +109,15 @@ server; not a `.git` blob, see the stamp below) for two minutes after its last h
   snapshot file get no stamp and are pulled every time (a branch tip moves under the same path). Not
   `cmdr_fs::volume::SourceVersion`: that's named by an open read stream, the cost a reuse skips. Modified times are
   whole seconds, so a same-size rewrite within one second still matches (the trade every size+mtime check makes).
-- **Capped** at the smaller of 1% of the temp dir's drive and 10% of its free space (`budget_for`, measured on each
-  new copy through `platform::drive_space`: `cmdr_local::live_space` on macOS, `statvfs` or `GetDiskFreeSpaceExW`
-  elsewhere, all cheap); past it, the least recently used idle copy goes first.
+- **Capped** at the smaller of 1% of the temp dir's drive and 10% of its free space (`cmdr_local::space::budget_at`,
+  measured on each new copy); past it, the least recently used idle copy goes first.
 - **One timer, aimed at the next deadline** (subscribe, don't poll). Quit removes every copy, leased or not
   (`copy_cache::forget_all`, from `app_lifecycle.rs`'s `Exit`, on every OS, after Quick Look lets go of the copy it
   shows); a crash leaves them to the `.cmdr-viewer-*` startup reaper.
 - **Open-with copies stay out**: another temp family (`open_with_extract.rs`, up to 2 GiB, handed to another app that
   may save into it).
 - **Nested-archive copies stay out too, and share only the budget's rule**: an archive inside an archive is unpacked by
-  its own volume through the host's scratch seam (`apps/desktop/src-tauri/src/file_system/archive_scratch.rs`, sized by `budget_at` here), held for
+  its own volume through the host's scratch seam (`apps/desktop/src-tauri/src/file_system/archive_scratch.rs`, sized by the same `budget_at`), held for
   the volume's life, not two minutes. Why not through `copy_out`: `crates/cmdr-fs/src/volume/host/DETAILS.md` §
   `ScratchSpace`.
 - **Tests drive the clock**: the core `CopyCache` takes `now` and the budget; `SharedCopies` has test-only
@@ -272,7 +271,10 @@ pull can report progress to that window and stop when it closes. `pending_open.r
 - **The pull stops between chunks.** `stream_to_file` records bytes after each chunk (`record_pull`) and returns the
   abandon's error at the next boundary. Returning drops the stream, which stops a network producer
   (`ChannelReadStream`), and `pull_to_temp` removes the temp subdir. ❌ Never race `next_chunk` against a cancel:
-  dropping an in-flight MTP window read wedges the phone. A close costs at most the chunk already on the wire: 64 KiB
+  dropping an in-flight MTP window read wedges the phone. **A file inside an archive is the exception**
+  (`materialize_stream.rs::unless_stopped`, also `inspect_file`'s): a crafted archive's decoder can work for hours
+  without a chunk, and it runs on a thread of its own that stops once nobody listens, whatever drive the archive is on.
+  A stop is looked for every 200 ms there. A close costs at most the chunk already on the wire: 64 KiB
   on ADB, 255 KiB on SFTP, 8 MiB on MTP. Pinned by
   `materialize_test::closing_the_window_mid_pull_stops_reading_and_leaves_no_temp`, whose counting slow volume proves
   the reads stop and the stream drops, not just that the temp goes.

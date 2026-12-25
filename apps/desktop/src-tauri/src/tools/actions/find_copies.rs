@@ -40,7 +40,6 @@ use tokio_util::sync::CancellationToken;
 
 use super::same_file::{Place, Sameness, sameness};
 use super::{ToolError, ToolResult};
-use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, MissToken, volume_not_connected};
 use crate::location::resolve::{LocationInput, VolumeFacts, resolve};
@@ -48,6 +47,7 @@ use crate::search::{SearchQuery, format_size};
 use crate::sync::app::app_sync;
 use crate::tools::hosted::index_reads::AppIndexReads;
 use crate::tools::policy::ToolCtx;
+use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
 
 mod answer;
 mod distinct;
@@ -349,6 +349,7 @@ fn size_query(size: u64, area: &Area) -> SearchQuery {
         case_sensitive: None,
         sort_by: None,
         exclude_system_dirs: Some(true),
+        tags: Vec::new(),
         count_only: false,
     }
 }
@@ -434,7 +435,7 @@ async fn place_original(facts: &VolumeFacts, input: &LocationInput) -> Result<Or
             ..FileAnswer::with_status(input, "miss")
         })
     };
-    let Ok(path) = crate::commands::wire_path::read_on_volume(&resolved.location.path) else {
+    let Ok(path) = crate::wire_path::read_on_volume(&resolved.location.path) else {
         return Err(missed(MissToken::NotFound, "That isn't a file path Cmdr can read."));
     };
     let Some(volume) = reader_of(&resolved.location.volume_id, &path).await else {
@@ -513,7 +514,7 @@ impl Run<'_> {
             if self.skipped.iter().any(|(i, _)| *i == at) {
                 continue;
             }
-            self.standings[at].before_a_search(AppIndexReads.volume_status(&area.index_volume_id));
+            self.standings[at].before_a_search(area, AppIndexReads.volume_status(&area.index_volume_id));
             match search_area(original.size, area).await {
                 Found::Skipped(reason) => self.skipped.push((at, reason)),
                 Found::Rows {
@@ -580,7 +581,7 @@ impl Run<'_> {
         let Ok(resolved) = resolve(self.facts, &input) else {
             return Placed::Unreadable;
         };
-        let Ok(app_path) = crate::commands::wire_path::read_on_volume(&resolved.location.path) else {
+        let Ok(app_path) = crate::wire_path::read_on_volume(&resolved.location.path) else {
             return Placed::Unreadable;
         };
         match reader_of(&resolved.location.volume_id, &app_path).await {

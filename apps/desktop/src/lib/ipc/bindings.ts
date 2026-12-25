@@ -102,14 +102,14 @@ export const commands = {
       }),
     ),
   /**
-   *  Sets the quick filter of the pane showing `listing_id` (an empty or `null`
-   *  pattern clears it), and returns the new row count plus where the cursor's
-   *  file and the selected files landed in the filtered rows. With
-   *  `refuse_empty`, a pattern that matches nothing is refused (`accepted: false`).
+   *  Sets the quick filter of the pane showing `listing_id` (an empty one clears
+   *  it), and returns the new row count plus where the cursor's file and the
+   *  selected files landed in the filtered rows. With `refuse_empty`, a filter
+   *  that matches nothing is refused (`accepted: false`).
    */
   setListingNameFilter: (
     listingId: string,
-    pattern: string | null,
+    filter: PaneFilter,
     includeHidden: boolean,
     cursorFilename: string | null,
     selectedIndices: number[],
@@ -119,7 +119,7 @@ export const commands = {
     typedError<NameFilterResult, ListingLookupError>(
       __TAURI_INVOKE('set_listing_name_filter', {
         listingId,
-        pattern,
+        filter,
         includeHidden,
         cursorFilename,
         selectedIndices,
@@ -1060,6 +1060,13 @@ export const commands = {
    */
   setListingWants: (listingId: string, wants: ListingWants) =>
     typedError<null, ListingLookupError>(__TAURI_INVOKE('set_listing_wants', { listingId, wants })),
+  /**
+   *  The Finder tags on the listing's rows and how many rows carry each, whatever the quick filter
+   *  hides. Waits until every row's tags are read (`listing-progress` with `readingTags` meanwhile),
+   *  so push the pane's wants first; ends as `superseded` once no pane wants the tags.
+   */
+  getListingTags: (listingId: string, includeHidden: boolean) =>
+    typedError<ListingTag[], ListingLookupError>(__TAURI_INVOKE('get_listing_tags', { listingId, includeHidden })),
   getPathLimits: () => __TAURI_INVOKE<PathLimits>('get_path_limits'),
   /**
    *  The user's home folder as an app path (`/Users/test_user_1`, `C:/Users/test_user_1`), no
@@ -1124,7 +1131,7 @@ export const commands = {
    *  resulting tags into the cached listing so the panes re-render immediately.
    *
    *  Read-modify-write that PRESERVES every other tag on each file (see
-   *  `tags::toggle_color` for the multi-file all-have/some-have semantics). The
+   *  `tags::toggle_colors` for the multi-file all-have/some-have semantics). The
    *  frontend supplies `listing_id` so the cache refresh targets the right pane; an
    *  empty / unknown id still writes to disk but skips the in-place refresh (the dots
    *  then update on the next visible-range enrich). Files whose existing tags couldn't
@@ -1154,9 +1161,10 @@ export const commands = {
   /**
    *  Every name macOS gives the seven system color tags, in every language it ships: per color
    *  index 1-7 (slot 0 is gray), so a tag Finder wrote as "Piros" draws as the red dot whatever the
-   *  app's language. Empty lists off macOS, or where Finder's table moved.
+   *  app's language, plus red's name on this Mac today. Empty off macOS, or where Finder's table
+   *  moved.
    */
-  getSystemTagColorNames: () => __TAURI_INVOKE<string[][]>('get_system_tag_color_names'),
+  getSystemTagColorNames: () => __TAURI_INVOKE<SystemTagColorNames>('get_system_tag_color_names'),
   /**
    *  Counts what `request` would rename on `volume_id`, reading without writing: how many items
    *  carry the old name, how many already carry the new one (a merge), and the color a merge
@@ -1205,6 +1213,9 @@ export const commands = {
    *  Costs one listing of the parent, only after the exact probe missed a non-ASCII
    *  name on a volume that matches names byte for byte. A listing that fails reads
    *  as "couldn't tell", ❌ never "not there".
+   *
+   *  On a mounted share or a USB stick it also counts a name the folder lists while no
+   *  lookup finds it: the write refuses that one (`cmdr_local::TwinNames`).
    */
   destinationExists: (volumeId: string | null, path: string) =>
     __TAURI_INVOKE<TimedOut<boolean>>('destination_exists', { volumeId, path }),
@@ -1379,6 +1390,12 @@ export const commands = {
        *  hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
        */
       packedBy?: string | null
+      /**
+       *  The person was told that folders here may be links to other folders, which nobody can tell
+       *  apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+       *  is switched off: that one is refused either way.
+       */
+      acceptHiddenLinks?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -1434,6 +1451,12 @@ export const commands = {
        *  hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
        */
       packedBy?: string | null
+      /**
+       *  The person was told that folders here may be links to other folders, which nobody can tell
+       *  apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+       *  is switched off: that one is refused either way.
+       */
+      acceptHiddenLinks?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -1454,17 +1477,13 @@ export const commands = {
   trashRoutingForPaths: (sources: string[]) =>
     __TAURI_INVOKE<TrashRoutingAnswer>('trash_routing_for_paths', { sources }),
   /**
-   *  The refusal a delete, move, or rename of `sources` would meet for the person's
-   *  own home folder's sake, or `None` when it may go ahead (`cmdr-operations`'
-   *  `home_folder.rs`). Asked before a confirm dialog or the rename editor opens,
-   *  so no confirm UI ever shows for one the engine would refuse. A path compare
-   *  per source plus a `stat` per distinct parent folder, off the main thread: at
-   *  200,000 sources the sync version held it 5 s (#1948). Before `install` there's
-   *  no engine, so nothing to refuse with yet; the start itself refuses then. A `..`
-   *  row refuses. A timeout or a spent budget answers `None`: the start refuses the
-   *  same way, so a lost answer only costs the early word.
+   *  The refusal a delete of `sources` would meet because folders on their network share may be
+   *  links to other folders nobody can see, or `None` when it may go ahead. Connects to the share
+   *  directly first, where that's allowed and isn't up yet, so it can take as long as a sign-in
+   *  does: ❌ never awaited before a dialog opens. The start asks again, so a lost answer only
+   *  costs the early word.
    */
-  checkHomeFolderGuard: (sources: string[], volumeId: string | null, action: HomeFolderAction) =>
+  checkHiddenLinks: (sources: string[], volumeId: string | null) =>
     __TAURI_INVOKE<
       | { type: 'source_not_found'; path: string }
       /**
@@ -1611,6 +1630,20 @@ export const commands = {
        */
       | { type: 'shares_its_name'; path: string }
       /**
+       *  An item picked for a copy, a move, or a compress whose folder lists it while no lookup finds
+       *  it (`out_of_reach.rs`): it's there, and this computer can't open it by its name. ❌ Never
+       *  [`SourceNotFound`](Self::SourceNotFound), which would call it gone. Nothing was touched.
+       */
+      | { type: 'item_out_of_reach'; path: string }
+      /**
+       *  The folder already holds an item under `path`'s name, stored in a form no lookup reaches from
+       *  here (a server's decomposed `café` on a share macOS mounted). ❗ Not
+       *  [`DestinationExists`](Self::DestinationExists): nothing here can overwrite, rename, or delete
+       *  the item in the way. Refused before anything is written (`twin_names.rs`): going on added a
+       *  look-alike beside it (#2229).
+       */
+      | { type: 'name_out_of_reach'; path: string }
+      /**
        *  The names a transfer gave its items one by one can't all be honoured,
        *  so it refused before anything was admitted or written. `reason` says
        *  which rule, and `path` is the item, landing path, or destination that
@@ -1645,10 +1678,10 @@ export const commands = {
        */
       | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
       /**
-       *  A fresh ZIP would hold an entry the archive reader quarantines: a name
+       *  A new or edited ZIP would hold an entry the archive reader quarantines: a name
        *  that climbs out of the archive (a macOS `..\notes.txt` reads as
-       *  `../notes.txt`), nests too deep, or turns into nothing. Refused from the
-       *  plan, before a byte is compressed. `entry` is the name as it would be
+       *  `../notes.txt`), nests too deep, or turns into nothing. Refused before
+       *  anything is written. `entry` is the name as it would be
        *  written, so the message can say which file.
        */
       | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }
@@ -1698,7 +1731,58 @@ export const commands = {
        *  `entry` the entry that would sit under `file`, both inner paths.
        */
       | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
+      /**
+       *  The zip doesn't list an item the edit was asked to delete, rename, or
+       *  replace: it changed since the pane listed it. Refused before anything is
+       *  written, even when the edit's other items are there. `path` is the zip,
+       *  `name` the missing item's inner path.
+       */
+      | { type: 'archive_entry_not_found'; path: string; name: string }
+      /**
+       *  The zip being edited isn't provably the one the edit read any more: another app
+       *  saved, moved, or deleted it meanwhile. Looked at right before the edit would have
+       *  replaced it, so the newer zip stays as it is, and nothing of the edit went into it.
+       *  `path` is the zip.
+       */
+      | { type: 'archive_changed_meanwhile'; path: string }
       | { type: 'symlink_loop'; path: string }
+      /**
+       *  A folder on a network share may be a link to another folder, and nobody can tell: removing
+       *  it would take the other folder's files. Refused before anything is removed. `path` is the
+       *  first folder of the selection, `share` the name its volume shows, and `why` says whether the
+       *  person may go on (`LinkDoubt::is_switched_off`: they switch the direct connection on
+       *  instead). For `LinkDoubt::SameFolder`, `path` is one of the two, and `same_as` the name of
+       *  the other, right beside it.
+       */
+      | {
+          type: 'folders_may_be_links'
+          path: string
+          volumeId: string
+          share: string
+          why: LinkDoubt
+          sameAs?: string | null
+        }
+      /**
+       *  A folder on a mounted share holds a link that leads back up its own path. The mount calls
+       *  it a folder that isn't empty, so nothing can remove it from here, and the whole delete is
+       *  refused before anything goes. `path` is the link, `leads_to` the folder it leads back to.
+       */
+      | { type: 'link_leads_back'; path: string; leadsTo: string }
+      /**
+       *  The item is a link on a mounted share, and through the mount everything done to it lands on
+       *  what it leads to (`cmdr_fs::dir_read::hidden_loops::gives_away_a_link`): a delete takes that
+       *  file, and a replace writes over it. So the link and its target are both left alone. `path` is
+       *  the link, `share` the name its volume shows, and `why` says what keeps the direct connection,
+       *  which could act on the link itself, from being used.
+       */
+      | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
+      /**
+       *  The item is a link, and its server passes every change on to what the link leads to (Samba
+       *  4.20 and 4.21, over Cmdr's own connection too), so the link and its target were both left
+       *  alone (`VolumeError::LinkActsOnTarget`). Only the server itself can change such a link.
+       *  Met at the item, so a delete of the folder holding it may have removed others by then.
+       */
+      | { type: 'link_acts_on_target'; path: string }
       /**
        *  The destination's file system refused to hold a symlink the copy carries (no link
        *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
@@ -1824,6 +1908,18 @@ export const commands = {
            *  a file that had already ridden out its share of outages).
            */
           gaveUpAfterSecs: number | null
+        }
+      /**
+       *  A person switched Cmdr's direct connection to a share this operation runs on off
+       *  (`VolumeError::DirectConnectionOff`, SMB-only), so the operation stopped, as after a
+       *  lost connection: what it had finished stays. Its own variant so the stopped state says
+       *  whose doing it was: ❌ never retried, and ❌ never carried on over the OS mount by itself.
+       */
+      | {
+          type: 'direct_connection_off'
+          path: string
+          // The share, named as its volume names itself.
+          volumeName: string
         }
       /**
        *  A delete waited out a dropped connection, and the item it was about to
@@ -2062,6 +2158,21 @@ export const commands = {
           cause: WriteOperationError
         }
       /**
+       *  A delete took everything it could, and the folder at `path` is still there: the first one
+       *  that wouldn't go, the deepest where several do. The rest of the delete ran to its end before
+       *  this was reported, which is what the message has to say beside why the folder stayed.
+       */
+      | {
+          type: 'folder_stayed'
+          path: string
+          /**
+           *  The folder isn't empty: something arrived in it after the delete looked. Otherwise
+           *  `cause` says why, and keeps its own advice.
+           */
+          holdsItems: boolean
+          cause: WriteOperationError
+        }
+      /**
        *  The operation failed, and on its way to stopping it kept new files the
        *  person has to know about: complete files waiting for their names until
        *  the destination is back, or ones saved under a ` (recovered)` name
@@ -2103,6 +2214,775 @@ export const commands = {
           codes?: string | null
           // The OS's own words, for the technical-details disclosure ONLY.
           message: string
+          // Every reason with its own count, `reason` first: a mixed batch says each one.
+          byReason?: TrashRefusedReason[]
+          /**
+           *  At least one refused item is online-only (`SF_DATALESS`): its contents
+           *  live on the provider's servers, which is the actual reason the trash
+           *  wouldn't take it.
+           *
+           *  ❗ It suppresses the "grant Full Disk Access" paragraph. An evicted
+           *  file refuses as `NSError` 513 as readily as 3328 (`delete/cloud_trash.rs`),
+           *  so the reason alone can't tell the two apart, and sending someone to
+           *  System Settings for a permission that would change nothing is a wrong
+           *  answer. Read at refusal time, when the item is still there to stat.
+           */
+          onlineOnly?: boolean
+          /**
+           *  The refused items Finder may still take (`CloudDriveRefused` ones, from a
+           *  batch that didn't ask Finder yet), as wire paths. The dialog's "Ask Finder
+           *  to delete" trashes exactly these, so it never retries an item that's gone.
+           */
+          finderMayTrash?: string[]
+        }
+      // Catch-all for genuinely unexpected IO errors.
+      | { type: 'io_error'; path: string; message: string }
+      | null
+    >('check_hidden_links', { sources, volumeId }),
+  /**
+   *  The refusal a delete, move, or rename of `sources` would meet for the person's
+   *  own home folder's sake, or `None` when it may go ahead (`cmdr-operations`'
+   *  `home_folder.rs`). Asked before a confirm dialog or the rename editor opens,
+   *  so no confirm UI ever shows for one the engine would refuse. A path compare
+   *  per source plus a `stat` per distinct parent folder, off the main thread: at
+   *  200,000 sources the sync version held it 5 s (#1948). Before `install` there's
+   *  no engine, so nothing to refuse with yet; the start itself refuses then. A `..`
+   *  row refuses. A timeout or a spent budget answers `None`: the start refuses the
+   *  same way, so a lost answer only costs the early word.
+   */
+  checkHomeFolderGuard: (sources: string[], volumeId: string | null, action: HomeFolderAction) =>
+    __TAURI_INVOKE<
+      | { type: 'source_not_found'; path: string }
+      /**
+       *  A same-volume move found its source gone and an item of the same name
+       *  already at `destination`: most likely an earlier move whose reply a
+       *  dropped connection swallowed (ERR-QYM6X). Kept SEPARATE from
+       *  `SourceNotFound`, which reads as "your file is gone" when it's sitting
+       *  right where it was asked to go. ❗ Built only from two typed answers
+       *  (`NotFound` at the source, an entry at `destination`), ❌ never a guess;
+       *  it can't prove the item there is the same one, so it says where to
+       *  look rather than calling the move done.
+       */
+      | { type: 'source_already_at_destination'; path: string; destination: string }
+      /**
+       *  The destination folder isn't there (or the volume can't address it), so
+       *  there was nowhere to put anything. Kept SEPARATE from `SourceNotFound`
+       *  because the two send the user to opposite places: a missing source reads
+       *  as "your file is gone" and starts a hunt for data loss, when the file is
+       *  sitting untouched and it's the target folder that's missing. Which one a
+       *  `VolumeError::NotFound` becomes is decided by the `PathRole` the caller
+       *  passes to `map_volume_error`, never guessed from the path.
+       */
+      | { type: 'destination_not_found'; path: string }
+      /**
+       *  The destination folder couldn't be created because something that isn't
+       *  a folder sits where it, or one of the folders above it, has to be.
+       *  Refused before anything is written, by the volume engines
+       *  (`VolumeError::NotADirectory` out of `create_directory_all`) and the
+       *  local one (`ensure_destination_dir`) alike.
+       *
+       *  ❗ `path` is the thing IN THE WAY, which is often an ancestor of the
+       *  folder the user typed. It is the whole point of the variant: as a
+       *  `DestinationNotFound` or a generic `IoError` the dialog named the folder
+       *  Cmdr was asked to create, or nothing, and the file to move aside was
+       *  never mentioned.
+       */
+      | { type: 'destination_not_a_folder'; path: string }
+      /**
+       *  The volume holding the sources is a phone its provider lists, or a saved
+       *  server, that nothing has connected yet, so no volume answers for it.
+       *  Refused before anything is read. `path` is the first source as the
+       *  caller sent it.
+       *
+       *  ❌ Never `DeviceDisconnected`, which tells the user a session dropped
+       *  mid-operation, and ❌ never a "volume not found", which reads as a place
+       *  that's gone. Opening it in a pane is what connects it.
+       */
+      | { type: 'source_not_connected'; path: string }
+      /**
+       *  The destination is a phone its provider lists, or a saved server, that
+       *  nothing has connected yet. Refused before anything is written. Same
+       *  wording rules as `SourceNotConnected`; the two stay separate for the same
+       *  reason `SourceNotFound` and `DestinationNotFound` do.
+       */
+      | { type: 'destination_not_connected'; path: string }
+      /**
+       *  The volume holding the sources left the registry, and nothing lists or
+       *  saves it any more: a USB drive or phone that was unplugged, or a server
+       *  that went away, under a pane still showing its files. With the volume
+       *  gone, nothing here says which it was. Refused before anything is read.
+       *  `path` is the first source as the caller sent it.
+       *
+       *  ❌ Never `SourceNotConnected`: there's no row to open, so "open it from
+       *  the volume switcher" would send the user looking for one. ❌ Never a bare
+       *  "volume not found" either, which names an internal id.
+       */
+      | { type: 'source_no_longer_connected'; path: string }
+      // Overwrite not enabled.
+      | { type: 'destination_exists'; path: string }
+      /**
+       *  A write the OS refused on permission grounds.
+       *
+       *  ❗ Build it with [`WriteOperationError::permission_denied`], ❌ never as a
+       *  literal. `refusal` is `errno` read as advice and the two must agree; a
+       *  hand-written pair ships a sentence that contradicts the number under it,
+       *  and later stops the elevated-operations engine from recognizing a refusal
+       *  root could fix. All four construction sites go through the constructor.
+       *  Full rationale: `crates/cmdr-operations/DETAILS.md` § "Naming the folder that
+       *  refused a write".
+       */
+      | {
+          type: 'permission_denied'
+          // What was being written when the refusal came back.
+          path: string
+          // The OS's own sentence, for the technical-details block ONLY.
+          message: string
+          /**
+           *  The OS's number for the refusal, so a bug report keeps it. `None` for a
+           *  backend that raises its own refusal with no errno behind it.
+           */
+          errno: number | null
+          // What that errno says about administrator rights, derived from it.
+          refusal: PermissionRefusal
+          /**
+           *  The folder that refuses writes, PROVED with `access(W_OK)` at the
+           *  refusal (`error_classification::refusing_folder`).
+           *
+           *  ❗ `None` when nothing could be proved, and the message then stays the
+           *  generic one. ❌ Never fill it in from the operation's shape: a
+           *  `rename(2)` needs both parents and its errno says nothing about which
+           *  one refused, which is how a refused move came to tell a user to check
+           *  the destination when it was the source folder that said no.
+           */
+          refusedFolder: string | null
+          // Which half of the transfer refused, when the refusing site knows.
+          side: PermissionSide | null
+        }
+      /**
+       *  The destination has no room for the transfer, MEASURED before anything was
+       *  written, so both numbers are real.
+       *
+       *  ❌ Never build one without measuring: a write the destination refused for
+       *  lack of room is [`DestinationFull`](Self::DestinationFull), which carries no
+       *  sizes, so the dialog can't say "needs 0 bytes but only has 0 bytes".
+       */
+      | { type: 'insufficient_space'; required: number; available: number; volumeName: string | null }
+      /**
+       *  The destination ran out of room (or of quota) partway through, found out
+       *  from the write it refused (`ENOSPC`, `EDQUOT`, a backend's `StorageFull`).
+       *  Nothing was measured, so there are no sizes to show. `path` is the item
+       *  being written when it happened, for the technical details.
+       */
+      | { type: 'destination_full'; path: string }
+      // Would cause infinite recursion.
+      | { type: 'destination_inside_source'; source: string; destination: string }
+      /**
+       *  A copy or move out of an archive would land `source` (an entry) on `archive`
+       *  itself. Refused up front (`archive_edit/DETAILS.md` § "Onto its own archive").
+       */
+      | { type: 'lands_on_its_own_archive'; source: string; archive: string }
+      /**
+       *  Two of the selected items carry the same name, so they would land on one
+       *  destination path and fight over it. Refused before anything is written:
+       *  a cross-filesystem move stages both under that one name, and whichever
+       *  arrives second meets the first one's files instead of an empty slot.
+       *  Carries both paths, so the message can show which two clashed.
+       */
+      | { type: 'duplicate_source_names'; name: string; first: string; second: string }
+      /**
+       *  The folder holding `path` lists two items under that one name (a server's `café` composed
+       *  and decomposed, which macOS lists alike), and a lookup reaches one of them, whichever row
+       *  was picked. Refused before anything is read, moved, or removed (`twin_names.rs`): going
+       *  on took the other file (#2229).
+       */
+      | { type: 'shares_its_name'; path: string }
+      /**
+       *  An item picked for a copy, a move, or a compress whose folder lists it while no lookup finds
+       *  it (`out_of_reach.rs`): it's there, and this computer can't open it by its name. ❌ Never
+       *  [`SourceNotFound`](Self::SourceNotFound), which would call it gone. Nothing was touched.
+       */
+      | { type: 'item_out_of_reach'; path: string }
+      /**
+       *  The folder already holds an item under `path`'s name, stored in a form no lookup reaches from
+       *  here (a server's decomposed `café` on a share macOS mounted). ❗ Not
+       *  [`DestinationExists`](Self::DestinationExists): nothing here can overwrite, rename, or delete
+       *  the item in the way. Refused before anything is written (`twin_names.rs`): going on added a
+       *  look-alike beside it (#2229).
+       */
+      | { type: 'name_out_of_reach'; path: string }
+      /**
+       *  The names a transfer gave its items one by one can't all be honoured,
+       *  so it refused before anything was admitted or written. `reason` says
+       *  which rule, and `path` is the item, landing path, or destination that
+       *  rule is about.
+       */
+      | { type: 'named_leaves_refused'; path: string; reason: NamedLeavesRefusal }
+      /**
+       *  The selected items aren't all served by one volume: some sit on the drive
+       *  and some inside a read-only view of it (a backup repo's `Browse snapshots`,
+       *  a repository's virtual `.git` folders, the inside of an archive), and one
+       *  transfer reads through one volume. Refused before anything is read or
+       *  written. `path` is the first item served by a different volume than the
+       *  first one, so the message can name what to leave out.
+       */
+      | { type: 'sources_span_volumes'; path: string }
+      /**
+       *  A delete, an Overwrite, or a move onto another volume reached a folder
+       *  another drive, disk image, or server is mounted on, inside the selection
+       *  or as the selection itself. Refused before anything is removed or
+       *  copied, as Finder does: going on would empty that volume, often a NAS
+       *  other people use. `mount_point` is where it's mounted, so the message
+       *  can say which one to eject; `action` is what the operation would have
+       *  done to it.
+       */
+      | { type: 'mounted_volume_inside'; mountPoint: string; action: MountedVolumeAction }
+      /**
+       *  A delete, trash, move, or rename named the person's own home folder, or a
+       *  folder that holds it. Refused before anything is read, moved, or removed,
+       *  whoever asked (a person, MCP, or an AI suggestion): `home_folder.rs`.
+       *  `path` is the source as the caller sent it, tilde expanded; `action` is
+       *  what was stopped. Other people's home folders stay untouched by this.
+       */
+      | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
+      /**
+       *  A new or edited ZIP would hold an entry the archive reader quarantines: a name
+       *  that climbs out of the archive (a macOS `..\notes.txt` reads as
+       *  `../notes.txt`), nests too deep, or turns into nothing. Refused before
+       *  anything is written. `entry` is the name as it would be
+       *  written, so the message can say which file.
+       */
+      | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }
+      /**
+       *  Two planned fresh-ZIP entries read back as one archive path, so one
+       *  would shadow the other (`a\b.txt` next to a real `a/b.txt`: the reader
+       *  treats `\` as a separator). Refused from the plan, before a byte is
+       *  compressed.
+       */
+      | {
+          type: 'archive_entry_names_collide'
+          entry: string
+          other: string
+          // Where both would land inside the archive.
+          archivePath: string
+        }
+      /**
+       *  A fresh archive would hold more than Cmdr's own reader takes, so it could
+       *  be made but never opened here. Refused from the plan, before a byte is
+       *  compressed: packing millions of files first only to fail the read-back
+       *  cost hours. `limit` is which of the reader's limits it runs into, `max`
+       *  that limit, in items or bytes.
+       */
+      | { type: 'archive_too_big_to_open'; limit: ArchiveReadLimit; max: number }
+      /**
+       *  The zip being edited holds two entries under one name. The rewrite
+       *  copies through a library that keeps only the later one, so the earlier
+       *  copy would silently go (Cmdr's reader shows only the later one too, but
+       *  other tools show both). Refused before anything is written. `path` is
+       *  the zip, `name` the shared entry name, `None` when the reader couldn't
+       *  parse the zip to say which.
+       */
+      | { type: 'archive_duplicate_entry_name'; path: string; name: string | null }
+      /**
+       *  The edit would have to keep a password-protected entry of the zip in a
+       *  scheme the rewrite can't copy intact (ZipCrypto and WinZip AES copy fine;
+       *  see `cmdr_archive`'s `MutationError::EncryptedEntryRetained`). Refused
+       *  before anything is written; deleting the entry is fine. `path` is the
+       *  zip, `name` the entry.
+       */
+      | { type: 'archive_encrypted_entry'; path: string; name: string }
+      /**
+       *  The edit would leave an entry of the zip under a FILE entry (`notes/a.txt`
+       *  beside a file `notes`), which every reader drops, so it would sit in the
+       *  zip unseen. Refused before anything is written. The copy-into planner
+       *  asks about that clash first, so this is the backstop. `path` is the zip,
+       *  `entry` the entry that would sit under `file`, both inner paths.
+       */
+      | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
+      /**
+       *  The zip doesn't list an item the edit was asked to delete, rename, or
+       *  replace: it changed since the pane listed it. Refused before anything is
+       *  written, even when the edit's other items are there. `path` is the zip,
+       *  `name` the missing item's inner path.
+       */
+      | { type: 'archive_entry_not_found'; path: string; name: string }
+      /**
+       *  The zip being edited isn't provably the one the edit read any more: another app
+       *  saved, moved, or deleted it meanwhile. Looked at right before the edit would have
+       *  replaced it, so the newer zip stays as it is, and nothing of the edit went into it.
+       *  `path` is the zip.
+       */
+      | { type: 'archive_changed_meanwhile'; path: string }
+      | { type: 'symlink_loop'; path: string }
+      /**
+       *  A folder on a network share may be a link to another folder, and nobody can tell: removing
+       *  it would take the other folder's files. Refused before anything is removed. `path` is the
+       *  first folder of the selection, `share` the name its volume shows, and `why` says whether the
+       *  person may go on (`LinkDoubt::is_switched_off`: they switch the direct connection on
+       *  instead). For `LinkDoubt::SameFolder`, `path` is one of the two, and `same_as` the name of
+       *  the other, right beside it.
+       */
+      | {
+          type: 'folders_may_be_links'
+          path: string
+          volumeId: string
+          share: string
+          why: LinkDoubt
+          sameAs?: string | null
+        }
+      /**
+       *  A folder on a mounted share holds a link that leads back up its own path. The mount calls
+       *  it a folder that isn't empty, so nothing can remove it from here, and the whole delete is
+       *  refused before anything goes. `path` is the link, `leads_to` the folder it leads back to.
+       */
+      | { type: 'link_leads_back'; path: string; leadsTo: string }
+      /**
+       *  The item is a link on a mounted share, and through the mount everything done to it lands on
+       *  what it leads to (`cmdr_fs::dir_read::hidden_loops::gives_away_a_link`): a delete takes that
+       *  file, and a replace writes over it. So the link and its target are both left alone. `path` is
+       *  the link, `share` the name its volume shows, and `why` says what keeps the direct connection,
+       *  which could act on the link itself, from being used.
+       */
+      | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
+      /**
+       *  The item is a link, and its server passes every change on to what the link leads to (Samba
+       *  4.20 and 4.21, over Cmdr's own connection too), so the link and its target were both left
+       *  alone (`VolumeError::LinkActsOnTarget`). Only the server itself can change such a link.
+       *  Met at the item, so a delete of the folder holding it may have removed others by then.
+       */
+      | { type: 'link_acts_on_target'; path: string }
+      /**
+       *  The destination's file system refused to hold a symlink the copy carries (no link
+       *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
+       *  temp name, so whatever held `path`, the name the link was meant to take, is untouched.
+       *  ❗ Built from the errno at the link's creation
+       *  (`error_classification::classify_link_creation_error`), ❌ never from a message.
+       */
+      | { type: 'links_not_supported'; path: string }
+      /**
+       *  Windows refused a symlink because Cmdr may not make one (`ERROR_PRIVILEGE_NOT_HELD`: no
+       *  Developer Mode, no elevated token), though the drive holds links. Staged and built like
+       *  [`LinksNotSupported`](Self::LinksNotSupported).
+       */
+      | { type: 'links_need_developer_mode'; path: string }
+      /**
+       *  An agent's move would carry this protected entry along whole: a rename moves a folder in
+       *  one call and can't leave a child behind. `path` is what's protected where it sits
+       *  (credentials, a browser profile, Cmdr's data) or where it would land (an autostart place,
+       *  a repository's hooks). Refused after admission, before anything moved; only a person's yes
+       *  to that move, naming this entry, carries it (`StartAnswers::agreed`, `crate::carried_protected`).
+       */
+      | { type: 'holds_protected'; path: string }
+      /**
+       *  An agent's move would land an entry at `path`, in protected or autostart ground already
+       *  there (a repository's hooks, a launch agents folder) that the person's yes didn't cover,
+       *  or in Cmdr's own data. A rename can't leave the entry out, so it refuses after admission,
+       *  before anything moved (`crate::carried_protected`).
+       */
+      | { type: 'lands_protected'; path: string }
+      | { type: 'cancelled'; message: string }
+      /**
+       *  Device was disconnected during the operation (USB, MTP, etc.).
+       *
+       *  `side` says WHICH of the transfer's two volumes left, named as it was
+       *  when the operation started: the frontend's volume list drops an unmounted
+       *  volume, so by the time this is worded nothing can look the name up any
+       *  more. `None` for a backend disconnect with no typed sides behind it (MTP,
+       *  SMB), where the copy stays the volume-agnostic one.
+       */
+      | { type: 'device_disconnected'; path: string; side: DisconnectedSide | null }
+      /**
+       *  A move's closing flush couldn't prove the copied files were on disk, so
+       *  the move kept every source where it was.
+       *
+       *  `path` is what the flush was syncing and `errno` the OS's number for why
+       *  it wouldn't; both come from `durability::FlushFailure`. `volume_name` is
+       *  the destination volume as the transfer captured it at start.
+       */
+      | { type: 'move_not_confirmed'; path: string; errno: number | null; volumeName: string | null }
+      /**
+       *  A device or volume refused a write, and [`ReadOnlySide`] says WHICH half
+       *  of the transfer it was.
+       *
+       *  ❗ The side is load-bearing for the sentence the user reads: a move OFF a
+       *  read-only source is refused because the source has no delete to pair with
+       *  the copy, and telling that user to "choose a different destination" sends
+       *  them to fix the half that was fine.
+       */
+      | { type: 'read_only_device'; path: string; deviceName: string | null; side: ReadOnlySide }
+      /**
+       *  The destination folder takes no writes, found out BEFORE anything was
+       *  created or measured (`Volume::write_access_at`).
+       *
+       *  ❗ About the FOLDER, never the device: a phone's `/` refuses writes while
+       *  its shared storage takes them, so "the phone is read-only" would be a lie.
+       *  `reason` carries only what the backend can tell apart; a backend that
+       *  can't tell read-only from no permission says `Unexplained`.
+       */
+      | { type: 'destination_not_writable'; path: string; reason: UnwritableReason }
+      /**
+       *  A Change attributes start named an item where nothing can change
+       *  (`Volume::attribute_model_at` said `Unavailable`): FAT, an OS-mounted share,
+       *  a read-only volume, a backend that keeps no attributes, an archive.
+       *  Refused before anything is read or written. `path` is that item.
+       */
+      | { type: 'attributes_unavailable'; path: string; reason: AttributesUnavailable }
+      // File is locked (macOS immutable flag, "Operation not permitted" on delete).
+      | { type: 'file_locked'; path: string }
+      // Volume doesn't support trash (network mounts, FAT, etc.).
+      | { type: 'trash_not_supported'; path: string }
+      // Network connection was interrupted or timed out.
+      | { type: 'connection_interrupted'; path: string }
+      /**
+       *  The destination took every byte of the file and never confirmed it stored
+       *  it, even after a wait that grows with the file (an MTP GPS unit,
+       *  ERR-K5BBD). Not retried: a resend meets the same stuck device. Whether the
+       *  file is there is unknown, so the copy asks the person to look. `path` is
+       *  the file being written.
+       */
+      | { type: 'write_not_confirmed'; path: string }
+      /**
+       *  The file sits behind a link to another server (a DFS link in an SMB share),
+       *  and nobody has allowed signing in there, so nothing went to it. Opening the
+       *  folder in a pane is where a person can.
+       */
+      | {
+          type: 'link_needs_consent'
+          path: string
+          // The server the share is on.
+          server: string
+          // The other server the link leads to.
+          target: string
+        }
+      /**
+       *  The connection to a SERVER (SMB, SFTP, WebDAV, S3) ended the operation:
+       *  Cmdr waited for it to come back and gave up, or couldn't wait at all.
+       *  The connection is the cause; `path` (the file it was on) is context only.
+       *
+       *  ❗ Only the outage wait's verdict builds it (`volume_outage::lost_connection`,
+       *  from typed facts: a transport fault, a session that reads not live, a
+       *  backend that's a server), ❌ never a path or a message. A phone (MTP, ADB)
+       *  or a local drive keeps `DeviceDisconnected`: unplugged is a device, not a
+       *  server.
+       */
+      | {
+          type: 'server_connection_lost'
+          path: string
+          // The server's volume, named as it was when the operation stopped.
+          volumeName: string
+          /**
+           *  How long Cmdr waited for it before stopping, in whole seconds. `None`
+           *  when it didn't wait this time (a sign-in only a person can give, or
+           *  a file that had already ridden out its share of outages).
+           */
+          gaveUpAfterSecs: number | null
+        }
+      /**
+       *  A person switched Cmdr's direct connection to a share this operation runs on off
+       *  (`VolumeError::DirectConnectionOff`, SMB-only), so the operation stopped, as after a
+       *  lost connection: what it had finished stays. Its own variant so the stopped state says
+       *  whose doing it was: ❌ never retried, and ❌ never carried on over the OS mount by itself.
+       */
+      | {
+          type: 'direct_connection_off'
+          path: string
+          // The share, named as its volume names itself.
+          volumeName: string
+        }
+      /**
+       *  A delete waited out a dropped connection, and the item it was about to
+       *  delete again no longer matches what its walk listed (another kind, or
+       *  another size): someone put a different file there meanwhile. The delete
+       *  left it and stopped; everything it deleted before stays deleted.
+       *
+       *  ❗ Only `delete/outage.rs`'s re-check builds it, from the listed kind and
+       *  size against a fresh stat, ❌ never a guess: a delete has no rollback.
+       */
+      | {
+          type: 'changed_while_disconnected'
+          path: string
+          /**
+           *  The volume whose connection dropped, named as it was when the
+           *  delete stopped.
+           */
+          volumeName: string
+        }
+      /**
+       *  A server's reply on a signed session carried a bad or missing signature, so Cmdr refused
+       *  it and stopped (`VolumeError::SignatureInvalid`, SMB-only today). Its own variant so the
+       *  stopped state can say so: it's a possible sign of tampering between the Mac and the
+       *  server (or a broken network device), ❌ never a blip to retry. `message` is the backend's
+       *  diagnostic, for the technical details only.
+       */
+      | { type: 'reply_signature_refused'; path: string; message: string }
+      /**
+       *  "Always require SMB encryption" is on, and a share this transfer reads or writes can't
+       *  encrypt its connection, so Cmdr sent nothing over it (`VolumeError::EncryptionRequired`,
+       *  SMB-only). Its own variant so the stopped state names the setting: the same server gives
+       *  the same answer until it or the setting changes, so it's ❌ never a blip to retry.
+       */
+      | { type: 'smb_encryption_required'; path: string }
+      /**
+       *  A share this transfer touches: its server didn't confirm the security settings it agreed
+       *  on, so the backend closed the connection (`VolumeError::NegotiationInvalid`, SMB-only). A
+       *  misbehaving server or tampering; its own variant so the stopped state says so and offers
+       *  ❌ no Retry. `message` is the backend's diagnostic, for the technical details only.
+       */
+      | { type: 'smb_negotiation_invalid'; path: string; message: string }
+      /**
+       *  A share this transfer touches only accepts encrypted connections, and the connection agreed
+       *  on no way to encrypt (`VolumeError::EncryptionUnavailable`, SMB-only). The server's own
+       *  setting, so ❌ no Retry.
+       */
+      | { type: 'smb_encryption_unavailable'; path: string }
+      // Couldn't read from the source.
+      | { type: 'read_error'; path: string; message: string }
+      // Couldn't write to the destination.
+      | { type: 'write_error'; path: string; message: string }
+      // Filename exceeds the destination filesystem's length limit.
+      | { type: 'name_too_long'; path: string }
+      // Filename contains characters not allowed at the destination.
+      | { type: 'invalid_name'; path: string; message: string }
+      /**
+       *  The file is in `STATUS_DELETE_PENDING` on the server: a delete was requested
+       *  but at least one open handle is keeping it alive. Transient — clears when the
+       *  last handle closes. SMB-only today.
+       */
+      | { type: 'delete_pending'; path: string }
+      /**
+       *  Something else has the file open in a way that keeps this operation out
+       *  (`VolumeError::FileInUse`: an SMB sharing violation, a WebDAV lock). The
+       *  person closes it where it's open, then retries. An expected refusal, so it
+       *  logs at warn (`is_expected_refusal`). From SMB, WebDAV's `423 Locked`, and a
+       *  local Windows sharing violation (`file_system/volume/DETAILS.md` § "File in use").
+       */
+      | { type: 'file_in_use'; path: string }
+      /**
+       *  The source file is archived in cold storage (S3 Glacier Flexible
+       *  Retrieval or Deep Archive) and can't be read until someone restores it.
+       *  Not transient: a retry meets the same archived object.
+       */
+      | { type: 'source_in_cold_storage'; path: string }
+      /**
+       *  A folder Cmdr was asked to delete still holds items under names no path
+       *  can address (S3 keys like `p//x`), so it lists as empty yet can't go.
+       *  Cmdr leaves those items alone: they're real, and only another tool can
+       *  name them. Not transient: a retry meets the same keys.
+       */
+      | { type: 'folder_holds_unlisted_items'; path: string }
+      /**
+       *  The destination can't promise to leave an existing file alone (a WebDAV server
+       *  that won't move a file onto a free name, or moves it onto a taken one), so
+       *  Cmdr put nothing at `path`. Not transient: the same server answers the same.
+       */
+      | { type: 'no_overwrite_guard'; path: string }
+      /**
+       *  A replace (a copy's or move's Overwrite, a folder move's merge, a compress onto
+       *  an existing archive) met an item the OS can't tell from its source
+       *  (`Sameness::Unknown`, no file id). They might be one, so it refused first.
+       *  `path` is the destination. Not transient: a retry meets the same filesystem.
+       */
+      | { type: 'cant_tell_if_same_file'; path: string }
+      /**
+       *  The source changed while the operation read it (an S3 server-side copy
+       *  saw it replaced, its stream delivered more or fewer bytes than its
+       *  declared length, or a compress met another size than it planned), so
+       *  nothing landed that could mix two versions or miss a part. A move left
+       *  the source in place. A retry reads the version that's there now.
+       */
+      | { type: 'source_changed'; path: string }
+      /**
+       *  One or more files exceed the destination filesystem's per-file size
+       *  limit (FAT32's 4 GiB cap). Detected during the pre-copy scan, before any
+       *  bytes are written, so the whole operation is blocked all-or-nothing
+       *  rather than failing partway through.
+       */
+      | {
+          type: 'files_too_large_for_filesystem'
+          // The destination filesystem, so the message can name it ("FAT32").
+          filesystem: FilesystemKind
+          // The per-file ceiling in bytes (FAT32: 4 GiB − 1).
+          maxSize: number
+          // Up to 10 offending files (name + size), largest first.
+          files: OversizedFile[]
+          // Total number of offending files (may exceed `files.len()`).
+          totalCount: number
+        }
+      /**
+       *  Reading a copy/move source needs a password: the source is inside an
+       *  encrypted archive or a locked restic repo. `container` says which one
+       *  asked, so the FE words the prompt and picks its unlock flow from it (a 7z
+       *  inside a restic snapshot is an archive, though its path runs through the
+       *  repo). `wrong_attempt` is `true` when the stored password was rejected (so
+       *  the FE re-prompts rather than prompting fresh). The FE supplies the
+       *  password via `unlock_container` and retries the operation.
+       */
+      | { type: 'archive_needs_password'; path: string; container: LockedContainer; wrongAttempt: boolean }
+      /**
+       *  Reading a copy/move source needs a part of a multi-part archive (a RAR
+       *  set's `name.part2.rar`) that isn't beside the first part. `part` is the
+       *  missing part's file name, which the FE names so the person knows what
+       *  to bring back; `path` is the source file being read. Retrying helps
+       *  once the part is back.
+       */
+      | { type: 'archive_missing_part'; path: string; part: string }
+      /**
+       *  Reading a copy/move source out of an archive hit damaged data: the entry's
+       *  compressed bytes don't decode, or the archive's structure doesn't parse
+       *  (`VolumeError::ArchiveDamaged`). `path` is the entry being read; `message`
+       *  is what the decoder said, for the technical details. ❌ No Retry: reading
+       *  again decodes the same bytes. An expected refusal, so no auto-sent report
+       *  (cmdr-reports#142).
+       */
+      | { type: 'archive_entry_damaged'; path: string; message: string }
+      /**
+       *  Reading a copy/move source needs an archive that's past what Cmdr spends on
+       *  one: too many items, or too much memory to read
+       *  (`VolumeError::ArchiveTooLarge`). The archive may be fine, and another app may
+       *  open it. `path` is the source being read; `message` is which limit it met, for
+       *  the technical details. ❌ No Retry: the same archive meets the same limit.
+       */
+      | { type: 'archive_too_large'; path: string; message: string }
+      /**
+       *  The same for `path`, an archive packed inside another one, which Cmdr unpacks
+       *  to a local copy before it can read it: it's bigger than the room set aside for
+       *  that (`VolumeError::NestedArchiveTooLarge`). Copying it out first is the fix.
+       */
+      | { type: 'nested_archive_too_large'; path: string }
+      /**
+       *  A cross-volume Overwrite wrote the new file completely, then couldn't give
+       *  it the destination's name, and the destination it was replacing is
+       *  already gone (the safe-replace deletes it between the last byte and the
+       *  rename). The new data is intact at `kept_at`, under a ` (recovered)` name.
+       *
+       *  ❗ `kept_at` is the whole point of the variant: it is the only place the
+       *  user's new file exists, and a message that doesn't name it leaves them
+       *  hunting. Typed so nothing has to parse it back out of prose.
+       */
+      | {
+          type: 'new_data_kept_at'
+          // The name the file was meant to take.
+          path: string
+          // Where the complete new data is right now.
+          keptAt: string
+          // What the destination said when the rename was refused.
+          message: string
+        }
+      /**
+       *  A replace refused before it cleared anything: Cmdr couldn't confirm its
+       *  note of the landing on disk (the in-flight ledger's writer is gone, or
+       *  the log refused the line), and without it a crash after the clearing
+       *  delete would leave the only copy of the new bytes on a temp nothing
+       *  protects. Whatever held `path` is still there, and the temp is gone.
+       *
+       *  ❗ Its own variant, ❌ never an `IoError` with prose: the dialog tells the
+       *  user the file was left alone, and the backend carries no sentence.
+       */
+      | {
+          type: 'landing_not_recorded'
+          // The name the new file was meant to take, still holding what was there.
+          path: string
+        }
+      /**
+       *  The operation failed, and a replacement had already moved one of the
+       *  user's entries off its name: a folder replacing a file took the name, so
+       *  the file it displaced is beside it under a ` (recovered)` name rather
+       *  than being thrown away with the aside; or a swap or publish set the
+       *  original aside and the destination stopped answering before it could
+       *  go back, so it waits at its `.cmdr-temp-*` aside, recorded for the
+       *  drive's return, whose sweep puts it back (`kept_at` is that aside).
+       *  Each original's `reason` says which, set where it was kept.
+       *
+       *  ❗ `recovered` is the whole point of the variant, and it is never empty:
+       *  nothing else in the app tells the user their file changed names. `cause`
+       *  carries what actually failed, so the dialog keeps that error's own advice
+       *  (a full disk still says "free up space") instead of flattening every
+       *  failure into one sentence.
+       */
+      | { type: 'originals_kept_aside'; cause: WriteOperationError; recovered: RecoveredOriginal[] }
+      /**
+       *  A cross-volume move whose copy landed COMPLETELY and whose original could
+       *  not be removed. Nothing is lost and nothing is broken: the item now exists
+       *  at both ends.
+       *
+       *  ❗ Its own variant, never a flag on the refusal, because the fact the user
+       *  needs is different in kind: "the move failed" makes them conclude nothing
+       *  happened, and the next attempt then walks into a conflict with the copy
+       *  that did land (cmdr-reports#17). The way out is theirs: remove the
+       *  original, or fix what refused and remove it. `cause` is what refused the
+       *  delete (a locked file, a busy one, a read-only source, an SMB
+       *  `DeletePending`), so its own advice survives, the same shape as
+       *  [`OriginalsKeptAside`](Self::OriginalsKeptAside).
+       */
+      | {
+          type: 'source_not_removed'
+          /**
+           *  The original that stayed. For a folder, the item inside it that
+           *  refused to go.
+           */
+          path: string
+          // Where the complete copy is.
+          landedAt: string
+          cause: WriteOperationError
+        }
+      /**
+       *  A delete took everything it could, and the folder at `path` is still there: the first one
+       *  that wouldn't go, the deepest where several do. The rest of the delete ran to its end before
+       *  this was reported, which is what the message has to say beside why the folder stayed.
+       */
+      | {
+          type: 'folder_stayed'
+          path: string
+          /**
+           *  The folder isn't empty: something arrived in it after the delete looked. Otherwise
+           *  `cause` says why, and keeps its own advice.
+           */
+          holdsItems: boolean
+          cause: WriteOperationError
+        }
+      /**
+       *  The operation failed, and on its way to stopping it kept new files the
+       *  person has to know about: complete files waiting for their names until
+       *  the destination is back, or ones saved under a ` (recovered)` name
+       *  because they couldn't take their own. Without it, someone finds their
+       *  original gone and a scratch or ` (recovered)` file beside it with no word
+       *  about it.
+       *
+       *  ❗ `kept` is never empty and holds only the fates with new data in them
+       *  (`StagedLeftoverFate::holds_new_data`). `cause` is what actually failed,
+       *  so its own advice survives, the same shape as
+       *  [`OriginalsKeptAside`](Self::OriginalsKeptAside).
+       */
+      | { type: 'new_files_kept'; cause: WriteOperationError; kept: StagedLeftovers[] }
+      /**
+       *  The OS refused to move items to the Trash.
+       *
+       *  Separate from [`IoError`](Self::IoError) because the REASON decides what the
+       *  dialog can offer, and a reason has to survive the trip as a value. As an
+       *  `IoError` it arrived as one sentence macOS had written, which left the dialog
+       *  with nothing to say beyond "try again" — useless advice for a refusal that
+       *  retrying cannot change.
+       */
+      | {
+          type: 'trash_refused'
+          /**
+           *  How many top-level items it refused, so the message can be plural-correct
+           *  without counting the sentences in `message`.
+           */
+          itemCount: number
+          // Why, classified at the OS boundary.
+          reason: TrashRefusalKind
+          /**
+           *  The OS's error codes behind the refusals, each distinct chain once
+           *  (`NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000`); `None` where the
+           *  platform gives none. ❗ Its own field, AHEAD of `message`: a report caps a
+           *  `detail=` value at 200 chars, and riding at the end of `message` behind a
+           *  path and the OS's sentence, the codes never made the cut (cmdr-reports#121).
+           */
+          codes?: string | null
+          // The OS's own words, for the technical-details disclosure ONLY.
+          message: string
+          // Every reason with its own count, `reason` first: a mixed batch says each one.
+          byReason?: TrashRefusedReason[]
           /**
            *  At least one refused item is online-only (`SF_DATALESS`): its contents
            *  live on the provider's servers, which is the actual reason the trash
@@ -2210,6 +3090,15 @@ export const commands = {
    */
   answerLockedSources: (operationId: string, answer: LockedSourcesAnswer) =>
     __TAURI_INVOKE<LockedSourcesAnswerOutcome>('answer_locked_sources', { operationId, answer }),
+  /**
+   *  Answers a compress that asked, through `write-unopenable-archive`, whether to
+   *  make an archive Cmdr couldn't open afterwards: Make it anyway, or a zip instead
+   *  where the question offered one. Cancelling instead is the ordinary
+   *  `cancel_operation`. The outcome says whether this answer is the one that
+   *  reached it.
+   */
+  answerUnopenableArchive: (operationId: string, answer: UnopenableArchiveAnswer) =>
+    __TAURI_INVOKE<UnopenableArchiveAnswerOutcome>('answer_unopenable_archive', { operationId, answer }),
   /**
    *  Returns the thin operation registry snapshot (membership + lifecycle
    *  status) for the queue window. Live per-row progress comes from the separate
@@ -2378,6 +3267,19 @@ export const commands = {
        *  (`WriteOperationConfig::packed_by`).
        */
       rememberOriginals?: boolean
+      /**
+       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+       *  was told, and the move keeps every original that would lose some
+       *  (`appearedDuringMove.streamsKeptCount` counts them).
+       */
+      warnedOfLostStreams?: boolean
+      /**
+       *  The person was told that folders here may be links to other folders, which nobody can tell
+       *  apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+       *  is switched off: that one is refused either way.
+       */
+      acceptHiddenLinks?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2449,6 +3351,19 @@ export const commands = {
        *  (`WriteOperationConfig::packed_by`).
        */
       rememberOriginals?: boolean
+      /**
+       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+       *  was told, and the move keeps every original that would lose some
+       *  (`appearedDuringMove.streamsKeptCount` counts them).
+       */
+      warnedOfLostStreams?: boolean
+      /**
+       *  The person was told that folders here may be links to other folders, which nobody can tell
+       *  apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+       *  is switched off: that one is refused either way.
+       */
+      acceptHiddenLinks?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2520,6 +3435,19 @@ export const commands = {
        *  (`WriteOperationConfig::packed_by`).
        */
       rememberOriginals?: boolean
+      /**
+       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+       *  was told, and the move keeps every original that would lose some
+       *  (`appearedDuringMove.streamsKeptCount` counts them).
+       */
+      warnedOfLostStreams?: boolean
+      /**
+       *  The person was told that folders here may be links to other folders, which nobody can tell
+       *  apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+       *  is switched off: that one is refused either way.
+       */
+      acceptHiddenLinks?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2587,6 +3515,19 @@ export const commands = {
        *  (`WriteOperationConfig::packed_by`).
        */
       rememberOriginals?: boolean
+      /**
+       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+       *  was told, and the move keeps every original that would lose some
+       *  (`appearedDuringMove.streamsKeptCount` counts them).
+       */
+      warnedOfLostStreams?: boolean
+      /**
+       *  The person was told that folders here may be links to other folders, which nobody can tell
+       *  apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+       *  is switched off: that one is refused either way.
+       */
+      acceptHiddenLinks?: boolean
     } | null,
     encryption: {
       // Encrypts every entry with AES-256 (WinZip AES in a zip, 7-Zip's own in a 7z). Never empty.
@@ -3089,8 +4030,10 @@ export const commands = {
    *  changed since the last `sync_summary`; `guardRefused` while the guards refuse it.
    *  Copies whose source changed since the comparison are left out, and counted.
    */
-  syncStart: (sessionId: string, progressIntervalMs: number) =>
-    typedError<SyncStartedAnswer, SyncError>(__TAURI_INVOKE('sync_start', { sessionId, progressIntervalMs })),
+  syncStart: (sessionId: string, progressIntervalMs: number, acceptHiddenLinks: boolean) =>
+    typedError<SyncStartedAnswer, SyncError>(
+      __TAURI_INVOKE('sync_start', { sessionId, progressIntervalMs, acceptHiddenLinks }),
+    ),
   // The saved presets, top to bottom.
   getSyncPresets: () => __TAURI_INVOKE<SyncPreset[]>('get_sync_presets'),
   /**
@@ -3124,9 +4067,20 @@ export const commands = {
     } | null>('get_sync_last_settings'),
   // Remembers the settings the dialog closes with, for the next ⌥⇧F5.
   saveSyncLastSettings: (settings: SyncLastSettings) => __TAURI_INVOKE<void>('save_sync_last_settings', { settings }),
-  // Moves a file or directory to the macOS Trash via NSFileManager.
+  /**
+   *  Moves one file or folder to the OS's trash. Answers with the item when nobody can say
+   *  that it's in the trash at all (`MayBeDeletedItems`), for the caller to tell the person.
+   */
   moveToTrash: (path: string, initiator: Initiator) =>
-    typedError<null, MutationError>(__TAURI_INVOKE('move_to_trash', { path, initiator })),
+    typedError<
+      {
+        // How many there are.
+        itemCount: number
+        // The first [`Self::NAMED`] of them, as wire paths, for the message to name.
+        paths: string[]
+      } | null,
+      MutationError
+    >(__TAURI_INVOKE('move_to_trash', { path, initiator })),
   /**
    *  Where items trashed from `path`'s volume end up, for the "Go to trash" navigation.
    *
@@ -3677,6 +4631,13 @@ export const commands = {
   openPathIgnoringRules: (path: string, volumeId: string | null) =>
     typedError<null, OpenPathError>(__TAURI_INVOKE('open_path_ignoring_rules', { path, volumeId })),
   /**
+   *  Opens several files of one pane, each app started once with its files, in the order sent.
+   *  Backs Enter on a selection with "Open all selected files" on. The answer names every
+   *  file that stayed closed, and why (`file_system::open_selection`).
+   */
+  openSelection: (paths: string[], volumeId: string | null) =>
+    __TAURI_INVOKE<OpenSelectionReport>('open_selection', { paths, volumeId }),
+  /**
    *  The Google Drive web URLs for an item, or `None` when the path isn't one we can
    *  identify. Backs "Open in Google Drive", "Copy Google Drive link", and "Ask Gemini".
    *
@@ -4211,6 +5172,19 @@ export const commands = {
    */
   aboutCancel: (requestId: string) => __TAURI_INVOKE<void>('about_cancel', { requestId }),
   /**
+   *  Snapshots the open card and its AI take so far for "Continue in Ask Cmdr", and answers the id
+   *  that `ask_cmdr_send_message` takes plus the card to draw. Call it BEFORE `about_cancel`. It
+   *  works whether or not the facts settled or the take finished, starts no AI call, and stores
+   *  nothing. `null`: that card isn't open, or it never got its plan.
+   */
+  aboutHandOff: (requestId: string) =>
+    __TAURI_INVOKE<{
+      // Goes back with the thread's first message (`ask_cmdr_send_message`). Opaque.
+      handoffId: string
+      // The card to draw until then, the same view the stored message answers after.
+      card: AboutCardView
+    } | null>('about_hand_off', { requestId }),
+  /**
    *  Stops the card's verdict alone and leaves the card open: its facts are done, and
    *  the text so far stands with a `stopped` ending.
    */
@@ -4345,8 +5319,8 @@ export const commands = {
   updateMenuAccelerator: (commandId: string, shortcut: string) =>
     typedError<null, string>(__TAURI_INVOKE('update_menu_accelerator', { commandId, shortcut })),
   /**
-   *  Let Cmdr open direct smb2 connections to SMB shares, or not. Off also hands the shares on
-   *  one back to the system mount. Pushed live from the frontend whenever
+   *  Let Cmdr open direct smb2 connections to SMB shares, or not. Off also closes the ones
+   *  there are, whatever is running on them. Pushed live from the frontend whenever
    *  `network.directSmbConnection` changes.
    */
   setDirectSmbConnection: (enabled: boolean) => __TAURI_INVOKE<void>('set_direct_smb_connection', { enabled }),
@@ -4458,16 +5432,33 @@ export const commands = {
    */
   takeStateRecoveries: () => __TAURI_INVOKE<StateRecovery[]>('take_state_recoveries'),
   /**
-   *  Every list whose save didn't land since the last call, one per list. The main
-   *  window calls it at start and on each `unsaved-list-queued` nudge; the queue drains.
+   *  Every list with a change that isn't on disk. The main window shows exactly these, asking at
+   *  start and on each `unsaved-lists-changed`.
    */
-  takeUnsavedLists: () => __TAURI_INVOKE<UnsavedList[]>('take_unsaved_lists'),
+  getUnsavedLists: () => __TAURI_INVOKE<UnsavedList[]>('get_unsaved_lists'),
   /**
    *  Writes `list`'s pending change again: the unsaved-list notice's "Try again". The write can
    *  wait out the rename's retry, so it runs off the IPC thread; a write still going at the
    *  deadline answers `Unsaved`, and a later "Try again" finds it landed (`NothingPending`).
    */
   retryUnsavedList: (list: SavedList) => __TAURI_INVOKE<SaveRetry>('retry_unsaved_list', { list }),
+  /**
+   *  Where the proxy that stopped this launch's first refused connection is set, or `None` when
+   *  there's nothing (more) to say. The main window calls it at start and on the
+   *  `refused-proxy-queued` nudge; taking it empties it, so the notice shows once per launch.
+   */
+  takeRefusedProxy: () =>
+    __TAURI_INVOKE<
+      // An environment variable, which Cmdr reads once, so a fix needs a restart.
+      | {
+          kind: 'variable'
+          // Its name, spelled as it's set (`HTTPS_PROXY`, or its lowercase twin).
+          name: string
+        }
+      // The system's proxy settings, which Cmdr reads for each connection.
+      | { kind: 'systemSettings' }
+      | null
+    >('take_refused_proxy'),
   /**
    *  Settings snapshot for windows without `tauri-plugin-store` capability (the
    *  viewer). The viewer can't load `settings.json` itself by security design
@@ -4818,19 +5809,19 @@ export const commands = {
   mediaIndexVolumeState: (volumeId: string) =>
     typedError<MediaIndexVolumeState, string>(__TAURI_INVOKE('media_index_volume_state', { volumeId })),
   /**
-   *  Mint a `cmdr-media://` token so the search-results grid can render an image's
-   *  thumbnail through the EXISTING viewer preview scheme (media_index Decision 5 — reuse the
-   *  preview path, never a media_index-produced thumbnail file). Returns `None` when the
-   *  path isn't a renderable image (the grid then falls back to a plain tile).
+   *  Mint a `cmdr-media://` token so a picture tile can render an image through the
+   *  EXISTING viewer preview scheme (media_index Decision 5 — reuse the preview path, never
+   *  a media_index-produced thumbnail file). Answers why there's none when there's nothing
+   *  to show, and never downloads a file that's only in the cloud.
    *
    *  Token lifetime is the CALLER's here: a viewer session drops its token at the
-   *  window-close choke point, but the grid has none, so the frontend MUST drop every
+   *  window-close choke point, but a tile has none, so the frontend MUST drop every
    *  token via [`media_index_drop_thumbnail_tokens`] when it re-renders or closes, or the
    *  token map leaks path mappings. Runs off the IPC thread (a small header read + magic-
    *  byte classification).
    */
   mediaIndexThumbnailToken: (path: string) =>
-    typedError<string | null, string>(__TAURI_INVOKE('media_index_thumbnail_token', { path })),
+    typedError<ImageThumbnail, string>(__TAURI_INVOKE('media_index_thumbnail_token', { path })),
   /**
    *  Drop `cmdr-media://` tokens the grid minted via [`media_index_thumbnail_token`], once
    *  they're no longer displayed. Idempotent; an unknown token is a no-op. Sync + trivial
@@ -5130,7 +6121,7 @@ export const commands = {
    *  Returns as soon as routing has picked a volume; everything else arrives as
    *  `search-progress` / `search-complete` / `search-cancelled` / `search-error`
    *  events stamped with `run_id`. Starting a run supersedes the previous one (its
-   *  events stop, its walk carries on), and `cancel_search` stops one outright.
+   *  events stop, what it's reading carries on), and `cancel_search` stops one outright.
    *
    *  `run_id` comes from the caller so no event can arrive against an id the
    *  frontend hasn't seen yet, exactly as `listing_id` does for a streaming
@@ -5155,7 +6146,7 @@ export const commands = {
    *  (the handoff, `src/lib/search/walk-handoff.svelte.ts`), which is what `keep_run_id` names:
    *  those results are on screen in a pane and still growing. Closing the dialog
    *  otherwise means nobody is waiting. What a stopped walk already read stays in
-   *  the index, so the next search over that ground starts from where it stopped.
+   *  memory for half a minute, so searching there again starts from where it stopped.
    */
   releaseSearchIndex: (keepRunId: string | null) =>
     typedError<null, string>(__TAURI_INVOKE('release_search_index', { keepRunId })),
@@ -5224,7 +6215,7 @@ export const commands = {
    *  defaults to the path's filename. A re-add of the same folder on the same volume moves the
    *  existing favorite rather than adding a second.
    *
-   *  Refuses a path a favorite can't point at ([`favorite_volume_for`]). The frontend greys its add
+   *  Refuses a path a favorite can't point at (`favorite_gate.rs`). The frontend greys its add
    *  affordance out on the pane's kind, but that's an affordance and this is the enforcement: the MCP
    *  `favorites` tool and the native folder-row menus never touch that frontend predicate.
    *
@@ -5320,6 +6311,11 @@ export const commands = {
    *  no-op on a window that was never sent away.
    */
   backgroundMainReady: () => __TAURI_INVOKE<void>('background_main_ready'),
+  /**
+   *  The main window listens now: show the link that waited for it, and later ones as they arrive.
+   *  Called once per main-window lifetime, after `onOpenSettingsLink` is subscribed.
+   */
+  drainPendingSettingsLink: () => __TAURI_INVOKE<void>('drain_pending_settings_link'),
   /**
    *  Whether Cmdr starts at login, read from the OS every time (someone can change it in System
    *  Settings without Cmdr hearing).
@@ -5466,6 +6462,12 @@ export const commands = {
   undoOperations: (operationIds: string[]) =>
     typedError<UndoReport, string>(__TAURI_INVOKE('undo_operations', { operationIds })),
   /**
+   *  Every item that has a name again since the last call, which a batch rename or its undo had
+   *  left hidden, oldest first. The main window calls it at start and on each
+   *  `renamed-items-back-queued` nudge; the queue drains, so each is told once.
+   */
+  takeRenamedItemsBack: () => __TAURI_INVOKE<RenamedItemBack[]>('take_renamed_items_back'),
+  /**
    *  Send one user message to a thread and stream the answer. `conversation_id` is `None`
    *  to start a fresh thread; the resolved id comes back here, and every event the turn
    *  produces rides `agent::chat::stream` keyed on it.
@@ -5473,6 +6475,12 @@ export const commands = {
    *  An `Err` is a refusal decided before the turn existed (no store, Ask Cmdr off, cloud AI not
    *  allowed, no slot, a local window too small, a store that wouldn't take a thread). Those can't be streamed:
    *  half of them happen before there IS a conversation to key an event on.
+   *
+   *  `about_handoff_id` is `about_hand_off`'s, only on the message that starts a fresh thread: the
+   *  card it stands for opens the thread. The handoff is spent once the thread exists, so a refusal
+   *  leaves it for the next try. An id the backend no longer holds is `aboutCardGone`, ❌ never a
+   *  send without the card. Once spent, the card is the thread's: if its first turn stores nothing
+   *  (the provider refused, or a Stop), the next message sent into the thread carries it.
    *
    *  The turn runs on a dedicated thread with its own current-thread runtime: the chat
    *  runtime holds a rusqlite `Connection` (not `Send`) across awaits, so its future can't
@@ -5484,9 +6492,10 @@ export const commands = {
     text: string,
     attachments: AttachmentRef[],
     deniedNames: string[],
+    aboutHandoffId: string | null,
   ) =>
     typedError<AskCmdrSendAccepted, AskCmdrSendRefusal>(
-      __TAURI_INVOKE('ask_cmdr_send_message', { conversationId, text, attachments, deniedNames }),
+      __TAURI_INVOKE('ask_cmdr_send_message', { conversationId, text, attachments, deniedNames, aboutHandoffId }),
     ),
   // One page of the activity view, newest first, strictly after `before` (`None` = from the newest).
   getActivityPage: (
@@ -5685,6 +6694,13 @@ export const commands = {
          *  rail puts it back on screen. `None` when no turn is paused.
          */
         spendQuestion: SpendQuestion | null
+        /**
+         *  The "Tell me about this" card this thread's next message will carry, because its first turn
+         *  hasn't stored one yet (it's still running, the provider refused it, or it was stopped): draw
+         *  it, or it goes out unseen. `None` for every thread with a stored message; once the card is
+         *  stored it's that message's `aboutCard` block instead, never both.
+         */
+        unsentCard: AboutCardView | null
       } | null,
       string
     >(__TAURI_INVOKE('ask_cmdr_get_conversation', { id, msgLimit, msgOffset })),
@@ -6326,7 +7342,7 @@ export const commands = {
    *  through to a regular `LocalPosixVolume` (registered by the watcher).
    *
    *  The exception is in-app-only mode (`network.smbInAppOnly`, decided by
-   *  `smb_in_app_only::should_connect_in_app_only`): no OS mount is made at
+   *  `smb_in_app_only::way_in`): no OS mount is made at
    *  all, the `MountResult` carries the share's `smb-in-app://…` root, and a
    *  refused dial is the whole answer (there is no kernel mount to fall back
    *  to). The credential ladder above wraps either door unchanged.
@@ -6465,11 +7481,18 @@ export const commands = {
     __TAURI_INVOKE<boolean | null>('get_smb_direct_connection_enabled', { volumeId }),
   /**
    *  Switches the SMB share behind `volume_id` onto or off Cmdr's fast direct
-   *  connection. Off on a direct share hands it back to the macOS mount now; on only
-   *  saves, and the caller runs "Connect directly". See `network::smb_direct_switch`.
+   *  connection. Off closes the share's direct connection now, whatever is running on it; on
+   *  only saves, and the caller runs "Connect directly". See `network::smb_direct_switch`.
    */
   setSmbDirectConnectionEnabled: (volumeId: string, enabled: boolean) =>
     __TAURI_INVOKE<DirectConnectionSwitch>('set_smb_direct_connection_enabled', { volumeId, enabled }),
+  /**
+   *  Lets a share connect directly again, by the names its refusal carried
+   *  (`MountError::DirectConnectionOff`): the offer a share kept inside Cmdr only makes when
+   *  it's opened while switched off. See `network::smb_direct_switch`.
+   */
+  allowSmbDirectConnection: (server: string, share: string) =>
+    __TAURI_INVOKE<void>('allow_smb_direct_connection', { server, share }),
   /**
    *  Where `..` in the top folder of the SMB share behind `volume_id` leads (the server
    *  and its name), plus the share's own "Show “..”" choice, or `None` when no SMB
@@ -6558,6 +7581,11 @@ export const commands = {
    *  opened describes a session that may already be gone. This reads the live
    *  volume, which is the only moment the answer is true.
    *
+   *  ❗ **For a REGISTERED volume.** A saved SFTP place that isn't connected has no
+   *  session to read what its server takes off, so its sheet opens on the shape the dial
+   *  answered (`ServerConnectOutcome::NeedsSshSignIn`), and the `Password` below is only
+   *  what stands behind a host-key step nobody has answered yet.
+   *
    *  A volume with no sign-in story of its own, and an id nothing is registered
    *  under, both answer `Password` (`Volume::sign_in_prompt`'s default): the one
    *  safe way to be wrong here is a needless password box, because a wrong
@@ -6586,8 +7614,12 @@ export const commands = {
    *  (for disk volumes) or `mtp-device-disconnected` (for MTP) will fire shortly
    *  after and panes rooted at the volume redirect to root. It reads the outcome
    *  to say when a drive stays attached.
+   *
+   *  `shown_root` is the root of the volume as the control pressed shows it: a share on
+   *  Windows gives up that drive letter and no other.
    */
-  ejectVolume: (volumeId: string) => typedError<EjectOutcome, EjectError>(__TAURI_INVOKE('eject_volume', { volumeId })),
+  ejectVolume: (volumeId: string, shownRoot: string | null) =>
+    typedError<EjectOutcome, EjectError>(__TAURI_INVOKE('eject_volume', { volumeId, shownRoot })),
   // Ejects every volume on `volume_id`'s physical disk, and the disk: the volume menu's "Eject all".
   ejectAllOnDisk: (volumeId: string) =>
     typedError<EjectOutcome, EjectError>(__TAURI_INVOKE('eject_all_on_disk', { volumeId })),
@@ -6707,6 +7739,11 @@ export const commands = {
   // Every SFTP server the user has connected to.
   getKnownSftpServers: () => __TAURI_INVOKE<KnownSftpServer[]>('get_known_sftp_servers'),
   /**
+   *  Every host the person named in `~/.ssh/config`, for the add form's address field. Read afresh on
+   *  each call, so the form asks once as it opens. Empty when there's no such file.
+   */
+  listSshConfigHosts: () => __TAURI_INVOKE<SshConfigHost[]>('list_ssh_config_hosts'),
+  /**
    *  Whether an SFTP volume can actually come back on its own as it stands.
    *
    *  ❗ **Ask this when a banner renders**, the same way `get_volume_sign_in_state`
@@ -6745,6 +7782,33 @@ export const commands = {
       | 'rung_cannot'
       | null
     >('get_sftp_unattended_reconnect', { volumeId }),
+  /**
+   *  Signs back in on a REGISTERED SFTP volume with what the person picked: a password, a
+   *  passphrase, their agent's keys, or a key file.
+   *
+   *  ❗ SFTP's own beside the backend-neutral `reconnect_volume_with_credentials`, which
+   *  can carry neither a key nor the reason a server said no. `attempt_id` is the caller's,
+   *  for `cancel_server_connect`. A picked key is saved on the server once it connected,
+   *  and a cancel saves nothing.
+   */
+  signInToSftpVolume: (
+    volumeId: string,
+    ssh: SignInWith,
+    secret: {
+      /**
+       *  The secret itself: a password, a key file's passphrase, whatever the
+       *  account's rung wants. ❌ Never logged, never in an event, never a property.
+       */
+      secret: string
+      /**
+       *  The "Remember in Keychain" switch as the sheet showed it. `true` files the
+       *  secret once the dial went through ([`DialOffer::went_through`]); `false`
+       *  keeps it in memory for this attempt only.
+       */
+      remember: boolean
+    } | null,
+    attemptId: string,
+  ) => __TAURI_INVOKE<SftpSignInReply>('sign_in_to_sftp_volume', { volumeId, ssh, secret, attemptId }),
   /**
    *  Pins the certificate a person approved for `(host, port)`: the fingerprint
    *  the connect's `NeedsCertificateApproval` showed, exactly as shown.
@@ -6942,6 +8006,10 @@ export const commands = {
    *  the account a field on it. SFTP and WebDAV ignore it, since their volume id IS
    *  the account.
    *
+   *  `ssh` is what the person picked on an SFTP place's sheet (a password, their agent's
+   *  keys, a key file), and all that dial offers. `None` walks the saved server's whole
+   *  ladder.
+   *
    *  ❗ **One dial per place** (`saved_servers`): a second caller while a dial
    *  is out (a pane's Enter and Ask Cmdr's `connect_volume`) shares its outcome
    *  instead of dialing again, which would register a second volume.
@@ -6963,9 +8031,26 @@ export const commands = {
       remember: boolean
     } | null,
     username: string | null,
+    ssh:
+      // The typed password.
+      | { kind: 'password' }
+      // The typed passphrase, for the key file already saved.
+      | { kind: 'key_passphrase' }
+      /**
+       *  The keys in the ssh-agent. ❗ Picking this is the consent to show them to
+       *  this server.
+       */
+      | { kind: 'agent' }
+      // This key file, with the typed passphrase when it needs one.
+      | {
+          kind: 'key_file'
+          // Where it is on this machine.
+          path: string
+        }
+      | null,
   ) =>
     typedError<ServerConnectOutcome, SavedPlaceRefusal>(
-      __TAURI_INVOKE('connect_saved_place', { volumeId, attemptId, secret, username }),
+      __TAURI_INVOKE('connect_saved_place', { volumeId, attemptId, secret, username, ssh }),
     ),
   /**
    *  The volume id of the saved NFS place an OS-mounted share comes from, or `None`
@@ -6981,6 +8066,10 @@ export const commands = {
    *
    *  A successful dial registers the volume AND saves the server, so the second
    *  use of it costs one keystroke.
+   *
+   *  `ssh` is set once the add sheet's secret field holds a key file's passphrase rather
+   *  than a password, so an SFTP dial never sends one as the other. Every other protocol
+   *  ignores it.
    */
   connectServer: (
     target: ServerTarget,
@@ -6998,7 +8087,24 @@ export const commands = {
        */
       remember: boolean
     } | null,
-  ) => __TAURI_INVOKE<ServerConnectOutcome>('connect_server', { target, attemptId, secret }),
+    ssh:
+      // The typed password.
+      | { kind: 'password' }
+      // The typed passphrase, for the key file already saved.
+      | { kind: 'key_passphrase' }
+      /**
+       *  The keys in the ssh-agent. ❗ Picking this is the consent to show them to
+       *  this server.
+       */
+      | { kind: 'agent' }
+      // This key file, with the typed passphrase when it needs one.
+      | {
+          kind: 'key_file'
+          // Where it is on this machine.
+          path: string
+        }
+      | null,
+  ) => __TAURI_INVOKE<ServerConnectOutcome>('connect_server', { target, attemptId, secret, ssh }),
   /**
    *  Calls off the connect running under `attempt_id`, whichever protocol owns it.
    *
@@ -7503,11 +8609,11 @@ export const commands = {
    *  region-size histogram.
    *
    *  `sizesPerTag` caps the histogram (0 asks for tag totals only); it's clamped to
-   *  [`MAX_SIZES_PER_TAG`]. Runs off the IPC thread because the walk costs one syscall per
+   *  24. Runs off the IPC thread because the walk costs one syscall per
    *  map entry — single-digit milliseconds for a few thousand regions, but not free.
    *
-   *  Reading the result: module docs. macOS only; the Mach queries behind it don't exist
-   *  elsewhere.
+   *  Reading the result: `system_memory/platform/diagnostics.rs`. macOS only; the Mach queries
+   *  behind it don't exist elsewhere.
    */
   getMemoryDiagnostics: (sizesPerTag: number) =>
     __TAURI_INVOKE<MemoryDiagnostics>('get_memory_diagnostics', { sizesPerTag }),
@@ -7809,6 +8915,7 @@ export const events = {
   openRuleSetByMenu: makeEvent<OpenRuleSetByMenu>('open-rule-set-by-menu'),
   openRulesChanged: makeEvent<OpenRulesChanged>('open-rules-changed'),
   openSettings: makeEvent<OpenSettings>('open-settings'),
+  openSettingsLink: makeEvent<OpenSettingsLink>('open-settings-link'),
   openWithCopyLaunched: makeEvent<OpenWithCopyLaunched>('open-with-copy-launched'),
   openWithCopyRefused: makeEvent<OpenWithCopyRefused>('open-with-copy-refused'),
   openWithNoPlainPath: makeEvent<OpenWithNoPlainPath>('open-with-no-plain-path'),
@@ -7827,6 +8934,8 @@ export const events = {
   quickLookKey: makeEvent<QuickLookKeyEvent>('quick-look-key'),
   quitCalledOff: makeEvent<QuitCalledOff>('quit-called-off'),
   quitRequested: makeEvent<QuitRequested>('quit-requested'),
+  refusedProxyQueued: makeEvent<RefusedProxyQueued>('refused-proxy-queued'),
+  renamedItemsBackQueued: makeEvent<RenamedItemsBackQueued>('renamed-items-back-queued'),
   restrictedPathsChanged: makeEvent<RestrictedPathsChangedPayload>('restricted-paths-changed'),
   revealDelivered: makeEvent<RevealDelivered>('reveal-delivered'),
   revealNotShown: makeEvent<RevealNotShown>('reveal-not-shown'),
@@ -7860,7 +8969,7 @@ export const events = {
   tagsSkipped: makeEvent<TagsSkipped>('tags-skipped'),
   toolAskDismissed: makeEvent<ToolAskDismissed>('tool-ask-dismissed'),
   toolAskRequested: makeEvent<ToolAskRequested>('tool-ask-requested'),
-  unsavedListQueued: makeEvent<UnsavedListQueued>('unsaved-list-queued'),
+  unsavedListsChanged: makeEvent<UnsavedListsChanged>('unsaved-lists-changed'),
   viewModeChanged: makeEvent<ViewModeChanged>('view-mode-changed'),
   viewerCloudDownload: makeEvent<ViewerCloudDownload>('viewer-cloud-download'),
   viewerContextMenuAction: makeEvent<ViewerContextMenuAction>('viewer-context-menu-action'),
@@ -7891,6 +9000,7 @@ export const events = {
   writeSettled: makeEvent<WriteSettledEvent>('write-settled'),
   writeSourceItemsDone: makeEvent<WriteSourceItemsDoneEvent>('write-source-items-done'),
   writeSourcesGone: makeEvent<WriteSourcesGoneEvent>('write-sources-gone'),
+  writeUnopenableArchive: makeEvent<WriteUnopenableArchiveEvent>('write-unopenable-archive'),
 }
 
 /* Types */
@@ -7959,6 +9069,55 @@ export type AboutAction =
    *  dialog.
    */
   | { type: 'delete' }
+
+// The item a handed-over card is about.
+export type AboutCardItemView = {
+  volumeId: string
+  // Exactly as the volume has it: for navigating there, ❌ never for showing.
+  path: string
+  // Its name, for showing: escaped plain text, ❌ never `{@html}`.
+  name: string
+  isFolder: boolean
+}
+
+// A handed-over card's AI take.
+export type AboutCardTakeView = {
+  /**
+   *  A model wrote this about an item that may have steered it. Plain text, ❌ never Markdown
+   *  or markup: render it as a text node.
+   */
+  text: string
+  // `false`: it was stopped, cut off, or still being written when the person continued.
+  finished: boolean
+  // Which warning it carries.
+  trust: ModelTrust
+  /**
+   *  What of the item's contents the take was given. `None`: a newer build stored a value this
+   *  one doesn't know, so say nothing about it.
+   */
+  contents: VerdictContents | null
+}
+
+/**
+ *  The card a person continued from, as it stood then: the question is the item's name, the
+ *  answer the AI take and Cmdr's facts. Nothing in it updates.
+ */
+export type AboutCardView = {
+  // When Cmdr gathered the facts, in unix seconds.
+  gatheredAt: number
+  item: AboutCardItemView
+  // The AI take. `None`: the card had none (AI off, refused, or nothing written yet).
+  take: AboutCardTakeView | null
+  // The rows to draw, in display order: each has its answer in `facts`.
+  plan: AboutPlan
+  /**
+   *  One answer per planned row, in no order. None is pending: a row still out when the person
+   *  continued reads `timedOut`.
+   */
+  facts: AboutFact[]
+  // What removing it would mean, worked out from `facts`.
+  removal: Removal
+}
 
 /**
  *  One kind of thing the projection carries, as the cloud AI disclosure names
@@ -8064,6 +9223,14 @@ export type AboutFact =
   | { kind: 'gitSnapshot'; fact: Fact<GitSnapshot> }
   // What the image index recognized in a picture.
   | { kind: 'imageContents'; fact: Fact<ImageContents> }
+
+// What `about_hand_off` answers.
+export type AboutHandOff = {
+  // Goes back with the thread's first message (`ask_cmdr_send_message`). Opaque.
+  handoffId: string
+  // The card to draw until then, the same view the stored message answers after.
+  card: AboutCardView
+}
 
 // Which rows the card has, decided before any job runs.
 export type AboutPlan = {
@@ -8643,6 +9810,12 @@ export type AgentErrorKindView =
    *  it, the command layer refuses ahead of the turn. The copy names the setting to change.
    */
   | 'localWindowTooSmall'
+  /**
+   *  The "Tell me about this" card this message was to open with isn't held any more, so the
+   *  send was refused rather than sent without it. View-only: the command layer refuses ahead
+   *  of the turn.
+   */
+  | 'aboutCardGone'
   | 'unavailable'
   | 'timeout'
   | 'authFailed'
@@ -9141,10 +10314,17 @@ export type AppearedDuringMove = {
   unprovenCount: number
   /**
    *  How many originals stayed because they wear something the archive doesn't hold: Finder
-   *  tags, a comment, a custom icon, a resource fork, or being hidden or locked. Only the
-   *  delete of a compress's originals counts these.
+   *  tags, a comment, a custom icon, a resource fork, being hidden or locked, or Windows'
+   *  alternate data streams. Counted by the delete of a compress's originals and by a move into
+   *  a zip.
    */
   notHeldCount: number
+  /**
+   *  How many originals a move left where they were because the destination's drive can't store
+   *  their alternate data streams, and the person confirmed without having been told
+   *  (`VolumeCopyConfig::warned_of_lost_streams`). Their contents did arrive.
+   */
+  streamsKeptCount: number
   /**
    *  Only the delete of a compress's originals sets it: the archive they went into wasn't
    *  found as that compress made it (deleted, replaced, or its drive gone), so every one of
@@ -9240,6 +10420,8 @@ export type ArchiveFailureKind =
    *  another app may open it.
    */
   | 'tooLarge'
+  // The entry is a link, which has no contents of its own.
+  | 'link'
   // The archive entry could not be read for another archive-specific reason.
   | 'unreadable'
 
@@ -9624,8 +10806,35 @@ export type AskFacts =
        *  each with the item it's about.
        */
       cautions: PathWriteCautionNote[]
+      /**
+       *  What a move that copies (between two volumes, or in a bucket) will leave where it is,
+       *  `None` when it takes everything. The person only has to know it: a yes doesn't change it.
+       */
+      leavesBehind: PathWriteLeavesBehind | null
       // Whether undo can reverse all of it, as the engine says before it starts.
       undo: PathWriteUndo
+    }
+  /**
+   *  A create or a tag an agent's grant doesn't let it do by itself: outside the places it was
+   *  given, or beyond undo.
+   */
+  | {
+      kind: 'lightWrite'
+      action: LightWriteAction
+      // How many files a tag is about; one for a create.
+      itemCount: number
+      /**
+       *  The new entry, or the first few files, each with the folder it sits in, as the agent
+       *  wrote them.
+       */
+      items: PathWriteItem[]
+      // The folder the first of them is really in, when a link leads somewhere else than its path says.
+      leadsTo: string | null
+      /**
+       *  What undo can do, or `None` while nothing was looked at: a place outside the grant is
+       *  checked only after a person says yes.
+       */
+      undo: PathWriteUndo | null
     }
   /**
    *  Renaming a Finder tag on every file of the disk (`tag` `rename`, scope `spotlight`). The
@@ -9663,6 +10872,20 @@ export type AskFacts =
       rest: boolean
       // Protected ground a restore would land in: what a yes to this question names.
       cautions: PathWriteCautionNote[]
+    }
+
+// How a compress that asked about its archive went on, for its completion to say.
+export type AskedAboutArchive =
+  /**
+   *  It made the archive as asked. Cmdr can't open it, and a compress that
+   *  was to move its originals left them where they are.
+   */
+  | { kind: 'madeAnyway' }
+  // It made this zip instead, which Cmdr can open.
+  | {
+      kind: 'madeZip'
+      // The zip's full path.
+      path: string
     }
 
 // Whether an attachment references a file or a folder, on the wire.
@@ -10430,8 +11653,9 @@ export type CancelRollback = {
    */
   stagedLeftovers: StagedLeftovers[]
   /**
-   *  The originals a landed cross-FS move was still clearing when it stopped.
-   *  `None` everywhere else, which is every other operation Cmdr can cancel.
+   *  The originals a landed cross-FS move, or a move into a zip that's already
+   *  written, was still clearing when it stopped. `None` everywhere else, which
+   *  is every other operation Cmdr can cancel.
    *
    *  Independent of `outcome` for the reason [`OriginalsStillInPlace`] gives,
    *  and the READOUT owes it a line even though `outcome` is `NotRolledBack`
@@ -10445,6 +11669,11 @@ export type CancelRollback = {
    *  name another writer occupied.
    */
   recovered: RecoveredOriginal[]
+  /**
+   *  What a stopped trash had already reported done that may be deleted for good, as
+   *  `WriteCompleteEvent::may_be_deleted` says for one that ran through.
+   */
+  mayBeDeleted?: MayBeDeletedItems | null
 }
 
 /**
@@ -10618,7 +11847,7 @@ export type ClashPlan = {
 // Why this copy of Cmdr won't install the command.
 export type CliCommandBlocker =
   /**
-   *  A debug build or a dev / worktree / E2E instance (`reveal::registration::own_bundle_id`).
+   *  A debug build or a dev / worktree / E2E instance (`prod_instance::platform::macos::own_bundle_id`).
    *  Its link would point into a `target/` dir that comes and goes. Holds in both directions:
    *  such a build doesn't remove the installed copy's link either.
    */
@@ -10814,6 +12043,13 @@ export type CloseFileViewer = {
   path: string | null
 }
 
+// One file that stayed closed.
+export type ClosedFile = {
+  // The path as the caller sent it.
+  path: string
+  reason: StayedClosed
+}
+
 /**
  *  What changed in the consent copy since the version a person agreed to: which notice they read by
  *  the switch when a bump turned cloud AI off for them. The words live in the frontend
@@ -10821,11 +12057,17 @@ export type CloseFileViewer = {
  *  until it has some).
  */
 export type CloudAiConsentChange =
-  // Only that cloud AI may look into spreadsheets, docs, and presentations.
+  /**
+   *  Only that cloud AI may look into spreadsheets, docs, and presentations, that a continued
+   *  card's AI take goes to Ask Cmdr, that Ask Cmdr may read the server names in the SSH config,
+   *  and that the list names `CMDR.md`.
+   */
   | 'documents'
   /**
-   *  Only that it may look up facts about files (download site, signer, git status), and what's
-   *  inside docs.
+   *  Only that it and "Tell me about this" may look up facts about files (download site, signer,
+   *  git status), and what's inside docs, that a continued card's AI take goes to Ask Cmdr,
+   *  that Ask Cmdr may read the server names in the SSH config, and that the list names
+   *  `CMDR.md`.
    */
   | 'fileFactsAndDocuments'
   // Too much for one sentence, so the notice points at the full list.
@@ -11533,6 +12775,8 @@ export type ConnectOutcome =
   // The server, or the saved place's own settings, said no.
   | 'rejected'
   | 'unreachable'
+  // The user switched direct connections off, and this share opens only through one.
+  | 'directConnectionOff'
   | 'notSaved'
   | 'cancelled'
 
@@ -11601,6 +12845,13 @@ export type ConnectionState =
    *  into one.
    */
   | 'needs_host_key_approval'
+  /**
+   *  SMB only: a person switched Cmdr's own connection to the share off, and this
+   *  volume's session was closed for good. The registry serves the share another way
+   *  by now (its OS mount) or not at all, so only work that still holds this volume
+   *  reads it: ❗ that work stops, ❌ it never dials or waits.
+   */
+  | 'switched_off'
   /**
    *  A saved place that isn't connected and has nothing in flight: the greyed
    *  switcher row with the hollow dot. Activating it dials.
@@ -11733,6 +12984,13 @@ export type ConversationDetailView = {
    *  rail puts it back on screen. `None` when no turn is paused.
    */
   spendQuestion: SpendQuestion | null
+  /**
+   *  The "Tell me about this" card this thread's next message will carry, because its first turn
+   *  hasn't stored one yet (it's still running, the provider refused it, or it was stopped): draw
+   *  it, or it goes out unseen. `None` for every thread with a stored message; once the card is
+   *  stored it's that message's `aboutCard` block instead, never both.
+   */
+  unsentCard: AboutCardView | null
 }
 
 /**
@@ -12526,12 +13784,30 @@ export type DirectConnectionSwitch =
    */
   | 'returnedToOsMount'
   /**
+   *  Switched off on a share only the direct session served, so the share is
+   *  disconnected. It stays in the Servers list.
+   */
+  | 'disconnected'
+  /**
    *  No SMB share is mounted behind this volume (anymore), so there's nothing to
    *  switch. Nothing was saved.
    */
   | 'notAnSmbShare'
-  // The mount didn't answer a status read in time. Nothing was saved.
+  /**
+   *  The mount didn't answer a status read in time, and no direct session says which share it
+   *  is. Nothing was saved.
+   */
   | 'mountNotResponding'
+
+// Which switch keeps the direct connection off a share.
+export type DirectOffScope =
+  /**
+   *  "Connect directly to SMB shares" is off. ❗ Says nothing about the share's own switch,
+   *  which may be off as well.
+   */
+  | 'every_share'
+  // Only this share's own switch is off.
+  | 'this_share'
 
 // `directory-deleted` event: the watched directory itself was deleted.
 export type DirectoryDeletedEvent = {
@@ -12560,6 +13836,11 @@ export type DirectoryDiffBatch = {
    *  looks empty.
    */
   hiddenCount: number
+  /**
+   *  How many files the volume holds that no listing of it shows (`Volume::unlisted_files`):
+   *  an archive's. Like `hidden_count`, a batch with no changes may exist for this alone.
+   */
+  unlistedCount: number
   // The row changes, in the order they apply.
   changes: DiffChange[]
   /**
@@ -13527,8 +14808,9 @@ export type ExtensionClaim = {
 /**
  *  One answer, with its coverage.
  *
- *  The wire is one-way (Cmdr to the card and to a model), so nothing here
- *  deserializes.
+ *  The wire is one-way (Cmdr to the card and to a model). Facts deserialize for one
+ *  reader only: a card stored with an Ask Cmdr message, read back from Cmdr's own
+ *  database. ❌ Never an IPC argument, which would let the frontend author a fact.
  */
 export type Fact<T> =
   // Cmdr has the answer.
@@ -13937,6 +15219,12 @@ export type FileIndexState =
    */
   | 'indexing'
   /**
+   *  An indexable image the coverage gate would enrich, but whose bytes are only in the
+   *  cloud. The index leaves it out rather than download it, and picks it up once its bytes
+   *  are on the disk.
+   */
+  | 'onlineOnly'
+  /**
    *  An indexable image the coverage gate would NOT enrich: out of scope, below the
    *  importance threshold, or under an excluded folder.
    */
@@ -14060,6 +15348,11 @@ export type FolderCoverage = {
   eligible: number
   // Of those, how many have a stored `done`/`failed` row (both count as accounted).
   accounted: number
+  /**
+   *  Of the rest, how many are only in the cloud, so the index leaves them out. `None` until
+   *  a pass has asked: unknown, not zero.
+   */
+  onlineOnly: number | null
 }
 
 // A folder's contents at a glance.
@@ -15178,6 +16471,22 @@ export type ImageContents = {
   moreText: boolean
 }
 
+// What a picture tile can show for a file.
+export type ImageThumbnail =
+  // The picture, at the `cmdr-media://` URL this token names.
+  | {
+      type: 'picture'
+      // The token to build the URL from, and to drop when the tile goes.
+      token: string
+    }
+  /**
+   *  The file's bytes are only in the cloud, so the tile shows its type icon with the cloud
+   *  badge instead of downloading it.
+   */
+  | { type: 'onlineOnly' }
+  // Nothing to show: not a picture, unreadable, or nothing could tell where its bytes are.
+  | { type: 'noPicture' }
+
 // How much a folder matters, by Cmdr's own scoring.
 export type Importance = {
   // Where the folder's score falls.
@@ -15245,6 +16554,7 @@ export type InPageContextMenuRequest =
       shortcuts: ContextMenuShortcuts
       ejectVolumeId: string | null
       ejectVolumeName: string | null
+      ejectVolumeRoot: string | null
       offerEjectAll: boolean
     }
   // `show_parent_row_context_menu`'s.
@@ -15853,11 +17163,22 @@ export type ItemOutcome = 'done' | 'skipped' | 'failed' | 'rolledBack'
  */
 export type ItemText = string
 
+// What an undo is waiting for: something else has these items open.
+export type ItemsInUse = {
+  /**
+   *  The one item's name, or `None` once there was more than one: then only `count` is
+   *  worth showing, since the names would flicker past.
+   */
+  name: string | null
+  // How many items are in use right now, as far as the undo has found out.
+  count: number
+}
+
 /**
  *  Why a [`RecoveredOriginal`] isn't at its own name.
  *
  *  ❗ The FE picks its copy from this, ❌ never from the cause's words or the
- *  shape of `kept_at`: the two cases need opposite advice (rename it back
+ *  shape of `kept_at`: the cases need different advice (rename it back
  *  yourself vs. Cmdr puts it back by itself).
  */
 export type KeptAsideReason =
@@ -15875,6 +17196,29 @@ export type KeptAsideReason =
    *  or the next launch (`in_flight_listeners.rs`).
    */
   | 'replaceInterrupted'
+  /**
+   *  Something else still held the original (another app has it open) after the tries to
+   *  put it back (`put_back.rs`). It waits at its `.cmdr-temp-*` aside with its record, and
+   *  the same sweep puts it back.
+   */
+  | 'inUse'
+  /**
+   *  A synchronize run was replacing a file with a folder and the folder didn't get
+   *  complete, so the original is back at `path`. What had landed of the folder is at
+   *  `kept_at`, under a ` (unfinished)` name.
+   */
+  | 'replacementUnfinished'
+  /**
+   *  A synchronize run couldn't put the entry it was replacing back: something else has the
+   *  name at `path`. The original is whole at `kept_at`, under a ` (recovered)` name.
+   */
+  | 'nameTaken'
+  /**
+   *  A synchronize run's replacement is complete and has the name. What the run didn't
+   *  remove of the old entry (it turned up or changed since the review, wouldn't go, or the
+   *  person stopped the run) is at `kept_at`, under a ` (recovered)` name.
+   */
+  | 'leftOfReplaced'
 
 // What a [`LeftoversKeptEvent`] kept.
 export type KeptLeftover =
@@ -15901,6 +17245,31 @@ export type KeptLeftover =
       // The name the file was on its way to (`notes.txt`).
       fileName: string
       // The name it's kept under now (`notes (recovered).txt`).
+      keptName: string
+    }
+  /**
+   *  A quit or a dropped drive cut off a synchronize run while a folder was
+   *  replacing a file, so the file is back under its name and what had landed
+   *  of the folder is beside it.
+   */
+  | {
+      kind: 'replacementUndone'
+      // The file's own name, which it has again (`photos`).
+      name: string
+      // Where the part of the folder that landed is now (`photos (unfinished)`).
+      keptName: string
+    }
+  /**
+   *  A file or folder that was set aside to be replaced, when a quit or a dropped drive cut the
+   *  operation off, and whose name something else has now: its finished replacement, or whatever
+   *  took the name since. It's whole, or what the operation hadn't removed of it yet, under a
+   *  ` (recovered)` name beside its own.
+   */
+  | {
+      kind: 'originalKept'
+      // The name it had (`photos`).
+      name: string
+      // The name it's kept under now (`photos (recovered)`).
       keptName: string
     }
 
@@ -16429,6 +17798,9 @@ export type LifecycleStatus =
   // Could not complete.
   | 'failed'
 
+// What a light write does, as a question names it.
+export type LightWriteAction = 'createFolder' | 'createFile' | 'tag'
+
 /**
  *  A chunk of ROWS returned by a backend.
  *
@@ -16495,6 +17867,29 @@ export type LineRef = {
 // One of the `cmdr://` views, as a tool line names it.
 export type LineResource = 'state' | 'dialogs' | 'indexing' | 'importance' | 'settings' | 'logs'
 
+/**
+ *  Why nobody can say which folders on a mounted share are links to other folders.
+ *
+ *  A Samba share lists a link as the folder it points to, and the OS's mount passes that on, so
+ *  only the server knows (`crates/cmdr-operations/DETAILS.md` § "Links a share hides").
+ */
+export type LinkDoubt =
+  // The person switched the direct connection off for this share.
+  | 'switchedOffForShare'
+  // The person switched direct connections off for every share.
+  | 'switchedOffForAll'
+  // The server answered, and it's too old to say which folders are links.
+  | 'serverTooOld'
+  /**
+   *  The server lists two folders as the same one, so one is a link to the other, and it doesn't
+   *  say which.
+   */
+  | 'sameFolder'
+  // The server turned the sign-in down, or nothing is saved to sign in with.
+  | 'signInNeeded'
+  // The direct connection couldn't be made, or it dropped before the server answered.
+  | 'notReachable'
+
 // A sign-in on another server, through a link, that nobody has allowed.
 export type LinkSignIn = {
   // The path that was refused.
@@ -16540,6 +17935,12 @@ export type ListingCompleteEvent = {
    *  `total_count` is zero: what the pane's empty state says. Zero otherwise.
    */
   hiddenCount: number
+  /**
+   *  How many files the volume holds that no listing of it shows: an archive's, whose names
+   *  aren't safe to show or whose place another entry takes. The pane says so in one line, in
+   *  every folder of the archive. Zero everywhere else.
+   */
+  unlistedCount: number
   // Root path of the volume this listing belongs to
   volumeRoot: string
   /**
@@ -16960,6 +18361,15 @@ export type ListingErrorReason =
       path: string
     }
   /**
+   *  `VolumeError::DirectConnectionOff`: a person switched Cmdr's own connection to the share
+   *  off while something was reading over it.
+   */
+  | {
+      reason: 'smbDirectConnectionOff'
+      // The path the failure was about.
+      path: string
+    }
+  /**
    *  `VolumeError::NegotiationInvalid`: the share's server didn't confirm the security settings
    *  it agreed on, so Cmdr closed the connection (a misbehaving server, or tampering).
    */
@@ -17126,12 +18536,12 @@ export type ListingLookupError =
       listingId: string
     }
   /**
-   *  A re-sort that waited for the listing's tags was replaced by a newer re-sort of
-   *  the same listing (Escape, or another sort pick), so it never ran.
+   *  The wait for the listing's tags ended without them: a newer re-sort of the same listing
+   *  replaced this one (Escape, or another sort pick), or no pane wants the tags any more.
    */
   | {
       type: 'superseded'
-      // The listing the newer re-sort is for.
+      // The listing whose tags it waited for.
       listingId: string
     }
 
@@ -17287,6 +18697,16 @@ export type ListingStatus =
   | { status: 'ready' }
   | { status: 'cancelled' }
   | { status: 'error'; message: string }
+
+// One tag on a listing's rows.
+export type ListingTag = {
+  // The name as most of the rows spell it.
+  name: string
+  // Finder's color index, as most of the rows have it (`TagRef::color`).
+  color: number
+  // How many rows carry it, in any spelling.
+  count: number
+}
 
 /**
  *  What a pane wants a listing to read for its rows beyond the bulk listing. A struct
@@ -17789,6 +19209,21 @@ export type MaskError =
   | { type: 'unknown'; placeholder: string }
 
 /**
+ *  The top-level items a trash reported done without a trace of them in the trash, so they
+ *  may be deleted for good. Only Windows: something changed between Cmdr's last check and the
+ *  Shell's own, and the Shell then says "done" and names no Recycle Bin item.
+ *
+ *  ❗ Not refused and ❌ never a failure: each is gone from its folder. Told once, when the
+ *  operation ends, and the operation log says it beside the missing undo.
+ */
+export type MayBeDeletedItems = {
+  // How many there are.
+  itemCount: number
+  // The first [`Self::NAMED`] of them, as wire paths, for the message to name.
+  paths: string[]
+}
+
+/**
  *  `mcp-settings-close`: ask the settings window to close itself. Emitted via a
  *  distinct static `emit_to("settings", …)` (NOT through the generic `mcp-*`
  *  runtime relay), so it's cleanly typeable. The settings window's `+page.svelte`
@@ -18022,6 +19457,13 @@ export type MediaIndexVolumeState = {
    *  unscored or image indexing is off.
    */
   keptCount: number | null
+  /**
+   *  How many of the covered images have no entry because their bytes are only in the cloud:
+   *  the index leaves them out rather than download them. Not work that's left, so progress
+   *  counts them out, and ❌ never "all indexed" while there are any. `None` until a pass has
+   *  asked where the bytes are, and while image indexing is off.
+   */
+  onlineOnlyCount: number | null
 }
 
 export type MediaLoadStage =
@@ -18301,6 +19743,12 @@ export type MessageBlock =
    *  the model reads (`ProposalDecision::render`) is a prompt and stays one.
    */
   | { type: 'proposalDecisions'; decisions: ProposalDecision[] }
+  /**
+   *  The "Tell me about this" card the person continued from, before the text of a thread's
+   *  first message. The same view `about_hand_off` answered. The facts as the model read them
+   *  stay backend-only.
+   */
+  | { type: 'aboutCard'; card: AboutCardView }
 
 // A message's role, on the wire.
 export type MessageRoleView =
@@ -18603,6 +20051,11 @@ export type MountError =
    *  client (what a mapped drive goes through) dials 445 only.
    */
   | { type: 'port_not_supported'; server: string; port: number }
+  /**
+   *  A person switched direct connections off, and the share is kept inside Cmdr only, so
+   *  there's no other way to open it (`smb_in_app_only.rs`). Nothing was dialed or mounted.
+   */
+  | { type: 'direct_connection_off'; server: string; share: string; scope: DirectOffScope }
   // Anything the variants above don't describe.
   | {
       type: 'unexpected'
@@ -19231,6 +20684,19 @@ export type MutationError =
       // Whether it IS the home folder or holds it.
       relation: HomeFolderRelation
     }
+  /**
+   *  The item is a link on a mounted share, and a rename there takes away what it leads to
+   *  (`WriteOperationError::LinkOnMount`). Refused before anything changes.
+   */
+  | {
+      type: 'linkOnMount'
+      // The link.
+      path: string
+      // The share, as its volume shows it.
+      share: string
+      // What keeps the direct connection from being used.
+      why: LinkDoubt
+    }
   // The containing folder refuses writes, so the rename can't land.
   | {
       type: 'parentNotWritable'
@@ -19294,6 +20760,16 @@ export type MutationError =
   | {
       type: 'sharesItsName'
       // The name both show.
+      name: string
+    }
+  /**
+   *  The folder already holds an item under that name, stored in a form no lookup reaches from here
+   *  (`twin_names.rs`). ❗ Not [`AlreadyExists`](Self::AlreadyExists): nothing here can replace or
+   *  delete that item. Refused before anything changes.
+   */
+  | {
+      type: 'nameOutOfReach'
+      // The name that was asked for.
       name: string
     }
   /**
@@ -19423,8 +20899,8 @@ export type NameFilter = {
  */
 export type NameFilterResult = {
   /**
-   *  Whether the listing took the new pattern. `false` only when the caller
-   *  asked to refuse a pattern nothing matches: the listing then keeps its
+   *  Whether the listing took the new filter. `false` only when the caller
+   *  asked to refuse a filter nothing matches: the listing then keeps its
    *  previous filter, and the rest of this answer describes that one.
    */
   accepted: boolean
@@ -19452,6 +20928,13 @@ export type NameFilterResult = {
    *  as its last applied sequence and skips them. `None` when nothing changed.
    */
   sequence: number | null
+  /**
+   *  The tags asked for that no row of the pane carries, as they were asked for. The
+   *  listing filters by the others.
+   */
+  unknownTags: string[]
+  // Whether `name` matched nothing, so the listing filters by `name_fallback`.
+  usedFallback: boolean
 }
 
 /**
@@ -19838,6 +21321,12 @@ export type NotRollbackableReason =
    *  nowhere recorded to restore it from.
    */
   | 'trashLocationUnknown'
+  /**
+   *  Windows reported a recycle as done and named no Recycle Bin item, so what
+   *  it took may be deleted for good. An answer of its own, apart from
+   *  `TrashLocationUnknown`, whose items are surely in the trash.
+   */
+  | 'mayBeDeletedForGood'
 
 // Whether the OS will show Cmdr's notifications.
 export type NotificationPermission =
@@ -20102,12 +21591,33 @@ export type OpenRulesChanged = {
   rules: OpenRuleView[]
 }
 
+// What opening a selection came to.
+export type OpenSelectionReport = {
+  // How many files an app took.
+  opened: number
+  // The files that stayed closed, in the order they were sent.
+  stayedClosed: ClosedFile[]
+}
+
 /**
  *  `open-settings`: open the settings window deep-linked to `section` (MCP
  *  `dialog open settings --section …`). Emitted to the main window.
  */
 export type OpenSettings = {
   section: string
+}
+
+/**
+ *  `open-settings-link`: show Settings for a link from outside Cmdr. Emitted to the main window,
+ *  which owns the settings registry and so resolves the ID
+ *  (`apps/desktop/src/lib/settings/settings-link.ts`).
+ */
+export type OpenSettingsLink = {
+  /**
+   *  The setting the link names, checked for shape only: it can be one this build doesn't
+   *  know. `None` for a link to Settings itself.
+   */
+  settingId: string | null
 }
 
 /**
@@ -20270,6 +21780,24 @@ export type OpenWithUnlock = {
 }
 
 /**
+ *  Which outside agent an operation is credited to. Plain values: the log neither knows how
+ *  an agent is identified nor decides anything by it.
+ */
+export type OperationAgent = {
+  // A hash of what the OS proves about the agent: the same agent, the same id.
+  id: string
+  // The name the OS gives it, never the one it gives itself.
+  name: string
+  /**
+   *  Whether the OS vouches for who this is. `false` means any program could have run as
+   *  this one, so a surface marks the name unverified.
+   */
+  verified: boolean
+  // What the agent calls itself, when it said. Its own claim: never shown as its name.
+  clientName: string | null
+}
+
+/**
  *  An operation's header plus a page of its items, with dir prefixes resolved to
  *  full paths. Returned by [`get_operation`].
  */
@@ -20366,7 +21894,7 @@ export type OperationRow = {
    *
    *  Not a stored column: every reader resolves it through the partial
    *  `operations_rolls_back` index right after mapping (see
-   *  [`fill_from_inverses`]), so no reader can hand out a `None` that means
+   *  [`fill_beside_the_row`]), so no reader can hand out a `None` that means
    *  "I didn't look". While the row reads `rolling_back` this is the id of the
    *  live reversal, which is how the history dialog offers it Pause and Cancel.
    */
@@ -20388,6 +21916,12 @@ export type OperationRow = {
   bytesTotal: number
   searchCoverage: SearchCoverage
   searchCoverageReason: SearchCoverageReason | null
+  /**
+   *  Which outside agent started this, when one was credited. `None` for a person's
+   *  operation, Ask Cmdr's, and any from before the journal recorded agents. Resolved
+   *  like [`Self::inverse_op_id`], from a table of its own.
+   */
+  agent: OperationAgent | null
   devSummary: string | null
 }
 
@@ -20575,23 +22109,26 @@ export type OperationsChanged = {
  *  reversal ran here and none can: the bytes are across a filesystem boundary,
  *  so carrying them home would be a second full transfer the user never asked
  *  for. `NotRolledBack` says that truthfully and says all it can. What it can't
- *  say is that the move ALREADY LANDED — every source's copy is at the
- *  destination and durable, some originals are gone for good, and the ones
- *  counted here are duplicates of files that now live somewhere else. Without
+ *  say is that some of the move ALREADY LANDED — what it moved is at the
+ *  destination and durable, some originals are gone for good, and at least one
+ *  counted here is a duplicate of files that now live somewhere else. Without
  *  this the readout stays silent on all of it, which is the one reading a user
  *  who pressed Rollback must not be left with.
  *
- *  Set by the two moves that copy before they delete: the local cross-FS
+ *  Set by the three moves that copy before they delete: the local cross-FS
  *  move's phase-4 source sweep (`transfer/move_op/cross_fs.rs`), once the whole
- *  copy is at the destination and durable, and the cross-volume move
- *  (`transfer/volume/held_sweeps.rs`), for the landed sources whose originals
- *  were still waiting for the destination's barrier.
+ *  copy is at the destination and durable, the cross-volume move
+ *  (`transfer/volume/held_sweeps.rs`), once it kept a landed original, which it
+ *  can while it still copies, and a move into a zip (`archive_edit/copy_into.rs`), once
+ *  the zip holds everything.
  */
 export type OriginalsStillInPlace = {
   /**
    *  Top-level items — the ones the user picked, files and folders alike, and
-   *  the same unit the sweep's own progress counts in. Never zero: the sweep
-   *  reads the intent at the top of each item, so a stop always leaves at
+   *  the same unit the sweep's own progress counts in. Everything that isn't
+   *  gone, items the move never got to included. A folder the stop caught
+   *  halfway counts as one: part of it is still in place. Never zero: the sweep
+   *  asks about a stop right before a file goes, so a stop always leaves at
    *  least the item it was about to take.
    */
   count: number
@@ -20650,6 +22187,54 @@ export type OtherSource =
   | 'localFile'
   // Text or an address Cmdr doesn't recognize.
   | 'unrecognized'
+
+/**
+ *  The items an operation couldn't take along because this computer can't look their names up: a
+ *  mounted share or a USB stick can list two items under one name, and only one of the two opens
+ *  (`crates/cmdr-operations/DETAILS.md` § "Two files under one listed name").
+ *
+ *  ❗ The operation still completes, and everything else in it went. But what's here is often the
+ *  only copy, so the frontend says it in a warning of its own, ❌ never as part of a count.
+ *  Typed, never a sentence.
+ */
+export type OutOfReach = {
+  /**
+   *  Items no path reaches: a delete or move left them, and the folders holding them, in place;
+   *  a copy or an archive is without them.
+   */
+  unreached: OutOfReachItems | null
+  /**
+   *  Items not brought because the destination folder lists that name for an item no path
+   *  reaches, so writing it would add a second one that looks the same and replacing it can't work.
+   */
+  namesTaken: OutOfReachItems | null
+  /**
+   *  How many of the folders a move was asked for are still in their old place because of
+   *  either. The frontend counts none of them as moved.
+   */
+  foldersKept: number
+  /**
+   *  How many of the event's `files_skipped` (and so `files_processed`) are here. None of them
+   *  was at the destination already, which is what the skip wordings say.
+   */
+  skippedFiles: number
+}
+
+// An item an [`OutOfReach`] names.
+export type OutOfReachItem = {
+  // Its name, as its folder lists it.
+  name: string
+  // The name of the folder that lists it (the destination's for a taken name).
+  folderName: string
+}
+
+// One reason's items in an [`OutOfReach`].
+export type OutOfReachItems = {
+  // How many there are, named below or not.
+  itemCount: number
+  // The first few, in the order the operation met them.
+  named: OutOfReachItem[]
+}
 
 /**
  *  A file that exceeds the destination filesystem's per-file size limit.
@@ -20821,7 +22406,7 @@ export type PaneContextMenuFacts = {
   canTag: boolean
   /**
    *  Whether the right-clicked folder is somewhere a favorite could point back to, so the
-   *  "Add to favorites" item is offered. The affordance half of [`crate::commands::favorites`]'s
+   *  "Add to favorites" item is offered. The affordance half of [`crate::favorite_gate`]'s
    *  own gate; ❗ enforcement stays there, since a context menu is not the only add surface.
    */
   canFavorite: boolean
@@ -20917,6 +22502,22 @@ export type PaneFileEntry = {
    *  as a target (`is_action`).
    */
   action?: string | null
+}
+
+// What a pane filters by, as its host parsed it: a row needs the name AND any of the tags.
+export type PaneFilter = {
+  // The name pattern (`name_filter.rs`). Empty matches every name.
+  name: string
+  /**
+   *  Tag names, in any case or Unicode form. A name no shown row carries is ignored and comes
+   *  back in `NameFilterResult::unknown_tags`, so a tag still being typed hides nothing.
+   */
+  tags: string[]
+  /**
+   *  The name to filter by when `name` matches nothing: `name` without a last word that is
+   *  the start of `tag:`, so typing `tag:` works where no file name holds those letters.
+   */
+  nameFallback: string | null
 }
 
 // Where a pane's listing stands, as the pane shows it.
@@ -21035,6 +22636,13 @@ export type PaneState = {
    *  as `totalFiles: 0` with no rows.
    */
   listing?: PaneListing
+  /**
+   *  Which rows `files` and every row number here belong to, or `None` when nobody can vouch
+   *  that they belong together (a folder that never held still). It changes when the rows do,
+   *  ❌ never for the cursor or the selection, and an agent passes it back with a row number
+   *  (`pane-row-state.ts` counts it).
+   */
+  rowRevision?: number | null
 }
 
 // The switch that shows a [`TopFolderParent`]'s `..`.
@@ -21175,6 +22783,22 @@ export type PathWriteItem = {
   folder: string
   // What a rename calls it: the new name, shown beside the old one. `None` for any other write.
   newName: string | null
+}
+
+/**
+ *  What a move leaves in its old place whoever agrees: private data, links, and what would start by
+ *  itself where it lands. One with nothing to say is `None` on the question.
+ */
+export type PathWriteLeavesBehind = {
+  /**
+   *  The first entry that stays, as a person reads the path. `None` when Cmdr found none before
+   *  it had to stop looking.
+   */
+  first: string | null
+  // How many more entries it found that stay.
+  more: number
+  // There was too much to look through, or a folder couldn't be read, so others may stay too.
+  mayBeMore: boolean
 }
 
 // Whether undo can reverse a write, as the question tells the person.
@@ -21472,7 +23096,7 @@ export type PlatformCapabilities = {
    */
   cpuDiagnostics: boolean
   /**
-   *  This build carries the MCP server's HTTP door (debug and E2E builds, `mcp::HTTP_DOOR`), so
+   *  This build carries the MCP server's HTTP door (debug and E2E builds, `test_mode::E2E_HONORED`), so
    *  its switch and port setting exist. Release builds reach agents through the socket alone.
    */
   mcpHttpDoor: boolean
@@ -21745,7 +23369,10 @@ export type PromiseDropStarted = {
  */
 export type ProposalDecision = {
   verb: ProposalVerb
-  // The group's display name: a path or a pattern, so the user's own data rather than copy.
+  /**
+   *  The group's display name: a path, a pattern, or a server's name, so data rather than copy.
+   *  Empty only in a server's memory line whose name would have been its address.
+   */
   what: string
   // The live op count the user was answering about. 0 for a server group, which has none.
   ops: number
@@ -22212,6 +23839,13 @@ export type RealType = {
   agreement: TypeAgreement
 }
 
+// How much of a typed reason was kept back as private, for the review to say so.
+export type ReasonLeftOut =
+  // An address or a password, and the rest of the reason is remembered.
+  | 'part'
+  // Nothing worth remembering was left, so the rejection has no reason.
+  | 'all'
+
 // What can recreate rebuildable output.
 export type Rebuilder =
   // A package manager (installed dependencies).
@@ -22307,21 +23941,25 @@ export type ReconnectError =
     }
 
 /**
- *  One original the operation left under another name: its own was taken by
- *  the replacement, or the share dropped before it could go back. Shared by failure and cancellation payloads so
- *  every terminal path can tell the user where their bytes are.
+ *  One entry the operation left under another name: an original whose own was taken by
+ *  the replacement or whose share dropped before it could go back, or a part of a replacement
+ *  ([`KeptAsideReason`] says which). Shared by the completion, failure, and cancellation payloads
+ *  so every terminal path can tell the user where their bytes are.
  */
 export type RecoveredOriginal = {
-  // The name the entry had before the replacement took it.
+  /**
+   *  The name the entry had before the replacement took it. For
+   *  [`KeptAsideReason::ReplacementUnfinished`], the name the original has again.
+   */
   path: string
   /**
-   *  Where the original's bytes are now. Typed, so nothing has to parse a path
+   *  Where the kept bytes are now. Typed, so nothing has to parse a path
    *  back out of prose.
    */
   keptAt: string
   /**
    *  Why it isn't at its name, which decides what the person reads and does
-   *  next. Set where the original was kept, the one place that knows.
+   *  next. Set where it was kept, the one place that knows.
    */
   reason: KeptAsideReason
 }
@@ -22381,6 +24019,26 @@ export type RefusedNameReason =
   | 'notAllowed'
 
 /**
+ *  Typed `refused-proxy-queued` event: the notice is waiting. Carries nothing on purpose, like
+ *  `StateRecoveryQueued`: the main window drains it, so a nudge and a window start that race show it
+ *  once.
+ *
+ *  `Serialize` only beside the derive: nothing listens Rust-side.
+ */
+export type RefusedProxyQueued = null
+
+// Where the proxy Cmdr can't use is set.
+export type RefusedProxySource =
+  // An environment variable, which Cmdr reads once, so a fix needs a restart.
+  | {
+      kind: 'variable'
+      // Its name, spelled as it's set (`HTTPS_PROXY`, or its lowercase twin).
+      name: string
+    }
+  // The system's proxy settings, which Cmdr reads for each connection.
+  | { kind: 'systemSettings' }
+
+/**
  *  Typed errors from a registration attempt. The FE branches on `kind`;
  *  never match on the message string.
  */
@@ -22425,7 +24083,14 @@ export type RegistrationStatus =
 
 // What a rejection did, or why it didn't.
 export type RejectResultView =
-  | { kind: 'rejected' }
+  | {
+      kind: 'rejected'
+      /**
+       *  How much of the typed reason Cmdr kept back as private, for the dialog to say so.
+       *  `null` when all of it was kept, or there was none.
+       */
+      reasonLeftOut: ReasonLeftOut | null
+    }
   // Somebody already answered this group. The dialog re-reads rather than insisting.
   | { kind: 'alreadyAnswered'; found: ProposalStatus }
   // No group with that id, which usually means the list on screen is stale.
@@ -22709,6 +24374,31 @@ export type RenameValidityResult = {
 }
 
 /**
+ *  An item a batch rename, or its undo, left under a private name has a name again: Cmdr was
+ *  cut off, or the drive went, while two names swapped or a name changed only its case.
+ *
+ *  ❗ Belongs to NO operation, like [`LeftoversKeptEvent`]: the leftover sweep found it
+ *  (`crates/cmdr-operations/src/in_flight_sweep_parked.rs`), often before any window is there
+ *  to hear it. Once per item: the record retires the moment the item has its name.
+ */
+export type RenamedItemBack = {
+  // The name it had before it was hidden (`IMG_1.JPG`).
+  nameBefore: string
+  /**
+   *  The name it has now: that one, the one it was on its way to, or, when both were
+   *  taken, a ` (recovered)` one.
+   */
+  nameNow: string
+}
+
+/**
+ *  Typed `renamed-items-back-queued` event: an item waits in the queue. Carries nothing on
+ *  purpose, like `StateRecoveryQueued`: the main window drains the queue, so each item is told
+ *  once however many nudges and window starts race it.
+ */
+export type RenamedItemsBackQueued = null
+
+/**
  *  Snapshot of mutable repo state for the breadcrumb chip.
  *
  *  Computed at portal entry and re-emitted by the watcher on every relevant
@@ -22946,6 +24636,8 @@ export type RestrictedWindowSettings = {
    *  different number than the copy dialog for the same byte count.
    */
   appearanceFileSizeFormat: string | null
+  // The palette the window draws its sizes in ("Size colors"): `none`, `app`, or `rainbow`.
+  appearanceSizeColors: string | null
   /**
    *  The UI language the user pinned, or `None` for `'system'` (follow the OS).
    *  Every window resolves its own language (`initWindowLanguageSync`), and
@@ -23073,6 +24765,12 @@ export type RevealHandlerStatus = {
   state: RevealHandlerState
   // Why the switch won't take a yes, or `None` when the user may operate it.
   blockedBy: RevealHandlerBlocker | null
+  /**
+   *  Whether Homebrew installed this copy, so the warning can name `brew uninstall`. Asked
+   *  only while Cmdr holds the key, when there's a warning to word: `false` otherwise, and
+   *  whenever it isn't certain (`super::homebrew`).
+   */
+  installedByHomebrew: boolean
 }
 
 // Why the log couldn't be shown.
@@ -23273,8 +24971,9 @@ export type RollbackSupport =
   | 'sameVolumeMove'
   /**
    *  An all-or-nothing temp+rename rewrite of a zip (an edit, a copy or move
-   *  into one, a compress over an existing one): a cancel leaves the archive
-   *  as it was, so there's nothing partial to undo.
+   *  into one, a compress over an existing one): a cancel before the rewrite
+   *  lands leaves the archive as it was, so there's nothing partial to undo.
+   *  Once a move's has landed, a cancel only stops the originals' removal.
    */
   | 'archiveRewrite'
   /**
@@ -23809,7 +25508,7 @@ export type SavedPlace = {
    *  (`sftp://test_user_1@testnas.local:22/srv`), which is what a tab, a favorite, and an
    *  MCP row point at.
    *
-   *  ❗ Read from `server_volumes::server_places()`, the one place that mints
+   *  ❗ Read from `server_places::server_places()`, the one place that mints
    *  the spelling, ❌ never re-derived here: a second spelling of the prefix
    *  misses the volume its own id names.
    *
@@ -24269,7 +25968,7 @@ export type ScreenReader = 'voiceOver' | 'jaws' | 'nvda' | 'narrator' | 'orca'
 
 /**
  *  Somebody stopped the run. Its results stay on screen: everything already
- *  found is real, and everything the walk read is in the index for next time.
+ *  found is real, and everything the walk read is there for the next search.
  */
 export type SearchCancelledEvent = {
   runId: string
@@ -24389,11 +26088,8 @@ export type SearchPhase =
   | 'resolvingCoverage'
   /**
    *  Coverage IS resolved, and every bit of uncovered ground this run needs is
-   *  already held by a walk in flight. One walk per patch of ground
-   *  (`lifecycle/cover/live.rs`), so all this run can do is wait for that one and
-   *  read what it wrote. ❌ Not [`Walking`](Self::Walking): no folder of this
-   *  run's is being read, and saying otherwise puts "0 folders scanned" under a
-   *  sentence about walking.
+   *  already held by a walk it can only wait for. No desktop run says it: a search
+   *  joins a read that's going on, and that is [`Walking`](Self::Walking).
    */
   | 'waitingForAnotherWalk'
   // Scanning the arena: the half the index already covers.
@@ -24496,6 +26192,13 @@ export type SearchQuery = {
    *  See `engine::search` for the exact-count contract with directory size filters.
    */
   countOnly?: boolean
+  /**
+   *  Finder tags, by name: a match carries ANY of them. Empty asks nothing of the tags.
+   *
+   *  Judged beside the per-entry predicates ([`crate::matcher::CompiledQuery`]), since a
+   *  row's tags aren't in the arena: see `seam::SearchRows::tagged`.
+   */
+  tags?: string[]
 }
 
 export type SearchResult = {
@@ -24548,6 +26251,8 @@ export type SearchResult = {
    *  hides too isn't one of them. Zero when the tier is off.
    */
   hiddenInSystemDirs?: number
+  // Whether the drive's Finder tags could answer a query with tags in it.
+  tagCoverage?: TagCoverage
 }
 
 /**
@@ -24569,6 +26274,8 @@ export type SearchResultEntry = {
    *  at serialization, never stored: in Rust, read [`SearchResultEntry::shown_sizes`].
    */
   shownSize: ShownSizes
+  // Its Finder tags, in the order they were added. Filled for the returned rows alone.
+  tags?: TagRef[]
 }
 
 /**
@@ -24620,8 +26327,8 @@ export type SearchRunCoverage = {
   declined: string[]
   /**
    *  Ground another walk on this volume is covering right now, so this run left
-   *  it alone. Its rows reach the same index, so this is "these arrive a bit
-   *  later", never "these are lost".
+   *  it alone: "these arrive a bit later", never "these are lost". Empty on the
+   *  desktop, whose searches join a read that's going on.
    */
   stillCovering: string[]
   /**
@@ -24635,7 +26342,7 @@ export type SearchRunCoverage = {
    *  server), so this run neither read an index for them nor walked them. The
    *  live twin of `SearchResult::uncovered_scopes`, and the only thing on the
    *  wire that says why a server pane's search came back empty. ❌ Never
-   *  "fixed" by walking: a walk stands an index up for the volume it walks.
+   *  "fixed" by walking: there can be a whole server behind it.
    */
   uncoveredScopes?: string[]
   /**
@@ -24707,6 +26414,11 @@ export type SearchRunCoverage = {
    *  hides too isn't one of them. Zero when the tier is off.
    */
   hiddenInSystemDirs?: number
+  /**
+   *  Whether the drive's Finder tags could answer a query with tags in it. The live twin of
+   *  `SearchResult::tag_coverage`.
+   */
+  tagCoverage?: TagCoverage
 }
 
 /**
@@ -25136,6 +26848,8 @@ export type ServerApprovalResultView =
    *  the card shows), so saving would overwrite a change the card didn't show.
    */
   | { kind: 'serverChanged' }
+  // The SSH config name the card came from leads somewhere else now, or is gone.
+  | { kind: 'sshConfigChanged'; alias: string }
   // That server was saved since the AI suggested adding it, as the place with this id.
   | { kind: 'alreadySaved'; serverId: string }
   // Another saved server took this name since the AI suggested it.
@@ -25174,6 +26888,19 @@ export type ServerConnectOutcome =
    *  forward; retrying the same secret can lock the account.
    */
   | { outcome: 'authentication_rejected' }
+  /**
+   *  SFTP only: the server didn't let us in, and this is what to ask the person for.
+   *  ❗ The only answer an SFTP sign-in ends in, so its sheet never has to guess: a
+   *  place that isn't connected has no volume to ask (`get_volume_sign_in_state`), and
+   *  the shape a dial just learned from the server is the truth.
+   */
+  | {
+      outcome: 'needs_ssh_sign_in'
+      // What the server takes, as the form the sheet renders.
+      shape: SignInShape
+      // Why nobody got in.
+      reason: SignInReason
+    }
   /**
    *  Nothing was ever offered. ❗ Not a rejection: telling someone who has
    *  never entered a password that theirs is wrong is what collapsing the two
@@ -25267,6 +26994,20 @@ export type ServerConnectOutcome =
    *  restarted (`network/os_mount/netfs_wedge.rs`).
    */
   | { outcome: 'sign_in_helper_stuck' }
+  /**
+   *  SMB only: direct connections are switched off, and the share is kept inside Cmdr only,
+   *  so nothing else can open it. ❗ Nothing was dialed; the frontend offers to switch them
+   *  on, naming the share by what this carries.
+   */
+  | {
+      outcome: 'direct_connection_off'
+      // The address the share is dialed at, which its own switch is asked by.
+      server: string
+      // The share.
+      share: string
+      // Which switch is off.
+      scope: DirectOffScope
+    }
   // No route, refused, DNS, or a transport-level breakdown.
   | { outcome: 'unreachable' }
   // The user called it off. ❗ Nothing was registered, remembered, or stored.
@@ -25302,6 +27043,8 @@ export type ServerField =
   | 'bucket'
   // Where a pane opens once connected.
   | 'startFolder'
+  // SFTP: the private key it signs in with, from the user's SSH config.
+  | 'keyFile'
   // NFS: the user and group ids every request acts as.
   | 'uid'
   | 'gid'
@@ -25433,6 +27176,13 @@ export type ServerProposalView = {
    *  gone (approving it then refuses).
    */
   sharesAffected: number | null
+  // The name in the user's SSH config this add came from, when it did.
+  sshHost: string | null
+  /**
+   *  An SFTP add that saves no way to sign in: no key file, and the SSH agent off, so the first
+   *  connect asks.
+   */
+  asksHowToSignIn: boolean
 }
 
 // Which protocol a saved server speaks.
@@ -25656,6 +27406,11 @@ export type SessionCompleteEvent = {
   foldersSucceeded: number
   // Leaf names of items that failed (empty on full success).
   failures: string[]
+  /**
+   *  How many files the archive the items came from holds that no listing shows, so they didn't
+   *  come along (`WriteCompleteEvent::unlisted_in_archive`). Zero for every other source.
+   */
+  unlistedInArchive: number
 }
 
 export type SessionDiagnosticsDto = {
@@ -25732,7 +27487,7 @@ export type SettingValueName =
  *  files") flipped a setting from the native menu. The menu click is the
  *  authoritative state change (see `menu/CLAUDE.md`), so the FE writes the new
  *  value into `listing.showHiddenFiles` rather than re-toggling. Also emitted
- *  from `commands/menu.rs` when the `toggle_hidden_files` IPC (the MCP
+ *  from `menu/hidden_files.rs` when the `toggle_hidden_files` IPC (the MCP
  *  `toggle_hidden` tool) flips the same item.
  */
 export type SettingsChanged = {
@@ -25767,6 +27522,17 @@ export type SftpHostKeyIdentity = {
   algorithm: string
   // Its OpenSSH `SHA256:…` fingerprint.
   fingerprint: string
+}
+
+// How a sign-in on a registered SFTP volume ended.
+export type SftpSignInReply = {
+  // The same answer a first connect gives, so the sheet reads both one way.
+  outcome: ServerConnectOutcome
+  /**
+   *  The Remember box was on and the secret store wouldn't keep the secret. The
+   *  connection stands; the sheet says `secret_not_stored`.
+   */
+  rememberRefused: boolean
 }
 
 /**
@@ -26061,6 +27827,23 @@ export type ShownSizes = {
   onDiskDiffers: boolean
 }
 
+// Why a server let nobody in, in the terms a sign-in sheet words.
+export type SignInReason =
+  // Nothing was offered. ❗ Not a rejection.
+  | 'nothing_offered'
+  // The server turned the password down.
+  | 'password_rejected'
+  // The server turned down every key it was shown.
+  | 'keys_rejected'
+  // There is no ssh-agent, or it holds no keys.
+  | 'agent_holds_no_keys'
+  // The key file is missing, unreadable, or not a private key.
+  | 'key_file_unreadable'
+  // The key file is encrypted, and nothing unlocked it.
+  | 'key_passphrase_needed'
+  // The passphrase somebody typed doesn't unlock the key file.
+  | 'key_passphrase_wrong'
+
 /**
  *  What a "Sign in" affordance on a volume asks a person for: the FORM the sheet
  *  renders, decided by the backend rather than by the sheet's mode or the
@@ -26072,12 +27855,16 @@ export type ShownSizes = {
  *  so a value stored earlier describes a session that may no longer exist, and it
  *  goes wrong in both directions: a stale [`Nothing`](Self::Nothing) leaves a
  *  volume that now wants a password with no way in, and a stale
- *  [`KeyPassphrase`](Self::KeyPassphrase) asks for a secret the session doesn't
- *  use. [`Volume::sign_in_prompt`](super::Volume::sign_in_prompt) is the read.
+ *  [`Password`](Self::Password) asks for a secret the session doesn't use.
+ *  [`Volume::sign_in_prompt`](super::Volume::sign_in_prompt) is the read.
+ *
+ *  ❗ A saved place that isn't connected has no volume to ask, so ITS shape rides
+ *  the answer of the dial that needed a person
+ *  (`ServerConnectOutcome::NeedsSshSignIn` in the app).
  *
  *  ❗ **Whether the username is editable is a property of the VARIANT, not of the
- *  sheet's mode.** [`Password`](Self::Password) and
- *  [`KeyPassphrase`](Self::KeyPassphrase) render it read-only, because SFTP's and
+ *  sheet's mode.** [`Password`](Self::Password) and [`Ssh`](Self::Ssh) render it
+ *  read-only, because SFTP's and
  *  WebDAV's `reconnect_with_credentials` refuse a changed username: the volume id
  *  IS the account, and authenticating as somebody else under this volume's name
  *  would index another account's files.
@@ -26111,14 +27898,25 @@ export type SignInShape =
    */
   | { kind: 'password' }
   /**
-   *  The passphrase on a key file, under a read-only username.
+   *  An SSH server that takes keys, under a read-only username: the ssh-agent, a
+   *  key file, a key file's passphrase, and a password where the server takes one
+   *  too. A server that takes only a password is [`Password`](Self::Password).
    *
-   *  ❗ Same rule as [`Password`](Self::Password), refresh included: this is
-   *  NOT a never-save variant. Encrypting a key asks that the passphrase not be
-   *  left lying around, and a user who chose to remember it has already
-   *  answered that question themselves.
+   *  ❗ Same rule as [`Password`](Self::Password) for a typed passphrase, refresh
+   *  included: this is NOT a never-save variant. Encrypting a key asks that the
+   *  passphrase not be left lying around, and a user who chose to remember it has
+   *  already answered that question themselves.
    */
-  | { kind: 'key_passphrase' }
+  | {
+      kind: 'ssh'
+      // What to ask for first.
+      ask: SshAsk
+      /**
+       *  Whether the server takes a typed password as well. ❗ `false` means ❌ no
+       *  password box at all: nothing typed there could work.
+       */
+      passwordAccepted: boolean
+    }
   /**
    *  An S3 secret access key, under the access key id it belongs to, read-only.
    *
@@ -26135,6 +27933,29 @@ export type SignInShape =
       kind: 'username_password'
       // Whether the sheet offers "Connect as guest" beside the two fields.
       guestAllowed: boolean
+    }
+
+/**
+ *  What a person picked in the sign-in sheet, which is ALL that round offers.
+ *
+ *  ❗ Also what says what a typed secret IS: a passphrase is ❌ never sent to a
+ *  server as a password.
+ */
+export type SignInWith =
+  // The typed password.
+  | { kind: 'password' }
+  // The typed passphrase, for the key file already saved.
+  | { kind: 'key_passphrase' }
+  /**
+   *  The keys in the ssh-agent. ❗ Picking this is the consent to show them to
+   *  this server.
+   */
+  | { kind: 'agent' }
+  // This key file, with the typed passphrase when it needs one.
+  | {
+      kind: 'key_file'
+      // Where it is on this machine.
+      path: string
     }
 
 /**
@@ -26306,6 +28127,16 @@ export type SkipCause =
    *  leaves out.
    */
   | { kind: 'link' }
+  /**
+   *  It's a link to what stands at the destination, to something in there, or to a folder
+   *  around it: an overwrite would have destroyed what it leads to (#2436).
+   */
+  | { kind: 'linkToDestination' }
+  /**
+   *  It's a link, and nobody could tell whether it leads to what stands at the destination, so
+   *  an overwrite kept both.
+   */
+  | { kind: 'linkUnverifiable' }
   // A move found it Locked and left it in place.
   | { kind: 'locked' }
   // It left its folder while the operation waited in the queue.
@@ -26315,6 +28146,16 @@ export type SkipCause =
    *  it can't hold).
    */
   | { kind: 'nameRefused' }
+  /**
+   *  Its folder lists it, and no path on this computer reaches it: another item there has the
+   *  same listed name, or its own lookup finds nothing.
+   */
+  | { kind: 'outOfReach' }
+  /**
+   *  The destination folder lists its name for an item no path reaches, so writing it would add
+   *  a second one that looks the same.
+   */
+  | { kind: 'nameTakenOutOfReach' }
 
 /**
  *  Why a rollback left one item alone rather than reversing it — the rollback
@@ -26332,12 +28173,15 @@ export type SkipCause =
  *  "reason not recorded" and never a default: a pre-v2 row, a mutation path that
  *  recorded its own `Skipped` outcome, and the inverse op's mirror rows all have no
  *  rollback verdict to report. `AlreadyGone` counts as reversed (the desired end
- *  state already holds), so it lands `RolledBack` and is never stored.
+ *  state already holds), so it lands `RolledBack`; it's stored only while a batch
+ *  rename's rotation is being undone, so only a quit in there leaves one.
  *
- *  WHICH variant is stored is reporting fidelity only: no variant may change
- *  whether an item is skipped, retried, or forced. That a reason is stored at all
- *  is load-bearing: it tells a row a rollback held back (which "Roll back the rest" retries)
- *  from the operation's own skip (`RollbackUnit::awaits_reversal`).
+ *  WHICH variant is stored is reporting fidelity: none may change whether an item is
+ *  skipped, retried, or forced. (On a batch rename's rows, `AlreadyGone` and `Vanished`
+ *  also tell the next undo that whatever is at the new name isn't this row's item.)
+ *  That a reason is stored at all is load-bearing: it tells a row a rollback held back
+ *  (which "Roll back the rest" retries) from the operation's own skip
+ *  (`RollbackUnit::awaits_reversal`).
  */
 export type SkipReason =
   /**
@@ -26394,6 +28238,22 @@ export type SkipReason =
    */
   | 'inUse'
   /**
+   *  Undoing a move between two places brought the file home, but the moved copy was in
+   *  use, so it's still there too. The row says what came home (`came_home`), and the
+   *  next undo removes only the copy.
+   */
+  | 'movedCopyInUse'
+  /**
+   *  The same, where the moved copy couldn't be removed for another reason (missing
+   *  rights, a lost connection).
+   */
+  | 'movedCopyStays'
+  /**
+   *  An earlier undo brought the file home and left the moved copy. One of the two
+   *  changed since, or couldn't be checked, so both stay.
+   */
+  | 'bothKept'
+  /**
    *  The row's stored path names no place undo can act on (relative text, a `..`
    *  name, or anything else the typed app path refuses), so the undo never touches
    *  it. No operation Cmdr journals writes one; it guards a damaged or hand-edited log.
@@ -26415,7 +28275,7 @@ export type SkipReason =
   | 'nameRefused'
   /**
    *  A transfer left the item out because it has no contents to copy (a symbolic link
-   *  the destination can't hold, a device, fifo, or socket), or, for a folder, because
+   *  onto a share that has none, a device, fifo, or socket), or, for a folder, because
    *  everything in it is one. Only a transfer's `source_item_done` carries it; no
    *  rollback stores it.
    */
@@ -26427,6 +28287,26 @@ export type SkipReason =
    *  carries it; no rollback stores it.
    */
   | 'brokenLink'
+  /**
+   *  A transfer left the item out because it's a link and the destination's file system
+   *  can't hold one (FAT, exFAT). Or, for a folder, because everything in it is one, or
+   *  because one would have taken its place. Only a transfer's `source_item_done`
+   *  carries it; no rollback stores it.
+   */
+  | 'linkNotHeld'
+  /**
+   *  A copy or move left a symbolic link out because it leads to the very item it would
+   *  have replaced, to something in there, or to a folder around it, so replacing that
+   *  would have destroyed what the link leads to. Only a transfer's `source_item_done` and
+   *  its counts carry it; no rollback stores it.
+   */
+  | 'linkToDestination'
+  /**
+   *  It would have replaced another item the person picked for the same copy or move, so
+   *  both stay. Only a transfer's `source_item_done` and its counts carry it; no rollback
+   *  stores it.
+   */
+  | 'alsoPicked'
 
 /**
  *  How many items one completed operation left out for one typed reason. Typed,
@@ -26912,6 +28792,42 @@ export type SqlitePageCache = {
   liveReadConnections: number
 }
 
+// Which question an [`SignInShape::Ssh`] sheet opens on.
+export type SshAsk =
+  // Which key to use: the ones in the ssh-agent, or a key file.
+  | 'keys'
+  // The account's password.
+  | 'password'
+  // The passphrase on the key file.
+  | 'key_passphrase'
+
+// One alias from `~/.ssh/config`, resolved to what the add form fills in.
+export type SshConfigHost = {
+  // The name on its `Host` line.
+  alias: string
+  // The address it dials.
+  host: string
+  // The port it dials.
+  port: number
+  // The account it signs in as: the local one when the config names none.
+  username: string
+  // The private key's absolute path, when the config names one Cmdr can place.
+  keyFile: string | null
+  // Why Cmdr can't connect it yet; `null` when it can.
+  proxy: SshConfigProxy | null
+}
+
+// What an alias's connection goes through.
+export type SshConfigProxy =
+  // Another server first (`ProxyJump`).
+  | {
+      kind: 'jump'
+      // That server, as the config names it.
+      host: string
+    }
+  // A program (`ProxyCommand`).
+  | { kind: 'command' }
+
 /**
  *  What becomes of a [`StagedLeftovers`] group.
  *
@@ -27157,6 +29073,34 @@ export type StateRecovery = {
  *  `Serialize` only beside the derive, like `SecurityNoticeRaised`: nothing listens Rust-side.
  */
 export type StateRecoveryQueued = null
+
+// Why one file of a selection stayed closed. The frontend words every variant.
+export type StayedClosed =
+  // Nothing is at its path any more.
+  | { type: 'gone' }
+  // The OS knows no app for it.
+  | { type: 'noApp' }
+  /**
+   *  It runs when opened (a program, a script, a shortcut to one), and a selection never
+   *  starts those.
+   */
+  | { type: 'runsWhenOpened' }
+  /**
+   *  The app one of Cmdr's open rules names for it is gone
+   *  ([`OpenPathError::RuleAppMissing`]'s fields).
+   */
+  | { type: 'ruleAppMissing'; extension: string; appName: string }
+  /**
+   *  Its volume hands out paths no other app can open right now
+   *  ([`OpenPathError::NotOnThisMac`]).
+   */
+  | { type: 'notOnThisMac' }
+  // Windows: its path has no plain spelling another app reads ([`OpenPathError::NoPlainPath`]).
+  | { type: 'noPlainPath' }
+  // The OS was asked and refused, or it's no plain file any more.
+  | { type: 'notOpened' }
+  // The OS didn't answer in time. The app may still open it.
+  | { type: 'timedOut' }
 
 /**
  *  The remembered time left after each checklist step finishes, keyed by the
@@ -28051,6 +29995,17 @@ export type SystemSnapshot = {
   live: LiveSystemState | null
 }
 
+// What macOS calls the seven system color tags.
+export type SystemTagColorNames = {
+  // Per color index 1-7 (slot 0 is gray), its name in every language macOS ships.
+  byColor: string[][]
+  /**
+   *  The name Finder gives a red tag on this Mac today, in the system's language ("Rot" on a
+   *  German Mac, whatever Cmdr speaks). `None` where it isn't known.
+   */
+  currentRed: string | null
+}
+
 /**
  *  `system-text-size-changed`:the macOS Accessibility > Display > Text Size
  *  value changed. `multiplier` is the new system text-size multiplier (1.0 =
@@ -28077,6 +30032,14 @@ export type TabContextAction = {
   action: string
 }
 
+// The two places a tab's history leads to from here.
+export type TabHistory = {
+  // Where Back goes, `None` at the oldest entry.
+  back: string | null
+  // Where Forward goes, `None` at the newest.
+  forward: string | null
+}
+
 // Represents a tab in a pane (for MCP state reporting).
 export type TabInfo = {
   id: string
@@ -28098,7 +30061,35 @@ export type TabInfo = {
    *  frontend's push) reads as [`ColumnTrack::DEFAULT_ORDER`].
    */
   columnOrder?: ColumnTrack[]
+  /**
+   *  Where Back and Forward would take this tab: what lets an agent working under a grant be refused before
+   *  the pane moves. `None` from a frontend that didn't say, which no check may read as "nowhere". Never in
+   *  `cmdr://state`.
+   */
+  history?: TabHistory | null
 }
+
+/**
+ *  Whether a drive's Finder tags could answer a query that names some.
+ *
+ *  [`AllRead`](Self::AllRead) for every query that names none: it's only worth a sentence to
+ *  somebody who asked by tag.
+ */
+export type TagCoverage =
+  // They could, as far as the rest of the coverage goes.
+  | 'allRead'
+  /**
+   *  The index holds the drive's files and is still reading their tags, so a tagged file can be
+   *  missing from the answer until that's done.
+   */
+  | 'stillReading'
+  /**
+   *  The index holds the tags of part of the drive, and nothing is reading the rest (it's
+   *  unplugged, or indexing is off for it), so tagged files can be missing for good.
+   */
+  | 'partlyRead'
+  // Cmdr has no tags for this drive (a server or a phone), so what the index covers can't match.
+  | 'notKept'
 
 // Why the tag editor's apply refused before touching anything.
 export type TagEditRefusal =
@@ -28247,7 +30238,7 @@ export type TagsOnSelection = {
 /**
  *  `tags-skipped`: a color-tag toggle (keyboard command or context-menu circle) left
  *  `count` files alone because their existing tags couldn't be read or fully decoded
- *  (`file_system::tags_io::toggle_color`). Emitted to the main window, which raises a
+ *  (`file_system::tags_io::toggle_colors`). Emitted to the main window, which raises a
  *  warning toast, so the person learns why those files didn't change color.
  */
 export type TagsSkipped = {
@@ -28894,8 +30885,8 @@ export type TrackedState =
  *  than I can see at the destination?" from whichever one they hold.
  *
  *  Built from the in-flight table where there is one. An operation without one
- *  still answers for the wait on a DECISION, off its own pause gate and conflict
- *  slot (`WriteOperationState::activity`), with no count to report and no
+ *  still answers for the wait on a DECISION, off its own pause gate and question
+ *  slots (`WriteOperationState::activity`), with no count to report and no
  *  stillness that isn't the answerer's.
  */
 export type TransferActivity = {
@@ -28940,6 +30931,11 @@ export type TransferActivity = {
    *  an operation's paths, not its volumes.
    */
   reconnectingVolume: string | null
+  /**
+   *  What an undo is giving a moment, while [`waiting_on`](Self::waiting_on)
+   *  is [`InUse`](TransferWaitReason::InUse), and `None` otherwise.
+   */
+  itemsInUse: ItemsInUse | null
 }
 
 /**
@@ -29095,8 +31091,11 @@ export type TransferWaitReason =
   // Every in-flight task is parked waiting for the SOURCE to produce bytes.
   | 'source'
   /**
-   *  A conflict prompt is open and unanswered: the operation is parked until
-   *  somebody decides skip / overwrite / rename. The clash itself, with the
+   *  A question is open and unanswered, and the operation is parked until
+   *  somebody decides. Nearly always a clash (skip / overwrite / rename); a
+   *  move's Locked items and an archive Cmdr couldn't open read the same, and
+   *  `cmdr://state` names those in `pendingLockedSources` and
+   *  `pendingUnopenableArchive`. The clash itself, with the
    *  `ConflictId` an answer must name, rides `cmdr://state`'s
    *  `pendingConflict` block and `WriteConflictEvent`; a hand answers through
    *  the dialog, an agent through `resolve_conflict`, and the operation is
@@ -29115,6 +31114,13 @@ export type TransferWaitReason =
    *  [`TransferActivity::reconnecting_volume`] names which one.
    */
   | 'reconnecting'
+  /**
+   *  An undo met an item something else holds (another app has it open, a
+   *  server is still closing it) and gives it a moment before trying again.
+   *  Seconds at most. [`TransferActivity::items_in_use`] says which one, or
+   *  how many.
+   */
+  | 'inUse'
 
 // Human-readable values so the frontend can populate filter UI.
 export type TranslateDisplay = {
@@ -29158,6 +31164,8 @@ export type TranslatedQuery = {
   excludeDirNames: string[] | null
   caseSensitive: boolean | null
   excludeSystemDirs: boolean | null
+  // Finder tags, by name: a match carries any of them.
+  tags: string[]
 }
 
 /**
@@ -29209,13 +31217,25 @@ export type TrashRefusalKind =
   | 'inUse'
   /**
    *  macOS couldn't find a Trash for the item's volume
-   *  (`NSFeatureUnsupportedError`), or on Windows the item's drive has no Recycle Bin
-   *  that can take it (the Shell would have deleted it for good, so Cmdr stopped it).
+   *  (`NSFeatureUnsupportedError`), or on Windows the item's drive keeps no Recycle Bin
+   *  (the Shell would have deleted it for good, so Cmdr stopped it).
    *  On macOS it reads as "this volume doesn't have one", and that is what it says for
    *  a File Provider folder the app can't reach, which is why the UI treats it as
    *  permission-adjacent rather than as a fact about the disk.
    */
   | 'noTrashForVolume'
+  /**
+   *  The item is bigger than its drive's Recycle Bin takes, so the Shell would have deleted
+   *  it for good and Cmdr stopped it. A higher limit in the bin's Properties lets it
+   *  through, and a permanent delete still works. Only Windows reports it.
+   */
+  | 'pastBinLimit'
+  /**
+   *  The drive has a Recycle Bin, but the Shell wouldn't move the item into it and would have
+   *  deleted it for good, so Cmdr stopped it: a damaged bin, mostly. ❌ No surface offers a
+   *  permanent delete for it, since the bin can be repaired. Only Windows reports it.
+   */
+  | 'binRefused'
   /**
    *  The Recycle Bin can't take an item with this name: Windows' Shell reads a name ending in
    *  a period or space, or a device name (`aux.txt`), as another file, so Cmdr never asks it.
@@ -29261,6 +31281,8 @@ export type TrashRefusedItems = {
    *  `strongest_refusal` the all-refused error reports.
    */
   reason: TrashRefusalKind
+  // Every reason with its own count, `reason` first: a mixed batch says each one.
+  byReason?: TrashRefusedReason[]
   /**
    *  The refused items Finder may still take, as wire paths: the same list
    *  `WriteOperationError::TrashRefused::finder_may_trash` carries. Paths, ❌ not
@@ -29268,6 +31290,14 @@ export type TrashRefusedItems = {
    *  about it would read as "already gone".
    */
   finderMayTrash?: string[]
+}
+
+// How many of a trash's refused items one reason kept.
+export type TrashRefusedReason = {
+  // Why they stayed.
+  reason: TrashRefusalKind
+  // How many top-level items it kept.
+  itemCount: number
 }
 
 /**
@@ -29659,10 +31689,15 @@ export type UndecidedReason =
    *  land here until that's settled.
    */
   | 'insideKindsDiffer'
-  // A folder here or above couldn't be read on one side.
+  // A folder here, above, or inside a folder that meets a file couldn't be read whole on one side.
   | 'folderNotRead'
   // Comparing by content, and one of the files couldn't be read.
   | 'contentUnreadable'
+  /**
+   *  This computer can't open an item of this name on one side: a share macOS mounted lists it,
+   *  and no lookup finds it, often beside another whose name looks the same.
+   */
+  | 'nameOutOfReach'
 
 /**
  *  The whole job's undo result: a per-operation breakdown plus the totals the UI
@@ -29817,6 +31852,31 @@ export type UnlockOutcome =
   // Checked and refused. Nothing was kept or saved.
   | 'wrongPassword'
 
+/**
+ *  The person's answer to a [`WriteUnopenableArchiveEvent`]. A no is the ordinary
+ *  cancel.
+ */
+export type UnopenableArchiveAnswer =
+  // Make the archive as asked, for another app to open.
+  | 'make_anyway'
+  /**
+   *  Make a zip of the same items instead, beside where the 7z would have gone,
+   *  under a free name. Only when the question offered it.
+   */
+  | 'make_zip'
+
+// What the backend did with a [`UnopenableArchiveAnswer`].
+export type UnopenableArchiveAnswerOutcome =
+  // The compress was waiting on this question and carries on with the answer.
+  | 'answered'
+  /**
+   *  The operation is live but isn't asking this: somebody answered first, a
+   *  cancel took the question away, or it never offered a zip.
+   */
+  | 'not_asking'
+  // Nothing is registered under this operation id.
+  | 'unknown_operation'
+
 // What an [`FavoriteReach::Unplugged`] favorite is waiting for.
 export type UnpluggedKind =
   // A local drive (or a non-SMB network mount) that isn't mounted.
@@ -29839,17 +31899,34 @@ export type UnreachableHint =
    */
   'local_network_permission'
 
-// One list whose latest save didn't land, as the person hears about it.
+// What a save that didn't land would have changed, in the words the notice has.
+export type UnsavedChange =
+  | { kind: 'added'; name: string }
+  | { kind: 'removed'; name: string }
+  | { kind: 'changed'; name: string }
+  // Several changes, a new order, or one that can't be told.
+  | { kind: 'other' }
+
+/**
+ *  One list with a change that didn't save, as the person hears about it. ❌ Never log one: the
+ *  change carries a name the person typed.
+ */
 export type UnsavedList = {
   list: SavedList
   reason: UnsavedReason
+  change: UnsavedChange
+  /**
+   *  Goes up when what's unsaved changes, so a notice the person closed comes back for a new
+   *  change and stays closed for the same one.
+   */
+  serial: number
 }
 
 /**
- *  Typed `unsaved-list-queued` event: an [`UnsavedList`] is waiting in the queue. Carries
- *  nothing on purpose, like `StateRecoveryQueued`: the main window drains the queue.
+ *  Typed `unsaved-lists-changed` event: [`unsaved_lists`] answers something new. Carries nothing on
+ *  purpose: the main window asks.
  */
-export type UnsavedListQueued = null
+export type UnsavedListsChanged = null
 
 // Why a list's save didn't land, as much as the person can act on.
 export type UnsavedReason =
@@ -30155,6 +32232,11 @@ export type UpgradeResult =
    *  Nothing was dialed, and a later press may work.
    */
   | { status: 'mountNotResponding' }
+  /**
+   *  The person switched direct connections off while this press was still on its way, so
+   *  there's none: the newer choice wins.
+   */
+  | { status: 'switchedOff' }
 
 // What Spotlight recorded about the item's use.
 export type Usage = {
@@ -30584,6 +32666,12 @@ export type ViewerError =
    *  offers Retry.
    */
   | { kind: 'deviceDisconnected' }
+  /**
+   *  A person switched the share's direct connection off while the viewer read over it
+   *  (`VolumeError::DirectConnectionOff`). Opened again, the file reads through whatever
+   *  serves the share now, so the FE offers Retry.
+   */
+  | { kind: 'directConnectionOff' }
   | { kind: 'notEnoughSpace'; needed: number; available: number }
 
 /**
@@ -30876,6 +32964,8 @@ export type VolumeContextAction = {
   volumeId: string
   // The target volume's display name (for confirmation copy).
   volumeName: string
+  // The volume's root as the menu showed it (`eject_volume`'s `shown_root`).
+  volumeRoot: string | null
 }
 
 /**
@@ -30968,6 +33058,19 @@ export type VolumeCopyConfig = {
    *  (`WriteOperationConfig::packed_by`).
    */
   rememberOriginals?: boolean
+  /**
+   *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+   *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+   *  was told, and the move keeps every original that would lose some
+   *  (`appearedDuringMove.streamsKeptCount` counts them).
+   */
+  warnedOfLostStreams?: boolean
+  /**
+   *  The person was told that folders here may be links to other folders, which nobody can tell
+   *  apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+   *  is switched off: that one is refused either way.
+   */
+  acceptHiddenLinks?: boolean
 }
 
 /**
@@ -31319,6 +33422,16 @@ export type VolumeError =
    */
   | { type: 'holdsUnlistedItems'; data: string }
   /**
+   *  The item is a link, and this server (Samba 4.20 and 4.21) or the OS's mount of it would act on
+   *  what it leads to, so nothing was done to either. Carries the link's path.
+   *
+   *  ❌ Never [`PermissionDenied`](Self::PermissionDenied), which sends the person after rights
+   *  that wouldn't change it: only the server itself can change such a link. Raised by a delete, a
+   *  rename, and an xattr write on SMB (`cmdr-smb` `link_sense.rs`) and on a local path of a
+   *  mounted share (`dir_read::hidden_loops::refuse_acting_through`).
+   */
+  | { type: 'linkActsOnTarget'; data: string }
+  /**
    *  The destination can't promise that something new leaves what already holds
    *  its name alone, so nothing was put there. Carries the path that was asked for.
    *
@@ -31367,6 +33480,16 @@ export type VolumeError =
    *  same until its settings change, so it's ❌ never retried. SMB-only.
    */
   | { type: 'encryptionUnavailable'; data: string }
+  /**
+   *  A person switched Cmdr's own connection to this share off, so Cmdr closed it and won't
+   *  open it again by itself. Carries the share's name.
+   *
+   *  ❗ A [`transport_fault`](Self::transport_fault): what a call in flight had done is as
+   *  unknown as after any dropped connection, so whatever settles a cut-off call settles this
+   *  one. ❌ Never retried, waited out, or carried on over the OS mount, though: the answer
+   *  changes only when a person switches it on again. SMB-only.
+   */
+  | { type: 'directConnectionOff'; data: string }
   /**
    *  The destination took every byte of a write, then never confirmed it stored
    *  them. Carries what the backend reported, for the technical-details panel.
@@ -31717,7 +33840,8 @@ export type VolumeUnmounted = {
    *  The volume's id, set only when the volume itself is gone: every pane on it
    *  moves. `None` says only `volume_path` went, so only a pane under it moves:
    *  a promoted volume keeps serving from another mount, and a Windows share
-   *  whose mapped letter went keeps its UNC root (#1492).
+   *  whose mapped letter went keeps its UNC root (#1492). The one exception: another
+   *  share is at that letter by now, so the id of the one that left says whose panes move.
    *
    *  ❗ The id is what the consumer acts on when set, because a "Forget server"
    *  takes the row out of the store and a path lookup would then find nothing.
@@ -31851,9 +33975,8 @@ export type WalkEnding =
   | 'completed'
   /**
    *  It stopped before covering its frontier: the drive went away mid-walk, a
-   *  root couldn't be read, or the volume couldn't be walked at all. Whatever
-   *  it did read is in the index; the rest is still frontier and the next
-   *  search asks for it again.
+   *  root couldn't be read, or the volume couldn't be walked at all. What it did
+   *  read still answers the next search, which asks for the rest again.
    */
   | 'interrupted'
   // Somebody stopped it (Escape, or the dialog closing).
@@ -32060,6 +34183,11 @@ export type WriteCompleteEvent = {
    */
   refused?: TrashRefusedItems | null
   /**
+   *  What a trash reported done that may be deleted for good. `None`, the ordinary
+   *  case, means nothing. See [`MayBeDeletedItems`].
+   */
+  mayBeDeleted?: MayBeDeletedItems | null
+  /**
    *  What the destination couldn't store of the sources' metadata (creation
    *  dates on a server without them, Finder tags on a phone), counted only
    *  where a source item had something worth keeping. `None`, the ordinary
@@ -32106,6 +34234,30 @@ export type WriteCompleteEvent = {
    *  case, means no reason came up.
    */
   skipReasons?: SkipReasonCount[]
+  /**
+   *  What stayed behind because no path on this computer reaches it. `None`, the ordinary case,
+   *  means everything was in reach. See [`OutOfReach`].
+   */
+  outOfReach?: OutOfReach | null
+  /**
+   *  What came of a compress that asked about an archive Cmdr couldn't open. `None`, the
+   *  ordinary case and every other operation's, means it never asked. See [`AskedAboutArchive`].
+   */
+  askedAboutArchive?: AskedAboutArchive | null
+  /**
+   *  The entries a synchronize run kept under another name while it replaced a file with a
+   *  folder or a folder with a file: what turned up in an old folder since the review, and
+   *  what had landed of a replacement that wasn't complete. Empty, the ordinary case and every
+   *  other operation's, means it kept none.
+   */
+  keptAside?: RecoveredOriginal[]
+  /**
+   *  How many files the archive a copy, a move, or a synchronize run read from holds that no listing shows,
+   *  so they didn't come along: their names aren't safe to put in a folder, or another entry has
+   *  their place. Zero, the ordinary case, says nothing. Counted for the whole archive, whichever
+   *  items were picked: a refused name says nothing true about the folder it belongs to.
+   */
+  unlistedInArchive?: number
 }
 
 /**
@@ -32265,6 +34417,11 @@ export type WriteErrorEvent = {
    *  refusal that happened before any work started.
    */
   progressAtStop: ProgressAtStop | null
+  /**
+   *  What a synchronize run had already trashed that may be deleted for good, as
+   *  `WriteCompleteEvent::may_be_deleted` says for one that ran through.
+   */
+  mayBeDeleted?: MayBeDeletedItems | null
 }
 
 /**
@@ -32336,6 +34493,12 @@ export type WriteOperationConfig = {
    *  hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
    */
   packedBy?: string | null
+  /**
+   *  The person was told that folders here may be links to other folders, which nobody can tell
+   *  apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+   *  is switched off: that one is refused either way.
+   */
+  acceptHiddenLinks?: boolean
 }
 
 // Errors that can occur during write operations.
@@ -32485,6 +34648,20 @@ export type WriteOperationError =
    */
   | { type: 'shares_its_name'; path: string }
   /**
+   *  An item picked for a copy, a move, or a compress whose folder lists it while no lookup finds
+   *  it (`out_of_reach.rs`): it's there, and this computer can't open it by its name. ❌ Never
+   *  [`SourceNotFound`](Self::SourceNotFound), which would call it gone. Nothing was touched.
+   */
+  | { type: 'item_out_of_reach'; path: string }
+  /**
+   *  The folder already holds an item under `path`'s name, stored in a form no lookup reaches from
+   *  here (a server's decomposed `café` on a share macOS mounted). ❗ Not
+   *  [`DestinationExists`](Self::DestinationExists): nothing here can overwrite, rename, or delete
+   *  the item in the way. Refused before anything is written (`twin_names.rs`): going on added a
+   *  look-alike beside it (#2229).
+   */
+  | { type: 'name_out_of_reach'; path: string }
+  /**
    *  The names a transfer gave its items one by one can't all be honoured,
    *  so it refused before anything was admitted or written. `reason` says
    *  which rule, and `path` is the item, landing path, or destination that
@@ -32519,10 +34696,10 @@ export type WriteOperationError =
    */
   | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
   /**
-   *  A fresh ZIP would hold an entry the archive reader quarantines: a name
+   *  A new or edited ZIP would hold an entry the archive reader quarantines: a name
    *  that climbs out of the archive (a macOS `..\notes.txt` reads as
-   *  `../notes.txt`), nests too deep, or turns into nothing. Refused from the
-   *  plan, before a byte is compressed. `entry` is the name as it would be
+   *  `../notes.txt`), nests too deep, or turns into nothing. Refused before
+   *  anything is written. `entry` is the name as it would be
    *  written, so the message can say which file.
    */
   | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }
@@ -32572,7 +34749,58 @@ export type WriteOperationError =
    *  `entry` the entry that would sit under `file`, both inner paths.
    */
   | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
+  /**
+   *  The zip doesn't list an item the edit was asked to delete, rename, or
+   *  replace: it changed since the pane listed it. Refused before anything is
+   *  written, even when the edit's other items are there. `path` is the zip,
+   *  `name` the missing item's inner path.
+   */
+  | { type: 'archive_entry_not_found'; path: string; name: string }
+  /**
+   *  The zip being edited isn't provably the one the edit read any more: another app
+   *  saved, moved, or deleted it meanwhile. Looked at right before the edit would have
+   *  replaced it, so the newer zip stays as it is, and nothing of the edit went into it.
+   *  `path` is the zip.
+   */
+  | { type: 'archive_changed_meanwhile'; path: string }
   | { type: 'symlink_loop'; path: string }
+  /**
+   *  A folder on a network share may be a link to another folder, and nobody can tell: removing
+   *  it would take the other folder's files. Refused before anything is removed. `path` is the
+   *  first folder of the selection, `share` the name its volume shows, and `why` says whether the
+   *  person may go on (`LinkDoubt::is_switched_off`: they switch the direct connection on
+   *  instead). For `LinkDoubt::SameFolder`, `path` is one of the two, and `same_as` the name of
+   *  the other, right beside it.
+   */
+  | {
+      type: 'folders_may_be_links'
+      path: string
+      volumeId: string
+      share: string
+      why: LinkDoubt
+      sameAs?: string | null
+    }
+  /**
+   *  A folder on a mounted share holds a link that leads back up its own path. The mount calls
+   *  it a folder that isn't empty, so nothing can remove it from here, and the whole delete is
+   *  refused before anything goes. `path` is the link, `leads_to` the folder it leads back to.
+   */
+  | { type: 'link_leads_back'; path: string; leadsTo: string }
+  /**
+   *  The item is a link on a mounted share, and through the mount everything done to it lands on
+   *  what it leads to (`cmdr_fs::dir_read::hidden_loops::gives_away_a_link`): a delete takes that
+   *  file, and a replace writes over it. So the link and its target are both left alone. `path` is
+   *  the link, `share` the name its volume shows, and `why` says what keeps the direct connection,
+   *  which could act on the link itself, from being used.
+   */
+  | { type: 'link_on_mount'; path: string; volumeId: string; share: string; why: LinkDoubt }
+  /**
+   *  The item is a link, and its server passes every change on to what the link leads to (Samba
+   *  4.20 and 4.21, over Cmdr's own connection too), so the link and its target were both left
+   *  alone (`VolumeError::LinkActsOnTarget`). Only the server itself can change such a link.
+   *  Met at the item, so a delete of the folder holding it may have removed others by then.
+   */
+  | { type: 'link_acts_on_target'; path: string }
   /**
    *  The destination's file system refused to hold a symlink the copy carries (no link
    *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
@@ -32698,6 +34926,18 @@ export type WriteOperationError =
        *  a file that had already ridden out its share of outages).
        */
       gaveUpAfterSecs: number | null
+    }
+  /**
+   *  A person switched Cmdr's direct connection to a share this operation runs on off
+   *  (`VolumeError::DirectConnectionOff`, SMB-only), so the operation stopped, as after a
+   *  lost connection: what it had finished stays. Its own variant so the stopped state says
+   *  whose doing it was: ❌ never retried, and ❌ never carried on over the OS mount by itself.
+   */
+  | {
+      type: 'direct_connection_off'
+      path: string
+      // The share, named as its volume names itself.
+      volumeName: string
     }
   /**
    *  A delete waited out a dropped connection, and the item it was about to
@@ -32936,6 +35176,21 @@ export type WriteOperationError =
       cause: WriteOperationError
     }
   /**
+   *  A delete took everything it could, and the folder at `path` is still there: the first one
+   *  that wouldn't go, the deepest where several do. The rest of the delete ran to its end before
+   *  this was reported, which is what the message has to say beside why the folder stayed.
+   */
+  | {
+      type: 'folder_stayed'
+      path: string
+      /**
+       *  The folder isn't empty: something arrived in it after the delete looked. Otherwise
+       *  `cause` says why, and keeps its own advice.
+       */
+      holdsItems: boolean
+      cause: WriteOperationError
+    }
+  /**
    *  The operation failed, and on its way to stopping it kept new files the
    *  person has to know about: complete files waiting for their names until
    *  the destination is back, or ones saved under a ` (recovered)` name
@@ -32977,6 +35232,8 @@ export type WriteOperationError =
       codes?: string | null
       // The OS's own words, for the technical-details disclosure ONLY.
       message: string
+      // Every reason with its own count, `reason` first: a mixed batch says each one.
+      byReason?: TrashRefusedReason[]
       /**
        *  At least one refused item is online-only (`SF_DATALESS`): its contents
        *  live on the provider's servers, which is the actual reason the trash
@@ -33161,6 +35418,12 @@ export type WriteProgressEvent = {
   // Pairs with `expected_files_total`. See its doc.
   expectedBytesTotal?: number | null
   /**
+   *  The operation reads again what the confirmation dialog counted, and
+   *  `expected_files_total` is that count, so the UI says it's checking the
+   *  files rather than finding them.
+   */
+  countedBefore?: boolean
+  /**
    *  Live in-flight count + stall classification, from the transfer probe —
    *  or, for an operation that keeps no in-flight table (local copy, delete,
    *  trash), just the wait on a person. `None` means the operation is moving
@@ -33231,7 +35494,7 @@ export type WriteSettledEvent = {
 /**
  *  The [`WriteSourceItemDoneEvent`]s one operation emitted in a short window,
  *  in order: what reaches the frontend (`write-source-items-done`). The app's
- *  sink gathers them (`operations_host/source_item_batch.rs`), so a 200,000-item
+ *  sink gathers them (`host_wiring/operations/source_item_batch.rs`), so a 200,000-item
  *  move sends a few thousand events instead of 200,000 (#1968). A consumer handles
  *  every item of a batch, the way it handled one event per item.
  */
@@ -33264,6 +35527,40 @@ export type WriteSourcesGoneEvent = {
    */
   goneSample: string[]
   next: SourcesGoneNext
+}
+
+/**
+ *  A compress found that Cmdr couldn't open its archive afterwards, though another
+ *  app may, and asks whether to make it all the same. It asks before it packs
+ *  anything. (A file whose tags appeared since that check can bring the same
+ *  question later, partway through.)
+ *
+ *  The compress parks until `answer_unopenable_archive` says
+ *  [`UnopenableArchiveAnswer`], or a cancel ends it. An agent's compress never
+ *  asks: it stops with `ArchiveTooBigToOpen`.
+ */
+export type WriteUnopenableArchiveEvent = {
+  operationId: string
+  operationType: WriteOperationType
+  // The archive the compress would make.
+  archivePath: string
+  /**
+   *  Which of the reader's limits the archive runs into, and that limit, in
+   *  items or bytes.
+   */
+  limit: ArchiveReadLimit
+  max: number
+  /**
+   *  The same items would make a zip that Cmdr can open, so
+   *  [`UnopenableArchiveAnswer::MakeZip`] is on offer.
+   */
+  canMakeZip: boolean
+  /**
+   *  The compress was asked to move its originals into the archive. They stay
+   *  where they are if the archive is made anyway, since Cmdr can't read it back
+   *  in full to check it.
+   */
+  originalsStay: boolean
 }
 
 /* Tauri Specta runtime */

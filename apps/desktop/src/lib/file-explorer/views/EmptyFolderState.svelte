@@ -1,6 +1,7 @@
 <script lang="ts">
     /**
-     * The empty state both file lists lay over their row area: "Empty folder", or how
+     * The empty state both file lists lay over their row area: "Empty folder", that nothing matches
+     * the quick filter (hidden items that do match win over that), or how
      * many hidden items the folder holds and how to reveal them (`empty-folder-text.ts`).
      * The `view.showHidden` key is a live `ShortcutChip`, so its glyphs (`⌘⇧.`) never read
      * as the sentence's punctuation; with the command unbound the hint names only the menu.
@@ -21,9 +22,11 @@
         hiddenCount: number
         /** What the pane's kind says in place of "Empty folder" (`ListWords.emptyText`). */
         emptyText?: string
+        /** The quick filter leaves no row: the folder isn't empty, and Esc brings its files back. */
+        isFiltered?: boolean
     }
 
-    const { hiddenCount, emptyText }: Props = $props()
+    const { hiddenCount, emptyText, isFiltered = false }: Props = $props()
 
     const shortcutBound = $derived(commandHasShortcut('view.showHidden'))
 </script>
@@ -31,8 +34,13 @@
 <!-- Non-clickable: the overlay takes no pointer events, and a focusable chip in it would be a stray tab stop. -->
 {#snippet showHiddenChip(_children: Snippet)}<ShortcutChip commandId="view.showHidden" clickable={false} />{/snippet}
 
+{#snippet escChip(_children: Snippet)}<ShortcutChip key="Esc" />{/snippet}
+
 <div class="empty-folder-state type-hint">
-    {#if hiddenCount <= 0}
+    {#if hiddenCount <= 0 && isFiltered}
+        <p>{tString('fileExplorer.list.noFilterMatch')}</p>
+        <p><Trans key="fileExplorer.list.noFilterMatchHowTo" snippets={{ key: escChip }} /></p>
+    {:else if hiddenCount <= 0}
         <p>{emptyText ?? tString('fileExplorer.list.empty')}</p>
     {:else}
         <p>{hiddenItemsText(hiddenCount)}</p>

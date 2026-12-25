@@ -49,12 +49,12 @@ Rejected: a `FileEntry` per node (hundreds of bytes each, and fields a compariso
   re-checked against its own expectation right before, then removes folders bottom-up and only when empty (a
   non-recursive delete). A folder still holding anything stays and is reported kept, not failed: hidden entries or OS
   junk the walk left out, a file that appeared after the review, a skipped child, a changed file the run left. A type
-  replacement follows the same rule: the folder side goes by it, and the copy runs only if the place is then actually
-  empty. Why: every recursive delete acts on entries nobody reviewed (the walk's exclusions never reach the tree, and
-  the world moves between review and run), and "empty, so it goes" is the one folder delete that can't take one. So
-  `plan::acts_whole` never answers for a delete; it still decides a COPY (a whole-folder copy of a reviewed one-sided
-  tree only adds, since the copy engine merges and never deletes), and refuses one over a folder that left entries out.
-  The run's half: `crates/cmdr-operations/DETAILS.md` § "Synchronize".
+  replacement follows the same rule: the folder side goes by it, and only once its replacement is complete
+  (`crates/cmdr-operations/DETAILS.md` § "Synchronize"). Why: every recursive delete acts on entries nobody reviewed
+  (the walk's exclusions never reach the tree, and the world moves between review and run), and "empty, so it goes" is
+  the one folder delete that can't take one. So `plan::acts_whole` never answers for a delete; it still decides a COPY
+  (a whole-folder copy of a reviewed one-sided tree only adds, since the copy engine merges and never deletes), and
+  refuses one over a folder that left entries out. The run's half: `crates/cmdr-operations/DETAILS.md` § "Synchronize".
 - **Its own crate**, not a module of `cmdr-listing`: ⇧F2 needs only the classification, and the walk, content
   comparison, and presets aren't a pane listing's concern. `cmdr-listing` depends on this crate, not the reverse.
 - **Only wire types derive serde and specta**: `NodeKind`, the options, `SyncSide`, `Verdict`, `SyncMode`, `PlanAction`,
@@ -90,9 +90,15 @@ oracle pins them.
 - **Unread is `Unknown`, all the way down.** A folder whose listing either side failed (or never read: a loop `Descent`
   refused) is `Unknown`, and so is every row under it, from whichever side was read. ❌ Never `LeftOnly` / `RightOnly`:
   those plan a mirror's deletes against files nobody saw.
-- **A type conflict whose folder side holds anything unseen** (an unread folder, an entry the filter or `include_hidden`
-  left out, or a folder the walk marked `left_out`) **is `Unknown`, with its subtree.** Replacing it would need the
-  whole folder gone, which a run only does when it's empty.
+- **What a cut-off side doesn't list is `Unknown` on the other** (`SyncTree::may_hold_more`, off
+  `Volume::listings_end_early`). A RAR, an LZH, or a tar that stopped downloading halfway still lists what came before
+  the cut. So does an archive holding files Cmdr can't show (`Volume::unlisted_files`), all of it: a refused name says
+  nothing true about its folder. **Why**: what came after it isn't known to be missing, and the other side may hold the
+  one copy left. What is listed compares and copies as ever. The row's reason is `folderNotRead`, ❌ not a warning of
+  its own.
+- **A type conflict whose folder side holds anything unseen** (an unread folder, any folder of a cut-off side, an entry
+  the filter or `include_hidden` left out, or a folder the walk marked `left_out`) **is `Unknown`, with its subtree.**
+  Replacing it would need the whole folder gone, which a run only does when it's empty.
 - **Hidden** is a leading dot (`cmdr_fs::entry::is_hidden_by_name`), and a hidden folder leaves with its subtree. The
   walk already drops hidden entries (§ "The walk", which also sees macOS's flag); classify repeats the dot rule so its
   answer never depends on how the tree was walked.
@@ -224,9 +230,9 @@ and rows and answers a window of `SyncRow`s at a time.
 - **A row answers what its arrow can do and why it's undecided**: `choices` (§ "Picking across modes") and
   `undecided_reason`, set where the action is `Undecided` or the verdict `Unknown` (a mirror's skipped unknown row shows
   a reason too). An unknown row answers for the topmost unknown row above it (a folder one side couldn't read, a type
-  conflict hiding entries, a missing date or size, a file the content pass couldn't read); a row under a type conflict
-  that passed its `Undecided` down says so. The rows the app reserves (`.cmdr-sync`) get their own action as their one
-  choice from the session.
+  conflict hiding entries, or over a folder nobody could read, a missing date or size, a file the content pass couldn't
+  read); a row under a type conflict that passed its `Undecided` down says so. The rows the app reserves (`.cmdr-sync`)
+  get their own action as their one choice from the session.
 - Every folder starts open, as TC's flat list does; the grid closes what the person closes.
 - **Known limit**: siblings come in the walk's listing order (classify's), not sorted, so a disk that lists in `readdir`
   order shows that order; a sort would belong in the walk, before `add_children`.
@@ -250,6 +256,12 @@ and rows and answers a window of `SyncRow`s at a time.
 - **Hidden entries are filtered here**, not in classification: `SyncNode` carries no hidden flag, and macOS's
   `UF_HIDDEN` isn't in the name. Changing `include_hidden` re-walks. A folder that lost an entry to this, the junk rule,
   or an unplain name is marked `left_out` (`SyncTreeBuilder::mark_left_out`, crate-private).
+- **An item no path reaches is `unreached`** (`SyncTreeBuilder::mark_unreached`, on a volume with a `local_path()`): the
+  second row of one non-ASCII name, or a file the listing couldn't look up. A mounted share lists both
+  (`crates/cmdr-fs/DETAILS.md` § "Two Unicode forms of one name"). It's never entered, its row is `Unknown`, and it
+  pairs with nothing. **Why**: paired by name, the row left over read as an extra, and a mirror's delete of that path
+  took the file the other row had paired (#2283). A row the OTHER side has left under that name (any case, any Unicode
+  form) is `Unknown` too: it may be the unreachable item's only copy, and a mirror deleted it as an extra.
 - **Junk**: `OsJunkFiles::Skip` on every listed name, which also covers `._` sidecars (any `._x` file), so
   `list_directory_as_source` isn't needed. A FOLDER with a junk-shaped name is the person's.
 - **Symlinks are leaves** (`EntryKind::of`, ❌ never `is_directory`, which a listing sets on a link to a folder). Samba
@@ -261,8 +273,8 @@ and rows and answers a window of `SyncRow`s at a time.
   copy or delete. A share the OS mounted is a volume over a local path whose listings claim to mark links and don't, and
   whose node ids may be made up per path, so a volume with a `local_path` is asked `entry_kind` per folder too: it
   proves a link back up its own path (#2224), for one `lstat` and one `statfs` a folder on a local disk. **Known
-  limit**: where the server's stat reports a link as the folder too (Samba before 4.23, per `crates/cmdr-smb/DETAILS.md`
-  § "Junctions and symlinks"; not re-tested here) nothing tells them apart, and the walk enters it as F8's own delete
+  limit**: a link nothing tells from a folder (on a mounted share without a direct connection, any but one back up its
+  own path; over one, see `crates/cmdr-smb/DETAILS.md` § "Which servers name a link") is entered, as F8's own delete
   walk would. With no recursive delete, a run still deletes only files it listed and the person reviewed there.
 - **Paths are the root joined with listed names** (`AppName::from_listed_text`), the same paths the run rebuilds from
   the tree, so what the walk read is what the run addresses. A row whose name isn't one plain name is left out.

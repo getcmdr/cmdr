@@ -6,6 +6,7 @@
 //! it differ only in the kind they name.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,12 +19,13 @@ use super::{
 use crate::indexing::events::IndexEvent;
 use crate::indexing::lifecycle::freshness::{Freshness, FreshnessEvent};
 use crate::indexing::lifecycle::manager::{IndexManager, StartCause};
+use crate::indexing::lifecycle::rescan_request::{self, ScanStartError};
 use crate::indexing::lifecycle::signals::apply_freshness_event_on;
-use crate::indexing::lifecycle::{freshness, lifecycle_bus, master};
+use crate::indexing::lifecycle::{cover, freshness, lifecycle_bus, master};
 use crate::indexing::read::enrichment::ReadPool;
 use crate::indexing::read::pending_sizes::PendingSizes;
 use crate::indexing::store::IndexStore;
-use crate::indexing::volume::{IndexVolumeKind, ROOT_VOLUME_ID};
+use crate::indexing::volume::IndexVolumeKind;
 use crate::indexing::writer::WriteMessage;
 
 /// What a start does once the volume's writer is up.
@@ -81,7 +83,7 @@ impl StartRequest {
     /// reservation: the master switch is a HARD gate on background indexing, and a
     /// start recorded before the switch went off must not slip past it on the way
     /// back.
-    pub(in crate::indexing::lifecycle) fn start(self, volume_id: &str) -> Result<(), String> {
+    pub(in crate::indexing::lifecycle) fn start(self, volume_id: &VolumeId) -> Result<(), String> {
         start_the_volume(volume_id, self)
     }
 
@@ -175,7 +177,7 @@ impl StartRequest {
 /// through `Index::start_volume`, so a drive somebody only searched carries no
 /// enable. Best-effort (a failure means the drive is remembered the old way, by its
 /// completed scan; logged).
-pub(crate) fn record_drive_index_enabled(volume_id: &str) {
+pub(crate) fn record_drive_index_enabled(volume_id: &VolumeId) {
     match resolved_index_db_path(volume_id) {
         Ok(db_path) => {
             if let Err(e) = IndexStore::set_drive_index_intent(&db_path, true) {
@@ -200,7 +202,7 @@ pub fn start_indexing() -> Result<(), String> {
     // `/` on macOS and Linux and at the system drive's root on Windows, ❌ never a bare `/`
     // there, which Windows reads as the process's current drive.
     start_indexing_for(
-        ROOT_VOLUME_ID,
+        &root_volume_id(),
         boot_root()?,
         IndexVolumeKind::Local,
         true,
@@ -225,7 +227,7 @@ pub(in crate::indexing::lifecycle) fn boot_root() -> Result<AppPathBuf, String> 
 /// `activation` picks what happens once the writer is up: a full index, or the
 /// writer alone for a search-driven walk to fill in ([`Activation`]).
 pub(in crate::indexing::lifecycle) fn start_indexing_for(
-    volume_id: &str,
+    volume_id: &VolumeId,
     volume_root: AppPathBuf,
     kind: IndexVolumeKind,
     inodes_trustworthy: bool,
@@ -245,7 +247,7 @@ pub(in crate::indexing::lifecycle) fn start_indexing_for(
 
 /// [`start_indexing_for`] with the whole request, its cause included. The body
 /// every start runs, recorded ones too.
-fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String> {
+fn start_the_volume(volume_id: &VolumeId, request: StartRequest) -> Result<(), String> {
     let volume_root = request.volume_root.clone();
     let kind = request.kind;
     let inodes_trustworthy = request.inodes_trustworthy;
@@ -381,6 +383,18 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
         return Ok(());
     };
 
+    // The master switch again, now that this volume is one the switch going off can see: it
+    // moves first and then stops every REGISTERED volume, so a switch-off that landed
+    // between the check at the top and this reservation missed this one, and it would index
+    // on with indexing off.
+    if activation == Activation::IndexTheVolume && !master::master_enabled() {
+        log::info!("start_indexing: '{volume_id}' stops before it starts, drive indexing just went off");
+        if !work.cancel.is_cancelled() {
+            remove_instance_and_handles(volume_id);
+        }
+        return Ok(());
+    }
+
     // THIS start's stop signal, kept behind while `work` moves on into the manager.
     // It is what tells us, at the re-lock below, whether the slot we reserved is
     // still ours: a teardown that meets `Initializing` cancels it and frees the
@@ -416,7 +430,7 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
     }
 
     let mut manager = match IndexManager::new_for_kind(
-        volume_id.to_string(),
+        volume_id.clone(),
         volume_root,
         db_path.clone(),
         kind,
@@ -432,7 +446,7 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
             remove_instance_and_handles(volume_id);
             if announced_scanning {
                 events.emit(IndexEvent::ScanAborted {
-                    volume_id: volume_id.to_string(),
+                    volume_id: volume_id.clone(),
                 });
             }
             return Err(e);
@@ -445,6 +459,23 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
         // writer is the only thing that will write through it.
         Activation::WriterOnly => Ok(()),
     };
+    // Another walk still holds the drive: one the last stop cancelled and that hasn't
+    // noticed yet (a stop never waits for a walk), or a search's. ❌ Not a failure, which
+    // left the setting on with no index behind it until a relaunch (#2085). The volume
+    // comes up without its walk, and that walk is remembered below, in the critical section
+    // that installs the manager, so the holder's ending runs it.
+    let (scan_result, waits_for_its_walk) = match scan_result {
+        Err(ScanStartError::GroundBeingRewritten | ScanStartError::GroundBeingWalked) => (Ok(()), true),
+        // Impossible here (a fresh manager has no machine yet), and it would mean the walk
+        // this start wants is already running.
+        Err(ScanStartError::AlreadyScanning) => (Ok(()), false),
+        Err(ScanStartError::Internal(diagnostic)) => (Err(diagnostic), false),
+        Ok(()) => (Ok(()), false),
+    };
+    if waits_for_its_walk && !reservation.is_cancelled() {
+        log::info!("start_indexing: another walk still holds '{volume_id}'; its own runs when that one ends");
+        manager.report_the_wait();
+    }
     // Read before the manager moves into the registry: a volume the phase machine
     // is about to cover needs its branches back first, exactly like a search-built
     // one, and then the machine started on the far side of that.
@@ -473,6 +504,12 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
             if let Some(instance) = reg.get_mut(volume_id) {
                 instance.phase = IndexPhase::Running(Box::new(manager));
             }
+            // ⚠️ Under the SAME lock, so a stop drops it (`forget_rescan`) whichever side of
+            // this it lands: one that came first cancelled this start and never gets here,
+            // one that comes after finds a running manager and forgets the walk as it drains.
+            if waits_for_its_walk {
+                cover::remember_rescan(volume_id);
+            }
             drop(reg);
             log::info!("start_indexing: done, '{volume_id}' IndexManager is Running");
 
@@ -492,12 +529,14 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
             // when nothing verified them. ❌ Moving `branches::resumed_for` earlier is
             // not an equivalent fix: it restores the branch set but not the bump.
             start_pending_phases(volume_id);
+            // The holder may have ended before the walk was remembered, with nothing to run.
+            rescan_request::run_if_owed(volume_id);
 
             // Watch for a fatal storage failure: if the writer trips its signal, the
             // supervisor fails this volume (stop + `Failed` phase) instead of letting
             // it log-and-retry forever. Spawned now that the volume is `Running` so
             // `fail_index` can tear the manager down out of the registry.
-            spawn_failure_supervisor(Arc::clone(&events), volume_id.to_string(), failure_signal);
+            spawn_failure_supervisor(Arc::clone(&events), volume_id.clone(), failure_signal);
 
             // Periodic per-volume maintenance every 30 s: reclaim free pages from
             // deletes/rescans (`IncrementalVacuum`), truncate the WAL file so its
@@ -511,7 +550,7 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
             // The last two are a 30 s TICK, not a 30 s policy: each consults a
             // window of minutes to hours, per volume, so a tick that isn't due
             // costs one `meta` read and one map lookup.
-            let volume_for_retry = volume_id.to_string();
+            let volume_for_retry = volume_id.clone();
             crate::indexing::host::runtime::spawn(async move {
                 loop {
                     tokio::time::sleep(Duration::from_secs(30)).await;
@@ -536,7 +575,7 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
             // that's gone.
             if announced_scanning {
                 events.emit(IndexEvent::ScanAborted {
-                    volume_id: volume_id.to_string(),
+                    volume_id: volume_id.clone(),
                 });
             }
             return Err(e);
@@ -573,7 +612,7 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
 /// reads calibration off the database, asks the host where the user is looking,
 /// and spawns two threads, and the first thing the driver does is come back
 /// through this very lock. Under the guard that first walk would wait on us.
-pub(in crate::indexing::lifecycle) fn start_pending_phases(volume_id: &str) {
+pub(in crate::indexing::lifecycle) fn start_pending_phases(volume_id: &VolumeId) {
     /// Clears `PendingPhases::BeingStarted` if [`PhaseStart::run`] panics off the
     /// lock. Without it the flag sticks, `phases_have_work()` stays true forever,
     /// and every scan entry on the volume answers `AlreadyScanning` for the rest of
@@ -583,7 +622,7 @@ pub(in crate::indexing::lifecycle) fn start_pending_phases(volume_id: &str) {
     /// a fresh start can both land in the window, and a `BeingStarted` we find
     /// afterwards may belong to the NEW manager rather than to us.
     struct BeingStartedGuard<'a> {
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         armed: bool,
     }
     impl Drop for BeingStartedGuard<'_> {
@@ -637,7 +676,7 @@ pub(in crate::indexing::lifecycle) fn start_pending_phases(volume_id: &str) {
 /// start is an `fseventsd` round trip. Reading the branch set back still happens
 /// inside the window, see `../DETAILS.md` § "And the standing-up itself runs off
 /// the lock too" for why that one is left.
-fn resume_branch_watch(volume_id: &str) {
+fn resume_branch_watch(volume_id: &VolumeId) {
     with_running_manager(volume_id, |mgr| {
         let conn = match IndexStore::open_read_connection(mgr.db_path()) {
             Ok(conn) => conn,
@@ -655,7 +694,7 @@ fn resume_branch_watch(volume_id: &str) {
 /// AFTER the direct-smb2 gate has passed. Funnels into the shared
 /// `start_indexing_for` with the `Smb` kind so the lock-first reservation,
 /// load-as-Stale freshness seeding, and `Volume`-trait scan path all apply.
-pub(crate) fn start_indexing_for_smb_inner(volume_id: &str, mount_root: AppPathBuf) -> Result<(), String> {
+pub(crate) fn start_indexing_for_smb_inner(volume_id: &VolumeId, mount_root: AppPathBuf) -> Result<(), String> {
     // SMB stores trait-provided inodes and doesn't run the local inode-keyed
     // rename pre-pass, so its inode identity is treated as trustworthy.
     start_indexing_for(
@@ -672,7 +711,7 @@ pub(crate) fn start_indexing_for_smb_inner(volume_id: &str, mount_root: AppPathB
 /// `start_indexing_for` with the `Mtp` kind so the lock-first reservation,
 /// load-as-Stale freshness seeding, and `Volume`-trait scan path all apply.
 /// `volume_root` is the MTP volume's `mtp://{device}/{storage}` root.
-pub(crate) fn start_indexing_for_mtp_inner(volume_id: &str, volume_root: AppPathBuf) -> Result<(), String> {
+pub(crate) fn start_indexing_for_mtp_inner(volume_id: &VolumeId, volume_root: AppPathBuf) -> Result<(), String> {
     // MTP reuses the `inode` column for PTP object handles and doesn't run the
     // local rename pre-pass, so its inode identity is treated as trustworthy.
     start_indexing_for(
@@ -689,7 +728,7 @@ pub(crate) fn start_indexing_for_mtp_inner(volume_id: &str, volume_root: AppPath
 /// `start_indexing_for` with the `Adb` kind so the lock-first reservation,
 /// load-as-Stale freshness seeding, and `Volume`-trait scan path all apply.
 /// `volume_root` is the phone's `adb://<serial>` root.
-pub(crate) fn start_indexing_for_adb_inner(volume_id: &str, volume_root: AppPathBuf) -> Result<(), String> {
+pub(crate) fn start_indexing_for_adb_inner(volume_id: &VolumeId, volume_root: AppPathBuf) -> Result<(), String> {
     // A trait-scanned volume never runs the local inode-keyed rename pre-pass, so
     // its inode identity counts as trustworthy, as SMB's and MTP's do.
     start_indexing_for(
@@ -715,7 +754,7 @@ pub(crate) fn start_indexing_for_adb_inner(volume_id: &str, volume_root: AppPath
 /// rename pre-pass stays inert (an inode-reused delete+create must never become a
 /// false move), `true` for every other local format.
 pub(crate) fn start_indexing_for_local_external_inner(
-    volume_id: &str,
+    volume_id: &VolumeId,
     mount_root: AppPathBuf,
     inodes_trustworthy: bool,
 ) -> Result<(), String> {

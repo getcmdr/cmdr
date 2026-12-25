@@ -24,7 +24,7 @@
 //! and the instance lock already keeps two processes off one data dir. What is
 //! recorded and still on disk at startup is ours.
 //!
-//! ## Four things get recorded, and only one of them is disposable
+//! ## Five things get recorded, and only one of them is disposable
 //!
 //! A **temp** (`.cmdr-tmp-*`) holds bytes on their way in; nothing else has
 //! them, so a leftover is garbage and goes. A **landing** is the same file once
@@ -38,7 +38,10 @@
 //! landed, and removing it would be the one unrecoverable mistake this whole
 //! module exists to prevent. A **staging directory** (`.cmdr-staging-<op>`) is a
 //! cross-filesystem move's half-built tree, which can be the only copy of
-//! everything in it when the drive left before Phase 3 ran.
+//! everything in it when the drive left before Phase 3 ran. A **parked item**
+//! (`.cmdr-bulk-rename-…`) is a whole file or folder a batch rename holds under a
+//! name of ours while two names swap (`in_flight_parked.rs`): a leftover one gets
+//! a name back, and is never removed.
 //!
 //! So a record carries its [`ItemKind`], and `in_flight_sweep.rs` acts per kind.
 //!
@@ -120,9 +123,11 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
+use super::held_volumes::is_switched_off;
 use super::state::WriteOperationState;
 use super::sync_primitives::{self as primitives, Mutex, MutexGuard, Once, mpsc, thread};
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_operation_log::OperationLog;
 use log_writer::LogWriter;
 
 /// The persisted log's filename inside the app data dir.
@@ -207,14 +212,18 @@ struct LedgerInner {
     store: Mutex<Store>,
     /// Guards the one-time install of this ledger's volume-arrival listener.
     arrival_listener: Once,
+    /// The engine's operation log, whose rows follow an item a batch rename parked once the
+    /// sweep gave it a name (`in_flight_sweep_parked.rs`).
+    history: OperationLog,
 }
 
 impl Ledger {
-    /// A ledger with no log open and nothing recorded.
-    pub(super) fn new() -> Self {
+    /// A ledger with no log open and nothing recorded, beside `history`.
+    pub(super) fn new(history: OperationLog) -> Self {
         Self(Arc::new(LedgerInner {
             store: Mutex::new(Store::default()),
             arrival_listener: Once::new(),
+            history,
         }))
     }
 
@@ -336,56 +345,6 @@ pub(super) fn is_recorded_on(state: &WriteOperationState, volume_id: &str, root:
         .any(|record| record.names(volume_id, root, path))
 }
 
-/// Records `temp` as a partial in both ledgers, in the `+` line shape every
-/// build before the kinded records wrote. Nothing in production writes it any
-/// more; the replay cells use it to leave the log an earlier build would have.
-///
-/// `home: None` keeps the path in memory only, as [`track_temp`] does.
-#[cfg(test)]
-pub(super) fn register(state: &WriteOperationState, temp: &Path, home: Option<TempHome<'_>>) {
-    temp.to_path_buf().list(state);
-    let Some(record) = record_for(temp, home) else {
-        log::debug!(
-            target: "copy",
-            "not persisting the in-flight temp {}: the operation didn't name the volume it writes to",
-            temp.display()
-        );
-        return;
-    };
-    let mut store = Ledger::of(state).store();
-    store.recorded.insert(record.clone());
-    append(&mut store, record.add_op(), &record);
-}
-
-/// Retires a [`register`]ed temp, in the `-` line shape earlier builds wrote.
-/// `home` must be the one `register` was given.
-#[cfg(test)]
-pub(super) fn deregister(state: &WriteOperationState, temp: &Path, home: Option<TempHome<'_>>) {
-    temp.to_path_buf().unlist(state);
-    let Some(record) = record_for(temp, home) else {
-        return;
-    };
-    let mut store = Ledger::of(state).store();
-    store.recorded.remove(&record);
-    append(&mut store, record.retire_op(), &record);
-    compact_if_large(&mut store);
-}
-
-/// The `+`-line record for a path in `home`.
-#[cfg(test)]
-fn record_for(temp: &Path, home: Option<TempHome<'_>>) -> Option<Record> {
-    let temp = match home? {
-        TempHome::LocalFs => RecordedTemp::Local(temp.to_path_buf()),
-        TempHome::Volume(volume_id) => RecordedTemp::OnVolume(VolumeTemp {
-            volume_id: volume_id.to_string(),
-            // The volume's own spelling, as the engine's seam holds it: a share's `/a` is
-            // no app path in this host's flavor on Windows, so `from_text` would refuse it.
-            path: crate::testing::app_path_of(temp),
-        }),
-    };
-    Some(Record::Legacy(temp))
-}
-
 /// Records something at `absolute` under the rules its `kind` earns at the next
 /// sweep, and hands back the record for whoever made it to settle.
 ///
@@ -454,15 +413,18 @@ pub(super) async fn track_in(
 /// ledgers (the in-memory one only for a temp, `is_temp`), its line queued and
 /// not waited for: a temp's.
 fn record<A: Listed>(state: &WriteOperationState, record: Record, absolute: A, is_temp: bool) -> TrackedRecord<A> {
-    let (tracked, mut store) = insert(state, record, absolute, is_temp);
-    append(&mut store, tracked.record.add_op(), &tracked.record);
+    if is_temp {
+        absolute.clone().list(state);
+    }
+    let mut store = Ledger::of(state).store();
+    store.recorded.insert(record.clone());
+    append(&mut store, record.add_op(), &record);
     drop(store);
-    tracked
+    TrackedRecord { record, absolute }
 }
 
 /// [`record`] for anything but a temp, with the writer telling `written`
-/// whether the line reached the log. Answers at once instead (`Some`) when
-/// there's no line to wait for, and `written` never runs.
+/// whether the line reached the log ([`Ledger::record_confirmed`]).
 fn record_confirmed<A: Listed>(
     state: &WriteOperationState,
     record: Record,
@@ -476,38 +438,11 @@ fn record_confirmed<A: Listed>(
             ..
         })
     );
-    let (tracked, mut store) = insert(state, record, absolute, is_temp);
-    let answered = match (&store.log, encode_line(tracked.record.add_op(), &tracked.record)) {
-        (None, _) if !store.keeps_a_log => Some(OnDisk::NotKept),
-        (None, _) | (Some(_), None) => Some(OnDisk::Missing),
-        (Some(log), Some(line)) => {
-            let length = line.len() as u64;
-            if log.append_then(line, written) {
-                store.logged_bytes += length;
-                None
-            } else {
-                Some(OnDisk::Missing)
-            }
-        }
-    };
-    drop(store);
-    (tracked, answered)
-}
-
-/// [`record`] and [`record_confirmed`]'s shared body: the in-memory halves,
-/// with the store still held for the line.
-fn insert<A: Listed>(
-    state: &WriteOperationState,
-    record: Record,
-    absolute: A,
-    is_temp: bool,
-) -> (TrackedRecord<A>, MutexGuard<'_, Store>) {
     if is_temp {
         absolute.clone().list(state);
     }
-    let mut store = Ledger::of(state).store();
-    store.recorded.insert(record.clone());
-    (TrackedRecord { record, absolute }, store)
+    let answered = Ledger::of(state).record_confirmed(&record, written);
+    (TrackedRecord { record, absolute }, answered)
 }
 
 /// The record the local engine's `kind` at `absolute` gets in `home`, every
@@ -518,6 +453,7 @@ fn tracked_record(home: &RecordHome, kind: ItemKind<PathBuf>, absolute: &Path) -
         kind: kind.map_destination(|destination| RecordPath::Native(home.record_path(&destination))),
         path: RecordPath::Native(home.record_path(absolute)),
         home: home.home.clone(),
+        hidden_link: false,
     })
 }
 
@@ -530,6 +466,7 @@ fn volume_record(home: &VolumeHome, kind: ItemKind<AppPathBuf>, path: &AppPath) 
         kind: kind.map_destination(RecordPath::App),
         path: RecordPath::App(path.to_owned()),
         home: home.home(),
+        hidden_link: home.hidden_link,
     })
 }
 
@@ -547,12 +484,24 @@ pub(super) fn retire<A: Listed>(state: &WriteOperationState, record: &TrackedRec
 /// answers for it, since the boot volume never "arrives".
 pub(super) fn keep_for_arrival<A: Listed>(state: &WriteOperationState, record: TrackedRecord<A>) {
     record.absolute.unlist(state);
-    if record.record.volume_id().is_none() {
+    let Some(volume_id) = record.record.volume_id().map(str::to_string) else {
         return;
-    }
+    };
     let ledger = Ledger::of(state);
+    let host = state.scope().host_arc();
     ledger.store().pending.insert(record.record);
-    ledger.ensure_arrival_listener(state.scope().host_arc());
+    ledger.ensure_arrival_listener(host);
+    // A share whose direct connection a person switched off may be served over its OS
+    // mount already: the arrival this would wait for came and went, so settle it now. The
+    // sweep only finishes what the operation left, under its own rules, ❌ it copies nothing.
+    let taken_over = state.held_volumes.switched_off(&volume_id).is_some()
+        && host
+            .volumes()
+            .get(&volume_id)
+            .is_some_and(|serving| !is_switched_off(serving.as_ref()));
+    if taken_over {
+        sweep::on_volume_arrival(ledger, host, &volume_id);
+    }
 }
 
 /// [`keep_for_arrival`] for a temp [`track_temp`] recorded in `home`, whose
@@ -616,6 +565,27 @@ impl SweepHandle {
 }
 
 impl Ledger {
+    /// Records `record`, with the writer telling `written` whether the line reached
+    /// the log. Answers at once instead (`Some`) when there's no line to wait for,
+    /// and `written` never runs.
+    fn record_confirmed(&self, record: &Record, written: impl FnOnce(bool) + Send + 'static) -> Option<OnDisk> {
+        let mut store = self.store();
+        store.recorded.insert(record.clone());
+        match (&store.log, encode_line(record.add_op(), record)) {
+            (None, _) if !store.keeps_a_log => Some(OnDisk::NotKept),
+            (None, _) | (Some(_), None) => Some(OnDisk::Missing),
+            (Some(log), Some(line)) => {
+                let length = line.len() as u64;
+                if log.append_then(line, written) {
+                    store.logged_bytes += length;
+                    None
+                } else {
+                    Some(OnDisk::Missing)
+                }
+            }
+        }
+    }
+
     /// Waits, at most [`FLUSH_WAIT`], for everything queued so far to reach the
     /// log file. The wait happens with the store released.
     fn flush_log(&self) {
@@ -742,6 +712,10 @@ mod log_writer;
 mod landing;
 pub(super) use landing::{NotOnDisk, back_to_temp, hold_aside, hold_for_landing};
 
+#[path = "in_flight_parked.rs"]
+mod parked;
+pub(super) use parked::{Parked, ParkedItems};
+
 #[path = "in_flight_records.rs"]
 mod records;
 use records::{ItemHome, LIVE_TAG, Listed, RecordPath, home_for, unlist_volume_temp};
@@ -766,6 +740,8 @@ use claim::read_recorded;
 #[cfg(test)]
 #[path = "in_flight_temps_test_support.rs"]
 mod test_support;
+#[cfg(test)]
+pub(super) use test_support::{deregister, register};
 
 #[cfg(test)]
 #[path = "in_flight_temps_tests.rs"]

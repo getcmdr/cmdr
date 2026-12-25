@@ -1,18 +1,19 @@
 //! Structural validation of a staged fresh ZIP before it may be published:
 //! the three byte counts agree, and the archive reads back as exactly the
-//! planned tree.
+//! planned tree, or holds as many entries when it's too big to list.
 
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use cmdr_archive::read::{QuarantineReason, SanitizedName, sanitize_entry_name};
+use cmdr_archive::read::{SanitizedName, sanitize_entry_name};
 use cmdr_archive::{ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveVolume};
 use cmdr_fs::volume::host::VolumeHost;
+use tokio_util::sync::CancellationToken;
 
 use super::super::refused_destination::refuse_unholdable_destination_on;
 use super::super::state::WriteOperationState;
-use super::super::types::{ArchiveNameRefusal, ArchiveReadLimit, CompressFormat, ReadLimits, WriteOperationError};
+use super::super::types::{ArchiveReadLimit, CompressFormat, ReadLimits, WriteOperationError};
 use super::edit_error::EditError;
 use super::fresh_7z;
 use super::fresh_plan::FreshPlan;
@@ -61,12 +62,9 @@ pub(super) struct ExpectedIndex {
 }
 
 impl ExpectedIndex {
-    pub(super) fn of_plan(plan: &FreshPlan) -> Self {
-        Self::of_names(
-            plan.entries
-                .iter()
-                .map(|entry| (entry.name.as_str(), entry.is_directory)),
-        )
+    /// What `plan` reads back as, or anything at all once `cancel` fires.
+    pub(super) fn of_plan(plan: &FreshPlan, cancel: &CancellationToken) -> Self {
+        Self::of_names(names_until(plan, cancel))
     }
 
     pub(super) fn of_names<'a>(names: impl IntoIterator<Item = (&'a str, bool)>) -> Self {
@@ -107,6 +105,18 @@ impl ExpectedIndex {
     }
 }
 
+/// The plan's entry names, each with whether it's a folder, up to the moment `cancel` fires:
+/// what lets a pass over millions of them stop on the way.
+fn names_until<'a>(
+    plan: &'a FreshPlan,
+    cancel: &'a CancellationToken,
+) -> impl Iterator<Item = (&'a str, bool)> + Clone {
+    plan.entries
+        .iter()
+        .take_while(|_| !cancel.is_cancelled())
+        .map(|entry| (entry.name.as_str(), entry.is_directory))
+}
+
 /// Refuses a plan whose archive Cmdr's reader wouldn't open, before the producer
 /// spawns: otherwise the whole compress (and any upload) runs only for
 /// [`validate_stage`] to reject it.
@@ -114,28 +124,27 @@ impl ExpectedIndex {
 /// ❗ Never stricter than the reader: a refusal here is of an archive it would have
 /// turned down. The names go through the reader's own pass (`ArchiveIndex::check_names`),
 /// and a 7z's header is added up the way its parser charges it
-/// (`fresh_7z::header_bytes`). What the plan can't know, the AppleDouble sidecars a
-/// Mac's xattrs add to a zip, is left to the read-back: they're no items, only names.
+/// (`fresh_7z::header_bytes`). The AppleDouble sidecars a Mac's xattrs add to a zip
+/// are no items, only names the plan doesn't have: `fresh_sidecars.rs` counts those.
+///
+/// Its answer means nothing once `cancel` fires.
 pub(super) fn check_readable_size(
     plan: &FreshPlan,
     format: CompressFormat,
     limits: ReadLimits,
+    cancel: &CancellationToken,
 ) -> Result<(), WriteOperationError> {
     let refused = |limit, max: usize| WriteOperationError::ArchiveTooBigToOpen { limit, max: max as u64 };
     // As each writer spells them: only a zip marks a folder with a trailing slash.
     let checked = match format {
         CompressFormat::Zip => ArchiveIndex::check_names(
-            plan.entries
-                .iter()
-                .map(|entry| (entry.name.as_str(), entry.is_directory)),
+            names_until(plan, cancel),
             ArchiveFormat::Zip,
             limits.items,
             limits.path_bytes,
         ),
         CompressFormat::SevenZ => ArchiveIndex::check_names(
-            plan.entries
-                .iter()
-                .map(|entry| (fresh_7z::entry_name(&entry.name), entry.is_directory)),
+            names_until(plan, cancel).map(|(name, is_directory)| (fresh_7z::entry_name(name), is_directory)),
             ArchiveFormat::SevenZ,
             limits.items,
             limits.path_bytes,
@@ -157,6 +166,21 @@ pub(super) fn check_readable_size(
         return Err(refused(ArchiveReadLimit::ListMemory, limits.sevenz_header_bytes));
     }
     Ok(())
+}
+
+/// What a finished archive has to turn out to be before it's published.
+#[derive(Clone, Copy)]
+pub(super) enum ReadsBackAs<'a> {
+    /// This tree, as Cmdr's reader lists it.
+    Tree(&'a ExpectedIndex),
+    /// This many entries, for an archive Cmdr's reader won't list for its size, which the person
+    /// wanted all the same. Less thorough: another name in the right number goes unnoticed. An
+    /// archive that was cut short doesn't.
+    EntryCount {
+        entries: u64,
+        /// What reading a 7z's header may take.
+        sevenz_memory_kib: usize,
+    },
 }
 
 /// Refuses `archive` when its drive would open the folder it goes into under another name, which
@@ -184,37 +208,31 @@ pub(super) async fn refuse_unholdable_folder_of(
 /// (`a` next to `a\b.txt`). Two folders at one path merge harmlessly and pass.
 /// ❗ [`validate_stage`]'s set comparison can't catch either: one entry shadows
 /// the other and both read back as a single node.
-pub(super) fn check_entry_names(plan: &FreshPlan) -> Result<(), WriteOperationError> {
+///
+/// Its answer means nothing once `cancel` fires.
+pub(super) fn check_entry_names(plan: &FreshPlan, cancel: &CancellationToken) -> Result<(), WriteOperationError> {
     // Archive path → (the entry that claimed it, is it a folder).
     let mut claimed: HashMap<String, (&str, bool)> = HashMap::new();
     let mut accepted = Vec::with_capacity(plan.entries.len());
-    for entry in &plan.entries {
-        let raw = entry.name.trim_end_matches('/');
-        let path = match sanitize_entry_name(&entry.name) {
+    for (name, is_directory) in names_until(plan, cancel) {
+        let raw = name.trim_end_matches('/');
+        let path = match sanitize_entry_name(name) {
             SanitizedName::Accepted(path) => path,
             SanitizedName::Quarantined(reason) => {
-                return Err(WriteOperationError::ArchiveEntryNameRefused {
-                    entry: raw.to_string(),
-                    reason: match reason {
-                        QuarantineReason::ParentTraversal => ArchiveNameRefusal::ParentTraversal,
-                        QuarantineReason::TooDeep => ArchiveNameRefusal::TooDeep,
-                        QuarantineReason::TooLong => ArchiveNameRefusal::TooLong,
-                        QuarantineReason::Empty => ArchiveNameRefusal::Empty,
-                    },
-                });
+                return Err(WriteOperationError::refused_entry_name(raw.to_string(), reason));
             }
         };
         match claimed.get(&path) {
             // Two folders at one path merge.
-            Some(&(_, true)) if entry.is_directory => {}
+            Some(&(_, true)) if is_directory => {}
             Some(&(other, _)) => return Err(collision(raw, other, &path)),
             None => {
-                claimed.insert(path.clone(), (raw, entry.is_directory));
+                claimed.insert(path.clone(), (raw, is_directory));
             }
         }
         accepted.push((raw, path));
     }
-    for (raw, path) in &accepted {
+    for (raw, path) in accepted.iter().take_while(|_| !cancel.is_cancelled()) {
         let mut ancestor = path.as_str();
         while let Some((parent, _)) = ancestor.rsplit_once('/') {
             if let Some(&(file, false)) = claimed.get(parent) {
@@ -242,7 +260,7 @@ pub(super) async fn validate_stage(
     path: &AppPath,
     writer_bytes: u64,
     producer_bytes: u64,
-    expected: &ExpectedIndex,
+    expected: ReadsBackAs<'_>,
     read_back: ReadBack<'_>,
 ) -> Result<(), StepError> {
     let meta = volume
@@ -271,8 +289,23 @@ pub(super) async fn validate_stage(
     if let Some(password) = read_back.password {
         archive.set_password(password.to_string());
     }
-    let index = archive.index().await.map_err(|error| unreadable(path, error))?;
-    if expected.quarantined > 0 || ExpectedIndex::of_index(&index) != *expected {
+    let as_planned = match expected {
+        ReadsBackAs::Tree(expected) => {
+            let index = archive.index().await.map_err(|error| unreadable(path, error))?;
+            expected.quarantined == 0 && ExpectedIndex::of_index(&index) == *expected
+        }
+        ReadsBackAs::EntryCount {
+            entries,
+            sevenz_memory_kib,
+        } => {
+            let counted = archive
+                .count_entries(sevenz_memory_kib)
+                .await
+                .map_err(|error| unreadable(path, error))?;
+            counted == entries
+        }
+    };
+    if !as_planned {
         return Err(StepError::Ended(EditError::Op(WriteOperationError::WriteError {
             path: failed_path_text(path),
             message: "the staged archive did not read back as the planned entries".into(),

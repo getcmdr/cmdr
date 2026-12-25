@@ -102,14 +102,15 @@ macro_rules! forward_volume_methods {
     // forward and the coverage test read.
     (@every [$($then:tt)*]) => {
         $crate::forward_volume_methods! { $($then)* [
-            name, root, rerooted, note_root_mount_gone, routes_over_a_parent, as_password_locked, lane_key,
+            name, root, rerooted, addressed_at, note_root_mount_gone, routes_over_a_parent, as_password_locked, lane_key,
             list_directory, list_directory_with_cancel, list_directory_for_pane, list_directory_for_refresh,
             list_directory_as_source, list_directory_for_scan, max_concurrent_scan_listings, find_stored_spelling,
             index_walk, begin_scan_session, end_scan_session, get_metadata, stat_lists_the_parent, exists, presence,
-            is_directory, entry_kind, read_link_target, parent_for_dot_dot, can_hold_links, create_symlink,
-            node_identity, reached_node, create_file, create_directory, create_directory_all, apply_metadata,
+            is_directory, entry_kind, tells_links_apart, undecided_folder, listings_end_early, read_link_target, parent_for_dot_dot,
+            can_hold_links, links_land_last, links_among, create_symlink,
+            node_identity, reached_node, resolved_path, create_file, create_directory, create_directory_all, apply_metadata,
             folder_metadata, clear_blockers, delete, delete_with_cancel, delete_directory, rename, rename_work,
-            renames_can_copy, tally_subtree, delete_files, delete_batch_size, notify_mutation, connection_state,
+            renames_can_copy, tally_subtree, delete_files, delete_batch_size, notify_mutation, connection_state, off_switch,
             connection_generation, backend_kind, namer, sign_in_prompt, retirement, on_unmount, on_superseded,
             rejoin_as_superseded,
             attempt_reconnect, reconnect_with_credentials, remember_sign_in, can_watch_listings,
@@ -120,7 +121,7 @@ macro_rules! forward_volume_methods {
             leads_to_another_drive, has_trash, listing_watch_coverage, watch_listing, listing_path, supports_export,
             supports_share_links, share_link, metadata_caps, supported_dates, unicode_forms, is_writable, mount_class,
             capabilities, max_concurrent_ops, operations_are_local, extraction_is_sequential, unknown_length_files,
-            open_sequential_extract, sequential_extract_order, scan_for_copy, scan_for_copy_batch,
+            unlisted_files, open_sequential_extract, sequential_extract_order, scan_for_copy, scan_for_copy_batch,
             scan_for_copy_batch_with_boundary, scan_for_conflicts, get_space_info, get_live_space_info,
             get_space_info_at, write_access_at, space_poll_interval, local_path, stands_in_for_own_disk,
             local_backing_file, supports_streaming, supports_unknown_length_writes, supports_atomic_replace_rename,
@@ -200,6 +201,9 @@ macro_rules! forward_volume_methods {
     // Identity, lanes, and listings.
     (@one $i:ident $w:tt, name) => { $crate::forward_volume_methods!(@sync $i $w, name() -> &str); };
     (@one $i:ident $w:tt, root) => { $crate::forward_volume_methods!(@sync $i $w, root() -> &::cmdr_fs::app_path::AppPath); };
+    (@one $i:ident $w:tt, addressed_at) => {
+        $crate::forward_volume_methods!(@sync $i $w, addressed_at(root: &::cmdr_fs::app_path::AppPath) -> Option<::std::sync::Arc<dyn ::cmdr_fs::volume::Volume>>);
+    };
     (@one $i:ident $w:tt, rerooted) => {
         $crate::forward_volume_methods!(@sync $i $w, rerooted(new_root: &::cmdr_fs::app_path::AppPath) -> Option<::std::sync::Arc<dyn ::cmdr_fs::volume::Volume>>);
     };
@@ -274,6 +278,12 @@ macro_rules! forward_volume_methods {
         $crate::forward_volume_methods!(@async $i $w, 'a, entry_kind(path: &'a ::cmdr_fs::app_path::AppPath)
             -> Result<::cmdr_fs::volume::EntryKind, ::cmdr_fs::volume::VolumeError>);
     };
+    (@one $i:ident $w:tt, tells_links_apart) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, tells_links_apart() -> Result<bool, ::cmdr_fs::volume::VolumeError>);
+    };
+    (@one $i:ident $w:tt, undecided_folder) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, undecided_folder(picked: &'a [::cmdr_fs::app_path::AppPathBuf], go: ::cmdr_fs::volume::FoldersGo) -> Result<Option<::cmdr_fs::volume::FolderTwins>, ::cmdr_fs::volume::VolumeError>);
+    };
     (@one $i:ident $w:tt, read_link_target) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, read_link_target(path: &'a ::cmdr_fs::app_path::AppPath)
             -> Result<Option<::std::path::PathBuf>, ::cmdr_fs::volume::VolumeError>);
@@ -282,7 +292,15 @@ macro_rules! forward_volume_methods {
         $crate::forward_volume_methods!(@async $i $w, 'a, parent_for_dot_dot(path: &'a ::cmdr_fs::app_path::AppPath)
             -> Result<::cmdr_fs::app_path::AppPathBuf, ::cmdr_fs::volume::VolumeError>);
     };
+    (@one $i:ident $w:tt, listings_end_early) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, listings_end_early() -> bool);
+    };
     (@one $i:ident $w:tt, can_hold_links) => { $crate::forward_volume_methods!(@sync $i $w, can_hold_links() -> bool); };
+    (@one $i:ident $w:tt, links_land_last) => { $crate::forward_volume_methods!(@sync $i $w, links_land_last() -> bool); };
+    (@one $i:ident $w:tt, links_among) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, links_among(paths: &'a [::cmdr_fs::app_path::AppPathBuf])
+            -> Vec<::cmdr_fs::app_path::AppPathBuf>);
+    };
     (@one $i:ident $w:tt, create_symlink) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, create_symlink(path: &'a ::cmdr_fs::app_path::AppPath, target: &'a ::std::path::Path)
             -> Result<(), ::cmdr_fs::volume::VolumeError>);
@@ -293,6 +311,9 @@ macro_rules! forward_volume_methods {
     };
     (@one $i:ident $w:tt, reached_node) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, reached_node(path: &'a ::cmdr_fs::app_path::AppPath) -> Option<::cmdr_fs::file_identity::FileId>);
+    };
+    (@one $i:ident $w:tt, resolved_path) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, resolved_path(path: &'a ::cmdr_fs::app_path::AppPath) -> Option<::cmdr_fs::app_path::AppPathBuf>);
     };
 
     // Writes, metadata, deletes, renames.
@@ -361,7 +382,7 @@ macro_rules! forward_volume_methods {
     };
     (@one $i:ident $w:tt, notify_mutation) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, notify_mutation(
-            volume_id: &'a str,
+            volume_id: &'a ::cmdr_fs::volume::VolumeId,
             parent_path: &'a ::cmdr_fs::app_path::AppPath,
             mutation: ::cmdr_fs::volume::MutationEvent
         ) -> ());
@@ -370,6 +391,9 @@ macro_rules! forward_volume_methods {
     // The session.
     (@one $i:ident $w:tt, connection_state) => {
         $crate::forward_volume_methods!(@sync $i $w, connection_state() -> Option<::cmdr_fs::volume::ConnectionState>);
+    };
+    (@one $i:ident $w:tt, off_switch) => {
+        $crate::forward_volume_methods!(@sync $i $w, off_switch() -> Option<::cmdr_fs::volume::OffSwitch>);
     };
     (@one $i:ident $w:tt, connection_generation) => { $crate::forward_volume_methods!(@sync $i $w, connection_generation() -> Option<u64>); };
     (@one $i:ident $w:tt, backend_kind) => { $crate::forward_volume_methods!(@sync $i $w, backend_kind() -> ::cmdr_fs::volume::BackendKind); };
@@ -477,6 +501,7 @@ macro_rules! forward_volume_methods {
     (@one $i:ident $w:tt, unknown_length_files) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, unknown_length_files(path: &'a ::cmdr_fs::app_path::AppPath) -> usize);
     };
+    (@one $i:ident $w:tt, unlisted_files) => { $crate::forward_volume_methods!(@sync $i $w, unlisted_files() -> usize); };
     (@one $i:ident $w:tt, open_sequential_extract) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, open_sequential_extract(paths: &'a [::cmdr_fs::app_path::AppPathBuf])
             -> Result<Box<dyn ::cmdr_fs::volume::SequentialExtract>, ::cmdr_fs::volume::VolumeError>);

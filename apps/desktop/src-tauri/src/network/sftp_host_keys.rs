@@ -21,8 +21,10 @@ use std::sync::{Mutex, OnceLock};
 
 use cmdr_fs::volume::host::host_keys::{HostKeyVerdict, HostKeys};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::server_list_file;
+use super::server_list_file::{PersonEntry, PersonList};
 use crate::ignore_poison::IgnorePoison;
 use crate::state_recovery::StateFile;
 
@@ -53,6 +55,19 @@ pub struct TrustedHostKeysStore {
     /// Every key the user has approved.
     #[serde(default, deserialize_with = "crate::state_recovery::lenient_entries")]
     pub trusted_host_keys: Vec<TrustedHostKey>,
+}
+
+impl PersonList for TrustedHostKeysStore {
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        self.trusted_host_keys
+            .iter()
+            .map(|entry| PersonEntry {
+                id: format!("{}:{} {}", entry.host, entry.port, entry.algorithm),
+                label: Some(entry.host.clone()),
+                set: json!(entry.fingerprint),
+            })
+            .collect()
+    }
 }
 
 /// In-memory mirror of the file, so a lookup during key exchange is not a disk

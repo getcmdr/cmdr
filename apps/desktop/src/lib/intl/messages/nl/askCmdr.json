@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Vraag hier meer over…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Verstuur bericht",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -220,6 +224,14 @@
   "askCmdr.tool.proposeServer.done": "Serversuggestie voorbereid",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Controleert de namen in je SSH-configuratie",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "Namen in je SSH-configuratie gecontroleerd",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Bepaalt of het het vermelden waard is",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -537,6 +549,10 @@
   "askCmdr.tool.outcome.connection.unreachable": "de server reageerde niet",
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
+  },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "directe verbindingen staan uit",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
   },
   "askCmdr.tool.outcome.connection.notSaved": "geen opgeslagen server",
   "@askCmdr.tool.outcome.connection.notSaved": {
@@ -898,6 +914,10 @@
   "askCmdr.error.repeatedToolCall": "Dit antwoord bleef dezelfde opzoeking herhalen zonder verder te komen. Probeer het anders te vragen.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "Cmdr heeft deze kaart niet meer, dus je bericht is niet verstuurd. Het staat weer in het berichtveld. Wil je je vraag met de kaart stellen, open dan opnieuw ‘Vertel me hierover’ bij het onderdeel en ga van daaruit verder.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "Het antwoord is niet afgerond. Opnieuw proberen?",
   "@askCmdr.error.unfinishedReply": {
@@ -1476,6 +1496,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} staat er nu onder beide namen. Verwijder degene die je niet nodig hebt.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} onderdeel staat er nu onder beide namen. Verwijder degene die je niet nodig hebt.} other {{countText} onderdelen staan er nu onder beide namen. Verwijder degene die je niet nodig hebt.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr kon {countText} {count, plural, one {groep} other {groepen}} niet ongedaan maken. Het bewerkingenlogboek heeft de details.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1515,6 +1543,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr kon aanbieder {provider} op de achtergrond niet bereiken en kijkt daarom minder vaak naar wijzigingen. Controleer de API-sleutel of het model bij Instellingen.} linuxGnome {Ask Cmdr kon aanbieder {provider} op de achtergrond niet bereiken en kijkt daarom minder vaak naar wijzigingen. Controleer de API-sleutel of het model bij Voorkeuren.} linuxKde {Ask Cmdr kon aanbieder {provider} op de achtergrond niet bereiken en kijkt daarom minder vaak naar wijzigingen. Controleer de API-sleutel of het model bij ‘Cmdr configureren’.} other {Ask Cmdr kon aanbieder {provider} op de achtergrond niet bereiken en kijkt daarom minder vaak naar wijzigingen. Controleer de API-sleutel of het model bij Instellingen.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "Wat is {name}?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Wat Cmdr heeft gevonden",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Stand van <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Niet afgerond",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Kopieer de AI-tekst",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Ga verder zonder de kaart",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Wat er is veranderd in {foldersText} {folders, plural, one {map} other {mappen}}",
   "@askCmdr.wakeDigest.summary": {

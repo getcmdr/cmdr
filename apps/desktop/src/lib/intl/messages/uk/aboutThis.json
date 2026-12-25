@@ -1371,13 +1371,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Відкриває новий чат Ask Cmdr про цей елемент. Нічого не буде надіслано, доки ви самі не надішлете.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Відкриває новий чат Ask Cmdr, який починається з цієї картки. Нічого не буде надіслано, доки ви щось не запитаєте.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Розкажіть про це докладніше.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Назва",
   "@aboutThis.label.name": {

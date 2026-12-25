@@ -23,7 +23,7 @@ import {
   parseConfirmDialogType,
   parseInitiator,
   parseStartedBy,
-  parseSelectCount,
+  parseSelectRows,
   parseCursorTarget,
   setupMcpListeners,
   type CommandDispatch,
@@ -151,27 +151,32 @@ describe('parseConfirmDialogType', () => {
   })
 })
 
-describe('parseSelectCount', () => {
-  it('accepts the `all` sentinel and any number (including 0)', () => {
-    expect(parseSelectCount('all')).toBe('all')
-    expect(parseSelectCount(0)).toBe(0)
-    expect(parseSelectCount(7)).toBe(7)
+describe('parseSelectRows', () => {
+  it('reads everything, nothing, and a range with the revision it was read at', () => {
+    expect(parseSelectRows({ start: 0, count: 'all' })).toBe('all')
+    expect(parseSelectRows({ start: 0, count: 0 })).toBe('none')
+    expect(parseSelectRows({ start: 2, count: 3, rowRevision: 7 })).toEqual({ start: 2, count: 3, rowRevision: 7 })
   })
-  it('rejects non-number, non-`all` values', () => {
-    for (const bad of ['7', '', null, undefined, {}]) {
-      expect(parseSelectCount(bad)).toBeUndefined()
+  it('takes no range without its revision, and nothing malformed', () => {
+    for (const bad of [
+      { start: 2, count: 3 },
+      { start: 2, count: 3, rowRevision: '7' },
+      { count: 3, rowRevision: 7 },
+      { count: 'some' },
+      {},
+    ]) {
+      expect(parseSelectRows(bad)).toBeUndefined()
     }
   })
 })
 
 describe('parseCursorTarget', () => {
-  it('accepts a numeric index or a name string', () => {
-    expect(parseCursorTarget(3)).toBe(3)
-    expect(parseCursorTarget('README.md')).toBe('README.md')
-    expect(parseCursorTarget('')).toBe('')
+  it('reads a name, or a row with the revision it was read at', () => {
+    expect(parseCursorTarget({ to: 'file.txt' })).toBe('file.txt')
+    expect(parseCursorTarget({ to: 3, rowRevision: 7 })).toEqual({ index: 3, rowRevision: 7 })
   })
-  it('rejects other types', () => {
-    for (const bad of [null, undefined, {}, true]) {
+  it('takes no row without its revision, and nothing malformed', () => {
+    for (const bad of [{ to: 3 }, { to: 3, rowRevision: '7' }, { to: null }, { to: {} }, {}]) {
       expect(parseCursorTarget(bad)).toBeUndefined()
     }
   })
@@ -273,7 +278,7 @@ describe('mcp-refresh listener (round-trip)', () => {
   })
 
   it.each([
-    ['mcp-select', { pane: 'left', start: 0, count: 1, mode: 'replace' }],
+    ['mcp-select', { pane: 'left', start: 0, count: 1, rowRevision: 7, mode: 'replace' }],
     ['mcp-select-names', { pane: 'left', names: ['a.txt'], mode: 'replace' }],
     ['mcp-move-cursor', { pane: 'left', to: 'a.txt' }],
   ])('%s answers a pane that never settled with its token', async (event, payload) => {
@@ -289,6 +294,53 @@ describe('mcp-refresh listener (round-trip)', () => {
       error: 'It kept changing.',
       refusal: 'rowsUnsettled',
     })
+  })
+
+  it.each([
+    ['mcp-select', { pane: 'left', start: 4, count: 2, rowRevision: 7, mode: 'add' }],
+    ['mcp-move-cursor', { pane: 'left', to: 4, rowRevision: 7 }],
+    // Scrolling moves the cursor, and a rename without a name acts on the cursor's file.
+    ['mcp-scroll-to', { pane: 'left', to: 4, rowRevision: 7 }],
+  ])('%s leaves focus to the call itself, so a refused row number moves none', async (event, payload) => {
+    const dispatch = vi.fn(() => Promise.reject(new TypedRefusal('rowsChanged', 'The rows changed.')))
+    const setFocusedPane = vi.fn()
+    const handlers = await setupWithHandlers(dispatch, { setFocusedPane })
+
+    getHandler(handlers, event)({ payload: { ...payload, requestId: 'req-12' } })
+    await flushAsyncWork()
+
+    expect(dispatch).toHaveBeenCalledOnce()
+    expect(setFocusedPane).not.toHaveBeenCalled()
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'req-12', ok: false, refusal: 'rowsChanged' }),
+    )
+  })
+
+  it('answers which results have the names a tool asked about', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const found = [{ total: 2, paths: ['/a/x', '/b/x'] }]
+    const findResultPaths = vi.fn(() => found)
+    const handlers = await setupWithHandlers(dispatch, { findResultPaths })
+
+    getHandler(handlers, 'mcp-find-results')({ payload: { pane: 'left', names: ['x'], requestId: 'req-13' } })
+    await flushAsyncWork()
+
+    expect(findResultPaths).toHaveBeenCalledExactlyOnceWith('left', ['x'])
+    expect(emit).toHaveBeenCalledExactlyOnceWith('mcp-response', { requestId: 'req-13', ok: true, found })
+  })
+
+  it('says so when the pane left its search results before a tool asked', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const handlers = await setupWithHandlers(dispatch, { findResultPaths: vi.fn(() => null) })
+
+    getHandler(handlers, 'mcp-find-results')({ payload: { pane: 'left', names: ['x'], requestId: 'req-14' } })
+    await flushAsyncWork()
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'req-14', ok: false }),
+    )
   })
 
   it('forwards a dispatch failure as the mcp-response error', async () => {
@@ -1078,6 +1130,12 @@ describe('parseToolOpenGate', () => {
 
   it('a yes names its path', () => {
     expect(parseToolOpenGate({ gate: { expectedPath: '/a' } })).toEqual({ expectedPath: '/a' })
+  })
+
+  it('one entry, for an agent working under a grant, and none when it is unreadable', () => {
+    const gate = { mayLaunch: false, onlyPath: '/a' }
+    expect(parseToolOpenGate({ gate })).toEqual(gate)
+    expect(parseToolOpenGate({ gate: { ...gate, onlyPath: null } })).toEqual({ mayLaunch: false, onlyPath: '' })
   })
 
   it('anything else launches nothing, since it is no yes', () => {

@@ -73,6 +73,10 @@ pub enum ArchiveError {
     /// The requested inner path resolves to a directory, not a readable file.
     IsADirectory(String),
 
+    /// The requested inner path is a link, which has no bytes of its own: where it
+    /// points is `ArchiveIndex::link_target`'s to say.
+    IsALink(String),
+
     /// A later part of a multi-volume archive isn't beside the first one: the
     /// payload is the missing part's file name. A file whose headers start in
     /// that part would be silently absent from a partial listing, so the whole
@@ -118,6 +122,10 @@ impl ErrorLogText for ArchiveError {
             Self::IsADirectory(path) => {
                 out.write_str("entry is a directory: ")?;
                 out.value(LogPrivate::dir_path(path))
+            }
+            Self::IsALink(path) => {
+                out.write_str("entry is a link: ")?;
+                out.value(LogPrivate::file_path(path))
             }
             Self::MissingVolume(name) => {
                 out.write_str("a part of the archive is missing: ")?;

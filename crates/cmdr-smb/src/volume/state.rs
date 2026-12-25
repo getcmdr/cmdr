@@ -52,6 +52,12 @@ impl SessionGeneration {
     pub(super) fn count(self) -> u64 {
         self.0
     }
+
+    /// The session a reconnect installs after `one`.
+    #[cfg(test)]
+    pub(super) fn after(one: Self) -> Self {
+        Self(one.0 + 1)
+    }
 }
 
 /// Which installed transfer session a call ran on (`transfer_session.rs`), so a
@@ -251,8 +257,13 @@ impl SmbVolumeInner {
         SelfHandle::new(self.me.clone())
     }
 
-    /// Returns the current connection state.
+    /// Returns the current connection state. A switched-off share is down whatever its
+    /// cell says: a reconnect that was installing as the switch flipped may still
+    /// restore the cell, on a session that's already closed.
     pub(super) fn connection_state(&self) -> ConnectionState {
+        if self.is_switched_off() {
+            return ConnectionState::Disconnected;
+        }
         self.state.state()
     }
 
@@ -278,7 +289,7 @@ impl SmbVolumeInner {
         if self.is_retired() {
             return;
         }
-        self.host.events().connection_changed(self.volume_id.as_str(), state);
+        self.host.events().connection_changed(&self.volume_id, state);
     }
 
     /// Snapshot the smb2 client's diagnostics tree.
@@ -329,6 +340,22 @@ impl SmbVolumeInner {
                 ends
             }
         }
+    }
+
+    /// What smb2 gave up on session `ran_on` for, when `err` is that verdict: a probe nobody
+    /// answered points at the server or the network, one that never left behind megabytes of
+    /// unsent data at a server that may only be busy. ❗ For the log alone: nothing decides by
+    /// it. `None` once a reconnect replaced the session, whose connection says nothing about it.
+    pub(super) fn why_unresponsive(&self, ran_on: RanOn, err: &smb2::Error) -> Option<smb2::UnresponsiveEvidence> {
+        if !matches!(err, smb2::Error::ServerUnresponsive { .. }) {
+            return None;
+        }
+        let connection = match ran_on {
+            RanOn::Main(generation) if generation == self.state.generation() => &self.live_connection,
+            RanOn::Main(_) => return None,
+            RanOn::Transfer(_) => &self.transfer.live,
+        };
+        connection.with_connection(|c| c.last_unresponsive()).flatten()
     }
 
     /// Marks session `ran_on` lost, and emits `volume-connection-changed` if

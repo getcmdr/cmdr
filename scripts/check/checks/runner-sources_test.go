@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -148,6 +149,33 @@ func TestGlobalInputsCoverWhatNoCheckCanReach(t *testing.T) {
 		}
 		t.Errorf("nothing fingerprints %s: no check's `Run` reaches it and `GlobalInputs` doesn't list it, "+
 			"so an edit to it is invisible to the cache. Attribute it (call it from the check that needs it) or add it to `GlobalInputs`.", path)
+	}
+}
+
+// TestGlobalInputsCoverEveryPackageTheExecutorLinks asks the same of the runner's helper
+// packages: whatever package `main` imports runs around every check (`targetprune` clears
+// `target/` before a lane compiles).
+func TestGlobalInputsCoverEveryPackageTheExecutorLinks(t *testing.T) {
+	const module = "cmdr/scripts/check/"
+	cmd := exec.Command("go", "list", "-f", `{{join .Imports "\n"}}`, ".")
+	cmd.Dir = filepath.Dir(checksDirForTest(t))
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("listing what the runner imports: %v", err)
+	}
+	linked := 0
+	for path := range strings.FieldsSeq(string(out)) {
+		pkg, ours := strings.CutPrefix(path, module)
+		if !ours || pkg == "checks" { // attributed file by file: the tests above and below
+			continue
+		}
+		linked++
+		if !matchesAny("scripts/check/"+pkg+"/x.go", GlobalInputs) {
+			t.Errorf("the runner links `%s`, which isn't in `GlobalInputs`: an edit there leaves every check cached. Add `scripts/check/%s/**`.", pkg, pkg)
+		}
+	}
+	if linked == 0 {
+		t.Fatal("the runner links none of its own packages; the scan is broken, not the tree")
 	}
 }
 

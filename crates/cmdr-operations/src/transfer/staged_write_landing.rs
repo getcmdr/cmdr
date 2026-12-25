@@ -12,7 +12,8 @@ use std::sync::Arc;
 use super::super::super::in_flight_temps::{self, TrackedRecord};
 use super::super::super::journal;
 use super::super::super::state::WriteOperationState;
-use super::super::interrupted_landing::NameHeld;
+use super::super::interrupted_landing::{NameHeld, unless_cut_off};
+use super::super::original_look::OriginalLook;
 use super::super::recovered_name::{
     AfterARefusedDelete, FinalizeFailure, LandingAftermath, discard_unplaced_temp, rescue_out_of_temp_space,
     what_a_refused_delete_left,
@@ -64,6 +65,8 @@ pub(super) struct Landing {
     temp: Temp,
     final_path: AppPathBuf,
     name: LandingName,
+    /// See `StagedWrite::is_an_edit`.
+    is_an_edit: bool,
     /// The byte count the write confirmed: what a whole temp holds.
     size: u64,
     /// The volume whose path space the temp is recorded in (the staged
@@ -77,11 +80,26 @@ pub(super) struct Landing {
     /// from the destination is proof of a landing only when nothing of ours
     /// deleted it.
     discard_asked: bool,
+    /// A cut-off landing that's being finished: an earlier rename of this temp
+    /// may still be on its way through the server.
+    resumed: bool,
     /// What stood at a claimed name as [`clear_the_way`] set out to delete it,
     /// from one stat right before the delete; `None` until then, or when that
     /// stat didn't answer. Only the same entry may be cleared again on a resume
     /// (a [`CutOffLanding::resume`] with the temp still whole).
     in_the_way: Option<NameHeld>,
+    /// The original the swap may replace, and no other file
+    /// ([`StagedWrite::only_over`](super::StagedWrite::only_over)).
+    only_over: Option<Box<OriginalLook>>,
+}
+
+/// Whether a swap may replace what's at its name ([`Landing::original`]).
+enum Original {
+    MayGo,
+    /// It isn't provably the file the new bytes were made from.
+    Changed,
+    /// The transport cut the question off.
+    CutOff(VolumeError),
 }
 
 /// Where a landing's temp stands in the in-flight ledgers.
@@ -111,13 +129,41 @@ impl Landing {
             temp,
             final_path,
             name,
+            is_an_edit: false,
             size,
             home_volume,
             recorded: Recorded::Temp,
             aside: None,
             discard_asked: false,
+            resumed: false,
             in_the_way: None,
+            only_over: None,
         }
+    }
+
+    pub(super) fn only_over(mut self, look: Option<Box<OriginalLook>>) -> Self {
+        self.only_over = look;
+        self
+    }
+
+    /// What's at the name the swap is about to take: one stat, and none for a
+    /// swap that may replace whatever is there.
+    async fn original(&self, dest_volume: &Arc<dyn Volume>) -> Original {
+        let Some(look) = &self.only_over else {
+            return Original::MayGo;
+        };
+        match dest_volume.get_metadata(&self.final_path).await {
+            Ok(now) if look.is_still(&now) => Original::MayGo,
+            Err(error) if error.transport_fault().is_some() => Original::CutOff(error),
+            // Another file, none, or no answer: nothing proves it's the same one.
+            _ => Original::Changed,
+        }
+    }
+
+    /// See `StagedWrite::is_an_edit`.
+    pub(super) fn saving_an_edit(mut self, is_an_edit: bool) -> Self {
+        self.is_an_edit = is_an_edit;
+        self
     }
 
     fn temp(&self) -> &AppPath {
@@ -429,7 +475,15 @@ pub(super) async fn land(dest_volume: &Arc<dyn Volume>, mut landing: Landing) ->
                 VolumeError::AlreadyExists(landing.final_path.wire().into_owned()).into(),
             ));
         }
-        if dest_volume.supports_atomic_replace_rename() {
+        let in_one_step = match landing.is_an_edit {
+            true => dest_volume.supports_atomic_replace_rename(),
+            false => match crate::hidden_links::replaces_in_one_step(dest_volume.as_ref(), &landing.final_path).await {
+                Ok(in_one_step) => in_one_step,
+                // Nothing was touched yet, so the landing starts over from here.
+                Err(fault) => return Err(cut_off(landing, CutOffAt::FirstRename, fault)),
+            },
+        };
+        if in_one_step {
             return replace_in_one_step(dest_volume, landing).await;
         }
         return swap_through_an_aside(dest_volume, landing).await;
@@ -438,10 +492,23 @@ pub(super) async fn land(dest_volume: &Arc<dyn Volume>, mut landing: Landing) ->
         landing.settled();
         return Ok(());
     };
+    if first.transport_fault().is_some() {
+        return Err(cut_off(landing, CutOffAt::FirstRename, first));
+    }
+    // ❗ The rename that was cut off can go through after the settle looked (a WebDAV
+    // server that takes a minute to move a big file), and this one then meets our own
+    // file. The proof is the settle's: the temp gone, the name at our size.
+    if landing.resumed
+        && temp_is_gone(dest_volume, &landing).await
+        && matches!(
+            holds_our_size(dest_volume, &landing.final_path, landing.size).await,
+            Ok(true)
+        )
+    {
+        landing.settled();
+        return Ok(());
+    }
     if !matches!(first, VolumeError::AlreadyExists(_)) {
-        if first.transport_fault().is_some() {
-            return Err(cut_off(landing, CutOffAt::FirstRename, first));
-        }
         landing.discard(dest_volume).await;
         return Err(LandingError::Failed(first.into()));
     }
@@ -471,6 +538,18 @@ pub(super) async fn land(dest_volume: &Arc<dyn Volume>, mut landing: Landing) ->
 /// and discarding (or reporting a failure) would disown the edit that's now at
 /// the name.
 async fn replace_in_one_step(dest_volume: &Arc<dyn Volume>, mut landing: Landing) -> Result<(), LandingError> {
+    match landing.original(dest_volume).await {
+        Original::MayGo => {}
+        // ❗ The replace that was cut off can go through after the settle looked, and what's at
+        // the name is then ours: the temp says so, as for a refusal below.
+        Original::Changed if landing.resumed && temp_is_gone(dest_volume, &landing).await => {
+            landing.original_replaced();
+            landing.settled();
+            return Ok(());
+        }
+        Original::Changed => return Err(original_changed(dest_volume, landing).await),
+        Original::CutOff(error) => return Err(cut_off(landing, CutOffAt::ReplacingRename, error)),
+    }
     match dest_volume.rename(landing.temp.app(), &landing.final_path, true).await {
         Ok(()) => {
             landing.original_replaced();
@@ -579,6 +658,32 @@ fn landing_not_recorded() -> FinalizeFailure {
     }
 }
 
+/// Another app's file is at the name of the original the swap was to replace: it stays, and
+/// the temp goes. Only for a swap that has moved nothing yet.
+async fn original_changed(dest_volume: &Arc<dyn Volume>, mut landing: Landing) -> LandingError {
+    log::info!(
+        target: "copy",
+        "landing: {} isn't the file the edit read any more, so it stays",
+        LogPrivate::file_path(landing.final_path()),
+    );
+    if let Some(aside) = landing.aside.take() {
+        // A move aside that was cut off can still go through, so its record waits for a sweep,
+        // which drops one with nothing at its aside.
+        match landing.resumed {
+            true => aside.keep_record_for_arrival(),
+            false => aside.forget(),
+        }
+    }
+    landing.discard(dest_volume).await;
+    LandingError::Failed(FinalizeFailure {
+        error: VolumeError::IoError {
+            message: "the original changed while it was being edited".to_owned().into(),
+            raw_os_error: None,
+        },
+        aftermath: Some(LandingAftermath::OriginalChanged),
+    })
+}
+
 /// The delete of what's in the way answered `refused`: one stat says whether
 /// the name is still taken (the server can act and the answer still be lost).
 async fn after_a_refused_delete(
@@ -663,10 +768,13 @@ async fn rescue(dest_volume: &Arc<dyn Volume>, mut landing: Landing, error: Volu
     }
 }
 
-/// Whether `final_path` holds a file of exactly `size` bytes.
-pub(super) async fn holds_our_size(dest_volume: &Arc<dyn Volume>, final_path: &AppPath, size: u64) -> bool {
-    matches!(
-        dest_volume.get_metadata(final_path).await,
-        Ok(entry) if !entry.is_directory && !entry.is_symlink && entry.size == Some(size)
-    )
+/// Whether `final_path` holds a file of exactly `size` bytes. `Err` when the
+/// transport cut the question off, which is no answer.
+pub(super) async fn holds_our_size(
+    dest_volume: &Arc<dyn Volume>,
+    final_path: &AppPath,
+    size: u64,
+) -> Result<bool, VolumeError> {
+    let entry = unless_cut_off(dest_volume.get_metadata(final_path).await)?;
+    Ok(entry.is_some_and(|entry| !entry.is_directory && !entry.is_symlink && entry.size == Some(size)))
 }

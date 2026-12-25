@@ -33,7 +33,7 @@
 //! sets the shared stop flag and all workers drain out promptly, GC is skipped, and the
 //! pass reports `cancelled` (rows kept — stopping is never erasing).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -52,6 +52,7 @@ use crate::media_index::paths::parent_dir;
 use super::enrich::{
     EnrichGates, GcScope, ImageEntry, PassSummary, apply_media_upsert, enrichable_totals, gc_targets, status_row,
 };
+use super::left_out::{LeftOut, count_in_folder};
 
 /// Build a fresh independent backend for an extra worker slot (workers 1..N). In
 /// production this is `|| Arc::new(VisionOcrBackend::new())` — one dedicated Vision
@@ -71,7 +72,7 @@ pub(crate) type WorkerCount<'a> = dyn Fn() -> usize + Sync + 'a;
 /// first per-image writer error is captured here and turns the whole pass into an `Err`
 /// after the batch drains (mirroring the serial `?`).
 struct PassState<'a> {
-    statuses: &'a std::collections::HashMap<String, crate::media_index::store::MediaStatusRow>,
+    statuses: &'a HashMap<String, crate::media_index::store::MediaStatusRow>,
     gates: &'a EnrichGates<'a>,
     writer: &'a MediaWriter,
     progress: &'a dyn EnrichProgressSink,
@@ -81,6 +82,8 @@ struct PassState<'a> {
     done: AtomicU64,
     bytes_done: AtomicU64,
     enriched: AtomicUsize,
+    /// Photos the read found only in the cloud, per folder ([`PassSummary::freed_since_asked`]).
+    freed: Mutex<HashMap<String, u64>>,
     /// Cancelled when any worker should stop: a genuine cancel (watchdog / toggle
     /// off) OR a writer error. Disambiguated after the pass by `first_error`. A
     /// `CancellationToken` like every other stop signal in the index, so a
@@ -94,19 +97,21 @@ struct PassState<'a> {
 /// Run one local enrichment pass across up to `workers()` parallel workers and return
 /// what it did. Enriches the stale, covered images (skipping excluded / deferred ones,
 /// re-checking the live exclusion veto after the slow analyze) and GCs vanished rows on a
-/// clean completion. This is the ONE core: the serial `enrich_and_gc_scoped` delegates
+/// clean completion. This is the ONE core: the serial `enrich_serially` delegates
 /// here with `workers = || 1` and an unreachable `make`, so a steady N=1 pass is a single
 /// worker pulling in cursor order — identical observable behavior to the pre-pool loop.
 ///
 /// `representative` is worker 0's backend (the scheduler's long-lived one, or the test
-/// fake); `make` builds workers 1..N; `workers` is the live effective count.
+/// fake); `make` builds workers 1..N; `workers` is the live effective count. `left_out` is
+/// what the pass's ask found only in the cloud: no worker touches one, and no total counts it.
 #[allow(
     clippy::too_many_arguments,
-    reason = "the pass's inputs (images, statuses, backend, factory, worker count, writer, gates, cancel, progress) are each a distinct seam; bundling them into a struct would just move the arg list, not shrink it"
+    reason = "the pass's inputs (images, left-out photos, statuses, backend, factory, worker count, writer, gates, cancel, progress) are each a distinct seam; bundling them into a struct would just move the arg list, not shrink it"
 )]
 pub(crate) fn run_enrich_pool(
     images: &[ImageEntry],
-    statuses: &std::collections::HashMap<String, crate::media_index::store::MediaStatusRow>,
+    left_out: &LeftOut,
+    statuses: &HashMap<String, crate::media_index::store::MediaStatusRow>,
     representative: &dyn VisionBackend,
     make: &MakeBackend,
     workers: &WorkerCount,
@@ -118,7 +123,7 @@ pub(crate) fn run_enrich_pool(
     let stamp = representative.analysis_stamp();
     let current: HashSet<String> = images.iter().map(|i| i.path.clone()).collect();
 
-    let (total, bytes_total) = enrichable_totals(images, gates.should_enrich, gates.is_excluded);
+    let (total, bytes_total) = enrichable_totals(left_out.rest(images), gates.should_enrich, gates.is_excluded);
     let state = PassState {
         statuses,
         gates,
@@ -130,6 +135,7 @@ pub(crate) fn run_enrich_pool(
         done: AtomicU64::new(0),
         bytes_done: AtomicU64::new(0),
         enriched: AtomicUsize::new(0),
+        freed: Mutex::new(HashMap::new()),
         stop: CancellationToken::new(),
         first_error: Mutex::new(None),
     };
@@ -170,7 +176,7 @@ pub(crate) fn run_enrich_pool(
                 };
                 let state = &state;
                 let cursor = &cursor;
-                scope.spawn(move || worker_loop(id, n, backend, state, cursor, workers, cancel, images));
+                scope.spawn(move || worker_loop(id, n, backend, state, cursor, workers, cancel, images, left_out));
             }
         });
         // `extra` drops here → the batch's extra Vision threads shut down.
@@ -209,6 +215,7 @@ pub(crate) fn run_enrich_pool(
         // Local passes never byte-fetch (the backend reads the file itself), so
         // there's nothing to skip as unreadable here.
         skipped_unreadable: 0,
+        freed_since_asked: std::mem::take(&mut *state.freed.lock_ignore_poison()),
     })
 }
 
@@ -218,7 +225,7 @@ pub(crate) fn run_enrich_pool(
 /// backend, so it never retires on a shrink to 1.
 #[allow(
     clippy::too_many_arguments,
-    reason = "a worker needs its id, batch width, backend, shared state, cursor, live worker count, cancel hook, and the image slice; all distinct, no natural grouping"
+    reason = "a worker needs its id, batch width, backend, shared state, cursor, live worker count, cancel hook, the image slice, and what it leaves out; all distinct, no natural grouping"
 )]
 fn worker_loop(
     id: usize,
@@ -229,6 +236,7 @@ fn worker_loop(
     workers: &WorkerCount,
     cancel: &(dyn Fn() -> bool + Sync),
     images: &[ImageEntry],
+    left_out: &LeftOut,
 ) {
     loop {
         if state.stop.is_cancelled() {
@@ -250,6 +258,9 @@ fn worker_loop(
         let Some(image) = images.get(i) else {
             break;
         };
+        if left_out.contains(i) {
+            continue;
+        }
         if let Err(err) = process_image(image, backend, state) {
             *state.first_error.lock_ignore_poison() = Some(err);
             state.stop.cancel();
@@ -312,6 +323,14 @@ fn process_image(image: &ImageEntry, backend: &dyn VisionBackend, state: &PassSt
                 // completed pass's GC collects any stale row. Already counted toward `done`.
                 Err(VisionError::Missing(msg)) => {
                     log::debug!(target: "media_index", "skipping vanished image '{}': {msg}", LogPrivate::file_path(&image.path));
+                }
+                // Freed since the pass asked, so nothing opened it. ❌ Never `Failed`, and the entry
+                // it may have stays: an upsert here would wipe that entry's text.
+                Err(VisionError::OnlineOnly(msg)) => {
+                    log::debug!(target: "media_index", "leaving out image '{}', now only in the cloud: {msg}", LogPrivate::file_path(&image.path));
+                    if stored.is_none() {
+                        count_in_folder(&mut state.freed.lock_ignore_poison(), &image.path);
+                    }
                 }
                 // A present-but-bad file: a real per-file failure. Mark Vision `Failed` (if
                 // attempted) and stamp CLIP (embedding `None`) so a bad file isn't re-decoded

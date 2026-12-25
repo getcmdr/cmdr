@@ -26,6 +26,8 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
+use cmdr_fs::testing::test_volume_id;
+
 use super::*;
 use crate::indexing::events::IndexEvent;
 
@@ -87,7 +89,11 @@ fn resume_cost() {
 
 /// The machine over a cold index, start to finish.
 fn uninterrupted_arm(dirs: usize) -> Arm {
-    let drive = Drive::new("phased-resume-bench-whole", |root| build_tree(root, dirs), &[]);
+    let drive = Drive::new(
+        test_volume_id("phased-resume-bench-whole"),
+        |root| build_tree(root, dirs),
+        &[],
+    );
     let entries_before = 0;
     let started = Instant::now();
     drive.start();
@@ -99,7 +105,11 @@ fn uninterrupted_arm(dirs: usize) -> Arm {
 /// The machine over the same tree, stopped once `quit_at` rows are indexed and
 /// started again. Only the second run is timed.
 fn interrupted_arm(dirs: usize, quit_at: u64) -> Arm {
-    let drive = Drive::new("phased-resume-bench-resumed", |root| build_tree(root, dirs), &[]);
+    let drive = Drive::new(
+        test_volume_id("phased-resume-bench-resumed"),
+        |root| build_tree(root, dirs),
+        &[],
+    );
     drive.start();
     cmdr_fs::testing::wait_until(PATIENCE, "the index to fill up to the quit", || {
         drive.entry_count() >= quit_at
@@ -158,7 +168,7 @@ fn frontier_off_the_database(drive: &Drive) -> Vec<String> {
 /// patience rather than a unit test's.
 fn wait_for_the_machine(drive: &Drive) {
     cmdr_fs::testing::wait_until(PATIENCE, "the phases to finish", || {
-        !drive.index.status(drive.volume_id).is_ok_and(|status| status.scanning)
+        !drive.index.status(&drive.volume_id).is_ok_and(|status| status.scanning)
     });
 }
 
@@ -206,7 +216,7 @@ impl Arm {
         let entries = drive.entry_count();
         let coverage = drive
             .index
-            .coverage(drive.volume_id, &drive.path(""), CoverageDimension::Listing)
+            .coverage(&drive.volume_id, &drive.path(""), CoverageDimension::Listing)
             .expect("the volume answers for its own coverage");
         Self {
             elapsed,

@@ -86,6 +86,7 @@ mod attributes;
 #[cfg(not(target_family = "wasm"))]
 mod cancellable;
 mod carried_protected;
+mod carry;
 mod check_ended;
 mod compress_estimate;
 mod conflict;
@@ -100,6 +101,7 @@ mod delete;
 mod displaced_entry;
 #[cfg(not(target_family = "wasm"))]
 mod durability;
+mod ending_said;
 mod error_classification;
 mod eta;
 mod event_sinks;
@@ -113,6 +115,8 @@ mod copy_original_undo_tests;
 mod created_kind;
 #[cfg(test)]
 mod handle_tests;
+mod held_by_archive;
+mod held_volumes;
 mod hidden_links;
 mod home_folder;
 pub mod host;
@@ -125,11 +129,16 @@ mod journal_search;
 mod leaf_validation;
 mod local_disk;
 // The local-filesystem copy, move, delete, and trash starters.
+#[cfg(all(test, not(target_family = "wasm")))]
+mod deep_twins_tests;
 #[cfg(test)]
 mod foreign_escape_move_tests;
 mod ledger;
+mod left_behind;
 #[cfg(not(target_family = "wasm"))]
 mod local_start;
+#[cfg(all(test, unix))] // Links and POSIX paths are what these cells move.
+mod local_undo_tests;
 mod look_alike;
 #[cfg(test)]
 mod look_alike_instant_tests;
@@ -146,11 +155,15 @@ mod name_rules;
 #[cfg(test)]
 mod non_utf8_name_tests;
 mod operation_intent;
+mod out_of_reach;
 mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;
+#[cfg(test)]
+mod own_rollback_tests;
 mod packed_attributes;
 mod packed_originals;
+mod picked_items;
 mod placed_entries;
 mod preflight;
 #[cfg(test)]
@@ -169,14 +182,19 @@ mod create_numbered;
 mod golden_trace_tests;
 mod locked_sources;
 mod locked_sources_slot;
+mod put_back;
+mod put_back_waits;
 mod queued_sources;
 mod raised_totals;
 mod refused_destination;
 mod refused_name;
 mod refused_names_latch;
+mod removal;
 mod rename;
 mod rename_probe;
 mod reversal;
+#[cfg(test)]
+mod reversal_test_support;
 mod reversibility;
 mod rollback;
 mod routed_writes;
@@ -200,6 +218,10 @@ mod scan_walker;
 mod scan_watchdog;
 mod scope;
 mod scratch_dir;
+mod serving_root;
+#[cfg(test)]
+mod serving_root_tests;
+mod share_links;
 #[cfg(all(test, feature = "shuttle"))]
 mod shuttle_support;
 mod sidecar_pairs;
@@ -212,6 +234,8 @@ mod sources_gone_slot;
 mod start_answers_tests;
 #[cfg(not(target_family = "wasm"))]
 mod start_clock;
+mod unopenable_archive;
+mod unopenable_archive_slot;
 #[cfg(not(target_family = "wasm"))]
 use start_clock::StartClock;
 mod state;
@@ -227,14 +251,19 @@ mod target_names;
 mod transfer;
 mod transfer_sides;
 mod transfer_tree;
+mod trash_landing;
 mod tree_view;
 #[cfg(test)]
 mod tree_view_tests;
 mod twin_names;
 mod types;
 mod unblocked_removal;
+#[cfg(test)]
+mod undo_test_support;
 mod unique_name;
 mod validation;
+#[cfg(test)]
+mod volume_undo_tests;
 #[cfg(all(test, target_os = "windows"))] // Only Win32 rewrites the names these cells use.
 mod windows_literal_name_tests;
 #[cfg(all(test, target_os = "windows"))] // `MAX_PATH` is Win32's.
@@ -256,9 +285,10 @@ pub use carried_protected::{CarriedProtected, CarryUnchecked};
 pub use handle::OperationsBuilder;
 /// Why a second `Operations::claim_ledger` refused.
 pub use in_flight_temps::AlreadyClaimed;
+pub use left_behind::LeftBehind;
 
 // The two event sink seams. The app builds its Tauri-backed answers
-// (`operations_host::sinks`) at the IPC edge and hands them to a start; the
+// (`TauriEventSink`, `TauriScanPreviewSink`) and hands them to a start; the
 // engine itself never constructs a sink. `write-conflict` carries an
 // `ArmedConflict`.
 pub use conflict_slot::ArmedConflict;
@@ -327,20 +357,21 @@ pub use reversibility::{PlannedWrite, Reversibility, ReversibilityQuery, Reversi
 
 // The wire vocabulary: payloads, configs, and typed outcomes.
 pub use types::{
-    ClashAnswer, CompareVolumes, CompressEncryption, ConflictCompareVerdict, ConflictId, ConflictInfo,
-    ConflictResolution, ConflictResolutionOutcome, DryRunResult, HomeFolderAction, KnownSize, LeftoversKeptEvent,
-    LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationStatus, ReadOnlySide, RetryOutcome,
-    ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent,
-    ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanProgressEvent, SourceItemOutcome,
-    SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, VolumeCopyConfig, WriteCancelledEvent,
-    WriteCompleteEvent, WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent,
-    WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError,
-    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
-    WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent, WriteSourcesGoneEvent,
+    AskedAboutArchive, ClashAnswer, CompareVolumes, CompressEncryption, ConflictCompareVerdict, ConflictId,
+    ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult, HomeFolderAction, KnownSize,
+    LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, MayBeDeletedItems,
+    OperationStatus, ReadOnlySide, RenamedItemBack, RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent,
+    ScanPreviewErrorEvent, ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult,
+    ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves,
+    UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
+    WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent, WriteConflictResolvedEvent,
+    WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
+    WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    WriteSourceItemsDoneEvent, WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
 // What an agent's operation answers by itself, and the skip list it settles with
 // (`types/start_answers.rs`).
-pub use types::{AgreedGround, DestinationEntry, SkipCause, SkippedItem, SkippedItems, StartAnswers};
+pub use types::{AgreedGround, DestinationEntry, LinkDoubt, SkipCause, SkippedItem, SkippedItems, StartAnswers};
 
 // What the app-side test cells reach beyond the list above.
 #[cfg(any(test, feature = "testing"))]
@@ -451,11 +482,11 @@ pub(crate) struct EngineStores {
 }
 
 impl EngineStores {
-    fn new() -> Self {
+    fn new(operation_log: cmdr_operation_log::OperationLog) -> Self {
         Self {
             previews: Arc::new(scan_cache::ScanPreviews::new()),
             conflict_checks: Arc::default(),
-            ledger: in_flight_temps::Ledger::new(),
+            ledger: in_flight_temps::Ledger::new(operation_log),
             ledger_claimed: std::sync::atomic::AtomicBool::new(false),
             outages: Arc::new(transfer::volume_outage::Outages::new()),
             probes: Arc::new(transfer::transfer_probe::Probes::new()),
@@ -590,6 +621,10 @@ mod scan_watchdog_tests;
 mod settle_event_tests;
 // The one cooperative-stop boundary every serial loop here asks at.
 #[cfg(test)]
+mod cancel_while_preparing_tests;
+#[cfg(test)]
+mod copy_cancel_before_first_file_tests;
+#[cfg(test)]
 mod deep_chain_test_support;
 #[cfg(test)]
 mod fat_on_linux_test_support;
@@ -600,9 +635,14 @@ mod hidden_loop_tests;
 #[cfg(test)]
 mod hidden_loop_write_tests;
 #[cfg(test)]
+#[cfg(unix)] // A real disk's links and nodes.
+mod local_clash_tests;
+#[cfg(test)]
 mod local_deep_tree_tests;
 #[cfg(test)]
 mod source_check_cancel_tests;
+#[cfg(test)]
+mod source_list_test_support;
 #[cfg(test)]
 mod stop_or_park_tests;
 #[cfg(any(test, feature = "testing"))]

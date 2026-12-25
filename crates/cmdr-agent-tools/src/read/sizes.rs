@@ -304,7 +304,8 @@ fn size_from_index(
         let roots = walked
             .entry(index_id.to_string())
             .or_insert_with(|| index.walked_roots(index_id));
-        let covered = coverage(status.enabled, status.freshness, true);
+        let missed = status.missed_on(Some(std::slice::from_ref(&reader.location.path)));
+        let covered = coverage(status.enabled, status.freshness, true, missed);
         if let Some(found) = read_entry(index, reader, index_id, roots, covered)? {
             return Ok(if found.wants_stat() {
                 Pending::Stat {
@@ -456,7 +457,7 @@ async fn finish_with_stats(
             StatAsk {
                 volume,
                 volume_id: volume_id.clone(),
-                target: live_target(facts, reader, index),
+                target: live_target(facts, reader, index, &call.walked),
                 paths,
                 policy: Arc::clone(policy),
             },

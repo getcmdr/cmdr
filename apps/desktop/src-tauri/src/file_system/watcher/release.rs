@@ -5,7 +5,7 @@
 //! - **Cmdr's own write at or above a watched folder** (Windows). A `ReadDirectoryChangesW`
 //!   watch holds an open handle on its folder, and NTFS refuses to rename or move any folder
 //!   above an open handle, whatever its share mode (#1340). The write engine announces every
-//!   path before its syscall (`OwnWrites`, `operations_host/own_writes.rs`), so each watch at or
+//!   path before its syscall (`OwnWrites`, `host_wiring/operations/own_writes.rs`), so each watch at or
 //!   below that path closes its handle first, synchronously, and re-arms once the writes there go
 //!   quiet. FSEvents and inotify watches pin nothing (`OsWatch::pins_ancestors`), so none lets go there.
 //! - **A watch the OS dropped** (a fatal `ReadDirectoryChangesW` completion: a dismounted
@@ -17,6 +17,7 @@
 //! meanwhile; when the folder is gone (renamed away with its parent, deleted), that re-read
 //! lands the pane on the nearest parent through the usual `directory-deleted`.
 
+use cmdr_listing::ListingId;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -64,7 +65,7 @@ pub(crate) fn release_with(announced: &Path, quiet: Duration) -> usize {
 /// Listing watches a write let go, until its quiet period hands them back.
 struct HeldWatches {
     generation: u64,
-    listing_ids: Vec<String>,
+    listing_ids: Vec<ListingId>,
 }
 
 /// Closes every listing watch on `announced` or a folder below it, synchronously, under one
@@ -81,7 +82,7 @@ fn hold_at_or_below(announced: &Path) -> Option<HeldWatches> {
     }
 
     let generation = next_release();
-    let released: Vec<(String, PathBuf, WatchStream)> = {
+    let released: Vec<(ListingId, PathBuf, WatchStream)> = {
         let mut manager = WATCHER_MANAGER.write_ignore_poison();
         manager
             .watches
@@ -112,11 +113,15 @@ fn hold_at_or_below(announced: &Path) -> Option<HeldWatches> {
 /// (a write's quiet timer included) until [`take_back_drive`].
 static HELD_DRIVES: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
-// The Windows drive watcher's doors (`volumes/platform/windows/watcher/`), pinned here so every
-// OS builds them and their cells run everywhere.
-const _: fn(&Path) -> usize = hold_drive;
-const _: fn(&Path) = take_back_drive;
-const _: fn(&Path) = forget_drive;
+// The Windows drive watcher's doors (`volumes/platform/windows/watcher/`), used here so macOS and
+// Linux build them too and their cells run everywhere. ❌ Not on Windows: this counts as a use, so it
+// would hide a watcher that stopped calling one.
+#[cfg(unix)]
+const _: () = {
+    let _: fn(&Path) -> usize = hold_drive;
+    let _: fn(&Path) = take_back_drive;
+    let _: fn(&Path) = forget_drive;
+};
 
 /// Holds every listing watch on the drive at `root`: closes them now and keeps them closed,
 /// whatever else releases or re-arms below it, until [`take_back_drive`] or [`forget_drive`]. A
@@ -145,7 +150,7 @@ pub(crate) fn take_back_drive(root: &Path) {
             return;
         }
     }
-    let released: Vec<(String, u64)> = WATCHER_MANAGER
+    let released: Vec<(ListingId, u64)> = WATCHER_MANAGER
         .read_ignore_poison()
         .watches
         .iter()
@@ -214,7 +219,7 @@ fn take_back_after(held: HeldWatches, quiet: Duration) {
 
 /// After `quiet`, re-arms `listing_id`'s watch if `generation` is still its latest release
 /// and the listing is still open, then re-reads the listing.
-pub(super) fn schedule_rearm(listing_id: String, generation: u64, quiet: Duration) {
+pub(super) fn schedule_rearm(listing_id: ListingId, generation: u64, quiet: Duration) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(quiet).await;
         if rearm(&listing_id, generation) {
@@ -226,7 +231,7 @@ pub(super) fn schedule_rearm(listing_id: String, generation: u64, quiet: Duratio
 /// Re-arms `listing_id` when `generation` is still its latest release. Answers whether the
 /// listing should be re-read: the watch came back, or it couldn't (the folder may be gone,
 /// which the re-read finds). `false` when a later release or a close took over.
-pub(crate) fn rearm(listing_id: &str, generation: u64) -> bool {
+pub(crate) fn rearm(listing_id: &ListingId, generation: u64) -> bool {
     let Some(path) = WATCHER_MANAGER
         .read_ignore_poison()
         .watches

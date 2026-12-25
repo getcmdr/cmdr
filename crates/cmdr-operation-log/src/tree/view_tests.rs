@@ -74,6 +74,75 @@ fn two_folder_trash() -> Journal {
     j
 }
 
+/// A move of `a.txt` and `b.txt` from `src` to `dst`, whose first folders are stored as the
+/// Windows roots `from_root` and `to_root` (`store/dirs.rs`: one name each, ending in `/`).
+/// Written under plain names and renamed, so the cell runs on every OS.
+fn windows_move(src: &'static str, dst: &'static str, from_root: &str, to_root: &str) -> Journal {
+    let j = journal();
+    j.open("op", OpKind::Move);
+    j.record(
+        "op",
+        vec![
+            file(0, ("v", src, "a.txt"), ("w", dst, "a.txt")),
+            file(1, ("v", src, "b.txt"), ("w", dst, "b.txt")),
+        ],
+    );
+    finish(&j, "op", RollbackState::Rollbackable, SearchCoverage::Full, None);
+    j.rename_dirs(&[("from", from_root), ("to", to_root)]);
+    j
+}
+
+/// The route line and every row's tooltip name Windows folders the way the rest of the app
+/// does: a move from `D:` read "From /D://un to /W://un".
+#[test]
+fn a_move_between_windows_drives_names_both_folders() {
+    for (src, dst, roots, folders) in [
+        ("/from/un", "/to/un", ("D:/", "W:/"), ("D:/un", "W:/un")),
+        ("/from/a/b", "/to", ("//srv/share/", "W:/"), ("//srv/share/a/b", "W:/")),
+        ("/from", "/to/un", ("D:/", "//srv/share/"), ("D:/", "//srv/share/un")),
+        ("/from", "/to", ("//srv/share/", "D:/"), ("//srv/share/", "D:/")),
+    ] {
+        let view = tree(&windows_move(src, dst, roots.0, roots.1), "op", &request());
+        assert_eq!(view.root_path.as_deref(), Some(folders.1));
+        assert_eq!(view.other_root.as_deref(), Some(folders.0));
+        let file = format!("{}/a.txt", folders.1.trim_end_matches('/'));
+        assert_eq!(view.rows[0].full_path, file);
+        assert_eq!(render(&view.rows), ["a.txt (x) Selectable", "b.txt (x) Selectable"]);
+    }
+}
+
+/// The same at the top of a macOS or Linux volume, where the other side read as nothing.
+#[test]
+fn a_move_out_of_the_root_folder_names_it() {
+    let j = journal();
+    j.open("op", OpKind::Move);
+    j.record("op", vec![file(0, ("v", "/", "a.txt"), ("w", "/dst", "a.txt"))]);
+    finish(&j, "op", RollbackState::Rollbackable, SearchCoverage::Full, None);
+    let view = tree(&j, "op", &request());
+    assert_eq!(view.root_path.as_deref(), Some("/dst"));
+    assert_eq!(view.other_root.as_deref(), Some("/"));
+}
+
+/// A share is one name, so files off its top that land in a folder named like it have no other
+/// folder in common with it: walking up from `//srv/share/` reached "/", which held none of them.
+#[test]
+fn a_folder_named_like_the_share_it_came_from_names_no_other_folder() {
+    let j = journal();
+    j.open("op", OpKind::Move);
+    j.record(
+        "op",
+        vec![
+            file(0, ("v", "/from", "a.txt"), ("w", "/to/share", "a.txt")),
+            file(1, ("v", "/from", "b.txt"), ("w", "/to/other", "b.txt")),
+        ],
+    );
+    finish(&j, "op", RollbackState::Rollbackable, SearchCoverage::Full, None);
+    j.rename_dirs(&[("from", "//srv/share/"), ("to", "W:/")]);
+    let view = tree(&j, "op", &request());
+    assert_eq!(view.root_path.as_deref(), Some("W:/"));
+    assert_eq!(view.other_root, None);
+}
+
 #[test]
 fn a_folder_copy_opens_on_the_folder_it_copied() {
     let j = folder_copy();
@@ -248,6 +317,30 @@ fn a_trash_of_one_folder_is_that_folder_as_the_one_top_row() {
     assert_eq!(render(&view.rows), ["A (x) Selectable !Capped"]);
     assert_eq!(view.root_path.as_deref(), Some("/home"));
     assert_eq!(view.rows[0].unexpandable, Some(UnexpandableReason::Capped));
+}
+
+/// A rename journals the folder alone, however much is in it, so the log can't call it empty.
+#[test]
+fn a_renamed_folder_is_never_called_empty() {
+    let j = journal();
+    j.open("op", OpKind::Rename);
+    j.record(
+        "op",
+        vec![item(
+            0,
+            EntryType::Dir,
+            RowRole::RollbackUnit,
+            ("v", "/home", "A"),
+            Some(("v", "/home", "B")),
+            None,
+        )],
+    );
+    finish(&j, "op", RollbackState::Rollbackable, SearchCoverage::Full, None);
+
+    assert_eq!(
+        tree(&j, "op", &request()).rows[0].unexpandable,
+        Some(UnexpandableReason::NotRecorded)
+    );
 }
 
 #[test]
@@ -507,4 +600,49 @@ fn an_unbuilt_summary_answers_why_and_no_rows() {
 fn raw(j: &Journal) -> rusqlite::Connection {
     j.writer.flush_blocking().expect("flush");
     cmdr_fs::sqlite_util::open(&j.path).expect("open")
+}
+
+/// A row whose write may never have happened isn't listed, and neither is a folder that holds only
+/// such rows: the files around it keep their places, their counts, and the window over them.
+#[test]
+fn a_row_waiting_for_its_write_is_not_in_the_tree() {
+    let j = journal();
+    j.open("op", OpKind::Tag);
+    let tagged = |seq, dir: &'static str, name: &'static str, outcome| JournalItem {
+        outcome,
+        ..item(
+            seq,
+            EntryType::File,
+            RowRole::RollbackUnit,
+            ("v", dir, name),
+            None,
+            None,
+        )
+    };
+    j.record(
+        "op",
+        vec![
+            tagged(0, "/work", "a", ItemOutcome::Done),
+            tagged(1, "/work", "b", ItemOutcome::Pending),
+            tagged(2, "/work", "c", ItemOutcome::Done),
+            tagged(3, "/work/in-doubt", "d", ItemOutcome::Pending),
+        ],
+    );
+    finish(
+        &j,
+        "op",
+        RollbackState::Rollbackable,
+        SearchCoverage::TopLevelOnly,
+        Some(SearchCoverageReason::Interrupted),
+    );
+
+    let shown = tree(&j, "op", &request());
+    assert_eq!(render(&shown.rows), ["a (x) Selectable", "c (x) Selectable"]);
+    assert_eq!((shown.total_rows, shown.tally.selectable, shown.tally.files), (2, 2, 2));
+    let last = tree(&j, "op", &request().window(1, 1));
+    assert_eq!(render(&last.rows), ["c (x) Selectable"], "counted from the end too");
+    let on_c = tree(&j, "op", &request().cursor(key(&shown.rows, "c")));
+    assert_eq!(on_c.cursor_index, Some(1));
+    let on_b = tree(&j, "op", &request().cursor(TreeRowKey::Item { seq: 1 }));
+    assert_eq!(on_b.cursor_index, None, "a key naming it finds nothing");
 }

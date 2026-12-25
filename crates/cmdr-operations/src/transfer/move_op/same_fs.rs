@@ -31,6 +31,7 @@ use crate::types::{
 };
 use crate::validation::{is_real_directory, path_exists_or_is_symlink};
 use crate::{journal, journal_search};
+use cmdr_operation_log::types::NotRollbackableReason;
 
 /// `already_in_place` counts the top-level sources the caller dropped as already
 /// living at the destination. They wrote nothing, but the user asked for them,
@@ -50,12 +51,14 @@ pub(super) fn move_with_rename(
     config: &WriteOperationConfig,
     already_in_place: usize,
 ) -> Result<(), WriteOperationError> {
+    // A picked link its mount gives away: a rename there takes what it leads to.
+    let picked = moving.iter().map(|source| source.entry.path.as_path());
+    crate::share_links::refuse_links_given_away_on_disk(state, picked)?;
     let mut files_done = 0;
     let mut files_skipped = 0usize;
     // The TOP-LEVEL half of that count, for the summary's phrase. A merge's
-    // nested skips land in `files_skipped` only: the folder itself still took
-    // children, so it isn't a skipped selection item. Only the whole-source
-    // refusal below is.
+    // nested skips land in `files_skipped` only, unless every child stayed: a
+    // folder that took one along isn't a skipped selection item.
     let mut top_level_skipped = TopLevelSkipped { files: 0, folders: 0 };
     let mut apply_to_all_resolution = ApplyToAll::default();
     let mut move_tx = MoveTransaction::new();
@@ -72,6 +75,10 @@ pub(super) fn move_with_rename(
         }
         clock.lap("the walk for protected entries");
     }
+    // What a merge that couldn't take its whole folder did move, beyond the one item each counts as:
+    // that folder isn't moved, so its items are what the completion says.
+    let mut from_kept_folders = 0usize;
+    let mut kept_folders = 0usize;
     // Asked before the first rename: what `rename(2)` would refuse, and whether
     // the person wants it unlocked for the move (`locked_sources.rs`).
     let Some(locked) = plan_locked_local(
@@ -173,7 +180,9 @@ pub(super) fn move_with_rename(
             let source_meta = fs::symlink_metadata(source).ok();
             let source_is_dir = source_meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
             let source_mtime = source_meta.as_ref().and_then(journal::mtime_secs);
-            let source_size = source_meta.as_ref().map(|m| m.len() as i64);
+            // No size for a link: a volume lists none, so an undo would read one as a change. Its
+            // date and its node still say that it's this link.
+            let source_size = source_meta.as_ref().filter(|m| !m.is_symlink()).map(|m| m.len() as i64);
             let mut item_overwrote = false;
             // Where the item ends up, which is `dest_path` unless a conflict sends
             // it aside to a fresh `name (N)`. The journal records THIS, not the
@@ -252,7 +261,9 @@ pub(super) fn move_with_rename(
                 // Same-FS merge operates on the original tree directly, so a
                 // skipped child just leaves the source non-empty; no skip-set
                 // bookkeeping is needed (there's no later source-delete phase).
-                merge_move_directory(
+                let (steps_before, skipped_before) = (move_tx.steps.len(), files_skipped);
+                let out_of_reach_before = state.out_of_reach_count();
+                let merged = merge_move_directory(
                     source,
                     &dest_path,
                     config,
@@ -263,8 +274,34 @@ pub(super) fn move_with_rename(
                     &mut move_tx,
                     &mut files_skipped,
                     &mut None,
+                    None,
                     &locked,
-                )?;
+                );
+                // A merge that stopped partway moved children no row names, so the history has to
+                // say that it can't bring them back. One that moved nothing has nothing to say.
+                if merged.is_err() && move_tx.steps.len() > steps_before {
+                    journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
+                }
+                merged?;
+                let out_of_reach = state.out_of_reach_count() > out_of_reach_before;
+                // Every child stayed, so the folder moved nothing: it's skipped, like one refused whole.
+                if move_tx.steps.len() == steps_before && (files_skipped > skipped_before || out_of_reach) {
+                    tree.skip_whole(tree.native_source(source));
+                    // One kept over an item out of reach is `OutOfReach::folders_kept`'s to count.
+                    top_level_skipped.folders += usize::from(!out_of_reach);
+                    events.emit_source_item_done(WriteSourceItemDoneEvent {
+                        operation_id: operation_id.to_string(),
+                        source_path: crate::wire_paths::engine_text(source),
+                        source_removed: false,
+                        outcome: SourceItemOutcome::Skipped,
+                        skip_reason: None,
+                    });
+                    continue;
+                }
+                if out_of_reach {
+                    kept_folders += 1;
+                    from_kept_folders += move_tx.renamed_since(steps_before);
+                }
                 // The one row this item journals names the PRE-EXISTING
                 // destination folder, which also holds files this operation never
                 // touched — renaming it back would carry them off to the source.
@@ -273,10 +310,7 @@ pub(super) fn move_with_rename(
                 // the same failure. Per-child rows would make it reversible;
                 // `crates/cmdr-operation-log/DETAILS.md` § "Why a directory merge isn't
                 // reversible" holds that decision.
-                journal::note_not_rollbackable(
-                    state.scope(),
-                    cmdr_operation_log::types::NotRollbackableReason::DirectoryMerge,
-                );
+                journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
                 source_node_landed = false;
             } else if clashed {
                 // File-to-file (or type mismatch) conflict
@@ -408,12 +442,35 @@ pub(super) fn move_with_rename(
     })();
     clock.lap("the renames");
 
+    // A move back is instant and reports nothing, except while an item is in use: then it
+    // says which one, from the count the renames stopped at.
+    let put_back = |move_tx: &mut MoveTransaction, files_done: usize| {
+        let wind_down = WindDown::of(state);
+        let stands = || {
+            WriteProgressEvent::new(
+                operation_id.to_string(),
+                WriteOperationType::Move,
+                WriteOperationPhase::RollingBack,
+                None,
+                files_done + already_in_place,
+                total_items,
+                0,
+                0,
+            )
+        };
+        let mut tally = move_tx.rollback(&wind_down, |in_use| {
+            wind_down.report_waiting(events, in_use, Some(stands()));
+        });
+        journal::record_own_rollback(state.scope(), tally.outcome(), tally.take_decided());
+        tally.into_cancel_rollback()
+    };
+
     // Handle cancellation: emit write-cancelled so the frontend can close the dialog.
     // The outer start_write_operation wrapper treats Cancelled as "already handled",
     // so we must emit the event here.
     if let Err(WriteOperationError::Cancelled { .. }) = &result {
         let rollback = match state.intent().load() {
-            OperationIntent::RollingBack => move_tx.rollback(&WindDown::of(state)).into_cancel_rollback(),
+            OperationIntent::RollingBack => put_back(&mut move_tx, files_done),
             _ => CancelRollback::none(),
         };
 
@@ -443,7 +500,7 @@ pub(super) fn move_with_rename(
             operation_id,
             move_tx.renamed_items().count()
         );
-        let rollback = move_tx.rollback(&WindDown::of(state)).into_cancel_rollback();
+        let rollback = put_back(&mut move_tx, files_done);
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,
@@ -479,22 +536,29 @@ pub(super) fn move_with_rename(
     );
 
     // Emit completion (instant, no progress needed)
+    // On both sides, like every skip: a name taken out of reach is in `files_skipped` already.
+    let unreached = state.unreached_as_skipped();
     events.emit_complete(WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place,
-        files_skipped,
+        files_processed: files_done + already_in_place + from_kept_folders - kept_folders + files_skipped + unreached,
+        files_skipped: files_skipped + unreached,
         bytes_processed: 0, // Rename doesn't track bytes
         appeared_during_move: None,
         top_level_skipped: Some(top_level_skipped),
         refused: None,
+        may_be_deleted: None,
         metadata_left_behind: None,
         durability_unconfirmed: None,
         locked_kept: locked.kept(),
         already_gone: None,
         attribute_skips: None,
         left_out: None,
-        skip_reasons: Vec::new(),
+        skip_reasons: state.skip_counts.take_reasons(),
+        out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
+        asked_about_archive: None,
+        kept_aside: Vec::new(),
+        unlisted_in_archive: 0,
     });
 
     Ok(())

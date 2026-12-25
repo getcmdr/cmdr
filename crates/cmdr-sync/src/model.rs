@@ -101,6 +101,8 @@ struct Links {
     /// OS junk, a name that isn't one plain name): the folder holds more than its
     /// children say. Rides in `Links`' padding, so a node stays 16 bytes of links.
     left_out: bool,
+    /// The folder lists this item, and no path reaches it ([`SyncTree::unreached`]).
+    unreached: bool,
 }
 
 // `DETAILS.md` § "Memory layout" counts on it.
@@ -142,6 +144,8 @@ impl ExactSizeIterator for NodeRange {}
 pub struct SyncTree {
     nodes: Vec<SyncNode>,
     links: Vec<Links>,
+    /// The side may hold more than its listings say ([`SyncTree::may_hold_more`]).
+    may_hold_more: bool,
 }
 
 impl SyncTree {
@@ -180,6 +184,20 @@ impl SyncTree {
     /// and a type conflict against it is `Unknown`.
     pub(crate) fn left_out(&self, id: NodeId) -> bool {
         self.links[id.index()].left_out
+    }
+
+    /// Whether no path reaches `id`, so whatever acts on its row would meet another item, or
+    /// nothing: the second of two files a mounted share lists under one name, or a file listed
+    /// under a name its own lookup doesn't find. Its row is `Unknown` and pairs with nothing.
+    pub(crate) fn unreached(&self, id: NodeId) -> bool {
+        self.links[id.index()].unreached
+    }
+
+    /// Whether the side lists what it can and may hold more: an archive that was cut off
+    /// (`Volume::listings_end_early`), or that holds files no listing shows
+    /// (`Volume::unlisted_files`). What it doesn't list isn't known to be missing.
+    pub(crate) fn may_hold_more(&self) -> bool {
+        self.may_hold_more
     }
 
     /// How many entries the tree holds, the root included.
@@ -230,11 +248,13 @@ impl SyncTreeBuilder {
             child_count: 0,
             children: ChildState::NotRead,
             left_out: false,
+            unreached: false,
         };
         Self {
             tree: SyncTree {
                 nodes: vec![root],
                 links: vec![links],
+                may_hold_more: false,
             },
         }
     }
@@ -267,6 +287,7 @@ impl SyncTreeBuilder {
                 child_count: 0,
                 children: ChildState::NotRead,
                 left_out: false,
+                unreached: false,
             });
         }
         let end = u32::try_from(self.tree.nodes.len()).map_err(|_| TreeBuildError::TooLarge)?;
@@ -289,6 +310,20 @@ impl SyncTreeBuilder {
     #[cfg(any(cmdr_host, test))]
     pub(crate) fn mark_left_out(&mut self, dir: NodeId) {
         self.tree.links[dir.index()].left_out = true;
+    }
+
+    /// Notes that the side may hold more than it lists ([`SyncTree::may_hold_more`]). Only the host's
+    /// walk (and the tests' trees) mark one.
+    #[cfg(any(cmdr_host, test))]
+    pub(crate) fn mark_may_hold_more(&mut self) {
+        self.tree.may_hold_more = true;
+    }
+
+    /// Notes that no path reaches `id` ([`SyncTree::unreached`]). Only the host's walk (and the
+    /// tests' trees) mark one.
+    #[cfg(any(cmdr_host, test))]
+    pub(crate) fn mark_unreached(&mut self, id: NodeId) {
+        self.tree.links[id.index()].unreached = true;
     }
 
     /// The finished tree.

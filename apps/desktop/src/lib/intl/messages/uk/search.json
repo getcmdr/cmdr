@@ -187,13 +187,13 @@
   "@search.coverage.list.copy": {
     "sourceHash": "cf110de"
   },
-  "search.coverage.walk.cancelled": "Ви зупинили цей пошук, тож тут те, що Cmdr устиг знайти. Усе, що він прочитав дорогою, збережено, тож повторний пошук продовжить звідти.",
+  "search.coverage.walk.cancelled": "Ви зупинили цей пошук, тож тут те, що Cmdr устиг знайти. Щоб знайти решту, повторіть пошук.",
   "@search.coverage.walk.cancelled": {
-    "sourceHash": "ea9caa1"
+    "sourceHash": "ed789aa"
   },
-  "search.coverage.walk.interrupted": "Цей пошук зупинився передчасно, тож {drive} може містити ще щось. Повторний пошук продовжить із того місця, де цей зупинився.",
+  "search.coverage.walk.interrupted": "Цей пошук зупинився передчасно, тож {drive} може містити ще щось. Щоб знайти решту, повторіть пошук.",
   "@search.coverage.walk.interrupted": {
-    "sourceHash": "4c6a0a4"
+    "sourceHash": "63b8db8"
   },
   "search.coverage.walk.abandoned": "Деякі папки перестали відповідати, тож Cmdr пішов далі без них, і цей список може бути неповним. Під час повторного пошуку Cmdr спробує ще раз.",
   "@search.coverage.walk.abandoned": {
@@ -202,6 +202,18 @@
   "search.coverage.walk.abandonedCount": "{count, plural, =1 {Одне місце на цьому диску перестало відповідати, тож Cmdr пішов далі без нього, і цей список може бути неповним. Cmdr повернеться до нього пізніше, а під час повторного пошуку спробує ще раз.} one {{countText} місце на цьому диску перестало відповідати, тож Cmdr пішов далі без них, і цей список може бути неповним. Cmdr повернеться до них пізніше, а під час повторного пошуку спробує ще раз.} few {{countText} місця на цьому диску перестали відповідати, тож Cmdr пішов далі без них, і цей список може бути неповним. Cmdr повернеться до них пізніше, а під час повторного пошуку спробує ще раз.} many {{countText} місць на цьому диску перестали відповідати, тож Cmdr пішов далі без них, і цей список може бути неповним. Cmdr повернеться до них пізніше, а під час повторного пошуку спробує ще раз.} other {{countText} місця на цьому диску перестали відповідати, тож Cmdr пішов далі без них, і цей список може бути неповним. Cmdr повернеться до них пізніше, а під час повторного пошуку спробує ще раз.}}",
   "@search.coverage.walk.abandonedCount": {
     "sourceHash": "2a79bc5"
+  },
+  "search.coverage.tags.stillReading": "Cmdr ще читає теги, які містить {drive}, тож деяких файлів із тегами тут поки може не бути.",
+  "@search.coverage.tags.stillReading": {
+    "sourceHash": "b95a378"
+  },
+  "search.coverage.tags.partlyRead": "Cmdr знає не всі теги, які містить {drive}, тож цей пошук може пропустити там файли з тегами.",
+  "@search.coverage.tags.partlyRead": {
+    "sourceHash": "1491e90"
+  },
+  "search.coverage.tags.notKept": "Cmdr не знає, які теги містить {drive}, тож цей пошук не знайде там файлів із тегами.",
+  "@search.coverage.tags.notKept": {
+    "sourceHash": "32feeba"
   },
   "search.coverage.deniedFullDiskAccess": "Коли Cmdr матиме повний доступ до диска, пошук охопить і такі папки.",
   "@search.coverage.deniedFullDiskAccess": {

@@ -26,7 +26,7 @@ The local-AI machinery is decomposed so each file has one nameable responsibilit
 
 - **`state.rs`**: Owns the global `Mutex<Option<ManagerState>>` singleton and `ai-state.json` persistence (`load_state`/`save_state`), plus the facts derived from disk: `is_fully_installed`, `get_current_model`, and the `get_ai_model_info` command. Sizes cross IPC as bytes only; the frontend words them (`#lib/units`), so they follow the UI language and the binary/SI setting. `ManagerState` stores provider + cloud-AI config (`cloud_credentials`/`cloud_base_url`/`cloud_model`/`cloud_requires_api_key`), the tracked `child_pid`/`start_cancel`, the download/startup flags, and the `events` sink (`ServerEvent` / `ServerEvents` / `announce`, defined here beside the field that carries them, so every layer announces without naming another). The `pub fn` accessors (`get_port`/`get_provider`/`get_cloud_config`/`get_cloud_requires_api_key`) are the clean read seam other modules use.
 - **`manager.rs`**: Thin facade / coordinator. Cross-cutting commands only: `init`/`shutdown`, `get_ai_status` (+ pure `compute_ai_status`), `configure_ai`, `get_ai_runtime_status`. Exposes `resolve_backend(app) -> BackendResolution` (+ pure `resolve_backend_inner`) so callers don't reinvent provider routing, and so the managed policy and cloud consent have one place to be enforced (§ Managed policy, § Cloud AI consent). Holds no state of its own.
-- **`managed.rs`**: The AI side of the organization's managed policy (§ Managed policy): `local_ai_allowed` (the local-model gate), `apply_policy_change` (the immediate stops `managed_policy`'s change handler calls), and the `cloud_ai_host_verdicts(base_urls) -> Vec<Option<ManagedAiRefusal>>` command for the provider picker.
+- **`managed.rs`**: The AI side of the organization's managed policy (§ Managed policy): `local_ai_allowed` (the local-model gate), `apply_policy_change` (the immediate stops `policy_effects.rs` calls), and the `cloud_ai_host_verdicts(base_urls) -> Vec<Option<ManagedAiRefusal>>` command for the provider picker.
 - **`cloud_consent.rs`**: "Allow cloud AI". `CLOUD_AI_CONSENT_VERSION`, the fail-closed predicate `has_current_cloud_consent(conn, RevokePending, &ManagedPolicy)`, `cloud_consent_from_app` (what `resolve_backend` calls), and the four commands: `cloud_ai_consent_status`, `accept_cloud_ai_consent`, `revoke_cloud_ai_consent`, `cloud_ai_consent_revoke_pending_changed`. Each write refreshes the wake readiness and emits `CloudAiConsentChanged`. The record itself lives in `main.db` (`../agent/store/consent.rs`).
 - **`install.rs`**: Acquiring/removing the on-disk model + binary: `start_ai_download`/`do_download` (extract → download → verify → hand off to `server` for the health-checked first launch), `cancel_ai_download`, the stale-partial cleanup, and `uninstall_ai`.
 - **`server.rs`**: llama-server *process* orchestration over the stateless `process.rs` syscalls: `start_ai_server`/`stop_ai_server` (the person's Start and sticky Stop), `begin_start` (every non-install start), `stop_server` (every stop, no flag), `spawn_and_track_server` (sync, inside the lock — see the spawn-race must-know), `wait_for_server_health` + the `StartupOutcome` quiet-stop-vs-failure protocol, `handle_startup_outcome` / `record_startup_outcome` (the bookkeeping every start ends with, the installer's included), `cleanup_failed_server`, and the private `health_check` (a plain `GET /health`; `genai` doesn't expose it).
@@ -62,6 +62,7 @@ Each concern module's Tauri commands are registered from their real module path 
 - **`client_real_anthropic_test.rs`**: `#[ignore]`-gated smoke tests against `api.anthropic.com` (chat, streaming, and the key check's model list, against the `ANTHROPIC` pin in `smoke_providers.rs`). Anthropic's native streaming protocol differs from OpenAI's SSE shape; without this we'd only test the OpenAI lineage. Run with `ANTHROPIC_API_KEY=$(secret ANTHROPIC_API_KEY) cargo nextest run --lib --run-ignored only ai::client_real_anthropic_test`.
 - **`client_real_gemini_test.rs`**: `#[ignore]`-gated smokes against `generativelanguage.googleapis.com/v1/` (adapter routing + chat + streaming). Free tier, so a run costs nothing but Google's patience. The retry / triage / inconclusive design and the empirical evidence behind it are in the smoke bullets above; read them before touching this file. Run with `GEMINI_API_KEY=$(secret GEMINI_API_KEY) cargo nextest run --lib --run-ignored only ai::client_real_gemini_test`.
 - **`suggestions.rs`**: Builds few-shot prompt from listing cache, routes to configured backend, sanitizes response. Exposes `stream_folder_suggestions` + `cancel_folder_suggestions` Tauri commands and a `StreamingSanitizer` that runs the per-line sanitizer on streamed chunks (line-buffers across chunk boundaries, dedupes case-insensitively against existing names + already-emitted, caps at `MAX_SUGGESTIONS`).
+- **`search_translation.rs`**: AI search's one call: a sentence in, search filters out (prompt and builders in `search/ai.rs`, parser in `cmdr_search::translate`). The `translate_search_query` command and the `ai_search` tool both run it.
 - **`suggestions_streaming_test.rs`**: Tests for the `manager::register_stream`/`unregister_stream`/`cancel_stream` registry: concurrent ids don't interfere, double-cancel is idempotent, missing id is a no-op.
 
 ### Tauri commands
@@ -143,7 +144,7 @@ Centralized in `manager::resolve_backend(app) -> BackendResolution` (the pure de
 
 **The empty-key gate is keyed on `cloud_requires_api_key`, not on "key is blank".** Keyless OpenAI-compatible endpoints (Ollama, LM Studio) legitimately have no key, so they resolve to `Ready` on a non-empty base URL; only providers the frontend marks `requiresApiKey` (`cloud-providers.ts`, the custom endpoint included) get `NotConfigured` with neither a key nor a custom header (`CloudCredentials::carries_secret`: a gateway's headers stand in for a key). The frontend owns that fact and pushes it through `configure_ai`'s `cloud_requires_api_key` arg into `ManagerState`. Gating on "key blank" alone (the pre-issue-#29 bug) made every local endpoint look unconfigured even when fully set up.
 
-Callers decide what to do per case. `suggestions.rs` returns empty on any non-Ready (folder suggestions are nice-to-have). The two translate commands (`commands/search.rs::translate_search_query`, `commands/selection.rs::translate_selection_query`) return a typed `AiTranslateError { kind, message }` (in `translate_error.rs`) so the frontend can branch on `kind` and show a SPECIFIC toast (key rejected vs. out of quota vs. timed out vs. empty answer) without string-matching the message. The `kind` set maps both the `BackendResolution` non-ready cases (`off` / `noCloudConsent` / `notConfigured` / `unknownProvider` / `managed`) and the `AiError` transport variants (`authFailed` / `rateLimited` / `timeout` / `unavailable` / `emptyResponse` / `serverError` / `parseError`). Frontend counterpart: `lib/ai/translate-error-toast.ts`; keep the two enums in lockstep.
+Callers decide what to do per case. `suggestions.rs` returns empty on any non-Ready (folder suggestions are nice-to-have). The two translate commands (`commands/search.rs::translate_search_query`, over `search_translation.rs`, which the `ai_search` tool shares, and `commands/selection.rs::translate_selection_query`) return a typed `AiTranslateError { kind, message }` (in `translate_error.rs`) so the frontend can branch on `kind` and show a SPECIFIC toast (key rejected vs. out of quota vs. timed out vs. empty answer) without string-matching the message. The `kind` set maps both the `BackendResolution` non-ready cases (`off` / `noCloudConsent` / `notConfigured` / `unknownProvider` / `managed`) and the `AiError` transport variants (`authFailed` / `rateLimited` / `timeout` / `unavailable` / `emptyResponse` / `serverError` / `parseError`). Frontend counterpart: `lib/ai/translate-error-toast.ts`; keep the two enums in lockstep.
 
 ## Cloud AI consent
 
@@ -179,15 +180,19 @@ Cmdr off, so it carries its own "contents stay home" line.
   toast, and folder suggestions and Cmdr's own conversations stop quietly.
 - **Every consent change ships with a short notice** saying exactly what changed since the version the person agreed to,
   because otherwise their switch is off for no visible reason. It says it's the only change only if that's true for that
-  person, so look at every earlier version again at each bump: people skip versions, and "the only update" for someone
-  one version back can be untrue for someone two back.
+  person, so look at every earlier version again at each bump: people skip versions, and "only four things are new" for
+  someone one version back can be untrue for someone two back. Look again too when a line joins the list without a bump, which it
+  may only while no release has carried the current version yet (nobody has agreed to it).
   - `change_since` (`cloud_consent.rs`) is the one place that maps an accepted version to a `CloudAiConsentChange`.
     Its arms name both the accepted and the current version, so a bump matches none, and
     `every_earlier_version_is_told_what_changed` fails until each has an answer. The words are a `Record` over that
     enum (`apps/desktop/src/lib/ai/cloud-consent-changes.ts`).
   - What each version added: 2 (0.59.0) Cmdr's own state, settings, and logs, and what Ask Cmdr can do; 3 (0.62.0) facts
-    about files and "Tell me about this"; 4 spreadsheets and office documents. Version 1 shipped in 0.47.0 and stays on
-    record for anyone who hasn't answered since, so it gets the `Several` notice, which claims no "only".
+    about files and "Tell me about this"; 4 spreadsheets, office documents, what the AI wrote on a "Tell me about this"
+    card continued in Ask Cmdr, the server names in the person's SSH config (`list_ssh_hosts`, names only), and their own `CMDR.md`. That file isn't new to the provider: turns the person
+    starts carried it under versions 2 and 3 too, with no line in the list. Turns Cmdr starts carry it only since
+    version 4, so the notices say both. Version 1 shipped in 0.47.0 and stays on record for anyone who hasn't answered
+    since, so it gets the `Several` notice, which claims no "only".
   - `CloudAiConsentStatus.changed` carries it, and only when the bump is why cloud AI is off: `None` with no record
     (never agreed, or turned off, which deletes it), under a held "no", under a policy that rules out every cloud host,
     and for a newer build's record. Both surfaces render on Cloud only, so local AI never sees it.
@@ -207,8 +212,10 @@ Cmdr off, so it carries its own "contents stay home" line.
   check, so the "no" holds at once and the retry only makes the store catch up.
 - **Turning it off stops cloud AI immediately.** `revoke_cloud_ai_consent` clears the record, then cancels every
   in-flight Ask Cmdr turn (`agent::chat::cancel::cancel_all`, rail and wake), every folder-suggestion stream
-  (`stream_registry::cancel_all`), and the card verdict in flight (`about::stop_verdicts`). A held "no" does the same. Translate calls are one-shot and short: they finish, and
-  the next one refuses. `ai.provider` is untouched.
+  (`stream_registry::cancel_all`), and the card verdict in flight (`about::stop_verdicts`, which `lib.rs` connects
+  through `on_withdrawn`, so `ai` doesn't know the card). The stops are over before the windows hear and the command
+  answers (`cloud_consent_withdrawal_test.rs`). A held "no" does the same. Translate calls are one-shot and short: they
+  finish, and the next one refuses. `ai.provider` is untouched.
 - **The connection check is gated too.** `check_ai_connection` carries no user data, but it reaches the service, so
   without consent it answers `cloud_consent_missing: true` and sends nothing. It's gated whatever `ai.provider` says:
   the only thing it probes is a cloud endpoint being set up, and onboarding can probe before `configure_ai` has
@@ -255,9 +262,9 @@ How the organization's MDM profile (`managed_policy/DETAILS.md`, the canonical k
   ends with the cancel flag set is `Cancelled`, whoever set it, so a policy-driven cancel is never a failure. The
   frontend logs `Managed` and `Cancelled` at info (`#lib/ai/local-ai-error.ts`).
   `DisableCloudAI` leaves all of that alone.
-- **A change while running.** `managed_policy`'s `apply_change` calls `managed::apply_policy_change`: ANY narrowing of
+- **A change while running.** `policy_effects.rs` calls `managed::apply_policy_change`: ANY narrowing of
   the AI policy cancels every in-flight Ask Cmdr turn, suggestion stream, and "Tell me about this" verdict
-  (`about::stop_verdicts`; the same `stop_in_flight_calls` a consent revoke runs), `DisableAI` arriving also stops `llama-server` and cancels a model download, and the wake readiness
+  (the same `stop_in_flight_calls` a consent revoke runs), `DisableAI` arriving also stops `llama-server` and cancels a model download, and the wake readiness
   is refreshed. It doesn't work out which call talks to which host: the event is rare, and the next request
   re-resolves and gets the typed reason.
 - **The picker.** `cloud_ai_host_verdicts(base_urls)` answers per URL with the same decision, as the refusal itself

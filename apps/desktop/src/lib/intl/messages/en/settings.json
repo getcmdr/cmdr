@@ -272,9 +272,9 @@
     "description": "Label for the file-size coloring setting in Settings > Appearance > Colors and formats.",
     "screenshot": "settings-appearance.png"
   },
-  "settings.appearance.sizeColors.description": "Color file sizes in the file list by tier. Rainbow uses green, yellow, orange, red, and purple. App uses shades of the app color.",
+  "settings.appearance.sizeColors.description": "Color file sizes by tier, everywhere in Cmdr. Rainbow uses green, yellow, orange, red, and purple. App uses shades of the app color.",
   "@settings.appearance.sizeColors.description": {
-    "description": "Help text for the size-colors setting. Explains that file sizes in the file list are tinted by size tier, and what the Rainbow and App options do. \"Rainbow\" and \"App\" are this setting's own option names (see its opt.* keys); keep them consistent with those translations.",
+    "description": "Help text for the size-colors setting. Explains that file sizes are tinted by size tier wherever Cmdr shows them (the file list, dialogs, and every other window, like Transfers and the file viewer), and what the Rainbow and App options do. \"Rainbow\" and \"App\" are this setting's own option names (see its opt.* keys); keep them consistent with those translations.",
     "screenshot": "settings-appearance.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
@@ -295,16 +295,16 @@
   },
   "settings.appearance.sizeColors.keywords": "size, color, tier, rainbow, app color, accent, shades, highlight",
   "@settings.appearance.sizeColors.keywords": {
-    "description": "Search keywords for the “Size colors” setting (settings.appearance.sizeColors.label) in Settings > Appearance > Colors and formats. What it does: colors file sizes in the list by how big they are; one option uses rainbow colors, the other (“App”) uses shades of the app’s accent color. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+    "description": "Search keywords for the “Size colors” setting (settings.appearance.sizeColors.label) in Settings > Appearance > Colors and formats. What it does: colors file sizes by how big they are; one option uses rainbow colors, the other (“App”) uses shades of the app’s accent color. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.appearance.dateColors.label": "Date colors",
   "@settings.appearance.dateColors.label": {
     "description": "Label for the modified-date coloring setting in Settings > Appearance > Colors and formats.",
     "screenshot": "settings-appearance.png"
   },
-  "settings.appearance.dateColors.description": "Color modified dates in the file list by age. App fades older dates toward the default text color. Wilting goes green for fresh files, yellow for aging, and brown for old.",
+  "settings.appearance.dateColors.description": "Color dates by age, everywhere in Cmdr. App fades older dates toward the default text color. Wilting goes green for fresh files, yellow for aging, and brown for old.",
   "@settings.appearance.dateColors.description": {
-    "description": "Help text for the date-colors setting. Explains that modified dates in the file list are tinted by file age, and what the App and Wilting options do. \"App\" and \"Wilting\" are this setting's own option names (see its opt.* keys); keep them consistent with those translations.",
+    "description": "Help text for the date-colors setting. Explains that dates are tinted by how old they are wherever Cmdr shows them (mostly modified dates, in the file list, dialogs, and every other window), and what the App and Wilting options do. \"App\" and \"Wilting\" are this setting's own option names (see its opt.* keys); keep them consistent with those translations.",
     "screenshot": "settings-appearance.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
@@ -325,7 +325,7 @@
   },
   "settings.appearance.dateColors.keywords": "date, color, age, modified, wilting, app color, accent, fade, fresh, old",
   "@settings.appearance.dateColors.keywords": {
-    "description": "Search keywords for the “Date colors” setting (settings.appearance.dateColors.label) in Settings > Appearance > Colors and formats. What it does: colors modified dates in the list by how old they are; “App” fades older dates toward plain text, and “Wilting” goes green to yellow to brown as files age, like a plant wilting. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+    "description": "Search keywords for the “Date colors” setting (settings.appearance.dateColors.label) in Settings > Appearance > Colors and formats. What it does: colors dates by how old they are; “App” fades older dates toward plain text, and “Wilting” goes green to yellow to brown as files age, like a plant wilting. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.appearance.dateTimeFormat.label": "Date and time format",
   "@settings.appearance.dateTimeFormat.label": {
@@ -959,6 +959,18 @@
   "@settings.openingFiles.card.enter": {
     "description": "Card title in Settings > Behavior > Opening files, above the rows that pick what pressing Enter does on each kind of archive (archives, documents and packages, app bundles): browse inside, open, or ask. \"Enter\" is the Return/Enter key; keep it as your locale's keyboards label it.",
     "screenshot": "settings-behavior-opening-files.png"
+  },
+  "settings.behavior.enterOpensSelection.label": "Open all selected files",
+  "@settings.behavior.enterOpensSelection.label": {
+    "description": "Row label (a switch, off by default) in Settings > Behavior > Opening files, first in the card settings.openingFiles.card.enter (“What Enter does”). On: with several files selected, Enter opens all of them, not only the one under the cursor."
+  },
+  "settings.behavior.enterOpensSelection.description": "With several files selected, Enter opens them all, handing each app its files in one go. When this is off, or a folder is selected too, Enter acts on the item under the cursor.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "description": "Help text under the switch settings.behavior.enterOpensSelection.label. \"Enter\" is the Return/Enter key. “Item” because a folder may be under the cursor. “Cursor” is the highlighted row in the file list, not the mouse pointer."
+  },
+  "settings.behavior.enterOpensSelection.keywords": "multiple, several, selection, launch, together, playlist, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "description": "Search keywords for the “Open all selected files” setting (settings.behavior.enterOpensSelection.label) in Settings > Behavior > Opening files. What it does: makes the Enter key open every selected file, each app started once with its files (five videos become one playlist), instead of only the file under the cursor. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.archives.zip.label": "Archives",
   "@settings.archives.zip.label": {
@@ -2051,9 +2063,9 @@
     "description": "Label for the toggle enabling Cmdr's own direct SMB connection (faster than the system mount). \"SMB\" is a protocol name; keep it. In Settings > File systems > SMB/Network shares.",
     "screenshot": "settings-file-systems-smb.png"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {When this is on, Cmdr connects to SMB shares directly for faster file operations. The system mount stays for Finder and other apps.} windows {When this is on, Cmdr connects to SMB shares directly for faster file operations. The system connection stays for File Explorer and other apps.} other {When this is on, Cmdr connects to SMB shares directly for faster file operations. The system mount stays for your file manager and other apps.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {When this is on, Cmdr connects to SMB shares directly for faster file operations. The system mount stays for Finder and other apps. Switching it off closes the direct connections right away, even during a transfer.} windows {When this is on, Cmdr connects to SMB shares directly for faster file operations. The system connection stays for File Explorer and other apps. Switching it off closes the direct connections right away, even during a transfer.} other {When this is on, Cmdr connects to SMB shares directly for faster file operations. The system mount stays for your file manager and other apps. Switching it off closes the direct connections right away, even during a transfer.}}",
   "@settings.network.directSmbConnection.description": {
-    "description": "Help text for the direct-SMB toggle. \"Cmdr\" is the product name and \"SMB\" a protocol name (keep both); Each branch names its OS's file manager: \"Finder\" on macOS (as your language's macOS shows it), \"File Explorer\" on Windows (Windows' name in your language), and \"your file manager\" on Linux. \"mount\" = the system-attached network share. The screenshot shows the macOS wording.",
+    "description": "Help text for the direct-SMB toggle. \"Cmdr\" is the product name and \"SMB\" a protocol name (keep both); Each branch names its OS's file manager: \"Finder\" on macOS (as your language's macOS shows it), \"File Explorer\" on Windows (Windows' name in your language), and \"your file manager\" on Linux. \"mount\" = the system-attached network share. The screenshot shows the macOS wording. The last sentence is a heads-up: a copy or move running over a direct connection stops when the toggle goes off.",
     "screenshot": "settings-file-systems-smb.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
@@ -3483,6 +3495,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "description": "Warning under the \"Let other apps show files in Cmdr\" switch in Settings > Behavior > Navigation & file ops, shown only while the switch is ON. macOS remembers the choice in a system-wide setting that nothing clears when an app is deleted, and it does NOT fall back to Finder, so deleting Cmdr while this is on breaks “Show in Finder” in every app until the user turns it off first. The <lead> tag makes the first sentence bold; keep the tag around whichever words start the sentence in your locale. “Show in Finder” is the macOS command name and \"Cmdr\" the product name; keep both as your locale's macOS spells them."
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>You installed Cmdr with Homebrew, so switch this off before you run “brew uninstall”.</lead> macOS keeps sending “Show in Finder” here, and with Cmdr gone those clicks quietly do nothing.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "description": "The same warning as settings.revealHandler.uninstallWarning, in the same place (under the \"Let other apps show files in Cmdr\" switch in Settings > Behavior > Navigation & file ops, only while the switch is ON), for someone who installed Cmdr with Homebrew, the command-line package manager for macOS. They remove it with the terminal command “brew uninstall”, so the first sentence names that command instead of uninstalling in general. The second sentence is the same as the other warning's: use the same words. The <lead> tag makes the first sentence bold; keep the tag around whichever words start the sentence in your locale. \"Homebrew\" is a product name, and “brew uninstall” is a command to type: keep both exactly as they are, lowercase, in your locale's quotation marks. “Show in Finder” is the macOS command name and \"Cmdr\" the product name; keep both as your locale's macOS spells them."
+  },
   "settings.revealHandler.notInApplications": "Move Cmdr to your Applications folder to switch this on. From where it runs now, moving or deleting Cmdr would leave every “Show in Finder” click pointing at nothing.",
   "@settings.revealHandler.notInApplications": {
     "description": "Tooltip on the \"Let other apps show files in Cmdr\" row in Settings > Behavior > Navigation & file ops, shown while the switch is disabled because this copy of Cmdr is running from somewhere other than an Applications folder (the Downloads folder, a mounted disk image, or the read-only copy macOS makes for a freshly downloaded app). Says what to do first, then why. \"Applications folder\" is the macOS folder of that name; use your locale's macOS name for it. “Show in Finder” is the macOS command name and \"Cmdr\" the product name; keep both.",
@@ -3687,6 +3703,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "share, server, parent, top folder, hint, toast",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "description": "Search keywords for the “Suppress the “..” in share top folders hint” setting (settings.behavior.shareParentRowHintSeen.label) in Settings > Advanced. What it does: turned off, brings back the one-time toast explaining that “..” in a network share’s top folder leads to the server’s other shares. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Suppress the “open all selected files” hint",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "description": "Advanced-section label (in the Hints and warnings card) for the switch that silences the one-time notice fileExplorer.openSelection.hint, which points to the setting settings.behavior.enterOpensSelection.label. On means the notice was already shown and won’t show again; the app turns it on by itself the moment the notice appears, and turning it off makes it show once more. The quoted words name that setting; quote your own translation of its label, lowercased if your language would."
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "The first time you press Enter with several files selected, Cmdr points to the setting that opens them all. Turn this off to see that hint once more.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "description": "Help text for the switch settings.behavior.enterOpensSelectionHintSeen.label. \"Enter\" is the Return/Enter key. “Cmdr” is the product name; keep it."
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "tip, toast, notice, multiple, several, selection, enter",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "description": "Search keywords for the “Suppress the “open all selected files” hint” setting (settings.behavior.enterOpensSelectionHintSeen.label) in Settings > Advanced. What it does: turned off, brings back the one-time notice about the setting that makes Enter open every selected file. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.behavior.serversPinHintSeen.keywords": "server, pin, unpin, network, switcher, hint, toast",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -4368,6 +4396,18 @@
     "screenshot": "settings-appearance.png",
     "visibility": "tooltip"
   },
+  "settings.control.copyLink": "Copy link to this setting",
+  "@settings.control.copyLink": {
+    "description": "The one item in the right-click menu of a setting’s row in Settings. It copies a web link that opens Cmdr’s Settings at that very setting, for pasting into a message or a doc. An action, imperative, like “Copy link” in a browser’s menu. Keep it short."
+  },
+  "settings.control.linkCopied": "Copied the link to this setting.",
+  "@settings.control.linkCopied": {
+    "description": "Brief confirmation shown after settings.control.copyLink put the link on the clipboard, ready to paste. Past tense, a full sentence with its period."
+  },
+  "settings.control.linkCopyRefused": "The clipboard didn’t take the link. Try again?",
+  "@settings.control.linkCopyRefused": {
+    "description": "Brief message shown when settings.control.copyLink couldn’t put the link on the clipboard, for example because another app was holding it. Nothing was copied. Calm and friendly; avoid the words “error” and “failed”."
+  },
   "settings.control.restartRequired": "Restart required",
   "@settings.control.restartRequired": {
     "description": "A small badge next to a setting that only takes effect after restarting the app. Tight space; keep it short."
@@ -4769,10 +4809,11 @@
     "description": "Heading of the Theme card in Settings > Appearance > Colors and formats. The card holds three rows: the Theme picker (a color theme: a built-in or custom file of colors and fonts, settings.theme.active.label), Light or dark mode (light, dark, or follow the system, settings.theme.mode.label), and App color. The heading names the color theme, so use the same word as the Theme picker’s label.",
     "screenshot": "settings-appearance.png"
   },
-  "settings.appearance.card.listColoring": "List coloring",
-  "@settings.appearance.card.listColoring": {
-    "description": "Heading of the list-coloring card (size colors, date colors, striped rows) in Settings > Appearance > Colors and formats.",
-    "screenshot": "settings-appearance.png"
+  "settings.appearance.card.colorsAndStripes": "Colors and stripes",
+  "@settings.appearance.card.colorsAndStripes": {
+    "description": "Heading of the card with three rows, Size colors, Date colors, and Striped rows (every second row of a file list gets a shaded background), in Settings > Appearance > Colors and formats. The two colors count everywhere in Cmdr, not only in the file list, so don’t say “list” here. Two short nouns; for the stripes, use the word your Striped rows label (settings.listing.stripedRows.label) builds on.",
+    "screenshot": "settings-appearance.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "settings.appearance.card.dateAndTime": "Date and time",
   "@settings.appearance.card.dateAndTime": {

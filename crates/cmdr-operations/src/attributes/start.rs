@@ -51,7 +51,8 @@ impl crate::Operations {
         config: AttributesConfig,
         initiator: Initiator,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        let sources = crate::wire_paths::distinct_sources(sources);
+        // Each one at the root its share answers at now (`serving_root.rs`).
+        let sources = crate::wire_paths::distinct_sources(self.serving_root(&volume_id).places(sources));
         let Some(volume) = self.host().volumes().get(&volume_id) else {
             let first = sources
                 .first()
@@ -110,7 +111,7 @@ impl crate::Operations {
         volume_id: &str,
         sources: Vec<AppPathBuf>,
     ) -> Result<Vec<(AppPathBuf, AttributeModelAnswer)>, WriteOperationError> {
-        if let Some((_, _)) = first_routed(self.host(), volume_id, &sources).await {
+        if first_routed(self.host(), volume_id, &sources).await.is_some() {
             let first = sources.first().map(|p| failed_path_text(p)).unwrap_or_default();
             return Err(WriteOperationError::AttributesUnavailable {
                 path: first,
@@ -203,6 +204,9 @@ async fn drive(op: Admitted) {
             attribute_skips: (walker.skips.total() > 0).then_some(walker.skips),
             left_out: None,
             skip_reasons: Vec::new(),
+            out_of_reach: None,
+            asked_about_archive: None,
+            kept_aside: Vec::new(),
             ..WriteCompleteEvent::all_skipped(operation_id.as_str(), OP_TYPE, 0)
         }
     });

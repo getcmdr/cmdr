@@ -616,6 +616,14 @@
   "@commands.paneQuickFilter.description": {
     "sourceHash": "e531430"
   },
+  "commands.paneFilterByTag.label": "Szűrés címke szerint…",
+  "@commands.paneFilterByTag.label": {
+    "sourceHash": "ce78a9f"
+  },
+  "commands.paneFilterByTag.description": "Csak azokat a fájlokat jeleníti meg, amelyeken rajta van a kiválasztott Finder-címkék valamelyike",
+  "@commands.paneFilterByTag.description": {
+    "sourceHash": "982f0f7"
+  },
   "commands.fileMultiRename.label": "Csoportos átnevezés",
   "@commands.fileMultiRename.label": {
     "sourceHash": "5ceb1a2"

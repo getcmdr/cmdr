@@ -360,7 +360,10 @@ impl OperationProbe {
         // known, and an opening or a receive rate under it is noise.
         let deliberate = matches!(
             waiting_on,
-            TransferWaitReason::Paused | TransferWaitReason::Conflict | TransferWaitReason::Reconnecting
+            TransferWaitReason::Paused
+                | TransferWaitReason::Conflict
+                | TransferWaitReason::Reconnecting
+                | TransferWaitReason::InUse
         );
         TransferActivity {
             in_flight,
@@ -369,6 +372,7 @@ impl OperationProbe {
             opening_source: !deliberate && self.opening_first_source(),
             source_inbound_bytes_per_second: if deliberate { None } else { self.inbound_rate() },
             reconnecting_volume: self.state.reconnecting_volume(waiting_on),
+            items_in_use: self.state.items_in_use(waiting_on),
         }
     }
 
@@ -407,18 +411,19 @@ impl OperationProbe {
             opening_source: false,
             source_inbound_bytes_per_second: None,
             reconnecting_volume: self.state.reconnecting_volume(waiting_on),
+            items_in_use: self.state.items_in_use(waiting_on),
             ..activity
         }
     }
 
-    /// Is a conflict prompt outstanding, i.e. is the app waiting on a person?
+    /// Is a question outstanding, i.e. is the app waiting on a person?
     ///
     /// The conflict slot holds the responder while a `write-conflict` is
     /// unanswered (armed BEFORE the emit, spent when the answer lands), so it
     /// is exactly "a human is being asked" for both the top-level dispatch and
-    /// deep-merge children.
+    /// deep-merge children. The other questions' slots work the same way.
     fn awaiting_human(&self) -> bool {
-        self.state.conflict_slot.is_awaiting()
+        self.state.is_asking()
     }
 
     /// Classify the wait. Order matters: a pause and a conflict prompt are
@@ -440,32 +445,35 @@ impl OperationProbe {
         if self.state.outage.waiting_for().is_some() {
             return TransferWaitReason::Reconnecting;
         }
+        // The transfer's own undo, giving something in use a moment.
+        if self.state.waits_for_items_in_use() {
+            return TransferWaitReason::InUse;
+        }
         let tasks = self.tasks.lock_ignore_poison();
-        let reasons: Vec<TransferWaitReason> = tasks
-            .iter()
-            .filter_map(|t| TaskPhase::from_u8(t.phase.load(Ordering::Relaxed)).wait_reason())
-            .collect();
+        let reason_of = |t: &Arc<TaskProbe>| TaskPhase::from_u8(t.phase.load(Ordering::Relaxed)).wait_reason();
         // A person being asked a question beats any device wait: the transfer
         // isn't stuck, it's waiting for an answer, and the UI says so even
         // while other tasks keep streaming.
-        if reasons.contains(&TransferWaitReason::Conflict) {
+        if tasks.iter().any(|t| reason_of(t) == Some(TransferWaitReason::Conflict)) {
             return TransferWaitReason::Conflict;
         }
         if still_for_seconds == 0 {
             return TransferWaitReason::Moving;
         }
-        // Only claim a device wait when EVERY in-flight task agrees. One task
-        // still streaming means something else is holding the operation up.
-        let all_waiting_on = |reason: TransferWaitReason| {
-            !tasks.is_empty() && reasons.len() == tasks.len() && reasons.iter().all(|r| *r == reason)
-        };
-        if all_waiting_on(TransferWaitReason::Destination) {
-            return TransferWaitReason::Destination;
+        // Only claim a device wait when EVERY file in flight agrees. One still
+        // streaming means something else is holding the operation up. ❗ Files
+        // only: a folder's walker stands by for the files it started, so it has
+        // no reason of its own, and counting it left ten files flushing under
+        // ten walkers with nothing to blame.
+        let mut files = tasks.iter().filter(|t| t.role == TaskRole::File).map(reason_of);
+        match files.next() {
+            Some(Some(reason @ (TransferWaitReason::Destination | TransferWaitReason::Source)))
+                if files.all(|other| other == Some(reason)) =>
+            {
+                reason
+            }
+            _ => TransferWaitReason::Unknown,
         }
-        if all_waiting_on(TransferWaitReason::Source) {
-            return TransferWaitReason::Source;
-        }
-        TransferWaitReason::Unknown
     }
 
     /// The whole in-flight table as log lines. This is the record the incident

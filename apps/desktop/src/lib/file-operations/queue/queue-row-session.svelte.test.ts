@@ -80,6 +80,7 @@ import {
   getOperationSessions,
   initOperationSessions,
 } from '../operation-session/window-operation-sessions.svelte'
+import { FRESH_AFTER_MS, STANDSTILL_MS } from '../operation-session/speed-freshness'
 import { createOperationsStore, type OperationRow } from './operations-store.svelte'
 import QueueRow from './QueueRow.svelte'
 
@@ -254,6 +255,45 @@ describe('the queue window smooths an ETA exactly once per operation', () => {
   })
 })
 
+describe('a row whose operation stands still', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** What the row's speed and time left say, and whether they're in view. */
+  function numbers(): { text: string; faded: boolean }[] {
+    return [...target.querySelectorAll('.rate, .eta')].map((cell) => ({
+      text: cell.textContent.replace(/\s+/g, ' ').trim(),
+      faded: cell.classList.contains('faded'),
+    }))
+  }
+
+  it('fades its speed and time left after five seconds, and back in with fresh ones', () => {
+    emitSnapshot([snapshot('op-a')])
+    mountRow('op-a')
+    emitProgress(progress('op-a', { bytesPerSecond: 1_500_000, filesPerSecond: 27 }))
+    const shown = ['1.5 MB/s', '27 files/s', '1m 20s left']
+    vi.advanceTimersByTime(STANDSTILL_MS - 1)
+    flushSync()
+    expect(numbers()).toEqual(shown.map((text) => ({ text, faded: false })))
+
+    vi.advanceTimersByTime(1)
+    flushSync()
+    expect(numbers()).toEqual(shown.map((text) => ({ text, faded: true })))
+
+    for (let moved = 0; moved <= FRESH_AFTER_MS; moved += 200) {
+      vi.advanceTimersByTime(200)
+      emitProgress(
+        progress('op-a', { bytesDone: 421 + moved, bytesPerSecond: 2_500_000, filesPerSecond: 9, etaSeconds: 40 }),
+      )
+    }
+    expect(numbers()).toEqual(['2.5 MB/s', '9 files/s', '40s left'].map((text) => ({ text, faded: false })))
+  })
+})
+
 describe('a row commands its operation through the session', () => {
   it('pauses a running operation and resumes a paused one', async () => {
     emitSnapshot([snapshot('op-a')])
@@ -345,6 +385,7 @@ describe('a row parked on a clash', () => {
           openingSource: false,
           sourceInboundBytesPerSecond: null,
           reconnectingVolume: null,
+          itemsInUse: null,
         },
       }),
     )
@@ -366,6 +407,7 @@ describe('a row parked on a clash', () => {
           openingSource: false,
           sourceInboundBytesPerSecond: null,
           reconnectingVolume: null,
+          itemsInUse: null,
         },
       }),
     )
@@ -373,6 +415,43 @@ describe('a row parked on a clash', () => {
     emitProgress(progress('op-a', { bytesDone: 600 }))
 
     expect(target.querySelector('.status-text')?.textContent).toBe('Running')
+  })
+})
+
+describe('a row whose undo waits for a file in use', () => {
+  const waiting = progress('op-a', {
+    phase: 'rolling_back',
+    activity: {
+      inFlight: 0,
+      stillForSeconds: 0,
+      waitingOn: 'inUse',
+      openingSource: false,
+      sourceInboundBytesPerSecond: null,
+      reconnectingVolume: null,
+      itemsInUse: { name: 'photo-005.bin', count: 1 },
+    },
+  })
+  const line = () => target.querySelector('.in-use')?.textContent ?? null
+
+  it('drops the line when the person pauses it, though its last tick still names the file', () => {
+    emitSnapshot([snapshot('op-a')])
+    mountRow('op-a')
+    emitProgress(waiting)
+    expect(line()).toContain('photo-005.bin')
+
+    emitSnapshot([snapshot('op-a', 'paused')])
+
+    expect(line()).toBeNull()
+  })
+
+  it('shows the line only on the row that waits', () => {
+    emitSnapshot([snapshot('op-a'), snapshot('op-b')])
+    mountRow('op-a')
+    mountRow('op-b')
+    emitProgress(progress('op-b'))
+    emitProgress(waiting)
+
+    expect(target.querySelectorAll('.in-use')).toHaveLength(1)
   })
 })
 
@@ -400,6 +479,35 @@ describe('a scanning row', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  // A compress too big for Cmdr to open asks right after its count, so the row keeps its scan
+  // line. A spinner on it would say Cmdr is working, while it waits for a person.
+  it('stops claiming the count is moving while it waits for an answer', () => {
+    emitSnapshot([snapshot('op-a')])
+    mountRow('op-a')
+    const scanning = { phase: 'scanning' as const, filesTotal: 0, bytesTotal: 0 }
+    const spinner = () => target.querySelector('.scan-status')
+    emitProgress(progress('op-a', scanning))
+    expect(spinner()).not.toBeNull()
+
+    emitProgress(
+      progress('op-a', {
+        ...scanning,
+        activity: {
+          inFlight: 0,
+          stillForSeconds: 0,
+          waitingOn: 'conflict',
+          openingSource: false,
+          sourceInboundBytesPerSecond: null,
+          reconnectingVolume: null,
+          itemsInUse: null,
+        },
+      }),
+    )
+
+    expect(target.querySelector('.status-text')?.textContent).toBe('Needs your answer')
+    expect(spinner()).toBeNull()
   })
 })
 

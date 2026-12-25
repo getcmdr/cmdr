@@ -304,6 +304,7 @@ pub(crate) async fn reconcile_volume_via_trait(
                     inode: None,
                     nlink: None,
                 },
+                tags: None,
             });
         }
 

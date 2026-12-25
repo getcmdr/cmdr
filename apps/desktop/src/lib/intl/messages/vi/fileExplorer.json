@@ -60,6 +60,10 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, other {{countText} tệp trong tệp nén này không có trong danh sách: không thể hiển thị tên tệp một cách an toàn.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Chưa chọn gì} other {Đã chọn {countText} mục}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -67,6 +71,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {Không có tên nào chứa “{pattern}”} other {{countText} tên chứa “{pattern}”}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Không có mục nào khớp với “{pattern}”} other {{countText} mục khớp với “{pattern}”}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Đã xóa bộ lọc} other {Đã xóa bộ lọc, {countText} tên}}",
   "@fileExplorer.pane.filterCleared": {
@@ -401,6 +409,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, other {Đang mở {countText} tệp…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, other {Chưa mở được {countText} trên {totalText} tệp}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Đã được di chuyển, đổi tên hoặc xóa trong lúc đó:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Chưa có ứng dụng nào được đặt để mở loại tệp này:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Chương trình và tập lệnh chỉ mở được từng tệp một:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Theo quy tắc của bạn, tệp .{extension} mở bằng {appName}, nhưng ứng dụng đó không có trên máy Mac này:} windows {Theo quy tắc của bạn, tệp .{extension} mở bằng {appName}, nhưng ứng dụng đó không có trên PC này:} other {Theo quy tắc của bạn, tệp .{extension} mở bằng {appName}, nhưng ứng dụng đó không có trên máy tính này:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Chưa thể mở bằng ứng dụng khác, vì đây không phải là tệp thông thường trên máy Mac của bạn:} windows {Chưa thể mở bằng ứng dụng khác, vì đây không phải là tệp thông thường trên PC của bạn:} other {Chưa thể mở bằng ứng dụng khác, vì đây không phải là tệp thông thường trên máy tính của bạn:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Các ứng dụng khác không mở được theo đường dẫn. Đường dẫn quá dài, hoặc một tên trong đó kết thúc bằng dấu chấm hay dấu cách, hoặc là tên dành riêng như CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS không mở được:} windows {Windows không mở được:} other {Không mở được:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Không nhận được phản hồi kịp thời, nên tệp vẫn có thể sẽ mở:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr mở tối đa {maxText} tệp cùng lúc. Hãy chọn ít tệp hơn rồi thử lại.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Chỉ có tệp dưới con trỏ được mở. Để mở tất cả các tệp bạn đã chọn, hãy bật tính năng này trong Cài đặt.} linuxGnome {Chỉ có tệp dưới con trỏ được mở. Để mở tất cả các tệp bạn đã chọn, hãy bật tính năng này trong Tùy thích.} linuxKde {Chỉ có tệp dưới con trỏ được mở. Để mở tất cả các tệp bạn đã chọn, hãy bật tính năng này trong Cấu hình Cmdr.} other {Chỉ có tệp dưới con trỏ được mở. Để mở tất cả các tệp bạn đã chọn, hãy bật tính năng này trong Cài đặt.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, other {Mở {countText} tệp?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Mở cùng lúc ngần ấy tệp là khá nhiều, và một số ứng dụng sẽ mở riêng một cửa sổ cho mỗi tệp.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Mở tất cả",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd",
@@ -497,6 +565,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Một số mục chia sẻ trên {hostName} vẫn đang được kết nối, nên Cmdr đã giữ lại máy chủ này. Hãy đóng những gì đang dùng các mục chia sẻ đó, rồi thử lại.} other {Một số mục chia sẻ trên {hostName} vẫn đang được gắn kết, nên Cmdr đã giữ lại máy chủ này. Hãy đóng những gì đang dùng các mục chia sẻ đó, rồi thử lại.}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Một số mục chia sẻ trên {hostName} vẫn đang được kết nối, nên Cmdr đã giữ lại máy chủ này.} other {Một số mục chia sẻ trên {hostName} vẫn đang được gắn kết, nên Cmdr đã giữ lại máy chủ này.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "Đã quên mật khẩu đã lưu cho {hostName}",
   "@fileExplorer.network.forgotPassword": {
@@ -1283,6 +1355,14 @@
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
   },
+  "fileExplorer.list.noFilterMatch": "Không có mục nào khớp với bộ lọc này",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Nhấn <key></key> để xem lại tất cả tệp",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
+  },
   "fileExplorer.list.hiddenItems": "{count, plural, other {Thư mục này có {countText} mục ẩn.}}",
   "@fileExplorer.list.hiddenItems": {
     "sourceHash": "78a4459"
@@ -1578,6 +1658,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Danh sách ở đây vẫn đang cập nhật, nên lựa chọn của bạn không thay đổi. Hãy thử lại sau giây lát.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Danh sách của thư mục này chưa sẵn sàng kịp lúc, nên lựa chọn của bạn không thay đổi. Hãy mở lại thư mục rồi thử lại.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Đã chọn",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1662,6 +1750,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Chỉ có trên đám mây nên chưa được lập chỉ mục",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Đã thay đổi kể từ khi lập chỉ mục; sẽ được lập chỉ mục lại",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1681,6 +1773,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "Đã lập chỉ mục {doneText} trên {totalText} {total, plural, other {hình ảnh}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, other {{countText} ảnh chỉ có trên đám mây nên chưa được lập chỉ mục.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "Đã lập chỉ mục {doneText} trên {totalText} {total, plural, other {hình ảnh}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Trạng thái tìm kiếm hình ảnh của ổ đĩa này",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2158,6 +2258,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Đã tắt kết nối trực tiếp",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Ngắt kết nối {name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2450,9 +2554,9 @@
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, other {Đang tải về {countText} mục…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, other {Đang tải {countText} mục…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Không thể sao chép “{name}”.} other {Không thể sao chép {countText} mục.}}",
   "@fileExplorer.dragOut.partial": {
@@ -2593,6 +2697,66 @@
   "fileExplorer.tags.skipped": "{count, plural, other {Cmdr đã giữ nguyên thẻ của {countText} mục vì không đọc được thẻ đang có. Hãy kiểm tra xem bạn có mở được không, hoặc gắn thẻ trong Finder.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Lọc theo thẻ",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, other {Ít nhất một trong {countText} thẻ}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Tìm thẻ",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Thẻ",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "Đang đọc thẻ…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Không có thẻ nào khớp",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "Chưa có thẻ nào trong thư mục này. Nhấn <key></key> để gắn thẻ cho tệp dưới con trỏ.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "Chưa có thẻ nào trong thư mục này.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Dấu cách để chọn, Esc để đóng",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter để chọn thẻ khớp",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Bỏ chọn thẻ",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Không có tên nào khớp. Gõ <tag>tag:</tag> để lọc theo thẻ",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "Không có thẻ nào trong thư mục này",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Gõ một thẻ, ví dụ {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "Không có thẻ “{name}” trong thư mục này",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
   },
   "fileExplorer.tagEditor.title": "Thẻ",
   "@fileExplorer.tagEditor.title": {

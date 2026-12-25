@@ -10,6 +10,7 @@
 use crate::indexing::host::policy::OpenListing;
 use crate::indexing::paths::app_text::native_text;
 use cmdr_fs::firmlinks;
+use cmdr_fs::volume::VolumeId;
 
 /// How many 500 ms progress ticks between partial-aggregation passes.
 ///
@@ -75,11 +76,11 @@ pub(crate) fn should_send_partial_agg(tick: u64, queue_depth: usize) -> bool {
 /// Surviving paths are mapped through `firmlinks::normalize_path` so they match
 /// the index's canonical form (`/tmp` → `/private/tmp` etc.), then deduplicated
 /// (two panes on the same dir collapse to one) while preserving first-seen order.
-pub(crate) fn collect_hot_paths(listings: &[OpenListing], scanned_volume_id: &str) -> Vec<String> {
+pub(crate) fn collect_hot_paths(listings: &[OpenListing], scanned_volume_id: &VolumeId) -> Vec<String> {
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut out: Vec<String> = Vec::new();
     for listing in listings {
-        if listing.volume_id != scanned_volume_id || !listing.path.is_absolute() {
+        if listing.volume_id != scanned_volume_id.clone() || !listing.path.is_absolute() {
             continue;
         }
         let normalized = firmlinks::normalize_path(&native_text(&listing.path));
@@ -93,16 +94,18 @@ pub(crate) fn collect_hot_paths(listings: &[OpenListing], scanned_volume_id: &st
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
-    fn summary(volume_id: &str, path: &str) -> OpenListing {
+    fn summary(volume_id: &VolumeId, path: &str) -> OpenListing {
         OpenListing {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             path: cmdr_fs::native_text::os_path_buf(path),
         }
     }
 
     #[test]
     fn keeps_matching_volume_absolute_paths_normalized_and_deduped() {
+        let vol_main = test_volume_id("vol-main");
         // An absolute path on this host: a bare `/x` is relative on Windows.
         let abs = |p: &str| {
             if cmdr_fs::app_path::PathFlavor::HOST == cmdr_fs::app_path::PathFlavor::Windows {
@@ -113,24 +116,24 @@ mod tests {
         };
         let listings = vec![
             // On the scanned volume, absolute: kept.
-            summary("vol-main", &abs("/Users/test_user_3")),
+            summary(&vol_main, &abs("/Users/test_user_3")),
             // Same path on another local volume: dropped (would resolve against
             // the wrong per-volume DB).
-            summary("vol-other", "/Users/test_user_3"),
+            summary(&test_volume_id("vol-other"), "/Users/test_user_3"),
             // Virtual / device listings: dropped by the volume-id filter.
-            summary("mtp-1234", "/DCIM"),
-            summary("search-results", "/anything"),
-            summary("network", "/share/docs"),
+            summary(&test_volume_id("mtp-1234"), "/DCIM"),
+            summary(&test_volume_id("search-results"), "/anything"),
+            summary(&test_volume_id("network"), "/share/docs"),
             // Relative / SMB-share-shaped path on the scanned volume: dropped by
             // the absolute-path filter.
-            summary("vol-main", "relative/dir"),
+            summary(&vol_main, "relative/dir"),
             // Needs firmlink normalization.
-            summary("vol-main", &abs("/tmp/scratch")),
+            summary(&vol_main, &abs("/tmp/scratch")),
             // Duplicate of the first (two panes on the same dir): deduped.
-            summary("vol-main", &abs("/Users/test_user_3")),
+            summary(&vol_main, &abs("/Users/test_user_3")),
         ];
 
-        let hot = collect_hot_paths(&listings, "vol-main");
+        let hot = collect_hot_paths(&listings, &vol_main);
 
         // First-seen order preserved; the /tmp entry normalized; duplicate gone;
         // every other-volume / virtual / relative entry filtered out.
@@ -140,8 +143,11 @@ mod tests {
 
     #[test]
     fn empty_when_no_listing_matches_the_scanned_volume() {
-        let listings = vec![summary("vol-other", "/Users/test_user_3"), summary("mtp-1", "/DCIM")];
-        assert!(collect_hot_paths(&listings, "vol-main").is_empty());
+        let listings = vec![
+            summary(&test_volume_id("vol-other"), "/Users/test_user_3"),
+            summary(&test_volume_id("mtp-1"), "/DCIM"),
+        ];
+        assert!(collect_hot_paths(&listings, &test_volume_id("vol-main")).is_empty());
     }
 
     #[test]

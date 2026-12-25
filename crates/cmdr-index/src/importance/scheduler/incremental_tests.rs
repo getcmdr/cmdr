@@ -2,6 +2,8 @@
 //! (ancestors, capped, unioned) and the integration that rescopes only the changed
 //! subtree while leaving untouched folders' as-of generation intact.
 
+use cmdr_fs::volume::root_volume_id;
+
 use super::test_support::*;
 use super::*;
 
@@ -208,7 +210,7 @@ fn wide_tree(projects: usize, subs: usize) -> Vec<String> {
 fn rescore(writer: &ImportanceWriter, home: &str, folders: &mut WalkedFolders, changed: &[String]) -> usize {
     incremental_rescore(
         &IncrementalInputs {
-            volume_id: ROOT_VOLUME_ID,
+            volume_id: &root_volume_id(),
             writer,
             weights: &Weights::default(),
             space: home.into(),
@@ -303,7 +305,7 @@ fn a_floor_transition_propagates_from_the_parent_origin_without_widening() {
     let mut walk = WalkedFolders::synthetic(&before_refs, home);
 
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = importance_db_path(dir.path(), ROOT_VOLUME_ID);
+    let db_path = importance_db_path(dir.path(), &root_volume_id());
     let writer = full_pass_walk(dir.path(), home, &mut walk);
     let store = ImportanceStore::open(&db_path).expect("open");
     assert!(
@@ -388,7 +390,7 @@ fn incremental_rescore_rescopes_and_preserves_untouched_generation() {
         .expect("pool")
         .expect("walk");
 
-    let db_path = importance_db_path(dir.path(), ROOT_VOLUME_ID);
+    let db_path = importance_db_path(dir.path(), &root_volume_id());
     let writer = ImportanceWriter::spawn(&db_path, None).expect("writer");
     let weights = Weights::default();
 
@@ -415,7 +417,7 @@ fn incremental_rescore_rescopes_and_preserves_untouched_generation() {
     let changed = vec![format!("{}/Downloads", home.home)];
     let count = incremental_rescore(
         &IncrementalInputs {
-            volume_id: ROOT_VOLUME_ID,
+            volume_id: &root_volume_id(),
             writer: &writer,
             weights: &weights,
             space: (&home.home).into(),

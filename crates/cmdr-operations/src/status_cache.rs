@@ -40,6 +40,9 @@ struct OperationStatusInternal {
     bytes_total: u64,
     /// The leaf ledger's `size_estimate` (`OperationStatus::size_estimate`).
     size_estimate: Option<SizeEstimate>,
+    /// What a move had counted when it went on to remove its originals, whose own
+    /// counts replace them above ([`StatusCache::header_totals`]).
+    transferred: Option<HeaderTotals>,
     started_at: u64,
     /// Volume IDs this operation reads from or writes to (source and/or
     /// destination). Drives the "busy volumes" set the volume picker reads to
@@ -48,6 +51,24 @@ struct OperationStatusInternal {
     /// cross-volume copy/move and volume-aware delete, where an ejectable
     /// USB / DMG / SMB / MTP volume can be involved.
     volume_ids: Vec<String>,
+}
+
+/// How much an operation carries, for its row in the history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct HeaderTotals {
+    pub(super) files_done: usize,
+    pub(super) files_total: usize,
+    pub(super) bytes_total: u64,
+}
+
+impl OperationStatusInternal {
+    fn totals(&self) -> HeaderTotals {
+        HeaderTotals {
+            files_done: self.files_done,
+            files_total: self.files_total,
+            bytes_total: self.bytes_total,
+        }
+    }
 }
 
 /// One engine's status cache and the busy-volume set it drives.
@@ -94,6 +115,14 @@ impl StatusCache {
         bytes_total: u64,
     ) {
         if let Some(status) = self.entries.write_ignore_poison().get_mut(operation_id) {
+            // A move that copies first ends on a stage that counts the originals it removes, and
+            // no bytes. The history wants what it moved, ❌ never "1 item, 0 bytes".
+            if status.operation_type == WriteOperationType::Move
+                && phase == WriteOperationPhase::Deleting
+                && status.transferred.is_none()
+            {
+                status.transferred = Some(status.totals());
+            }
             status.phase = phase;
             status.current_file = current_file;
             status.files_done = files_done;
@@ -141,6 +170,7 @@ impl StatusCache {
                 bytes_done: 0,
                 bytes_total: 0,
                 size_estimate: None,
+                transferred: None,
                 started_at: now,
                 volume_ids,
             },
@@ -217,6 +247,14 @@ impl StatusCache {
     #[cfg(test)]
     pub(super) fn busy_emit_count(&self) -> u64 {
         self.busy_emits.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// What the history's row says `operation_id` carried: the counts its last tick reported, or
+    /// the transfer's own once a move went on to remove its originals.
+    pub(super) fn header_totals(&self, operation_id: &str) -> Option<HeaderTotals> {
+        let cache = self.entries.read_ignore_poison();
+        let status = cache.get(operation_id)?;
+        Some(status.transferred.unwrap_or_else(|| status.totals()))
     }
 
     /// `operation_id`'s cached status, with `lifecycle` as the manager answered

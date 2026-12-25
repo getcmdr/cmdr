@@ -28,7 +28,9 @@ vi.mock(import('#lib/shortcuts/shortcuts-store.js'), async (importOriginal) => {
   return { ...actual, getLiveShortcuts: (id: string) => (unbound.has(id) ? [] : actual.getLiveShortcuts(id)) }
 })
 
-import { getUserFriendlyMessage, mayBeAPermissionGrantAway, offersRetry } from './transfer-error-messages'
+import { composeTrashRefusedToast } from './transfer-complete-toast'
+import { getUserFriendlyMessage, offersRetry } from './transfer-error-messages'
+import { mayBeAPermissionGrantAway } from './trash-refused-messages'
 
 const ALL_REASONS: TrashRefusalKind[] = [
   'notPermitted',
@@ -38,6 +40,8 @@ const ALL_REASONS: TrashRefusalKind[] = [
   'trashNotWritable',
   'inUse',
   'noTrashForVolume',
+  'pastBinLimit',
+  'binRefused',
   'nameNotRecyclable',
   'cloudDriveRefused',
   'finderNotAllowed',
@@ -66,14 +70,19 @@ describe('a refused trash', () => {
     expect(new Set(suggestions).size).toBe(ALL_REASONS.length)
   })
 
-  // Windows: another app holds the item open. Closing it there is the whole fix, so the
-  // same request is the way out, like `file_in_use`'s.
-  it('offers Retry only for an item another app holds open', () => {
+  // Windows: another app holds the item open, it's past the bin's limit, or the bin is broken.
+  // Each has a fix made elsewhere, after which the same request is the way out, like
+  // `file_in_use`'s.
+  const FIXED_ELSEWHERE: TrashRefusalKind[] = ['inUse', 'pastBinLimit', 'binRefused']
+
+  it('offers Retry only where a fix made elsewhere lets the same trash through', () => {
     const asError = (reason: TrashRefusalKind) =>
       ({ type: 'trash_refused', itemCount: 1, reason, message: 'os words', onlineOnly: false }) as const
-    expect(offersRetry(asError('inUse'))).toBe(true)
-    expect(refused('inUse').suggestion).toContain('try again')
-    for (const reason of ALL_REASONS.filter((r) => r !== 'inUse')) {
+    for (const reason of FIXED_ELSEWHERE) {
+      expect(offersRetry(asError(reason)), reason).toBe(true)
+      expect(refused(reason).suggestion).toContain('try again')
+    }
+    for (const reason of ALL_REASONS.filter((r) => !FIXED_ELSEWHERE.includes(r))) {
       expect(offersRetry(asError(reason)), reason).toBe(false)
     }
   })
@@ -84,8 +93,8 @@ describe('a refused trash', () => {
 
   // Retrying a permission refusal produces the identical refusal. The old wording said
   // "Try again. If the problem persists, check the technical details below."
-  it('never tells the user to try again, unless closing the item elsewhere lets it through', () => {
-    for (const reason of ALL_REASONS.filter((r) => r !== 'inUse')) {
+  it('never tells the user to try again, unless a fix made elsewhere lets it through', () => {
+    for (const reason of ALL_REASONS.filter((r) => !FIXED_ELSEWHERE.includes(r))) {
       expect(refused(reason).suggestion.toLowerCase()).not.toContain('try again')
     }
   })
@@ -97,6 +106,63 @@ describe('a refused trash', () => {
     expect(refused('trashNotWritable').suggestion).toContain('Shift+F8')
     // The cloud drive keeps what's deleted, so the permanent delete is a safe way through.
     expect(refused('cloudDriveRefused').suggestion).toContain('Shift+F8')
+  })
+
+  // #2301: both used to read as "Windows couldn't find a Recycle Bin", with a permanent delete
+  // as the way out.
+  it('says that an item is too big for the bin, with the limit and a permanent delete as ways through', () => {
+    onTestFinished(withPlatform('windows'))
+    const { message, suggestion } = refused('pastBinLimit', 1)
+    expect(message).toBe('1 item is too big for the Recycle Bin, so it stayed where it was.')
+    expect(suggestion).toBe(
+      'Raise the limit in the Recycle Bin’s Properties, then try again. Or delete the items permanently with Shift+F8.',
+    )
+    unbound.add('file.deletePermanently')
+    onTestFinished(() => {
+      unbound.clear()
+    })
+    expect(refused('pastBinLimit').suggestion).toContain('Delete permanently command')
+  })
+
+  it('never offers a permanent delete for a bin that can be repaired', () => {
+    onTestFinished(withPlatform('windows'))
+    const { message, suggestion } = refused('binRefused', 2)
+    expect(message).toBe('The Recycle Bin on this drive didn’t take 2 items, so Cmdr left them where they were.')
+    expect(suggestion).toContain('Empty it in Windows')
+    expect(suggestion).not.toMatch(/permanent|F8/i)
+  })
+
+  it('says every reason of a mixed batch, each with its own count and advice', () => {
+    onTestFinished(withPlatform('windows'))
+    const { message, suggestion } = getUserFriendlyMessage(
+      {
+        type: 'trash_refused',
+        itemCount: 4,
+        reason: 'inUse',
+        byReason: [
+          { reason: 'inUse', itemCount: 1 },
+          { reason: 'pastBinLimit', itemCount: 3 },
+        ],
+        message: 'os words',
+      },
+      'trash',
+    )
+    expect(message).toBe(
+      '3 items are too big for the Recycle Bin, so they stayed where they were. Raise the limit in the Recycle Bin’s Properties, then try again. Or delete the items permanently with Shift+F8. Another app has 1 item open, so it stayed where it was.',
+    )
+    expect(suggestion).toBe('Close them in that app, then try again.')
+    expect(
+      composeTrashRefusedToast({
+        itemCount: 4,
+        reason: 'inUse',
+        byReason: [
+          { reason: 'inUse', itemCount: 1 },
+          { reason: 'pastBinLimit', itemCount: 3 },
+        ],
+      }),
+    ).toBe(
+      'Another app has 1 item open, so it stayed where it was. 3 items are too big for the Recycle Bin, so they stayed where they were.',
+    )
   })
 
   // #1842: Windows' Shell reads `notes.` as `notes`, so Cmdr never hands it such a name. Trying

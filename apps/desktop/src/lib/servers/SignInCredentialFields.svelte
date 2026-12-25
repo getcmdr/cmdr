@@ -4,7 +4,7 @@
      * ask, and nothing else.
      *
      * ❗ **Username editability is a property of the VARIANT, not of the sheet's
-     * mode.** `password`, `key_passphrase`, and `access_keys` (S3: the access key ID
+     * mode.** `password`, `ssh`, and `access_keys` (S3: the access key ID
      * over one secret access key field) render the account as a read-only
      * header, because SFTP's, WebDAV's, and S3's `reconnect_with_credentials` refuse a
      * changed username: the volume id IS the account. `username_password` renders
@@ -12,17 +12,29 @@
      * is how re-auth-as-someone-else works and must keep working. Reading either
      * rule as a MODE rule breaks the other protocol.
      *
+     * ❗ `ssh` renders by what the SERVER takes, which the person can switch between:
+     * the password, the key file's passphrase, or no field at all while they pick a key
+     * (`SignInSheet.svelte` has those buttons in its footer). ❌ Never a password box on a
+     * server that takes only keys.
+     *
      * ❗ `nothing` never reaches here: a shape with nothing to ask means the sheet
      * never opens (`SignInSheet.svelte`).
      */
     import Checkbox from '#lib/ui/Checkbox.svelte'
+    import LinkButton from '#lib/ui/LinkButton.svelte'
     import RadioGroup, { type RadioItem } from '#lib/ui/RadioGroup.svelte'
     import TextInput from '#lib/ui/TextInput.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
-    import type { SignInShape } from '#lib/ipc/bindings.js'
+    import type { SignInShape, SshAsk } from '#lib/ipc/bindings.js'
 
     interface Props {
         shape: SignInShape
+        /** `ssh` only: which question is on screen. The shape's own to start with, then the person's. */
+        sshAsk: SshAsk | null
+        /** `ssh` only: switches the question. */
+        onSshAsk: (ask: SshAsk) => void
+        /** Opens the add sheet for another account of this server, where the account is read-only. */
+        onDifferentAccount?: () => void
         /** The account the server already knows, for the read-only variants. */
         accountLabel: string
         /** Editable only where the variant says so. */
@@ -42,6 +54,9 @@
     /* eslint-disable prefer-const -- $bindable() requires `let` destructuring */
     let {
         shape,
+        sshAsk,
+        onSshAsk,
+        onDifferentAccount,
         accountLabel,
         username,
         secret,
@@ -68,7 +83,7 @@
     ])
 
     const secretLabel = $derived.by(() => {
-        if (shape.kind === 'key_passphrase') return tString('servers.sheet.passphrase')
+        if (sshAsk === 'key_passphrase') return tString('servers.sheet.passphrase')
         if (shape.kind === 'access_keys') return tString('servers.sheet.secretAccessKey')
         return tString('servers.sheet.password')
     })
@@ -81,9 +96,17 @@
      * either, so autofill must not offer one for either.
      */
     const secretAutocomplete = $derived(
-        shape.kind === 'key_passphrase' || shape.kind === 'access_keys' ? 'off' : 'current-password',
+        sshAsk === 'key_passphrase' || shape.kind === 'access_keys' ? 'off' : 'current-password',
     )
     const fieldsDisabled = $derived(disabled || guest)
+    const passwordAccepted = $derived(shape.kind === 'ssh' && shape.passwordAccepted)
+    /** The way out of the question on screen, where the server leaves one. */
+    const switchTo = $derived.by((): { ask: SshAsk; label: string } | null => {
+        if (sshAsk === 'password') return { ask: 'keys', label: tString('servers.sheet.useSshKey') }
+        if (sshAsk === 'key_passphrase') return { ask: 'keys', label: tString('servers.sheet.useOtherSshKey') }
+        if (sshAsk === 'keys' && passwordAccepted) return { ask: 'password', label: tString('servers.sheet.usePassword') }
+        return null
+    })
 </script>
 
 {#if guestAllowed}
@@ -125,9 +148,20 @@
              would name a different server, and the backend refuses one. -->
         <p id="sign-in-username-label" class="field-label type-section-label">{accountFieldLabel}</p>
         <p id="sign-in-username" class="account-header" aria-labelledby="sign-in-username-label">{accountLabel}</p>
+        {#if onDifferentAccount}
+            <LinkButton onclick={onDifferentAccount} {disabled}>{tString('servers.sheet.differentAccount')}</LinkButton>
+        {/if}
     {/if}
 </div>
 
+{#if sshAsk === 'keys'}
+<div class="field">
+    {#if !passwordAccepted}
+        <p class="keys-only">{tString('servers.sheet.sshKeysOnly')}</p>
+    {/if}
+    <p id="sign-in-keys-help" class="field-help type-hint">{tString('servers.sheet.sshKeysHelp')}</p>
+</div>
+{:else}
 <div class="field">
     <label for="sign-in-secret" class="field-label type-section-label">{secretLabel}</label>
     <TextInput
@@ -159,6 +193,18 @@
         {tString('servers.sheet.remember')}
     </Checkbox>
 </div>
+{/if}
+
+{#if switchTo}
+    <div class="field">
+        <LinkButton
+            onclick={() => {
+                onSshAsk(switchTo.ask)
+            }}
+            {disabled}>{switchTo.label}</LinkButton
+        >
+    </div>
+{/if}
 
 <style>
     .field {
@@ -173,6 +219,14 @@
     .account-header {
         margin: 0;
         padding: var(--spacing-xs) 0;
+    }
+
+    .keys-only {
+        margin: 0 0 var(--spacing-xs);
+    }
+
+    .field-help {
+        margin: 0;
     }
 
     .field-refusal {

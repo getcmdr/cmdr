@@ -36,7 +36,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::DirectoryChange;
+use cmdr_fs::volume::{DirectoryChange, VolumeId};
 use tokio_util::sync::CancellationToken;
 
 mod builder;
@@ -52,6 +52,7 @@ pub use ingest::{
 };
 
 use crate::indexing::events::{Diagnostic, EventSink};
+use crate::indexing::ground_read::{self, GroundRead, GroundRoot};
 use crate::indexing::host::policy::HostPolicy;
 use crate::indexing::host::volumes::VolumeProvider;
 use crate::indexing::lifecycle::cover::{self, CoverWalk};
@@ -66,6 +67,34 @@ use crate::{IndexDebugStatusResponse, IndexStatusResponse, VolumeIndexStatus};
 #[cfg(any(test, feature = "testing"))]
 pub use builder::TestInstallGuard;
 pub use refusal::DriveIndexRefusal;
+
+/// A volume no drive index can serve isn't walked either, whatever the walk is for.
+fn refuse_an_unindexable_volume(volume_id: &VolumeId, asked: &str) -> Result<(), IndexError> {
+    if crate::indexing::host::volumes::current()
+        .get(volume_id)
+        .is_some_and(|volume| !volume.capabilities().can_be_indexed)
+    {
+        log::info!(target: "indexing", "{asked}: refusing '{volume_id}', no drive index can serve its backend");
+        return Err(IndexError::NotIndexable {
+            volume_id: volume_id.clone(),
+        });
+    }
+    Ok(())
+}
+
+fn cant_walk(volume_id: &VolumeId, why: cover::NoCoverContext) -> IndexError {
+    match why {
+        // Nothing to walk into and nothing built: from out here that reads
+        // exactly like a drive that was never indexed, which is what it is.
+        cover::NoCoverContext::NotMounted => IndexError::NotIndexed {
+            volume_id: volume_id.clone(),
+        },
+        // The volume IS being indexed, so `NotIndexed` would be a lie. No
+        // caller acts on the difference yet; the walk simply doesn't run,
+        // because the scan already covers what it would have walked.
+        other => IndexError::Internal(Diagnostic(format!("can't walk '{volume_id}': {other}"))),
+    }
+}
 
 #[cfg(test)]
 mod cover_refusal_tests;
@@ -113,7 +142,7 @@ fn started_or_deferred(outcome: crate::indexing::lifecycle::rescan_request::Resc
 #[derive(Debug, Clone, Copy)]
 pub enum WatchScope<'a> {
     /// One volume's watcher. Only that volume's index goes stale.
-    Volume(&'a str),
+    Volume(&'a VolumeId),
     /// A whole device's event stream (a phone's PTP session). Every volume the
     /// device carries goes stale together.
     Device(&'a str),
@@ -206,14 +235,14 @@ impl Index {
     /// and a search-driven walk never does — so the marker written here means "the
     /// user asked for this drive" and nothing else. `state::record_drive_index_enabled`
     /// says why it's written before the start rather than after it.
-    pub async fn start_volume(&self, volume_id: &str) -> Result<StartOutcome, IndexError> {
+    pub async fn start_volume(&self, volume_id: &VolumeId) -> Result<StartOutcome, IndexError> {
         use cmdr_fs::volume::VolumeScheme;
         // A cloud drive's folder is on the boot disk, so `root`'s index already
         // holds it (`paths/DETAILS.md` § routing). Refused by scheme, registered
         // or not, and before anything is recorded: an unregistered one used to
         // fall through to the SMB gate's "isn't connected" (`ERR-T52CG`), and a
         // registered one to a second, never-read index of the same files.
-        if VolumeScheme::of(volume_id) == VolumeScheme::Cloud {
+        if VolumeScheme::of(volume_id.as_str()) == VolumeScheme::Cloud {
             log::info!(target: "indexing", "start_volume: refusing '{volume_id}', a cloud drive is indexed with the boot disk");
             return Ok(StartOutcome::Refused(DriveIndexRefusal::CloudDrive));
         }
@@ -275,7 +304,7 @@ impl Index {
         // a phone still waiting for its USB debugging tap has no registration, and
         // routing on one sent it to the SMB gate (`ERR-JUCNB`). Exhaustive on
         // purpose, so a new scheme has to say where it goes.
-        match VolumeScheme::of(volume_id) {
+        match VolumeScheme::of(volume_id.as_str()) {
             VolumeScheme::Root => {
                 state::start_indexing()?;
                 Ok(StartOutcome::Started)
@@ -301,7 +330,7 @@ impl Index {
                 use crate::indexing::transports::local_external::index::{
                     LocalExternalEnable, start_indexing_for_local_external,
                 };
-                match start_indexing_for_local_external(volume_id.to_string()).await? {
+                match start_indexing_for_local_external(volume_id.clone()).await? {
                     LocalExternalEnable::Started => return Ok(StartOutcome::Started),
                     LocalExternalEnable::NotLocalExternal => {}
                 }
@@ -313,14 +342,14 @@ impl Index {
     /// Start a phone's index, over MTP or ADB by its id. A phone that isn't
     /// connected is refused as `NotConnected`: neither transport has a session to
     /// upgrade, so being registered is the whole precondition.
-    fn start_phone(volume_id: &str) -> Result<StartOutcome, IndexError> {
+    fn start_phone(volume_id: &VolumeId) -> Result<StartOutcome, IndexError> {
         if crate::indexing::host::volumes::current().get(volume_id).is_none() {
             log::info!(target: "indexing", "start_volume: refusing '{volume_id}', the phone isn't connected");
             return Ok(StartOutcome::Refused(DriveIndexRefusal::NotConnected));
         }
         use cmdr_fs::volume::VolumeScheme;
-        if VolumeScheme::of(volume_id) == VolumeScheme::Mtp {
-            crate::indexing::transports::mtp::index::start_indexing_for_mtp(volume_id.to_string())?;
+        if VolumeScheme::of(volume_id.as_str()) == VolumeScheme::Mtp {
+            crate::indexing::transports::mtp::index::start_indexing_for_mtp(volume_id.clone())?;
         } else {
             crate::indexing::transports::adb::start_indexing_for_adb(volume_id)?;
         }
@@ -329,8 +358,8 @@ impl Index {
 
     /// Start a share's index behind the SMB gate, which upgrades an OS mount to a
     /// direct session or refuses with the reason it couldn't.
-    async fn start_share(volume_id: &str) -> StartOutcome {
-        match crate::indexing::transports::smb::index::start_indexing_for_smb(volume_id.to_string()).await {
+    async fn start_share(volume_id: &VolumeId) -> StartOutcome {
+        match crate::indexing::transports::smb::index::start_indexing_for_smb(volume_id.clone()).await {
             Ok(()) => StartOutcome::Started,
             Err(reason) => StartOutcome::Refused(reason),
         }
@@ -343,7 +372,7 @@ impl Index {
     /// promise one, since a trait-scanned volume with a finished index on disk
     /// resumes into Stale and waits for exactly this call. A start that did begin a
     /// walk answers `Started` here too (`AlreadyScanning`), so nothing walks twice.
-    pub async fn rescan_volume(&self, volume_id: &str) -> Result<StartOutcome, IndexError> {
+    pub async fn rescan_volume(&self, volume_id: &VolumeId) -> Result<StartOutcome, IndexError> {
         if !state::is_active(volume_id) {
             let started = self.start_volume(volume_id).await?;
             if started != StartOutcome::Started {
@@ -355,7 +384,7 @@ impl Index {
 
     /// Stop the walk that's running on a volume, keeping its index and its
     /// watcher alive.
-    pub fn stop_scan(&self, volume_id: &str) -> Result<(), IndexError> {
+    pub fn stop_scan(&self, volume_id: &VolumeId) -> Result<(), IndexError> {
         state::stop_scan(volume_id).map_err(Into::into)
     }
 
@@ -364,7 +393,7 @@ impl Index {
     /// Stops the walk and the watcher and keeps the database, so turning it back
     /// on resumes rather than rescans, and records the choice so a later
     /// reconnect doesn't quietly turn back on what the user turned off.
-    pub fn disable_volume(&self, volume_id: &str) -> Result<(), IndexError> {
+    pub fn disable_volume(&self, volume_id: &VolumeId) -> Result<(), IndexError> {
         state::disable_drive_index_persist_intent(volume_id).map_err(Into::into)
     }
 
@@ -374,7 +403,7 @@ impl Index {
     /// The folder-importance database goes with it, since it scores the folders of
     /// the index being forgotten. The media index stays: what it holds is hours of
     /// work, and turning the drive's indexing back on picks it up again.
-    pub fn forget_volume(&self, volume_id: &str) -> Result<(), IndexError> {
+    pub fn forget_volume(&self, volume_id: &VolumeId) -> Result<(), IndexError> {
         state::clear_index(volume_id, crate::volume_files::Removal::Forgotten).map_err(Into::into)
     }
 
@@ -408,7 +437,11 @@ impl Index {
     ///
     /// **Blocking**: draining the writer can take seconds. Never call it on a
     /// thread the interface is waiting on.
-    pub fn stop_removable_volume(&self, volume_id: &str, wait_at_most: std::time::Duration) -> crate::RemovableStop {
+    pub fn stop_removable_volume(
+        &self,
+        volume_id: &VolumeId,
+        wait_at_most: std::time::Duration,
+    ) -> crate::RemovableStop {
         state::stop_removable_volume(volume_id, wait_at_most)
     }
 
@@ -428,7 +461,7 @@ impl Index {
     ///
     /// **Blocking**: draining the running index can take seconds. Never call it on
     /// a thread the interface is waiting on.
-    pub fn follow_volume_move(&self, volume_id: &str) -> bool {
+    pub fn follow_volume_move(&self, volume_id: &VolumeId) -> bool {
         let Some(volume) = crate::indexing::host::volumes::current().get(volume_id) else {
             return false;
         };
@@ -447,7 +480,7 @@ impl Index {
         // pass it; off, so a concurrent reconnect can't slip in behind the stop.
         crate::indexing::lifecycle::master::set_master_enabled(enabled);
         if !enabled {
-            state::stop_all_indexing();
+            crate::indexing::lifecycle::master::stop_every_drive();
         }
     }
 
@@ -457,14 +490,14 @@ impl Index {
     /// A volume the user never turned on, or explicitly turned off, isn't in the
     /// list: this is what makes the master switch restore choices rather than
     /// turn on everything.
-    pub fn drives_to_resume(&self) -> Vec<String> {
+    pub fn drives_to_resume(&self) -> Vec<VolumeId> {
         crate::indexing::lifecycle::master::drives_to_resume()
     }
 
     /// A share came back after a disconnect; resume its index if its own settings
     /// say it should be indexing. A no-op otherwise.
-    pub fn resume_after_reconnect(&self, volume_id: impl Into<String>) {
-        crate::indexing::transports::smb::index::resume_smb_index_if_enabled(volume_id.into());
+    pub fn resume_after_reconnect(&self, volume_id: VolumeId) {
+        crate::indexing::transports::smb::index::resume_smb_index_if_enabled(volume_id);
     }
 
     // ── What the index knows about a volume ──────────────────────────
@@ -477,7 +510,7 @@ impl Index {
     /// registered, opened for writing, or rebuilt to answer, and a database this
     /// build can't read leaves `index_status` empty. That's where a stopped
     /// volume's root (`volume_path`) and the date of what it holds come from.
-    pub fn status(&self, volume_id: &str) -> Result<IndexStatusResponse, IndexError> {
+    pub fn status(&self, volume_id: &VolumeId) -> Result<IndexStatusResponse, IndexError> {
         let mut status = crate::indexing::read::queries::get_status(volume_id)?;
         if !status.initialized && status.index_status.is_none() {
             status.index_status = crate::indexing::store::StoredIndex::open_for_volume(volume_id)
@@ -505,14 +538,14 @@ impl Index {
     /// Everything [`status`](Self::status) reports plus the internals a developer
     /// needs: watcher counters, phase history, verification and reconcile
     /// budgets, and raw database page counts.
-    pub fn debug_status(&self, volume_id: &str) -> Result<IndexDebugStatusResponse, IndexError> {
+    pub fn debug_status(&self, volume_id: &VolumeId) -> Result<IndexDebugStatusResponse, IndexError> {
         crate::indexing::read::queries::get_debug_status(volume_id).map_err(Into::into)
     }
 
     /// A volume's freshness plus its last completed walk's facts: what a per-drive
     /// status badge shows. A volume with no index reports as not indexed rather
     /// than as an error.
-    pub fn volume_status(&self, volume_id: &str) -> VolumeIndexStatus {
+    pub fn volume_status(&self, volume_id: &VolumeId) -> VolumeIndexStatus {
         crate::indexing::read::queries::get_volume_index_status(volume_id)
     }
 
@@ -524,25 +557,25 @@ impl Index {
     }
 
     /// Every volume the index has an instance for, in no particular order.
-    pub fn volume_ids(&self) -> Vec<String> {
+    pub fn volume_ids(&self) -> Vec<VolumeId> {
         state::all_registered_volume_ids()
     }
 
     /// What kind of storage a volume is, as the index classified it. `None` when
     /// the volume isn't indexed.
-    pub fn volume_kind(&self, volume_id: &str) -> Option<IndexVolumeKind> {
+    pub fn volume_kind(&self, volume_id: &VolumeId) -> Option<IndexVolumeKind> {
         state::volume_kind(volume_id)
     }
 
     /// Every volume whose index is complete and current, with its kind. What a
     /// consumer that scores or enriches per volume sweeps at startup.
-    pub fn ready_volumes(&self) -> Vec<(String, IndexVolumeKind)> {
+    pub fn ready_volumes(&self) -> Vec<(VolumeId, IndexVolumeKind)> {
         state::ready_volumes_with_kind()
     }
 
     /// Whether a volume's index is live AND current, so its rows can be trusted
     /// as a complete answer rather than a partial one.
-    pub fn is_fresh(&self, volume_id: &str) -> bool {
+    pub fn is_fresh(&self, volume_id: &VolumeId) -> bool {
         use crate::indexing::lifecycle::freshness::Freshness;
         state::is_active(volume_id) && state::get_freshness(volume_id) == Some(Freshness::Fresh)
     }
@@ -553,7 +586,7 @@ impl Index {
     ///
     /// The hot path: this runs on every listing, so it does two indexed queries
     /// for the whole batch and returns untouched when the volume has no index.
-    pub fn enrich(&self, volume_id: &str, entries: &mut [FileEntry]) {
+    pub fn enrich(&self, volume_id: &VolumeId, entries: &mut [FileEntry]) {
         crate::indexing::read::enrichment::enrich_entries_with_index_on_volume(volume_id, entries);
     }
 
@@ -567,12 +600,12 @@ impl Index {
     /// the way [`status`](Self::status) does; one that's mounted with its
     /// indexing off answers `None`. Same for [`dir_stats_batch`](Self::dir_stats_batch)
     /// and [`list_children`](Self::list_children).
-    pub fn dir_stats(&self, volume_id: &str, path: &str) -> Result<Option<DirStats>, IndexError> {
+    pub fn dir_stats(&self, volume_id: &VolumeId, path: &str) -> Result<Option<DirStats>, IndexError> {
         crate::indexing::read::queries::get_dir_stats_on_volume(volume_id, path).map_err(Into::into)
     }
 
     /// [`dir_stats`](Self::dir_stats) for many paths of one volume, in the order asked.
-    pub fn dir_stats_batch(&self, volume_id: &str, paths: &[String]) -> Result<Vec<Option<DirStats>>, IndexError> {
+    pub fn dir_stats_batch(&self, volume_id: &VolumeId, paths: &[String]) -> Result<Vec<Option<DirStats>>, IndexError> {
         crate::indexing::read::queries::get_dir_stats_batch_on_volume(volume_id, paths).map_err(Into::into)
     }
 
@@ -584,7 +617,7 @@ impl Index {
     /// shape), and there is nothing in a `Vec<EntryRow>` for a caller to read that
     /// caveat off. A volume the host doesn't serve reads its stored database, as
     /// [`dir_stats`](Self::dir_stats) says.
-    pub fn list_children(&self, volume_id: &str, path: &str) -> Result<Option<Vec<EntryRow>>, IndexError> {
+    pub fn list_children(&self, volume_id: &VolumeId, path: &str) -> Result<Option<Vec<EntryRow>>, IndexError> {
         crate::indexing::read::queries::list_dir_children_on_volume(volume_id, path).map_err(Into::into)
     }
 
@@ -592,7 +625,7 @@ impl Index {
     /// to read or the path has no row. The caller names the volume, as for
     /// [`dir_stats`](Self::dir_stats), and a volume the host doesn't serve answers from its
     /// stored database the same way. Reads the index only, never the disk.
-    pub fn entry(&self, volume_id: &str, path: &str) -> Result<Option<EntryRow>, IndexError> {
+    pub fn entry(&self, volume_id: &VolumeId, path: &str) -> Result<Option<EntryRow>, IndexError> {
         crate::indexing::read::entry::get_entry_on_volume(volume_id, path).map_err(Into::into)
     }
 
@@ -602,7 +635,7 @@ impl Index {
     /// lists the disk itself, so it never shows ground the index deliberately
     /// skipped. One path, not its ancestors: ask each. ⚠️ Can stat (the
     /// pseudo-filesystem probe), so call it off the async thread.
-    pub fn scan_skips(&self, volume_id: &str, path: &str) -> bool {
+    pub fn scan_skips(&self, volume_id: &VolumeId, path: &str) -> bool {
         let scope = crate::indexing::paths::routing::exclusion_scope_for_volume(volume_id);
         crate::indexing::scanner::should_exclude(path, &scope)
     }
@@ -647,7 +680,7 @@ impl Index {
     /// instead of on the clock.
     pub fn coverage(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         scope_path: &str,
         dimension: CoverageDimension,
     ) -> Result<CoverageMap, IndexError> {
@@ -664,7 +697,7 @@ impl Index {
     /// snapshot holds every row that answer called covered. When they stop
     /// matching, something wrote rows, and the two halves have to be re-asked
     /// together or the second query silently returns fewer results than the first.
-    pub fn coverage_token(&self, volume_id: &str) -> CoverageToken {
+    pub fn coverage_token(&self, volume_id: &VolumeId) -> CoverageToken {
         crate::indexing::read::coverage::coverage_token_on_volume(volume_id)
     }
 
@@ -703,7 +736,7 @@ impl Index {
     /// under that id to build one for.
     pub fn cover(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         frontier: Vec<String>,
         dimension: CoverageDimension,
         cancel: CancellationToken,
@@ -711,27 +744,31 @@ impl Index {
         // ❗ Refused FIRST, before a writer-only instance is stood up: a walk builds
         // an index for whatever it walks, so this is the one door that could hand a
         // server the index `start_volume` refuses it. Same test, same answer.
-        if crate::indexing::host::volumes::current()
-            .get(volume_id)
-            .is_some_and(|volume| !volume.capabilities().can_be_indexed)
-        {
-            log::info!(target: "indexing", "cover: refusing '{volume_id}', no drive index can serve its backend");
-            return Err(IndexError::NotIndexable {
-                volume_id: volume_id.to_string(),
-            });
-        }
-        let context = cover::context_for_walk(volume_id, &cancel, cover::WalkFor::TheUser).map_err(|e| match e {
-            // Nothing to walk into and nothing built: from out here that reads
-            // exactly like a drive that was never indexed, which is what it is.
-            cover::NoCoverContext::NotMounted => IndexError::NotIndexed {
-                volume_id: volume_id.to_string(),
-            },
-            // The volume IS being indexed, so `NotIndexed` would be a lie. No
-            // caller acts on the difference yet; the walk simply doesn't run,
-            // because the scan already covers what it would have walked.
-            other => IndexError::Internal(Diagnostic(format!("can't walk '{volume_id}': {other}"))),
-        })?;
+        refuse_an_unindexable_volume(volume_id, "cover")?;
+        let context = cover::context_for_walk(volume_id, &cancel, cover::WalkFor::TheUser)
+            .map_err(|e| cant_walk(volume_id, e))?;
         Ok(cover::start(context, frontier, dimension))
+    }
+
+    /// Read the folders a [`coverage`](Self::coverage) answer named, and hand back what's in them
+    /// without keeping any of it.
+    ///
+    /// The other way to answer for ground the index doesn't cover: [`cover`](Self::cover) fills the
+    /// index in, and this leaves it as it was. Nothing is written, no index is built for a volume that
+    /// has none, and the ground is as uncovered afterwards as before. What the folders hold is the
+    /// caller's to remember.
+    ///
+    /// `roots` are read in order, and none may be inside another. Stop it through `cancel`, or by
+    /// dropping the handle. Refused for the volumes `cover` refuses, and while a volume's own full scan
+    /// runs.
+    pub fn read_ground(
+        &self,
+        volume_id: &VolumeId,
+        roots: Vec<GroundRoot>,
+        cancel: &CancellationToken,
+    ) -> Result<GroundRead, IndexError> {
+        refuse_an_unindexable_volume(volume_id, "read_ground")?;
+        ground_read::start(volume_id, roots, cancel).map_err(|e| cant_walk(volume_id, e))
     }
 
     /// The user is looking at this directory; check that the index still matches
@@ -739,7 +776,7 @@ impl Index {
     ///
     /// Returns immediately: the check is scheduled, never done on the caller's
     /// thread.
-    pub fn verify_directory(&self, volume_id: &str, dir_path: &str) {
+    pub fn verify_directory(&self, volume_id: &VolumeId, dir_path: &str) {
         state::trigger_verification(volume_id, dir_path);
     }
 
@@ -751,18 +788,18 @@ impl Index {
     // rather than a query API that would have to grow a case per question.
 
     /// A volume's pooled read connections, or `None` when it has no index.
-    pub fn read_pool(&self, volume_id: &str) -> Option<Arc<ReadPool>> {
+    pub fn read_pool(&self, volume_id: &VolumeId) -> Option<Arc<ReadPool>> {
         crate::indexing::read::enrichment::get_read_pool_for(volume_id)
     }
 
     /// Translate an absolute path into the form a volume's index stores it under,
     /// or `None` when the path isn't on that volume.
-    pub fn read_path(&self, volume_id: &str, abs_path: &str) -> Option<String> {
+    pub fn read_path(&self, volume_id: &VolumeId, abs_path: &str) -> Option<String> {
         crate::indexing::paths::routing::index_read_path(volume_id, abs_path)
     }
 
     /// Which volume's index owns an absolute local path.
-    pub fn volume_id_for_path(&self, path: &str) -> String {
+    pub fn volume_id_for_path(&self, path: &str) -> VolumeId {
         crate::indexing::paths::routing::volume_id_for_local_path(path)
     }
 
@@ -781,7 +818,7 @@ impl Index {
     /// buffered and replayed afterwards, so a live stream can't race the walk.
     pub fn apply_directory_change(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         parent_path: &cmdr_fs::app_path::AppPath,
         change: &DirectoryChange,
     ) {

@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Amikor a Cmdr utánanéz, mi egy fájl vagy mappa, ugyanazok a tények, amelyeket a Mesélj erről küld, a belenézés nélkül",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Amikor a Cmdr utánanéz, mi egy fájl vagy mappa, ugyanazok a tények, amelyeket a Mesélj erről küld, kivéve a belenézést és azt, hogy milyen gyakran nyitsz meg egy mappát a Cmdrben. Ha a kártyájáról az Ask Cmdrben folytatod, az is elmegy, amit az AI a kártyára írt, és abban mindkettő szerepelhet: az is, hogy mi van a fájlban, és az is, hogy milyen gyakran nyitod meg a mappát",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Fotók és zeneszámok adatai, ha egy átnevezés használja őket: felvétel dátuma, kamera, cím, előadó, album és hasonlók",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -194,6 +194,10 @@
   "ai.cloudConsent.askCmdr.item.appState": "Amivel a Cmdr épp foglalkozik: futó és korábbi műveletek, nyitott párbeszédablakok, kedvencek, mentett helyek, a meghajtó indexelése, és az, hogy mely mappák a legfontosabbak",
   "@ai.cloudConsent.askCmdr.item.appState": {
     "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.sshNames": "A szerverek nevei az SSH-konfigurációdban, amikor a Cmdr megkeresi köztük azt, amelyiket hozzá szeretnéd adni. Csak a nevek, a mögöttük álló címek, felhasználónevek és kulcsok soha",
+  "@ai.cloudConsent.askCmdr.item.sshNames": {
+    "sourceHash": "162d6fe"
   },
   "ai.cloudConsent.askCmdr.item.settings": "A Cmdr-beállításaid és a billentyűparancsaid, köztük a képek indexeléséhez kiválasztott mappák és az AI-szolgáltatásod címe. Minden, ami jelszónak, kulcsnak vagy tokennek tűnik, ki van takarva, és ugyanígy az e-mail-címed is",
   "@ai.cloudConsent.askCmdr.item.settings": {
@@ -206,6 +210,10 @@
   "ai.cloudConsent.askCmdr.item.memory": "A Cmdr rólad készített jegyzetei, minden üzenettel újra elküldve",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
+  },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Amit a saját CMDR.md fájlodba írtál, ha van ilyen, minden üzenettel újra elküldve",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
   },
   "ai.cloudConsent.askCmdr.contentsRule": "A Cmdr soha nem küld el egész fájlokat, fotókat vagy bélyegképeket. Ha többet kell tudnia egy fájlról, annak egy korlátozott részét olvashatja el: néhány sor szöveget, egy PDF néhány oldalát a címével és a szerzőjével együtt, egy táblázat munkalapjainak nevét és néhány sorát, egy irodai dokumentum (például egy Word-fájl vagy egy prezentáció) szövegének egy részét, egy archívumban lévő fájlok listáját, vagy egy fotó kameraadatait, beleértve azt, hogy hol készült. A fotókeresés ugyanígy működik: a Cmdr által a találati fotókban felismert szöveg és azok címkéi a szolgáltatódhoz kerülnek, hogy meg tudja találni őket.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
@@ -243,17 +251,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Az elküldött adatok listája 99%-ban ugyanaz, mint az a verzió, amit korábban elfogadtál. Csak annyi változott, hogy az ágens mostantól táblázatokba, dokumentumokba és prezentációkba is belenézhet, hogy segítsen jobban rendszerezni őket stb. Ha ez így rendben van neked, kapcsold vissza a felhő-AI-t.",
+  "ai.cloudConsent.changed.documents.body": "Az elküldött adatok listája 99%-ban ugyanaz, mint az a verzió, amit korábban elfogadtál. Csak négy újdonság van. Az ágens mostantól táblázatokba, dokumentumokba és prezentációkba is belenézhet, hogy segítsen jobban rendszerezni őket stb. Ha egy „Mesélj erről” kártyáról az Ask Cmdrben folytatod, az is elmegy, amit az AI a kártyára írt. Ha az Ask Cmdrben egy szerver hozzáadását kéred, a Cmdr megnézheti a szerverek neveit az SSH-konfigurációdban. A lista pedig most már a saját CMDR.md fájlodat is említi, ha van ilyen: a Cmdr eddig is elküldte, amikor csevegtél vele, és ezután akkor is elküldi, amikor magától kezd beszélgetést. Ha ez így rendben van neked, kapcsold vissza a felhő-AI-t.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "2c5ae68"
   },
   "ai.cloudConsent.changed.fileFacts.title": "A felhő-AI ki van kapcsolva, mert változott, mit küld el a Cmdr",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Az elküldött adatok listája 99%-ban ugyanaz, mint az a verzió, amit korábban elfogadtál. Csak annyi változott, hogy az ágens mostantól infókat is megnézhet a fájljaidról, például hogy honnan töltötted le őket, ki írta alá őket, mi a Git-állapotuk, és mi van a dokumentumokban. Ha ez így rendben van neked, kapcsold vissza a felhő-AI-t.",
+  "ai.cloudConsent.changed.fileFacts.body": "Az elküldött adatok listája 99%-ban ugyanaz, mint az a verzió, amit korábban elfogadtál. Csak négy újdonság van. Az ágens és a „Mesélj erről” mostantól infókat is megnézhet a fájljaidról, például hogy honnan töltötted le őket, ki írta alá őket, mi a Git-állapotuk, és mi van a dokumentumokban. Ha egy „Mesélj erről” kártyáról az Ask Cmdrben folytatod, az is elmegy, amit az AI a kártyára írt. Ha az Ask Cmdrben egy szerver hozzáadását kéred, a Cmdr megnézheti a szerverek neveit az SSH-konfigurációdban. A lista pedig most már a saját CMDR.md fájlodat is említi, ha van ilyen: a Cmdr eddig is elküldte, amikor csevegtél vele, és ezután akkor is elküldi, amikor magától kezd beszélgetést. Ha ez így rendben van neked, kapcsold vissza a felhő-AI-t.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "8d29e9e"
   },
   "ai.cloudConsent.changed.several.body": "Elég sok minden változott az óta a verzió óta, amit korábban elfogadtál. Nézd át a lenti listát, és ha így rendben van neked, kapcsold vissza a felhő-AI-t.",
   "@ai.cloudConsent.changed.several.body": {

@@ -147,53 +147,53 @@
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
   },
-  "stateRecovery.unsaved.favorites.title": "A Cmdr nem tudta menteni a kedvenceidet érintő módosításodat",
-  "@stateRecovery.unsaved.favorites.title": {
-    "sourceHash": "deec3f4"
+  "stateRecovery.unsaved.favorites.headline": "{change, select, added {A Cmdr nem tudta hozzáadni a kedvenceidhez ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani a kedvenceid közül ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek a kedvencednek a módosítását: „{name}”} other {A Cmdr nem tudta menteni a kedvenceidet érintő módosításaidat}}",
+  "@stateRecovery.unsaved.favorites.headline": {
+    "sourceHash": "dcab5af"
   },
-  "stateRecovery.unsaved.multiRenamePresets.title": "A Cmdr nem tudta menteni a csoportos átnevezés előbeállításait érintő módosításodat",
-  "@stateRecovery.unsaved.multiRenamePresets.title": {
-    "sourceHash": "46216c4"
+  "stateRecovery.unsaved.multiRenamePresets.headline": "{change, select, added {A Cmdr nem tudta hozzáadni a csoportos átnevezés előbeállításaihoz ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani a csoportos átnevezés előbeállításai közül ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek a csoportos átnevezési előbeállításnak a módosítását: „{name}”} other {A Cmdr nem tudta menteni a csoportos átnevezés előbeállításait érintő módosításaidat}}",
+  "@stateRecovery.unsaved.multiRenamePresets.headline": {
+    "sourceHash": "0ebd8b9"
   },
-  "stateRecovery.unsaved.syncPresets.title": "A Cmdr nem tudta menteni a szinkronizálás előbeállításait érintő módosításodat",
-  "@stateRecovery.unsaved.syncPresets.title": {
-    "sourceHash": "4b80fd8"
+  "stateRecovery.unsaved.syncPresets.headline": "{change, select, added {A Cmdr nem tudta hozzáadni a szinkronizálás előbeállításaihoz ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani a szinkronizálás előbeállításai közül ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek a szinkronizálási előbeállításnak a módosítását: „{name}”} other {A Cmdr nem tudta menteni a szinkronizálás előbeállításait érintő módosításaidat}}",
+  "@stateRecovery.unsaved.syncPresets.headline": {
+    "sourceHash": "d5300ae"
   },
-  "stateRecovery.unsaved.s3Places.title": "A Cmdr nem tudta menteni az S3-helyeidet érintő módosításodat",
-  "@stateRecovery.unsaved.s3Places.title": {
-    "sourceHash": "70dbf6f"
+  "stateRecovery.unsaved.s3Places.headline": "{change, select, added {A Cmdr nem tudta hozzáadni az S3-helyeidhez ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani az S3-helyeid közül ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek az S3-helynek a módosítását: „{name}”} other {A Cmdr nem tudta menteni az S3-helyeidet érintő módosításaidat}}",
+  "@stateRecovery.unsaved.s3Places.headline": {
+    "sourceHash": "77a88f4"
   },
-  "stateRecovery.unsaved.nfsPlaces.title": "A Cmdr nem tudta menteni az NFS-szervereidet érintő módosításodat",
-  "@stateRecovery.unsaved.nfsPlaces.title": {
-    "sourceHash": "bc2fa8b"
+  "stateRecovery.unsaved.nfsPlaces.headline": "{change, select, added {A Cmdr nem tudta hozzáadni az NFS-szervereidhez ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani az NFS-szervereid közül ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek az NFS-szervernek a módosítását: „{name}”} other {A Cmdr nem tudta menteni az NFS-szervereidet érintő módosításaidat}}",
+  "@stateRecovery.unsaved.nfsPlaces.headline": {
+    "sourceHash": "5ba15ce"
   },
-  "stateRecovery.unsaved.sftpServers.title": "A Cmdr nem tudta menteni az SFTP-szervereidet érintő módosításodat",
-  "@stateRecovery.unsaved.sftpServers.title": {
-    "sourceHash": "61adce9"
+  "stateRecovery.unsaved.sftpServers.headline": "{change, select, added {A Cmdr nem tudta hozzáadni az SFTP-szervereidhez ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani az SFTP-szervereid közül ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek az SFTP-szervernek a módosítását: „{name}”} other {A Cmdr nem tudta menteni az SFTP-szervereidet érintő módosításaidat}}",
+  "@stateRecovery.unsaved.sftpServers.headline": {
+    "sourceHash": "2014d01"
   },
-  "stateRecovery.unsaved.webdavServers.title": "A Cmdr nem tudta menteni a WebDAV-szervereidet érintő módosításodat",
-  "@stateRecovery.unsaved.webdavServers.title": {
-    "sourceHash": "a322508"
+  "stateRecovery.unsaved.webdavServers.headline": "{change, select, added {A Cmdr nem tudta hozzáadni a WebDAV-szervereidhez ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani a WebDAV-szervereid közül ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek a WebDAV-szervernek a módosítását: „{name}”} other {A Cmdr nem tudta menteni a WebDAV-szervereidet érintő módosításaidat}}",
+  "@stateRecovery.unsaved.webdavServers.headline": {
+    "sourceHash": "2f9c05e"
   },
-  "stateRecovery.unsaved.smbShares.title": "A Cmdr nem tudta menteni az SMB-megosztásaidat érintő módosításodat",
-  "@stateRecovery.unsaved.smbShares.title": {
-    "sourceHash": "b478f35"
+  "stateRecovery.unsaved.smbShares.headline": "{change, select, added {A Cmdr nem tudta hozzáadni az SMB-megosztásaidhoz ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani az SMB-megosztásaid közül ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek az SMB-megosztásnak a módosítását: „{name}”} other {A Cmdr nem tudta menteni az SMB-megosztásaidat érintő módosításaidat}}",
+  "@stateRecovery.unsaved.smbShares.headline": {
+    "sourceHash": "044c32a"
   },
-  "stateRecovery.unsaved.smbServers.title": "A Cmdr nem tudta menteni a címük megadásával hozzáadott szervereket érintő módosításodat",
-  "@stateRecovery.unsaved.smbServers.title": {
-    "sourceHash": "0dc1967"
+  "stateRecovery.unsaved.smbServers.headline": "{change, select, added {A Cmdr nem tudta hozzáadni a Szerverek listádhoz ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani a Szerverek listádból ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek a szervernek a módosítását a Szerverek listádban: „{name}”} other {A Cmdr nem tudta menteni a Szerverek listádat érintő módosításaidat}}",
+  "@stateRecovery.unsaved.smbServers.headline": {
+    "sourceHash": "e706e45"
   },
-  "stateRecovery.unsaved.sftpHostKeys.title": "A Cmdr nem tudta menteni a megbízhatóként jelölt SFTP-szervereket érintő módosításodat",
-  "@stateRecovery.unsaved.sftpHostKeys.title": {
-    "sourceHash": "43213e9"
+  "stateRecovery.unsaved.sftpHostKeys.headline": "{change, select, added {A Cmdr nem tudta hozzáadni a megbízhatóként jelölt SFTP-szerverekhez ezt: „{name}”} removed {A Cmdr nem tudta eltávolítani a megbízhatóként jelölt SFTP-szerverek közül ezt: „{name}”} changed {A Cmdr nem tudta menteni ennek a megbízhatóként jelölt SFTP-szervernek a módosítását: „{name}”} other {A Cmdr nem tudta menteni a megbízhatóként jelölt SFTP-szervereket érintő módosításaidat}}",
+  "@stateRecovery.unsaved.sftpHostKeys.headline": {
+    "sourceHash": "4ad9845"
   },
-  "stateRecovery.unsaved.smbLinkConsents.title": "A Cmdr nem tudta menteni a módosításodat azoknál a szervereknél, ahová engedted az SMB-linkek bejelentkezését",
-  "@stateRecovery.unsaved.smbLinkConsents.title": {
-    "sourceHash": "eb8d1d8"
+  "stateRecovery.unsaved.smbLinkConsents.headline": "{change, select, added {A Cmdr nem tudta hozzáadni ezt azokhoz a szerverekhez, ahová az SMB-linkek bejelentkezhetnek: „{name}”} removed {A Cmdr nem tudta eltávolítani ezt azok közül a szerverek közül, ahová az SMB-linkek bejelentkezhetnek: „{name}”} changed {A Cmdr nem tudta menteni a módosításodat ennél a szervernél, ahová az SMB-linkek bejelentkezhetnek: „{name}”} other {A Cmdr nem tudta menteni a módosításaidat azoknál a szervereknél, ahová az SMB-linkek bejelentkezhetnek}}",
+  "@stateRecovery.unsaved.smbLinkConsents.headline": {
+    "sourceHash": "63f4dfb"
   },
-  "stateRecovery.unsaved.webdavCertificates.title": "A Cmdr nem tudta menteni a megbízhatóként jelölt szervertanúsítványokat érintő módosításodat",
-  "@stateRecovery.unsaved.webdavCertificates.title": {
-    "sourceHash": "284ca09"
+  "stateRecovery.unsaved.webdavCertificates.headline": "{change, select, added {A Cmdr nem tudta hozzáadni ezt azokhoz a szerverekhez, amelyeknek a tanúsítványát megbízhatóként jelölted: „{name}”} removed {A Cmdr nem tudta eltávolítani ezt azok közül a szerverek közül, amelyeknek a tanúsítványát megbízhatóként jelölted: „{name}”} changed {A Cmdr nem tudta menteni a módosításodat ennél a szervernél, amelynek a tanúsítványát megbízhatóként jelölted: „{name}”} other {A Cmdr nem tudta menteni a megbízhatóként jelölt szervertanúsítványokat érintő módosításaidat}}",
+  "@stateRecovery.unsaved.webdavCertificates.headline": {
+    "sourceHash": "61c0141"
   },
   "stateRecovery.unsaved.blocked": "{platform, select, windows {Lehet, hogy egy másik app, például egy vírusirtó vagy egy biztonsági mentő eszköz épp használta a fájlt. A módosításod addig él, amíg be nem zárod a Cmdrt. Próbáld újra egy pillanat múlva, hogy megmaradjon.} other {A Cmdr nem írhat a fájlba. A módosításod addig él, amíg ki nem lépsz a Cmdrből. Próbáld újra, hogy megmaradjon.}}",
   "@stateRecovery.unsaved.blocked": {

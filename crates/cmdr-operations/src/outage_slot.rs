@@ -11,6 +11,11 @@
 //! slot counts its waiters: the activity names the volume while ANY of them
 //! waits, and the ETA's working-time clock (`human_wait.rs`) is held open from
 //! the first one in to the last one out.
+//!
+//! A server can also stop answering while its session still reads connected. One
+//! file waiting to run again then says nothing about the seven beside it that
+//! move, so such a wait names the volume (and holds the clock) only while no
+//! file moves.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -18,12 +23,13 @@ use std::time::Duration;
 use super::human_wait::{HumanWaitClock, HumanWaitSource};
 use cmdr_fs::ignore_poison::IgnorePoison;
 
-/// How long a transfer waits for a volume that went away mid-copy before it
-/// gives up and fails the way it always did.
+/// How long a transfer waits for a volume that went away mid-copy, or stopped
+/// answering, before it counts it as lost and stops. Per file, and only a byte
+/// the file never had before starts it over (`transfer/retry.rs`).
 ///
 /// Fifteen minutes: long enough to ride out a router restart, a NAS waking its
-/// disks, a Synology reboot or DSM update, or a laptop roaming between access points (the outages users report,
-/// `#398`), and short enough that a person who walked away comes back to an
+/// disks, a Synology reboot or DSM update, or a laptop roaming between access
+/// points (the outages users report, `#398`), and short enough that a person who walked away comes back to an
 /// honest failure rather than a dialog that waits forever. Nobody has to wait it
 /// out: Cancel works throughout.
 pub(crate) const OUTAGE_WAIT_BUDGET: Duration = Duration::from_secs(15 * 60);
@@ -137,13 +143,45 @@ impl Default for CleanupPolicy {
     }
 }
 
-// DEFAULT-OK: no waiters and a first id of 0 is exactly an operation that has
-// waited for nothing yet; it claims nothing about any volume.
+/// One wait the slot holds.
+#[derive(Debug)]
+struct Waiter {
+    id: u64,
+    volume_name: String,
+    kind: WaiterKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WaiterKind {
+    /// Its volume's session is gone, so nothing in the operation can move.
+    VolumeGone,
+    /// A call to a server that still reads connected went unanswered, and waits
+    /// to run again. Another file may be moving meanwhile.
+    Retry {
+        /// Whether it's one of the files [`OutageSlot::file_in_flight`] counts.
+        file: bool,
+    },
+}
+
+// DEFAULT-OK: no waiters, no files, and a first id of 0 is exactly an operation
+// that has waited for nothing yet; it claims nothing about any volume.
 #[derive(Debug, Default)]
 struct Waiting {
     next_id: u64,
-    /// One entry per waiter, in the order they began: `(id, volume name)`.
-    waiters: Vec<(u64, String)>,
+    /// One entry per waiter, in the order they began.
+    waiters: Vec<Waiter>,
+    /// Files being copied right now that aren't waiting to run again.
+    files_moving: usize,
+}
+
+impl Waiting {
+    /// The wait that holds the whole operation up, if one does: a volume that's
+    /// gone always, a file or a listing waiting to run again only while no other
+    /// file moves.
+    fn holding_up(&self) -> Option<&Waiter> {
+        let gone = self.waiters.iter().find(|waiter| waiter.kind == WaiterKind::VolumeGone);
+        gone.or_else(|| self.waiters.first().filter(|_| self.files_moving == 0))
+    }
 }
 
 /// The operation's view of its outage waits. See the module docs.
@@ -161,20 +199,54 @@ impl OutageSlot {
         }
     }
 
-    /// A waiter starts waiting for `volume_name`. It stops when the guard drops,
-    /// whichever way the wait ended.
-    pub(crate) fn begin(self: &Arc<Self>, volume_name: &str) -> OutageSlotGuard {
+    /// Runs `change` on the waiters and moves the clock with what it left, under
+    /// one lock, so the two can't disagree.
+    fn change<T>(&self, change: impl FnOnce(&mut Waiting) -> T) -> T {
         let mut waiting = self.waiting.lock_ignore_poison();
-        let id = waiting.next_id;
-        waiting.next_id += 1;
-        waiting.waiters.push((id, volume_name.to_owned()));
-        if waiting.waiters.len() == 1 {
-            self.clock.set(HumanWaitSource::VolumeOutage, true);
-        }
+        let answer = change(&mut waiting);
+        self.clock
+            .set(HumanWaitSource::VolumeOutage, waiting.holding_up().is_some());
+        answer
+    }
+
+    /// A waiter starts waiting for `volume_name`, whose session is gone. It
+    /// stops when the guard drops, whichever way the wait ended.
+    pub(crate) fn begin(self: &Arc<Self>, volume_name: &str) -> OutageSlotGuard {
+        self.enter(volume_name, WaiterKind::VolumeGone)
+    }
+
+    /// A call to `volume_name`, which reads connected and didn't answer, waits to
+    /// run again. `file`: it's one of the files [`Self::file_in_flight`] counts,
+    /// so it no longer counts as moving.
+    pub(crate) fn begin_retry(self: &Arc<Self>, volume_name: &str, file: bool) -> OutageSlotGuard {
+        self.enter(volume_name, WaiterKind::Retry { file })
+    }
+
+    fn enter(self: &Arc<Self>, volume_name: &str, kind: WaiterKind) -> OutageSlotGuard {
+        let id = self.change(|waiting| {
+            let id = waiting.next_id;
+            waiting.next_id += 1;
+            waiting.waiters.push(Waiter {
+                id,
+                volume_name: volume_name.to_owned(),
+                kind,
+            });
+            if kind == (WaiterKind::Retry { file: true }) {
+                waiting.files_moving = waiting.files_moving.saturating_sub(1);
+            }
+            id
+        });
         OutageSlotGuard {
             slot: Arc::clone(self),
             id,
         }
+    }
+
+    /// A file's copy starts; it's over when the guard drops. What tells one
+    /// file's wait beside others that move from a wait of the whole operation.
+    pub(crate) fn file_in_flight(self: &Arc<Self>) -> FileInFlight {
+        self.change(|waiting| waiting.files_moving += 1);
+        FileInFlight { slot: Arc::clone(self) }
     }
 
     /// The volume the operation is waiting on to come back, or `None` while
@@ -182,21 +254,34 @@ impl OutageSlot {
     pub fn waiting_for(&self) -> Option<String> {
         self.waiting
             .lock_ignore_poison()
-            .waiters
-            .first()
-            .map(|(_, name)| name.clone())
+            .holding_up()
+            .map(|waiter| waiter.volume_name.clone())
+    }
+
+    /// Whether the operation waits on a server that still reads connected: a file
+    /// that runs again under it may meet a dead connection, so the stall watchdog
+    /// keeps watching (`transfer/transfer_probe_watchdog.rs`).
+    pub(crate) fn only_retries_wait(&self) -> bool {
+        self.waiting
+            .lock_ignore_poison()
+            .holding_up()
+            .is_some_and(|waiter| waiter.kind != WaiterKind::VolumeGone)
     }
 
     fn end(&self, id: u64) {
-        let mut waiting = self.waiting.lock_ignore_poison();
-        waiting.waiters.retain(|(waiter, _)| *waiter != id);
-        if waiting.waiters.is_empty() {
-            self.clock.set(HumanWaitSource::VolumeOutage, false);
-        }
+        self.change(|waiting| {
+            let Some(at) = waiting.waiters.iter().position(|waiter| waiter.id == id) else {
+                return;
+            };
+            if waiting.waiters.remove(at).kind == (WaiterKind::Retry { file: true }) {
+                waiting.files_moving += 1;
+            }
+        });
     }
 }
 
 /// One waiter's place in the [`OutageSlot`]; dropping it ends the wait.
+#[derive(Debug)]
 pub(crate) struct OutageSlotGuard {
     slot: Arc<OutageSlot>,
     id: u64,
@@ -205,6 +290,22 @@ pub(crate) struct OutageSlotGuard {
 impl Drop for OutageSlotGuard {
     fn drop(&mut self) {
         self.slot.end(self.id);
+    }
+}
+
+/// One file's copy, as [`OutageSlot::file_in_flight`] counts it.
+///
+/// ❗ Drop its retry's [`OutageSlotGuard`] first: that one hands the file back to
+/// the moving count this takes it out of.
+#[derive(Debug)]
+pub(crate) struct FileInFlight {
+    slot: Arc<OutageSlot>,
+}
+
+impl Drop for FileInFlight {
+    fn drop(&mut self) {
+        self.slot
+            .change(|waiting| waiting.files_moving = waiting.files_moving.saturating_sub(1));
     }
 }
 
@@ -256,6 +357,31 @@ mod tests {
             waited <= start.elapsed(),
             "two waiters must not count the same seconds twice"
         );
+    }
+
+    /// One file waiting to run again beside others that move is not the
+    /// operation's wait: "Waiting for Testnas" over a moving bar would be a lie,
+    /// and the clock would drop working seconds from the speed.
+    #[test]
+    fn a_retry_names_the_server_only_while_no_file_moves() {
+        let (slot, _) = slot();
+        let first = slot.file_in_flight();
+        let second = slot.file_in_flight();
+        let retry = slot.begin_retry("Testnas", true);
+        assert_eq!(slot.waiting_for(), None, "the second file still moves");
+        drop(second);
+        assert_eq!(slot.waiting_for().as_deref(), Some("Testnas"));
+        assert!(slot.only_retries_wait());
+        let gone = slot.begin("Testnas");
+        assert!(!slot.only_retries_wait(), "a session that's gone outranks a retry");
+        drop(gone);
+        drop(retry);
+        assert_eq!(slot.waiting_for(), None, "it runs again");
+        drop(first);
+        let listing = slot.begin_retry("Testnas", false);
+        assert_eq!(slot.waiting_for().as_deref(), Some("Testnas"));
+        drop(listing);
+        assert_eq!(slot.waiting_for(), None);
     }
 
     #[test]

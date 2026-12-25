@@ -102,6 +102,7 @@ fn seed_stale_subtree(writer: &IndexWriter, db_path: &Path, parent_id: i64, firs
         physical_size: None,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     for i in 0..count {
         rows.push(EntryRow {
@@ -114,6 +115,7 @@ fn seed_stale_subtree(writer: &IndexWriter, db_path: &Path, parent_id: i64, firs
             physical_size: Some(1_000_000),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         });
     }
     writer

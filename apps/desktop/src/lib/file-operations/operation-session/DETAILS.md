@@ -13,6 +13,8 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   session; ❌ never built on its own.
 - `operation-session-compare.svelte.ts`: where the engine's comparison of a clash's two files stands, and the retry.
   Composed into every session too.
+- `speed-freshness.ts`: the one rule for when the speed and the time left stop describing the operation, and when they
+  do again. Every session keeps one.
 - `operation-session-registry.ts`: `createOperationSessionRegistry()` — refcounted `acquire` / `release`.
 - `bind-operation-session.svelte.ts`: `bindOperationSession(() => id)` — how a view binds, and how it lets go without
   having to remember to. What the queue rows, the corner chip, and the progress dialog use.
@@ -281,10 +283,10 @@ alone cannot tell you.
   has written nothing, so Rollback makes no sense for it).
 - `bytesPerSecondDisplay` / `filesPerSecondDisplay` / `etaSecondsDisplay`: the numbers a view is allowed to print. The
   backend's rates, and its ETA through this session's smoother. The two RATES answer `null` while a person is deciding
-  something, because a parked operation emits no further ticks and its last measured speed sits there describing a
-  transfer that has stopped: "1905 files/s" over a frozen copy is a number nobody can stand behind (`AGENTS.md`
-  principle 2: honest progress and ETA). The ETA is a different claim and STAYS: "58s left" is what remains once the
-  person is done, which is exactly what they want while they decide, and the backend keeps it true by excluding
+  something, or a dropped server is on its way back (`waitingOn: 'reconnecting'`), because the last measured speed sits
+  there describing a transfer that has stopped: "1905 files/s" over a frozen copy is a number nobody can stand behind
+  (`AGENTS.md` principle 2: honest progress and ETA). The ETA is a different claim and STAYS: "58s left" is what remains
+  once the person is done, which is exactly what they want while they decide, and the backend keeps it true by excluding
   human-wait time from the rate window (`crates/cmdr-operations/src/human_wait.rs`). Deciding all this here rather than
   per-surface is what keeps the dialog, the queue row, and the corner chip saying the same thing: they showed different
   answers to the same paused copy once. Every view renders these three, never `progress.bytesPerSecond` /
@@ -292,7 +294,32 @@ alone cannot tell you.
   new phase. Compression makes that boundary observable: `Compressing` counts source bytes, `Transferring` counts
   compressed output bytes, and both finishing phases carry zero totals. Reusing samples would produce an estimate for
   the wrong workload.
-- `scan`: the counting readout, including the frontend-computed rates the backend does not emit during a scan.
+- `fadedNumbers`: set while those three answer `null` because nothing moves, holding what was on screen as they went, so
+  the readout can fade it out in place. `speed-freshness.ts` decides, for every view at once:
+  - **Five seconds without a byte or an item, and they go.** The session runs its own clock for it, since an operation
+    with no in-flight table (a local copy, a delete) sends nothing while it stands still. Until this window has seen a
+    movement itself, the backend's `stillForSeconds` counts too, so a view opened mid-wait agrees. ❌ Not after that: a
+    tick right behind a movement can still carry the stillness from before it.
+  - **They come back after three seconds of progress.** The backend starts its rates over after a standstill
+    (`crates/cmdr-operations/DETAILS.md` § "ETA + throughput") and has them after one; the rest is for them to settle.
+    The smoother starts over with them, or it would drag the wait along.
+  - **A slow link's rhythm isn't a standstill.** Two rests of 5–15 seconds within half a minute (one big chunk at a
+    time) make that the operation's pace: the numbers come back at once, and only a rest of 15 seconds takes them away,
+    until half a minute has gone by without such a rest. So the first long rest fades them once, and they stay from the
+    second.
+  - **A pause, an open question, and a dropped server stop the clock** and keep their own rule above. Once one ends, all
+    three numbers wait for the same three seconds of progress.
+  - A new phase starts fresh, since the backend measures it from scratch. Scan rates aren't covered: a scan has no speed
+    cell in the readout.
+  - **Trade-offs**: a link whose chunks land more than 15 seconds apart shows no speed, and one that freezes keeps its
+    speed for 15 seconds instead of five. A window opened within three seconds after a wait doesn't know about it and
+    shows the numbers sooner than the others; they're already the ones measured afresh.
+- `activityDisplay`: what the operation waits on, for the stall notice and the wait line. The tick's own `activity`,
+  except that the word on a file in use stays up through a 400 ms gap (`IN_USE_GAP_MS`). An undo meeting one busy file
+  after another tries the next one between two waits, and each view would blink at every file. Any other wait, a pause,
+  and the operation's end take it down at once.
+- `scan`: the counting readout, including the frontend-computed rates the backend does not emit during a scan. They go
+  `null` on the same waits, and after a dropped server they're measured afresh, so its absence isn't in them.
 - `awaitingAnswer`: the narrower half of `awaitingHuman` — parked on a clash nobody has answered yet, which is a thing
   to DO rather than a thing that was done. It exists so a surface saying "this one needs you" and the surfaces deciding
   what numbers to print read the same rule; the queue row's status column is the first caller (`../queue/DETAILS.md` §

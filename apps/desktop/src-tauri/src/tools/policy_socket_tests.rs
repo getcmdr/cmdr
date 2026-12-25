@@ -5,7 +5,7 @@
 use super::*;
 use crate::tools::registry::Reach;
 
-const EVERY_ACCESS: [Access; 11] = [
+const EVERY_ACCESS: [Access; 12] = [
     Access::Read,
     Access::ReadContents,
     Access::Propose,
@@ -16,6 +16,7 @@ const EVERY_ACCESS: [Access; 11] = [
     Access::LightWrite,
     Access::Sensitive,
     Access::DevOnly("a reason"),
+    Access::AskCmdrOnly("a reason"),
     Access::GrantRequest,
 ];
 const EVERY_REACH: [Reach; 5] = [
@@ -121,6 +122,7 @@ fn legacy(caller: Caller, access: Access) -> Verdict {
             Caller::Agent { .. },
             Access::Session | Access::AppState | Access::Initiate | Access::LightWrite | Access::Sensitive,
         ) => refused(Refusal::InBackground),
+        (Caller::External { direct: true }, Access::AskCmdrOnly(_)) => refused(Refusal::AskCmdrOnly),
         (Caller::External { direct: true }, _) => Verdict::Allow,
         (Caller::External { direct: false }, Access::Sensitive) => Verdict::Ask,
         (Caller::External { direct: false }, Access::ReadContents | Access::Memory | Access::DevOnly(_)) => {
@@ -130,6 +132,10 @@ fn legacy(caller: Caller, access: Access) -> Verdict {
             Caller::External { direct: false },
             Access::Read | Access::Propose | Access::Session | Access::AppState | Access::Initiate | Access::LightWrite,
         ) => Verdict::Allow,
+        // Newer than the oracle: `ask_cmdr_only_refuses_every_outside_caller` below and the matrix pin it.
+        (Caller::Agent { origin }, Access::AskCmdrOnly(_)) if origin.user_started() => Verdict::Allow,
+        (Caller::Agent { .. }, Access::AskCmdrOnly(_)) => refused(Refusal::InBackground),
+        (Caller::External { direct: false }, Access::AskCmdrOnly(_)) => refused(Refusal::AskCmdrOnly),
         (_, Access::GrantRequest) | (Caller::Socket { .. }, _) => unreachable!("not an oracle row"),
     }
 }
@@ -254,10 +260,38 @@ fn rule_3_dev_only_and_memory_refuse_direct_mode_off_for_a_granted_caller() {
     }
 }
 
+/// Whatever the grant and whatever the reach: the class is Ask Cmdr's alone.
+#[test]
+fn ask_cmdr_only_refuses_every_outside_caller() {
+    let access = Access::AskCmdrOnly("a reason");
+    for reach in EVERY_REACH {
+        for pane in PANES {
+            for write in judgements() {
+                let facts = facts(access, reach, pane, write);
+                for standing in [GRANTED, GRANTED_WITH_CONTENTS] {
+                    assert_eq!(admit_socket(standing, &facts), refused(Refusal::AskCmdrOnly));
+                }
+                for caller in [
+                    Caller::External { direct: true },
+                    Caller::External { direct: false },
+                    Caller::Socket {
+                        standing: GRANTED_WITH_CONTENTS,
+                    },
+                    Caller::Socket {
+                        standing: Standing::Ungranted,
+                    },
+                ] {
+                    assert_eq!(admit(caller, &facts), refused(Refusal::AskCmdrOnly), "{caller:?}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn rule_4_an_unscoped_tool_refuses_every_granted_caller() {
     for access in EVERY_ACCESS {
-        if matches!(access, Access::DevOnly(_) | Access::Memory) {
+        if matches!(access, Access::DevOnly(_) | Access::Memory | Access::AskCmdrOnly(_)) {
             continue;
         }
         assert_eq!(
@@ -335,11 +369,45 @@ fn rule_6_contents_need_a_grant_with_contents() {
 }
 
 #[test]
-fn rule_7_a_light_write_in_an_inside_pane_is_allowed() {
+fn rule_7_a_pane_write_runs_only_when_undo_can_reverse_it() {
+    // Nothing to judge: a create with no name, which opens a dialog.
     assert_eq!(
         admit_socket(GRANTED, &plain(Access::LightWrite, Reach::Pane)),
         Verdict::Allow
     );
+    let on = |access, write| admit_socket(GRANTED, &facts(access, Reach::Pane, Some(true), Some(write)));
+    assert_eq!(on(Access::LightWrite, CLEAN), Verdict::Allow);
+    // `tag`: its own plan says whether this one asks.
+    assert_eq!(on(Access::Sensitive, CLEAN), Verdict::Ask);
+    for access in [Access::LightWrite, Access::Sensitive] {
+        for short in [
+            WriteJudgement {
+                history_on: false,
+                ..CLEAN
+            },
+            WriteJudgement {
+                reversibility: Reversibility::NotRollbackable,
+                ..CLEAN
+            },
+            WriteJudgement {
+                reversibility: Reversibility::Unknown,
+                ..CLEAN
+            },
+            WriteJudgement { outside: true, ..CLEAN },
+        ] {
+            assert_eq!(on(access, short), refused(Refusal::NeedsPerson), "{access:?} {short:?}");
+        }
+        assert_eq!(
+            on(
+                access,
+                WriteJudgement {
+                    never: Some("credentials"),
+                    ..CLEAN
+                }
+            ),
+            refused(Refusal::Protected("credentials"))
+        );
+    }
 }
 
 #[test]
@@ -513,16 +581,11 @@ fn rule_10_everything_else_is_allowed_inside_the_door() {
     }
 }
 
-/// `admit` keeps routing a socket caller to the outside-client arm, but for a request-access, until G4a3 supplies the
-/// facts and flips it (G3's pin): `pane_inside` is `None` before then, and rule 5 would refuse every pane tool.
+/// An agent without a grant is still the outside client it was, whatever the facts say: G6a flips this once a person
+/// can give it one.
 #[test]
-fn admit_still_answers_a_socket_caller_as_an_outside_client_off_direct_mode() {
-    for standing in [
-        Standing::Ungranted,
-        Standing::NotAllowed,
-        GRANTED,
-        GRANTED_WITH_CONTENTS,
-    ] {
+fn admit_still_answers_an_agent_without_a_grant_as_an_outside_client_off_direct_mode() {
+    for standing in [Standing::Ungranted, Standing::NotAllowed] {
         for access in EVERY_ACCESS.into_iter().filter(|a| *a != Access::GrantRequest) {
             for reach in EVERY_REACH {
                 for pane in PANES {
@@ -535,6 +598,53 @@ fn admit_still_answers_a_socket_caller_as_an_outside_client_off_direct_mode() {
             }
         }
     }
+}
+
+/// And one with a grant gets the whole grant table, never the outside client's arm.
+#[test]
+fn admit_answers_a_granted_agent_from_the_grant_table() {
+    for standing in [GRANTED, GRANTED_WITH_CONTENTS] {
+        for access in EVERY_ACCESS {
+            for reach in EVERY_REACH {
+                for pane in PANES {
+                    for write in judgements() {
+                        let facts = facts(access, reach, pane, write);
+                        assert_eq!(
+                            admit(Caller::Socket { standing }, &facts),
+                            admit_socket(standing, &facts),
+                            "{standing:?} {facts:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Every tool that can't keep to a scope refuses a granted agent, by its own table entry.
+#[test]
+fn an_unscoped_tool_refuses_every_granted_agent() {
+    use crate::tools::{every_listed_tool, tool_access, tool_reach};
+    let mut unscoped = 0;
+    for tool in every_listed_tool() {
+        let (access, reach) = (
+            tool_access(&tool.name).expect("listed"),
+            tool_reach(&tool.name).expect("listed"),
+        );
+        if !matches!(reach, Reach::Unscoped(_)) {
+            continue;
+        }
+        unscoped += 1;
+        for standing in [GRANTED, GRANTED_WITH_CONTENTS] {
+            let verdict = admit(Caller::Socket { standing }, &plain(access, reach));
+            let want = match access {
+                Access::DevOnly(_) | Access::Memory => Refusal::DirectModeOff,
+                _ => Refusal::UnscopedTool,
+            };
+            assert_eq!(verdict, refused(want), "{}", tool.name);
+        }
+    }
+    assert!(unscoped > 0, "the table names some");
 }
 
 /// The built-in agent and the person's own door read only `access`: every fact is ignored, and the answer is what it
@@ -595,8 +705,9 @@ fn an_ask_with_no_plan_to_ask_with_never_runs() {
     assert_eq!(Refusal::NeedsPerson.token().as_str(), "needsPerson");
 }
 
-/// Whether `Ask` without a plan is reachable today: for no tool and no caller. A tool with no `ask:` plan is never
-/// `Sensitive`, and every `Ask` a caller gets today is on a `Sensitive` tool (the socket routes as an outside client).
+/// Whether `Ask` without a plan is reachable: for no tool and no caller, before a write is judged. A tool with no
+/// `ask:` plan is never `Sensitive`, and a judged create's or tag's `Ask` is put by the grant's own question
+/// (`granted.rs`), which hands the dispatch an `Allow`.
 #[test]
 fn no_caller_gets_an_ask_on_a_tool_with_no_plan_today() {
     use crate::tools::{every_listed_tool, table::tool_has_ask_plan, tool_access, tool_reach};

@@ -123,14 +123,16 @@ vitest's 5 s timeout under load (`shortcuts-store.test.ts`).
   resolution): a Kani proof over every input up to a bound, when the decision is allocation-free over enums, integers,
   or short byte strings. See `tooling/testing.md` § "Kani proofs". Unicode, I/O, and big parsers stay with proptest and
   fuzzing
-- **A property that must be able to fail** (a fuzz target's assertion, a Kani proof, a Shuttle interleaving test): a
-  failing mutant on record beside it (`*.mutants.json`), enforced by `mutant-records` and `property-mutants`. See
-  `scripts/check/checks/DETAILS.md` § "Property mutants". Example tests stay with `cargo mutants` triage
+- **A property that must be able to fail** (a fuzz target's assertion, a Kani proof, a Shuttle interleaving test, a
+  replayed seed list's judge): a failing mutant on record beside it (`*.mutants.json`), enforced by `mutant-records` and
+  `property-mutants`. See `scripts/check/checks/DETAILS.md` § "Property mutants". Example tests stay with
+  `cargo mutants` triage
 - **An ordering of write operations nobody wrote** (a fault, cancel, or dropped session at one exact call, across a
   backend pair, zips included): the generated-sequences fuzz target, `write_sequences`. It covers the volume engine on
-  `InMemoryVolume` doubles, ❌ not real backend bytes (Docker suites, hardware) or the local-disk engine (the grids). A
-  finding comes back as a shrunk program that becomes a seed plus a plain test beside the code:
-  `crates/cmdr-operations/src/fuzzing/DETAILS.md` § "A finding, start to end"
+  `InMemoryVolume` doubles, ❌ not real backend bytes (Docker suites, hardware). Copies, moves, and their undo on the
+  local disk have generated programs of their own, whose seeds replay on every land and whose hunt runs by hand
+  (`crates/cmdr-operations/src/fuzzing/local/DETAILS.md`). A finding comes back as a shrunk program that becomes a seed
+  plus a plain test beside the code: `crates/cmdr-operations/src/fuzzing/DETAILS.md` § "A finding, start to end"
 - **A race between threads** (cancel versus finish, a flush versus its writer): a Shuttle test (`shuttle_*`), see
   `docs/tooling/testing.md` § "Shuttle". Ordinary tests only see the interleavings the machine happens to produce
 - **State machine transition**: Rust unit test, **drive via the public interface**, not by setting the atomic directly
@@ -897,7 +899,9 @@ entry needs a real "we can't make this faster" justification, not convenience.
 These modules have invested test infrastructure. New code here must keep that bar:
 
 - **`crates/cmdr-operations/src/`**: `state_tests.rs` has 30+ tests pinning every state-machine transition. Pattern:
-  `cancel_write_operation` through the public interface, never via direct atomic mutation.
+  `cancel_write_operation` through the public interface, never via direct atomic mutation. A transfer cell against a
+  live server goes in its own target, `crates/cmdr-operations/tests/backend_suites/`, unless it needs the app
+  (`crates/cmdr-operations/DETAILS.md` § "The backend suites").
 - **`crates/cmdr-index/src/indexing/`**: `IndexPhase` lifecycle tests in indexing/mod.rs require a real `IndexStore`
   (use `tempdir`-backed) and a dedicated test mutex (INDEXING is global).
 - **`apps/desktop/src-tauri/src/file_viewer/`**: `SearchStatus` transitions through `search_cancel` are subtle (the

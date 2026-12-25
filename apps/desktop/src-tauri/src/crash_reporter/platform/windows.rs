@@ -5,9 +5,11 @@ use std::path::Path;
 
 use super::exception_filter;
 
-/// The exception filter and the abort handler, writing a record to `raw_crash_path`.
+/// The exception filter and the abort handler, writing a record to `raw_crash_path`, and the
+/// recovery of a mapped file whose drive went away, which runs before either.
 pub(crate) fn install_native_crash_hooks(raw_crash_path: &Path, _data_dir: &Path) {
     exception_filter::install(raw_crash_path);
+    cmdr_fs::mapped_file_faults::prepare();
 }
 
 /// `crash-report.<pid>-<start ms>.raw` beside the fixed name. Windows lets a second instance start

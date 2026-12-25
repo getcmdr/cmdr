@@ -19,10 +19,11 @@ mod platform;
 #[cfg(unix)]
 mod signal_handler;
 mod survival;
-mod symbolicate;
 
 #[cfg(test)]
 mod contain_tests;
+#[cfg(test)]
+mod in_session_delivery_tests;
 #[cfg(test)]
 mod next_launch_tests;
 #[cfg(test)]
@@ -31,8 +32,6 @@ mod panic_courier_tests;
 mod signal_handler_tests;
 #[cfg(test)]
 mod survival_tests;
-#[cfg(test)]
-mod symbolicate_tests;
 #[cfg(test)]
 mod tests;
 
@@ -45,7 +44,6 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Once, OnceLock};
-use std::time::Instant;
 
 #[cfg(test)]
 use crate::server_request::ServerRequestError;
@@ -76,7 +74,6 @@ fn current_build_mode() -> &'static str {
     if cfg!(debug_assertions) { "debug" } else { "release" }
 }
 
-static APP_START_TIME: OnceLock<Instant> = OnceLock::new();
 static CACHED_SETTINGS: OnceLock<ActiveSettings> = OnceLock::new();
 
 /// Where the panic hook writes the crash file. [`init`] sets it once the app data dir
@@ -343,7 +340,7 @@ fn valid_diagnostics_id(id: &str) -> bool {
 /// anything, so a panic during startup is still caught; this only hands it a path to write
 /// to. A failure to resolve the data dir therefore costs the crash FILE, not the hook.
 pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    APP_START_TIME.get_or_init(Instant::now);
+    crate::diagnostics_snapshot::mark_start();
     // Belt and braces: `run()` installs it, and this makes the module correct even if some
     // future entry point reaches `init` first.
     install_panic_hook();
@@ -553,7 +550,7 @@ fn build_panic_report(info: &std::panic::PanicHookInfo<'_>) -> CrashReport {
         os_version: crate::platform::os_version(),
         os: crate::platform::os_name(),
         arch: std::env::consts::ARCH.to_string(),
-        uptime_secs: uptime_secs(),
+        uptime_secs: crate::diagnostics_snapshot::uptime_secs(),
         active_settings: CACHED_SETTINGS.get().cloned().unwrap_or_default(),
         possible_crash_loop: false,
         // Nobody knows yet whether the app will live: the hook runs at panic initiation,
@@ -706,9 +703,9 @@ pub fn note_app_still_running() {
 /// Records that a Flow B bundle just landed on the server, so a crash file THIS session wrote has
 /// already been reported and the next launch shouldn't offer it a second time.
 ///
-/// Called from `error_reporter::auto_dispatcher` on a successful upload and nowhere else. The
-/// bundle is a log-tail bundle, so a panic logged before the upload rode along in it; the panic's
-/// own courier is what opened the window in the first place. Free unless this session panicked.
+/// Told by `error_reporter::auto_dispatcher` on a successful upload and nowhere else (`lib.rs` hands
+/// it this function). The bundle is a log-tail bundle, so a panic logged before the upload rode
+/// along in it; the panic's own courier is what opened the window in the first place. Free unless this session panicked.
 ///
 /// ❌ Never move this call above the `updates.errorReports` gate or the upload's `Ok`: a stamp
 /// means DELIVERED, and stamping an attempt would silently swallow the report of a user who
@@ -790,10 +787,4 @@ fn active_settings_from(
 
 fn now_iso8601() -> String {
     crate::timestamps::now_rfc3339()
-}
-
-/// Seconds since the process started, or 0.0 before [`init`] runs. Shared with the diagnostics
-/// snapshot so error reports can carry the same uptime the crash reporter records.
-pub(crate) fn uptime_secs() -> f64 {
-    APP_START_TIME.get().map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0)
 }

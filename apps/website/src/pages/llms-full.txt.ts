@@ -107,7 +107,7 @@ Yes! Use Cmdr on as many machines as you like. Laptop, desktop, remote debugging
 
 ### What happens after my year of updates runs out?
 
-Nothing breaks. The last version you were entitled to keeps working, for as long as you like, on as many of your machines as you like. Updates after the first year are $39 a year, and skipping a year and coming back later is fine.
+Nothing breaks. The last version you were entitled to keeps working, for as long as you like, on as many of your machines as you like. Updates after the first year are $39 a year. Someone who takes a break and comes back later also pays for the time in between, up to two years of it.
 
 ### Do I pay extra for Cmdr AI?
 

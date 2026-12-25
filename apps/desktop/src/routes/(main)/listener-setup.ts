@@ -29,6 +29,7 @@ import {
   onTagsSkipped,
   onExecuteCommand,
   onOpenSettings,
+  onOpenSettingsLink,
   onFocusAbout,
   onFocusFileViewer,
   onFocusConfirmation,
@@ -59,6 +60,7 @@ import type { ViewMode } from '#lib/app-status-store.js'
 import { adoptedOperationFor } from '#lib/file-operations/foreground-request.js'
 import { getMainWindowOperationRows } from '#lib/file-operations/queue/main-window-operations.svelte.js'
 import { resolveSettingsSection } from '#lib/settings/settings-section-lookup.js'
+import { receiveSettingsLink } from '#lib/settings/settings-link.js'
 import { openSettingsWindow } from '#lib/settings/settings-window.js'
 import { refreshCliCommandName } from '#lib/cli-command/toggle-cli-command.js'
 import { seedSettingForE2E, setSetting } from '#lib/settings/index.js'
@@ -443,6 +445,14 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
       // opens a blank page. Unknown, the window opens where it was last.
       const section = payload.section ? resolveSettingsSection(payload.section) : undefined
       void openSettingsWindow('ipc', section)
+    }),
+  )
+
+  // A `cmdr://settings/…` link from outside Cmdr. The one that launched Cmdr waits in the backend
+  // for `drainPendingSettingsLink` (`window-services.ts`).
+  await pushTauri(scope, () =>
+    onOpenSettingsLink(({ settingId }) => {
+      receiveSettingsLink(settingId)
     }),
   )
 

@@ -36,11 +36,7 @@ export function viewerErrorCopy(ve: ViewerError): OpenFailure {
   if (ve.kind === 'notFound') return { message: tString('viewer.error.notFound'), canRetry: false }
   if (ve.kind === 'isDirectory') return { message: tString('viewer.error.isDirectory'), canRetry: false }
   if (ve.kind === 'tooLargeToPreview') return { message: tString('viewer.error.tooLargeToPreview'), canRetry: false }
-  if (ve.kind === 'archive') {
-    // An archive that's too large may be fine, so it never reads as damaged.
-    const key = ve.failure === 'tooLarge' ? 'viewer.error.archiveTooLarge' : 'viewer.error.archiveUnreadable'
-    return { message: tString(key), canRetry: false }
-  }
+  if (ve.kind === 'archive') return archiveFailure(ve)
   if (ve.kind === 'needsPassword') return needsPasswordFailure(ve)
   if (ve.kind === 'coldStorage') return { message: tString('viewer.error.coldStorage'), canRetry: false }
   // Open somewhere else: once it's closed there, the same open is the way out (cmdr-reports#110).
@@ -57,7 +53,18 @@ export function viewerErrorCopy(ve: ViewerError): OpenFailure {
   if (ve.kind === 'deviceDisconnected') {
     return { message: tString('viewer.error.deviceDisconnected'), canRetry: true }
   }
+  // Opened again, the file reads through whatever serves the share now.
+  if (ve.kind === 'directConnectionOff') {
+    return { message: tString('viewer.error.directConnectionOff'), canRetry: true }
+  }
   return { message: tString('viewer.error.readFailed'), canRetry: true }
+}
+
+function archiveFailure(ve: Extract<ViewerError, { kind: 'archive' }>): OpenFailure {
+  if (ve.failure === 'link') return { message: tString('viewer.error.archiveLink'), canRetry: false }
+  // An archive that's too large may be fine, so it never reads as damaged.
+  const key = ve.failure === 'tooLarge' ? 'viewer.error.archiveTooLarge' : 'viewer.error.archiveUnreadable'
+  return { message: tString(key), canRetry: false }
 }
 
 /**
@@ -130,6 +137,7 @@ export function logLevelFor(ve: ViewerError): 'warn' | 'error' {
     case 'linkNeedsConsent':
     case 'permissionDenied':
     case 'deviceDisconnected':
+    case 'directConnectionOff':
     case 'notEnoughSpace': // only an "Open with" pull checks for room, so a viewer open never meets it
     case 'cancelled':
     case 'io':

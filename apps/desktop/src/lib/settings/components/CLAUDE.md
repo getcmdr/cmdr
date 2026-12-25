@@ -14,6 +14,8 @@ in the section or registry, not here. Parent: `../CLAUDE.md` (registry, store, s
   `ColorSwatchPicker`. Which one to reach for: DETAILS § Picking a control. `SettingSwitch` and `SettingCheckbox` share
   their state via `boolean-setting.svelte.ts` (`useBooleanSetting(id)`). `SettingSwitchRow`: a plain on/off row, guard
   included.
+- `SettingLinkMenu`: the one context menu ("Copy link to this setting") for every row carrying `data-setting-id`.
+  DETAILS § Copy link to this setting.
 - Every `.svelte` here is axe-audited (tier 3) from one directory-level file, `setting-components.a11y.test.ts`. Adding
   a primitive means adding a `describe` block there, not a new file; `a11y-coverage` fails if it can't see the import.
 
@@ -25,9 +27,8 @@ in the section or registry, not here. Parent: `../CLAUDE.md` (registry, store, s
 - **`SettingRow` stamps `settingAnchorId(id)` on every row**, which is what
   `openSettingsWindow(surface, section, anchor)` scrolls to. Deep-link to a setting by passing that id, never by
   inventing an anchor or reusing the `SettingId` (the row's `<label for>` already spends that on the control).
-- **Every `SettingRow` control sits flush right** (System Settings style); there's no layout prop to pass. Text fields
-  and sliders take one shared width, a radio list top-aligns its label to its first option, and the rest keep their
-  natural size. DETAILS § Row layout.
+- **Every `SettingRow` control sits flush right** (System Settings style); there's no layout prop to pass. DETAILS § Row
+  layout.
 - **A managed (MDM-locked) setting renders itself.** `SettingRow` and every primitive read `useSettingLock(id)`:
   disabled, the managed note winning over any section-passed one, no reset pip. ❌ Don't pass the lock from a section.
   DETAILS § Managed rows.

@@ -248,9 +248,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "按等级为文件列表中的文件大小着色。彩虹使用绿色、黄色、橙色、红色和紫色。App 使用 App 颜色的不同深浅。",
+  "settings.appearance.sizeColors.description": "在 Cmdr 各处按等级为文件大小着色。彩虹使用绿色、黄色、橙色、红色和紫色。App 使用 App 颜色的不同深浅。",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "无",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "按新旧程度为文件列表中的修改日期着色。App 让较旧的日期逐渐淡向默认文本颜色。枯萎让最新的文件显绿、渐旧显黄、最旧显棕。",
+  "settings.appearance.dateColors.description": "在 Cmdr 各处按新旧程度为日期着色。App 让较旧的日期逐渐淡向默认文本颜色。枯萎让最新的文件显绿、渐旧显黄、最旧显棕。",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "无",
   "@settings.appearance.dateColors.opt.none": {
@@ -808,6 +808,18 @@
   "settings.openingFiles.card.enter": "Enter 键的作用",
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
+  },
+  "settings.behavior.enterOpensSelection.label": "打开所有选中的文件",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "选择了多个文件时，按 Enter 键会把它们全部打开，每个 App 会一次收到要由它打开的所有文件。关闭这一项时，或者还选择了文件夹时，Enter 键只作用于光标所在的项目。",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "多个、多选、批量、一起、同时、一次、全部、所选、启动、运行、播放列表、回车",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
   },
   "settings.archives.zip.label": "压缩文件",
   "@settings.archives.zip.label": {
@@ -1652,9 +1664,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {启用后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统装载仍会保留，供 Finder 和其他 App 使用。} windows {开启后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统连接仍会保留，供文件资源管理器和其他 App 使用。} other {启用后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统装载仍会保留，供你的文件管理器和其他 App 使用。}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {启用后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统装载仍会保留，供 Finder 和其他 App 使用。关闭后，这些直接连接会立即断开，即使正在传输也一样。} windows {开启后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统连接仍会保留，供文件资源管理器和其他 App 使用。关闭后，这些直接连接会立即断开，即使正在传输也一样。} other {启用后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统装载仍会保留，供你的文件管理器和其他 App 使用。关闭后，这些直接连接会立即断开，即使正在传输也一样。}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "直接、直连、快速、连接、网络、性能、速度",
   "@settings.network.directSmbConnection.keywords": {
@@ -2792,6 +2804,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>你是用 Homebrew 安装 Cmdr 的，所以运行“brew uninstall”之前，请先关闭这一项。</lead>macOS 仍会把“在 Finder 中显示”送到这里，而 Cmdr 一旦不在了，点按它就会悄悄没了反应。",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "把 Cmdr 移到你的“应用程序”文件夹，才能开启这一项。从它现在运行的位置，移动或删除 Cmdr 会让每一次点按“在 Finder 中显示”都指向空处。",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2951,6 +2967,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "共享、服务器、上层、上一级、顶层、通知、说明、两个点",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "不显示“打开所有选中的文件”提示",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "你第一次在选择了多个文件时按 Enter 键，Cmdr 会告诉你哪个设置可以把它们全部打开。关闭这一项，就能再看一次这个提示。",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "小贴士、通知、消息、多个、多选、批量、所选、回车",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "服务器、固定、取消固定、网络、宗卷选择器、列表、提示",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3464,6 +3492,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "拷贝这项设置的链接",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "已拷贝这项设置的链接。",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "剪贴板没能接收这个链接。要重试吗？",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "需要重启",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3742,9 +3782,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "列表着色",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "颜色和条纹",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "日期和时间",
   "@settings.appearance.card.dateAndTime": {

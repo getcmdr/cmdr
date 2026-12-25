@@ -17,6 +17,7 @@ use crate::indexing::watch::watcher::{FsChangeEvent, FsEventFlags};
 use crate::indexing::writer::{AggSource, WriteMessage};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::pluralize::pluralize;
+use cmdr_fs::volume::root_volume_id;
 
 use super::stress_test_helpers::{build_synthetic_tree, check_db_consistency, make_file_entry, setup_writer};
 use crate::indexing::watch::activity_monitor;
@@ -220,6 +221,7 @@ fn concurrent_batch_inserts_with_aggregation() {
                 physical_size: None,
                 modified_at: None,
                 inode: None,
+                tags: Vec::new(),
             });
 
             // Add 5 subdirs with 10 files each
@@ -236,6 +238,7 @@ fn concurrent_batch_inserts_with_aggregation() {
                     physical_size: None,
                     modified_at: None,
                     inode: None,
+                    tags: Vec::new(),
                 });
                 for f in 0..10 {
                     let file_id = next_id;
@@ -250,6 +253,7 @@ fn concurrent_batch_inserts_with_aggregation() {
                         physical_size: Some(512),
                         modified_at: Some(1_700_000_000),
                         inode: None,
+                        tags: Vec::new(),
                     });
                 }
             }
@@ -364,6 +368,7 @@ fn concurrent_scan_with_enrichment_reads() {
                 physical_size: Some(2048),
                 modified_at: Some(1_700_001_000),
                 inode: None,
+                tags: Vec::new(),
             }
         })
         .collect();
@@ -404,7 +409,7 @@ fn concurrent_scan_with_enrichment_reads() {
 
                     // Also exercise the individual-paths fallback
                     let fallback_result = pool.with_conn(|conn| {
-                        enrichment::enrich_via_individual_paths_on(crate::ROOT_VOLUME_ID, &mut entries, conn, 1);
+                        enrichment::enrich_via_individual_paths_on(&root_volume_id(), &mut entries, conn, 1);
                     });
                     if let Err(e) = fallback_result {
                         panic!(
@@ -594,7 +599,7 @@ fn live_event_storm_with_concurrent_reads() {
                     }
 
                     let result = pool.with_conn(|conn| {
-                        enrichment::enrich_via_individual_paths_on(crate::ROOT_VOLUME_ID, &mut entries, conn, 1);
+                        enrichment::enrich_via_individual_paths_on(&root_volume_id(), &mut entries, conn, 1);
                     });
                     if let Err(e) = result {
                         panic!(
@@ -664,6 +669,7 @@ fn make_file_entry_row(id: i64, parent_id: i64, name: &str) -> EntryRow {
         physical_size: Some(1),
         modified_at: Some(1_700_000_000),
         inode: Some(id as u64),
+        tags: Vec::new(),
     }
 }
 
@@ -729,6 +735,7 @@ fn mixed_storm_reaches_consistent_fixed_point() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         });
         parent_id = id;
     }
@@ -746,6 +753,7 @@ fn mixed_storm_reaches_consistent_fixed_point() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         });
         id
     };
@@ -1009,6 +1017,7 @@ fn test_listings_complete_under_reconciler_load_and_rapid_navigation() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         });
         parent_id = id;
     }
@@ -1030,6 +1039,7 @@ fn test_listings_complete_under_reconciler_load_and_rapid_navigation() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         });
         subdir_paths.push(canonical_root.join(&dir_name));
         subdir_ids.push(dir_id);
@@ -1046,6 +1056,7 @@ fn test_listings_complete_under_reconciler_load_and_rapid_navigation() {
                 physical_size: Some(1),
                 modified_at: Some(1_700_000_000),
                 inode: Some(id as u64),
+                tags: Vec::new(),
             });
         }
     }
@@ -1062,6 +1073,7 @@ fn test_listings_complete_under_reconciler_load_and_rapid_navigation() {
             physical_size: Some(1),
             modified_at: Some(1_700_000_000),
             inode: Some(id as u64),
+            tags: Vec::new(),
         });
     }
     for chunk in entries.chunks(50) {

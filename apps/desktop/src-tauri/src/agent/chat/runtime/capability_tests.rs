@@ -35,6 +35,7 @@ const FRONTEND_EVENTS: &[&str] = &[
     "mcp-delete",
     "mcp-describe-open-under-cursor",
     "mcp-describe-setting",
+    "mcp-find-results",
     "mcp-get-all-settings",
     "mcp-key",
     "mcp-mkdir",
@@ -45,6 +46,7 @@ const FRONTEND_EVENTS: &[&str] = &[
     "mcp-nav-to-path",
     "mcp-open-search-dialog",
     "mcp-open-under-cursor",
+    "mcp-panes-now",
     "mcp-refresh",
     "mcp-rename",
     "mcp-scroll-to",
@@ -70,6 +72,8 @@ const FRONTEND_EVENTS: &[&str] = &[
 const QUESTIONS: &[&str] = &[
     "mcp-describe-open-under-cursor",
     "mcp-describe-setting",
+    "mcp-find-results",
+    "mcp-panes-now",
     "mcp-sync-state",
     "tool-ask-requested",
 ];
@@ -404,8 +408,7 @@ async fn the_agent_creates_a_named_folder_itself_either_way() {
 async fn the_agent_tags_a_file_itself_either_way() {
     const DISK: &str = "agent-tags-disk";
     let disk = cmdr_local::LocalVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
-    crate::file_system::volume::manager::get_volume_manager()
-        .register(&cmdr_fs::testing::test_volume_id(DISK), Arc::new(disk));
+    crate::volume_registry::get_volume_manager().register(&cmdr_fs::testing::test_volume_id(DISK), Arc::new(disk));
 
     let dir = crate::test_support::TestDir::new("agent-tags");
     let params = json!({ "pane": "left", "names": ["a.txt"], "action": "set", "colors": ["red"] });

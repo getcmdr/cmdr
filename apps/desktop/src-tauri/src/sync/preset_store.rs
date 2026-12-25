@@ -12,8 +12,10 @@ use std::sync::Mutex;
 
 use cmdr_sync::presets::SyncPreset;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::ignore_poison::IgnorePoison;
+use crate::state_recovery::person_list::{PersonEntry, PersonList};
 use crate::state_recovery::{StateFile, StateRead};
 
 const FILENAME: &str = "sync-presets.json";
@@ -30,6 +32,21 @@ struct Envelope<C> {
     schema_version: u32,
     #[serde(default)]
     entries: C,
+}
+
+impl PersonList for Envelope<Vec<SyncPreset>> {
+    const ORDERED: bool = true;
+
+    fn person_entries(&self) -> Vec<PersonEntry> {
+        self.entries
+            .iter()
+            .map(|preset| PersonEntry {
+                id: preset.id.clone(),
+                label: Some(preset.name.clone()),
+                set: json!(preset),
+            })
+            .collect()
+    }
 }
 
 /// The presets list. Loaded at startup; read and written through
@@ -149,7 +166,7 @@ fn read(path: &Path) -> Vec<SyncPreset> {
 fn write(path: &Path, list: &[SyncPreset]) -> Result<(), crate::state_recovery::unsaved::UnsavedReason> {
     let envelope = Envelope {
         schema_version: SCHEMA_VERSION,
-        entries: list,
+        entries: list.to_vec(),
     };
     crate::state_recovery::unsaved::save_list(path, crate::state_recovery::unsaved::SavedList::SyncPresets, &envelope)
 }

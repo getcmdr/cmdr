@@ -374,6 +374,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "Deze computer kan een onderdeel met deze naam aan één kant niet openen, dus Cmdr laat deze rij zoals die is",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "De schijf van de {side, select, left {linkermap} other {rechtermap}} is niet meer verbonden.",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

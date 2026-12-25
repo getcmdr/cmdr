@@ -37,7 +37,7 @@ the volume's metadata), never from what the pane believed.
 
 `about_start` is registered dispatch-only (raw invoke: a `Channel` specta can't describe); `about_cancel` and
 `about_stop_verdict` are typed, and `apps/desktop/src/lib/tauri-commands/about.ts` wraps all three (the card's handle:
-`cancel`, `stopVerdict`).
+`cancel`, `stopVerdict`). `about_hand_off` is typed too (§ Continue in Ask Cmdr).
 
 ## Routing
 
@@ -45,7 +45,7 @@ the volume's metadata), never from what the pane believed.
 as `NoCard::miss` for the agent's lookup; a search-results pane's
 volume id is dropped first, since its rows are real files on whatever drive holds them), then picks a `route::Way` by
 the volume's kind, whether it's live, and whether its paths are the OS's own (`Volume::paths_are_os_visible`: what
-tells a share macOS mounted from one Cmdr dials). A path the lexical gate (`path_routes_over_its_parent`) lets through
+tells a share macOS mounted from one Cmdr dials). A path the lexical gate (`app_path_routes_over_its_parent`) lets through
 asks the volume manager which view serves it, on the about pool under `PROBE_BUDGET` (a route's confirm can stat the
 drive): an archive, git's history, or a backup snapshot.
 
@@ -286,8 +286,9 @@ test's fixed answers); the rules are in `crates/cmdr-about/DETAILS.md` § The ow
   `Unknown(NotIndexed)`.
 - **Importance** (folders): `tools::resources::importance::snapshot_path_on` with the store path from
   `location::store_path::to_store_path`. A score's band is `ImportanceBand::of_score`, `stale` when it predates the
-  volume's latest recompute, the top three positive signals as tokens, and the visit count from the stored signals; a
-  floored folder is `Floored` with its floor reason; unscored is `Unknown(NotIndexed)`.
+  volume's latest recompute, the top three positive signals as tokens (and the top three besides visits, for an agent's
+  lookup: `crates/cmdr-about/DETAILS.md` § The model's projection), and the visit count from the stored signals; a floored
+  folder is `Floored` with its floor reason; unscored is `Unknown(NotIndexed)`.
 
 ## What a picture shows
 
@@ -392,7 +393,7 @@ numbers read as other tool results word them (`model.rs`); the walk's stop at a 
 ## The agent's lookup
 
 `lookup.rs::look_up(path, volume_id, started, cancel)` backs `about_item`, through the `About` seam the app answers in
-`tools/hosted/about.rs` (the tool itself lives in `crates/cmdr-agent-tools/src/read/about.rs`, and hands back the
+`agent_tool.rs`, which `lib.rs` hands to `tools::hosted` (the tool itself lives in `crates/cmdr-agent-tools/src/read/about.rs`, and hands back the
 crate's `AboutLookup`). ❌ No second gathering path: it calls
 `route::gather_for` and `session::run` with the card's `Timing::CARD` and pool, through a `Kept` sink that rebuilds the
 card from the stream instead of sending it, and runs `model::gate_within` beside it.
@@ -404,7 +405,7 @@ card from the stream instead of sending it, and runs `model::gate_within` beside
 - **The turn's Stop** ends it at once (`biased` select: a stop that's in wins over an answer that's ready) as the
   location contract's `cancelled` miss; any place that can't be described is that contract's miss too
   (`route::NoCard::miss`).
-- **`Started`** comes from the call's `started` fact (`CallCtx.started`, mapped in `tools/hosted/about.rs`): a wake or a
+- **`Started`** comes from the call's `started` fact (`CallCtx.started`, mapped in `agent_tool.rs`): a wake or a
   follow-up is `ByCmdr`, so `gather_for` asks no network or device volume and no backup view (a restic repository can
   sit on a server): those rows answer `RefusedInBackground`, the index rows still run. A local disk answers in full. The
   decision sits before the route's confirm, which reads the drive.
@@ -505,7 +506,10 @@ A reopen on the same item gets `verdictPlanned` then `verdictFromEarlier { conte
    `for_provider`. The user message
    is the language line, a header saying everything below is data written by whoever made the item, and ONE fence
    holding the projection (`model::for_model`), the rows still out, and the peek; every marker inside is defanged, so
-   the content can't close the fence.
+   the content can't close the fence. The fence is `apps/desktop/src-tauri/src/agent/fence.rs`, shared with Ask Cmdr's
+   blocks; it repeats until no marker is left, since two markers sharing their dashes come out of one pass as a whole one.
+   No eval card needs a second pass (`every_card_builds_through_the_shipped_projection` counts the markers), so the
+   eval's results hold for it.
 6. **The call**: `AgentLlm::respond` with no tools, built with no LLM log context (`into_unlogged_llm`: the prompt holds
    a path and facts, the answer is untrusted). `resolve_verdict_call_settings`: a 120-token reply, thinking off where
    the model can stop, else its lowest level with 2,000 tokens of room (evidence on `VERDICT_THINKING_ROOM`). Each
@@ -521,8 +525,8 @@ the verdict's text, and why there's no runtime phrase filter (it would miss a pa
 
 - `about_cancel` (the card closed) trips the card's token, and the verdict's token is its child.
 - `about_stop_verdict(requestId)` stops the verdict alone; the card stays and the text so far stands (`stopped`).
-- `ai::cloud_consent::stop_in_flight_calls` (a revoke, a held "no", a narrowing managed policy) calls
-  `about::stop_verdicts`, which stops the one in flight. A stop that lands while a gate resolves or before its verdict
+- `ai::cloud_consent::stop_in_flight_calls` (a revoke, a held "no", a narrowing managed policy) runs
+  `about::stop_verdicts`, connected in `lib.rs`, which stops the one in flight. A stop that lands while a gate resolves or before its verdict
   claims the slot finds nothing to stop, so every `stop_all` is counted (`Limits::stops_seen`, read before the gate
   starts) and a claim made after one is stopped at once, under the same lock. The LLM client's own per-request policy
   check is the backstop.
@@ -532,7 +536,7 @@ the verdict's text, and why there's no runtime phrase filter (it would miss a pa
 
 A finished call meters through `agent::pricing::price_call` + `record_cost` onto the reserved `about_this` conversation
 row (store migration v15, `ConversationOrigin::AboutThis`), on a blocking thread. The row holds cost only: ❌ no text,
-prompt, or path reaches `main.db`. It's hidden from the session list and search with the quiet-wakes row
+prompt, or path reaches `main.db` from here (§ Continue in Ask Cmdr is the one way a take gets there). It's hidden from the session list and search with the quiet-wakes row
 (`ConversationOrigin::LEDGERS`) and outside the wake loop's daily ceiling. An unpriced model records `priced = false`,
 shown unknown, never $0. **A stopped or failed call reports no usage** (the provider's usage rides the stream's `End`,
 which a dropped stream never reaches, the same as a stopped rail turn: `agent/chat/DETAILS.md` § Reporting what a turn
@@ -559,6 +563,42 @@ are often wrong (`gate::model_trust`). Results and every flagged take: `docs/not
 
 Before it, a hand run on `claude-haiku-5-5` at the model's default effort under 120 tokens wrote nothing at all, which
 is what `VERDICT_THINKING_ROOM` and `noAnswer` answer (verified 2026-11-13, four cards).
+
+## Continue in Ask Cmdr
+
+`handoff.rs` (#2471) carries the open card and its AI take into a fresh Ask Cmdr thread, so the agent doesn't gather it
+again. The frontend holds an opaque id and a view to draw; ❌ no IPC argument carries a fact or the take's text toward a
+prompt.
+
+1. **`about_hand_off(requestId)`**, before the card's `about_cancel`, snapshots `Watched` (the plan, the facts as they
+   landed, the take so far) into `Stash` and answers `{ handoffId, card }`. `OpenCards` finds the card, ❌ not `REGISTRY`,
+   which forgets a settled card after a minute while a person can read one for ten. A row still out reads `timedOut`:
+   its job is about to be cancelled, so "pending" would never end. The visits go here, so neither the rail's card nor the
+   stored one has them. A take is cut at 4,000 characters (a custom endpoint can ignore the token cap). No AI call.
+2. **`ask_cmdr_send_message(…, aboutHandoffId)`** claims it after its own gates (`Stash::claim`). `Claimed` puts the card
+   back when dropped, so every refusal keeps it, and only `spend`, once the thread exists and holds the card (`open_thread`), uses it up. A handoff that's
+   gone, or one sent into an existing thread, refuses with `aboutCardGone`, ❌ never a send without the card.
+3. **The sensitive gate and the projection run at the claim** (`Claimed::part`), because the send is when facts leave.
+   It's `model::for_agent`, as `about_item`: no visits, and name-level facts for a protected item (logged as
+   `ContentTool::AboutItem`). When that gate says protected, or can't finish, the take stays out of the prompt too
+   (`take_left_out`, and the block says one was left out): it was written from what the gate now holds back. Only a take
+   whose `contents` is `Protected` still goes, since the same gate had already cut it to name-level facts. The rail and
+   the row keep it either way. Past 16,000 bytes whole rows go, biggest first, and `rowsLeftOut` names them.
+4. **The part** (`AgentPart::AboutCard`, `apps/desktop/src-tauri/src/agent/llm/types/about_card.rs`) opens the person's first message. From there
+   it's the chat's: `agent/chat/DETAILS.md` § The handed-over card.
+
+**The stash is in memory**, four entries, oldest out: an abandoned handoff stores nothing and leaves no thread.
+
+**This is how a take gets stored**: only when the person continues AND sends, as part of their message. It may say in
+words what `for_agent` leaves out of the facts (how often they opened the folder), since the take was written from the
+card's own projection: `docs/security.md` § Folder-importance visit signal. With `advanced.logLlmCalls` on, it also lands
+in `llm-logs/` with the rest of that chat's prompt; the card's own call never does (`into_unlogged_llm`).
+
+**Decision: `ModelTrust` and `VerdictContents` live with the part**, and `event.rs` re-exports them. The stored part
+needs both, and `agent` may not depend on `about` (`about` depends on `agent`).
+
+Tests: `handoff_tests.rs` (every moment of a card's life, a refused and an accepted send, the bounds, visits, a protected
+item), `apps/desktop/src-tauri/src/agent/chat/runtime/about_card_tests.rs`, and `apps/desktop/src-tauri/src/agent/chat/context/about_card_tests.rs`.
 
 ## Tests
 

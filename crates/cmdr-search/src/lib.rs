@@ -30,7 +30,7 @@ mod test_alloc;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use arena::{ARENA_ROOT_ID, ArenaBuilder, OptU64, SearchEntry, SearchIndex};
+pub use arena::{ARENA_ROOT_ID, ArenaBuilder, OptU64, RowSet, SearchEntry, SearchIndex};
 pub use context::SearchContext;
 pub use engine::ResolvedScope;
 pub use memory::{MemoryRow, MemorySource, MemorySourceError};
@@ -38,7 +38,7 @@ pub use name_rules::{NameFold, NameRules};
 pub use seam::{
     CoveredHalf, DirSizeSource, ScopeResolution, SearchError, SearchRows, SourceError, SourceRead, search_covered,
 };
-pub use types::{ParsedScope, PatternType, SearchQuery, SearchResult, SearchResultEntry, SearchSort};
+pub use types::{ParsedScope, PatternType, SearchQuery, SearchResult, SearchResultEntry, SearchSort, TagCoverage};
 
 // `serde_json` and `proptest` are the tests' own; the lint can't see a dev-only use.
 #[cfg(test)]

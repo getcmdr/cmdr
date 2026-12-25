@@ -1,11 +1,9 @@
 package checks
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -46,35 +44,10 @@ type settingsDefaultsFile struct {
 //     release changed a default. If that step is skipped, the stamp falls behind `package.json` and
 //     the installs running that release may be resolved against a predecessor's defaults.
 func RunAnalyticsSettingsDefaults(ctx *CheckContext) (CheckResult, error) {
-	desktopDir := filepath.Join(ctx.RootDir, "apps", "desktop")
-	manifestPath := filepath.Join(ctx.RootDir, settingsDefaultsManifest)
-
-	original, err := os.ReadFile(manifestPath)
+	regenerated, changed, err := regenerateFile(ctx, settingsDefaultsGenerator, settingsDefaultsManifest)
 	if err != nil {
-		return CheckResult{}, fmt.Errorf("couldn't read %s: %w", settingsDefaultsManifest, err)
+		return CheckResult{}, err
 	}
-
-	if ctx.CI {
-		defer func() {
-			_ = os.WriteFile(manifestPath, original, 0o644)
-		}()
-	}
-
-	regenCmd := exec.Command("node", settingsDefaultsGenerator)
-	regenCmd.Dir = desktopDir
-	output, regenErr := RunCommand(regenCmd, true)
-	if regenErr != nil {
-		if !ctx.CI {
-			_ = os.WriteFile(manifestPath, original, 0o644)
-		}
-		return CheckResult{}, fmt.Errorf("`node %s` failed:\n%s", settingsDefaultsGenerator, indentOutput(output))
-	}
-
-	regenerated, err := os.ReadFile(manifestPath)
-	if err != nil {
-		return CheckResult{}, fmt.Errorf("couldn't read the regenerated manifest: %w", err)
-	}
-	changed := !bytes.Equal(regenerated, original)
 
 	if ctx.CI && changed {
 		return CheckResult{}, fmt.Errorf(
@@ -89,7 +62,7 @@ func RunAnalyticsSettingsDefaults(ctx *CheckContext) (CheckResult, error) {
 	if err := json.Unmarshal(regenerated, &manifest); err != nil {
 		return CheckResult{}, fmt.Errorf("couldn't parse %s: %w", settingsDefaultsManifest, err)
 	}
-	released, err := desktopPackageVersion(desktopDir)
+	released, err := desktopPackageVersion(filepath.Join(ctx.RootDir, "apps", "desktop"))
 	if err != nil {
 		return CheckResult{}, err
 	}

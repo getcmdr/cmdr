@@ -47,11 +47,11 @@ pub struct Settings {
     #[serde(alias = "onboarding.fullDiskAccessChoice", alias = "fullDiskAccessChoice", default)]
     pub full_disk_access_choice: FullDiskAccessChoice,
     /// `agents.enabled`: whether agents can reach this Cmdr (the agent socket). Absent means the
-    /// legacy `developer_mcp_enabled` carries over, else the build's default (`mcp::config`).
+    /// legacy `developer_mcp_enabled` carries over, else the build's default (`settings::agent_access`).
     #[serde(alias = "agents.enabled", default)]
     pub agents_enabled: Option<bool>,
     /// What the old `developer.mcpEnabled` says about agents, only before migration 12 ran
-    /// (`mcp::config::legacy_carry_over`); `None` afterward.
+    /// (`settings::agent_access::legacy_carry_over`); `None` afterward.
     #[serde(skip)]
     pub agents_carry_over: Option<bool>,
     /// `developer.mcpEnabled`: the HTTP door's switch (debug and E2E builds), and before
@@ -367,7 +367,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
 
     let agents_enabled = json.get("agents.enabled").and_then(|v| v.as_bool());
     let developer_mcp_enabled = json.get("developer.mcpEnabled").and_then(|v| v.as_bool());
-    let agents_carry_over = crate::mcp::config::legacy_carry_over(
+    let agents_carry_over = crate::settings::agent_access::legacy_carry_over(
         json.get("_schemaVersion").and_then(|v| v.as_u64()),
         developer_mcp_enabled,
     );
@@ -538,6 +538,8 @@ pub struct RestrictedWindowSettings {
     /// window is restricted but renders `<Size>`, so it needs this or it shows a
     /// different number than the copy dialog for the same byte count.
     pub appearance_file_size_format: Option<String>,
+    /// The palette the window draws its sizes in ("Size colors"): `none`, `app`, or `rainbow`.
+    pub appearance_size_colors: Option<String>,
     /// The UI language the user pinned, or `None` for `'system'` (follow the OS).
     /// Every window resolves its own language (`initWindowLanguageSync`), and
     /// without this a restricted one reads the registry default: a user who
@@ -591,6 +593,10 @@ fn parse_restricted_window_settings(contents: &str) -> RestrictedWindowSettings 
             .map(String::from),
         appearance_file_size_format: json
             .get("appearance.fileSizeFormat")
+            .and_then(|v| v.as_str())
+            .map(String::from),
+        appearance_size_colors: json
+            .get("appearance.sizeColors")
             .and_then(|v| v.as_str())
             .map(String::from),
         appearance_language: json
@@ -666,7 +672,7 @@ pub fn early_load_verbose_logging() -> Option<bool> {
 /// global-shortcut refresh hook in `downloads::runtime`. Returns `None` when
 /// the settings file is missing OR the user hasn't customized either key (in
 /// which case the registry defaults apply — `enabled = true`, and this OS's
-/// `downloads::runtime::DEFAULT_BINDINGS`).
+/// `settings::go_to_latest_shortcut::DEFAULT_BINDINGS`).
 pub fn early_load_global_go_to_latest_shortcut() -> Option<(bool, String)> {
     let data_dir = crate::config::standalone_app_data_dir()?;
     let settings_path = data_dir.join("settings.json");
@@ -685,7 +691,7 @@ pub fn early_load_global_go_to_latest_shortcut() -> Option<(bool, String)> {
         .get("behavior.fileSystemWatching.globalGoToLatestShortcut.binding")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string())
-        .unwrap_or_else(|| String::from(crate::downloads::runtime::default_binding()));
+        .unwrap_or_else(|| String::from(crate::settings::go_to_latest_shortcut::default_binding()));
     Some((enabled, binding))
 }
 

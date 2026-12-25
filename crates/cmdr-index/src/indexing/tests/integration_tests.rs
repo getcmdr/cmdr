@@ -15,6 +15,8 @@ use crate::indexing::stress_test_helpers::TestInstanceGuard;
 use crate::indexing::*;
 use crate::{NoopEventSink, ReadPool};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::{VolumeId, root_volume_id};
 use lifecycle::signals::VolumeSignals;
 use lifecycle::state::{
     INDEX_REGISTRY, IndexInstance, IndexPhase, StartRequest, is_initializing_phase, try_reserve_initializing_phase,
@@ -76,6 +78,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -87,6 +90,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -98,6 +102,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: Some(100),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 5,
@@ -109,6 +114,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: Some(200),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 6,
@@ -120,6 +126,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 7,
@@ -131,6 +138,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: Some(300),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 8,
@@ -142,6 +150,7 @@ fn enrich_entries_via_parent_id_end_to_end() {
             physical_size: Some(50),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert entries");
@@ -218,6 +227,7 @@ fn enrich_entries_fallback_individual_paths() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -229,6 +239,7 @@ fn enrich_entries_fallback_individual_paths() {
             physical_size: Some(500),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -237,7 +248,7 @@ fn enrich_entries_fallback_individual_paths() {
     let mut file_entries = vec![make_file_entry("docs", &on_root("docs"), true)];
 
     // Use the individual path fallback
-    enrich_via_individual_paths_on(ROOT_VOLUME_ID, &mut file_entries, store.read_conn(), 1);
+    enrich_via_individual_paths_on(&root_volume_id(), &mut file_entries, store.read_conn(), 1);
 
     let docs = &file_entries[0];
     assert_eq!(docs.recursive_size, Some(500));
@@ -250,7 +261,7 @@ fn enrich_entries_fallback_individual_paths() {
 fn enrich_entries_empty_list() {
     let (store, _conn, _dir) = open_temp_store();
     let mut entries: Vec<FileEntry> = Vec::new();
-    enrich_via_individual_paths_on(ROOT_VOLUME_ID, &mut entries, store.read_conn(), 1);
+    enrich_via_individual_paths_on(&root_volume_id(), &mut entries, store.read_conn(), 1);
 }
 
 /// Test that enrichment handles entries with no matching index data.
@@ -258,7 +269,7 @@ fn enrich_entries_empty_list() {
 fn enrich_entries_no_matching_index() {
     let (store, _conn, _dir) = open_temp_store();
     let mut entries = vec![make_file_entry("nonexistent", "/nonexistent", true)];
-    enrich_via_individual_paths_on(ROOT_VOLUME_ID, &mut entries, store.read_conn(), 1);
+    enrich_via_individual_paths_on(&root_volume_id(), &mut entries, store.read_conn(), 1);
     assert_eq!(entries[0].recursive_size, None, "unindexed dir should remain None");
 }
 
@@ -278,6 +289,7 @@ fn list_child_dir_ids_and_names_filters_files() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -289,6 +301,7 @@ fn list_child_dir_ids_and_names_filters_files() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -300,6 +313,7 @@ fn list_child_dir_ids_and_names_filters_files() {
             physical_size: Some(10),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -329,6 +343,7 @@ fn end_to_end_scan_enrich_watcher_update() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -340,6 +355,7 @@ fn end_to_end_scan_enrich_watcher_update() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -351,6 +367,7 @@ fn end_to_end_scan_enrich_watcher_update() {
             physical_size: Some(1000),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -428,6 +445,7 @@ fn enrich_entries_at_root_level() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -439,6 +457,7 @@ fn enrich_entries_at_root_level() {
             physical_size: Some(5000),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 4,
@@ -450,6 +469,7 @@ fn enrich_entries_at_root_level() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 5,
@@ -461,6 +481,7 @@ fn enrich_entries_at_root_level() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -502,6 +523,7 @@ fn setup_db_for_pool() -> (PathBuf, tempfile::TempDir) {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 3,
@@ -513,6 +535,7 @@ fn setup_db_for_pool() -> (PathBuf, tempfile::TempDir) {
             physical_size: Some(42),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     IndexStore::insert_entries_v2_batch(&conn, &entries).expect("insert");
@@ -539,7 +562,7 @@ fn enrichment_under_contention() {
 
     // Install the pool so `enrich_entries_with_index` can find it. An installed
     // pool IS the skip-vs-route gate signal, so no registry entry is needed here.
-    read::enrichment::install_read_pool(ROOT_VOLUME_ID, Arc::clone(&pool));
+    read::enrichment::install_read_pool(&root_volume_id(), Arc::clone(&pool));
 
     // Hold INDEX_REGISTRY.lock() on a background thread. It signals once the lock is actually held,
     // then blocks until this thread releases it, so the enrichment below is guaranteed to run while
@@ -559,7 +582,7 @@ fn enrichment_under_contention() {
 
     // Enrich on this thread; must succeed despite INDEX_REGISTRY being locked
     let mut entries = vec![make_file_entry("projects", &on_root("projects"), true)];
-    enrich_entries_with_index_on_volume(ROOT_VOLUME_ID, &mut entries);
+    enrich_entries_with_index_on_volume(&root_volume_id(), &mut entries);
 
     release_tx.send(()).unwrap();
 
@@ -573,7 +596,7 @@ fn enrichment_under_contention() {
     lock_handle.join().unwrap();
 
     // Clean up the shared root handle
-    read::enrichment::uninstall_read_pool(ROOT_VOLUME_ID);
+    read::enrichment::uninstall_read_pool(&root_volume_id());
 }
 
 /// The same contention guarantee for a NON-root volume, which is where it used to
@@ -655,6 +678,7 @@ fn partial_aggregation_is_visible_to_enrichment_mid_scan() {
         physical_size: None,
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     };
 
     // Batch 1: the dir plus one 100-byte file directly under it.
@@ -670,6 +694,7 @@ fn partial_aggregation_is_visible_to_enrichment_mid_scan() {
             physical_size: Some(100),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     writer.send(writer::WriteMessage::InsertEntriesV2(batch1)).unwrap();
@@ -703,6 +728,7 @@ fn partial_aggregation_is_visible_to_enrichment_mid_scan() {
         physical_size: Some(50),
         modified_at: None,
         inode: None,
+        tags: Vec::new(),
     }];
     writer.send(writer::WriteMessage::InsertEntriesV2(batch2)).unwrap();
     writer
@@ -746,6 +772,7 @@ fn enrichment_sees_no_partial_size_without_a_partial_pass() {
             physical_size: None,
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
         EntryRow {
             id: 11,
@@ -757,6 +784,7 @@ fn enrichment_sees_no_partial_size_without_a_partial_pass() {
             physical_size: Some(100),
             modified_at: None,
             inode: None,
+            tags: Vec::new(),
         },
     ];
     // Insert and flush, but send NO ComputePartialAggregates.
@@ -791,7 +819,7 @@ fn dir_stats_carry_pending_flag() {
     let vid = instance.volume_id.as_str();
 
     // Nothing marked yet: not pending.
-    let before = read::queries::get_dir_stats_on_volume(vid, "/projects")
+    let before = read::queries::get_dir_stats_on_volume(&test_volume_id(vid), "/projects")
         .expect("get_dir_stats")
         .expect("dir indexed");
     assert!(!before.recursive_size_pending, "no pending work => flag false");
@@ -799,7 +827,7 @@ fn dir_stats_carry_pending_flag() {
     // A descendant change marks /projects (and its ancestors) as pending, but a
     // fresh update is a blip until it has run for two seconds.
     instance.tracker.mark("/projects/file.txt");
-    let young = read::queries::get_dir_stats_on_volume(vid, "/projects")
+    let young = read::queries::get_dir_stats_on_volume(&test_volume_id(vid), "/projects")
         .expect("get_dir_stats")
         .expect("dir indexed");
     assert!(!young.recursive_size_pending, "a fresh update doesn't show yet");
@@ -813,14 +841,14 @@ fn dir_stats_carry_pending_flag() {
     instance
         .tracker
         .mark_started("/projects/file.txt", Duration::from_secs(3));
-    let during = read::queries::get_dir_stats_on_volume(vid, "/projects")
+    let during = read::queries::get_dir_stats_on_volume(&test_volume_id(vid), "/projects")
         .expect("get_dir_stats")
         .expect("dir indexed");
     assert!(during.recursive_size_pending, "sustained pending work => flag true");
 
     // Draining clears the flag.
     instance.tracker.clear();
-    let after = read::queries::get_dir_stats_on_volume(vid, "/projects")
+    let after = read::queries::get_dir_stats_on_volume(&test_volume_id(vid), "/projects")
         .expect("get_dir_stats")
         .expect("dir indexed");
     assert!(!after.recursive_size_pending, "after drain => flag false");
@@ -1039,8 +1067,8 @@ fn reset_indexing_for_test() {
     INDEX_REGISTRY.lock().expect("registry poisoned").remove(ROOT_VOLUME_ID);
     // The stop/clear paths withdraw the root read pool + tracker; mirror that so
     // we don't carry stale handles from a prior test.
-    read::enrichment::uninstall_read_pool(ROOT_VOLUME_ID);
-    read::pending_sizes::uninstall_pending_sizes(ROOT_VOLUME_ID);
+    read::enrichment::uninstall_read_pool(&root_volume_id());
+    read::pending_sizes::uninstall_pending_sizes(&root_volume_id());
 }
 
 /// Whether the `root` volume has a registered instance (the registry's
@@ -1061,7 +1089,7 @@ fn root_is_initializing() -> bool {
 /// Reserve an `Initializing { store }` instance for a volume id (the harness
 /// stand-in for `start_indexing` up to the `IndexManager` build, which starts a
 /// real scan). Returns the temp dir backing the DB.
-fn reserve_initializing_for(volume_id: &str) -> tempfile::TempDir {
+fn reserve_initializing_for(volume_id: &VolumeId) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp dir for init store");
     let db_path = dir.path().join(format!("index-{volume_id}.db"));
     let store = IndexStore::open(&db_path).expect("open init store");
@@ -1080,7 +1108,7 @@ fn reserve_initializing_for(volume_id: &str) -> tempfile::TempDir {
 }
 
 fn install_initializing_phase() -> tempfile::TempDir {
-    reserve_initializing_for(ROOT_VOLUME_ID)
+    reserve_initializing_for(&root_volume_id())
 }
 
 #[test]
@@ -1108,7 +1136,7 @@ fn try_reserve_initializing_succeeds_only_from_disabled() {
 
     // From absent (Disabled): reservation succeeds.
     reset_indexing_for_test();
-    let _tmp = reserve_initializing_for(ROOT_VOLUME_ID);
+    let _tmp = reserve_initializing_for(&root_volume_id());
     assert!(root_is_initializing(), "absent should transition to Initializing");
 
     // From Initializing: reservation must fail and leave the phase untouched.
@@ -1118,7 +1146,7 @@ fn try_reserve_initializing_succeeds_only_from_disabled() {
     let pool2 = Arc::new(ReadPool::new(db2.clone()).expect("pool"));
     let pending2 = Arc::new(read::pending_sizes::PendingSizes::new());
     let res = try_reserve_initializing_phase(
-        ROOT_VOLUME_ID,
+        &root_volume_id(),
         StartRequest::for_test(IndexVolumeKind::Local),
         store2,
         pool2,
@@ -1144,7 +1172,7 @@ fn try_reserve_initializing_succeeds_only_from_disabled() {
         let db3 = dir3.path().join("from-shutdown.db");
         let store_sd = IndexStore::open(&db3).expect("open store");
         INDEX_REGISTRY.lock().unwrap().insert(
-            ROOT_VOLUME_ID.to_string(),
+            root_volume_id(),
             IndexInstance {
                 phase: IndexPhase::ShuttingDown {
                     restart: None,
@@ -1153,7 +1181,7 @@ fn try_reserve_initializing_succeeds_only_from_disabled() {
                 },
                 started_as: StartRequest::for_test(IndexVolumeKind::Local),
                 signals: VolumeSignals::new(Arc::new(std::sync::Mutex::new(None)), NoopEventSink::shared()),
-                work: hold::VolumeWork::for_test(ROOT_VOLUME_ID),
+                work: hold::VolumeWork::for_test(&root_volume_id()),
             },
         );
         // store_sd is unused after insert; the ShuttingDown phase carries no store.
@@ -1165,7 +1193,7 @@ fn try_reserve_initializing_succeeds_only_from_disabled() {
     let pool4 = Arc::new(ReadPool::new(db4.clone()).expect("pool"));
     let pending4 = Arc::new(read::pending_sizes::PendingSizes::new());
     let res = try_reserve_initializing_phase(
-        ROOT_VOLUME_ID,
+        &root_volume_id(),
         StartRequest::for_test(IndexVolumeKind::Local),
         store4,
         pool4,
@@ -1193,7 +1221,7 @@ fn stop_indexing_during_initialization_transitions_to_disabled() {
     reset_indexing_for_test();
 
     let _tmp = install_initializing_phase();
-    stop_indexing(ROOT_VOLUME_ID).expect("stop_indexing must succeed from Initializing");
+    stop_indexing(&root_volume_id()).expect("stop_indexing must succeed from Initializing");
 
     assert!(
         !root_is_registered(),
@@ -1211,7 +1239,7 @@ fn stop_indexing_when_disabled_is_a_noop() {
     reset_indexing_for_test();
 
     // Already disabled (absent); stop_indexing should stay disabled (no-op).
-    stop_indexing(ROOT_VOLUME_ID).expect("stop_indexing from disabled must succeed");
+    stop_indexing(&root_volume_id()).expect("stop_indexing from disabled must succeed");
     assert!(
         !root_is_registered(),
         "stop_indexing on an absent volume stays disabled"
@@ -1235,7 +1263,7 @@ fn clear_index_from_initializing_removes_instance_and_deletes_db() {
     let db_path = tmp.path().join("index-root.db");
     assert!(db_path.exists(), "init store DB exists before clear");
 
-    clear_index(ROOT_VOLUME_ID, crate::volume_files::Removal::Forgotten)
+    clear_index(&root_volume_id(), crate::volume_files::Removal::Forgotten)
         .expect("clear_index from Initializing must succeed");
     assert!(
         !root_is_registered(),
@@ -1278,7 +1306,7 @@ fn shutdown_drain_does_not_hold_indexing_lock() {
         let store = IndexStore::open(&db).expect("open store");
         drop(store); // ShuttingDown carries no store
         INDEX_REGISTRY.lock().expect("registry poisoned").insert(
-            ROOT_VOLUME_ID.to_string(),
+            root_volume_id(),
             IndexInstance {
                 phase: IndexPhase::ShuttingDown {
                     restart: None,
@@ -1287,7 +1315,7 @@ fn shutdown_drain_does_not_hold_indexing_lock() {
                 },
                 started_as: StartRequest::for_test(IndexVolumeKind::Local),
                 signals: VolumeSignals::new(Arc::new(std::sync::Mutex::new(None)), NoopEventSink::shared()),
-                work: hold::VolumeWork::for_test(ROOT_VOLUME_ID),
+                work: hold::VolumeWork::for_test(&root_volume_id()),
             },
         );
     }
@@ -1305,7 +1333,7 @@ fn shutdown_drain_does_not_hold_indexing_lock() {
     // Concurrent status poll must return promptly (well under the drain), and
     // must observe the published `ShuttingDown` phase as not-initialized.
     let start = std::time::Instant::now();
-    let status = get_status(ROOT_VOLUME_ID).expect("get_status during shutdown drain");
+    let status = get_status(&root_volume_id()).expect("get_status during shutdown drain");
     let elapsed = start.elapsed();
 
     assert!(
@@ -1332,7 +1360,7 @@ fn shutdown_drain_does_not_hold_indexing_lock() {
 #[test]
 fn shutdown_enrichment_returns_early() {
     let mut entries = vec![make_file_entry("stuff", "/stuff", true)];
-    enrich_entries_with_index_on_volume("mtp-test-shutdown-unregistered:1", &mut entries);
+    enrich_entries_with_index_on_volume(&test_volume_id("mtp-test-shutdown-unregistered:1"), &mut entries);
 
     assert_eq!(entries[0].recursive_size, None, "unenriched after shutdown");
 }

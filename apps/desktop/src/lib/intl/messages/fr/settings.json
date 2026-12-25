@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Colore les tailles de fichiers dans la liste des fichiers par palier. Arc-en-ciel utilise le vert, le jaune, l’orange, le rouge et le violet. App utilise des nuances de la couleur de l’app.",
+  "settings.appearance.sizeColors.description": "Colore les tailles de fichiers par palier, partout dans Cmdr. Arc-en-ciel utilise le vert, le jaune, l’orange, le rouge et le violet. App utilise des nuances de la couleur de l’app.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Aucune",
   "@settings.appearance.sizeColors.opt.none": {
@@ -274,9 +274,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Colore les dates de modification dans la liste des fichiers par ancienneté. App estompe les dates anciennes vers la couleur de texte par défaut. Flétrissement va du vert pour les fichiers récents, au jaune pour ceux qui vieillissent, puis au brun pour les anciens.",
+  "settings.appearance.dateColors.description": "Colore les dates par ancienneté, partout dans Cmdr. App estompe les dates anciennes vers la couleur de texte par défaut. Flétrissement va du vert pour les fichiers récents, au jaune pour ceux qui vieillissent, puis au brun pour les anciens.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Aucune",
   "@settings.appearance.dateColors.opt.none": {
@@ -811,6 +811,18 @@
   "settings.openingFiles.card.enter": "Ce que fait la touche Entrée",
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
+  },
+  "settings.behavior.enterOpensSelection.label": "Ouvrir tous les fichiers sélectionnés",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Quand plusieurs fichiers sont sélectionnés, la touche Entrée les ouvre tous, en transmettant à chaque app ses fichiers en une seule fois. Si cette option est désactivée, ou si un dossier est aussi sélectionné, la touche Entrée agit sur l’élément sous le curseur.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "plusieurs, multiple, sélection, lancer, ensemble, en même temps, d’un coup, liste de lecture, retour",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
   },
   "settings.archives.zip.label": "Archives",
   "@settings.archives.zip.label": {
@@ -1658,9 +1670,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. Le montage système reste disponible pour le Finder et les autres apps.} windows {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. La connexion système reste disponible pour l’Explorateur de fichiers et les autres apps.} other {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. Le montage système reste disponible pour votre gestionnaire de fichiers et les autres apps.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. Le montage système reste disponible pour le Finder et les autres apps. Désactiver cette option ferme aussitôt les connexions directes, même pendant un transfert.} windows {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. La connexion système reste disponible pour l’Explorateur de fichiers et les autres apps. Désactiver cette option ferme aussitôt les connexions directes, même pendant un transfert.} other {Quand cette option est activée, Cmdr se connecte directement aux partages SMB pour des opérations sur les fichiers plus rapides. Le montage système reste disponible pour votre gestionnaire de fichiers et les autres apps. Désactiver cette option ferme aussitôt les connexions directes, même pendant un transfert.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "direct, directement, rapide, connexion, réseau, partage, performances, vitesse",
   "@settings.network.directSmbConnection.keywords": {
@@ -2806,6 +2818,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Vous avez installé Cmdr avec Homebrew, désactivez donc ceci avant de lancer « brew uninstall ».</lead> macOS continue d’envoyer « Afficher dans le Finder » ici, et sans Cmdr ces clics ne font plus rien, sans rien dire.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Déplacez Cmdr dans votre dossier Applications pour pouvoir activer ceci. Depuis son emplacement actuel, déplacer ou supprimer Cmdr laisserait chaque clic sur « Afficher dans le Finder » sans destination.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2966,6 +2982,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "partage, serveur, dossier parent, remonter, racine, astuce, notification, deux points",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Masquer l’astuce « Ouvrir tous les fichiers sélectionnés »",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "La première fois que vous appuyez sur Entrée avec plusieurs fichiers sélectionnés, Cmdr signale le réglage qui permet de tous les ouvrir. Désactivez cette option pour revoir l’astuce.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "conseil, notification, message, avis, plusieurs, multiple, sélection, retour",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "serveur, serveurs, épingler, désépingler, réseau, sélecteur, liste, astuce",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3480,6 +3508,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Copier le lien vers ce réglage",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Lien vers ce réglage copié.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "Le presse-papiers a refusé le lien. Réessayer ?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Redémarrage requis",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3757,9 +3797,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Coloration de la liste",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Couleurs et lignes alternées",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Date et heure",
   "@settings.appearance.card.dateAndTime": {

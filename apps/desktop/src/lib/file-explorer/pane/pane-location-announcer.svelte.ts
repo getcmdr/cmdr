@@ -15,6 +15,7 @@
 
 import { untrack } from 'svelte'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { joinSentences } from '#lib/intl/sentence-join.js'
 import { emptyFolderSpokenText } from '../views/empty-folder-text'
 
 /** How long a pending announcement waits for a cursor row to land before it goes out anyway. */
@@ -48,15 +49,19 @@ export function paneLocationLabel(input: PaneLocationInput): string {
 /**
  * What an arrival says: the location, plus what the empty state shows when the pane shows no
  * rows ("…, empty folder", or the hidden items and how to see them, `../views/empty-folder-text.ts`).
- * `emptyHiddenCount` is `null` while the pane shows rows.
+ * `emptyHiddenCount` is `null` while the pane shows rows. `note` is the line above the list
+ * (`chrome/PaneNote.svelte`), `null` when there is none: it sits outside the focused list, so
+ * nobody listening would meet it otherwise.
  */
-export function paneArrivalMessage(location: string, emptyHiddenCount: number | null): string {
-  if (emptyHiddenCount === null) return location
-  if (emptyHiddenCount <= 0) return tString('fileExplorer.pane.locationEmpty', { location })
-  return tString('fileExplorer.pane.locationHiddenItems', {
-    location,
-    emptyState: emptyFolderSpokenText(emptyHiddenCount),
-  })
+export function paneArrivalMessage(location: string, emptyHiddenCount: number | null, note: string | null): string {
+  const then = (first: string, second: string) =>
+    tString('fileExplorer.pane.locationHiddenItems', { location: first, emptyState: second })
+  if (emptyHiddenCount !== null && emptyHiddenCount > 0) {
+    const emptyState = emptyFolderSpokenText(emptyHiddenCount)
+    return then(location, note === null ? emptyState : joinSentences([emptyState, note]))
+  }
+  const place = emptyHiddenCount === null ? location : tString('fileExplorer.pane.locationEmpty', { location })
+  return note === null ? place : then(place, note)
 }
 
 export interface PaneLocationAnnouncerDeps {

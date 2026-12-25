@@ -212,8 +212,10 @@ fn list_volumes(content: &Value) -> Option<ToolOutcome> {
 
 fn search(content: &Value) -> Option<ToolOutcome> {
     let coverage = content.get("coverage");
-    let complete = flag(coverage, "complete");
-    let lower_bound = !complete || flag(coverage, "capped");
+    // `groundCovered` is there when changes the index missed are part of what's in doubt: they put
+    // a count off either way, so on their own they make it no lower bound.
+    let covered = flag(coverage, "complete") || flag(coverage, "groundCovered");
+    let lower_bound = !covered || flag(coverage, "capped");
     matches_of(
         count_u32(content.get("returned"))?,
         content.get("matchCount")?.as_u64()?,

@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Khi Cmdr tra cứu xem một tệp hoặc thư mục là gì, những dữ kiện giống như “Cho tôi biết về mục này” gửi đi, nhưng không xem bên trong",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Khi Cmdr tra cứu xem một tệp hoặc thư mục là gì, những dữ kiện giống như “Cho tôi biết về mục này” gửi đi, trừ phần xem bên trong và tần suất bạn mở một thư mục trong Cmdr. Nếu bạn tiếp tục từ bảng thông tin của mục đó trong Ask Cmdr, nội dung AI đã viết trên bảng cũng được gửi đi, và nội dung đó có thể nhắc đến cả hai: những gì bên trong tệp và tần suất bạn mở thư mục",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Chi tiết của ảnh và bài hát khi một lần đổi tên dùng đến chúng: ngày chụp, máy ảnh, tiêu đề, nghệ sĩ, album và những thứ tương tự",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -194,6 +194,10 @@
   "ai.cloudConsent.askCmdr.item.appState": "Những gì Cmdr đang làm: các thao tác đang chạy và đã qua, các hộp thoại đang mở, mục ưa thích, các vị trí đã lưu, việc lập chỉ mục ổ đĩa và những thư mục quan trọng nhất",
   "@ai.cloudConsent.askCmdr.item.appState": {
     "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.sshNames": "Tên các máy chủ trong cấu hình SSH của bạn, khi Cmdr tìm một máy chủ để thêm giúp bạn. Chỉ có tên, không bao giờ kèm địa chỉ, tên người dùng hoặc khóa đằng sau các tên đó",
+  "@ai.cloudConsent.askCmdr.item.sshNames": {
+    "sourceHash": "162d6fe"
   },
   "ai.cloudConsent.askCmdr.item.settings": "Cài đặt và phím tắt Cmdr của bạn, kể cả các thư mục bạn đã chọn để lập chỉ mục hình ảnh và địa chỉ dịch vụ AI. Mọi thứ trông giống mật khẩu, khóa hoặc token đều được che đi, và địa chỉ email của bạn cũng vậy",
   "@ai.cloudConsent.askCmdr.item.settings": {
@@ -206,6 +210,10 @@
   "ai.cloudConsent.askCmdr.item.memory": "Các ghi chú mà Cmdr lưu về bạn, được gửi lại cùng mỗi tin nhắn",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
+  },
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Những gì bạn đã viết trong tệp CMDR.md của riêng mình, nếu có, được gửi lại cùng mỗi tin nhắn",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
   },
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr không bao giờ gửi toàn bộ tệp, ảnh hay hình thu nhỏ. Khi cần biết thêm về một tệp, Cmdr có thể đọc một phần có giới hạn của tệp đó: vài dòng văn bản, vài trang của một tệp PDF cùng với tiêu đề và tác giả của nó, tên các trang tính và một số hàng của một bảng tính, một phần văn bản trong một tài liệu văn phòng (như tệp Word hoặc bài thuyết trình), danh sách các tệp bên trong một tệp nén, hoặc thông tin máy ảnh của một bức ảnh, kể cả vị trí chụp. Tìm kiếm ảnh cũng hoạt động theo cách đó: văn bản mà Cmdr nhận dạng được bên trong các ảnh khớp cùng thẻ của chúng sẽ được gửi đến nhà cung cấp của bạn để có thể tìm thấy chúng.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
@@ -243,17 +251,17 @@
   "@ai.cloudConsent.changed.documents.title": {
     "sourceHash": "37d54b7"
   },
-  "ai.cloudConsent.changed.documents.body": "Danh sách những gì Cmdr gửi đi vẫn giống đến 99% phiên bản bạn đã đồng ý trước đây. Điểm mới duy nhất là giờ tác nhân có thể xem bên trong bảng tính, tài liệu và bài thuyết trình, để giúp bạn sắp xếp chúng tốt hơn, v.v. Nếu bạn thấy ổn thì bật lại AI đám mây nhé.",
+  "ai.cloudConsent.changed.documents.body": "Danh sách những gì Cmdr gửi đi vẫn giống đến 99% phiên bản bạn đã đồng ý trước đây. Chỉ có bốn điểm mới. Giờ tác nhân có thể xem bên trong bảng tính, tài liệu và bài thuyết trình, để giúp bạn sắp xếp chúng tốt hơn, v.v. Nếu bạn tiếp tục từ bảng thông tin của “Cho tôi biết về mục này” trong Ask Cmdr, nội dung AI đã viết trên bảng cũng được gửi đi. Ask Cmdr có thể tra cứu tên các máy chủ trong cấu hình SSH của bạn khi bạn nhờ thêm một máy chủ. Và danh sách giờ cũng nêu tệp CMDR.md của bạn, nếu có: Cmdr vốn đã gửi tệp này khi bạn trò chuyện, và sẽ gửi cả khi Cmdr tự bắt đầu một cuộc trò chuyện. Nếu bạn thấy ổn thì bật lại AI đám mây nhé.",
   "@ai.cloudConsent.changed.documents.body": {
-    "sourceHash": "dcc43c5"
+    "sourceHash": "2c5ae68"
   },
   "ai.cloudConsent.changed.fileFacts.title": "AI đám mây đang tắt vì những gì Cmdr gửi đi đã thay đổi",
   "@ai.cloudConsent.changed.fileFacts.title": {
     "sourceHash": "36146a5"
   },
-  "ai.cloudConsent.changed.fileFacts.body": "Danh sách những gì Cmdr gửi đi vẫn giống đến 99% phiên bản bạn đã đồng ý trước đây. Điểm mới duy nhất là giờ tác nhân có thể tra cứu thông tin về các tệp của bạn, như tệp được tải về từ đâu, ai đã ký tệp, trạng thái Git và nội dung tài liệu. Nếu bạn thấy ổn thì bật lại AI đám mây nhé.",
+  "ai.cloudConsent.changed.fileFacts.body": "Danh sách những gì Cmdr gửi đi vẫn giống đến 99% phiên bản bạn đã đồng ý trước đây. Chỉ có bốn điểm mới. Giờ tác nhân và “Cho tôi biết về mục này” có thể tra cứu thông tin về các tệp của bạn, như tệp được tải về từ đâu, ai đã ký tệp, trạng thái Git và nội dung tài liệu. Nếu bạn tiếp tục từ bảng thông tin của “Cho tôi biết về mục này” trong Ask Cmdr, nội dung AI đã viết trên bảng cũng được gửi đi. Ask Cmdr có thể tra cứu tên các máy chủ trong cấu hình SSH của bạn khi bạn nhờ thêm một máy chủ. Và danh sách giờ cũng nêu tệp CMDR.md của bạn, nếu có: Cmdr vốn đã gửi tệp này khi bạn trò chuyện, và sẽ gửi cả khi Cmdr tự bắt đầu một cuộc trò chuyện. Nếu bạn thấy ổn thì bật lại AI đám mây nhé.",
   "@ai.cloudConsent.changed.fileFacts.body": {
-    "sourceHash": "27147dd"
+    "sourceHash": "8d29e9e"
   },
   "ai.cloudConsent.changed.several.body": "Khá nhiều thứ đã thay đổi kể từ phiên bản bạn đã đồng ý trước đây. Bạn xem qua danh sách bên dưới, nếu thấy ổn thì bật lại AI đám mây nhé.",
   "@ai.cloudConsent.changed.several.body": {

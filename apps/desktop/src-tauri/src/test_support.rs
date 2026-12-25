@@ -4,8 +4,8 @@
 //! A volume that answers capability flags and refuses every read: [`CapabilityStub`].
 //!
 //! A scratch directory to write into: [`TestDir`]. Waiting for background work to land:
-//! [`wait_until`] serves sync `#[test]`s, [`wait_until_async`] serves `#[tokio::test]`s, and
-//! [`wait_until_async_while_moving`] serves throughput-bound work. These and [`WedgedVolume`] live in `cmdr_fs::testing` (every crate in the workspace gets a scratch dir and waits the same
+//! [`wait_until`] serves sync `#[test]`s, [`wait_until_async`] serves `#[tokio::test]`s (and
+//! `cmdr_fs::testing::wait_until_async_while_moving` throughput-bound work). These and [`WedgedVolume`] live in `cmdr_fs::testing` (every crate in the workspace gets a scratch dir and waits the same
 //! way) and are re-exported here so `crate::test_support::wait_until` keeps resolving. Don't
 //! hand-roll a poll loop, and don't sleep a fixed span hoping the work landed: the sleep inside
 //! those two helpers is the only sanctioned one in Rust test code.
@@ -41,9 +41,7 @@ use std::pin::Pin;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 
-pub(crate) use cmdr_fs::testing::{
-    AppTestDir, TestDir, WedgedVolume, wait_until, wait_until_async, wait_until_async_while_moving,
-};
+pub(crate) use cmdr_fs::testing::{AppTestDir, TestDir, WedgedVolume, wait_until, wait_until_async};
 
 use crate::file_system::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use cmdr_fs::entry::FileEntry;
@@ -55,6 +53,19 @@ use cmdr_fs::entry::FileEntry;
 #[track_caller]
 pub(crate) fn native_app_path(path: impl AsRef<Path>) -> cmdr_fs::app_path::AppPathBuf {
     cmdr_fs::app_path::AppPathBuf::from_native(path.as_ref()).expect("a fixture path is Unicode")
+}
+
+/// Where `lib.rs` writes `call`, comments left out, for a test that holds the order of `setup()`.
+/// Reads the source, so it can't see a call moved into another file. Panics when it's gone.
+#[track_caller]
+pub(crate) fn place_in_lib_rs(call: &str) -> usize {
+    let code: Vec<&str> = include_str!("lib.rs")
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect();
+    code.join("\n")
+        .find(call)
+        .unwrap_or_else(|| panic!("`lib.rs` no longer calls `{call}`"))
 }
 
 /// Registers the boot disk as `root` (if nothing has yet), the way the app does, so the
@@ -77,7 +88,7 @@ fn register_root_over(scratch: &Path) {
         .last()
         .expect("an absolute path has a root")
         .to_path_buf();
-    crate::file_system::volume::manager::get_volume_manager().register_if_absent(
+    crate::volume_registry::get_volume_manager().register_if_absent(
         &cmdr_fs::testing::test_volume_id("root"),
         std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
             "Test root",
@@ -186,6 +197,15 @@ impl CapturedLog {
             self.level, self.message
         )
     }
+}
+
+/// The log target [`note_effect`] writes to.
+pub(crate) const EFFECT: &str = "test::effect";
+
+/// Notes that an effect ran, in the log, for a test that pins the order and the thread of a list of
+/// effects with [`capture_logs`]. For an effect with no log line of its own.
+pub(crate) fn note_effect(effect: &str) {
+    log::info!(target: EFFECT, "{effect}");
 }
 
 /// Runs `f` and returns what it returned plus every log record THIS thread wrote meanwhile, at
@@ -389,7 +409,7 @@ impl Volume for SlowVolume {
 /// A volume that answers the two capability questions and nothing else.
 ///
 /// The fixture for a seam that decides from flags alone: the favorites add gate
-/// (`commands/favorites.rs`), the drag-locality seam (`commands/file_system/drag/platform/macos.rs`). Every I/O
+/// (`favorite_gate.rs`), the drag-locality seam (`commands/file_system/drag/platform/macos.rs`). Every I/O
 /// method is `unreachable!`, which is the point: a stub that could be listed would invite a test
 /// asserting something the seam under test doesn't own, and a seam that starts reading the disk
 /// fails loudly here instead of quietly passing.

@@ -49,7 +49,10 @@
     "accept": ["povol"],
     "forms": "button → Povolit; allowed → povoleno",
     "confidence": "high",
-    "sources": "macOS TCC/SystemSettings (Povolit); MS (povolit)"
+    "sources": "macOS TCC/SystemSettings (Povolit); MS (povolit)",
+    "exceptions": {
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
+    }
   },
   "already-exists": {
     "chosen": "už existuje",
@@ -176,7 +179,8 @@
     "confidence": "high",
     "sources": "macOS SystemSettings (Vymazat); Double Commander (Vymazat); TC (Vymazat příkazový řádek); MS (vymazat)",
     "exceptions": {
-      "compare.entry.tooMany": "Clearing a file selection is „zrušit výběr“, the catalog's deselect wording (commands.selectionDeselectAll.label „Zrušit výběr všech“, menu.select.deselectAll); „vymazat výběr“ reads as deleting."
+      "compare.entry.tooMany": "Clearing a file selection is „zrušit výběr“, the catalog's deselect wording (commands.selectionDeselectAll.label „Zrušit výběr všech“, menu.select.deselectAll); „vymazat výběr“ reads as deleting.",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags; vymazat značky reads as deleting them from the files, so it takes the deselect wording zrušit výběr. Tentative: settled from the catalog, the reference pile was absent."
     }
   },
   "click": {
@@ -525,7 +529,10 @@
     "note": "loc. pl. discích (o vašich souborech, discích a historii)",
     "exceptions": {
       "search.coverage.unnamedDrive": "the fallback stands for a drive or a server: toto umístění",
-      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form."
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form.",
+      "errors.mutation.trashBinRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.message.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form."
     },
     "windows": {
       "chosen": "jednotka",
@@ -1301,7 +1308,8 @@
     "sources": "macOS Finder/AppKit (Cesta); Double Commander (Cesta:); Dolphin; MS (cesta); TC (cesta)",
     "exceptions": {
       "servers.sheet.s3PathStyle": "path-style is the S3 addressing term, kept in English",
-      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size",
+      "fileOperations.unopenableArchive.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
     }
   },
   "pause": {
@@ -1373,7 +1381,7 @@
   },
   "put-back": {
     "chosen": "vrátit zpět",
-    "accept": ["vrátit zpět", "vráceno zpět", "vrácen", "vrať", "vrátí", "vrací"],
+    "accept": ["vrátit zpět", "vráceno zpět", "vrácen", "vrať", "vrátil", "vrátí", "vrací"],
     "forms": "command → Vrátit zpět; result → Vráceno zpět; Nothing to put back → Není co vrátit",
     "confidence": "high",
     "sources": "macOS Finder (Put Back → Vrátit zpět)",
@@ -1861,10 +1869,10 @@
   "tag": {
     "chosen": "značka",
     "accept": ["značk", "značek", "značc"],
-    "forms": "f.: Tags → Značky; tag color → barva značky",
+    "forms": "f.: Tags → Značky; tag color → barva značky; Filter by tag → Filtrovat podle značek (plural, like Seřadit podle značek)",
     "confidence": "high",
     "sources": "macOS Finder (Značky…, Upravit značky, Odstranit značku); Dolphin (Značky); MS (značka)",
-    "note": "A git tag in the .git portal is also značka (MS tag → značka, Pro Git cs Značky); a tagged commit → označený commit."
+    "note": "A git tag in the .git portal is also značka (MS tag → značka, Pro Git cs Značky); a tagged commit → označený commit. Tentative, settled from the catalog without the pile: Any of N tags → N značek, stačí jedna (no choice of z or ze before the number)."
   },
   "terminal": {
     "chosen": "Terminál",
@@ -2921,7 +2929,8 @@
       "připojit se přímo",
       "připojeno přímo",
       "připojí přímo",
-      "připojil přímo"
+      "připojil přímo",
+      "přímá připojen"
     ],
     "forms": "n.: connect directly → připojit se přímo; Try connecting directly → Zkusit se připojit přímo; Connected directly → Připojeno přímo; its opposite, the system connection → systémové připojení",
     "confidence": "high",
@@ -3708,7 +3717,7 @@
   },
   "key-file": {
     "chosen": "soubor s klíčem",
-    "accept": ["soubor s klíč", "ke klíči"],
+    "accept": ["soubor s klíč", "ke klíči", "souboru s klíč"],
     "forms": "m.: Key file → Soubor s klíčem; Key passphrase → Heslo ke klíči",
     "avoid": [
       {
@@ -5124,5 +5133,12 @@
     "confidence": "tentative",
     "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
     "accept": ["alternativní datové proudy"]
+  },
+  "ssh-config": {
+    "chosen": "konfigurace SSH",
+    "confidence": "high",
+    "forms": "f.: ve vaší konfiguraci SSH, z vaší konfigurace SSH; one entry in it → položka {alias}; proxy command → příkaz proxy (no pile hit; proxy plus the příkaz ruling)",
+    "sources": "Microsoft terminology: configuration → konfigurace, SSH key → klíč SSH (same word order); macOS System Settings: Konfigurační profil",
+    "accept": ["konfiguraci SSH"]
   }
 }

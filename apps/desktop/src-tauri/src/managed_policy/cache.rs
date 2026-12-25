@@ -4,13 +4,11 @@
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
-use tauri::AppHandle;
-use tauri_specta::Event as _;
-
 use crate::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 
+use super::ManagedPolicy;
+use super::effects::{self, PolicyApplied, PolicyChange};
 use super::keys::{self, Parsed};
-use super::{ManagedPolicy, ManagedPolicyChanged, ManagedPolicyView};
 
 /// Names a plist file that replaces the managed layer, in debug and E2E builds only.
 #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
@@ -21,7 +19,6 @@ const OVERRIDE_ENV: &str = "CMDR_MANAGED_PREFS_FILE";
 const EGRESS_MAX_AGE: Duration = Duration::from_secs(1);
 
 static CACHE: PolicyCache = PolicyCache::new(read_configured_source);
-static APP: OnceLock<AppHandle> = OnceLock::new();
 
 /// The cached policy. The first call anywhere in the process reads it synchronously, so no caller
 /// ever sees the "not loaded yet" `Default` (which would be no restriction).
@@ -38,7 +35,7 @@ pub fn current() -> Arc<ManagedPolicy> {
 pub fn refresh() -> bool {
     match CACHE.refresh() {
         Some(change) => {
-            apply_change(&change);
+            effects::apply_change(change);
             true
         }
         None => false,
@@ -54,15 +51,22 @@ pub async fn for_egress() -> Arc<ManagedPolicy> {
         return policy;
     }
     if !CACHE.is_fresh(EGRESS_MAX_AGE) {
-        match tauri::async_runtime::spawn_blocking(|| CACHE.refresh_if_older_than(EGRESS_MAX_AGE)).await {
-            Ok(Some(change)) => apply_change(&change),
-            Ok(None) => {}
-            Err(e) => {
-                log::warn!(target: "managed_policy", "The egress policy read panicked ({e}); using the cached policy")
-            }
-        }
+        reread_for_egress(|| CACHE.refresh_if_older_than(EGRESS_MAX_AGE)).await;
     }
     current()
+}
+
+/// Re-reads on a blocking thread, and runs a change's effects there too. ❗ Not after the `await`:
+/// a caller dropped while it waits would leave the new policy in the cache with its stops never run.
+async fn reread_for_egress(reread: impl FnOnce() -> Option<PolicyChange> + Send + 'static) {
+    let applied = tauri::async_runtime::spawn_blocking(move || {
+        if let Some(change) = reread() {
+            effects::apply_change(change);
+        }
+    });
+    if let Err(e) = applied.await {
+        log::warn!(target: "managed_policy", "The egress policy read panicked ({e}); using the cached policy");
+    }
 }
 
 #[cfg(test)]
@@ -95,15 +99,11 @@ impl Drop for PolicyOverride {
     }
 }
 
-/// Reads the policy (if nothing has yet), keeps the app handle for change events, and starts the
-/// refresh triggers. Call from `setup()` before anything that might send.
-pub fn init(app: &AppHandle) {
-    let _ = APP.set(app.clone());
-    let policy = current();
-    log::info!(target: "managed_policy", "Managed policy at launch: {}", summary(&policy));
-    if policy.is_managed() {
-        crate::security_log::on_policy_applied(None, &policy);
-    }
+/// Connects what a policy sets off (`effects`, the app's one ordered list), reads the policy (if
+/// nothing has yet), and starts the refresh triggers. Call from `setup()` before anything that
+/// might send.
+pub fn init(effects: impl Fn(PolicyApplied) + Send + Sync + 'static) {
+    effects::launch(effects);
     #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
     if let Some(path) = crate::native_text::env_path(OVERRIDE_ENV) {
         // The file stands in for the whole managed layer, so its own watch is the trigger that
@@ -113,51 +113,6 @@ pub fn init(app: &AppHandle) {
     super::platform::start_refresh_triggers();
 }
 
-/// Everything a policy change does, in one visible list: log it, note it in the security log,
-/// tell every window, and make AI stop what the new policy refuses (in-flight calls, the local
-/// server, a model download).
-fn apply_change(change: &Change) {
-    log::info!(
-        target: "managed_policy",
-        "Managed policy changed: {} (was {})",
-        summary(&change.new),
-        summary(&change.old)
-    );
-    crate::security_log::on_policy_applied(Some(&change.old), &change.new);
-    crate::network::smb_encryption::on_policy_applied(&change.new);
-    crate::mcp::stop_for_policy(&change.new);
-    if let Some(app) = APP.get() {
-        let payload = ManagedPolicyChanged {
-            policy: ManagedPolicyView::from(&*change.new),
-        };
-        if let Err(e) = payload.emit(app) {
-            log::warn!(target: "managed_policy", "Couldn't emit managed-policy-changed: {e}");
-        }
-        crate::ai::managed::apply_policy_change(app, &change.old, &change.new);
-        // A pin on `appearance.appColor` or `theme.mode` wins over the theme's own.
-        crate::themes::on_policy_applied(app);
-        crate::mcp::restore_after_policy(app, &change.old, &change.new);
-    }
-}
-
-/// A policy change applied with no app handle (the part of `apply_change` that needs none), so a
-/// test can prove it stops the agent socket.
-#[cfg(test)]
-pub fn apply_change_for_test(old: ManagedPolicy, new: ManagedPolicy) {
-    apply_change(&Change {
-        old: Arc::new(old),
-        new: Arc::new(new),
-    });
-}
-
-fn summary(policy: &ManagedPolicy) -> String {
-    if policy.is_managed() {
-        format!("{policy:?}")
-    } else {
-        "no restrictions".to_string()
-    }
-}
-
 fn read_configured_source() -> Parsed {
     #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
     if let Some(path) = crate::native_text::env_path(OVERRIDE_ENV) {
@@ -165,13 +120,6 @@ fn read_configured_source() -> Parsed {
         return keys::parse(&super::source::PlistFileSource::read(&path));
     }
     keys::parse(&*super::platform::system_source())
-}
-
-/// A policy change: the one in force before and the one now.
-#[derive(Debug)]
-struct Change {
-    old: Arc<ManagedPolicy>,
-    new: Arc<ManagedPolicy>,
 }
 
 struct Snapshot {
@@ -229,17 +177,17 @@ impl PolicyCache {
         self.state().read_ignore_poison().read_at.elapsed() < max_age
     }
 
-    fn refresh(&self) -> Option<Change> {
+    fn refresh(&self) -> Option<PolicyChange> {
         self.reload(None)
     }
 
-    fn refresh_if_older_than(&self, max_age: Duration) -> Option<Change> {
+    fn refresh_if_older_than(&self, max_age: Duration) -> Option<PolicyChange> {
         self.reload(Some(max_age))
     }
 
     /// Reads the source again (unless a read under `max_age` old already happened while this one
     /// waited its turn) and swaps the result in. Returns the change, if the policy changed.
-    fn reload(&self, max_age: Option<Duration>) -> Option<Change> {
+    fn reload(&self, max_age: Option<Duration>) -> Option<PolicyChange> {
         let state = self.state();
         let _turn = self.refresh_lock.lock_ignore_poison();
         if max_age.is_some_and(|max_age| self.is_fresh(max_age)) {
@@ -258,7 +206,7 @@ impl PolicyCache {
         }
         let new = Arc::new(parsed.policy);
         let old = std::mem::replace(&mut snapshot.policy, Arc::clone(&new));
-        Some(Change { old, new })
+        Some(PolicyChange { old, new })
     }
 }
 
@@ -269,32 +217,42 @@ mod tests {
     use crate::managed_policy::keys::{DISABLE_UPDATES, DISABLE_USAGE_STATS};
     use crate::managed_policy::source::FakeSource;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
 
     fn updates_off() -> Parsed {
         keys::parse(&FakeSource::with(&[(DISABLE_UPDATES, plist::Value::Boolean(true))]))
     }
 
     #[test]
-    fn a_change_reaches_the_security_log_with_key_names_only() {
-        use crate::security_log::{PolicyTrigger, SecurityEvent, testing};
-        let capture = testing::capture_events();
-        let old = Arc::new(ManagedPolicy::default());
-        let new = Arc::new(updates_off().policy);
-        apply_change(&Change { old, new });
-        assert_eq!(
-            capture.events(),
-            vec![SecurityEvent::ManagedPolicyApplied {
-                trigger: PolicyTrigger::Change,
-                keys_before: vec![],
-                keys_after: vec![DISABLE_UPDATES.to_string()],
-            }]
-        );
-    }
-
-    #[test]
     fn the_first_read_returns_the_real_policy_not_the_default() {
         let cache = PolicyCache::new(updates_off);
         assert_eq!(cache.current().updates(), UpdatePolicy::Disabled);
+    }
+
+    /// The request that noticed a change can be dropped while it waits for the read (a stopped Ask
+    /// Cmdr turn). The change's effects still run.
+    #[tokio::test]
+    async fn a_change_applies_though_the_request_that_noticed_it_was_dropped() {
+        let (applied, heard) = mpsc::channel();
+        effects::connect_for_test(move |_| applied.send(()).expect("the test listens"));
+        let (finish_read, read_waits) = mpsc::channel();
+        let mut request = Box::pin(reread_for_egress(move || {
+            read_waits.recv().expect("the test lets it finish");
+            Some(PolicyChange {
+                old: Arc::new(ManagedPolicy::default()),
+                new: Arc::new(updates_off().policy),
+            })
+        }));
+        tokio::select! {
+            biased;
+            () = &mut request => panic!("the read is still waiting"),
+            () = std::future::ready(()) => {}
+        }
+
+        drop(request);
+        finish_read.send(()).expect("the read is still waiting");
+
+        heard.recv_timeout(Duration::from_secs(5)).expect("the effects ran");
     }
 
     static READS: AtomicUsize = AtomicUsize::new(0);

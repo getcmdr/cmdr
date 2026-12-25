@@ -39,7 +39,7 @@ Favorites used to be a hardcoded `Vec<LocationInfo>` of four folders, computed f
   rename.
 - `shortcut`: an optional uppercase ASCII letter, the favorite's picker letter (§ Picker letters).
   Omitted for unassigned and older entries.
-- `volume`: which volume the folder lives on (`FavoriteVolume { id, root, name }`), as it was when
+- `volume`: which volume the folder lives on (`cmdr_fs::volume::FavoriteVolume { id, root, name }`), as it was when
   the favorite was added or last claimed. The id is the registry id, the same identity a tab's
   `volumeId` carries, so a saved share, server, or phone names its row even while offline. `root` is
   what `path` sits under, which is what lets the listing rebase a mount-rooted favorite onto a moved
@@ -116,7 +116,7 @@ All in `store.rs`, unit-tested without disk or an `AppHandle`:
 - `set_shortcut(id, shortcut)` / `set_volume_shortcut(volume_id, shortcut)`: a favorite's or any
   other row's picker letter (§ Picker letters).
 - `follow_share_move(old_id, moved)`: an SMB share whose server moved, at its first mount at the new
-  address (`../server_move_smb.rs`). Re-keyed BY VOLUME ID, with the path rebased from the favorite's
+  address (`../network/smb_move_landing.rs`). Re-keyed BY VOLUME ID, with the path rebased from the favorite's
   own root onto the new mount path. ❌ Never by path prefix: a share's paths are OS paths, and another
   server's same-named share may hold the old mount point by then. Until that mount, the favorite keeps
   the old id, which still names the saved share and dials its new address.
@@ -205,7 +205,8 @@ phone (getcmdr/cmdr#560, a user with ~10 SMB shares jumping between them all day
 
 ## IPC contract (`commands/favorites.rs`)
 
-Thin async pass-throughs, each `blocking_typed_result_with_timeout` (5 s, the write tier) since the
+Thin async pass-throughs. The adding, removing, renaming, and reordering ones run in `favorite_gate.rs`, which the
+agent tool calls too; the letter ones are the commands' own. Each is `blocking_typed_result_with_timeout` (5 s, the write tier) since the
 store write touches the filesystem. After persisting, each re-emits `volumes-changed` via
 `volume_broadcast::emit_volumes_changed()` so both panes' menus refresh live
 (subscribe-don't-poll). Listing rides the existing `list_volumes` / `volumes-changed` path, so
@@ -312,7 +313,7 @@ never at load: load stays syscall-free and `AppHandle`-free.
 
 A favorite points at a folder on a VOLUME the app can name: a local drive, an SMB share, an SFTP /
 WebDAV / S3 place, or an MTP / ADB phone. `add_favorite` enforces that and records which volume,
-and `commands/favorites.rs::favorite_volume_for` is the one place the rule lives.
+and `favorite_gate.rs::favorite_volume_for` is the one place the rule lives.
 
 **Why it has to exist.** The read side resolves every favorite through its stored volume id, the
 same identity a tab carries, so a favorite with no volume behind it could never say where it
@@ -335,7 +336,7 @@ Servers list path would be written down with nothing able to reopen it.
    asked it, ❌ not a zero deadline: Linux's lexical resolver beats the timer. Local disks skip this (their
    `statfs` is cheap, and the resolver knows a cloud folder on the boot disk is its own row); a miss
    goes on to step 3, never a refusal.
-3. The canonical resolver (`resolve_path_volume_with_timeout`): protocol arms for `mtp://`,
+3. The canonical resolver (`location/path_volume.rs::resolve_path_volume_with_timeout`): protocol arms for `mtp://`,
    `adb://`, `sftp://`, `webdav://`, `s3://` (each from cached state, never dialing), `smb://` → the
    Servers list, the mount table otherwise.
 4. **The volume must CONTAIN the path**, by whole segments (`cmdr_fs::volume::app_paths`). A scheme
@@ -381,9 +382,9 @@ result pins the typed timeout outcome without depending on scheduler timing. The
 itself (`favorite_volume_from`) takes the registry lookup as a closure, so its cells run without
 touching the process-wide registry.
 
-**Every add surface meets it**, because they all route through the command: the `favorites.add`
-palette / Go-menu handler, the folder-row and `..` context menus (`menu/menu_handlers.rs` calls
-`commands::favorites::add_favorite`, ❌ never `store::add`), and the MCP `favorites` tool, which maps
+**Every add surface meets it**, because they all add through `favorite_gate::add_favorite`, ❌ never
+`store::add`: the `favorites.add` palette / Go-menu handler and the MCP `favorites` tool by the
+command, and the folder-row and `..` context menus from `menu/menu_handlers.rs`. The MCP tool maps
 both refusals to `invalid_params` with words naming the rule rather than an internal problem. `rename_favorite` takes no path and
 can't move one, so it needs no gate.
 
@@ -399,7 +400,7 @@ portal no, each switch exhaustive), so a change to one is a prompt to check the 
 
 ## MCP consumer
 
-The MCP `favorites` tool wraps the `commands::favorites` pass-throughs (add / rename / remove / reorder), and
+The MCP `favorites` tool wraps the edits in `favorite_gate.rs`, as the commands do (add / rename / remove / reorder), and
 `cmdr://state` `favorites:` reads the favorite rows of the completed listing (id, volume, reach), falling back to
 `store::list()` when discovery timed out (`tools/resources/favorites.rs`). See `tools/resources/DETAILS.md`.
 

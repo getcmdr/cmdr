@@ -12,6 +12,7 @@ import { stripEmptySrcsetIntegration } from './src/plugins/strip-empty-srcset.ts
 import { assetVersionsIntegration } from './src/plugins/asset-versions.ts'
 import { cspHashesIntegration } from './src/plugins/csp-hashes.ts'
 import { demoIntegration } from './src/plugins/demo.ts'
+import { settingLinksDevIntegration } from './src/plugins/setting-links-dev.ts'
 import { fileURLToPath } from 'node:url'
 import { blogEditorDevServer } from './src/dev/blog-editor/dev-server.mjs'
 
@@ -35,6 +36,7 @@ export default defineConfig({
     // /visual-fixture, /clip-fixture, and /download-fixture are Playwright fixtures (src/pages/*-fixture.astro,
     // the shots and E2E behind them): they have to build so the E2E can load them, but they're not
     // content, so keep them out of the sitemap. They carry `noindex` too.
+    // /go/ pages only pass a visitor on to the app, so they stay out as well.
     // /demo/ is copied in after the build (demoIntegration), so it's no Astro route: it's listed by
     // hand when the build publishes it. Only the page itself: the app's own routes under it
     // (`/demo/settings` and the like, its secondary windows) stay out, and nginx marks them `noindex`.
@@ -46,6 +48,7 @@ export default defineConfig({
           !path.startsWith('/visual-fixture') &&
           !path.startsWith('/clip-fixture') &&
           !path.startsWith('/download-fixture') &&
+          !path.startsWith('/go/') &&
           (!path.startsWith('/demo/') || path === '/demo/')
         )
       },
@@ -65,6 +68,7 @@ export default defineConfig({
       sourceDir: fileURLToPath(new URL('../desktop/build-demo', import.meta.url)),
       snippetPath: fileURLToPath(new URL('./nginx-generated/csp-demo-script-hashes.conf', import.meta.url)),
     }),
+    settingLinksDevIntegration(),
   ],
   server: {
     port: parseInt(process.env.PORT || '4829', 10),

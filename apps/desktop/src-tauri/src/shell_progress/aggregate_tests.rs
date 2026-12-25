@@ -45,6 +45,7 @@ fn tick(id: &str, phase: WriteOperationPhase, bytes: (u64, u64), files: (usize, 
         expected_bytes_total: None,
         activity: None,
         step: None,
+        counted_before: false,
         outgrew_totals: false,
         size_estimate: None,
     }
@@ -62,6 +63,7 @@ fn waiting_on(mut event: WriteProgressEvent, reason: TransferWaitReason) -> Writ
         opening_source: false,
         source_inbound_bytes_per_second: None,
         reconnecting_volume: None,
+        items_in_use: None,
     });
     event
 }

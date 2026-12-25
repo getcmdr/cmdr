@@ -78,14 +78,26 @@ describe('dialing', () => {
     const offer = { secret: 'hunter2', remember: false }
     const outcome = await connectSavedPlace('sftp-nas-local-22-test_user_1', 'attempt-1', offer)
     // No account beside the secret: only an SMB share's sheet has one to send.
-    expect(commands.connectSavedPlace).toHaveBeenCalledWith('sftp-nas-local-22-test_user_1', 'attempt-1', offer, null)
+    expect(commands.connectSavedPlace).toHaveBeenCalledWith(
+      'sftp-nas-local-22-test_user_1',
+      'attempt-1',
+      offer,
+      null,
+      null,
+    )
     expect(outcome).toEqual({ outcome: 'connected', volumeId: 'sftp-nas-local-22-test_user_1' })
   })
 
   it('offers no secret by default: the dial reads the store', async () => {
     vi.mocked(commands.connectSavedPlace).mockResolvedValueOnce({ status: 'ok', data: { outcome: 'timed_out' } })
     await connectSavedPlace('sftp-nas-local-22-test_user_1', 'attempt-2')
-    expect(commands.connectSavedPlace).toHaveBeenCalledWith('sftp-nas-local-22-test_user_1', 'attempt-2', null, null)
+    expect(commands.connectSavedPlace).toHaveBeenCalledWith(
+      'sftp-nas-local-22-test_user_1',
+      'attempt-2',
+      null,
+      null,
+      null,
+    )
   })
 
   it('throws a saved-place refusal instead of handing back a result nobody switches on', async () => {
@@ -102,7 +114,7 @@ describe('dialing', () => {
   it('passes an add-mode target through whole', async () => {
     vi.mocked(commands.connectServer).mockResolvedValueOnce({ outcome: 'needs_credentials' })
     await connectServer(target, 'attempt-4')
-    expect(commands.connectServer).toHaveBeenCalledWith(target, 'attempt-4', null)
+    expect(commands.connectServer).toHaveBeenCalledWith(target, 'attempt-4', null, null)
   })
 
   it('mints a fresh attempt id every time', () => {

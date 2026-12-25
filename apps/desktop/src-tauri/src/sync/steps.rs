@@ -21,7 +21,7 @@
 //!   volume with a local path, a fresh stat (the engine's `Local` fingerprint needs
 //!   the file's id and nanosecond time, which a listing doesn't carry), held to the
 //!   walked node; a copy whose source changed or left since the comparison is left
-//!   out, and a replacement none of whose copies remain keeps its old entry. Elsewhere the fingerprint is the walked node
+//!   out, and a replacement missing one keeps its old entry. Elsewhere the fingerprint is the walked node
 //!   itself (`Remote`, the same fields `read_remote` reads), so the engine's own
 //!   re-check compares against the review, at no extra round trip per file.
 //! - Deletes go per side: to the trash, for good, or set aside into the run's dated
@@ -29,6 +29,8 @@
 //!   acts on (`reserve_set_aside`).
 //!
 //! Why: `DETAILS.md` § "From plan to run".
+
+use std::collections::HashSet;
 
 use cmdr_fs::app_path::{AppName, AppPathBuf, RelativeAppPath};
 use cmdr_fs::name_fold::normalize_for_comparison;
@@ -340,6 +342,21 @@ fn node_of(row: &cmdr_sync::model::SyncItem, side: SyncSide) -> Option<NodeId> {
     }
 }
 
+/// What the files under folder `dir` come to, by the sizes the comparison saw.
+fn bytes_under(tree: &SyncTree, dir: NodeId) -> u64 {
+    let mut bytes = 0u64;
+    let mut waiting = vec![dir];
+    while let Some(folder) = waiting.pop() {
+        for child in tree.children(folder) {
+            match tree.node(child).kind {
+                NodeKind::Dir => waiting.push(child),
+                _ => bytes = bytes.saturating_add(tree.node(child).size.unwrap_or(0)),
+            }
+        }
+    }
+    bytes
+}
+
 fn other(side: SyncSide) -> SyncSide {
     match side {
         SyncSide::Left => SyncSide::Right,
@@ -387,7 +404,11 @@ fn draft_copy(
             mtime: source_node.mtime,
         },
         target,
-        size_hint: source_node.size,
+        size_hint: match source_node.kind {
+            // One step for all of it, and its own row has no size.
+            NodeKind::Dir => Some(bytes_under(trees.of(from), source)),
+            _ => source_node.size,
+        },
         replacement: unit.clone(),
     };
     match target {
@@ -576,8 +597,9 @@ fn delete_step(delete: DeleteDraft, routes: &SyncDeleteRoutes, aside_folder: &st
 }
 
 /// The run's steps: every copy whose source still is what the comparison saw, and
-/// every delete, but a replacement's removal only while one of its copies stays.
-/// Answers the steps and how many copies were left out. `None` when `cancel` fired.
+/// every delete. A replacement goes whole or not at all: one copy of it left out leaves
+/// out the rest and its removals, since the engine would take what's left for a complete
+/// replacement and let the old entry go. Answers the steps and how many copies were left out. `None` when `cancel` fired.
 pub(crate) async fn bind_sources(
     drafts: Drafts,
     left: &Side,
@@ -588,8 +610,6 @@ pub(crate) async fn bind_sources(
     cancel: &CancellationToken,
 ) -> Option<(Vec<SyncStep>, u32)> {
     let mut copies: Vec<SyncStep> = Vec::new();
-    // The replacements (by side and path) a bound copy still lands in.
-    let mut landing: Vec<(SyncSide, String)> = Vec::new();
     let mut left_out = 0u32;
     let (local, remote): (Vec<CopyDraft>, Vec<CopyDraft>) = drafts
         .copies
@@ -629,14 +649,23 @@ pub(crate) async fn bind_sources(
         };
         bound.extend(local_bound);
     }
+    // The replacements (by side and path) a copy that changed was to land in.
+    let changed: HashSet<(SyncSide, String)> = bound
+        .iter()
+        .filter(|(_, source)| source.is_none())
+        .filter_map(|(copy, _)| Some((other(copy.from), copy.replacement.clone()?)))
+        .collect();
+    let held = |side: SyncSide, replacement: &Option<String>| {
+        replacement
+            .as_ref()
+            .is_some_and(|unit| changed.contains(&(side, unit.clone())))
+    };
     for (copy, source) in bound {
+        let source = source.filter(|_| !held(other(copy.from), &copy.replacement));
         let Some(source) = source else {
             left_out += 1;
             continue;
         };
-        if let Some(unit) = &copy.replacement {
-            landing.push((other(copy.from), unit.clone()));
-        }
         copies.push(SyncStep::Copy {
             from: engine_side(copy.from),
             landing_rel_path: (copy.landing_rel_path != copy.rel_path).then_some(copy.landing_rel_path),
@@ -648,16 +677,10 @@ pub(crate) async fn bind_sources(
             replacement: copy.replacement,
         });
     }
-    // A replacement every copy of which was left out keeps its old entry.
     let mut steps: Vec<SyncStep> = drafts
         .deletes
         .into_iter()
-        .filter(|delete| {
-            delete
-                .replacement
-                .as_ref()
-                .is_none_or(|unit| landing.iter().any(|(side, key)| *side == delete.side && key == unit))
-        })
+        .filter(|delete| !held(delete.side, &delete.replacement))
         .map(|delete| delete_step(delete, &routes, aside_folder))
         .collect();
     steps.extend(copies);

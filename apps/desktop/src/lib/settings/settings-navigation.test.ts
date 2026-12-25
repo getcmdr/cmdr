@@ -1,9 +1,10 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import {
   CONTENT_FADE_BAND_PX,
   contentScrollTopFor,
   findSectionElements,
   flashElements,
+  scrollToAndHold,
   sectionDomId,
 } from './settings-navigation'
 import { buildSectionTree, type SettingsSection } from './settings-registry'
@@ -99,6 +100,110 @@ describe('contentScrollTopFor', () => {
 
   it('never goes above the top', () => {
     expect(contentScrollTopFor(scroller(0, 20), target(50))).toBe(0)
+  })
+})
+
+describe('scrollToAndHold', () => {
+  /** What the page says when its content changes size. */
+  let contentResized: () => void
+  let observing: boolean
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    observing = false
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          contentResized = () => {
+            if (observing) callback()
+            // The answer comes in a task of its own (`observeResizeDeferred`).
+            vi.advanceTimersByTime(0)
+          }
+        }
+        observe() {
+          observing = true
+        }
+        disconnect() {
+          observing = false
+        }
+      },
+    )
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** A 600 px tall scroller whose target sits `targetTop` px into `page.height` px of content. */
+  function pageWith(targetTop: number, height: number) {
+    const page = { height, targetTop }
+    const scroller = document.createElement('div')
+    const target = document.createElement('div')
+    scroller.append(target)
+    document.body.append(scroller)
+    Object.defineProperty(scroller, 'clientHeight', { value: 600 })
+    Object.defineProperty(scroller, 'scrollHeight', { get: () => page.height })
+    scroller.getBoundingClientRect = () => rect(0)
+    target.getBoundingClientRect = () => rect(page.targetTop - scroller.scrollTop)
+    const scrollTo = vi.fn(({ top }: ScrollToOptions) => {
+      scroller.scrollTop = Math.min(top ?? 0, page.height - 600)
+    })
+    scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo
+    return { page, scroller, target, scrollTo }
+  }
+
+  // Regression: a link to the last row of "Navigation & file ops" flashed it below the fold. Two
+  // cards there wait on an answer from the OS, and the scroll had stopped at the shorter page's end.
+  it('follows the target when the page grows after the jump', () => {
+    const { page, scroller, target } = pageWith(1100, 1200)
+    scrollToAndHold(scroller, target, 'auto')
+    expect(scroller.scrollTop).toBe(600)
+    page.height = 1500
+    page.targetTop = 1400
+    contentResized()
+    expect(scroller.scrollTop).toBe(900)
+  })
+
+  it('goes on when the page grows below a target it had to stop short of', () => {
+    const { page, scroller, target } = pageWith(1100, 1200)
+    scrollToAndHold(scroller, target, 'auto')
+    page.height = 2000
+    contentResized()
+    expect(scroller.scrollTop).toBe(1100 - CONTENT_FADE_BAND_PX)
+  })
+
+  it("leaves a scroll alone when the size change doesn't move its end", () => {
+    const { page, scroller, target, scrollTo } = pageWith(1100, 3000)
+    scrollToAndHold(scroller, target, 'smooth')
+    page.height = 3200
+    contentResized()
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['wheel', 'pointerdown', 'keydown'])('lets go on the first %s', (type) => {
+    const { page, scroller, target, scrollTo } = pageWith(1100, 1200)
+    scrollToAndHold(scroller, target, 'auto')
+    target.dispatchEvent(new Event(type, { bubbles: true }))
+    page.height = 2000
+    contentResized()
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets go when told to, and by itself once the page has had time to settle', () => {
+    for (const letGo of [
+      (stop: () => void) => {
+        stop()
+      },
+      () => vi.advanceTimersByTime(2000),
+    ]) {
+      const { page, scroller, target, scrollTo } = pageWith(1100, 1200)
+      letGo(scrollToAndHold(scroller, target, 'auto'))
+      page.height = 2000
+      contentResized()
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+    }
   })
 })
 

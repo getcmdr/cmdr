@@ -36,7 +36,7 @@ use windows::core::PCWSTR;
 use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent};
 use super::shell_formats::{self, DROPEFFECT_COPY, DROPEFFECT_MOVE, DROPEFFECT_NONE};
 
-pub(crate) use super::arboard_text::read_text;
+pub(crate) use super::arboard_text::{read_text, write_text};
 pub(crate) use super::unsupported::paste_as_file;
 
 /// How many times an open is tried before the clipboard counts as busy.
