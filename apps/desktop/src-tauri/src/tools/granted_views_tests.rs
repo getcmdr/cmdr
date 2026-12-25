@@ -164,8 +164,8 @@ async fn the_state_lists_only_what_the_grant_covers() {
     let state = read(&rig, "cmdr://state").await;
     assert!(state.contains("operations: []\n"), "{state}");
     assert!(
-        state.contains("dialogs: []\n"),
-        "an archive nobody named isn't said: {state}"
+        state.contains("dialogs:\n  - type: archive-password\n"),
+        "open, with no telling which archive asks: {state}"
     );
     // It reads the disk's space for itself when nothing polls it, so there's a number to leave out.
     let _ = crate::space_poller::index_storage_low();
@@ -303,9 +303,36 @@ async fn indexing_says_nothing_of_a_volume_outside() {
     assert!(!read(&rig, "cmdr://indexing?volume=root").await.starts_with("No index"));
 }
 
-/// The password prompt names its archive, so the dialog is there for one that's inside and for no other.
+/// Which kinds of dialog are open, whoever opened them: that's the state of the app. What one is about is another
+/// matter.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_password_prompt_is_said_only_for_an_archive_inside() {
+async fn an_open_dialog_is_said_by_its_kind_whoever_opened_it() {
+    let rig = rig("views-dialogs", Given::home(&[]));
+    stand(&rig, |_, _| {});
+    assert!(read(&rig, "cmdr://state?include=dialogs").await.contains("dialogs: []"));
+    let tracker = rig.app.state::<SoftDialogTracker>();
+    for kind in ["agent-grant", "tool-ask", "about", "transfer-confirmation"] {
+        tracker.open(kind.into());
+    }
+    for (label, place) in [("viewer-1", "Documents/secret.txt"), ("viewer-2", "Work/plan.txt")] {
+        let url = format!("viewer?path={}", rig.text(place).replace('/', "%2F"));
+        tauri::WebviewWindowBuilder::new(&rig.app, label, tauri::WebviewUrl::App(url.into()))
+            .build()
+            .expect("a viewer window");
+    }
+    let dialogs = read(&rig, "cmdr://state?include=dialogs").await;
+    for kind in ["agent-grant", "tool-ask", "about", "transfer-confirmation"] {
+        assert!(dialogs.contains(&format!("- type: {kind}\n")), "{kind} in {dialogs}");
+    }
+    assert_eq!(dialogs.matches("- type: file-viewer").count(), 2, "{dialogs}");
+    assert!(dialogs.contains("plan.txt") && !dialogs.contains("secret"), "{dialogs}");
+    let whole = by_anyone(&rig, "cmdr://state?include=dialogs").await;
+    assert!(whole.contains("secret.txt"), "there to be left out: {whole}");
+}
+
+/// The password prompt names its archive, which is said for one that's inside and for no other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_password_prompt_names_its_archive_only_when_its_inside() {
     let rig = rig("views-prompt", Given::home(&[]));
     stand(&rig, |_, _| {});
     rig.app.state::<SoftDialogTracker>().open("archive-password".into());
@@ -324,7 +351,7 @@ async fn a_password_prompt_is_said_only_for_an_archive_inside() {
                 operation_id: Some("a-persons-op".into()),
             });
         let dialogs = read(&rig, "cmdr://state?include=dialogs").await;
-        assert_eq!(dialogs.contains("archive-password"), said, "{dialogs}");
+        assert!(dialogs.contains("- type: archive-password"), "{dialogs}");
         assert_eq!(dialogs.contains(".zip"), said, "{dialogs}");
         assert!(!dialogs.contains("a-persons-op"), "{dialogs}");
         let whole = by_anyone(&rig, "cmdr://state?include=dialogs").await;

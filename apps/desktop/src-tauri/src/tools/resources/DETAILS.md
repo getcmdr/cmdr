@@ -46,10 +46,15 @@ A row parked on a Stop-mode name clash also carries a `pendingConflict:` block ‚
   left out. ‚ùå No count of rows dropped, no gap in the tab numbers.
 - **`cmdr://state`**: a pane outside is `path: outsideGrant` with the tabs that are inside, and reads the same whatever it
   shows. A pane inside keeps its rows, minus every folder's recursive size, what a link leads to, and, for an entry
-  that's outside itself, all but its name and kind. No `generation:` (it moves with every pane), no volume's space (it
+  that's outside itself, all but its name and kind. In an order by anything but the name, the rows with facts left out
+  come last, with row numbers of their own and no `rowRevision`: where such a row stands says how its size or date
+  compares. No `generation:` (it moves with every pane), no volume's space (it
   counts what's outside), no mount trouble. Volumes, favorites, listings, and viewers are filtered by
-  place; operations by who started them; the password prompt shows for an archive inside.
-  No `recentErrors`: its ring is everybody's, so which ones are still in it tells how many came after them.
+  place, and a volume that's away shows when the grant covers it, such as a saved server to connect; operations by who
+  started them. No `recentErrors`: its ring is everybody's, so which ones are still in it tells how many came after them.
+- **An open dialog is said by its kind, whoever opened it** (David, 2026-12-25: an agent should know the state of the
+  app), `agent-grant` and `tool-ask` included. What one is about is said only where that's inside: the file a viewer
+  shows, the archive that asks for its password.
 - **`cmdr://importance`**: a folder outside, or one above a folder the grant leaves out, is dropped before folding and
   counting, since a score sums up what's below. The read goes on past the dropped ones (`first_kept`), so any number of
   them takes no room from what's inside. `?path=` on a folder like that answers `status: notShown`, and one
@@ -59,7 +64,7 @@ A row parked on a Stop-mode name clash also carries a `pendingConflict:` block ‚
 - **`cmdr://settings`**: only the types that can't hold a path (`boolean`, `number`, `enum`, `duration`). ‚ùó By type, ‚ùå
   never by looking at a value: which ones are missing would then say what's in them.
 - **`cmdr://logs`** refuses `unscopedTool`: a line can name a place a refusal kept quiet about.
-- **`cmdr://dialogs/available`** leaves out `agent-grant` and `tool-ask`, the person's own.
+- **`cmdr://dialogs/available`**, the dialogs an agent can use, leaves out `agent-grant` and `tool-ask`, the person's own.
 
 ## Decisions
 
