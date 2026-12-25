@@ -785,7 +785,7 @@ pub fn run() {
             // The macOS Local Network prompt fires once per app and only when an SMB mount is
             // present at launch.
             #[cfg(any(target_os = "macos", target_os = "linux"))]
-            file_system::upgrade_existing_smb_mounts();
+            network::smb_launch_upgrade::upgrade_existing_smb_mounts();
 
             // Every server a share is mounted from joins the Servers list and stays there:
             // the mount table and the stores only, no network. An E2E run leaves the
@@ -795,7 +795,7 @@ pub fn run() {
             }
             // Linux learns of GVFS's shares after this point, so both look again then.
             volumes::once_late_shares_are_known(|| {
-                file_system::upgrade_existing_smb_mounts();
+                network::smb_launch_upgrade::upgrade_existing_smb_mounts();
                 if test_mode::may_adopt_preexisting_network_mounts() {
                     std::thread::spawn(network::manual_servers::remember_mounted_servers);
                 }

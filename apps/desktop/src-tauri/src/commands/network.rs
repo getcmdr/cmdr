@@ -687,7 +687,7 @@ pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>, a
 #[specta::specta]
 pub fn note_network_action(app_handle: tauri::AppHandle) {
     manual_servers::load_manual_servers(&app_handle);
-    crate::file_system::upgrade_existing_smb_mounts();
+    crate::network::smb_launch_upgrade::upgrade_existing_smb_mounts();
 
     #[cfg(feature = "smb-e2e")]
     crate::network::virtual_smb_hosts::setup_virtual_smb_hosts(&app_handle);

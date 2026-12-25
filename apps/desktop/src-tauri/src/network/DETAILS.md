@@ -32,6 +32,7 @@ of the app build.
   - `smb_connect_failure.rs`: why an smb2 connect didn't get in, read by type. A `Refusal` (who the attempt went out as, and whether sign-in or the share said no, with the log advice for each) or an `UpgradeFailure` (read off a `FailedDial` plus `MountEvidence` by `of_dial`, § "This Mac refusing the route"); plus `UpgradeError` and `log_direct_connect_failure`. Shared by `share_access.rs` and both upgrade paths (§ "An auth rejection says what was actually rejected").
   - `smb_connect_directly.rs`: the manual "Connect directly" upgrade, with Cmdr's stored credentials (or as a guest, where the mount is a guest's), the sign-in sheet's, or Finder's saved password. Behind the three `upgrade_to_smb_volume*` commands, the MCP `upgrade_smb_to_direct` tool, and the indexer's `ensure_direct_smb`. Owns `UpgradeResult` (§ "Connect directly answers a gone volume").
   - `smb_direct_switch.rs`: the per-share "Use Cmdr's fast direct connection" switch, read and set by volume id for the volume switcher, and what a flip of it or of the setting for every share does right now. Behind `get_smb_direct_connection_enabled` / `set_smb_direct_connection_enabled` / `allow_smb_direct_connection`. Owns `DirectConnectionSwitch` (§ "The per-share direct-connection switch", § "Switched off closes at once").
+  - `smb_launch_upgrade.rs`: the upgrade of the shares the OS had mounted already, at launch and on each Servers visit (`file_system/volume/backends/DETAILS.md` § "SMB auto-upgrade lifecycle").
   - `smb_switches.rs`: the two switches for every share, "Connect directly to SMB shares" and "Keep SMB shares inside Cmdr only", as the app last set them.
   - `smb_direct_off.rs`: which of the two switches covers a share (`switched_off`, `DirectOffScope`), and closing the sessions it covers (`note_session`, `close_*`). A leaf under every path that dials (§ "Switched off closes at once").
   - `smb_share_parent.rs`: "Show “..” in the top folder", where `..` out of a share leads and its per-share override, by volume id. Behind `get_smb_share_parent` / `set_smb_share_parent_row` (§ "Show “..” in the top folder"). Its pure rule and the share key (`ShareRef`, `names_share`) sit in the leaf `share_choices.rs`, shared with `known_shares`.
@@ -1153,7 +1154,7 @@ so a new trigger must answer the question at the type level rather than inherit 
 
 - `Announce`: someone is looking at the share now. The FSEvents mount watcher (usually a share mounted in Finder a
   moment ago), `mount_network_share` (Cmdr's own connect), and the pane-open upgrade (`smb_pane_upgrade.rs`).
-- `StayQuiet`: nobody asked. The adopter pass (`file_system::upgrade_existing_smb_mounts`), at launch and on each
+- `StayQuiet`: nobody asked. The adopter pass (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`), at launch and on each
   networking intent. A notice arriving unprompted at launch read to an early user as Cmdr reaching out to their NAS
   uninvited and something breaking, while the share worked all along (issue #128). The yellow `os_mount` dot still
   marks the share, and its switcher row's direct-connection switch or the chip's dot still act on it.
@@ -1175,7 +1176,7 @@ name look like two servers, so the worst case is two notices rather than one, ne
 **An E2E run never gets here at all.** The notice's one trigger is the auto-upgrade of a mount the app didn't make, and
 under E2E every such mount is the developer's own, on this machine reliably `/Volumes/testshare`. So the startup adopter
 returns early (`test_mode::may_adopt_preexisting_network_mounts`, checked in
-`file_system::upgrade_existing_smb_mounts` BEFORE the scan), and no E2E run waits on mDNS for a real NAS, reaches for
+`network::smb_launch_upgrade::upgrade_existing_smb_mounts` BEFORE the scan), and no E2E run waits on mDNS for a real NAS, reaches for
 its Keychain entry, opens a session to it, or raises a toast about it that then fails whichever spec is running. The
 FSEvents mount-time path is deliberately NOT gated: a mount that appears DURING a run is the test's own fixture.
 
@@ -2131,7 +2132,7 @@ credential's shape (`user_empty`, `user_domain=none|backslash|at`, `password_emp
   for a private-range IPv4 or a service name. Other addresses (Tailscale, public DNS) skip the wait, since mDNS won't
   help there. The wait fails open: if mDNS never warms, the IP-only credential lookup still runs. The returned
   `DiscoveredServer` carries the lease, so keep it alive until the dial is done. **Every upgrade path is covered.** The
-  three fire-and-forget paths, startup (`file_system::upgrade_existing_smb_mounts`), mount-time
+  three fire-and-forget paths, startup (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`), mount-time
   (`volume_lifecycle::platform::lifecycle::try_upgrade_smb_mount`, and `volumes/platform/linux/gvfs_watcher.rs` for a GVFS share), and
   pane-open (`smb_pane_upgrade::upgrade_on_pane_open`), all go through
   the shared `smb_upgrade::resolve_and_register_smb_volume`, so the resolver choice can't drift between them (a startup

@@ -95,7 +95,7 @@ mod tests {
             "file_system::init_volume_manager(",
             "network::smb_encryption::init(",
             "network::mdns_discovery::install(",
-            "file_system::upgrade_existing_smb_mounts()",
+            "network::smb_launch_upgrade::upgrade_existing_smb_mounts()",
             // Usage stats.
             "analytics::init(",
             "analytics::start()",
@@ -107,6 +107,9 @@ mod tests {
         ] {
             assert!(policy < place(start), "`{start}` starts before the policy is in force");
         }
-        assert!(place("network::smb_encryption::init(") < place("file_system::upgrade_existing_smb_mounts()"));
+        assert!(
+            place("network::smb_encryption::init(")
+                < place("network::smb_launch_upgrade::upgrade_existing_smb_mounts()")
+        );
     }
 }
