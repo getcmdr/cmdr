@@ -329,7 +329,7 @@ fn memory_claims_a_share_of_the_budget_rather_than_a_fixed_block() {
     let on_the_floor = memory_slice_bytes(floored);
 
     assert!(
-        on_the_floor < crate::agent::memory::MEMORY_DIR_MAX_BYTES as usize,
+        on_the_floor < crate::agent_memory::MEMORY_DIR_MAX_BYTES as usize,
         "a memory file at its disk cap must be CUT at the smallest window, not carried whole: \
          {} of a {floored}-token budget",
         crate::pluralize::pluralize(on_the_floor as u64, "byte")
@@ -348,7 +348,7 @@ fn memory_claims_a_share_of_the_budget_rather_than_a_fixed_block() {
     // On a 1M window the share passes the disk cap, so the disk cap is what binds and no
     // prompt-side cap is needed (see `memory_slice_bytes`).
     assert!(
-        memory_slice_bytes(budget_for_window(1_000_000)) > crate::agent::memory::MEMORY_DIR_MAX_BYTES as usize,
+        memory_slice_bytes(budget_for_window(1_000_000)) > crate::agent_memory::MEMORY_DIR_MAX_BYTES as usize,
         "a whole-window budget carries the whole memory folder"
     );
 }

@@ -31,11 +31,10 @@ use crate::agent::chat::spend_pause::{PauseOutcome, wall_clock};
 use crate::agent::chat::system_prompt::system_prompt;
 use crate::agent::line::{LineRef, TurnCall, moves_the_turn_on, outcome_of, repeat_marks, subject_of};
 use crate::agent::llm::AgentLlm;
-use crate::agent::llm::types::{
-    AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentToolResult, AgentUsage, ToolDeclaration,
-};
+use crate::agent::llm::types::{AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentUsage};
 use crate::agent::store::{self, TurnLimit, TurnLimitKind, TurnStats};
 use crate::main_db::AgentStoreError;
+use crate::tools::{AgentToolResult, ToolDeclaration};
 
 /// Drive one turn to completion, persisting crash-safely and staying within budget.
 /// Pure of Tauri: it needs only the seams (`llm`, `dispatcher`), a write `Connection`,

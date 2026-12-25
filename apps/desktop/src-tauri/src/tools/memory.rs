@@ -18,7 +18,7 @@
 use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
-use crate::agent::memory::{MemoryRefusal, MemoryRefusalKind, MemoryWritten};
+use crate::agent_memory::{MemoryRefusal, MemoryRefusalKind, MemoryWritten};
 use crate::tools::{ToolError, ToolResult};
 
 /// `memory_write`'s arguments. Terse on purpose: every schema rides in the cached prefix of
@@ -56,7 +56,7 @@ pub fn memory_edit_schema() -> Value {
 pub async fn execute_memory_write<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
     let path = string_arg(params, "path")?;
     let content = string_arg(params, "content")?;
-    let Some(store) = crate::agent::memory::store_for(app) else {
+    let Some(store) = crate::agent_memory::store_for(app) else {
         return Ok(unavailable());
     };
     Ok(answer(store.write(&path, &content)))
@@ -67,7 +67,7 @@ pub async fn execute_memory_edit<R: Runtime>(app: &AppHandle<R>, params: &Value)
     let path = string_arg(params, "path")?;
     let old = string_arg(params, "oldString")?;
     let new = string_arg(params, "newString")?;
-    let Some(store) = crate::agent::memory::store_for(app) else {
+    let Some(store) = crate::agent_memory::store_for(app) else {
         return Ok(unavailable());
     };
     Ok(answer(store.edit(&path, &old, &new)))
@@ -144,7 +144,7 @@ fn unavailable() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::memory::MemoryStore;
+    use crate::agent_memory::MemoryStore;
 
     /// The tool's whole job beyond resolving a root: turn a typed outcome into a shape the
     /// model can branch on. The refusal carries a TOKEN, so nothing downstream — the model

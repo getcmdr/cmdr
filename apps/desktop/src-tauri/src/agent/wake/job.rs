@@ -25,9 +25,10 @@ use super::{Digest, Inbox, InboxRow, ScoredBundle, WakeReadiness, WakeTier, comp
 use crate::agent::chat::context::ContextEnvelope;
 use crate::agent::chat::runtime::{ChatEventSink, ToolDispatcher, TurnParams, TurnResult, UserTurn, run_turn};
 use crate::agent::llm::AgentLlm;
-use crate::agent::llm::types::{ToolDeclaration, WakeDigest};
+use crate::agent::llm::types::WakeDigest;
 use crate::agent::store::create_conversation;
 use crate::main_db::types::{ConversationOrigin, TurnOrigin};
+use crate::tools::ToolDeclaration;
 
 const LOG_TARGET: &str = "agent::wake";
 
@@ -94,9 +95,9 @@ pub struct RunWakeParams<'a> {
     /// (`session::resolve_wake_call_settings`), and the same value the budget was sized with.
     pub call: crate::agent::llm::CallSettings,
     /// What the agent has written about the user, already cut to this turn's share of the
-    /// budget (`agent::memory::read_for_turn`). A wake needs it as much as the rail does: it
+    /// budget (`chat::session::memory_for_turn`). A wake needs it as much as the rail does: it
     /// is what stops the agent re-proposing what was already turned down.
-    pub memory: &'a [crate::agent::llm::types::MemoryNote],
+    pub memory: &'a [crate::agent_memory::MemoryNote],
     /// The person's own rules for the agent (`CMDR.md`), read as a rail turn reads them.
     pub cmdr_md: Option<&'a str>,
 }
@@ -121,7 +122,7 @@ pub struct WakeParams<'a> {
     /// (`session::resolve_wake_call_settings`), and the same value the budget was sized with.
     pub call: crate::agent::llm::CallSettings,
     /// What the agent has written about the user, cut to this turn's share of the budget.
-    pub memory: &'a [crate::agent::llm::types::MemoryNote],
+    pub memory: &'a [crate::agent_memory::MemoryNote],
     /// The person's own rules for the agent (`CMDR.md`), read as a rail turn reads them.
     pub cmdr_md: Option<&'a str>,
 }

@@ -5,10 +5,11 @@
 use rusqlite::Connection;
 
 use super::*;
-use crate::agent::llm::types::{AgentPart, AgentRole, AgentToolCall, ProviderTag, ReasoningState, ToolId};
+use crate::agent::llm::types::{AgentPart, AgentRole, AgentToolCall, ProviderTag, ReasoningState};
 use crate::agent::store::{append_event, append_raw_event_row, search_conversations};
 use crate::main_db::types::ConversationOrigin;
 use crate::main_db::{MIGRATIONS, run_migrations};
+use crate::tools::ToolId;
 
 /// An in-memory `main.db` at the current schema. FTS5 works in-memory, so this exercises
 /// the real triggers and query paths without a temp file.

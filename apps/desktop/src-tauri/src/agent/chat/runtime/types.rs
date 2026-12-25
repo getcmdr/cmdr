@@ -12,12 +12,11 @@ use jiff::tz::Offset;
 use super::events::AgentErrorKind;
 use crate::agent::chat::context::ContextEnvelope;
 use crate::agent::chat::spend_pause::{SpendPause, SpendQuestion, TurnSpend};
-use crate::agent::llm::types::{
-    AboutCardPart, AgentPart, AgentUsage, CallSettings, MemoryNote, ProviderTag, WakeDigest,
-};
+use crate::agent::llm::types::{AboutCardPart, AgentPart, AgentUsage, CallSettings, ProviderTag, WakeDigest};
 use crate::agent::pricing::PricedCost;
 use crate::agent::store::{TurnLimit, TurnStats};
 use crate::agent::types::ProposalOutcomes;
+use crate::agent_memory::MemoryNote;
 use crate::main_db::types::TurnOrigin;
 
 /// What opens a turn: what the person typed, or what a wake noticed.
@@ -80,7 +79,7 @@ pub struct TurnParams<'a> {
     pub user: Option<UserTurn<'a>>,
     pub cmdr_md: Option<&'a str>,
     /// What the agent wrote about the user, one entry per memory file, already cut to this
-    /// turn's share of the budget (`agent::memory::read_for_turn`). Read at send; the files
+    /// turn's share of the budget (`chat::session::memory_for_turn`). Read at send; the files
     /// that changed since the thread last carried them ride the new user turn
     /// (`context::memory_notes_for_turn`), never the cached prefix.
     pub memory: &'a [MemoryNote],

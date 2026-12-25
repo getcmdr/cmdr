@@ -18,8 +18,8 @@ mod tests;
 
 use rusqlite::Connection;
 
-use super::memory::MemoryStore;
 use super::outcomes::{self, ReasonLeftOut, RejectSource, RejectedCard};
+use crate::agent_memory::MemoryStore;
 use crate::main_db::AgentStoreError;
 use crate::main_db::proposals::{
     ClaimOutcome, ClaimedGroup, ProposalGroup, RejectOutcome, Retirement, claim_group_for_execution, count_ops,

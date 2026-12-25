@@ -142,7 +142,7 @@ fn annotate(content: &Value, guidance: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::llm::types::ToolId;
+    use crate::tools::ToolId;
 
     fn call(tool: ToolId, arguments: Value) -> AgentToolCall {
         AgentToolCall {

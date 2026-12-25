@@ -253,7 +253,7 @@ impl ChatRuntime {
         &self,
         llm: &dyn AgentLlm,
         dispatcher: &dyn ToolDispatcher,
-        tools: &[crate::agent::llm::types::ToolDeclaration],
+        tools: &[crate::tools::ToolDeclaration],
         params: &TurnParams<'_>,
         sink: &ChatEventSink,
         cancel: &CancellationToken,
@@ -339,15 +339,15 @@ impl ChatRuntime {
 /// user turn, never the prefix (`context::memory_notes_for_turn`).
 struct PrefixParts {
     cmdr_md: Option<String>,
-    memory: Vec<crate::agent::llm::types::MemoryNote>,
-    tools: Vec<crate::agent::llm::types::ToolDeclaration>,
+    memory: Vec<crate::agent_memory::MemoryNote>,
+    tools: Vec<crate::tools::ToolDeclaration>,
 }
 
 impl PrefixParts {
     fn read<R: Runtime>(app: &AppHandle<R>, prompt_budget: usize) -> Self {
         Self {
             cmdr_md: read_cmdr_md_attended(),
-            memory: crate::agent::memory::read_for_turn(app, prompt_budget),
+            memory: crate::agent::chat::session::memory_for_turn(app, prompt_budget),
             tools: crate::tools::agent_tool_declarations(),
         }
     }

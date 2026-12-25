@@ -35,10 +35,10 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use crate::agent::compact::compact;
-use crate::agent::llm::types::{
-    AgentMessage, AgentPart, AgentRole, AgentToolCall, AgentToolResult, MemoryNote, ToolDeclaration,
-};
+use crate::agent::llm::types::{AgentMessage, AgentPart, AgentRole, AgentToolCall};
+use crate::agent_memory::MemoryNote;
 use crate::tools::budget::estimate_tokens_of_value;
+use crate::tools::{AgentToolResult, ToolDeclaration};
 use cmdr_agent_tools::{CHARS_PER_TOKEN_ESTIMATE, estimate_tokens_str};
 
 /// How an elided result describes itself. Structural and shape-agnostic, so this core keeps

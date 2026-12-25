@@ -324,7 +324,7 @@ fn what_the_agent_learns_from_an_approval_is_what_actually_ran() {
     let (_conn, reporting, group_id, ops) = fixture(&dir);
     let memory_root = dir.join("memory");
     std::fs::create_dir_all(&memory_root).expect("memory root");
-    let memory = crate::agent::memory::MemoryStore::new(&memory_root);
+    let memory = crate::agent_memory::MemoryStore::new(&memory_root);
     let collector = Arc::new(CollectorEventSink::new());
     let op_ids: HashMap<AppPathBuf, i64> = ops
         .iter()
@@ -336,7 +336,7 @@ fn what_the_agent_learns_from_an_approval_is_what_actually_ran() {
     sink.emit_source_item_done(done("/Users/someone/Downloads/two.dmg", SourceItemOutcome::Skipped));
     sink.emit_settled(settled());
 
-    let learned = std::fs::read_to_string(memory_root.join(crate::agent::memory::OUTCOMES_FILE)).expect("the ring");
+    let learned = std::fs::read_to_string(memory_root.join(crate::agent_memory::OUTCOMES_FILE)).expect("the ring");
     assert!(learned.contains("approved: trash"), "{learned:?}");
     assert!(
         learned.contains("1 done, 1 skipped, 0 failed"),

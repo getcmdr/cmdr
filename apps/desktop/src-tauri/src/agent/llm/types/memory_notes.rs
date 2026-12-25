@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::agent_memory::MemoryNote;
+
 /// The agent's memory as one user turn carries it: each file whose text differs from the
 /// thread's newest earlier copy, as it stands now.
 ///
@@ -14,14 +16,4 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryNotes {
     pub files: Vec<MemoryNote>,
-}
-
-/// One memory file at one moment. Empty `text` says the file is gone or emptied since the copy
-/// the thread carried, so the model stops relying on that copy.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MemoryNote {
-    /// The file's name inside the memory folder, as the memory tools take it (`AGENTS.md`).
-    pub file: String,
-    /// What this turn carries of it, already cut to the turn's share of the budget.
-    pub text: String,
 }

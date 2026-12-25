@@ -206,7 +206,7 @@ async fn run(app: AppHandle, slot: ResolvedSlot, turn: &BackgroundTurn) -> WakeC
     // A wake reads the same memory the rail does. It is what keeps the agent from proposing
     // again what the user already turned down, which is the whole difference between a
     // colleague and a nag.
-    let memory = crate::agent::memory::read_for_turn(&app, slot.prompt_budget);
+    let memory = crate::agent::chat::session::memory_for_turn(&app, slot.prompt_budget);
     let params = RunWakeParams {
         memory: &memory,
         cmdr_md: slot.cmdr_md.as_deref(),

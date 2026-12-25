@@ -4,8 +4,9 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
 use super::LineRef;
-use crate::agent::llm::types::{AgentToolCall, AgentToolResult, ToolId};
+use crate::agent::llm::types::AgentToolCall;
 use crate::tools::{Access, tool_access};
+use crate::tools::{AgentToolResult, ToolId};
 
 /// Whether this answer changed what's around the model, so the same call could now answer differently:
 /// any non-read that came back without a problem. The turn's loop guard, repeat breaker, and repeat

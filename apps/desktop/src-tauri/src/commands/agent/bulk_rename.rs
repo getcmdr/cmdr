@@ -222,7 +222,7 @@ pub async fn apply_bulk_rename(
     let initiator = bulk_rename_initiator(claimed.group.proposer, &applied_rows);
     // A second connection, MOVED into the sink decorator: the operation outlives this call.
     let reporting = db.open_write_connection().map_err(store_hiccup)?;
-    let memory = crate::agent::memory::store_for(&app);
+    let memory = crate::agent_memory::store_for(&app);
     // Routed: where a rename copies (an S3 folder), the batch runs as one move.
     // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
     let started = Box::pin(crate::agent::suggestion_answers::bridge::start_reviewed_renames(

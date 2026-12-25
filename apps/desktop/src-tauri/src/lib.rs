@@ -34,6 +34,7 @@ mod logging;
 mod about;
 mod adb;
 pub mod agent;
+mod agent_memory;
 mod ai;
 mod analytics;
 mod app_lifecycle;

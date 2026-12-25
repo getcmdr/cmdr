@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::agent::llm::types::ToolId;
+use crate::tools::ToolId;
 
 // ── The `From` impls ───────────────────────────────────────────────────────────
 

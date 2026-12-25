@@ -27,10 +27,11 @@ use crate::ai::client::{AiBackend, AiError, map_genai_error};
 
 use super::cache_refresh::{CacheRefresh, RefreshAsk, documented_refresh};
 use super::types::{
-    AgentDelta, AgentLlmError, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentToolResult,
-    AgentUsage, CallSettings, ProviderTag, ReasoningEffort, ReasoningState, ToolDeclaration, ToolId,
+    AgentDelta, AgentLlmError, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentUsage,
+    CallSettings, ProviderTag, ReasoningEffort, ReasoningState,
 };
 use super::{AgentDeltaStream, AgentLlm};
+use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
 
 mod cache;
 mod reasoning;

@@ -2,7 +2,7 @@
 //! stored.
 //!
 //! A reason for turning a suggestion down becomes a lesson that rides every later prompt, to
-//! whichever AI service is picked by then (`memory/CLAUDE.md`). A server's address and password
+//! whichever AI service is picked by then (`../agent_memory/CLAUDE.md`). A server's address and password
 //! have no business there, and a person explaining why a server is wrong is likely to name either.
 //!
 //! ⚠️ **On a server card it leans toward taking out too much** ([`about_a_server`]). A lesson

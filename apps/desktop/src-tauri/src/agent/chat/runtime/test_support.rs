@@ -32,12 +32,13 @@ pub(super) use tokio_util::sync::CancellationToken;
 
 pub(super) use crate::agent::chat::context::ContextEnvelope;
 pub(super) use crate::agent::llm::types::{
-    AgentDelta, AgentLlmError, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentToolResult,
-    AgentUsage, ProviderTag, ToolDeclaration, ToolId,
+    AgentDelta, AgentLlmError, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentUsage,
+    ProviderTag,
 };
 pub(super) use crate::agent::llm::{CacheRefresh, RefreshAsk};
 pub(super) use crate::agent::store;
 pub(super) use crate::main_db::types::TurnOrigin;
+pub(super) use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 

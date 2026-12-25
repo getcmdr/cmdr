@@ -22,9 +22,9 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::store::RenameProposalSnapshot;
-use crate::agent::llm::types::AgentToolResult;
 use crate::analytics::item_count_bucket;
 use crate::ignore_poison::IgnorePoison;
+use crate::tools::AgentToolResult;
 use crate::tools::propose::evidence::EvidenceScope;
 use crate::wire_path::read_on_volume;
 

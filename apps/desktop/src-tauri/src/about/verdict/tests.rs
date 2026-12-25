@@ -23,10 +23,11 @@ use crate::about::route::local_gathered;
 use crate::about::session::{AboutSink, Gathered};
 use crate::about::tests::Recorder;
 use crate::agent::llm::fake::{FakeAgentLlm, Hold, Pace, ScriptedTurn};
-use crate::agent::llm::types::{AgentMessage, AgentPart, AgentUsage, CallSettings, ProviderTag, ToolDeclaration};
+use crate::agent::llm::types::{AgentMessage, AgentPart, AgentUsage, CallSettings, ProviderTag};
 use crate::agent::llm::{AgentDeltaStream, AgentLlm};
 use crate::agent::pricing::PricedCost;
 use crate::test_support::{TestDir, wait_until_async};
+use crate::tools::ToolDeclaration;
 use crate::tools::read::inspect::{FileRow, TextAsk};
 
 const LONG: Duration = Duration::from_secs(10);

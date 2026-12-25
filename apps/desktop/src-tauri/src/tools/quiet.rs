@@ -6,7 +6,7 @@
 //! "we had a look and it was fine" fifty times over. Deciding that from the model's WORDING
 //! would be classifying control flow by text, which `error-string-match` forbids and which
 //! breaks on the first copy edit or non-English reply. So the model says it with a typed call
-//! and the wake reads [`ToolId::NothingToSuggest`](crate::agent::llm::types::ToolId).
+//! and the wake reads [`ToolId::NothingToSuggest`](crate::tools::ToolId).
 //!
 //! ## Why the handler does nothing
 //!

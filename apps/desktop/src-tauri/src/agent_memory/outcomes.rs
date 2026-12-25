@@ -13,7 +13,7 @@
 //!   a bounded share and the hub the rest, so a busy week of approvals cannot displace the
 //!   notes the agent wrote about the person.
 //!
-//! It is auto-fed like the hub, which is what keeps `../DETAILS.md`'s "no read or list tool"
+//! It is auto-fed like the hub, which is what keeps `DETAILS.md`'s "no read or list tool"
 //! rule true with two files instead of one: nothing here has to be discovered to be read. The
 //! model may still prune it with `memory_edit` like any other note, and "Forget everything"
 //! takes it with the rest.
@@ -144,7 +144,7 @@ fn weight_of(line: &str) -> LessonWeight {
 ///
 /// ⚠️ **The fresh half is what keeps the two answers balanced.** Only a rejection can carry a
 /// reason, so with reasons ranked first alone, a person who explains a lot would push out every
-/// approval, and an agent that hears nothing but "no" stops suggesting (`../../outcomes.rs`).
+/// approval, and an agent that hears nothing but "no" stops suggesting (`agent/outcomes.rs`).
 ///
 /// ⚠️ **A line too big for half the room is passed over, ❌ never where a step stops.** One the user
 /// pasted in by hand would otherwise take every older lesson with it, and a long newest lesson

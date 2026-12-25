@@ -34,9 +34,9 @@ use crate::ai::client::AiBackend;
 use super::AgentLlm;
 use super::genai_impl::GenaiAgentLlm;
 use super::types::{
-    AgentDelta, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolResult, AgentUsage, ProviderTag,
-    ReasoningEffort, ToolDeclaration, ToolId,
+    AgentDelta, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentUsage, ProviderTag, ReasoningEffort,
 };
+use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
 
 fn env_or_skip(var: &str) -> String {
     match std::env::var(var) {

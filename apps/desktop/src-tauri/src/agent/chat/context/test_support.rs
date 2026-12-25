@@ -11,9 +11,8 @@ use crate::agent::chat::budget::DEFAULT_PROMPT_TOKEN_BUDGET;
 use crate::agent::chat::context::{
     ContextEnvelope, EnvelopeConnectivity, EnvelopeFreshness, EnvelopeVolume, PrefixInputs,
 };
-use crate::agent::llm::types::{
-    AgentMessage, AgentPart, AgentRole, AgentToolCall, AgentToolResult, ToolDeclaration, ToolId,
-};
+use crate::agent::llm::types::{AgentMessage, AgentPart, AgentRole, AgentToolCall};
+use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
 
 pub(crate) const SYSTEM: &str = "SYSTEM PROMPT BODY";
 

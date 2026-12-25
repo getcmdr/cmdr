@@ -80,13 +80,16 @@ app answers is its own file in `hosted/`
 quiet grant check; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `tags.rs`, macOS only: the Finder tag write, over `actions::tags::apply_tag_action`, which the pane `tag` tool shares; `content_gate.rs`: the write rules, over `sensitive.rs`, § The sensitive-content gate). The crate's rules:
 `crates/cmdr-agent-tools/DETAILS.md`.
 
-**What's left of the cycle.** `tools` still imports `agent::{memory, llm::types}`, because the memory
-handlers write the agent's folder and the rename tool answers in the agent's own result type. `agent` imports `tools`, and `mcp` imports `tools` but no `agent`. The `tools-module-boundary` check pins
-exactly that list.
+**What `tools` may name.** `agent` and `mcp` sit on top: both import `tools`, and `tools` imports neither. The
+`tools-module-boundary` check pins that, tests included. What a tool and the assistant both need is below both:
+`../main_db/` (the database and the proposal spine), `../suggested_ops/` (proposing), and `../agent_memory/`. How large an
+answer may be is `budget.rs`'s; `ToolDeclaration` and `AgentToolResult` are `model_types.rs`'s, while the call itself
+(`AgentToolCall`) carries a provider's reasoning state, so it's `agent::llm::types`'. **Why**: outside clients use the
+same tools without an assistant, so a tool never depends on one.
 
-That isn't a circle of modules, and `module-cycles` holds it there. The one edge from those `agent` modules back is
-`agent::llm::types` holding a `ToolId`, so the macro generates `ToolId` into `table::tool_id`, a module that reaches nothing
-but `subject.rs`. Don't give `ToolId` a method that returns a type from `registry` or the handlers. Likewise, a `From` onto
+`module-cycles` holds the finer grain. A stored message and the rail's line both hold a `ToolId` without wanting the
+handlers, so the macro generates `ToolId` into `table::tool_id`, a module that reaches nothing but `subject.rs`. Don't give
+`ToolId` a method that returns a type from `registry` or the handlers. Likewise, a `From` onto
 `ToolError` or a `security_log` type prints as those modules reaching back into `tools` (`scripts/check/checks/DETAILS.md`
 § "The six traps"), so `ResourceError` and `Protected` have plain methods.
 
@@ -577,11 +580,11 @@ shape: `Sensitive`, and `plan_tag` asks (`AskFacts::TagRename`: old name, new na
 Spotlight query, and a hung Spotlight would hold the question. Colors, `add`, `remove`, and the two folder scopes need nobody.
 
 ⚠️ **`Access::Memory` writes only `<data-dir>/ai/memory/`.** Three things hold that: the jail
-in `../agent/memory/` (relative `.md` paths only, no `..`, no symlink along the chain, containment re-checked against a
+in `../agent_memory/` (relative `.md` paths only, no `..`, no symlink along the chain, containment re-checked against a
 canonicalized parent); the hand-authored `EXPECTED_MEMORY_TOOL_NAMES` allowlist, which exists for the same reason the
 `Propose` one does (no structural check can prove a handler stays in a jail, so a human puts each name there having
 read it); and `admit`, which keeps an outside client out off direct mode, since nobody's agreed to a filesystem write over
-HTTP. Depth: `../agent/memory/DETAILS.md`.
+HTTP. Depth: `../agent_memory/DETAILS.md`.
 
 ## Who's calling (`Caller`, `ToolCtx`)
 
@@ -1177,10 +1180,10 @@ being able to stay silent, and it's why the description is two sentences.
 
 ## The two tools that write (`memory_write`, `memory_edit`)
 
-Everything either tool DECIDES lives in `../agent/memory/` — the jail, the two caps, the edit's uniqueness rule — so this
+Everything either tool DECIDES lives in `../agent_memory/` — the jail, the two caps, the edit's uniqueness rule — so this
 file holds only root resolution (`memory::store_for`, which reads the app data dir) and result shaping. That split is
 not tidiness: there is no Tauri mock runtime in the tree and every registry handler takes an `AppHandle`, so a rule
-placed here is a rule no test can reach. `../agent/memory/DETAILS.md` § Testing shape.
+placed here is a rule no test can reach. `../agent_memory/DETAILS.md` § Testing shape.
 
 **A refusal is an `Ok` carrying a typed token, ❌ never a `ToolError`.** A `ToolError` reads as a `problem`, which the repeat
 breaker counts, and a model that has to read prose to learn its memory is full will keep writing into a
@@ -1195,7 +1198,7 @@ against its 64 KB disk cap, so the model can see pruning coming rather than disc
 
 ⚠️ **Both are callable from the RAIL, not only from a wake.** "Remember that I keep invoices by year" is what the
 folder is for. It is also the mechanism behind the injection risk the prompt fences against
-(`../agent/memory/DETAILS.md` § The injection surface), so it is stated rather than implied.
+(`../agent_memory/DETAILS.md` § The injection surface), so it is stated rather than implied.
 
 ## Reading a file the way the viewer does (`inspect_file`)
 

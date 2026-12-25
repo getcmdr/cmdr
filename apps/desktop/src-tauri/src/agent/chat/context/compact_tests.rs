@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::test_support::*;
 use super::*;
-use crate::agent::llm::types::ToolId;
+use crate::tools::ToolId;
 
 fn listing(rows: usize) -> Value {
     let children: Vec<Value> = (0..rows)

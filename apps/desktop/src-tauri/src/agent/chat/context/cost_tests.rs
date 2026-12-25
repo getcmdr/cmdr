@@ -12,7 +12,9 @@ use crate::agent::chat::budget::{
     DEFAULT_PROMPT_TOKEN_BUDGET, FIXED_PROMPT_OVERHEAD_TOKENS, IMAGE_FACTS_TOKENS_PER_FILE, LISTING_TOKENS_PER_FILE,
     PLAN_ROW_TOKENS_PER_FILE, RENAME_TOKENS_PER_FILE, files_per_batch,
 };
-use crate::agent::llm::types::{MemoryNote, MemoryNotes, ToolId};
+use crate::agent::llm::types::MemoryNotes;
+use crate::agent_memory::MemoryNote;
+use crate::tools::ToolId;
 use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 
 /// Average OCR text per screenshot in the real corpus the fabrication incident came from,

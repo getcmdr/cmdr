@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use serde_json::json;
 
-use crate::agent::llm::types::ToolId;
 use crate::platform::{PlatformCapabilities, capabilities};
+use crate::tools::ToolId;
 use crate::tools::{
     Caller, Needs, ToolCtx, agent_tool_declarations, deferred_tool_lines, execute_tool, get_all_tools, meta,
     tool_needs, tool_offered, tools_listed,

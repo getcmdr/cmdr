@@ -21,12 +21,12 @@ use super::rows::{
     ROWS_GUIDANCE, RowProblem, RowRejection, most_common, own_problem, rows_rejected, rows_rejected_reason,
 };
 use super::store::{RenameDraft, RenameDraftRow, RenameProposalSnapshot};
-use crate::agent::llm::types::AgentToolResult;
 use crate::file_system::volume::Volume;
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, volume_not_connected};
 use crate::location::resolve::{LocationInput, VolumeFacts, resolve};
 use crate::main_db::AgentDb;
+use crate::tools::AgentToolResult;
 use crate::tools::params::{ParamViolation, check_object, list_names};
 use crate::tools::policy::ToolCtx;
 use crate::tools::propose::evidence::{EvidenceRejection, EvidenceScope, ImageFactsLedger};

@@ -30,7 +30,7 @@ use rusqlite::Connection;
 
 use decorator::ProposalReportingSink;
 
-use super::super::memory::MemoryStore;
+use crate::agent_memory::MemoryStore;
 use crate::file_system::volume::Volume;
 use crate::main_db::AgentStoreError;
 use crate::main_db::proposals::{
