@@ -193,7 +193,7 @@ fn a_skipped_leaf_credits_both_bars() {
     let sink = Arc::new(CollectorEventSink::new());
     let progress = source_progress(&guard, &sink, 0);
 
-    progress.skip_leaf(2_500, None);
+    progress.skip_leaf(2_500, None, NotLanded::ALREADY_THERE);
 
     assert_eq!(
         totals(&sink).last().copied(),

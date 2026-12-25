@@ -1,6 +1,6 @@
 //! What a completed operation left out, counted two ways for its summary: per
 //! typed reason, and by the kind of item the user picked. Both ride
-//! `WriteCompleteEvent`; `../skip_counts.rs` counts them.
+//! `WriteCompleteEvent`; `../endings.rs` counts them.
 
 use serde::{Deserialize, Serialize};
 

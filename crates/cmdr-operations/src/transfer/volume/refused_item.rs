@@ -11,12 +11,16 @@
 
 use cmdr_fs::app_path::AppPath;
 
+use super::super::super::endings::NotLanded;
 use super::super::super::refused_name::{RefusedItem, RefusedNameAnswer, ask_async, refusal_reason};
 use super::super::super::types::RefusedNameReason;
 use super::merge_ctx::MergeCtx;
 use super::transfer_error::{FailureCause, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::volume::VolumeError;
 use cmdr_operation_log::types::SkipReason;
+
+/// A name the destination refused, and the person skipped.
+pub(super) const NAME_REFUSED: NotLanded = NotLanded::because(SkipReason::NameRefused);
 
 /// The item whose name may have been refused, as its owner knows it.
 pub(super) struct RefusalSubject<'a> {

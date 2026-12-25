@@ -274,10 +274,9 @@ The full top-level inventory is here:
   destroy what the incoming link leads to; rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to";
   `removal/placeholder.rs`: whether the file holding a name for "Keep both" is still Cmdr's own empty one, and clearing
   it; same doc, "One rule clears a held name"). `endings.rs` records how each item ended (§ "One ending per item");
-  `skip_counts.rs` (types in `src/types/skipped.rs`) counts items per typed reason, and the top-level sources that
-  landed nothing, for the engines that don't report there yet. Cancellation and durability: `cancellable.rs`,
-  `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the executor the
-  operation-log engine injects (its two in-place acts, a tag undo's xattr write and an attributes undo, in
+  `skip_counts.rs` (types in `src/types/skipped.rs`) adds up a synchronize run's reasons. Cancellation and durability:
+  `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the
+  executor the operation-log engine injects (its two in-place acts, a tag undo's xattr write and an attributes undo, in
   `rollback/in_place_acts.rs`). `put_back.rs` (+ `put_back_waits.rs`) tries again when something holds an original this
   operation set aside (`src/transfer/DETAILS.md` § "Putting an original back that something holds"). `trash_landing.rs`
   says where a trashed item is, as far as the OS told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation
@@ -2162,10 +2161,10 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
   `durability_unconfirmed` when its closing flush couldn't confirm the files are on the disk (`src/transfer/DETAILS.md`
   § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items"). A copy or
   move counts what it left out per typed reason in `skip_reasons` (`LinkNotHeld` and `NameRefused`, plus
-  `LinkToDestination` and `UnverifiablePrecondition` for a link that kept both sides; on volumes also `NoContent` and
-  `BrokenLink`; on the local engines also `Locked` and `LinkLoop`; on every engine `AlsoPicked`), and a synchronize run
-  does for every reason it has (§ "Synchronize"); the rest of a copy's or move's `files_skipped` met a clash. ❌ Never
-  word `files_skipped` alone as "already existed".
+  `LinkToDestination` and `UnverifiablePrecondition` for a link that kept both sides, `Locked`, `LinkLoop`, and
+  `AlsoPicked`; on volumes also `NoContent` and `BrokenLink`), and a synchronize run does for every reason it has (§
+  "Synchronize"); the rest of a copy's or move's `files_skipped` met a clash. ❌ Never word `files_skipped` alone as
+  "already existed".
 - **`write-cancelled`**: Operation cancelled. Carries `rollback: CancelRollback` — the three-state outcome
   (`notRolledBack` / `rolledBack` / `partiallyRolledBack`), how many items the reversal undid, and what it left behind
   grouped by `SkipReason`.
@@ -3411,7 +3410,7 @@ step: that folder reads as `Done` when anything landed, so without them a skippe
 **Why each was skipped is counted the same way** (`skip_reasons`, `src/synchronize/tally.rs`, #2289): a step's typed
 reason, plus the engine's own reasons for files inside a folder that copied as one step, ❌ never both for one item. A
 clash inside such a folder counts as `TargetChanged` (`clashes_inside`), since the review saw nothing there. What's left
-without a reason is in `files_skipped` alone (a link back up its own path). WHICH items is #261's.
+without a reason is in `files_skipped` alone. WHICH items is #261's.
 
 **The start's refusals are the engine's last line of defence** (the app's `cmdr-sync` guards run first): an unregistered
 volume; roots where one is or holds the other on the same storage (the same volume, or two whose paths are both this

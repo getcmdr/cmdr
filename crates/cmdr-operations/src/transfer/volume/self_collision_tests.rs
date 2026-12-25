@@ -445,6 +445,7 @@ async fn resolve(
     )
     .await
     .expect("resolution must succeed")
+    .landing()
     .map(|resolved| crate::testing::start_native_of(&resolved.write_path))
 }
 

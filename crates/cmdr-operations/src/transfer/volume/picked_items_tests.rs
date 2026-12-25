@@ -136,8 +136,7 @@ async fn a_picked_file_is_kept_and_carried_on_one_volume() {
             );
             if policy == ConflictResolution::Overwrite {
                 share.holds(&[("up/sel/plain.txt", Some("inner plain"))], &what);
-                // A folder that merges by renames counts as the one item it is.
-                assert_eq!(ran.complete.files_skipped, usize::from(!is_move), "{what}");
+                assert_eq!(ran.complete.files_skipped, 1, "{what}");
             }
             assert_eq!(ran.complete.skip_reasons, picked_skips(1), "{what}");
             // The plain file's clash is the one question.

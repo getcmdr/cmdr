@@ -3,16 +3,15 @@
 //! (the window), `copy_concurrent_source.rs`, `copy_concurrent_task.rs`, and
 //! `copy_concurrent_settle.rs`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize};
 use std::time::Duration;
 
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::VolumeCopyConfig;
 use super::super::dest_name_index::DestNameIndex;
-use super::super::transfer_driver::LeafProgressLedger;
+use super::super::transfer_driver::{LeafProgressLedger, PreSkips};
 use super::super::transfer_probe::OperationProbe;
 use super::copy::CopyCells;
 use super::preflight::SourceHint;
@@ -50,7 +49,7 @@ pub(super) struct ConcurrentCopy<'a> {
     /// The one destination listing Phase 0.6 already paid for, indexed for name
     /// lookups. `None` ⇒ probe per file.
     pub(super) dest_index: &'a Option<DestNameIndex>,
-    pub(super) pre_skip_paths: &'a HashSet<AppPathBuf>,
+    pub(super) pre_skips: &'a PreSkips,
     pub(super) source_hints: &'a HashMap<AppPathBuf, SourceHint>,
     pub(super) progress_interval: Duration,
     /// Real (source, dest) volume ids for the operation-log journal. `None` for
@@ -58,8 +57,6 @@ pub(super) struct ConcurrentCopy<'a> {
     pub(super) journal_volumes: &'a Option<(String, String)>,
     pub(super) op_probe: &'a Option<Arc<OperationProbe>>,
     pub(super) leaf_ledger: Arc<LeafProgressLedger>,
-    pub(super) files_skipped_atomic: Arc<AtomicUsize>,
-    pub(super) bytes_skipped_atomic: Arc<AtomicU64>,
     pub(super) last_progress_mutex: Arc<std::sync::Mutex<Instant>>,
     pub(super) cells: CopyCells,
 }

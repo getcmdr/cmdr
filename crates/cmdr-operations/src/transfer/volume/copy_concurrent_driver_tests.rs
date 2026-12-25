@@ -33,7 +33,7 @@ use crate::ledger::{WrittenFile, WrittenIdentity};
 use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
 use crate::transfer::dest_name_index::DestNameIndex;
-use crate::transfer::transfer_driver::LeafProgressLedger;
+use crate::transfer::transfer_driver::{LeafProgressLedger, PreSkips, SourceLeaves};
 use crate::transfer::transfer_probe::OperationProbe;
 use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError, WriteOperationType};
 use cmdr_fs::app_path;
@@ -154,15 +154,13 @@ struct Harness {
     events: Arc<dyn OperationEventSink>,
     config: VolumeCopyConfig,
     source_paths: Vec<AppPathBuf>,
-    pre_skip_paths: HashSet<AppPathBuf>,
+    pre_skips: PreSkips,
     source_hints: HashMap<AppPathBuf, SourceHint>,
     dest_index: Option<DestNameIndex>,
     journal_volumes: Option<(String, String)>,
     op_probe: Option<Arc<OperationProbe>>,
     files_done: Arc<AtomicUsize>,
     leaf_ledger: Arc<LeafProgressLedger>,
-    files_skipped: Arc<AtomicUsize>,
-    bytes_skipped: Arc<AtomicU64>,
     last_progress: Arc<std::sync::Mutex<Instant>>,
     cells: CopyCells,
 }
@@ -177,7 +175,7 @@ impl Harness {
             events: Arc::clone(&events),
             config: merge_config(),
             source_paths: crate::testing::app_paths_of(source_paths),
-            pre_skip_paths: HashSet::new(),
+            pre_skips: PreSkips::default(),
             source_hints: HashMap::new(),
             dest_index: None,
             journal_volumes: None,
@@ -193,8 +191,6 @@ impl Harness {
                 0,
                 Duration::from_millis(0),
             ),
-            files_skipped: Arc::new(AtomicUsize::new(0)),
-            bytes_skipped: Arc::new(AtomicU64::new(0)),
             last_progress: Arc::new(std::sync::Mutex::new(Instant::now())),
             cells: CopyCells::default(),
         }
@@ -214,14 +210,12 @@ impl Harness {
             file_window: super::super::merge_ctx::FileWindow::new(concurrency),
             dest_dir_is_ours: false,
             dest_index: &self.dest_index,
-            pre_skip_paths: &self.pre_skip_paths,
+            pre_skips: &self.pre_skips,
             source_hints: &self.source_hints,
             progress_interval: Duration::from_millis(0),
             journal_volumes: &self.journal_volumes,
             op_probe: &self.op_probe,
             leaf_ledger: Arc::clone(&self.leaf_ledger),
-            files_skipped_atomic: Arc::clone(&self.files_skipped),
-            bytes_skipped_atomic: Arc::clone(&self.bytes_skipped),
             last_progress_mutex: Arc::clone(&self.last_progress),
             cells: self.cells.clone(),
         }
@@ -268,13 +262,17 @@ impl Harness {
         self.source_hints = preflight.source_hints;
     }
 
-    /// `(files_done, bytes_done, files_skipped, bytes_skipped)`.
+    /// `(files_done, bytes_done, files_skipped, bytes_processed)`.
     fn counters(&self) -> (usize, u64, usize, u64) {
+        let said = self
+            .state
+            .endings
+            .completion("driver-unit-test", WriteOperationType::Copy);
         (
             self.files_done.load(Ordering::Relaxed),
             self.leaf_ledger.finished_bytes(),
-            self.files_skipped.load(Ordering::Relaxed),
-            self.bytes_skipped.load(Ordering::Relaxed),
+            said.files_skipped,
+            said.bytes_processed,
         )
     }
 }
@@ -531,7 +529,7 @@ async fn a_swap_whose_stream_fails_leaves_the_original_whole() {
 /// anything: no probe, no ledger entry, and — the part that would go wrong
 /// quietly — no second credit to the progress counters.
 ///
-/// `pre_skip_paths` holds clashes resolved and counted BEFORE the driver
+/// `pre_skips` holds clashes resolved and counted BEFORE the driver
 /// started. Crediting them again here would report more files done than the
 /// operation has.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -543,7 +541,11 @@ async fn a_pre_skipped_source_is_dropped_without_being_counted_again() {
 
     let sources = vec![PathBuf::from("/a.txt")];
     let mut harness = Harness::new(&engine, &sources);
-    harness.pre_skip_paths.insert(app_path!("/a.txt").to_owned());
+    harness.pre_skips.add(
+        app_path!("/a.txt").to_owned(),
+        crate::endings::LeftOut::AlreadyThere,
+        SourceLeaves::one(3),
+    );
 
     let ctx = harness.ctx(source as Arc<dyn Volume>, dest, 4);
     let prepared = ctx

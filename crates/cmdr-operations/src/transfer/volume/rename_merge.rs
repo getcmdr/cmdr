@@ -54,6 +54,7 @@
 //! `name → MergeChildResolution` map so a late collision on an already-resolved
 //! child finalizes its stored decision instead of re-prompting.
 
+use super::super::super::endings::NotLanded;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -67,7 +68,7 @@ use super::super::super::state::WriteOperationState;
 use super::super::super::types::{VolumeCopyConfig, WriteOperationError};
 use super::super::dest_name_index::{DestLookup, DestNameIndex};
 use super::super::volume_outage::{OutageFailure, through_outages};
-use super::conflict::{ResolvedConflict, resolve_volume_conflict};
+use super::conflict::{ClashOutcome, ResolvedConflict, resolve_volume_conflict};
 use super::cut_off_rename::rename_riding_out_drops;
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::listed_name::{ListedName, listed_path};
@@ -105,6 +106,9 @@ pub(super) struct RenameMergeCtx<'a> {
     /// that stops partway knows whether it did something an undo can't take back. Shared across
     /// levels, as `overwrote` is.
     pub moved_any: &'a std::sync::atomic::AtomicBool,
+    /// Set `true` once any child stayed for its clash, so a merge that moved nothing knows it
+    /// left something. Shared across levels, as `overwrote` is.
+    pub left_any: &'a std::sync::atomic::AtomicBool,
 }
 
 /// May this entry be MERGED into, rather than renamed as one opaque thing?
@@ -533,8 +537,13 @@ async fn resolve_child(
     .await;
 
     match resolved.map_err(|e| e.into_write_error())? {
-        None => Ok((MergeChildResolution::Skip, AtTheName::default())),
-        Some(ResolvedConflict {
+        // Said once per child: a stored decision that comes round again never gets here.
+        ClashOutcome::Leave(why) => {
+            ctx.state.settle(NotLanded::LeftOut(why).ending(0), 1);
+            ctx.left_any.store(true, std::sync::atomic::Ordering::Relaxed);
+            Ok((MergeChildResolution::Skip, AtTheName::default()))
+        }
+        ClashOutcome::Land(ResolvedConflict {
             write_path,
             replaces,
             reserved_placeholder,

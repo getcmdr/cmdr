@@ -24,6 +24,7 @@
 //! call, and `known_directory_paths` so `build_pre_skip_set` can exclude
 //! top-level directories from the file-only bulk-skip.
 
+use super::super::super::endings::LeftOut;
 use crate::rt::Instant;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::{HashMap, HashSet};
@@ -38,7 +39,7 @@ use super::super::super::types::{
     CancelRollback, VolumeCopyConfig, WriteCancelledEvent, WriteOperationError, WriteOperationPhase,
     WriteOperationType, WriteProgressEvent,
 };
-use super::super::transfer_driver::SourceLeaves;
+use super::super::transfer_driver::{PreSkips, SourceLeaves};
 use super::super::volume_outage::{OutageAnnounce, OutageEnd, through_outages, wait_while_out};
 use super::folder_metadata::SourceFolderDates;
 use super::link_carry::LinkCarry;
@@ -94,15 +95,17 @@ impl SourceHint {
         hint.map_or(SourceLeaves::one(0), |hint| hint.leaves)
     }
 
-    /// What skipping all of `sources` up front credits.
-    pub(super) fn leaves_of_all<'a>(
-        sources: impl IntoIterator<Item = &'a AppPathBuf>,
+    /// Passes all of `sources` by up front, for `why`, each with what its hint says it holds.
+    pub(super) fn pass_by(
+        skips: &mut PreSkips,
+        sources: impl IntoIterator<Item = AppPathBuf>,
+        why: LeftOut,
         hints: &HashMap<AppPathBuf, Self>,
-    ) -> SourceLeaves {
-        sources
-            .into_iter()
-            .map(|source| Self::leaves_of(hints.get(source).copied()))
-            .fold(SourceLeaves::NONE, SourceLeaves::and)
+    ) {
+        for source in sources {
+            let leaves = Self::leaves_of(hints.get(&source).copied());
+            skips.add(source, why, leaves);
+        }
     }
 }
 
@@ -485,7 +488,7 @@ pub(super) async fn scan_volume_sources(
                 is_directory: true,
                 size: None,
                 // Nothing of it was counted, so skipping it owes the bars nothing.
-                leaves: SourceLeaves::NONE,
+                leaves: SourceLeaves::scanned(true, 0, 0),
                 modified_at: None,
                 created_at: None,
             },

@@ -724,7 +724,7 @@ impl WriteOperationState {
     /// Records the `picked` items of a copy or move whose sources all changed or left before its
     /// engine ran: each a skip its own event announced as [`SkipReason::Drift`]. A cancel settled
     /// none.
-    fn note_nothing_left(&self, ended: CheckEnded, picked: usize) {
+    pub(crate) fn note_nothing_left(&self, ended: CheckEnded, picked: usize) {
         if ended == CheckEnded::NothingLeft {
             self.settle(NotLanded::because(SkipReason::Drift).ending(0), picked);
         }

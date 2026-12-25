@@ -11,6 +11,7 @@
 //! copy-then-delete engine instead (`moves_by_copy`, `DETAILS.md` § "A
 //! same-volume move whose renames copy").
 
+use super::super::super::endings::{ItemEnding, LeftOut, NotLanded, Stayed};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
@@ -28,16 +29,16 @@ use super::super::super::refused_destination::refuse_unholdable_destination_on;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder, from_sources};
 use super::super::super::types::{
-    CancelRollback, SourceItemOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
-    WriteOperationError, WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteSourceItemDoneEvent,
+    CancelRollback, SourceItemOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteErrorEvent, WriteOperationError,
+    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteSourceItemDoneEvent,
 };
 use super::super::transfer_driver::{
-    ConflictDecision, ConflictDecisionInput, DriverConfig, PostLoopIntent, ResolveFut, SourceLeaves, SourceVerdict,
-    TransferContext, TransferFut, TransferOutcome, build_pre_skip_set, drive_transfer_serial_async,
+    ConflictDecision, ConflictDecisionInput, DriverConfig, PostLoopIntent, PreSkips, ResolveFut, SourceLeaves,
+    SourceVerdict, TransferContext, TransferFut, TransferOutcome, build_pre_skip_set, drive_transfer_serial_async,
     emit_source_outcome,
 };
 use super::super::volume_outage::{OutageFailure, through_outages};
-use super::conflict::resolve_volume_conflict;
+use super::conflict::{ClashOutcome, resolve_volume_conflict};
 use super::cut_off_rename::{moved_source_is_a_folder, name_an_item_already_moved, rename_riding_out_drops};
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::item_identity::is_already_at;
@@ -67,7 +68,14 @@ fn landed_whole(
 ) {
     let tree = state.transfer_tree.reporter();
     tree.complete_whole(tree.source(source));
+    landed(state, 1);
     emit_source_outcome(events, operation_id, source, SourceVerdict::Done, source_removed);
+}
+
+/// Records `items` picked items as where they were asked to go. A rename moves no bytes.
+fn landed(state: &WriteOperationState, items: usize) {
+    let stayed = Stayed::Nothing;
+    state.settle(ItemEnding::Landed { bytes: 0, stayed }, items);
 }
 
 impl crate::Operations {
@@ -184,6 +192,7 @@ impl crate::Operations {
                 // moment there is: an approved operation can sit queued behind a long
                 // transfer, so the check belongs after admission, not at approval.
                 // `../../source_binding.rs`.
+                let picked = source_paths.len();
                 let bound = crate::source_binding::retain_bound_sources_on(
                     volume.as_ref(),
                     &*events,
@@ -198,7 +207,10 @@ impl crate::Operations {
                 // The check that ended the operation already sent its terminal event; how it
                 // ended (nothing left to do, or cancelled) is the journal's to say below.
                 let result: Result<(), WriteOperationError> = match bound {
-                    Err(ended) => ended.outcome(),
+                    Err(ended) => {
+                        state.note_nothing_left(ended, picked);
+                        ended.outcome()
+                    }
                     Ok(source_paths) => {
                         // A picked link its mount gives away: a rename there takes what it leads to.
                         let links = crate::share_links::refuse_picked_links(
@@ -225,10 +237,11 @@ impl crate::Operations {
                     }
                 };
 
-                journal::finalize_op(
+                journal::finalize_op_recorded(
                     state.scope(),
                     OpKind::Move,
                     journal::execution_status_from_error(result.as_ref().err()),
+                    &state.endings,
                 );
 
                 match result {
@@ -437,6 +450,8 @@ pub async fn move_within_same_volume_with_progress(
         });
     }
     let already_in_place = already_in_place.len();
+    state.endings.plan_more(already_in_place, 0);
+    landed(state, already_in_place);
     let source_paths = &remaining[..];
 
     // ❗ An entry whose rename isn't one call here (an object store's folder or
@@ -484,6 +499,7 @@ pub async fn move_within_same_volume_with_progress(
     // in what the dialog counts down.
     let total_files = source_paths.len() + already_in_place;
     let total_bytes = 0u64;
+    state.endings.plan_more(source_paths.len(), total_bytes);
     let known_directory_paths = top_level.known_directory_paths();
     let ordered_sources = move_sources_in_order(state, source_paths, &top_level.source_hints);
     let source_paths = ordered_sources.as_slice();
@@ -520,7 +536,7 @@ pub async fn move_within_same_volume_with_progress(
 
     // Bulk-skip is file-only. Top-level directory matches are excluded so
     // their non-conflicting children still move.
-    let pre_skip_paths = build_pre_skip_set(
+    let clashing = build_pre_skip_set(
         source_paths,
         config.conflict_resolution,
         &config.pre_known_conflicts,
@@ -528,7 +544,8 @@ pub async fn move_within_same_volume_with_progress(
     );
     // A rename moves no bytes (`total_bytes == 0`), so bulk-skipped sources
     // credit 0 bytes too — only the file counter tracks progress on this path.
-    let bulk_skipped = SourceLeaves::scanned(false, pre_skip_paths.len(), 0);
+    let mut pre_skips = PreSkips::default();
+    SourceHint::pass_by(&mut pre_skips, clashing, LeftOut::AlreadyThere, &source_hints);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Move,
@@ -561,8 +578,7 @@ pub async fn move_within_same_volume_with_progress(
             dest_app,
             total_files,
             total_bytes,
-            bulk_skipped,
-            &pre_skip_paths,
+            &pre_skips,
             &driver_config,
             // A same-volume move keeps the entry it moves, name and all.
             super::landing::top_level_precheck(state, &volume, None, super::landing::NewName::Keep),
@@ -623,7 +639,7 @@ pub async fn move_within_same_volume_with_progress(
                         .await;
                         let resolved = resolved.map_err(|e| e.into_write_error())?;
                         Ok(match resolved {
-                            None => {
+                            ClashOutcome::Leave(why) => {
                                 log::debug!(
                                     "move_within_same_volume: skipping {} due to conflict resolution",
                                     LogPrivate::path(&source_app)
@@ -632,10 +648,11 @@ pub async fn move_within_same_volume_with_progress(
                                 // so a skip credits 0 bytes — the file counter alone
                                 // tracks progress on this path.
                                 ConflictDecision::Skip {
-                                    leaves: SourceLeaves::one(0),
+                                    leaves: SourceHint::leaves_of(source_hint),
+                                    why,
                                 }
                             }
-                            Some(rc) => {
+                            ClashOutcome::Land(rc) => {
                                 // Same-volume move replaces by renaming the SOURCE
                                 // onto the name, so it never needs the cross-volume
                                 // temp for the new bytes. It does need the name free:
@@ -807,12 +824,13 @@ pub async fn move_within_same_volume_with_progress(
                             // seen a folder born after its look. Skipped as the clash it is.
                             super::conflict::note_folder_clash_skip(&state, &source_app);
                             return Ok(TransferOutcome::Skipped {
-                                leaves: SourceLeaves::one(0),
-                                reason: None,
+                                leaves: SourceLeaves::scanned(true, 1, 0),
+                                why: NotLanded::ALREADY_THERE,
                             });
                         }
                         if source_is_dir && dest_item_is_dir {
                             let moved_any = std::sync::atomic::AtomicBool::new(false);
+                            let left_any = std::sync::atomic::AtomicBool::new(false);
                             let merge_ctx = RenameMergeCtx {
                                 volume: &volume,
                                 events: &*events,
@@ -822,6 +840,7 @@ pub async fn move_within_same_volume_with_progress(
                                 apply_to_all: &apply_to_all,
                                 overwrote: &merge_overwrote,
                                 moved_any: &moved_any,
+                                left_any: &left_any,
                             };
                             // Register both halves of every deep child rename with
                             // the downloads watcher's ignore set. No-ops on
@@ -837,6 +856,18 @@ pub async fn move_within_same_volume_with_progress(
                                 journal::note_not_rollbackable(state.scope(), NotRollbackableReason::DirectoryMerge);
                             }
                             merged?;
+                            // Every child stayed, so the folder moved nothing: it's skipped, like one
+                            // refused whole. The merge counted each child.
+                            if left_any.load(std::sync::atomic::Ordering::Relaxed)
+                                && !moved_any.load(std::sync::atomic::Ordering::Relaxed)
+                            {
+                                let tree = state.transfer_tree.reporter();
+                                tree.skip_whole(tree.source(&source_app));
+                                state.endings.source_left_out(true);
+                                let verdict = SourceVerdict::Skipped(None);
+                                emit_source_outcome(&*events, &operation_id, &source_app, verdict, false);
+                                return Ok(TransferOutcome::Transferred { bytes: 0 });
+                            }
                             // The row below names the PRE-EXISTING destination folder,
                             // which also holds files this operation never touched, so
                             // renaming it back would carry them off to the source. The
@@ -941,39 +972,10 @@ pub async fn move_within_same_volume_with_progress(
     }
 
     let files_moved = outcome.files_done;
-    let bytes_moved = outcome.bytes_done;
-    let files_skipped = outcome.files_skipped;
 
     match outcome.intent {
         PostLoopIntent::Completed => {
-            log::info!(
-                "move_within_same_volume: completed op={}, files={}, bytes={}",
-                operation_id,
-                files_moved,
-                bytes_moved
-            );
-            events.emit_complete(WriteCompleteEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: WriteOperationType::Move,
-                files_processed: files_moved + already_in_place,
-                files_skipped,
-                bytes_processed: bytes_moved,
-                appeared_during_move: None,
-                top_level_skipped: None,
-                refused: None,
-                may_be_deleted: None,
-                metadata_left_behind: None,
-                durability_unconfirmed: None,
-                locked_kept: None,
-                already_gone: None,
-                attribute_skips: None,
-                left_out: None,
-                skip_reasons: state.skip_counts.take_reasons(),
-                out_of_reach: None,
-                asked_about_archive: None,
-                kept_aside: Vec::new(),
-                unlisted_in_archive: 0,
-            });
+            events.emit_complete(state.endings.completion(operation_id, WriteOperationType::Move));
             Ok(())
         }
         PostLoopIntent::Cancelled => {

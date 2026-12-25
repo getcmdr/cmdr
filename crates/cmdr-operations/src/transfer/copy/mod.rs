@@ -543,10 +543,9 @@ pub(crate) fn copy_files_with_progress_inner(
             // refused cross-type item read as copied in the toast.
             Ok(match landed {
                 FileVerdict::CarriedOut => TransferOutcome::Transferred { bytes: bytes_delta },
-                FileVerdict::Skipped(_) => TransferOutcome::Skipped {
+                FileVerdict::Skipped(why) => TransferOutcome::Skipped {
                     leaves: SourceLeaves::one(bytes_delta),
-                    // The closure reported its own verdict above.
-                    reason: None,
+                    why,
                 },
             })
         },

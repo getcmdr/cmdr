@@ -15,6 +15,8 @@
 //! - Local → MTP: Uses volume.import_from_local()
 //! - MTP → Local: Uses volume.export_to_local()
 
+use super::super::super::endings::{LeftOut, NotLanded};
+use super::super::super::reversal::is_undone;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashSet;
 use std::future::Future;
@@ -23,7 +25,7 @@ use crate::summary::volume_items_at;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::super::super::conflict::ApplyToAll;
@@ -42,7 +44,7 @@ use super::super::super::types::{
 };
 use super::super::super::wire_paths::{start_native_on, start_natives};
 use super::super::dest_name_index::DestNameIndex;
-use super::super::transfer_driver::{LeafProgressLedger, build_pre_skip_set};
+use super::super::transfer_driver::{LeafProgressLedger, PreSkips, build_pre_skip_set};
 use super::super::volume_outage::through_outages;
 use super::link_carry::LinkCarry;
 use super::preflight::{SourceHint, scan_volume_sources, sources_in_tree_order};
@@ -86,8 +88,8 @@ const ABORT_DRAIN_DEADLINE: Duration = Duration::from_secs(1);
 /// The op-wide cells `copy_volumes_with_progress` shares with whichever driver
 /// runs (`copy_concurrent.rs` or `copy_serial.rs`). Each driver gets a clone,
 /// so the post-loop keeps reading what the driver recorded.
-// DEFAULT-OK: an operation starts with nothing written, created, set aside, or
-// skipped, and no "…all" choice made, so every cell's zero value is the truth.
+// DEFAULT-OK: an operation starts with nothing written, created, or set aside, and no
+// "…all" choice made, so every cell's zero value is the truth.
 #[derive(Clone, Default)]
 pub(super) struct CopyCells {
     /// "Apply to all" for conflicts, shared between the top-level conflict
@@ -111,12 +113,6 @@ pub(super) struct CopyCells {
     /// back by a rollback, and by a stop or a failure put back or kept beside
     /// the name (`displaced_destination.rs`).
     pub(super) displaced: Arc<DisplacedLedger>,
-    /// Deep-merge skips (children a merge resolved to Skip), invisible to the
-    /// driver's top-level skip accounting: both drivers fold each source's
-    /// `CreatedPaths::skipped_file_count` in here, and the post-loop adds the
-    /// totals to the op-wide `files_skipped` / `bytes_skipped`.
-    pub(super) deep_skipped_files: Arc<AtomicUsize>,
-    pub(super) deep_skipped_bytes: Arc<AtomicU64>,
     /// Which symlinks this copy lands as symlinks (`link_carry.rs`).
     pub(super) links: Arc<LinkCarry>,
 }
@@ -385,6 +381,7 @@ impl crate::Operations {
                 // moment there is: an approved operation can sit queued behind a long
                 // transfer, so the check belongs after admission, not at approval.
                 // `../../source_binding.rs`.
+                let picked = source_paths.len();
                 let bound = retain_bound_sources_on(
                     source_volume.as_ref(),
                     &*events,
@@ -399,7 +396,10 @@ impl crate::Operations {
                 // The check that ended the operation already sent its terminal event; how it
                 // ended (nothing left to do, or cancelled) is the journal's to say below.
                 let result: Result<(), WriteFailure> = match bound {
-                    Err(ended) => ended.outcome().map_err(WriteFailure::synthetic),
+                    Err(ended) => {
+                        state.note_nothing_left(ended, picked);
+                        ended.outcome().map_err(WriteFailure::synthetic)
+                    }
                     Ok(source_paths) => {
                         copy_volumes_with_progress(
                             Arc::clone(&events),
@@ -415,10 +415,11 @@ impl crate::Operations {
                     }
                 };
 
-                journal::finalize_op(
+                journal::finalize_op_recorded(
                     state.scope(),
                     OpKind::Copy,
                     journal::execution_status_from_error(result.as_ref().err().map(|f| &f.error)),
+                    &state.endings,
                 );
 
                 match result {
@@ -636,24 +637,6 @@ pub(crate) fn transfer_concurrency(source: &dyn Volume, dest: &dyn Volume) -> us
     pair.min(MAX_TRANSFER_CONCURRENCY)
 }
 
-/// Formats the trailing "(of which skipped N file(s), X)" annotation for
-/// the completion log. Returns an empty string when nothing was skipped, so
-/// the log stays terse on the happy path. Byte counts go through
-/// `search::query::format_size` so a 35 GiB skip doesn't read as
-/// `37656214069 bytes`.
-fn format_skipped_suffix(files_skipped: usize, bytes_skipped: u64) -> String {
-    if files_skipped == 0 {
-        return String::new();
-    }
-    let noun = if files_skipped == 1 { "file" } else { "files" };
-    format!(
-        " (of which skipped {} {}, {})",
-        files_skipped,
-        noun,
-        cmdr_fs::byte_size::format_size(bytes_skipped),
-    )
-}
-
 /// Internal function that performs the actual copy with progress reporting.
 ///
 /// Exposed as `pub(crate)` under `cfg(test)` so integration tests in sibling
@@ -843,6 +826,9 @@ pub async fn copy_volumes_with_progress(
     );
     let source_paths = ordered_sources.as_slice();
     let mut source_hints = preflight.source_hints;
+    // One of several copies a synchronize run puts on one state says only what it did itself.
+    let endings_before = state.endings.so_far();
+    state.endings.plan_more(total_files, total_bytes);
 
     // Phase 2: Check destination space, where the destination can report it,
     // unless the person chose to copy anyway (`SpaceShortfall`). A drop is waited out.
@@ -867,18 +853,10 @@ pub async fn copy_volumes_with_progress(
     // its running totals in `SerialOutcome` instead. (The stall watchdog used to
     // read `atomic_bytes_done` and so called every serial transfer stalled;
     // `transfer_probe.rs::OperationProbe::bytes_done` says what it reads now.)
-    // The `*_skipped` atomics are a subset, counting only bulk-skip + per-iter
-    // Skip resolutions; we use them to annotate the completion log.
     let files_done_atomic = Arc::new(AtomicUsize::new(0));
-    let files_skipped_atomic = Arc::new(AtomicUsize::new(0));
-    let bytes_skipped_atomic = Arc::new(AtomicU64::new(0));
     let last_progress_mutex = Arc::new(std::sync::Mutex::new(crate::rt::now()));
     let files_done;
     let bytes_done;
-    // What the terminal event reports, a source skipped whole as one item: `(files, bytes)`.
-    let processed: (usize, u64);
-    let mut files_skipped;
-    let mut bytes_skipped;
     let progress_interval = Duration::from_millis(config.progress_interval_ms);
     // The concurrent path's byte ledger: every task mints its leaves from it,
     // so several sources streaming at once each hold their own share of the
@@ -962,7 +940,7 @@ pub async fn copy_volumes_with_progress(
     // dropping the whole subtree would lose non-conflicting files. Top-level
     // directory paths come from `preflight.known_directory_paths()` (computed
     // from the batched scan's `is_directory` hints).
-    let mut pre_skip_paths: HashSet<AppPathBuf> = build_pre_skip_set(
+    let mut clashing: HashSet<AppPathBuf> = build_pre_skip_set(
         source_paths,
         config.conflict_resolution,
         &config.pre_known_conflicts,
@@ -975,7 +953,7 @@ pub async fn copy_volumes_with_progress(
     // duplicate would silently do nothing. `resolve_volume_conflict` redirects
     // these to a free ` (N)` name instead of ever asking. Local twin:
     // `../copy/mod.rs`. `DETAILS.md` § "Self-collision (duplicating in place)".
-    pre_skip_paths.retain(|source| {
+    clashing.retain(|source| {
         let chosen = chosen_leaf(&config.leaves, source);
         match top_level(dest_path, source, chosen) {
             TopLevel::At(lands_at) => !is_the_same_item(&source_volume, source, &dest_volume, &lands_at),
@@ -983,30 +961,39 @@ pub async fn copy_volumes_with_progress(
         }
     });
 
-    let bulk_skipped = SourceHint::leaves_of_all(&pre_skip_paths, &source_hints);
+    let mut pre_skips = PreSkips::default();
+    SourceHint::pass_by(&mut pre_skips, clashing, LeftOut::AlreadyThere, &source_hints);
 
     // The concurrent path keeps its own bulk-skip emit so its shared atomics
     // stay consistent; the serial path delegates the bulk-skip prelude to
     // `drive_transfer_serial_async` (which emits one progress event from its
-    // own prelude using `bulk_skipped`).
-    if use_concurrent_path && !pre_skip_paths.is_empty() {
-        let new_files = files_done_atomic.fetch_add(bulk_skipped.files, Ordering::Relaxed) + bulk_skipped.files;
-        leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped);
-        pre_skip_paths.iter().for_each(|path| leaf_ledger.source_ended(path));
-        leaf_ledger.credit_finished(bulk_skipped.bytes);
+    // own prelude).
+    if use_concurrent_path && !pre_skips.is_empty() {
+        let (bulk_files, bulk_bytes) = pre_skips.totals();
+        let new_files = files_done_atomic.fetch_add(bulk_files, Ordering::Relaxed) + bulk_files;
+        for source in source_paths {
+            if let Some((why, leaves)) = pre_skips.get(source) {
+                leaf_ledger.source_ended(source);
+                state.endings.source_left_out_whole(
+                    NotLanded::LeftOut(why),
+                    leaves.is_folder,
+                    leaves.files,
+                    leaves.bytes,
+                );
+            }
+        }
+        leaf_ledger.credit_finished(bulk_bytes);
         let new_bytes = leaf_ledger.finished_bytes();
-        files_skipped_atomic.fetch_add(pre_skip_paths.len(), Ordering::Relaxed);
-        bytes_skipped_atomic.fetch_add(bulk_skipped.bytes, Ordering::Relaxed);
         log::info!(
             "copy_volumes_with_progress: bulk-skipping {} pre-known conflicts ({} bytes) before main iteration",
-            pre_skip_paths.len(),
-            bulk_skipped.bytes
+            pre_skips.len(),
+            bulk_bytes
         );
         // Tell the estimator: bulk-skip credit is past work, not throughput.
         // Unrecorded, the first per-task progress callback's delta against
         // `(0, 0)` pins `bytes_per_second` at GB/s level. Same pattern as the
         // driver's serial preludes.
-        state.note_skipped(bulk_skipped.files, bulk_skipped.bytes);
+        state.note_skipped(bulk_files, bulk_bytes);
         state.emit_progress_via_sink(
             &*events,
             WriteProgressEvent::new(
@@ -1080,14 +1067,12 @@ pub async fn copy_volumes_with_progress(
             file_window: file_window.clone(),
             dest_dir_is_ours,
             dest_index: &dest_index,
-            pre_skip_paths: &pre_skip_paths,
+            pre_skips: &pre_skips,
             source_hints: &source_hints,
             progress_interval,
             journal_volumes: &journal_volumes,
             op_probe: &op_probe,
             leaf_ledger: Arc::clone(&leaf_ledger),
-            files_skipped_atomic: Arc::clone(&files_skipped_atomic),
-            bytes_skipped_atomic: Arc::clone(&bytes_skipped_atomic),
             last_progress_mutex: Arc::clone(&last_progress_mutex),
             cells: cells.clone(),
         });
@@ -1097,9 +1082,6 @@ pub async fn copy_volumes_with_progress(
         // Sync counters for post-loop reporting.
         files_done = files_done_atomic.load(Ordering::Relaxed);
         bytes_done = leaf_ledger.finished_bytes();
-        processed = leaf_ledger.processed(bytes_done);
-        files_skipped = files_skipped_atomic.load(Ordering::Relaxed);
-        bytes_skipped = bytes_skipped_atomic.load(Ordering::Relaxed);
     } else {
         // One source at a time, in `volume/copy_serial.rs`: too few sources to be
         // worth spawning tasks, or a backend that admits one operation at a time.
@@ -1116,8 +1098,7 @@ pub async fn copy_volumes_with_progress(
             total_files,
             total_bytes,
             unknown_length_files,
-            bulk_skipped,
-            pre_skip_paths: &pre_skip_paths,
+            pre_skips: &pre_skips,
             source_hints: std::mem::take(&mut source_hints),
             progress_interval,
             journal_volumes: &journal_volumes,
@@ -1127,9 +1108,6 @@ pub async fn copy_volumes_with_progress(
         let outcome = Box::pin(driving).await;
         files_done = outcome.files_done;
         bytes_done = outcome.bytes_done;
-        processed = outcome.processed;
-        files_skipped = outcome.files_skipped;
-        bytes_skipped = outcome.bytes_skipped;
         copy_error = outcome.copy_error;
         went_through_all = outcome.went_through_all;
     }
@@ -1137,15 +1115,10 @@ pub async fn copy_volumes_with_progress(
         copied_paths,
         created_dirs,
         displaced,
-        deep_skipped_files,
-        deep_skipped_bytes,
         ..
     } = cells;
-
-    // Fold the deep-merge skips (invisible to the driver's top-level accounting)
-    // into the op-wide skip tally so the terminal `files_skipped` is honest.
-    files_skipped += deep_skipped_files.load(Ordering::Relaxed);
-    bytes_skipped += deep_skipped_bytes.load(Ordering::Relaxed);
+    // What a cancel says it went through, before a rollback takes any of it back.
+    let settled = state.endings.settled_since(&endings_before);
 
     // Unwrap shared containers for post-loop logic.
     let mut copied_paths: Vec<WrittenFile<AppPathBuf>> = Arc::try_unwrap(copied_paths)
@@ -1214,14 +1187,6 @@ pub async fn copy_volumes_with_progress(
     let staged_leftovers = super::cleanup::clean_abandoned_staged_writes(&dest_volume, state, reported_failure).await;
 
     if copy_error.is_none() && state.intent().leaves_done(went_through_all) {
-        // All files copied successfully
-        log::info!(
-            "copy_volumes_with_progress: completed op={} files={} bytes={}{}",
-            operation_id,
-            processed.0,
-            bytes_done,
-            format_skipped_suffix(files_skipped, bytes_skipped),
-        );
         // What a landed replacement replaced goes; the rest comes back.
         displaced.discard_replaced(&dest_volume).await;
 
@@ -1248,17 +1213,10 @@ pub async fn copy_volumes_with_progress(
             metadata_left_behind: state.metadata_losses.left_behind(operation_id),
             durability_unconfirmed,
             out_of_reach: state.out_of_reach([]),
-            top_level_skipped: Some(state.skip_counts.take_top_level(&known_directory_paths)),
-            skip_reasons: state.skip_counts.take_reasons(),
-            kept_aside: Vec::new(),
             unlisted_in_archive: source_volume.unlisted_files(),
-            ..WriteCompleteEvent::counted(
-                operation_id,
-                WriteOperationType::Copy,
-                processed.0,
-                files_skipped,
-                processed.1,
-            )
+            ..state
+                .endings
+                .completion_since(&endings_before, operation_id, WriteOperationType::Copy)
         });
 
         return Ok(());
@@ -1288,15 +1246,21 @@ pub async fn copy_volumes_with_progress(
         .await;
         // After the reversal, which is what frees the names they come home to.
         let recovered = displaced.restore_all(&dest_volume, state).await;
+        let (outcome, decided) = (reversal.outcome(), reversal.take_decided());
+        // The folders it made were never items of its own.
+        let made: HashSet<&AppPathBuf> = created_dirs.iter().collect();
+        let gone = decided
+            .iter()
+            .filter(|(path, result)| is_undone(*result) && !made.contains(path));
+        state.endings.taken_back(gone.count());
         if let Some((_, dst_vol)) = journal_volumes.as_ref() {
-            let (outcome, decided) = (reversal.outcome(), reversal.take_decided());
             journal::record_own_rollback_on(state.scope(), dst_vol, outcome, decided);
         }
 
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Copy,
-            files_processed: processed.0,
+            files_processed: settled,
             rollback: reversal
                 .into_cancel_rollback()
                 .with_staged_leftovers(staged_leftovers)
@@ -1340,7 +1304,7 @@ pub async fn copy_volumes_with_progress(
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Copy,
-                files_processed: processed.0,
+                files_processed: settled,
                 // A plain Stop keeps what it wrote, so there is no reversal to
                 // report — but leftovers are still news, and this is the only
                 // event that carries them.

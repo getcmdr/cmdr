@@ -65,7 +65,8 @@ async fn resolve_file_over_folder(
         None,
     )
     .await
-    .expect("a refused cross-type clash is a Skip, never a failure");
+    .expect("a refused cross-type clash is a Skip, never a failure")
+    .landing();
     (dest, resolved)
 }
 
@@ -139,7 +140,8 @@ async fn a_blanket_overwrite_never_deletes_a_file_a_folder_landed_on() {
             None,
         )
         .await
-        .expect("a refused cross-type clash is a Skip, never a failure");
+        .expect("a refused cross-type clash is a Skip, never a failure")
+        .landing();
 
         assert!(
             resolved.is_none(),
@@ -204,7 +206,8 @@ async fn resolve_file_over_folder_with_latch(
         None,
     )
     .await
-    .expect("resolving a cross-type clash is never a failure");
+    .expect("resolving a cross-type clash is never a failure")
+    .landing();
     (resolved, dest)
 }
 

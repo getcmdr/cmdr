@@ -30,7 +30,7 @@
     {
       "property": "fuzz:write_sequences",
       "why": "OverwriteOlder stats the source twice, so it reads every clash as not older and skips an overwrite the person approved",
-      "file": "crates/cmdr-operations/src/transfer/volume/conflict.rs",
+      "file": "crates/cmdr-operations/src/transfer/volume/conflict_conditional.rs",
       "find": "let dst_t = dest.stat(state).await?.and_then(|m| m.modified_at);",
       "replace": "let dst_t = source.stat(state).await?.and_then(|m| m.modified_at);",
       "input": "fuzz/seeds/write_sequences/an-overwriteolder-copy-replaces-the-older-files-and-skips-the-rest",

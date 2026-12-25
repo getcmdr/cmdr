@@ -15,6 +15,7 @@
 //!
 //! Semantics, flows, and decisions: `../DETAILS.md` § "Volume copy + move".
 
+use super::super::super::endings::{LeftOut, NotLanded};
 use crate::rt::Instant;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::{HashMap, HashSet};
@@ -34,7 +35,7 @@ use super::super::super::types::{
 };
 use super::super::left_in_source::LeftInSource;
 use super::super::transfer_driver::{
-    DriverConfig, FetchFut, LeafProgressLedger, PostLoopIntent, SourceVerdict, TransferContext, TransferFut,
+    DriverConfig, FetchFut, LeafProgressLedger, PostLoopIntent, PreSkips, SourceVerdict, TransferContext, TransferFut,
     TransferOutcome, build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
 };
 use super::super::volume_outage::{OutageFailure, through_outages};
@@ -44,7 +45,7 @@ use super::link_carry::LinkCarry;
 use super::move_hints::move_sources_in_order;
 use super::preflight::SourceFileFacts;
 use super::preflight::{SourceHint, entry_kind_through_outages, scan_volume_sources};
-use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
+use super::refused_item::{NAME_REFUSED, RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::rename_carries::refuse_a_split_rename;
 use super::strategy::{copy_single_path, resolve_source_is_directory};
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_volume_error};
@@ -198,6 +199,8 @@ pub async fn move_volumes_with_progress(
     let ordered_sources = move_sources_in_order(state, source_paths, &preflight.source_hints);
     let source_paths = ordered_sources.as_slice();
     let source_hints: Arc<HashMap<AppPathBuf, SourceHint>> = Arc::new(preflight.source_hints);
+    // Beside the items that were in place already, which `move_same.rs` counted.
+    state.endings.plan_more(total_files, total_bytes);
 
     // Asked before the first byte moves: the sweep deletes each original once
     // its copy lands, and a Locked one refuses, so the person decides now
@@ -217,18 +220,26 @@ pub async fn move_volumes_with_progress(
     // Bulk-skip is **file-only** (a top-level directory matching a pre-known
     // conflict means only SOME of its children collide — dropping the whole
     // subtree would lose non-conflicting files).
-    let mut pre_skip_paths = build_pre_skip_set(
+    let clashing = build_pre_skip_set(
         source_paths,
         config.conflict_resolution,
         &config.pre_known_conflicts,
         &known_directory_paths,
     );
-    // A Locked top-level item the person said to leave goes the same way. One
-    // deeper down stays out of its folder's walk (`MergeCtx::locked`).
-    pre_skip_paths.extend(source_paths.iter().filter(|source| locked.skips_at(source)).cloned());
+    // A Locked top-level item the person said to leave goes the same way, and stays for that even
+    // where its name is taken too. One deeper down stays out of its folder's walk
+    // (`MergeCtx::locked`).
+    let left_locked = source_paths.iter().filter(|source| locked.skips_at(source)).cloned();
+    let mut pre_skips = PreSkips::default();
+    SourceHint::pass_by(
+        &mut pre_skips,
+        left_locked,
+        LeftOut::Because(SkipReason::Locked),
+        &source_hints,
+    );
     // So does a folder that stays because a folder has its name.
-    pre_skip_paths.extend(staying);
-    let bulk_skipped = SourceHint::leaves_of_all(&pre_skip_paths, &source_hints);
+    let taken = clashing.into_iter().chain(staying);
+    SourceHint::pass_by(&mut pre_skips, taken, LeftOut::AlreadyThere, &source_hints);
 
     // Operation-wide leaf-file counter for the File progress bar, and what the
     // completion reports. The driver's own `files_done` counts TOP-LEVEL sources
@@ -237,7 +248,7 @@ pub async fn move_volumes_with_progress(
     // bumps once per inner file and a top-level skip by the files the scan
     // counted for it (`DriverConfig::skip_ledger`). Seeded with the bulk-skipped leaves the
     // driver credits up front.
-    let leaf_files_done = Arc::new(AtomicUsize::new(bulk_skipped.files));
+    let leaf_files_done = Arc::new(AtomicUsize::new(pre_skips.totals().0));
     // ONE ledger for the whole move, so the leaves a folder streams at once
     // each hold their own share of the in-flight byte total. Sources run one at
     // a time here, and the driver keeps its own running `bytes_done` across
@@ -255,7 +266,6 @@ pub async fn move_volumes_with_progress(
         state.progress_interval,
     );
     leaf_ledger.expect_unknown_length_files(unknown_length_files);
-    leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Move,
@@ -284,12 +294,6 @@ pub async fn move_volumes_with_progress(
     // `volume::copy::copy_volumes_with_progress` for the full rationale.
     let config_owned: VolumeCopyConfig = config.clone();
     let operation_id_owned: String = operation_id.to_string();
-
-    // Children a deep merge skipped. The driver only sees TOP-LEVEL sources, so
-    // without this fold a folder move that skipped half its children would
-    // report "0 skipped" — and the completion toast would read as if everything
-    // moved. Mirrors `volume/copy_serial.rs`'s `deep_skipped_files`.
-    let deep_skipped_files = Arc::new(AtomicUsize::new(0));
 
     // What the source sweeps left in place, across every top-level source, for
     // the completion event (`AppearedDuringMove`).
@@ -363,8 +367,7 @@ pub async fn move_volumes_with_progress(
         dest_path,
         total_files,
         total_bytes,
-        bulk_skipped,
-        &pre_skip_paths,
+        &pre_skips,
         &driver_config,
         {
             let mut precheck = super::landing::top_level_precheck(
@@ -420,7 +423,6 @@ pub async fn move_volumes_with_progress(
             let file_window = super::merge_ctx::FileWindow::new(concurrency);
             let last_progress_time: Arc<std::sync::Mutex<Instant>> = Arc::new(std::sync::Mutex::new(crate::rt::now()));
             let leaf_ledger = Arc::clone(&leaf_ledger);
-            let deep_skipped_files = Arc::clone(&deep_skipped_files);
             let held_sweeps = Arc::clone(&held_sweeps);
             // The move keeps an in-flight table like the copy driver's, so a
             // frozen bar during a folder move gets the same "waiting on the
@@ -448,7 +450,6 @@ pub async fn move_volumes_with_progress(
                 let file_window = file_window.clone();
                 let leaf_ledger = Arc::clone(&leaf_ledger);
                 let last_progress_time = Arc::clone(&last_progress_time);
-                let deep_skipped_files = Arc::clone(&deep_skipped_files);
                 let held_sweeps = Arc::clone(&held_sweeps);
                 let source_path = ctx.source_path.to_owned();
                 let dest_item_path = ctx
@@ -504,7 +505,7 @@ pub async fn move_volumes_with_progress(
                                 super::conflict::note_folder_clash_skip(&state, &source_path);
                                 return Ok(TransferOutcome::Skipped {
                                     leaves: SourceHint::leaves_of(hint),
-                                    reason: None,
+                                    why: NotLanded::ALREADY_THERE,
                                 });
                             }
                             Ok(_) => {}
@@ -628,10 +629,10 @@ pub async fn move_volumes_with_progress(
                         Ok(b) => b,
                         // A file with no bytes and no way to land as itself: one
                         // counted skip, before the sweep, so its only copy stays.
-                        Err(e) if !source_is_dir && no_content_reason(&e).is_some() => {
+                        Err(e) if !source_is_dir && let Some(reason) = no_content_reason(&e) => {
                             return Ok(TransferOutcome::Skipped {
                                 leaves: SourceHint::leaves_of(hint),
-                                reason: no_content_reason(&e),
+                                why: NotLanded::because(reason),
                             });
                         }
                         // The destination refused this source's OWN name (a
@@ -649,7 +650,7 @@ pub async fn move_volumes_with_progress(
                                 Ok(()) => {
                                     return Ok(TransferOutcome::Skipped {
                                         leaves: SourceHint::leaves_of(hint),
-                                        reason: Some(SkipReason::NameRefused),
+                                        why: NAME_REFUSED,
                                     });
                                 }
                                 Err(e) => return Err(copy_phase_failed(e, &source_path, &dest_item_path)),
@@ -675,16 +676,13 @@ pub async fn move_volumes_with_progress(
                     // appeared while the folder copied, or an original saved
                     // over after the copy read it (`source_sweep.rs`).
                     let skipped = created.skipped_source_paths();
-                    // The FILE count, ❌ never `skipped.len()`: one skipped
-                    // folder (a refused name) is one path but every file in it.
-                    deep_skipped_files.fetch_add(created.skipped_file_count(), Ordering::Relaxed);
                     // The copy landed, so the item is done with for now; the
                     // sweep speaks again, and its word is the last
                     // (`../../DETAILS.md` § "Per-source outcomes"). A folder
                     // whose every file was declined landed nothing: a skip.
                     let verdict =
                         if source_is_dir && !skipped.is_empty() && created.files.lock_ignore_poison().is_empty() {
-                            state.skip_counts.note_source(&source_path);
+                            state.endings.source_left_out(true);
                             SourceVerdict::Skipped(created.skip_reason())
                         } else {
                             SourceVerdict::Done
@@ -764,12 +762,9 @@ pub async fn move_volumes_with_progress(
         }
     }
 
-    // The ledger's count, ❌ never `outcome.files_done` (top-level sources).
-    let files_done = leaf_ledger.files_processed();
-    let bytes_done = outcome.bytes_done;
-    // Top-level skips the driver counted, PLUS the deep-merge children skipped
-    // inside folder sources (invisible to the driver).
-    let files_skipped = outcome.files_skipped + deep_skipped_files.load(Ordering::Relaxed);
+    // Of what landed, the originals the sweeps kept: saved over since, or not theirs to take.
+    let originals_kept = left_in_source.lock_ignore_poison().originals_kept();
+    state.endings.originals_stayed(originals_kept);
 
     // Remove any staged `.cmdr-tmp-*` partial whose write didn't finish. The
     // serial driver's own error path usually cleans up as it goes; this covers
@@ -802,28 +797,13 @@ pub async fn move_volumes_with_progress(
 
     match outcome.intent {
         PostLoopIntent::Completed => {
-            log::info!(
-                "move_between_volumes: completed op={}, files={}, bytes={}",
-                operation_id,
-                files_done,
-                bytes_done
-            );
             events.emit_complete(WriteCompleteEvent {
                 appeared_during_move: left_in_source.lock_ignore_poison().appeared_during_move(),
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 locked_kept: locked.kept(),
                 out_of_reach: state.out_of_reach(source_paths.iter().map(|source| failed_path_text(source))),
-                top_level_skipped: Some(state.skip_counts.take_top_level(&known_directory_paths)),
-                skip_reasons: state.skip_counts.take_reasons(),
-                kept_aside: Vec::new(),
                 unlisted_in_archive: source_volume.unlisted_files(),
-                ..WriteCompleteEvent::counted(
-                    operation_id,
-                    WriteOperationType::Move,
-                    files_done,
-                    files_skipped,
-                    leaf_ledger.bytes_processed(bytes_done),
-                )
+                ..state.endings.completion(operation_id, WriteOperationType::Move)
             });
             Ok(())
         }
@@ -846,7 +826,7 @@ pub async fn move_volumes_with_progress(
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Move,
-                files_processed: files_done,
+                files_processed: state.endings.settled(),
                 rollback,
             });
             Err(WriteFailure::synthetic(WriteOperationError::Cancelled {

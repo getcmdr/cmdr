@@ -15,11 +15,11 @@
 
 use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
+use super::super::super::endings::NotLanded;
 use super::super::transfer_driver::{SourceVerdict, emit_source_outcome};
 use super::super::volume_outage::through_outages;
-use super::conflict::{ResolvedConflict, resolve_volume_conflict};
+use super::conflict::{ClashOutcome, resolve_volume_conflict};
 use super::copy_concurrent_context::ConcurrentCopy;
 use super::copy_concurrent_task::CopyTask;
 use super::landing::{DestFolder, Landing, NewName, landing_at};
@@ -30,7 +30,6 @@ use super::strategy::{Replaces, resolve_source_is_directory};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_volume_error};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_operation_log::types::SkipReason;
 
 impl ConcurrentCopy<'_> {
     /// Works out what (if anything) the driver should spawn for one top-level
@@ -53,8 +52,8 @@ impl ConcurrentCopy<'_> {
     ) -> Result<Option<CopyTask>, WriteFailure> {
         // Pre-known conflict already accounted upfront in the bulk skip; its
         // verdict goes out as the driver passes it, in order.
-        if self.pre_skip_paths.contains(source_path) {
-            self.skipped_whole(source_path, None);
+        if let Some((why, _)) = self.pre_skips.get(source_path) {
+            self.skipped_whole(source_path, NotLanded::LeftOut(why));
             return Ok(None);
         }
 
@@ -130,15 +129,15 @@ impl ConcurrentCopy<'_> {
                 )
                 .await?;
             match resolved {
-                None => {
+                ClashOutcome::Leave(why) => {
                     log::debug!(
                         "copy_volumes_with_progress: skipping {} due to conflict resolution",
                         LogPrivate::path(source_path)
                     );
-                    self.account_skipped_file(source_path, None);
+                    self.account_skipped_file(source_path, NotLanded::LeftOut(why));
                     return Ok(None);
                 }
-                Some(rc) => {
+                ClashOutcome::Land(rc) => {
                     dest_item_path = rc.write_path;
                     replaces = rc.replaces;
                     // ❗ Claimed only when the pick put a placeholder of ours
@@ -307,7 +306,7 @@ impl ConcurrentCopy<'_> {
         source_size_hint: Option<u64>,
         dest_size_hint: Option<u64>,
         source_is_dir: bool,
-    ) -> Result<Option<ResolvedConflict>, WriteFailure> {
+    ) -> Result<ClashOutcome, WriteFailure> {
         // Parked on a PERSON, this prompt's or the one it queues behind: the
         // window drains but fills no further until they answer, so a dump
         // taken now has to say so rather than leave the pre-check's phase
@@ -338,30 +337,29 @@ impl ConcurrentCopy<'_> {
         .map_err(WriteFailure::from);
         // An aside a cross-type Overwrite made is the OPERATION's to settle, not
         // the task's: the driver can abandon a task at its cancel deadline.
-        resolved.map(|resolved| {
-            resolved.map(|mut rc| {
-                if let Some(displaced) = rc.displaced.take() {
-                    self.cells.displaced.hold(displaced);
-                }
-                rc
-            })
+        resolved.map(|mut resolved| {
+            if let ClashOutcome::Land(rc) = &mut resolved
+                && let Some(displaced) = rc.displaced.take()
+            {
+                self.cells.displaced.hold(displaced);
+            }
+            resolved
         })
     }
 
     /// A source skipped whole, before any task: its tree rows, and its
-    /// `source_item_done`. A skipped copy touched no source.
-    fn skipped_whole(&self, source_path: &AppPath, reason: Option<SkipReason>) {
+    /// `source_item_done`. A skipped copy touched no source. Its ending is recorded with what it
+    /// credits the bars: up front for a bulk skip (`copy.rs`), else in `account_skipped_file`.
+    fn skipped_whole(&self, source_path: &AppPath, why: NotLanded) {
         // A file of unknown length in it no longer keeps the copy an estimate.
         self.leaf_ledger.source_ended(source_path);
         let tree = self.state.transfer_tree.reporter();
         tree.skip_whole(tree.source(source_path));
-        self.state.skip_counts.note(reason, 1);
-        self.state.skip_counts.note_source(source_path);
         emit_source_outcome(
             &*self.events,
             self.operation_id,
             source_path,
-            SourceVerdict::Skipped(reason.or_else(|| self.state.skip_counts.why_kept_both(source_path))),
+            SourceVerdict::Skipped(why.reason()),
             false,
         );
     }
@@ -372,15 +370,16 @@ impl ConcurrentCopy<'_> {
     /// user expects the bar to reflect skipped files since the operation is in
     /// fact processing them. Also the account of a task whose own name the
     /// destination refused and the person skipped (`copy_concurrent.rs`).
-    pub(super) fn account_skipped_file(&self, source_path: &AppPath, reason: Option<SkipReason>) {
-        self.skipped_whole(source_path, reason);
+    pub(super) fn account_skipped_file(&self, source_path: &AppPath, why: NotLanded) {
+        self.skipped_whole(source_path, why);
         let leaves = SourceHint::leaves_of(self.source_hints.get(source_path).copied());
+        self.state
+            .endings
+            .source_left_out_whole(why, leaves.is_folder, leaves.files, leaves.bytes);
         // Through the ledger, which bumps `files_done` too: the tasks already in
         // the window report into it from other threads, and only its ordered
         // emit keeps this tick from landing behind theirs.
         let snapshot = self.leaf_ledger.credit_skipped_source(leaves);
-        self.files_skipped_atomic.fetch_add(1, Ordering::Relaxed);
-        self.bytes_skipped_atomic.fetch_add(leaves.bytes, Ordering::Relaxed);
 
         let mut last = self.last_progress_mutex.lock_ignore_poison();
         if self.leaf_ledger.fills_the_bars(leaves, &snapshot) || crate::rt::since(*last) >= self.progress_interval {

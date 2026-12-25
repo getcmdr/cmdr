@@ -23,6 +23,7 @@ use super::super::super::test_support::park_holds_at;
 use super::super::super::types::{WriteOperationError, WriteOperationType};
 use super::test_support::{CallLog, copy_config, make_state, paths};
 use super::{PostLoopIntent, SourceLeaves, TransferContext, TransferOutcome, drive_transfer_serial_sync};
+use crate::endings::NotLanded;
 use crate::testing::TestOperations;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_operation_log::types::OperationId;
@@ -263,7 +264,7 @@ fn sync_driver_skipped_outcome_bumps_counters_and_emits_progress() {
             if ctx.source_path == Path::new("/a") {
                 Ok(TransferOutcome::Skipped {
                     leaves: SourceLeaves::one(100),
-                    reason: None,
+                    why: NotLanded::ALREADY_THERE,
                 })
             } else {
                 Ok(TransferOutcome::Transferred { bytes: 100 })
@@ -359,7 +360,7 @@ fn sync_driver_tracks_files_skipped_across_bulk_and_per_iter() {
             if ctx.source_path == Path::new("/per-iter") {
                 Ok(TransferOutcome::Skipped {
                     leaves: SourceLeaves::one(50),
-                    reason: None,
+                    why: NotLanded::ALREADY_THERE,
                 })
             } else {
                 Ok(TransferOutcome::Transferred { bytes: 100 })
@@ -370,8 +371,6 @@ fn sync_driver_tracks_files_skipped_across_bulk_and_per_iter() {
     assert!(matches!(outcome.intent, PostLoopIntent::Completed));
     assert_eq!(outcome.files_done, 4, "2 bulk + 1 per-iter skip + 1 transferred");
     assert_eq!(outcome.bytes_done, 350, "200 bulk + 50 skip + 100 transferred");
-    assert_eq!(outcome.files_skipped, 3, "2 bulk + 1 per-iter");
-    assert_eq!(outcome.bytes_skipped, 250, "200 bulk + 50 per-iter");
 }
 
 #[test]
@@ -400,8 +399,6 @@ fn sync_driver_skip_counters_zero_when_nothing_skipped() {
     assert!(matches!(outcome.intent, PostLoopIntent::Completed));
     assert_eq!(outcome.files_done, 2);
     assert_eq!(outcome.bytes_done, 200);
-    assert_eq!(outcome.files_skipped, 0);
-    assert_eq!(outcome.bytes_skipped, 0);
 }
 
 #[test]

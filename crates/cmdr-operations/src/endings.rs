@@ -119,9 +119,34 @@ struct Totals {
     /// In the order each reason first came up.
     left_out: Vec<(LeftOut, usize)>,
     top_level: TopLevelSkipped,
+    /// Planned items beyond the one that each source left out whole counts as.
+    inside_whole: usize,
 }
 
 impl Totals {
+    /// What these hold beyond `before`, an earlier reading of the same record.
+    fn since(&self, before: &Self) -> Self {
+        let left_out = self.left_out.iter().filter_map(|&(why, items)| {
+            let known = before.left_out.iter().find(|(known, _)| *known == why);
+            let more = items - known.map_or(0, |(_, items)| *items);
+            (more > 0).then_some((why, more))
+        });
+        Self {
+            planned: self.planned,
+            landed: self.landed.saturating_sub(before.landed),
+            removed: self.removed - before.removed,
+            out_of_reach: self.out_of_reach - before.out_of_reach,
+            originals_stayed: self.originals_stayed - before.originals_stayed,
+            bytes: self.bytes - before.bytes,
+            left_out: left_out.collect(),
+            top_level: TopLevelSkipped {
+                files: self.top_level.files - before.top_level.files,
+                folders: self.top_level.folders - before.top_level.folders,
+            },
+            inside_whole: self.inside_whole - before.inside_whole,
+        }
+    }
+
     fn left_out(&self) -> usize {
         self.left_out.iter().map(|(_, items)| items).sum()
     }
@@ -137,6 +162,9 @@ impl Totals {
     }
 }
 
+/// What a record held when one of several runs on it began ([`Endings::so_far`]).
+pub(crate) struct SoFar(Totals);
+
 /// One operation's record (`WriteOperationState::endings`).
 // DEFAULT-OK: an operation that has settled no item yet.
 #[derive(Debug, Default)]
@@ -147,6 +175,20 @@ impl Endings {
     /// their `bytes`.
     pub(crate) fn plan(&self, items: usize, bytes: u64) {
         self.0.lock_ignore_poison().planned = Some((items, bytes));
+    }
+
+    /// [`Self::plan`] for one of several runs on the same record, or for one that adds to what is
+    /// planned already.
+    pub(crate) fn plan_more(&self, items: usize, bytes: u64) {
+        let mut totals = self.0.lock_ignore_poison();
+        let (known_items, known_bytes) = totals.planned.unwrap_or((0, 0));
+        totals.planned = Some((known_items + items, known_bytes + bytes));
+    }
+
+    /// The record as it stands, for a run that reports only what it adds
+    /// ([`Self::completion_since`]).
+    pub(crate) fn so_far(&self) -> SoFar {
+        SoFar(self.0.lock_ignore_poison().clone())
     }
 
     /// `items` items ended this way.
@@ -211,10 +253,41 @@ impl Endings {
         });
     }
 
+    /// A picked item landed nothing, and its engine counts it as ONE item however many `files` of
+    /// the plan it held: nobody walked it. The history's header still counts them all. `bytes` is a
+    /// file's; a folder's were never looked at, so they're nobody's.
+    pub(crate) fn source_left_out_whole(&self, why: NotLanded, is_folder: bool, files: usize, bytes: u64) {
+        self.record(why.ending(if is_folder { 0 } else { bytes }), 1);
+        self.source_left_out(is_folder);
+        self.0.lock_ignore_poison().inside_whole += files.saturating_sub(1);
+    }
+
+    /// How many items the operation settled, landed or not: what a stopped move reports.
+    pub(crate) fn settled(&self) -> usize {
+        self.0.lock_ignore_poison().settled()
+    }
+
+    /// How many items the operation settled since `before`, for a copy that shares the record.
+    pub(crate) fn settled_since(&self, before: &SoFar) -> usize {
+        self.0.lock_ignore_poison().since(&before.0).settled()
+    }
+
     /// The completion event these endings make: its counts and its reasons. The engine adds only
     /// what isn't about how an item ended, by struct update.
     pub(crate) fn completion(&self, operation_id: &str, operation_type: WriteOperationType) -> WriteCompleteEvent {
-        let totals = self.0.lock_ignore_poison().clone();
+        let nothing = SoFar(Totals::default());
+        self.completion_since(&nothing, operation_id, operation_type)
+    }
+
+    /// [`Self::completion`] for what was added since `before`: a synchronize run hands one record to
+    /// copy after copy, and each says only what it did itself.
+    pub(crate) fn completion_since(
+        &self,
+        before: &SoFar,
+        operation_id: &str,
+        operation_type: WriteOperationType,
+    ) -> WriteCompleteEvent {
+        let totals = self.0.lock_ignore_poison().since(&before.0);
         log::info!(
             "{operation_type:?} op={operation_id} completed: landed={} (originals kept={}), left out={:?}, out of \
              reach={}, removed={}, bytes={}",
@@ -248,7 +321,7 @@ impl Endings {
     pub(crate) fn header(&self, execution_status: ExecutionStatus) -> HeaderCounts {
         let totals = self.0.lock_ignore_poison();
         let done = match execution_status {
-            ExecutionStatus::Done => totals.settled(),
+            ExecutionStatus::Done => totals.settled() + totals.inside_whole,
             _ => totals.landed + totals.removed,
         };
         match totals.planned {
@@ -323,6 +396,42 @@ mod tests {
         assert_eq!(endings.header(ExecutionStatus::Canceled), header(2));
         endings.taken_back(2);
         assert_eq!(endings.header(ExecutionStatus::Canceled), header(0));
+    }
+
+    #[test]
+    fn a_source_left_out_whole_is_one_item_and_every_file_of_it_in_the_header() {
+        let endings = Endings::default();
+        endings.plan_more(3, 30);
+        endings.plan_more(2, 20);
+        endings.source_left_out_whole(NotLanded::because(SkipReason::Locked), true, 3, 30);
+        endings.source_left_out_whole(NotLanded::ALREADY_THERE, false, 1, 10);
+        endings.record(landed(10), 1);
+
+        let event = endings.completion("op", COPY);
+        assert_eq!((event.files_processed, event.files_skipped), (3, 2));
+        assert_eq!(event.bytes_processed, 20, "none of the folder's");
+        let top = event.top_level_skipped.expect("a tally");
+        assert_eq!((top.files, top.folders), (1, 1));
+        let done = endings.header(ExecutionStatus::Done);
+        assert_eq!((done.item_count, done.items_done, done.bytes_total), (Some(5), 5, 50));
+        assert_eq!(endings.header(ExecutionStatus::Canceled).items_done, 1);
+    }
+
+    #[test]
+    fn a_later_run_on_one_record_reports_only_what_it_added() {
+        let endings = Endings::default();
+        endings.record(landed(10), 1);
+        endings.record(NotLanded::because(SkipReason::NameRefused).ending(5), 2);
+        let before = endings.so_far();
+        endings.record(NotLanded::because(SkipReason::NameRefused).ending(5), 1);
+        endings.record(NotLanded::because(SkipReason::LinkLoop).ending(0), 1);
+        endings.record(landed(7), 1);
+
+        let event = endings.completion_since(&before, "op", COPY);
+        assert_eq!((event.files_processed, event.files_skipped), (3, 2));
+        assert_eq!((event.bytes_processed, endings.settled_since(&before)), (12, 3));
+        let counts: Vec<_> = event.skip_reasons.iter().map(|c| (c.reason, c.count)).collect();
+        assert_eq!(counts, [(SkipReason::NameRefused, 1), (SkipReason::LinkLoop, 1)]);
     }
 
     #[test]

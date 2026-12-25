@@ -15,6 +15,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::WriteOperationError;
 use cmdr_fs::app_path;
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::InMemoryVolume;
 use std::path::Path;
 use std::sync::Arc;
@@ -53,6 +54,7 @@ async fn dir_overwrite_must_merge_not_replace_even_with_recursive_delete() {
     )
     .await
     .unwrap()
+    .landing()
     .expect("dir→dir Overwrite must resolve to a merge target, not Skip");
 
     // The resolver should hand back the same path (caller will merge into it)
@@ -243,6 +245,7 @@ async fn a_destination_that_raced_away_still_resolves_as_a_plain_write() {
     )
     .await
     .expect("a missing destination is an answer, not a failure")
+    .landing()
     .expect("Overwrite must resolve to a write path");
 
     // Resolves as file→file: a swap at the original's name, exactly as it would
@@ -328,6 +331,7 @@ async fn a_share_that_drops_as_the_destination_is_probed_is_waited_for() {
 
     let resolved = resolved
         .expect("an outage the share comes back from doesn't fail the item")
+        .landing()
         .expect("Overwrite resolves to a write path");
     assert!(nas.reconnect_attempts() > 0, "the share dropped");
     assert_eq!(resolved.replaces, Replaces::Swap);
@@ -472,6 +476,7 @@ async fn a_blanket_file_overwrite_asks_the_destination_type_once() {
     )
     .await
     .expect("resolves")
+    .landing()
     .expect("Overwrite resolves to a write path");
 
     assert_eq!(resolved.replaces, Replaces::Swap);
@@ -501,6 +506,7 @@ async fn file_overwrite_keeps_the_original_and_writes_at_its_name() {
     )
     .await
     .unwrap()
+    .landing()
     .expect("file→file Overwrite must resolve to a write path, not Skip");
 
     // (a) The original MUST still exist after resolution — current code
@@ -544,6 +550,7 @@ async fn file_overwrite_on_a_whole_publishing_destination_writes_in_place() {
     )
     .await
     .unwrap()
+    .landing()
     .expect("file→file Overwrite must resolve to a write path, not Skip");
 
     assert_eq!(resolved.write_path, cmdr_fs::app_path!("/notes.txt").to_owned());

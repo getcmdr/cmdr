@@ -10,6 +10,7 @@
 //! a link never takes a folder's name. Those are what keep a crafted archive inside the
 //! folder it's extracted to, ❌ never a check of where a target points: it's made as it is.
 
+use super::super::super::endings::{LeftOut, NotLanded};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -26,11 +27,11 @@ use super::super::super::ledger::WrittenFile;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{DestinationEntry, SkipCause, VolumeCopyConfig};
 use super::super::transfer_driver::{
-    LeafProgressLedger, SourceLeaves, SourceProgress, SourceVerdict, emit_source_outcome,
+    LeafProgressLedger, PreSkips, SourceLeaves, SourceProgress, SourceVerdict, emit_source_outcome,
 };
 use super::super::transfer_probe::{DriverPhase, OperationProbe};
 use super::super::volume_outage::{self, through_outages};
-use super::conflict::{ResolvedConflict, resolve_volume_conflict};
+use super::conflict::{ClashOutcome, ResolvedConflict, resolve_volume_conflict};
 use super::displaced_destination::DisplacedLedger;
 use super::folder_metadata::FolderMetadata;
 use super::landing::{DestFolder, NewName, destination_refuses, landing_at};
@@ -86,7 +87,7 @@ impl HeldSource {
 pub(super) async fn set_selected_links_aside(
     source_volume: &Arc<dyn Volume>,
     sources: &[AppPathBuf],
-    passed_by: &HashSet<AppPathBuf>,
+    passed_by: &PreSkips,
 ) -> (Vec<AppPathBuf>, Vec<AppPathBuf>) {
     if !source_volume.links_land_last() {
         return (sources.to_vec(), Vec::new());
@@ -95,7 +96,7 @@ pub(super) async fn set_selected_links_aside(
     sources
         .iter()
         .cloned()
-        .partition(|source| passed_by.contains(source) || !are_links.contains(source))
+        .partition(|source| passed_by.get(source).is_some() || !are_links.contains(source))
 }
 
 /// What the pass reads, and the operation's ledgers it adds to.
@@ -124,30 +125,16 @@ pub(super) struct LinkPass<'a> {
 pub(super) struct LinkPassOutcome {
     /// What the landed links credited the byte bar, and the selected ones skipped.
     pub(super) bytes_done: u64,
-    /// Selected links that landed nothing, and what the scan counted for them.
-    pub(super) skipped_whole: SourceLeavesSkipped,
-    /// Links inside folders that didn't land, with the folders' other skips.
-    pub(super) deep_skipped_files: usize,
-    pub(super) deep_skipped_bytes: u64,
     /// The failure that ended it.
     pub(super) error: Option<WriteFailure>,
     /// A stop, or a failure before the pass, kept links from being made.
     pub(super) left_links: bool,
 }
 
-/// How many sources, and their bytes.
-// DEFAULT-OK: none skipped.
-#[derive(Default)]
-pub(super) struct SourceLeavesSkipped {
-    pub(super) sources: usize,
-    pub(super) bytes: u64,
-}
-
 /// How one link ended.
 enum Landed {
     Link,
-    /// Left out for a typed reason, or for something that has its name (`None`).
-    Skipped(Option<SkipReason>),
+    Skipped(LeftOut),
 }
 
 impl LinkPass<'_> {
@@ -212,12 +199,12 @@ impl LinkPass<'_> {
                         leaf.complete(link.listed_size);
                         outcome.bytes_done += link.listed_size;
                     }
-                    Ok(Landed::Skipped(reason)) => {
-                        source
-                            .created
-                            .record_skipped_subtree(link.source.clone(), 1, link.listed_size, reason);
+                    Ok(Landed::Skipped(why)) => {
+                        let why = NotLanded::LeftOut(why);
+                        source.created.record_skip(link.source.clone(), why);
+                        // A selected one is its source whole: `settle` counts it.
                         if matches!(source.kind, HeldKind::Folder) {
-                            source.progress.skip_leaves(1, link.listed_size, link.node, reason);
+                            source.progress.skip_leaf(link.listed_size, link.node, why);
                         }
                     }
                     Err(failure) => {
@@ -293,14 +280,14 @@ impl LinkPass<'_> {
                 Some(&target),
             )
             .await?;
-            let Some(ResolvedConflict {
+            let ResolvedConflict {
                 write_path,
                 reserved_placeholder,
                 replaces: with,
                 displaced,
-            }) = resolved
-            else {
-                return Ok(Landed::Skipped(None));
+            } = match resolved {
+                ClashOutcome::Land(resolved) => resolved,
+                ClashOutcome::Leave(why) => return Ok(Landed::Skipped(why)),
             };
             // Something became a folder while a person answered: the resolver set it aside
             // for them, and it goes straight back.
@@ -388,7 +375,7 @@ impl LinkPass<'_> {
     /// The skip for a link that can't be made at all.
     fn nothing_to_land(&self, link: &WaitingLink, reason: SkipReason) -> Landed {
         self.state.skips.record(failed_path_text(&link.source), SkipCause::Link);
-        Landed::Skipped(Some(reason))
+        Landed::Skipped(LeftOut::Because(reason))
     }
 
     /// The skip for a link whose name something at the destination keeps.
@@ -400,7 +387,7 @@ impl LinkPass<'_> {
                 destination_size: None,
             },
         );
-        Landed::Skipped(None)
+        Landed::Skipped(LeftOut::AlreadyThere)
     }
 
     /// Asks about a name the destination refused, as for a file; any other `error` stands.
@@ -428,7 +415,7 @@ impl LinkPass<'_> {
             source_is_directory: false,
         };
         skip_if_refused(&ctx, &subject, error).await?;
-        Ok(Landed::Skipped(Some(SkipReason::NameRefused)))
+        Ok(Landed::Skipped(LeftOut::Because(SkipReason::NameRefused)))
     }
 
     /// Rule 4: whether `folder` and every folder above it, up to the one the person picked,
@@ -511,8 +498,6 @@ impl LinkPass<'_> {
 
         match kind {
             HeldKind::Folder => {
-                outcome.deep_skipped_files += created.skipped_file_count();
-                outcome.deep_skipped_bytes += created.skipped_byte_count();
                 if !complete {
                     return;
                 }
@@ -520,7 +505,7 @@ impl LinkPass<'_> {
                 self.displaced.landed_under(&landed_at);
                 let landed_nothing = !made_any && created.left_anything_out() && !created.landed_files_before();
                 if landed_nothing {
-                    self.state.skip_counts.note_source(&source);
+                    self.state.endings.source_left_out(true);
                     self.report(&source, SourceVerdict::Skipped(created.skip_reason()));
                 } else {
                     self.report(&source, SourceVerdict::Done);
@@ -530,19 +515,16 @@ impl LinkPass<'_> {
                 if !complete {
                     return;
                 }
-                if created.left_anything_out() {
-                    let reason = created.skip_reason();
-                    outcome.skipped_whole.sources += 1;
-                    outcome.skipped_whole.bytes += leaves.bytes;
+                if let Some(why) = created.why_left_out() {
                     outcome.bytes_done += leaves.bytes;
                     let snapshot = self.leaf_ledger.credit_skipped_source(leaves);
                     progress.tree().skip_whole(progress.node());
                     self.state.note_skipped(leaves.files, leaves.bytes);
-                    self.state.skip_counts.note(reason, 1);
-                    self.state.skip_counts.note_source(&source);
+                    self.state
+                        .endings
+                        .source_left_out_whole(why, leaves.is_folder, leaves.files, leaves.bytes);
                     self.leaf_ledger.emit(super::listed_name::label_of(&source), snapshot);
-                    let reason = reason.or_else(|| self.state.skip_counts.why_kept_both(&source));
-                    self.report(&source, SourceVerdict::Skipped(reason));
+                    self.report(&source, SourceVerdict::Skipped(why.reason()));
                 } else {
                     self.report(&source, SourceVerdict::Done);
                 }

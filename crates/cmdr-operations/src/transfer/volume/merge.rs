@@ -25,6 +25,7 @@
 //! `safety_oracle.rs`, never fresh inline asserts. See `CLAUDE.md` § Merge and
 //! conflicts, and `DETAILS.md` § "Scan-as-you-merge".
 
+use super::super::super::endings::{LeftOut, NotLanded};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashSet;
 use std::path::Path;
@@ -38,7 +39,7 @@ use super::super::dest_name_index::DestNameIndex;
 use super::super::transfer_driver::SourceProgress;
 use super::super::transfer_probe::{TaskPhase, set_task_phase};
 use super::super::volume_outage::through_outages;
-use super::conflict::{ResolvedConflict, resolve_volume_conflict};
+use super::conflict::{ClashOutcome, ResolvedConflict, resolve_volume_conflict};
 use super::folder_metadata::SourceFolderDates;
 use super::landing::{DestFolder, NewName, destination_refuses_name, where_it_lands};
 use super::link_carry::ListedLink;
@@ -524,7 +525,7 @@ impl<'a> Walk<'a, '_> {
             created.record_unreached(unreached.len());
             state.note_unreached_skips(unreached.len());
             // No typed reason: the completion's own field says why (`out_of_reach.rs`).
-            progress.skip_leaves(unreached.len(), 0, None, None);
+            progress.skip_leaves(unreached.len(), 0, None, NotLanded::OutOfReach);
         }
         // An OS junk file the person asked to leave out is no part of the transfer:
         // never copied, and never in the tree or the totals the scan already left
@@ -708,8 +709,8 @@ impl<'a> Walk<'a, '_> {
                 state.note_name_taken_out_of_reach(failed_path_text(&child_source), &failed_path_text(join_dir));
                 state.note_out_of_reach_skips(1);
                 let skipped_bytes = if is_folder { 0 } else { entry.size.unwrap_or(0) };
-                created.record_skip(child_source, skipped_bytes);
-                progress.skip_leaf(skipped_bytes, child_row);
+                created.record_skip(child_source, NotLanded::OutOfReach);
+                progress.skip_leaf(skipped_bytes, child_row, NotLanded::OutOfReach);
                 continue;
             }
             // A stranger's archive: its link is made once everything else is in place, so
@@ -740,9 +741,9 @@ impl<'a> Walk<'a, '_> {
                     });
                 } else {
                     // A route that makes no links (into another archive): one counted skip.
-                    let reason = Some(SkipReason::NoContent);
-                    created.record_skipped_subtree(child_source, 1, listed_size, reason);
-                    progress.skip_leaves(1, listed_size, child_row, reason);
+                    let why = NotLanded::because(SkipReason::NoContent);
+                    created.record_skip(child_source, why);
+                    progress.skip_leaf(listed_size, child_row, why);
                 }
                 continue;
             }
@@ -793,8 +794,9 @@ impl<'a> Walk<'a, '_> {
                 .is_some_and(|locked| locked.skips_at(&child_source))
             {
                 let skipped_bytes = if entry.is_directory { 0 } else { entry.size.unwrap_or(0) };
-                created.record_skip(child_source.clone(), skipped_bytes);
-                progress.skip_leaf(skipped_bytes, child_row);
+                let why = NotLanded::because(SkipReason::Locked);
+                created.record_skip(child_source, why);
+                progress.skip_leaf(skipped_bytes, child_row, why);
                 continue;
             }
 
@@ -937,15 +939,16 @@ impl<'a> Walk<'a, '_> {
                     ))
                     .await?
                 {
-                    MergeChildDecision::Skip => {
+                    MergeChildDecision::Skip(why) => {
                         // A DEEP skip: record it so the caller knows this subtree did
                         // not extract in full (the move-out op must keep the source in
                         // the archive; deleting it would drop this un-landed child).
                         let skipped_bytes = entry.size.unwrap_or(0);
-                        created.record_skip(child_source.clone(), skipped_bytes);
+                        let why = NotLanded::LeftOut(why);
+                        created.record_skip(child_source, why);
                         // ...and credit it to the bars. Without this a merge whose
                         // children all clash reports nothing at all until it ends.
-                        progress.skip_leaf(skipped_bytes, child_row);
+                        progress.skip_leaf(skipped_bytes, child_row, why);
                         continue;
                     }
                     MergeChildDecision::Proceed {
@@ -1162,8 +1165,10 @@ fn leave_out(
 ) {
     state.skips.record(failed_path_text(child), cause);
     let skipped_bytes = if entry.is_directory { 0 } else { entry.size.unwrap_or(0) };
-    created.record_skip(child.to_owned(), skipped_bytes);
-    progress.skip_leaf(skipped_bytes, node);
+    // No typed reason covers it, so the completion counts it as the clash it isn't: only an agent
+    // meets this, and it reads the skip list.
+    created.record_skip(child.to_owned(), NotLanded::ALREADY_THERE);
+    progress.skip_leaf(skipped_bytes, node, NotLanded::ALREADY_THERE);
 }
 
 /// Whether this backend's `create_directory` reliably returns
@@ -1181,7 +1186,7 @@ fn backend_create_directory_detects_collisions(volume: &Arc<dyn Volume>) -> bool
 /// Outcome of resolving one clashing child inside a merge.
 enum MergeChildDecision {
     /// Honor a Skip: do NOT touch the dest child at all.
-    Skip,
+    Skip(LeftOut),
     /// Proceed writing to `write_path`; `replace` says what that does to a file
     /// at the name (`Swap`: the write's landing replaces the original there).
     /// `reserved_placeholder` says the resolver put a zero-byte `O_EXCL` file at
@@ -1251,8 +1256,8 @@ async fn resolve_merge_child(
     // `VolumeError::Cancelled` for the post-loop, and a give-up keeps what its
     // outage wait learned (`ServerConnectionLost`).
     match resolved? {
-        None => Ok(MergeChildDecision::Skip),
-        Some(ResolvedConflict {
+        ClashOutcome::Leave(why) => Ok(MergeChildDecision::Skip(why)),
+        ClashOutcome::Land(ResolvedConflict {
             write_path,
             replaces,
             reserved_placeholder,

@@ -17,10 +17,12 @@
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_operation_log::types::SkipReason;
 use std::sync::Arc;
 
 pub(super) use cmdr_fs::volume::link_walk::{Descending, RootLinks, WalkPath, descend_into, walk_root};
 
+use super::super::super::endings::NotLanded;
 use super::super::super::transfer_tree::NodeId;
 use super::super::transfer_driver::SourceProgress;
 use super::merge_ctx::CreatedPaths;
@@ -41,6 +43,7 @@ pub(super) fn skip_link_back_up(
         LogPrivate::path(&link)
     );
     let counted_bytes = entry.size.unwrap_or(0);
-    created.record_skip(link, counted_bytes);
-    progress.skip_leaf(counted_bytes, node);
+    let why = NotLanded::because(SkipReason::LinkLoop);
+    created.record_skip(link, why);
+    progress.skip_leaf(counted_bytes, node, why);
 }
