@@ -7,7 +7,7 @@
 //! delete that may run hours later needs: a file nothing can vouch for stays, a
 //! file is judged right before its own delete (a local one by its own `lstat`, one on
 //! a server by asking the server again, `packed_sweep/last_look.rs`, one on a phone by a
-//! listing at most [`LISTING_STAYS_FRESH`] old), and it reports progress, pauses, and
+//! listing at most [`crate::removal::LISTING_STAYS_FRESH`] old), and it reports progress, pauses, and
 //! cancels between files as any delete does.
 //!
 //! ❗ Nothing goes unless the archive is still where that compress put it, asked once
@@ -24,7 +24,6 @@ mod last_look;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
@@ -39,6 +38,7 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::journal::OriginalsGone;
 use super::super::packed_attributes::Answers;
 use super::super::packed_originals::{PackedOriginals, Verdict, judge_file, local_file, missed_listed_flags};
+use super::super::removal::ListingAge;
 use super::super::sidecar_pairs::{Rows, items_first};
 use super::super::state::WriteOperationState;
 use super::super::transfer::left_in_source::LeftInSource;
@@ -50,12 +50,6 @@ use super::super::types::{
     CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
     WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
-
-/// How old a remote folder's listing may be when a file's turn comes. On a phone the
-/// delete goes by its word; a server is asked about the file once more.
-/// A folder whose listing takes long to read is read again less often
-/// ([`Level::is_stale`]), so re-reading never dominates the delete.
-const LISTING_STAYS_FRESH: Duration = Duration::from_secs(5);
 
 /// What stayed under one top-level source.
 // DEFAULT-OK: zero is "nothing has stayed yet", true of a sweep that hasn't looked
@@ -326,17 +320,11 @@ struct Level {
     /// The packed `._name` files beside an item it also named. They hold that item's
     /// tags, so each waits until the item has gone, and stays with one that stays.
     sidecars: Vec<AppPathBuf>,
-    /// The rows the files are judged by, re-read when they get old.
+    /// The rows the files are judged by, re-read when they get old: on a phone the delete goes by
+    /// their word, and a server is asked about each file once more.
     rows: Rows,
-    listed_at: crate::rt::Instant,
-    listing_took: Duration,
+    age: ListingAge,
     stays: bool,
-}
-
-impl Level {
-    fn is_stale(&self) -> bool {
-        crate::rt::since(self.listed_at) > LISTING_STAYS_FRESH.max(self.listing_took * 10)
-    }
 }
 
 impl Sweep<'_> {
@@ -428,7 +416,7 @@ impl Sweep<'_> {
             if !level.files.is_empty() {
                 let group = self.group_size().min(level.files.len());
                 let files: Vec<AppPathBuf> = level.files.drain(..group).collect();
-                if local_file(&**self.volume, &level.dir).is_none() && level.is_stale() {
+                if local_file(&**self.volume, &level.dir).is_none() && level.age.is_stale() {
                     self.read_rows(level).await?;
                 }
                 let before = *stayed;
@@ -480,8 +468,7 @@ impl Sweep<'_> {
             folders: Vec::new(),
             sidecars: Vec::new(),
             rows: Rows::default(),
-            listed_at: crate::rt::now(),
-            listing_took: Duration::ZERO,
+            age: ListingAge::asking_now(),
             stays: false,
         };
         if !self.read_rows(&mut level).await? {
@@ -525,14 +512,12 @@ impl Sweep<'_> {
 
     /// Reads `level`'s rows (again). `false` when the folder is gone.
     async fn read_rows(&self, level: &mut Level) -> Result<bool, SweepStop> {
-        // Dated from before the read: that's how old its rows can be.
-        let asked_at = crate::rt::now();
+        let age = ListingAge::asking_now();
         let Some(entries) = self.list(&level.dir).await? else {
             level.rows = Rows::default();
             return Ok(false);
         };
-        level.listed_at = asked_at;
-        level.listing_took = crate::rt::since(asked_at);
+        level.age = age.answered();
         level.rows = Rows::new(entries);
         Ok(true)
     }

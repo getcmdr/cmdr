@@ -4,7 +4,7 @@
 //! The sweep deletes a LEDGER, never a tree, the same rule the local
 //! cross-filesystem sweep follows (`move_op/source_sweep.rs`). The copy walk
 //! records every source file it carried, with what the source listing said about
-//! it at the time ([`SourceStamp`]), and every source folder it walked. The sweep
+//! it at the time (`crate::removal::Stamp`), and every source folder it walked. The sweep
 //! lists each walked folder once more and removes only the files that are in the
 //! ledger AND still match their stamp; a folder goes only once it's empty
 //! (`Volume::delete_directory`, empty-only and never the file of its name).
@@ -16,12 +16,17 @@
 //! - **Changed**: a carried file whose listing no longer matches its stamp, an
 //!   app saving over it after the walk listed it. The destination has the old
 //!   bytes.
+//! - **Unproven**: a carried file whose volume gives no size or no date, so nothing
+//!   would show such a save, or that didn't answer for it.
 //! - **Skipped**: a child a merge conflict resolved to Skip, or one with nothing to
 //!   copy (a broken link). Either was reported as skipped, so it's not counted as
 //!   news. A link to a folder stays with what was skipped behind it.
 //! - **Not held** (a move into a zip only, [`HeldByArchive`]): an original that wears
 //!   something the zip lacks, asked right before it goes. A folder's own tags keep
 //!   the folder, ❌ never what's in it.
+//!
+//! ❗ Each file is asked about once more right before its own delete
+//! (`source_sweep/last_look.rs`): the listing is old by then.
 //!
 //! ❌ Never go back to a recursive delete of the source (`remove_tree`): it acts
 //! on what is on disk NOW rather than on what this move carried. For the same
@@ -48,13 +53,19 @@ use super::super::left_in_source::junk_volume_delete_refused;
 use super::super::volume_outage::{OutageFailure, through_outages};
 use super::listed_name::{label_of, listed_path};
 use super::removals::Removals;
-use super::source_ledger::{CarriedSource, SourceLedger, SourceStamp, kind_of};
+use super::source_ledger::{CarriedSource, SourceLedger, kind_of};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
 use super::unreached_rows::take_out_unreached;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
+
+use crate::removal::{ListingAge, Stamp, StillThe};
+
+mod last_look;
+
+use last_look::FolderRows;
 
 /// What the sweep left in one source folder.
 // DEFAULT-OK: zero is "the sweep has left nothing here yet", true of a sweep
@@ -63,6 +74,8 @@ use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 pub(crate) struct FolderLeftovers {
     pub(crate) appeared: u32,
     pub(crate) changed: u32,
+    /// Originals nothing can vouch for: no size or no date to show a save, or no answer.
+    pub(crate) unproven: u32,
     /// Items no path reaches: they stay, and so do the folders holding them.
     pub(crate) unreached: u32,
     /// Originals the zip they went into doesn't hold all of. Always 0 for a move
@@ -172,7 +185,7 @@ async fn sweep_moved_folder(
                     Advanced::Decided => {}
                 }
                 let level = inside.pop().expect("the folder that ended is on top");
-                match sweep.finish(level, &mut left).await {
+                match sweep.finish(ledger, level, &mut left).await {
                     Ok(stays) => Ok(stays),
                     Err(Cut::Failed(e)) => Err(e),
                     Err(Cut::Halted) => return Ok(SweepRun::Halted),
@@ -208,6 +221,7 @@ struct SweepLevel {
     /// Back on (by `Drop`) unless the folder empties and goes.
     opened: Unlocked,
     entries: Vec<FileEntry>,
+    rows: FolderRows,
     next: usize,
     /// Something under the folder stays, so the folder does too.
     remains: bool,
@@ -272,6 +286,7 @@ impl Sweep<'_> {
         let opened = self.locked.unlock_at(&dir_app);
         // As the copy walk listed it: a sidecar it left behind travels with its
         // owner, which the kernel removes with the owner.
+        let age = ListingAge::asking_now();
         let mut entries = match self.volume.list_directory_as_source(&dir_app).await {
             Ok(entries) => entries,
             Err(VolumeError::NotFound(_)) => {
@@ -280,6 +295,7 @@ impl Sweep<'_> {
             }
             Err(e) => return Err(e).at_source(&*dir_app),
         };
+        let age = age.answered();
         let unreached = take_out_unreached(self.state, self.volume, &mut entries).await;
         unreached.note(self.state);
         left.unreached += u32::try_from(unreached.len()).unwrap_or(u32::MAX);
@@ -287,6 +303,7 @@ impl Sweep<'_> {
             dir_app,
             opened,
             entries,
+            rows: FolderRows::cleared_by(age),
             next: 0,
             remains: !unreached.is_empty(),
             first_failure: None,
@@ -367,22 +384,28 @@ impl Sweep<'_> {
                             left.appeared += 1;
                             Ok(true)
                         }
-                        Some(stamp) if *stamp != SourceStamp::of(entry) => {
-                            left.changed += 1;
-                            Ok(true)
-                        }
-                        Some(_)
-                            if self
-                                .held
-                                .is_some_and(|held| !held.holds_listed_flags(&**self.volume, entry)) =>
-                        {
-                            left.not_held += 1;
-                            Ok(true)
-                        }
-                        Some(_) => {
-                            doomed_app.push(path_app.into_owned());
-                            Ok(false)
-                        }
+                        Some(before) => match before.compare(&Stamp::of_source(&**self.volume, entry)) {
+                            StillThe::Changed => {
+                                left.changed += 1;
+                                Ok(true)
+                            }
+                            StillThe::CantTell => {
+                                left.unproven += 1;
+                                Ok(true)
+                            }
+                            StillThe::Same
+                                if self
+                                    .held
+                                    .is_some_and(|held| !held.holds_listed_flags(&**self.volume, entry)) =>
+                            {
+                                left.not_held += 1;
+                                Ok(true)
+                            }
+                            StillThe::Same => {
+                                doomed_app.push(path_app.into_owned());
+                                Ok(false)
+                            }
+                        },
                     },
                 }
             };
@@ -394,10 +417,11 @@ impl Sweep<'_> {
     /// Every entry of `level` is decided: deletes what it cleared, then the
     /// folder itself if nothing stays. `Ok(true)` means something stays under
     /// it, so the folder above keeps it.
-    async fn finish(&self, level: SweepLevel, left: &mut FolderLeftovers) -> Result<bool, Cut> {
+    async fn finish(&self, ledger: &SourceLedger, level: SweepLevel, left: &mut FolderLeftovers) -> Result<bool, Cut> {
         let SweepLevel {
             dir_app,
             opened,
+            mut rows,
             mut remains,
             mut first_failure,
             doomed_app,
@@ -410,10 +434,13 @@ impl Sweep<'_> {
                 return Err(Cut::Halted);
             }
             let later = &doomed_app[nth * self.batch() + request.len()..];
-            let going = self.held_among(request, later, left).await?;
-            remains |= going.len() < request.len();
+            let held = self.held_among(request, later, left).await?;
+            remains |= held.len() < request.len();
+            let look = self.still_as_carried(ledger, &dir_app, &held, &mut rows, left).await?;
+            remains |= look.stays;
+            let going = look.going;
             // Asking takes a request of its own, so a Cancel can have come meanwhile.
-            if self.held.is_some() && self.halts() {
+            if self.halts() {
                 return Err(Cut::Halted);
             }
             if going.is_empty() {
@@ -655,27 +682,28 @@ async fn sweep_once(
             Err(e) => Err(e).at_source(source),
         },
         CarriedSource::File(before) => {
-            let now = match look_at_file(volume, source, *before).await? {
-                FileNow::Changed => {
-                    return Ok(SweepRun::Through(FolderLeftovers {
-                        changed: 1,
-                        ..FolderLeftovers::default()
-                    }));
+            let mut look = look_at_file(sweep, source, *before).await?;
+            if let (Some(held), FileNow::Unchanged) = (sweep.held, &look) {
+                if !held
+                    .holds_file(&**volume, source, std::iter::empty())
+                    .await
+                    .at_source(source)?
+                {
+                    look = FileNow::NotHeld;
+                } else {
+                    // Asking took a while, and someone may have saved it meanwhile.
+                    look = look_at_file(sweep, source, *before).await?;
                 }
-                FileNow::Unchanged(now) => Some(now),
-                FileNow::Gone => None,
-            };
-            if let (Some(held), Some(now)) = (sweep.held, now)
-                && !(held.holds_listed_flags(&**volume, &now)
-                    && held
-                        .holds_file(&**volume, source, std::iter::empty())
-                        .await
-                        .at_source(source)?)
-            {
-                return Ok(SweepRun::Through(FolderLeftovers {
-                    not_held: 1,
-                    ..FolderLeftovers::default()
-                }));
+            }
+            let mut left = FolderLeftovers::default();
+            match look {
+                FileNow::Unchanged | FileNow::Gone => {}
+                FileNow::Changed => left.changed = 1,
+                FileNow::Unproven => left.unproven = 1,
+                FileNow::NotHeld => left.not_held = 1,
+            }
+            if left != FolderLeftovers::default() {
+                return Ok(SweepRun::Through(left));
             }
             let unlocked = sweep.locked.unlock_at(source);
             let ended = delete_top_level().await?;
@@ -690,26 +718,34 @@ async fn sweep_once(
 
 /// How a top-level source file looks now.
 enum FileNow {
-    /// As it did before its copy: its row now. Boxed, for it's far bigger than the other two.
-    Unchanged(Box<FileEntry>),
+    /// As it did before its copy.
+    Unchanged,
     Changed,
+    /// Nothing differs, and nothing would show a save.
+    Unproven,
+    /// The zip it went into has no place for one of its flags, or for something else it wears.
+    NotHeld,
     /// Gone already, which leaves the verdict to the delete.
     Gone,
 }
 
 /// Looks at a top-level source file again. A stamp that couldn't be taken proves nothing, so the
 /// file counts as changed and stays.
-async fn look_at_file(
-    volume: &Arc<dyn Volume>,
-    file: &AppPath,
-    before: Option<SourceStamp>,
-) -> Result<FileNow, PathedVolumeError> {
-    match volume.get_metadata(file).await {
-        Ok(now) if before == Some(SourceStamp::of(&now)) => Ok(FileNow::Unchanged(Box::new(now))),
-        Ok(_) => Ok(FileNow::Changed),
-        Err(VolumeError::NotFound(_)) => Ok(FileNow::Gone),
-        Err(e) => Err(e).at_source(file),
-    }
+async fn look_at_file(sweep: &Sweep<'_>, file: &AppPath, before: Option<Stamp>) -> Result<FileNow, PathedVolumeError> {
+    let now = match sweep.volume.get_metadata(file).await {
+        Ok(now) => now,
+        Err(VolumeError::NotFound(_)) => return Ok(FileNow::Gone),
+        Err(e) => return Err(e).at_source(file),
+    };
+    let now_stamp = Stamp::of_source(&**sweep.volume, &now);
+    Ok(match before.map(|before| before.compare(&now_stamp)) {
+        None | Some(StillThe::Changed) => FileNow::Changed,
+        Some(StillThe::CantTell) => FileNow::Unproven,
+        Some(StillThe::Same) => match sweep.held {
+            Some(held) if !held.holds_listed_flags(&**sweep.volume, &now) => FileNow::NotHeld,
+            _ => FileNow::Unchanged,
+        },
+    })
 }
 
 /// The name of the folder a moved source's leftovers sit in, for the completion sentence

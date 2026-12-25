@@ -11,6 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use cmdr_fs::entry::{FileEntry, ListedNode};
 use cmdr_fs::metadata::{CarriedMetadata, UserFlags};
 use cmdr_fs::os_error::OsErrorClass;
+use cmdr_fs::volume::Volume;
 
 use super::super::ledger::{NodeId, WrittenIdentity};
 
@@ -116,6 +117,8 @@ pub(crate) struct ListedStamp {
     /// Unix seconds, whole ones.
     modified_at: Option<u64>,
     node: Option<ListedNode>,
+    /// `FileEntry::inode`, where the caller compares it ([`Stamp::of_source`]).
+    inode: Option<u64>,
 }
 
 /// How a file looked, by the most exact answer its volume has: an `lstat` on a
@@ -137,6 +140,22 @@ impl Stamp {
             size: entry.size,
             modified_at: entry.modified_at.filter(|seconds| *seconds > 0),
             node: entry.node_id,
+            inode: None,
+        })
+    }
+
+    /// [`Self::of_listed`] for an original a move carries off `volume`, with the inode a phone or a
+    /// hard-linked local file has too. A local disk always has a date, so its epoch 0 is one.
+    ///
+    /// ❌ Not for a look kept past the operation: a phone numbers its files anew each time it connects.
+    pub(crate) fn of_source(volume: &dyn Volume, entry: &FileEntry) -> Self {
+        Self::Listed(ListedStamp {
+            size: entry.size,
+            modified_at: entry
+                .modified_at
+                .filter(|seconds| *seconds > 0 || volume.supports_local_fs_access()),
+            node: entry.node_id,
+            inode: entry.inode,
         })
     }
 

@@ -19,6 +19,7 @@ use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal::{LandedFrom, TransferRoots};
 use super::super::super::ledger::WrittenFile;
 use super::super::super::locked_sources::LockedPlan;
+use super::super::super::removal::Stamp;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::NodeId;
 use super::super::super::types::VolumeCopyConfig;
@@ -28,7 +29,7 @@ use super::folder_metadata::FolderMetadata;
 use super::link_carry::LinkCarry;
 use super::piped_file::PipedFile;
 use super::preflight::SourceHint;
-use super::source_ledger::{SourceLedger, SourceStamp};
+use super::source_ledger::SourceLedger;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::SkipReason;
 
@@ -341,11 +342,16 @@ impl CreatedPaths {
     /// Notes a source file the copy walk is carrying, stamped from the listing
     /// that found it. The walk reads that listing BEFORE the copy, so a save
     /// during the copy counts as a change too. A no-op on a copy.
-    pub(super) fn record_carried_source(&self, file: &AppPath, listed: &cmdr_fs::entry::FileEntry) {
+    pub(super) fn record_carried_source(
+        &self,
+        volume: &dyn cmdr_fs::volume::Volume,
+        file: &AppPath,
+        listed: &cmdr_fs::entry::FileEntry,
+    ) {
         if let Some(ledger) = &self.source_ledger {
             ledger
                 .lock_ignore_poison()
-                .record_carried_file(file.to_owned(), SourceStamp::of(listed));
+                .record_carried_file(file.to_owned(), Stamp::of_source(volume, listed));
         }
     }
 

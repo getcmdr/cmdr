@@ -6,6 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use super::super::super::removal::Stamp;
 use super::listed_name::listed_path;
 use super::transfer_error::{AtPath, PathedVolumeError};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
@@ -13,36 +14,8 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::{EntryKind, Volume};
 
-/// What a source entry looked like to the move: its size, its mtime, and its
-/// inode where the backend has one. Compared field by field, so a field a backend
-/// never reports (an MTP device with no mtime, every non-local inode) drops out
-/// of the comparison rather than failing it.
-///
-/// An mtime is sound here though the in-flight ledgers refuse one
-/// (`../DETAILS.md` § "What the in-flight ledgers record"): both reads ask the
-/// SAME backend about the SAME file the same way, so a coarse clock truncates
-/// both alike and can't invent a change. What it can hide is a same-size save
-/// inside one tick (the listing's clock is whole seconds); a local source's
-/// inode covers the save-by-rename case.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct SourceStamp {
-    size: Option<u64>,
-    modified_at: Option<u64>,
-    inode: Option<u64>,
-}
-
-impl SourceStamp {
-    pub(super) fn of(entry: &FileEntry) -> Self {
-        Self {
-            size: entry.size,
-            modified_at: entry.modified_at,
-            inode: entry.inode,
-        }
-    }
-}
-
 /// What one top-level source's copy walk carried: the source files it copied
-/// (with their stamps) and the source folders it listed.
+/// (with how each looked, `Stamp::of_source`) and the source folders it listed.
 // DEFAULT-OK: an empty ledger is a walk that has carried nothing yet, and a sweep
 // over it removes nothing.
 #[derive(Default)]
@@ -50,7 +23,7 @@ pub(crate) struct SourceLedger {
     /// Keyed by app path, compared as text: on Windows a `std::path` key reads
     /// a POSIX server's `a\b` as the file `b` in a folder `a`, and would vouch
     /// for that other file.
-    pub(super) files: HashMap<AppPathBuf, SourceStamp>,
+    pub(super) files: HashMap<AppPathBuf, Stamp>,
     pub(super) walked_dirs: HashSet<AppPathBuf>,
     /// What the walk left out (`WriteOperationState::os_junk`): a folder that
     /// holds nothing else once its carried files are gone goes WITH them.
@@ -70,7 +43,7 @@ impl SourceLedger {
         self.walked_dirs.insert(dir);
     }
 
-    pub(super) fn record_carried_file(&mut self, file: AppPathBuf, stamp: SourceStamp) {
+    pub(super) fn record_carried_file(&mut self, file: AppPathBuf, stamp: Stamp) {
         self.files.insert(file, stamp);
     }
 
@@ -90,7 +63,7 @@ impl SourceLedger {
 pub(crate) enum CarriedSource {
     /// A file, with its stamp from before its bytes were read. `None` when that
     /// stat failed, which proves nothing, so the sweep keeps the file.
-    File(Option<SourceStamp>),
+    File(Option<Stamp>),
     /// A folder, with the ledger of what its walk listed and carried.
     Folder(SourceLedger),
 }
@@ -119,7 +92,7 @@ pub(crate) async fn stamp_source(
             let path = listed_path(&entry).at_source(&*dir)?.into_owned();
             match kind_of(volume, &entry, &path).await? {
                 EntryKind::Directory => pending.push(path),
-                EntryKind::File => ledger.record_carried_file(path, SourceStamp::of(&entry)),
+                EntryKind::File => ledger.record_carried_file(path, Stamp::of_source(&**volume, &entry)),
                 // A link is never walked through (it could loop, and a move
                 // carries a link as itself); unrecorded, it stays in the source.
                 EntryKind::Symlink => {}
@@ -132,12 +105,12 @@ pub(crate) async fn stamp_source(
 
 /// The stamp of one top-level source FILE, read right before its copy so a save
 /// during the copy counts as a change too. `None` when the stat fails.
-pub(super) async fn stamp_file(volume: &Arc<dyn Volume>, file: &AppPath) -> Option<SourceStamp> {
+pub(super) async fn stamp_file(volume: &Arc<dyn Volume>, file: &AppPath) -> Option<Stamp> {
     volume
         .get_metadata(file)
         .await
         .ok()
-        .map(|entry| SourceStamp::of(&entry))
+        .map(|entry| Stamp::of_source(&**volume, &entry))
 }
 
 /// What a listed entry is. A plain file is taken at the listing's word; anything

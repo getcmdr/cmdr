@@ -6,9 +6,10 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::VolumeError;
 
-use super::{LISTING_STAYS_FRESH, Sweep, SweepStop};
+use super::{Sweep, SweepStop};
 use crate::packed_attributes::{are_plain, is_plain_sidecar};
 use crate::packed_originals::{Verdict, holds_local_folder, judge_file, local_file};
+use crate::removal::LISTING_STAYS_FRESH;
 use crate::sidecar_pairs::sidecar_of;
 
 impl Sweep<'_> {

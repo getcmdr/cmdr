@@ -893,6 +893,10 @@ mod failure_tests;
 #[cfg(test)]
 #[path = "move_held_sweep_tests.rs"]
 mod held_sweep_tests;
+/// An original saved while the others are being removed (#2531).
+#[cfg(test)]
+#[path = "move_last_look_tests.rs"]
+mod last_look_tests;
 /// A move off a local source holding Locked items (#408).
 #[cfg(all(test, target_os = "macos"))]
 #[path = "move_locked_tests.rs"]

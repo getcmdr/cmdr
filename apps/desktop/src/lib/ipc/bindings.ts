@@ -10318,8 +10318,8 @@ export type AppearedDuringMove = {
   changedCount: number
   /**
    *  How many originals stayed because nothing could show whether they
-   *  changed (a phone that reports no dates). Only the delete of a compress's
-   *  originals counts these; a move leaves it 0.
+   *  changed: a phone that reports no dates, or a server that didn't answer for
+   *  one of them.
    */
   unprovenCount: number
   /**

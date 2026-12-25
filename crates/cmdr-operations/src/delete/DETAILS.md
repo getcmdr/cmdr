@@ -303,9 +303,9 @@ originals must still be there". Pinned by `packed_archive_tests.rs`.
   the zip itself, right before the edit (`archive_edit/driver.rs`, after a remote one's pull). Its entries change only
   when it does, and a changed zip can't say which, so all of them stay.
 
-**Unproven keeps.** Unlike a move's `SourceStamp`, where a field nobody reports drops out, a file whose date couldn't
-show a save stays: no date (or epoch 0), or one so close to the read that a later save could land on the same tick (10
-seconds on a server or phone, 2 on a local disk with coarse dates, 0.1 with fine ones).
+**Unproven keeps.** A file whose date couldn't show a save stays: no date (or epoch 0), or, unlike in a move, one so
+close to the read that a later save could land on the same tick (10 seconds on a server or phone, 2 on a local disk with
+coarse dates, 0.1 with fine ones).
 
 **With a trash, the same: only what's still as it was packed goes** (`packed_trash.rs`, `packed_by` on a trash), asked
 right before each item's own turn, once the archive was found where it was put. A trash moves an item whole, so a folder

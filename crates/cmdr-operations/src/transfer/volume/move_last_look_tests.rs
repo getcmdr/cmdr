@@ -1,0 +1,312 @@
+//! A move between two volumes asks about each original once more right before it goes: one saved
+//! while the others went holds its new bytes nowhere else, so it stays (#2531).
+
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use super::*;
+use crate::event_sinks::CollectorEventSink;
+use crate::testing::{TestOperations, app_path_buf, app_path_bufs};
+use crate::types::AppearedDuringMove;
+use cmdr_fs::entry::{FileEntry, ListedNode};
+use cmdr_fs::volume::{InMemoryVolume, ListingProgress};
+use tokio_util::sync::CancellationToken;
+
+const DATED: u64 = 1_700_000_000;
+const FILES: [&str; 3] = ["/docs/a.txt", "/docs/b.txt", "/docs/c.txt"];
+
+/// How a server answers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    /// It numbers its files everywhere, as NFS does. A save by rename gives the name a new number.
+    Numbered,
+    /// It numbers them in its listings alone, as SMB does.
+    NumberedInListings,
+    /// It numbers nothing.
+    Plain,
+    /// Many files in one delete, and another date in its listings than in its stats.
+    ObjectStore,
+    /// A stat costs a listing of the whole folder.
+    Phone,
+}
+
+/// The moment someone else saves over an original.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Moment {
+    /// The sweep has listed the folder and is told so.
+    SweepListed,
+    /// The first original is gone.
+    FirstDelete,
+}
+
+/// A source with three files in `/docs`, where someone saves over one that's still there at one
+/// [`Moment`]: a file of the same length, dated `later` seconds after the old one.
+struct SharedSource {
+    inner: Arc<InMemoryVolume>,
+    kind: Kind,
+    due: Mutex<Option<(Moment, u64)>>,
+    saved: Mutex<Option<AppPathBuf>>,
+    listings: Mutex<usize>,
+    stats: Mutex<usize>,
+}
+
+impl SharedSource {
+    async fn new(kind: Kind) -> Arc<Self> {
+        let inner = InMemoryVolume::new("Testnas").with_space_info(10_000_000, 10_000_000);
+        let inner = match kind {
+            Kind::ObjectStore => inner.with_object_store_renames(),
+            _ => inner,
+        };
+        inner.create_directory(&app_path_buf("/docs")).await.expect("mkdir");
+        for path in FILES {
+            inner.create_file(&app_path_buf(path), b"old!").await.expect("seed");
+            inner.set_modified_at(&app_path_buf(path), Some(DATED));
+        }
+        Arc::new(Self {
+            inner: Arc::new(inner),
+            kind,
+            due: Mutex::default(),
+            saved: Mutex::default(),
+            listings: Mutex::default(),
+            stats: Mutex::default(),
+        })
+    }
+
+    async fn reached(&self, moment: Moment) {
+        let due = self.due.lock_ignore_poison().take_if(|(at, _)| *at == moment);
+        let Some((_, later)) = due else { return };
+        for path in FILES.map(app_path_buf) {
+            if self.inner.exists(&path).await {
+                self.inner
+                    .replace_file_from_outside(&path, b"new!".to_vec(), DATED + later);
+                *self.saved.lock_ignore_poison() = Some(path);
+                return;
+            }
+        }
+    }
+
+    fn numbered(&self, mut row: FileEntry, path: &AppPath, listed: bool) -> FileEntry {
+        let numbers = self.kind == Kind::Numbered || (listed && self.kind == Kind::NumberedInListings);
+        let replaced = self.saved.lock_ignore_poison().as_deref() == Some(path);
+        row.node_id = numbers.then_some(ListedNode::InFolder(if replaced { 2 } else { 1 }));
+        if listed && self.kind == Kind::ObjectStore {
+            row.modified_at = row.modified_at.map(|date| date + 1_800);
+        }
+        row
+    }
+
+    async fn content(&self, path: &AppPath) -> Option<Vec<u8>> {
+        let mut stream = self.inner.open_read_stream(path).await.ok()?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = stream.next_chunk().await {
+            bytes.extend(chunk.expect("read"));
+        }
+        Some(bytes)
+    }
+
+    /// What's left of [`FILES`].
+    async fn left(&self) -> Vec<&'static str> {
+        let mut left = Vec::new();
+        for path in FILES {
+            if self.inner.exists(&app_path_buf(path)).await {
+                left.push(path);
+            }
+        }
+        left
+    }
+}
+
+crate::forward_volume_methods!(impl Volume for SharedSource, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn stat_lists_the_parent(&self) -> bool {
+        self.kind == Kind::Phone
+    }
+    fn list_directory<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let rows = self.inner.list_directory(path, on_progress).await?;
+            let rows = rows
+                .into_iter()
+                .map(|row| {
+                    let path = row.path.as_app_path().to_owned();
+                    self.numbered(row, &path, true)
+                })
+                .collect();
+            let nth = {
+                let mut listings = self.listings.lock_ignore_poison();
+                *listings += 1;
+                *listings
+            };
+            // The copy walk's own listing comes first.
+            if nth == 2 {
+                self.reached(Moment::SweepListed).await;
+            }
+            Ok(rows)
+        })
+    }
+    fn list_directory_with_cancel<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+        _cancel: Option<&'a CancellationToken>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        self.list_directory(path, on_progress)
+    }
+    fn list_directory_as_source<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        self.list_directory(path, None)
+    }
+    fn list_files_again<'a>(
+        &'a self,
+        dir: &'a AppPath,
+        _files: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        self.list_directory(dir, None)
+    }
+    fn get_metadata<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            *self.stats.lock_ignore_poison() += 1;
+            let row = self.inner.get_metadata(path).await?;
+            Ok(self.numbered(row, path, false))
+        })
+    }
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let gone = self.inner.delete(path).await;
+            if self.kind == Kind::Phone {
+                // A slow phone: the listing is too old for the next file.
+                tokio::time::sleep(Duration::from_secs(6)).await;
+            }
+            self.reached(Moment::FirstDelete).await;
+            gone
+        })
+    }
+    fn delete_files<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<Result<(), VolumeError>>> + Send + 'a>> {
+        Box::pin(async move {
+            let mut answers = Vec::new();
+            for path in paths {
+                answers.push(self.delete(path).await);
+            }
+            answers
+        })
+    }
+});
+
+/// Moves `picked` to another volume, and answers what the completion says stayed.
+async fn move_away(source: &Arc<SharedSource>, picked: &[&str]) -> Option<AppearedDuringMove> {
+    let engine = TestOperations::new();
+    let mut state = engine.new_operation_state(Duration::ZERO);
+    // One batch, so every original goes after every copy.
+    state.barriers = cmdr_fs::durable::DeviceBarriers::with_interval(Duration::MAX);
+    let events = Arc::new(CollectorEventSink::new());
+    let dest = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
+    move_volumes_with_progress(
+        events.clone(),
+        "op-last-look",
+        &Arc::new(state),
+        Arc::clone(source) as Arc<dyn Volume>,
+        &app_path_bufs(picked.iter().copied()),
+        dest as Arc<dyn Volume>,
+        &app_path_buf("/"),
+        &VolumeCopyConfig::default(),
+    )
+    .await
+    .expect("the move completes");
+    let complete = events.complete.lock_ignore_poison();
+    complete[0].appeared_during_move.clone()
+}
+
+/// ❗ #2531: on a server that numbers its files even a save of the same length, on the date step the
+/// old one was on, is seen.
+#[tokio::test(start_paused = true)]
+async fn a_file_saved_while_the_others_go_stays() {
+    for (kind, moment, later) in [
+        (Kind::Numbered, Moment::FirstDelete, 0),
+        (Kind::Numbered, Moment::SweepListed, 0),
+        (Kind::NumberedInListings, Moment::FirstDelete, 1),
+        (Kind::Plain, Moment::FirstDelete, 1),
+        (Kind::Plain, Moment::SweepListed, 1),
+        (Kind::ObjectStore, Moment::SweepListed, 1),
+        (Kind::Phone, Moment::FirstDelete, 1),
+    ] {
+        let what = format!("{kind:?}, {moment:?}, {later} s later");
+        let source = SharedSource::new(kind).await;
+        *source.due.lock_ignore_poison() = Some((moment, later));
+
+        let stayed = move_away(&source, &["/docs"]).await;
+
+        let saved = source.saved.lock_ignore_poison().clone();
+        let saved = saved.unwrap_or_else(|| panic!("{what}: precondition: someone saved"));
+        assert_eq!(source.content(&saved).await.as_deref(), Some(&b"new!"[..]), "{what}");
+        assert_eq!(source.left().await.len(), 1, "{what}: the untouched ones go");
+        let stayed = stayed.unwrap_or_else(|| panic!("{what}: the kept one is news"));
+        assert_eq!((stayed.changed_count, stayed.unproven_count), (1, 0), "{what}");
+    }
+}
+
+/// The last look keeps nothing that nobody touched.
+#[tokio::test(start_paused = true)]
+async fn an_untouched_folder_goes_whole_from_every_kind_of_source() {
+    for kind in [
+        Kind::Numbered,
+        Kind::NumberedInListings,
+        Kind::Plain,
+        Kind::ObjectStore,
+        Kind::Phone,
+    ] {
+        let source = SharedSource::new(kind).await;
+
+        let stayed = move_away(&source, &["/docs"]).await;
+
+        assert!(!source.inner.exists(&app_path_buf("/docs")).await, "{kind:?}");
+        assert!(stayed.is_none(), "{kind:?}: {stayed:?}");
+        // One listing answers for a whole batch, and a stat of a phone's file would list its folder.
+        if matches!(kind, Kind::ObjectStore | Kind::Phone) {
+            assert_eq!(*source.stats.lock_ignore_poison(), 0, "{kind:?} is asked by listings");
+        }
+    }
+}
+
+/// A server that won't answer for one file leaves that file, and the sweep goes on.
+#[tokio::test(start_paused = true)]
+async fn a_file_its_server_wont_answer_for_stays() {
+    let source = SharedSource::new(Kind::Plain).await;
+    source.inner.set_stat_failing(&app_path_buf("/docs/b.txt"));
+
+    let stayed = move_away(&source, &["/docs"]).await.expect("the kept one is news");
+
+    assert_eq!(source.left().await, ["/docs/b.txt"]);
+    assert_eq!((stayed.changed_count, stayed.unproven_count), (0, 1));
+}
+
+/// ❗ Without a date nothing shows a save of the same length, so nothing says that the file is still
+/// what was copied. It stays, in a folder and picked by itself.
+#[tokio::test(start_paused = true)]
+async fn a_file_without_a_date_stays() {
+    for (picked, left) in [("/docs", 1), ("/docs/b.txt", 3)] {
+        let source = SharedSource::new(Kind::Plain).await;
+        source.inner.set_modified_at(&app_path_buf("/docs/b.txt"), None);
+
+        let stayed = move_away(&source, &[picked]).await.expect("the kept one is news");
+
+        assert!(source.inner.exists(&app_path_buf("/docs/b.txt")).await, "{picked}");
+        assert_eq!(source.left().await.len(), left, "{picked}: the dated ones go");
+        assert_eq!((stayed.changed_count, stayed.unproven_count), (0, 1), "{picked}");
+        assert_eq!(stayed.folder_name, "docs", "{picked}");
+    }
+}
