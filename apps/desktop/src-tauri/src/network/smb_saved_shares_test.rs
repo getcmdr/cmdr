@@ -165,7 +165,7 @@ async fn a_saved_share_reads_the_store_once_hit_or_miss() {
 
 /// A volume shaped like a registered in-app-only share: SMB backend, synthetic root.
 fn registered_in_app_volume(volume_id: &str, root: &str) {
-    use crate::file_system::volume::{BackendKind, InMemoryVolume};
+    use cmdr_fs::volume::{BackendKind, InMemoryVolume};
 
     crate::volume_registry::get_volume_manager().register(
         &cmdr_fs::testing::test_volume_id(volume_id),

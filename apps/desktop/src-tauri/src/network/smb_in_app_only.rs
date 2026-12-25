@@ -116,7 +116,7 @@ pub(crate) fn way_in(servers: &[&str], share: &str, port: u16) -> WayIn {
 /// this only unregisters and broadcasts the volume list, like the other
 /// wirings' `disconnect`.
 pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
-    use crate::file_system::volume::BackendKind;
+    use cmdr_fs::volume::BackendKind;
 
     let manager = crate::volume_registry::get_volume_manager();
     let Some(volume) = manager.get(volume_id) else {
@@ -145,8 +145,7 @@ pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<VolumeId> {
         .list_volumes_with_handles()
         .into_iter()
         .filter(|(_, volume)| {
-            volume.backend_kind() == crate::file_system::volume::BackendKind::Smb
-                && is_in_app_root(&volume.root().wire())
+            volume.backend_kind() == cmdr_fs::volume::BackendKind::Smb && is_in_app_root(&volume.root().wire())
         })
         .filter_map(|(id, _)| {
             let row = crate::network::known_shares::share_by_volume_id(id.as_str())?;
@@ -181,13 +180,13 @@ pub(crate) async fn register_smb_volume_in_app_only(
     password: Option<&str>,
     port: u16,
 ) -> Result<(VolumeId, String), crate::network::os_mount::MountError> {
-    use crate::file_system::volume::Volume as _;
     use crate::network::os_mount::MountError;
     use crate::network::smb_connect_failure::{
         DirectConnectOutcome, MountEvidence, UpgradeFailure, log_direct_connect_failure, record_security_refusal,
     };
     use crate::network::smb_server_address::{ServerAddress, dialable_name, resolve_server_address};
     use cmdr_fs::log_private::LogPrivate;
+    use cmdr_fs::volume::Volume as _;
     use cmdr_smb::volume::connect_smb_volume;
 
     let unreachable = || MountError::HostUnreachable {
@@ -199,7 +198,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
     let Ok(resolved_server) = dialable_name(&resolved_server).await else {
         return Err(unreachable());
     };
-    let volume_id = crate::file_system::volume::smb_volume_id(&resolved_server, port, share);
+    let volume_id = cmdr_fs::volume::smb_volume_id(&resolved_server, port, share);
 
     let servers = [server, resolved_server.as_str()];
     let switched_off_now = |scope| MountError::DirectConnectionOff {

@@ -2,7 +2,7 @@
 //! per-share cooldown, and the per-share switch.
 
 use super::*;
-use crate::file_system::volume::smb_volume_id;
+use cmdr_fs::volume::smb_volume_id;
 
 const SERVER: &str = "192.168.50.10";
 const SHARE: &str = "testshare";

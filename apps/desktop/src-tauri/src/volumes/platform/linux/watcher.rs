@@ -445,9 +445,9 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
     /// connection may already serve it: hearing of the mount must not put the slow one back.
     #[test]
     fn hearing_of_a_mount_keeps_the_session_already_serving_it() {
-        use crate::file_system::volume::Volume;
         use crate::volume_registry::get_volume_manager;
         use crate::volume_registry::test_support::{RetiringVolume, TestVolumeRegistration};
+        use cmdr_fs::volume::Volume;
 
         let path = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=already-direct";
         let id = super::super::volume_id_for_mount(path);

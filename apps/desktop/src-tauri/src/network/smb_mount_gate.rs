@@ -30,7 +30,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::MountClass;
 use tokio::sync::OnceCell;
 
-use crate::file_system::volume::{ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{ListingProgress, Volume, VolumeError};
 
 /// What a kernel mount's own SMB session says about encryption.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

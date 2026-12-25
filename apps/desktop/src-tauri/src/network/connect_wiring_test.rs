@@ -69,7 +69,7 @@ async fn two_dials_of_one_saved_place_leave_one_volume_serving_its_id() {
     // still can't register the place twice: both mint the same id from
     // `(host, port, username)`, the registry is keyed by it, and the second
     // install retires the first and takes the id over.
-    use crate::file_system::volume::InMemoryVolume;
+    use cmdr_fs::volume::InMemoryVolume;
 
     let volume_id = cmdr_fs::volume::sftp_volume_id("two-dials.example", 22, "test_user_1");
     let first: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("first dial").with_root("/srv/data"));

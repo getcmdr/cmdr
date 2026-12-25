@@ -12,10 +12,10 @@
 //! navigation, which is why the gates are ordered cheapest first and a share that
 //! already has its session costs one prefix check and one registry read.
 
-use crate::file_system::volume::BackendKind;
 use crate::ignore_poison::IgnorePoison;
 use crate::network::os_mount_notice::FallbackNotice;
 use crate::volumes::SmbMountInfo;
+use cmdr_fs::volume::BackendKind;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
@@ -96,7 +96,7 @@ fn plan(
         _ => return None,
     };
     let info = mount_at(root)?;
-    if crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share).as_str() != volume_id {
+    if cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share).as_str() != volume_id {
         return None;
     }
     if !switched_on(&info) {

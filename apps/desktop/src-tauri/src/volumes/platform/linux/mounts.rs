@@ -221,7 +221,7 @@ mod tests {
     use super::super::smb::parse_smb_mount_source;
     use super::super::test_support::parse_test_mounts;
     use super::*;
-    use crate::file_system::volume::path_volume_id;
+    use cmdr_fs::volume::path_volume_id;
     use cmdr_local::linux_mounts;
 
     #[test]

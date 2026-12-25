@@ -20,10 +20,10 @@ use cmdr_nfs::{NfsConnectError, NfsConnectionParams, NfsIdentity, NfsServer};
 use tokio_util::sync::CancellationToken;
 
 use super::{ATTEMPTS, Dialed, NfsBackend, NfsConnection, failed};
-use crate::file_system::volume::InMemoryVolume;
 use crate::network::nfs_known_places::{self, KnownNfsPlace};
 use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::volume_registry::get_volume_manager;
+use cmdr_fs::volume::InMemoryVolume;
 
 /// What one fake dial answers.
 enum Answer {
