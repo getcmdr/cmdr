@@ -219,7 +219,7 @@ pub fn runs_as(verb: ProposalVerb, source: Option<&dyn Volume>) -> Option<RunsAs
 /// [`runs_as`] for a stored group, against the volume registered under its source id.
 /// No I/O: a registry lookup and a predicate, so every read can ask it per group.
 pub fn source_runs_as(verb: ProposalVerb, source_volume_id: &str) -> Option<RunsAs> {
-    let source = crate::file_system::volume::manager::get_volume_manager().get(source_volume_id);
+    let source = crate::volume_registry::get_volume_manager().get(source_volume_id);
     runs_as(verb, source.as_deref())
 }
 

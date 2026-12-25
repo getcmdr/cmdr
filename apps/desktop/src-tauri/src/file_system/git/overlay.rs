@@ -12,6 +12,7 @@ use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 
 use crate::file_system::volume::Volume;
+use crate::volume_registry::volume_holds_real_repos;
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::host::ListingOverlay;
 
@@ -44,7 +45,7 @@ impl ListingOverlay for GitPortalOverlay {
     /// only the `.git/` landing listing is missing there.
     fn applies_to(&self, volume: &dyn Volume, path: &AppPath, _entries: &[FileEntry]) -> bool {
         wiring::is_virtual_portal_enabled()
-            && wiring::volume_holds_real_repos(volume)
+            && volume_holds_real_repos(volume)
             && path.file_name().is_some_and(|name| name == ".git")
     }
 

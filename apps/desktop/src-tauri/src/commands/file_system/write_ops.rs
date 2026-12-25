@@ -17,7 +17,7 @@ use std::sync::Arc;
 use tokio::time::Duration;
 
 use crate::file_system::Volume;
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::blocking_with_timeout;
 use cmdr_operation_log::types::{Initiator, OperationId};

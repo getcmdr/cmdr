@@ -30,7 +30,7 @@ pub(super) fn has_tags_on_disk(volume_id: &str) -> bool {
 
 /// Whether the volume is a real filesystem here, or `None` when it isn't connected.
 fn is_local(volume_id: &str) -> Option<bool> {
-    match crate::file_system::volume::manager::get_volume_manager().get(volume_id) {
+    match crate::volume_registry::get_volume_manager().get(volume_id) {
         Some(volume) => Some(volume.backend_kind() == cmdr_fs::volume::BackendKind::Local),
         None => (volume_id == ROOT_VOLUME_ID).then_some(true),
     }

@@ -10,13 +10,13 @@ Frontend counterpart: `apps/desktop/src/lib/file-explorer/git/CLAUDE.md`.
 
 - `overlay.rs`: the `ListingOverlay` contributor that puts the six category rows into a repo's `.git/` listing. It asks
   `GitPortal::category_rows` and does nothing else.
-- `wiring.rs`: the parked portal, the toggle both seams consult, `volume_holds_real_repos`, the `git-state-changed`
+- `wiring.rs`: the parked portal, the toggle both seams consult, the `git-state-changed`
   payload and the sink that emits it, and the listing re-reads a repo change or a toggle drives.
 - `commit_counts.rs`: fills in the files-changed counts the commit walk leaves out (all of them up to
   `GitPortal::COUNT_ALL_LIMIT`, else the rows on screen), patching them into the listing.
 - `arming.rs`: the `ListingObserver` that keeps a repo's `.git/*` watcher armed while a pane is showing one
   of its virtual listings.
-- The route itself is `file_system/volume/manager/git_routing.rs`, with the registry that owns it. The IPC commands are
+- The route itself is `volume_registry/git_routing.rs`, with the registry that owns it. The IPC commands are
   `commands/file_system/git.rs`.
 
 ## Must-knows

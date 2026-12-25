@@ -138,7 +138,7 @@ async fn a_report_carries_every_field_of_the_running_app() {
     let share = InMemoryVolume::new("test_share_1")
         .with_backend_kind(BackendKind::Smb)
         .with_connection_state(ConnectionState::NeedsSignIn);
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .register_if_absent(&cmdr_fs::testing::test_volume_id(VOLUME_ID), Arc::new(share));
     record_listing_failures();
     let _work = QueuedOperationFixture::park_on(crate::operations_host::app_engine(), "full-report");

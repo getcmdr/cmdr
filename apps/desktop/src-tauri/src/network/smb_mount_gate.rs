@@ -90,7 +90,7 @@ pub(crate) fn mount_volume(name: &str, root: &Path, mount: MountClass) -> Option
 /// re-list through the new one.
 pub(crate) async fn follow_requirement() {
     let required = cmdr_smb::SmbEncryption::is_required();
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     for (volume_id, volume) in manager.list_volumes_with_handles() {
         let is_gate = volume.as_any().is::<UnverifiedSmbMount>();
         let is_plain_smb_mount =
@@ -121,7 +121,7 @@ pub(crate) async fn follow_requirement() {
 /// The fallback notice asks this before saying "you're still connected through
 /// macOS", which would be untrue of a refused mount.
 pub(crate) async fn refuses(volume_id: &str) -> bool {
-    let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(volume_id) else {
+    let Some(volume) = crate::volume_registry::get_volume_manager().get(volume_id) else {
         return false;
     };
     match volume.as_any().downcast_ref::<UnverifiedSmbMount>() {
@@ -182,7 +182,7 @@ impl UnverifiedSmbMount {
             );
             return;
         }
-        let manager = crate::file_system::volume::manager::get_volume_manager();
+        let manager = crate::volume_registry::get_volume_manager();
         let Some((volume_id, current)) = manager.find_by_app_root(self.mount.root()) else {
             return;
         };

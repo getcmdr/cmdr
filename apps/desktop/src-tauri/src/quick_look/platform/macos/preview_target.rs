@@ -179,7 +179,7 @@ pub(crate) fn no_preview_stand_in(path: &str) -> PathBuf {
 /// direct SMB answers `false` while its `/Volumes/…` paths are exactly the NSURL the panel
 /// needs. Keying on it made Quick Look a silent no-op on a direct-SMB pane.
 fn paths_are_os_visible(volume_id: &str) -> bool {
-    match crate::file_system::volume::manager::get_volume_manager().get(volume_id) {
+    match crate::volume_registry::get_volume_manager().get(volume_id) {
         Some(volume) => volume.paths_are_os_visible(),
         None => {
             // Unknown volume id: assume yes so we don't silence working previews. The

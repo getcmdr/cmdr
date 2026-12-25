@@ -468,7 +468,7 @@ async fn a_destination_on_a_saved_share_nobody_connected_says_so() {
 /// A connected destination answers from its own volume: there, or created by approving.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_connected_destination_answers_whether_the_folder_is_there() {
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
+    use crate::volume_registry::test_support::TestVolumeRegistration;
     use cmdr_fs::volume::{InMemoryVolume, Volume};
     let volume_id = "suggested-ops-destination-test";
     let volume = InMemoryVolume::new("Share").with_root("/Volumes/share-test");
@@ -492,7 +492,7 @@ async fn a_connected_destination_answers_whether_the_folder_is_there() {
 /// must not read as "will be created".
 #[tokio::test(flavor = "multi_thread")]
 async fn a_destination_whose_volume_refuses_the_check_is_unknown() {
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
+    use crate::volume_registry::test_support::TestVolumeRegistration;
     use cmdr_fs::volume::{InMemoryVolume, Volume};
     let volume_id = "suggested-ops-destination-refusing-test";
     let volume = InMemoryVolume::new("Share").with_root("/Volumes/refusing-test");
@@ -547,7 +547,7 @@ impl Volume for NeverAnswers {
 /// reads after it find it still running and say "couldn't check" at once.
 #[tokio::test(start_paused = true)]
 async fn repeated_reads_of_a_hung_destination_start_one_check() {
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
+    use crate::volume_registry::test_support::TestVolumeRegistration;
     let volume_id = "suggested-ops-destination-hung-test";
     let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let volume = NeverAnswers {

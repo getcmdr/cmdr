@@ -2,12 +2,14 @@
 //! confirmation costs, and how it orders against the git and archive routes.
 
 use super::*;
-use crate::file_system::volume::{InMemoryVolume, VolumeError};
+use crate::file_system::restic::wiring;
 use crate::test_support::native_app_path;
+use crate::volume_registry::test_support::volume_host;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::ListingProgress;
+use cmdr_fs::volume::{InMemoryVolume, VolumeError};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -287,11 +289,7 @@ async fn a_git_portal_path_inside_a_snapshot_belongs_to_the_view() {
     let manager = VolumeManager::new();
     manager.register(
         &test_volume_id("restic-git-inside"),
-        Arc::new(LocalVolume::local_folder(
-            "Root",
-            dir.path(),
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Root", dir.path(), volume_host())),
     );
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
 
@@ -318,7 +316,7 @@ async fn a_restic_path_inside_a_git_snapshot_belongs_to_the_portal() {
     let manager = VolumeManager::new();
     manager.register(
         &test_volume_id("restic-inside-git"),
-        Arc::new(LocalVolume::local_folder("Root", &dir, crate::volume_host::host())),
+        Arc::new(LocalVolume::local_folder("Root", &dir, volume_host())),
     );
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
     let backed_up_repo = dir.join(".git/branches/main/backup");

@@ -217,6 +217,8 @@ mod usb_speed;
 mod volume_broadcast;
 mod volume_host;
 mod volume_listing;
+// The volumes this run holds, by id, and which one serves a path. Below everything that asks.
+mod volume_registry;
 mod volumes;
 mod whats_new;
 mod window_events;
@@ -300,6 +302,9 @@ pub fn run() {
     // The `cmdr-media://` scheme and every plugin. Order-free by construction, so
     // it lives in one place off the spine; see `tauri_builder.rs`.
     //
+    // Before it, what the volume registry's routes ask: from here on a window or plugin can ask for a path.
+    host_wiring::volume_routes::install();
+
     // First, a restart must not repeat what this launch was asked to open (`shell_open/restart_args.rs`).
     let builder = shell_open::restart_args::drop_one_time_args(tauri::Builder::default(), std::env::args_os());
     tauri_builder::configure(builder)

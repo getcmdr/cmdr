@@ -4,7 +4,7 @@
 //! device and Shell notifications, `windows/watcher/`) and hands each volume root here. These
 //! handlers register and unregister the volume, stop or move its index, try the SMB upgrade, and
 //! tell the frontend. Why a renamed volume moves rather than leaving and arriving (macOS only:
-//! a Windows drive's letter doesn't move with its label): `../file_system/volume/DETAILS.md` §
+//! a Windows drive's letter doesn't move with its label): `../volume_registry/DETAILS.md` §
 //! "A renamed drive".
 
 use cmdr_fs::log_private::LogPrivate;
@@ -15,11 +15,11 @@ use tauri::AppHandle;
 use tauri_specta::Event;
 
 #[cfg(target_os = "macos")]
-use crate::file_system::volume::manager::RootMove;
-use crate::file_system::volume::manager::RootRemoval;
-#[cfg(target_os = "macos")]
 use crate::volume_broadcast::{RootChangeKind, VolumeRootChanged};
 use crate::volume_broadcast::{VolumeMounted, VolumeUnmounted};
+#[cfg(target_os = "macos")]
+use crate::volume_registry::RootMove;
+use crate::volume_registry::RootRemoval;
 
 /// Global app handle for emitting events from the handlers.
 static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
@@ -98,7 +98,7 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
     // `statfs(volume_path)` no longer returns the SMB mount info, so a
     // path-derived ID would miss the SMB volume we care about. See
     // `VolumeManager::remove_root`.
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     // Named on the event only when the volume itself is gone: then every pane on it moves. With
     // the path alone, only a pane under that path moves, since the volume may still serve from
     // another root (#1492).
@@ -210,8 +210,8 @@ pub(crate) fn handle_volume_will_unmount(volume_path: &str) {
     // also matches a FALLBACK root, and a volume losing one of its spare mounts
     // keeps working — stopping its index then would be a wedge risk traded for a
     // needless rescan — so act only when the ACTIVE root is the one going away.
-    if let Some((id, volume)) = crate::file_system::volume::manager::get_volume_manager()
-        .find_by_root(crate::volumes::os_mount_path(volume_path))
+    if let Some((id, volume)) =
+        crate::volume_registry::get_volume_manager().find_by_root(crate::volumes::os_mount_path(volume_path))
         && volume
             .root()
             .to_native()
@@ -306,7 +306,7 @@ fn stop_local_external_index_off_main(volume_id: VolumeId) {
 /// WRONG id (`statfs` can no longer recover the share), which is exactly why the
 /// root-keyed lookup runs first.
 fn unregister_volume_from_manager(volume_path: &str) {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume_id = super::volume_id_for_mount(volume_path);
     get_volume_manager().unregister(volume_id.as_str());
@@ -376,7 +376,7 @@ pub(crate) fn handle_volume_renamed(old_path: &str, new_path: &str) {
         old_path = LogPrivate::dir_path(old_path),
         new_path = LogPrivate::dir_path(new_path),
     );
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let keeps_its_id = manager
         .find_by_root(crate::volumes::os_mount_path(old_path))
         .is_some_and(|(id, _)| super::volume_id_for_mount(new_path) == id);
@@ -455,7 +455,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn handle_volume_mounted_registers_with_volume_manager() {
-        use crate::file_system::volume::manager::get_volume_manager;
+        use crate::volume_registry::get_volume_manager;
 
         // Unique path so this test doesn't collide with parallel tests.
         let volume_path = "/Volumes/cmdr-test-mount-register";
@@ -483,7 +483,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn handle_volume_unmounted_unregisters_from_volume_manager() {
-        use crate::file_system::volume::manager::get_volume_manager;
+        use crate::volume_registry::get_volume_manager;
         use cmdr_local::LocalVolume;
         use std::sync::Arc;
 
@@ -515,7 +515,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn unmounting_the_active_root_promotes_a_surviving_sibling() {
-        use crate::file_system::volume::manager::get_volume_manager;
+        use crate::volume_registry::get_volume_manager;
         use cmdr_local::LocalVolume;
         use std::sync::Arc;
 
@@ -561,7 +561,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn mount_then_unmount_round_trip_leaves_no_registration() {
-        use crate::file_system::volume::manager::get_volume_manager;
+        use crate::volume_registry::get_volume_manager;
 
         let volume_path = "/Volumes/cmdr-test-roundtrip";
         let volume_id = super::super::volume_id_for_mount(volume_path);

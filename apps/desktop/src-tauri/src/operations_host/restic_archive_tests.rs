@@ -14,8 +14,8 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use crate::file_system::restic::test_repo::{BackedUpDrive, SourceFile, backed_up_drive};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::test_support::{isolate_secrets, native_app_path};
+use crate::volume_registry::get_volume_manager;
 use cmdr_archive::test_fixtures::{build_encrypted_7z, build_zip, deflated, dir, stored};
 use cmdr_fs::volume::{LockedContainer, RoutedKind, Volume, VolumeError};
 use cmdr_listing::host::ListingVolumes;

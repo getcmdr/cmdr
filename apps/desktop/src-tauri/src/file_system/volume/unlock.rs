@@ -24,8 +24,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use super::manager::get_volume_manager;
 use super::{RoutedKind, UnlockOutcome, Volume, VolumeError};
+use crate::volume_registry::get_volume_manager;
 
 /// Why an unlock or a forget didn't reach a container. A wrong password is
 /// never here: it's `Ok(UnlockOutcome::WrongPassword)`.

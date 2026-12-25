@@ -6,7 +6,7 @@
 //! disk on its filesystem UUID). So a registry entry holds the SET of roots
 //! carrying its ID with exactly one ACTIVE — `volume.root()` — and promotes a
 //! survivor when the active one dies. Rationale and the flows that drive it:
-//! `../DETAILS.md` § "A volume ID owns a set of mount roots".
+//! `DETAILS.md` § "A volume ID owns a set of mount roots".
 
 use super::{Volume, VolumeManager};
 use crate::ignore_poison::RwLockIgnorePoison;

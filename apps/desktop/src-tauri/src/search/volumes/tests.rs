@@ -140,7 +140,7 @@ fn make_index_db_without_volume_path(data_dir: &Path, volume_id: &str) {
 #[cfg(unix)] // POSIX mount roots under `/Volumes`; a Windows share is a drive or UNC root (task 34).
 #[test]
 fn mount_root_falls_back_to_the_volume_registry() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalVolume;
     use std::sync::Arc;
 
@@ -178,7 +178,7 @@ fn mount_root_falls_back_to_the_volume_registry() {
 #[cfg(unix)] // POSIX mount roots under `/Volumes`; a Windows share is a drive or UNC root (task 34).
 #[test]
 fn a_live_volumes_root_beats_the_root_its_last_scan_recorded() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalVolume;
     use std::sync::Arc;
 

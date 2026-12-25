@@ -4,11 +4,10 @@
 //! It tracks both the available volumes and which one is the current default.
 //! The one instance the app runs on lives here too, behind [`get_volume_manager`].
 
-use super::Volume;
 use crate::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::VolumeId;
+use cmdr_fs::volume::{Volume, VolumeId};
 use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
@@ -21,6 +20,9 @@ mod restic_routing;
 mod sfx_routing;
 
 mod routing_disk;
+
+/// What the routes ask the app, handed in at launch.
+mod route_sources;
 
 /// Which volume serves a path: `resolve` and what it answers.
 mod routing;
@@ -43,12 +45,14 @@ mod reconnects;
 mod root_move;
 
 pub(crate) use archive_routing::ArchiveWritability;
+pub(crate) use git_routing::volume_holds_real_repos;
 pub use reconnects::{ArrivalOnReconnect, ConnectionNews, connection_news};
 #[cfg(target_os = "macos")]
 pub use root_move::RootMove;
 pub use root_replace::RootReplacement;
 use roots::Registration;
 pub use roots::{RootRemoval, StaleRootOutcome, is_stale_mount};
+pub(crate) use route_sources::{RouteSources, install as install_route_sources};
 pub use routing::app_path_routes_over_its_parent;
 pub(crate) use sfx_routing::SfxProbeVerdict;
 
@@ -155,6 +159,7 @@ fn report_identity_conflict(id: &VolumeId, existing: &Arc<dyn Volume>, incoming:
         return;
     }
     log::log!(
+        // The name log filters and past reports know this line by.
         target: "cmdr_lib::file_system::volume",
         identity_conflict_level(id, existing, incoming),
         "Two different mount roots ({} and {}) claim volume ID {id}; {resolution}, so the two share per-volume state. Expected only for a cloned volume or a doubly-mounted filesystem.",
@@ -545,7 +550,7 @@ impl VolumeManager {
 ///
 /// A backend with nothing running between calls keeps no flag and this is a
 /// no-op. See `cmdr_fs::volume::Retirement`.
-pub(super) fn retire(volume: &Arc<dyn Volume>) {
+fn retire(volume: &Arc<dyn Volume>) {
     if let Some(retirement) = volume.retirement() {
         retirement.retire();
     }
@@ -562,25 +567,26 @@ static VOLUME_MANAGER: LazyLock<VolumeManager> = LazyLock::new(VolumeManager::ne
 
 /// Returns a reference to the global volume manager.
 ///
-/// It lives beside the type, not in the `file_system` facade, so that reaching
-/// the registry never means importing a module that knows every backend. Which
-/// volumes get registered at startup is the facade's job (`init_volume_manager`).
+/// It lives beside the type, in a module that names no other part of the app, so
+/// that reaching the registry never means importing one that knows every backend.
+/// Which volumes get registered at startup is `file_system`'s job
+/// (`init_volume_manager`).
 pub(crate) fn get_volume_manager() -> &'static VolumeManager {
     &VOLUME_MANAGER
 }
 
 #[cfg(test)]
-#[path = "manager/tests.rs"]
+#[path = "tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "manager/arrival_tests.rs"]
+#[path = "arrival_tests.rs"]
 mod arrival_tests;
 
 #[cfg(test)]
-#[path = "manager/shared_identity_tests.rs"]
+#[path = "shared_identity_tests.rs"]
 mod shared_identity_tests;
 
 #[cfg(test)]
-#[path = "manager/mapped_letter_tests.rs"]
+#[path = "mapped_letter_tests.rs"]
 mod mapped_letter_tests;

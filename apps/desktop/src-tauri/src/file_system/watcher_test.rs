@@ -166,8 +166,8 @@ fn event_targets_watch_root_rejects_children_and_neighbours() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_handle_directory_change_refreshes_from_volume() {
     use crate::file_system::volume::InMemoryVolume;
-    use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::watcher::handle_directory_change;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_listing::testing::TestListing;
     use std::sync::Arc;
 
@@ -210,8 +210,8 @@ async fn test_handle_directory_change_refreshes_from_volume() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_handle_directory_change_detects_new_entries() {
     use crate::file_system::volume::InMemoryVolume;
-    use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::watcher::handle_directory_change;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_listing::testing::TestListing;
     use std::sync::Arc;
 

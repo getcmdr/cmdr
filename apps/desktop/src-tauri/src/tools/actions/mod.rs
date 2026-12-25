@@ -361,7 +361,7 @@ async fn validate_path_exists(path: &str) -> Result<(), ToolError> {
     // Read as a volume's path (a POSIX `/x` on Windows is a share's or a phone's), then the
     // route gate over the app path.
     let routed = crate::wire_path::read_on_volume(path)
-        .is_ok_and(|place| crate::file_system::volume::manager::app_path_routes_over_its_parent(&place));
+        .is_ok_and(|place| crate::volume_registry::app_path_routes_over_its_parent(&place));
     if is_virtual_path(path) || routed {
         return Ok(());
     }

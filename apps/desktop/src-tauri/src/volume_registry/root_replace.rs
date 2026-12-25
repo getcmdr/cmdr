@@ -4,7 +4,7 @@
 //! identity conflict and keeps the incumbent, which is right for a filesystem
 //! mounted twice and wrong for a saved place whose root a person just edited.
 //! This is the one door for the second case. Rationale:
-//! `../DETAILS.md` § "Replacing a root in place".
+//! `DETAILS.md` § "Replacing a root in place".
 
 use super::{Volume, VolumeManager};
 use crate::ignore_poison::RwLockIgnorePoison;

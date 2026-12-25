@@ -8,8 +8,9 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use super::{Volume, get_volume_manager};
-use crate::file_system::volume::{ConnectionState, VolumeError};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::{ConnectionState, VolumeError};
 
 /// A registration in the process-global `VolumeManager`, reverted on drop.
 ///
@@ -137,7 +138,7 @@ impl Volume for RetiringVolume {
     fn list_directory<'a>(
         &'a self,
         _path: &'a AppPath,
-        _on_progress: Option<&'a (dyn Fn(crate::file_system::volume::ListingProgress) + Sync)>,
+        _on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(Vec::new()) })
     }
@@ -159,4 +160,9 @@ impl Volume for RetiringVolume {
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotSupported) })
     }
+}
+
+/// The host a volume built in this module's tests gets: the one the routes hand out.
+pub(crate) fn volume_host() -> VolumeHost {
+    super::route_sources::sources().volume_host()
 }

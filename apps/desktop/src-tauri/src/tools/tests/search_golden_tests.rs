@@ -30,9 +30,9 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::file_system::index_provider::AppVolumeProvider;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::search::{live, volumes};
 use crate::tools::{Caller, ToolCtx, ToolResult};
+use crate::volume_registry::get_volume_manager;
 
 /// One call through `execute_tool`, as a direct-mode outside client, as the answer's text.
 async fn call(params: Value) -> String {

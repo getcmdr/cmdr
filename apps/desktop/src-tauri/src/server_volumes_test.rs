@@ -178,7 +178,7 @@ async fn listing_a_saved_server_nobody_connected_says_it_is_not_connected() {
 /// and the way through is opening the server, which that wording hides.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_copy_onto_a_saved_server_nobody_connected_is_refused_as_not_connected() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalVolume;
     use cmdr_operation_log::types::Initiator;
     use cmdr_operations::testing::CollectorEventSink;
@@ -332,7 +332,7 @@ fn every_saved_server_gets_a_row_carrying_its_own_pin() {
 #[test]
 fn a_row_for_a_live_session_nothing_saved_reports_no_pin() {
     let volume_id = cmdr_fs::volume::sftp_volume_id("198.51.100.47", 2222, "test_user_1");
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(
         &volume_id,
         std::sync::Arc::new(
@@ -400,7 +400,7 @@ fn a_registered_volume_gets_a_row_under_the_id_its_saved_row_carried() {
         .expect("unpinned and unconnected is still a place, so still a row");
     assert_eq!(saved_row.connection_state, Some(ConnectionState::Saved));
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(
         &volume_id,
         std::sync::Arc::new(
@@ -431,7 +431,7 @@ async fn a_live_servers_row_comes_out_of_the_pipeline_enriched() {
     sftp_known_servers::remember(saved_sftp(host, true));
     let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(
         &volume_id,
         std::sync::Arc::new(
@@ -463,7 +463,7 @@ async fn a_live_servers_row_comes_out_of_the_pipeline_enriched() {
 #[test]
 fn a_registered_volume_nothing_saved_still_gets_a_row() {
     let volume_id = cmdr_fs::volume::sftp_volume_id("198.51.100.46", 2222, "test_user_1");
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(
         &volume_id,
         std::sync::Arc::new(

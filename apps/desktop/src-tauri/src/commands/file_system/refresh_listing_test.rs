@@ -8,8 +8,8 @@
 //! the listing cache and `VolumeManager`. Then we call the command and assert whether
 //! `list_directory` ran, and whether it finished.
 use super::*;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{InMemoryVolume, Volume, VolumeError, WatchCoverage};
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;

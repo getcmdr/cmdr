@@ -40,7 +40,6 @@ use tokio_util::sync::CancellationToken;
 
 use super::same_file::{Place, Sameness, sameness};
 use super::{ToolError, ToolResult};
-use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, MissToken, volume_not_connected};
 use crate::location::resolve::{LocationInput, VolumeFacts, resolve};
@@ -48,6 +47,7 @@ use crate::search::{SearchQuery, format_size};
 use crate::sync::app::app_sync;
 use crate::tools::hosted::index_reads::AppIndexReads;
 use crate::tools::policy::ToolCtx;
+use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
 
 mod answer;
 mod distinct;

@@ -414,7 +414,7 @@ fn read_mount_root(pool: &ReadPool, volume_id: &str) -> Option<String> {
 /// has when the volume has no arena to read the meta from — a drive nobody ever
 /// indexed still has a mount root, and the walk reports paths under it.
 pub(crate) fn registry_mount_root(volume_id: &str) -> Option<String> {
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .get(volume_id)
         .and_then(|v| crate::volumes::mount_text_of(v.root()))
         .and_then(usable_mount_root)

@@ -160,7 +160,7 @@ async fn rule_app(path: &str) -> Result<Option<std::path::PathBuf>, OpenPathErro
 /// Whether the volume registered under `id` hands out paths other apps can open.
 /// An unregistered id answers `true`: there's no volume to ask.
 pub(super) fn paths_reach_other_apps(id: &str) -> bool {
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .get(id)
         .is_none_or(|volume| volume.paths_are_os_visible())
 }

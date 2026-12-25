@@ -201,7 +201,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
         futures_util::join!(destination_state(&summary.group), destination_lands_on(&summary.group))
     }))
     .await;
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     // In memory, ❌ never the network, and only when a server card is there to describe.
     let saved = summaries
         .iter()

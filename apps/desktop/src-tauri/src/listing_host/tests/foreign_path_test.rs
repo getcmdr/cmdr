@@ -97,9 +97,9 @@ impl Volume for SwappedMidListing {
 /// is gone, or the pane keeps the kernel's spelling on a byte-exact share.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_listing_read_while_the_backend_is_replaced_lands_on_the_stored_spelling() {
-    use crate::file_system::volume::manager::get_volume_manager;
     use crate::listing_host::listings;
     use crate::test_support::wait_until_async;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_listing::testing::{TestListingGuard, read_to_end, request, unique_listing_id};
 
     let volume_id = format!("respell-mid-listing-{}", uuid::Uuid::new_v4());

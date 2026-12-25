@@ -177,7 +177,7 @@ fn target_on(query: &SearchQuery, volume_id: &str) -> Target {
 /// that answers instead. Any other unregistered volume (an unplugged phone, an
 /// ejected drive) may well have an index on disk, so it gets its chance.
 fn volume_can_be_indexed(volume_id: &str, scope_path: &str) -> bool {
-    match crate::file_system::volume::manager::get_volume_manager().get(volume_id) {
+    match crate::volume_registry::get_volume_manager().get(volume_id) {
         Some(volume) => volume.capabilities().can_be_indexed,
         None => cmdr_fs::volume::server_of_path(scope_path).is_none_or(|server| server.kind.can_be_indexed()),
     }

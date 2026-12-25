@@ -14,7 +14,7 @@ The handle, the composer, and the shared test engine: `../listing_host/DETAILS.m
 Each is a unit struct that resolves the subsystem it answers from per call (never at construction: `install` runs
 before `host_wiring::index::install`, and capturing `index()` would win its slot with an unconfigured index).
 
-- `volumes.rs`, `AppVolumes`: the `VolumeManager`'s `get` / `resolve_to_list` / `resolve_local_only` (the listing's resolve enters a snapshot zip's root, `apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Resolving a path: the three routes"). `unregistered` first
+- `volumes.rs`, `AppVolumes`: the `VolumeManager`'s `get` / `resolve_to_list` / `resolve_local_only` (the listing's resolve enters a snapshot zip's root, `apps/desktop/src-tauri/src/volume_registry/DETAILS.md` § "Resolving a path: the three routes"). `unregistered` first
   tries to adopt the mount under the path when it derives exactly that id (a cloud drive mounted into the home folder
   posts no `NSWorkspace` notification, and the startup sweep can lose the race to a restored tab), bounded at 2 s, then
   asks `unregistered_volumes::why_unregistered`.
@@ -45,7 +45,7 @@ before `host_wiring::index::install`, and capturing `index()` would win its slot
   oracle, the open-listing question, and the archive refresh are the engine's answers; `directory_changed` goes through
   the composer, so the index and badges hear a backend's change before the panes do.
 - `share_roots.rs`: on Windows a pane can show a share's folder at another root than the one a change is reported at, so
-  the composer hands the panes that change once more per spelling shown (`file_system/volume/DETAILS.md` § "A mapped
+  the composer hands the panes that change once more per spelling shown (`volume_registry/DETAILS.md` § "A mapped
   letter serves its share").
 
 ### The observers

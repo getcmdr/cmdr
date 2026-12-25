@@ -501,7 +501,7 @@ async fn preflight_stats_the_path_the_live_facts_stat() {
 /// at the scratch folder's filesystem root (`/`, or its drive on Windows, where `/` is a
 /// drive-relative path), as the real `root` volume is.
 fn ensure_root_volume() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalVolume;
     let scratch = cmdr_fs::testing::scratch_root();
     let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
@@ -703,8 +703,8 @@ async fn approve_as(
 /// (David's call, 2026-10-28).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_trash_group_approved_as_a_permanent_delete_on_a_drive_with_no_trash_deletes_its_files() {
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
     use crate::file_system::volume::{InMemoryVolume, Volume};
+    use crate::volume_registry::test_support::TestVolumeRegistration;
     let volume_id = "bridge-no-trash-delete-test";
     let volume = Arc::new(InMemoryVolume::new("testshare"));
     volume.create_directory(app_path!("/public")).await.expect("seed dir");
@@ -921,7 +921,7 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
     .expect("preflight");
     let ops = page_ops(&conn, group_id, 10, 0).expect("ops");
     let typed = crate::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())).expect("app paths");
-    let volume = crate::file_system::volume::manager::get_volume_manager()
+    let volume = crate::volume_registry::get_volume_manager()
         .get("root")
         .expect("root volume");
     let expected = super::capture_expected_sources(volume.as_ref(), &typed).await.expected;
@@ -1114,7 +1114,7 @@ async fn an_approved_group_is_journaled_under_its_proposer() {
         record_acceptance(&conn, group_id, 0, &OpSelection::all_except(&[]), 150).expect("preflight");
         let ops = page_ops(&conn, group_id, 10, 0).expect("ops");
         let sources = vec![typed(&file)];
-        let volume = crate::file_system::volume::manager::get_volume_manager()
+        let volume = crate::volume_registry::get_volume_manager()
             .get("root")
             .expect("root volume");
         let expected = super::capture_expected_sources(volume.as_ref(), &sources)

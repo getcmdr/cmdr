@@ -68,7 +68,7 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     assert!(!Path::new(NO_MOUNT).exists(), "the test needs a path no mount serves");
     volume.note_root_mount_gone();
     assert!(!volume.paths_are_os_visible());
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(&id, volume.clone());
 
     let folder = share_path(&format!("{NO_MOUNT}/_cmdr-tags-test-{}", std::process::id()));
@@ -157,7 +157,7 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
     let scratch = std::env::var("CMDR_TAGS_NAS_SCRATCH").expect("CMDR_TAGS_NAS_SCRATCH");
     assert!(!Path::new("/Volumes").join(&scratch).exists());
     volume.note_root_mount_gone();
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(&id, volume.clone());
 
     let folder = share_path(&format!("{NO_MOUNT}/{scratch}"));

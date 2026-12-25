@@ -8,10 +8,10 @@
 //! question with no app around it; this is the half where the answer is a real
 //! `MtpVolume` in a real registry.
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 use crate::mtp::test_support::{connect_virtual_device, device_lock, teardown};
 use crate::mtp::{DeviceWatch, MtpConnectionManager, MtpDisconnectReason, MtpVolumeRegistrar};
+use crate::volume_registry::get_volume_manager;
 use cmdr_mtp::virtual_device::{setup_virtual_mtp_device, unregister_virtual_mtp_device};
 
 /// Connecting a device must leave a browsable volume behind for EVERY storage it

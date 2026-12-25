@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use super::VolumeManager;
 use super::test_support::{RetiringVolume, root_on_any_host as app};
-use crate::file_system::volume::{InMemoryVolume, Volume};
 use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_fs::volume::{VolumeId, smb_volume_id};
 
 const LETTER: &str = "Z:/";

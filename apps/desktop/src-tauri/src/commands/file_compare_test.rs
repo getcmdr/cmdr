@@ -9,8 +9,8 @@ use cmdr_fs::app_path::AppPath;
 /// Registers an in-memory phone under `id` whose 64 KiB chunks arrive `delay` apart,
 /// holding `len` bytes of text at `notes.txt`, and returns that file's path.
 async fn a_phone_sending_slowly(id: &str, len: usize, delay: Duration) -> String {
-    use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::volume::{InMemoryVolume, Volume as _};
+    use crate::volume_registry::get_volume_manager;
 
     let root = format!("mtp://{id}/1");
     let volume = InMemoryVolume::new("Phone")

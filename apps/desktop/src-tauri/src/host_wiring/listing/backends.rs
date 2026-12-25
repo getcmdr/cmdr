@@ -110,7 +110,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_fs::testing::unique_test_id;
     use cmdr_fs::volume::{InMemoryVolume, Volume, WatchCoverage};
     use cmdr_listing::testing::{TestListing, WatchCoverageVolume, app_text};

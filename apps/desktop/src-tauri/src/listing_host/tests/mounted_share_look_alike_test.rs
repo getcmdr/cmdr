@@ -28,9 +28,9 @@ use cmdr_fs::volume::{MutationEvent, UnicodeForms, Volume};
 use cmdr_listing::testing::{TestListingGuard, request, unique_listing_id};
 use cmdr_local::LocalVolume;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::listing_host::listings;
 use crate::test_support::wait_until_async;
+use crate::volume_registry::get_volume_manager;
 
 const NFC: &str = "file 1 \u{2013} \u{e1}rv\u{ed}z.txt";
 const NFD: &str = "file 1 \u{2013} a\u{301}rvi\u{301}z.txt";

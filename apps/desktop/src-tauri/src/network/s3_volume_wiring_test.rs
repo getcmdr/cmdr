@@ -78,7 +78,7 @@ async fn s3_integration_connecting_registers_the_place_and_remembers_it() {
         panic!("the fixture bucket with its secret offered must connect");
     };
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(&volume_id).expect("a connect registers the volume it made");
     assert!(
         volume.list_directory(volume.root(), None).await.is_ok(),
@@ -131,7 +131,7 @@ async fn s3_integration_a_refused_secret_registers_and_remembers_nothing() {
         last_connected_at: String::new(),
     };
     let volume_id = params.volume_id().expect("valid");
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     assert!(manager.get(&volume_id).is_none(), "nothing registered");
     assert!(s3_known_places::find(volume_id.as_str()).is_none(), "nothing saved");
     let service = s3_volume_wiring::credential_service(&fixture_choice(), FIXTURE_ACCESS_KEY).expect("valid");

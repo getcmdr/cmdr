@@ -104,6 +104,10 @@ module — is process-global and works there. That's what lets an app-side backe
 assert on the real listing cache without standing a Tauri app up; a test that wants FAKES builds its own host instead.
 In the app a read before the install is a bug: `host()` reports it and answers detached.
 
+**The volume registry is split the same way.** `volume_registry/route_sources.rs` declares what its routes ask, and
+`host_wiring/volume_routes.rs` answers. That one installs before the app is built, not in `setup()`
+(`volume_registry/DETAILS.md` § "What the routes ask the app").
+
 ## Number types over IPC (`ipc.rs`, specta bindings)
 
 Tauri's IPC serializes through JSON, so the generated `bindings.ts` never sees a JS `bigint`.

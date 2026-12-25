@@ -2,9 +2,7 @@
 
 #![cfg(unix)] // POSIX-only: `LocalPosixVolume`, modes, `libc`, or `std::os::unix` (windows-port plan).
 
-use super::super::get_volume_manager;
 use super::*;
-use crate::file_system::volume::{InMemoryVolume, VolumeError};
 use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
@@ -12,6 +10,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::MountClass;
 use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::{InMemoryVolume, VolumeError};
 use cmdr_local::LocalPosixVolume;
 use std::pin::Pin;
 
@@ -60,23 +59,6 @@ fn a_dot_dot_root_is_refused_before_the_tie() {
         )
         .is_err()
     );
-    assert!(crate::volumes::local_volume_on_mount("other", Path::new("/Volumes/.."), MountClass::LocalDisk).is_none());
-}
-
-/// The registry survives a mount root holding a `..`: building its volume answers `None` (and
-/// logs why) instead of panicking, so a registration sweep or a mount event goes on without it.
-#[test]
-fn the_registry_survives_a_dot_dot_mount_root() {
-    for root in [Path::new("/Volumes/.."), Path::new("/Volumes/../X"), Path::new("")] {
-        assert!(
-            crate::network::smb_mount_gate::mount_volume("share", root, MountClass::LocalDisk).is_none(),
-            "{root:?}"
-        );
-        assert!(
-            crate::network::smb_mount_gate::mount_volume("share", root, MountClass::SmbShare).is_none(),
-            "{root:?}"
-        );
-    }
 }
 
 /// `same_root` answers what `Path`'s `==` answered over the roots it held. A root holding a
@@ -220,7 +202,7 @@ impl Volume for RootSpy {
     fn list_directory<'a>(
         &'a self,
         _path: &'a AppPath,
-        _on_progress: Option<&'a (dyn Fn(crate::file_system::volume::ListingProgress) + Sync)>,
+        _on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(Vec::new()) })
     }
@@ -436,57 +418,9 @@ fn a_stale_mount_errno_hands_the_id_to_a_live_sibling() {
     );
 }
 
-#[test]
-fn a_failed_operation_promotes_only_on_an_errno_that_proves_the_mount_is_gone() {
-    use crate::file_system::volume::{VolumeError, note_root_failure};
-
-    // Drives the global registry (that's what `note_root_failure` reads), so
-    // it uses ids no other test touches.
-    let id = "cmdr-test-stale-errno-share";
-    let manager = get_volume_manager();
-    manager.unregister(id);
-    manager.register(
-        &test_volume_id(id),
-        local_volume("testshare", "/Volumes/cmdr-test-stale"),
-    );
-    manager.register(
-        &test_volume_id(id),
-        local_volume("testshare", "/Volumes/cmdr-test-stale-1"),
-    );
-
-    // A missing file says nothing about the mount.
-    note_root_failure(
-        id,
-        &VolumeError::IoError {
-            message: "no such file".into(),
-            raw_os_error: Some(libc::ENOENT),
-        },
-    );
-    assert_eq!(
-        manager.get(id).expect("registered").root(),
-        app_path!("/Volumes/cmdr-test-stale"),
-        "an ordinary file error must not rotate a healthy volume's root"
-    );
-
-    note_root_failure(
-        id,
-        &VolumeError::IoError {
-            message: "socket is not connected".into(),
-            raw_os_error: Some(libc::ENOTCONN),
-        },
-    );
-    assert_eq!(
-        manager.get(id).expect("still registered").root(),
-        app_path!("/Volumes/cmdr-test-stale-1"),
-        "a stale-mount errno moves the volume to the mount that still answers"
-    );
-
-    manager.unregister(id);
-}
-
 // ── Retirement through the unmount path ─────────────────────
 
-use crate::file_system::volume::manager::test_support::RetiringVolume;
+use crate::volume_registry::test_support::RetiringVolume;
 
 /// Losing the LAST mount really does end the volume, so its background work
 /// has to learn that. `remove_root` is a second way out of the registry

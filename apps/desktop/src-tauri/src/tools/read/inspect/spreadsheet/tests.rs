@@ -14,8 +14,8 @@ use super::super::params::parse_params;
 use super::super::tests::assert_text_only;
 use super::super::*;
 use super::{Caps, read_plain_with};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::test_support::TestDir;
+use crate::volume_registry::get_volume_manager;
 use cmdr_archive::test_fixtures::{build_zip, deflated};
 use cmdr_local::LocalPosixVolume;
 

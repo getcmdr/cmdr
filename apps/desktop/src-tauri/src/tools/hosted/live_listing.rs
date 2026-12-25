@@ -10,7 +10,7 @@ use cmdr_agent_tools::LiveListing;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::{ResolvedVolume, Volume};
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 /// The app's own registry.
 pub(super) struct AppLiveListing;

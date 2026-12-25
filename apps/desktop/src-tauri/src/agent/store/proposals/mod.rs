@@ -120,7 +120,7 @@ impl WritableDestination {
     /// [`UnwritableDestination`].
     pub fn new(location: Location) -> Result<Self, UnwritableDestination> {
         let typed = typed_place(&location.path).ok_or(UnwritableDestination::NotAPath)?;
-        if crate::file_system::volume::manager::app_path_routes_over_its_parent(&typed) {
+        if crate::volume_registry::app_path_routes_over_its_parent(&typed) {
             return Err(UnwritableDestination::Routed);
         }
         Ok(Self(Location {

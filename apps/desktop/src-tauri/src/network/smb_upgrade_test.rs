@@ -238,7 +238,7 @@ async fn predecessor_is_superseded_not_unmounted() {
     use std::sync::atomic::Ordering;
 
     let volume_id = "test-register-replacing-predecessor-replace";
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
 
     // Both at the SAME mount root: an upgrade replaces the backend serving a
     // mount, so this is not an identity conflict and the swap goes through.
@@ -283,7 +283,7 @@ async fn a_registration_the_registry_refuses_leaves_the_incumbent_untouched() {
     use std::sync::atomic::Ordering;
 
     let volume_id = "test-register-replacing-predecessor-conflict";
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
 
     // A SECOND live mount of the same filesystem, which macOS suffixes.
     let (incumbent, incumbent_hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
@@ -335,7 +335,7 @@ async fn a_registration_the_registry_refuses_leaves_the_incumbent_untouched() {
 #[tokio::test]
 async fn a_held_volume_reference_keeps_working_across_a_replace() {
     let volume_id = "test-register-replacing-predecessor-held-reference";
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.unregister(volume_id);
 
     let (old_volume, _) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
@@ -500,7 +500,7 @@ async fn upgrading_an_already_direct_volume_costs_nothing() {
     let server = "198.51.100.7";
     let share = "unreachable";
     let volume_id = smb_volume_id(server, 445, share);
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
 
     let (direct, _) = tracking::TrackingVolume::create_with_smb_state("already-direct", Some(ConnectionState::Direct));
     manager.register(&volume_id, std::sync::Arc::clone(&direct));
@@ -537,7 +537,7 @@ async fn the_auto_upgrade_path_skips_an_already_direct_volume() {
     let server = "198.51.100.8";
     let share = "unreachable";
     let volume_id = smb_volume_id(server, 445, share);
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
 
     let (direct, _) =
         tracking::TrackingVolume::create_with_smb_state("already-direct-auto", Some(ConnectionState::Direct));
@@ -577,7 +577,7 @@ async fn the_auto_upgrade_path_skips_an_already_direct_volume() {
 #[test]
 fn only_a_healthy_direct_volume_short_circuits_the_upgrade() {
     use crate::file_system::volume::ConnectionState;
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
 
     for (label, state, expected) in [
         ("direct", Some(ConnectionState::Direct), true),
@@ -724,7 +724,7 @@ async fn register_with_no_predecessor_just_registers() {
     use std::sync::atomic::Ordering;
 
     let volume_id = "test-register-replacing-predecessor-fresh";
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.unregister(volume_id); // belt-and-suspenders in case a prior test leaked.
 
     let (new_volume, new_hooks) = tracking::TrackingVolume::create("fresh");
@@ -833,7 +833,7 @@ async fn switching_the_setting_off_leaves_no_share_on_a_direct_session() {
     use crate::network::smb_direct_switch::set_direct_connections_enabled;
     use std::sync::atomic::Ordering;
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let shares = [
         (
             "test-setting-off-up",
@@ -918,9 +918,7 @@ async fn the_auto_upgrade_path_leaves_a_switched_off_share_on_the_os_mount() {
         "must return before any connect attempt; took {elapsed:?}"
     );
     assert!(
-        crate::file_system::volume::manager::get_volume_manager()
-            .get(&volume_id)
-            .is_none(),
+        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
         "nothing may be registered for a share that stays on the OS mount"
     );
 }
@@ -934,7 +932,7 @@ async fn returning_a_direct_share_to_the_os_mount_supersedes_its_session() {
     use std::sync::atomic::Ordering;
 
     let volume_id = "test-return-to-os-mount-direct";
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let (direct, hooks) = tracking::TrackingVolume::create_at("/Volumes/back-to-os", Some(ConnectionState::Direct));
     manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&direct));
 
@@ -992,7 +990,7 @@ async fn a_share_already_on_the_os_mount_is_left_alone() {
     use crate::network::smb_direct_switch::{ServedBy, serve_without_direct_connection};
 
     let volume_id = "test-return-to-os-mount-already";
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let (os_mount, _) = tracking::TrackingVolume::create_at("/Volumes/already-os", None);
     manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&os_mount));
 
@@ -1012,7 +1010,7 @@ async fn a_live_session_is_a_newer_choice_and_stays() {
     use crate::network::smb_direct_switch::{ServedBy, serve_without_direct_connection};
 
     let volume_id = "test-switched-on-again";
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let (direct, _) = tracking::TrackingVolume::create_at("/Volumes/on-again", Some(ConnectionState::Direct));
     manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&direct));
 
@@ -1129,7 +1127,7 @@ async fn smb_integration_an_in_app_only_connect_lists_through_its_synthetic_root
         "the pane lands on the synthetic root, got {root}"
     );
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(&volume_id).expect("the in-app volume is registered");
     assert_eq!(volume.backend_kind(), BackendKind::Smb);
     assert_eq!(volume.root().wire(), root);
@@ -1172,9 +1170,7 @@ async fn smb_integration_an_in_app_only_guest_refusal_asks_for_sign_in() {
         "a guest at the share is a sign-in question, got {result:?}"
     );
     assert!(
-        crate::file_system::volume::manager::get_volume_manager()
-            .get(&volume_id)
-            .is_none(),
+        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
         "a refused in-app dial registers nothing"
     );
 }

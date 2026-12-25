@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::file_system::volume::Volume;
-use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
 use crate::test_support::CapabilityStub;
+use crate::volume_registry::test_support::TestVolumeRegistration;
 use std::sync::Arc;
 
 /// A registered volume answering `paths_are_os_visible`, under a per-test id so

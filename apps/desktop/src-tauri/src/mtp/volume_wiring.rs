@@ -15,8 +15,8 @@ use crate::device_volumes::{DeviceVolumeEntry, DeviceVolumeProvider, ProviderFut
 use cmdr_fs::volume::DeviceReadiness;
 use cmdr_mtp::MtpVolume;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::mtp::{MtpDeviceInfo, MtpVolumeRegistrar};
+use crate::volume_registry::get_volume_manager;
 
 /// How this app turns an attached storage into a browsable volume.
 ///

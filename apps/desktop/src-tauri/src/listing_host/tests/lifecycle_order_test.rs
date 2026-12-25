@@ -20,10 +20,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::support::{Heard, disarms_of, heard, record_disarms_of, record_lifecycle_of};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::watcher::WATCHER_MANAGER;
 use crate::listing_host::listings;
 use crate::test_support::wait_until_async;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_listing::ListingId;

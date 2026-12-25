@@ -126,7 +126,7 @@ pub struct RegistryResolver;
 
 impl VolumeResolver for RegistryResolver {
     fn resolve(&self, volume_id: &str, source_path: &AppPath) -> Option<std::sync::Arc<dyn Volume>> {
-        let manager = crate::file_system::volume::manager::get_volume_manager();
+        let manager = crate::volume_registry::get_volume_manager();
         // `resolve_local_only` is the SYNC sibling that routes a local `.zip` and a
         // repo's `.git` snapshots; the async `resolve` would need this trait to be
         // async for the one case it adds (a REMOTE archive parent), whose own

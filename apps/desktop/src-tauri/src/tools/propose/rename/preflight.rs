@@ -432,7 +432,7 @@ async fn preflight_remote(
         allowed_sources,
     } = name_level_checks(proposal, allowed_row_ids, rules);
     let mut fingerprints = Vec::new();
-    let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(&proposal.volume_id) else {
+    let Some(volume) = crate::volume_registry::get_volume_manager().get(&proposal.volume_id) else {
         for status in rows.values_mut() {
             if status.status == BulkRenameRowStatus::Ready {
                 block(status, BulkRenameBlockReason::VolumeUnavailable);

@@ -25,7 +25,7 @@ use cmdr_fs::go_to_path::{FoundKind, GoToHost};
 use cmdr_fs::typed_path::{TypedBy, TypedPath, TypedPathHost, TypedPathRefusal, resolve_typed_with};
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume, VolumeError};
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 /// The contract the dialog branches on, shared with the browser demo's engine:
 /// `cmdr_fs::go_to_path`, where the classification lives.

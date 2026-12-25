@@ -1,6 +1,6 @@
 //! Which volume serves a path: [`VolumeManager::resolve`] and what it answers.
 //!
-//! The registry proper (hold volumes by ID) is the parent `manager` module.
+//! The registry proper (hold volumes by ID) is the parent module.
 //! This is the dispatcher above the three ROUTES that can swap the volume out
 //! from under a path: the git portal (`git_routing.rs`), restic snapshots
 //! (`restic_routing.rs`), and archives (`archive_routing.rs`). Each mints a
@@ -12,11 +12,11 @@
 //! It's another inherent `impl VolumeManager` block (a type's impl can span
 //! files within a crate), so every method stays at `VolumeManager::…`.
 
-use super::super::{ResolvedVolume, RoutedKind};
 use super::VolumeManager;
 use super::restic_routing::ResticAnswer;
+use super::route_sources::sources;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use cmdr_fs::volume::VolumeId;
+use cmdr_fs::volume::{ResolvedVolume, RoutedKind, VolumeId};
 use std::collections::VecDeque;
 
 /// Whether `path` could be served by a ROUTE rather than by the volume that
@@ -37,7 +37,7 @@ use std::collections::VecDeque;
 /// reads [`ResolvedVolume::routed`], never this.
 ///
 /// ❌ Not the same question as
-/// [`Volume::routes_over_a_parent`](super::super::Volume::routes_over_a_parent),
+/// [`Volume::routes_over_a_parent`](cmdr_fs::volume::Volume::routes_over_a_parent),
 /// which asks whether a volume that already EXISTS is one a route minted (what
 /// keeps it out of the mount lookup). This one is about a path, and is asked
 /// before any volume has been resolved. Keeping them apart is what lets this one
@@ -48,7 +48,7 @@ pub fn app_path_routes_over_its_parent(path: &AppPath) -> bool {
     let inside_an_archive =
         cmdr_fs::archive_format::sfx_boundary_candidate_at(path).is_some_and(|(_zip, inner)| !inner.is_empty());
     inside_an_archive
-        || crate::file_system::git::wiring::portal_serves(path)
+        || (sources().git_portal_enabled() && cmdr_git::portal_route(path).is_some())
         || path
             .names()
             .any(|name| name == cmdr_fs::restic_view::VIRTUAL_ENTRY_NAME)

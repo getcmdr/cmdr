@@ -243,8 +243,8 @@ impl Bench {
     }
 }
 
-fn manager() -> &'static crate::file_system::volume::manager::VolumeManager {
-    crate::file_system::volume::manager::get_volume_manager()
+fn manager() -> &'static crate::volume_registry::VolumeManager {
+    crate::volume_registry::get_volume_manager()
 }
 
 /// Show the app the drive, which is where a search learns its mount root.

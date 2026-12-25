@@ -59,7 +59,7 @@ use super::host::pulls::{PreviewTemp, TempRemoval};
 use super::pending_open::PendingOpen;
 use super::volume_error::map_volume_error;
 use crate::file_system::volume::RoutedKind;
-use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
+use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
 
 // Draining a volume's read stream into the temp, under the cap.
 #[path = "materialize_stream.rs"]

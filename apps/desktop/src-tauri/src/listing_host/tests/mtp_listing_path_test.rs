@@ -17,9 +17,9 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::listing_host::listings;
 use crate::mtp::test_support::{self, device_lock};
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::volume::Volume;
 use cmdr_listing::testing::TestListing;
 

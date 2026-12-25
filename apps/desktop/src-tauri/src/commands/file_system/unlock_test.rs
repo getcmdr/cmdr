@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::IgnorePoison;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{
     InMemoryVolume, ListingProgress, PasswordForgotten, PasswordLocked, UnlockOutcome, Volume, VolumeError,
 };
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::entry::FileEntry;
 
 use super::{

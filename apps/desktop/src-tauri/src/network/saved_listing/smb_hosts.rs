@@ -165,7 +165,7 @@ pub(crate) fn smb_host_groups(
     known: Vec<KnownNetworkShare>,
     hosts: &[NetworkHost],
 ) -> Vec<SmbHostGroup> {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let mut groups: Vec<SmbHostGroup> = Vec::new();
 
     for entry in manual {
@@ -289,7 +289,7 @@ fn is_host_of(group: &SmbHostGroup, row: &KnownNetworkShare, hosts: &[NetworkHos
 /// a mount by its host's name would mint, only so the listing has something stable to
 /// key it by: nothing in the volume list carries it, which is how the app knows
 /// to open such a share through its host's share list instead.
-fn share_place(row: &KnownNetworkShare, manager: &crate::file_system::volume::manager::VolumeManager) -> SavedPlace {
+fn share_place(row: &KnownNetworkShare, manager: &crate::volume_registry::VolumeManager) -> SavedPlace {
     let volume_id = crate::network::known_shares::place_id(row);
     SavedPlace {
         connected: manager.get(&volume_id).is_some(),

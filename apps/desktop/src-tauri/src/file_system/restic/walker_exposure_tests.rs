@@ -216,7 +216,7 @@ async fn the_listing_oracle_declines_an_unrouted_path_under_the_row() {
     let volume_id = "walker-oracle-unrouted";
     // A parent whose watch covers every writer: the coverage that WOULD vouch
     // for a real folder's cached listing.
-    let _volume = crate::file_system::volume::manager::test_support::TestVolumeRegistration::install(
+    let _volume = crate::volume_registry::test_support::TestVolumeRegistration::install(
         volume_id,
         Arc::new(cmdr_listing::testing::WatchCoverageVolume::new(
             "Disk",

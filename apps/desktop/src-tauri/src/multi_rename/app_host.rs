@@ -25,7 +25,7 @@ use super::plan::PreviewRow;
 use super::{MultiRename, MultiRenameHost, RenamePlace};
 use crate::file_system::git::wiring::portal_serves;
 use crate::file_system::volume::io_budget_for_volume;
-use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
+use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
 
 /// The app's one Multi-Rename engine, over the app's listing engine and host, on
 /// Tauri's runtime (the pool the IPC commands' blocking work ran on before the

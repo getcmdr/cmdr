@@ -24,6 +24,7 @@ use cmdr_listing::host::{ListingObserver, OpenedListing};
 
 use super::wiring;
 use crate::file_system::volume::Volume;
+use crate::volume_registry::volume_holds_real_repos;
 
 /// The repository each open listing holds a subscriber on.
 ///
@@ -83,7 +84,7 @@ pub(crate) fn repo_a_listing_watches(volume: &dyn Volume, path: &AppPath) -> Opt
     // A path inside one of the six trees only got here through the route, which
     // already asked whether the parent volume holds real repos. The `.git/`
     // landing listing is the local volume's, so that one still gets asked.
-    if cmdr_git::portal_route(path).is_none() && !wiring::volume_holds_real_repos(volume) {
+    if cmdr_git::portal_route(path).is_none() && !volume_holds_real_repos(volume) {
         return None;
     }
     // The watcher's key: the root's plain native spelling, as the OS reports a repo.

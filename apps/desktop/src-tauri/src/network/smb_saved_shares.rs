@@ -72,7 +72,7 @@ pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<VolumeId> {
     // volume is the one the registry serves at that root, registered by the
     // dial that just landed.
     let volume_id = if crate::network::smb_in_app_only::is_in_app_root(mounted.mount_path) {
-        crate::file_system::volume::manager::get_volume_manager().mount_id_for_path(mounted.mount_path)
+        crate::volume_registry::get_volume_manager().mount_id_for_path(mounted.mount_path)
     } else {
         smb_upgrade::mounted_volume_id(mounted.mount_path).await
     };

@@ -156,8 +156,8 @@ fn markdown_calls_on_a_session_that_isnt_markdown_are_refused() {
 /// Registers a volume the OS can't open (a phone) holding a document and its picture,
 /// and returns the document's path.
 fn a_document_on_a_phone(id: &str) -> String {
-    use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::volume::{InMemoryVolume, Volume as _};
+    use crate::volume_registry::get_volume_manager;
 
     let root = format!("mtp://{id}/1");
     let volume = InMemoryVolume::new("Phone").with_root(&root);

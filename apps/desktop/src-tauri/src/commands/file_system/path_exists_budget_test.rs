@@ -5,9 +5,9 @@ use cmdr_fs::app_path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{ConnectionState, InMemoryVolume, Volume};
 use crate::test_support::SlowVolume;
+use crate::volume_registry::get_volume_manager;
 
 use super::path_exists;
 

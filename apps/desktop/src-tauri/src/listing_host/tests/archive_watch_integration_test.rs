@@ -18,9 +18,9 @@ use cmdr_fs::volume::host::listings::ListingHost;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::file_system::VolumeManager;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::host_wiring::listing::backends::AppListings;
+use crate::volume_registry::VolumeManager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_archive::ArchiveVolume;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::InMemoryVolume;

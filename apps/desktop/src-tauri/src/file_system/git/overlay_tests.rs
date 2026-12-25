@@ -77,8 +77,8 @@ fn a_volume_with_no_local_path_never_gets_the_portal() {
     let local = LocalVolume::local_folder("Local", Path::new("/"), crate::volume_host::host());
     let remote = WatchCoverageVolume::new("Remote", WatchCoverage::EveryWriter);
 
-    assert!(super::wiring::volume_holds_real_repos(&local));
-    assert!(!super::wiring::volume_holds_real_repos(&remote));
+    assert!(crate::volume_registry::volume_holds_real_repos(&local));
+    assert!(!crate::volume_registry::volume_holds_real_repos(&remote));
 
     let overlay = GitPortalOverlay;
     let dot_git = cmdr_fs::app_path!("/anywhere/repo/.git");

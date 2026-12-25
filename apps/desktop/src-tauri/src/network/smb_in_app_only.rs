@@ -118,7 +118,7 @@ pub(crate) fn way_in(servers: &[&str], share: &str, port: u16) -> WayIn {
 pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
     use crate::file_system::volume::BackendKind;
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let Some(volume) = manager.get(volume_id) else {
         return false;
     };
@@ -139,7 +139,7 @@ pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
 /// row names its server; matching goes through it by identity, never by the
 /// id's shape.
 pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<VolumeId> {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let hosts = crate::network::fresh_discovered_hosts();
     manager
         .list_volumes_with_handles()
@@ -214,7 +214,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
         return Err(switched_off_now(scope));
     }
     if crate::network::smb_upgrade::is_already_direct(volume_id.as_str())
-        && let Some(existing) = crate::file_system::volume::manager::get_volume_manager().get(&volume_id)
+        && let Some(existing) = crate::volume_registry::get_volume_manager().get(&volume_id)
     {
         return Ok((volume_id, existing.root().wire().into_owned()));
     }
@@ -260,7 +260,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
             // The root the registry serves may be an incumbent's (an OS mount
             // that won the seat in the race): answer that one, so the pane
             // lands where listing actually happens.
-            let served = crate::file_system::volume::manager::get_volume_manager()
+            let served = crate::volume_registry::get_volume_manager()
                 .get(&volume_id)
                 .map(|v| v.root().wire().into_owned())
                 .unwrap_or(served_root);

@@ -128,7 +128,7 @@ pub(crate) enum PathNamespace {
 /// either answers in the namespace it'll be read in or fails and keeps the
 /// literal.
 pub(crate) fn path_namespace(volume_id: &str) -> PathNamespace {
-    match crate::file_system::volume::manager::get_volume_manager().get(volume_id) {
+    match crate::volume_registry::get_volume_manager().get(volume_id) {
         Some(volume) if volume.backend_kind() != cmdr_fs::volume::BackendKind::Local => PathNamespace::Backend,
         _ => PathNamespace::Os,
     }

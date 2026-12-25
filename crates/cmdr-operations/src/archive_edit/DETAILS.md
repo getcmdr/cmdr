@@ -25,8 +25,8 @@ async `resolve` → `dest_resolved.is_archive`). The `route_*` functions then re
 pure-text `routing::archive_and_inner` (`archive_boundary_candidate_at`; NOT `confirm_archive_boundary`, whose `std::fs`
 confirm would wrongly fail for a remote zip): confirmation already happened at the seam. Pinned by
 `crates/cmdr-archive/src/confirmer_test.rs` (the confirm: local, remote, a sniff fault, mislabeled) and the
-`path_is_inside_archive_*` tests in `apps/desktop/src-tauri/src/file_system/volume/manager/archive_routing.rs` (the
-registry's routing).
+`path_is_inside_archive_*` tests in `apps/desktop/src-tauri/src/volume_registry/archive_routing.rs` (the registry's
+routing).
 
 ## The write guard (`routing.rs`)
 

@@ -6,8 +6,8 @@ use cmdr_fs::testing::test_volume_id;
 use std::sync::{Arc, Mutex};
 
 use super::get_volume_manager;
-use crate::file_system::volume::{InMemoryVolume, Volume};
 use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 /// The registry's arrival announcement is what makes a deferred record
 /// terminate, so it has to actually fire for every way a volume gets in.

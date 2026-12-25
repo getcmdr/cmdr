@@ -420,7 +420,7 @@ pub async fn set_archive_extensions(overrides: cmdr_fs::archive_format::ArchiveE
         return;
     }
     // The roots it drops are re-read with every other listing just below.
-    let _dropped = crate::file_system::volume::manager::get_volume_manager().unregister_archives_no_longer_named();
+    let _dropped = crate::volume_registry::get_volume_manager().unregister_archives_no_longer_named();
     crate::file_system::watcher::reread_every_listing().await;
 }
 

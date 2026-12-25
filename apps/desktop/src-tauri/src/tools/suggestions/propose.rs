@@ -159,7 +159,7 @@ pub(crate) async fn propose_in_thread<R: Runtime>(
         Ok(planned) => planned,
         Err(refusal) => return Ok(plan_refusal_content(&refusal)),
     };
-    let registered = |volume_id: &str| crate::file_system::volume::manager::get_volume_manager().get(volume_id);
+    let registered = |volume_id: &str| crate::volume_registry::get_volume_manager().get(volume_id);
     if let Err(refusal) = check_own_names(&planned, registered) {
         return Ok(plan_refusal_content(&refusal));
     }

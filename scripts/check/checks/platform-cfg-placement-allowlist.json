@@ -149,9 +149,6 @@
     "apps/desktop/src-tauri/src/file_system/volume/eject/unmount_tool.rs": {
       "outsideSeam": 7
     },
-    "apps/desktop/src-tauri/src/file_system/volume/manager.rs": {
-      "outsideSeam": 3
-    },
     "apps/desktop/src-tauri/src/file_system/watcher.rs": {
       "negated": 2,
       "outsideSeam": 5
@@ -316,6 +313,9 @@
       "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/volume_listing.rs": {
+      "outsideSeam": 3
+    },
+    "apps/desktop/src-tauri/src/volume_registry/mod.rs": {
       "outsideSeam": 3
     },
     "crates/cmdr-fs/src/apple_double.rs": {

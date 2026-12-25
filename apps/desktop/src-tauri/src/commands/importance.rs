@@ -67,7 +67,7 @@ pub async fn record_visit(app: AppHandle, location: Location) -> Result<(), Stri
     // Do the enqueue off the IPC thread (the shared writer's channel send is quick
     // but resolving/creating the writer can open a DB). A failure is swallowed to
     // `Ok(())`: the visit signal is best-effort, navigation never depends on it.
-    let live_root = crate::file_system::volume::manager::get_volume_manager()
+    let live_root = crate::volume_registry::get_volume_manager()
         .get(&volume_id)
         .map(|volume| volume.root().wire().into_owned());
     let Some(path) = store_path_of_visit(&location, live_root.as_deref()) else {

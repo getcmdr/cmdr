@@ -3009,8 +3009,8 @@ only by duplicating it.
   returns which route it was as an `Option<RoutedKind>`. Two routes qualify: an archive-inner batch goes to its
   `ArchiveVolume`, and a path inside a repo's virtual `.git` trees goes to the repo's `GitPortalVolume`. One
   `source_volume_id` per batch means no straddle risk, so the first path decides. A cheap string pre-filter
-  (`volume::manager::path_routes_over_its_parent`) keeps a plain path off the parent-aware resolve entirely, and it is
-  deliberately narrow at the edges: the `.zip` FILE itself is a plain file copied through its parent volume, and a
+  (`volume_registry::app_path_routes_over_its_parent`) keeps a plain path off the parent-aware resolve entirely, and it
+  is deliberately narrow at the edges: the `.zip` FILE itself is a plain file copied through its parent volume, and a
   `.git` path counts only while the portal is switched on.
 - **A routed source is the whole point of the routed shape.** Neither namespace has an inode, so a source left on its
   parent volume takes `copy_between_volumes`'s both-local fast path against a path `std::fs` can't stat: the scan finds

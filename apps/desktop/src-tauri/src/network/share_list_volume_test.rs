@@ -11,9 +11,9 @@ use cmdr_listing::testing::{read_to_end, request, unique_listing_id};
 use cmdr_smb::{AuthMode, ShareInfo};
 
 use super::*;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 use crate::network::HostSource;
+use crate::volume_registry::get_volume_manager;
 
 /// A server's shares, scripted: what a dial answers and what the cache holds, with every
 /// dial counted.

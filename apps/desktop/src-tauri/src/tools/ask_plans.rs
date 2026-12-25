@@ -326,7 +326,7 @@ async fn volume_name(volume_id: &str) -> String {
         .map(|volume| volume.name);
     let name = listed
         .or_else(|| {
-            crate::file_system::volume::manager::get_volume_manager()
+            crate::volume_registry::get_volume_manager()
                 .get(volume_id)
                 .map(|volume| volume.name().to_string())
         })

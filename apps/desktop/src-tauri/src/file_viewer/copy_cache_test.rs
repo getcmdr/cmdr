@@ -258,7 +258,7 @@ const LOW_LIMIT: u64 = 100;
 /// holding one `photo.txt` of 500 bytes, and returns it with that file's path.
 fn a_phone(id: &str) -> (Arc<InMemoryVolume>, AppPathBuf) {
     use crate::file_system::volume::Volume as _;
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let root = format!("mtp://{id}/1");
     let volume = Arc::new(InMemoryVolume::new("Phone").with_root(&root));

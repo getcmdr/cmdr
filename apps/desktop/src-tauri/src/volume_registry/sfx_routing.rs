@@ -7,11 +7,12 @@
 //! (and a path genuinely inside an `.exe`) scans.
 
 use super::VolumeManager;
-use crate::file_system::volume::Volume;
+use super::route_sources::sources;
 use crate::ignore_poison::IgnorePoison;
 use cmdr_archive::{ArchiveFormat, ArchiveVolume};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, RelativeAppPathBuf};
 use cmdr_fs::archive_format::{sfx_boundary_candidate_at_in, sniffed_format_for_name};
+use cmdr_fs::volume::Volume;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -162,7 +163,7 @@ impl VolumeManager {
             Arc::clone(parent),
             exe.to_owned(),
             ArchiveFormat::Rar,
-            crate::volume_host::host(),
+            sources().volume_host(),
         );
         let cancelled = async {
             match cancel {
@@ -230,9 +231,9 @@ impl VolumeManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::file_system::volume::InMemoryVolume;
     use cmdr_fs::app_path;
     use cmdr_fs::app_path::RelativeAppPath;
+    use cmdr_fs::volume::InMemoryVolume;
 
     /// `inner` (`/`-separated names) under `root`, by the app path's own join.
     fn at(root: &AppPath, inner: &str) -> AppPathBuf {

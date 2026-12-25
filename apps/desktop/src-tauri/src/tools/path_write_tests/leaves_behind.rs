@@ -23,7 +23,7 @@ async fn rig_with_a_bucket(label: &str) -> (Rig, Arc<InMemoryVolume>) {
             .with_root("/bucket")
             .with_object_store_renames(),
     );
-    crate::file_system::volume::manager::get_volume_manager().register_if_absent(
+    crate::volume_registry::get_volume_manager().register_if_absent(
         &cmdr_fs::testing::test_volume_id("cloud"),
         Arc::clone(&cloud) as Arc<dyn Volume>,
     );

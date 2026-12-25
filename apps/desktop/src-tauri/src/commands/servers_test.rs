@@ -229,7 +229,7 @@ async fn connecting_a_place_that_is_already_registered_is_refused() {
     sftp_known_servers::remember(sftp_entry(host, true));
     let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(
         &volume_id,
         std::sync::Arc::new(cmdr_fs::volume::InMemoryVolume::new("stand-in")),
@@ -350,7 +350,7 @@ async fn disconnecting_a_connected_place_tells_the_panes_and_keeps_it_saved() {
         cmdr_sftp::auth::AuthRungUsed::Agent,
         cmdr_fs::volume::host::VolumeHost::detached(),
     );
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(&volume_id, std::sync::Arc::new(volume));
 
     assert!(

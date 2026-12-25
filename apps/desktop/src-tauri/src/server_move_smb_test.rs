@@ -171,7 +171,7 @@ async fn an_address_another_host_holds_is_refused() {
 async fn a_share_still_mounted_from_the_old_address_refuses_the_move() {
     let id = "smb-198-18-0-40-mounted";
     let host = saved_host(mounted_row("198.18.0.40", 445, "mounted-test", id));
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     manager.register(
         &cmdr_fs::testing::test_volume_id(id),
         Arc::new(cmdr_fs::volume::InMemoryVolume::new("mounted-test")),
@@ -272,7 +272,7 @@ async fn a_move_between_two_spellings_of_one_key_keeps_the_password() {
 fn host_with_two_mounted_shares(address: &str, ids: [&str; 2]) -> SmbHost {
     assert!(known_shares::remember_share(mounted_row(address, 445, "first", ids[0])).is_none());
     let host = saved_host(mounted_row(address, 445, "second", ids[1]));
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     for id in ids {
         manager.register(
             &cmdr_fs::testing::test_volume_id(id),
@@ -283,7 +283,7 @@ fn host_with_two_mounted_shares(address: &str, ids: [&str; 2]) -> SmbHost {
 }
 
 fn unregister(ids: &[&str]) {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     for id in ids {
         manager.unregister(id);
     }

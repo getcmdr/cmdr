@@ -1,10 +1,10 @@
 //! The registry proper: registering, replacing, and unregistering by id, the
 //! default volume, identity conflicts, and concurrent access.
 
-use super::super::InMemoryVolume;
 use super::*;
 use cmdr_fs::app_path;
 use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::InMemoryVolume;
 use test_support::RetiringVolume;
 
 #[test]

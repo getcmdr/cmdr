@@ -28,13 +28,13 @@ use cmdr_fs::archive_format::{ArchiveFormat, NameVerdict, archive_boundary_candi
 use super::Ask;
 use super::archive::{self, ArchiveRoute};
 use super::runner::{Deliver, MemberRead, Passes};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{ExtractStep, SequentialExtract, Volume, VolumeError};
 use crate::file_viewer::materialize::{
     PREVIEW_CAP_BYTES, StreamedMember, materialize_dir, stream_member_to_temp_in, unless_stopped,
 };
 use crate::tools::is_virtual_path;
 use crate::tools::sensitive;
+use crate::volume_registry::get_volume_manager;
 
 /// Opens the one-pass extract over a group's wanted members, as a value so a test can count
 /// the opens. Production: [`open_sequential`].

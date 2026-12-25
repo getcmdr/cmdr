@@ -1060,9 +1060,9 @@ The app's `network::smb_encryption` sets it to the setting OR the policy; nothin
 ## Re-rooting a share
 
 macOS mounts one share at several roots (`/Volumes/testshare` AND `/Volumes/testshare-1`) and they all derive one volume
-ID, so the registry tracks the SET of roots and promotes a survivor when the active one dies (`volume/DETAILS.md` § "A
-volume ID owns a set of mount roots"). `SmbVolume` implements `Volume::rerooted`, because the OS mount is only an
-addressing prefix here: Cmdr's own I/O rides the smb2 session.
+ID, so the registry tracks the SET of roots and promotes a survivor when the active one dies
+(`volume_registry/DETAILS.md` § "A volume ID owns a set of mount roots"). `SmbVolume` implements `Volume::rerooted`,
+because the OS mount is only an addressing prefix here: Cmdr's own I/O rides the smb2 session.
 
 **Shape**: `SmbVolume` is a thin instance over an `Arc<SmbVolumeInner>`. The instance holds what belongs to ONE mount
 root (`name`, `mount_path`, `mount_root_gone`); the inner holds the session and everything scoped to the SHARE (client,
@@ -1104,17 +1104,18 @@ dropping the old one, both address the same live session — and whoever grabbed
 an open viewer stream) keeps using it at the root it was handed, which is correct: its paths were built there. ❌ A
 promotion must therefore NEVER call `on_superseded` or `on_unmount` on the old instance. Both act on the SHARED inner:
 `on_superseded` stops the watcher and quiets the id, `on_unmount` drops the session outright — the teardown that once
-killed a live NAS copy (§ "Supersede vs. unmount"). `manager/roots.rs::promote_to_best_root` swaps the volume without
-either hook, which is what makes this safe.
+killed a live NAS copy (§ "Supersede vs. unmount"). `volume_registry/roots.rs::promote_to_best_root` swaps the volume
+without either hook, which is what makes this safe.
 
 **Honesty about the mount** (`mount_root_gone`): when the registry proves an instance's root is gone and has no live
-sibling to promote to, it calls `Volume::note_root_mount_gone` (`manager/roots.rs::tell_volume_if_its_root_is_dead`, run
-after every move of the active seat), and `paths_are_os_visible()` answers `false` from then on. Cmdr keeps browsing the
-share over smb2 — which is why the bug was invisible — but a `file://` URL under a dead mount opens nowhere, so the
-drag-out and Quick Look paths have to stop being told it does. A PUSH rather than a pull: the volume can't ask (nothing
-may probe a mount), and a backend reaching into the registry from a capability flag would invert the dependency and risk
-the registry's own lock. The flag lives on the INSTANCE, since it's a fact about one mount root, so a promotion onto a
-live root starts honest again. ❌ Still not the same question as `supports_local_fs_access()`; see the Decision below.
+sibling to promote to, it calls `Volume::note_root_mount_gone`
+(`volume_registry/roots.rs::tell_volume_if_its_root_is_dead`, run after every move of the active seat), and
+`paths_are_os_visible()` answers `false` from then on. Cmdr keeps browsing the share over smb2 — which is why the bug
+was invisible — but a `file://` URL under a dead mount opens nowhere, so the drag-out and Quick Look paths have to stop
+being told it does. A PUSH rather than a pull: the volume can't ask (nothing may probe a mount), and a backend reaching
+into the registry from a capability flag would invert the dependency and risk the registry's own lock. The flag lives on
+the INSTANCE, since it's a fact about one mount root, so a promotion onto a live root starts honest again. ❌ Still not
+the same question as `supports_local_fs_access()`; see the Decision below.
 
 **Known gap**: nothing detects a mount that dies WITHOUT an unmount event, and a NAS dropping off the network is exactly
 that (macOS leaves the mount wedged). Probing is banned, and a direct `SmbVolume`'s lost connection carries no errno

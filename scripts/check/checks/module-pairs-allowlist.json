@@ -3,7 +3,6 @@
   "pairs": [
     "agent <-> ai",
     "agent <-> tools",
-    "file_system <-> mtp",
     "file_system <-> network",
     "file_system <-> volumes",
     "network <-> volumes"

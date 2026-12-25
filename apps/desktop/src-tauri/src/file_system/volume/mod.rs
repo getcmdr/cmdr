@@ -1,4 +1,4 @@
-//! Volume wiring: the backends, the registry, and teardown.
+//! Volume wiring: the backends, mount registration, and teardown.
 //!
 //! The `Volume` trait itself, its sub-traits, the data types it exchanges, the
 //! volume ID helpers, and the typed error classification all live in
@@ -7,10 +7,12 @@
 //! `volume::VolumeError`, `volume::smb_volume_id`, and so on unchanged.
 //!
 //! What stays app-side sits below: `backends` (what a caller reaching a backend
-//! crate still has to know), the process-wide `manager` registry, and
-//! macOS/Linux `eject`.
+//! crate still has to know), `mount_registration`, and macOS/Linux `eject`. The
+//! process-wide registry is `crate::volume_registry`.
 
 pub use cmdr_fs::volume::*;
+
+use crate::volume_registry;
 
 // The backends are crates, imported by crate name; `backends/` keeps what a
 // caller reaching one from the app still has to know.
@@ -22,7 +24,6 @@ pub(crate) mod drive_release;
 // per OS (the unmount tool, ejectability, an SMB mount's disconnect) asks
 // `eject/platform/`; the per-disk flight is macOS-only inside.
 pub mod eject;
-pub(crate) mod manager;
 // The one way a mount becomes a registered volume, shared by the startup sweep,
 // the mount watcher, and the listing's last-chance adoption, on every OS: each
 // reaches its mount table through `volumes::platform`.
@@ -51,17 +52,17 @@ pub fn note_root_failure(volume_id: &str, error: &VolumeError) {
     else {
         return;
     };
-    if !error.os_class().is_some_and(manager::is_stale_mount) {
+    if !error.os_class().is_some_and(volume_registry::is_stale_mount) {
         return;
     }
 
-    let registry = manager::get_volume_manager();
+    let registry = volume_registry::get_volume_manager();
     let Some(volume) = registry.get(volume_id) else {
         return;
     };
     let failed_root = volume.root();
 
-    if let manager::StaleRootOutcome::Promoted { new_root } = registry.mark_root_stale(volume_id, failed_root) {
+    if let volume_registry::StaleRootOutcome::Promoted { new_root } = registry.mark_root_stale(volume_id, failed_root) {
         log::info!(
             target: "cmdr_lib::file_system::volume",
             "Volume {volume_id}'s mount at {} is gone (errno {errno}); promoted it to {}, which is still live.",
@@ -76,7 +77,7 @@ pub fn note_root_failure(volume_id: &str, error: &VolumeError) {
 /// [`cmdr_fs::deadline::io_budget`] for the volume registered as `volume_id`,
 /// read at call time. An id nothing serves keeps `local`.
 pub fn io_budget_for_volume(volume_id: &str, local: std::time::Duration) -> std::time::Duration {
-    let state = manager::get_volume_manager()
+    let state = volume_registry::get_volume_manager()
         .get(volume_id)
         .and_then(|volume| volume.connection_state());
     cmdr_fs::deadline::io_budget(state, local)
@@ -86,6 +87,8 @@ pub fn io_budget_for_volume(volume_id: &str, local: std::time::Duration) -> std:
 mod inmemory_test;
 #[cfg(test)]
 mod mtp_scan_oracle_tests;
+#[cfg(test)]
+mod root_failure_test;
 #[cfg(test)]
 mod smb_index_scan_test;
 // The media index's byte fetcher over a real `cmdr-smb` session, next to the

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use tokio::time::Duration;
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::deadline::{Deadline, SESSION_IO_TIMEOUT, TimedOut, blocking_with_timeout, timeout_detached_typed};
 use cmdr_fs::numbered_names::numbered_file_names;
 use cmdr_fs::validation::{HOST_NAME_LIMIT, HOST_PATH_LIMIT, LengthLimit, NameRules};

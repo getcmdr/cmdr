@@ -188,7 +188,7 @@ pub(crate) async fn count(
         listing_id,
         plan,
         async move {
-            crate::file_system::volume::manager::get_volume_manager()
+            crate::volume_registry::get_volume_manager()
                 .resolve(volume_id.as_str(), &dir)
                 .await
                 .volume

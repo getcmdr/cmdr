@@ -18,11 +18,11 @@ use crate::error_reporter::state_history::{
     RawOperationSnapshot, RawPaneSnapshot, RawVolumeSnapshot, ReportConnectionState, ReportDeviceReadiness,
     ReportState, StateNow,
 };
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::tools::resources::volumes::{VolumeSummary, snapshot_volumes};
 use crate::ui_state::PaneStateStore;
 use crate::ui_state::listing_errors::{self, RecentListingError};
 use crate::ui_state::pane_state::PaneState;
+use crate::volume_registry::get_volume_manager;
 
 /// The newest listing failures each capture keeps (the MCP ring holds 20).
 const LISTING_FAILURES_PER_CAPTURE: usize = 5;

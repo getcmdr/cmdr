@@ -105,10 +105,7 @@ async fn dial_saved_place_now(
     secret: Option<SecretOffer>,
     username: Option<String>,
 ) -> SavedPlaceDial {
-    if crate::file_system::volume::manager::get_volume_manager()
-        .get(&volume_id)
-        .is_some()
-    {
+    if crate::volume_registry::get_volume_manager().get(&volume_id).is_some() {
         return Err(SavedPlaceRefusal::AlreadyConnected { volume_id });
     }
     // ❗ Before the store read: a move landing between the read and the dial's

@@ -14,8 +14,8 @@ use cmdr_fs::archive_format::{ArchiveExtensionOverrides, ArchiveExtensions};
 use cmdr_fs::testing::AppTestDir;
 
 use super::{ArchiveFile, ArchiveWritability, VolumeManager};
-use crate::file_system::volume::{InMemoryVolume, RoutedKind, Volume};
 use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume};
 
 fn at(root: &AppPath, inner: &str) -> AppPathBuf {
     root.join_relative(RelativeAppPath::new(inner).expect("a relative inner path"))

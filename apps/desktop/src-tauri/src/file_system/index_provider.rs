@@ -51,11 +51,11 @@ pub struct AppVolumeProvider;
 
 impl VolumeProvider for AppVolumeProvider {
     fn get(&self, volume_id: &VolumeId) -> Option<Arc<dyn Volume>> {
-        super::volume::manager::get_volume_manager().get(volume_id)
+        crate::volume_registry::get_volume_manager().get(volume_id)
     }
 
     fn volume_ids(&self) -> Vec<VolumeId> {
-        super::volume::manager::get_volume_manager()
+        crate::volume_registry::get_volume_manager()
             .list_volumes()
             .into_iter()
             .map(|(id, _name)| id)
@@ -63,7 +63,7 @@ impl VolumeProvider for AppVolumeProvider {
     }
 
     fn mount_id_for_path(&self, path: &str) -> Option<VolumeId> {
-        super::volume::manager::get_volume_manager().mount_id_for_path(path)
+        crate::volume_registry::get_volume_manager().mount_id_for_path(path)
     }
 
     fn mount_facts(&self, path: &Path) -> MountFacts {

@@ -23,9 +23,9 @@ use cmdr_restic::test_fixtures::{FixtureRepo, path_in_snapshot};
 
 use super::snapshot_watch;
 use crate::file_system::volume::InMemoryVolume;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::listing_host::listings;
 use crate::test_support::wait_until_async;
+use crate::volume_registry::get_volume_manager;
 
 const PASSWORD: &str = "restic-live";
 

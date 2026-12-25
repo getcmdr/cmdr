@@ -101,7 +101,6 @@ use tauri::{AppHandle, Runtime};
 
 use cmdr_media_meta::PHOTO_HEAD_LEN;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_viewer::content_kind::{
     CLASSIFY_HEAD_LEN, ViewerContentKind, classify_viewer_content, looks_binary, media_mime,
 };
@@ -113,6 +112,7 @@ use crate::search::{format_local_date, format_local_datetime, format_size};
 use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop, PROTECTED_NOTE, Protected};
 use crate::tools::{ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
+use crate::volume_registry::get_volume_manager;
 
 pub use archive::ArchiveContent;
 use archive::{ExtractFn, Routed};
@@ -478,7 +478,7 @@ fn inspect_routed_path(
     cancel: &AtomicBool,
     extract: ExtractFn,
 ) -> Option<FileRow> {
-    use crate::file_system::volume::manager::app_path_routes_over_its_parent;
+    use crate::volume_registry::app_path_routes_over_its_parent;
 
     if !app_path_routes_over_its_parent(at) {
         return None;

@@ -129,7 +129,7 @@ async fn eject_now(
 ) -> Result<EjectOutcome, EjectError> {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     let _ = scope;
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume_id = volume_id.as_str();
 
@@ -692,7 +692,7 @@ fn release_for_unmount(
 /// - [`EjectError::NotAnSmbVolume`] when the volume isn't SMB (a race or
 ///   automation caller; the UI only offers Disconnect for SMB volumes).
 pub async fn disconnect_smb(volume_id: &str) -> Result<(), EjectError> {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume = get_volume_manager()
         .get(volume_id)

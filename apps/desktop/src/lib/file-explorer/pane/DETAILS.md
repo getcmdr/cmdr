@@ -960,7 +960,7 @@ no session behind it, so every listing on it would refuse until something dials.
 
 `volume-root-follow.ts` answers `volume-root-changed`: saving an edit to a CONNECTED place moved its root, its start
 folder, or both (`apps/desktop/src-tauri/src/network/DETAILS.md` § "Editing a connected place"), or a mounted drive was
-renamed (`apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "A renamed drive"). Where each path goes is
+renamed (`apps/desktop/src-tauri/src/volume_registry/DETAILS.md` § "A renamed drive"). Where each path goes is
 `../navigation/root-change-follow.ts`; this module applies that rule, in one order:
 
 1. ❗ **The volume store's row moves first** (`applyVolumeRootChanged`). The event arrives before the debounced
@@ -2182,7 +2182,7 @@ routing happens backend-side in `VolumeManager::resolve(volume_id, path)`.
   **Destination wide, source narrow.** ❗ The choice is per ARGUMENT, not per call site: a DESTINATION names a container
   to write INTO (the enter-it question, so wide), while a SOURCE is a thing being operated ON (narrow). The backend
   encodes the identical asymmetry (`create` uses `path_crosses_archive_boundary` because a new entry's parent can BE the
-  `.zip`, while delete and the move source use `path_is_inside_archive`, `volume/manager/archive_routing.rs`), and its
+  `.zip`, while delete and the move source use `path_is_inside_archive`, `volume_registry/archive_routing.rs`), and its
   move router (`start_volume_move`) is where it matters now: the frontend sends every move through `moveBetweenVolumes`
   and asks neither question. Pinned by the route's own cells (`crates/cmdr-operations/src/routing/` and
   `archive_edit/routing_tests.rs`), and by `archive-editing.spec.ts`'s F6 into an open zip pane.

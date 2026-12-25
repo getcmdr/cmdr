@@ -58,7 +58,7 @@ pub(crate) struct ServerPlace {
 /// with no row costs is a pane standing on one the switcher denies exists. The
 /// cost of keeping it is one pass over a registry snapshot.
 pub(crate) fn server_places() -> Vec<ServerPlace> {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let registered = |id: &str, kind: BackendKind| {
         manager
             .get(id)

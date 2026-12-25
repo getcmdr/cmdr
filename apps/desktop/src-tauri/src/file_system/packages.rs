@@ -66,7 +66,7 @@ fn is_on_local_disk(listing_id: &ListingId) -> bool {
     let Some((volume_id, _)) = listings().location(listing_id) else {
         return false;
     };
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .get(&volume_id)
         .is_some_and(|volume| volume.local_path().is_some())
 }

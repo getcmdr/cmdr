@@ -29,7 +29,7 @@ pub(crate) async fn complete(moved: CompletedMove) {
     if followed.is_err() {
         log::warn!(target: "volume", "following a moved share's favorites broke down");
     }
-    let state = crate::file_system::volume::manager::get_volume_manager()
+    let state = crate::volume_registry::get_volume_manager()
         .get(&moved.new_volume_id)
         .and_then(|volume| volume.connection_state())
         .unwrap_or(ConnectionState::OsMount);

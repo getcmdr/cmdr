@@ -77,7 +77,7 @@ async fn sftp_integration_connecting_registers_the_volume_and_remembers_the_serv
         panic!("a fixture with its key approved and its password stored must connect");
     };
 
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(&volume_id).expect("a connect registers the volume it made");
     assert!(
         volume
@@ -158,7 +158,7 @@ async fn sftp_integration_disconnecting_drops_the_session_and_unregisters_the_vo
     else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(&volume_id).expect("just registered");
 
     let disconnected = tokio::time::timeout(
@@ -220,9 +220,7 @@ async fn sftp_integration_an_unapproved_server_asks_before_it_connects() {
 
     let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
     assert!(
-        crate::file_system::volume::manager::get_volume_manager()
-            .get(&volume_id)
-            .is_none(),
+        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
         "❗ nothing is registered while a key is waiting to be approved"
     );
 }
@@ -277,9 +275,7 @@ async fn cancelling_a_hanging_connect_ends_it_and_registers_nothing() {
     );
 
     assert!(
-        crate::file_system::volume::manager::get_volume_manager()
-            .get(&volume_id)
-            .is_none(),
+        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
         "❗ a cancelled connect registers nothing"
     );
     assert!(
@@ -400,7 +396,7 @@ async fn sftp_integration_forgetting_a_server_drops_its_session_and_unregisters_
     else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     assert!(manager.get(&volume_id).is_some(), "just registered");
 
     let forgotten = tokio::time::timeout(
@@ -444,7 +440,7 @@ async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_liv
     else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(&volume_id).expect("just registered");
     let sftp = volume.as_any().downcast_ref::<SftpVolume>().expect("an SFTP volume");
     let saved = || {
@@ -528,7 +524,7 @@ async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_s
     else {
         panic!("a fixture with its key approved and its password stored must connect");
     };
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let narrow = manager.get(&volume_id).expect("just registered");
     let session_before = narrow
         .as_any()
@@ -626,7 +622,7 @@ async fn sftp_integration_a_connected_root_the_server_lacks_is_refused_and_write
         FIXTURE_ROOT,
         "❗ a refusal writes nothing"
     );
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     assert_eq!(
         manager.get(&volume_id).expect("still registered").root(),
         AppPath::from_normalized(&app_path(&params, FIXTURE_ROOT)).expect("a canonical app path")

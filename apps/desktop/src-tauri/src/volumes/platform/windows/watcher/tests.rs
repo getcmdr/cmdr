@@ -23,9 +23,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use windows_sys::core::GUID;
 
 use super::{Announce, DriveWatch, Job, Lifecycle};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::watcher::{coverage_for_listings, start_watching, stop_watching, watch_for_real};
 use crate::test_support::{TestDir, wait_until};
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::volume::windows_volume_ids::WindowsDrive;
 
 /// What the watcher announced, for a cell to wait on.

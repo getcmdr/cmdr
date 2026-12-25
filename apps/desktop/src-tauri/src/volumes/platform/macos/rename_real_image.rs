@@ -13,8 +13,8 @@
 use cmdr_fs::testing::disk_images::{DiskImage, DiskImageSession, ImageSpec};
 
 use super::super::lifecycle::{handle_volume_mounted, handle_volume_renamed};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::volume_broadcast::{RootChangeKind, volume_root_changes};
+use crate::volume_registry::get_volume_manager;
 
 fn a_renamed_volume_keeps_its_id_at_its_new_root(spec: ImageSpec) {
     let session = DiskImageSession::acquire();

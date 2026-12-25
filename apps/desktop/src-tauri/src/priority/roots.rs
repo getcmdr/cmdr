@@ -151,7 +151,7 @@ fn is_on_another_volume(path: &Path) -> bool {
     // The walker's native folder as the app path a mount root is compared with; a name
     // that isn't Unicode text stays on the boot volume's walk, as no app path names it.
     cmdr_fs::app_path::AppPathBuf::from_native(path).is_ok_and(|app| {
-        crate::file_system::volume::manager::get_volume_manager()
+        crate::volume_registry::get_volume_manager()
             .mount_id_for_path(&app.wire())
             .is_some()
     })

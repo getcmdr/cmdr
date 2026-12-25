@@ -76,7 +76,7 @@ static TAG_READS: BlockingBudget = BlockingBudget::new(4);
 ///
 /// `app` is the row's app path, which the route and the root match read.
 async fn tag_store_for(volume_id: Option<&str>, app: &AppPath) -> Option<TagStore> {
-    let manager = super::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     if let Some(volume_id) = volume_id {
         let resolved = manager.resolve(volume_id, app.parent().unwrap_or(app)).await;
         if resolved.is_routed() || resolved.unconfirmed.is_some() {
@@ -160,7 +160,7 @@ pub(crate) fn volume_of_listing(listing_id: &ListingId) -> Option<String> {
 /// How long a reply waits on `volume_id`: the local tier, or the live-session floor.
 pub(crate) fn wait_on(volume_id: Option<&str>, local: Duration) -> Duration {
     let state = volume_id
-        .and_then(|id| super::volume::manager::get_volume_manager().get(id))
+        .and_then(|id| crate::volume_registry::get_volume_manager().get(id))
         .and_then(|volume| volume.connection_state());
     io_budget(state, local)
 }

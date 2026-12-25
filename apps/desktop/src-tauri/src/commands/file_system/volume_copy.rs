@@ -429,7 +429,7 @@ mod tests {
             path.display().to_string().replace('\\', "/")
         }
         let scratch = cmdr_fs::testing::scratch_root();
-        crate::file_system::volume::manager::get_volume_manager().register_if_absent(
+        crate::volume_registry::get_volume_manager().register_if_absent(
             &cmdr_fs::testing::test_volume_id("root"),
             Arc::new(cmdr_local::LocalVolume::local_folder(
                 "Test root",

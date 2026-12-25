@@ -21,7 +21,7 @@ use cmdr_operation_log::types::Initiator;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
-use crate::file_system::volume::manager::VolumeManager;
+use crate::volume_registry::VolumeManager;
 
 /// Facts that never change.
 pub(crate) struct FixedFacts(pub VolumeFacts);

@@ -403,7 +403,7 @@ fn a_wrong_request_id_is_not_this_requests_answer() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_registered_volume_outside_the_listing_is_asked_about_by_name() {
     use crate::file_system::volume::InMemoryVolume;
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     let id = "vol-test-ask-name-0001";
     get_volume_manager().register(
         &cmdr_fs::testing::test_volume_id(id),

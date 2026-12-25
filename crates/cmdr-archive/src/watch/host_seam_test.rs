@@ -199,7 +199,7 @@ async fn a_temp_rename_swap_still_asks_for_a_refresh() {
 /// share it sees this machine's writes and nothing another client does. Without
 /// the ceiling, a live watch would answer `EveryWriter` and let a pre-flight scan
 /// reuse a listing that another client had already invalidated. The app resolves
-/// the ceiling in `manager::archive_routing::watch_coverage_for_backing_file`;
+/// the ceiling in `volume_registry::archive_routing::watch_coverage_for_backing_file`;
 /// this pins that the backend actually honors it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_archive_on_a_network_mount_reports_only_this_machine() {

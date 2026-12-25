@@ -17,8 +17,8 @@ use cmdr_fs::volume::remote_paths::RemoteRoot;
 use cmdr_fs::volume::{Volume, VolumeError, VolumeId};
 
 use super::saved_server_fields::SavedServerOutcome;
-use crate::file_system::volume::manager::{RootReplacement, VolumeManager};
 use crate::volume_broadcast::{self, RootChangeKind, VolumeRootChanged};
+use crate::volume_registry::{RootReplacement, VolumeManager};
 
 /// How long the live session gets to confirm the folders an edit names, shared
 /// by the root and the start folder. The IPC writes tier: a person is waiting on

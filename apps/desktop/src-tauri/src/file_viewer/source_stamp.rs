@@ -4,7 +4,7 @@
 use cmdr_fs::app_path::AppPath;
 
 use super::materialize::StatedPull;
-use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
+use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
 
 /// The file's size and modified time (Unix seconds), plus, for an entry inside an archive,
 /// the archive file's own size and modified time.

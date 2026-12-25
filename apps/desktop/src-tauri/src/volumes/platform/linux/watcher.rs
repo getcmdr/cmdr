@@ -307,7 +307,7 @@ pub(super) fn emit_volume_unmounted(volume_path: &str) {
 
 /// Register a volume with the global VolumeManager.
 fn register_volume_with_manager(volume_path: &str) {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume_id = super::volume_id_for_mount(volume_path);
 
@@ -353,7 +353,7 @@ fn register_volume_with_manager(volume_path: &str) {
 /// Answers the volume's id only when the volume itself is gone, for `volume-unmounted` to name:
 /// with the path alone, only a pane under it moves (the volume may still serve from another root).
 fn unregister_volume_from_manager(volume_path: &str) -> Option<String> {
-    use crate::file_system::volume::manager::{RootRemoval, get_volume_manager};
+    use crate::volume_registry::{RootRemoval, get_volume_manager};
 
     let manager = get_volume_manager();
     match manager.remove_root(crate::volumes::os_mount_path(volume_path)) {
@@ -446,8 +446,8 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
     #[test]
     fn hearing_of_a_mount_keeps_the_session_already_serving_it() {
         use crate::file_system::volume::Volume;
-        use crate::file_system::volume::manager::get_volume_manager;
-        use crate::file_system::volume::manager::test_support::{RetiringVolume, TestVolumeRegistration};
+        use crate::volume_registry::get_volume_manager;
+        use crate::volume_registry::test_support::{RetiringVolume, TestVolumeRegistration};
 
         let path = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=already-direct";
         let id = super::super::volume_id_for_mount(path);
@@ -465,8 +465,8 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
     /// one of its mounts is registered. The other one going is no news about the volume.
     #[test]
     fn an_unregistered_second_mount_going_leaves_the_share_registered() {
-        use crate::file_system::volume::manager::get_volume_manager;
-        use crate::file_system::volume::manager::test_support::{RetiringVolume, TestVolumeRegistration};
+        use crate::volume_registry::get_volume_manager;
+        use crate::volume_registry::test_support::{RetiringVolume, TestVolumeRegistration};
 
         let as_guest = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=mounted-twice";
         let as_account = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=mounted-twice,user=test_user_1";

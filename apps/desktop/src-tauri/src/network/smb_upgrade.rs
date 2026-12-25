@@ -125,7 +125,7 @@ pub(crate) fn is_already_direct(volume_id: &str) -> bool {
     use crate::file_system::volume::{BackendKind, ConnectionState};
     // ❗ Both halves: a live SFTP or WebDAV session also reports `Direct`, and
     // treating one as an upgraded share would skip the mount this function guards.
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .get(volume_id)
         .is_some_and(|v| v.backend_kind() == BackendKind::Smb && v.connection_state() == Some(ConnectionState::Direct))
 }
@@ -294,7 +294,7 @@ pub(crate) async fn register_replacing_predecessor(
     volume_id: &VolumeId,
     new_volume: std::sync::Arc<dyn crate::file_system::volume::Volume>,
 ) {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     // Ask BEFORE retiring anyone. When a second mount root claims this ID (macOS
     // suffixes the later mount of one share), the registry keeps the incumbent and
     // only records the new root, so retiring the incumbent here would leave the ID
@@ -442,7 +442,7 @@ pub(crate) async fn register_smb_volume(
         log::debug!("{volume_id} is already a direct smb2 connection; skipping the upgrade");
         // On Windows a share outlives its letter on its UNC root, so opening it again maps a
         // letter the live session has to move to before the pane lists it (#1905).
-        crate::file_system::volume::manager::get_volume_manager()
+        crate::volume_registry::get_volume_manager()
             .note_mapped_letter(&volume_id, crate::volumes::os_mount_path(mount_path));
         return;
     }

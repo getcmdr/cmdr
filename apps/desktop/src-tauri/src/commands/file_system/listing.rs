@@ -12,9 +12,9 @@ use cmdr_listing::{
 use serde::{Deserialize, Serialize};
 use tokio::time::Duration;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::font_metrics::brief_columns::compute_brief_column_text_widths;
 use crate::listing_index_sizes::count::{CountFolderSizesError, FolderSizeCountOutcome};
+use crate::volume_registry::get_volume_manager;
 use cmdr_brief_columns::{BriefColumnWidths, BriefColumnsError, BriefColumnsIpcError, BriefColumnsQuery};
 use cmdr_fs::deadline::{TimedOut, blocking_typed_result_with_timeout};
 use cmdr_fs::volume::{VolumeId, WatchCoverage};

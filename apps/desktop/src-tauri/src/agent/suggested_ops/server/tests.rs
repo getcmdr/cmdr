@@ -593,7 +593,7 @@ async fn each_protocol_saves_through_the_real_stores_lists_back_and_dials_nothin
     let _secrets = crate::test_support::isolate_secrets();
     let conn = migrated_conn();
     let dials = crate::network::connect_wiring::dials_filed();
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     // An S3 bucket is proposed under an account the user saved: save one the way the Add server sheet does.
     crate::saved_servers::save_target(ServerTarget::S3 {
         display_name: "Archive".into(),

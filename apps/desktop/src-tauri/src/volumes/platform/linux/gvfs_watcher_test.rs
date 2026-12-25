@@ -1,6 +1,6 @@
 use super::*;
-use crate::file_system::volume::manager::test_support::{RetiringVolume, TestVolumeRegistration};
 use crate::test_support::{TestDir, wait_until_async};
+use crate::volume_registry::test_support::{RetiringVolume, TestVolumeRegistration};
 use std::cell::RefCell;
 use std::fs;
 use std::io;

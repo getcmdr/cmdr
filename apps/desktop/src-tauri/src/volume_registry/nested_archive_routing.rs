@@ -6,15 +6,14 @@
 //! `routing.rs` chains this after them. One more inherent `impl VolumeManager`
 //! block, so every method stays at `VolumeManager::…`.
 
-use super::super::Volume;
 use super::VolumeManager;
 use super::archive_routing::{ArchiveFile, archive_below};
+use super::route_sources::sources;
 use super::routing::ArchiveRoot;
-use crate::file_system::volume::{ResolvedVolume, RoutedKind};
 use cmdr_archive::{ArchiveConfirmer, ArchiveFormat};
 use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
 use cmdr_fs::archive_format::{MAX_ARCHIVE_NESTING, NameVerdict};
-use cmdr_fs::volume::{VolumeId, VolumeRoute, routed_volume_id};
+use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeId, VolumeRoute, routed_volume_id};
 use std::sync::Arc;
 
 impl VolumeManager {
@@ -115,7 +114,7 @@ async fn nested_archive_format(
             .is_ok_and(|entry| !entry.is_directory)
             .then_some(format),
         NameVerdict::Added(_) => {
-            let runtime = crate::volume_host::host().runtime();
+            let runtime = sources().volume_host().runtime();
             confirmer.confirm_remote(around, zip_path, &runtime).await
         }
     }

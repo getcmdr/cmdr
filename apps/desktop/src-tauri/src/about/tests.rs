@@ -1129,7 +1129,7 @@ async fn a_slow_card_cant_starve_the_next_cards_rows() {
 #[cfg(unix)] // POSIX-only: `LocalPosixVolume` as the boot disk.
 #[tokio::test]
 async fn a_path_that_names_no_place_gets_no_card() {
-    crate::file_system::volume::manager::get_volume_manager().register_if_absent(
+    crate::volume_registry::get_volume_manager().register_if_absent(
         &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(cmdr_local::LocalPosixVolume::local_folder(
             "Test root",

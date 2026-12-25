@@ -80,9 +80,7 @@ pub(crate) fn location_from_place(place: ServerPlace) -> LocationInfo {
 pub(crate) fn append_server_volumes(volumes: &mut Vec<LocationInfo>) {
     volumes.extend(server_places().into_iter().map(location_from_place));
     fold_saved_smb_shares(volumes, crate::network::known_shares::saved_shares(), |id| {
-        crate::file_system::volume::manager::get_volume_manager()
-            .get(id)
-            .is_some()
+        crate::volume_registry::get_volume_manager().get(id).is_some()
     });
 }
 

@@ -11,8 +11,8 @@ use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
 use cmdr_fs::volume::{ResolvedVolume, Volume};
 use cmdr_operation_log::rollback::VolumeLookup;
 
-use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
 use crate::unregistered_volumes::{Unregistered, why_unregistered};
+use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
 use cmdr_operations::LinkDoubt;
 use cmdr_operations::host::{OperationVolumes, UnregisteredVolume, VolumeAnswer};
 
@@ -140,7 +140,7 @@ mod tests {
 
     use super::*;
     use crate::file_system::volume::InMemoryVolume;
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
+    use crate::volume_registry::test_support::TestVolumeRegistration;
 
     /// The adapter is the registry, asked live: a volume registered AFTER the
     /// adapter exists is served by it, by id and through `resolve`, and an id

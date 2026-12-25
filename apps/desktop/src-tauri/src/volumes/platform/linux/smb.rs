@@ -17,7 +17,7 @@ use super::{LocationInfo, SmbMountInfo, linux_mounts};
 /// reports `Direct` here exactly as it does there, which is what the Docker E2E
 /// lane needs to see.
 pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     for vol in volumes.iter_mut() {
         if let Some(registered) = manager.get(&vol.id) {
             vol.capabilities = Some(registered.capabilities());
@@ -201,7 +201,7 @@ pub(crate) fn is_gvfs_share(mount_path: &str) -> bool {
 #[cfg(test)]
 mod enrichment_tests {
     use super::*;
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use crate::volumes::LocationCategory;
     use cmdr_fs::volume::InMemoryVolume;
     use std::sync::Arc;

@@ -58,7 +58,7 @@ pub(crate) async fn spotlight_items(
     name: &str,
     cancel: &CancellationToken,
 ) -> Result<Vec<AppPathBuf>, SpotlightRefusal> {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let volume = manager.get(volume_id).ok_or(SpotlightRefusal::NotHere)?;
     if volume.backend_kind() != BackendKind::Local {
         return Err(SpotlightRefusal::NotHere);

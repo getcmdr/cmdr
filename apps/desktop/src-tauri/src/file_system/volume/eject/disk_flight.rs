@@ -75,7 +75,7 @@ pub(super) async fn eject_on_disk(
         });
         let siblings = match reach {
             DiskReach::WholeDisk => capture(volume_id, crate::volumes::os_mount_path(mount_path), &mounted, |path| {
-                let (id, volume) = crate::file_system::volume::manager::get_volume_manager().find_by_root(path)?;
+                let (id, volume) = crate::volume_registry::get_volume_manager().find_by_root(path)?;
                 volume
                     .root()
                     .to_native_row()

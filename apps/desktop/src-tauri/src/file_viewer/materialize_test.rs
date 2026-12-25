@@ -27,7 +27,7 @@ static SERIAL: Mutex<()> = Mutex::new(());
 /// Rooted at the scratch folder's filesystem root (`/`, or its drive on Windows), as the
 /// real `root` volume is.
 fn ensure_root_volume() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalVolume;
     let scratch = cmdr_fs::testing::scratch_root();
     let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
@@ -252,8 +252,8 @@ fn image_in_zip_opens_as_media_and_its_temp_goes_after_close() {
 /// returns that file's app path. `InMemoryVolume` answers `paths_are_os_visible()`
 /// `false` by default; the assert keeps the fixture honest about it.
 fn a_volume_the_os_cant_open(id: &str, content: &[u8]) -> String {
-    use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::volume::{InMemoryVolume, Volume as _};
+    use crate::volume_registry::get_volume_manager;
 
     let root = format!("mtp://{id}/1");
     let volume = InMemoryVolume::new("Phone").with_root(&root);
@@ -438,8 +438,8 @@ impl crate::file_system::volume::Volume for SlowPhone {
 /// Registers a [`SlowPhone`] under `id` holding one `PHONE_FILE_LEN`-byte `big.log`,
 /// and returns that file's path with the phone's two counters.
 fn a_slow_phone(id: &str) -> (String, Arc<AtomicUsize>, Arc<AtomicBool>) {
-    use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::volume::{InMemoryVolume, Volume as _};
+    use crate::volume_registry::get_volume_manager;
 
     let root = format!("mtp://{id}/1");
     let inner = InMemoryVolume::new("Phone")

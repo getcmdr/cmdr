@@ -387,7 +387,7 @@ impl ListingEndEffects for AppListingEndEffects {
     }
 
     fn volume_root(&self, volume_id: &VolumeId) -> Option<AppPathBuf> {
-        let volume = crate::file_system::volume::manager::get_volume_manager().get(volume_id)?;
+        let volume = crate::volume_registry::get_volume_manager().get(volume_id)?;
         Some(volume.root().to_owned())
     }
 

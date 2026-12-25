@@ -8,8 +8,8 @@ use cmdr_fs::testing::{TestDir, app_path_of_native};
 use cmdr_local::LocalVolume;
 
 use super::free_archive_path;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{InMemoryVolume, Volume};
+use crate::volume_registry::get_volume_manager;
 
 /// What the dialog gets for `/share/<asked>` on a server whose `/share` holds `names`.
 async fn suggested(names: &[&str], asked: &str) -> Option<String> {

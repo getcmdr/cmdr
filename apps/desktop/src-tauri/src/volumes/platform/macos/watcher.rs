@@ -287,7 +287,7 @@ mod tests {
     /// correctly, or if the cast/key lookup is wrong, this test catches it.
     #[test]
     fn end_to_end_post_notification_runs_handler() {
-        use crate::file_system::volume::manager::get_volume_manager;
+        use crate::volume_registry::get_volume_manager;
 
         // Ensure the observer is wired up. Idempotent, safe to call from
         // multiple tests; only the first call actually installs.

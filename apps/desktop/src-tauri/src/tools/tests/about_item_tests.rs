@@ -13,10 +13,10 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::types::TurnOrigin;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::security_log::{ContentTool, SecurityEvent};
 use crate::test_support::TestDir;
 use crate::tools::{Caller, ToolCtx, execute_tool};
+use crate::volume_registry::get_volume_manager;
 
 fn ctx(caller: Caller) -> ToolCtx {
     ToolCtx::for_test(caller, CancellationToken::new())

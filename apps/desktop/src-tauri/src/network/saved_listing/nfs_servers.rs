@@ -17,7 +17,7 @@ use cmdr_fs::volume::VolumeId;
 /// ❗ The server row carries the NAME (the one a person typed, else the host),
 /// and each export reads as its own path (`nfs_known_places::place_label`).
 pub(super) fn nfs_servers(
-    manager: &crate::file_system::volume::manager::VolumeManager,
+    manager: &crate::volume_registry::VolumeManager,
     app_roots: &std::collections::HashMap<VolumeId, String>,
 ) -> Vec<SavedServer> {
     let mut servers: Vec<SavedServer> = Vec::new();

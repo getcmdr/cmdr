@@ -6,9 +6,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::RootMove;
-use crate::file_system::volume::manager::VolumeManager;
-use crate::file_system::volume::manager::test_support::RetiringVolume;
-use crate::file_system::volume::{InMemoryVolume, Volume};
+use crate::volume_registry::VolumeManager;
+use crate::volume_registry::test_support::RetiringVolume;
+use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 const ID: &str = "vol-uuid-1234";
 const OLD: &str = "/Volumes/Old";

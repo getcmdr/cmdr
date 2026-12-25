@@ -15,7 +15,7 @@ use super::*;
 use crate::adb::test_support::{
     a_fake_phone, a_listed_phone, dial, dials_seen, phone, registry_and_provider_agree, retire_phone,
 };
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_listing::host::ListingEvents;
 use cmdr_listing::testing::{RecordingEvents, TestListingGuard, read_to_end, request, unique_listing_id};
 

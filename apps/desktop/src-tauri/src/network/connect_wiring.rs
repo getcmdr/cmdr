@@ -341,7 +341,7 @@ pub async fn let_go(volume: Arc<dyn Volume>) {
 /// tearing the session down would kill every one of them on a connection that is
 /// perfectly healthy.
 pub async fn install_retiring_incumbent(volume_id: &VolumeId, volume: Arc<dyn Volume>) {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     // Asked BEFORE retiring anyone: a registry that keeps the incumbent would
     // otherwise leave the id pointing at a volume whose background work we just
     // stopped.

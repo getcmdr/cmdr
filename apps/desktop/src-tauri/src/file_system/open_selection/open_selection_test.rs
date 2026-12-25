@@ -340,8 +340,8 @@ async fn launches_wait_their_turn() {
 #[tokio::test]
 async fn a_volume_other_apps_cant_reach_opens_nothing() {
     use crate::file_system::volume::Volume;
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
     use crate::test_support::CapabilityStub;
+    use crate::volume_registry::test_support::TestVolumeRegistration;
 
     const ID: &str = "open-selection-test-stranded-smb";
     let _volume = TestVolumeRegistration::install(

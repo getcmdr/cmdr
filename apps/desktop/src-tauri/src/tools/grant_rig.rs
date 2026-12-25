@@ -232,7 +232,7 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
         protected_entries(),
         Arc::new(CollectorEventSink::new()),
     );
-    let disk = crate::file_system::volume::manager::get_volume_manager()
+    let disk = crate::volume_registry::get_volume_manager()
         .get("root")
         .expect("the scratch disk is registered");
     let mut host = Host::builder(crate::volume_host::host().runtime(), MAX_TOOL_RESULT_TOKENS)

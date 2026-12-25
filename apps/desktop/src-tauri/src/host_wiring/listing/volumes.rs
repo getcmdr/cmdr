@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use cmdr_fs::volume::{ResolvedVolume, Volume, VolumeId};
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_listing::host::{ListingVolumes, Unregistered};
 
 /// How long the last-chance mount adoption may take before the listing gives up

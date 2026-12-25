@@ -203,7 +203,7 @@ pub(crate) fn resolve_enabled_volumes(volume_ids: &[VolumeId]) -> (Vec<(VolumeId
     use cmdr_index::media_index::network::config as network_config;
     let kinds: std::collections::HashMap<VolumeId, IndexVolumeKind> =
         crate::index_host::index().ready_volumes().into_iter().collect();
-    let mounts: std::collections::HashMap<VolumeId, String> = crate::file_system::volume::manager::get_volume_manager()
+    let mounts: std::collections::HashMap<VolumeId, String> = crate::volume_registry::get_volume_manager()
         .list_volumes_with_handles()
         .into_iter()
         .filter_map(|(id, vol)| Some((id, crate::volumes::mount_text_of(vol.root())?)))

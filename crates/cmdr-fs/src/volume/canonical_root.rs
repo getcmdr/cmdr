@@ -18,7 +18,7 @@
 //!
 //! **This only decides what discovery PUBLISHES.** The registry keeps every
 //! mount root it learns about and promotes a survivor when the active one dies
-//! (`file_system/volume/DETAILS.md` § "A volume ID owns a set of mount roots"),
+//! (`volume_registry/DETAILS.md` § "A volume ID owns a set of mount roots"),
 //! so collapsing a row out of the switcher never makes a root unfindable and
 //! never moves a pane that already sits on one.
 
@@ -109,7 +109,7 @@ pub fn collapse_by_volume_id<T: MountRootCandidate>(candidates: Vec<T>) -> Vec<T
 /// (`/Volumes/testshare-1`), so the shortest is the original: the root every saved
 /// path, favorite, and index row already refers to. The registry ranks its own
 /// roots by the same path shape, one rank below liveness
-/// (`file_system/volume/manager/roots.rs`).
+/// (`volume_registry/roots.rs`).
 pub fn is_more_canonical_root(candidate: &str, current: &str) -> bool {
     (candidate.len(), candidate) < (current.len(), current)
 }

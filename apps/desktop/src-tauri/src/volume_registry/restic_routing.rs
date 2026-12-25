@@ -9,12 +9,10 @@
 //! route against git and archives is `routing.rs`.
 
 use super::VolumeManager;
-use crate::file_system::restic::wiring;
-use crate::file_system::volume::Volume;
-use crate::file_system::volume::{ResolvedVolume, RoutedKind};
+use super::route_sources::sources;
 use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path::AppPath;
-use cmdr_fs::volume::{VolumeId, VolumeRoute, routed_volume_id};
+use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeId, VolumeRoute, routed_volume_id};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Weak};
 
@@ -66,7 +64,11 @@ impl VolumeManager {
             // browsable a second level down; the overlay never offers it either.
             return ResticAnswer::PassOn;
         }
-        match wiring::repos().confirm_repo_at(volume_id, &parent, repo_root).await {
+        match sources()
+            .restic_repos()
+            .confirm_repo_at(volume_id, &parent, repo_root)
+            .await
+        {
             Some(true) => ResticAnswer::Routed(self.register_restic(volume_id, parent, repo_root, path)),
             Some(false) => ResticAnswer::PassOn,
             None => ResticAnswer::Undecided,
@@ -84,7 +86,7 @@ impl VolumeManager {
         repo_root: &AppPath,
         path: &AppPath,
     ) -> Option<ResolvedVolume> {
-        if wiring::repos().serves_confirmed_at(volume_id, repo_root) != Some(true) {
+        if sources().restic_repos().serves_confirmed_at(volume_id, repo_root) != Some(true) {
             return None;
         }
         let parent = self.get_at(volume_id, path)?;
@@ -114,7 +116,7 @@ impl VolumeManager {
         };
         if !current || self.get(&view_id).is_none() {
             let view = Arc::new(cmdr_restic::ResticVolume::new_at(
-                Arc::clone(wiring::repos()),
+                sources().restic_repos(),
                 volume_id,
                 Arc::clone(&parent),
                 repo_root.to_owned(),

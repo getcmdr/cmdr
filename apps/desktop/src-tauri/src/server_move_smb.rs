@@ -146,7 +146,7 @@ fn mounted_share(
     places: &[VolumeId],
     ejected: &[VolumeId],
 ) -> Option<String> {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     if let Some(at) = places
         .iter()
         .position(|place| !ejected.contains(place) && manager.get(place).is_some())
@@ -322,7 +322,7 @@ where
 /// ones first (through the eject pipeline, so the registry and the index stay right),
 /// then each kernel mount none of them is rooted at.
 fn old_mounts(server: &SmbServer, shares: &[&KnownNetworkShare], places: &[VolumeId]) -> Vec<OldMount> {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let mut mounts = Vec::new();
     let mut roots = Vec::new();
     for (row, place) in shares.iter().zip(places) {

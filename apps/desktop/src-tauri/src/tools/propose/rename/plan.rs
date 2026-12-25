@@ -433,7 +433,7 @@ async fn build_draft<R: Runtime>(
     let no_facts = ImageFactsLedger::default();
     let registered = app.try_state::<ImageFactsLedger>();
     let ledger = registered.as_deref().unwrap_or(&no_facts);
-    let volumes = crate::file_system::volume::manager::get_volume_manager();
+    let volumes = crate::volume_registry::get_volume_manager();
     check_plan(
         params,
         &facts,

@@ -16,11 +16,11 @@ use super::archive::{ArchiveContent, TempCleanup, status_for_volume};
 use super::archive_entries::{ArchiveEntries, ArchiveEntry, EntryPage, MAX_ARCHIVE_ENTRIES};
 use super::tests::assert_text_only;
 use super::*;
-use crate::file_system::volume::manager::get_volume_manager;
-use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
 use crate::file_system::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use crate::file_viewer::materialize::{PREVIEW_CAP_BYTES, extract_if_routed_with};
 use crate::test_support::TestDir;
+use crate::volume_registry::get_volume_manager;
+use crate::volume_registry::test_support::TestVolumeRegistration;
 use cmdr_archive::test_fixtures::{
     build_encrypted_7z, build_zip, build_zipcrypto_zip, dir as zip_dir, encrypted_entry, plain_entry, stored,
 };

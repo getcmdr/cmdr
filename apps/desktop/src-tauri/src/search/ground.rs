@@ -173,7 +173,7 @@ fn forget(which: impl Fn(&Ground) -> bool) {
 }
 
 fn registered(volume_id: &str) -> Option<Arc<dyn Volume>> {
-    crate::file_system::volume::manager::get_volume_manager().get(volume_id)
+    crate::volume_registry::get_volume_manager().get(volume_id)
 }
 
 /// Start reading `roots` for a run that follows from the first entry on.

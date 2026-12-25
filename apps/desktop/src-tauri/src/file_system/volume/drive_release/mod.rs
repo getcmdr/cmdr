@@ -537,7 +537,7 @@ impl IndexDoor for AppIndexDoor {
     }
 
     fn is_listed(&self, volume_id: &str) -> bool {
-        let Some(volume) = super::manager::get_volume_manager().get(volume_id) else {
+        let Some(volume) = crate::volume_registry::get_volume_manager().get(volume_id) else {
             return false;
         };
         if !cmdr_fs::volume::VolumeScheme::of(volume_id).is_mount_backed() {

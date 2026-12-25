@@ -8,7 +8,7 @@
 //!
 //! - listings — `listing::backends::AppListings`
 //! - events — `events::volume_mapping::TauriVolumeEvents`, behind
-//!   `file_system::volume::manager::ArrivalOnReconnect`
+//!   `volume_registry::ArrivalOnReconnect`
 //! - credentials — `network::credential_store::KeychainCredentials`
 //! - host keys — `network::sftp_host_keys::AppHostKeys`
 //! - pinned certificates — `network::webdav_certificates::AppTrustedCertificates`
@@ -28,7 +28,7 @@ use tauri::AppHandle;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::events::{VolumeConnection, VolumeEventSink};
 
-use crate::file_system::volume::manager::ArrivalOnReconnect;
+use crate::volume_registry::ArrivalOnReconnect;
 
 /// The directory each backend's durable private state goes under
 /// (`VolumeHost::state_dir`).

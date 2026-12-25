@@ -33,7 +33,7 @@ fn app(label: &str) -> (tauri::App<tauri::test::MockRuntime>, TestDir) {
         .open(&operation_log_db_path(&dir), &|_| None)
         .expect("this process's first open");
     let scratch = cmdr_fs::testing::scratch_root();
-    crate::file_system::volume::manager::get_volume_manager().register_if_absent(
+    crate::volume_registry::get_volume_manager().register_if_absent(
         &cmdr_fs::testing::test_volume_id("root"),
         std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
             "Test root",

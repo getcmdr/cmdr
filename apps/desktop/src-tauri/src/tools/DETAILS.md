@@ -1057,7 +1057,7 @@ races it.
 - Serving (or a local disk) → `alreadyConnected`, no dial.
 - Registered and `disconnected` → no dial. It emits `VolumeReconnectRequested`, which the frontend's
   `smbReconnectManager` answers with the same `startCycle` a pane landing there makes, and waits up to `RECONNECT_WAIT`
-  (10 s) on `file_system::volume::manager::connection_news()` (subscribed BEFORE the emit) for the outcome:
+  (10 s) on `volume_registry::connection_news()` (subscribed BEFORE the emit) for the outcome:
   `connected`, `needsCredentials`, `needsApproval`, `rejected` (a refused guest session), or `stillReconnecting`, whose
   detail tells the model not to poll. With no window listening, the wait ends `stillReconnecting`, which is true.
 - Registered and `needs_sign_in` / a host key to approve → `needsCredentials` / `needsApproval`, no dial.
@@ -1334,7 +1334,7 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   every entry. Egress is what the rest of the tool already sends (entry names, a photo's EXIF), only more of it per
   call: `docs/security.md` § Cloud AI egress.
 - **Every other route** (`inspect_routed_path` in `mod.rs`): a file in a repo's virtual `.git` trees has no inode to
-  `stat` either, so once the archive branch declines, `volume::manager::path_routes_over_its_parent` gates the same
+  `stat` either, so once the archive branch declines, `volume_registry::app_path_routes_over_its_parent` gates the same
   cancellable route extraction and the row is built from the temp with the ordinary per-kind pipeline. It reports no
   `modified`: the temp was written a moment ago, and quoting its mtime would date a years-old commit as today. A path
   the confirm rejects (a mislabeled `.zip`, a `.git` that isn't a repository) falls through to the plain `std::fs`

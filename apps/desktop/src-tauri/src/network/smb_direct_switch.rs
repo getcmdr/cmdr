@@ -13,7 +13,6 @@
 //! outlives any one mount's volume id), and the auto upgrade reads it in
 //! `smb_upgrade::register_smb_volume`.
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::network::known_shares;
 use crate::network::os_mount_notice::withdraw_os_mount_notice;
 use crate::network::smb_direct_off;
@@ -21,6 +20,7 @@ use crate::network::smb_in_app_only::is_in_app_root;
 use crate::network::smb_upgrade::{
     MOUNT_READ_LIMIT, lock_volume_upgrade, os_mount_at, register_replacing_predecessor, tried_volume_ids,
 };
+use crate::volume_registry::get_volume_manager;
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::deadline::blocking_with_timeout;
 use cmdr_fs::log_private::LogPrivate;

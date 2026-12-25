@@ -8,12 +8,10 @@
 //! `routing.rs`; this is a third inherent `impl VolumeManager` block.
 
 use super::VolumeManager;
-use crate::file_system::git;
-use crate::file_system::volume::Volume;
-use crate::file_system::volume::{ResolvedVolume, RoutedKind};
+use super::route_sources::sources;
 use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use cmdr_fs::volume::{VolumeId, VolumeRoute, routed_volume_id};
+use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeId, VolumeRoute, routed_volume_id};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -81,7 +79,7 @@ impl VolumeManager {
     /// there's no route: the portal is off, the volume isn't registered, or it
     /// can't hold a repo `gix` opens. No I/O.
     fn git_portal_parent(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
-        if !git::wiring::is_virtual_portal_enabled() {
+        if !sources().git_portal_enabled() {
             return None;
         }
         // The requested volume physically holds the repo, so it's the portal's
@@ -92,7 +90,7 @@ impl VolumeManager {
         // any of it. Routing there would turn that ordinary directory into
         // `NotFound`. Same question the overlay asks, so the portal appears in
         // exactly one set of places.
-        git::wiring::volume_holds_real_repos(parent.as_ref()).then_some(parent)
+        volume_holds_real_repos(parent.as_ref()).then_some(parent)
     }
 
     /// Registers (or reuses) the portal volume for `repo_root`, bumps the LRU,
@@ -103,7 +101,7 @@ impl VolumeManager {
     fn register_git_portal(&self, parent: Arc<dyn Volume>, repo_root: PathBuf, path: &AppPath) -> ResolvedVolume {
         let portal_id = git_portal_volume_id(&repo_root);
         let volume = Arc::new(cmdr_git::GitPortalVolume::new(
-            Arc::clone(git::wiring::portal()),
+            sources().git_portal(),
             repo_root,
             Arc::clone(&parent),
         ));
@@ -145,11 +143,23 @@ fn git_portal_volume_id(repo_root: &Path) -> VolumeId {
     routed_volume_id(VolumeRoute::GitPortal, &repo_root)
 }
 
+/// Whether `volume`'s paths are ones `gix` can open: a local disk or an
+/// OS-mounted share, never a protocol-only backend (direct SMB, MTP, ADB) or
+/// another routed volume.
+///
+/// The route here and the app's two other askers (the `.git/` overlay and the
+/// watcher arming) share it, so the portal appears in exactly one set of places.
+pub(crate) fn volume_holds_real_repos(volume: &dyn Volume) -> bool {
+    volume.local_path().is_some()
+}
+
 #[cfg(test)]
 #[cfg(unix)] // POSIX-only: `LocalPosixVolume`, modes, `libc`, or `std::os::unix` (windows-port plan).
 mod tests {
     use super::*;
+    use crate::file_system::git;
     use crate::test_support::native_app_path as app;
+    use crate::volume_registry::test_support::volume_host;
     use cmdr_fs::testing::test_volume_id;
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
     use cmdr_local::LocalVolume;
@@ -172,7 +182,7 @@ mod tests {
         let manager = VolumeManager::new();
         manager.register(
             &test_volume_id("root"),
-            Arc::new(LocalVolume::local_folder("Root", &dir, crate::volume_host::host())),
+            Arc::new(LocalVolume::local_folder("Root", &dir, volume_host())),
         );
         git::wiring::set_virtual_portal_enabled(true);
         (dir, manager)
@@ -236,7 +246,7 @@ mod tests {
     /// standing on one when the user flips the setting recovers from.
     #[tokio::test]
     async fn the_toggle_turns_the_route_off_and_an_open_virtual_pane_gets_not_found() {
-        use crate::file_system::volume::VolumeError;
+        use cmdr_fs::volume::VolumeError;
 
         let (dir, manager) = manager_over_a_repo("toggle");
         let path = dir.join(".git/branches");
@@ -271,7 +281,7 @@ mod tests {
     /// question the listing overlay asks.
     #[tokio::test]
     async fn a_volume_with_no_local_path_never_routes_to_the_portal() {
-        use crate::file_system::volume::WatchCoverage;
+        use cmdr_fs::volume::WatchCoverage;
         use cmdr_listing::testing::WatchCoverageVolume;
 
         let manager = VolumeManager::new();
@@ -359,7 +369,7 @@ mod tests {
             fixture.commit_file("README.md", b"hello\n", "initial");
             manager.register(
                 &test_volume_id("root"),
-                Arc::new(LocalVolume::local_folder("Root", &dir, crate::volume_host::host())),
+                Arc::new(LocalVolume::local_folder("Root", &dir, volume_host())),
             );
             manager.resolve("root", &app(dir.join(".git/branches"))).await;
             repos.push(dir);
@@ -372,7 +382,7 @@ mod tests {
 
         manager.register(
             &test_volume_id("root"),
-            Arc::new(LocalVolume::local_folder("Root", &repos[0], crate::volume_host::host())),
+            Arc::new(LocalVolume::local_folder("Root", &repos[0], volume_host())),
         );
         assert_eq!(
             manager
@@ -401,7 +411,7 @@ mod tests {
         let manager = VolumeManager::new();
         manager.register(
             &test_volume_id("ext"),
-            Arc::new(LocalVolume::local_folder("Ext", &dir, crate::volume_host::host())),
+            Arc::new(LocalVolume::local_folder("Ext", &dir, volume_host())),
         );
         git::wiring::set_virtual_portal_enabled(true);
 

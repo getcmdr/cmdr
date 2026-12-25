@@ -100,7 +100,7 @@ pub async fn add_favorite(path: String, name: Option<String>) -> Result<(), AddF
 ///
 /// Typed readings only, ❌ none of them a test on the path string:
 ///
-/// 1. [`app_path_routes_over_its_parent`](crate::file_system::volume::manager::app_path_routes_over_its_parent):
+/// 1. [`app_path_routes_over_its_parent`](crate::volume_registry::app_path_routes_over_its_parent):
 ///    an archive-inner or `.git`-portal path resolves to the parent DRIVE, yet has no folder of its
 ///    own there.
 /// 2. A folder on a network mount the registry holds at that mount point is answered there, with
@@ -146,7 +146,7 @@ async fn favorite_volume_for_with<R: Future<Output = PathVolumeResolution>>(
     if crate::location::path_volume::routes_over_its_parent(path) {
         return Err(AddFavoriteError::NotAPlace);
     }
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     let on_a_connected_share = path
         .starts_with('/')
         .then(|| crate::wire_path::native(path).ok())
@@ -164,7 +164,7 @@ async fn favorite_volume_for_with<R: Future<Output = PathVolumeResolution>>(
     }
     let resolution = resolve(path.to_string()).await;
     favorite_volume_from(path, resolution, |id| {
-        crate::file_system::volume::manager::get_volume_manager()
+        crate::volume_registry::get_volume_manager()
             .get(id)
             .map(|volume| volume.backend_kind())
     })
@@ -314,7 +314,7 @@ pub(crate) async fn persist(
 #[cfg(unix)] // POSIX-only: `LocalPosixVolume`, modes, `libc`, or `std::os::unix` (windows-port plan).
 mod add_gate_tests {
     use super::*;
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_fs::volume::ConnectionState;
     use cmdr_local::LocalVolume;
     use std::sync::Arc;

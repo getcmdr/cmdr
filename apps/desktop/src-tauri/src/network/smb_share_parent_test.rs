@@ -156,7 +156,7 @@ struct Registered(String);
 
 impl Registered {
     fn at(label: &str, root: &std::path::Path) -> Self {
-        use crate::file_system::volume::manager::get_volume_manager;
+        use crate::volume_registry::get_volume_manager;
         let id = format!("test-share-parent-{label}");
         get_volume_manager().register(
             &cmdr_fs::testing::test_volume_id(&id),
@@ -172,7 +172,7 @@ impl Registered {
 
 impl Drop for Registered {
     fn drop(&mut self) {
-        crate::file_system::volume::manager::get_volume_manager().unregister(&self.0);
+        crate::volume_registry::get_volume_manager().unregister(&self.0);
     }
 }
 

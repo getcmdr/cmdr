@@ -7,6 +7,7 @@
 //! (`archive_routing.rs`, `git_routing.rs`); what lives here is the rule itself.
 
 use super::VolumeManager;
+use crate::volume_registry::test_support::volume_host;
 use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
@@ -17,23 +18,15 @@ fn mount_id_for_path_returns_longest_non_root_ancestor() {
     let manager = VolumeManager::new();
     manager.register(
         &test_volume_id("root"),
-        Arc::new(LocalVolume::local_folder("Root", "/", crate::volume_host::host())),
+        Arc::new(LocalVolume::local_folder("Root", "/", volume_host())),
     );
     manager.register(
         &test_volume_id("ext"),
-        Arc::new(LocalVolume::local_folder(
-            "Ext",
-            "/Volumes/X",
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Ext", "/Volumes/X", volume_host())),
     );
     manager.register(
         &test_volume_id("nested"),
-        Arc::new(LocalVolume::local_folder(
-            "Nested",
-            "/Volumes/X/Y",
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Nested", "/Volumes/X/Y", volume_host())),
     );
 
     // A path under the external mount routes to it, never to `root`.
@@ -66,11 +59,7 @@ fn mount_id_for_path_places_no_text_that_names_no_place() {
     let manager = VolumeManager::new();
     manager.register(
         &test_volume_id("ext"),
-        Arc::new(LocalVolume::local_folder(
-            "Ext",
-            "/Volumes/X",
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Ext", "/Volumes/X", volume_host())),
     );
 
     assert_eq!(manager.mount_id_for_path("/Volumes/X/../Y/z"), None);
@@ -87,17 +76,13 @@ fn mount_id_for_path_places_no_text_that_names_no_place() {
 /// backends have their own cells beside their routes.)
 #[test]
 fn mount_id_for_path_skips_any_volume_that_routes_over_a_parent() {
-    use crate::file_system::volume::InMemoryVolume;
+    use cmdr_fs::volume::InMemoryVolume;
     use cmdr_local::LocalVolume;
 
     let manager = VolumeManager::new();
     manager.register(
         &test_volume_id("ext"),
-        Arc::new(LocalVolume::local_folder(
-            "Ext",
-            "/Volumes/X",
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Ext", "/Volumes/X", volume_host())),
     );
     manager.register(
         &test_volume_id("routed"),

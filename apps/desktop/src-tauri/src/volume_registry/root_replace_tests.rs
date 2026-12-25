@@ -7,10 +7,10 @@ use cmdr_fs::testing::test_volume_id;
 use std::sync::{Arc, Mutex};
 
 use super::RootReplacement;
-use crate::file_system::volume::manager::VolumeManager;
-use crate::file_system::volume::manager::test_support::RetiringVolume;
-use crate::file_system::volume::{InMemoryVolume, Volume};
 use crate::ignore_poison::IgnorePoison;
+use crate::volume_registry::VolumeManager;
+use crate::volume_registry::test_support::RetiringVolume;
+use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 const ID: &str = "sftp-testnas.local-22-test_user_1";
 const NARROW: &str = "sftp://test_user_1@testnas.local:22/srv/data/tmp";

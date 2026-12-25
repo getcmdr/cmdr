@@ -127,7 +127,7 @@ fn build_payload(app: &AppHandle, items: DragItems, generation: u64) -> Result<P
 /// a repo's history included (as macOS's `fulfillment::RegistryResolver` does).
 fn registry_resolver(volume_id: String) -> std::sync::Arc<virtual_files::ResolveFn> {
     std::sync::Arc::new(move |path: &AppPath| {
-        let manager = crate::file_system::volume::manager::get_volume_manager();
+        let manager = crate::volume_registry::get_volume_manager();
         manager
             .resolve_local_only(&volume_id, path)
             .volume

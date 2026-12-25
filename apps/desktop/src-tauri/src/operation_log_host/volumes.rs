@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use crate::file_system::VolumeManager;
 use crate::file_system::volume::Volume;
+use crate::volume_registry::VolumeManager;
 use cmdr_operation_log::rollback::VolumeLookup;
 
 impl VolumeLookup for VolumeManager {

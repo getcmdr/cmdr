@@ -28,7 +28,7 @@ use crate::network::known_shares;
 #[specta::specta]
 // No timeout wrapper: this reads a lock and a map, and reaches no device.
 pub async fn get_volume_sign_in_state(volume_id: String) -> cmdr_fs::volume::SignInShape {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     match get_volume_manager().get(&volume_id) {
         Some(volume) => volume.sign_in_prompt(),
@@ -60,7 +60,7 @@ pub async fn get_volume_sign_in_state(volume_id: String) -> cmdr_fs::volume::Sig
 #[tauri::command]
 #[specta::specta]
 pub async fn reconnect_volume(volume_id: String) -> Result<(), ReconnectError> {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume = get_volume_manager()
         .get(&volume_id)
@@ -103,7 +103,7 @@ pub async fn reconnect_volume_with_credentials(
     password: String,
     remember: bool,
 ) -> Result<SignedInReply, ReconnectError> {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume = get_volume_manager()
         .get(&volume_id)
@@ -140,7 +140,7 @@ pub async fn remember_volume_sign_in(
     password: String,
     remember: bool,
 ) -> Result<SignedInReply, ReconnectError> {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
 
     let volume = get_volume_manager()
         .get(&volume_id)

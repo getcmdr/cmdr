@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_archive::mutator::{AddEntry, AddSource, Changeset};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
@@ -77,7 +77,7 @@ fn create_test_dir(name: &str) -> TestDir {
 
 #[tokio::test]
 async fn resolve_source_treats_the_zip_file_itself_as_a_plain_file() {
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
+    use crate::volume_registry::test_support::TestVolumeRegistration;
     use cmdr_local::LocalVolume;
 
     let engine = super::test_engine();
@@ -132,7 +132,7 @@ async fn resolve_source_treats_the_zip_file_itself_as_a_plain_file() {
 #[tokio::test]
 async fn resolve_source_routes_a_snapshot_path_to_the_git_portal() {
     use crate::file_system::git;
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
+    use crate::volume_registry::test_support::TestVolumeRegistration;
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
     use cmdr_local::LocalVolume;
 
@@ -190,7 +190,7 @@ async fn resolve_source_routes_a_snapshot_path_to_the_git_portal() {
 /// open, so that advice would send the user looking for a row that isn't there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_copy_onto_an_id_nothing_knows_still_reads_as_a_missing_volume() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_operation_log::types::Initiator;
     use cmdr_operations::{VolumeCopyConfig, WriteOperationError};
 
@@ -230,7 +230,7 @@ async fn a_copy_onto_an_id_nothing_knows_still_reads_as_a_missing_volume() {
 /// "volume not found" naming an internal id.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_copy_from_an_id_nothing_knows_reads_as_a_source_no_longer_connected() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_operation_log::types::Initiator;
     use cmdr_operations::{VolumeCopyConfig, WriteOperationError};
 

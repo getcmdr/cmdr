@@ -29,7 +29,7 @@ pub(crate) fn listing(
     known: Vec<known_shares::KnownNetworkShare>,
     hosts: &[crate::network::NetworkHost],
 ) -> Vec<SavedServer> {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     // The app roots, from the module that mints them for the volume listing, so
     // the Servers list's rows and the switcher's rows spell one prefix.
     let app_roots: std::collections::HashMap<VolumeId, String> = crate::network::server_places::server_places()

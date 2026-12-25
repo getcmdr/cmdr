@@ -28,7 +28,7 @@ pub struct PathVolumeResolution {
 /// snapshot), asked of its app path. Text that's no app path, or holds a `..`, routes nowhere:
 /// no route serves a place no app path names.
 pub(crate) fn routes_over_its_parent(text: &str) -> bool {
-    matches!(app_path(text), Ok(Some(path)) if crate::file_system::volume::manager::app_path_routes_over_its_parent(&path))
+    matches!(app_path(text), Ok(Some(path)) if crate::volume_registry::app_path_routes_over_its_parent(&path))
 }
 
 /// Shared body of `resolve_path_volume` with an injectable filesystem timeout.
@@ -74,7 +74,7 @@ pub(crate) async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -
     // the registered root is the truth, and an unregistered one (the share
     // disconnected, a restored tab) answers `None` here rather than dialing.
     if crate::network::smb_in_app_only::is_in_app_root(&path) {
-        let manager = crate::file_system::volume::manager::get_volume_manager();
+        let manager = crate::volume_registry::get_volume_manager();
         let volume = manager
             .mount_id_for_path(&path)
             .and_then(|id| manager.get(&id).map(|volume| (id, volume)));
@@ -155,7 +155,7 @@ pub(crate) async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -
     // drive either way. Shared regardless, so the contract is stated rather than
     // inherited from one resolver's failure mode — a stat-based fast path on Linux would
     // otherwise start returning `None` here with nothing to catch it.
-    let confirmer = crate::file_system::volume::manager::get_volume_manager().archive_confirmer();
+    let confirmer = crate::volume_registry::get_volume_manager().archive_confirmer();
     let result = blocking_with_timeout_flag(fs_timeout, None, move || {
         // The archive's own file, read as the OS spells it; text that's no app path (or
         // holds a `..`) has no archive to split off and goes as sent.

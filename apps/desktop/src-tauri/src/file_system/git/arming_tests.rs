@@ -14,10 +14,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{InMemoryVolume, Volume};
 use crate::listing_host::listings;
 use crate::test_support::wait_until_async;
+use crate::volume_registry::get_volume_manager;
 use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
 use cmdr_listing::ListingId;
 use cmdr_listing::testing::{read_to_end, request, unique_listing_id};

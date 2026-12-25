@@ -19,12 +19,12 @@ use cmdr_fs::volume::{BackendKind, ConnectionState, DeviceReadiness, MountClass,
 
 use super::resolve::{IndexSources, RootSources, VolumeFact, VolumeFacts, volume_root};
 use super::share_identity::{ShareIdentity, from_stored};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 use crate::index_host::index;
 use crate::network::known_shares::KnownNetworkShare;
 use crate::network::server_guid::ServerGuid;
 use crate::network::smb_server_guid::LiveShare;
+use crate::volume_registry::get_volume_manager;
 
 /// Every root each volume answered at this session, by volume id, oldest first.
 ///

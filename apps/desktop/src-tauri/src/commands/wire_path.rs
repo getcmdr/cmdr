@@ -16,9 +16,9 @@ use cmdr_fs::typed_path::TypedPathRefusal;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_operations::{VolumeScanError, WriteOperationError};
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::go_to_path::AppHost;
 pub(crate) use crate::location::path_volume::routes_over_its_parent;
+use crate::volume_registry::get_volume_manager;
 pub(crate) use crate::wire_path::{
     WirePathRefused, app_path, has_dot_dot_name, local, native, on_volume, pre_check_path, pre_check_paths,
     read_on_volume, refused, start_path, start_paths,

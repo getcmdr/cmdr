@@ -216,7 +216,7 @@ pub fn open_terminal_here(
 /// `false` while its `/Volumes/…` paths are exactly what a shell can `cd`
 /// into. Same reading Quick Look and the drag commands take.
 fn volume_paths_are_os_visible(volume_id: &str) -> bool {
-    match crate::file_system::volume::manager::get_volume_manager().get(volume_id) {
+    match crate::volume_registry::get_volume_manager().get(volume_id) {
         Some(volume) => volume.paths_are_os_visible(),
         None => {
             // An id the registry doesn't know is an unmount race, not a

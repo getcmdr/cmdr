@@ -11,10 +11,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio_util::sync::CancellationToken;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::listing_host::listings;
 use crate::priority::foreground;
 use crate::test_support::{TestDir, wait_until_async};
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{ListingProgress, Volume, VolumeError};

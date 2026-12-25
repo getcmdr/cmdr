@@ -39,9 +39,9 @@ use notify_debouncer_full::notify::{self, RecommendedWatcher, RecursiveMode, eve
 use notify_debouncer_full::{Config, DebounceEventResult, Debouncer, NoCache, new_debouncer_opt};
 
 use super::wiring;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 use crate::listing_host::listings;
+use crate::volume_registry::get_volume_manager;
 
 /// How long a burst of events in `snapshots/` settles before one re-list. A
 /// backup writes one snapshot file (temp, then rename); `restic forget` may

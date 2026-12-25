@@ -5,11 +5,11 @@
 //! `AppTestDir`, so a Windows run hands the route `C:/…`, as a pane does.
 
 use super::*;
-use crate::file_system::volume::InMemoryVolume;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::RelativeAppPath;
 use cmdr_fs::testing::AppTestDir;
 use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::InMemoryVolume;
 use cmdr_fs::volume::VolumeError;
 
 const ZIP_MAGIC: &[u8] = b"PK\x03\x04not-a-real-archive-body";

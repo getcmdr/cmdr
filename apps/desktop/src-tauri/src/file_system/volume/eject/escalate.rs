@@ -91,7 +91,7 @@ pub async fn take_down_smb_mount(mount_path: &str) -> Result<TakenDown, EjectErr
 
 /// The force unmount of a registered volume's root, as an eject flight.
 async fn force_volume(volume_id: String) -> Result<EjectOutcome, EjectError> {
-    let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(&volume_id) else {
+    let Some(volume) = crate::volume_registry::get_volume_manager().get(&volume_id) else {
         // The unmount the timeout didn't cancel landed meanwhile: the goal is met.
         return Ok(EjectOutcome::AlreadyGone);
     };

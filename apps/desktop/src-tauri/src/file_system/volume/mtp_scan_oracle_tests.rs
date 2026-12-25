@@ -22,10 +22,10 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{ScanBoundary, Volume, WatchCoverage};
 use crate::mtp::connection_manager;
 use crate::mtp::test_support::{self, ConnectedDevice, device_lock};
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::testing::{TestListing, TestListingGuard};
 use cmdr_mtp::MtpVolume;

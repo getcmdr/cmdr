@@ -33,8 +33,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::volume::app_paths::RootMove;
 
 /// Filename inside `{app_data_dir}/`.
@@ -375,7 +375,7 @@ mod tests {
     /// share at the one that serves now, with every other root it has or had.
     #[test]
     fn a_mapped_share_moves_between_its_own_letters_and_its_unc_root() {
-        use crate::file_system::volume::manager::test_support::RetiringVolume;
+        use crate::volume_registry::test_support::RetiringVolume;
         let id = cmdr_fs::volume::smb_volume_id("last-roots.testnas.local", 445, "public");
         let unc = "//last-roots.testnas.local/public/";
         let manager = get_volume_manager();

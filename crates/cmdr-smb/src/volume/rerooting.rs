@@ -13,7 +13,7 @@ use super::{MountAnchor, MountRoot, SmbVolume};
 impl SmbVolume {
     /// Another instance of this SAME share, addressing `new_root`.
     ///
-    /// The registry's promotion path (`manager/roots.rs`), through
+    /// The registry's promotion path (`volume_registry/roots.rs`), through
     /// [`Volume::rerooted`](cmdr_fs::volume::Volume::rerooted). Everything live is shared,
     /// so this is one allocation
     /// and no I/O; the share-scoped watcher is re-pointed at the new root so its

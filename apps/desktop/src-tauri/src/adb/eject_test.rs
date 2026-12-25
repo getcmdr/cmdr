@@ -11,7 +11,7 @@ use super::test_support::{a_listed_phone, dial, dials_seen, registry_and_provide
 use super::volume_wiring::install_device_provider;
 use crate::device_volumes::provider_for_volume_id;
 use crate::file_system::volume::eject::{EjectAction, EjectContext, decide_eject_action, eject};
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 /// Whether the volume list has a row for `volume_id` (`None` when it doesn't),
 /// and whether that row carries `capabilities`, which enrichment fills only for

@@ -47,8 +47,8 @@ use cmdr_smb::volume::{MountAnchor, SmbConnectionParams, SmbVolume, connect_smb_
 use super::live_drive::{MOUNT_PREFIX, pattern_query_for, settled};
 use super::*;
 use crate::file_system::index_provider::AppVolumeProvider;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::search::live::{self, WalkEnding};
+use crate::volume_registry::get_volume_manager;
 
 /// The folder from the report, composed (NFC): how the share stores it.
 const NFC_FOLDER: &str = "Testf\u{f6}retag AB";

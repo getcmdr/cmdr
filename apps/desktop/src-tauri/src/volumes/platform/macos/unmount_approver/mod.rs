@@ -242,7 +242,7 @@ impl Host for AppHost {
     }
 
     fn volume_at_active_root(&self, path: &Path) -> Option<String> {
-        let (volume_id, volume) = crate::file_system::volume::manager::get_volume_manager().find_by_root(path)?;
+        let (volume_id, volume) = crate::volume_registry::get_volume_manager().find_by_root(path)?;
         volume
             .root()
             .to_native_row()

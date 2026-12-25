@@ -14,8 +14,8 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use crate::file_system::restic::test_repo::{NoBytes, SourceFile, backed_up_drive};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::test_support::{isolate_secrets, wait_until_async};
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::volume::{LockedContainer, RoutedKind, Volume};
 use cmdr_local::LocalPosixVolume;
 use cmdr_operation_log::types::Initiator;

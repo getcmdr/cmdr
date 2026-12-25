@@ -8,9 +8,9 @@
 use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::host_wiring::listing::index::AppListingIndex;
 use crate::host_wiring::listing::volumes::AppVolumes;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{InMemoryVolume, Volume};

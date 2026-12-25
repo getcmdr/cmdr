@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 pub use plan::{ClashPlan, CostedOperation};
 use plan::{Overwrite, Sides, overwritten, plan};
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_operations::ScanCostFacts;
 
 /// What a dialog asks about, once its scan preview has settled.

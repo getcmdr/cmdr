@@ -104,7 +104,7 @@ impl ServersList for AppServersList {
     /// with its saved shares' facts read afresh (a pin, a Forget share, a mount), and
     /// stays as it is when the cache holds nothing. ❌ Neither dials.
     fn relist(&self) {
-        let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(&self.volume_id) else {
+        let Some(volume) = crate::volume_registry::get_volume_manager().get(&self.volume_id) else {
             return;
         };
         let Some(servers) = volume.as_any().downcast_ref::<SmbServerVolume>() else {

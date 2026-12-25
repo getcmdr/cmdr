@@ -20,7 +20,7 @@ async fn saved_without_contact(target: ServerTarget) -> String {
         dials,
         "no dial was filed"
     );
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     assert!(manager.get(&id).is_none(), "nothing was registered");
     id.into_unswept()
 }

@@ -9,7 +9,7 @@ use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::{DeviceReadiness, DeviceUnavailableReason, Volume};
 
 use crate::device_volumes::{DeviceVolumeEntry, DeviceVolumeProvider, ProviderFuture, notify_devices_changed};
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 /// What the app knows about ADB devices without asking the server: the list
 /// the tracker last pushed, and the volumes that have been dialed.

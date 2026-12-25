@@ -18,7 +18,7 @@ use cmdr_fs::volume::VolumeId;
 /// reads as the account (`s3_known_places::place_label`), which the Servers list
 /// opens as the account's own row (`network/servers_listing.rs`).
 pub(super) fn s3_accounts(
-    manager: &crate::file_system::volume::manager::VolumeManager,
+    manager: &crate::volume_registry::VolumeManager,
     app_roots: &std::collections::HashMap<VolumeId, String>,
 ) -> Vec<SavedServer> {
     let mut accounts: Vec<SavedServer> = Vec::new();

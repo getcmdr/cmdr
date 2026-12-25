@@ -4,7 +4,7 @@
 //! `/Volumes/New`) with no unmount in between, so the id, which keys on the
 //! filesystem, stays put and only the root it's reached at changes. Unmount and
 //! remount would be the wrong model: the unmount half stops the drive's index and
-//! sends every pane on it home. Rationale: `../DETAILS.md` § "A renamed drive".
+//! sends every pane on it home. Rationale: `DETAILS.md` § "A renamed drive".
 
 use std::path::Path;
 

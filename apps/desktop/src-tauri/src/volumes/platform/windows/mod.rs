@@ -358,7 +358,7 @@ pub(crate) fn network_mount_under(_path: &Path) -> Option<NetworkMount> {
 /// are all served by a registered backend; a no-op here shipped every one with
 /// `capabilities: None`, so the pane guessed from the kind.
 pub(crate) fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
-    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let manager = crate::volume_registry::get_volume_manager();
     for vol in volumes.iter_mut() {
         if let Some(registered) = manager.get(&vol.id) {
             vol.capabilities = Some(registered.capabilities());

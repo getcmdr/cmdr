@@ -5,7 +5,7 @@
 //! and the eject all stand on the letter, so a share that outlived its letter on its UNC root has
 //! to move back when it's mapped again. Every rule here asks for a drive or UNC root of an SMB
 //! share, which no macOS or Linux mount has, so theirs keep the root registered first.
-//! `../DETAILS.md` § "A mapped letter serves its share".
+//! `DETAILS.md` § "A mapped letter serves its share".
 
 use super::roots::{Registration, mount_root_from_os};
 use super::{Volume, VolumeManager};

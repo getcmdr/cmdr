@@ -79,7 +79,7 @@ async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_
         .into_iter()
         .map(|e| e.path.wire().into_owned())
         .collect();
-    let direct = crate::file_system::volume::manager::get_volume_manager()
+    let direct = crate::volume_registry::get_volume_manager()
         .get(&volume_id)
         .expect("the direct volume is registered");
     let read = async {
@@ -94,7 +94,7 @@ async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_
     }
     .await;
 
-    crate::file_system::volume::manager::get_volume_manager().unregister(&volume_id);
+    crate::volume_registry::get_volume_manager().unregister(&volume_id);
     seeder
         .delete(AppPath::from_normalized(&photo).expect("a canonical app path"))
         .await

@@ -6,8 +6,8 @@ use cmdr_fs::testing::test_volume_id;
 use std::sync::{Arc, Mutex};
 
 use super::VolumeManager;
-use crate::file_system::volume::{InMemoryVolume, Volume};
 use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 fn rooted(root: &str) -> Arc<dyn Volume> {
     Arc::new(InMemoryVolume::new("probe").with_root(root))

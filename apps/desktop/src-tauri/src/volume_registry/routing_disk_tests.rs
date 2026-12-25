@@ -9,10 +9,11 @@
 use super::*;
 #[cfg(unix)]
 use crate::file_system::git;
-use crate::file_system::volume::{InMemoryVolume, RoutedKind};
 use crate::ignore_poison::IgnorePoison;
+use crate::volume_registry::test_support::volume_host;
 use cmdr_fs::app_path;
 use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::{InMemoryVolume, RoutedKind};
 use std::sync::{Condvar, Mutex};
 
 /// How long a test lets the routing disk take.
@@ -143,7 +144,7 @@ async fn a_git_portal_path_on_a_hung_share_routes_within_the_deadline() {
         Arc::new(cmdr_local::LocalVolume::local_folder(
             "Share",
             dir.native(),
-            crate::volume_host::host(),
+            volume_host(),
         )),
     );
     git::wiring::set_virtual_portal_enabled(true);

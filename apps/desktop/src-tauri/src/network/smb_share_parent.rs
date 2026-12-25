@@ -96,7 +96,7 @@ fn set_parent_row_with(
 /// its mount too: its OS mount stays up underneath the session, and spells the server
 /// and share the way the auto upgrade sees them. Answered with the root it sits at.
 fn share_at_root(volume_id: &str, read: impl FnOnce(&str) -> Option<SmbMountInfo>) -> Option<(String, SmbMountInfo)> {
-    let volume = crate::file_system::volume::manager::get_volume_manager().get(volume_id)?;
+    let volume = crate::volume_registry::get_volume_manager().get(volume_id)?;
     // A server URL (an SFTP or WebDAV place) has no native spelling, so no share is mounted there.
     let root = volume.root().to_native().ok()?.to_string_lossy().into_owned();
     let info = read(&root)?;

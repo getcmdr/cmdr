@@ -365,7 +365,7 @@ mod tests {
         const DISK: &str = "mcp-tags-test-disk";
         let disk =
             cmdr_local::LocalPosixVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
-        crate::file_system::volume::manager::get_volume_manager()
+        crate::volume_registry::get_volume_manager()
             .register(&cmdr_fs::testing::test_volume_id(DISK), std::sync::Arc::new(disk));
         let dir = crate::test_support::TestDir::new(&format!("mcp_tags_skip_{}", std::process::id()));
         let bad = dir.join("bad.txt");

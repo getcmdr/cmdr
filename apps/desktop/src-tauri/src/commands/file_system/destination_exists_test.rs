@@ -9,8 +9,8 @@ use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{InMemoryVolume, Volume};
+use crate::volume_registry::get_volume_manager;
 
 use super::{destination_exists, path_exists};
 

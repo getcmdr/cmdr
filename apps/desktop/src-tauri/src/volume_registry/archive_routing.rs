@@ -3,25 +3,24 @@
 //! boundary to a read-only, on-demand [`ArchiveVolume`], plus the LRU that caps
 //! how many stay registered.
 //!
-//! The plain registry (hold volumes by ID) lives in the parent `manager`
-//! module, the git-portal route in `git_routing.rs`, archives inside an archive in
+//! The plain registry (hold volumes by ID) lives in the parent module,
+//! the git-portal route in `git_routing.rs`, archives inside an archive in
 //! `nested_archive_routing.rs`, and the dispatcher over them all in `routing.rs`. This
 //! is one more inherent `impl VolumeManager` block
 //! (a type's impl can span files within a crate), so every method stays at
 //! `VolumeManager::…` regardless of which file it's in.
 
-use super::super::{Volume, WatchCoverage};
 use super::VolumeManager;
+use super::route_sources::sources;
 use super::routing::ArchiveRoot;
 use super::routing_disk::RoutingDisk;
-use crate::file_system::volume::{ResolvedVolume, RoutedKind};
 use crate::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_archive::{ArchiveConfirmer, ArchiveFormat, ArchiveVolume};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, RelativeAppPathBuf};
 use cmdr_fs::archive_format::{
     ArchiveExtensions, archive_boundary_candidate_at_in, sfx_boundary_candidate_at_in, sniffed_format_for_name,
 };
-use cmdr_fs::volume::{VolumeId, VolumeRoute, routed_volume_id};
+use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeId, VolumeRoute, WatchCoverage, routed_volume_id};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -212,7 +211,7 @@ impl VolumeManager {
         path: &AppPath,
     ) -> ArchiveConfirm {
         if !parent.supports_local_fs_access() {
-            let runtime = crate::volume_host::host().runtime();
+            let runtime = sources().volume_host().runtime();
             return match confirmer.confirm_on_parent(parent.as_ref(), path, &runtime).await {
                 Ok(Some((zip_path, inner, format))) => ArchiveConfirm::Confirmed(ConfirmedArchive {
                     archive_id: archive_volume_id_over(VolumeRoute::Archive, &zip_path, |_| None),
@@ -222,7 +221,11 @@ impl VolumeManager {
                 }),
                 Ok(None) => ArchiveConfirm::NotAnArchive,
                 Err(fault) => {
-                    log::debug!("archive routing: the parent couldn't say what's there: {fault:?}");
+                    log::debug!(
+                        // The name log filters know this line by, from before the registry was its own module.
+                        target: "cmdr_lib::file_system::volume::manager::archive_routing",
+                        "archive routing: the parent couldn't say what's there: {fault:?}"
+                    );
                     ArchiveConfirm::Undecided
                 }
             };
@@ -262,7 +265,7 @@ impl VolumeManager {
         if inner.is_empty() && archive_root == ArchiveRoot::File {
             return None;
         }
-        let runtime = crate::volume_host::host().runtime();
+        let runtime = sources().volume_host().runtime();
         let format = confirmer.confirm_remote(view.as_ref(), &zip_path, &runtime).await?;
         let archive_id = archive_in_snapshot_volume_id(&view, &zip_path);
         self.register_archive(
@@ -426,7 +429,7 @@ impl VolumeManager {
         }
         let backing_path = zip_path.clone();
         let parent_is_local = parent.supports_local_fs_access();
-        let mut volume = ArchiveVolume::new_at(parent, zip_path, format, crate::volume_host::host());
+        let mut volume = ArchiveVolume::new_at(parent, zip_path, format, sources().volume_host());
         if let Some(offset) = sfx_offset {
             volume = volume.with_sfx_offset(offset);
         }
@@ -435,7 +438,7 @@ impl VolumeManager {
         // repeated resolves of an already-registered archive don't churn notify
         // watchers. The watch lives on the registered `ArchiveVolume` and stops
         // when the LRU evicts it (the volume's `Arc` drops). `volume_id` is the
-        // parent drive id the listing cache keys on. Gated on the app handle: the
+        // parent drive id the listing cache keys on. Gated on there being panes: the
         // watch only refreshes frontend listings, so there's nothing to watch
         // before the frontend exists — and this keeps headless unit tests from
         // starting real OS watches (production sets the handle at startup, before
@@ -457,7 +460,7 @@ impl VolumeManager {
         // trusts its listing unread.
         if self.register_if_absent(&archive_id, archive.clone())
             && parent_is_local
-            && crate::file_system::watcher::app_handle_present()
+            && sources().panes_can_refresh()
             && let Some(volume_id) = self.registered_id(volume_id)
         {
             let watched = archive.clone();

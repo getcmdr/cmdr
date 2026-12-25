@@ -12,7 +12,7 @@ use cmdr_fs::archive_format::MAX_ARCHIVE_NESTING;
 use cmdr_fs::testing::AppTestDir;
 
 use super::VolumeManager;
-use crate::file_system::volume::{InMemoryVolume, RoutedKind, Volume, VolumeError};
+use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume, VolumeError};
 
 const LOG: &[u8] = b"test log line 1\n";
 

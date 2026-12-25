@@ -10,8 +10,8 @@
 
 use super::gvfs_tracker::{TRACKER_IFACE, TRACKER_NAME, TRACKER_PATH};
 use super::watcher::{emit_volume_mounted, emit_volume_unmounted};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::log_private::LogPrivate;
 use futures_util::{Stream, StreamExt};
 use log::{debug, error, info};

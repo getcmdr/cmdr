@@ -322,8 +322,8 @@ mod tests {
     /// fails loudly rather than quietly.
     #[tokio::test]
     async fn a_volume_serving_its_own_io_skips_the_local_rename_preflight() {
-        use crate::file_system::volume::manager::get_volume_manager;
         use crate::test_support::CapabilityStub;
+        use crate::volume_registry::get_volume_manager;
         use std::sync::Arc;
 
         let volume_id = "sftp-preflight-skip-test";
@@ -429,9 +429,9 @@ mod tests {
         state: Option<crate::file_system::volume::ConnectionState>,
         delay: Duration,
     ) {
-        use crate::file_system::volume::manager::get_volume_manager;
         use crate::file_system::volume::{InMemoryVolume, Volume};
         use crate::test_support::SlowVolume;
+        use crate::volume_registry::get_volume_manager;
 
         use std::sync::Arc;
 
@@ -475,9 +475,9 @@ mod tests {
     /// reply says it's still running, and the settle says it landed.
     #[tokio::test(start_paused = true)]
     async fn a_slow_rename_replies_still_running_then_settles_landed() {
-        use crate::file_system::volume::manager::get_volume_manager;
         use crate::file_system::volume::{ConnectionState, InMemoryVolume, Volume};
         use crate::test_support::SlowVolume;
+        use crate::volume_registry::get_volume_manager;
         use cmdr_operations::testing::MutationSettledOutcome;
 
         use std::sync::Arc;
