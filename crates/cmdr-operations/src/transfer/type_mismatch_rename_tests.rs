@@ -15,8 +15,8 @@
 //!   incoming folder lands at `name (1)`.
 //! - **file→folder Rename lost the incoming bytes**: `find_unique_name`
 //!   reserves the chosen name by creating a 0-byte placeholder (TOCTOU guard,
-//!   commit `cd48abb8`). The regular-file copy then ran with
-//!   `needs_safe_overwrite = false`, which on the same-APFS-volume path goes
+//!   commit `cd48abb8`). The regular-file copy then ran as
+//!   if the name were free, which on the same-APFS-volume path goes
 //!   through `copyfile(3)` with `COPYFILE_EXCL` — the placeholder is in the
 //!   way, so the source bytes never land and `name (1)` stays 0 bytes.
 //!
@@ -290,8 +290,8 @@ fn folder_over_file_rename_escalates_past_existing_numbered_name() {
 
 /// folder→file Rename on the same-FS move path: existing file kept, incoming
 /// folder lands at `name (1)`. The move path had the same backwards/overwrite
-/// hazard as copy once `apply_resolution` started flagging Rename as
-/// `needs_safe_overwrite`; this pins the corrected `move_resolved_into_place`.
+/// hazard as copy once Rename's name was held by a file
+/// (`Onto::HeldName`); this pins the corrected `move_resolved_into_place`.
 #[test]
 fn move_folder_over_file_rename_keeps_existing_file_lands_folder_renamed() {
     let engine = TestOperations::new();
@@ -454,4 +454,76 @@ fn a_held_name_somebody_saved_into_is_never_moved_over() {
     assert_eq!(fs::read_to_string(&held).unwrap(), "theirs", "{ended:?}");
     assert_eq!(fs::read_to_string(dst_root.join("notes.txt")).unwrap(), "old");
     assert_eq!(fs::read_to_string(src_root.join("notes.txt")).unwrap(), "mine");
+}
+
+/// ❗ And for what a copy lands there, a file or a link: the copy itself takes as long as the file
+/// is big, and what somebody saved at the name meanwhile stays, with nothing of Cmdr's beside it.
+#[test]
+fn a_held_name_somebody_saved_into_is_never_copied_over() {
+    use cmdr_fs::testing::{skip_without_symlinks, symlink};
+    for link in [false, true] {
+        if link && skip_without_symlinks() {
+            continue;
+        }
+        let temp_dir = create_temp_dir("saved_into_during_a_copy");
+        let (src_root, dst_root) = (temp_dir.join("src"), temp_dir.join("dst"));
+        fs::create_dir_all(&src_root).unwrap();
+        fs::create_dir_all(&dst_root).unwrap();
+        match link {
+            true => symlink("nowhere", src_root.join("notes.txt")).unwrap(),
+            false => fs::write(src_root.join("notes.txt"), "mine").unwrap(),
+        }
+        fs::write(dst_root.join("notes.txt"), "old").unwrap();
+
+        let held = dst_root.join("notes (1).txt");
+        let engine = TestOperations::with(|builder| builder.own_writes(Arc::new(SavesInto(held.clone()))));
+        let events = CollectorEventSink::new();
+        let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+        let sources = vec![src_root.join("notes.txt")];
+        let ended =
+            copy_files_with_progress_inner(&events, "cp-saved-into", &state, &sources, &dst_root, &rename_config());
+
+        let what = format!("link: {link}, ended: {ended:?}");
+        assert_eq!(fs::read_to_string(&held).ok().as_deref(), Some("theirs"), "{what}");
+        assert!(ended.is_err(), "{what}");
+        assert_eq!(fs::read_to_string(dst_root.join("notes.txt")).unwrap(), "old", "{what}");
+        assert_eq!(dir_children(&dst_root), ["notes (1).txt", "notes.txt"], "{what}");
+    }
+}
+
+/// The other side of it: a copy that stops before its file landed takes the empty file that held
+/// the name with it.
+#[test]
+fn a_copy_that_fails_leaves_no_held_name_behind() {
+    let temp_dir = create_temp_dir("held_name_after_a_failure");
+    let (src_root, dst_root) = (temp_dir.join("src"), temp_dir.join("dst"));
+    fs::create_dir_all(&src_root).unwrap();
+    fs::create_dir_all(&dst_root).unwrap();
+    fs::write(src_root.join("notes.txt"), "mine").unwrap();
+    fs::write(dst_root.join("notes.txt"), "old").unwrap();
+
+    /// The source goes the moment the name is held.
+    struct SourceGoes {
+        source: std::path::PathBuf,
+        held: std::path::PathBuf,
+    }
+    impl OwnWrites for SourceGoes {
+        fn announce(&self, path: &std::path::Path) {
+            if path == self.held && self.held.exists() {
+                let _ = fs::remove_file(&self.source);
+            }
+        }
+    }
+    let goes = SourceGoes {
+        source: src_root.join("notes.txt"),
+        held: dst_root.join("notes (1).txt"),
+    };
+    let engine = TestOperations::with(|builder| builder.own_writes(Arc::new(goes)));
+    let events = CollectorEventSink::new();
+    let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+    let sources = vec![src_root.join("notes.txt")];
+    let ended = copy_files_with_progress_inner(&events, "cp-fails", &state, &sources, &dst_root, &rename_config());
+
+    assert!(ended.is_err(), "{ended:?}");
+    assert_eq!(dir_children(&dst_root), ["notes.txt"], "{ended:?}");
 }

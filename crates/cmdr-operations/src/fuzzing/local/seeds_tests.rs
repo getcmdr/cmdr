@@ -157,7 +157,8 @@ seeds! {
             undo(0),
         ]) => ["cancelled", "undone"];
     // A move, whose cancel never falls between a name's reservation and its landing: a copy's
-    // can, at a moment each OS counts to in its own way, and then the empty `(1)` stays.
+    // can, at a moment each OS counts to in its own way
+    // (`type_mismatch_rename_tests::a_copy_that_fails_leaves_no_held_name_behind`).
     a_move_cancelled_while_keeping_both_loses_neither:
         twins(vec![cancelled(transfer(Move, (A, NOTES, 0b11), (B, ROOT), Rename), Cancel::Keep(9))]) => ["cancelled"];
     a_copy_rolled_back_midway_takes_everything_away:

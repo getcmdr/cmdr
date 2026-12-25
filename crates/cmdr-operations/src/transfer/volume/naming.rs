@@ -52,8 +52,7 @@ impl ClaimedName {
 /// a backup tool) could land a real file at `name (N)` between our non-atomic
 /// `exists()` probe and the streaming writer's create+truncate, and the copy
 /// would silently clobber it. The streaming write then lands ON the placeholder
-/// (the write site opens the dest with create+truncate), exactly like the
-/// local-FS path's `needs_safe_overwrite` flow. The returned path is the volume
+/// (the write site opens the dest with create+truncate). The returned path is the volume
 /// path; the placeholder is created at the resolved local path.
 ///
 /// On backends without exclusive-create semantics (MTP / SMB / InMemory,

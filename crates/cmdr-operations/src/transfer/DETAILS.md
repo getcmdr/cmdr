@@ -571,22 +571,20 @@ Cross-references are in the doc comments of both functions.
 file→file: the **existing** dest item stays untouched at its name; the **incoming** item lands under a fresh `name (1)`
 with its full content. `conflict::apply_resolution`'s Rename arm calls `hold_unique_name`, which announces each
 candidate through the host and atomically reserves the chosen name by creating a 0-byte placeholder file (TOCTOU guard),
-then returns `needs_safe_overwrite: true` so the caller's copy/rename lands _on_ that placeholder rather than failing
-against it. (Pre-fix it returned `false`, and the same-APFS-volume copy path — `copyfile(3)` with `COPYFILE_EXCL` —
-refused to overwrite the placeholder and lost the incoming bytes.)
+then answers `Onto::HeldName`, so the caller's landing clears that placeholder and takes the name (`../overwrite.rs`).
 
-- **Local copy `copy_single_item`:** the regular-file / symlink branches consume the placeholder via the overwrite path
-  (`safe_overwrite_file` / `remove_file` + recreate). The folder→file case surfaces at the parent-creation site, where
-  the incoming folder must land at the renamed root: the branch removes the reserved placeholder, `create_dir_all`s the
-  renamed root, and records the redirect in a `dir_remap: HashMap<PathBuf, PathBuf>` so every subsequent child of that
-  subtree (`copy_single_item` applies `apply_dir_remap` at the top) follows it. The Overwrite-vs-Rename split at that
-  site is decided by `resolved.path == blocking` (Overwrite replaces in place) vs `!=` (Rename lands aside) — NOT by
-  `needs_safe_overwrite`, which is now `true` for both. A Skip there answers for the whole incoming folder: the branch
-  records `blocking` in `skipped_subtrees`, and every later child under it is skipped at the top of `copy_single_item`
-  without a second prompt (pinned by `cross_type_policy_tests.rs::one_skip_answers_for_the_whole_incoming_folder`). The
-  prompt names the source FOLDER that maps onto `blocking`, never the child that reached it first
-  (`incoming_folder_for`; `../../DETAILS.md` § "Replacing one kind of entry with another needs a person's consent, per
-  SHAPE").
+- **Local copy `copy_single_item`:** the regular-file / symlink branches land through `stage_and_land_file` /
+  `stage_and_land_link`, which clear the placeholder right before the landing rename (below). The folder→file case
+  surfaces at the parent-creation site, where the incoming folder must land at the renamed root: the branch removes the
+  reserved placeholder, `create_dir_all`s the renamed root, and records the redirect in a
+  `dir_remap: HashMap<PathBuf, PathBuf>` so every subsequent child of that subtree (`copy_single_item` applies
+  `apply_dir_remap` at the top) follows it. The Overwrite-vs-Rename split at that site is decided by
+  `resolved.path == blocking` (Overwrite replaces in place) vs `!=` (Rename lands aside). A Skip there answers for the
+  whole incoming folder: the branch records `blocking` in `skipped_subtrees`, and every later child under it is skipped
+  at the top of `copy_single_item` without a second prompt (pinned by
+  `cross_type_policy_tests.rs::one_skip_answers_for_the_whole_incoming_folder`). The prompt names the source FOLDER that
+  maps onto `blocking`, never the child that reached it first (`incoming_folder_for`; `../../DETAILS.md` § "Replacing
+  one kind of entry with another needs a person's consent, per SHAPE").
 - **Local move `move_resolved_into_place` (shared by `move_with_rename`, `merge_move_directory`, and the cross-FS
   staging Phase-3 loop):** same path-based Overwrite-vs-Rename split. Rename clears the held name (below), then renames
   the source onto it with a rename that refuses a taken one. Overwrite keeps the existing `safe_overwrite_dir` behavior
@@ -595,14 +593,22 @@ refused to overwrite the placeholder and lost the incoming bytes.)
   the TOCTOU reservation still escalates `name (1)` → `name (2)`).
 
 **One rule clears a held name** (`../removal/placeholder.rs`). Only a plain file of exactly 0 bytes goes, looked at
-right before, and only where the pick said that Cmdr made one: `HeldName::held` and
-`ResolvedDestination::holds_placeholder` locally, `ClaimedName::reserved_on_disk` and
-`ResolvedConflict::reserved_placeholder` on a volume. A server never gets one, so nothing is removed there. On `NotOurs`
-or `CantTell` the file stays, and the landing that follows refuses the taken name, so the item fails with both sides
-whole. It's asked by the staged landing (`staged_write_landing.rs`, which takes only the judgment: its record goes on
-disk between the look and the delete), `take_back_reservation`, the same-volume merge (`volume/rename_merge.rs`), the
-local move, and a local copy that lands a folder. Pinned by `../removal/placeholder_tests.rs`, `volume/naming_tests.rs`,
-`volume/rename_merge_held_name_tests.rs`, and `type_mismatch_rename_tests.rs`.
+right before, and only where the pick said that Cmdr made one: `HeldName::held` and `Onto::HeldName { placeholder }`
+locally, `ClaimedName::reserved_on_disk` and `ResolvedConflict::reserved_placeholder` on a volume. A server never gets
+one, so nothing is removed there. On `NotOurs` or `CantTell` the file stays, and the landing that follows refuses the
+taken name, so the item fails with both sides whole. It's asked by the staged landing (`staged_write_landing.rs`, which
+takes only the judgment: its record goes on disk between the look and the delete), `take_back_reservation`, the
+same-volume merge (`volume/rename_merge.rs`), the local move, and the local copy (`Onto::make_way`). The local copy's
+file and link landings look right before the landing rename, ❌ never when they start: writing the temp takes as long as
+the file is big, and somebody may save at the held name meanwhile. The same call gives the name back when the write
+fails, is refused, or is cancelled, so no empty `name (1)` stays. ❌ Never a second call after a landing was refused: an
+empty file there by then is somebody else's.
+
+**What the rule can't tell**: an empty file somebody else put at the held name in place of ours goes, since it's a plain
+file of 0 bytes too. Its node wouldn't settle it: an empty file on FAT or exFAT has none that lasts.
+
+Pinned by `../removal/placeholder_tests.rs`, `volume/naming_tests.rs`, `volume/rename_merge_held_name_tests.rs`, and
+`type_mismatch_rename_tests.rs`.
 
 **Volume-side Rename reserves the name on local-FS dests (TOCTOU guard).** `volume/naming.rs::find_unique_volume_name`
 is the volume sibling of `conflict::hold_unique_name`. The candidates it walks come from `conflict::NameCandidates` (see
@@ -1380,8 +1386,8 @@ the app, and reachable by a crash or a power loss too. It is also what makes ABA
 in a `read`/`write` we can't interrupt is writing to a temp nobody will rename, so the quit deadline can walk away from
 it.
 
-Two latent overwrite holes closed with it: the macOS non-APFS branch and the Linux network branch both ignored
-`needs_safe_overwrite` entirely and truncated the destination in place.
+Two latent overwrite holes closed with it: the macOS non-APFS branch and the Linux network branch both ignored the
+overwrite flag entirely and truncated the destination in place.
 
 **The landing refuses to clobber when it isn't an overwrite.** Moving the create off the destination name lost
 something: a plain POSIX `rename` replaces silently, where the direct create's `COPYFILE_EXCL` / `O_EXCL` refused.

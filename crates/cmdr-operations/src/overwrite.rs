@@ -29,11 +29,13 @@ use std::sync::Arc;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{LandedMetadata, Unblock, apply_landed, clear_blockers};
 
+use super::conflict::Onto;
 use super::error_classification::classify_io_error;
 use super::host::{Announced, AsideAttempt, OperationErrorReport};
 use super::in_flight_temps::{self, ItemKind, TrackedRecord};
 use super::mount_boundary::refuse_a_mount_inside;
 use super::put_back::{is_in_use, put_back_local};
+use super::removal::placeholder::{Cleared, clear_locally};
 use super::share_links::FolderRemoval;
 use super::state::WriteOperationState;
 use super::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
@@ -78,6 +80,29 @@ pub(super) enum PostLanding {
     HandBack,
 }
 
+/// An Overwrite, or a free name.
+impl From<bool> for Onto {
+    fn from(replacing: bool) -> Self {
+        if replacing { Self::Replaced } else { Self::FreeName }
+    }
+}
+
+impl Onto {
+    /// Clears `dest` of Cmdr's own empty file where one holds it: right before a landing takes the
+    /// name, or where nothing will land and the name goes back. ❗ Only a landing that refuses a
+    /// taken name may follow, and ❌ never a second call: by then an empty file there is somebody
+    /// else's.
+    pub(super) fn make_way(self, dest: &Path) {
+        if self == (Self::HeldName { placeholder: true }) && clear_locally(dest) != Cleared::Yes {
+            log::warn!(
+                target: "copy",
+                "the held name {} isn't Cmdr's empty file any more, so it stays",
+                LogPrivate::path(dest)
+            );
+        }
+    }
+}
+
 /// What [`stage_and_land_file`] landed.
 pub(super) struct Landed {
     pub bytes: u64,
@@ -87,7 +112,7 @@ pub(super) struct Landed {
 }
 
 /// Lands one local file write at `dest` through a staging sibling, replacing an
-/// existing entry only when `replacing` says so.
+/// existing entry only when `onto` says so.
 ///
 /// `write_bytes` is handed the STAGING path and must put the complete file
 /// there; it never sees `dest`. That is the whole point: whatever it leaves
@@ -97,17 +122,18 @@ pub(super) struct Landed {
 /// Steps:
 /// 1. Run `write_bytes` against `dest.cmdr-tmp-{uuid}` (a sibling, so the
 ///    landing rename stays same-directory and therefore atomic).
-/// 2. `replacing` only: hand the temp's bytes to the drive
+/// 2. [`Onto::Replaced`] only: hand the temp's bytes to the drive
 ///    (`DeviceBarriers::hand_over`; a new file's sync waits for the barrier
 ///    pass), then rename the existing entry to `dest.cmdr-temp-{uuid}` (the
 ///    aside).
-/// 3. Rename the temp onto `dest`. Without `replacing` this refuses to clobber
-///    an entry that appeared underneath us ([`rename_no_replace`]), keeping the
+/// 3. Rename the temp onto `dest`, a [`Onto::HeldName`] cleared of Cmdr's own empty
+///    file first. Only a replacing one clobbers: any other refuses an entry that
+///    appeared underneath us ([`rename_no_replace`]), keeping the
 ///    `O_EXCL`-shaped guarantee a direct create used to give. A refusal the temp
 ///    itself causes (`uchg` or a `deny delete` ACL, which an APFS clone carries
 ///    over) is cleared and the rename retried ONCE; a second refusal surfaces the
 ///    first error, and the temp, now cleared, is removable.
-/// 4. `replacing` only: delete the aside.
+/// 4. [`Onto::Replaced`] only: delete the aside.
 /// 5. The rename-blocking set (the closure's plus whatever step 3 cleared) goes
 ///    on `dest` under [`PostLanding::Apply`], or back to the caller. Best effort:
 ///    a refusal is logged, the file stays landed. A crash between step 3 and
@@ -128,7 +154,7 @@ pub(super) struct Landed {
 pub(super) fn stage_and_land_file<F>(
     state: &Arc<WriteOperationState>,
     dest: Announced<'_>,
-    replacing: bool,
+    onto: impl Into<Onto>,
     post_landing: PostLanding,
     write_bytes: F,
 ) -> Result<Landed, WriteOperationError>
@@ -136,6 +162,8 @@ where
     F: FnOnce(&Path) -> Result<Staged, WriteOperationError>,
 {
     let dest = dest.path();
+    let onto = onto.into();
+    let replacing = onto == Onto::Replaced;
     replacing.then(|| refuse_a_mount_inside(dest)).transpose()?; // step 4 removes a replaced folder as a tree
     let replaced_folder = replacing.then(|| FolderRemoval::of(state, dest)).transpose()?;
     // A Locked destination the OS would let step 2 carry aside (Windows' read-only file)
@@ -174,6 +202,7 @@ where
         Ok(staged) => staged,
         Err(e) => {
             discard_temp(state, &temp_record);
+            onto.make_way(dest);
             // The temp is a name the user never saw: the failure is about `dest`
             // (and the transfer tree finds its row by it).
             return Err(e.on_item_instead(temp_path, dest));
@@ -245,6 +274,7 @@ where
     }
 
     // Step 3: give the bytes their real name.
+    onto.make_way(dest);
     if let Err(e) = land_temp_clearing_blockers(temp_path, dest, replacing, &mut landed) {
         // Restore the aside if we set one. If the restore ALSO fails, the user's
         // original survives orphaned under the recognizable `.cmdr-temp-<uuid>`
@@ -350,9 +380,10 @@ where
     }
 }
 
-/// Lands a symlink at `dest` over the file or link standing there: `make_link`
-/// creates it under a `.cmdr-tmp-*` sibling, and one same-directory rename puts it
-/// over `dest`. A folder in the way goes through [`safe_overwrite_dir`] instead.
+/// Lands a symlink at `dest` over the file or link standing there, or on a held name:
+/// `make_link` creates it under a `.cmdr-tmp-*` sibling, and one same-directory rename puts
+/// it at `dest`, over what's there only for [`Onto::Replaced`]. A folder in the way of an
+/// Overwrite goes through [`safe_overwrite_dir`] instead.
 ///
 /// ❗ The point is the refusal: a drive that holds no links (a share with no link
 /// operation, Windows today) or a folder that refuses the write refuses at `make_link`, before anything
@@ -362,6 +393,7 @@ where
 pub(super) fn stage_and_land_link<F>(
     state: &Arc<WriteOperationState>,
     dest: Announced<'_>,
+    onto: Onto,
     make_link: F,
 ) -> Result<(), WriteOperationError>
 where
@@ -377,13 +409,19 @@ where
     let temp_record = in_flight_temps::track(state, ItemKind::Temp, temp_path);
     if let Err(e) = make_link(temp_path) {
         discard_temp(state, &temp_record);
+        onto.make_way(dest);
         return Err(e.on_item_instead(temp_path, dest));
     }
-    if let Err(e) = fs::rename(temp_path, dest) {
+    onto.make_way(dest);
+    if let Err(e) = land_temp(temp_path, dest, onto == Onto::Replaced) {
         discard_temp(state, &temp_record);
-        return Err(WriteOperationError::IoError {
-            path: crate::wire_paths::engine_text(dest),
-            message: format!("Failed to finalize the copy: {e}").into(),
+        let path = crate::wire_paths::engine_text(dest);
+        return Err(match e.kind() {
+            std::io::ErrorKind::AlreadyExists => WriteOperationError::DestinationExists { path },
+            _ => WriteOperationError::IoError {
+                path,
+                message: format!("Failed to finalize the copy: {e}").into(),
+            },
         });
     }
     in_flight_temps::retire(state, &temp_record);

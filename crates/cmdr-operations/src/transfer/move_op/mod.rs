@@ -34,7 +34,7 @@ use super::super::types::{WriteOperationConfig, WriteOperationError};
 #[cfg(test)]
 use super::super::types::{SourceItemOutcome, WriteOperationType, WriteSourceItemDoneEvent};
 use super::super::validation::{is_real_directory, path_exists_or_is_symlink, refuse_if_cant_tell};
-use crate::removal::placeholder::{Cleared, clear_locally};
+use crate::conflict::Onto;
 use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach, still_repeated};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::rollback::{ItemResult, ItemsInUse, WaitPhase};
@@ -383,30 +383,25 @@ fn rename_onto_free_name(source: &Path, dest: Announced<'_>) -> std::io::Result<
 /// Lands a move source at the path a `resolve_conflict` result chose, honoring
 /// cmdr's Rename / Overwrite semantics including the type-mismatch directions.
 ///
-/// `resolve_conflict` distinguishes its two non-skip outcomes by path:
-/// - **Overwrite** returns `resolved.path == dest_path` (replace in place). A
+/// `resolve_conflict` tells its two non-skip outcomes apart by `Onto`:
+/// - **Overwrite** returns the taken name itself (replace in place). A
 ///   plain `rename(2)` from a file source onto a directory dest (or vice versa)
 ///   fails, so type-mismatch Overwrite routes through `safe_overwrite_dir`: the
 ///   dest is set aside, the source is renamed into place inside the closure, and
 ///   the aside is removed on success / rolled back on failure. Same-type
 ///   Overwrite renames directly (atomic replace).
-/// - **Rename** returns `resolved.path == hold_unique_name(dest_path)` — a fresh
-///   `name (N)` that `hold_unique_name` reserved with a 0-byte placeholder file.
+/// - **Rename** returns `hold_unique_name`'s pick, a fresh `name (N)` it reserved
+///   with a 0-byte placeholder file.
 ///   The existing dest is kept untouched; the source lands at the reserved name.
 ///   The placeholder is cleared first (`removal/placeholder.rs`: only while it's
 ///   still Cmdr's empty file), and the rename refuses a name that's taken.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "both ends, what the resolver settled, and the undo's own needs"
-)]
 fn move_resolved_into_place(
     state: &Arc<WriteOperationState>,
     source: &Path,
-    dest_path: &Path,
-    // Where `resolve_conflict` chose to land it: `dest_path` to overwrite, a
-    // reserved fresh name to keep both, and whether Cmdr's own empty file holds that.
+    // Where `resolve_conflict` chose to land it: the taken name to overwrite, a
+    // reserved fresh one to keep both, and what holds that.
     announced: Announced<'_>,
-    holds_placeholder: bool,
+    onto: Onto,
     // The source's own metadata, stat'd before the rename. The rename carries the
     // node id across, so this IS the landed item's identity; `None` (the stat
     // failed) leaves the ledger entry unverifiable.
@@ -418,20 +413,13 @@ fn move_resolved_into_place(
     // by one rename, and a link facing a real directory is the type mismatch the
     // `safe_overwrite_dir` branch below is for.
     let source_is_dir = is_real_directory(source);
-    let is_rename = landing != dest_path;
 
-    if is_rename {
+    if let Onto::HeldName { .. } = onto {
         // Rename: keep the existing dest, land the source at the reserved name.
-        if holds_placeholder && clear_locally(landing) != Cleared::Yes {
-            log::warn!(
-                target: "move",
-                "the held name {} isn't Cmdr's empty file any more, so it stays",
-                LogPrivate::path(landing)
-            );
-        }
+        onto.make_way(landing);
         rename_onto_free_name(source, announced).with_path(source)?;
     } else if source_is_dir != is_real_directory(landing) {
-        // Type-mismatch overwrite (`landing == dest_path`): set the dest aside,
+        // Type-mismatch overwrite: set the dest aside,
         // move the source in.
         let source_path = source.to_path_buf();
         safe_overwrite_dir(state, landing, |target| {
@@ -712,9 +700,8 @@ impl LocalMerge<'_, '_> {
                         move_resolved_into_place(
                             state,
                             &source_child,
-                            &dest_child,
                             landing,
-                            resolved.holds_placeholder,
+                            resolved.onto,
                             child_stat.as_ref(),
                             self.move_tx,
                         )?;

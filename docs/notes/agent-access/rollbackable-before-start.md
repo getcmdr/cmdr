@@ -39,11 +39,11 @@ The enum has EIGHT variants, not seven: `TrashLocationUnknown` was added after t
 (`crates/cmdr-operation-log/src/types.rs:132-158`).
 
 - **`Overwrote`**: predictable. It only happens when a policy in the Overwrite family resolves a clash (copy/move:
-  `copy_single_item`'s `needs_safe_overwrite`, same-FS `item_overwrote`, volume `overwrote_files`; the staged-landing
-  swap notes it at `crates/cmdr-operations/src/transfer/staged_write_landing.rs:213-220`; a cross-FS phase-3 Overwrite
-  at `transfer/move_op/cross_fs.rs:495-506`). With `Skip` or `Rename` it can't fire: cross-type clashes reduce Overwrite
-  to Skip anyway (`conflict.rs:305-315`), and a clash with this op's own landing always skips (`conflict.rs:331-348`).
-  The pre-flight conflict check can't see DEEP overwrites inside a merged folder (it's strictly top-level, by design:
+  `copy_single_item`'s `onto`, same-FS `item_overwrote`, volume `overwrote_files`; the staged-landing swap notes it at
+  `crates/cmdr-operations/src/transfer/staged_write_landing.rs:213-220`; a cross-FS phase-3 Overwrite at
+  `transfer/move_op/cross_fs.rs:495-506`). With `Skip` or `Rename` it can't fire: cross-type clashes reduce Overwrite to
+  Skip anyway (`conflict.rs:305-315`), and a clash with this op's own landing always skips (`conflict.rs:331-348`). The
+  pre-flight conflict check can't see DEEP overwrites inside a merged folder (it's strictly top-level, by design:
   `crates/cmdr-operations/DETAILS.md` § "The pre-flight conflict check"), so the honest preflight answer under an
   Overwrite policy is "not rollbackable if any top-level collision exists", and the rule for unattended runs is simpler:
   never an Overwrite policy.

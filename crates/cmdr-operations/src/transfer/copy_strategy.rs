@@ -44,6 +44,7 @@ use super::macos_copy::{CopyProgressContext, copy_single_file_native};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::LandedMetadata;
 
+use super::super::conflict::Onto;
 use super::super::host::Announced;
 use super::super::overwrite::{PostLanding, stage_and_land_file};
 use super::super::state::WriteOperationState;
@@ -203,7 +204,7 @@ pub(super) fn copy_file_with_strategy(
     state: &Arc<WriteOperationState>,
     source: &Path,
     dest: Announced<'_>,
-    needs_safe_overwrite: bool,
+    onto: impl Into<Onto>,
     post_landing: PostLanding,
     progress_callback: Option<ChunkedCopyProgressFn>,
 ) -> Result<StrategyCopyOutcome, WriteOperationError> {
@@ -213,15 +214,7 @@ pub(super) fn copy_file_with_strategy(
         LogPrivate::file_path(source),
         LogPrivate::file_path(dest.path())
     );
-    copy_file_using(
-        strategy,
-        state,
-        source,
-        dest,
-        needs_safe_overwrite,
-        post_landing,
-        progress_callback,
-    )
+    copy_file_using(strategy, state, source, dest, onto, post_landing, progress_callback)
 }
 
 /// [`copy_file_with_strategy`] with the mechanism chosen by the caller.
@@ -235,7 +228,7 @@ pub(super) fn copy_file_using(
     state: &Arc<WriteOperationState>,
     source: &Path,
     dest: Announced<'_>,
-    needs_safe_overwrite: bool,
+    onto: impl Into<Onto>,
     post_landing: PostLanding,
     progress_callback: Option<ChunkedCopyProgressFn>,
 ) -> Result<StrategyCopyOutcome, WriteOperationError> {
@@ -247,7 +240,7 @@ pub(super) fn copy_file_using(
         #[cfg(target_os = "macos")]
         LocalCopyStrategy::AppleClone => {
             let context = CopyProgressContext::with_cancellation(state.intent().clone());
-            let landed = stage_and_land_file(state, dest, needs_safe_overwrite, post_landing, |target| {
+            let landed = stage_and_land_file(state, dest, onto, post_landing, |target| {
                 copy_single_file_native(source, target, false, Some(&context))
                     .map(super::super::overwrite::Staged::bytes)
             })?;
@@ -261,7 +254,7 @@ pub(super) fn copy_file_using(
         LocalCopyStrategy::Chunked => {
             // Chunked copy notes the file in the operation's barriers, which
             // sync it (inline on a network mount, else at the next pass).
-            let landed = stage_and_land_file(state, dest, needs_safe_overwrite, post_landing, |target| {
+            let landed = stage_and_land_file(state, dest, onto, post_landing, |target| {
                 chunked_copy_with_metadata(source, target, state, progress_callback)
             })?;
             Ok(StrategyCopyOutcome {
@@ -278,16 +271,20 @@ pub(super) fn copy_file_using(
             // Where the kernel can't copy between the two, the chunked loop does, and hands its
             // data to the operation's barriers as its own arm says.
             let mut chunked = false;
-            let landed = stage_and_land_file(state, dest, needs_safe_overwrite, post_landing, |target| {
-                match copy_single_file_linux(source, target, false, state, progress_callback)? {
-                    KernelCopy::Copied(bytes) => Ok(super::super::overwrite::Staged {
-                        bytes,
-                        landed: LandedMetadata::of_source_acl(source),
-                    }),
-                    KernelCopy::CantApply => {
-                        chunked = true;
-                        chunked_copy_with_metadata(source, target, state, progress_callback)
-                    }
+            let landed = stage_and_land_file(state, dest, onto, post_landing, |target| match copy_single_file_linux(
+                source,
+                target,
+                false,
+                state,
+                progress_callback,
+            )? {
+                KernelCopy::Copied(bytes) => Ok(super::super::overwrite::Staged {
+                    bytes,
+                    landed: LandedMetadata::of_source_acl(source),
+                }),
+                KernelCopy::CantApply => {
+                    chunked = true;
+                    chunked_copy_with_metadata(source, target, state, progress_callback)
                 }
             })?;
             Ok(StrategyCopyOutcome {
@@ -301,7 +298,7 @@ pub(super) fn copy_file_using(
             // Both paths flush the temp through the operation's barriers
             // (`note_written`), so the data is covered either way.
             let mut dropped_streams = false;
-            let landed = stage_and_land_file(state, dest, needs_safe_overwrite, post_landing, |target| {
+            let landed = stage_and_land_file(state, dest, onto, post_landing, |target| {
                 use super::windows_copy::{NativeCopy, copy_single_file_windows};
                 match copy_single_file_windows(source, target, state, progress_callback)? {
                     NativeCopy::Copied {
