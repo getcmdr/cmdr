@@ -175,8 +175,8 @@ fn is_id_or_snapshot(model: &str, id: &str) -> bool {
 /// row isn't there.
 fn ledger_meter(app: &AppHandle, provider: ProviderTag, model: String) -> Option<Meter> {
     use tauri::Manager;
-    let db_path: PathBuf = app.try_state::<crate::agent::AgentDb>()?.db_path().to_path_buf();
-    let conn = crate::agent::store::open_write_connection(&db_path).ok()?;
+    let db_path: PathBuf = app.try_state::<crate::main_db::AgentDb>()?.db_path().to_path_buf();
+    let conn = crate::main_db::open_write_connection(&db_path).ok()?;
     let ledger = crate::agent::store::about_this_conversation(&conn).ok()?;
     Some(Arc::new(move |usage| {
         meter_onto(&db_path, ledger, provider, &model, usage)
@@ -208,7 +208,7 @@ fn meter_onto(
         cost_micros: priced.cost_micros,
         priced: priced.priced,
     };
-    let written = crate::agent::store::open_write_connection(db_path)
+    let written = crate::main_db::open_write_connection(db_path)
         .and_then(|conn| crate::agent::store::record_cost(&conn, &record));
     if let Err(e) = written {
         log::warn!(target: "about", "the verdict's cost wasn't recorded: {e}");
@@ -233,8 +233,8 @@ mod tests {
     #[test]
     fn the_cost_lands_on_the_ledger_row_with_no_text() {
         let dir = tempfile::tempdir().expect("temp dir");
-        let db_path = crate::agent::store::main_db_path(dir.path());
-        let store = crate::agent::store::AgentStore::open(&db_path).expect("open");
+        let db_path = crate::main_db::main_db_path(dir.path());
+        let store = crate::main_db::AgentStore::open(&db_path).expect("open");
         let ledger = crate::agent::store::about_this_conversation(store.conn()).expect("the row");
         let usage = AgentUsage {
             prompt_tokens: 900,

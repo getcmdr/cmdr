@@ -333,7 +333,7 @@ func TestIsTestFile(t *testing.T) {
 		{"apps/desktop/src-tauri/src/foo/caching_test.rs", true},
 		{"apps/desktop/src-tauri/src/foo/cost_tests.rs", true},
 		{"apps/desktop/src-tauri/src/agent/wake/tests/coalesce.rs", true},
-		{"apps/desktop/src-tauri/src/agent/store/proposals/tests/mod.rs", true},
+		{"apps/desktop/src-tauri/src/main_db/proposals/tests/mod.rs", true},
 		{"apps/desktop/src-tauri/src/foo/mod.rs", false},
 		{"apps/desktop/src-tauri/src/foo/manifest.rs", false},
 		// Go

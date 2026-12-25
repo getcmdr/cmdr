@@ -10,7 +10,7 @@
 
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 
-use super::AgentStoreError;
+use crate::main_db::AgentStoreError;
 
 /// One waiting folder-window, as stored. Times are unix seconds.
 #[derive(Debug, Clone, PartialEq)]
@@ -148,7 +148,7 @@ fn map_row(row: &rusqlite::Row<'_>) -> Result<StoredInboxRow, AgentStoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::store::{MIGRATIONS, run_migrations};
+    use crate::main_db::{MIGRATIONS, run_migrations};
 
     fn migrated_conn() -> Connection {
         let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");

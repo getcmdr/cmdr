@@ -716,7 +716,7 @@ async fn answer_deferred_call(effective: &super::types::AgentToolCall) -> serde_
             let app = tauri::test::mock_app();
             let ctx = crate::tools::ToolCtx::for_test(
                 crate::tools::Caller::Agent {
-                    origin: crate::agent::types::TurnOrigin::Text,
+                    origin: crate::main_db::types::TurnOrigin::Text,
                 },
                 CancellationToken::new(),
             );

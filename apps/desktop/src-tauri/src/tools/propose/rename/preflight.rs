@@ -27,8 +27,8 @@ use super::check::{BulkRenameCheckProgress, CheckTally, RenameChecks, wait_for_s
 use super::store::{
     AcceptedPreflight, AcceptedRenamePreflights, RenameProposal, RenameProposalRow, RenameSourceFingerprint,
 };
-use crate::agent::AgentDb;
-use crate::agent::store::proposals::AcceptanceOutcome;
+use crate::main_db::AgentDb;
+use crate::main_db::proposals::AcceptanceOutcome;
 use crate::wire_path::read_on_volume;
 use cmdr_operations::same_local_file;
 
@@ -281,7 +281,7 @@ pub(super) fn record_user_acceptance(
     conn: &rusqlite::Connection,
     proposal: &RenameProposal,
     allowed_row_ids: &[String],
-) -> Result<Option<AcceptanceOutcome>, crate::agent::store::AgentStoreError> {
+) -> Result<Option<AcceptanceOutcome>, crate::main_db::AgentStoreError> {
     let Some(group_id) = super::store::numeric_id(&proposal.proposal_id) else {
         return Ok(None);
     };
@@ -293,11 +293,11 @@ pub(super) fn record_user_acceptance(
         .collect();
     // The revision the review showed (`preflight` already refused any other), checked again in
     // the record's own transaction so an amend can't slip between the load and here.
-    Ok(Some(crate::agent::store::proposals::record_acceptance(
+    Ok(Some(crate::main_db::proposals::record_acceptance(
         conn,
         group_id,
         proposal.revision,
-        &crate::agent::store::proposals::OpSelection::AllExcept { op_ids: deselected },
+        &crate::main_db::proposals::OpSelection::AllExcept { op_ids: deselected },
         now_secs(),
     )?))
 }

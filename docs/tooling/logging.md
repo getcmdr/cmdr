@@ -219,7 +219,7 @@ store `main.db`, so reading one needs no MCP and no running app:
   then read the file. `content_blocks` is typed JSON (`text`, `tool_call`, `tool_result`); tool results can be large.
 - **What it proposed**: the `propose_suggestions` tool call carries the groups as the agent sent them; the stored
   sweeps, groups, and ops are `proposal_sets` / `proposals` / `proposal_ops` in the same file
-  (`apps/desktop/src-tauri/src/agent/store/proposals/CLAUDE.md`).
+  (`apps/desktop/src-tauri/src/main_db/proposals/CLAUDE.md`).
 - **The exact prompts sent to the provider**: only when Settings has `logLlmCalls` on (dev default on, prod default
   off), under `{app data dir}/llm-logs/thread-<conversation id>/`. Format:
   `apps/desktop/src-tauri/src/ai/llm_log/CLAUDE.md`.

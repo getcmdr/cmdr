@@ -3,7 +3,7 @@
 
 use super::super::*;
 use super::{group_with_ops, migrated_conn, status_of};
-use crate::agent::types::{OpStatus, ProposalStatus};
+use crate::main_db::types::{OpStatus, ProposalStatus};
 
 /// Approve a group the way the claim transaction does, so the completion path starts from
 /// the state it will really see.

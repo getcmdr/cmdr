@@ -10,8 +10,8 @@ use std::collections::HashMap;
 
 use tauri::{AppHandle, Manager};
 
-use crate::agent::AgentDb;
-use crate::agent::store::proposals::ClaimOutcome;
+use crate::main_db::AgentDb;
+use crate::main_db::proposals::ClaimOutcome;
 use crate::tools::propose::rename::{
     AcceptedRenamePreflights, BulkRenamePreflight, BulkRenamePreflightStatus, PreflightStopped, RenameChecks,
     RenameSourceFingerprint, ReviseRefusal,
@@ -369,7 +369,7 @@ pub async fn cancel_bulk_rename_proposal(app: AppHandle, proposal_id: String) {
     };
     // Off the IPC thread, like every other command that opens `main.db`.
     let _ = tauri::async_runtime::spawn_blocking(move || {
-        let Ok(conn) = crate::agent::store::open_write_connection(&db_path) else {
+        let Ok(conn) = crate::main_db::open_write_connection(&db_path) else {
             return;
         };
         // ⚠️ **A dismissal, ❌ not a rejection.** The group needs an answer and gets one, but

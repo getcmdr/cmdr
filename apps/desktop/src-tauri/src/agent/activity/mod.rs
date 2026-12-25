@@ -64,7 +64,7 @@ pub fn start(app: &AppHandle, db_path: std::path::PathBuf) {
 }
 
 fn prune_now(db_path: &std::path::Path) {
-    let conn = match crate::agent::store::open_write_connection(db_path) {
+    let conn = match crate::main_db::open_write_connection(db_path) {
         Ok(conn) => conn,
         Err(e) => {
             log::warn!(target: LOG_TARGET, "activity prune skipped: {e}");

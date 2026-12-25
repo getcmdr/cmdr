@@ -1,5 +1,5 @@
 use super::*;
-use crate::agent::types::{DraftProtocol, ProposalDecision, ProposalOutcomeKind, ProposalVerb};
+use crate::main_db::types::{DraftProtocol, ProposalDecision, ProposalOutcomeKind, ProposalVerb};
 
 fn entry(n: usize) -> String {
     format!("2026-08-23 rejected: move 12 files under /Users/x/Downloads (entry {n})")

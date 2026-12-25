@@ -514,7 +514,7 @@ and nothing at all counts write connections, which is where the slab's real pres
 **Test coverage**: `sqlite_util::tests` pins the slab (installed before any connection opens, budget numbers, and
 `SQLITE_STATUS_PAGECACHE_USED > 0` proving pages really come from it), the summed sizing target, and the live-connection
 counter; and `read_connections_get_a_smaller_page_cache_than_write_connections`, one per store
-(`tests/open_and_recover.rs` here and in `importance/store`, `media_index/store`, `agent/store`, `operation_log/store`),
+(`tests/open_and_recover.rs` here and in `importance/store`, `media_index/store`, `main_db`, `operation_log/store`),
 asserts the exact KiB each role opens with. The two `#[ignore]`d probes in `sqlite_util/page_cache_probe.rs` measure the
 read and write terms respectively; ❗ they must stay separate tests, because the page-cache counters are process-wide
 and nextest gives each test its own process.

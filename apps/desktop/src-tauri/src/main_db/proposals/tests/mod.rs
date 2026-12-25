@@ -20,8 +20,8 @@ mod server;
 use rusqlite::Connection;
 
 use super::*;
-use crate::agent::store::{MIGRATIONS, run_migrations};
-use crate::agent::types::ProposalStatus;
+use crate::main_db::types::ProposalStatus;
+use crate::main_db::{MIGRATIONS, run_migrations};
 
 /// A migrated in-memory `main.db`.
 pub(super) fn migrated_conn() -> Connection {

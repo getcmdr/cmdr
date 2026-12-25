@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::agent::types::{DraftProtocol, ServerSaveNote};
+use crate::main_db::types::{DraftProtocol, ServerSaveNote};
 
 /// A server as a proposal describes it: the spine's own plain type, mapped to the saved-server
 /// shapes a layer up.

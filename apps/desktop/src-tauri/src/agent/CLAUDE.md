@@ -6,8 +6,7 @@ the surface, so every later slice grows here too.
 ## Module map
 
 - `llm/`: the `AgentLlm` seam (trait, genai impl, deterministic fake). `llm/CLAUDE.md`.
-- `store/`: `main.db` (migrations, conversations, FTS5, cost meter, the proposal spine); `start(app)` opens it.
-  `store/CLAUDE.md`.
+- `store/`: the assistant's tables in `main.db`. `store/CLAUDE.md`. The file itself: `../main_db/CLAUDE.md`.
 - `suggested_ops/`: selector resolution over the spine plus the acceptance-rate metric. `suggested_ops/CLAUDE.md`.
 - `tool_gate.rs`: the dispatch into `../tools/`, shaping what `admit` decides into tool results. `agent_tool_declarations()` is
   `tools/mod.rs`'s.

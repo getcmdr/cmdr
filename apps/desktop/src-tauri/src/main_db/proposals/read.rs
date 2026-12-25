@@ -19,8 +19,8 @@ use super::super::AgentStoreError;
 use super::super::ServerDraftProblem;
 use super::draft::{ServerDraft, ServerEdit, ServerProposal};
 use super::{ProposalGroup, decode_token};
-use crate::agent::types::ServerSaveNote;
-use crate::agent::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
+use crate::main_db::types::ServerSaveNote;
+use crate::main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
 
 /// One op as stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -328,12 +328,12 @@ pub(super) mod tests_support {
         static PAGE_OPS_CALLS: Cell<u64> = const { Cell::new(0) };
     }
 
-    pub(in crate::agent::store::proposals) fn note_page_ops_call() {
+    pub(in crate::main_db::proposals) fn note_page_ops_call() {
         PAGE_OPS_CALLS.with(|calls| calls.set(calls.get() + 1));
     }
 
     /// How many times `page_ops` has run on THIS thread.
-    pub(in crate::agent::store::proposals) fn page_ops_calls() -> u64 {
+    pub(in crate::main_db::proposals) fn page_ops_calls() -> u64 {
         PAGE_OPS_CALLS.with(Cell::get)
     }
 }

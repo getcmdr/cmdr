@@ -3,7 +3,7 @@
 use rusqlite::{Connection, params};
 
 use super::super::AgentStoreError;
-use crate::agent::types::ProposalStatus;
+use crate::main_db::types::ProposalStatus;
 
 /// Mark every still-`approved` group `interrupted`, and report how many.
 ///

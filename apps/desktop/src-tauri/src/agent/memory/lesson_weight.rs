@@ -3,7 +3,7 @@
 //! Its own module so [`MemoryStore`](super::MemoryStore) can take one without depending on the ring
 //! (`outcomes.rs`), which depends on the store.
 
-use crate::agent::types::ProposalDecision;
+use crate::main_db::types::ProposalDecision;
 
 /// How much a lesson is worth keeping once it's no longer fresh.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

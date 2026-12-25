@@ -14,9 +14,9 @@
 use serde::{Deserialize, Serialize};
 use tauri_specta::Event;
 
-use super::super::store::AgentStoreError;
-use super::super::store::proposals::count_pending;
-use super::super::types::ProposalStatus;
+use crate::main_db::AgentStoreError;
+use crate::main_db::proposals::count_pending;
+use crate::main_db::types::ProposalStatus;
 use rusqlite::Connection;
 
 /// Why the pending set changed.

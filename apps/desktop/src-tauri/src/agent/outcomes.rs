@@ -31,13 +31,13 @@ use rusqlite::Connection;
 use super::chat::stream::{AskCmdrStreamEvent, emit_turn_event};
 use super::memory::{LessonWeight, MemoryStore};
 use super::private_text::{about_a_server, about_files};
-use super::store::AgentStoreError;
-use super::store::proposals::{
-    ProposalGroup, ServerDraft, ThreadLine, count_ops, decision_of, get_group, get_sweep, open_running_line,
-    read_server_proposal, rewrite_line, running_lines, settle_line,
-};
-use super::types::{OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalStatus};
 use super::wake::{WakeControl, send_control};
+use crate::agent::store::thread_line::{
+    ThreadLine, decision_of, open_running_line, rewrite_line, running_lines, settle_line,
+};
+use crate::main_db::AgentStoreError;
+use crate::main_db::proposals::{ProposalGroup, ServerDraft, count_ops, get_group, get_sweep, read_server_proposal};
+use crate::main_db::types::{OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalStatus};
 
 const LOG_TARGET: &str = "agent::outcomes";
 

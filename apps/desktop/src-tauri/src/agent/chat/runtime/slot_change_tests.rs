@@ -7,6 +7,7 @@
 
 use super::test_support::*;
 use super::*;
+use crate::main_db;
 
 // ── Model-change events ───────────────────────────────────────────────────────
 
@@ -259,7 +260,7 @@ async fn record_slot_change_appends_an_event_per_changed_facet_and_stamps() {
         "the model moved and the memory it buys moved with it"
     );
 
-    let conn = store::open_read_connection(&runtime.db_path).expect("open read");
+    let conn = main_db::open_read_connection(&runtime.db_path).expect("open read");
     let rows = store::list_messages(&conn, id, 10, 0).expect("list");
     assert_eq!(rows.len(), 2);
     for (row, event) in rows.iter().zip(&recorded) {
@@ -319,7 +320,7 @@ async fn record_slot_change_is_a_noop_when_unchanged_or_unstarted() {
     );
 
     // A conversation with no completed turn yet: nothing to switch from, no rows.
-    let conn = store::open_write_connection(&runtime.db_path).expect("open");
+    let conn = main_db::open_write_connection(&runtime.db_path).expect("open");
     let fresh = store::create_conversation(&conn, "fresh", 100, None).expect("create");
     drop(conn);
     assert!(
@@ -329,7 +330,7 @@ async fn record_slot_change_is_a_noop_when_unchanged_or_unstarted() {
             .expect("record")
             .is_empty()
     );
-    let conn = store::open_read_connection(&runtime.db_path).expect("open read");
+    let conn = main_db::open_read_connection(&runtime.db_path).expect("open read");
     assert!(store::list_messages(&conn, fresh, 10, 0).expect("list").is_empty());
     assert_eq!(
         store::conversation_last_model(&conn, fresh).expect("get"),
@@ -352,7 +353,7 @@ async fn record_slot_change_stays_quiet_about_a_size_it_could_not_resolve() {
             model: "model-two".to_string()
         }
     );
-    let conn = store::open_read_connection(&runtime.db_path).expect("open read");
+    let conn = main_db::open_read_connection(&runtime.db_path).expect("open read");
     assert_eq!(
         store::conversation_last_chat_memory(&conn, id).expect("get"),
         Some(STAMPED_CHAT_MEMORY),
@@ -380,7 +381,7 @@ async fn record_slot_change_waits_for_the_in_flight_turn() {
     drop(guard); // the turn finishes
     let recorded = fut.await.expect("record");
     assert_eq!(recorded.len(), 1);
-    let conn = store::open_read_connection(&runtime.db_path).expect("open read");
+    let conn = main_db::open_read_connection(&runtime.db_path).expect("open read");
     let rows = store::list_messages(&conn, id, 10, 0).expect("list");
     assert_eq!(rows.len(), 1);
     assert_eq!(

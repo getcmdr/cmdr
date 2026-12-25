@@ -12,15 +12,14 @@ use rusqlite::Connection;
 
 use super::test_fixtures::{NFS_ID, S3_ACCOUNT, SFTP_ID, SMB_HOST, SMB_SHARE, saved, sftp_saved, smb_saved};
 use super::*;
-use crate::agent::store::proposals::{
+use crate::agent::store::{ConversationEvent, StoredContent, create_conversation, list_messages};
+use crate::ignore_poison::IgnorePoison;
+use crate::main_db::proposals::{
     GroupIntent, NewGroup, NewSweep, ServerEdit, ServerProposal, create_group, create_sweep, get_group,
     recover_interrupted_groups, repropose_group,
 };
-use crate::agent::store::{
-    ConversationEvent, MIGRATIONS, StoredContent, create_conversation, list_messages, run_migrations,
-};
-use crate::agent::types::{ProposalOutcomeKind, ProposalStatus};
-use crate::ignore_poison::IgnorePoison;
+use crate::main_db::types::{ProposalOutcomeKind, ProposalStatus};
+use crate::main_db::{MIGRATIONS, run_migrations};
 use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::ssh_config::SshProxy;
 

@@ -31,14 +31,14 @@ use rusqlite::Connection;
 use decorator::ProposalReportingSink;
 
 use super::super::memory::MemoryStore;
-use super::super::store::AgentStoreError;
-use super::super::store::proposals::{
+use super::facts::{RunsAs, runs_as};
+use crate::file_system::volume::Volume;
+use crate::main_db::AgentStoreError;
+use crate::main_db::proposals::{
     AcceptanceOutcome, ClaimOutcome, ClaimRefusal, ClaimedGroup, OpSelection, ProposalGroup, ProposalOp, get_group,
     page_ops, record_acceptance,
 };
-use super::super::types::{OpStatus, ProposalVerb};
-use super::facts::{RunsAs, runs_as};
-use crate::file_system::volume::Volume;
+use crate::main_db::types::{OpStatus, ProposalVerb};
 use crate::operations_host::{operations, refuse_not_installed};
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::{

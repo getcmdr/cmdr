@@ -1,6 +1,6 @@
 //! Suggested ops: the service over the proposal spine.
 //!
-//! The store (`agent/store/proposals/`) owns rows, the lifecycle machine, and the claim
+//! The store (`main_db/proposals/`) owns rows, the lifecycle machine, and the claim
 //! transaction. This layer owns everything above them that a row can't: turning a selector
 //! into a frozen op list against the drive index, and reporting the one metric that says
 //! whether the feature is worth having (acceptance rate, agent decision D46).
@@ -40,8 +40,8 @@ use rusqlite::Connection;
 
 use super::memory::MemoryStore;
 use super::outcomes::{self, ReasonLeftOut, RejectSource, RejectedCard};
-use super::store::AgentStoreError;
-use super::store::proposals::{
+use crate::main_db::AgentStoreError;
+use crate::main_db::proposals::{
     ClaimOutcome, ClaimedGroup, GroupIntent, NewGroup, NewOp, NewSweep, OpSnapshot, ProposalGroup, RejectOutcome,
     ReproposeOutcome, Retirement, claim_group_for_execution, count_ops, create_group, create_sweep, get_group,
     read_server_proposal, release_claim, repropose_group, retire_handled_elsewhere,
@@ -189,9 +189,9 @@ pub fn reject(
 ) -> Result<Rejection, AgentStoreError> {
     let before = get_group(conn, group_id)?;
     let (source, reason_left_out) = without_private_parts(conn, before.as_ref(), source);
-    let outcome = super::store::proposals::reject_group(conn, group_id, now, source.reason())?;
+    let outcome = crate::main_db::proposals::reject_group(conn, group_id, now, source.reason())?;
     if let (RejectOutcome::Rejected, Some(group)) = (&outcome, before) {
-        let op_count = count_ops(conn, group_id, Some(crate::agent::types::OpStatus::Pending))?;
+        let op_count = count_ops(conn, group_id, Some(crate::main_db::types::OpStatus::Pending))?;
         // ❌ Never the reason: analytics carry a verb and a bucketed count, nothing the user wrote.
         analytics::group_rejected(group.verb, op_count);
         outcomes::record_rejection(conn, memory, &source, &group, op_count as u32, now);

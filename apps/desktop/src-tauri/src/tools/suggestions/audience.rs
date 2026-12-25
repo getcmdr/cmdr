@@ -8,8 +8,8 @@
 use cmdr_operation_log::types::Initiator;
 use rusqlite::Connection;
 
-use crate::agent::store::AgentStoreError;
-use crate::agent::store::proposals::{ServerProposal, get_group, read_server_proposal};
+use crate::main_db::AgentStoreError;
+use crate::main_db::proposals::{ServerProposal, get_group, read_server_proposal};
 
 /// Whose call this is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

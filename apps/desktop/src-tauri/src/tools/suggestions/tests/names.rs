@@ -4,10 +4,8 @@
 use serde_json::{Value, json};
 
 use super::{FakeIndex, NOW, apply, local_facts, migrated_conn, volume};
-use crate::agent::store::proposals::{
-    AcceptanceOutcome, OpSelection, get_group, live_binding, page_ops, record_acceptance,
-};
 use crate::location::resolve::VolumeFacts;
+use crate::main_db::proposals::{AcceptanceOutcome, OpSelection, get_group, live_binding, page_ops, record_acceptance};
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::suggestions::input::{GroupProblem, PlannedOps, plan_sweep};
 use crate::tools::suggestions::problem::NameRule;

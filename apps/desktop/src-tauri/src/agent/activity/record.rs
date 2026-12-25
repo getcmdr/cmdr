@@ -10,7 +10,8 @@ use serde_json::Value;
 use super::wire::ActivityStore;
 use crate::agent::llm::types::{AgentToolCall, ProviderTag, ToolId};
 use crate::agent::store::activity::{NewActivity, insert_activity};
-use crate::agent::types::{ActivityActor, ActivityKind, ActivityTrigger, TextReach, TurnOrigin};
+use crate::agent::types::{ActivityActor, ActivityKind, ActivityTrigger, TextReach};
+use crate::main_db::types::TurnOrigin;
 use crate::tools::{Access, tool_access};
 
 const LOG_TARGET: &str = "agent::activity";

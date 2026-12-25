@@ -1,7 +1,7 @@
 //! The suggested-ops tool surface: how the agent proposes file operations, and how it reads
 //! back what it already proposed.
 //!
-//! Four tools, sitting on `agent/suggested_ops/` and `agent/store/proposals/`:
+//! Four tools, sitting on `agent/suggested_ops/` and `main_db/proposals/`:
 //!
 //! - `list_suggestions` (`Access::Read`) — sweeps and groups as summaries with counts.
 //! - `get_suggestion_group` (`Access::Read`) — one group's ops, paged.

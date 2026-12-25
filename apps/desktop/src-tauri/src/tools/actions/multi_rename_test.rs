@@ -1,7 +1,7 @@
 use super::*;
-use crate::agent::store::proposals::{get_group, page_ops};
-use crate::agent::store::{MIGRATIONS, run_migrations};
-use crate::agent::types::{ProposalStatus, ProposalVerb};
+use crate::main_db::proposals::{get_group, page_ops};
+use crate::main_db::types::{ProposalStatus, ProposalVerb};
+use crate::main_db::{MIGRATIONS, run_migrations};
 
 const DIR: &str = "/trips/lisbon";
 
@@ -165,7 +165,7 @@ fn the_schema_declares_every_spec_knob() {
 /// answers it. Closes the side door past `admit`.
 #[test]
 fn media_fields_answer_what_a_contents_tool_answers() {
-    use crate::agent::types::TurnOrigin;
+    use crate::main_db::types::TurnOrigin;
     use crate::tools::policy::Caller;
 
     let refused = media_fields_admitted(Caller::External { direct: false }).expect_err("off direct mode");
@@ -921,7 +921,7 @@ mod media {
     async fn the_tools_media_read_sends_no_progress_event() {
         use tauri::Listener;
 
-        use crate::agent::types::TurnOrigin;
+        use crate::main_db::types::TurnOrigin;
         use crate::tools::policy::Caller;
         use crate::ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
 

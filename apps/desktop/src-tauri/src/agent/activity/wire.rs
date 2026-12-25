@@ -4,7 +4,8 @@
 use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, OpKind, RollbackState};
 use serde::{Deserialize, Serialize};
 
-use crate::agent::types::{ActivityTrigger, ProposalStatus, ProposalVerb, TextReach};
+use crate::agent::types::{ActivityTrigger, TextReach};
+use crate::main_db::types::{ProposalStatus, ProposalVerb};
 
 /// Which store an entry came from. The ORDER is the tie-break rank inside one millisecond, so
 /// reordering the variants changes how a page splits ties (`page.rs`).

@@ -56,9 +56,8 @@ is what made that swap cheap.
 - **Why no Postgres:** a single user's library is small, and pgvector is server overhead.
 - **Why no `sqlite-vec`:** it's a loadable extension, our `rusqlite` is built without `load_extension`, and loading a
   dylib into a hardened-runtime, notarized app is its own signing project. usearch needs neither.
-- **FTS5 needs no build flag:** the `bundled` SQLite ships it (rusqlite has no `fts5` feature to flip), and
-  `agent/store`'s `main.db` already relied on it. `store/`'s `CREATE VIRTUAL TABLE … USING fts5` doubles as the runtime
-  guard.
+- **FTS5 needs no build flag:** the `bundled` SQLite ships it (rusqlite has no `fts5` feature to flip), and `main_db/`'s
+  `main.db` already relied on it. `store/`'s `CREATE VIRTUAL TABLE … USING fts5` doubles as the runtime guard.
 
 ### Decision 3: a separate per-volume `media.db`, keyed on PATH identity
 

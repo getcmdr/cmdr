@@ -3,8 +3,8 @@
 
 use super::super::*;
 use super::{group_with_ops, migrated_conn, status_of};
-use crate::agent::types::{ProposalStatus, ProposalVerb};
 use crate::location::Location;
+use crate::main_db::types::{ProposalStatus, ProposalVerb};
 
 /// A move group over one source, for re-proposing a group into something else.
 fn amended_group(source: &str) -> NewGroup {

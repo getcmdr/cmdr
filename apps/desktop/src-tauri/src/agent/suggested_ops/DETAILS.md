@@ -1,7 +1,7 @@
 # Suggested ops details
 
 Pull-tier docs for `agent/suggested_ops/`. Must-knows live in `CLAUDE.md`; the persistence layer is
-`../store/proposals/DETAILS.md`; the review surface is `apps/desktop/src/lib/suggested-ops/DETAILS.md`; what wakes the
+`../../main_db/proposals/DETAILS.md`; the review surface is `apps/desktop/src/lib/suggested-ops/DETAILS.md`; what wakes the
 agent to propose at all is `../wake/DETAILS.md`.
 
 ## Selectors: proposing 60 000 ops without naming 60 000 paths
@@ -288,7 +288,7 @@ stays current.
 **Why**: the line used to appear only at settle, so a long copy left the thread looking untouched for minutes right after
 the user acted. `outcomes::record_running` writes a `Running` line once the bridge's start succeeds (thread only, never
 the memory ring: nothing has happened yet to learn from), and `record_in_thread` rewrites it with the outcome through
-`proposals.thread_line_id` (v10, `../store/proposals/thread_line.rs`), announced under the same row id so the rail
+`proposals.thread_line_id` (v10, `../store/thread_line.rs`), announced under the same row id so the rail
 patches it. After the START, ❌ not the claim: a refused start gives the group back, and a "running" line would then be a
 lie. A quick operation can settle first; the store checks the pointer under one `BEGIN IMMEDIATE`, so a late "running"
 stays out. At launch, `settle_stale_thread_lines` (after the recovery sweep) turns every line still saying "running"
@@ -306,7 +306,7 @@ earns.
 Settled at the proposal boundary, ❌ never on the execution path (#1524): a newer suggestion takes the file over from an
 older pending op (`superseded`), and a settled run that moved a file away marks every other pending op on it
 `handled_elsewhere`; a group left with nothing to offer is `retired`. The rules, and why `retired` teaches nothing and
-counts nowhere: `../store/proposals/DETAILS.md` § Two groups naming one file. The service half is `retire_handled`,
+counts nowhere: `../../main_db/proposals/DETAILS.md` § Two groups naming one file. The service half is `retire_handled`,
 which the decorator calls at settle, after the per-op outcomes it reads, and which announces
 `SuggestionChange::HandledElsewhere`. The agent's `list_suggestions` reports a group's `takenOverOpCount`.
 

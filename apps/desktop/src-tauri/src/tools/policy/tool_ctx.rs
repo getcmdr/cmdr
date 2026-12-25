@@ -11,9 +11,9 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use super::{Caller, ToolError, direct_mode, refusal_tokens};
-use crate::agent::types::TurnOrigin;
 use crate::grants::scope::AgentScope;
 use crate::grants::{AgentCall, Lookup};
+use crate::main_db::types::TurnOrigin;
 use crate::tools::ask::AskFacts;
 
 /// What a tool call knows about who asked and how to stop. A handler that needs it takes the

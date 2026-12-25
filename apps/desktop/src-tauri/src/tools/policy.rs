@@ -15,7 +15,7 @@ use cmdr_operation_log::types::Initiator;
 use super::actions::ToolError;
 use super::refusal_tokens::{self, RefusalToken};
 use super::registry::{Access, Reach};
-use crate::agent::types::TurnOrigin;
+use crate::main_db::types::TurnOrigin;
 use crate::security_log::{ContentTool, SecurityEvent};
 use crate::test_mode::{self, AutomatedRun};
 

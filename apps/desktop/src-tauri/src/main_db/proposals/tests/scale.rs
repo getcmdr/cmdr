@@ -3,7 +3,7 @@
 
 use super::super::*;
 use super::{group_with_ops, migrated_conn};
-use crate::agent::types::OpStatus;
+use crate::main_db::types::OpStatus;
 
 /// How large a group this file exercises. The plan's headline number, so the store is proven
 /// at the size the dialog and the tools have to hold too.

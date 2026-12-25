@@ -15,8 +15,8 @@ use cmdr_fs::validation::validate_plain_leaf;
 use cmdr_operations::{LandingClash, TransferLeaves};
 
 use super::problem::{GroupProblem, NameRule, PHONE_NAME_UNITS};
-use crate::agent::store::proposals::TransferOp;
 use crate::file_system::volume::Volume;
+use crate::main_db::proposals::TransferOp;
 use crate::tools::resources::volumes::VolumeKind;
 
 /// The characters Android's shared storage refuses in a name, FAT's reserved set.

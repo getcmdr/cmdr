@@ -232,7 +232,7 @@ paraphrase or another language.
 ## Where a staged proposal lives
 
 One group on the durable proposal spine, in `main.db`. **The spine's mechanism — the three levels, `GroupIntent`, the
-claim transaction, the acceptance record, the statuses — is documented once, in `agent/store/proposals/DETAILS.md`.**
+claim transaction, the acceptance record, the statuses — is documented once, in `main_db/proposals/DETAILS.md`.**
 Only what is rename-specific lives here.
 
 Rename is the spine's documented exception: `GroupIntent::Rename` binds one shared PARENT and each op carries the name

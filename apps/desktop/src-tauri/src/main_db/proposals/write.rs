@@ -12,7 +12,7 @@ use super::super::AgentStoreError;
 use super::GroupIntent;
 use super::overlap::supersede_overlaps;
 use super::server::{delete_server_draft, write_server_draft};
-use crate::agent::types::{OpStatus, ProposalStatus};
+use crate::main_db::types::{OpStatus, ProposalStatus};
 
 /// A new sweep: one agent wake's output, before its groups exist.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

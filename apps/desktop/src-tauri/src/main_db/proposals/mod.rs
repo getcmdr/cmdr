@@ -32,16 +32,17 @@ mod overlap;
 mod read;
 mod recovery;
 mod server;
-mod thread_line;
 mod write;
 
 #[cfg(test)]
 mod tests;
 
 pub use claim::{
-    AcceptanceOutcome, ClaimOutcome, ClaimRefusal, ClaimedGroup, OpBinding, OpSelection, RejectOutcome,
-    claim_group_for_execution, live_binding, record_acceptance, reject_group, release_claim,
+    AcceptanceOutcome, ClaimOutcome, ClaimRefusal, ClaimedGroup, OpSelection, RejectOutcome, claim_group_for_execution,
+    record_acceptance, reject_group, release_claim,
 };
+#[cfg(test)]
+pub(crate) use claim::{OpBinding, live_binding};
 pub use complete::{CompleteOutcome, mark_group_completed, record_op_outcome};
 pub use draft::{ServerDraft, ServerEdit, ServerProposal};
 pub use overlap::{Retirement, retire_handled_elsewhere};
@@ -51,9 +52,6 @@ pub use read::{
 };
 pub use recovery::recover_interrupted_groups;
 pub use server::{ClaimedServer, ServerClaimOutcome, claim_server_group, mark_server_group_completed};
-pub use thread_line::{
-    RunningLine, ThreadLine, decision_of, open_running_line, rewrite_line, running_lines, settle_line,
-};
 pub use write::{
     NewGroup, NewOp, NewRename, NewSweep, OpSnapshot, ReproposeOutcome, TransferOp, create_group, create_sweep,
     repropose_group,
@@ -62,8 +60,8 @@ pub use write::{
 use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 use cmdr_operation_log::types::Initiator;
 
-use crate::agent::types::{ProposalStatus, ProposalVerb, Reversibility};
 use crate::location::Location;
+use crate::main_db::types::{ProposalStatus, ProposalVerb, Reversibility};
 
 /// The app path a stored destination's text names, as [`WritableDestination::new`] writes it
 /// and [`ProposalGroup::destination`] reads it back: this host's flavor, or a POSIX `/x` (a
@@ -344,7 +342,7 @@ pub struct ProposalGroup {
 }
 
 /// Decode a stored token, or report which column held what.
-pub(super) fn decode_token<T>(
+pub(crate) fn decode_token<T>(
     column: &'static str,
     token: String,
     parse: fn(&str) -> Option<T>,

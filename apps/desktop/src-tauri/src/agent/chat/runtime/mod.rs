@@ -36,6 +36,7 @@
 //! - (d) cost is metered per completed `respond` `End` (usage folded via `record_cost`),
 //!   so completed turns count once and are never lost.
 
+use crate::main_db;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -47,9 +48,10 @@ use tokio_util::sync::CancellationToken;
 use crate::agent::llm::AgentLlm;
 use crate::agent::llm::types::about_card::HandedCard;
 use crate::agent::llm::types::{AboutCardPart, ProviderTag};
-use crate::agent::store::{self, AgentStoreError};
-use crate::agent::types::TurnOrigin;
+use crate::agent::store;
 use crate::ignore_poison::IgnorePoison;
+use crate::main_db::AgentStoreError;
+use crate::main_db::types::TurnOrigin;
 
 use super::cancel;
 use super::context::{self, ContextEnvelope};
@@ -191,7 +193,7 @@ impl ChatRuntime {
         // The turn's cancel registration, which the in-flight mark names for a reloaded rail.
         run: cancel::TurnRun,
     ) -> Result<(), AgentStoreError> {
-        let conn = store::open_write_connection(&self.db_path)?;
+        let conn = main_db::open_write_connection(&self.db_path)?;
         let now = now_secs();
 
         // Single-flight: a concurrent send for this thread queues behind this guard.
@@ -257,7 +259,7 @@ impl ChatRuntime {
         cancel: &CancellationToken,
         run: cancel::TurnRun,
     ) -> Result<TurnResult, AgentStoreError> {
-        let conn = store::open_write_connection(&self.db_path)?;
+        let conn = main_db::open_write_connection(&self.db_path)?;
         let _guard = self.locks.acquire(params.conversation_id, sink).await;
         let _in_flight = mark_in_flight(&conn, params.conversation_id, run);
         Ok(run_turn(llm, dispatcher, &conn, tools, params, sink, cancel).await)
@@ -274,7 +276,7 @@ impl ChatRuntime {
     /// the write, which lives here because the connection and the lock do.
     pub async fn discard_quiet_wake(&self, conversation_id: i64) -> Result<(), AgentStoreError> {
         let _guard = self.locks.acquire_quiet(conversation_id).await;
-        let conn = store::open_write_connection(&self.db_path)?;
+        let conn = main_db::open_write_connection(&self.db_path)?;
         store::discard_conversation_keeping_cost(&conn, conversation_id)
     }
 
@@ -283,7 +285,7 @@ impl ChatRuntime {
     /// [`Self::discard_quiet_wake`]; a thread with any row stays (`store::discard_conversation_if_empty`).
     pub async fn discard_unreported_wake(&self, conversation_id: i64) -> Result<bool, AgentStoreError> {
         let _guard = self.locks.acquire_quiet(conversation_id).await;
-        let conn = store::open_write_connection(&self.db_path)?;
+        let conn = main_db::open_write_connection(&self.db_path)?;
         store::discard_conversation_if_empty(&conn, conversation_id)
     }
 
@@ -306,7 +308,7 @@ impl ChatRuntime {
         chat_memory_tokens: Option<usize>,
     ) -> Result<Vec<RecordedSlotEvent>, AgentStoreError> {
         let _guard = self.locks.acquire_quiet(conversation_id).await;
-        let conn = store::open_write_connection(&self.db_path)?;
+        let conn = main_db::open_write_connection(&self.db_path)?;
         let mut recorded = Vec::new();
 
         if store::conversation_last_model(&conn, conversation_id)?.is_some_and(|last| last != model) {

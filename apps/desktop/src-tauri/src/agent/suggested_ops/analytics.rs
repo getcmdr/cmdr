@@ -10,8 +10,8 @@
 
 use serde_json::json;
 
-use crate::agent::types::ProposalVerb;
 use crate::analytics::item_count_bucket;
+use crate::main_db::types::ProposalVerb;
 
 /// A group was proposed to the user.
 pub(super) fn group_proposed(verb: ProposalVerb, op_count: usize) {

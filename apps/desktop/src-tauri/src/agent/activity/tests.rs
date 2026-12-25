@@ -16,14 +16,15 @@ use super::wire::{
     ActivitySourceFilter, ActivityStore, SecurityActivity,
 };
 use crate::agent::llm::types::{AgentToolCall, ProviderTag, ToolId};
-use crate::agent::types::{ActivityKind, ActivityTrigger, TextReach, TurnOrigin};
+use crate::agent::types::{ActivityKind, ActivityTrigger, TextReach};
+use crate::main_db::types::TurnOrigin;
 use crate::security_log::{LogLine, SecurityEvent};
 
 /// An in-memory `main.db` holding thread 7, the one [`facts`] names.
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
     conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
-    crate::agent::store::run_migrations(&conn, crate::agent::store::MIGRATIONS).expect("migrate");
+    crate::main_db::run_migrations(&conn, crate::main_db::MIGRATIONS).expect("migrate");
     conn.execute(
         "INSERT INTO conversations (id, title, created_at, updated_at, archived) VALUES (7, 't', 0, 0, 0)",
         [],
