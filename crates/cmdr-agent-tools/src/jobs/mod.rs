@@ -6,6 +6,7 @@
 //! - `operation_status`: one operation's state now, optionally waiting until it settles.
 //! - `operations_rollback`: take a finished operation back, through the engine's own undo.
 
+mod journal;
 mod log;
 mod own;
 mod queue;

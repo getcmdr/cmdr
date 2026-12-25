@@ -9,7 +9,7 @@ use cmdr_operation_log::store::read_operation;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::OperationSnapshot;
 
-use super::log::read_journal;
+use super::journal::read_journal;
 use crate::ctx::CallCtx;
 use crate::host::Host;
 use crate::tool::{Failure, NoRefusal};

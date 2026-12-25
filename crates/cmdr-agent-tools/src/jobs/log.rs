@@ -18,13 +18,14 @@ use std::sync::Arc;
 
 use cmdr_fs::byte_size::format_size;
 use cmdr_operation_log::query::{self, NameFilter, NameMatch, OperationItemView, OperationSearchFilters};
-use cmdr_operation_log::store::{OperationLogStoreError, OperationRow};
+use cmdr_operation_log::store::OperationRow;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, RollbackState};
 use cmdr_search::translate::LocalDays;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::journal::read_journal;
 use super::own::may_hear_of;
 use crate::budget::fit_to_result_budget;
 use crate::ctx::{CallCtx, ToolAnswer};
@@ -509,26 +510,6 @@ fn page_limit(limit: Option<u64>, default: u32) -> u32 {
 /// A paging offset; absent means 0.
 fn page_offset(offset: Option<u64>) -> u32 {
     offset.map_or(0, |n| n.min(u32::MAX as u64) as u32)
-}
-
-/// Run `read` on a fresh read-only journal connection, on the host runtime's blocking pool. No
-/// journal yet yields `empty`, so a tool degrades to "no history" rather than refusing.
-pub(crate) async fn read_journal<R, T, F>(host: &Host, empty: T, read: F) -> Result<T, Failure<R>>
-where
-    R: Send + 'static,
-    T: Send + 'static,
-    F: FnOnce(&rusqlite::Connection) -> Result<T, OperationLogStoreError> + Send + 'static,
-{
-    let journal = Arc::clone(host.log_reads().ok_or(Failure::Unavailable("operationLog"))?);
-    host.runtime()
-        .spawn_blocking(move || {
-            let Some(conn) = journal.open_read().map_err(Failure::internal)? else {
-                return Ok(empty);
-            };
-            read(&conn).map_err(|e| Failure::internal(e.to_string()))
-        })
-        .await
-        .map_err(|e| Failure::internal(e.to_string()))?
 }
 
 #[cfg(test)]

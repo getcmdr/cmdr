@@ -11,13 +11,13 @@
 //! the whole selection.
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::holds_escape;
-use super::volumes::{VolumeSnapshot, snapshot_volume_map};
-use crate::tools::resources::granted::{self, GrantedViews};
-use crate::tools::{ToolCtx, ToolError, ToolResult};
+use super::volumes::{VolumeSnapshot, snapshot_volume_map, snapshot_volume_map_over};
+use crate::tools::resources::granted::{GrantedViews, SeenPane};
+use crate::tools::{ToolCtx, ToolError, ToolResult, refusal_tokens};
 use crate::ui_state::PaneStateStore;
 use crate::ui_state::pane_state::PaneState;
 
@@ -188,7 +188,7 @@ pub fn app_state_schema() -> Value {
 /// Handler: read the pane store + snapshot volumes, then shape it.
 pub async fn execute_app_state<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, _params: &Value) -> ToolResult {
     if let Some(scope) = ctx.scope() {
-        return granted::app_state(app, &GrantedViews::open(app, ctx, scope).await?).await;
+        return state_under_a_grant(app, &GrantedViews::open(app, ctx, scope).await?).await;
     }
     let store = app
         .try_state::<PaneStateStore>()
@@ -199,6 +199,44 @@ pub async fn execute_app_state<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, _p
     let volumes = snapshot_volume_map().await.volumes;
     let snapshot = build_app_state(focused, &left, &right, volumes);
     serde_json::to_value(&snapshot).map_err(|e| ToolError::internal(e.to_string()))
+}
+
+/// `app_state` under a grant.
+async fn state_under_a_grant<R: Runtime>(app: &AppHandle<R>, views: &GrantedViews<'_>) -> ToolResult {
+    let store = app
+        .try_state::<PaneStateStore>()
+        .ok_or_else(|| ToolError::internal("Pane state isn't available yet"))?;
+    let (left, right) = (views.pane(store.get_left()).await, views.pane(store.get_right()).await);
+    let volumes: Vec<VolumeSnapshot> =
+        snapshot_volume_map_over(|row| views.covers_volume(row.id.as_str(), Some(&row.path)))
+            .await
+            .volumes
+            .into_iter()
+            .filter(|volume| views.covers_volume(&volume.id, volume.root.as_deref()))
+            .map(|volume| VolumeSnapshot {
+                // How full the whole volume is, and which other ones are the same share.
+                total_bytes: None,
+                total_human: None,
+                available_bytes: None,
+                available_human: None,
+                same_share_as: Vec::new(),
+                ..volume
+            })
+            .collect();
+    Ok(json!({
+        "focusedPane": store.get_focused_pane(),
+        "left": seen_pane(left)?,
+        "right": seen_pane(right)?,
+        "volumes": volumes,
+    }))
+}
+
+/// A pane as `app_state` says it, or that it's outside, whatever it shows.
+fn seen_pane(pane: SeenPane) -> ToolResult {
+    match pane.shown() {
+        Some(pane) => serde_json::to_value(pane_snapshot(&pane)).map_err(|e| ToolError::internal(e.to_string())),
+        None => Ok(json!({ "withheld": refusal_tokens::OUTSIDE_GRANT.to_string() })),
+    }
 }
 
 #[cfg(test)]

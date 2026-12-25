@@ -16,7 +16,7 @@ use std::sync::Arc;
 use cmdr_agent_tools::{CallCtx, GrantedGround, Host, jobs};
 use cmdr_fs::volume::VolumeId;
 use cmdr_grants::Containment;
-use serde_json::{Value, json};
+use serde_json::json;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::operations;
@@ -26,8 +26,6 @@ use super::{ResourceContent, ResourceError, StateOptions, favorites, importance,
 use crate::grants::scope::AgentScope;
 use crate::tools::agent_path::scoped::ScopedDoor;
 use crate::tools::policy::Refusal;
-use crate::tools::read::state::pane_snapshot;
-use crate::tools::read::volumes::{VolumeSnapshot, snapshot_volume_map_over};
 use crate::tools::{ToolCtx, ToolError, hosted, refusal_tokens};
 use crate::ui_state::dialog_state::SoftDialogTracker;
 use crate::ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore, TabInfo};
@@ -201,43 +199,6 @@ impl SeenPane {
             }
         }
     }
-
-    fn json(&self) -> Result<Value, ToolError> {
-        match &self.shown {
-            Some(pane) => serde_json::to_value(pane_snapshot(pane)).map_err(|e| ToolError::internal(e.to_string())),
-            None => Ok(json!({ "withheld": refusal_tokens::OUTSIDE_GRANT.to_string() })),
-        }
-    }
-}
-
-/// `app_state` under a grant.
-pub(crate) async fn app_state<R: Runtime>(app: &AppHandle<R>, views: &GrantedViews<'_>) -> Result<Value, ToolError> {
-    let store = app
-        .try_state::<PaneStateStore>()
-        .ok_or_else(|| ToolError::internal("Pane state isn't available yet"))?;
-    let (left, right) = (views.pane(store.get_left()).await, views.pane(store.get_right()).await);
-    let volumes: Vec<VolumeSnapshot> =
-        snapshot_volume_map_over(|row| views.covers_volume(row.id.as_str(), Some(&row.path)))
-            .await
-            .volumes
-            .into_iter()
-            .filter(|volume| views.covers_volume(&volume.id, volume.root.as_deref()))
-            .map(|volume| VolumeSnapshot {
-                // How full the whole volume is, and which other ones are the same share.
-                total_bytes: None,
-                total_human: None,
-                available_bytes: None,
-                available_human: None,
-                same_share_as: Vec::new(),
-                ..volume
-            })
-            .collect();
-    Ok(json!({
-        "focusedPane": store.get_focused_pane(),
-        "left": left.json()?,
-        "right": right.json()?,
-        "volumes": volumes,
-    }))
 }
 
 /// A view under a grant. The caller asked `admit` first.
