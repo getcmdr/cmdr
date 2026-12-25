@@ -1,4 +1,4 @@
-# Proposal spine (`agent/store/proposals/`)
+# Proposal spine (`main_db/proposals/`)
 
 Sweeps, groups, ops, and the acceptance record, in `main.db` (migration v4, in `../migrations.rs`). Three levels:
 a **sweep** (`proposal_sets`) is one agent wake's output, a **group** (`proposals`) is the reviewable unit and exactly
@@ -12,7 +12,6 @@ one executor call, an **op** (`proposal_ops`) is one path that may be a whole di
 - `complete.rs` — what execution writes back: per-op outcomes, and the group's own end.
 - `recovery.rs` — the `interrupted` startup sweep. `overlap.rs` — newest wins per file; a run retires others' ops.
 - `draft.rs` — a server group's plain shapes (`ServerDraft`); `server.rs` — its draft writes (v13) and its claim.
-- `thread_line.rs` — a group's one thread line (v10), rewritten in place.
 
 ## Must-knows
 
@@ -34,7 +33,7 @@ one executor call, an **op** (`proposal_ops`) is one path that may be a whole di
   is genuinely executing.
 - **`GroupIntent` makes the wrong shapes unrepresentable.** Each variant carries the target its executor binds AND its
   op shape, so a trash group with a destination can't be built. Reversibility falls out of the same enum (what a VOLUME blocks:
-  `../../suggested_ops/facts.rs`). Add a verb by adding a variant, never a check.
+  `../../agent/suggested_ops/facts.rs`). Add a verb by adding a variant, never a check.
 - **`completed` is written on SETTLE, whatever the operation did**: it answers "still in flight?". Marking only on
   success leaves a cancelled group to read `interrupted` next launch. Per-op statuses carry the rest.
 - **`WritableDestination` stops a group being built to write where a ROUTE serves**: inside an archive, or inside a
@@ -45,4 +44,4 @@ one executor call, an **op** (`proposal_ops`) is one path that may be a whole di
   closed on read; the revision is its binding. Neither claim takes the other's kind (`NotAFileGroup` /
   `NotAServerGroup`). `DETAILS.md` § A server group.
 
-Service layer above this (selectors, analytics): `../../suggested_ops/CLAUDE.md`.
+Service layer above this (selectors, analytics): `../../agent/suggested_ops/CLAUDE.md`.

@@ -31,9 +31,9 @@ use std::collections::HashMap;
 
 use rusqlite::Connection;
 
-use super::AgentStoreError;
 use super::wake_place::{WakePlace, wake_place};
-use crate::agent::types::ConversationOrigin;
+use crate::main_db::AgentStoreError;
+use crate::main_db::types::ConversationOrigin;
 
 /// Opens a matched run inside a `snippet()` excerpt. Private-use, so it can't be typed text.
 const MATCH_START: char = '\u{E000}';

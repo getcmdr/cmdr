@@ -17,7 +17,8 @@ use crate::agent::llm::types::{
 };
 use crate::agent::pricing::PricedCost;
 use crate::agent::store::{TurnLimit, TurnStats};
-use crate::agent::types::{ProposalOutcomes, TurnOrigin};
+use crate::agent::types::ProposalOutcomes;
+use crate::main_db::types::TurnOrigin;
 
 /// What opens a turn: what the person typed, or what a wake noticed.
 ///

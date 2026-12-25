@@ -7,7 +7,7 @@
 //!
 //! - `llm`: the `AgentLlm` seam — the provider-agnostic trait, its
 //!   genai-backed impl, the deterministic fake, and the typed message-part model.
-//! - `store`: the `main.db` durable store; `start(app)` lands here.
+//! - `store`: the conversations, messages, and spend in `crate::main_db`; `start(app)` opens it.
 //! - `suggested_ops`: the service over the proposal spine (selector resolution against the
 //!   drive index, and the acceptance-rate metric).
 //! - `memory`: the Markdown folder the agent writes about the user, jailed and capped.
@@ -36,36 +36,7 @@ pub mod tool_gate;
 pub mod types;
 pub mod wake;
 
-use std::path::{Path, PathBuf};
-
 use tauri::{AppHandle, Manager};
-
-use rusqlite::Connection;
-
-/// The managed-state handle to `main.db`: the resolved DB path, plus connection factories
-/// the chat runtime opens read/write connections from. Registered by [`start`]. Held
-/// as a path (not a live `Connection`, which isn't `Sync`); the chat runtime owns the write-connection
-/// lifetime and single-writer discipline.
-pub struct AgentDb {
-    db_path: PathBuf,
-}
-
-impl AgentDb {
-    /// The `main.db` path.
-    pub fn db_path(&self) -> &Path {
-        &self.db_path
-    }
-
-    /// Open a fresh read-only connection.
-    pub fn open_read_connection(&self) -> Result<Connection, store::AgentStoreError> {
-        store::open_read_connection(&self.db_path)
-    }
-
-    /// Open a fresh write connection (runs the migration ladder, idempotent).
-    pub fn open_write_connection(&self) -> Result<Connection, store::AgentStoreError> {
-        store::open_write_connection(&self.db_path)
-    }
-}
 
 /// Follows a setting the agent reads fresh from `settings.json`, once the file holds the new value
 /// (`settings::store_watch` calls it, whichever window made the change).
@@ -95,7 +66,7 @@ pub fn follow_settings_move(app: &AppHandle, moved: crate::settings::store_watch
     }
 }
 
-/// Open `main.db` and register the [`AgentDb`] handle in managed state so the chat runtime
+/// Open `main.db` and register the [`AgentDb`](crate::main_db::AgentDb) handle in managed state so the chat runtime
 /// can read and write. Modeled on `operation_log_host::start`: the store owns the schema
 /// lifecycle on open (migrate forward, recreate a genuinely unparseable file, or refuse a
 /// downgrade). Failure is non-fatal — the app runs without the agent store rather than
@@ -108,27 +79,25 @@ pub fn start(app: &AppHandle) {
             return;
         }
     };
-    let db_path = store::main_db_path(&data_dir);
+    let db_path = crate::main_db::main_db_path(&data_dir);
 
     // Open the store to run the schema lifecycle; the returned handle is dropped (its
     // connection is only needed to migrate). The runtime opens its own connections from
     // the managed path.
-    match store::AgentStore::open(&db_path) {
+    match crate::main_db::AgentStore::open(&db_path) {
         Ok(store) => {
             // Exactly once per launch, before anything can read a proposal: an `approved`
             // group found on disk is one the app died mid-execution on, so it becomes
             // `interrupted` (the user's to re-approve or discard). ❌ This can't live in
             // `open_write_connection`, which runs on every connection open and would
             // reclassify a group that is genuinely executing right now.
-            if let Err(e) = store::proposals::recover_interrupted_groups(store.conn()) {
+            if let Err(e) = crate::main_db::proposals::recover_interrupted_groups(store.conn()) {
                 log::warn!(target: "agent::store", "interrupted-proposal sweep didn't run: {e}");
             }
             // Right after it: a thread line still saying "running" outlived its operation, so it
             // gets the ending it had. Never "running…" forever.
             outcomes::settle_stale_thread_lines(store.conn());
-            app.manage(AgentDb {
-                db_path: db_path.clone(),
-            });
+            app.manage(crate::main_db::AgentDb::new(db_path.clone()));
             app.manage(crate::tools::propose::rename::AcceptedRenamePreflights::default());
             app.manage(crate::tools::propose::rename::RenameChecks::default());
             app.manage(crate::tools::propose::evidence::ImageFactsLedger::default());

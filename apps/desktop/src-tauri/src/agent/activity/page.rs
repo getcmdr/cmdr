@@ -19,9 +19,8 @@ use super::wire::{
     ActivitySourceFilter, ActivityStore, SecurityActivity,
 };
 use crate::agent::store::activity::{ActivityRowFilter, StoredActivity, activity_before};
-use crate::agent::types::{
-    ActivityActor, ActivityKind, ActivityTrigger, ConversationOrigin, ProposalStatus, ProposalVerb,
-};
+use crate::agent::types::{ActivityActor, ActivityKind, ActivityTrigger};
+use crate::main_db::types::{ConversationOrigin, ProposalStatus, ProposalVerb};
 use crate::security_log::{
     ContentTool, Initiator as SecurityInitiator, LogLine, McpRejection, ProtectedContent, SecurityEvent,
 };

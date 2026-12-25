@@ -35,11 +35,11 @@ use rusqlite::Connection;
 
 use super::changed::{self, SuggestionChange};
 use crate::agent::memory::MemoryStore;
-use crate::agent::store::AgentStoreError;
-use crate::agent::store::proposals::{
+use crate::main_db::AgentStoreError;
+use crate::main_db::proposals::{
     ClaimedServer, CompleteOutcome, ServerClaimOutcome, ServerDraft, claim_server_group, mark_server_group_completed,
 };
-use crate::agent::types::DraftProtocol;
+use crate::main_db::types::DraftProtocol;
 use crate::network::manual_servers::{AddServerError, ManualConnectResult};
 use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::ssh_config::SshHost;

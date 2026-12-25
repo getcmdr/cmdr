@@ -10,8 +10,8 @@ use rusqlite::{Connection, params};
 
 use super::super::*;
 use super::{group_with_ops, migrated_conn, status_of};
-use crate::agent::store::{AgentStoreError, ServerDraftProblem, open_write_connection};
-use crate::agent::types::{DraftProtocol, ProposalStatus, ProposalVerb, Reversibility, ServerSaveNote};
+use crate::main_db::types::{DraftProtocol, ProposalStatus, ProposalVerb, Reversibility, ServerSaveNote};
+use crate::main_db::{AgentStoreError, ServerDraftProblem, open_write_connection};
 
 fn sftp_draft(host: &str) -> ServerDraft {
     ServerDraft {
@@ -203,7 +203,7 @@ fn a_server_claim_on_an_old_revision_refuses_and_leaves_the_group_pending() {
 #[test]
 fn two_concurrent_server_claims_leave_exactly_one_winner() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = crate::agent::store::main_db_path(dir.path());
+    let db_path = crate::main_db::main_db_path(dir.path());
     let setup = open_write_connection(&db_path).expect("open");
     let group_id = add_group(&setup);
     drop(setup);

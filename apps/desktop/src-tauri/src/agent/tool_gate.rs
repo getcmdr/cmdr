@@ -18,7 +18,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::agent::llm::types::{AgentToolCall, AgentToolResult, ToolId};
-use crate::agent::types::TurnOrigin;
+use crate::main_db::types::TurnOrigin;
 use crate::tools::error_codes::INVALID_PARAMS;
 use crate::tools::policy::{CallFacts, Refusal, Verdict, admit};
 use crate::tools::propose::evidence::EvidenceScope;

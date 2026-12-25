@@ -7,7 +7,7 @@ use crate::agent::chat::budget::estimate_serialized_tokens;
 use crate::tools::resources::logs::{LOG_DEFAULT_LIMIT, LogOptions, log_lines_of_window};
 
 fn ask_cmdr() -> ToolCtx {
-    ToolCtx::for_agent(crate::agent::types::TurnOrigin::Text, CancellationToken::new(), None)
+    ToolCtx::for_agent(crate::main_db::types::TurnOrigin::Text, CancellationToken::new(), None)
 }
 
 fn log_options() -> LogOptions {

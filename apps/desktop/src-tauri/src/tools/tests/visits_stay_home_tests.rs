@@ -20,7 +20,7 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio_util::sync::CancellationToken;
 
-use crate::agent::types::TurnOrigin;
+use crate::main_db::types::TurnOrigin;
 use crate::test_support::{TestDir, capture_logs, ensure_system_drive_root_volume, isolate_secrets, native_app_path};
 use crate::tools::resources::get_all_resources;
 use crate::tools::table_tools;

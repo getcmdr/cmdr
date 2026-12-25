@@ -7,11 +7,11 @@ use rusqlite::Connection;
 
 use super::selector::mount_root_to_join;
 use super::*;
-use crate::agent::store::proposals::{
+use crate::location::Location;
+use crate::main_db::proposals::{
     AcceptanceOutcome, ClaimOutcome, GroupIntent, NewSweep, get_group, page_ops, record_acceptance,
 };
-use crate::agent::store::{MIGRATIONS, run_migrations};
-use crate::location::Location;
+use crate::main_db::{MIGRATIONS, run_migrations};
 
 /// A drive index that answers from a fixed list, and counts how often it's asked. The count is
 /// what proves freeze-at-creation: a selector that got re-resolved would ask twice.
@@ -116,7 +116,7 @@ fn a_selector_freezes_at_creation_and_is_never_resolved_again() {
         &conn,
         group_id,
         0,
-        &crate::agent::store::proposals::OpSelection::all_except(&[]),
+        &crate::main_db::proposals::OpSelection::all_except(&[]),
         200,
     )
     .expect("preflight") else {
@@ -232,11 +232,11 @@ fn a_reason_given_in_the_review_reaches_the_agent_with_the_files_it_was_about() 
         "{learned:?}"
     );
     let rejected = get_group(&conn, group_id).expect("read").expect("the group");
-    let followup = crate::agent::store::proposals::decision_of(
+    let followup = crate::agent::store::thread_line::decision_of(
         &conn,
         &rejected,
         5,
-        crate::agent::types::ProposalOutcomeKind::Rejected,
+        crate::main_db::types::ProposalOutcomeKind::Rejected,
     );
     assert_eq!(followup.reason.as_deref(), Some("still seeding these"));
 }
@@ -294,14 +294,14 @@ fn a_decision_shows_up_in_the_thread_that_suggested_it() {
         _ => None,
     });
     let decided = decided.expect("the thread says what the user answered");
-    assert_eq!(decided.verb, crate::agent::types::ProposalVerb::Trash);
+    assert_eq!(decided.verb, crate::main_db::types::ProposalVerb::Trash);
     assert_eq!(decided.ops, 1);
 }
 
 // ── What an open thread hears, live ───────────────────────────────────────────
 
 /// One decision as it was announced: the thread it was for, its timeline row, and the answer.
-type Announced = (i64, i64, crate::agent::types::ProposalDecision);
+type Announced = (i64, i64, crate::main_db::types::ProposalDecision);
 
 /// The decisions this test's thread has announced to the windows since the last call.
 /// Everything else on the turn transport is dropped, so a test reads only what it asks about.
@@ -353,7 +353,7 @@ fn a_rejection_is_announced_to_the_thread_that_suggested_it() {
     let (to_thread, row_id, decision) = &announced[0];
     assert_eq!(*to_thread, conversation_id);
     assert_eq!(*row_id, decision_row_id(&conn, conversation_id));
-    assert_eq!(decision.outcome, crate::agent::types::ProposalOutcomeKind::Rejected);
+    assert_eq!(decision.outcome, crate::main_db::types::ProposalOutcomeKind::Rejected);
 }
 
 /// ⚠️ **An approval's line is written at SETTLE, so that is when it is announced.** The claim
@@ -368,7 +368,7 @@ fn an_approval_is_announced_when_it_settles_and_not_when_it_is_claimed() {
         &conn,
         group_id,
         0,
-        &crate::agent::store::proposals::OpSelection::all_except(&[]),
+        &crate::main_db::proposals::OpSelection::all_except(&[]),
         150,
     )
     .expect("preflight");
@@ -390,13 +390,13 @@ fn an_approval_is_announced_when_it_settles_and_not_when_it_is_claimed() {
     assert_eq!(*to_thread, conversation_id);
     assert_eq!(*row_id, decision_row_id(&conn, conversation_id));
     assert!(
-        matches!(decision.outcome, crate::agent::types::ProposalOutcomeKind::Ran { .. }),
+        matches!(decision.outcome, crate::main_db::types::ProposalOutcomeKind::Ran { .. }),
         "{decision:?}"
     );
 }
 
 /// Every decision row a thread's timeline holds, in order.
-fn decision_rows(conn: &Connection, conversation_id: i64) -> Vec<(i64, crate::agent::types::ProposalDecision)> {
+fn decision_rows(conn: &Connection, conversation_id: i64) -> Vec<(i64, crate::main_db::types::ProposalDecision)> {
     crate::agent::store::list_messages(conn, conversation_id, 100, 0)
         .expect("messages")
         .into_iter()
@@ -417,7 +417,7 @@ fn an_approved_group_in_a_thread(conn: &Connection) -> (i64, i64) {
         conn,
         group_id,
         0,
-        &crate::agent::store::proposals::OpSelection::all_except(&[]),
+        &crate::main_db::proposals::OpSelection::all_except(&[]),
         150,
     )
     .expect("preflight");
@@ -431,7 +431,7 @@ fn an_approved_group_in_a_thread(conn: &Connection) -> (i64, i64) {
 /// outcome: one row per decision, announced twice under the same id so the rail patches it.
 #[test]
 fn an_approval_shows_running_at_start_and_settles_in_the_same_line() {
-    use crate::agent::types::ProposalOutcomeKind;
+    use crate::main_db::types::ProposalOutcomeKind;
     let conn = migrated_conn();
     let (conversation_id, group_id) = an_approved_group_in_a_thread(&conn);
     announced_decisions();
@@ -467,10 +467,10 @@ fn an_approval_shows_running_at_start_and_settles_in_the_same_line() {
 /// then, and the late "running" must not add a second one or roll the outcome back.
 #[test]
 fn a_settle_that_beats_the_running_line_keeps_the_outcome() {
-    use crate::agent::types::ProposalOutcomeKind;
+    use crate::main_db::types::ProposalOutcomeKind;
     let conn = migrated_conn();
     let (conversation_id, group_id) = an_approved_group_in_a_thread(&conn);
-    crate::agent::store::proposals::mark_group_completed(&conn, group_id).expect("settle");
+    crate::main_db::proposals::mark_group_completed(&conn, group_id).expect("settle");
     outcomes::record_completion(&conn, None, group_id, 300);
     announced_decisions();
 
@@ -486,12 +486,12 @@ fn a_settle_that_beats_the_running_line_keeps_the_outcome() {
 /// "running…" forever: the recovery sweep froze the group as interrupted, and its line says so.
 #[test]
 fn a_running_line_whose_app_died_reads_interrupted_at_the_next_launch() {
-    use crate::agent::types::ProposalOutcomeKind;
+    use crate::main_db::types::ProposalOutcomeKind;
     let conn = migrated_conn();
     let (conversation_id, group_id) = an_approved_group_in_a_thread(&conn);
     outcomes::record_running(&conn, group_id, 210);
 
-    crate::agent::store::proposals::recover_interrupted_groups(&conn).expect("sweep");
+    crate::main_db::proposals::recover_interrupted_groups(&conn).expect("sweep");
     outcomes::settle_stale_thread_lines(&conn);
 
     let rows = decision_rows(&conn, conversation_id);
@@ -503,13 +503,13 @@ fn a_running_line_whose_app_died_reads_interrupted_at_the_next_launch() {
 /// launch pass gives the line the outcome the op rows already hold, never a stuck "running…".
 #[test]
 fn a_running_line_whose_settle_was_lost_gets_its_outcome_at_the_next_launch() {
-    use crate::agent::types::ProposalOutcomeKind;
+    use crate::main_db::types::ProposalOutcomeKind;
     let conn = migrated_conn();
     let (conversation_id, group_id) = an_approved_group_in_a_thread(&conn);
     outcomes::record_running(&conn, group_id, 210);
-    crate::agent::store::proposals::mark_group_completed(&conn, group_id).expect("settle");
+    crate::main_db::proposals::mark_group_completed(&conn, group_id).expect("settle");
 
-    crate::agent::store::proposals::recover_interrupted_groups(&conn).expect("sweep");
+    crate::main_db::proposals::recover_interrupted_groups(&conn).expect("sweep");
     outcomes::settle_stale_thread_lines(&conn);
 
     let rows = decision_rows(&conn, conversation_id);
@@ -884,8 +884,8 @@ fn a_root_the_index_doesnt_hold_refuses_rather_than_matching_nothing() {
 
 /// An SFTP add in a fresh thread, proposed through the service like any group.
 fn a_server_group_in_a_thread(conn: &Connection) -> (i64, i64) {
-    use crate::agent::store::proposals::ServerDraft;
-    use crate::agent::types::DraftProtocol;
+    use crate::main_db::proposals::ServerDraft;
+    use crate::main_db::types::DraftProtocol;
     let conversation_id = crate::agent::store::create_conversation(conn, "Servers", 50, None).expect("thread");
     let group = NewGroup {
         proposer: Initiator::Agent,
@@ -946,7 +946,7 @@ fn rejecting_a_server_group_teaches_the_agent_which_server() {
     );
     let rows = decision_rows(&conn, conversation_id);
     assert_eq!(rows.len(), 1, "{rows:?}");
-    assert_eq!(rows[0].1.protocol, Some(crate::agent::types::DraftProtocol::Sftp));
+    assert_eq!(rows[0].1.protocol, Some(crate::main_db::types::DraftProtocol::Sftp));
     assert_eq!(rows[0].1.ops, 0);
 }
 
@@ -1156,8 +1156,8 @@ fn a_servers_name_cannot_pass_for_the_users_reason() {
 /// the thread and to the agent alike.
 #[test]
 fn a_completed_server_group_says_what_was_saved() {
-    use crate::agent::store::proposals::{ServerClaimOutcome, claim_server_group, mark_server_group_completed};
-    use crate::agent::types::{ProposalOutcomeKind, ServerSaveNote};
+    use crate::main_db::proposals::{ServerClaimOutcome, claim_server_group, mark_server_group_completed};
+    use crate::main_db::types::{ProposalOutcomeKind, ServerSaveNote};
     let conn = migrated_conn();
     let (_dir, memory) = memory_store();
     let (conversation_id, group_id) = a_server_group_in_a_thread(&conn);

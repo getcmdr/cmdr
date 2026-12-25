@@ -6,6 +6,7 @@ use super::unsent_cards::UnsentCards;
 use super::*;
 use crate::agent::chat::spend_pause::{SpendPause, current_limit, wall_clock};
 use crate::agent::llm::types::about_card::test_support::handed_file;
+use crate::main_db;
 use crate::test_support::TestDir;
 
 fn answer() -> Program {
@@ -96,7 +97,7 @@ impl Rail {
     fn with_a_card() -> Self {
         let dir = TestDir::new("ask-cmdr-unsent-card");
         let db = dir.as_ref().join("main.db");
-        let id = conversation(&store::open_write_connection(&db).expect("the store"));
+        let id = conversation(&main_db::open_write_connection(&db).expect("the store"));
         let runtime = ChatRuntime::new(db.clone());
         runtime.hold_card(id, handed_file("AVF_INFO"));
         Self {
@@ -142,7 +143,7 @@ impl Rail {
     /// The rail's load: how many cards the page shows, and whether one is unsent. `meanwhile`
     /// runs on either side of the page's own read.
     fn loads(&self, before: impl FnOnce(), after: impl FnOnce()) -> (usize, bool) {
-        let conn = store::open_read_connection(&self.db).expect("the store");
+        let conn = main_db::open_read_connection(&self.db).expect("the store");
         let read = |conn: &Connection| {
             before();
             let page = store::list_messages(conn, self.id, 50, 0)?;
@@ -162,7 +163,7 @@ impl Rail {
 
     /// What the first turn does on its first `End`, from its own connection.
     fn stores_the_row(&self) {
-        let conn = store::open_write_connection(&self.db).expect("the store");
+        let conn = main_db::open_write_connection(&self.db).expect("the store");
         let parts = [AgentPart::AboutCard(Box::new(handed_file("AVF_INFO")))];
         store::append_message(&conn, self.id, AgentRole::User, &parts, "", None, None, 1).expect("it stores");
     }

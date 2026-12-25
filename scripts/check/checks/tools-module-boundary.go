@@ -21,13 +21,10 @@ import (
 // toolsAllowedAgentImports are the only `crate::agent` paths `tools/` may name, matched as
 // a whole path or a prefix ending at a `::`.
 var toolsAllowedAgentImports = []string{
-	"store",
 	"suggested_ops",
 	"memory",
 	"chat::budget",
-	"types",
 	"llm::types",
-	"AgentDb",
 }
 
 type moduleBoundaryViolation struct {

@@ -109,6 +109,7 @@ mod listing_index_sizes;
 mod location;
 #[cfg(target_os = "macos")]
 mod macos_icons;
+mod main_db;
 mod main_window_show;
 mod main_window_visibility;
 // What an organization's MDM profile restricts (telemetry, updates, AI).

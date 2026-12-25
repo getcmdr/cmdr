@@ -6,8 +6,8 @@
 //! another approved card) can make either answer change.
 
 use super::saved::{SavedRow, SavedServers};
-use crate::agent::store::proposals::ServerDraft;
-use crate::agent::types::DraftProtocol;
+use crate::main_db::proposals::ServerDraft;
+use crate::main_db::types::DraftProtocol;
 use crate::saved_servers::ServerTarget;
 use crate::saved_servers::target_ids::place_id;
 

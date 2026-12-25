@@ -27,9 +27,9 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::{ToolError, ToolResult, fit_to_result_budget, flush_pane_state, pane_target_paths, target_pane_state};
-use crate::agent::AgentDb;
-use crate::agent::store::proposals::{GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot};
 use crate::ignore_poison::IgnorePoison;
+use crate::main_db::AgentDb;
+use crate::main_db::proposals::{GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot};
 use crate::multi_rename::app_host::app_multi_rename;
 use crate::multi_rename::media::{FileJob, Loader, MediaRead, SessionMedia};
 use crate::multi_rename::plan::{Compiled, MultiRenameSpec, NameEdits, NoMedia, PreviewRow, RowStatus, preview_names};
@@ -721,7 +721,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
         rationale: request.rationale,
     };
     let proposed = tokio::task::spawn_blocking(move || {
-        let conn = crate::agent::store::open_write_connection(&db_path)?;
+        let conn = crate::main_db::open_write_connection(&db_path)?;
         crate::agent::suggested_ops::propose(&conn, &sweep, std::slice::from_ref(&group), now_secs())
     })
     .await

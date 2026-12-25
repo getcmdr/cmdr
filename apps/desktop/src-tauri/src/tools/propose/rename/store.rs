@@ -36,12 +36,12 @@ use std::sync::Mutex;
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 
-use crate::agent::store::AgentStoreError;
-use crate::agent::store::proposals::{
+use crate::ignore_poison::IgnorePoison;
+use crate::main_db::AgentStoreError;
+use crate::main_db::proposals::{
     GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot, ProposalOp, get_group, page_ops,
 };
-use crate::agent::types::ProposalStatus;
-use crate::ignore_poison::IgnorePoison;
+use crate::main_db::types::ProposalStatus;
 use crate::tools::propose::evidence::{EvidenceCoverage, EvidenceSource, RenameEvidence};
 use cmdr_operation_log::types::Initiator;
 

@@ -1,7 +1,7 @@
 # Suggested ops (`agent/suggested_ops/`)
 
 The service over the proposal spine: turning a selector into a frozen op list, and reporting acceptance rate. The rows,
-the lifecycle machine, and the claim transaction are `../store/proposals/CLAUDE.md`'s. Depth: `DETAILS.md`.
+the lifecycle machine, and the claim transaction are `../../main_db/proposals/CLAUDE.md`'s. Depth: `DETAILS.md`.
 
 ## Module map
 

@@ -24,10 +24,10 @@ use cmdr_fs::deadline::{BlockingBudget, BudgetHold, io_budget, timeout_detached_
 use cmdr_fs::log_error::LogError;
 use serde::Serialize;
 
-use crate::agent::store::proposals::ProposalGroup;
-use crate::agent::types::ProposalVerb;
 use crate::file_system::volume::VolumeError;
 use crate::ignore_poison::IgnorePoison;
+use crate::main_db::proposals::ProposalGroup;
+use crate::main_db::types::ProposalVerb;
 use crate::tools::agent_path::Landing;
 
 /// How long the destination check may take on a local disk or a kernel mount before the row

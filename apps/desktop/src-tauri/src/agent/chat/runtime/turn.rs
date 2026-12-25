@@ -34,7 +34,8 @@ use crate::agent::llm::AgentLlm;
 use crate::agent::llm::types::{
     AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentToolResult, AgentUsage, ToolDeclaration,
 };
-use crate::agent::store::{self, AgentStoreError, TurnLimit, TurnLimitKind, TurnStats};
+use crate::agent::store::{self, TurnLimit, TurnLimitKind, TurnStats};
+use crate::main_db::AgentStoreError;
 
 /// Drive one turn to completion, persisting crash-safely and staying within budget.
 /// Pure of Tauri: it needs only the seams (`llm`, `dispatcher`), a write `Connection`,

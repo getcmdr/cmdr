@@ -19,9 +19,11 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
-use super::super::store::proposals::{count_ops, decision_of, get_sweep, rejected_groups_since};
-use super::super::types::{OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalOutcomes};
+use super::super::types::ProposalOutcomes;
 use super::{WakeReadiness, WakeSettings};
+use crate::agent::store::thread_line::decision_of;
+use crate::main_db::proposals::{count_ops, get_sweep, rejected_groups_since};
+use crate::main_db::types::{OpStatus, ProposalDecision, ProposalOutcomeKind};
 
 const LOG_TARGET: &str = "agent::wake";
 

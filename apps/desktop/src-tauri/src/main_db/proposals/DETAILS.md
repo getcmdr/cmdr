@@ -1,7 +1,7 @@
 # Proposal spine details
 
-Pull-tier docs for `agent/store/proposals/`. Must-knows live in `CLAUDE.md`. The service above:
-`../../suggested_ops/DETAILS.md`. The review surface: `apps/desktop/src/lib/suggested-ops/DETAILS.md`.
+Pull-tier docs for `main_db/proposals/`. Must-knows live in `CLAUDE.md`. The service above:
+`../../agent/suggested_ops/DETAILS.md`. The review surface: `apps/desktop/src/lib/suggested-ops/DETAILS.md`.
 
 ## Why three levels, and why the middle one is the unit
 
@@ -82,7 +82,7 @@ reviewable, and a half-written GROUP is what would matter — that one is atomic
 
 ## Statuses, and who owns each one
 
-`ProposalStatus` (`agent/types.rs`):
+`ProposalStatus` (`../types.rs`):
 
 - `pending` — the only mutable state. The agent may re-propose it; the user may approve or reject it. No expiry: a
   suggestion waits as long as it takes.
@@ -148,12 +148,12 @@ run leaves no `approved` rows.
   little: nearly every op in a live group is `pending`.
 - **The creation snapshot (`snapshot_size` / `snapshot_mtime` / `snapshot_inode`) is nullable.** A selector fills it
   from the index row; an explicit path list (and a rename plan) gets one bounded stat per path through the source volume before the write
-  (`../../../tools/suggestions/snapshot.rs`), and a path that was missing, refused, or too slow stays `NULL`. Display
-  only: execution binds a LIVE stat at preflight (`../../suggested_ops/CLAUDE.md`).
+  (`../../tools/suggestions/snapshot.rs`), and a path that was missing, refused, or too slow stays `NULL`. Display
+  only: execution binds a LIVE stat at preflight (`../../agent/suggested_ops/CLAUDE.md`).
 - **`selector` holds the selector's JSON**, for display and provenance. It is never re-run, and that half needs no
-  rule: `../../suggested_ops/tests.rs::a_selector_freezes_at_creation_and_is_never_resolved_again` counts the
+  rule: `../../agent/suggested_ops/tests.rs::a_selector_freezes_at_creation_and_is_never_resolved_again` counts the
   resolver's calls across propose → preflight → approve and fails at two. Why freezing is what makes "what the user
-  saw is what runs" true: `../../suggested_ops/DETAILS.md`.
+  saw is what runs" true: `../../agent/suggested_ops/DETAILS.md`.
 - Every classification column is a TEXT token, so `main.db` stays `sqlite3`-inspectable and nothing branches on a
   message string.
 - **A server group's `source_volume_id`** is the edited place's id, or `""` for an add, and nothing reads it (§ A server
@@ -184,7 +184,7 @@ the claim are `server.rs`, the fail-closed read `read.rs`).
 
 **Why a variant, not a sibling `server_proposals` table**: one lifecycle. Sweeps, the `pending`-only amend with its
 `revision`, the claim's `pending → approved`, rejection, the recovery sweep, the thread line, the agent hearing every
-answer (`../../outcomes.rs`), the badge (`count_pending` counts groups), `suggestions-changed`, analytics, and
+answer (`../../agent/outcomes.rs`), the badge (`count_pending` counts groups), `suggestions-changed`, analytics, and
 `list_suggestions` all apply unchanged. A sibling table would duplicate each, or leave a server card outside one: a
 badge that doesn't count it, an answer the agent never hears.
 
@@ -211,7 +211,7 @@ intent and deletes it for a file one, in the same transaction.
 **Completion and give-back.** `mark_server_group_completed` is the file group's conditional `approved → completed` plus
 the `ServerSaveNote` (a save that wrote the host but not its share) in the same transaction. `release_claim` gives a
 server claim back unchanged (zero ops, so its no-outcome guard holds trivially); WHEN it may is the approval service's
-call: only a save that wrote nothing (`../../suggested_ops/DETAILS.md` § Approving a server, which also says why no save
+call: only a save that wrote nothing (`../../agent/suggested_ops/DETAILS.md` § Approving a server, which also says why no save
 writes a note today). A completed group never goes back. `recover_interrupted_groups` freezes an
 `approved` server group as `interrupted`: the app died mid-save, and nothing knows whether it landed.
 
@@ -237,13 +237,13 @@ persistence layer.
 
 ## A decided group's thread line
 
-`thread_line.rs`, over `proposals.thread_line_id` (migration v10, `ON DELETE SET NULL` so a deleted thread just drops
+`../../agent/store/thread_line.rs`, over `proposals.thread_line_id` (migration v10, `ON DELETE SET NULL` so a deleted thread just drops
 the pointer). The row is an ordinary `role = 'event'` `ProposalDecided` row; the column is how a settle finds the
 "running" line its start wrote, so the thread keeps one line per decision. `open_running_line` writes only for a group
 still `approved` with no line yet, and `settle_line` rewrites the line it finds (keeping its id and `seq`) or appends
 one. Each checks the pointer and writes in one `BEGIN IMMEDIATE`, because start and settle run on different connections
 and a quick operation can settle first. `running_lines` (a `json_extract` over the joined rows) is the launch pass's read.
-Why the line exists at all: `../../suggested_ops/DETAILS.md` § What the user's answer teaches the agent.
+Why the line exists at all: `../../agent/suggested_ops/DETAILS.md` § What the user's answer teaches the agent.
 
 ## A destination a route serves is unrepresentable
 

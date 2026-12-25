@@ -3,7 +3,7 @@
 use rusqlite::{Connection, params};
 
 use super::super::AgentStoreError;
-use crate::agent::types::{OpStatus, ProposalStatus};
+use crate::main_db::types::{OpStatus, ProposalStatus};
 
 /// What marking a group completed did.
 #[derive(Debug, Clone, PartialEq, Eq)]

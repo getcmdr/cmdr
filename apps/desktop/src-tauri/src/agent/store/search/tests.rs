@@ -11,7 +11,7 @@ use crate::agent::store::{append_message, create_conversation, rename_conversati
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
     conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
-    crate::agent::store::run_migrations(&conn, crate::agent::store::MIGRATIONS).expect("migrate");
+    crate::main_db::run_migrations(&conn, crate::main_db::MIGRATIONS).expect("migrate");
     conn
 }
 

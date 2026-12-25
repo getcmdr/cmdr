@@ -13,7 +13,7 @@ use super::super::AgentStoreError;
 use super::draft::{ServerDraft, ServerEdit};
 use super::read::{get_group, read_sidecar};
 use super::{CompleteOutcome, ProposalGroup, mark_group_completed};
-use crate::agent::types::{ProposalStatus, ServerSaveNote};
+use crate::main_db::types::{ProposalStatus, ServerSaveNote};
 
 /// A server group the claim moved into `approved`, with what to save.
 #[derive(Debug, Clone, PartialEq, Eq)]

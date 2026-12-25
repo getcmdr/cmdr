@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use super::super::AgentStoreError;
 use super::read::get_group;
 use super::{ProposalGroup, decode_token};
-use crate::agent::types::{OpStatus, ProposalStatus};
+use crate::main_db::types::{OpStatus, ProposalStatus};
 
 /// What a group's live op set is, in constant memory: how many ops it holds and a hash of
 /// the values they carry.

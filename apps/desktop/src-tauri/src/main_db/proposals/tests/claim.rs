@@ -9,8 +9,8 @@ use rusqlite::params;
 
 use super::super::*;
 use super::{group_with_ops, migrated_conn, status_of};
-use crate::agent::store::open_write_connection;
-use crate::agent::types::{OpStatus, ProposalStatus};
+use crate::main_db::open_write_connection;
+use crate::main_db::types::{OpStatus, ProposalStatus};
 
 /// Preflight a whole group and claim it: the happy path, so the refusals below mean
 /// something.
@@ -199,7 +199,7 @@ fn a_second_preflight_reselects_what_the_first_deselected() {
 #[test]
 fn two_concurrent_claims_leave_exactly_one_winner_and_a_typed_refusal() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let db_path = crate::agent::store::main_db_path(dir.path());
+    let db_path = crate::main_db::main_db_path(dir.path());
     let setup = open_write_connection(&db_path).expect("open");
     let group_id = group_with_ops(&setup, 200);
     record_acceptance(&setup, group_id, 0, &OpSelection::all_except(&[]), 200).expect("preflight");

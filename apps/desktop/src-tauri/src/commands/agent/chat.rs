@@ -28,6 +28,7 @@
 //! its own registration beside that turn's; [`ask_cmdr_cancel`] trips every one of them. The registry itself is `agent::chat::cancel`, one level
 //! down, because a WAKE registers in it too and may not import upward.
 
+use crate::main_db;
 use std::path::Path;
 
 use tauri::{AppHandle, Manager};
@@ -39,7 +40,6 @@ use super::{
     ModelWindowView, now_secs,
 };
 use crate::about::handoff::{self, Claimed, Stash};
-use crate::agent::AgentDb;
 use crate::agent::chat::budget;
 use crate::agent::chat::cancel::{self, TurnRun};
 use crate::agent::chat::runtime::{AgentChatEvent, ChatRuntime, RecordedSlotEvent};
@@ -54,6 +54,7 @@ use crate::agent::chat::stream::{AgentErrorKindView, AskCmdrStreamEvent, emit_tu
 use crate::agent::llm::AgentLlm;
 use crate::agent::llm::types::{AboutCardPart, ProviderTag};
 use crate::agent::store;
+use crate::main_db::AgentDb;
 
 // ── What a thread's slot would be right now ────────────────────────────────────
 
@@ -496,7 +497,7 @@ fn open_thread(
     db_path: &Path,
     about: Option<(Claimed<'_>, AboutCardPart)>,
     text: &str,
-) -> Result<i64, store::AgentStoreError> {
+) -> Result<i64, main_db::AgentStoreError> {
     let id = create_conversation_now(db_path, about.as_ref().map(|(_, card)| card), text)?;
     if let Some((claimed, card)) = about {
         runtime.hold_card(id, card);
@@ -511,8 +512,8 @@ fn create_conversation_now(
     db_path: &Path,
     about: Option<&AboutCardPart>,
     text: &str,
-) -> Result<i64, store::AgentStoreError> {
-    let conn = store::open_write_connection(db_path)?;
+) -> Result<i64, main_db::AgentStoreError> {
+    let conn = main_db::open_write_connection(db_path)?;
     store::create_conversation(
         &conn,
         &crate::agent::chat::runtime::thread_title(about, text),
@@ -576,7 +577,7 @@ mod tests {
             .expect("still waiting");
         let id = open_thread(&runtime, &db_path, claimed, "What is it?").expect("a thread");
         assert!(stash.claim(&handoff_id).is_none(), "spent");
-        let conn = store::open_read_connection(&db_path).expect("the store");
+        let conn = main_db::open_read_connection(&db_path).expect("the store");
         let (_, unsent) = runtime.read_with_unsent_card(&conn, id, |_| Ok(())).expect("it reads");
         assert_eq!(unsent.expect("the thread holds it").item.path, "/Volumes/CAM/AVF_INFO");
     }

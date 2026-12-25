@@ -42,7 +42,7 @@ func TestToolsBoundary_FlagsAnAgentImportInMcp(t *testing.T) {
 
 func TestToolsBoundary_FlagsEvenAnAllowedAgentModuleInMcp(t *testing.T) {
 	_, err := runToolsBoundaryOn(t, map[string]string{
-		"mcp/auth.rs": "fn f() { crate::agent::store::open_read_connection(); }\n",
+		"mcp/auth.rs": "fn f() { crate::agent::memory::store_for(); }\n",
 	})
 	if err == nil {
 		t.Fatal("expected a violation: `mcp` may name no `agent` module at all")
@@ -55,8 +55,8 @@ func TestToolsBoundary_FlagsAnUnlistedAgentModuleInTools(t *testing.T) {
 		"bare module": "use crate::agent;\n",
 		"llm sibling": "use crate::agent::llm::fake::FakeAgentLlm;\n",
 		"chat ":       "use crate::agent::chat::runtime::ChatRuntime;\n",
-		"brace group": "use crate::agent::{store::x, wake::y};\n",
-		"multi-line":  "use crate::agent::{\n    types::A,\n    outcomes::B,\n};\n",
+		"brace group": "use crate::agent::{memory::x, wake::y};\n",
+		"multi-line":  "use crate::agent::{\n    memory::A,\n    outcomes::B,\n};\n",
 		"nested":      "use crate::agent::llm::{types::A, fake::B};\n",
 		"root group":  "use crate::{agent, location};\n",
 		"relative":    "use super::super::agent::wake::job;\n",
@@ -72,15 +72,12 @@ func TestToolsBoundary_FlagsAnUnlistedAgentModuleInTools(t *testing.T) {
 
 func TestToolsBoundary_AcceptsEveryListedAgentImportInTools(t *testing.T) {
 	for _, source := range []string{
-		"use crate::agent::store::proposals::OpSelection;\n",
 		"use crate::agent::suggested_ops::facts::RunsAs;\n",
 		"use crate::agent::memory::MemoryStore;\n",
 		"use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};\n",
-		"use crate::agent::types::{OpStatus, ProposalStatus};\n",
 		"use crate::agent::llm::types::{ToolDeclaration, ToolId};\n",
-		"use crate::agent::AgentDb;\n",
-		"use crate::agent::{AgentDb, store::x, types as t};\n",
-		"use crate::agent::store::{self, MIGRATIONS};\n",
+		"use crate::agent::{memory, llm::types::x, suggested_ops as s};\n",
+		"use crate::agent::memory::{self, MemoryStore};\n",
 	} {
 		result, err := runToolsBoundaryOn(t, map[string]string{"tools/read/a.rs": source})
 		if err != nil {

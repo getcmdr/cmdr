@@ -20,10 +20,10 @@ use super::propose::{
     write_group,
 };
 use super::server_plan::{Known, ServerProblem, SshNames, plan_server};
-use crate::agent::AgentDb;
-use crate::agent::store::proposals::{GroupIntent, NewGroup};
 use crate::agent::suggested_ops::server::SavedServers;
-use crate::agent::types::TurnOrigin;
+use crate::main_db::AgentDb;
+use crate::main_db::proposals::{GroupIntent, NewGroup};
+use crate::main_db::types::TurnOrigin;
 use crate::network::ssh_config::ssh_hosts_now;
 use crate::tools::policy::{Caller, ToolCtx};
 use crate::tools::{ToolError, ToolResult};
@@ -100,7 +100,7 @@ pub(crate) async fn propose_server_in_thread<R: Runtime>(
         .to_path_buf();
     let params = params.clone();
     let outcome = tokio::task::spawn_blocking(move || {
-        let conn = crate::agent::store::open_write_connection(&db_path)
+        let conn = crate::main_db::open_write_connection(&db_path)
             .map_err(|e| ServerRefusal::Apply(ApplyRefusal::Store(e)))?;
         apply_server(
             &conn,

@@ -6,7 +6,7 @@ text from it, never the content; its own window, like the transfer queue.
 
 ## What each store contributes
 
-- **`agent_activity`** (`main.db`, v17; DDL rationale in `../store/migrations.rs`):
+- **`agent_activity`** (`main.db`, v17; DDL rationale in `../../main_db/migrations.rs`):
   - `file_read`: every successful `Access::ReadContents` call Ask Cmdr made (`inspect_file`, `image_facts`,
     `search_photos`, `about_item`, `find_copies`), on any turn. Picked by access class, so a new content tool is covered
     without an edit. `TextReach`: `find_copies` is `no_text` (it answers places and counts); every other content tool

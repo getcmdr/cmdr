@@ -4,6 +4,7 @@
 //! row). A line is `(message_id, call_id)`: the fake mints `fake-call-{index}` per round, so ids
 //! collide across rounds by design, and that is the regression fixture here.
 
+use crate::main_db;
 use std::path::PathBuf;
 
 use super::test_support::*;
@@ -294,7 +295,7 @@ struct DeletesThreadMidDispatch {
 impl ToolDispatcher for DeletesThreadMidDispatch {
     fn dispatch<'a>(&'a self, call: &'a AgentToolCall, _turn: CallContext<'a>) -> BoxFuture<'a, ToolDispatchOutcome> {
         async move {
-            let other = store::open_write_connection(&self.db).expect("open");
+            let other = main_db::open_write_connection(&self.db).expect("open");
             store::delete_conversation(&other, self.conversation_id).expect("delete");
             ToolDispatchOutcome {
                 result: AgentToolResult {
@@ -314,8 +315,8 @@ impl ToolDispatcher for DeletesThreadMidDispatch {
 #[tokio::test]
 async fn a_call_whose_result_row_never_persisted_never_announces_finishing() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let db = store::main_db_path(dir.path());
-    let conn = store::open_write_connection(&db).expect("open");
+    let db = main_db::main_db_path(dir.path());
+    let conn = main_db::open_write_connection(&db).expect("open");
     let id = conversation(&conn);
     let llm = FakeAgentLlm::script(vec![ScriptedTurn::CallTools(vec![(ToolId::ListVolumes, json!({}))])]);
     let dispatcher = DeletesThreadMidDispatch {

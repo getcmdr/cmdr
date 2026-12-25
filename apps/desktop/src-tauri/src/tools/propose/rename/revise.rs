@@ -23,7 +23,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::plan::validate_destination_name;
 use super::store::{AcceptedRenamePreflights, RenameProposalRowSnapshot};
-use crate::agent::AgentDb;
+use crate::main_db::AgentDb;
 
 /// Why an edit didn't land. Three different answers for the review: try another name, start
 /// over, or try again.

@@ -7,14 +7,15 @@ use rusqlite::Connection;
 use super::*;
 use crate::agent::llm::types::{AgentPart, AgentRole, AgentToolCall, ProviderTag, ReasoningState, ToolId};
 use crate::agent::store::{append_event, append_raw_event_row, search_conversations};
-use crate::agent::types::ConversationOrigin;
+use crate::main_db::types::ConversationOrigin;
+use crate::main_db::{MIGRATIONS, run_migrations};
 
 /// An in-memory `main.db` at the current schema. FTS5 works in-memory, so this exercises
 /// the real triggers and query paths without a temp file.
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
     conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
-    super::super::run_migrations(&conn, super::super::MIGRATIONS).expect("migrate");
+    run_migrations(&conn, MIGRATIONS).expect("migrate");
     conn
 }
 

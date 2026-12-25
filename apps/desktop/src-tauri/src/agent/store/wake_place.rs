@@ -10,9 +10,9 @@
 
 use rusqlite::Connection;
 
-use super::AgentStoreError;
 use crate::agent::llm::types::{AgentPart, WakeDigest};
-use crate::agent::types::ConversationOrigin;
+use crate::main_db::AgentStoreError;
+use crate::main_db::types::ConversationOrigin;
 
 /// The place a wake thread's digest opens with. Wire type.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]

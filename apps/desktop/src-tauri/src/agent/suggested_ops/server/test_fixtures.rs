@@ -3,8 +3,8 @@
 //! host (Testnas) with two saved shares.
 
 use super::saved::{SavedPlaceDraft, SavedRow, SavedServers};
-use crate::agent::store::proposals::ServerDraft;
-use crate::agent::types::DraftProtocol;
+use crate::main_db::proposals::ServerDraft;
+use crate::main_db::types::DraftProtocol;
 use crate::network::s3_known_places::S3ProviderChoice;
 
 pub(crate) const SFTP_ID: &str = "sftp-build-box";

@@ -41,7 +41,7 @@ pub(crate) fn open_write_connection(db_path: &Path) -> Result<Connection, MediaS
     apply_pragmas(&conn, false)?;
     // Creating `media_ocr USING fts5` here is also the FTS5 availability guard: a
     // `bundled` SQLite compiled without FTS5 fails on this statement, exactly as
-    // `agent/store`'s `fresh_open_builds_current_schema` catches it.
+    // `main_db`'s `fresh_open_builds_current_schema` catches it.
     conn.execute_batch(CREATE_TABLES)?;
     Ok(conn)
 }

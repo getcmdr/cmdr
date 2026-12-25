@@ -8,7 +8,7 @@
 
 use rusqlite::Connection;
 
-use super::AgentStoreError;
+use crate::main_db::AgentStoreError;
 
 /// The shared insert for message and event rows: derive the per-conversation `seq` and
 /// bump the conversation's `updated_at`, all inside one transaction so the seq can't race

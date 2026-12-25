@@ -7,9 +7,9 @@ use rusqlite::Connection;
 use serde_json::json;
 
 use super::{FakeIndex, apply, apply_over, boot_disk_facts, indexed, migrated_conn, selector_call, trash_call};
-use crate::agent::store::proposals::{count_ops, get_group, page_ops};
 use crate::agent::suggested_ops::SelectorRefusal;
-use crate::agent::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
+use crate::main_db::proposals::{count_ops, get_group, page_ops};
+use crate::main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
 use crate::tools::suggestions::propose::{ApplyRefusal, GroupOutcome};
 
 // ── The write path ────────────────────────────────────────────────────────────

@@ -19,7 +19,7 @@ use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 
 use super::super::AgentStoreError;
 use super::get_group;
-use crate::agent::types::{OpStatus, ProposalStatus};
+use crate::main_db::types::{OpStatus, ProposalStatus};
 
 /// Which other groups lost ops to a newer suggestion or a run, in id order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

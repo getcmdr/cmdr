@@ -5,7 +5,7 @@ use rusqlite::Connection;
 
 use super::super::*;
 use super::{migrated_conn, status_of};
-use crate::agent::types::{OpStatus, ProposalStatus};
+use crate::main_db::types::{OpStatus, ProposalStatus};
 
 /// A trash group over `paths` on `volume`, in a sweep of its own, as a later night's sweep would
 /// add it.

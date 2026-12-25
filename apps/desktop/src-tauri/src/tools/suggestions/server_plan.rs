@@ -10,9 +10,9 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::problem::NameRule;
-use crate::agent::store::proposals::{ServerDraft, ServerEdit};
 use crate::agent::suggested_ops::server::{AddClash, SFTP_PORT, SMB_PORT, SavedServers};
-use crate::agent::types::DraftProtocol;
+use crate::main_db::proposals::{ServerDraft, ServerEdit};
+use crate::main_db::types::DraftProtocol;
 use crate::network::saved_server_fields;
 use crate::network::ssh_config::SshHost;
 

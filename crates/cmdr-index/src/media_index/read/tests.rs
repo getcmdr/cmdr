@@ -11,7 +11,7 @@ use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::VolumeId;
 
 /// FTS5 availability smoke: a bundled SQLite build must be able to create an fts5
-/// virtual table. Decision 2's build-flag worry is closed (agent/store proves it),
+/// virtual table. Decision 2's build-flag worry is closed (main_db proves it),
 /// so this is a cheap runtime guard, not a milestone gate.
 #[test]
 fn fts5_virtual_table_can_be_created() {

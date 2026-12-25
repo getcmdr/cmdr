@@ -23482,7 +23482,7 @@ export type ProposalStatus =
    *  Nothing left to offer: every op it named was taken over by a newer suggestion
    *  (`OpStatus::Superseded`) or already changed by another one that ran
    *  (`OpStatus::HandledElsewhere`). Nobody answered it, so it teaches the agent nothing
-   *  and counts in no metric (`agent/store/proposals/DETAILS.md` § Two groups naming one
+   *  and counts in no metric (`main_db/proposals/DETAILS.md` § Two groups naming one
    *  file).
    */
   | 'retired'
@@ -23493,7 +23493,7 @@ export type ProposalStatus =
  *  A group is exactly ONE call to ONE executor, so the verb decides which executor runs it,
  *  what the group binds besides its ops, whether its ops carry their own destinations, and
  *  how far an approved group can be taken back. All three ride on `GroupIntent`
- *  (`agent/store/proposals/`), which pairs the verb with them so a wrong combination can't
+ *  (`main_db/proposals/`), which pairs the verb with them so a wrong combination can't
  *  be built.
  */
 export type ProposalVerb =
@@ -23506,7 +23506,7 @@ export type ProposalVerb =
   | 'extract'
   /**
    *  Save a new server. Zero ops: the group's server draft is the whole proposal
-   *  (`agent/store/proposals/DETAILS.md` § A server group).
+   *  (`main_db/proposals/DETAILS.md` § A server group).
    */
   | 'addServer'
   // Change a saved server's editable fields. Zero ops, like `AddServer`.
