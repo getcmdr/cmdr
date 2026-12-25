@@ -6,7 +6,7 @@ Linux's: `platform/linux/CLAUDE.md`.
 
 ## Module map
 
-`model.rs`: the published model (`LocationInfo`: `cmdr_fs::volume`). Mount text to `Path`: `cmdr_fs::app_path::mount_text`, re-exported. `platform/mod.rs`: the pinned fn set. `platform/macos/`: `mod.rs` (orchestrators),
+`model.rs`: the published model (`LocationInfo`: `cmdr_fs::volume`). Mount text to `Path`: `cmdr_fs::app_path::mount_text`, re-exported. `mount_class.rs`: local disk, share, or other network. `platform/mod.rs`: the pinned fn set. `platform/macos/`: `mod.rs` (orchestrators),
 `ids.rs`, `fs_type.rs` (non-blocking `statfs`), `nsurl.rs` (blocking enrichment), `mounts.rs` (`getfsstat` rows),
 `smb.rs`, `cloud.rs`, `disk_image.rs`, `disk_units.rs`, `disk_target.rs` (the physical
 disk under a mount), `shared_disks.rs` (which rows share one). `platform/unix.rs`: the POSIX

@@ -325,7 +325,7 @@ fn register_volume_with_manager(volume_path: &str) {
         "Unknown".to_string()
     };
 
-    let mount = crate::file_system::index_provider::mount_class_at(crate::volumes::os_mount_path(volume_path));
+    let mount = crate::volumes::mount_class_at(crate::volumes::os_mount_path(volume_path));
     let Some(volume) =
         crate::network::smb_mount_gate::mount_volume(&name, crate::volumes::os_mount_path(volume_path), mount)
     else {

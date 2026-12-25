@@ -248,7 +248,7 @@ impl LocalPosixVolume {
     }
 
     /// A volume rooted at a mount, with the [`MountClass`] its registration found
-    /// (`index_provider::mount_class_at`). The root keeps the spelling it was given
+    /// (`volumes::mount_class_at`). The root keeps the spelling it was given
     /// (`AppPathBuf::from_native_row`: `/Volumes/X/` stays as written), and the OS opens
     /// its canonical twin.
     ///
