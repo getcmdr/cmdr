@@ -7,7 +7,7 @@
 //!
 //! The drive table is read at startup, on every switcher refresh (`list_locations`), when a
 //! path names a root it doesn't hold, and whenever Windows says a drive came or went
-//! (`watcher/`, task 39). A mapped drive's UNC spelling, and a second letter mapped to the same
+//! (`volume_lifecycle/platform/windows/watcher/`, task 39). A mapped drive's UNC spelling, and a second letter mapped to the same
 //! place, register as alias roots of the same volume, so `Z:/x` and `//server/share/x` land on
 //! one id with one switcher row.
 
@@ -15,7 +15,6 @@ pub(crate) mod device_tree;
 mod drive_icons;
 mod drives;
 pub(crate) mod storage;
-pub(crate) mod watcher;
 
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -77,7 +76,7 @@ fn drive_table() -> Arc<Vec<WindowsDrive>> {
 
 /// The drive table, read now, or `None` when the mount table wouldn't answer: the watcher's
 /// read, where ❌ an empty table would read as every drive gone.
-fn listed_drive_table() -> Option<Arc<Vec<WindowsDrive>>> {
+pub(crate) fn listed_drive_table() -> Option<Arc<Vec<WindowsDrive>>> {
     let drives = Arc::new(drives::enumerate_listed(&system_drive_root())?);
     *TABLE.lock_ignore_poison() = Some((Instant::now(), Arc::clone(&drives)));
     Some(drives)
@@ -283,7 +282,7 @@ pub(crate) struct EjectTarget {
 
 /// What an eject of the volume at `mount_path` does, or `None` when it can't be ejected.
 /// Blocking, and it opens devices (the storage probe if none is cached, the device tree): only for
-/// the eject's own blocking thread, under its deadline (`volumes/DETAILS.md` § "Windows: drive
+/// the eject's own blocking thread, under its deadline (`volume_lifecycle/DETAILS.md` § "Windows: drive
 /// arrival and removal").
 pub(crate) fn eject_target(mount_path: &str) -> Option<EjectTarget> {
     let drive = drive_for(mount_path)?;

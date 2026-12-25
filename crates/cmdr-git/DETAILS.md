@@ -61,7 +61,7 @@ which:
 - **Filling in commit counts** (`apps/desktop/src-tauri/src/file_system/git/commit_counts.rs`):
   `GitPortal::commit_rows_with_counts` and `GitPortal::COUNT_ALL_LIMIT`, a method and an associated const on the
   browsing type rather than new root exports (approved 2026-10-14), so the count stays 11 while the list names them.
-- **Letting a drive eject** (`apps/desktop/src-tauri/src/volumes/platform/macos/unmount_approver/mod.rs`):
+- **Letting a drive eject** (`apps/desktop/src-tauri/src/volume_lifecycle/platform/macos/unmount_approver/mod.rs`):
   `GitPortal::release_volume`, one method on the browsing type for the same reason (added 2026-10-19 for GitHub #488,
   pending David's say-so; § "Letting go of a volume that's about to unmount").
 
@@ -502,8 +502,8 @@ stay pending). The watcher's recompute and the chip's handshake go through `repo
 A plain unmount (Finder's eject, `diskutil unmount`) FAILS while any file on the volume is mapped, and every open repo
 keeps its packs mapped for as long as its handle lives, so an open repo used to block the user's eject (verified with a
 RAM disk on Darwin 27.0.0 arm64, 2026-10-19). The app's DiskArbitration unmount approver asks
-`GitPortal::release_volume(mount_root, deadline)` first (`apps/desktop/src-tauri/src/volumes/DETAILS.md` § "The unmount
-approver"), which:
+`GitPortal::release_volume(mount_root, deadline)` first (`apps/desktop/src-tauri/src/volume_lifecycle/DETAILS.md` § "The
+unmount approver"), which:
 
 1. **Refuses to open or cache a repo under the root** (`RepoCache::let_go_under`), as `VolumeGone`, until `REOPEN_HOLD`
    (5 s) past the deadline: long enough to cover the unmount that follows an approval, short enough that a refused one

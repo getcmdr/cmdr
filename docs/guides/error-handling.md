@@ -84,7 +84,7 @@ The rule that replaced it:
   prose for it (`error-string-match` forbids that anyway). ❗ It's a typed answer with TWO arms, so "the scan couldn't
   run" stays distinct from "nothing holds it": an enum that can only say "here's the list" forces callers to read an
   empty one as the second, which is a lie whenever it was really the first. Same rule as `DiskMounts`; the design is in
-  `apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "A refusal names who held the drive".
+  `apps/desktop/src-tauri/src/volume_lifecycle/DETAILS.md` § "A refusal names who held the drive".
 - **A typed error needs a typed carrier on the frontend.** `throwIpcError` flattens anything without a `.message` into
   `new Error(JSON.stringify(...))`, which is exactly the string this design exists to end. A refusal that reaches a
   human crosses the throw as a `TypedFailure` subclass (`apps/desktop/src/lib/ipc/typed-failure.ts`: `MutationFailure`,
@@ -110,7 +110,7 @@ The rule that replaced it:
 - **Mutation refusals**: the enum is `crates/cmdr-operations/src/mutation_error.rs`; the words are
   `apps/desktop/src/lib/file-operations/mutation-error-messages.ts`, and
   `apps/desktop/src/lib/file-operations/mutation-error.ts` is what keeps the typed value alive across the throw.
-- **Eject and disconnect refusals**: the enum is `apps/desktop/src-tauri/src/file_system/volume/eject/mod.rs`; the words
+- **Eject and disconnect refusals**: the enum is `apps/desktop/src-tauri/src/volume_lifecycle/eject/mod.rs`; the words
   are `apps/desktop/src/lib/file-explorer/navigation/eject-error-messages.ts`, and
   `apps/desktop/src/lib/file-explorer/navigation/eject-error.ts` carries the value across the throw. The three toasts
   that word an eject share `wordEjectRefusal`, which also routes the technical detail to the log. `unmountRefused` is

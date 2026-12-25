@@ -233,7 +233,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   reading reachable from outside the app; recipes live in `docs/tooling/memory-debugging.md`.
 - **`eject.rs`**: `eject_volume(volume_id)` + `eject_all_on_disk(volume_id)` + `get_busy_volume_ids()` + `get_ejecting_volume_ids()`, thin delegates.
   The teardown logic (joining an eject already running, kind dispatch, the pure unit-tested `decide_eject_action`, the
-  busy-volume guard, and the `diskutil`/`umount`/MTP shell-out) lives in `file_system::volume::eject`. `EjectError` IS the wire type, so the command returns it unchanged
+  busy-volume guard, and the `diskutil`/`umount`/MTP shell-out) lives in `volume_lifecycle::eject`. `EjectError` IS the wire type, so the command returns it unchanged
   and the frontend words each variant from `errors.eject.*`. `get_busy_volume_ids()` bootstraps the picker's busy set (see
   `crates/cmdr-operations/DETAILS.md` § "Busy-volumes set").
 - **`favorites.rs`**: `add_favorite`, `remove_favorite`, `rename_favorite`, `reorder_favorites`. Pass-throughs over
@@ -402,7 +402,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   it when that holder ends (`indexing/lifecycle/DETAILS.md` § The one walk a volume remembers), a promise the UI has to
   voice, since nothing else marks the wait, and they stay two variants because the user's next question differs. Every
   per-drive start (`enable_drive_index`, `rescan_drive_index`, the resume loop) and `disable_drive_index` go through
-  `file_system/volume/drive_release/` (`file_system/volume/DETAILS.md` § "One release, one start"): a person's start
+  `volume_lifecycle/drive_release/` (`volume_lifecycle/DETAILS.md` § "One release, one start"): a person's start
   waits out an unmount in progress and answers `DriveLeaving` when the drive leaves, and the resume loop skips a leaving
   drive.
 - **`media_index/`**: the media-index IPC surface, one module per family: `search.rs` (OCR, tag, semantic,

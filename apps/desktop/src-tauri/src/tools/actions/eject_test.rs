@@ -1,8 +1,8 @@
 //! What the `eject` tool tells an agent, as values rather than sentences.
 
 use super::*;
-use crate::file_system::volume::eject::holders::HolderScan;
-use crate::file_system::volume::eject::{EjectError, EjectOutcome, EjectStep};
+use crate::volume_lifecycle::eject::holders::HolderScan;
+use crate::volume_lifecycle::eject::{EjectError, EjectOutcome, EjectStep};
 
 /// Every refusal an agent can meet, one per `EjectError` variant.
 fn every_refusal() -> Vec<EjectError> {

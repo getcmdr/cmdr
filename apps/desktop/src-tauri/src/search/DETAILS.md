@@ -467,7 +467,7 @@ budgets `cmdr-agent-tools`'; `apps/desktop/src-tauri/src/tools/hosted/live_searc
 3. **Plan the rest** (`ground::with_reads`): each frontier folder is in memory, or in a read that's going on, which this
    run joins, or nobody's, and then a read starts (`Index::read_ground`, through the drive-release gate as
    `StartKind::SearchCover`: the call holds the volume's ticket, and a drive an unmount is taking down isn't read, so the
-   run answers as for an unmounted drive; `file_system/volume/DETAILS.md` § "One release, one start").
+   run answers as for an unmounted drive; `volume_lifecycle/DETAILS.md` § "One release, one start").
 4. **Answer with what there is** (`ground::answer`): the index's rows and memory's, ranked as one list. The index half
    is the identical engine pass `run_blocking` runs, and nothing enumerates covered subtrees: the frontier is exactly
    the ground the arena has nothing to say about.

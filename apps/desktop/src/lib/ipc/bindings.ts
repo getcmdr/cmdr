@@ -7599,7 +7599,7 @@ export const commands = {
   /**
    *  Disconnects a single SMB volume by tearing down its OS mount.
    *
-   *  Thin delegate to [`crate::file_system::volume::eject::disconnect_smb`]; the
+   *  Thin delegate to [`crate::volume_lifecycle::eject::disconnect_smb`]; the
    *  typed `EjectError` IS the wire type, so it crosses unchanged. Called by the
    *  "Disconnect" button in the pane's reconnect view and the gave-up
    *  `VolumeUnreachableBanner`.

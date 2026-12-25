@@ -118,37 +118,6 @@
     "apps/desktop/src-tauri/src/file_system/tags.rs": {
       "outsideSeam": 14
     },
-    "apps/desktop/src-tauri/src/file_system/volume/drive_release/mod.rs": {
-      "outsideSeam": 3
-    },
-    "apps/desktop/src-tauri/src/file_system/volume/drive_release/release.rs": {
-      "outsideSeam": 1
-    },
-    "apps/desktop/src-tauri/src/file_system/volume/drive_release/resume.rs": {
-      "negated": 1,
-      "outsideSeam": 2
-    },
-    "apps/desktop/src-tauri/src/file_system/volume/eject/deadlines.rs": {
-      "outsideSeam": 1
-    },
-    "apps/desktop/src-tauri/src/file_system/volume/eject/holders/facts.rs": {
-      "outsideSeam": 3
-    },
-    "apps/desktop/src-tauri/src/file_system/volume/eject/holders/facts/nested_images.rs": {
-      "outsideSeam": 3
-    },
-    "apps/desktop/src-tauri/src/file_system/volume/eject/holders/scan.rs": {
-      "outsideSeam": 2
-    },
-    "apps/desktop/src-tauri/src/file_system/volume/eject/in_flight.rs": {
-      "outsideSeam": 1
-    },
-    "apps/desktop/src-tauri/src/file_system/volume/eject/mod.rs": {
-      "outsideSeam": 14
-    },
-    "apps/desktop/src-tauri/src/file_system/volume/eject/unmount_tool.rs": {
-      "outsideSeam": 7
-    },
     "apps/desktop/src-tauri/src/file_system/watcher.rs": {
       "negated": 2,
       "outsideSeam": 5
@@ -311,6 +280,37 @@
     },
     "apps/desktop/src-tauri/src/ui_state/pane_state.rs": {
       "outsideSeam": 2
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/drive_release/mod.rs": {
+      "outsideSeam": 3
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/drive_release/release.rs": {
+      "outsideSeam": 1
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/drive_release/resume.rs": {
+      "negated": 1,
+      "outsideSeam": 2
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/eject/deadlines.rs": {
+      "outsideSeam": 1
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/eject/holders/facts.rs": {
+      "outsideSeam": 3
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/eject/holders/facts/nested_images.rs": {
+      "outsideSeam": 3
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/eject/holders/scan.rs": {
+      "outsideSeam": 2
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/eject/in_flight.rs": {
+      "outsideSeam": 1
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/eject/mod.rs": {
+      "outsideSeam": 14
+    },
+    "apps/desktop/src-tauri/src/volume_lifecycle/eject/unmount_tool.rs": {
+      "outsideSeam": 7
     },
     "apps/desktop/src-tauri/src/volume_listing.rs": {
       "outsideSeam": 3

@@ -583,7 +583,7 @@ in the same store module as `isVolumeBusy`, fed by the backend's `volumes-ejecti
 `initVolumeBusyStore` starts both sets. The row menu's Eject and the breadcrumb's native one render disabled with the
 busy suffix while ejecting (the same store, and `is_ejecting` in `commands/menu.rs` for the native one). All of that is
 presentation: the backend JOINS a second request for a volume to the eject already running, so a stale control or an MCP
-caller can't start a second teardown (`src-tauri/src/file_system/volume/DETAILS.md` § "Eject"). Both controls render
+caller can't start a second teardown (`src-tauri/src/volume_lifecycle/DETAILS.md` § "Eject"). Both controls render
 through one `detachButton` snippet, and its words, glyph, and three states (ejecting, busy, idle) are
 `detach-control.ts`'s. The spinner keeps full opacity (it's underway, not unavailable) and its margin fills the glyph's
 14px box, so the row doesn't shift; `Spinner` itself stops spinning under `prefers-reduced-motion`.
@@ -608,7 +608,7 @@ which:
 compiling until it has words for it. Backend classification and the variant list:
 `src-tauri/src/file_system/volume/DETAILS.md`; the whole error-path map is `docs/guides/error-handling.md`.
 
-**Eject and Eject all** (`src-tauri/src/file_system/volume/DETAILS.md` § "How far an eject reaches"). A row whose
+**Eject and Eject all** (`src-tauri/src/volume_lifecycle/DETAILS.md` § "How far an eject reaches"). A row whose
 `sharesDiskWithOthers` is set gets "Eject all" under its Eject, in the row menu (`row-menu.ts`) and the breadcrumb's
 native menu, plus a tooltip on each saying what stays. The inline button stays plain Eject. `ejectAndSay` /
 `ejectAllAndSay` (`detach-volume.ts`) are the two doors every surface goes through. One success has words:
@@ -623,9 +623,9 @@ names a holder, or a known cause like a running transfer, isn't a bug, and offer
 #### A refused unmount names who held the drive
 
 `unmountRefused` carries `holders`, a `HolderScan` of the processes the backend found holding the drive
-(`src-tauri/src/file_system/volume/DETAILS.md` § "A refusal names who held the drive" is the canonical description of
-how they're found and classified). `wordUnmountRefusal(holders)` turns that into the one sentence, by a precedence that
-runs most-actionable first over `holders.named`:
+(`src-tauri/src/volume_lifecycle/DETAILS.md` § "A refusal names who held the drive" is the canonical description of how
+they're found and classified). `wordUnmountRefusal(holders)` turns that into the one sentence, by a precedence that runs
+most-actionable first over `holders.named`:
 
 1. **`App` or `Tool` holders**, deduped BY NAME and kept in scan order: one name reads
    `errors.eject.unmountRefusedByApp` (`{app}`), two or more `errors.eject.unmountRefusedByApps` (`{apps}`). The two

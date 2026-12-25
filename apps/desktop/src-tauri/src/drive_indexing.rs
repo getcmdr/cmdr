@@ -2,15 +2,15 @@
 //!
 //! What `commands/indexing.rs` answers the drive's badge menu with and the agent tools' `indexing`
 //! runs, so both go through the same drive-release gate. It sits above `index_host`, which names no
-//! other part of the app: a start waits for an unmount (`file_system::volume::drive_release`), and a
+//! other part of the app: a start waits for an unmount (`volume_lifecycle::drive_release`), and a
 //! forgotten drive leaves the search arenas too.
 
 use cmdr_fs::volume::VolumeId;
 use cmdr_index::{DriveIndexRefusal, IndexError, StartOutcome};
 use serde::{Deserialize, Serialize};
 
-use crate::file_system::volume::drive_release::{self, Gated, SkipReason, StartKind};
 use crate::index_host::index;
+use crate::volume_lifecycle::drive_release::{self, Gated, SkipReason, StartKind};
 
 /// The outcome of a per-drive "Turn on indexing" request.
 ///

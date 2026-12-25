@@ -37,7 +37,7 @@ of the app build.
   - `top_folder_parent.rs`: where `..` leads out of every server's top folder (a share list, a share, a place, a bucket), on every listing's `listing-complete` and `listing-error` (§ "`..` out of every server's top folder").
 - **Mounting** (`os_mount/`, a platform seam: `os_mount/platform/mod.rs` pins each arm's fns; `MountResult` and `MountError` are defined once in `os_mount/mod.rs`):
   - `os_mount/platform/macos/mount.rs`: macOS `NetFSMountURLSync` for native `/Volumes/` mounts, each success confirmed against `statfs` (§ "A reported mount counts once it's there"); also `unmount_smb_shares_from_host` (iterates `/Volumes/`, matches via `statfs`, unmounts via `diskutil`)
-  - `os_mount/platform/linux/mount.rs`: Linux `gio mount` for GVFS-based user-space mounts, confirmed the same way. A server's Disconnect goes through the eject (`file_system/volume/DETAILS.md` § "Eject", "Linux: a GVFS share")
+  - `os_mount/platform/linux/mount.rs`: Linux `gio mount` for GVFS-based user-space mounts, confirmed the same way. A server's Disconnect goes through the eject (`volume_lifecycle/DETAILS.md` § "Eject", "Linux: a GVFS share")
   - `os_mount/platform/windows/`: a mapped drive through `WNetAddConnection2W` (`wnet.rs`), Windows' saved sign-ins in Credential Manager (`credential_manager.rs`); the pure rules (letters, UNC and target names, Win32 codes) are `os_mount/platform/wnet_rules.rs`, compiled for the tests everywhere (§ "Windows mounting via mapped drives")
   - `os_mount/share_access.rs`: every OS's second opinion on a mount's "not found", asked of the server itself through
     `os_mount::mount_share`, the one async mount entry point every arm shares (§ "A share that says not found")
@@ -366,12 +366,12 @@ Every `NSWorkspaceDidMountNotification` on an SMB share triggers a fresh `regist
 
 **A replace is not a disconnect, and the predecessor's session must survive it.** The full lifecycle contract, the in-flight holders it protects, and the id-scoped parts that do retire live in `file_system/volume/backends/DETAILS.md` § "Supersede vs. unmount", the canonical doc, next to the `SmbVolume` code that implements it.
 
-**Gotcha**: the `Volume::on_superseded` DEFAULT delegates to `on_unmount`, which uses `blocking_write()` / `blocking_lock()` because its FSEvents-thread call site (`volumes::lifecycle::handle_volume_unmounted`) is sync. Inside `register_replacing_predecessor` we're in an async context, so a direct call would panic ("cannot block_on within a runtime") for any backend that hasn't overridden the hook. The helper wraps the call in `tokio::task::spawn_blocking(...).await` so the lock acquisition runs on the blocking-thread pool. Don't switch back to a direct call.
+**Gotcha**: the `Volume::on_superseded` DEFAULT delegates to `on_unmount`, which uses `blocking_write()` / `blocking_lock()` because its FSEvents-thread call site (`volume_lifecycle::platform::lifecycle::handle_volume_unmounted`) is sync. Inside `register_replacing_predecessor` we're in an async context, so a direct call would panic ("cannot block_on within a runtime") for any backend that hasn't overridden the hook. The helper wraps the call in `tokio::task::spawn_blocking(...).await` so the lock acquisition runs on the blocking-thread pool. Don't switch back to a direct call.
 
 ### Windows mounting via mapped drives
 
 `os_mount/platform/windows/` mounts a share the way Explorer's "Map network drive" does: `WNetAddConnection2W` maps
-`\\host\share` to a drive letter, and the drive watcher brings the drive in like any other (`volumes/DETAILS.md` §
+`\\host\share` to a drive letter, and the drive watcher brings the drive in like any other (`volume_lifecycle/DETAILS.md` §
 "Windows: drive arrival and removal"). The mount path is the drive's app root (`Z:/`); `register_smb_volume` then tries
 the direct smb2 session on top, keyed by the drive table's id (`smb_mount_identity/platform/windows.rs`).
 
@@ -390,8 +390,8 @@ the direct smb2 session on top, keyed by the drive table's id (`smb_mount_identi
   server's shares through `WNetCancelConnection2W`, unforced, as macOS unmounts Finder's mounts too. Windows has no SMB
   mount table (`volumes::smb_mounts` answers nothing), so a Servers row asks `os_mount::smb_mounts_from_host` (the
   mapped letters here, the mount table and GVFS's list elsewhere) before it offers Disconnect. ⏏ on a mapped share takes its one letter
-  (`os_mount::platform::unmap_drive`, the eject's "unmount tool" in `file_system/volume/eject/platform/windows.rs`); a share
-  with no letter lets go of its UNC root instead. Which letter: `file_system/volume/DETAILS.md` § "Eject".
+  (`os_mount::platform::unmap_drive`, the eject's "unmount tool" in `volume_lifecycle/eject/platform/windows.rs`); a share
+  with no letter lets go of its UNC root instead. Which letter: `volume_lifecycle/DETAILS.md` § "Eject".
 - **Mapped again in the same session** (#1905): the share's session outlived its letter on the UNC root, so the upgrade has
   nothing to dial and tells the registry about the new letter instead (`VolumeManager::note_mapped_letter`).
 - **Every letter Cmdr maps or takes away drops the cached drive table** (`volumes::forget_drive_table`): a letter reused
@@ -2131,7 +2131,7 @@ credential's shape (`user_empty`, `user_domain=none|backslash|at`, `password_emp
   help there. The wait fails open: if mDNS never warms, the IP-only credential lookup still runs. The returned
   `DiscoveredServer` carries the lease, so keep it alive until the dial is done. **Every upgrade path is covered.** The
   three fire-and-forget paths, startup (`file_system::upgrade_existing_smb_mounts`), mount-time
-  (`volumes::lifecycle::try_upgrade_smb_mount`, and `volumes/platform/linux/gvfs_watcher.rs` for a GVFS share), and
+  (`volume_lifecycle::platform::lifecycle::try_upgrade_smb_mount`, and `volumes/platform/linux/gvfs_watcher.rs` for a GVFS share), and
   pane-open (`smb_pane_upgrade::upgrade_on_pane_open`), all go through
   the shared `smb_upgrade::resolve_and_register_smb_volume`, so the resolver choice can't drift between them (a startup
   copy that used the one-shot `resolve_ip_to_hostname` looked creds up by LAN IP, missed hostname-keyed creds, and fell

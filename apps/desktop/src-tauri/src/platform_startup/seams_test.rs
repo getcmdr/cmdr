@@ -5,7 +5,7 @@
 //! It reads the sources, so it runs on every OS and checks all three arms at once. What it
 //! can't catch: a call that's there but never reached (an early `return` above it, a `cfg`
 //! that compiles it out), a seam missing from the table below, or a call in another file. The
-//! watcher's own cells (`volumes/platform/windows/watcher/tests.rs`) prove it works once started.
+//! watcher's own cells (`volume_lifecycle/platform/windows/watcher/tests.rs`) prove it works once started.
 
 /// The source with comment lines dropped, so a commented-out call doesn't count.
 fn code(source: &str) -> String {
@@ -18,7 +18,7 @@ fn code(source: &str) -> String {
 
 /// `(file, its source, the calls it must make)`.
 fn seams() -> Vec<(&'static str, &'static str, &'static [&'static str])> {
-    const WATCHER: &str = "crate::volumes::start_volume_watcher(app)";
+    const WATCHER: &str = "crate::volume_lifecycle::start_volume_watcher(app)";
     const LOOK: &str = "crate::system_look::observe_changes(app.clone())";
     vec![
         (
@@ -77,6 +77,6 @@ fn every_startup_seam_has_a_caller_on_every_os() {
 /// The source filter itself: a commented-out call is no call.
 #[test]
 fn a_commented_out_call_doesnt_count() {
-    let source = "fn install(app: &AppHandle) {\n    // crate::volumes::start_volume_watcher(app);\n}";
-    assert!(!code(source).contains("crate::volumes::start_volume_watcher(app)"));
+    let source = "fn install(app: &AppHandle) {\n    // crate::volume_lifecycle::start_volume_watcher(app);\n}";
+    assert!(!code(source).contains("crate::volume_lifecycle::start_volume_watcher(app)"));
 }

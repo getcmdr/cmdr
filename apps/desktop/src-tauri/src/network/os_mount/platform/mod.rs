@@ -7,7 +7,6 @@ use std::future::Future;
 use cmdr_smb::{ShareListError, ShareListResult};
 
 use super::{MountError, MountResult};
-use crate::file_system::volume::eject::ServerDisconnect;
 use crate::network::server_identity::SmbServer;
 
 #[cfg_attr(target_os = "macos", path = "macos/mod.rs")]
@@ -47,7 +46,6 @@ fn _signatures() {
         resolves_to::<ShareList, _>(list_shares_cli_as_guest("", None, 0));
         resolves_to::<ShareList, _>(list_shares_cli_on_open_session("", None, 0));
         resolves_to::<Option<ShareList>, _>(list_shares_cli_with_password("", None, 0, "", ""));
-        resolves_to::<ServerDisconnect, _>(unmount_host_shares(Vec::new()));
     };
 }
 
@@ -55,32 +53,19 @@ fn _signatures() {
 /// [`super::mount_share`], which bounds it, reads a give-up, and words a "not found".
 pub(crate) use imp::mount_share_sync;
 
-/// Unmounts every SMB share the OS has mounted from `targets`, answering what went and, on Linux,
-/// what stayed and why.
-#[cfg(target_os = "linux")]
-pub(crate) use imp::unmount_host_shares;
-
-/// Unmounts every SMB share the OS has mounted from `targets`, answering what went. Under 15 s in
-/// all, because `diskutil unmount` may wait for the OS to release a mount.
+/// Unmounts every SMB share the OS has mounted from `targets` in one go, answering the roots that
+/// went. A server's Disconnect bounds it (`volume_lifecycle/eject/platform/mod.rs`), and Linux's
+/// takes its shares one by one.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub(crate) async fn unmount_host_shares(targets: Vec<SmbServer>) -> ServerDisconnect {
-    let limit = std::time::Duration::from_secs(15);
-    let unmounted =
-        cmdr_fs::deadline::blocking_with_timeout(limit, vec![], move || imp::unmount_smb_shares_from_host(&targets))
-            .await;
-    ServerDisconnect {
-        unmounted,
-        kept: Vec::new(),
-    }
-}
+pub(crate) use imp::unmount_smb_shares_from_host;
 
-/// The mount roots of the SMB shares the OS has mounted from `targets`: what
-/// [`unmount_host_shares`] would take, read without touching a mount. A Servers row
+/// The mount roots of the SMB shares the OS has mounted from `targets`: what a server's
+/// Disconnect would take, read without touching a mount. A Servers row
 /// offers Disconnect when there's any.
 pub(crate) use imp::smb_mounts_from_host;
 
 /// Takes away the mapped drive whose root is `root`, answering the Win32 code, or `None` for a
-/// root no letter maps: a mapped share's eject (`file_system/volume/eject/platform/windows.rs`).
+/// root no letter maps: a mapped share's eject (`volume_lifecycle/eject/platform/windows.rs`).
 #[cfg(target_os = "windows")]
 pub(crate) use imp::unmap_drive;
 

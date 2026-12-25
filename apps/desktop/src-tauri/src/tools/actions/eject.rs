@@ -1,6 +1,6 @@
 //! The `eject` tool: detaches a volume by id, whichever kind it is.
 //!
-//! Thin adapter over the typed `file_system::volume::eject::eject` (smart backend
+//! Thin adapter over the typed `volume_lifecycle::eject::eject` (smart backend
 //! / thin frontend). It dispatches no FE action and invents no ack — it calls the
 //! backend directly and returns OK (the `connect_to_server` / `indexing` / `queue`
 //! precedent, so there is no FE action to ack). It has parity with the one-click Eject button, and
@@ -15,8 +15,8 @@
 use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult};
-use crate::file_system::volume::eject::{EjectError, EjectScope};
 use crate::tools::refusal_tokens::{self, RefusalToken};
+use crate::volume_lifecycle::eject::{EjectError, EjectScope};
 
 pub async fn execute_eject(params: &Value) -> ToolResult {
     let volume_id = params
@@ -33,7 +33,7 @@ pub async fn execute_eject(params: &Value) -> ToolResult {
             )));
         }
     };
-    match crate::file_system::volume::eject::eject_scoped(volume_id, scope).await {
+    match crate::volume_lifecycle::eject::eject_scoped(volume_id, scope).await {
         Ok(outcome) => Ok(json!({
             "outcome": outcome_tag(outcome),
             "volumeId": volume_id,
@@ -69,8 +69,8 @@ pub async fn execute_eject(params: &Value) -> ToolResult {
 /// What a teardown did, as the tag an agent branches on.
 ///
 /// Exhaustive on purpose: a new outcome doesn't compile until it answers.
-fn outcome_tag(outcome: crate::file_system::volume::eject::EjectOutcome) -> &'static str {
-    use crate::file_system::volume::eject::EjectOutcome;
+fn outcome_tag(outcome: crate::volume_lifecycle::eject::EjectOutcome) -> &'static str {
+    use crate::volume_lifecycle::eject::EjectOutcome;
 
     match outcome {
         EjectOutcome::DeviceDisconnected => "deviceDisconnected",
@@ -83,8 +83,8 @@ fn outcome_tag(outcome: crate::file_system::volume::eject::EjectOutcome) -> &'st
 }
 
 /// The human half of a successful answer, for someone reading the transcript.
-fn success_message(outcome: crate::file_system::volume::eject::EjectOutcome, volume_id: &str) -> String {
-    use crate::file_system::volume::eject::EjectOutcome;
+fn success_message(outcome: crate::volume_lifecycle::eject::EjectOutcome, volume_id: &str) -> String {
+    use crate::volume_lifecycle::eject::EjectOutcome;
 
     match outcome {
         EjectOutcome::DeviceDisconnected => format!("Disconnected the device behind {volume_id}."),

@@ -1,8 +1,8 @@
 //! Eject commands: thin delegates to the volume-teardown logic in
-//! [`crate::file_system::volume::eject`]. `EjectError` IS the wire type, so
+//! [`crate::volume_lifecycle::eject`]. `EjectError` IS the wire type, so
 //! these pass the typed refusal straight through.
 
-use crate::file_system::volume::eject::{self, EjectError, EjectOutcome};
+use crate::volume_lifecycle::eject::{self, EjectError, EjectOutcome};
 
 /// Ejects a volume. Picks the right teardown for the volume's kind.
 ///

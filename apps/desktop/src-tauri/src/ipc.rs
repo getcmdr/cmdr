@@ -60,7 +60,6 @@ use crate::events::index_mapping::{
     IndexScanProgressEvent, IndexScanStartedEvent, MediaEnrichProgressEvent, MediaEnrichTerminalEvent,
 };
 use crate::file_system::git::wiring::GitStateChangedPayload;
-use crate::file_system::volume::eject::VolumesEjectingChanged;
 use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused};
 use crate::file_viewer::{CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress};
 use crate::host_wiring::listing::events::{
@@ -91,6 +90,7 @@ use crate::volume_broadcast::{
     ServerForgotten, ServerPlaceMoved, VolumeContextAction, VolumeMounted, VolumeRootChanged, VolumeUnmounted,
     VolumesChanged,
 };
+use crate::volume_lifecycle::eject::VolumesEjectingChanged;
 // Window-management events: emit_to-targeted window lifecycle.
 use crate::window_events::{
     CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, ExecuteCommand, FocusAbout, FocusConfirmation,
@@ -780,7 +780,7 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            // Eject, on every OS (`file_system/volume/eject/platform/` holds what differs). Between
+            // Eject, on every OS (`volume_lifecycle/eject/platform/` holds what differs). Between
             // the network halves only so `bindings.ts` keeps its order.
             cfg(all()) {
                 typed: [
@@ -1363,7 +1363,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             // A saved SMB server was forgotten, so its places leave the panes' memory (commands/servers.rs).
             ServerForgotten,
             VolumesBusyChanged,
-            // The volumes with an eject still running (file_system/volume/eject/in_flight.rs).
+            // The volumes with an eject still running (volume_lifecycle/eject/in_flight.rs).
             VolumesEjectingChanged,
             VolumeContextAction,
             LowDiskSpacePayload, // event_name = "low-disk-space"

@@ -352,7 +352,7 @@ FAT32 disk images under a Swift `NSWorkspace` observer while `diskutil rename` r
 registry stayed rooted at a path that no longer existed, so listings, the index, and the panes all failed until a
 restart. Unmount plus mount would stop the drive's index and send every pane on it home, for a drive that never left.
 
-What `volumes/platform/lifecycle.rs::handle_volume_renamed` does with it:
+What `volume_lifecycle/platform/lifecycle.rs::handle_volume_renamed` does with it:
 
 - **Only when the id survives.** The new root has to derive the same id the old one is registered under (a UUID-keyed
   local volume does). A volume with no UUID keys on its path, so its rename IS a new id, and unmount plus mount is the
@@ -362,12 +362,12 @@ What `volumes/platform/lifecycle.rs::handle_volume_renamed` does with it:
 - **The panes**: `volume-root-changed` with `RootChangeKind::Moved`, so a pane deep inside keeps its place under the new
   root rather than being sent to the top (`navigation/root-change-follow.ts`).
 - **The index**: `Index::follow_volume_move` restarts a local-scanner drive's index at the new root, through the
-  drive-release gate as `StartKind::DriveRenamed` (`apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "One release, one
+  drive-release gate as `StartKind::DriveRenamed` (`apps/desktop/src-tauri/src/volume_lifecycle/DETAILS.md` § "One release, one
   start"). Why a restart and what it costs:
   `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § "A drive whose mount point moved".
 
 Pinned by `root_move_tests.rs` and, on real APFS and HFS+ images,
-`apps/desktop/src-tauri/src/volumes/platform/macos/rename_real_image.rs`.
+`apps/desktop/src-tauri/src/volume_lifecycle/platform/macos/rename_real_image.rs`.
 
 **Decision**: a caller that retires the incumbent asks `would_keep_incumbent` first
 **Why**: `register_replacing_predecessor` (the SMB upgrade's entry point) calls `on_superseded` on the volume it is displacing, which stops that volume's watcher. On a refused registration the registry keeps that same volume active, so retiring first left the ID pointing at a live share with no watcher: it stayed listed, and silently stopped seeing its own changes. `would_keep_incumbent(id, root)` answers the guard's question under the read lock so the caller can skip the retirement, and the ordering (retire, then register) is unchanged for the routine same-root swap, where two live watchers on one ID would double-feed the index. Covered by `a_registration_the_registry_refuses_leaves_the_incumbent_untouched`.

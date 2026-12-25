@@ -6,7 +6,7 @@ Depth and rationale for the seam and the macOS arm. `CLAUDE.md` holds the must-k
 ## The seam
 
 `platform/mod.rs` pins every fn an arm answers (the locations, the mount a path sits on, the SMB mounts, the mount
-table's identity and rows, the live space reading, the watcher's start and stop, and `NETWORK_FS_TYPE`, which the
+table's identity and rows, the live space reading, and `NETWORK_FS_TYPE`, which the
 synthetic `network` volume reports), and `mod.rs` re-exports them, so a caller asks `crate::volumes` and never names an
 OS. The model (`LocationInfo`, `LocationCategory`, `SmbMountInfo`, `NetworkMount`, `DEFAULT_VOLUME_ID`) is defined once
 for every OS: the frontend reads one shape everywhere, and a field one OS forgets is a compile error, not a drifted
@@ -16,8 +16,8 @@ twin. `model.rs` holds it, except the row itself (`LocationInfo`, `LocationCateg
 carries. **Why**: `favorites` decides each favorite's reach from the rows beside it, while discovery reads `favorites`.
 With the row in the app, one of the two would use the other in a circle.
 
-**Decision**: `model.rs` is a leaf, and the seam takes the watcher's start and stop from each arm's `watcher` module,
-❌ never through the arm's root. **Why**: the watchers announce through `volume_broadcast`, which lists through
+**Decision**: `model.rs` is a leaf, and the seam reaches Linux's `watcher` module directly, ❌ never through the arm's
+root. **Why**: the watcher announces through `volume_broadcast`, which lists through
 `volume_listing`, which reads the model and the arm root. A model in `mod.rs` beside the seam's re-exports, or a watcher
 re-exported by the arm root, closes that into a module cycle (`desktop-rust-module-cycles`).
 
@@ -26,8 +26,9 @@ without its volume (`commands/rename.rs`, `commands/file_system/path_checks.rs`)
 volume, so every path answers `DEFAULT_VOLUME_ID`, exactly what those commands hard-coded. On Windows each drive and UNC
 share is its own volume, so it answers that drive's id (§ "Windows: a volume per drive").
 
-What only one OS has stays in its arm, re-exported under a positive gate: on macOS, disk images, whole-disk units, the
-unmount approver, and the readers eject and the SMB paths use; on Linux, the GVFS dirname parser the mount helper reads.
+What only one OS has stays in its arm, re-exported under a positive gate: on macOS, disk images, whole-disk units, and
+the readers eject and the SMB paths use; on Linux, the GVFS dirname parser the mount helper reads and the two mount
+watchers. macOS's and Windows' watchers, and the unmount approver, are in `volume_lifecycle/`, above this module.
 
 **Decision**: one command module, `commands/volumes.rs`, for every OS, over the seam.
 **Why**: a file existing only to be a registration target reads like an OS implementation and invites someone to put
@@ -147,144 +148,6 @@ only the index (fixes the cheapest store and leaves every store holding user int
     and re-key the tab for good.
   - The arrival listener only notes a root in memory; the `volume-roots` thread writes the file, debounced 2 s, pruned
     to 256 volumes seen within a year (a shared one kept longest).
-
-## Windows: drive arrival and removal
-
-`platform/windows/watcher/` (task 39a): a drive arriving or leaving reaches the volume list, the panes, and the index by
-subscription, and Windows' "Safely remove" goes through while Cmdr shows the drive. `platform_startup/platform/windows.rs`
-starts it. Nothing did until #1481, and no lint said so. Now a seam fn nothing calls warns on every OS, because its pin
-isn't a use (`docs/guides/platform-seams.md` § The shape), and
-`apps/desktop/src-tauri/src/platform_startup/seams_test.rs` pins each install-at-startup call in its OS's file.
-
-- **Shape.** A `drive-events` thread owns a hidden top-level window (`window.rs`); a `drive-events-worker` thread does
-  every read (`worker.rs`). The window reads nothing from a drive (a dead network drive would hang the procedure, and
-  Windows' broadcast with it): each signal becomes a job. Arrival and removal signals settle 250 ms into ONE re-read of
-  the drive table, diffed by `(root, id)` (`cmdr_fs::volume::windows_device_change::diff_drives`), and each root that
-  left or arrived goes to the SHARED lifecycle (`platform/lifecycle.rs`, the handlers macOS feeds): registration, the
-  index stop on removal, `volume-mounted` / `volume-unmounted`, a fresh volume list. The panes' fallback and the
-  running operations' "drive went away" wording come from there and from `cmdr_fs::os_error` (a pulled drive's handles
-  answer `ERROR_DEVICE_NOT_CONNECTED`, `ERROR_FILE_INVALID`, `ERROR_DEV_NOT_EXIST`, `ERROR_NO_MEDIA_IN_DRIVE`, or
-  `ERROR_DEVICE_REMOVED`, all `NoDevice` / `DeviceNotConfigured`, so `DeviceDisconnected`).
-  - **Decision/Why: a hidden top-level window, ❌ not a message-only one (`HWND_MESSAGE`).** Message-only windows get no
-    broadcasts, and `DBT_DEVTYP_VOLUME` and `WM_SETTINGCHANGE` are broadcasts (learn.microsoft.com "Window Features §
-    Message-Only Windows", read 2026-11-25). `CM_Register_Notification` was the plan's pick, but it reports device
-    interfaces with no drive letter yet assigned, and still needs a handle for the removal query; the window covers
-    both with documented, letter-bearing messages.
-  - **Decision/Why: the arm root never names `lifecycle`.** Only each arm's `watcher` does: `lifecycle` reaches the
-    arm root (`volume_id_for_mount`) and `volume_broadcast`, which lists through `volume_listing` back into the arm
-    root, so an arm-root `use` closes a module cycle (`module-cycles`).
-  - **Decision/Why: every signal ends in a re-read of the table, ❌ never acting on a message's letters.** The sources
-    overlap and none is complete (next list), a letter can be reused by another disk, and an unreadable table
-    (`enumerate_listed` answers `None`) keeps the drives as they were, ❌ never "every drive gone".
-- **Which source covers which case** (docs read 2026-11-25; the `subst` and `net use` cases are also Windows CI cells,
-  `a_subst_drive_arriving_and_leaving_reaches_the_watcher` and `a_drive_mapped_to_a_folder_arrives_and_leaves_as_its_own_share`,
-  the rest are on the real-Windows checklist below):
-  - **USB stick, external disk, mounted VHD or ISO, card reader's card, optical media**: `WM_DEVICECHANGE`
-    `DBT_DEVICEARRIVAL` / `DBT_DEVICEREMOVECOMPLETE` with `DBT_DEVTYP_VOLUME`, broadcast with the letters in
-    `dbcv_unitmask`; a card or disc in a drive that stays carries `DBTF_MEDIA` (learn.microsoft.com
-    `DEV_BROADCAST_VOLUME`, `DBT_DEVICEARRIVAL`). Media messages come only for drives with a soft eject.
-  - **Mapped network drive** (`net use`, Explorer's "Map network drive"): `net use W: …` and `net use W: /delete` in a
-    console of the same sign-in DO raise the volume broadcast, `DBT_DEVICEARRIVAL` / `DBT_DEVICEREMOVECOMPLETE` with
-    `DBTF_NET`, under 0.3 s after the command, so the row comes and goes and a pane on it falls back with no refresh;
-    the Shell's `SHCNE_DRIVEADD` (`0x100`) follows about 5 s later and `SHCNE_DRIVEREMOVED` (`0x80`) right after
-    (verified on Windows 10 22H2, Mami, debug build of `63cea1bd89` plus #1481's fix, the watcher's own log, 2026-11-25).
-    The `DEV_BROADCAST_VOLUME` remarks read as if network commands didn't broadcast; they do. A mapping lives in its
-    sign-in's logon session, so one made from another session (an SSH shell, an elevated token) is no drive of Cmdr's.
-  - **`subst` drive**: `DefineDosDevice` broadcasts `WM_SETTINGCHANGE` unless told not to
-    (`DDD_NO_BROADCAST_SYSTEM`, learn.microsoft.com `DefineDosDeviceW`), which the window re-reads on. The arrival and
-    removal both reach the watcher within about 0.6 s (`a_subst_drive_arriving_and_leaving_reaches_the_watcher`,
-    hosted Windows runner, PR #1463, 2026-11-25); which message carried them isn't recorded.
-  - **Media inserted or removed** also arrives as `SHCNE_MEDIAINSERTED` / `SHCNE_MEDIAREMOVED`, a second source for the
-    same re-read.
-- **Safe removal (#1363 part 2, #1340).** Windows asks a handle holder before removing a device only if it registered
-  that handle (`DBT_DEVTYP_HANDLE`), and Cmdr's own (the index's root watch, a pane's listing watch) live inside
-  `notify`. So the worker opens one more handle on each local drive's root (`hears_removal_queries`: fixed, removable,
-  or optical, not the system drive, a share, a `subst`, or a RAM disk) and registers it ("Processing a Request to Remove
-  a Device", learn.microsoft.com, read 2026-11-25).
-  - `DBT_DEVICEQUERYREMOVE`, or a volume lock (`DBT_CUSTOMEVENT` `GUID_IO_VOLUME_LOCK`: format, `chkdsk /f`): the window
-    waits (8 s at most) while the worker closes its handle, marks an unmount pending at the drive-release gate, stops
-    the index (`stop_removable_volume`, 6 s), and holds every listing watch on the drive
-    (`file_system::watcher::release::hold_drive`: nothing under it re-arms, a Cmdr write's quiet timer included); then
-    it answers `TRUE`. A handle still open past the wait makes Windows refuse the removal honestly ("in use").
-  - **Decision/Why: one let-go per drive at a time.** A removal can bring a query AND a lock, and a refusal can bring a
-    `DBT_DEVICEQUERYREMOVEFAILED` AND a `GUID_IO_VOLUME_UNLOCK`. A second let-go only notes the lock, and a take-back
-    with nothing let go does nothing: a second release would move the drive's epoch (the resume then refuses as
-    `EpochMoved`), and a second hold re-marked the watches under a newer generation the first take-back skipped.
-  - `DBT_DEVICEQUERYREMOVEFAILED`, `GUID_IO_VOLUME_LOCK_FAILED`, `GUID_IO_VOLUME_UNLOCK`: the handle reopens, every
-    let-go watch on the drive re-arms and re-reads (`take_back_drive`), and an index the query stopped resumes through
-    the gate (`DriveRelease::resume`, the worker as `ResumeOwner`), which still checks intent and presence. After a
-    lock it rescans instead (`Index::rescan_volume` through the gate): a format or `chkdsk /f` rewrote the drive under
-    the same id.
-  - `DBT_DEVICEREMOVEPENDING` / `DBT_DEVICEREMOVECOMPLETE` on the handle: the handle closes, the registration ends, the
-    drive stops being held, and the table is re-read. The unmount-pending flag lifts only when the drive leaves the
-    table (and the registry), so no index start lands in between.
-  - An unreadable table is read once more after 2 s (a pull can leave the mount table briefly unreadable, and no
-    later signal is due); a second failure waits for the next signal.
-  - The watch's end joins each thread for 2 s at most: the worker can be mid-read of a dead mapped drive or in an
-    index stop, and quit must never hang on it.
-  - The Shell registration is `SHCNRF_ShellLevel` only, with no recursive entry: drive and media notices are the
-    Shell's own, and an interrupt-level registration would have the Shell watch the file system in Cmdr's process, a
-    handle no let-go closes.
-  - Proved on the Windows lane by `a_removal_query_lets_go_of_the_drive_and_a_refusal_takes_it_back` (the query sent
-    through the window as Windows sends it; NTFS refuses to rename a folder above an open handle, so the rename going
-    through proves both handles closed, and the refusal after the pane's watch stops proves the root handle came
-    back), plus the two-let-go and two-take-back cells. The query from Windows itself needs a real removable device.
-- **A whole-share letter leaving keeps its share** (#1492): when `net use W: \\server\share` goes, its UNC alias
-  `//server/share/` leaves the table too, but while the share answers a stat (2 s at most, on a thread of its own) the
-  worker announces no leave for it and adopts it again first (`windows_device_change::sort_leaving`), so `W:/`'s leave
-  promotes the share's root and a pane on `//server/share/…` stays. A share that doesn't answer leaves with its letter.
-  The `volume-unmounted` event then names only `W:/` (no id: the volume lives on), so the frontend moves only panes
-  under it (`file-explorer/navigation/DETAILS.md`, the eject section).
-- **A share dropping isn't a drive leaving**: `ERROR_DEV_NOT_EXIST` on a mapped drive or UNC path is the link going away
-  (`OsErrorClass::of_io_at`, the transfer engine's retry and outage wait), and on a local drive the drive leaving.
-- **Cmdr's own eject** (task 39b, `file_system/volume/DETAILS.md` § "Windows: the drive flight") lets go through this
-  worker too (`Job::EjectLetGo`): its handle, the listing watches, and an unmount pending, but not the index, which the
-  eject stopped itself. ❗ That let-go is the EJECT's (`LetGo::by_eject`): a refusal, a failed lock, or a lock's end
-  Windows sends meanwhile doesn't take it back, since the eject's own lock attempt would then meet the reopened handle;
-  only the eject's take-back (`Job::EjectTakeBack`) or the drive leaving ends it. A removal query its request brings is a
-  second let-go and only notes. The worker's `QueryOwner` skips a resume while Cmdr's eject is in flight
-  (`is_ejected_by_another_owner` reads `eject::is_ejecting`): the eject hands its index back itself. Proved on the
-  Windows lane by `an_ejects_let_go_outlasts_windows_refusal_and_its_own_take_back_restores_it`.
-- **Which rows offer Eject** (`platform/windows/storage.rs`): `cmdr_fs::volume::windows_eject::eject_route` over the
-  drive kind and the storage bus `IOCTL_STORAGE_QUERY_PROPERTY` reports (opened with no access rights: no media I/O).
-  ❗ Each volume is probed ONCE, off-thread, at the worker's baseline and on each arrival (`probe_soon`), and both
-  outcomes are cached by volume id: a device that refuses the query (Storage Spaces, a half-dead stick) or stalls its
-  open costs a listing path nothing, since `drive_row` and `resolve_path_volume_fast` read the cache alone. A probe that
-  turns a drive ejectable (a USB disk) refreshes the list. Only the eject probes inline (`route_now`), on its blocking
-  thread under its deadline. The row's `is_ejectable` and the eject's `eject_target` ask the same question. A mapped
-  drive offers none: its share isn't an `SmbVolume` here (no session, no `connectionState`), and un-mapping a person's
-  drive letter is a stronger act than macOS's unmount of a share; it waits for the SMB mounts task.
-- **Real-Windows checklist** (a USB stick, not yet run): plug in, the stick's row appears with no refresh; open it in a
-  pane, "Safely remove" from the tray succeeds and the pane falls back with the removal wording; plug in and turn on
-  indexing, "Safely remove" still succeeds (log: "Letting go of … for its removal"); copy a big file onto it and
-  "Safely remove" mid-copy: Windows says it's in use, and the pane and index come back (log: "Taking … back"); pull it
-  mid-copy: the copy ends with "the drive went away" wording, no hang; mount and eject an ISO from
-  Explorer; insert and remove an SD card in a reader; with Cmdr open and both panes elsewhere (no pane on the stick),
-  "Safely remove" succeeds; format the stick from Explorer with it indexed: the index rescans afterwards (log:
-  "Rescanning … after its lock").
-- **Real-Windows eject checklist** (task 39b; a USB stick). An idle stick's eject and a held file's refusal ran on
-  2026-12-09 (`docs/notes/windows-port/real-windows-check-2026-12-09-usb.md` § 5); the rest hasn't:
-  1. The stick's row in the volume picker shows the eject button; the system drive's doesn't.
-  2. Eject from the picker with both panes elsewhere: the row leaves, the stick vanishes from Explorer and the tray's
-     "Safely remove" list, and Device Manager shows it stopped (code 47) until it's replugged (log: "Windows ejected").
-  3. Replug, open the stick in a pane, eject from the breadcrumb's context menu, then the main menu's Eject item and its
-     shortcut: each ejects, and the pane falls back with the removal wording.
-  4. Replug, turn indexing on for the stick, eject: it goes (log: "Letting go of … for Cmdr's own eject").
-  5. Replug, `cd /d E:\` into the stick in Command Prompt (Notepad doesn't keep a file open; a video playing in the
-     Media Player app does), eject: the toast names the program ("Windows Command Processor is still using something
-     there. Close that app, then try again."), the stick stays, its pane keeps working and refreshes on a change, and the
-     index comes back (log: "stayed, so they get their index back"). Close the program and eject again: it goes.
-  6. While a copy onto the stick runs, the eject button is disabled; an MCP `eject` answers `busy`.
-  7. A DVD or an ISO mounted from Explorer, and a VHD mounted from Disk Management: Eject takes each away (a disc's tray
-     opens); with a file open on it, the same refusal naming the program.
-  8. A USB stick with two partitions: Eject takes both letters away, as the tray does.
-  9. Same stick: start a big copy onto partition 2, then eject partition 1: it refuses as busy, and the copy finishes.
-  10. Start an eject with something holding the stick (so it pends), then start a copy onto it: the copy waits in the
-      queue, and starts (or meets the drive gone) once the eject ends.
-  11. A VHD and a VHDX mounted from Disk Management, Cmdr NOT run as administrator: Eject detaches each through File
-      Explorer's own Eject (log: "asking the Shell's Eject"), with no administrator prompt.
-  12. A USB hard disk (one that reports `DRIVE_FIXED`) plugged in while Cmdr runs: its Eject button appears within a
-      moment, with no manual refresh.
 
 ## Location categories
 
@@ -536,7 +399,7 @@ flat ~30s (one smbfs kernel timeout). (Incident: live NAS QA, 2026-07-13.)
 2. **Skip blocking enrichment for network mounts.** `build_attached_location` runs the blocking NSURL / NSWorkspace /
    DiskArbitration enrichment (`resolve_local`) ONLY for local mounts. Network mounts (`is_network_fs_type`) derive
    everything from the getfsstat snapshot: id/name from `f_mntfromname` (SMB → "share on server"), `is_ejectable = true`
-   without asking (a share ejects by unmounting, like Finder's eject; `file_system/volume/DETAILS.md` § "Eject"), no icon,
+   without asking (a share ejects by unmounting, like Finder's eject; `volume_lifecycle/DETAILS.md` § "Eject"), no icon,
    never a disk image. So a dead network mount contributes its entry and never blocks discovery of the healthy volumes
    beside it.
 3. **Off-main + timeout-guarded callers.** `init_volume_manager` registers root synchronously (cheap, `/` never hangs)
@@ -579,22 +442,6 @@ so a subsystem that saturates the pool starves it just as effectively (`commands
 `list_locations` time out (2s), so that listing carries no fresh volumes at all and the broadcast falls back to the last
 good set. Fully fixing "one dead mount never hides the others" here needs per-item timeouts for it, tracked separately.
 
-## The mount watcher: observer and handlers
-
-`watcher.rs` is only the `NSWorkspace` observer plumbing: it installs the blocks and pulls the volume path out of each
-notification. `lifecycle.rs` holds what each event means (registration, index stop or follow, SMB upgrade, the
-`volume-mounted` / `volume-unmounted` events), including the rename handler, which falls back to unmount + mount. The
-dependency runs one way, observer to handlers.
-
-- `APP_HANDLE: OnceLock<AppHandle>` (`lifecycle.rs`): app handle the handlers emit through. `start_volume_watcher` sets
-  it via `set_app_handle`, and a second set failing is the idempotency gate.
-- `OBSERVER_INSTALLED: OnceLock<()>` (`watcher.rs`): idempotency gate for the observer install.
-
-The observer `RcBlock` closures aren't kept in our own static; `addObserverForName:object:queue:usingBlock:` retains the
-block for the lifetime of the registration, and we never remove the observer. Same pattern as
-`file_system/open_with.rs`. `DualPaneExplorer` uses the `volume-unmounted` event (carrying the volume path) to redirect
-panes off ejected volumes.
-
 ## Volume space
 
 The space reading (`get_volume_space`, the live readout's memo, and the NSURL resource readers behind them) is the local
@@ -605,134 +452,7 @@ answers for, so an arm answering `None` leaves the pane blank below a folder mou
 `get_volume_space_at_nearest_folder` asks the native folder it found as a `Path`: re-reading it as app text fails on
 Windows (`C:\x` is no app path).
 
-## The unmount approver
-
-`unmount_approver/` answers DiskArbitration's unmount approval, so a drive is let go BEFORE any DA-mediated unmount,
-whoever started it: Finder, `diskutil`, `hdiutil`, `NSWorkspace`, another app, or Cmdr's own eject. It takes over from
-the `NSWorkspaceWillUnmountNotification` handler, which stays only as the fallback for a Mac where the approver can't
-install: that handler is racy by construction (it spawns a thread and returns, so the unmount runs alongside the stop)
-and leaves a refused unmount's index stopped for good.
-
-**The session.** One `DASession` on its own serial queue at user-initiated QoS (a lower one lets Cmdr's own indexing
-load stall an ask), carrying unmount-approval, appeared, disappeared, description-changed (watching
-`kDADiskDescriptionVolumePathKey`), and idle callbacks. It gets its dispatch queue LAST, after every registration, so no
-callback can run against a half-registered session. Registering the non-approval kinds is also what keeps it
-recoverable: DA stops asking a session that timed out until that session copies its callback queue again, and it's the
-other callback kinds' delivery that clears the flag (`DAQueue.c:548-550`, `DAServer.c:2147`, read from
-DiskArbitration-535.0.10, 2026-09-14).
-
-**What an ask does**, on that queue, in `callbacks.rs`:
-
-1. Reads the disk's description: BSD node, volume UUID, whole-disk BSD unit, and volume path. No path, no registered
-   volume whose ACTIVE root is that path, or a disk this session doesn't act on → approve at once.
-2. Moves that whole disk's ask generation, which voids every resume candidate offered before it.
-3. Computes the group: every registered volume mounted on the same BSD unit (`disk_units.rs`). **Why the unit**: a
-   whole-disk request's per-volume asks are linked by BSD unit and arrive back to back, so the first ask has to let go
-   of the group or the second spends its own window waiting. A physical disk's other container is a different request.
-   `disk_units.rs` is shared with Cmdr's own eject, which passes a whole PHYSICAL disk's units (its own plus every
-   synthesized container on it) rather than one, and reads `bsd_name_at` to name the node under a mount. ❗ **An
-   `AskGroup` has TWO answers, ❌ never one list**, the same rule `DiskMounts` and `HolderScan` carry: a mount table
-   that wouldn't answer sets `unit_unreadable`, and step 7 then dissents whatever the volumes it COULD see said. Reading
-   it as an empty unit would let the ask stop only the volume that was clicked and approve an unmount that takes a
-   sibling down under its live FSEvents watcher. ❗ The one exception is Cmdr's own one-volume eject
-   (`Host::is_ejecting_alone`): that ask is known not to be a whole-disk request's first, so the group is that volume
-   and its siblings keep their indexes. Any other one-volume unmount (Finder's) can't be told apart, so its siblings
-   stop and come back at idle.
-4. Marks the group unmount-pending at the drive-release gate, so no start lands on it meanwhile, then lets go of the git
-   repos on the group's volumes (`Host::let_go_of_repos` → `cmdr_git::GitPortal::release_volume`, under the same
-   deadline): a plain unmount FAILS while any repo there has a pack file mapped, which used to make an open repo block
-   the user's eject (GitHub #488). In memory only, and milliseconds unless a status or commit walk is mid-read, which it
-   stops. What it does and why: `crates/cmdr-git/DETAILS.md` § "Letting go of a volume that's about to unmount".
-5. `drive_release::release(group, deadline)`: the one wait a DA queue may make.
-6. Records every volume it stopped while indexing, and carries an earlier ask's record forward to this epoch and
-   generation. A volume Cmdr's own eject is taking down belongs to that flight, so the approver records none of those.
-7. Answers: dissent (`kDAReturnBusy`) if a volume that had work is still letting go, a repo wouldn't let go in time, a
-   write op is busy on the disk, or the unit read came back unreadable; otherwise approve. ❗ **"Had work" is read
-   before the release, after step 4**: a local external index, or a start holding the ticket. With neither, nothing can
-   start there until the unmount settles, so a stop the deadline cut short on such a volume is no reason to refuse.
-   Background work never blocks an eject that has nothing to wait for. **Why**: an ask arriving with milliseconds of a
-   busy chain's budget left can't even collect a no-op stop's answer, and refusing over it failed the unmount of a disk
-   image Cmdr never indexed (production Cmdr against the disk-images lane, 2026-11-02, `ask.rs`'s `VolumeAnswer`).
-   Residual, shared with the no-time-left answer: a cancelled start's half-built manager that holds the volume with no
-   registry key and no ticket isn't seen. A volume that HAD work and is still letting go keeps the dissent, since
-   unmounting under a live FSEvents watcher can wedge FSKit (`file_system/volume/DETAILS.md` § "Eject").
-
-**The shared deadline** (`ask.rs`). DA times each callback from when it QUEUED it (10 s, `DAQueue.c:178-180`), not from
-when the client runs it, and a session runs its callbacks one at a time. So an ask starting while an earlier ask's
-window is still open may have been queued inside it, and joins that chain: its deadline is `chain_start +
-APPROVAL_STOP_BUDGET` (7 s), leaving 3 s for the client's wake-up, the asks queued behind the stop, and scheduling under
-load, while still covering an index shutdown's 5 s live-loop drain. **Time-based, ❌ never gap-based**: a queue that
-stalls between two asks would otherwise start a new chain and hand a queued ask a budget its DA timer has already spent.
-An ask with no time left answers without waiting, approving only a disk with no index, no ticket in flight, and no busy
-write op, and leaving its stop to a detached thread.
-
-**Handing the drive back** (`records.rs`). An ask, or a whole-disk request, doesn't mean the unmount happens: the kernel
-can still answer EBUSY. The signal that a refusal settled is DA's private idle callback (`DARegisterIdleCallback`,
-through `dlsym`); no public callback marks a refusal to an observer. At idle, every unmount-pending flag clears and
-every record goes to `drive_release::resume`, which settles, re-checks, and starts what's still owed. The owner stands
-behind a record until a newer ask on its disk, and presence comes from the mount table, ❌ never from the callback
-disk's description, which is a frozen copy nothing refreshes (`DiskArbitration/DADisk.c:184`). A record is consumed by
-its resume, so a later idle can't start the same volume twice. `Appeared` and `Disappeared` drop a disk's records,
-because DA hands a freed BSD unit to the next disk at once.
-
-**Why a mount ended** (`causes.rs`). An unmount Cmdr was asked about has already let go of the drive. One nobody asked
-about hasn't, and leaves an index holding a filesystem that isn't there. The machine is pure and fed by the same
-callbacks, in DiskArbitration's delivery order, ❌ never by timing:
-
-- a volume path clearing is `Asked` when an ask marked that BSD node, otherwise `Unasked` (a raw `/sbin/umount`, or an
-  unmount DA made while this session was skipped);
-- a whole disk disappearing is `Ejected` when an eject approval came, otherwise `Pulled` — or `Unknown` when an ask on
-  that disk had overrun `DA_RESPONSE_WINDOW`, because DA skips a timed-out session for approvals and the eject approval
-  that would have said "ejected" may never have arrived. `Unknown` acts like `Pulled`: stopping an index twice is cheap,
-  leaving one on a gone drive isn't.
-
-`Unasked`, `Pulled`, and `Unknown` release through the gate with owner `Vanish` under `VANISH_STOP_WAIT` (15 s), on a
-thread off the DA queue, with one `warn` naming the cause. ❌ No resume: a drive that vanished is owed nothing back, and
-the crate's own stop writes the rebuild marker when deletes were in flight
-(`crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § "The rebuild marker").
-
-❗ **A pull can only stop what was recorded while the drive was still mounted**, since a disk that's gone can't be looked
-up in the mount table. So a Cmdr volume is noted from every callback that carries a volume path — a disk appearing, and
-each ask's own group — and an `Appeared` voids a disk's DECISIONS, never its volume map. Residual: a drive mounted
-before the session installs is known only from DA's appeared burst at registration, which races volume discovery; and
-"overran the window" is measured as the ask's OWN runtime, so an ask that joined a chain and answered inside 10 s can
-still have overrun DA's timer, which started when DA queued it. The eject approval itself is always answered at once.
-
-**What it can't do.** Under force (`diskutil unmount force`, `hdiutil detach -force`), DA asks, ignores the dissent, and
-unmounts anyway (`DARequest.c:1610`), so the stop work happens on every ask and the dissent is only the non-force
-fallback. When several indexed drives are ejected together and the chain's budget runs out, the later asks dissent with
-their stops detached; under force that leaves the FSKit wedge exposure for that drive. Per-disk DA sessions are the only
-thing that would beat it, and they're deferred (GitHub [#248](https://github.com/getcmdr/cmdr/issues/248)). A raw
-`/sbin/umount` bypasses DA entirely: no ask, no `WillUnmount`, only the aftermath.
-
-**Evidence.** The DA behavior this section rests on (which requests ask, the queue-time timer, the timed-out session
-going silent, idle's meaning, a pulled disk's callback order) is measured and cited in
-`docs/notes/diskarbitration-unmount-evidence-2026-09.md`.
-
-**Install failure** keeps the old hook: `install_or_fall_back` installs the `WillUnmount` observer only when the
-approver couldn't install, and logs an `error`. ❌ Never both: two pre-unmount hooks stop the same index twice.
-
-**Tests.** `callbacks.rs` and `records.rs` run on injected seams (`test_seams.rs`) and a fake clock. The real-image lane
-(`real_image.rs`, `pnpm check disk-images`) installs a session that acts only on its own image's BSD nodes and drives
-real `diskutil` unmounts: verified on macOS 27.0 (2026-09-16) that an idle volume's unmount is asked about while it's
-still mounted, a held file's refusal hands the index back after the idle, the first ask of a two-partition disk lets go
-of both partitions, a dissent refuses a non-force unmount, a forced detach ignores that dissent (`hdiutil detach -force` then; `diskutil eject force` since 2026-11-03, #849), and a person's
-enable issued during an ask never lands an index on the drive that's leaving. A repo open on the drive with its pack
-mapped lets go during the ask, so a plain `diskutil unmount` goes through (Darwin 27.0.0, 2026-10-19); the test host
-releases through a real `GitPortal` set on `FakeHost::git`. ❗ A running Cmdr is asked about the lane's images too: they
-attach `-nobrowse`, which only keeps them out of the switcher, and the registry takes every mount (§ "Which mounts get a
-row"). So that Cmdr's own approver answers each lane unmount alongside the test's, and it must approve a volume it has
-no work on (step 7).
-
 ## Key decisions
-
-**Decision**: DiskArbitration owns the pre-unmount hook; `NSWorkspaceWillUnmountNotification` is only its fallback.
-**Why**: the AppKit notification is posted from AppKit's own DA approval callback on the MAIN thread, so the only way to
-hold an unmount from there is to block the main thread, which freezes Cmdr and still meets DA's 10 s limit. A dedicated
-session on its own queue holds the unmount without touching the main thread, hears about the refusal (idle) so it can
-hand the index back, and is asked for every DA-mediated unmount, `hdiutil` and force included. The fallback keeps the
-old best-effort behavior for a Mac where the session can't be created. Measured with a throwaway probe on macOS 26.6.2,
-2026-09-14, and against the real session on macOS 27.0, 2026-09-16 (§ "The unmount approver").
 
 **Decision**: Detect mounted disk images (`.dmg`) via DiskArbitration's `DADeviceModel`, set on
 `LocationInfo::is_disk_image` (see `disk_image.rs`).
@@ -761,7 +481,7 @@ Three limits are deliberate:
   Cmdr can't mount it back, and its eject takes the whole physical disk, which there is the boot disk.
 - The boot volume never ejects, even on a Mac booted from an external disk. Network mounts are never asked: they're
   ejectable as they stand (an eject unmounts them), and the lookup can hang on a dead one (§ "Hung mounts"). For the
-  same reason `eject::mark_shared_disks` skips them: a share sits on no disk.
+  same reason `mark_shared_disks` skips them: a share sits on no disk.
 
 **Decision**: Populate `mount_is_read_only` for attached volumes from the `statfs` `MNT_RDONLY` flag (`read_only_from_statfs`).
 **Why**: It powers the 🔒 indicator and the copy/move write guard for ANY read-only mount (a read-only `.dmg`, a locked
@@ -832,19 +552,6 @@ frontend falls back to a generic folder icon, so the sidebar still shows favorit
 few seconds before the user decides). See `commands/indexing.rs::start_indexing_after_fda_decision` for the gate-clear +
 re-emit on the deny path; the allow path requires a restart, so re-entering `setup()` sets the gate to `false` via the
 OS probe. The gate's frontend half is `apps/desktop/src/lib/onboarding/CLAUDE.md`.
-
-**Decision**: Use `NSWorkspace` notifications, not an FSEvents watcher on `/Volumes`.
-**Why**: FSEvents fires when the kernel writes a directory entry under `/Volumes`, which races the mount: `statfs` on the
-new mount point still returns the root filesystem's `fsid` until the OS finishes mounting. Polling `fsid` to settle
-times out on slow drives behind USB-C/Thunderbolt docks, and a timeout would filter the volume out until an app
-restart. `NSWorkspace` notifications are posted by `diskarbitrationd` after the mount is fully settled and
-`NSFileManager` metadata is ready, so there's no race, and they carry the volume URL directly in
-`userInfo[NSWorkspaceVolumeURLKey]` (no diffing or polling). DiskArbitration would work too but needs a CFRunLoop
-scheduled separately from Tokio; `NSWorkspace` rides on the AppKit runloop Tauri already runs.
-
-**Decision**: Use `OnceLock` for `APP_HANDLE` and `OBSERVER_INSTALLED`.
-**Why**: `start_volume_watcher` must be idempotent; `OnceLock::set` failing on the second call is the gate. `LazyLock`
-would initialize eagerly, which doesn't work because the `AppHandle` isn't available at static-init time.
 
 **Decision**: Use `NSURLVolumeAvailableCapacityForImportantUsageKey` with fallback to `NSURLVolumeAvailableCapacityKey`.
 **Why**: The "ForImportantUsage" key accounts for purgeable space (iCloud, APFS snapshots), matching what Finder shows.
@@ -922,34 +629,12 @@ the anchor (both path directions, and how a promotion between mount roots resolv
 **Why**: The frontend sends/receives `VolumeInfo`, but locations also cover favorites and cloud drives. The alias keeps
 IPC compatibility without a frontend migration.
 
-**Gotcha**: The watcher registers/unregisters volumes with `VolumeManager` directly (tight coupling to
-`volume_registry::get_volume_manager()`).
-**Why**: A mounting volume must be immediately available for file operations. Emitting only a Tauri event and letting the
-frontend trigger registration would open a race window where ops fail because the volume isn't registered yet. Direct
-registration ensures that by the time the frontend gets `volume-mounted`, the volume is usable.
-
 **Gotcha**: `get_main_volume`, `get_attached_volumes`, and `nsurl_volume_space` wrap their bodies in
 `objc2::rc::autoreleasepool`.
 **Why**: Called from `spawn_blocking` threads. Without a pool, the per-call `NSFileManager`/`NSURL`/`NSString`/`NSNumber`
 objects accumulate in a default pool that's never drained, leaking memory over hours.
 
-**Gotcha**: The observer block in `watcher.rs::install_observers` runs on the main thread.
-**Why**: With `queue: nil`, AppKit dispatches the block on the thread that posted the notification, and
-`diskarbitrationd` posts on the main thread, and the mount and unmount blocks run their `lifecycle.rs` handler inline.
-Keep both cheap: `register_mount_root` is microseconds,
-`try_upgrade_smb_mount` and `emit_volumes_changed` both `tauri::async_runtime::spawn`, and `app.emit` is non-blocking.
-Don't add blocking I/O here without moving it onto a background task. The rename block does exactly that: following a
-rename derives an id (an NSURL read) and restarts the drive's index (a drain of up to seconds), so it hands
-`handle_volume_renamed` a thread of its own (`volume_registry/DETAILS.md` § "A renamed drive").
-
-**Gotcha**: `userInfo` is downcast with `Retained::cast_unchecked` to `NSDictionary<NSString, NSURL>`.
-**Why**: AppKit documents the values under `NSWorkspaceVolumeURLKey` and, on a rename, `NSWorkspaceVolumeOldURLKey` as
-`NSURL`s, and those are the only keys read through the cast (the dictionary also carries localized-name `NSString`s). The unchecked cast trades a runtime
-type check for a hard contract on Apple's side. A safer alternative (`cast::<NSDictionary>` plus a per-value
-`downcast::<NSURL>`) costs an `isKindOfClass:` call per notification. We lean on the documented contract; revisit if a
-future macOS version breaks it.
-
 ## Dependencies
 
-- External: `dirs`, `objc2`, `objc2_foundation`, `objc2_app_kit` (`NSWorkspace`), `block2` (`RcBlock`).
+- External: `dirs`, `objc2`, `objc2_foundation`, `objc2_app_kit` (`NSWorkspace`).
 - Internal: `crate::volume_registry::get_volume_manager`, `crate::file_system::volume::LocalPosixVolume`, `crate::icons::get_icon_for_path`.

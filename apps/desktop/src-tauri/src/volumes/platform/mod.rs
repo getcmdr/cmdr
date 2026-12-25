@@ -1,22 +1,15 @@
-//! How each OS finds its volumes: the locations it lists, the mount a path sits on, its SMB
-//! mounts, and the watcher that notices a mount come and go. A platform seam
-//! (`docs/guides/platform-seams.md`).
+//! How each OS finds its volumes: the locations it lists, the mount a path sits on, and its SMB
+//! mounts. A platform seam (`docs/guides/platform-seams.md`).
 
 use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::volume::{MountClass, SpaceInfo, Volume, VolumeId};
-use tauri::AppHandle;
 
 use crate::volumes::{LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
 
 #[cfg(unix)]
 mod unix;
-
-/// What a mount, an unmount, and a rename mean to Cmdr: the handlers both the macOS and the
-/// Windows watcher feed. Linux's watcher keeps its own (`linux/watcher.rs`).
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-mod lifecycle;
 
 #[cfg_attr(target_os = "macos", path = "macos/mod.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
@@ -50,8 +43,6 @@ fn _signatures() {
     let _: fn(u64) -> Option<bool> = has_mount_identity;
     let _: fn(&Path) -> Option<(String, String)> = mount_type_and_source_for;
     let _: fn(&str) -> Option<SpaceInfo> = live_volume_space;
-    let _: fn(&AppHandle) = start_volume_watcher;
-    let _: fn() = stop_volume_watcher;
     let _: fn() -> Arc<dyn Volume> = root_volume;
     let _: &str = NETWORK_FS_TYPE;
     let _: bool = LOCAL_DISK_CASE_SENSITIVE;
@@ -169,13 +160,6 @@ pub(crate) use imp::mount_type_and_source_for;
 /// The free-space figure a polling readout shows for the filesystem at `path`.
 pub(crate) use imp::live_volume_space;
 
-/// Starts watching for mounts and unmounts, registering and announcing each. Call once, from
-/// the setup hook.
-pub(crate) use imp::watcher::start_volume_watcher;
-
-/// Stops what [`start_volume_watcher`] started, where something outlives the window. Idempotent.
-pub(crate) use imp::watcher::stop_volume_watcher;
-
 /// The `fs_type` the synthetic `network` volume reports: whatever this OS calls an SMB mount, so
 /// a consumer classifying by fs type sees a share and not an unknown filesystem.
 pub(crate) use imp::NETWORK_FS_TYPE;
@@ -185,35 +169,25 @@ pub(crate) use imp::NETWORK_FS_TYPE;
 /// one, so each arm states what its local filesystems do by default.
 pub(crate) use imp::LOCAL_DISK_CASE_SENSITIVE;
 
-// What only macOS has: disk images, whole-disk units, the DiskArbitration unmount approver, and
-// the readers the eject and SMB paths use beyond the seam.
+// What only macOS has: disk images, whole-disk units, and the readers the eject, the mount
+// handlers, and the SMB paths use beyond the seam.
 #[cfg(target_os = "macos")]
 pub(crate) use imp::{
-    disk_units, get_attached_volumes, get_cloud_drives, mount_points_with_rows, unmount_approver, watcher,
+    disk_units, get_attached_volumes, get_cloud_drives, is_private_to_another_user, mount_points_with_rows,
 };
 
 // What only Windows has: what Cmdr's eject does to a drive, the volume-device reads it uses, and
-// the drive watcher's let-go and take-back around it (`file_system/volume/eject/platform/drive_flight.rs`).
+// the drive table the drive watcher diffs.
 #[cfg(target_os = "windows")]
 pub(crate) use imp::{
-    check_share_letter,
-    device_tree::UnitKey,
-    eject_target, forget_drive_table, share_eject_root, storage,
-    watcher::{let_go_for_eject, take_back_after_eject},
+    check_share_letter, device_tree::UnitKey, eject_target, forget_drive_table, listed_drive_table, share_eject_root,
+    storage,
 };
 
-/// Lets go of a share Cmdr reaches at its UNC root with no drive letter (its own session
-/// alone): the root leaves as an unmounted one does, so the volume's last root going drops the
-/// session and sends every pane on it home. What ⏏ does to such a share, which has no OS mount
-/// to take away (`file_system/volume/eject/platform/windows.rs`).
-#[cfg(target_os = "windows")]
-pub(crate) fn let_go_of_share_root(root: &str) {
-    lifecycle::handle_volume_unmounted(root);
-}
-
-// What only Linux has: GVFS's shares, which never reach the mount table.
+// What only Linux has: GVFS's shares, which never reach the mount table, and the mount watcher
+// (macOS's and Windows' are in `volume_lifecycle`).
 #[cfg(target_os = "linux")]
-pub(crate) use imp::{gvfs_shares, gvfs_tracker, is_gvfs_share};
+pub(crate) use imp::{gvfs_shares, gvfs_tracker, is_gvfs_share, watcher};
 
 /// Whether a row's `fs_type` names an SMB share, and whether it names a network filesystem that
 /// can hang. macOS reads `statfs` type names, Linux `/proc/mounts` ones; Windows tags every

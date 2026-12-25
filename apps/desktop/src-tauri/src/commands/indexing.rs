@@ -6,8 +6,8 @@ use cmdr_fs::volume::{VolumeId, root_volume_id};
 use tauri::AppHandle;
 
 use crate::drive_indexing::{self, EnableIndexingOutcome, start_drive_index_as};
-use crate::file_system::volume::drive_release::StartKind;
 use crate::index_host::index;
+use crate::volume_lifecycle::drive_release::StartKind;
 use cmdr_index::{IndexDebugStatusResponse, IndexStatusResponse, VolumeIndexStatus, store::DirStats};
 
 // These path-based IPC commands act on the local-disk `root` index: the

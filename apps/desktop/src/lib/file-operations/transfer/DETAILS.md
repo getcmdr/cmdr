@@ -562,9 +562,9 @@ can't drift:
   engine picks same-fs vs cross-fs from runtime device ids. Everything keyed on the volume ITSELF does depend on it, and
   a flat `root` broke all of it: the source volume has to enter the busy set so Eject stays DISABLED while a paste reads
   off a USB stick, a DMG, or a mounted share (`status_cache.rs::compute_busy_volume_ids` filters root out, and
-  `volume/eject/mod.rs::eject` refuses only what's in that set); the operation has to take the source mount's lane so
-  two pastes off one device serialize; the operation log records the source; and `TransferProgressDialog`'s direction
-  header resolves the source label off that id.
+  `volume_lifecycle/eject/mod.rs::eject` refuses only what's in that set); the operation has to take the source mount's
+  lane so two pastes off one device serialize; the operation log records the source; and `TransferProgressDialog`'s
+  direction header resolves the source label off that id.
 
   ❌ Not `pane/search-results/snapshot-source-volume.ts::resolveSnapshotSourceVolume` for the paste — that one also
   answers `supportsTrash`, which a paste has no use for, and it deliberately skips the backend round-trip because a

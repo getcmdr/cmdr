@@ -216,6 +216,9 @@ mod usage;
 mod usb_speed;
 mod volume_broadcast;
 mod volume_host;
+// Ejecting, letting go of a drive, and the OS's mount and unmount news. Above `volumes`,
+// `file_system`, and `network`, which never name it.
+mod volume_lifecycle;
 mod volume_listing;
 // The volumes this run holds, by id, and which one serves a path. Below everything that asks.
 mod volume_registry;
@@ -541,7 +544,7 @@ pub fn run() {
             // `volumes-ejecting-changed`, the twin of the write engine's
             // `volumes-busy-changed`: which Eject controls show an eject still
             // running. Before the frontend can ask for one.
-            file_system::volume::eject::init_ejecting_volume_emitter(app.handle());
+            volume_lifecycle::eject::init_ejecting_volume_emitter(app.handle());
 
             // The status-corner indicator subscribes to this rather than polling `main.db`.
             agent::suggested_ops::init_suggestions_event_emitter(app.handle());
