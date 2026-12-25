@@ -57,8 +57,9 @@ func unedited(_, content string) string { return content }
 type appTargets struct {
 	Package struct{ Autoexamples *bool }
 	Lib     struct {
-		Name string
-		Test *bool
+		Name    string
+		Test    *bool
+		Doctest *bool
 	}
 	Bin []struct {
 		Name string
@@ -97,6 +98,18 @@ func TestLeaveOutAppTargetsTurnsOffTheNamedTargetsAlone(t *testing.T) {
 	got = targetsOf(t, crates)
 	if !isOff(got.Bin[0].Test) || !isOff(got.Lib.Test) || got.Package.Autoexamples != nil {
 		t.Errorf("the Windows `crates` shard's call has to leave out the executable and the library:\n%+v", got)
+	}
+}
+
+// With doctests on, `cargo test --no-run` compiles the app a second time as a plain library, whatever the
+// script leaves out, and that copy took the Linux jobs to the edge of their runner's memory.
+func TestTheAppLibraryHasNoDoctests(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", appManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doctest := targetsOf(t, string(raw)).Lib.Doctest; doctest == nil || *doctest {
+		t.Errorf("`[lib]` in %s has to say `doctest = false` (docs/tooling/ci.md § The app's second copy)", appManifest)
 	}
 }
 

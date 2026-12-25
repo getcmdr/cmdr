@@ -131,6 +131,18 @@ off, so cargo compiles the app crate once, as its test build, and not a second t
 
 - **Both halves are needed**: the executable's test build and an example each depend on the plain library, so leaving
   out one alone saves its link and keeps the second compile (cargo's unit graph, 2026-12-24).
+- **So is `doctest = false` on the app's `[lib]`**, in the committed manifest: with doctests on, `cargo test --no-run`
+  (which nextest builds through) compiles the plain library too, whatever the script leaves out, and nextest never runs
+  one. `leave_out_app_targets_test.go` holds the line in place. It also spares the Windows `crates` shard the app
+  (cargo's unit graph, 1.100.1, 2026-12-25).
+- **Why it matters beyond time: memory.** A `ubuntu-latest` runner has 16 GB plus ~3 GB of swap, and one that runs out
+  ends with "The runner has received a shutdown signal" and no other trace. The build's processes peaked at 15.9 GiB
+  with the second copy (`cmdr_lib`'s test build, `cmdr-operations`' test build, and the plain `cmdr_lib` side by side)
+  and at 12.5 to 12.8 without it, in 120 to 126 s against 145 (arm64 Linux container, four cores, lld, no incremental
+  files, dependencies warm, rustc 1.100.1, 2026-12-25). What's left is two compilers, up to ~8.4 and ~5.5 GiB, whose
+  peaks can still meet at ~14.
+- **No gain for memory**: `debug = 0` (12.8 GiB), two or three cargo jobs (13.4 and 14.0 GiB, in 195 and 140 s), and 64
+  codegen units (13.8 GiB, 174 s). The linker isn't in the peak: lld takes 1.6 GiB, after it (same runs).
 - **What it saves**: 9.7 CPU minutes against 12.1 to rebuild after an edit in the app crate, 5.2 minutes against 6.6
   (four cores, two compilers at a time, no incremental files, one try each, 2026-12-24).
 - **What's lost**: no test. The executable holds none, and the script fails once its `main.rs` has a test or a module of

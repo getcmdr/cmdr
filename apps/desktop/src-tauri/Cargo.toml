@@ -53,6 +53,9 @@ path = "src/main.rs"
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "cmdr_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+# nextest runs no doctests, yet with them on, `cargo test --no-run` compiles the whole app once more as a
+# plain library: ~4.4 GB of memory at the build's peak (`docs/tooling/ci.md` § The app's second copy).
+doctest = false
 
 [build-dependencies]
 # The named platform cfgs (`cmdr_host`), one definition the whole workspace shares:
