@@ -96,7 +96,7 @@ fn run_granted(
 
     let scopes = coverage_scopes(target);
     let mut question = coverage_of(volume_id, &scopes);
-    let loaded = match arena_for_coverage(volume_id, &question) {
+    let loaded = match arena_for_coverage(volume_id, target.from_scope, &question) {
         VolumeLoad::Loaded(loaded) => Some(loaded),
         VolumeLoad::NotIndexed => None,
         VolumeLoad::Failed(e) => {

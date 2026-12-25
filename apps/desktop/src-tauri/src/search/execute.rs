@@ -54,7 +54,7 @@ pub(crate) use live_run::{CollectedSearchError, LiveSearchStart, run_live_collec
 /// The one volume a search targets: the volume id plus the scope include paths that
 /// belong to it (empty for a whole-volume search). `from_scope` marks a target the
 /// user explicitly scoped to, so an unindexed one becomes an honest coverage gap
-/// rather than a silent skip.
+/// rather than a silent skip, and an arena behind its index catches up first.
 #[cfg_attr(test, derive(Debug))]
 struct Target {
     volume_id: String,
@@ -203,11 +203,16 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
     // live run's order: the coverage answer first, then an arena that can honor it.
     let (load, plan, frontier) = if ground::has_any(&target.volume_id) {
         let question = coverage::coverage_of(&target.volume_id, &coverage::coverage_scopes(&target));
-        let load = coverage::arena_for_coverage(&target.volume_id, &question);
+        let load = coverage::arena_for_coverage(&target.volume_id, target.from_scope, &question);
         let plan = ground::from_memory(&target.volume_id, &question.frontier);
         (load, plan, question.frontier)
     } else {
-        (volumes::ensure_volume(&target.volume_id), Plan::default(), Vec::new())
+        let load = if target.from_scope {
+            volumes::ensure_volume_in_step(&target.volume_id)
+        } else {
+            volumes::ensure_volume(&target.volume_id)
+        };
+        (load, Plan::default(), Vec::new())
     };
     let loaded = match load {
         VolumeLoad::Loaded(v) => Some(v),

@@ -563,6 +563,13 @@ Two mechanisms, both load-bearing:
   folder after it, and the search that showed it would come back short
   (`ground/tests/gaps.rs::a_search_elsewhere_doesnt_cost_the_next_one_its_rows`).
 
+**Decision: a search limited to a folder catches up whatever the mark says** (`Target::from_scope`; David, 2026-12-25,
+#2481). Otherwise a file made since the arena was read stayed missing for up to 30 s, with no word about it. Typing asks
+through `volumes::ensure_volume_in_step`, a live or granted run through `arena_for_coverage`, and an arena whose token
+is the index's own skips it. A search of a whole drive answers from the arena it finds. What's left is the watcher's own
+delay, about a second. Pinned by
+`live_e2e.rs::a_search_in_a_folder_has_the_rows_written_since_the_arena_was_read`.
+
 **Decision: catch the arena up, don't rebuild it.** `volumes::catch_up_volume` appends the rows CREATED since the arena
 was read (`index::catch_up_search_index`: the rows with an id past its highest) and restamps its token and read instant.
 It replaced a full reload, and the numbers are why: on a boot disk nearly every agent search has a few frontier roots
@@ -582,8 +589,11 @@ of all 6.3 M rows and a peak ~450 MiB higher, where the catch-up reads 0–2,400
   MB of rows and ~1 MB of names at 6.3 M), and the caller drops its own handle before catching up. A search still
   holding the arena, or a catch-up bigger than the room, gets ONE new copy sized with fresh room; the reader keeps the
   arena it was handed.
-- **Under the volume's load gate**, so it can't interleave with a load or a background refresh, and a caller that finds
-  the arena missing meanwhile waits and gets the caught-up one. An arena dropped while it caught up answers this search
+- **Under the volume's load gate**, so it can't interleave with a load or a background refresh (a folder search that
+  meets a refresh waits for the rest of it), and a caller that finds the arena missing meanwhile waits and gets the
+  caught-up one. A caller that waited takes the arena as it is if somebody read it since the caller asked (`asked_at`):
+  ❌ catching up again behind a search still reading it copies the whole arena, and on 8 M rows a queue of those made
+  the median wait 2.4 s. Numbers: `docs/notes/search-fresh-files-2026-12-25.md`. An arena dropped while it caught up answers this search
   and isn't put back.
 
 **Two ways an arena honors an answer** (`LoadedVolume::honors`), and the second exists because the first can't see a

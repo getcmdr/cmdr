@@ -349,7 +349,7 @@ fn groundwork(
     let volume_id = &target.volume_id;
     let question = coverage_of(volume_id, scopes);
 
-    let loaded = match arena_for_coverage(volume_id, &question) {
+    let loaded = match arena_for_coverage(volume_id, target.from_scope, &question) {
         VolumeLoad::Loaded(loaded) => Some(loaded),
         // Not an error and not a gap: nothing is covered, so the frontier (the
         // scope itself) is the whole answer, and it gets read.

@@ -279,6 +279,45 @@ fn load_gates_are_per_volume() {
     assert!(Arc::ptr_eq(&a, &load_gate("smb-gate-a")), "one gate per volume id");
 }
 
+// ── Catching up ──────────────────────────────────────────────────────
+
+/// Searches that ask at once queue on the load gate, and each one that gets it finds the
+/// arena the one before it caught up. While that one is still reading it, catching up
+/// again copies the whole arena, so on a big drive a queue of them took seconds. An arena
+/// read after the search asked holds every row it needs already.
+#[test]
+fn a_catch_up_takes_the_arena_somebody_caught_up_since_it_asked() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let vid = "smb-caught-up-meanwhile";
+    make_index_db(dir.path(), vid, "/Volumes/cm");
+    let cancel = AtomicBool::new(false);
+    let VolumeLoad::Loaded(warm) = load_volume_blocking(vid, &SearchDirs::single(dir.path()), &cancel) else {
+        panic!("the volume has an index to load");
+    };
+    let before_the_read = warm.read_started_at;
+    put_back_for_test(vid, Arc::clone(&warm));
+    let conn = IndexStore::open_write_connection(&dir.path().join(format!("index-{vid}.db"))).unwrap();
+    IndexStore::insert_entry_v2(&conn, ROOT_ID, "new.txt", false, false, Some(1), Some(1), None, None).unwrap();
+
+    let VolumeLoad::Loaded(served) = catch_up_volume(vid, before_the_read) else {
+        panic!("the arena is warm");
+    };
+    assert!(
+        Arc::ptr_eq(&served.index, &warm.index),
+        "read no earlier than the search asked, so served as it is"
+    );
+
+    let VolumeLoad::Loaded(caught_up) = catch_up_volume(vid, std::time::Instant::now()) else {
+        panic!("the arena is warm");
+    };
+    assert_eq!(
+        caught_up.index.len(),
+        warm.index.len() + 1,
+        "a search asking later gets the new row"
+    );
+    forget_volume(vid);
+}
+
 // ── Lifecycle: an agent search has no dialog to close ─────────────────
 
 /// An MCP search reclaims the arena the way closing the dialog does: 30 s after its

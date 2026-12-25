@@ -59,7 +59,7 @@ fn a_cold_arena_is_built_once_even_though_the_index_moved_while_it_loaded() {
     volumes::mark_shown_beyond(VOLUME_ID, &[format!("{root}/b")]);
 
     let before = volumes::arenas_built_for_test();
-    let load = arena_for_coverage(VOLUME_ID, &question);
+    let load = arena_for_coverage(VOLUME_ID, false, &question);
     assert_eq!(
         volumes::arenas_built_for_test() - before,
         1,
@@ -114,7 +114,7 @@ fn a_warm_arena_a_walk_wrote_behind_catches_up_in_place_before_it_answers() {
     let question = coverage_of(VOLUME_ID, &[format!("{root}/b")]);
 
     let before = volumes::arenas_built_for_test();
-    let load = arena_for_coverage(VOLUME_ID, &question);
+    let load = arena_for_coverage(VOLUME_ID, false, &question);
     assert_eq!(
         volumes::arenas_built_for_test() - before,
         0,
@@ -147,6 +147,68 @@ fn a_warm_arena_a_walk_wrote_behind_catches_up_in_place_before_it_answers() {
         loaded.coverage_token,
         index.coverage_token(&test_volume_id(VOLUME_ID)),
         "it is the state the answer describes"
+    );
+
+    volumes::forget_volume_for_test(VOLUME_ID);
+    let _ = index.forget_volume(&test_volume_id(VOLUME_ID));
+}
+
+/// A search in a folder has the files made since the arena was read, whichever way it
+/// runs (#2481). Nothing had shown the new folder before, so nothing but the scope asks
+/// for them. A search of the whole drive answers from the arena as it is.
+#[test]
+fn a_search_in_a_folder_has_the_rows_written_since_the_arena_was_read() {
+    let _serialized = test_lock();
+    let _one_run_at_a_time = live::test_registry_lock();
+    let data = tempfile::tempdir().expect("index data dir");
+    let _search_data = volumes::install_data_dir_for_test(data.path());
+    let (index, _installed, root) = drive_with_a_covered(data.path());
+    let folder = format!("{root}/b");
+    let new_file = format!("{root}/b/three.txt");
+
+    let ways: [(&str, &dyn Fn() -> Vec<String>); 3] = [
+        ("typing", &|| {
+            let answer = run_blocking(query_for(&folder)).expect("the search runs");
+            answer.entries.into_iter().map(|entry| entry.path).collect()
+        }),
+        ("Enter", &|| search("fresh-enter", &folder).paths),
+        ("a granted agent", &|| {
+            let budget = std::time::Duration::from_secs(30);
+            let (answer, _) = run_granted_collected(query_for(&folder), None, budget, Arc::new(|_: &str| true))
+                .expect("routing resolves to the one fake volume");
+            answer.entries.into_iter().map(|entry| entry.path).collect()
+        }),
+    ];
+    let whole_drive = || {
+        let query = SearchQuery {
+            include_paths: None,
+            ..query_for(&folder)
+        };
+        let answer = run_live_collected(query, Some(VOLUME_ID), std::time::Duration::from_secs(30))
+            .expect("placed on the one fake volume");
+        answer.entries.into_iter().map(|entry| entry.path).collect::<Vec<_>>()
+    };
+
+    // An arena from before the new folder was listed, for each of them to find.
+    volumes::forget_volume_for_test(VOLUME_ID);
+    let VolumeLoad::Loaded(old) = volumes::ensure_volume(VOLUME_ID) else {
+        panic!("the volume has an index to load");
+    };
+    cover_to_completion(&index, &folder);
+
+    // Each finds the old arena, and no trace of the search before it.
+    let start_over = || {
+        volumes::forget_volume_for_test(VOLUME_ID);
+        volumes::put_back_for_test(VOLUME_ID, Arc::clone(&old));
+    };
+    for (way, run) in ways {
+        start_over();
+        assert_eq!(run(), std::slice::from_ref(&new_file), "{way}: the new file is there");
+    }
+    start_over();
+    assert!(
+        !whole_drive().contains(&new_file),
+        "a search of the whole drive answers from the arena it finds"
     );
 
     volumes::forget_volume_for_test(VOLUME_ID);
