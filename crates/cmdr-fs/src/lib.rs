@@ -46,7 +46,6 @@ pub mod benchmark;
 pub mod byte_size;
 pub mod clone_file;
 pub mod cloud_files;
-#[cfg(target_os = "macos")]
 pub mod cloud_provider;
 pub mod deadline;
 pub mod dir_read;

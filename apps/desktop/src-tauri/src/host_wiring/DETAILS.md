@@ -16,7 +16,8 @@ before `host_wiring::index::install`, and capturing `index()` would win its slot
 
 - `volumes.rs`, `AppVolumes`: the `VolumeManager`'s `get` / `resolve_to_list` / `resolve_local_only` (the listing's resolve enters a snapshot zip's root, `apps/desktop/src-tauri/src/volume_registry/DETAILS.md` § "Resolving a path: the three routes"). `unregistered` first
   tries to adopt the mount under the path when it derives exactly that id (a cloud drive mounted into the home folder
-  posts no `NSWorkspace` notification, and the startup sweep can lose the race to a restored tab), bounded at 2 s, then
+  posts no `NSWorkspace` notification, and the startup sweep can lose the race to a restored tab), or a cloud drive's plain
+  folder with that id (`volumes/cloud_drives.rs`), bounded at 2 s, then
   asks `unregistered_volumes::why_unregistered`.
 - `events.rs`, `TauriListingEvents`: the only place the engine's facts become wire events, and every policy on them.
   `finished(Failed)` classifies the error into the typed `listing-error` (with the damaged-archive, password, and
@@ -149,6 +150,8 @@ sends a batch of one per item (`WriteSourceItemsDoneEvent::of_one`), which its f
 `get_volume_manager()`, reached per call: the registry is where volumes come and go, so a host that captured it at
 `install` would answer from a stale picture, and one built before `init_volume_manager` from nothing. `unregistered`
 maps `unregistered_volumes::why_unregistered`'s answer onto the engine's `UnregisteredVolume`, one variant each.
+`adopt_unregistered`, which every start asks first, registers a cloud drive set up while Cmdr runs
+(`volumes::cloud_drives::adopt_in_time`), so its checks and its write see the volume from the beginning.
 `routes_over_its_parent` is `path_routes_over_its_parent`, which reads the git portal's switch, so it stays app-side
 even though it's pure string work. Pinned by `volumes::tests::the_adapter_answers_from_the_live_registry`.
 

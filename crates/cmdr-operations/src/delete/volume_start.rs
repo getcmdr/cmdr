@@ -135,7 +135,7 @@ async fn drive_volume_delete(op: DeferredDelete) {
     } = op;
     // Again now: the share's letter may have gone or changed while this waited, and at its old
     // root every file would read as already gone (`../serving_root.rs`).
-    let root = ops.serving_root(&volume_id);
+    let root = ops.serving_root_again(&volume_id);
     let sources = root.places(sources);
     let expected_sources = root.bound(expected_sources);
     let task_guard = manager::ManagedTaskGuard::new(ops.manager(), operation_id.clone());

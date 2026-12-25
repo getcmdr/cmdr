@@ -102,6 +102,15 @@ pub trait OperationVolumes: VolumeLookup {
     /// came back empty: it doesn't consult the registry. ❗ Asking never dials.
     fn unregistered<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, UnregisteredVolume>;
 
+    /// Registers the volume `volume_id` names when nothing is registered under it and the host
+    /// can tell from the id alone what it is: a cloud drive's folder that appeared while the app
+    /// ran. Every start asks before it looks at anything (`../serving_root.rs`), so its checks run
+    /// on the volume the write lands on. Changes nothing for an id it can't place, and is free for
+    /// a registered one. ❗ It never dials.
+    fn adopt_unregistered<'a>(&'a self, _volume_id: &'a str) -> VolumeAnswer<'a, ()> {
+        Box::pin(async {})
+    }
+
     /// Whether an eject of `volume_id` is under way. An operation touching one
     /// waits in the queue until it isn't. ❗ Answered from memory, under the
     /// engine's admission lock.

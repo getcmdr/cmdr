@@ -205,7 +205,7 @@ async fn create_directory_managed_inner(
 ) -> (Result<CreateOutcome, MutationError>, InstantTarget) {
     // At the root its share answers at now (`serving_root.rs`).
     let parent = match volume_id.as_deref() {
-        Some(volume_id) => engine.serving_root(volume_id).place(parent),
+        Some(volume_id) => engine.serving_root(volume_id).await.place(parent),
         None => parent,
     };
     // A parent that crosses into a `.zip` means the new folder lands INSIDE the
@@ -318,7 +318,7 @@ async fn create_file_managed_inner(
 ) -> (Result<CreateOutcome, MutationError>, InstantTarget) {
     // At the root its share answers at now (`serving_root.rs`).
     let parent = match volume_id.as_deref() {
-        Some(volume_id) => engine.serving_root(volume_id).place(parent),
+        Some(volume_id) => engine.serving_root(volume_id).await.place(parent),
         None => parent,
     };
     // See `create_directory_managed`: a `.zip`-crossing parent routes the new

@@ -599,12 +599,14 @@ impl crate::Operations {
             dest_path,
             config,
             expected_sources,
-        } = self.placed_transfer(
-            (&source_volume_id, source_paths),
-            (&dest_volume_id, dest_path),
-            config,
-            expected_sources,
-        );
+        } = self
+            .placed_transfer(
+                (&source_volume_id, source_paths),
+                (&dest_volume_id, dest_path),
+                config,
+                expected_sources,
+            )
+            .await;
         let recipe = retry::RetryRecipe {
             start: retry::RetryStart::Copy,
             events: Arc::clone(&events),
@@ -656,12 +658,14 @@ impl crate::Operations {
             dest_path,
             config,
             expected_sources,
-        } = self.placed_transfer(
-            (&source_volume_id, source_paths),
-            (&dest_volume_id, dest_path),
-            config,
-            expected_sources,
-        );
+        } = self
+            .placed_transfer(
+                (&source_volume_id, source_paths),
+                (&dest_volume_id, dest_path),
+                config,
+                expected_sources,
+            )
+            .await;
         let recipe = retry::RetryRecipe {
             start: retry::RetryStart::Move,
             events: Arc::clone(&events),
@@ -718,8 +722,8 @@ impl crate::Operations {
         let config = config.held_to_its_answers();
         // A path the list names twice is one item (`wire_paths::distinct_sources`).
         // Each path at the root its share answers at now (`serving_root.rs`).
-        let source_paths = distinct_sources(self.serving_root(&source_volume_id).places(source_paths));
-        let dest_zip_path = self.serving_root(&dest_volume_id).place_text(dest_zip_path);
+        let source_paths = distinct_sources(self.serving_root(&source_volume_id).await.places(source_paths));
+        let dest_zip_path = self.serving_root(&dest_volume_id).await.place_text(dest_zip_path);
         // The archive it replaces can be a link too, as in `route_volume_copy`.
         self.host().volumes().connect_share_soon(&dest_volume_id).await;
         // Route a routed source batch to its read-only volume, so compressing reads

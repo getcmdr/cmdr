@@ -44,6 +44,8 @@ impl ListingVolumes for AppVolumes {
     /// volume and nobody had registered it: a cloud drive that mounted into the
     /// home folder posts no `NSWorkspace` notification, and the startup sweep
     /// runs off the main thread, so a restored tab can resolve ahead of it.
+    /// A cloud drive set up while Cmdr runs is a plain folder on no mount of its own, so it's
+    /// looked up by id (`volumes/cloud_drives.rs`).
     /// Adoption only ever confirms the caller's own id
     /// (`mount_registration::adopt_mount_serving`). Its cost is paid on a path
     /// that was about to fail anyway. The why of the other two answers:
@@ -65,15 +67,17 @@ impl ListingVolumes for AppVolumes {
     }
 }
 
-/// Registers the live mount serving `path` when it derives exactly `volume_id`,
+/// Registers the cloud drive or the live mount serving `path` when it's called exactly `volume_id`,
 /// off the async thread and under [`ADOPT_MOUNT_TIMEOUT`]. A mount is an OS
 /// thing, so only a path with a native spelling can sit on one: a server URL
 /// (`sftp://…`) has none and adopts nothing, as it matched no mount before.
 async fn adopt_mount(volume_id: &str, path: &AppPath) -> Option<Arc<dyn Volume>> {
     let volume_id = volume_id.to_string();
-    let path = path.to_native().ok()?;
+    let native = path.to_native().ok()?;
+    let path = path.to_owned();
     cmdr_fs::deadline::blocking_with_timeout(ADOPT_MOUNT_TIMEOUT, None, move || {
-        crate::file_system::volume::mount_registration::adopt_mount_serving(&volume_id, &path)
+        crate::volumes::cloud_drives::adopt_serving(&volume_id, &path)
+            .or_else(|| crate::file_system::volume::mount_registration::adopt_mount_serving(&volume_id, &native))
     })
     .await
 }

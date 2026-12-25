@@ -167,7 +167,7 @@ Provider identity lives in `cmdr_fs::cloud_provider`, not here: `CloudProvider::
 work, Box, pCloud, else `Other` carrying the first `-`-segment), and `locate` resolves a path to its drive plus that
 drive's root. **A drive is one ACCOUNT** (`CloudDrive`): `OneDrive-Personal` and `OneDrive-<organization>`, or two
 `GoogleDrive-<email>` folders, are two rows with two IDs and names like `OneDrive (<organization>)`. They once shared
-their provider's ID and collapsed into one row. `get_cloud_drives` and `match_cloud_drive_root` here are thin adapters
+their provider's ID and collapsed into one row. `cloud_drive_folders` and `match_cloud_drive_root` here are thin adapters
 over it, so the switcher and the file context menu can't drift on who owns a path. The file context menu needs the same answer plus what each provider can
 DO (`supports_eviction`), which is why the enum sits in `file_system/` rather than in `crate::volumes`.
 
@@ -288,12 +288,20 @@ from the registry, and a discovery that lands past its deadline still registers.
 fails or the Full Disk Access question is open, and retiring would take a live drive from under a running copy. A drive
 that did leave keeps an entry whose root is gone, so opening it says the folder isn't there.
 
+**Adoption** is the net under that, for a drive somebody reaches before a discovery does (an agent's tool, a restored tab,
+a start on a stale ID). `adopt_serving` answers the listing (`host_wiring/listing/volumes.rs`: the ID and the path must
+both be the drive's), `adopt` answers the write engine, which asks by ID alone
+(`OperationVolumes::adopt_unregistered`). Both look the drive up among `cloud_drive_folders()`, which lists folders and
+reads no icon, and register it only when a folder there derives exactly the requested ID, for the reason
+`mount_registration::adopt_mount_serving` gives. An ID of another scheme costs nothing, and while the Full Disk Access
+question is open nothing is read or adopted.
+
 ## Location IDs (two cross-file sync points)
 
 The boot volume is `root` (`DEFAULT_VOLUME_ID`). A cloud drive's ID is `CloudDrive::volume_id`: the provider's literal ID
 for iCloud Drive, an account-less folder, and personal OneDrive, which saved state names, else
 `cmdr_fs::volume::cloud_account_volume_id` over the `~/Library/CloudStorage/<provider>-<account>` folder name. Two things
-in `cmdr-fs`'s `volume/friendly_error/`, which builds on every OS, mirror the macOS-only `cloud_provider.rs`:
+in `cmdr-fs`'s `volume/friendly_error/`, which builds on every OS, mirror `cloud_provider.rs`:
 `empty_root.rs` matches the `cloud-icloud` literal (a test in each file pins the text), and `enrich_with_provider`'s
 provider list must stay in sync with `CloudProvider`'s.
 

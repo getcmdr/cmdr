@@ -52,7 +52,8 @@ impl crate::Operations {
         initiator: Initiator,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         // Each one at the root its share answers at now (`serving_root.rs`).
-        let sources = crate::wire_paths::distinct_sources(self.serving_root(&volume_id).places(sources));
+        let root = self.serving_root(&volume_id).await;
+        let sources = crate::wire_paths::distinct_sources(root.places(sources));
         let Some(volume) = self.host().volumes().get(&volume_id) else {
             let first = sources
                 .first()

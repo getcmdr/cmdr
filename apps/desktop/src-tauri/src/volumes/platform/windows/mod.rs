@@ -21,6 +21,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::ignore_poison::IgnorePoison;
+use crate::volumes::cloud_drives::CloudDriveFolder;
 use crate::volumes::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::path_grammar::{self, PathFlavor, PathKind, app_spelling};
@@ -104,6 +105,11 @@ fn drive_for(path: &str) -> Option<WindowsDrive> {
         return drives::unc_drive(&app, &system_drive_root());
     }
     None
+}
+
+/// No sync client's folder has a row of its own here.
+pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
+    Vec::new()
 }
 
 /// The system drive's root as an app path (`C:/`, plan D1).

@@ -38,6 +38,7 @@
 //! is outside Google Drive. The Drive menu items deliberately don't rely on
 //! this: they key off a resolved item ID instead (`google_drive/`).
 
+use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::volume::{VolumeId, cloud_account_volume_id, cloud_provider_volume_id};
@@ -312,9 +313,94 @@ pub fn locate(home: &Path, path: &Path) -> Option<CloudLocation> {
     })
 }
 
+/// Every cloud drive in the home folder `home`: iCloud Drive, then each account's folder
+/// under [`CLOUD_STORAGE_SUBPATH`].
+///
+/// ❗ It comes back short, or empty, when a read fails, so a drive missing here is no proof
+/// that it left. [`cloud_storage_drives`] tells the two apart. Blocking.
+pub fn drives_in(home: &Path) -> Vec<CloudLocation> {
+    let icloud_root = home.join(ICLOUD_DRIVE_SUBPATH);
+    let icloud = icloud_root.exists().then(|| CloudLocation {
+        drive: CloudDrive::icloud(),
+        root: icloud_root,
+    });
+    let (storage, _failed) = read_storage(&home.join(CLOUD_STORAGE_SUBPATH));
+    icloud.into_iter().chain(storage).collect()
+}
+
+/// The drives in the `CloudStorage` folder at `storage`, one per account's folder. One that
+/// can't be read yet (its provider's extension is still switched off) isn't among them.
+/// Blocking.
+///
+/// # Errors
+///
+/// `storage` couldn't be listed to its end: `NotFound` before the first provider ever ran.
+pub fn cloud_storage_drives(storage: &Path) -> io::Result<Vec<CloudLocation>> {
+    match read_storage(storage) {
+        (drives, None) => Ok(drives),
+        (_short, Some(error)) => Err(error),
+    }
+}
+
+/// The drives read from `storage`, and what ended the reading early, if anything did.
+fn read_storage(storage: &Path) -> (Vec<CloudLocation>, Option<io::Error>) {
+    let mut drives = Vec::new();
+    let entries = match crate::dir_read::read_dir(storage) {
+        Ok(entries) => entries,
+        Err(error) => return (drives, Some(error)),
+    };
+    for entry in entries {
+        let root = match entry {
+            Ok(entry) => entry.path(),
+            Err(error) => return (drives, Some(error)),
+        };
+        if !root.is_dir() {
+            continue;
+        }
+        let name = root.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        // One drive per account: two OneDrive or Google accounts are two.
+        if let Some(drive) = CloudDrive::from_cloud_storage_dir(name) {
+            drives.push(CloudLocation { drive, root });
+        }
+    }
+    (drives, None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::TestDir;
+
+    #[test]
+    fn a_home_lists_icloud_and_each_accounts_folder() {
+        let home = TestDir::new("cloud-drives-in-home");
+        let ids = |drives: Vec<CloudLocation>| {
+            let mut ids: Vec<String> = drives.iter().map(|found| found.drive.volume_id().to_string()).collect();
+            ids.sort();
+            ids
+        };
+        assert!(drives_in(&home).is_empty(), "no provider ever ran here");
+
+        std::fs::create_dir_all(home.join(ICLOUD_DRIVE_SUBPATH)).expect("iCloud Drive");
+        let storage = home.join(CLOUD_STORAGE_SUBPATH);
+        std::fs::create_dir_all(storage.join("OneDrive-Personal")).expect("a provider's folder");
+        std::fs::write(storage.join("Dropbox"), "").expect("a plain file");
+        let found = drives_in(&home);
+        assert!(
+            found
+                .iter()
+                .any(|drive| drive.root == storage.join("OneDrive-Personal"))
+        );
+        assert_eq!(ids(found), ["cloud-icloud", "cloud-onedrive"], "a file is no drive");
+    }
+
+    /// "No provider ever ran" and "couldn't read" aren't "no drives".
+    #[test]
+    fn a_storage_folder_that_cannot_be_listed_says_so() {
+        let home = TestDir::new("cloud-storage-missing");
+        let missing = cloud_storage_drives(&home.join(CLOUD_STORAGE_SUBPATH));
+        assert_eq!(missing.expect_err("nothing to list").kind(), io::ErrorKind::NotFound);
+    }
 
     fn home() -> PathBuf {
         PathBuf::from("/Users/test")

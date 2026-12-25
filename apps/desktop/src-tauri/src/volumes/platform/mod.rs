@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use cmdr_fs::volume::{MountClass, SpaceInfo, Volume, VolumeId};
 
+use crate::volumes::cloud_drives::CloudDriveFolder;
 use crate::volumes::{LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
 
 #[cfg(unix)]
@@ -26,6 +27,7 @@ fn _signatures() {
     type SmbMounts = Option<Vec<(String, SmbMountInfo)>>;
 
     let _: fn() -> Vec<LocationInfo> = list_locations;
+    let _: fn() -> Vec<CloudDriveFolder> = cloud_drive_folders;
     let _: fn(&str) -> Option<VolumeInfo> = resolve_path_volume_fast;
     let _: fn(&Path) -> Option<NetworkMount> = network_mount_under;
     let _: fn(&mut [LocationInfo]) = enrich_from_volume_registry;
@@ -95,6 +97,11 @@ pub(crate) fn is_local_volume(volume: &dyn Volume) -> bool {
 /// network mounts, and cloud drives. Blocking: run it off the async thread
 /// (`volume_listing::discover_local`).
 pub(crate) use imp::list_locations;
+
+/// The folder of every cloud drive [`list_locations`] would publish, found without an icon or any
+/// other read on the drive itself. ❗ Ask `volumes::cloud_drives`, which minds the Full Disk Access
+/// question first. Blocking.
+pub(crate) use imp::cloud_drive_folders;
 
 /// The volume containing `path`, from the mount table and per-path reads only, without listing
 /// every location. `None` when no mount answers for it.
