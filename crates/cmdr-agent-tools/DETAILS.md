@@ -628,8 +628,10 @@ places inside.
   silence.
 - **Folders come without a size, and `sizeMin` and `sizeMax` match files alone**: a folder's total counts what the grant
   leaves out below it.
-- **Folder importance doesn't order the rows**: a folder scores for what's below it too, so a file right in home would
-  move up or down with what's in Documents. Match quality and date are left.
+- **Folder importance orders the rows, minus the folders that hold ground outside** (David, 2026-12-25: an agent gets
+  results as helpful as they can be). A folder scores for what's below it too, so a file right in home would move up or
+  down with what's in Documents: home, and every other folder above an edge of the grant
+  (`GrantedGround::holding_ground_outside`), ranks as one nobody scored.
 - **A scope is judged part by part**: an include outside refuses `outsideGrant` with the part as written; a `!` part
   goes through unjudged, since all it can do is take rows of the caller's own away. No scope means everything inside on
   the volume. A volume outside and one nobody has refuse alike.

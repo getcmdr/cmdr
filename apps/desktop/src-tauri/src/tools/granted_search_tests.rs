@@ -227,6 +227,36 @@ async fn a_searchs_order_says_nothing_of_whats_outside() {
     assert_eq!(seen[0], seen[1]);
 }
 
+/// Every other folder keeps its importance: a file from one that matters more comes first, as in a person's search.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_search_puts_a_file_from_a_folder_that_matters_first() {
+    use crate::tools::resources::importance::tests::{scored_signals, write_db};
+    use cmdr_index::importance::PathClass;
+
+    let rig = rig("search-importance", Given::home(&[]));
+    for folder in ["Work/a", "Work/b"] {
+        std::fs::create_dir_all(rig.home(folder)).expect("a folder");
+        std::fs::write(rig.home(folder).join("report.txt"), "mine").expect("a file");
+    }
+    let indexed = Indexed::of(&rig, &[]);
+    let (a, b) = (rig.text("Work/a"), rig.text("Work/b"));
+    for (matters, other) in [(&a, &b), (&b, &a)] {
+        let rows = [
+            (matters.as_str(), scored_signals(PathClass::ProjectRoot, 1_700_000_000)),
+            (other.as_str(), scored_signals(PathClass::Neutral, 1_700_000_000)),
+        ];
+        write_db(&indexed.data, "root", &rows, 1_700_000_000);
+        indexed.read(&rig, &[]);
+        let answer = search(&rig, json!({ "pattern": "report.txt" })).await;
+        assert_eq!(
+            answer["entries"][0]["path"],
+            format!("{matters}/report.txt"),
+            "{answer}"
+        );
+        assert_eq!(answer["matchCount"], 2);
+    }
+}
+
 /// A folder's size counts what's in the folders below it that the grant leaves out, and a filter or an
 /// order by size reads it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
