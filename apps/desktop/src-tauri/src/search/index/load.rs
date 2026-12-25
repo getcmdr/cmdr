@@ -170,8 +170,7 @@ fn load_range(
     Ok(segment)
 }
 
-/// Append every row created since `index` was read: the rows with an id past its
-/// highest. Returns how many it appended.
+/// Read every row created since `index` was read: the rows with an id past its highest.
 ///
 /// This is what keeps a warm arena honest after a walk wrote rows behind it,
 /// without the full read and arena-sized peak a rebuild costs. Where the rows go
@@ -187,10 +186,9 @@ fn load_range(
 /// the arena read them, the same staleness background indexing leaves in any warm
 /// arena; `search/DETAILS.md` § "Decision 12" says why that is enough for a coverage
 /// answer.
-pub(crate) fn catch_up_search_index(index: &mut Arc<SearchIndex>, pool: &ReadPool) -> Result<usize, String> {
+pub(crate) fn read_created_rows(index: &SearchIndex, pool: &ReadPool) -> Result<ArenaBuilder, String> {
     let after = index.last_id().unwrap_or(0);
-    let created = pool.with_conn(|conn| load_range(conn, after + 1, None, 0, &AtomicBool::new(false)))??;
-    Ok(SearchIndex::append_created(index, created))
+    pool.with_conn(|conn| load_range(conn, after + 1, None, 0, &AtomicBool::new(false)))?
 }
 
 /// Split `[min_id, max_id]` into at most `workers` contiguous rowid ranges.
@@ -597,6 +595,12 @@ mod tests {
             .unwrap();
         }
         conn.execute_batch("COMMIT").unwrap();
+    }
+
+    /// What a catch-up does with the rows it read, returning how many.
+    fn catch_up_search_index(index: &mut Arc<SearchIndex>, pool: &ReadPool) -> Result<usize, String> {
+        let created = read_created_rows(index, pool)?;
+        Ok(SearchIndex::append_created(index, created))
     }
 
     /// A caught-up arena has to be indistinguishable from one loaded fresh, name

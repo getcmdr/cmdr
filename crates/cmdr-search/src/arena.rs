@@ -262,7 +262,7 @@ impl SearchIndex {
     }
 
     /// Whether a batch fits in the arena's spare capacity, rows and names both.
-    fn has_room(&self, created: &ArenaBuilder) -> bool {
+    pub fn has_room(&self, created: &ArenaBuilder) -> bool {
         self.entries.capacity() - self.entries.len() >= created.entries.len()
             && self.names.capacity() - self.names.len() >= created.names.len()
     }

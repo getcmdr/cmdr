@@ -150,7 +150,8 @@ pub(super) fn arena_for_coverage(volume_id: &str, from_scope: bool, question: &C
     log::debug!("Live search: catching up '{volume_id}'s arena, the index has moved on since");
     drop(load);
     let load = volumes::catch_up_volume(volume_id, question.answered_at);
-    if matches!(load, VolumeLoad::Loaded(_)) {
+    // Not if it gave up waiting for memory: the mark stays, for the next search to catch up.
+    if matches!(&load, VolumeLoad::Loaded(loaded) if loaded.honors(question.answered_at, &question.tokens)) {
         volumes::note_in_step(volume_id, &question.scopes, &question.frontier);
     }
     load

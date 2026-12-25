@@ -33,6 +33,9 @@ use super::index::{SearchIndex, load_search_index};
 mod catch_up;
 pub(crate) use catch_up::{catch_up_volume, ensure_volume_in_step};
 
+mod live_arenas;
+use live_arenas::LiveArena;
+
 mod shown_beyond;
 pub(crate) use shown_beyond::{mark_shown_beyond, note_in_step, was_taken_over};
 
@@ -175,6 +178,8 @@ pub(crate) fn arenas_built_for_test() -> u64 {
 #[derive(Clone)]
 pub(crate) struct LoadedVolume {
     pub(crate) index: Arc<SearchIndex>,
+    /// Counts the arena as in memory. ❗ After `index`, so it goes once the arena has.
+    live: Arc<LiveArena>,
     pub(crate) pool: Arc<ReadPool>,
     /// The app path the index is rooted at, which rows hang off and scopes lose: a
     /// mount root (`/Volumes/testshare`, `D:/`), or [`boot_mount_root`] for `root`. A
@@ -209,6 +214,7 @@ impl LoadedVolume {
     pub(crate) fn for_test(index: SearchIndex, pool: ReadPool, mount_root: Option<String>) -> Self {
         Self {
             index: Arc::new(index),
+            live: LiveArena::new("outside-the-cache"),
             pool: Arc::new(pool),
             mount_root,
             generation: 0,
@@ -357,6 +363,11 @@ fn refresh_volume(volume_id: &str) {
     // same DB at once (a cold `ensure_volume` waiting here gets this arena).
     let gate = load_gate(volume_id);
     let _gate_held = gate.lock_ignore_poison();
+    // The rebuild is one more arena, so it takes its turn too. The next one is 30 s away.
+    if !live_arenas::wait_for_room(volume_id, live_arenas::PATIENCE) {
+        log::warn!("Search index of '{volume_id}' not refreshed, searches keep reading two arenas of it");
+        return;
+    }
     let cancel = Arc::new(AtomicBool::new(false));
     LOADING
         .lock_ignore_poison()
@@ -508,6 +519,7 @@ fn load_volume_blocking(volume_id: &str, dirs: &SearchDirs, cancel: &AtomicBool)
 
     VolumeLoad::Loaded(Arc::new(LoadedVolume {
         index,
+        live: LiveArena::new(volume_id),
         pool,
         mount_root,
         generation,

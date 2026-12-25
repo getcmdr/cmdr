@@ -25,8 +25,10 @@ calendar and the home folder.
 - **The broad-query guard is per evaluator**: a refusing walk takes the whole RUN with it, ❌ never answering from the
   index alone.
 - **A stale root arena is SERVED**, refreshed in the background: ❌ never reload-on-mismatch. Two searches CATCH UP
-  first (append created rows, ❌ never reload whole): one limited to a folder, and one whose coverage answer the arena
-  can't honor, or the NEXT query silently returns fewer. `LoadedVolume::honors`: equal tokens or rows READ after the answer, ❌ never token alone.
+  first (append created rows, ❌ never reload whole): one limited to a folder (❌ not one naming the drive's root), and
+  one whose coverage answer the arena can't honor, or the NEXT query silently returns fewer. `LoadedVolume::honors`:
+  equal tokens or rows READ after the answer, ❌ never token alone.
+- **Two arenas of a volume at most**, however many searches overlap: a new one asks `volumes/live_arenas.rs` first.
 - **Superseding a run ≠ cancelling it**: events stop, its reads run on, and stop with the last run on them. Cancel is the dialog close (which SPARES
   `keep_run_id`), Escape, or quit — ❌ never the arena idle-drop, `RunOrigin::Dialog` only.
 - **Non-root indices (and Windows' `root`, at `C:/`) are root-relative**: PREFIX the mount root onto read paths, STRIP

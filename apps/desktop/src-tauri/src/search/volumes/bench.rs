@@ -113,6 +113,31 @@ fn search_folder(volume: &LoadedVolume) {
     search_covered(&source, &source, &query, &scope, &SearchContext::for_test(&empty)).expect("the search succeeds");
 }
 
+/// How many arenas searches are reading at once: each arena's address, with its searches.
+/// ❌ Not by a `Weak`, which stops a catch-up from growing the arena in place.
+#[derive(Default)]
+struct Held {
+    searches: Mutex<HashMap<usize, usize>>,
+    most: AtomicUsize,
+}
+
+impl Held {
+    /// Run `search` on `arena`, counting it as held meanwhile.
+    fn during(&self, arena: &SearchIndex, search: impl FnOnce()) {
+        let address = arena.rows_address();
+        let mut searches = self.searches.lock_ignore_poison();
+        *searches.entry(address).or_default() += 1;
+        self.most.fetch_max(searches.len(), Ordering::Relaxed);
+        drop(searches);
+        search();
+        let mut searches = self.searches.lock_ignore_poison();
+        if let Some(count) = searches.get_mut(&address) {
+            *count -= 1;
+        }
+        searches.retain(|_, count| *count > 0);
+    }
+}
+
 /// What [`get_loaded`] does for a stale boot disk, which the bench volume isn't.
 fn refresh_when_due(volume_id: &str) {
     if claim_load_slot(volume_id, REFRESH_MIN_INTERVAL) {
@@ -200,17 +225,24 @@ fn bench_catching_up_for_folder_searches() {
 
     // Searchers over a disk the indexer keeps writing to. The dialog searches by itself a
     // second after the last key; the other two are worse than anything it does.
+    // `CMDR_SEARCH_BENCH_ONLY` picks one by the start of its name, for measuring its memory alone.
+    let only = std::env::var("CMDR_SEARCH_BENCH_ONLY").unwrap_or_default();
     for (label, every, at_once) in [
         ("a person: a search every 1.1 s", Duration::from_millis(1_100), 1),
         ("an agent: five searches at once every 3 s", Duration::from_secs(3), 5),
         ("stress: a search every 150 ms", Duration::from_millis(150), 1),
-    ] {
+        ("flood: a search every 50 ms", Duration::from_millis(50), 1),
+    ]
+    .into_iter()
+    .filter(|(label, ..)| label.starts_with(&only))
+    {
         forget_volume(volume_id);
         drop(loaded(ensure_volume(volume_id)));
         LAST_LOAD_STARTED.lock_ignore_poison().remove(volume_id);
         let stop = AtomicBool::new(false);
         let waits = Mutex::new(Vec::new());
         let copies = AtomicUsize::new(0);
+        let held = Held::default();
         std::thread::scope(|scope| {
             scope.spawn(|| {
                 let writer = IndexStore::open_write_connection(&db).expect("write connection");
@@ -230,7 +262,7 @@ fn bench_catching_up_for_folder_searches() {
                 if volume.index.rows_address() != was_at && volume.index.len() > was_rows {
                     copies.fetch_add(1, Ordering::Relaxed);
                 }
-                search_folder(&volume);
+                held.during(&volume.index, || search_folder(&volume));
             };
             let began = Instant::now();
             while began.elapsed() < STRETCH {
@@ -243,8 +275,10 @@ fn bench_catching_up_for_folder_searches() {
         });
         report(label, waits.into_inner().expect("no searcher panicked"));
         eprintln!(
-            "    {} answered from another arena than the one they found (a copy, or a refresh that landed)",
-            copies.load(Ordering::Relaxed)
+            "    {} answered from another arena than the one they found (a copy, or a refresh that landed), at most {} \
+             arenas in searches' hands at once",
+            copies.load(Ordering::Relaxed),
+            held.most.load(Ordering::Relaxed)
         );
     }
     forget_volume(volume_id);

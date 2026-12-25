@@ -566,12 +566,14 @@ Two mechanisms, both load-bearing:
 **Decision: a search limited to a folder catches up whatever the mark says** (`Target::from_scope`; David, 2026-12-25,
 #2481). Otherwise a file made since the arena was read stayed missing for up to 30 s, with no word about it. Typing asks
 through `volumes::ensure_volume_in_step`, a live or granted run through `arena_for_coverage`, and an arena whose token
-is the index's own skips it. A search of a whole drive answers from the arena it finds. What's left is the watcher's own
-delay, about a second. Pinned by
+is the index's own skips it. A search of a whole drive answers from the arena it finds, and that includes a scope naming
+the drive's own root (`LoadedVolume::is_whole`): the dialog's "This volume" and a volume an agent names without a folder
+come as that path. What's left is the watcher's own delay, about a second, and a file that was renamed or moved, which
+keeps its row id and so waits for the next refresh. Pinned by
 `live_e2e.rs::a_search_in_a_folder_has_the_rows_written_since_the_arena_was_read`.
 
 **Decision: catch the arena up, don't rebuild it.** `volumes::catch_up_volume` appends the rows CREATED since the arena
-was read (`index::catch_up_search_index`: the rows with an id past its highest) and restamps its token and read instant.
+was read (`index::read_created_rows`: the rows with an id past its highest) and restamps its token and read instant.
 It replaced a full reload, and the numbers are why: on a boot disk nearly every agent search has a few frontier roots
 (three per search on David's machine), so nearly every search after the first paid a 1.2–1.5 s read
 of all 6.3 M rows and a peak ~450 MiB higher, where the catch-up reads 0–2,400 rows in under a millisecond
@@ -586,15 +588,22 @@ of all 6.3 M rows and a peak ~450 MiB higher, where the catch-up reads 0–2,400
   (Accepted difference 6). The background refresh in `get_loaded` still rebuilds a stale arena whole, 30 s apart, while
   the dialog stays open.
 - **In place, no copy, in the normal case.** The arena keeps 1/128 of its rows as spare capacity (`index::spare_rows`, ~2
-  MB of rows and ~1 MB of names at 6.3 M), and the caller drops its own handle before catching up. A search still
-  holding the arena, or a catch-up bigger than the room, gets ONE new copy sized with fresh room; the reader keeps the
-  arena it was handed.
+  MB of rows and ~1 MB of names at 6.3 M), and the caller drops its own handle before catching up. The arena stays in
+  the cache meanwhile, so a search of the whole drive is served without a wait. Behind a search still holding the arena,
+  or with more rows than there's room for, it goes into a new copy sized with fresh room; the reader keeps the arena it
+  was handed.
+- **Two arenas of a volume at most** (`volumes/live_arenas.rs`): the one searches are handed, and the one before it that
+  some search still reads. A catch-up that would need a third waits for a search to finish, then reads the new rows
+  again, so everyone who queued meanwhile is served by that one. The background refresh takes its turn the same way.
+  ❌ Never copy without asking there: with a copy per overlapping search, one started every 50 ms on 5 M rows passed 12
+  GB in seconds. Nobody waits over 10 s (`PATIENCE`): a folder search then answers from the arena there is, and its mark
+  stays set.
 - **Under the volume's load gate**, so it can't interleave with a load or a background refresh (a folder search that
   meets a refresh waits for the rest of it), and a caller that finds the arena missing meanwhile waits and gets the
   caught-up one. A caller that waited takes the arena as it is if somebody read it since the caller asked (`asked_at`):
   ❌ catching up again behind a search still reading it copies the whole arena, and on 8 M rows a queue of those made
-  the median wait 2.4 s. Numbers: `docs/notes/search-fresh-files-2026-12-25.md`. An arena dropped while it caught up answers this search
-  and isn't put back.
+  the median wait 2.4 s. Numbers: `docs/notes/search-fresh-files-2026-12-25.md`. An arena dropped while it caught up
+  answers this search and isn't put back.
 
 **Two ways an arena honors an answer** (`LoadedVolume::honors`), and the second exists because the first can't see a
 cold load:

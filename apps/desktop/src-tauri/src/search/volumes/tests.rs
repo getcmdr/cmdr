@@ -8,6 +8,7 @@ use std::sync::atomic::AtomicBool;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_index::store::{IndexStore, ROOT_ID};
 
+use super::catch_up::catch_up_within;
 use super::*;
 
 // ── Fixtures ─────────────────────────────────────────────────────────
@@ -316,6 +317,120 @@ fn a_catch_up_takes_the_arena_somebody_caught_up_since_it_asked() {
         "a search asking later gets the new row"
     );
     forget_volume(vid);
+}
+
+/// Searches that overlap, each finding the index moved on, must not hold a copy of the arena
+/// each: on a big drive that's hundreds of MB a search. One copy beside the arena the readers
+/// have, and the next catch-up waits for them, here with no patience at all.
+#[test]
+fn overlapping_searches_hold_one_extra_arena_between_them() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let vid = "smb-overlapping";
+    let conn = warm_volume(dir.path(), vid);
+    let ask = |patience| match catch_up_within(vid, std::time::Instant::now(), patience) {
+        VolumeLoad::Loaded(volume) => volume,
+        other => panic!("the arena is warm: {}", describe(&other)),
+    };
+    let now = std::time::Duration::ZERO;
+
+    let first = get_loaded_raw(vid).expect("warm");
+    insert_file(&conn, "one.txt");
+    let second = ask(now);
+    assert!(
+        holds(&second, "one.txt") && !holds(&first, "one.txt"),
+        "a copy, and the reader keeps its own"
+    );
+    assert_eq!(live_arenas::count(vid), 2);
+
+    insert_file(&conn, "two.txt");
+    let third = ask(now);
+    assert!(
+        Arc::ptr_eq(&third.index, &second.index),
+        "no third arena while both are being read"
+    );
+    drop(third);
+
+    drop(first);
+    let fourth = ask(now);
+    assert!(
+        holds(&fourth, "two.txt"),
+        "one of them went, so there's room for a copy"
+    );
+    assert_eq!(live_arenas::count(vid), 2);
+
+    // Nobody reads the newest one: it grows where it stands, whoever has the old one.
+    let was_at = fourth.index.rows_address();
+    drop(fourth);
+    insert_file(&conn, "three.txt");
+    let fifth = ask(now);
+    assert!(holds(&fifth, "three.txt"));
+    assert_eq!(fifth.index.rows_address(), was_at, "in place needs no room");
+
+    drop((second, fifth));
+    assert_eq!(live_arenas::count(vid), 1, "the readers' arenas go with them");
+    forget_volume(vid);
+    assert_eq!(live_arenas::count(vid), 0);
+}
+
+/// A search that meets two arenas gets its rows as soon as one is let go of.
+#[test]
+fn a_catch_up_goes_on_once_a_reader_is_done() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let vid = "smb-waits-for-a-reader";
+    let conn = warm_volume(dir.path(), vid);
+    let first = get_loaded_raw(vid).expect("warm");
+    insert_file(&conn, "one.txt");
+    let VolumeLoad::Loaded(second) = catch_up_volume(vid, std::time::Instant::now()) else {
+        panic!("the arena is warm");
+    };
+    insert_file(&conn, "two.txt");
+
+    let asking =
+        std::thread::spawn(move || catch_up_within(vid, std::time::Instant::now(), std::time::Duration::from_secs(60)));
+    drop(first);
+    let VolumeLoad::Loaded(third) = asking.join().expect("the search runs") else {
+        panic!("the arena is warm");
+    };
+    assert!(holds(&third, "two.txt"));
+    assert_eq!(live_arenas::count(vid), 2);
+    drop((second, third));
+    forget_volume(vid);
+}
+
+/// A search of the whole drive goes on with the arena there is when a folder search can't read
+/// the new rows.
+#[test]
+fn a_catch_up_that_cant_read_leaves_the_arena_to_the_others() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let vid = "smb-unreadable";
+    let conn = warm_volume(dir.path(), vid);
+    conn.execute_batch("ALTER TABLE entries RENAME TO gone")
+        .expect("rename the table");
+    assert!(matches!(
+        catch_up_volume(vid, std::time::Instant::now()),
+        VolumeLoad::Failed(_)
+    ));
+    assert!(get_loaded_raw(vid).is_some());
+    forget_volume(vid);
+}
+
+/// `volume_id`'s arena in the cache, and a connection to write rows behind it.
+fn warm_volume(dir: &Path, volume_id: &str) -> rusqlite::Connection {
+    make_index_db(dir, volume_id, "/Volumes/cm");
+    let VolumeLoad::Loaded(warm) = load_volume_blocking(volume_id, &SearchDirs::single(dir), &AtomicBool::new(false))
+    else {
+        panic!("the volume has an index to load");
+    };
+    put_back_for_test(volume_id, warm);
+    IndexStore::open_write_connection(&dir.join(format!("index-{volume_id}.db"))).expect("write connection")
+}
+
+fn insert_file(conn: &rusqlite::Connection, name: &str) {
+    IndexStore::insert_entry_v2(conn, ROOT_ID, name, false, false, Some(1), Some(1), None, None).expect("insert");
+}
+
+fn holds(volume: &LoadedVolume, name: &str) -> bool {
+    (0..volume.index.len()).any(|row| volume.index.name(row) == name)
 }
 
 // ── Lifecycle: an agent search has no dialog to close ─────────────────
