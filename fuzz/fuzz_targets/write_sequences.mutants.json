@@ -40,7 +40,7 @@
       "property": "fuzz:write_sequences",
       "why": "a move into a zip that skipped a clash still deletes every source, the skipped one included",
       "file": "crates/cmdr-operations/src/archive_edit/copy_into.rs",
-      "find": "let should_delete = is_move && plan.skipped_count == 0;",
+      "find": "let should_delete = is_move && stays_out == 0;",
       "replace": "let should_delete = is_move;",
       "input": "fuzz/seeds/write_sequences/a-move-into-a-zip-that-skips-a-clash-keeps-every-source",
       "expect": "a move removed a source that didn't land"
@@ -130,8 +130,8 @@
       "property": "fuzz:write_sequences",
       "why": "a refused write counts its reason but not the item, so the completion says it changed",
       "file": "crates/cmdr-operations/src/attributes/walk.rs",
-      "find": "            if !changed_anyway {",
-      "replace": "            if changed_anyway {",
+      "find": "Some(skip) => self.left_as_it_was(skip, 1),",
+      "replace": "Some(_) => self.changed(),",
       "input": "fuzz/seeds/write_sequences/a-write-the-volume-refuses-is-counted-skipped-and-journals-nothing",
       "expect": "an attributes skip went uncounted"
     },
