@@ -21,7 +21,7 @@ use cmdr_operation_log::writer::JournalItem;
 
 use super::AttributesInside;
 use super::skips::{Skip, Verdict, verdict_for, write_verdict};
-use crate::endings::{ItemEnding, LeftOut, OwnReason, Stayed};
+use crate::endings::{ItemEnding, LeftOut, OwnReason};
 use crate::event_sinks::OperationEventSink;
 use crate::journal::{INTENDED_CHUNK, InPlaceChange, IntendedWrites, in_place_row};
 use crate::metadata_walk::emit_changing_attributes_progress;
@@ -371,10 +371,7 @@ impl<'a> Walker<'a> {
 
     /// One target item holds what was asked for.
     fn changed(&self) {
-        let ending = ItemEnding::Landed {
-            bytes: 0,
-            stayed: Stayed::Nothing,
-        };
+        let ending = ItemEnding::landed(0);
         self.state.settle(ending, 1);
     }
 

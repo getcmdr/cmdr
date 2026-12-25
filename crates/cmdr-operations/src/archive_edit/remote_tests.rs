@@ -619,13 +619,8 @@ async fn a_remote_edit_journals_as_a_zip_edit_never_as_an_overwrite() {
     )
     .await;
     assert!(result.is_ok(), "the remote edit should commit");
-    journal::finalize_archive_op(
-        state.scope(),
-        ArchiveSubkind::Edit,
-        false,
-        ExecutionStatus::Done,
-        &state.endings,
-    );
+    let (scope, done) = (state.scope(), ExecutionStatus::Done);
+    journal::finalize_archive_op(scope, ArchiveSubkind::Edit, false, done, &state.endings);
 
     let conn = open_read_connection(log.db()).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read op").expect("op row");

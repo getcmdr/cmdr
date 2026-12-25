@@ -17,7 +17,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::super::endings::{Endings, ItemEnding, LeftOut, Stayed};
+use super::super::endings::{Endings, ItemEnding, LeftOut};
 use super::super::event_sinks::OperationEventSink;
 use super::super::in_flight_temps::Parked;
 use super::super::manager::{self, OperationDescriptor, OperationSummaryText};
@@ -418,10 +418,7 @@ impl BulkRenameRun {
         endings.plan(self.outcomes.len(), 0);
         for outcome in &self.outcomes {
             let ending = match *outcome {
-                BulkRenameOutcome::Done => ItemEnding::Landed {
-                    bytes: 0,
-                    stayed: Stayed::Nothing,
-                },
+                BulkRenameOutcome::Done => ItemEnding::landed(0),
                 BulkRenameOutcome::Left(why) => ItemEnding::LeftOut { why, bytes: 0 },
                 BulkRenameOutcome::NotReached => continue,
             };

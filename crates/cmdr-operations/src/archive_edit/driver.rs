@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use super::super::OperationEventSink;
-use super::super::endings::{ItemEnding, Stayed};
+use super::super::endings::ItemEnding;
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::packed_attributes::are_plain;
 use super::super::packed_originals::{PackedOriginals, Verdict, judge_source_archive};
@@ -462,10 +462,7 @@ impl crate::Operations {
                     let bytes = final_progress.bytes_total;
                     let changed = match only_deletes {
                         true => ItemEnding::Removed { bytes },
-                        false => ItemEnding::Landed {
-                            bytes,
-                            stayed: Stayed::Nothing,
-                        },
+                        false => ItemEnding::landed(bytes),
                     };
                     state.endings.plan(final_progress.entries_changed, bytes);
                     state.settle(changed, final_progress.entries_changed);

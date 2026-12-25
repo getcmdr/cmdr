@@ -22,7 +22,7 @@ use cmdr_operation_log::types::EntryType;
 use cmdr_operation_log::writer::JournalItem;
 
 use super::TagRenameReach;
-use crate::endings::{ItemEnding, LeftOut, OwnReason, Stayed, TagSkip};
+use crate::endings::{ItemEnding, LeftOut, OwnReason, TagSkip};
 use crate::event_sinks::OperationEventSink;
 use crate::journal::{INTENDED_CHUNK, InPlaceChange, IntendedWrites, in_place_row};
 use crate::metadata_walk::emit_changing_attributes_progress;
@@ -470,10 +470,7 @@ impl<'a> Walker<'a> {
 
     /// An item holds what the rename leaves, written now or before.
     fn holds_the_new_name(&self) -> Result<(), Stop> {
-        let ending = ItemEnding::Landed {
-            bytes: 0,
-            stayed: Stayed::Nothing,
-        };
+        let ending = ItemEnding::landed(0);
         self.state.settle(ending, 1);
         Ok(())
     }

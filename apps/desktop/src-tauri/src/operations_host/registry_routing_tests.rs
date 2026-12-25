@@ -469,7 +469,6 @@ mod an_open_listing_inside_the_zip {
                 ..Default::default()
             },
             summary: OperationSummaryText::default(),
-            skipped_count: 0,
             preview_id: None,
             packed_by: None,
             initiator: Initiator::User,

@@ -89,10 +89,7 @@ fn each_call_on_a_parts_state_starts_its_record_over() {
             None
         })
     };
-    let landed = ItemEnding::Landed {
-        bytes: 1,
-        stayed: Stayed::Nothing,
-    };
+    let landed = ItemEnding::landed(1);
     open().endings.record(landed, 1);
     let second = open();
     assert_eq!(second.endings.landed(), 0);

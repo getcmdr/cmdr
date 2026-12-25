@@ -33,17 +33,22 @@ pub(crate) enum ItemEnding {
     Removed { bytes: u64 },
 }
 
+impl ItemEnding {
+    /// Landed, with nothing the operation meant to take left behind.
+    pub(crate) const fn landed(bytes: u64) -> Self {
+        Self::Landed {
+            bytes,
+            stayed: Stayed::Nothing,
+        }
+    }
+}
+
 /// What an item that landed left in its old place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Stayed {
     /// Nothing the operation meant to take: a copy's original was never to go.
     Nothing,
     /// A move's original, kept because it changed or holds more than what landed.
-    #[allow(
-        dead_code,
-        reason = "for an engine that settles each original as it goes; the local move settles its originals after the \
-                  landing (`Endings::originals_stayed`)"
-    )]
     Original,
 }
 
@@ -226,10 +231,7 @@ impl Endings {
     pub(crate) fn said_by(completion: &WriteCompleteEvent) -> Self {
         let this = Self::default();
         let out_of_reach = completion.out_of_reach.as_ref().map_or(0, |items| items.skipped_files);
-        let landed = ItemEnding::Landed {
-            bytes: completion.bytes_processed,
-            stayed: Stayed::Nothing,
-        };
+        let landed = ItemEnding::landed(completion.bytes_processed);
         this.plan(completion.files_processed, completion.bytes_processed);
         this.record(
             landed,

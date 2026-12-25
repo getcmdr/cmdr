@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::OperationEventSink;
-use super::super::endings::{ItemEnding, LeftOut, LeftOutCounts, Stayed};
+use super::super::endings::{LeftOut, LeftOutCounts};
 use super::super::held_by_archive::{HeldByArchive, PackedSource};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::out_of_reach::note_unreached_paths;
@@ -32,7 +32,7 @@ use super::super::types::{
 };
 use super::copy_into_plan::{CopyInto, Walked, build_copy_into_changeset, build_copy_into_changeset_interactive};
 use super::edit_error::{EditError, terminal_status};
-use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_managed_edit};
+use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_managed_edit, settle_copied_in};
 use super::fresh_listing::PlanProgress;
 use super::opened_zip::{apply_edit, open_for_edit, still_the_same};
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
@@ -694,19 +694,8 @@ impl crate::Operations {
                     .await?;
                     let should_delete_sources = in_the_zip.is_some();
                     // The zip has them from here on, whatever becomes of the originals.
-                    let changed = hooks.latest_progress();
-                    let landed = ItemEnding::Landed {
-                        bytes: changed.bytes_total,
-                        stayed: match is_move && !should_delete_sources {
-                            true => Stayed::Original,
-                            false => Stayed::Nothing,
-                        },
-                    };
-                    state
-                        .endings
-                        .plan(changed.entries_changed + left_out, changed.bytes_total);
-                    state.settle(landed, changed.entries_changed);
-                    state.settle_unreached();
+                    let originals_stay = is_move && !should_delete_sources;
+                    settle_copied_in(&state, &hooks.latest_progress(), left_out, originals_stay);
                     let materialized = MaterializedSources {
                         in_the_zip: in_the_zip.unwrap_or_default(),
                         ..materialized
