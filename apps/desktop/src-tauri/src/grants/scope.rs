@@ -141,12 +141,7 @@ impl GrantedGround for AgentScope {
             .into_iter()
             .filter_map(|root| match server {
                 None => crate::app_text::of_native(&root),
-                // What the server calls it, below the address the app spells it with.
-                Some(volume) => {
-                    let (scheme, rest) = volume.root.split_once("://")?;
-                    let address = rest.split('/').next()?;
-                    Some(format!("{scheme}://{address}{}", root.to_string_lossy()))
-                }
+                Some(volume) => on_server(&volume.root, &root),
             })
             .collect()
     }
@@ -274,6 +269,21 @@ impl Ground {
 fn server_path(text: &str) -> Option<&str> {
     let (_, rest) = text.split_once("://")?;
     Some(rest.find('/').map_or("/", |at| &rest[at..]))
+}
+
+/// [`server_path`] the other way: `place` on the server `root` is on, as an app path. Name by name with `/`, which
+/// a Windows build's own paths aren't joined with.
+fn on_server(root: &str, place: &Path) -> Option<String> {
+    let (scheme, rest) = root.split_once("://")?;
+    let address = rest.split('/').next()?;
+    let names: Vec<_> = place
+        .components()
+        .filter_map(|part| match part {
+            std::path::Component::Normal(name) => Some(name.to_string_lossy()),
+            _ => None,
+        })
+        .collect();
+    Some(format!("{scheme}://{address}/{}", names.join("/")))
 }
 
 /// What a snapshot is read from, handed in so a test can stand a home of its own under it.
@@ -507,6 +517,21 @@ pub(crate) fn read_this_computer(
         carve_outs: carve_outs(os, &home),
         home,
     })
+}
+
+#[cfg(test)]
+mod spelling_tests {
+    use super::*;
+
+    /// On every OS, with a path that went through this OS's own joining.
+    #[test]
+    fn a_servers_place_is_spelled_as_the_server_does() {
+        let root = "sftp://testnas.local/photos";
+        for text in ["sftp://testnas.local/photos/2026/may", "sftp://testnas.local/"] {
+            let place = PhysicalPath::new(server_path(text).expect("a server's path")).expect("absolute");
+            assert_eq!(on_server(root, place.as_path()).as_deref(), Some(text));
+        }
+    }
 }
 
 #[cfg(test)]

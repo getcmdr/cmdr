@@ -576,28 +576,26 @@ fn a_scope_leads_inside_through_the_folders_above_an_include_root() {
 /// takes back.
 #[test]
 fn the_roots_on_a_volume_are_the_outermost_ones_inside() {
-    let paths = |s: &ResolvedScope, volume: &str| -> Vec<String> {
-        let roots = s.include_roots(&volume_id(volume)).into_iter();
-        roots.map(|root| root.to_string_lossy().into_owned()).collect()
-    };
+    let paths = |s: &ResolvedScope, volume: &str| s.include_roots(&volume_id(volume));
+    let none = Vec::<PathBuf>::new();
     let lent = home_scope(&[LentFolder::Documents, LentFolder::Cloud]);
     let cloud = CLOUD.map(|name| format!("{HOME}/{name}"));
     let (drive, icloud) = (cloud[1].clone(), cloud[0].clone());
     assert_eq!(
         paths(&lent, "boot-vol"),
-        [HOME.to_string(), drive, icloud],
+        [HOME.to_string(), drive, icloud].map(PathBuf::from),
         "Documents is in home already"
     );
-    assert_eq!(paths(&lent, "drive-a"), Vec::<String>::new());
-    assert_eq!(paths(&lent, "nobody"), Vec::<String>::new());
+    assert_eq!(paths(&lent, "drive-a"), none);
+    assert_eq!(paths(&lent, "nobody"), none);
     let drives = scope(
         broad(HomeRow::Off, |rows| rows.external_drives = true),
         world(two_drives_a_share_a_server_and_a_phone()),
     );
-    assert_eq!(paths(&drives, "drive-b"), ["/Volumes/B"]);
-    assert_eq!(paths(&drives, "boot-vol"), Vec::<String>::new());
+    assert_eq!(paths(&drives, "drive-b"), [PathBuf::from("/Volumes/B")]);
+    assert_eq!(paths(&drives, "boot-vol"), none);
     let protected = scope(picked("boot-vol", &format!("{HOME}/.ssh")), world(vec![]));
-    assert_eq!(paths(&protected, "boot-vol"), Vec::<String>::new());
+    assert_eq!(paths(&protected, "boot-vol"), none);
 }
 
 /// A sum over a folder speaks of everything below it.
