@@ -153,6 +153,7 @@ describe('the words never blame the person or reach for "error" and "failed"', (
     'noContent',
     'brokenLink',
     'linkNotHeld',
+    'linkLoop',
     'linkToDestination',
     'alsoPicked',
   ]

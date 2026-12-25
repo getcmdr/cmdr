@@ -370,6 +370,10 @@ token_enum! {
         /// both stay. Only a transfer's `source_item_done` and its counts carry it; no rollback
         /// stores it.
         AlsoPicked => "also_picked",
+        /// A copy or move left out a link that leads back to a folder it's in, so following it
+        /// would go in circles. Only a transfer's `source_item_done` and its counts carry it; no
+        /// rollback stores it.
+        LinkLoop => "link_loop",
     }
 }
 

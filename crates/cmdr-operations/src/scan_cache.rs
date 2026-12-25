@@ -381,7 +381,7 @@ fn first_asked<'a>(keys: &'a [AppPathBuf], sources: &'a [PathBuf]) -> HashMap<&'
 
 impl ScanResult {
     /// Names each link the walk left out in the operation's skip list, and says
-    /// how many there are: a transfer adds them to what it counts. ❌ Not the whole
+    /// how many there are: a transfer settles each as [`SkipReason::LinkLoop`]. ❌ Not the whole
     /// operation state, which is built on this module.
     pub(super) fn note_loops_left_out(&self, skips: &super::skip_list::SkipList) -> usize {
         for link in &self.loops_left_out {

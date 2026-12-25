@@ -9,12 +9,15 @@ use cmdr_fs::disk as fs;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use cmdr_operation_log::types::SkipReason;
 // The sibling test modules reach it through `use super::*`.
 #[cfg(test)]
 use std::time::Duration;
 
 use super::super::conflict::ApplyToAll;
 use super::super::durability::{flush_created_destinations, unconfirmed_copy};
+use super::super::endings::{ItemEnding, NotLanded, Stayed};
 use super::super::event_sinks::OperationEventSink;
 use super::super::free_space::check_local_copy_space;
 use super::super::host::OperationErrorReport;
@@ -182,7 +185,22 @@ pub(crate) fn copy_files_with_progress_inner(
         TreeLanding::under_native(destination, &config.leaves),
     );
     let tree = state.transfer_tree.reporter();
+    state.endings.plan(scan_result.file_count, scan_result.total_bytes);
     let loops_left_out = scan_result.note_loops_left_out(&state.skips);
+    state.settle(NotLanded::because(SkipReason::LinkLoop).ending(0), loops_left_out);
+    // One picked itself is a source nothing walks, so nothing below speaks for it.
+    let picked: HashSet<&PathBuf> = sources.iter().collect();
+    for link in scan_result.loops_left_out.iter().filter(|link| picked.contains(link)) {
+        // The mount calls it a folder, and so did the selection.
+        state.endings.source_left_out(true);
+        events.emit_source_item_done(WriteSourceItemDoneEvent {
+            operation_id: operation_id.to_string(),
+            source_path: crate::wire_paths::engine_text(link),
+            source_removed: false,
+            outcome: SourceItemOutcome::Skipped,
+            skip_reason: Some(SkipReason::LinkLoop),
+        });
+    }
 
     // What no path reaches stays out of the copy, and the completion names it.
     crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
@@ -214,7 +232,7 @@ pub(crate) fn copy_files_with_progress_inner(
     let mut transaction = CopyTransaction::new();
     let mut apply_to_all_resolution = ApplyToAll::default();
     let mut created_dirs: HashSet<PathBuf> = HashSet::new();
-    let mut skipped_subtrees: HashSet<PathBuf> = HashSet::new();
+    let mut skipped_subtrees: HashMap<PathBuf, NotLanded> = HashMap::new();
     // Destinations the copy strategy already flushed (chunked) or for which a
     // flush is moot (clonefile/reflink); the end-of-op flush pass skips these.
     let mut data_covered: HashSet<PathBuf> = HashSet::new();
@@ -377,6 +395,12 @@ pub(crate) fn copy_files_with_progress_inner(
                 true
             }
         });
+        state.settle(NotLanded::ALREADY_THERE.ending(bulk_skip_bytes), bulk_skip_files);
+        // All of them files: the filter above refuses what stats as a directory, or as nothing.
+        state.endings.sources_left_out(TopLevelSkipped {
+            files: pre_skip_top_levels.len(),
+            folders: 0,
+        });
         log::info!(
             "copy_files_with_progress: bulk-skipping {} files ({} bytes) for {} pre-known conflicting top-level sources",
             bulk_skip_files,
@@ -497,6 +521,14 @@ pub(crate) fn copy_files_with_progress_inner(
                 &row,
             )?;
             let bytes_delta = local_bytes.saturating_sub(ctx.bytes_done_so_far);
+            let ending = match landed {
+                FileVerdict::CarriedOut => ItemEnding::Landed {
+                    bytes: bytes_delta,
+                    stayed: Stayed::Nothing,
+                },
+                FileVerdict::Skipped(why) => why.ending(bytes_delta),
+            };
+            state.settle(ending, 1);
 
             if let Some(finished) = tracker.record(file_info, landed) {
                 ctx.events.emit_source_item_done(WriteSourceItemDoneEvent {
@@ -505,7 +537,7 @@ pub(crate) fn copy_files_with_progress_inner(
                     // A copy leaves its source exactly where it was.
                     source_removed: false,
                     outcome: finished.outcome,
-                    skip_reason: links.reason_for(&finished.source_path),
+                    skip_reason: finished.reason,
                 });
             }
 
@@ -524,7 +556,7 @@ pub(crate) fn copy_files_with_progress_inner(
             // refused cross-type item read as copied in the toast.
             Ok(match landed {
                 FileVerdict::CarriedOut => TransferOutcome::Transferred { bytes: bytes_delta },
-                FileVerdict::Skipped => TransferOutcome::Skipped {
+                FileVerdict::Skipped(_) => TransferOutcome::Skipped {
                     leaves: SourceLeaves::one(bytes_delta),
                     // The closure reported its own verdict above.
                     reason: None,
@@ -535,17 +567,9 @@ pub(crate) fn copy_files_with_progress_inner(
 
     let files_done = outcome.files_done;
     let bytes_done = outcome.bytes_done;
-    // What the SUMMARY subtracts from the user's selection counts. The tracker
-    // speaks for the sources it walked; the bulk pre-skip above dropped its own
-    // before the tracker existed, and those are all files (it refuses to
-    // classify, and so never bulk-skips, anything that stats as a directory).
-    let top_level_skipped = {
-        let walked = tracker.skipped_top_level();
-        TopLevelSkipped {
-            files: walked.files + pre_skip_top_levels.len(),
-            folders: walked.folders,
-        }
-    };
+    // What the SUMMARY subtracts from the user's selection counts: the sources the tracker
+    // walked, beside what the scan and the bulk pre-skip above left out before it existed.
+    state.endings.sources_left_out(tracker.skipped_top_level());
 
     match outcome.intent {
         PostLoopIntent::Completed => {
@@ -645,35 +669,12 @@ pub(crate) fn copy_files_with_progress_inner(
             let durability_unconfirmed = unconfirmed_copy(flushed, operation_id, state);
             commit_journaling_created_dirs(transaction, state.scope());
 
-            log::info!(
-                "copy_files_with_progress: completed op={} files={} bytes={}",
-                operation_id,
-                files_done,
-                bytes_done
-            );
-
-            let unreached = state.unreached_as_skipped();
+            state.settle_unreached();
             events.emit_complete(WriteCompleteEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: WriteOperationType::Copy,
-                files_processed: files_done + loops_left_out + unreached,
-                files_skipped: outcome.files_skipped + loops_left_out + unreached,
-                bytes_processed: bytes_done,
-                appeared_during_move: None,
-                top_level_skipped: Some(top_level_skipped),
-                refused: None,
-                may_be_deleted: None,
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 durability_unconfirmed,
-                locked_kept: None,
-                already_gone: None,
-                attribute_skips: None,
-                left_out: None,
-                skip_reasons: state.skip_counts.take_reasons(),
                 out_of_reach: state.out_of_reach([]),
-                asked_about_archive: None,
-                kept_aside: Vec::new(),
-                unlisted_in_archive: 0,
+                ..state.endings.completion(operation_id, WriteOperationType::Copy)
             });
             Ok(())
         }

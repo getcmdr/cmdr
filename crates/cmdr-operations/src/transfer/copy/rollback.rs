@@ -9,6 +9,7 @@ use crate::state::{WindDown, WriteOperationState};
 use crate::types::{WriteCancelledEvent, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use cmdr_operation_log::rollback::{ItemResult, WaitPhase};
 use cmdr_operation_log::types::SkipReason;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -86,8 +87,15 @@ pub(super) fn roll_back_and_report(
         files_total,
         bytes_total,
     );
+    let made: HashSet<PathBuf> = transaction.created_dirs.iter().cloned().collect();
     let recovered = stop_keeping_displaced_aside(transaction, state, operation_id);
-    crate::journal::record_own_rollback(state.scope(), reversal.outcome(), reversal.take_decided());
+    let (outcome, decided) = (reversal.outcome(), reversal.take_decided());
+    // The folders it made were never items of its own.
+    let gone = decided
+        .iter()
+        .filter(|(path, result)| result.is_undone() && !made.contains(path));
+    state.endings.taken_back(gone.count());
+    crate::journal::record_own_rollback(state.scope(), outcome, decided);
     events.emit_cancelled(WriteCancelledEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Copy,

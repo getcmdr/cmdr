@@ -67,7 +67,7 @@ fn grouped_copy_journals_leaf_files_and_created_dir_rows() {
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig::default();
     copy_files_with_progress_inner(&events, op_id, &st, std::slice::from_ref(&src), &dst, &cfg).expect("copy");
-    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read op").expect("op row");
@@ -148,7 +148,7 @@ fn a_copy_waiting_on_a_clash_has_its_landed_files_in_the_history() {
         );
         copy.join().expect("the copy's thread").expect("copy");
     });
-    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(log.db()).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read op").expect("op row");
@@ -188,7 +188,7 @@ fn a_finished_same_fs_move_reports_the_items_it_moved() {
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig::default();
     move_files_with_progress_inner(&events, op_id, &st, std::slice::from_ref(&src), &dst, &cfg).expect("move");
-    journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
     engine.status().unregister(op_id);
 
     let conn = open_read_connection(jdb).expect("read conn");
@@ -243,7 +243,7 @@ fn local_copy_header_carries_planned_count_items_done_and_dest_volume() {
     let status = engine
         .get_operation_status(&OperationId::from_wire(op_id))
         .expect("status present after copy");
-    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
     engine.status().unregister(op_id);
 
     let conn = open_read_connection(jdb).expect("read conn");
@@ -301,7 +301,7 @@ fn overwriting_copy_finalizes_not_rollbackable() {
         ..Default::default()
     };
     copy_files_with_progress_inner(&events, op_id, &st, std::slice::from_ref(&src), &dst, &cfg).expect("copy");
-    journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read op").expect("op row");
@@ -337,7 +337,7 @@ fn same_fs_move_journals_the_top_level_item_as_rollback_unit() {
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig::default();
     move_files_with_progress_inner(&events, op_id, &st, std::slice::from_ref(&src), &dst, &cfg).expect("move");
-    journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
     let row = read_operation(&conn, op_id).expect("read op").expect("op row");
@@ -380,7 +380,7 @@ fn initiator_threads_from_the_op_into_the_journal_row() {
         let events = CollectorEventSink::new();
         copy_files_with_progress_inner(&events, op_id, &st, &[src], &dst, &WriteOperationConfig::default())
             .expect("copy");
-        journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
+        journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
         let conn = open_read_connection(jdb).expect("read conn");
         let row = read_operation(&conn, op_id).expect("read").expect("row");
@@ -868,7 +868,7 @@ fn bench_same_fs_move_latency_delta() {
                 &WriteOperationConfig::default(),
             )
             .expect("move");
-            journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+            journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
         }
         t.elapsed()
     };
@@ -915,7 +915,7 @@ fn same_fs_move_dir_records_search_leaves() {
         &WriteOperationConfig::default(),
     )
     .expect("move");
-    journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+    journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
     super::journal_search::test_hook::clear();
 
     let conn = open_read_connection(jdb).expect("read conn");

@@ -5,7 +5,7 @@
 //! mount table first. These drive the engine with the table answered by
 //! `transfer_sides::test_hook`, so no test needs a real drive.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::fs;
 
 use super::cross_fs::move_with_staging;
@@ -158,7 +158,7 @@ fn sweep_of_one_missing_source(src: &Path) -> (Vec<PathBuf>, SourceSweep) {
         path: src.join("a.txt"),
         stamp: None,
     };
-    let sweep = SourceSweep::plan(&sources, vec![landed], &scan, HashSet::new(), HashSet::new());
+    let sweep = SourceSweep::plan(&sources, vec![landed], &scan, HashMap::new());
     (sources, sweep)
 }
 

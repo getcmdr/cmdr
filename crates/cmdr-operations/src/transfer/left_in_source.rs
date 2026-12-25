@@ -102,6 +102,11 @@ impl LeftInSource {
         self.archive_unconfirmed = true;
     }
 
+    /// How many originals of items that landed stayed all the same.
+    pub(crate) fn originals_kept(&self) -> usize {
+        (self.changed + self.unproven + self.not_held + self.streams_kept) as usize
+    }
+
     /// The completion event's typed field, or `None` when the move took
     /// everything it was asked to take (the ordinary case).
     pub(crate) fn appeared_during_move(&self) -> Option<AppearedDuringMove> {

@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::conflict_compare::{self, ClashCompare};
+use super::endings::LeftOut;
 use super::error_classification::classify_io_error;
 use super::event_sinks::OperationEventSink;
 use super::host::EngineHost;
@@ -436,8 +437,17 @@ fn local_destination_entry(host: &EngineHost, dest_path: &Path) -> SkipCause {
     }
 }
 
+/// What a clash comes to.
+#[derive(Debug)]
+pub(super) enum ClashOutcome {
+    /// The item lands here.
+    Land(ResolvedDestination),
+    /// It stays where it is, for this reason.
+    Leave(LeftOut),
+}
+
 /// Resolves a file conflict based on the configured resolution mode.
-/// Returns the resolved destination info, or None if the file should be skipped.
+/// Returns where the item lands, or why it's skipped.
 /// Also returns whether the resolution should be applied to all future conflicts.
 ///
 /// A skip lands in the operation's skip list with what stood at the destination
@@ -455,7 +465,8 @@ pub(super) fn resolve_conflict(
     operation_id: &str,
     state: &Arc<WriteOperationState>,
     apply_to_all_resolution: &mut ApplyToAll,
-) -> Result<Option<ResolvedDestination>, WriteOperationError> {
+) -> Result<ClashOutcome, WriteOperationError> {
+    let mut why = LeftOut::AlreadyThere;
     let resolved = decide_conflict(
         source,
         dest_path,
@@ -465,18 +476,22 @@ pub(super) fn resolve_conflict(
         operation_id,
         state,
         apply_to_all_resolution,
-    );
-    // An answer that lands on the taken name replaces what stands there.
-    let kept = match &resolved {
-        Ok(Some(landing)) if landing.path == dest_path && incoming == IncomingItem::Leaf => {
-            overwrite_keeps_both(source, dest_path, state)
+        &mut why,
+    )?;
+    let kept = match resolved {
+        // An answer that lands on the taken name replaces what stands there.
+        Some(landing) if landing.path == dest_path && incoming == IncomingItem::Leaf => {
+            match overwrite_keeps_both(source, dest_path, state) {
+                Some(kept) => kept,
+                None => return Ok(ClashOutcome::Land(landing)),
+            }
         }
-        Ok(None) => Some(local_destination_entry(state.scope().host(), dest_path)),
-        _ => None,
+        Some(landing) => return Ok(ClashOutcome::Land(landing)),
+        None => (local_destination_entry(state.scope().host(), dest_path), why),
     };
-    let Some(cause) = kept else { return resolved };
+    let (cause, why) = kept;
     state.skips.record(crate::wire_paths::engine_text(source), cause);
-    Ok(None)
+    Ok(ClashOutcome::Leave(why))
 }
 
 /// Why an Overwrite of `dest_path` leaves both sides, or `None` when it goes ahead: `source` is a
@@ -484,10 +499,15 @@ pub(super) fn resolve_conflict(
 /// there's nothing to replace it with (a hard link, or a link a mounted share calls a file). ❌ Not
 /// where a link stands at `dest_path`: that goes, and what it leads to stays, `source` included (a
 /// file moved back over the link left in its place).
-fn overwrite_keeps_both(source: &Path, dest_path: &Path, state: &WriteOperationState) -> Option<SkipCause> {
+fn overwrite_keeps_both(source: &Path, dest_path: &Path, state: &WriteOperationState) -> Option<(SkipCause, LeftOut)> {
     if !is_a_link(source) {
         let one_file = !is_a_link(dest_path) && lands_on_itself(source, dest_path);
-        return one_file.then(|| local_destination_entry(state.scope().host(), dest_path));
+        return one_file.then(|| {
+            (
+                local_destination_entry(state.scope().host(), dest_path),
+                LeftOut::AlreadyThere,
+            )
+        });
     }
     let (cause, reason) = replacing_locally(source, dest_path).kept_both()?;
     log::info!(
@@ -495,11 +515,11 @@ fn overwrite_keeps_both(source: &Path, dest_path: &Path, state: &WriteOperationS
         "Overwrite: keeping {}, since the incoming link leads to it or can't be followed ({reason:?})",
         LogPrivate::path(dest_path)
     );
-    state.skip_counts.note(Some(reason), 1);
-    Some(cause)
+    Some((cause, LeftOut::Because(reason)))
 }
 
-/// [`resolve_conflict`]'s decision, before the skip list hears of it.
+/// [`resolve_conflict`]'s decision, before the skip list hears of it. `why` is what a `None` is for,
+/// changed only where it isn't the clash itself.
 #[allow(
     clippy::too_many_arguments,
     reason = "Recursive fn requires passing state through multiple levels"
@@ -513,6 +533,7 @@ fn decide_conflict(
     operation_id: &str,
     state: &Arc<WriteOperationState>,
     apply_to_all_resolution: &mut ApplyToAll,
+    why: &mut LeftOut,
 ) -> Result<Option<ResolvedDestination>, WriteOperationError> {
     // Pre-fetch metadata once; reused for the conflict event and the
     // conditional-variant reduction. Kept as the stat's answer: the event shows
@@ -540,7 +561,7 @@ fn decide_conflict(
     let resolution = if state.placed.holds(dest_path) {
         resolution_onto_own_landing(resolution, LogPrivate::path(dest_path))
     } else if may_replace(resolution) && state.picked.holds(dest_path, source) {
-        state.skip_counts.note(Some(SkipReason::AlsoPicked), 1);
+        *why = LeftOut::Because(SkipReason::AlsoPicked);
         resolution_onto_own_landing(resolution, LogPrivate::path(dest_path))
     } else {
         resolution

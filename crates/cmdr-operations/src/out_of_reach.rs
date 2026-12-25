@@ -17,6 +17,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{Volume, VolumeError};
 
+use super::endings::ItemEnding;
 use super::local_disk::ListedNames;
 use super::types::{OutOfReach, OutOfReachItem, OutOfReachItems, SkipCause, WriteOperationError};
 
@@ -176,44 +177,19 @@ impl super::state::WriteOperationState {
         self.out_of_reach.skipped_files.fetch_add(files, Ordering::Relaxed);
     }
 
-    /// Counts `source`, a file skipped with a folder, when that folder is one whose name an item no
-    /// path reaches had taken.
-    pub(crate) fn count_if_left_out(&self, source: &Path) {
-        let left_out = {
-            let names_taken = self.out_of_reach.names_taken.lock_ignore_poison();
-            !names_taken.per_path.is_empty()
-                && (source.ancestors().skip(1)).any(|folder| {
-                    names_taken
-                        .per_path
-                        .contains_key(&super::wire_paths::engine_text(folder))
-                })
-        };
-        if left_out {
-            self.note_out_of_reach_skips(1);
+    /// Records how `items` ended, and counts them here too when they're out of reach, so the
+    /// completion's own word on those agrees with its counts.
+    pub(crate) fn settle(&self, ending: ItemEnding, items: usize) {
+        if matches!(ending, ItemEnding::OutOfReach { .. }) {
+            self.note_out_of_reach_skips(items);
         }
+        self.endings.record(ending, items);
     }
 
-    /// Counts what a move between drives left over a taken name, in the unit its completion counts
-    /// skips by (`scan_source_tracker.rs::count_left_behind`): each of the scanned `files` in it,
-    /// and one for a folder holding none.
-    pub(crate) fn count_files_left_out<'f>(&self, files: impl Iterator<Item = &'f Path>) {
-        let names_taken = self.out_of_reach.names_taken.lock_ignore_poison();
-        if names_taken.per_path.is_empty() {
-            return;
-        }
-        let mut holding_files = std::collections::HashSet::new();
-        let mut left_out = 0;
-        for file in files {
-            let taken = (file.ancestors())
-                .map(super::wire_paths::engine_text)
-                .find(|above| names_taken.per_path.contains_key(above));
-            if let Some(taken) = taken {
-                holding_files.insert(taken);
-                left_out += 1;
-            }
-        }
-        let empty = names_taken.per_path.len() - holding_files.len();
-        self.note_out_of_reach_skips(left_out + empty);
+    /// Records every item met as unreached so far, once each.
+    pub(crate) fn settle_unreached(&self) {
+        let unreached = self.unreached_as_skipped();
+        self.endings.record(ItemEnding::OutOfReach { bytes: 0 }, unreached);
     }
 
     /// [`Self::note_out_of_reach_skips`] for `items` met as unreached.

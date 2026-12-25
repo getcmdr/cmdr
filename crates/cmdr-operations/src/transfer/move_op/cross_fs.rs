@@ -21,6 +21,7 @@ use std::sync::Arc;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{LandedMetadata, apply_landed};
+use cmdr_operation_log::types::SkipReason;
 
 use super::super::copy::{
     JournalDestUnder, apply_created_dirs_metadata, copy_single_item, create_scanned_dirs_at_destination,
@@ -33,15 +34,16 @@ use super::move_resolved_into_place;
 use super::rename_onto_free_name;
 use super::source_sweep::{LandedOriginal, SourceStamp, SourceSweep, delete_sources_after_move};
 
-use crate::conflict::{ApplyToAll, IncomingItem, note_clash_skip, resolve_conflict};
+use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, note_clash_skip, resolve_conflict};
 use crate::durability::flush_created_destinations;
+use crate::endings::{ItemEnding, NotLanded, Stayed};
 use crate::event_sinks::OperationEventSink;
 use crate::in_flight_temps::{self, ItemKind};
 use crate::journal;
 use crate::ledger::CopyTransaction;
 use crate::locked_sources::{LockedPlan, LockedScan, plan_locked_local};
 use crate::scan::scan_sources;
-use crate::scan_source_tracker::{SourceItemTracker, count_left_behind};
+use crate::scan_source_tracker::{FileVerdict, SourceItemTracker, count_left_behind};
 use crate::state::WriteOperationState;
 use crate::transfer_sides::transfer_stop_event;
 use crate::transfer_tree::{TreeLanding, TreeOrder};
@@ -64,6 +66,9 @@ use stop::{
     Reached, StagedMove, StagingFolder, StoppedLanding, discard_staging_tree, leave_staged_source,
     retire_staging_folder,
 };
+
+/// A link back up its own path, which the scan left out.
+const LINK_LOOP: NotLanded = NotLanded::because(SkipReason::LinkLoop);
 
 /// Performs cross-filesystem move using atomic staging pattern.
 /// This ensures source files remain intact if the operation fails.
@@ -137,6 +142,15 @@ pub(in crate::transfer) fn move_with_staging(
         TreeLanding::under_native(destination, &config.leaves).and_first_under_native(staging_dir.clone()),
     );
     let tree = state.transfer_tree.reporter();
+    state
+        .endings
+        .plan(scan_result.file_count + already_in_place, scan_result.total_bytes);
+    let landed = |bytes: u64, items: usize| {
+        let stayed = Stayed::Nothing;
+        state.settle(ItemEnding::Landed { bytes, stayed }, items);
+    };
+    // Where they were asked to go already.
+    landed(0, already_in_place);
     scan_result.note_loops_left_out(&state.skips);
 
     // Pre-flight filesystem-limit check: a cross-FS move stages a full copy, so
@@ -210,7 +224,11 @@ pub(in crate::transfer) fn move_with_staging(
     let mut dir_remap: HashMap<PathBuf, PathBuf> = HashMap::new();
     // A Locked item the person said to leave stays out of the copy whole, the
     // way a folder→file Skip keeps a subtree out (`copy_single_item`).
-    let mut skipped_subtrees: HashSet<PathBuf> = locked.skipped().filter_map(|skipped| staged_at.of(skipped)).collect();
+    let is_locked = NotLanded::because(SkipReason::Locked);
+    let mut skipped_subtrees: HashMap<PathBuf, NotLanded> = locked
+        .skipped()
+        .filter_map(|skipped| Some((staged_at.of(skipped)?, is_locked)))
+        .collect();
     // Durability bookkeeping. The Phase-2 copy records each file's STAGING dest
     // in `transaction.created_files` (and in `data_covered` when the
     // operation's barriers carry its sync) and each directory it makes in
@@ -261,11 +279,11 @@ pub(in crate::transfer) fn move_with_staging(
     // and a leaf the staging copy skipped keeps its original. ❌ Never rebuild
     // it from the source tree: by Phase 4 the tree can hold anything.
     let mut landed_files: Vec<LandedOriginal> = Vec::with_capacity(scan_result.files.len());
-    // Original source paths whose copy never reached the destination. Phase 4
+    // Original source paths whose copy never reached the destination, and why. Phase 4
     // consults this for what it SAYS about a source (the ledger above already
     // decides what it removes). Holds whole top-level sources (a single-file /
     // type-mismatch Skip) and per-child paths inside a directory merge.
-    let mut skipped_source_paths: HashSet<PathBuf> = HashSet::new();
+    let mut skipped_source_paths: HashMap<PathBuf, NotLanded> = HashMap::new();
 
     let copy_result: Result<(), WriteOperationError> = (|| {
         for file_info in &scan_result.files {
@@ -340,7 +358,12 @@ pub(in crate::transfer) fn move_with_staging(
                     stamp,
                 });
             } else {
-                skipped_source_paths.insert(file_info.path.clone());
+                let why = match verdict {
+                    FileVerdict::Skipped(why) => why,
+                    // Said carried out, with nothing in the ledger: a file that's its own copy.
+                    FileVerdict::CarriedOut => NotLanded::ALREADY_THERE,
+                };
+                skipped_source_paths.insert(file_info.path.clone(), why);
             }
 
             if let Some(finished) = tracker.record(file_info, verdict) {
@@ -352,7 +375,7 @@ pub(in crate::transfer) fn move_with_staging(
                     // again with `source_removed: true` for the ones it deletes.
                     source_removed: false,
                     outcome: finished.outcome,
-                    skip_reason: links.reason_for(&finished.source_path),
+                    skip_reason: finished.reason,
                 });
             }
         }
@@ -453,13 +476,17 @@ pub(in crate::transfer) fn move_with_staging(
 
             // Kept out of the copy, on a Locked skip or as a link back up its own path that a
             // mounted share calls a folder: nothing was staged to land.
-            if locked.skips(source) || loops.contains(source) {
-                skipped_source_paths.insert(source.clone());
+            if locked.skips(source) {
+                skipped_source_paths.insert(source.clone(), is_locked);
+                continue;
+            }
+            if loops.contains(source) {
+                skipped_source_paths.insert(source.clone(), LINK_LOOP);
                 continue;
             }
             // Or left out of it on its own: a link this drive can't hold, a name it refused.
             // Nothing of it is staged, so there's nothing to rename, and its original stays.
-            if skipped_source_paths.contains(source) {
+            if skipped_source_paths.contains_key(source) {
                 continue;
             }
 
@@ -480,7 +507,7 @@ pub(in crate::transfer) fn move_with_staging(
             if skips_clash {
                 note_clash_skip(state, source, &final_path);
                 leave_staged_source(state, source, &staged_path, &final_path);
-                skipped_source_paths.insert(source.clone());
+                skipped_source_paths.insert(source.clone(), NotLanded::ALREADY_THERE);
                 discarded_staged.insert(staged_path.clone());
                 continue;
             }
@@ -488,7 +515,7 @@ pub(in crate::transfer) fn move_with_staging(
                 // Collect skipped children as STAGED paths, then remap each from
                 // the staging prefix back to its original source path so Phase 4
                 // preserves the originals that never landed.
-                let mut staged_skips: HashSet<PathBuf> = HashSet::new();
+                let mut staged_skips: HashMap<PathBuf, NotLanded> = HashMap::new();
                 merged_staged.insert(staged_path.clone());
                 let merged = merge_move_directory(
                     &staged_path,
@@ -513,12 +540,12 @@ pub(in crate::transfer) fn move_with_staging(
                         .map(|item| (item.original_source.clone(), item.landed.path.clone())),
                 );
                 merged?;
-                for staged_skip in &staged_skips {
+                for (staged_skip, &why) in &staged_skips {
                     if let Ok(rel) = staged_skip.strip_prefix(&staged_path) {
-                        skipped_source_paths.insert(source.join(rel)); // allowed-std-join: the local move's native paths
+                        skipped_source_paths.insert(source.join(rel), why); // allowed-std-join: the local move's native paths
                     }
                 }
-                discarded_staged.extend(staged_skips);
+                discarded_staged.extend(staged_skips.into_keys());
                 // Same rule as the same-FS merge: the destination folder also
                 // holds files this operation never touched.
                 journal::note_not_rollbackable(
@@ -539,7 +566,7 @@ pub(in crate::transfer) fn move_with_staging(
                     state,
                     &mut apply_to_all_resolution,
                 )? {
-                    Some(resolved) => {
+                    ClashOutcome::Land(resolved) => {
                         // Phase 4 deletes the source, so an Overwrite onto what might BE it refuses.
                         if resolved.path == final_path {
                             refuse_if_cant_tell(source, &final_path)?;
@@ -567,11 +594,11 @@ pub(in crate::transfer) fn move_with_staging(
                         move_resolved_into_place(state, &staged_path, landing, onto, None, &mut unused)?;
                         landings.insert(staged_path.clone(), resolved.path);
                     }
-                    None => {
+                    ClashOutcome::Leave(why) => {
                         // Skip: discard the staged copy and remember the original
                         // so Phase 4 doesn't delete it (it never landed).
                         leave_staged_source(state, source, &staged_path, &final_path);
-                        skipped_source_paths.insert(source.clone());
+                        skipped_source_paths.insert(source.clone(), NotLanded::LeftOut(why));
                         discarded_staged.insert(staged_path.clone());
                         continue;
                     }
@@ -601,6 +628,22 @@ pub(in crate::transfer) fn move_with_staging(
         discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }
+
+    // Everything is where it stays, so this is how each item ended, however the originals fare: a
+    // Locked item kept out of the copy keeps everything under it, and a loop was never copied.
+    // ❌ Never settled while Phases 2 and 3 run: a folder skipped whole stays with every file it
+    // holds, each counted as it staged. Phase 4 keeps by the same set.
+    skipped_source_paths.extend(locked.skipped().map(|skipped| (skipped.to_path_buf(), is_locked)));
+    skipped_source_paths.extend(scan_result.loops_left_out.iter().map(|link| (link.clone(), LINK_LOOP)));
+    let left_behind = count_left_behind(&scan_result.files, sources, &skipped_source_paths);
+    landed(
+        scan_result.total_bytes.saturating_sub(left_behind.bytes()),
+        scan_result.file_count.saturating_sub(left_behind.files),
+    );
+    for &(why, items, bytes) in &left_behind.by_reason {
+        state.settle(why.ending(bytes), items);
+    }
+    state.endings.sources_left_out(left_behind.top_level);
 
     // Durability MUST run BEFORE Phase 4's source delete, and Phases 4 and 5 run
     // only once it answers `Ok`. The originals are the only other copy of the
@@ -774,13 +817,7 @@ pub(in crate::transfer) fn move_with_staging(
 
     // Phase 4: Delete source files (only after the destination is durable on
     // disk), removing exactly what this move landed. A Skip in either phase
-    // takes its original out of the ledger, so the sweep never reaches it, and
-    // a Locked item kept out of the copy keeps everything under it.
-    skipped_source_paths.extend(locked.skipped().map(Path::to_path_buf));
-    skipped_source_paths.extend(scan_result.loops_left_out.iter().cloned());
-    // For the completion, off the same set Phase 4 keeps by. ❌ Never counted while Phases 2 and 3
-    // run: a folder skipped whole stays with every file it holds, each counted as it staged.
-    let left_behind = count_left_behind(&scan_result.files, sources, &skipped_source_paths);
+    // takes its original out of the ledger, so the sweep never reaches it.
     let sweep = SourceSweep::plan(
         sources,
         landed_files
@@ -789,12 +826,11 @@ pub(in crate::transfer) fn move_with_staging(
                 !original
                     .path
                     .ancestors()
-                    .any(|above| skipped_source_paths.contains(above))
+                    .any(|above| skipped_source_paths.contains_key(above))
             })
             .collect(),
         &scan_result,
         skipped_source_paths,
-        links.paths().clone(),
     );
     // Nobody saw the dialog's line about the extra data this drive can't store.
     let sweep = if config.warned_of_lost_streams {
@@ -827,34 +863,19 @@ pub(in crate::transfer) fn move_with_staging(
         }
     };
 
-    state.count_files_left_out(scan_result.files.iter().map(|file| file.path.as_path()));
-    let unreached = state.unreached_as_skipped();
+    state.endings.originals_stayed(leftovers.originals_kept());
+    state.settle_unreached();
     if !config.warned_of_lost_streams {
         state.metadata_losses.streams_stayed_with_their_originals();
     }
     // Emit completion. The move succeeded; anything the sweep left behind rides
     // along as typed data, so the toast can say what stayed and where.
     events.emit_complete(WriteCompleteEvent {
-        operation_id: operation_id.to_string(),
-        operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place + left_behind.without_files + unreached,
-        files_skipped: left_behind.files + left_behind.without_files + unreached,
-        bytes_processed: bytes_done,
         appeared_during_move: leftovers.appeared_during_move(),
-        top_level_skipped: Some(left_behind.top_level),
-        refused: None,
-        may_be_deleted: None,
         metadata_left_behind: state.metadata_losses.left_behind(operation_id),
-        durability_unconfirmed: None,
         locked_kept: locked.kept(),
-        already_gone: None,
-        attribute_skips: None,
-        left_out: None,
-        skip_reasons: state.skip_counts.take_reasons(),
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
-        asked_about_archive: None,
-        kept_aside: Vec::new(),
-        unlisted_in_archive: 0,
+        ..state.endings.completion(operation_id, WriteOperationType::Move)
     });
 
     Ok(())

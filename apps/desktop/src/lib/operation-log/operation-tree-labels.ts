@@ -191,6 +191,7 @@ const SKIP_REASON_NOTICES: Record<SkipReason, MessageKey> = {
   noContent: 'operationLog.skipReason.noContent',
   brokenLink: 'operationLog.skipReason.brokenLink',
   linkNotHeld: 'operationLog.skipReason.linkNotHeld',
+  linkLoop: 'operationLog.skipReason.linkLoop',
   linkToDestination: 'operationLog.skipReason.linkToDestination',
   alsoPicked: 'operationLog.skipReason.alsoPicked',
 }

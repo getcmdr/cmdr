@@ -2,11 +2,12 @@
 //! reaches (`crate::out_of_reach`): it stays out, and the completion says why. ❌ Never written,
 //! which would stand a second, identical-looking one beside it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use super::dest_chain::incoming_folder_for;
 use super::settle::{PerFileCtx, record_file_done};
+use crate::endings::NotLanded;
 use crate::error_classification::IoResultExt;
 use crate::scan_source_tracker::FileVerdict;
 use crate::state::WriteOperationState;
@@ -80,15 +81,15 @@ pub(super) fn skip_if_left_out(
     ctx: &PerFileCtx<'_>,
     files_done: &mut usize,
     bytes_done: &mut u64,
-    skipped_subtrees: &mut HashSet<PathBuf>,
+    skipped_subtrees: &mut HashMap<PathBuf, NotLanded>,
 ) -> Result<Option<FileVerdict>, WriteOperationError> {
     let Some(level) = left_out_at(ctx.state, source, root, dest, known_dirs)? else {
         return Ok(None);
     };
     if level != dest {
-        skipped_subtrees.insert(level);
+        skipped_subtrees.insert(level, NotLanded::OutOfReach);
     }
-    ctx.state.note_out_of_reach_skips(1);
-    record_file_done(ctx, source, write_weight, files_done, bytes_done, FileVerdict::Skipped);
-    Ok(Some(FileVerdict::Skipped))
+    let verdict = FileVerdict::Skipped(NotLanded::OutOfReach);
+    record_file_done(ctx, source, write_weight, files_done, bytes_done, verdict);
+    Ok(Some(verdict))
 }

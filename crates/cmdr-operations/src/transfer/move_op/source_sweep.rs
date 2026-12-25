@@ -23,7 +23,7 @@
 //! what is on disk NOW rather than on what this move carried.
 
 use cmdr_fs::disk as fs;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::os_error::OsErrorClass;
@@ -33,10 +33,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use crate::endings::NotLanded;
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
 use crate::ledger::{NodeId, WrittenIdentity};
 use crate::locked_sources::LockedPlan;
+use crate::scan_source_tracker::shared_reason;
 use crate::state::ScanResult;
 use crate::state::WriteOperationState;
 use crate::transfer::left_in_source::junk_delete_refused;
@@ -116,12 +118,9 @@ pub(super) struct SourceSweep {
     /// arrived after the scan, and is what the completion event counts.
     scanned_paths: HashSet<PathBuf>,
     /// Originals a Skip left standing: whole top-level sources, and per-child
-    /// paths inside a directory merge. Never in `landed_files` either, so this
-    /// set only decides what the sweep SAYS about a source, not what it removes.
-    skipped: HashSet<PathBuf>,
-    /// The Skips that were links the destination can't hold (`links_left_out.rs`), a subset
-    /// of `skipped`: why a source that kept only those is still standing.
-    links_left_out: HashSet<PathBuf>,
+    /// paths inside a directory merge, each with why. Never in `landed_files` either, so this
+    /// only decides what the sweep SAYS about a source, not what it removes.
+    skipped: HashMap<PathBuf, NotLanded>,
     /// Links back up their own path the scan left out
     /// (`ScanResult::loops_left_out`): known, so no newcomer, and never looked into.
     loops: HashSet<PathBuf>,
@@ -138,8 +137,7 @@ impl SourceSweep {
         sources: &[PathBuf],
         landed_files: Vec<LandedOriginal>,
         scan_result: &ScanResult,
-        skipped: HashSet<PathBuf>,
-        links_left_out: HashSet<PathBuf>,
+        skipped: HashMap<PathBuf, NotLanded>,
     ) -> Self {
         // Deepest first, so a parent is only tried once its children are gone.
         // `ScanResult.dirs` comes out of the walker in discovery order, and a
@@ -151,7 +149,7 @@ impl SourceSweep {
         let mut scanned_dirs: Vec<PathBuf> = scan_result
             .dirs
             .iter()
-            .filter(|dir| skipped.is_empty() || !dir.ancestors().any(|ancestor| skipped.contains(ancestor)))
+            .filter(|dir| skipped.is_empty() || !dir.ancestors().any(|ancestor| skipped.contains_key(ancestor)))
             .cloned()
             .collect();
         scanned_dirs.sort_by_key(|dir| std::cmp::Reverse(dir.components().count()));
@@ -192,7 +190,6 @@ impl SourceSweep {
             per_source,
             scanned_paths,
             skipped,
-            links_left_out,
             loops: scan_result.loops_left_out.iter().cloned().collect(),
             streams_unwarned_at: None,
         }
@@ -225,13 +222,14 @@ struct KeptOriginals {
 }
 
 impl SourceSweep {
-    /// Why `source` stayed, when links the destination can't hold are the whole reason.
-    /// `None` when any other Skip kept something in it.
-    fn link_reason(&self, source: &Path) -> Option<SkipReason> {
-        let mut kept = self.skipped.iter().filter(|kept| kept.starts_with(source)).peekable();
-        kept.peek()?;
-        kept.all(|kept| self.links_left_out.contains(kept))
-            .then_some(SkipReason::LinkNotHeld)
+    /// Why `source` stayed, when everything the move left out of it has one reason.
+    fn kept_reason(&self, source: &Path) -> Option<SkipReason> {
+        shared_reason(
+            self.skipped
+                .iter()
+                .filter(|(kept, _)| kept.starts_with(source))
+                .map(|(_, &why)| why),
+        )
     }
 }
 
@@ -388,13 +386,13 @@ pub(super) fn delete_sources_after_move(
         // already reported this source as `Done` (it staged fine); this later
         // event is the operation's real verdict on it, which is why the LAST
         // event a source gets is the one that counts (`SourceItemOutcome`).
-        if sweep.skipped.contains(source) {
+        if sweep.skipped.contains_key(source) {
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
                 source_path: crate::wire_paths::engine_text(source),
                 source_removed: false,
                 outcome: SourceItemOutcome::Skipped,
-                skip_reason: sweep.link_reason(source),
+                skip_reason: sweep.kept_reason(source),
             });
             // Counted anyway: the bar measures how far through the sources the
             // sweep has got, and a deliberate skip is as finished with as a
@@ -446,7 +444,7 @@ pub(super) fn delete_sources_after_move(
                 leftovers.note(source, is_folder, appeared, kept.changed);
                 leftovers.note_streams_kept(source, is_folder, kept.for_streams);
                 if appeared == 0 && kept == KeptOriginals::default() {
-                    skip_reason = sweep.link_reason(source);
+                    skip_reason = sweep.kept_reason(source);
                 }
             }
             events.emit_source_item_done(WriteSourceItemDoneEvent {
