@@ -15,6 +15,7 @@
 //!   mapping. Cloud consent's commands live in `ai::cloud_consent`.
 //! - [`cost`]: the per-thread footer total and the per-day rollup.
 //! - [`memory`]: the settings section's two memory controls (where the notes are, wipe them).
+//! - [`model_limits`]: what Settings › AI shows under the model picker.
 //! - [`suggested_ops`]: what the Suggested ops dialog reads, and the rejection it records.
 //! - [`suggested_ops_checks`]: the list's two destination checks, behind a single-flight gate and a ceiling.
 //! - [`suggested_ops_live`]: the dialog's live per-file facts, a window at a time.
@@ -34,6 +35,7 @@ mod conversations;
 mod cost;
 mod legacy_opt_in;
 mod memory;
+mod model_limits;
 mod suggested_ops;
 mod suggested_ops_checks;
 mod suggested_ops_live;
@@ -54,6 +56,7 @@ pub use conversations::*;
 pub use cost::*;
 pub use legacy_opt_in::*;
 pub use memory::*;
+pub use model_limits::*;
 pub use suggested_ops::*;
 pub use suggested_ops_live::*;
 pub use suggested_ops_server::*;

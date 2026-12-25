@@ -27,7 +27,7 @@ impl LocalServer {
     pub(super) async fn start() -> Self {
         let dir = ai_dir();
         let binary = dir.join("llama-server");
-        let filename = super::super::get_default_model().filename;
+        let filename = crate::ai::get_default_model().filename;
         let model = dir.join(filename);
         assert!(
             binary.exists() && model.exists(),

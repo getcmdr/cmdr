@@ -253,24 +253,3 @@ fn storing_a_catalog_evicts_every_endpoint_but_it_and_the_configured_one() {
         "an evicted endpoint is no longer trusted either"
     );
 }
-
-#[test]
-fn settings_shows_the_providers_window_or_the_tables_guess() {
-    let reported = ModelCapabilities {
-        context_window_tokens: Some(1_000_000),
-        max_output_tokens: Some(128_000),
-        ..ModelCapabilities::default()
-    };
-    let from_provider = limits_for("claude-sonnet-4-5", Some(&reported));
-    assert_eq!(from_provider.context_window_tokens, Some(1_000_000));
-    assert_eq!(from_provider.max_output_tokens, Some(128_000));
-    assert_eq!(from_provider.source, Some(AiModelLimitsSource::Provider));
-
-    let from_table = limits_for("gpt-4o-mini", None);
-    assert_eq!(from_table.context_window_tokens, Some(128_000));
-    assert_eq!(from_table.max_output_tokens, None, "the table never guesses the reply");
-    assert_eq!(from_table.source, Some(AiModelLimitsSource::BuiltInTable));
-
-    let unknown = limits_for("llama3.2", None);
-    assert_eq!((unknown.context_window_tokens, unknown.source), (None, None));
-}

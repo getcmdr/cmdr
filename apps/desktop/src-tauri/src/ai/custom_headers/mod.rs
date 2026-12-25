@@ -10,8 +10,6 @@
 //!
 //! Every request a cloud provider makes carries them: see `ai/DETAILS.md` § Custom headers.
 
-#[cfg(test)]
-mod leak_test;
 pub mod store;
 #[cfg(test)]
 mod tests;

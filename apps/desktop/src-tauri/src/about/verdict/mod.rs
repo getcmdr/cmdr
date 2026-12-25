@@ -16,6 +16,9 @@ pub(crate) mod prompt;
 mod watched;
 
 #[cfg(test)]
+mod eval_test;
+
+#[cfg(test)]
 mod tests;
 
 use std::time::Duration;

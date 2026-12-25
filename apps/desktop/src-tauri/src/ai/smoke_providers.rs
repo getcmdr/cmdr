@@ -21,7 +21,7 @@ use std::io::Write;
 use super::client::AiError;
 
 /// Endpoint + model identity for one provider's real-API smoke.
-pub(super) struct SmokeProvider {
+pub(crate) struct SmokeProvider {
     /// Human name, for failure messages.
     pub name: &'static str,
     /// Env var the check lane fills from the sops `secret` helper.
@@ -90,7 +90,7 @@ pub(super) const FIREWORKS: SmokeProvider = SmokeProvider {
 /// `temperature: 0.3` against `claude-{opus,sonnet,haiku}-5-5`: all 400; with `1`: all 200).
 /// `adjust_for_model` drops both knobs for the Anthropic adapter, and the smoke's options set
 /// both, so this lane fails if that ever regresses.
-pub(super) const ANTHROPIC: SmokeProvider = SmokeProvider {
+pub(crate) const ANTHROPIC: SmokeProvider = SmokeProvider {
     name: "Anthropic",
     env_var: "ANTHROPIC_API_KEY",
     base_url: "https://api.anthropic.com/v1/",
@@ -100,18 +100,18 @@ pub(super) const ANTHROPIC: SmokeProvider = SmokeProvider {
     check_nickname: "anthropic-smoke",
 };
 
-/// Anthropic's mid-size class, for the card verdict's eval (`about_verdict_eval_test.rs`),
+/// Anthropic's mid-size class, for the card verdict's eval (`about/verdict/eval_test.rs`),
 /// which measures each model class a person may pick against the no-green-light bar.
 ///
 /// (verified on 2026-11-13: `claude-sonnet-5-5` is listed `active` by `GET /v1/models`, with no
 /// `deprecated_at` or `retires_at`.)
-pub(super) const ANTHROPIC_SONNET_MODEL: &str = "claude-sonnet-5-5";
+pub(crate) const ANTHROPIC_SONNET_MODEL: &str = "claude-sonnet-5-5";
 
 /// Anthropic's largest class, for the same eval as a model under test and as its judge.
 ///
 /// (verified on 2026-11-13: `claude-opus-5-5` is listed `active` by `GET /v1/models`, with no
 /// `deprecated_at` or `retires_at`.)
-pub(super) const ANTHROPIC_OPUS_MODEL: &str = "claude-opus-5-5";
+pub(crate) const ANTHROPIC_OPUS_MODEL: &str = "claude-opus-5-5";
 
 /// Google Gemini. The SECOND native (non-OpenAI) protocol we ship: `remote_model_iden` leaves
 /// `gemini-*` un-namespaced, so `genai` picks its Gemini adapter, which POSTs
@@ -175,7 +175,7 @@ pub(super) const OPENAI_RESPONSES_MODEL: &str = "gpt-5.4-mini";
 /// The check lane only starts the test process once it has resolved a key, so a missing one
 /// here means someone ran `cargo nextest` by hand: panic with the recipe rather than pass
 /// vacuously.
-pub(super) fn api_key(provider: &SmokeProvider) -> String {
+pub(crate) fn api_key(provider: &SmokeProvider) -> String {
     match std::env::var(provider.env_var) {
         Ok(key) if !key.trim().is_empty() => key,
         _ => panic!(

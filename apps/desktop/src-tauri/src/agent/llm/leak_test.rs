@@ -1,6 +1,7 @@
 //! A gateway's key and custom header values must reach no log line, no error text (the rail, a
 //! toast, an error report's own copy), no connection-check answer, and no `llm_log` file, on
-//! every request path and every way it can fail. The servers here ECHO the request's headers into
+//! every request path and every way it can fail. It sits with the agent's client, the topmost of those
+//! paths; the rest are `crate::ai`'s. The servers here ECHO the request's headers into
 //! their answers, the worst case: a misbehaving gateway reflecting them back.
 //!
 //! An error report bundles the app log and the error texts, so the two haystacks below cover it.
@@ -14,12 +15,12 @@ use genai::chat::ChatOptions;
 use tokio_util::sync::CancellationToken;
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
-use super::CloudCredentials;
-use crate::agent::llm::AgentLlm;
-use crate::agent::llm::genai_impl::GenaiAgentLlm;
-use crate::agent::llm::types::{AgentMessage, AgentPart, AgentRole};
+use super::genai_impl::GenaiAgentLlm;
+use super::types::{AgentMessage, AgentPart, AgentRole};
+use super::{AgentLlm, CallSettings};
 use crate::ai::client::{AiBackend, chat_completion, chat_completion_stream};
 use crate::ai::connection_check::{ModelListProtocol, probe_ai_endpoint_with};
+use crate::ai::custom_headers::CloudCredentials;
 use crate::ai::llm_log::{self, LlmLogContext};
 use crate::test_support::capture_logs;
 
@@ -114,8 +115,9 @@ async fn every_path(credentials: CloudCredentials, texts: &mut Vec<String>) {
         texts.push(serde_json::to_string(&answer).expect("serializes"));
 
         // The one-shot chat (folder suggestions, natural-language search and selection).
-        let backend = AiBackend::remote(credentials.clone(), url.clone(), "gateway-model".into())
-            .with_log_context(LlmLogContext::folder_suggestions());
+        let backend =
+            AiBackend::remote_with_credentials_for_tests(credentials.clone(), url.clone(), "gateway-model".into())
+                .with_log_context(LlmLogContext::folder_suggestions());
         if let Err(error) = chat_completion(&backend, "sys", "hi", &ChatOptions::default()).await {
             texts.push(format!("{error} / {error:?}"));
         }
@@ -134,7 +136,7 @@ async fn every_path(credentials: CloudCredentials, texts: &mut Vec<String>) {
 
         // Ask Cmdr's turn, silent-stream probe included.
         let llm = GenaiAgentLlm::new(
-            AiBackend::remote(credentials.clone(), url.clone(), "gateway-model".into())
+            AiBackend::remote_with_credentials_for_tests(credentials.clone(), url.clone(), "gateway-model".into())
                 .with_log_context(LlmLogContext::folder_suggestions()),
         );
         let user = AgentMessage {
@@ -147,7 +149,7 @@ async fn every_path(credentials: CloudCredentials, texts: &mut Vec<String>) {
                 "sys",
                 &[],
                 std::slice::from_ref(&user),
-                crate::agent::llm::CallSettings::default(),
+                CallSettings::default(),
                 CancellationToken::new(),
             )
             .await
