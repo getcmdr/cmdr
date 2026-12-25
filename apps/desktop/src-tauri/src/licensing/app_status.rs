@@ -103,7 +103,7 @@ pub fn get_app_status<R: Runtime>(app: &tauri::AppHandle<R>) -> AppStatus {
 }
 
 /// Check if license needs re-validation (called by frontend to trigger async validation).
-pub fn needs_validation(app: &tauri::AppHandle) -> bool {
+pub fn needs_validation<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
     // In mock mode, skip server validation entirely
     #[cfg(any(debug_assertions, feature = "playwright-e2e"))]
     if std::env::var("CMDR_MOCK_LICENSE").is_ok() {
@@ -127,7 +127,7 @@ pub fn needs_validation(app: &tauri::AppHandle) -> bool {
 /// Check if a server validation has ever completed successfully.
 /// Returns false if no `last_validation_timestamp` exists (license was committed locally but never
 /// server-verified).
-pub fn has_been_validated(app: &tauri::AppHandle) -> bool {
+pub fn has_been_validated<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
     let store = match key_storage::license_store(app) {
         Ok(s) => s,
         Err(_) => return false,
@@ -139,7 +139,10 @@ pub fn has_been_validated(app: &tauri::AppHandle) -> bool {
 /// If `transaction_id` is provided, uses it directly (for pre-commit validation).
 /// If `None`, reads from the stored license (for periodic 7-day re-validation).
 /// Returns the updated AppStatus after validation.
-pub async fn validate_license_async(app: &tauri::AppHandle, transaction_id: Option<&str>) -> Result<AppStatus, String> {
+pub async fn validate_license_async<R: Runtime>(
+    app: &tauri::AppHandle<R>,
+    transaction_id: Option<&str>,
+) -> Result<AppStatus, String> {
     use crate::licensing::validation_client::ValidationOutcome;
 
     // In debug and E2E builds, check for mock mode first
@@ -227,7 +230,7 @@ fn failed_validation_recently(last_failed_at: u64, now: u64) -> bool {
 }
 
 /// Convert validation response to AppStatus.
-fn response_to_app_status(app: &tauri::AppHandle, resp: &SignedValidationAnswer) -> AppStatus {
+fn response_to_app_status<R: Runtime>(app: &tauri::AppHandle<R>, resp: &SignedValidationAnswer) -> AppStatus {
     let license_type = resp.license_type.as_deref().and_then(string_to_license_type);
     to_app_status(
         app,
@@ -239,8 +242,8 @@ fn response_to_app_status(app: &tauri::AppHandle, resp: &SignedValidationAnswer)
 }
 
 /// Shared logic for converting a status string + license metadata into AppStatus.
-fn to_app_status(
-    app: &tauri::AppHandle,
+fn to_app_status<R: Runtime>(
+    app: &tauri::AppHandle<R>,
     status: &str,
     license_type: Option<LicenseType>,
     organization_name: Option<String>,
@@ -328,7 +331,7 @@ fn effective_now<R: Runtime>(app: &tauri::AppHandle<R>) -> u64 {
 }
 
 /// Replace the clock guard with the server's signed time.
-fn set_clock_high_water(app: &tauri::AppHandle, timestamp: u64) {
+fn set_clock_high_water<R: Runtime>(app: &tauri::AppHandle<R>, timestamp: u64) {
     if let Ok(store) = key_storage::license_store(app) {
         store.set(STORE_KEY_CLOCK_HIGH_WATER, serde_json::json!(timestamp));
         save_license_file(&store);
@@ -398,8 +401,8 @@ pub fn mark_commercial_reminder_dismissed(app: &tauri::AppHandle) {
 /// This is the "save it" step: only call after verification confirms the key is good
 /// (or on network fallback when the key is crypto-valid but the server is unreachable).
 /// On `Err`, nothing was stored.
-pub fn commit_license(
-    app: &tauri::AppHandle,
+pub fn commit_license<R: Runtime>(
+    app: &tauri::AppHandle<R>,
     license_key: &str,
     short_code: Option<&str>,
 ) -> Result<LicenseInfo, LicenseActivationError> {

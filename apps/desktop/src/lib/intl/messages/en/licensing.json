@@ -518,6 +518,14 @@
   "@licensing.error.badFormatHint": {
     "description": "Help hint paired with the bad-format activation error, describing the two valid key shapes. 'CMDR-XXXX-XXXX-XXXX' is a format example and must NOT be translated."
   },
+  "licensing.error.needsNewerCmdr": "This key was made for a newer version of Cmdr.",
+  "@licensing.error.needsNewerCmdr": {
+    "description": "Activation message in the license dialog when the license key itself is fine, but this version of Cmdr is too old to check it. 'Key' is the license key the person entered. Calm, with no hint that they did anything wrong. Paired with its help hint; never use the words 'error' or 'failed'."
+  },
+  "licensing.error.needsNewerCmdrHint": "Nothing is wrong with the key. Update Cmdr, then enter the key again.",
+  "@licensing.error.needsNewerCmdrHint": {
+    "description": "Help hint paired with licensing.error.needsNewerCmdr: reassures that the license key is good, then says what to do. 'Update Cmdr' means installing the latest version of the app."
+  },
   "licensing.error.shortCodeNotFound": "This license looks good, but we looked hard and couldn’t find it in our database.",
   "@licensing.error.shortCodeNotFound": {
     "description": "Activation-error message when a well-formed short code isn't found server-side. Friendly and slightly apologetic. Paired with its help hint."

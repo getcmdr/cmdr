@@ -1,14 +1,13 @@
 # Licensing subsystem (backend)
 
-Ed25519-signed license keys (`base64(JSON payload).base64(signature)`), verified offline against a compiled-in public
-key. The server is asked every seven days, but only to learn a signed verdict (revoked, expired, renewed). Frontend
-counterpart: `src/lib/licensing/CLAUDE.md`.
+Signed license keys, verified offline against a compiled-in list of public keys. The server is asked every seven days,
+but only to learn a signed verdict (revoked, expired, renewed). Frontend counterpart: `src/lib/licensing/CLAUDE.md`.
 
 ## Module map
 
-- **`verification.rs`**: the trust check. Ed25519 over keys and `verify_validation_answer` (signed `/validate`
-  answers), `PUBLIC_KEY_HEX`, `LicenseActivationError`. Pure; ❌ never import a sibling into it (layering: `DETAILS.md`
-  § Module layering).
+- **`verification.rs`**: the trust check for keys and signed `/validate` answers, the key lists (`PRODUCTION_KEYS`,
+  `DEV_KEYS`), `LicenseActivationError`. Pure; ❌ never import a sibling into it (layering: `DETAILS.md` § Module
+  layering).
 - **`license_key.rs`**: the user's key: `verify_license_async`, `store_license`, `get_license_info` and its cache.
 - **`offline_policy.rs`**: `resolve_license_state`, the pure decision of what a license is worth without the server.
 - **`app_status.rs`**: `AppStatus`, `commit_license`, server re-validation, the cached verdict, the clock guard,
@@ -26,12 +25,13 @@ counterpart: `src/lib/licensing/CLAUDE.md`.
 - **Unreachability alone never downgrades a valid signed license.** Perpetual: valid forever, changed only by a verified
   `invalid`/`expired`. Dated key: its signed `expiresAt`. Renewing subscription: last reported period end + 30 days.
   Rules and every hostile case: `DETAILS.md` § Offline policy. ❌ Never reintroduce an age limit on a perpetual license.
-- **Only a signed answer counts.** The server signs `/validate` with the license key over our nonce and transaction id
-  (prefix `cmdr-validation-answer-v1\n`, matching `api-server/src/licensing/license.ts`). Anything unsigned, forged,
-  replayed, or mismatched is `ValidationOutcome::Unverified` and keeps the cache, exactly like `NetworkError` and
-  `UpstreamError`.
-- **`PUBLIC_KEY_HEX` and `LICENSE_SERVER_URL` share the `debug_assertions` gate.** Each build trusts only its own server's
-  signer. ❌ Never put the production private key in `apps/api-server/.dev.vars`. `DETAILS.md` § Signing keys.
+- **Only a signed answer counts.** The server signs `/validate` with a license key over our nonce and transaction id
+  (prefixes match `api-server/src/licensing/license.ts`). Anything unsigned, forged, replayed, or mismatched is
+  `ValidationOutcome::Unverified` and keeps the cache, exactly like `NetworkError` and `UpstreamError`.
+- **The key lists and `LICENSE_SERVER_URL` share the `debug_assertions` gate**: each build trusts only its own server's
+  signers. ❌ No test key in `PRODUCTION_KEYS`, no production private key in `.dev.vars`. `DETAILS.md` § Signing keys.
+- **What names no key verifies against `k1` only**: two-part licenses (every one sold so far) and answers without a
+  `kid`. ❌ Never try the other keys for those, and never reuse a `kid`.
 - **Open `license.json` through `key_storage::license_store`, ❌ never `app.store("license.json")`**: a bare name
   ignores `CMDR_DATA_DIR` and rewrites the real install's file (#1484).
 - **Verify/commit split keeps invalid keys off disk.** Verify (nothing stored) → validate → `commit_license`.

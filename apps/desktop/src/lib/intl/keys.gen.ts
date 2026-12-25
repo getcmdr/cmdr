@@ -4175,6 +4175,8 @@ export type MessageKey =
   | 'licensing.error.badSignatureHint'
   | 'licensing.error.generic'
   | 'licensing.error.genericHint'
+  | 'licensing.error.needsNewerCmdr'
+  | 'licensing.error.needsNewerCmdrHint'
   | 'licensing.error.network'
   | 'licensing.error.networkHint'
   | 'licensing.error.server'

@@ -49,6 +49,7 @@ const ACTIVATION_ERROR_CODES: Record<LicenseActivationErrorCode, true> = {
   badEncoding: true,
   badSignature: true,
   badPayload: true,
+  unknownSigningKey: true,
   shortCodeNotFound: true,
   networkError: true,
   serverError: true,

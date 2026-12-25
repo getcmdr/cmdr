@@ -399,11 +399,11 @@ history keeps the old value, so resolving without rotating fixes nothing. Access
 
 ## License signing keys
 
-Dev and production sign licenses with different Ed25519 keys, and the desktop app verifies against whichever public key
-matches its build mode. The production private key exists only as a Cloudflare Worker secret, never in
+Dev and production sign licenses with different Ed25519 keys, and the desktop app verifies against the list of public
+keys that matches its build mode. The production private key exists only as a Cloudflare Worker secret, never in
 `apps/api-server/.dev.vars`: it can mint a license every shipped build accepts, and there's no revocation path short of
-shipping a new binary. Mechanism, the rotation caveat, and the test that guards both directions:
-`apps/desktop/src-tauri/src/licensing/DETAILS.md` § Signing keys.
+shipping a new binary. Mechanism, and the tests that guard the lists: `apps/desktop/src-tauri/src/licensing/DETAILS.md`
+§ Signing keys. The offline backup key, and how to rotate: `docs/guides/rotating-license-keys.md`.
 
 ## Helper tools
 

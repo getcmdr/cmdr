@@ -17658,6 +17658,8 @@ export type LicenseActivationError =
   | { code: 'badSignature' }
   // JSON payload couldn't be parsed.
   | { code: 'badPayload' }
+  // The license names a signing key this build doesn't have: a newer Cmdr knows it.
+  | { code: 'unknownSigningKey' }
   // Short code not found on the license server.
   | { code: 'shortCodeNotFound' }
   // Couldn't reach the license server (network error, timeout).

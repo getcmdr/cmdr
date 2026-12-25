@@ -175,6 +175,10 @@ describe('Activation error messages (en)', () => {
     expect(tString('licensing.error.badFormatHint')).toBe(
       'License keys are either a short code (CMDR-XXXX-XXXX-XXXX) or a longer cryptographic key from your purchase email.',
     )
+    expect(tString('licensing.error.needsNewerCmdr')).toBe('This key was made for a newer version of Cmdr.')
+    expect(tString('licensing.error.needsNewerCmdrHint')).toBe(
+      'Nothing is wrong with the key. Update Cmdr, then enter the key again.',
+    )
     expect(tString('licensing.error.network')).toBe('Ouch, we couldn’t reach the license server this time.')
     expect(tString('licensing.error.server')).toBe(
       'Hmm, the license server responded with something weird. We’re sorry about that.',

@@ -47,8 +47,9 @@ against the page's "yours forever" promise. Prices, wiring, and what each type g
 - **`resetForTesting()` must stay in sync with `licenseState`**: a new field there needs clearing here. Tests use it
   rather than `vi.resetModules()`, which costs a module re-parse.
 - **Classify activation errors by typed code, never English substrings.** `getFriendlyError` uses
-  `parseActivationError(e)` to extract a `LicenseActivationError` with a `code` field (`badSignature`, `networkError`,
-  …) and switches on it. The error message (red, `--color-error`) and help text (secondary) are separate `<p>` elements.
+  `parseActivationError(e)` to extract a `LicenseActivationError` with a `code` field (`badSignature`,
+  `unknownSigningKey`, …) and switches on it. The error message (red, `--color-error`) and help text (secondary) are
+  separate `<p>` elements.
 - **License details reads org name and type from `LicenseInfo`**, and only `validityText` (expiry) from the
   server-sourced `getCachedStatus()`. `isServerInvalid` catches a stored key later rejected on a 7-day re-validation
   (`existingLicense !== null` AND cached type `'personal'`).

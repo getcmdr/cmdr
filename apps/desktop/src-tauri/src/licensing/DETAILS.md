@@ -110,12 +110,25 @@ Hostile cases, each deliberate:
 
 `/validate` answers with `signedAnswer: { payload, signature }` beside the legacy plain fields when the request carries
 a `nonce` (32 lowercase hex, fresh per request, `new_nonce`). `payload` is base64 JSON with `transactionId`, `nonce`,
-`status`, `type`, `organizationName`, `expiresAt`, and `signedAt`; `signature` is Ed25519 by the license signing key
-over `cmdr-validation-answer-v1\n` + the payload bytes. `verify_validation_answer` checks the signature against
-`PUBLIC_KEY_HEX`, then the transaction id, then the nonce. The app reads only the signed fields.
+`status`, `type`, `organizationName`, `expiresAt`, and `signedAt`; `signature` is Ed25519 by a license signing key over
+a prefix + the payload bytes. `verify_validation_answer` checks the signature, then the transaction id, then the nonce.
+The app reads only the signed fields.
 
-**Why the prefix**: a license key's signature covers the bare payload JSON (which starts with `{`), so with the prefix
-neither signature can pass for the other, whatever a caller puts in the transaction id.
+**Which key**: the payload may carry a `kid`, which picks the entry in the trusted list.
+
+- **With a `kid`**: signed over `cmdr-validation-answer-v2\n<kid>\n` + the payload. An unknown `kid` is `Unverified`.
+- **Without one**: signed over `cmdr-validation-answer-v1\n` + the payload, and checked against `k1` only.
+
+The app sends `trustedKids` (the ids in its list) with `/validate` and `/activate`, and the server names a key only to a
+client that sent them. So older apps can read a newer server's answers, and this one reads an older server's.
+
+**Why the prefixes**: a two-part license's signature covers the bare payload JSON (which starts with `{`), and each
+other signed thing starts with its own line. So no signature can pass for another kind, or for the same kind in another
+format, whatever a caller puts in the transaction id.
+
+**Signed fields the app doesn't know are ignored**, pinned by `signed_fields_this_build_does_not_know_are_ignored`. It's
+what lets the server add one without breaking shipped apps. Agreed with #2003, which adds `updatesUntil` beside `kid`: a
+UTC date, or `null` for "forever", and a missing field means the issue date plus a year. Nothing sends or reads it yet.
 
 **Why sign at all when it's HTTPS**: the threats that matter for a "revoked" answer are the ones TLS doesn't stop: a
 corporate TLS-inspection proxy with its own root CA, and, if the company ever stops, whoever registers the lapsed domain
@@ -168,31 +181,43 @@ again" copy.
 
 ## Key patterns
 
-- Key format: `base64(JSON).base64(signature)`, split on a single `.`.
-- Public key embedded at compile time as hex in `verification.rs` (`PUBLIC_KEY_HEX`).
+- Two license formats, both checked offline:
+  - **Two-part**, `base64(JSON).base64(signature)`, signed over the bare JSON. Every license sold so far, and what the
+    server issues while it signs with `k1`. Verifies against `k1` only.
+  - **`v2.<kid>.base64(JSON).base64(signature)`**, signed over `cmdr-license-v2\n<kid>\n` + the JSON. The `kid` picks
+    the entry in the trusted list, and the entry names the algorithm: ❌ never read that from the license.
+- A `kid` the build doesn't have is `UnknownSigningKey`, which the license dialog words as "made for a newer version of
+  Cmdr". A stored license like that (after a downgrade) reads as no license, and stays in the secret store.
+- `verification_test.rs` and `apps/api-server/src/licensing/license.test.ts` hold the same signed bytes as literals, so
+  the two sides can't drift apart.
 
 ## Signing keys
 
-Two Ed25519 pairs, one per environment, selected by the same `debug_assertions` gate that picks
-`LICENSE_SERVER_URL` in `validation_client.rs`:
+`verification.rs` compiles in a list of trusted public keys, each with an id (`kid`), an algorithm, and the key as hex.
+There are two lists, picked by the same `debug_assertions` gate that picks `LICENSE_SERVER_URL` in
+`validation_client.rs`:
 
-- **Dev**: private half in `apps/api-server/.dev.vars` (gitignored, mode 0600, developer machines only), public half in
-  the `debug_assertions` arm of `PUBLIC_KEY_HEX`. Signs the licenses a local `wrangler dev` on `localhost:8787` mints.
-- **Production**: private half is a Cloudflare Worker secret, public half in the `not(debug_assertions)` arm. Signs
-  what `api.getcmdr.com` mints.
+- **`DEV_KEYS`**: `k1`, whose private half is in `apps/api-server/.dev.vars` (gitignored, mode 0600, developer machines
+  only) and signs what a local `wrangler dev` on `localhost:8787` mints. And `k2`, whose private half is a public test
+  fixture, so a rotation can be tried end to end. A release build doesn't compile this list in.
+- **`PRODUCTION_KEYS`**: `k1`, whose private half is a Cloudflare Worker secret and signs what `api.getcmdr.com` mints.
+  The offline backup, `k2`, joins it once David has made the pair (a comment marks the place).
 
 **Why they're split**: the two gates have to agree, because a build that talks to one server while trusting the other's
-key rejects every license it's handed. Before the split there was one pair, so the dev config file held the production
-signer, and anything that could read that file could mint a license valid on every shipped build. That's the same
-reasoning as `apps/api-server/CLAUDE.md`'s "sandbox and live never mix", applied to the signing key.
+keys rejects every license it's handed. With one shared pair, the dev config file would hold the production signer, and
+anything that could read that file could mint a license valid on every shipped build. That's the same reasoning as
+`apps/api-server/CLAUDE.md`'s "sandbox and live never mix", applied to the signing key.
 
-`each_build_verifies_against_its_own_servers_signer` in `verification.rs` guards both directions and is written to
-hold under `cargo test` and `cargo test --release`.
+**Why a backup ships ahead of time**: a build trusts only what's compiled into it, so a key added after a leak helps no
+install that's already out. The server signs with `k1` until its `LICENSE_SIGNING_KID` says otherwise.
 
-**Rotation**: regenerate with `cd apps/api-server && pnpm run generate-keys` and paste the public half into the matching
-arm. Rotating the dev pair costs nothing. Rotating production invalidates every license already issued, because
-`PUBLIC_KEY_HEX` is the only key a shipped binary trusts and there's no second-key transition path. Adding one (accept
-old and new during a window) is the prerequisite for ever rotating production without reissuing.
+**The guards**, in `verification_test.rs`, are written to hold under `cargo test` and `cargo test --release`: both lists
+equal a pinned copy (ids, algorithms, key bytes), no test key is in the production list, each build uses its own list,
+and every key is well-formed with a unique id. `rotation_rehearsal_test.rs` runs a rotation through the app: activate,
+validate, restart.
+
+Making the backup, switching to it, and retiring a leaked key, with what each costs:
+`docs/guides/rotating-license-keys.md`.
 
 ## Key decisions
 
@@ -203,7 +228,7 @@ friction-free personal use (no nags), clear commercial terms, and simpler enforc
 "Source-available" positioning avoids confusing "open source but not really" messaging. Machine IDs aren't tracked; one
 license works on unlimited personal machines.
 
-**Decision**: Ed25519 offline verification with the public key compiled in, rather than server-side-only validation.
+**Decision**: Ed25519 offline verification with the public keys compiled in, rather than server-side-only validation.
 **Why**: A file manager must work offline. Network-required checks would degrade or nag on a plane or behind a
 restrictive firewall. Offline crypto verification works instantly and permanently; server calls only learn a revocation,
 an expiry, or a renewal.

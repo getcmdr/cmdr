@@ -81,8 +81,8 @@ pub async fn verify_license_async(input: &str) -> Result<VerifyResult, LicenseAc
 /// Verify a license key, store it in the secret store, and cache its info in memory.
 /// `app_status::commit_license` calls this, then seeds the cached status. On `Err`, nothing was
 /// stored.
-pub(super) fn store_license(
-    app: &tauri::AppHandle,
+pub(super) fn store_license<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     license_key: &str,
     short_code: Option<&str>,
 ) -> Result<LicenseInfo, LicenseActivationError> {

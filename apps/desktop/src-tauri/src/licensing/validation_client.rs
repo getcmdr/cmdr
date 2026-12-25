@@ -3,7 +3,7 @@
 //! Asks the API server for its signed verdict on a license (revoked, expired, renewed).
 
 use crate::licensing::verification::{
-    AnswerRejection, LicenseActivationError, SignedValidationAnswer, verify_validation_answer,
+    AnswerRejection, LicenseActivationError, SignedValidationAnswer, trusted_kids, verify_validation_answer,
 };
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,18 @@ const LICENSE_SERVER_URL: &str = "http://localhost:8787";
 
 #[cfg(not(debug_assertions))]
 const LICENSE_SERVER_URL: &str = "https://api.getcmdr.com";
+
+/// The stand-in server of a test. Compiled into tests only, so nothing can redirect a real build.
+#[cfg(test)]
+pub(super) static TEST_SERVER_URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+fn license_server_url() -> &'static str {
+    #[cfg(test)]
+    if let Some(url) = TEST_SERVER_URL.get() {
+        return url;
+    }
+    LICENSE_SERVER_URL
+}
 
 /// The most a `/validate` or `/activate` answer may weigh (a few hundred bytes today), so a
 /// misbehaving server or proxy can't fill memory within the 10 s budget.
@@ -58,6 +70,9 @@ struct ValidationRequest {
     device_id: Option<String>,
     /// Fresh per request; the server signs it back, so no captured answer can be replayed.
     nonce: String,
+    /// The signing keys this build has, so the server can answer with one of them. ❌ Never drop it:
+    /// it's the only way the server can tell this install from one that knows no key ids.
+    trusted_kids: Vec<&'static str>,
 }
 
 /// 16 random bytes as lowercase hex, the shape the server's `isValidNonce` accepts.
@@ -93,8 +108,11 @@ pub struct ActivateResponse {
 
 /// Request body for the /activate endpoint.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct ActivateRequest {
     code: String,
+    /// See `ValidationRequest::trusted_kids`.
+    trusted_kids: Vec<&'static str>,
 }
 
 /// Check if a string looks like a short license code (CMDR-XXXX-XXXX-XXXX).
@@ -141,12 +159,13 @@ pub async fn activate_short_code(code: &str) -> Result<String, LicenseActivation
             detail: format!("Failed to create HTTP client: {}", e),
         })?;
 
-    let url = format!("{}/activate", LICENSE_SERVER_URL);
+    let url = format!("{}/activate", license_server_url());
 
     let response = client
         .post(&url)
         .json(&ActivateRequest {
             code: code.trim().to_uppercase(),
+            trusted_kids: trusted_kids(),
         })
         .send()
         .await
@@ -208,7 +227,7 @@ pub async fn validate_with_server(transaction_id: &str) -> ValidationOutcome {
         Err(_) => return ValidationOutcome::NetworkError,
     };
 
-    let url = format!("{}/validate", LICENSE_SERVER_URL);
+    let url = format!("{}/validate", license_server_url());
     let nonce = new_nonce();
 
     let response = match client
@@ -217,6 +236,7 @@ pub async fn validate_with_server(transaction_id: &str) -> ValidationOutcome {
             transaction_id: transaction_id.to_string(),
             device_id: super::device_id::get_device_id(),
             nonce: nonce.clone(),
+            trusted_kids: trusted_kids(),
         })
         .send()
         .await
@@ -301,11 +321,13 @@ mod tests {
             transaction_id: "txn_123".to_string(),
             device_id: None,
             nonce: "0123456789abcdef0123456789abcdef".to_string(),
+            trusted_kids: vec!["k1", "k2"],
         };
         let json = serde_json::to_string(&request).unwrap();
         assert!(json.contains("\"transactionId\":\"txn_123\""));
         assert!(json.contains("\"deviceId\":null"));
         assert!(json.contains("\"nonce\":\"0123456789abcdef0123456789abcdef\""));
+        assert!(json.contains("\"trustedKids\":[\"k1\",\"k2\"]"));
     }
 
     #[test]
@@ -314,6 +336,7 @@ mod tests {
             transaction_id: "txn_456".to_string(),
             device_id: Some("v1:abc123".to_string()),
             nonce: new_nonce(),
+            trusted_kids: trusted_kids(),
         };
         let json = serde_json::to_string(&request).unwrap();
         assert!(json.contains("\"transactionId\":\"txn_456\""));

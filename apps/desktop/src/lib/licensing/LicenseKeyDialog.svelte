@@ -125,6 +125,11 @@
                     error: tString('licensing.error.badFormat'),
                     hint: tString('licensing.error.badFormatHint'),
                 }
+            case 'unknownSigningKey':
+                return {
+                    error: tString('licensing.error.needsNewerCmdr'),
+                    hint: tString('licensing.error.needsNewerCmdrHint'),
+                }
             case 'shortCodeNotFound':
                 return {
                     error: tString('licensing.error.shortCodeNotFound'),
