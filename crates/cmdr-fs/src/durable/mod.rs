@@ -383,13 +383,17 @@ impl DeviceBarriers {
     /// per-file directory sync it replaces: a directory that refuses `fsync` is
     /// logged, never a failure.
     pub fn note_dir(&self, dir: &Path) {
-        {
-            let mut owed = self.owed.lock_ignore_poison();
-            if !owed.dirs.iter().any(|seen| seen == dir) {
-                owed.dirs.push(dir.to_path_buf());
-            }
-        }
+        self.owe_dir(dir);
         self.pass_if_due();
+    }
+
+    /// [`note_dir`](Self::note_dir) without running a pass now, for an entry that still waits for
+    /// its real name: a pass before the rename would answer for the name it's leaving.
+    pub fn owe_dir(&self, dir: &Path) {
+        let mut owed = self.owed.lock_ignore_poison();
+        if !owed.dirs.iter().any(|seen| seen == dir) {
+            owed.dirs.push(dir.to_path_buf());
+        }
     }
 
     /// The closing pass: syncs every written file still waiting, `fsync`s every

@@ -122,3 +122,24 @@ async fn a_written_file_whose_sync_fails_fails_the_flush() {
     );
     assert!(volume.flush_writes().await.is_ok(), "answered once");
 }
+
+/// A link has no bytes to sync, but the folder that names it has an entry to: the flush covers a
+/// link that was made on a temp name and then renamed, as every landing makes one, however long
+/// ago the last pass ran.
+#[tokio::test]
+async fn a_flush_covers_a_link_that_landed() {
+    let vol_dir = TestDir::new("flush_covers_a_link");
+    let volume = LocalPosixVolume::local_folder("Test", vol_dir.to_str().unwrap(), VolumeHost::detached())
+        .with_barrier_interval(std::time::Duration::ZERO);
+    let (temp, landed) = (at(&volume, "link.tmp"), at(&volume, "link"));
+    volume
+        .create_symlink(&temp, std::path::Path::new("nowhere"))
+        .await
+        .unwrap();
+    volume.rename(&temp, &landed, false).await.unwrap();
+    assert_eq!(volume.barriers_issued(), 0, "nothing runs before the link has its name");
+
+    volume.flush_writes().await.unwrap();
+    let expected = if cfg!(target_os = "macos") { 1 } else { 0 };
+    assert_eq!(volume.barriers_issued(), expected);
+}

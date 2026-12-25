@@ -478,6 +478,7 @@ impl Volume for LocalWindowsVolume {
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let at = self.located(path);
         let target = target.to_path_buf();
+        let barriers = Arc::clone(&self.barriers);
         Box::pin(blocking("create_symlink", move || {
             let at = at?;
             links::create_symlink_at(&at.os, &target).map_err(|e| {
@@ -491,7 +492,12 @@ impl Volume for LocalWindowsVolume {
                 } else {
                     at.error(&e)
                 }
-            })
+            })?;
+            // It has no bytes to sync, but the next flush answers for its entry too.
+            if let Some(parent) = at.os.parent() {
+                barriers.owe_dir(parent);
+            }
+            Ok(())
         }))
     }
 

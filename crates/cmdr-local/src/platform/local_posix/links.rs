@@ -8,6 +8,7 @@ use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::dot_dot::{LinkFuture, LinkReader, parent_across_links};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tokio::task::spawn_blocking;
 
 impl LocalPosixVolume {
@@ -49,8 +50,15 @@ impl LocalPosixVolume {
         if bytes.is_empty() || bytes.contains(&0) {
             return Err(VolumeError::NotSupported);
         }
+        let barriers = Arc::clone(&self.barriers);
         spawn_blocking(move || match std::os::unix::fs::symlink(&target, &abs_path) {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                // It has no bytes to sync, but the next flush answers for its entry too.
+                if let Some(parent) = abs_path.parent() {
+                    barriers.owe_dir(parent);
+                }
+                Ok(())
+            }
             Err(e) if e.raw_os_error() == Some(libc::ENAMETOOLONG) && !too_long_itself(&abs_path) => {
                 Err(VolumeError::NotSupported)
             }
