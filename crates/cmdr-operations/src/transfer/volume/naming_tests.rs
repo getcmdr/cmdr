@@ -236,3 +236,58 @@ async fn a_non_numeric_parenthetical_is_not_a_sequence_on_a_volume() {
     .path;
     assert_eq!(unique.file_name().unwrap(), "Report (final) (1).pdf");
 }
+
+// ======================================================================
+// take_back_reservation — only Cmdr's own empty file goes
+// ======================================================================
+
+/// ❗ The volume can't tell the size of what's at the name, so nothing says it's still Cmdr's
+/// empty file. A size nobody can tell isn't 0.
+#[tokio::test]
+async fn a_reservation_of_unknown_size_stays() {
+    struct NoSizes {
+        inner: Arc<InMemoryVolume>,
+    }
+
+    crate::forward_volume_methods!(impl Volume for NoSizes, inner => every_other_method {
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+
+        fn get_metadata<'a>(
+            &'a self,
+            path: &'a AppPath,
+        ) -> std::pin::Pin<
+            Box<dyn Future<Output = Result<cmdr_fs::entry::FileEntry, cmdr_fs::volume::VolumeError>> + Send + 'a>,
+        > {
+            Box::pin(async move {
+                let entry = self.inner.get_metadata(path).await?;
+                Ok(cmdr_fs::entry::FileEntry { size: None, ..entry })
+            })
+        }
+    });
+
+    let store = Arc::new(InMemoryVolume::new("Disk"));
+    let held = app_path!("/notes (1).txt");
+    store.create_file(held, b"theirs").await.unwrap();
+    let volume: Arc<dyn Volume> = Arc::new(NoSizes {
+        inner: Arc::clone(&store),
+    });
+
+    take_back_reservation(&volume, held, &ClaimedNames::default()).await;
+    assert!(store.exists(held).await, "somebody's file went");
+}
+
+/// The other side of it: Cmdr's own empty file doesn't stay behind.
+#[tokio::test]
+async fn an_empty_reservation_is_taken_back() {
+    let volume: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Disk"));
+    let held = app_path!("/notes (1).txt");
+    volume.create_file(held, b"").await.unwrap();
+    let claimed = ClaimedNames::default();
+    claimed.hold_placeholder(held);
+
+    take_back_reservation(&volume, held, &claimed).await;
+    assert!(!volume.exists(held).await, "an empty file nobody asked for stays");
+    assert!(claimed.take_unfilled_placeholders().is_empty());
+}

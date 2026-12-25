@@ -15,7 +15,7 @@ use std::sync::Arc;
 use super::super::super::look_alike::{LookAlike, look_alike_in};
 use super::super::super::unique_name::AppNameCandidates;
 use super::super::super::unique_name::ClaimedNames;
-use cmdr_fs::log_error::LogError;
+use crate::removal::placeholder::{Cleared, clear_on_volume};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
 
@@ -47,7 +47,7 @@ impl ClaimedName {
 ///
 /// On a **local-FS-backed** destination volume (`local_path().is_some()`) the
 /// chosen name is atomically RESERVED with an `O_CREAT|O_EXCL` placeholder, the
-/// same TOCTOU guard `unique_name::find_unique_name` uses for the local-FS copy
+/// same TOCTOU guard `unique_name::hold_unique_name` uses for the local-FS copy
 /// path. Without it, a concurrent writer (a second Cmdr op, a cloud-sync agent,
 /// a backup tool) could land a real file at `name (N)` between our non-atomic
 /// `exists()` probe and the streaming writer's create+truncate, and the copy
@@ -210,12 +210,10 @@ fn resolve_local_path(root: &AppPath, path: &AppPath) -> Option<PathBuf> {
 /// Removes the `O_EXCL` placeholder a `Rename` resolution reserved for a write
 /// that never landed, and stops holding it on the op's ledger.
 ///
-/// ❗ **Only while it is still EMPTY.** The placeholder is zero bytes by
-/// construction, so a size means somebody else wrote there between the
-/// reservation and now, and deleting a stranger's file to tidy up our own
-/// reservation is a worse bug than the litter. Best-effort otherwise: a
-/// destination that won't answer keeps the empty file, which is the same
-/// outcome as before and no worse.
+/// ❗ **Only while it is still Cmdr's own empty file** (`removal/placeholder.rs`):
+/// deleting a stranger's file to tidy up our own reservation is a worse bug than
+/// the litter. Best-effort otherwise: a destination that won't answer keeps what's
+/// there.
 pub(super) async fn take_back_reservation(
     dest_volume: &Arc<dyn Volume>,
     placeholder: &AppPath,
@@ -224,18 +222,18 @@ pub(super) async fn take_back_reservation(
     // Released FIRST: once we've looked, a later sweep has no business looking
     // again, and the name may be someone else's by then.
     claimed.release_placeholder(placeholder);
-    match dest_volume.get_metadata(placeholder).await {
-        Ok(entry) if !entry.is_directory && entry.size.unwrap_or(0) == 0 => {
-            if let Err(e) = dest_volume.delete(placeholder).await {
-                log::debug!(target: "copy", "couldn't take back the reservation at {}: {e}", LogPrivate::file_path(placeholder), e = LogError(&e));
-            }
-        }
-        Ok(_) => log::warn!(
+    match clear_on_volume(dest_volume.as_ref(), placeholder).await {
+        Cleared::Yes => {}
+        Cleared::NotOurs => log::warn!(
             target: "copy",
             "the reservation at {} isn't an empty file any more, so it stays",
             LogPrivate::path(placeholder)
         ),
-        Err(_) => {}
+        Cleared::CantTell => log::debug!(
+            target: "copy",
+            "couldn't take back the reservation at {}",
+            LogPrivate::file_path(placeholder)
+        ),
     }
 }
 
@@ -248,7 +246,7 @@ pub(super) async fn take_back_reservation(
 /// Every copy and cross-volume move post-loop runs it, whatever the ending.
 /// Safe on success too: every landed write released its placeholder
 /// (`stream_pipe.rs::stream_pipe_file`, `sequential_extract.rs`), so what's left
-/// is only ever ours and empty, and [`take_back_reservation`]'s size check
+/// is only ever ours and empty, and [`take_back_reservation`]'s look
 /// still spares anything someone wrote into.
 pub(super) async fn take_back_unfilled_reservations(dest_volume: &Arc<dyn Volume>, claimed: &ClaimedNames) {
     let unfilled = claimed.take_unfilled_placeholders();
