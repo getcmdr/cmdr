@@ -549,7 +549,7 @@ pub(in crate::transfer) fn move_with_staging(
                         // The same-FS Rename / Overwrite / type-mismatch logic, on the staged
                         // copy (which mirrors the source's type). Its tx is throwaway: staging
                         // cleanup handles rollback.
-                        let mut throwaway_tx = MoveTransaction::new();
+                        let (held, mut unused) = (resolved.holds_placeholder, MoveTransaction::new());
                         // Phase 2 already journaled this item against the staging
                         // area, rebased onto the CONFLICT-FREE final path. This
                         // resolution moves it somewhere else (a fresh `name (N)`)
@@ -564,7 +564,7 @@ pub(in crate::transfer) fn move_with_staging(
                                 cmdr_operation_log::types::NotRollbackableReason::StagedConflictResolved
                             },
                         );
-                        move_resolved_into_place(state, &staged_path, &final_path, landing, None, &mut throwaway_tx)?;
+                        move_resolved_into_place(state, &staged_path, &final_path, landing, held, None, &mut unused)?;
                         landings.insert(staged_path.clone(), resolved.path);
                     }
                     None => {

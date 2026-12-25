@@ -395,7 +395,7 @@ impl OwnWrites for SavesInto {
 /// somebody saved into it: then it stays, and so does everything the folder holds.
 #[test]
 fn a_held_name_somebody_saved_into_is_never_cleared_for_a_folder() {
-    for moves in [false] {
+    for moves in [false, true] {
         let temp_dir = create_temp_dir("saved_into_the_held_name");
         let (src_root, dst_root) = (temp_dir.join("src"), temp_dir.join("dst"));
         fs::create_dir_all(src_root.join("thing")).unwrap();
@@ -431,4 +431,27 @@ fn a_held_name_somebody_saved_into_is_never_cleared_for_a_folder() {
         );
         assert_no_temp_artifacts(&dst_root);
     }
+}
+
+/// The same for a file that moves: it lands on the held name only while that's Cmdr's.
+#[test]
+fn a_held_name_somebody_saved_into_is_never_moved_over() {
+    let temp_dir = create_temp_dir("saved_into_before_a_move");
+    let (src_root, dst_root) = (temp_dir.join("src"), temp_dir.join("dst"));
+    fs::create_dir_all(&src_root).unwrap();
+    fs::create_dir_all(&dst_root).unwrap();
+    fs::write(src_root.join("notes.txt"), "mine").unwrap();
+    fs::write(dst_root.join("notes.txt"), "old").unwrap();
+
+    let held = dst_root.join("notes (1).txt");
+    let engine = TestOperations::with(|builder| builder.own_writes(Arc::new(SavesInto(held.clone()))));
+    let events = CollectorEventSink::new();
+    let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+    let sources = vec![src_root.join("notes.txt")];
+    let ended = move_files_with_progress_inner(&events, "mv-saved-into", &state, &sources, &dst_root, &rename_config());
+
+    assert!(ended.is_err(), "{ended:?}");
+    assert_eq!(fs::read_to_string(&held).unwrap(), "theirs", "{ended:?}");
+    assert_eq!(fs::read_to_string(dst_root.join("notes.txt")).unwrap(), "old");
+    assert_eq!(fs::read_to_string(src_root.join("notes.txt")).unwrap(), "mine");
 }

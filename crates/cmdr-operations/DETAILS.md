@@ -271,16 +271,18 @@ The full top-level inventory is here:
   (§ "An agent's write: answers at start"): `src/types/start_answers.rs` (`StartAnswers` and the skip list's types),
   `src/state/answers.rs`, `skip_list.rs` (the per-operation collector), and `reversibility.rs` (`plan_reversibility`).
   `removal.rs` (questions asked right before a person's own entry goes; `removal/replace.rs`: whether an Overwrite would
-  destroy what the incoming link leads to; rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads
-  to"). `skip_counts.rs` (types in `src/types/skipped.rs`) counts what a person reads: items per typed reason, and the
-  top-level sources that landed nothing. Cancellation and durability: `cancellable.rs`, `rollback.rs`, `durability.rs`.
-  `rollback.rs` wears two hats: the history dialog's reversal, and the executor the operation-log engine injects (its
-  two in-place acts, a tag undo's xattr write and an attributes undo, in `rollback/in_place_acts.rs`). `put_back.rs` (+
-  `put_back_waits.rs`) tries again when something holds an original this operation set aside (`src/transfer/DETAILS.md`
-  § "Putting an original back that something holds"). `trash_landing.rs` says where a trashed item is, as far as the OS
-  told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the
-  whole operation, which MCP and undo always pass) and hands it to the log's gate and its executor, which normalize it
-  and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
+  destroy what the incoming link leads to; rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to";
+  `removal/placeholder.rs`: whether the file holding a name for "Keep both" is still Cmdr's own empty one, and clearing
+  it; same doc, "One rule clears a held name"). `skip_counts.rs` (types in `src/types/skipped.rs`) counts what a person
+  reads: items per typed reason, and the top-level sources that landed nothing. Cancellation and durability:
+  `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the
+  executor the operation-log engine injects (its two in-place acts, a tag undo's xattr write and an attributes undo, in
+  `rollback/in_place_acts.rs`). `put_back.rs` (+ `put_back_waits.rs`) tries again when something holds an original this
+  operation set aside (`src/transfer/DETAILS.md` § "Putting an original back that something holds"). `trash_landing.rs`
+  says where a trashed item is, as far as the OS told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation
+  log tree's `RollbackSelection` (`None` = the whole operation, which MCP and undo always pass) and hands it to the
+  log's gate and its executor, which normalize it and only drop rows from the stream
+  (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
   its `KeptAsideReason`, `src/types/trashed_items.rs`, what a trash couldn't take and what it may have deleted for good,
@@ -423,7 +425,7 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   or case fold, which can name different items. Different same-named sources still refuse as above. Pinned by
   `repeated_sources_tests.rs` and `wire_paths.rs`'s cells.
 - **`cmdr_fs::numbered_names::numbered_name(stem, ext, counter)` is the ONE ` (N)` formatter** (`counter 0` = bare,
-  `1..` = ` (N)`). `find_unique_name`, `next_available_name`, `create_numbered.rs`, the volume namer
+  `1..` = ` (N)`). `hold_unique_name`, `next_available_name`, `create_numbered.rs`, the volume namer
   (`transfer/volume/naming.rs::find_unique_volume_name`), and `numbered_file_names` (the archive name the Compress
   dialog suggests, through the app's `free_archive_path`) all go through it, so the numbering paths can't drift.
   `archive_edit/conflicts.rs::find_unique_inner` is deliberately outside this: it numbers slash-joined inner-path
@@ -452,7 +454,7 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   `caf\xE9.txt` numbers as `caf\xE9 (1).txt` and `recovered_sibling` keeps the bytes too; ❌ never `to_string_lossy`
   there (#1316). `AppNameCandidates` / `recovered_sibling_app` read the name's own app spelling, so they keep the bytes
   too. `create_unique_dir` and the volume namer's `is_directory` branch pick the second, everything else the first.
-  Every search walks the same candidates and differs only in how it TESTS one. `find_unique_name` RESERVES its pick with
+  Every search walks the same candidates and differs only in how it TESTS one. `hold_unique_name` RESERVES its pick with
   an `O_CREAT|O_EXCL` placeholder and must keep advancing when it loses that race; `next_available_name` only probes
   (`path_exists_or_is_symlink`, so a dangling symlink counts as taken) and creates nothing;
   `transfer/volume/naming.rs::find_unique_volume_name` reserves only when the destination volume is local-FS-backed AND
@@ -463,7 +465,7 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   the counter's absolute value) is what a search bounds its own effort by, since a name ending in a high ` (N)` starts
   the sequence there.
 - **Reach for the non-reserving `next_available_name` when a file placeholder would be in the way**: a directory claims
-  its name with `create_dir` instead, and an ordinary non-overwrite write would otherwise find `find_unique_name`'s own
+  its name with `create_dir` instead, and an ordinary non-overwrite write would otherwise find `hold_unique_name`'s own
   placeholder sitting at the destination and raise a conflict against it.
 - **`unique_name.rs::ClaimedNames` is what a probe can't have: a record of the names this operation already handed
   out**, before their bytes land. Every non-reserving picker (`next_available_name`, `create_unique_dir`, and both
@@ -1827,7 +1829,7 @@ and rename SOURCES still announce by hand.
 
 Three writes that are easy to miss announce too, each pinned in `own_write_announce_tests.rs`: an overwrite announces
 the aside (`<dest>.cmdr-temp-<uuid>`) before renaming the person's original onto it, a Keep-both copy announces each
-numbered placeholder before its `O_CREAT|O_EXCL` create (`unique_name::find_unique_name` takes the host for it), and a
+numbered placeholder before its `O_CREAT|O_EXCL` create (`unique_name::hold_unique_name` takes the host for it), and a
 fresh compress announces its zip and temp (`StagedWrite::begin_generated` takes the zip as an `Announced`).
 
 **Locked-in scoping:** the prefix check lives INSIDE the downloads helper (and the underlying

@@ -341,6 +341,7 @@ pub(super) fn move_with_rename(
                             source,
                             &dest_path,
                             landing,
+                            resolved.holds_placeholder,
                             source_meta.as_ref(),
                             &mut move_tx,
                         )?;
