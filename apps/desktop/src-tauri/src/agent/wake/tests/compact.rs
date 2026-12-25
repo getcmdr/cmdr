@@ -182,7 +182,7 @@ fn the_digest_never_exceeds_its_budget() {
     for budget in [0, 1, 5, 20, 100, 1_000, 10_000] {
         let digest = compact(&many, budget);
         let rendered = digest.render();
-        let cost = crate::agent::chat::budget::estimate_tokens_str(&rendered);
+        let cost = cmdr_agent_tools::estimate_tokens_str(&rendered);
         assert!(
             cost <= budget,
             // allowed-pluralize-noun: a test diagnostic, not user copy; a blown budget is never one token.

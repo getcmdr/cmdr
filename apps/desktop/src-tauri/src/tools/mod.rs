@@ -19,6 +19,7 @@ mod actions;
 pub(crate) mod agent_path;
 pub mod ask;
 mod ask_plans;
+pub mod budget;
 pub mod connect;
 pub mod error_codes;
 #[cfg(all(test, unix))]

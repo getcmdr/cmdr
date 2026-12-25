@@ -20,7 +20,7 @@ use cmdr_index::store::{DirStats, EntryRow};
 use cmdr_operation_log::types::Initiator;
 use tokio_util::sync::CancellationToken;
 
-use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
+use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 use crate::volume_registry::VolumeManager;
 
 /// Facts that never change.

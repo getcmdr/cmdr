@@ -9,8 +9,8 @@ use serde_json::json;
 
 use super::test_support::*;
 use super::*;
-use crate::agent::chat::budget::CHARS_PER_TOKEN_ESTIMATE;
 use crate::agent::llm::types::{AgentPart, ToolId};
+use cmdr_agent_tools::CHARS_PER_TOKEN_ESTIMATE;
 
 // ── Prefix stability ──────────────────────────────────────────────────────────
 

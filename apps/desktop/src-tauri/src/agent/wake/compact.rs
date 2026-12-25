@@ -19,8 +19,8 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use super::{ChangeCounters, EventBundle, Interest};
-use crate::agent::chat::budget::estimate_tokens_str;
 use crate::agent::llm::types::{WakeDigest, WakeDigestFolder, WakeDigestRollup};
+use cmdr_agent_tools::estimate_tokens_str;
 
 /// Past this many distinct parents, per-parent rollups stop being a summary and become their
 /// own wall of text, so the leftovers collapse into ONE line at their common ancestor instead.

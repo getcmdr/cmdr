@@ -331,12 +331,11 @@ In `budget.rs` (how many tokens a prompt and a tool result may spend):
   See § A local window too small to use.
 - `FIXED_PROMPT_OVERHEAD_TOKENS = 10_461` / `RENAME_TOKENS_PER_FILE = 349` / `BATCH_HINT_HEADROOM_PERCENT = 10` — what
   `files_per_batch` divides. See § Sizing a batch from the budget.
-- `MAX_TOOL_RESULT_TOKENS = DEFAULT_PROMPT_TOKEN_BUDGET / 2` — the most ONE tool result may spend. Derived from the
-  conservative default, not the resolved budget, because a tool handler doesn't know the model (and may be answering an
+- `tools::budget::MAX_TOOL_RESULT_TOKENS = 8_000` — the most ONE tool result may spend, the tools' own rule. A
+  compile-time check here holds it at half of `DEFAULT_PROMPT_TOKEN_BUDGET`, the conservative default, not of the resolved budget, because a tool handler doesn't know the model (and may be answering an
   external MCP client). Enforced via `tools::actions::fit_to_result_budget`. **The asymmetry is load-bearing**, not an
   oversight to tidy up: at a user-chosen 200,000 a proportional ceiling would let one result claim 100,000, and the same
-  handler would hand that result to an MCP client whose window is a tenth of it. The `budget.rs` header says so too,
-  since that's where a reader meets the constant.
+  handler would hand that result to an MCP client whose window is a tenth of it. The `budget.rs` header says so too.
 
 Windows and prices both drift: re-verify the families at release time, like `agent::pricing`.
 Bumping any constant is a conscious change (never a silent side effect).

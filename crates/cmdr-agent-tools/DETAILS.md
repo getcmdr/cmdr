@@ -770,7 +770,7 @@ How big each of up to 200 files and folders is, with the coverage each size earn
 
 - **One fitter, one estimate.** `fit_to_result_budget` takes the budget as a value; the app's
   `tools::fit_to_result_budget` wraps it at `MAX_TOOL_RESULT_TOKENS`. The estimate (`CHARS_PER_TOKEN_ESTIMATE`,
-  `estimate_tokens_str`, `estimate_serialized_tokens`) lives here and `agent::chat::budget` re-exports it, so the
+  `estimate_tokens_str`, `estimate_serialized_tokens`) lives here, and `agent::chat` measures with it too, so the
   agent's elision and every tool's self-cap still share ONE divisor.
 - **The shown-text helpers** are re-exported from the app's `tools/read/mod.rs`; `shown_location` stays there with its
   only users, the app's pane-driven tools, until a path-addressed tool needs it.

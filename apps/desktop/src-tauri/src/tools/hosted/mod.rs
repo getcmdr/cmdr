@@ -14,7 +14,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::ask::AskFacts;
 use super::{Caller, ToolCtx, ToolError, ToolResult};
-use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
+use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 
 // The crate's biggest-card cell (`about_item`'s `the_biggest_card_fits_one_tool_result`) measures against
 // its `TEST_RESULT_TOKENS` (8,000, `test_support.rs`), so lowering the app's budget under it fails the build.

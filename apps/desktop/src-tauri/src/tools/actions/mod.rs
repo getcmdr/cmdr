@@ -56,7 +56,7 @@ mod tests;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Listener, Manager, Runtime};
 
-use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
+use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 
 #[cfg(test)]
 use super::error_codes::{INTERNAL_ERROR, INVALID_PARAMS};

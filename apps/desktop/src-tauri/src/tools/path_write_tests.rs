@@ -28,8 +28,8 @@ use super::hosted::call_ctx;
 use super::hosted::content_gate::{AppContentGate, protected_entries};
 use super::hosted::test_host::FixedFacts;
 use super::{Caller, ToolCtx};
-use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
 use crate::test_support::{TestDir, wait_until_async};
+use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 use crate::ui_state::dialog_state::SoftDialogTracker;
 
 const WAIT: Duration = Duration::from_secs(10);
