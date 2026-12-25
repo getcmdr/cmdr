@@ -1,4 +1,4 @@
-//! macOS: volume and location discovery and live mount watching.
+//! macOS: volume and location discovery.
 //!
 //! Provides a Finder-like location picker with:
 //! - Favorites (from Finder sidebar)
@@ -12,8 +12,6 @@
 //! seam or a macOS-only caller reaches through `crate::volumes`.
 
 pub mod disk_image;
-pub(crate) mod unmount_approver;
-pub mod watcher;
 
 mod cloud;
 pub(crate) mod disk_units;
@@ -22,9 +20,6 @@ mod ids;
 mod mounts;
 mod nsurl;
 mod smb;
-
-#[cfg(test)]
-mod rename_real_image;
 
 /// The whole filesystem at `/`, named as this OS names its startup disk.
 pub(crate) fn root_volume() -> std::sync::Arc<dyn cmdr_fs::volume::Volume> {

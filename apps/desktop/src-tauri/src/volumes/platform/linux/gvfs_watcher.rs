@@ -166,7 +166,7 @@ async fn look_and_connect(folder: &Arc<ShareFolder>) {
 }
 
 /// Tries Cmdr's direct connection to a share that mounted, as macOS does for a share Finder
-/// mounts (`volumes/platform/lifecycle.rs`): best-effort, and from what this run already
+/// mounts (`volume_lifecycle/platform/lifecycle.rs`): best-effort, and from what this run already
 /// knows, since a mount is no request to sign in.
 ///
 /// ❗ Not left to the pane-open upgrade: a copy waiting for a share that was unmounted needs it

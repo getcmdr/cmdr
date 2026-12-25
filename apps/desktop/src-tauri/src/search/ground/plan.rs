@@ -9,10 +9,10 @@ use cmdr_search::arena::reconstruct_path_from_index;
 
 use super::folders::{Folders, is_under, outermost};
 use super::{Following, Ground, GroundNews, grounds_of, start};
-use crate::file_system::volume::drive_release::{self, Gated, StartKind};
 use crate::ignore_poison::IgnorePoison;
 use crate::search::index::SearchIndex;
 use crate::search::live::UnreadableGround;
+use crate::volume_lifecycle::drive_release::{self, Gated, StartKind};
 
 /// How much news may queue for a run. Small: each piece carries a whole batch.
 const NEWS_QUEUE_DEPTH: usize = 4;

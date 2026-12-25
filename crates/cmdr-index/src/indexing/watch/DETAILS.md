@@ -397,10 +397,10 @@ re-arming inside the backend races `notify`'s own queued unwatch of the same pat
     re-watches its branches with `resuming`, so its rows render stale. Whether it was branch-watched is read once, at
     the first attempt: retiring the watcher clears the manager's flag.
   - **A drive that left is the removal notice's, not this timer's.** Windows' device notifications
-    (`apps/desktop/src-tauri/src/volumes/platform/windows/watcher/`) unregister a pulled or safely removed drive, and
-    the shared unmount handler stops its index (`Index::stop_removable_volume`), which cancels the re-arm's wait. A
-    replug doesn't restart it: indexing a non-boot drive again is the user's call (`../lifecycle/DETAILS.md` § "What a
-    launch deliberately does NOT start").
+    (`apps/desktop/src-tauri/src/volume_lifecycle/platform/windows/watcher/`) unregister a pulled or safely removed
+    drive, and the shared unmount handler stops its index (`Index::stop_removable_volume`), which cancels the re-arm's
+    wait. A replug doesn't restart it: indexing a non-boot drive again is the user's call (`../lifecycle/DETAILS.md` §
+    "What a launch deliberately does NOT start").
   - **A root that doesn't answer while its drive is still listed** (`Path::is_dir` is false on any error: a locked
     BitLocker volume, a transient I/O failure, a `subst` target deleted under its letter) marks the rows stale once and
     asks again on the next backoff step: no notice comes for any of these.
@@ -422,8 +422,8 @@ hosted runner, so it's checked on real Windows: pull a USB stick or detach a VHD
 watch ended on a read error" and a "Watch re-arm" line; plug it back and look for the re-arm once the root answers.
 
 The open root handle no longer vetoes "Safely remove" of a removable drive (#1363 part 2): the app's drive watcher hears
-the removal query and stops the index first (`apps/desktop/src-tauri/src/volumes/DETAILS.md` § "Windows: drive arrival
-and removal").
+the removal query and stops the index first (`apps/desktop/src-tauri/src/volume_lifecycle/DETAILS.md` § "Windows: drive
+arrival and removal").
 
 ## Data flow (live + replay)
 

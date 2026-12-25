@@ -16,9 +16,9 @@ pub(crate) fn install(app: &AppHandle) {
     crate::native_drag::set_app_handle(app.clone());
 
     // Start the volume mount/unmount watcher.
-    crate::volumes::start_volume_watcher(app);
-    // Holds every DA-mediated unmount while the drive's index lets go (`volumes/platform/macos/unmount_approver/`).
-    crate::volumes::unmount_approver::install_for_app();
+    crate::volume_lifecycle::start_volume_watcher(app);
+    // Holds every DA-mediated unmount while the drive's index lets go (`volume_lifecycle/platform/macos/unmount_approver/`).
+    crate::volume_lifecycle::unmount_approver::install_for_app();
 
     // Ensure ptpcamerad is re-enabled in case a previous session crashed while it was
     // suppressed. No-op if it was already enabled.

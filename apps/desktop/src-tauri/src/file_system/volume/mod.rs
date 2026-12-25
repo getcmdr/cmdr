@@ -1,4 +1,4 @@
-//! Volume wiring: the backends, mount registration, and teardown.
+//! Volume wiring: the backends and mount registration.
 //!
 //! The `Volume` trait itself, its sub-traits, the data types it exchanges, the
 //! volume ID helpers, and the typed error classification all live in
@@ -7,8 +7,8 @@
 //! `volume::VolumeError`, `volume::smb_volume_id`, and so on unchanged.
 //!
 //! What stays app-side sits below: `backends` (what a caller reaching a backend
-//! crate still has to know), `mount_registration`, and macOS/Linux `eject`. The
-//! process-wide registry is `crate::volume_registry`.
+//! crate still has to know) and `mount_registration`. The process-wide registry
+//! is `crate::volume_registry`, and teardown is `crate::volume_lifecycle`.
 
 pub use cmdr_fs::volume::*;
 
@@ -17,13 +17,6 @@ use crate::volume_registry;
 // The backends are crates, imported by crate name; `backends/` keeps what a
 // caller reaching one from the app still has to know.
 pub mod backends;
-// The per-volume gate every app-side index stop of a removable drive and every
-// non-root index start goes through.
-pub(crate) mod drive_release;
-// Volume teardown (USB/SD/DMG/SMB/MTP/ADB/SFTP/WebDAV) on every OS. What differs
-// per OS (the unmount tool, ejectability, an SMB mount's disconnect) asks
-// `eject/platform/`; the per-disk flight is macOS-only inside.
-pub mod eject;
 // The one way a mount becomes a registered volume, shared by the startup sweep,
 // the mount watcher, and the listing's last-chance adoption, on every OS: each
 // reaches its mount table through `volumes::platform`.

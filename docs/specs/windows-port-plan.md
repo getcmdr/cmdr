@@ -147,16 +147,17 @@ owns its real body. Remove a line when its body lands.
 - Tests ignored on Windows by issue: one `sqlite_util` deletion test (#1226). The app-path ignores (#1225) are gone with
   the typed app path. `cmdr-index`'s suite isn't green there yet: 158 of 1,911 fail, filed as #1232.
 - The drive table on Windows (`volumes/platform/windows/`), task 39a: read at startup, on each switcher refresh, and
-  whenever the drive watcher (`volumes/platform/windows/watcher/`) hears a drive come or go, which also lets go of a
-  drive's handles on Windows' removal query (`volumes/DETAILS.md` § "Windows: drive arrival and removal"). A mapped
-  share carries no `SmbMountInfo`, so only a share Cmdr maps itself upgrades to a direct session (on its mount, task
-  45); one Explorer mapped stays on the redirector. `live_volume_space`, `mount_identity_at`, and `network_mount_under`
-  answer nothing (task 35; the mount table they'd read is `cmdr_local::mounts`, real since 2026-11-21).
-- The app's eject on Windows (`file_system/volume/eject/platform/windows.rs`), task 39b: a stick, a hot-plug disk, a
-  disc, and a mounted VHD or ISO eject through `drive_flight` (`file_system/volume/DETAILS.md` § "Windows: the drive
-  flight"), and a refusal names who holds the drive (§ "Windows: who holds the drive" there); a share's unmount takes
-  its drive letter away; an SMB Disconnect drops the direct session, as on Linux. MTP, ADB, SFTP, and WebDAV ejects are
-  every-OS code and work.
+  whenever the drive watcher (`volume_lifecycle/platform/windows/watcher/`) hears a drive come or go, which also lets go
+  of a drive's handles on Windows' removal query (`volume_lifecycle/DETAILS.md` § "Windows: drive arrival and removal").
+  A mapped share carries no `SmbMountInfo`, so only a share Cmdr maps itself upgrades to a direct session (on its mount,
+  task 45); one Explorer mapped stays on the redirector. `live_volume_space`, `mount_identity_at`, and
+  `network_mount_under` answer nothing (task 35; the mount table they'd read is `cmdr_local::mounts`, real since
+  2026-11-21).
+- The app's eject on Windows (`volume_lifecycle/eject/platform/windows.rs`), task 39b: a stick, a hot-plug disk, a disc,
+  and a mounted VHD or ISO eject through `drive_flight` (`volume_lifecycle/DETAILS.md` § "Windows: the drive flight"),
+  and a refusal names who holds the drive (§ "Windows: who holds the drive" there); a share's unmount takes its drive
+  letter away; an SMB Disconnect drops the direct session, as on Linux. MTP, ADB, SFTP, and WebDAV ejects are every-OS
+  code and work.
 - The app crate's Windows build warns about dead code like the other two: a function no Windows caller reaches fails the
   lane. An item only another OS calls lives behind its `platform/` seam or carries its own item-level
   `expect(dead_code)` with the reason. An import only the macOS and Linux test cells use is `#[cfg(unix)]`.
@@ -284,8 +285,8 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     the bytes the pid sits in), and the template isn't yet loaded in the Group Policy editor or Intune (task 55).
 39. [M] Windows. Drives: drive letters and labels, the device-arrival watcher (`CM_Register_Notification`), mapped and
     UNC drives, eject. Needs 20, 34. **Eject seam in place** (2026-11-18): eject is every-OS code, and what differs sits
-    in `file_system/volume/eject/platform/` (the tool, ejectability, whether an SMB disconnect unmounts). The Windows
-    arm is the stub in § "Windows build state"; the real one is `CM_Request_Device_EjectW` for a removable drive, the
+    in `volume_lifecycle/eject/platform/` (the tool, ejectability, whether an SMB disconnect unmounts). The Windows arm
+    is the stub in § "Windows build state"; the real one is `CM_Request_Device_EjectW` for a removable drive, the
     open-handle table plus the Restart Manager for holders, and `WNetCancelConnection2W` once 45 makes OS SMB mounts.
 40. [S] Windows. System look: accent color, text scale, high contrast and transparency, UI language and formats, all
     live-updating (`UISettings`, `WM_SETTINGCHANGE`). Light/dark already arrives through WebView2. Needs 19, 23.

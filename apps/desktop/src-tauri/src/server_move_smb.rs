@@ -23,7 +23,7 @@
 //! move, the refusals that touch no mount asked first. A normal unmount goes first, and a
 //! force one only when that didn't answer (a NAS that got a new IP leaves a DEAD mount,
 //! whose normal unmount hangs); a refused one (files open: a LIVE mount) is never forced
-//! and saves nothing (`file_system/volume/eject/escalate.rs`). The rest of the refusals
+//! and saves nothing (`volume_lifecycle/eject/escalate.rs`). The rest of the refusals
 //! and the crash order are the other protocols' (`server_move.rs`).
 //!
 //! Why each holder does what it does: `docs/notes/server-address-move.md` § "SMB".
@@ -33,7 +33,6 @@ use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::file_system::volume::eject::{self, EjectError, TakenDown};
 use crate::network::connect_wiring::{self, AttemptTable};
 use crate::network::keychain::{self, KeychainError};
 use crate::network::known_shares::{self, KnownNetworkShare};
@@ -42,6 +41,7 @@ use crate::network::server_identity::{self, SmbServer, credential_key, smb_serve
 use crate::network::smb_move_landing::share_label;
 use crate::network::smb_saved_shares;
 use crate::volume_broadcast::{self, MovedPlace, ServerPlaceMoved};
+use crate::volume_lifecycle::eject::{self, EjectError, TakenDown};
 
 use super::{SECRET_STORE_BUDGET, SecretCopy, copy_secret_with, leave_behind, operations_need_any};
 
@@ -351,7 +351,7 @@ fn old_mounts(server: &SmbServer, shares: &[&KnownNetworkShare], places: &[Volum
 }
 
 /// Takes one old-address mount down, a normal unmount first and a force only on no
-/// answer (`file_system/volume/eject/escalate.rs`).
+/// answer (`volume_lifecycle/eject/escalate.rs`).
 async fn take_down(mount: OldMount) -> Result<TakenDown, EjectError> {
     match mount {
         OldMount::Volume { volume_id, .. } => eject::take_down_smb_volume(volume_id.as_str()).await,

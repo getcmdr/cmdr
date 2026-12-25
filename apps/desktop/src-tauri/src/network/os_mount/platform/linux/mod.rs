@@ -7,7 +7,6 @@ mod smbclient;
 
 use cmdr_smb::{ShareListError, ShareListResult};
 
-use crate::file_system::volume::eject::{ServerDisconnect, platform::unmount_shares};
 use crate::network::server_identity::{self, SmbServer};
 use crate::volumes::{gvfs_shares, is_gvfs_share, smb_mount_info_at};
 
@@ -36,13 +35,6 @@ pub(crate) fn smb_mounts_from_host(targets: &[SmbServer]) -> Vec<String> {
     mounts.retain(|path| !is_gvfs_share(path));
     mounts.extend(gvfs.into_iter().filter(from_targets));
     mounts
-}
-
-/// GVFS's shares through `gio`, CIFS mounts through `umount`, which only root may run: one that
-/// refuses is named as kept. No deadline over them all, since each share's teardown has its own.
-pub(crate) async fn unmount_host_shares(targets: Vec<SmbServer>) -> ServerDisconnect {
-    let mounts = tokio::task::spawn_blocking(move || smb_mounts_from_host(&targets)).await;
-    unmount_shares(mounts.unwrap_or_default()).await
 }
 
 /// Nothing to hand over: `gio mount` takes Cmdr's credentials on stdin each time.

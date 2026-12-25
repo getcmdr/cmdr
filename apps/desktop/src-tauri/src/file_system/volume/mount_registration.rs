@@ -18,7 +18,7 @@
 //!
 //! Three callers share this module: the startup sweep
 //! (`file_system::register_discovered_volumes`), the mount watcher
-//! (`volumes::lifecycle`), and the listing's last-chance adoption
+//! (`volume_lifecycle::platform::lifecycle`), and the listing's last-chance adoption
 //! (`host_wiring::listing::volumes::AppVolumes::unregistered`).
 
 use std::path::{Path, PathBuf};

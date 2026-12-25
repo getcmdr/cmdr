@@ -1,6 +1,6 @@
 //! What one Windows `WM_DEVICECHANGE` message says about Cmdr's drives (task 39). Pure, so
 //! it's tested on every OS; the window that receives the message and the work it starts live
-//! in the app's `volumes/platform/windows/watcher/`.
+//! in the app's `volume_lifecycle/platform/windows/watcher/`.
 //!
 //! The message's `wParam` names the event; for the events this reads, `lParam` points at a
 //! `DEV_BROADCAST_HDR` whose `dbch_size` covers the whole structure, so the caller hands over

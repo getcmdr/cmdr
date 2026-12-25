@@ -1,6 +1,6 @@
 //! Which Windows drives Cmdr can eject, and how (task 39b). Pure, so it's tested on every OS;
 //! the device reads that feed it and the calls that carry an eject out live in the app
-//! (`volumes/platform/windows/storage.rs`, `file_system/volume/eject/platform/windows/`).
+//! (`volumes/platform/windows/storage.rs`, `volume_lifecycle/eject/platform/windows/`).
 //!
 //! The decision reads two facts: the drive table's kind (`GetDriveTypeW`) and the storage bus
 //! the volume's device reports (`IOCTL_STORAGE_QUERY_PROPERTY`, `StorageDeviceProperty`,

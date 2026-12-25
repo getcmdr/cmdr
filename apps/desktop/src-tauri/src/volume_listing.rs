@@ -129,7 +129,7 @@ async fn mark_shared_disks(local: Vec<LocationInfo>) -> Vec<LocationInfo> {
     let marked = cmdr_fs::deadline::timeout_detached_typed(SHARED_DISK_DEADLINE, || (), |_detail| (), async move {
         tokio::task::spawn_blocking(move || {
             let mut rows = local;
-            crate::file_system::volume::eject::mark_shared_disks(&mut rows, crate::file_system::volume::eject::disk_at);
+            crate::volume_lifecycle::eject::mark_shared_disks(&mut rows, crate::volume_lifecycle::eject::disk_at);
             rows
         })
         .await

@@ -61,7 +61,7 @@ attached volumes for that call, and the lookups (`get_mount_point`, `volume_uuid
 (`org.gtk.vfs.Daemon`, `/org/gtk/vfs/mounttracker`, `org.gtk.vfs.MountTracker`). A signal only means "look again": the
 folder names under `/run/user/<uid>/gvfs/` stay the one source of what's mounted, diffed against the last read. That
 covers a share anyone mounts or unmounts, Cmdr included. `gvfs_tracker.rs` holds that address, and asks the same tracker
-which process serves a share, for the look at who has files open there (`file_system/volume/DETAILS.md` § "Eject").
+which process serves a share, for the look at who has files open there (`volume_lifecycle/DETAILS.md` § "Eject").
 
 - **❌ Don't go back to inotify on that folder.** The share folders come and go inside `gvfsd-fuse`, not through the
   kernel, so inotify reports only the opens and reads of whoever lists the folder, and no create or delete (verified on

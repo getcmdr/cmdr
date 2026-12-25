@@ -49,7 +49,7 @@ SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in
    On Linux it runs once more when the GVFS shares are known (`volumes::once_late_shares_are_known`): startup can't
    wait for that read (`volumes/platform/linux/DETAILS.md` § "Who may read the GVFS folder").
 
-2. **Mount detection** (`volumes/platform/lifecycle.rs::try_upgrade_smb_mount`): When FSEvents detects a new volume in `/Volumes/`
+2. **Mount detection** (`volume_lifecycle/platform/lifecycle.rs::try_upgrade_smb_mount`): When FSEvents detects a new volume in `/Volumes/`
    and it's `smbfs`, spawns a background upgrade attempt, which holds the mDNS browse through `discover_server`.
    On Linux, a GVFS share that mounts gets the same attempt from `volumes/platform/linux/gvfs_watcher.rs`.
 
@@ -155,7 +155,7 @@ The SMB backend's own decisions moved with its code: `crates/cmdr-smb/DETAILS.md
 
 - **`on_unmount`**: the device is gone (ejected, network mount torn down, FSEvents unmount). Tear everything down.
   `SmbVolume` flips `unmounted`, forces state to `Disconnected`, cancels the watcher, closes the scan pool, and drops
-  the smb2 `Tree` + `SmbClient`. Callers: `volumes::lifecycle::handle_volume_unmounted` and `volume::eject`.
+  the smb2 `Tree` + `SmbClient`. Callers: `volume_lifecycle::platform::lifecycle::handle_volume_unmounted` and `volume_lifecycle::eject`.
 - **`on_superseded`**: a NEWER instance took this volume's id in the `VolumeManager`, but the device is still there.
   Sole caller: `network::smb_upgrade::register_replacing_predecessor`.
 

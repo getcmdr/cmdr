@@ -461,7 +461,7 @@ pub(super) fn breadcrumb_rows<R: Runtime>(
 /// Whether `volume_id`'s eject is still running, so a native Eject item renders disabled
 /// the way it does for a busy volume. A second pick would only join that eject anyway.
 fn is_ejecting(volume_id: &str) -> bool {
-    crate::file_system::volume::eject::ejecting_volume_ids()
+    crate::volume_lifecycle::eject::ejecting_volume_ids()
         .iter()
         .any(|id| id == volume_id)
 }

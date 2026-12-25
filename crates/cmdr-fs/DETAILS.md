@@ -3177,7 +3177,7 @@ zeros; a decoder sees corrupt data and errors out through its own path. Everythi
 then `diskutil unmount force`: `mach_vm_region_recurse` still answers with `external_pager` set, 511 pages were
 recovered and read as zeros, and the process lived. Without the handler the same read dies of signal 10. A plain
 `diskutil unmount` fails while the mapping is open, which is why the unmount approver lets go of repos first
-(`apps/desktop/src-tauri/src/volumes/DETAILS.md` § "The unmount approver").
+(`apps/desktop/src-tauri/src/volume_lifecycle/DETAILS.md` § "The unmount approver").
 
 **Tests.** The verdict, the range table, and the maps parser are pure cells in `tests.rs` (every host); the macOS cells
 prove the table holds our own code and libSystem and that a plain file mapping qualifies. `platform/macos_test.rs` walks

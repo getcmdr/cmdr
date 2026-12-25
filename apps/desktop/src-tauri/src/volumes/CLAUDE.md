@@ -1,16 +1,15 @@
 # Volumes
 
-Volume and location discovery, plus live mount watching: one model for every OS behind a seam.
-Distinct from `file_system/volume/` (the `Volume` trait, `VolumeManager`). Here: the seam and the macOS arm;
+Volume and location discovery: one model for every OS behind a seam. Distinct from `file_system/volume/` (the `Volume`
+trait) and `volume_lifecycle/` (mounts and unmounts as news, eject), which sits above: ❌ never name it here. Here: the seam and the macOS arm;
 Linux's: `platform/linux/CLAUDE.md`.
 
 ## Module map
 
 `model.rs`: the published model (`LocationInfo`: `cmdr_fs::volume`). Mount text to `Path`: `cmdr_fs::app_path::mount_text`, re-exported. `platform/mod.rs`: the pinned fn set. `platform/macos/`: `mod.rs` (orchestrators),
 `ids.rs`, `fs_type.rs` (non-blocking `statfs`), `nsurl.rs` (blocking enrichment), `mounts.rs` (`getfsstat` rows),
-`smb.rs`, `cloud.rs`, `disk_image.rs`, `watcher.rs` (the `NSWorkspace` observer), `disk_units.rs`,
-`unmount_approver/`. `platform/lifecycle.rs`: mount/unmount handlers (macOS, Windows). `platform/unix.rs`: the POSIX
-local volume. `platform/windows/`: the drive table, `storage.rs` (which drives eject), `device_tree.rs` (what one eject takes), and its `watcher/` (DETAILS § Windows).
+`smb.rs`, `cloud.rs`, `disk_image.rs`, `disk_units.rs`. `platform/unix.rs`: the POSIX
+local volume. `platform/windows/`: the drive table, `storage.rs` (which drives eject), `device_tree.rs` (what one eject takes).
 
 ## Must-knows
 
@@ -42,11 +41,8 @@ local volume. `platform/windows/`: the drive table, `storage.rs` (which drives e
 - **Only `enrich_from_volume_registry` copies registry state onto a `LocationInfo`** (`capabilities` +
   `connection_state`), once per arm, ❌ never a discovery constructor. `volume_listing::complete` assembles the
   published list, owning its order and the only `append_device_volumes` call.
-- **Wrap every objc-touching `spawn_blocking` body in `objc2::rc::autoreleasepool`**; keep `watcher.rs`’s observer
-  block cheap (main thread, no I/O).
-- **Six more rules own a `DETAILS.md` section each**: which mounts get a row, another account's mounts, cloud-drive
-  prefixes ahead of `statfs`, the unmount path's `remove_root` (an ID derived for a gone mount is wrong), the FDA gate on
-  launch-time icon / LaunchServices / TCC reads, and the DiskArbitration unmount approver (❌ no filesystem, SQLite, or
-  second pre-unmount hook on the ask path).
+- **Wrap every objc-touching `spawn_blocking` body in `objc2::rc::autoreleasepool`.**
+- **Four more rules own a `DETAILS.md` section each**: which mounts get a row, another account's mounts, cloud-drive
+  prefixes ahead of `statfs`, and the FDA gate on launch-time icon / LaunchServices / TCC reads.
 
 Decisions, edge cases, the servers arm: `DETAILS.md`. Read it before non-trivial work.

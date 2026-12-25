@@ -1,4 +1,4 @@
-//! Ejecting a phone, end to end: `volume/eject/` routes the id to this provider, the
+//! Ejecting a phone, end to end: `volume_lifecycle/eject/` routes the id to this provider, the
 //! provider retires the volume, the row stays listed with nothing registered
 //! behind it, and the next dial opens the phone as a NEW volume.
 
@@ -10,7 +10,7 @@ use super::device_provider;
 use super::test_support::{a_listed_phone, dial, dials_seen, registry_and_provider_agree, retire_phone};
 use super::volume_wiring::install_device_provider;
 use crate::device_volumes::provider_for_volume_id;
-use crate::file_system::volume::eject::{EjectAction, EjectContext, decide_eject_action, eject};
+use crate::volume_lifecycle::eject::{EjectAction, EjectContext, decide_eject_action, eject};
 use crate::volume_registry::get_volume_manager;
 
 /// Whether the volume list has a row for `volume_id` (`None` when it doesn't),

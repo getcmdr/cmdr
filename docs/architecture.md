@@ -206,13 +206,14 @@ above is separate: it ships per-character widths to Rust for backend column sizi
 All under `apps/desktop/src-tauri/src/`.
 
 - `file_system/volume/`: mount registration plus the `backends/` umbrella, re-exporting the `Volume` trait and its types
-  from `crates/cmdr-fs/`. Checklist + capability matrix for new backends. `drive_release/` is the one gate for every
-  index stop of a removable drive and every non-root index start (`file_system/volume/DETAILS.md` § "One release, one
-  start")
-- `file_system/volume/eject/`: Cmdr's own eject, per PHYSICAL disk: disk resolution (`disk_target.rs`), the per-disk
+  from `crates/cmdr-fs/`. Checklist + capability matrix for new backends
+- `volume_lifecycle/`: volumes coming and going, above `volumes/`, `file_system/`, and `network/`. `platform/` hears the
+  OS (macOS's mount observer and `unmount_approver/`, the DiskArbitration approval session that holds every DA-mediated
+  unmount while the drive's index lets go; Windows' drive watcher). `drive_release/` is the one gate for every index
+  stop of a removable drive and every non-root index start. See `apps/desktop/src-tauri/src/volume_lifecycle/CLAUDE.md`
+- `volume_lifecycle/eject/`: Cmdr's own eject, per PHYSICAL disk: disk resolution (`disk_target.rs`), the per-disk
   flight that gates, stops, and resumes every sibling (`disk_flight.rs`), the guarded unmount tool, and `holders/`, the
-  bounded scan and classification behind "which app is still using this drive" (`file_system/volume/DETAILS.md` §
-  "Eject")
+  bounded scan and classification behind "which app is still using this drive" (`volume_lifecycle/DETAILS.md` § "Eject")
 - `file_system/volume/backends/`: what a caller reaching a backend from the app still has to know. Every backend is a
   crate (`cmdr-local`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-adb`,
   `cmdr-mtp`, `cmdr-git`), imported by crate name at its call sites, and each one's app-side tests sit beside the app
@@ -417,10 +418,8 @@ All under `apps/desktop/src-tauri/src/`.
   and the agent tools' `indexing`. See `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md`
 - `media_index_state.rs`: how much of a volume's images are indexed, the one answer the search UI and the agent tools
   voice. See `crates/cmdr-index/src/media_index/DETAILS.md` § Coverage honesty
-- `volumes/`: location/volume discovery and the mount/unmount watcher, one model behind a platform seam. The macOS arm
-  adds `unmount_approver/`, the DiskArbitration approval session that holds every DA-mediated unmount while the drive's
-  index lets go; the Linux arm reads `/proc/mounts` and GVFS. Distinct from `file_system/volume/`. `get_favorites()`
-  reads the `favorites/` store
+- `volumes/`: location/volume discovery, one model behind a platform seam. The Linux arm reads `/proc/mounts` and GVFS,
+  and watches both. Distinct from `file_system/volume/`. `get_favorites()` reads the `favorites/` store
 - `volume_listing.rs`: the one volume-list pipeline. Runs the platform's discovery, bounds it with a timeout, appends
   every device provider's storages (`device_volumes.rs`), and enriches from the registry; `commands/volumes.rs` and
   `volume_broadcast.rs` both publish what it returns. See `apps/desktop/src-tauri/src/volumes/CLAUDE.md`

@@ -113,7 +113,7 @@ fn hold_at_or_below(announced: &Path) -> Option<HeldWatches> {
 /// (a write's quiet timer included) until [`take_back_drive`].
 static HELD_DRIVES: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
-// The Windows drive watcher's doors (`volumes/platform/windows/watcher/`), used here so macOS and
+// The Windows drive watcher's doors (`volume_lifecycle/platform/windows/watcher/`), used here so macOS and
 // Linux build them too and their cells run everywhere. ❌ Not on Windows: this counts as a use, so it
 // would hide a watcher that stopped calling one.
 #[cfg(unix)]

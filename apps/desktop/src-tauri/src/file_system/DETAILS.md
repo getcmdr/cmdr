@@ -1189,7 +1189,7 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
   but held: nothing under a held drive re-arms (`rearm` refuses there), a Cmdr write's 1 s quiet timer included, or
   it would reopen a handle the removal waits on. `take_back_drive` re-arms every let-go watch under the drive whatever
   release let it go last, so a second hold or a write during the hold can't leave one behind. The Windows drive watcher
-  (`volumes/DETAILS.md` § "Windows: drive arrival and removal") takes them back only if the removal is refused; a
+  (`volume_lifecycle/DETAILS.md` § "Windows: drive arrival and removal") takes them back only if the removal is refused; a
   removal that went through moves the pane, which closes the listing.
 - **A watch the OS stopped** (a fatal completion error, which notify reports): notify unwatches after
   it, so `notify_stream::arm`'s `lost` hook drops the listing's coverage at once and re-arms after the same quiet

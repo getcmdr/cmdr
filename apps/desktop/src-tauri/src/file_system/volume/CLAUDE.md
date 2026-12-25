@@ -1,13 +1,13 @@
 # Volume abstraction
 
-App-side backend, mount-registration, and eject wiring. Every operation goes through a `Volume`, **relative to its root**.
+App-side backend and mount-registration wiring. Every operation goes through a `Volume`, **relative to its root**.
 
 ## Module map
 
 - `mod.rs` re-exports all of `cmdr_fs::volume`; the trait is `crates/cmdr-fs/src/volume/mod.rs`.
 - `mount_registration.rs`: the one way a MOUNT becomes a registered volume (startup sweep, mount watcher, adoption).
-- `backends/` (own `CLAUDE.md`), `eject/` (teardown by kind), `drive_release/` (the index stop/start
-  gate), `friendly_error/` (in `cmdr-fs`).
+- `backends/` (own `CLAUDE.md`), `friendly_error/` (in `cmdr-fs`). Eject and the index stop/start gate:
+  `volume_lifecycle/`, above this module.
 
 ## Must-knows
 
@@ -26,11 +26,9 @@ App-side backend, mount-registration, and eject wiring. Every operation goes thr
 - **Two more rules each own a `DETAILS.md` section; read it before touching that area**: a row a pane sees that no
   volume holds is a `ListingOverlay`, ❌ never a `Volume` impl (§ Architecture), and a path from the UI is anchored by
   its CALLER, ❌ never the backend (§ Path handling gotchas).
-- **Every app-side index stop of a removable drive and every non-root index start goes through `drive_release`**, ❌
-  never a bare `Index::start_volume` / `rescan_volume` / `cover` / `stop_removable_volume`; every teardown goes through
-  `run_teardown`. `eject/` stops through the gate BEFORE `diskutil` (FSKit wedge: kernel panic), and `diskutil eject`
-  **takes the PHYSICAL disk**: a last volume or Eject all (`disk_reach`). ❗ `DiskMounts` and `HolderScan` each carry a "couldn't tell", ❌ never
-  an empty one.
+- **Every app-side index stop of a removable drive and every non-root index start goes through
+  `volume_lifecycle::drive_release`** (`volume_lifecycle/CLAUDE.md`), ❌ never a bare `Index::start_volume` /
+  `stop_removable_volume`.
 
 Every rule above owns a `DETAILS.md` section carrying its rationale and edge cases. Read the one you're touching, and
 the rest before any non-trivial work here: editing, planning, reorganizing, or advising.
