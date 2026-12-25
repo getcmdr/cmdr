@@ -1165,7 +1165,7 @@ mutants into the mirror at once, each behind a runtime switch, builds once, and 
 
 Decision (#2516): one job, with one build per kind. David OK'd both a split by kind and a radical speedup (2026-12-25),
 and with the speedup the job needs no split. Both ways gave each of the 116 records the same verdict, compared one by
-one that day, but for one whose own build refused a stranded parameter (above) and that its switch caught.
+one that day, but for one with a stranded parameter (above), which its own build refused and its switch caught.
 
 **Cost and lane**: the fast half takes milliseconds, so it runs in `--fast`. The slow half is CI-only and slow, one job
 in `slow-checks.yml` nightly, built cold and deliberately uncached: the Rust caches already press GitHub's 10 GB
