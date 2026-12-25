@@ -826,9 +826,7 @@ pub async fn copy_volumes_with_progress(
     );
     let source_paths = ordered_sources.as_slice();
     let mut source_hints = preflight.source_hints;
-    // One of several copies a synchronize run puts on one state says only what it did itself.
-    let endings_before = state.endings.so_far();
-    state.endings.plan_more(total_files, total_bytes);
+    state.endings.plan(total_files, total_bytes);
 
     // Phase 2: Check destination space, where the destination can report it,
     // unless the person chose to copy anyway (`SpaceShortfall`). A drop is waited out.
@@ -1118,7 +1116,7 @@ pub async fn copy_volumes_with_progress(
         ..
     } = cells;
     // What a cancel says it went through, before a rollback takes any of it back.
-    let settled = state.endings.settled_since(&endings_before);
+    let settled = state.endings.settled();
 
     // Unwrap shared containers for post-loop logic.
     let mut copied_paths: Vec<WrittenFile<AppPathBuf>> = Arc::try_unwrap(copied_paths)
@@ -1214,9 +1212,7 @@ pub async fn copy_volumes_with_progress(
             durability_unconfirmed,
             out_of_reach: state.out_of_reach([]),
             unlisted_in_archive: source_volume.unlisted_files(),
-            ..state
-                .endings
-                .completion_since(&endings_before, operation_id, WriteOperationType::Copy)
+            ..state.endings.completion(operation_id, WriteOperationType::Copy)
         });
 
         return Ok(());

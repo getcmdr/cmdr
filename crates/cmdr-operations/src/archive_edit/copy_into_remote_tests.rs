@@ -8,7 +8,7 @@
 
 use super::test_support::*;
 use cmdr_fs::app_path;
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{OperationId, SkipReason};
 
 #[tokio::test]
 async fn copy_into_from_a_remote_source_lands_the_file() {
@@ -455,7 +455,13 @@ async fn a_broken_link_on_a_remote_source_is_counted_and_keeps_a_moves_originals
     .await;
     let complete = events.complete.lock_ignore_poison();
     assert_eq!(complete.len(), 1, "errors: {:?}", events.errors.lock_ignore_poison());
-    assert_eq!(complete[0].files_skipped, 2, "each link is counted");
+    assert_eq!(complete[0].files_skipped, 2, "each link is counted once");
+    let reasons: Vec<_> = complete[0].skip_reasons.iter().map(|r| (r.reason, r.count)).collect();
+    assert_eq!(
+        reasons,
+        [(SkipReason::BrokenLink, 2)],
+        "inside a folder or picked itself"
+    );
     assert_eq!(
         read_entry(&archive, "d/sub/deep.txt").as_deref(),
         Some(b"deep".as_slice())
@@ -467,6 +473,57 @@ async fn a_broken_link_on_a_remote_source_is_counted_and_keeps_a_moves_originals
             "{rel} must stay at the source"
         );
     }
+}
+
+/// What the pull leaves out keeps its own reason: a link back up its own path isn't one with no
+/// contents, and it's counted once, though the pull runs on the operation's own state.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_link_back_up_its_path_on_a_remote_source_names_its_reason_once() {
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("a.zip");
+    write_multi_zip(&archive, &[("placeholder.txt", b"x")]);
+    let shared = tmp.path().join("shared");
+    std::fs::create_dir_all(shared.join("d")).expect("mkdir");
+    std::fs::write(shared.join("d/a.txt"), b"data").expect("a file");
+    cmdr_fs::testing::symlink("..", shared.join("d/up")).expect("a link");
+    let server: Arc<dyn Volume> = Arc::new(server_with_links::ServerWithLinks {
+        inner: Arc::new(cmdr_local::LocalVolume::local_folder(
+            "Server",
+            shared.clone(),
+            crate::host::testing::pane_order_host(),
+        )),
+    });
+    engine.volumes().register(&unique_lane_id(), Arc::clone(&server));
+
+    let events = Arc::new(CollectorEventSink::new());
+    engine
+        .route_archive_copy_into(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            server,
+            vec![PathBuf::from("/d")],
+            archive.clone(),
+            unique_lane_id(),
+            ConflictResolution::Overwrite,
+            0,
+            false, // is_move
+            None,
+            None,
+        )
+        .await
+        .expect("start remote-source copy-into");
+
+    wait_until_async(Duration::from_secs(5), "a terminal event (complete or error)", || {
+        !events.complete.lock_ignore_poison().is_empty() || !events.errors.lock_ignore_poison().is_empty()
+    })
+    .await;
+    let complete = events.complete.lock_ignore_poison();
+    assert_eq!(complete.len(), 1, "errors: {:?}", events.errors.lock_ignore_poison());
+    assert_eq!(complete[0].files_skipped, 1);
+    let reasons: Vec<_> = complete[0].skip_reasons.iter().map(|r| (r.reason, r.count)).collect();
+    assert_eq!(reasons, [(SkipReason::LinkLoop, 1)]);
+    assert_eq!(read_entry(&archive, "d/a.txt").as_deref(), Some(b"data".as_slice()));
 }
 
 /// A folder of real links behind a volume with no local path, as a server is.

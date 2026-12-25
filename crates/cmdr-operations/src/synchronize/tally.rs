@@ -96,13 +96,7 @@ impl Tally {
         rest -= unreached;
         self.out_of_reach += unreached;
         inside.add(LeftOut::AlreadyThere, rest);
-        self.add_left_out(&inside);
-    }
-
-    fn add_left_out(&mut self, more: &LeftOutCounts) {
-        for (why, items) in more.iter() {
-            self.left_out.add(why, items);
-        }
+        self.left_out.add_all(&inside);
     }
 
     /// Adds what a replacement counted on its own.
@@ -118,7 +112,7 @@ impl Tally {
         };
         MayBeDeletedItems::add(&mut self.may_be_deleted, other.may_be_deleted);
         self.recovered.extend(other.recovered);
-        self.add_left_out(&other.left_out);
+        self.left_out.add_all(&other.left_out);
     }
 
     /// A replacement whose old entry came back: whatever landed for it didn't land after all, for

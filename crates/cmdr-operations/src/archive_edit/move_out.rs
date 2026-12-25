@@ -86,7 +86,7 @@ impl crate::Operations {
     /// nothing left out; the batch `{ delete }` drops exactly those. So:
     /// - A source with a deep-merge skip stays in the archive — deleting its subtree
     ///   would drop the un-landed child (the partial-merge-skip hazard). The DEEP
-    ///   skip is what the copy engine now counts (`CreatedPaths::skipped_file_count`);
+    ///   skip is what the copy engine now counts (`CreatedPaths::skipped_sources`);
     ///   an uncounted deep skip would let the old all-or-nothing gate delete the whole
     ///   subtree and lose data.
     /// - On a HARD error the durable PREFIX (sources that completed before the

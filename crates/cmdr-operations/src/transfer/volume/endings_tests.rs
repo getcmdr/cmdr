@@ -241,8 +241,8 @@ async fn the_history_of_a_stopped_copy_counts_what_landed_and_is_still_there() {
     }
 }
 
-/// A synchronize run hands one state to copy after copy: each message is its own copy's, and the
-/// history's header everything the state did.
+/// A synchronize run hands one state to copy after copy and starts its record over before each
+/// (`synchronize/parts.rs`), so each message is its own copy's. The part's history counts apart.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_second_copy_on_one_state_reports_only_itself() {
     let engine = TestOperations::new();
@@ -252,13 +252,14 @@ async fn a_second_copy_on_one_state_reports_only_itself() {
     let state = state(&engine);
 
     let first = completed(&run(Verb::Copy, &state, &source, &["/clash.txt", "/one.txt"], &dest).await);
+    state.endings.start_over();
     let second = completed(&run(Verb::Copy, &state, &source, &["/two.txt"], &dest).await);
 
     assert_eq!((first.files_processed, first.files_skipped), (2, 1));
     assert_eq!((second.files_processed, second.files_skipped), (1, 0));
     assert_eq!((second.bytes_processed, top_level(&second)), (4, (0, 0)));
     let header = state.endings.header(ExecutionStatus::Done);
-    assert_eq!((header.item_count, header.items_done), (Some(3), 3));
+    assert_eq!((header.item_count, header.items_done), (Some(1), 1));
 }
 
 async fn move_inside(

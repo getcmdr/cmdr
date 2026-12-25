@@ -669,8 +669,9 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   transfer degrades to a copy, so a symlink is never removed from the source while absent from the archive). A remote
   source's pull counts what it couldn't bring the same way (`MaterializedSources::left_out`: a link whose target is
   gone, a link or special file with no bytes), ❌ never packs the scratch copy as if it were whole. Each is recorded
-  with its reason (`CopyIntoPlan::left_out`): a link `LinkNotHeld`, a special file `NoContent`, a refused name
-  `NameRefused`, what the walk couldn't read `UnverifiablePrecondition`.
+  with its reason (`CopyIntoPlan::left_out`; the pull's are the copy engine's own, handed on by `pull_path_to_local`,
+  whose silent ledger records nothing in `endings` itself, ❌ or they'd count twice): a link `LinkNotHeld`, a special
+  file `NoContent`, a refused name `NameRefused`, what the walk couldn't read `UnverifiablePrecondition`.
 - **An entry name is the source name's own Unicode text, or the item is refused and counted** (#1832; never lossy past
   the OS boundary, `crates/cmdr-fs/DETAILS.md` § "App paths"). Copy-in, compress (zip and 7z), and the inner paths
   create, rename, delete, and move out target all go through `routing::entry_name_text` (a native `OsStr`) or
@@ -755,10 +756,10 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   too, and leaves the files the pane counts as not listed (mutation DETAILS § "no edit ever deletes"). A FILE, F8'd or
   moved, takes its entry alone, so what's stored hidden under it stays and shows as a folder of that name (mutation
   DETAILS § "a delete or Overwrite of a FILE takes that entry alone"). **The deep-skip count is load-bearing**: a merge
-  child resolved to Skip is invisible to the driver's top-level accounting, so the copy engine folds each source's
-  `CreatedPaths::skipped_file_count` into `files_skipped`; without that fold a directory source with a deep skip would
-  report zero skips and the delete would drop its whole subtree (data loss). Progress is two honest phases (extract
-  bytes, then rewrite bytes). Pinned by the `move_out_*` tests (incl. the deep-skipped-child, partial-converge,
+  child resolved to Skip is invisible to the driver's top-level accounting, so the copy engine folds each source's deep
+  skips into its verdict (`CreatedPaths::left_anything_out`); without that fold a directory source with a deep skip
+  would report zero skips and the delete would drop its whole subtree (data loss). Progress is two honest phases
+  (extract bytes, then rewrite bytes). Pinned by the `move_out_*` tests (incl. the deep-skipped-child, partial-converge,
   durable-prefix-on-error, and rollback pins).
 - **Onto its own archive** (`own_archive.rs`). A copy or move out of a zip whose destination is the archive's own drive
   (`lane_key`, the parent's) is refused whole at the routed start, before anything is read or written

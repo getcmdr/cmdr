@@ -380,7 +380,7 @@ async fn sequential_extract_lands_empty_dirs_and_leaves_links_out() {
         "the empty explicit directory lands even with no file members"
     );
     assert!(!dest.exists(app_path!("/out/link")).await);
-    assert_eq!(created.skipped_file_count(), 1);
+    assert_eq!(created.take_left_inside().total(), 1);
 }
 
 /// A destination that trips a switch the first time a member lands.

@@ -92,6 +92,7 @@ pub(crate) use item_identity::{is_the_same_volume_path, same_item_key};
 pub(crate) use link_carry::{OtherCopies, copy_would_land_nothing};
 /// The one way a listed name joins under a folder (the remote zip edit's temp reap).
 pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_name, top_level};
+pub(crate) use merge_ctx::LeftInside;
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
 /// driver above it (the operation-log rollback's cross-volume restore).
 pub(crate) use move_file::{MoveFileRefusal, land_file, move_file_across_volumes, prove_durable, remove_landed_source};
@@ -103,7 +104,7 @@ pub(crate) use replaced_by_link::share_one_namespace;
 pub(crate) use source_ledger::{CarriedSource, stamp_source};
 pub(crate) use source_sweep::{Sparing, Swept, leftover_folder_name, sweep_carried_source};
 /// Pull a remote path down to a local scratch copy (remote zip edits).
-pub(crate) use strategy::pull_path_to_local;
+pub(crate) use strategy::{Pulled, pull_path_to_local};
 /// The refusal for a volume id the registry had nothing for, shared by the
 /// transfer routing and the volume delete so both name an unconnected phone or
 /// server the same way.

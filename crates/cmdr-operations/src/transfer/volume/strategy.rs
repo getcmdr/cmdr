@@ -17,11 +17,13 @@ use super::super::super::types::SkipCause;
 pub(super) use super::super::staged_write::{LandingName, Replaces, WriteStaging, resolve_staging, staging_for};
 use super::super::transfer_driver::{FileProgress, LeafProgressLedger, SourceProgress};
 use super::merge::copy_directory_streaming;
-use super::merge_ctx::{CreatedPaths, MergeCtx};
+use super::merge_ctx::{CreatedPaths, LeftInside, MergeCtx};
 use super::preflight::SourceFileFacts;
+use super::refused_item::no_content_reason;
 use super::stream_pipe::{PipedSource, land_link, stream_pipe_source};
 use super::transfer_error::{AtPath, PathedVolumeError};
 use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
 
 /// Answers "is this top-level source a directory?" from the preflight hint,
 /// probing the source volume only when there is no hint.
@@ -222,10 +224,10 @@ pub(super) async fn copy_single_path(
 /// zip, so it reuses the exact streaming, recursion, and cancel of the copy
 /// engine without exposing the conflict machinery.
 ///
-/// Answers how many items under it had no contents to pull (a link whose target is gone, a
-/// link or special file the source has no bytes for): each is missing from the scratch copy,
-/// so the caller counts them, ❌ never packs what's there as if it were the whole. A source
-/// that is one itself comes back as the typed `NoContent`.
+/// Answers what it left out, each with its reason (a link whose target is gone, a link back up
+/// its own path, a special file the source has no bytes for): it's missing from the scratch copy,
+/// so the caller records it, ❌ never packs what's there as if it were the whole. The pull itself
+/// records nothing in the operation's `endings`: its ledger is silent.
 pub(crate) async fn pull_path_to_local(
     source_volume: &Arc<dyn Volume>,
     source_path: &AppPath,
@@ -233,14 +235,14 @@ pub(crate) async fn pull_path_to_local(
     dest_volume: &Arc<dyn Volume>,
     dest_path: &AppPath,
     state: &Arc<WriteOperationState>,
-) -> Result<usize, VolumeError> {
+) -> Result<Pulled, VolumeError> {
     // A throwaway rollback ledger: on any failure the caller discards the whole
     // scratch dir, so per-file rollback bookkeeping is moot.
     let created = CreatedPaths::default();
     // Nobody is watching this pull, so the accounting reports to no one; what it
     // still does is stop the stream the moment the op is cancelled.
     let progress = LeafProgressLedger::silent_source(Arc::clone(state));
-    copy_single_path(
+    let copied = copy_single_path(
         source_volume,
         source_path,
         // The caller probed the source itself, so this is a known answer.
@@ -259,11 +261,22 @@ pub(crate) async fn pull_path_to_local(
         // Fresh scratch destination, no conflicts: nothing is pre-staged.
         WriteStaging::Stage,
     )
-    .await
-    // The scratch dir is discarded wholesale on any failure and this seam
-    // reports no per-item path, so the originating path has no reader here.
-    .map_err(|e| e.error)?;
-    Ok(created.skipped_file_count())
+    .await;
+    match copied {
+        Ok(_) => Ok(Pulled::Landed(created.take_left_inside())),
+        // The scratch dir is discarded wholesale on any failure and this seam
+        // reports no per-item path, so the originating path has no reader here.
+        Err(e) => no_content_reason(&e).map(Pulled::LeftOut).ok_or(e.error),
+    }
+}
+
+/// What pulling one source came to ([`pull_path_to_local`]).
+#[derive(Debug)]
+pub(crate) enum Pulled {
+    /// It's in the scratch dir, but for these files inside it.
+    Landed(LeftInside),
+    /// The source itself has no contents to pull, so nothing of it is in the scratch dir.
+    LeftOut(SkipReason),
 }
 
 #[cfg(test)]

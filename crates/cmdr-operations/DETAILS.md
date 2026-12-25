@@ -273,10 +273,10 @@ The full top-level inventory is here:
   `removal.rs` (questions asked right before a person's own entry goes; `removal/replace.rs`: whether an Overwrite would
   destroy what the incoming link leads to; rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to";
   `removal/placeholder.rs`: whether the file holding a name for "Keep both" is still Cmdr's own empty one, and clearing
-  it; same doc, "One rule clears a held name"). `endings.rs` records how each item ended (§ "One ending per item");
-  `skip_counts.rs` (types in `src/types/skipped.rs`) adds up a synchronize run's reasons. Cancellation and durability:
-  `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the
-  executor the operation-log engine injects (its two in-place acts, a tag undo's xattr write and an attributes undo, in
+  it; same doc, "One rule clears a held name"). `endings.rs` records how each item ended (§ "One ending per item"; the
+  event's types are in `src/types/skipped.rs`). Cancellation and durability: `cancellable.rs`, `rollback.rs`,
+  `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the executor the operation-log
+  engine injects (its two in-place acts, a tag undo's xattr write and an attributes undo, in
   `rollback/in_place_acts.rs`). `put_back.rs` (+ `put_back_waits.rs`) tries again when something holds an original this
   operation set aside (`src/transfer/DETAILS.md` § "Putting an original back that something holds"). `trash_landing.rs`
   says where a trashed item is, as far as the OS told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation
@@ -2210,31 +2210,23 @@ throttled frames, and shows a staged move files that never arrive.
   what it skipped. A finished one counts every item it settled, up to its plan.
 - **A staged move settles after Phase 3**, when each file is where it stays. Before that, a stop landed nothing.
 
-The local copy, the rename move, and the staged move report through it. **To change an engine over**, in its own files
-only:
+Every engine but delete and trash reports through it. A driver that runs as one step of a compound operation speaks for
+that call alone: a synchronize part's state starts its record over for each (`Endings::start_over`), a move out of a zip
+passes on its extract's completion (`Endings::said_by`), and a remote source's pull into a zip records nothing and hands
+back what it left out (`pull_path_to_local`). **To change an engine over**, in its own files only:
 
 1. `state.endings.plan(items, bytes)` once it knows its totals.
 2. `state.settle(ending, items)` where an item ends (it keeps the out-of-reach count in step), and
-   `state.endings.sources_left_out` for picked items that landed nothing. Drop its `state.skip_counts` calls.
+   `state.endings.sources_left_out` for picked items that landed nothing.
 3. Emit `WriteCompleteEvent { what only it knows, ..state.endings.completion(id, kind) }`.
 4. Finalize with `journal::finalize_op_recorded`.
 
-**What's left**, in three groups that share no file:
+**What's left** is delete and trash: `src/delete/{completed,trash,packed_sweep,already_gone}.rs` (completions),
+`walker.rs`, `volume_walker.rs`, `volume_start.rs`, and the `_` arm of `src/local_start.rs` that still reads the status.
 
-- **Volumes**: `src/transfer/volume/copy.rs`, `move_cross.rs`, and `move_same.rs` (completions; each finalizes itself,
-  the cross-volume move in `move.rs`), with the skips in `src/transfer/transfer_driver/{async_driver,progress}.rs` and,
-  under `volume/`, `copy_serial.rs`, `copy_concurrent_{source,settle}.rs`, `links_last.rs`, `merge.rs`,
-  `replaced_by_link.rs`, and `item_identity.rs`. The only users of `SkipCounts`, which goes with them.
-- **Delete and trash**: `src/delete/{completed,trash,packed_sweep,already_gone}.rs` (completions), `walker.rs`,
-  `volume_walker.rs`, `volume_start.rs`, and the `_` arm of `src/local_start.rs` that still reads the status.
-- **The rest**: `src/archive_edit/{engine,move_out,copy_into,driver,fresh_compress}.rs` with `src/journal_archive.rs`,
-  `src/synchronize/{run,tally,part_sink,parts}.rs`, and the in-place batches (`src/attributes/start.rs`,
-  `src/tag_rename/start.rs`, `src/rename/bulk.rs`). A synchronize run reads its parts' completion events, so it works
-  whichever engines have changed over; `ReasonCounts` is its own.
-
-Shared by all, so for whoever comes last: `WriteCompleteEvent::all_skipped` in `src/queued_sources.rs` and
-`src/source_binding.rs` (every source gone or changed before the engine ran; its event names no reason), and
-`header_totals_from_status`. Pinned by `src/transfer/endings_tests.rs` and `src/finished_header_tests.rs`.
+With them go `WriteCompleteEvent::all_skipped` in `src/queued_sources.rs` and `src/source_binding.rs` (every source gone
+or changed before the engine ran; its event names no reason), and `header_totals_from_status`. Pinned by
+`src/transfer/endings_tests.rs` and `src/finished_header_tests.rs`.
 
 **MCP consumer note**: the MCP server records each op's terminal outcome into a bounded ring (`ui_state::terminal_ops`)
 at the `TauriEventSink` emit sites for `write-complete` / `write-cancelled` / `write-error`, so its

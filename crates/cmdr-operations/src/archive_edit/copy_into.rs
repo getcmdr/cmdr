@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::OperationEventSink;
-use super::super::endings::{LeftOut, LeftOutCounts};
+use super::super::endings::NotLanded;
 use super::super::held_by_archive::{HeldByArchive, PackedSource};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::out_of_reach::note_unreached_paths;
@@ -21,10 +21,9 @@ use super::super::scratch_dir::ScratchDir;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::transfer::left_in_source::LeftInSource;
 use super::super::transfer::originals_progress::OriginalsProgress;
-use super::super::transfer::volume::pull_path_to_local;
 use super::super::transfer::volume::{
-    CarriedSource, Removals, Sparing, Swept, failed_path_text, label_of, leftover_folder_name, source_not_removed,
-    stamp_source, sweep_carried_source,
+    CarriedSource, LeftInside, Pulled, Removals, Sparing, Swept, failed_path_text, label_of, leftover_folder_name,
+    pull_path_to_local, source_not_removed, stamp_source, sweep_carried_source,
 };
 use super::super::types::ReadOnlySide;
 use super::super::types::{
@@ -203,7 +202,7 @@ struct MaterializedSources {
     /// What the pull left out: a source whose name the zip can't take, or one that has no
     /// contents (a link whose target is gone), or as many such items inside a folder. A move
     /// then deletes no original.
-    left_out: LeftOutCounts,
+    left_out: LeftInside,
     /// By a path in `absolute` or below one. Empty until the edit of a move is in place.
     in_the_zip: InTheZip,
     /// Keeps the pulled copies alive for the op; `None` for a local source.
@@ -358,7 +357,7 @@ async fn materialize_sources(
             absolute,
             source_volume: Arc::clone(source_volume),
             carried,
-            left_out: LeftOutCounts::default(),
+            left_out: LeftInside::default(),
             in_the_zip: HashMap::new(),
             _scratch: None,
         });
@@ -378,8 +377,7 @@ async fn materialize_sources(
 
     let mut absolute = Vec::with_capacity(source_paths.len());
     let mut refused: Vec<&AppPathBuf> = Vec::new();
-    let mut left_out = LeftOutCounts::default();
-    let no_content = LeftOut::Because(SkipReason::NoContent);
+    let mut left_out = LeftInside::default();
     for src in source_paths {
         // The entry takes the scratch file's name, so the scratch must hold the source's own
         // name as the app path splits it. On Windows it can't hold a POSIX server's ONE name
@@ -400,17 +398,17 @@ async fn materialize_sources(
             .filter(|path| !absolute.contains(*path))
             .and_then(|path| crate::wire_paths::os_reported(path));
         let (Some(dest_path), Some(dest_app)) = (dest_path, dest_app) else {
-            left_out.add(LeftOut::Because(SkipReason::NameRefused), 1);
+            left_out.add(NotLanded::because(SkipReason::NameRefused), 1);
             refused.push(src);
             continue;
         };
         match pull_one_source(source_volume, src, &dest_volume, &dest_app, state).await? {
-            Pulled::Landed { left_out: inside } => {
-                left_out.add(no_content, inside);
+            Pulled::Landed(inside) => {
+                left_out.add_all(&inside);
                 absolute.push(dest_path);
             }
-            Pulled::NoContent => {
-                left_out.add(no_content, 1);
+            Pulled::LeftOut(why) => {
+                left_out.add(NotLanded::because(why), 1);
                 refused.push(src);
             }
         }
@@ -425,14 +423,6 @@ async fn materialize_sources(
         in_the_zip: HashMap::new(),
         _scratch: Some(scratch),
     })
-}
-
-/// What pulling one source came to.
-enum Pulled {
-    /// It's in the scratch dir, but for `left_out` items inside it with no contents.
-    Landed { left_out: usize },
-    /// The source itself has no contents to pull, so nothing of it is in the scratch dir.
-    NoContent,
 }
 
 /// Streams one remote source (a file or a whole subtree) into the local scratch
@@ -462,8 +452,7 @@ async fn pull_one_source(
     };
 
     match pull_path_to_local(source_volume, source_path, is_directory, dest_volume, dest_path, state).await {
-        Ok(left_out) => Ok(Pulled::Landed { left_out }),
-        Err(VolumeError::NoContent(_)) => Ok(Pulled::NoContent),
+        Ok(pulled) => Ok(pulled),
         Err(VolumeError::Cancelled(_)) => Err(EditError::Cancelled),
         Err(e) => Err(unreadable(e)),
     }
@@ -671,7 +660,7 @@ impl crate::Operations {
                                 note_unreached_paths(&state_for_blocking, &plan.unreached);
                                 // What the pull left out is a skip too: a move deletes no original.
                                 let endings = &state_for_blocking.endings;
-                                endings.record_left_out(&left_out);
+                                left_out.record_into(endings);
                                 endings.record_left_out(&plan.left_out);
                                 let stays_out = left_out.total() + plan.left_out.total() + plan.unreached.len();
                                 let should_delete = is_move && stays_out == 0;

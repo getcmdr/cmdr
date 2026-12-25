@@ -7,7 +7,7 @@
 //! bytes: these types are what `merge.rs`, both copy drivers, both moves,
 //! `naming.rs`, and `sequential_extract.rs` import.
 
-use super::super::super::endings::NotLanded;
+use super::super::super::endings::{Endings, ItemEnding, LeftOutCounts, NotLanded};
 use super::super::super::scan_source_tracker::shared_reason;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer};
 use std::collections::HashMap;
@@ -31,6 +31,40 @@ use super::preflight::SourceHint;
 use super::source_ledger::{SourceLedger, SourceStamp};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::SkipReason;
+
+/// The files a copy left out of one source, by why.
+// DEFAULT-OK: nothing left out yet.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct LeftInside {
+    left_out: LeftOutCounts,
+    /// The ones no path reaches.
+    out_of_reach: usize,
+}
+
+impl LeftInside {
+    pub(crate) fn add(&mut self, why: NotLanded, files: usize) {
+        match why {
+            NotLanded::LeftOut(why) => self.left_out.add(why, files),
+            NotLanded::OutOfReach => self.out_of_reach += files,
+        }
+    }
+
+    pub(crate) fn add_all(&mut self, more: &Self) {
+        self.left_out.add_all(&more.left_out);
+        self.out_of_reach += more.out_of_reach;
+    }
+
+    pub(crate) fn total(&self) -> usize {
+        self.left_out.total() + self.out_of_reach
+    }
+
+    /// Records each in `endings`. ❌ Never through `WriteOperationState::settle`: the walk told the
+    /// operation's `out_of_reach` about the ones no path reaches already.
+    pub(crate) fn record_into(&self, endings: &Endings) {
+        endings.record_left_out(&self.left_out);
+        endings.record(ItemEnding::OutOfReach { bytes: 0 }, self.out_of_reach);
+    }
+}
 
 /// How many FILE byte-copies this operation may have in flight at once, across
 /// every merge walker at every level AND the concurrent driver's top-level file
@@ -208,10 +242,10 @@ pub(super) struct WaitingLink {
 pub(super) struct CreatedPaths {
     pub files: Mutex<Vec<WrittenFile<AppPathBuf>>>,
     pub dirs: Mutex<Vec<AppPathBuf>>,
-    // How many files the walk left out, for a pull that packs what landed
+    // The files the walk left out, for a pull that packs what landed
     // (`strategy.rs::pull_path_to_local`). ❌ Never the completion's count: that's `Endings`,
     // which each leaf reports to (`SourceProgress::skip_leaves`).
-    pub skipped_files: std::sync::atomic::AtomicUsize,
+    pub left_inside: Mutex<LeftInside>,
     // The SOURCE path of each skipped child, and why (`skip_reason`). A skipped child never landed at
     // the destination, so the source copy is the only one: a MOVE sweeps its
     // source folder while preserving exactly these (see
@@ -401,16 +435,14 @@ impl CreatedPaths {
     /// the destination refused): `files` leaves under `source`, which a move's sweep then spares
     /// whole.
     pub(super) fn record_skipped_subtree(&self, source: AppPathBuf, files: usize, why: NotLanded) {
-        self.skipped_files
-            .fetch_add(files, std::sync::atomic::Ordering::Relaxed);
+        self.left_inside.lock_ignore_poison().add(why, files);
         self.skipped_sources.lock_ignore_poison().push((source, why));
     }
 
     /// Tallies `items` of a source folder that no path reaches (`unreached_rows.rs`). ❌ Never
     /// under their paths: each names another item, which the move does carry and sweep.
     pub(super) fn record_unreached(&self, items: usize) {
-        self.skipped_files
-            .fetch_add(items, std::sync::atomic::Ordering::Relaxed);
+        self.left_inside.lock_ignore_poison().add(NotLanded::OutOfReach, items);
     }
 
     /// The typed reason a folder left out whole was, or `None` when its skips
@@ -438,17 +470,16 @@ impl CreatedPaths {
     }
 
     /// Whether anything of the source stayed behind. ❌ Not the same as
-    /// [`skipped_file_count`](Self::skipped_file_count) being over zero: a
-    /// folder left out for its name holds no file when it's empty, or when its
+    /// [`left_inside`](Self::left_inside) holding any: a folder left out for its name holds no file when it's empty, or when its
     /// files couldn't be counted. The move-out op deletes from the archive only
     /// what left nothing out.
     pub(super) fn left_anything_out(&self) -> bool {
         !self.skipped_sources.lock_ignore_poison().is_empty()
     }
 
-    /// How many FILES this copy skipped (deep merge Skips).
-    pub(super) fn skipped_file_count(&self) -> usize {
-        self.skipped_files.load(std::sync::atomic::Ordering::Relaxed)
+    /// The FILES this copy left out, by why.
+    pub(super) fn take_left_inside(&self) -> LeftInside {
+        std::mem::take(&mut *self.left_inside.lock_ignore_poison())
     }
 
     /// The source paths a deep merge skipped. A MOVE passes these to
