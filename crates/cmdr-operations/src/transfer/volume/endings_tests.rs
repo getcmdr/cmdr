@@ -222,7 +222,7 @@ async fn the_history_of_a_stopped_copy_counts_what_landed_and_is_still_there() {
             to,
         });
 
-        let sources = app_path_bufs(&["/a", "/b-never.txt"]);
+        let sources = app_path_bufs(["/a", "/b-never.txt"]);
         let ended = copy_volumes_with_progress(
             events,
             "op",
@@ -272,7 +272,7 @@ async fn move_inside(
         "op",
         state,
         Arc::clone(volume),
-        &app_path_bufs(&[source]),
+        &app_path_bufs([source]),
         &app_path_buf("/dst"),
         &skipping(),
     )
@@ -330,7 +330,7 @@ async fn an_item_already_in_place_counts_on_a_volume_that_renames_by_copy() {
         "op",
         &state,
         bucket,
-        &app_path_bufs(&["/dst/here.txt", "/src/album"]),
+        &app_path_bufs(["/dst/here.txt", "/src/album"]),
         &app_path_buf("/dst"),
         &skipping(),
     )
@@ -352,7 +352,7 @@ async fn journaled(verb: WriteOperationType, bound: Option<ExpectedSources>) -> 
     seed(&dest, &["/clash.txt"]).await;
     let events = Arc::new(CollectorEventSink::new());
     let sink: Arc<dyn OperationEventSink> = Arc::clone(&events) as _;
-    let sources: Vec<AppPathBuf> = app_path_bufs(&["/clash.txt", "/new.txt"]);
+    let sources: Vec<AppPathBuf> = app_path_bufs(["/clash.txt", "/new.txt"]);
     let (from, to, root) = ("share".to_string(), "phone".to_string(), app_path_buf("/"));
     let started = if verb == WriteOperationType::Copy {
         engine
