@@ -6,9 +6,9 @@
 use cmdr_fs::log_private::LogPrivate;
 
 use crate::favorites::store::FavoriteVolume;
-use crate::file_system::volume::ConnectionState;
 use crate::network::known_shares::CompletedMove;
 use crate::volume_broadcast::{self, MovedPlace, ServerPlaceMoved};
+use cmdr_fs::volume::ConnectionState;
 
 /// Completes a share's pending move at its first mount at the new address: favorites
 /// re-key to the id the mount reported, and the panes follow (`ServerPlaceMoved`).

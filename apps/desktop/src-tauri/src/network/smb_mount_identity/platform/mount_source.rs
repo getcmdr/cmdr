@@ -5,7 +5,7 @@ use super::MountIdentity;
 pub(crate) fn identity_from_statfs(mount_path: &str) -> Option<MountIdentity> {
     let info = crate::volumes::get_smb_mount_info(mount_path)?;
     Some(MountIdentity {
-        volume_id: crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share),
+        volume_id: cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share),
         share_root: info.subpath.unwrap_or_default(),
     })
 }

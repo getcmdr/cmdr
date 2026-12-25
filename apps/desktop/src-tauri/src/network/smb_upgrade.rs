@@ -122,7 +122,7 @@ where
 /// directly" recovery path after a share dropped; short-circuiting it would
 /// dead-end the user on a broken volume.
 pub(crate) fn is_already_direct(volume_id: &str) -> bool {
-    use crate::file_system::volume::{BackendKind, ConnectionState};
+    use cmdr_fs::volume::{BackendKind, ConnectionState};
     // ❗ Both halves: a live SFTP or WebDAV session also reports `Direct`, and
     // treating one as an upgraded share would skip the mount this function guards.
     crate::volume_registry::get_volume_manager()
@@ -237,7 +237,7 @@ impl AdopterTries {
 }
 
 fn adopter_volume_id(info: &SmbMountInfo) -> VolumeId {
-    crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share)
+    cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share)
 }
 
 /// This run's [`AdopterTries`].
@@ -258,7 +258,7 @@ pub(crate) fn shares_to_adopt(
 ) -> Vec<(String, SmbMountInfo)> {
     let mut picked: Vec<(VolumeId, String, SmbMountInfo)> = Vec::new();
     for (mount_path, info) in kernel_smb_mounts {
-        let volume_id = crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share);
+        let volume_id = cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share);
         if served_by_smb_volume(volume_id.as_str()) {
             continue;
         }
@@ -292,7 +292,7 @@ pub(crate) fn shares_to_adopt(
 /// before `register` swaps the new volume in.
 pub(crate) async fn register_replacing_predecessor(
     volume_id: &VolumeId,
-    new_volume: std::sync::Arc<dyn crate::file_system::volume::Volume>,
+    new_volume: std::sync::Arc<dyn cmdr_fs::volume::Volume>,
 ) {
     let manager = crate::volume_registry::get_volume_manager();
     // Ask BEFORE retiring anyone. When a second mount root claims this ID (macOS
@@ -335,7 +335,7 @@ pub(crate) async fn register_session_unless_switched_off(
     servers: &[&str],
     share: &str,
 ) -> Result<(), DirectOffScope> {
-    use crate::file_system::volume::Volume as _;
+    use cmdr_fs::volume::Volume as _;
 
     let switch = volume.off_switch();
     note_session(volume_id.as_str(), servers, share, switch.clone());
@@ -356,10 +356,7 @@ pub(crate) async fn register_session_unless_switched_off(
 /// A no-op unless both sides are `SmbVolume`s. The registry deals in
 /// `dyn Volume`, and a mount anchor is a notion only this backend has. Why the
 /// exchange goes both ways: `SmbVolume::exchange_mount_roots_with`.
-fn carry_mount_roots(
-    incumbent: Option<&dyn crate::file_system::volume::Volume>,
-    newcomer: &dyn crate::file_system::volume::Volume,
-) {
+fn carry_mount_roots(incumbent: Option<&dyn cmdr_fs::volume::Volume>, newcomer: &dyn cmdr_fs::volume::Volume) {
     use cmdr_smb::volume::SmbVolume;
 
     let (Some(incumbent), Some(newcomer)) = (
@@ -430,7 +427,7 @@ pub(crate) async fn register_smb_volume(
     let share_root = identity.as_ref().map(|i| i.share_root.clone()).unwrap_or_default();
     let volume_id = identity
         .map(|i| i.volume_id)
-        .unwrap_or_else(|| crate::file_system::volume::smb_volume_id(server, port, share));
+        .unwrap_or_else(|| cmdr_fs::volume::smb_volume_id(server, port, share));
 
     // Serialize against any other attempt on this same volume, then re-check under
     // the lock. Another path (a manual "Connect directly", the mount-time upgrade,
@@ -655,7 +652,7 @@ pub(crate) async fn resolve_and_register_smb_volume(
 pub(crate) fn os_mount_at(
     name: &str,
     root: &cmdr_fs::app_path::AppPath,
-) -> Option<std::sync::Arc<dyn crate::file_system::volume::Volume>> {
+) -> Option<std::sync::Arc<dyn cmdr_fs::volume::Volume>> {
     // The OS path the registry read the mount's root from.
     let mount_root = root.to_native_row().ok()?;
     crate::network::smb_mount_gate::os_mount_volume(name, &mount_root)

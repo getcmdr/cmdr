@@ -10,7 +10,7 @@ use super::smb::get_smb_mount_info;
 use cmdr_fs::volume::VolumeId;
 use cmdr_local::linux_mounts;
 
-pub(crate) use crate::file_system::volume::{local_volume_id, smb_volume_id};
+pub(crate) use cmdr_fs::volume::{local_volume_id, smb_volume_id};
 
 /// Volume ID for a mount path: the Linux twin of `volumes::ids::volume_id_for`.
 ///
@@ -65,7 +65,7 @@ fn volume_uuid_for_mount(mount_path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::file_system::volume::path_volume_id;
+    use cmdr_fs::volume::path_volume_id;
 
     #[test]
     fn path_ids_separate_confusable_mount_points() {

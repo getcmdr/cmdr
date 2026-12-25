@@ -7,7 +7,6 @@
 //! the dialog that asked says what came of it.
 
 use crate::file_system::is_direct_smb_enabled;
-use crate::file_system::volume::BackendKind;
 use crate::network::smb_connect_failure::UpgradeError;
 use crate::network::smb_direct_off::{self, AskedBy, DirectOffScope};
 use crate::network::smb_direct_switch::{ShareRead, read_share_within};
@@ -20,6 +19,7 @@ use crate::volume_registry::get_volume_manager;
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::BackendKind;
 use cmdr_fs::volume::{ConnectionState, VolumeScheme};
 use cmdr_operations::LinkDoubt;
 use std::collections::HashMap;

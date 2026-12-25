@@ -14,11 +14,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{AcceptedEdit, ConnectedPlace, PlaceEdit, check};
-use crate::file_system::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::volume_broadcast::{self, RootChangeKind, VolumeRootChanged};
 use crate::volume_registry::VolumeManager;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 
 const PREFIX: &str = "sftp://test_user_1@testnas.local:22";
 

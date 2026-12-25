@@ -176,7 +176,7 @@ fn smb_mount_classifies_without_blocking_enrichment() {
 
     assert_eq!(
         loc.id,
-        crate::file_system::volume::smb_volume_id("192.168.50.10", 445, "testshare")
+        cmdr_fs::volume::smb_volume_id("192.168.50.10", 445, "testshare")
     );
     assert!(loc.name.contains("testshare"), "name shows the share: {}", loc.name);
     assert!(loc.name.contains(" on "), "name shows 'share on server': {}", loc.name);
@@ -202,7 +202,7 @@ fn smb_mount_classifies_without_blocking_enrichment() {
 fn nfs_mount_classifies_without_blocking_enrichment() {
     let m = mount("/Volumes/export", "nfs", "server:/export", true);
     let loc = build_attached_location(&m, forbidden_resolver).expect("NFS mount is an attached volume");
-    assert_eq!(loc.id, crate::file_system::volume::path_volume_id("/Volumes/export"));
+    assert_eq!(loc.id, cmdr_fs::volume::path_volume_id("/Volumes/export"));
     assert_eq!(loc.name, "export");
     assert!(loc.mount_is_read_only, "MNT_RDONLY flag propagates from getfsstat");
     assert_eq!(loc.fs_type.as_deref(), Some("nfs"));
@@ -230,7 +230,7 @@ fn local_mount_runs_the_enrichment_closure() {
 
     assert_eq!(
         loc.id,
-        crate::file_system::volume::local_volume_id(Some("A1B2-C3D4"), "/Volumes/USB")
+        cmdr_fs::volume::local_volume_id(Some("A1B2-C3D4"), "/Volumes/USB")
     );
     let remounted = mount("/Volumes/USB 1", "exfat", "/dev/disk4s1", false);
     let remounted_loc = build_attached_location(&remounted, resolve).expect("local mount is an attached volume");

@@ -2,10 +2,10 @@
 //! nothing to dial, and the share still has to move to the letter.
 
 use super::register_smb_volume;
-use crate::file_system::volume::smb_volume_id;
 use crate::network::os_mount_notice::FallbackNotice;
 use crate::volume_registry::get_volume_manager;
 use crate::volume_registry::test_support::RetiringVolume;
+use cmdr_fs::volume::smb_volume_id;
 
 /// ⏏ took the letter away and the session lived on at the UNC root. The pane lists on the new
 /// letter the moment the mount answers, before the drive watcher hears of it.

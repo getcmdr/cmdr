@@ -442,7 +442,7 @@ async fn smb_integration_mount_non_ascii_share() {
         .unwrap_or_else(|| panic!("a live mount at {} must resolve to a volume", mount.mount_path));
     assert_eq!(
         volume.id,
-        crate::file_system::volume::smb_volume_id(&host, port, share),
+        cmdr_fs::volume::smb_volume_id(&host, port, share),
         "expected the id keyed on (server, port, share) for {share:?}, got {}",
         volume.id
     );
