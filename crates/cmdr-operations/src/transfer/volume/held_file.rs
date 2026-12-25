@@ -23,7 +23,7 @@ use cmdr_operation_log::rollback::ItemResult;
 use cmdr_operation_log::types::SkipReason;
 
 use super::super::super::ledger::{WrittenFile, WrittenIdentity};
-use super::super::super::removal::Stamp;
+use super::super::super::removal::{Stamp, StillThe};
 use super::super::super::reversal::{PresentRecheck, recheck_volume, recheck_volume_link};
 use super::super::super::unblocked_removal::{NodeKind, RemovalRefused, delete_clearing_blockers};
 use crate::rt::Instant;
@@ -117,9 +117,11 @@ impl HeldFile {
         }
         let live = volume.get_metadata(&self.file.path).await?;
         let now = Stamp::of_source(volume, &live);
-        let moved_on = self.stamp.replace(now).is_some_and(|before| before != now);
-        if moved_on {
-            return Ok(PresentRecheck::Skip(SkipReason::Drift));
+        match self.stamp.replace(now).map(|before| before.compare(&now)) {
+            Some(StillThe::Changed) => return Ok(PresentRecheck::Skip(SkipReason::Drift)),
+            // Whoever held it may have saved it, and nothing would show that.
+            Some(StillThe::CantTell) => return Ok(PresentRecheck::Skip(SkipReason::UnverifiablePrecondition)),
+            Some(StillThe::Same) | None => {}
         }
         Ok(recheck_volume(&self.file.identity, live.size, &self.file.path))
     }

@@ -235,9 +235,10 @@ it. So a removal remembers its last look:
 - **On a disk**, the date (`reversal.rs::LastTry`): two stats of the landed file, so the reasons the ledger holds no
   mtime don't apply. A move back needs none of this, since its rename loses nothing.
 - **On a volume**, the whole stamp (`volume/held_file.rs::HeldFile`), plus the folders above it (`LinksOnTheWay`, which
-  every item asks about the folders the operation made, held or not). A server's stat follows links, so once the copy's
-  folder has become a link to the originals, "the copy" is an original. By what changed, ❌ never by a link's date: a
-  server's clock is off by more than these waits last.
+  every item asks about the folders the operation made, held or not). Without a size or a date a save during the wait
+  can't show, so the file stays. A server's stat follows links, so once the copy's folder has become a link to the
+  originals, "the copy" is an original. By what changed, ❌ never by a link's date: a server's clock is off by more than
+  these waits last.
 
 A file nothing holds asks about the operation's own folders alone, each look good for five seconds.
 
