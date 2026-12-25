@@ -20,6 +20,8 @@ socket (`unix.rs`, `windows.rs`), identifies and pins each peer (`peer/`), and s
 - **A socket caller is `Caller::Socket { standing }`, never direct mode** (`Door::Socket(peer)` → `ToolCtx::for_socket`),
   with today's off-direct rule until grants decide (#1994). Its identity is the one pinned at accept. ❌ Never re-read
   by pid; ❌ never keyed by anything the peer sends (the client name only labels).
+- **`resources/read` builds the same `ToolCtx` as `tools/call`** and asks `admit` (`read_resource_as`). ❌ No way in that
+  reads for a client without saying who's asking.
 - **Pin the peer, check after every read** (`socket/pinned.rs`): the macOS audit token re-reads the CURRENT process,
   so a check after an `exec` would credit the wrong program. ❌ Never identify a peer by pid alone.
 - **The socket address is `cmdr_cli::address`'s**, shared with the `cmdr` binary. ❌ Never build the path here.

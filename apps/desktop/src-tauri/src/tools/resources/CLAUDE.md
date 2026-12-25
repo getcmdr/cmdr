@@ -26,6 +26,9 @@ size bound, so both callers read one thing.
   field stay as-is. `recentErrors` and `cmdr://logs` go through unsalted `crate::redact::redact_line` (bare tokens, ❌
   never a `RedactionContext`), then `without_folders`; `logs` `filter` matches the REDACTED line, ❌ never the raw one (a raw match lets a
   caller probe for a path by line count). Why: `DETAILS.md` § "What renders verbatim".
+- **Under a grant a view is put together from the parts that were judged** (`granted.rs`), ❌ never cut out of the whole
+  one: a new section or view stays out until it has an arm there. ❌ No count, size, or generation that takes in places
+  outside, and no sign that something was left out. `DETAILS.md` § Under a grant.
 - **Builders are pure over an injected snapshot** (`snapshot_volumes`, `snapshot_indexing`, and friends, with `now_*`
   passed in), so formatting is unit-tested off fixtures without a live app. Keep new builders on that seam.
 - **A missing store reads as empty or unknown, ❌ never an error and ❌ never a `0`.** An absent index, an unscored

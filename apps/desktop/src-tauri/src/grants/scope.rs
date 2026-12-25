@@ -90,6 +90,13 @@ impl AgentScope {
         }
     }
 
+    /// Whether the scope leaves out a folder below `path`, an app path: a sum over it, or a score made from what's
+    /// below, would speak of ground outside. A place nothing can tell of counts as one that does.
+    pub(crate) fn leaves_out_below(&self, path: &str) -> bool {
+        self.facts_of(path)
+            .is_none_or(|place| self.resolved.leaves_out_below(&place))
+    }
+
     /// The volume an app path is on and its path there, by name.
     fn facts_of(&self, path: &str) -> Option<PlaceFacts> {
         match crate::app_text::native(path) {

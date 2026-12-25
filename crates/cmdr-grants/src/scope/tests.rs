@@ -600,6 +600,23 @@ fn the_roots_on_a_volume_are_the_outermost_ones_inside() {
     assert_eq!(paths(&protected, "boot-vol"), Vec::<String>::new());
 }
 
+/// A sum over a folder speaks of everything below it.
+#[test]
+fn a_folder_above_one_left_out_is_told_from_one_that_holds_none() {
+    let s = home_scope(&[LentFolder::Documents]);
+    assert!(s.leaves_out_below(&boot(HOME)));
+    assert!(
+        s.leaves_out_below(&boot("/users")),
+        "names fold as the volume folds them"
+    );
+    assert!(!s.leaves_out_below(&boot(&format!("{HOME}/Documents"))));
+    assert!(
+        !s.leaves_out_below(&boot(&format!("{HOME}/Desktop"))),
+        "left out itself"
+    );
+    assert!(!s.leaves_out_below(&on("drive-a", "/")), "another volume");
+}
+
 #[test]
 fn lent_class_per_place() {
     let host = world(two_drives_a_share_a_server_and_a_phone());

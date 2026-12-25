@@ -39,7 +39,10 @@ use crate::tools::ToolError;
 use crate::tools::agent_path::read_path;
 use cmdr_fs::pluralize::grouped;
 
+mod fold;
+pub(super) mod granted;
 mod places;
+pub(crate) use fold::collapse_descendants;
 use places::{BootDisk, on_another_disk};
 
 /// A parsed `cmdr://importance` query.
@@ -227,7 +230,7 @@ fn ranked_volumes(data_dir: &Path, scope: RankedScope<'_>) -> Result<Vec<VolumeI
     match scope.volume {
         Some(v) => match all.into_iter().find(|id| id.as_str() == v) {
             Some(id) => Ok(vec![id]),
-            None => Err(format!("No importance data for volume '{v}'.")),
+            None => Err(no_data_for(v)),
         },
         None => Ok(all
             .into_iter()
@@ -235,6 +238,13 @@ fn ranked_volumes(data_dir: &Path, scope: RankedScope<'_>) -> Result<Vec<VolumeI
             .collect()),
     }
 }
+
+fn no_data_for(volume_id: &str) -> String {
+    format!("No importance data for volume '{volume_id}'.")
+}
+
+/// Which of a store's rows a caller hears about, by volume and the row's own path.
+type Keep<'a> = &'a dyn Fn(&VolumeId, &str) -> bool;
 
 /// Read up to `fetch` rows per requested volume (at or under `scope.under`, at or
 /// above `threshold`), shape each into a [`RankedFolder`] (with no `why` yet), and
@@ -247,6 +257,7 @@ fn read_ranked(
     under: &str,
     fetch: usize,
     threshold: Option<f64>,
+    keep: Option<Keep<'_>>,
 ) -> Result<(Vec<RankedFolder>, bool), String> {
     let mut window_cut = false;
     let mut folders = Vec::new();
@@ -254,7 +265,9 @@ fn read_ranked(
         let index = ImportanceIndex::open(data_dir, &volume_id, available_for(&volume_id));
         let weights = index.top_under(fetch + 1, threshold, under).unwrap_or_default();
         window_cut |= weights.len() > fetch;
-        folders.extend(weights.into_iter().take(fetch).map(|w| RankedFolder {
+        let kept = |path: &str| keep.is_none_or(|keep| keep(&volume_id, path));
+        let weights = weights.into_iter().take(fetch).filter(|w| kept(&w.path));
+        folders.extend(weights.map(|w| RankedFolder {
             volume_id: volume_id.clone(),
             path: w.path,
             score: w.score.value(),
@@ -275,18 +288,26 @@ fn read_ranked(
 /// Read, fold, and grow the window until folding leaves MORE than `keep` rows, the
 /// volume runs out, or the window reaches [`MAX_FOLD_WINDOW`]. Returns the folded
 /// list (untruncated, `why` still empty) and whether the last window was cut.
+///
+/// With `only`, the rows a grant leaves out go before anything folds them in or counts them, one window of the
+/// full size is read whatever they are, and nothing says it was cut: how many there were is what's outside.
 fn read_folded(
     data_dir: &Path,
     scope: RankedScope<'_>,
     keep: usize,
     threshold: Option<f64>,
+    only: Option<Keep<'_>>,
 ) -> Result<(Vec<RankedFolder>, bool), String> {
     // As the ranked rows spell it: they come straight from the store.
     let home = BootDisk::here().home_in_store();
     let under = scope.under;
+    if only.is_some() {
+        let (ranked, _) = read_ranked(data_dir, scope, under.unwrap_or(""), MAX_FOLD_WINDOW, threshold, only)?;
+        return Ok((collapse_descendants(ranked, under, &home), false));
+    }
     let mut fetch = (keep * COLLAPSE_OVERFETCH).clamp(1, MAX_FOLD_WINDOW);
     loop {
-        let (ranked, window_cut) = read_ranked(data_dir, scope, under.unwrap_or(""), fetch, threshold)?;
+        let (ranked, window_cut) = read_ranked(data_dir, scope, under.unwrap_or(""), fetch, threshold, None)?;
         let folders = collapse_descendants(ranked, under, &home);
         if folders.len() > keep || !window_cut || fetch == MAX_FOLD_WINDOW {
             return Ok((folders, window_cut));
@@ -305,58 +326,6 @@ fn annotate_why(folders: &mut [RankedFolder], now_secs: u64) {
     }
 }
 
-/// Fold near-duplicate descendants into the folder above them, over a list ranked
-/// highest first. A row folds into a kept ancestor (same volume) unless it scores at
-/// least [`CLEARLY_HIGHER`] above it; the ancestor's `folded` counts it (plus whatever
-/// had folded into it). Rows keep their ranked order.
-///
-/// Some folders never absorb, so their children keep their own rows: the `under`
-/// folder the caller asked about (listing its children is what asking means), and
-/// `$HOME`, its ancestors, and a volume root, which would otherwise swallow
-/// `Documents` and friends into one generic row. Their children's own descendants
-/// still fold into them.
-pub(crate) fn collapse_descendants(ranked: Vec<RankedFolder>, under: Option<&str>, home: &str) -> Vec<RankedFolder> {
-    let anchor = under.map(|u| u.trim_end_matches('/'));
-    let home = home.trim_end_matches('/');
-    let absorbs = |folder: &RankedFolder| {
-        let path = folder.path.trim_end_matches('/');
-        !path.is_empty()
-            && anchor.is_none_or(|a| !path.eq_ignore_ascii_case(a))
-            && !(home == path || is_strictly_under(home, path))
-    };
-    let mut kept: Vec<RankedFolder> = Vec::new();
-    for mut row in ranked {
-        // A kept ancestor ranks at or above this row, so this row can't be clearly higher.
-        if let Some(ancestor) = kept
-            .iter_mut()
-            .find(|k| k.volume_id == row.volume_id && absorbs(k) && is_strictly_under(&row.path, &k.path))
-        {
-            ancestor.folded += 1 + row.folded;
-            continue;
-        }
-        // Kept descendants that ranked above this row only by a hair fold into it.
-        if absorbs(&row) {
-            kept.retain(|k| {
-                let near_duplicate = k.volume_id == row.volume_id
-                    && is_strictly_under(&k.path, &row.path)
-                    && k.score < row.score + CLEARLY_HIGHER;
-                if near_duplicate {
-                    row.folded += 1 + k.folded;
-                }
-                !near_duplicate
-            });
-        }
-        kept.push(row);
-    }
-    kept
-}
-
-/// Whether `path` sits strictly below `ancestor` (`/` is everything's ancestor).
-fn is_strictly_under(path: &str, ancestor: &str) -> bool {
-    path.strip_prefix(ancestor.trim_end_matches('/'))
-        .is_some_and(|rest| rest.starts_with('/') && rest.len() > 1)
-}
-
 /// The top `n` folders by score across the requested scope, near-duplicates folded.
 pub(crate) fn snapshot_top(
     data_dir: &Path,
@@ -364,8 +333,19 @@ pub(crate) fn snapshot_top(
     scope: RankedScope<'_>,
     now_secs: u64,
 ) -> Result<Vec<RankedFolder>, String> {
+    snapshot_top_of(data_dir, n, scope, now_secs, None)
+}
+
+/// [`snapshot_top`] over the rows `only` keeps.
+fn snapshot_top_of(
+    data_dir: &Path,
+    n: usize,
+    scope: RankedScope<'_>,
+    now_secs: u64,
+    only: Option<Keep<'_>>,
+) -> Result<Vec<RankedFolder>, String> {
     let n = n.min(TOP_N_MAX);
-    let (mut folders, _) = read_folded(data_dir, scope, n, None)?;
+    let (mut folders, _) = read_folded(data_dir, scope, n, None, only)?;
     folders.truncate(n);
     annotate_why(&mut folders, now_secs);
     Ok(folders)
@@ -379,9 +359,20 @@ pub(crate) fn snapshot_threshold(
     scope: RankedScope<'_>,
     now_secs: u64,
 ) -> Result<(Vec<RankedFolder>, bool), String> {
+    snapshot_threshold_of(data_dir, threshold, scope, now_secs, None)
+}
+
+/// [`snapshot_threshold`] over the rows `only` keeps.
+fn snapshot_threshold_of(
+    data_dir: &Path,
+    threshold: f64,
+    scope: RankedScope<'_>,
+    now_secs: u64,
+    only: Option<Keep<'_>>,
+) -> Result<(Vec<RankedFolder>, bool), String> {
     // The next score up that an agent can read, and the lowest exact one that rounds to it.
     let reads_as = (threshold * 10.0 - 1e-9).ceil() / 10.0;
-    let (mut folders, window_cut) = read_folded(data_dir, scope, THRESHOLD_ROW_CAP, Some(reads_as - 0.05))?;
+    let (mut folders, window_cut) = read_folded(data_dir, scope, THRESHOLD_ROW_CAP, Some(reads_as - 0.05), only)?;
     let truncated = window_cut || folders.len() > THRESHOLD_ROW_CAP;
     folders.truncate(THRESHOLD_ROW_CAP);
     annotate_why(&mut folders, now_secs);
@@ -570,10 +561,9 @@ pub(crate) fn build_ranked_text(header: &str, folders: &[RankedFolder], truncate
     lines.join("\n")
 }
 
-/// Build the no-query overview: the usage summary plus a per-volume roster. Written
-/// so an agent's first blind read teaches it the query syntax.
-pub(crate) fn build_overview_text(volumes: &[VolumeOverview]) -> String {
-    let mut lines = vec![
+/// The query syntax the no-query overview leads with.
+fn overview_usage() -> Vec<String> {
+    vec![
         "cmdr://importance — folder-importance scores (which folders matter), offline-capable.".to_string(),
         String::new(),
         "Query modes:".to_string(),
@@ -584,7 +574,13 @@ pub(crate) fn build_overview_text(volumes: &[VolumeOverview]) -> String {
             .to_string(),
         "Near-duplicate descendants fold into the folder above them ([+N folded]).".to_string(),
         String::new(),
-    ];
+    ]
+}
+
+/// Build the no-query overview: the usage summary plus a per-volume roster. Written
+/// so an agent's first blind read teaches it the query syntax.
+pub(crate) fn build_overview_text(volumes: &[VolumeOverview]) -> String {
+    let mut lines = overview_usage();
 
     if volumes.is_empty() {
         lines.push(
@@ -615,6 +611,34 @@ fn scope_label(scope: RankedScope<'_>) -> String {
     let volume = scope.volume.map(|v| format!(" on volume '{v}'")).unwrap_or_default();
     let under = scope.under.map(|u| format!(" under '{u}'")).unwrap_or_default();
     format!("{volume}{under}")
+}
+
+/// `?top=`'s number, or what the view says instead.
+fn parse_top(top: &str) -> Result<usize, String> {
+    top.parse()
+        .map_err(|_| format!("Invalid `top` value '{top}': expected a whole number, for example `?top=20`."))
+}
+
+/// `?threshold=`'s number, or what the view says instead.
+fn parse_threshold(threshold: &str) -> Result<f64, String> {
+    threshold.parse().map_err(|_| {
+        format!("Invalid `threshold` value '{threshold}': expected a number 0.0-1.0, for example `?threshold=0.5`.")
+    })
+}
+
+fn top_header(n: usize, scope: &str) -> String {
+    format!(
+        "Top {} by importance{scope}:",
+        crate::pluralize::pluralize(n as u64, "folder")
+    )
+}
+
+fn threshold_header(value: f64, scope: &str) -> String {
+    format!("Folders scoring at or above {value}{scope}:")
+}
+
+fn threshold_note() -> String {
+    format!("Showing the top {THRESHOLD_ROW_CAP}; more folders match. Raise the threshold to narrow the list.")
 }
 
 /// `cmdr://importance`'s query, parsed, with `path` and `under` read through the agent's path door
@@ -693,40 +717,29 @@ fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, no
     };
 
     if let Some(top) = q.get("top") {
-        let Ok(n) = top.parse::<usize>() else {
-            return format!("Invalid `top` value '{top}': expected a whole number, for example `?top=20`.");
+        let n = match parse_top(top) {
+            Ok(n) => n,
+            Err(refused) => return refused,
         };
         return match snapshot_top(data_dir, n, in_store, now_secs) {
             Ok(folders) => {
                 let folders = as_the_app_names_them(folders);
-                let scope = scope_label(asked);
-                let header = format!(
-                    "Top {} by importance{scope}:",
-                    crate::pluralize::pluralize(n as u64, "folder")
-                );
-                build_ranked_text(&header, &folders, None)
+                build_ranked_text(&top_header(n, &scope_label(asked)), &folders, None)
             }
             Err(msg) => msg,
         };
     }
 
     if let Some(threshold) = q.get("threshold") {
-        let Ok(value) = threshold.parse::<f64>() else {
-            return format!(
-                "Invalid `threshold` value '{threshold}': expected a number 0.0-1.0, for example `?threshold=0.5`."
-            );
+        let value = match parse_threshold(threshold) {
+            Ok(value) => value,
+            Err(refused) => return refused,
         };
         return match snapshot_threshold(data_dir, value, in_store, now_secs) {
             Ok((folders, truncated)) => {
                 let folders = as_the_app_names_them(folders);
-                let scope = scope_label(asked);
-                let header = format!("Folders scoring at or above {value}{scope}:");
-                let note = truncated.then(|| {
-                    format!(
-                        "Showing the top {THRESHOLD_ROW_CAP}; more folders match. Raise the threshold to narrow the list."
-                    )
-                });
-                build_ranked_text(&header, &folders, note.as_deref())
+                let header = threshold_header(value, &scope_label(asked));
+                build_ranked_text(&header, &folders, truncated.then(threshold_note).as_deref())
             }
             Err(msg) => msg,
         };

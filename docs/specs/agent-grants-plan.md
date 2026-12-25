@@ -1066,8 +1066,6 @@ carry `reach` (the build refuses it otherwise), so tell the #1993 builders in fl
     inside a grant should open.
   - No answer says what a link leads to (`list_dir`, `list_pane_files`, `propose_rename_plan`, `multi_rename`).
 - **For later milestones** (found here, not built):
-  - **G4b3**: `cmdr://logs` can name a place a refusal kept quiet about, so it has to stay refused for socket callers,
-    and `resources/read` still goes around `admit`.
   - **G4b4**: a location miss's `nearby` and a share's sibling `readers` name other volumes; `select_volume` answers an
     unknown volume and one outside alike, and `list_volumes` mustn't undo that.
   - **G4b5**: `list_dir`'s sizes come from the index and count folders the grant leaves out, in the rows and in the
@@ -1133,6 +1131,16 @@ commit that implements the filter. Shared rules for every part:
   an un-granted `resources/read` refuses `needsGrant` like any call, so thread the standing, not only the scope.
 - **Files**: `tools/read/state.rs`, `tools/resources/*`, `mcp/handler.rs`, docs.
 - **DONE**: under a test grant without Documents, with the left pane in `~/Documents`, `cmdr://state` withholds it.
+- **As built** (`apps/desktop/src-tauri/src/tools/resources/DETAILS.md` § Under a grant), where it differs:
+  - `cmdr://logs` and `cmdr://dialogs/available` change for a caller **with a grant**, not for every socket caller: one
+    without gets today's answers until G6a refuses it `needsGrant`.
+  - `cmdr://settings` leaves settings out by type (texts and lists), not by looking at the value.
+  - The state holds no `generation`, no folder's recursive size, and no volume's space: each counts places outside.
+- **For G4b4**: `state` and `app_state` filter volumes through `GrantedViews::covers_volume` and leave out their space;
+  `list_volumes` can ask the same judge.
+- **For G4b5**: `list_dir`'s `volume` block still says the whole volume's space.
+- **For G6a**: `cmdr://state` still lists an open `tool-ask` for a caller with a grant, without what it asks, since the
+  server's instructions send a waiting client there. An open `agent-grant` it leaves out.
 
 #### G4b4: volumes, connections, and favorites
 

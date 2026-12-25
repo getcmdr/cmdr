@@ -432,6 +432,21 @@ impl ResolvedScope {
         roots
     }
 
+    /// Whether the scope leaves out a folder somewhere below `place`: what `place` adds up or is judged by then
+    /// speaks of ground outside. By the rules alone; a never-grantable place can sit anywhere.
+    pub fn leaves_out_below(&self, place: &PlaceFacts) -> bool {
+        let Some(place) = self.normalized(place) else {
+            return true;
+        };
+        let path = place.path.as_path();
+        self.rules.iter().any(|rule| {
+            rule.effect == Effect::Exclude
+                && rule.volume == place.volume
+                && rule.depth > path.components().count()
+                && name_fold::strip_folded(&rule.path, path, rule.folding).is_some()
+        })
+    }
+
     /// Whether `place` is a folder above an include root: a walk may touch it to get there, though it isn't inside.
     /// A never-grantable place is never on the way.
     pub fn leads_inside(&self, place: &PlaceFacts) -> bool {

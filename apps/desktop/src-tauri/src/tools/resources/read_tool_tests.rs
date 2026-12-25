@@ -1,9 +1,14 @@
 use serde_json::json;
 use tauri::test::mock_app;
+use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::agent::chat::budget::estimate_serialized_tokens;
 use crate::tools::resources::logs::{LOG_DEFAULT_LIMIT, LogOptions, log_lines_of_window};
+
+fn ask_cmdr() -> ToolCtx {
+    ToolCtx::for_agent(crate::agent::types::TurnOrigin::Text, CancellationToken::new(), None)
+}
 
 fn log_options() -> LogOptions {
     LogOptions {
@@ -19,10 +24,11 @@ async fn the_tool_and_resources_read_give_the_same_string() {
     let app = mock_app();
     let handle = app.handle();
     for uri in ["cmdr://dialogs/available", "cmdr://indexing"] {
-        let direct = crate::tools::resources::read_resource(handle, uri)
-            .await
-            .expect("this view needs nothing but the app");
-        let through_the_tool = execute_read_resource(handle, &json!({ "uri": uri }))
+        let direct =
+            crate::tools::resources::read_resource_as(handle, &ToolCtx::external(CancellationToken::new()), uri)
+                .await
+                .expect("this view needs nothing but the app");
+        let through_the_tool = execute_read_resource(handle, &ask_cmdr(), &json!({ "uri": uri }))
             .await
             .expect("the same view");
         assert_eq!(through_the_tool["text"], direct.text, "{uri}");
@@ -37,7 +43,7 @@ async fn the_tool_and_resources_read_give_the_same_string() {
 #[tokio::test]
 async fn an_unknown_view_refuses_typed() {
     let app = mock_app();
-    let error = execute_read_resource(app.handle(), &json!({ "uri": "cmdr://nope" }))
+    let error = execute_read_resource(app.handle(), &ask_cmdr(), &json!({ "uri": "cmdr://nope" }))
         .await
         .expect_err("no such view");
     assert_eq!(error.data, Some(json!({ "refusal": "unknownResource" })));
@@ -47,7 +53,7 @@ async fn an_unknown_view_refuses_typed() {
 #[tokio::test(start_paused = true)]
 async fn settings_with_no_window_answering_say_so_typed() {
     let app = mock_app();
-    let error = execute_read_resource(app.handle(), &json!({ "uri": "cmdr://settings" }))
+    let error = execute_read_resource(app.handle(), &ask_cmdr(), &json!({ "uri": "cmdr://settings" }))
         .await
         .expect_err("nothing answers on a mock app");
     assert_eq!(error.data, Some(json!({ "refusal": "windowSilent" })));

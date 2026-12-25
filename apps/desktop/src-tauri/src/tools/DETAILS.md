@@ -488,7 +488,9 @@ What each one touches:
 
 - **`search`** and the job tools ask the crate's `CallCtx.scope`: `crates/cmdr-agent-tools/DETAILS.md` § "Under a grant" and
   § "Whose operation it is".
-- **`await`** watches through `resources/granted.rs` (`GrantedViews`). A pane outside times out as `paneOutsideGrant` whatever
+- **`app_state`, `read_resource`, and an outside client's `resources/read`** go through `resources/granted.rs`
+  (`resources/DETAILS.md` § Under a grant).
+- **`await`** watches through the same judge (`GrantedViews`). A pane outside times out as `paneOutsideGrant` whatever
   it shows and whatever was asked of it. A volume outside has no index, another's operation is unknown, and
   `operations_idle` waits for the caller's own. `afterGeneration` refuses and no answer names a generation: that counter moves with every pane.
 
@@ -503,8 +505,8 @@ says which exist.
 them from one source: `for_socket` takes the lookup whole, so a granted caller always comes with its scope, and nobody
 else can carry one. `clear` still refuses `needsGrant` for one without.
 
-Tests: `granted_tests.rs` (whole calls through `execute_tool`), `granted_search_tests.rs` and
-`granted_jobs_tests.rs` (the filters), `agent_path/scoped_tests.rs` (the door over real links),
+Tests: `granted_tests.rs` (whole calls through `execute_tool`), `granted_search_tests.rs`, `granted_jobs_tests.rs`, and
+`granted_views_tests.rs` (the filters), `agent_path/scoped_tests.rs` (the door over real links),
 `../grants/scope_tests.rs`, all over `grant_rig.rs`.
 
 ## The access classes

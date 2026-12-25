@@ -38,7 +38,7 @@ use crate::pluralize::pluralize;
 use crate::search::query::format_size;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
-    KnownSize, LifecycleStatus, OperationSnapshot, OperationStatus, TransferActivity, TransferTreeRow,
+    KnownSize, LifecycleStatus, OperationSnapshot, OperationStatus, Operations, TransferActivity, TransferTreeRow,
     TransferTreeView, TransferTreeViewRequest, TreeRowKind, TreeRowState, WriteConflictEvent, WriteLockedSourcesEvent,
     WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
@@ -66,9 +66,13 @@ pub(crate) struct OperationRow {
 /// clash the operation is parked on.
 pub(crate) fn snapshot_operations() -> Vec<OperationRow> {
     // Before `install` nothing is registered.
-    let Ok(engine) = crate::operations_host::operations() else {
-        return Vec::new();
-    };
+    crate::operations_host::operations()
+        .map(snapshot_operations_of)
+        .unwrap_or_default()
+}
+
+/// [`snapshot_operations`] for `engine`.
+pub(crate) fn snapshot_operations_of(engine: &Operations) -> Vec<OperationRow> {
     engine
         .list_operations()
         .into_iter()

@@ -26,6 +26,9 @@ use tauri::{Emitter, Listener, Manager, Runtime, WebviewWindow};
 
 use logs::{parse_log_options, read_log_tail};
 
+use super::policy::{CallFacts, Refusal, Verdict, admit};
+use super::registry::{Access, Reach};
+use super::{Caller, ToolCtx, ToolError};
 use crate::ignore_poison::IgnorePoison;
 use crate::ui_state::dialog_state::SoftDialogTracker;
 use crate::ui_state::pane_state::PaneStateStore;
@@ -310,13 +313,12 @@ async fn resource_round_trip<R: Runtime>(
     }
 }
 
-/// Read a resource by URI: the one path both callers read through, `resources/read` for an outside
-/// client and the `read_resource` tool for either ([`read_tool`]).
+/// Read a resource by URI, whole: what every caller without a grant gets ([`read_resource_as`] is the way in).
 ///
 /// Supports query parameters on `cmdr://state` (`?include=...&compact=...`) and
 /// `cmdr://logs` (`?since=...&filter=...&limit=...`). See the resource entries
 /// in [`get_all_resources`] for full syntax.
-pub async fn read_resource<R: Runtime>(app: &tauri::AppHandle<R>, uri: &str) -> Result<ResourceContent, ResourceError> {
+async fn read_resource<R: Runtime>(app: &tauri::AppHandle<R>, uri: &str) -> Result<ResourceContent, ResourceError> {
     let (base, query) = split_uri(uri);
     let (content, mime_type) = match base {
         "cmdr://state" => {
@@ -334,7 +336,7 @@ pub async fn read_resource<R: Runtime>(app: &tauri::AppHandle<R>, uri: &str) -> 
             let text = match q.get("volume") {
                 Some(vid) => match indexing::snapshot_volume_indexing(vid) {
                     Some(snap) => indexing::build_volume_debug_text(&snap, now),
-                    None => format!("No index found for volume '{vid}'."),
+                    None => indexing::no_index_text(vid),
                 },
                 None => indexing::build_indexing_text(&indexing::snapshot_indexing(), now),
             };
@@ -371,6 +373,45 @@ pub async fn read_resource<R: Runtime>(app: &tauri::AppHandle<R>, uri: &str) -> 
         mime_type: mime_type.to_string(),
         text: content,
     })
+}
+
+/// A view for the caller behind `ctx`: the way in for every caller, `resources/read` and the `read_resource`
+/// tool alike, so neither goes around [`admit`]. Under a grant the view is `granted.rs`'s.
+///
+/// # Errors
+///
+/// `admit`'s refusal, or [`ResourceError`]'s.
+pub async fn read_resource_as<R: Runtime>(
+    app: &tauri::AppHandle<R>,
+    ctx: &ToolCtx,
+    uri: &str,
+) -> Result<ResourceContent, ToolError> {
+    // What the `read_resource` tool declares.
+    let facts = CallFacts {
+        access: Access::Read,
+        reach: Reach::Filters,
+        pane_inside: None,
+        write: None,
+    };
+    match admit(ctx.caller(), &facts) {
+        Verdict::Allow => {}
+        Verdict::Refuse(refusal) => return Err(refusal.into_error("read_resource")),
+        // No read asks a person or waits for one.
+        Verdict::Ask | Verdict::PlanFirst | Verdict::Queue(_) => {
+            return Err(Refusal::NeedsPerson.into_error("read_resource"));
+        }
+    }
+    match (ctx.scope(), ctx.caller()) {
+        (Some(scope), _) => granted::read(app, ctx, scope, uri).await,
+        // `ToolCtx` can't pair these, and nothing could be judged inside if it did.
+        (
+            None,
+            Caller::Socket {
+                standing: cmdr_grants::Standing::Granted { .. },
+            },
+        ) => Err(Refusal::NeedsGrant.into_error("read_resource")),
+        (None, _) => read_resource(app, uri).await.map_err(ResourceError::into_tool_error),
+    }
 }
 
 /// Whether a window is open and whether Cmdr keeps running without one, so an agent knows up
@@ -435,7 +476,7 @@ async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOpt
         for (label, window) in &windows {
             if label.starts_with("viewer-") {
                 if let Some(path) = extract_viewer_path(window) {
-                    dialog_entries.push(format!("  - type: file-viewer\n    path: \"{}\"", path));
+                    dialog_entries.push(file_viewer_entry(&path));
                 } else {
                     dialog_entries.push("  - type: file-viewer".to_string());
                 }
@@ -457,15 +498,7 @@ async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOpt
                 }
             }
         }
-        if dialog_entries.is_empty() {
-            yaml.push_str("dialogs: []\n");
-        } else {
-            yaml.push_str("dialogs:\n");
-            for entry in &dialog_entries {
-                yaml.push_str(entry);
-                yaml.push('\n');
-            }
-        }
+        yaml.push_str(&dialogs_section(&dialog_entries));
     }
 
     if opts.includes("listings") {
@@ -480,11 +513,7 @@ async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOpt
 
     if opts.includes("operations") {
         let ops = operations::snapshot_operations();
-        let now_ms = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
-        yaml.push_str(&operations::build_operations_yaml(&ops, now_ms));
+        yaml.push_str(&operations::build_operations_yaml(&ops, now_unix_ms()));
     }
 
     if opts.includes("recentErrors") {
@@ -493,6 +522,25 @@ async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOpt
     }
 
     Ok(yaml)
+}
+
+/// The `dialogs:` section over its entries.
+fn dialogs_section(entries: &[String]) -> String {
+    if entries.is_empty() {
+        return "dialogs: []\n".to_string();
+    }
+    format!("dialogs:\n{}\n", entries.join("\n"))
+}
+
+fn file_viewer_entry(path: &str) -> String {
+    format!("  - type: file-viewer\n    path: \"{path}\"")
+}
+
+fn now_unix_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 /// Pure YAML builder for the `listings:` section: the folders open right now, by path. ❌ Never since

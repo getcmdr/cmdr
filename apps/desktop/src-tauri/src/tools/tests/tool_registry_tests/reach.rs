@@ -115,8 +115,14 @@ const EXPECTED_SCOPE_FILTERING_TOOLS: &[(&str, ScopeFilter)] = &[
         ScopeFilter::ProvenBy("jobs_tests::anothers_operation_reads_like_one_that_never_was"),
     ),
     ("list_volumes", ScopeFilter::Pending),
-    ("app_state", ScopeFilter::Pending),
-    ("read_resource", ScopeFilter::Pending),
+    (
+        "app_state",
+        ScopeFilter::ProvenBy("views_tests::a_pane_outside_is_withheld_whatever_is_in_it"),
+    ),
+    (
+        "read_resource",
+        ScopeFilter::ProvenBy("views_tests::a_pane_outside_is_withheld_whatever_is_in_it"),
+    ),
     (
         "await",
         ScopeFilter::ProvenBy("jobs_tests::await_says_nothing_about_a_pane_outside"),
@@ -238,14 +244,7 @@ fn each_scope_filtering_tool_is_exactly_its_allowlist() {
         .collect();
     assert_eq!(
         pending,
-        [
-            "list_volumes",
-            "app_state",
-            "read_resource",
-            "connect_volume",
-            "upgrade_smb_to_direct",
-            "favorites",
-        ],
+        ["list_volumes", "connect_volume", "upgrade_smb_to_direct", "favorites"],
         "a name leaves `Pending` in the commit that filters it"
     );
 }
@@ -259,6 +258,7 @@ fn every_scope_filter_names_a_cell_that_exists() {
         let source = match cell.split_once("::") {
             Some(("search_tests", _)) => include_str!("../../granted_search_tests.rs"),
             Some(("jobs_tests", _)) => include_str!("../../granted_jobs_tests.rs"),
+            Some(("views_tests", _)) => include_str!("../../granted_views_tests.rs"),
             _ => panic!("'{tool}' names no module of `tools::granted`: {cell}"),
         };
         let name = cell.rsplit("::").next().unwrap_or_default();

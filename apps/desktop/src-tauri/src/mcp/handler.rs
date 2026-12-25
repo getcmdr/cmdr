@@ -19,7 +19,7 @@ use tauri::{AppHandle, Runtime};
 
 use super::socket::SocketPeer;
 use crate::grants;
-use crate::tools::resources::{get_all_resources, read_resource};
+use crate::tools::resources::{get_all_resources, read_resource_as};
 use crate::tools::{ToolCtx, ToolError, ToolId, execute_tool, get_all_tools};
 
 /// What a client reads at `initialize` to decide when to reach for this server.
@@ -179,11 +179,16 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
-        let content = read_resource(&self.app, &request.uri)
+        // The caller a tool call builds: what a view may say depends on who's asking.
+        let declared = context.peer.peer_info().map(|info| info.client_info.name.clone());
+        let ctx = self.ctx(context.ct, declared.as_deref());
+        #[cfg(test)]
+        tests::saw(&ctx);
+        let content = read_resource_as(&self.app, &ctx, &request.uri)
             .await
-            .map_err(|refused| wire_error(refused.into_tool_error()))?;
+            .map_err(wire_error)?;
         let contents = ResourceContents::TextResourceContents {
             uri: shown(content.uri),
             mime_type: Some(content.mime_type),
@@ -311,7 +316,7 @@ pub(super) mod tests {
 
     static TOOL_CALLS_RUNNING: AtomicUsize = AtomicUsize::new(0);
 
-    /// Every context a `tools/call` built, in order, so a socket test sees what each call stood on.
+    /// Every context a `tools/call` or a `resources/read` built, in order, so a socket test sees what each call stood on.
     static SEEN: std::sync::Mutex<Vec<(crate::tools::Caller, Option<grants::AgentCall>)>> =
         std::sync::Mutex::new(Vec::new());
 

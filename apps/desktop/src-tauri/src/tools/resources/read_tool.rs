@@ -1,6 +1,6 @@
 //! The `read_resource` tool: the `cmdr://` views as a tool result, for a caller with no
 //! `resources/read` (the agent). It adds only a size bound: the text comes from the same
-//! [`read_resource`](super::read_resource) an outside client's `resources/read` calls, byte for byte.
+//! [`read_resource_as`](super::read_resource_as) an outside client's `resources/read` calls, byte for byte.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -9,7 +9,7 @@ use tauri::{AppHandle, Runtime};
 use crate::agent::chat::budget::{CHARS_PER_TOKEN_ESTIMATE, MAX_TOOL_RESULT_TOKENS};
 use crate::tools::refusal_tokens;
 use crate::tools::sensitive::Protected;
-use crate::tools::{ToolError, ToolResult};
+use crate::tools::{ToolCtx, ToolError, ToolResult};
 
 /// Why a view didn't read. Typed, so nobody reads a sentence to find out.
 #[derive(Debug)]
@@ -121,7 +121,7 @@ fn window_of(uri: &str, text: &str, offset: usize) -> ResourceWindow {
 }
 
 /// `read_resource`: one view, bounded and honest about the bound.
-pub async fn execute_read_resource<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_read_resource<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let uri = params
         .get("uri")
         .and_then(Value::as_str)
@@ -129,9 +129,7 @@ pub async fn execute_read_resource<R: Runtime>(app: &AppHandle<R>, params: &Valu
     let offset = params.get("offset").and_then(Value::as_u64).unwrap_or(0);
     let offset = usize::try_from(offset).unwrap_or(usize::MAX);
 
-    let content = super::read_resource(app, uri)
-        .await
-        .map_err(ResourceError::into_tool_error)?;
+    let content = super::read_resource_as(app, ctx, uri).await?;
     serde_json::to_value(window_of(uri, &content.text, offset)).map_err(|e| ToolError::internal(e.to_string()))
 }
 

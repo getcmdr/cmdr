@@ -16,7 +16,8 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::holds_escape;
 use super::volumes::{VolumeSnapshot, snapshot_volume_map};
-use crate::tools::{ToolError, ToolResult};
+use crate::tools::resources::granted::{self, GrantedViews};
+use crate::tools::{ToolCtx, ToolError, ToolResult};
 use crate::ui_state::PaneStateStore;
 use crate::ui_state::pane_state::PaneState;
 
@@ -185,7 +186,10 @@ pub fn app_state_schema() -> Value {
 }
 
 /// Handler: read the pane store + snapshot volumes, then shape it.
-pub async fn execute_app_state<R: Runtime>(app: &AppHandle<R>, _params: &Value) -> ToolResult {
+pub async fn execute_app_state<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, _params: &Value) -> ToolResult {
+    if let Some(scope) = ctx.scope() {
+        return granted::app_state(app, &GrantedViews::open(app, ctx, scope).await?).await;
+    }
     let store = app
         .try_state::<PaneStateStore>()
         .ok_or_else(|| ToolError::internal("Pane state isn't available yet"))?;

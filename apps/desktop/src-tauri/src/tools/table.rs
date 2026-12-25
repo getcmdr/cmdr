@@ -737,7 +737,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Filters,
         load: Load::Deferred,
-        run: app_params read_tool::execute_read_resource
+        run: ctx_params read_tool::execute_read_resource
     },
 
     // ── Reads, proposals, memory, and connecting ──────────────────────────────
@@ -752,7 +752,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Filters,
         load: Load::Core,
-        run: app_params crate::tools::read::state::execute_app_state
+        run: ctx_params crate::tools::read::state::execute_app_state
     },
     // The one tool that reads user files' CONTENTS (bounded: up to 200 paths, a line window
     // of text per file, spreadsheet rows, archive entry names, image header facts, never bytes). Answers

@@ -612,3 +612,6 @@ mod search_tests;
 #[cfg(all(test, unix))] // the cells place real folders and links
 #[path = "granted_tests.rs"]
 mod tests;
+#[cfg(all(test, unix))] // the cells place real folders and links
+#[path = "granted_views_tests.rs"]
+mod views_tests;
