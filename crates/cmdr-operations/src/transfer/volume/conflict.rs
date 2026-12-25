@@ -82,6 +82,10 @@ pub(super) struct ResolvedConflict {
 
 /// What a clash comes to.
 #[derive(Debug)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one short-lived value per clash, taken apart where it's returned: a box would buy nothing"
+)]
 pub(super) enum ClashOutcome {
     /// The item lands here.
     Land(ResolvedConflict),
