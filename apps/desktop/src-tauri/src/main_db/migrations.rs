@@ -212,7 +212,7 @@ pub(super) fn read_schema_version(conn: &Connection) -> Result<u32, AgentStoreEr
 /// Version 1: the initial schema. Conversations, per-message rows with typed
 /// `content_blocks` JSON, an external-content FTS5 index over message text kept in sync
 /// by triggers, and a per-day/per-thread/per-model cost meter. All classification
-/// columns are TEXT tokens ([`super::super::types`] / the LLM seam) so the DB stays
+/// columns are TEXT tokens ([`super::types`] / the LLM seam) so the DB stays
 /// `sqlite3`-inspectable. Rationale for each table: `DETAILS.md`.
 fn migrate_v1_initial(tx: &Transaction<'_>) -> rusqlite::Result<()> {
     tx.execute_batch(

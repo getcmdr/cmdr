@@ -28,7 +28,7 @@ const LOG_TARGET: &str = "agent::memory";
 pub const OUTCOMES_FILE: &str = "outcomes.md";
 
 /// The most the decision log may hold on disk, on top of what the agent's own notes may
-/// ([`MEMORY_MODEL_MAX_BYTES`](super::MEMORY_MODEL_MAX_BYTES)): neither counts against the other
+/// ([`MEMORY_MODEL_MAX_BYTES`](super::store::MEMORY_MODEL_MAX_BYTES)): neither counts against the other
 /// (`store.rs`'s `Budget`).
 ///
 /// 8 KB holds about 33 lessons as they really read, names and reasons included; what 4 and 16
