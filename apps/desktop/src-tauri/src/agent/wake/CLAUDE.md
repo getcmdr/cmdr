@@ -46,7 +46,7 @@ an interest score, scores deadlines, and a wake turns what waits into one budget
   `ProviderChanged`. Two refusals in a row raise the corner's `providerRefusing` notice; the streak is stored, and a launch keeps it (`ProviderConfigured`). ⚠️ Spacing is NOT the
   cadence slider. ❌ Nothing the user types is capped.
 
-What it produces: `../suggested_ops/CLAUDE.md`. The store: `../../main_db/proposals/CLAUDE.md`.
+What it produces: `../../suggested_ops/CLAUDE.md`. The store: `../../main_db/proposals/CLAUDE.md`.
 
 The schedule, the readiness gate, the backoffs, and the channel: `DETAILS.md`. Read it before any non-trivial work here:
 editing, planning, reorganizing, or advising.

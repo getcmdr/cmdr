@@ -361,19 +361,23 @@ All under `apps/desktop/src-tauri/src/`.
   `apps/desktop/src-tauri/src/state_recovery/CLAUDE.md`
 - `agent/`: The in-app AI agent, whose first user-facing slice is "Ask Cmdr" (a chat rail). Its `agent/llm/` holds the
   provider-agnostic `AgentLlm` seam over the shipped `genai` client, its deterministic fake, and the typed message-part
-  model that keeps opaque provider reasoning state lossless. Its `agent/suggested_ops/` is the service over the proposal
-  spine. Its `agent/wake/` is the proactive half: the pure noticing pipeline plus the thread that owns the inbox, the
-  timer, and the wakes it hands off. Its `agent/memory/` is the agent's own notes: a jailed, capped Markdown folder
-  under the app data dir, fed back into every turn's prefix. Its `agent/outcomes.rs` closes the loop, recording what the
-  user did with each proposal on the two channels that reach them and the agent. Its `agent/tool_gate.rs` dispatches the
-  top-level `tools/` toolset, where `tools::policy::admit` alone decides (`apps/desktop/src-tauri/src/tools/DETAILS.md`
-  § The rule), and `agent/line/` says what the rail shows of each call. Its `agent/activity/` is the activity view's
-  merged history over the agent's stores, the operation log, and the security log. The promise is in
-  `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its `apps/desktop/src-tauri/src/agent/CLAUDE.md`
+  model that keeps opaque provider reasoning state lossless. Its `agent/suggestion_answers/` is what the user's answer
+  to a suggestion does over the proposal spine. Its `agent/wake/` is the proactive half: the pure noticing pipeline plus
+  the thread that owns the inbox, the timer, and the wakes it hands off. Its `agent/memory/` is the agent's own notes: a
+  jailed, capped Markdown folder under the app data dir, fed back into every turn's prefix. Its `agent/outcomes.rs`
+  closes the loop, recording what the user did with each proposal on the two channels that reach them and the agent. Its
+  `agent/tool_gate.rs` dispatches the top-level `tools/` toolset, where `tools::policy::admit` alone decides
+  (`apps/desktop/src-tauri/src/tools/DETAILS.md` § The rule), and `agent/line/` says what the rail shows of each call.
+  Its `agent/activity/` is the activity view's merged history over the agent's stores, the operation log, and the
+  security log. The promise is in `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its
+  `apps/desktop/src-tauri/src/agent/CLAUDE.md`
 - `main_db/`: `main.db`, the durable database `agent/`, `tools/`, and `ai/` share, below all three: the migration
   ladder, the connections, the consent records, and in `main_db/proposals/` the proposal spine (sweeps, reviewable
   groups, ops, and the claim transaction that binds an approval to what the user saw). See its
   `apps/desktop/src-tauri/src/main_db/CLAUDE.md`
+- `suggested_ops/`: proposing over that spine, below `tools/`, whose propose tools call it: selector resolution against
+  the drive index, the review's facts, the saved servers a card is checked against, and the acceptance-rate metric. See
+  its `apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md`
 - `downloads/`: `notify`-based `~/Downloads` watcher, FDA-gated, browser-rename-aware filter, Cmdr-own-write ignore set
 - `search/`: In-memory search index (lazy load, rayon parallel scan, glob/regex) + the host of AI query translation
   (`apps/desktop/src-tauri/src/search/ai.rs`; the pipeline is `cmdr_search::translate`)

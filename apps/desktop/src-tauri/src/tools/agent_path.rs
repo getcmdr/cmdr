@@ -484,7 +484,7 @@ async fn refuse_an_ambiguous_name(path: &AppPath, host: &AppHost) -> Result<(), 
 /// text names, else `None`: the [`Use::WriteTarget`] check a proposal passed at creation,
 /// re-run each time its review renders, since a link can appear under a destination while the
 /// group waits. Disclosure only: ❌ never a refusal at execution, where an approved group runs
-/// as if the person had started it (`agent/suggested_ops/CLAUDE.md`). A walk that can't finish
+/// as if the person had started it (`agent/suggestion_answers/CLAUDE.md`). A walk that can't finish
 /// (a hung mount past the host's deadline) is [`Landing::Unchecked`], ❌ never "lands as named":
 /// silence there would read as the drive the card names.
 ///

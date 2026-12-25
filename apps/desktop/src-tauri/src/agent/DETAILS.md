@@ -27,8 +27,10 @@ The backend modules:
   ladder (mirroring `crates/cmdr-operation-log/src/store/`), the consent records, and the durable proposal spine.
   `agent::start(app)` opens it, registers the `AgentDb` handle, and runs the interrupted-proposal sweep once, modeled on
   `operation_log_host::start`. Depth: `../main_db/DETAILS.md`, `../main_db/proposals/DETAILS.md`.
-- `suggested_ops/`: the service over the spine — resolving a selector to a frozen op list against the drive index,
-  wrapping the store's claim, and the acceptance-rate metric. Depth: `suggested_ops/DETAILS.md`.
+- `suggestion_answers/`: what the user's answer to a suggestion does: wrapping the store's claim, the approval bridge,
+  a server card's save, and the rejection. Depth: `suggestion_answers/DETAILS.md`.
+- `../suggested_ops/`: the half below, which `tools/` calls: resolving a selector to a frozen op list against the drive
+  index, the review's facts, and the acceptance-rate metric. Depth: `../suggested_ops/DETAILS.md`.
 - `tool_gate.rs`: the dispatch that shapes what `admit` decides, before `execute_tool`, plus `line/`, what the rail says
   about a call. Its `propose_rename_plan` branch skips `execute_tool`, so it runs the schema gate and the path door
   (`../tools/agent_path.rs`) itself. Depth: `line/DETAILS.md`, `../tools/DETAILS.md` § The dispatch gate and § An
@@ -184,7 +186,7 @@ Each line is a pointer, not a restatement: the mechanism lives in the doc named 
     accepted preflight so no name reaches the filesystem unchecked. `../tools/propose/CLAUDE.md`,
     `../tools/propose/DETAILS.md` § Revising one row.
 11. **Every row that reaches the filesystem was preflighted with a fingerprint the writer rechecks.** No path around the
-    proposal may skip it. `../main_db/proposals/CLAUDE.md`, `suggested_ops/DETAILS.md` § The approval bridge. Compress is the
+    proposal may skip it. `../main_db/proposals/CLAUDE.md`, `suggestion_answers/DETAILS.md` § The approval bridge. Compress is the
     documented single exception, and that `DETAILS.md` says what would make it stop being safe.
 12. **Evidence validation proves the model READ something, never that the name is right.** So the review surface must
     show how thin a match is, and the offline eval targets the genuine-quote-wrong-name case rather than asserting a
@@ -304,7 +306,7 @@ Vocabulary: "the agent" is this feature; external MCP clients are "outside clien
 - **D32**: No `priority` column; the producing model is provenance only. Why: YAGNI; no logic on a model's
   "authoritativeness". Built.
 - **D33**: Apply rides the shipped `OperationManager` and op pipeline. Why: zero new write paths; preflight, conflicts,
-  progress, and rollback for free. Built (`suggested_ops/` bridge).
+  progress, and rollback for free. Built (`suggestion_answers/` bridge).
 - **D34**: No subagents; one agent with job types (wake, chat, planner, summarizer), each with its own prompt, context
   recipe, and model slot. Why: one brain; a hierarchy is unearned. Wake and chat are built; planner and summarizer are
   unbuilt.
@@ -333,7 +335,7 @@ Vocabulary: "the agent" is this feature; external MCP clients are "outside clien
 - **D45**: Prompts as Markdown templates with frontmatter, `minijinja` only where needed, dev hot-reload, and a
   `prompt-lint` check. Why: fast iteration, template drift caught in CI. Unbuilt (prompts are Rust source).
 - **D46**: Proposal acceptance rate is the north-star metric. Why: it measures suggestion quality directly. Built
-  (`suggested_ops/analytics.rs`).
+  (`../suggested_ops/analytics.rs`).
 - **D47**: The data-dir rename is decoupled from agent work. Why: a cosmetic change with plugin and migration risk
   mustn't block the agent.
 - **D48**: A navigation-intent log is local-only, opt-out, with ~90-day retention. Why: high-signal input needs a

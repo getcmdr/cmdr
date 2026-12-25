@@ -10,12 +10,12 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use super::migrated_conn;
-use crate::agent::suggested_ops::server::test_fixtures::{
-    NFS_ID, S3_ACCOUNT, S3_BUCKET_ID, SFTP_ID, SMB_SHARE, WEBDAV_ID, saved, sftp_saved, smb_saved,
-};
 use crate::main_db::proposals::{ServerDraft, get_group, read_server_proposal};
 use crate::main_db::types::{DraftProtocol, ProposalStatus, ProposalVerb, TurnOrigin};
 use crate::network::ssh_config::{SshHost, SshProxy};
+use crate::suggested_ops::server::test_fixtures::{
+    NFS_ID, S3_ACCOUNT, S3_BUCKET_ID, SFTP_ID, SMB_SHARE, WEBDAV_ID, saved, sftp_saved, smb_saved,
+};
 use crate::tools::suggestions::server::{ServerRefusal, apply_server, problem_content};
 use crate::tools::suggestions::server_plan::{FieldRule, Known, PlannedServer, ServerProblem, SshNames, plan_server};
 

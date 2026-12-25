@@ -7,7 +7,6 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use super::{FakeIndex, NOW, apply_over, indexed, local_facts, migrated_conn, volume};
-use crate::agent::suggested_ops::{DriveIndex, SelectorRefusal};
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, MissToken};
 use crate::location::resolve::{VolumeFact, VolumeFacts};
@@ -15,6 +14,7 @@ use crate::location::same_share::Via;
 use crate::location::share_identity;
 use crate::main_db::proposals::{get_group, page_ops};
 use crate::network::server_guid::GuidProof;
+use crate::suggested_ops::{DriveIndex, SelectorRefusal};
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::suggestions::input::{GroupProblem, PlannedOps, PlannedSources, plan_sweep};
 use crate::tools::suggestions::problem::PlaceField;

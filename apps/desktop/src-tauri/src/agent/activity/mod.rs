@@ -44,6 +44,12 @@ pub fn announce(store: ActivityStore) {
     }
 }
 
+/// A proposal group moved: the view lists every group with where it stands. `lib.rs` hands this to
+/// `suggested_ops`, which can't name this module.
+pub fn on_suggestions_moved() {
+    announce(ActivityStore::Proposals);
+}
+
 /// Wire the event and start the prune. From `agent::start`, once `main.db` is open.
 pub fn start(app: &AppHandle, db_path: std::path::PathBuf) {
     let _ = APP.set(app.clone());

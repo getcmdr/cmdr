@@ -13,27 +13,17 @@
 //! runs, then the completion writes.
 
 mod app_saver;
-mod card;
-mod placement;
-mod saved;
 
-#[cfg(test)]
-pub(crate) mod test_fixtures;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use app_saver::AppSaver;
-pub(crate) use card::server_card;
-pub use card::{ServerField, ServerFieldView, ServerProposalView};
-pub(crate) use placement::{AddClash, SFTP_PORT, SMB_PORT};
-pub(crate) use saved::SavedServers;
 
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use rusqlite::Connection;
 
-use super::changed::{self, SuggestionChange};
 use crate::agent::memory::MemoryStore;
 use crate::main_db::AgentStoreError;
 use crate::main_db::proposals::{
@@ -44,6 +34,8 @@ use crate::network::manual_servers::{AddServerError, ManualConnectResult};
 use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::ssh_config::SshHost;
 use crate::saved_servers::{PlaceEdit, ServerTarget};
+use crate::suggested_ops::server::{AddClash, SMB_PORT, SavedServers};
+use crate::suggested_ops::{SuggestionChange, announce};
 
 const LOG_TARGET: &str = "agent::suggested_ops";
 
@@ -207,7 +199,7 @@ pub(crate) async fn approve_server_within(
         ServerClaimOutcome::NotAServerGroup => return Ok(ServerApprovalOutcome::NotAServerGroup),
         ServerClaimOutcome::Unknown => return Ok(ServerApprovalOutcome::Unknown),
     };
-    changed::announce(conn, SuggestionChange::Approved, Some(group_id));
+    announce(conn, SuggestionChange::Approved, Some(group_id));
 
     let checked = ssh_name_still_holds(&claimed.draft, saver).and_then(|()| plan_save(&claimed, &saver.saved()));
     let planned = match checked {
@@ -245,7 +237,7 @@ pub(crate) async fn approve_server_within(
     if mark_server_group_completed(conn, group_id, None)? != CompleteOutcome::Completed {
         log::warn!(target: LOG_TARGET, "server group {group_id} saved but was no longer approved to complete");
     }
-    super::analytics::group_approved(claimed.group.verb, 0);
+    crate::suggested_ops::analytics::group_approved(claimed.group.verb, 0);
     crate::agent::outcomes::record_completion(conn, memory, group_id, now);
     Ok(ServerApprovalOutcome::Saved {
         volume_id: planned.volume_id,

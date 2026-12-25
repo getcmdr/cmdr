@@ -61,13 +61,15 @@ pub struct SuggestionsChanged {
     pub reason: SuggestionChange,
 }
 
-/// The app handle the emitter uses, wired once at startup like the operation manager's.
-/// `None` before wiring, which is every unit test, so emitting is a silent no-op there.
-static SUGGESTIONS_APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+/// The app handle the emitter uses and who else hears a move, wired once at startup like the
+/// operation manager's. `None` before wiring, which is every unit test, so emitting is a silent
+/// no-op there.
+static SUGGESTIONS_APP: std::sync::OnceLock<(tauri::AppHandle, fn())> = std::sync::OnceLock::new();
 
-/// Point the emitter at the app. Startup only.
-pub fn init_suggestions_event_emitter(app: &tauri::AppHandle) {
-    let _ = SUGGESTIONS_APP.set(app.clone());
+/// Point the emitter at the app. Startup only. `moved` hears every move before the windows do:
+/// `lib.rs` hands in the activity view, which lists every group with where it stands.
+pub fn init_suggestions_event_emitter(app: &tauri::AppHandle, moved: fn()) {
+    let _ = SUGGESTIONS_APP.set((app.clone(), moved));
 }
 
 /// Announce that the pending set changed, counting it fresh from the store.
@@ -94,11 +96,10 @@ pub fn announce(conn: &Connection, reason: SuggestionChange, group_id: Option<i6
 }
 
 fn emit(event: SuggestionsChanged) {
-    // The activity view lists every group with where it stands, so any move is news there too.
-    crate::agent::activity::announce(crate::agent::activity::wire::ActivityStore::Proposals);
-    let Some(app) = SUGGESTIONS_APP.get() else {
+    let Some((app, moved)) = SUGGESTIONS_APP.get() else {
         return;
     };
+    moved();
     let _ = event.emit(app);
 }
 

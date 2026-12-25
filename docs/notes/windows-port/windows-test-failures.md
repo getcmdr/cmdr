@@ -77,7 +77,7 @@ bridge. The flip (milestone 4) changes signatures only.
   test engine never owns it (`Source volume 'Test root' does not support export` in the golden copy trace). Test
   fixtures; each crate's conversion gives them an app-path tempdir.
 - **P, a POSIX fixture path read in the host's flavor (63)**:
-  `cmdr agent::suggested_ops::tests::the_drive_index_resolves_a_selector_over_a_real_index`
+  `cmdr suggested_ops::tests::the_drive_index_resolves_a_selector_over_a_real_index`
   (`NotOnVolume { path: "/Users/someone/Downloads" }`),
   `cmdr favorites::target::tests::a_local_folder_is_stat_and_reads_yes_or_no`. A literal `/Users/…` or `/Volumes/…` is
   no local path on Windows, so the code under test answers "not here". Test fixtures. Whether each cell becomes

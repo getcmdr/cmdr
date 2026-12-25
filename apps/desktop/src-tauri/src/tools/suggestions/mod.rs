@@ -1,7 +1,7 @@
 //! The suggested-ops tool surface: how the agent proposes file operations, and how it reads
 //! back what it already proposed.
 //!
-//! Four tools, sitting on `agent/suggested_ops/` and `main_db/proposals/`:
+//! Four tools, sitting on `suggested_ops/` and `main_db/proposals/`:
 //!
 //! - `list_suggestions` (`Access::Read`) — sweeps and groups as summaries with counts.
 //! - `get_suggestion_group` (`Access::Read`) — one group's ops, paged.
@@ -60,7 +60,7 @@ pub(crate) fn stage_for_test(
     let planned = input::plan_sweep(call, 0, facts).expect("the call is valid");
     let report = propose::apply_planned_sweep(
         conn,
-        &crate::agent::suggested_ops::DriveIndex,
+        &crate::suggested_ops::DriveIndex,
         planned,
         None,
         cmdr_operation_log::types::Initiator::Agent,

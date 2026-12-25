@@ -144,7 +144,7 @@ func TestRunAnalyticsEventCatalog_BareCaptureOnlyCountsInAnalyticsRs(t *testing.
 	// An area's event wrappers live in `analytics.rs`, so a bare `capture("…")` there
 	// is an event. The same call elsewhere is some other function, not an emitter.
 	tmp := t.TempDir()
-	writeEventCatalogFile(t, tmp, "apps/desktop/src-tauri/src/agent/suggested_ops/analytics.rs",
+	writeEventCatalogFile(t, tmp, "apps/desktop/src-tauri/src/suggested_ops/analytics.rs",
 		`capture("suggestion_group_proposed", verb, op_count);`)
 	writeEventCatalogFile(t, tmp, "apps/desktop/src-tauri/src/screenshots/grabber.rs",
 		`let frame = capture("main_window", &opts)?;`)

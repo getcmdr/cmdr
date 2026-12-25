@@ -1,7 +1,7 @@
 //! The PII-free analytics event for one Ask Cmdr turn.
 //!
 //! Without this, the agent's funnel starts at the proposal layer, and a zero on the
-//! north-star acceptance rate (`agent/suggested_ops/analytics.rs`) can't be read: "nobody
+//! north-star acceptance rate (`suggested_ops/analytics.rs`) can't be read: "nobody
 //! configured a provider", "chats happen but the model never proposes", and "the capture
 //! path is broken" all look identical from the outside. `ask_cmdr_turn` is the denominator
 //! that separates them, and `proposals` on it is the direct link to the layer below.

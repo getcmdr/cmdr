@@ -1,7 +1,7 @@
 # Proposal spine details
 
 Pull-tier docs for `main_db/proposals/`. Must-knows live in `CLAUDE.md`. The service above:
-`../../agent/suggested_ops/DETAILS.md`. The review surface: `apps/desktop/src/lib/suggested-ops/DETAILS.md`.
+`../../suggested_ops/DETAILS.md`. The review surface: `apps/desktop/src/lib/suggested-ops/DETAILS.md`.
 
 ## Why three levels, and why the middle one is the unit
 
@@ -110,7 +110,7 @@ others stayed approvable and refused with "couldn't read any of these files").
   own `BEGIN IMMEDIATE`: every OTHER pending group's `pending` or `excluded` op on a source path the new op list names
   becomes `superseded`. So two pending groups never share a file. An approved (in-flight) group is the user's answer and
   is never touched.
-- **A run that moved a file away retires the rest.** At settle, the decorator calls `suggested_ops::retire_handled` →
+- **A run that moved a file away retires the rest.** At settle, the decorator calls `suggestion_answers::retire_handled` →
   `retire_handled_elsewhere`: other pending groups' still-offered ops on a path the settled group's `done` ops name
   become `handled_elsewhere`. Only for a verb whose run leaves its sources elsewhere (`ProposalVerb::moves_its_sources`:
   move, rename, trash, delete); a copy, extract, or compress only reads them, so the path still means the file. This is
@@ -149,11 +149,11 @@ run leaves no `approved` rows.
 - **The creation snapshot (`snapshot_size` / `snapshot_mtime` / `snapshot_inode`) is nullable.** A selector fills it
   from the index row; an explicit path list (and a rename plan) gets one bounded stat per path through the source volume before the write
   (`../../tools/suggestions/snapshot.rs`), and a path that was missing, refused, or too slow stays `NULL`. Display
-  only: execution binds a LIVE stat at preflight (`../../agent/suggested_ops/CLAUDE.md`).
+  only: execution binds a LIVE stat at preflight (`../../agent/suggestion_answers/CLAUDE.md`).
 - **`selector` holds the selector's JSON**, for display and provenance. It is never re-run, and that half needs no
-  rule: `../../agent/suggested_ops/tests.rs::a_selector_freezes_at_creation_and_is_never_resolved_again` counts the
+  rule: `../../agent/suggestion_answers/tests.rs::a_selector_freezes_at_creation_and_is_never_resolved_again` counts the
   resolver's calls across propose → preflight → approve and fails at two. Why freezing is what makes "what the user
-  saw is what runs" true: `../../agent/suggested_ops/DETAILS.md`.
+  saw is what runs" true: `../../suggested_ops/DETAILS.md`.
 - Every classification column is a TEXT token, so `main.db` stays `sqlite3`-inspectable and nothing branches on a
   message string.
 - **A server group's `source_volume_id`** is the edited place's id, or `""` for an add, and nothing reads it (§ A server
@@ -211,7 +211,7 @@ intent and deletes it for a file one, in the same transaction.
 **Completion and give-back.** `mark_server_group_completed` is the file group's conditional `approved → completed` plus
 the `ServerSaveNote` (a save that wrote the host but not its share) in the same transaction. `release_claim` gives a
 server claim back unchanged (zero ops, so its no-outcome guard holds trivially); WHEN it may is the approval service's
-call: only a save that wrote nothing (`../../agent/suggested_ops/DETAILS.md` § Approving a server, which also says why no save
+call: only a save that wrote nothing (`../../agent/suggestion_answers/DETAILS.md` § Approving a server, which also says why no save
 writes a note today). A completed group never goes back. `recover_interrupted_groups` freezes an
 `approved` server group as `interrupted`: the app died mid-save, and nothing knows whether it landed.
 
@@ -220,7 +220,8 @@ writes a note today). A completed group never goes back. `recover_interrupted_gr
 
 ## What lives a layer up
 
-Selector resolution, the analytics events, and the propose/approve/reject service are `agent/suggested_ops/`. This
+Selector resolution, the analytics events, and proposing are `../../suggested_ops/`; approving and rejecting are
+`../../agent/suggestion_answers/`. This
 module keeps `rusqlite` as its only real dependency, so nothing about the drive index or analytics can reach into the
 persistence layer.
 
@@ -243,7 +244,7 @@ the pointer). The row is an ordinary `role = 'event'` `ProposalDecided` row; the
 still `approved` with no line yet, and `settle_line` rewrites the line it finds (keeping its id and `seq`) or appends
 one. Each checks the pointer and writes in one `BEGIN IMMEDIATE`, because start and settle run on different connections
 and a quick operation can settle first. `running_lines` (a `json_extract` over the joined rows) is the launch pass's read.
-Why the line exists at all: `../../agent/suggested_ops/DETAILS.md` § What the user's answer teaches the agent.
+Why the line exists at all: `../../agent/suggestion_answers/DETAILS.md` § What the user's answer teaches the agent.
 
 ## A destination a route serves is unrepresentable
 

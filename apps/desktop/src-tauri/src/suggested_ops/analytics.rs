@@ -14,17 +14,17 @@ use crate::analytics::item_count_bucket;
 use crate::main_db::types::ProposalVerb;
 
 /// A group was proposed to the user.
-pub(super) fn group_proposed(verb: ProposalVerb, op_count: usize) {
+pub(crate) fn group_proposed(verb: ProposalVerb, op_count: usize) {
     capture("suggestion_group_proposed", verb, op_count);
 }
 
 /// The user approved a group, and its operation started. A start the engine refused is not one.
-pub(super) fn group_approved(verb: ProposalVerb, op_count: u64) {
+pub(crate) fn group_approved(verb: ProposalVerb, op_count: u64) {
     capture("suggestion_group_approved", verb, op_count as usize);
 }
 
 /// The user rejected a group.
-pub(super) fn group_rejected(verb: ProposalVerb, op_count: u64) {
+pub(crate) fn group_rejected(verb: ProposalVerb, op_count: u64) {
     capture("suggestion_group_rejected", verb, op_count as usize);
 }
 

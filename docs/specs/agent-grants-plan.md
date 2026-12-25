@@ -123,7 +123,7 @@ From the card and David's comments on it (2026-12-15 and 2026-12-19). A builder 
   it" (`approved_op_parity_tests.rs`).
 - **The journal** (`crates/cmdr-operation-log/`): `operations.initiator` (user, aiClient, agent, agentEdited), no "which
   agent" column, migrations at v7.
-- **The proposal spine** (`apps/desktop/src-tauri/src/agent/store/proposals/`, `agent/suggested_ops/`): `NewGroup` with
+- **The proposal spine** (`apps/desktop/src-tauri/src/main_db/proposals/`, `suggested_ops/`): `NewGroup` with
   `proposer: Initiator` (TC4a), `GroupIntent` for move, copy, extract, compress, rename, trash, delete, and save-server
   (no create, no tag), the store ladder at v18. Validation lives inside the propose tool
   (`tools/suggestions/propose.rs::propose_in_thread`, JSON in). Groups sit with no window and never expire; approve and
@@ -1233,8 +1233,8 @@ stored or shown as the agent's name.
   proposer, since "The agent suggested…" assumes the built-in agent (copy lead-approved). Socket agents can propose
   today, so this lands ahead of the queue (G9a).
 - **Files**: `agent/store/migrations.rs`, `agent/store/proposals/`, `tools/suggestions/`, `tools/propose/`,
-  `agent/suggested_ops/bridge/`, `commands/agent/suggested_ops.rs`, `apps/desktop/src/lib/suggested-ops/`,
-  `en/suggestedOps.json`; docs: `agent/store/CLAUDE.md` + `DETAILS.md`, `agent/suggested_ops/DETAILS.md`.
+  `agent/suggestion_answers/bridge/`, `commands/agent/suggested_ops.rs`, `apps/desktop/src/lib/suggested-ops/`,
+  `en/suggestedOps.json`; docs: `agent/store/CLAUDE.md` + `DETAILS.md`, `suggested_ops/DETAILS.md`.
 - **Landmines**: a store row from before v19 reads as no agent.
 - **Test plan** (red first): migration v18 to v19; a proposal by a socket caller stores and reads its agent; the dialog
   marks a socket agent's group and not Ask Cmdr's.
@@ -1475,7 +1475,7 @@ stored or shown as the agent's name.
   `crates/cmdr-agent-tools/src/{ctx.rs,write/*,jobs/status.rs}`, `tools/suggestions/propose.rs` (the extraction),
   `agent/store/` (the column), `apps/desktop/src/lib/suggested-ops/` (the unchecked line), `grants/{queue,health}.rs`,
   the settle hook (`operations_host/terminal_effects.rs`), docs: `tools/DETAILS.md` § The human gate and § Scopes,
-  `agent/suggested_ops/DETAILS.md`, `agent/store/DETAILS.md`, the crate's `DETAILS.md`.
+  `suggested_ops/DETAILS.md`, `agent/store/DETAILS.md`, the crate's `DETAILS.md`.
 - **Landmines**: the start runs from `cleared`, ❌ never a re-planned intent; the judgement's places are the door's
   facts for the write fields, and the intent's places must equal them (a cell). A granted run always sets
   `requires_rollbackable`. ❌ No queued call answers like a done one. ❌ An outside write is never planned, checked, or

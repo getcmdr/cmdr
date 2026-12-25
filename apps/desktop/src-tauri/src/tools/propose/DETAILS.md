@@ -281,7 +281,7 @@ Dropping the fingerprints on restart means apply falls back to a fresh authorita
 answer. A refusal is not a failure here.
 
 Closing a review REJECTS its group rather than deleting it, so what the user was asked and what they answered stay in
-the decision record. Proposing, approving, and rejecting all go through `agent/suggested_ops/`, which is where the
+the decision record. Proposing goes through `suggested_ops/`, approving and rejecting through `agent/suggestion_answers/`, which is where the
 acceptance-rate metric is reported from.
 
 Preflight owns row warnings as well as blockers. It compares the final filename extension case-insensitively and marks

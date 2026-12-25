@@ -79,7 +79,7 @@ Bumped by every amend, so an approval binds the version of a group the user read
 
 ## v12: `proposals.source_folder`
 
-The folder every op of a group sits directly in, NULL when they span folders, written with the op list. The step backfills existing groups once by streaming their paths, with the rule COPIED into the step so it keeps doing what it shipped doing. Why a column: `../agent/suggested_ops/DETAILS.md` § Header facts.
+The folder every op of a group sits directly in, NULL when they span folders, written with the op list. The step backfills existing groups once by streaming their paths, with the rule COPIED into the step so it keeps doing what it shipped doing. Why a column: `../suggested_ops/DETAILS.md` § Header facts.
 
 ## v13: `proposal_server_drafts`
 
@@ -89,11 +89,11 @@ own sidecar: `proposals/DETAILS.md` § A server group.
 
 ## v16: `proposals.reject_reason`
 
-What the user typed when they turned a group down with "Reject with reason…", NULL for every other answer. Written by `reject_group`, read back by `decision_of` for the memory line and the follow-up turn alike. Why a column: `../agent/suggested_ops/DETAILS.md` § What the user's answer teaches the agent.
+What the user typed when they turned a group down with "Reject with reason…", NULL for every other answer. Written by `reject_group`, read back by `decision_of` for the memory line and the follow-up turn alike. Why a column: `../agent/suggestion_answers/DETAILS.md` § What the user's answer teaches the agent.
 
 ## v18: `proposals.proposer`
 
-The operation-log initiator token (`agent`, `ai_client`) of whoever proposed the group: the propose call's `Caller::initiator()`, written by `create_group` and rewritten by `repropose_group` (an amend by another caller hands the group over). The approval bridge credits it (`../agent/suggested_ops/DETAILS.md` § the operation log records whoever proposed the group). `NOT NULL DEFAULT 'agent'`, so a group stored before v18 reads as `agent`: what every stored group was credited as. `read.rs` reads it as the last of `GROUP_COLUMNS`; a summary's count columns follow it.
+The operation-log initiator token (`agent`, `ai_client`) of whoever proposed the group: the propose call's `Caller::initiator()`, written by `create_group` and rewritten by `repropose_group` (an amend by another caller hands the group over). The approval bridge credits it (`../agent/suggestion_answers/DETAILS.md` § the operation log records whoever proposed the group). `NOT NULL DEFAULT 'agent'`, so a group stored before v18 reads as `agent`: what every stored group was credited as. `read.rs` reads it as the last of `GROUP_COLUMNS`; a summary's count columns follow it.
 
 ## The `meta` table's app-state rows
 

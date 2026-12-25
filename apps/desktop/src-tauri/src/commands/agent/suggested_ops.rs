@@ -12,7 +12,7 @@
 //!   shows both when they differ.
 //! - **What a group would run as is read NOW from its source volume** (`runsAs`): a trash group
 //!   on a volume with no Trash is offered, and approved, as a permanent delete
-//!   (`agent/suggested_ops/facts.rs`).
+//!   (`suggested_ops/facts.rs`).
 //! - **Reversibility and "the target folder will be created" are DISCLOSED, never blocking.**
 //!   Once the user approves, it is exactly as if they started the action.
 //!
@@ -27,15 +27,15 @@ pub use super::suggested_ops_checks::DestinationState;
 use super::suggested_ops_checks::destination_check_applies;
 use super::suggested_ops_checks::{destination_lands_on, destination_state, with_landing};
 use super::{now_secs, with_read_connection};
-use crate::agent::suggested_ops::bridge::{ApprovalOutcome, ApprovalRefusal, NothingLeft};
-use crate::agent::suggested_ops::facts::{RunsAs, runs_as};
-use crate::agent::suggested_ops::server::{SavedServers, ServerProposalView, server_card};
+use crate::agent::suggestion_answers::bridge::{ApprovalOutcome, ApprovalRefusal, NothingLeft};
 use crate::file_system::volume::Volume;
 use crate::main_db::proposals::{AcceptanceOutcome, ClaimRefusal, OpSelection};
 use crate::main_db::proposals::{
     GroupSummary, ProposalGroup, ProposalOp, ProposalSweep, count_ops, get_sweep, list_groups, page_ops,
 };
 use crate::main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
+use crate::suggested_ops::facts::{RunsAs, runs_as};
+use crate::suggested_ops::server::{SavedServers, ServerProposalView, server_card};
 use cmdr_operations::{RenameStartError, WriteOperationError};
 /// Why a suggested-ops read or answer didn't happen.
 ///
@@ -343,7 +343,7 @@ pub async fn suggested_ops_reject(
         let conn = crate::main_db::open_write_connection(&db_path)
             .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;
         // A real "no" from the review, which is the one rejection the agent learns from.
-        let rejection = crate::agent::suggested_ops::reject(
+        let rejection = crate::agent::suggestion_answers::reject(
             &conn,
             group_id,
             now,
@@ -548,7 +548,7 @@ pub async fn suggested_ops_approve(
             // call by minutes, so its writer can't borrow the one above.
             let reporting = crate::main_db::open_write_connection(&db_path).map_err(|e| e.to_string())?;
             let sink = crate::operations_host::event_sink().map_err(|e| format!("{e:?}"))?;
-            crate::agent::suggested_ops::bridge::approve_and_execute(
+            crate::agent::suggestion_answers::bridge::approve_and_execute(
                 &conn, reporting, sink, group_id, revision, &selection, runs_as, now, memory,
             )
             .await

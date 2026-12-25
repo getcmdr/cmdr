@@ -1,7 +1,7 @@
 # Wake pipeline details
 
 Pull-tier docs for `agent/wake/`. Must-knows: `CLAUDE.md`. What a wake produces:
-`../suggested_ops/DETAILS.md`.
+`../../suggested_ops/DETAILS.md`.
 
 ## The tap point
 

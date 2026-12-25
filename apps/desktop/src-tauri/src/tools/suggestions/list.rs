@@ -12,12 +12,12 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::audience::Audience;
-use crate::agent::suggested_ops::facts::{RunsAs, source_runs_as};
 use crate::main_db::AgentDb;
 use crate::main_db::AgentStoreError;
 use crate::main_db::proposals::{GroupSummary, ProposalSweep, ServerDraft, get_sweep, list_groups};
 use crate::main_db::types::{ProposalStatus, ProposalVerb, Reversibility};
 use crate::search::format_local_date;
+use crate::suggested_ops::facts::{RunsAs, source_runs_as};
 use crate::tools::{ToolCtx, ToolError, ToolResult};
 
 /// Which groups to list. Defaults to `pending` — what's waiting on the user is the question

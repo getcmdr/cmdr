@@ -214,7 +214,7 @@ pub async fn apply_bulk_rename(
     // accepted (a revised name) or when somebody already answered. Last, so a refusal leaves
     // the group reviewable rather than approved-but-unstarted.
     let group_id = group_id_of(&proposal_id)?;
-    let claimed = crate::agent::suggested_ops::approve(&conn, group_id, now_secs()).map_err(store_hiccup)?;
+    let claimed = crate::agent::suggestion_answers::approve(&conn, group_id, now_secs()).map_err(store_hiccup)?;
     let ClaimOutcome::Claimed(claimed) = claimed else {
         return Err(review_again());
     };
@@ -225,7 +225,7 @@ pub async fn apply_bulk_rename(
     let memory = crate::agent::memory::store_for(&app);
     // Routed: where a rename copies (an S3 folder), the batch runs as one move.
     // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
-    let started = Box::pin(crate::agent::suggested_ops::bridge::start_reviewed_renames(
+    let started = Box::pin(crate::agent::suggestion_answers::bridge::start_reviewed_renames(
         conn,
         reporting,
         events,
@@ -377,7 +377,7 @@ pub async fn cancel_bulk_rename_proposal(app: AppHandle, proposal_id: String) {
         // it would teach the agent an opinion nobody gave, and asking "why did you say no?"
         // would spend a model call and land a turn in whatever thread they had open — this
         // sweep's `conversation_id` is the RAIL conversation.
-        if let Err(e) = crate::agent::suggested_ops::reject(
+        if let Err(e) = crate::agent::suggestion_answers::reject(
             &conn,
             group_id,
             now_secs(),
