@@ -405,6 +405,7 @@ pub(crate) fn emit_volume_left(volume_path: &str, gone_id: Option<String>, serve
         volume_id: gone_id,
         cause: departures::cause_of_leaving(volume_path, served),
     };
+    // allowed-log-private: why it left, an enum of our own
     debug!("A volume left: {:?}", payload.cause);
     let Some(app) = APP_HANDLE.get() else {
         return;
