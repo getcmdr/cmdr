@@ -13,7 +13,7 @@
 //!   loader** (`read_media`), inline: an open sheet's reads over the same folder are taken, the
 //!   rest read before the preview, capped at `MAX_MEDIA_READS`, stopped if the call goes away.
 //! - **`dryRun: false` stages the ready rows as ONE rename group** on the suggested-ops spine
-//!   (`agent::suggested_ops::propose`), the same review surface Ask Cmdr's proposals use. The
+//!   (`suggested_ops::propose`), the same review surface Ask Cmdr's proposals use. The
 //!   user approves or rejects it there; the bridge renames on approval, with its live drift
 //!   check. Rows that aren't ready are left out and counted.
 
@@ -722,7 +722,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     };
     let proposed = tokio::task::spawn_blocking(move || {
         let conn = crate::main_db::open_write_connection(&db_path)?;
-        crate::agent::suggested_ops::propose(&conn, &sweep, std::slice::from_ref(&group), now_secs())
+        crate::suggested_ops::propose(&conn, &sweep, std::slice::from_ref(&group), now_secs())
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?

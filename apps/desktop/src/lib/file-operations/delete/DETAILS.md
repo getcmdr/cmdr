@@ -83,9 +83,9 @@ card, the MCP `delete` tool), so no opener reads the setting itself.
 - ❗ **It runs BEFORE the "Skip confirmation" check**, so a delete that turned permanent always asks
   (`confirmation-skip.ts` never skips a permanent one). Turning the trash off can never make a delete start unasked.
 - ❗ **Scope is the Delete command only.** Other trash users keep the trash on purpose: the rename-conflict "move the
-  old one to the trash" answer, Ask Cmdr's approved trash groups (`agent/suggested_ops`), Synchronize folders (its own
-  `sync.noTrashTarget`), and the open-with reaper's safety copy. Each says "trash" on its own surface, so turning them
-  into a silent permanent delete would break what that surface promised.
+  old one to the trash" answer, Ask Cmdr's approved trash groups (`agent/suggestion_answers`), Synchronize folders (its
+  own `sync.noTrashTarget`), and the open-with reaper's safety copy. Each says "trash" on its own surface, so turning
+  them into a silent permanent delete would break what that surface promised.
 - **Decision: the same warning banner as every other permanent delete, naming Undo.** Why: F8 is the key that usually
   trashes, Undo and Rollback can't restore a permanent delete, and the setting may have been turned off months ago (or
   by someone else), so a reminder has to stand out.

@@ -31,7 +31,6 @@ use rusqlite::Connection;
 use decorator::ProposalReportingSink;
 
 use super::super::memory::MemoryStore;
-use super::facts::{RunsAs, runs_as};
 use crate::file_system::volume::Volume;
 use crate::main_db::AgentStoreError;
 use crate::main_db::proposals::{
@@ -40,6 +39,7 @@ use crate::main_db::proposals::{
 };
 use crate::main_db::types::{OpStatus, ProposalVerb};
 use crate::operations_host::{operations, refuse_not_installed};
+use crate::suggested_ops::facts::{RunsAs, runs_as};
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::{
     BulkRenameRow, ExpectedSources, OperationEventSink, Operations, RenameStartError, RenamesStarted,

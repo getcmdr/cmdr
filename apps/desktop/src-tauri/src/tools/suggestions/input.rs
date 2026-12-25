@@ -24,7 +24,6 @@ use super::names::{check_transfer_names, own_names, plain_name};
 use super::place::GroupPlacer;
 pub(super) use super::problem::GroupProblem;
 use super::problem::PlaceField;
-use crate::agent::suggested_ops::{OpSelector, SleepingIndex};
 use crate::file_system::volume::Volume;
 use crate::location::Location;
 use crate::location::resolve::{LocationInput, VolumeFacts};
@@ -33,6 +32,7 @@ use crate::main_db::proposals::{
     GroupIntent, NewOp, NewRename, TransferOp, UnwritableDestination, WritableDestination,
 };
 use crate::main_db::types::ProposalVerb;
+use crate::suggested_ops::{OpSelector, SleepingIndex};
 use crate::tools::read::expand_tilde;
 
 /// How many groups one call may propose: a sweep is what the user reads in one sitting.

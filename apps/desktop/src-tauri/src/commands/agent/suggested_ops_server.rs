@@ -1,4 +1,4 @@
-//! A server card's approve: the user's click, handed to `agent::suggested_ops::server`, which
+//! A server card's approve: the user's click, handed to `suggested_ops::server`, which
 //! claims the card, checks it again against what's saved, and saves it through the cores the
 //! add and edit server sheets run. This file only bridges it and words the answer for the dialog.
 
@@ -7,7 +7,7 @@ use tauri::AppHandle;
 
 use super::now_secs;
 use super::suggested_ops::SuggestedOpsError;
-use crate::agent::suggested_ops::server::{AppSaver, SaveRefusal, ServerApprovalOutcome, approve_server};
+use crate::agent::suggestion_answers::server::{AppSaver, SaveRefusal, ServerApprovalOutcome, approve_server};
 use crate::network::manual_servers::AddServerError;
 use crate::network::saved_server_fields::SavedServerOutcome;
 

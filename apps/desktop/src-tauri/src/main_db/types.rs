@@ -247,7 +247,7 @@ token_enum! {
 /// ⚠️ **`Ran` is written when the operation SETTLES, never when the user clicked approve.** The
 /// claim is only a claim: a group can be approved and then skip every file behind a fingerprint
 /// mismatch, and an outcome recorded at claim time would teach the agent that the user wanted
-/// something they never got. `agent/suggested_ops/bridge/decorator.rs` is where the real answer lands.
+/// something they never got. `agent/suggestion_answers/bridge/decorator.rs` is where the real answer lands.
 ///
 /// `Running` and `Interrupted` are the thread line's states BEFORE (or instead of) that answer,
 /// and only the thread line's: ❌ neither ever reaches the memory ring, which learns from

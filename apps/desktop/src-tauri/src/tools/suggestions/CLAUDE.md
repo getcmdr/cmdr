@@ -17,7 +17,7 @@ does. Depth: `DETAILS.md`.
   stat per hand-listed source, frozen as its creation snapshot before the write (its deadline is
   `propose_rename_plan`'s too).
 - `server.rs` (+ `server_plan.rs`): `propose_server` and its checks. The saved servers they read, and the checks the
-  approval re-runs, are `../../agent/suggested_ops/server/`'s.
+  approval re-runs, are `../../suggested_ops/server/`'s.
 - `list.rs` / `group.rs`: the two reads and their pure shapers. `audience.rs`: what outsiders may see.
 - `tests/`: one file per concern (input contract, write path, read shapers), fixtures in `mod.rs`.
 
@@ -48,4 +48,4 @@ does. Depth: `DETAILS.md`.
 - **A schema here is prefix** (it rides every cached turn): keep it terse, and say the rest once, in the registry line
   or the system prompt.
 
-The store beneath: `../../main_db/proposals/CLAUDE.md`. The service between: `../../agent/suggested_ops/CLAUDE.md`.
+The store beneath: `../../main_db/proposals/CLAUDE.md`. The service between: `../../suggested_ops/CLAUDE.md`.

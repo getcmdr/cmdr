@@ -656,7 +656,7 @@ endpoint's model, a fine-tune (`ft:…:org:…`), or a vendor route can name a p
 (a bucket) and `stalled` (a bool, from the `Stalled` limit) are the two "high demand" signals.
 
 **Why the event has to exist at all.** The proposal events downstream
-(`../suggested_ops/analytics.rs`) carry the agent's north-star acceptance rate, and a zero on
+(`../../suggested_ops/analytics.rs`) carry the agent's north-star acceptance rate, and a zero on
 a north-star is only actionable if you can tell WHICH zero it is. Without a turn event,
 "nobody configured a provider", "people chat but the model never proposes", and "the capture
 path is broken" all read as the same empty chart. With it they are three different shapes:
@@ -1121,7 +1121,7 @@ re-reading, since there is nothing to read).
 A third, `ProposalDecided`, is not part of a turn at all. `agent/outcomes.rs` emits it as it writes
 a decision's timeline row (and again, under the same row id, when an approval's "running" line is
 rewritten with its outcome), usually with no turn running, and it rides here because this is the
-transport keyed by conversation (`../suggested_ops/DETAILS.md` § What the user's answer teaches the
+transport keyed by conversation (`../suggestion_answers/DETAILS.md` § What the user's answer teaches the
 agent). ⚠️ A subscriber must not read it as proof a turn is live.
 
 Unit tests have no app to emit into, so `emit_turn_event` also records each event in a test-only

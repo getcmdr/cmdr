@@ -435,7 +435,7 @@ the conversation filter is the whole guard and there is nothing to arrive late.
 
 **Decision: the signal is its own event, ❌ not `suggestions-changed`.** **Why**: that event says the PENDING SET moved,
 which is a different fact at the one moment it matters. It says `approved` at the claim, while an approval's line is
-written when the operation starts and rewritten when it settles (`agent/suggested_ops/DETAILS.md` § What the user's
+written when the operation starts and rewritten when it settles (`agent/suggestion_answers/DETAILS.md` § What the user's
 answer teaches the agent), so a rail listening to it would look before there is anything to see. It also fires for a
 dismissed review, which writes no line, and it goes to every window under a rule that it carries no display text.
 Emitting where the row is written makes the other cases fall out: a sweep with no thread (or a deleted one) writes no

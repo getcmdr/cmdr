@@ -48,7 +48,6 @@ use std::collections::HashMap;
 use tauri_specta::{Builder, collect_events};
 
 use crate::agent::chat::stream::AskCmdrTurn;
-use crate::agent::suggested_ops::SuggestionsChanged;
 use crate::agent::wake::{AgentWakeStaged, AgentWakeStatus};
 use crate::clipboard::ClipboardPasteSettled;
 use crate::commands::search::SearchIndexReadyEvent;
@@ -85,6 +84,7 @@ use crate::settings_link::OpenSettingsLink;
 use crate::space_poller::{LowDiskSpacePayload, VolumeSpaceChanged};
 use crate::state_recovery::StateRecoveryQueued;
 use crate::state_recovery::unsaved::UnsavedListsChanged;
+use crate::suggested_ops::SuggestionsChanged;
 use crate::tools::propose::rename::BulkRenameCheckProgress;
 use crate::volume_broadcast::{
     ServerForgotten, ServerPlaceMoved, VolumeContextAction, VolumeMounted, VolumeRootChanged, VolumeUnmounted,

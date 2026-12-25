@@ -24,9 +24,9 @@ use serde_json::{Value, json};
 
 use super::input::{GroupProblem, PlanRefusal, plan_sweep};
 use super::propose::{ApplyRefusal, apply_planned_sweep};
-use crate::agent::suggested_ops::{IndexedFile, OpSelector, SelectorIndex, SelectorRefusal};
 use crate::location::resolve::{IndexSources, VolumeFact, VolumeFacts};
 use crate::main_db::{MIGRATIONS, run_migrations};
+use crate::suggested_ops::{IndexedFile, OpSelector, SelectorIndex, SelectorRefusal};
 use crate::tools::resources::volumes::VolumeKind;
 
 /// A fixed "now", so an age predicate lands on a number a test can name.

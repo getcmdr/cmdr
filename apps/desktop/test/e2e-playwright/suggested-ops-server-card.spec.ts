@@ -4,7 +4,7 @@
  *
  * The card is staged through the real `propose_server` handler (`e2e_propose_server`,
  * `playwright-e2e` only, as on a turn the user started), so the card is exactly what a model's
- * call would have staged. Contract: `src-tauri/src/agent/suggested_ops/DETAILS.md` § Approving a
+ * call would have staged. Contract: `src-tauri/src/agent/suggestion_answers/DETAILS.md` § Approving a
  * server.
  *
  * ❗ The server points nowhere real: `.invalid` is reserved by RFC 2606 and never resolves, so a

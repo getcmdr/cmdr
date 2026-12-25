@@ -54,9 +54,10 @@ nothing built. Builds on `docs/specs/agent-access-plan.md` (umbrella
 
 - **Every door that writes calls the engine's starts**, adding only its own edge: the window's commands
   (`apps/desktop/src-tauri/src/commands/file_system/volume_copy.rs`, `write_ops.rs`, `commands/rename.rs`), the approval
-  bridge ("an ORDINARY executor call": `apps/desktop/src-tauri/src/agent/suggested_ops/bridge/mod.rs`), and the browser
-  demo (174 window commands answered by name over the same engines: `crates/cmdr-demo/src/operations_host/commands/`,
-  listed in `apps/desktop/src/lib/demo/engine-command-names.ts`). #1993's path tools will too.
+  bridge ("an ORDINARY executor call": `apps/desktop/src-tauri/src/agent/suggestion_answers/bridge/mod.rs`), and the
+  browser demo (174 window commands answered by name over the same engines:
+  `crates/cmdr-demo/src/operations_host/commands/`, listed in `apps/desktop/src/lib/demo/engine-command-names.ts`).
+  #1993's path tools will too.
 - **One start per verb, except move.** Copy has one entry (`copyBetweenVolumes`). Move has two: the window's
   `move_files` command calls `move_files_start` (the same-root local engine,
   `crates/cmdr-operations/src/write_start.rs`), `move_between_volumes` calls `start_volume_move`, and the frontend picks
@@ -709,7 +710,7 @@ TC1 before #1993's Wave 2 goes on; TC1b before M3b; TC2a before M9a and M10a; TC
   The per-command cells (`write_ops.rs`, the rest of `volume_copy.rs`, `rename.rs`, `attributes.rs`, `operation_log.rs`)
   moved to TC4b, which gives each command an `_on(engine, sink, …)` seam.
 - **Docs**: `apps/desktop/src-tauri/src/agent/store/CLAUDE.md` and `DETAILS.md` (the ladder's new step, the proposal
-  row's proposer), `agent/suggested_ops/DETAILS.md` (the bridge credits the proposer), `tools/propose/DETAILS.md`,
+  row's proposer), `agent/suggestion_answers/DETAILS.md` (the bridge credits the proposer), `tools/propose/DETAILS.md`,
   `agent/DETAILS.md` and `agent/activity/DETAILS.md` where they state who an approval credits,
   `apps/desktop/src-tauri/src/sync/DETAILS.md` (the session holds provenance), `apps/desktop/src/lib/sync/CLAUDE.md`
   (its "Start names `agentEdited`" line) and `DETAILS.md`, `lib/ask-cmdr/DETAILS.md` and

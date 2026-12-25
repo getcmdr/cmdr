@@ -4,10 +4,11 @@
 
 use futures_util::future::BoxFuture;
 
-use super::{SaveResult, SavedServers, ServerSave, ServerSaver};
+use super::{SaveResult, ServerSave, ServerSaver};
 use crate::network::manual_servers::{self, HostEdit};
 use crate::network::ssh_config::{SshHost, ssh_hosts_blocking};
 use crate::saved_servers::{save_place_edit, save_target, smb_hosts};
+use crate::suggested_ops::server::SavedServers;
 
 /// The app's saved-server stores and save cores.
 pub(crate) struct AppSaver {

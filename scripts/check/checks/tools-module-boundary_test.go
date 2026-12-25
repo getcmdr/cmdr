@@ -72,11 +72,10 @@ func TestToolsBoundary_FlagsAnUnlistedAgentModuleInTools(t *testing.T) {
 
 func TestToolsBoundary_AcceptsEveryListedAgentImportInTools(t *testing.T) {
 	for _, source := range []string{
-		"use crate::agent::suggested_ops::facts::RunsAs;\n",
 		"use crate::agent::memory::MemoryStore;\n",
 		"use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};\n",
 		"use crate::agent::llm::types::{ToolDeclaration, ToolId};\n",
-		"use crate::agent::{memory, llm::types::x, suggested_ops as s};\n",
+		"use crate::agent::{memory, llm::types::x, chat::budget as b};\n",
 		"use crate::agent::memory::{self, MemoryStore};\n",
 	} {
 		result, err := runToolsBoundaryOn(t, map[string]string{"tools/read/a.rs": source})

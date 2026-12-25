@@ -284,7 +284,7 @@ pub fn stage(
         rationale: None,
         selector: None,
     };
-    let proposed = crate::agent::suggested_ops::propose(conn, &sweep, std::slice::from_ref(&group), now)?;
+    let proposed = crate::suggested_ops::propose(conn, &sweep, std::slice::from_ref(&group), now)?;
     let Some(group_id) = proposed.group_ids.first().copied() else {
         return Ok(None);
     };

@@ -33,7 +33,7 @@ one executor call, an **op** (`proposal_ops`) is one path that may be a whole di
   is genuinely executing.
 - **`GroupIntent` makes the wrong shapes unrepresentable.** Each variant carries the target its executor binds AND its
   op shape, so a trash group with a destination can't be built. Reversibility falls out of the same enum (what a VOLUME blocks:
-  `../../agent/suggested_ops/facts.rs`). Add a verb by adding a variant, never a check.
+  `../../suggested_ops/facts.rs`). Add a verb by adding a variant, never a check.
 - **`completed` is written on SETTLE, whatever the operation did**: it answers "still in flight?". Marking only on
   success leaves a cancelled group to read `interrupted` next launch. Per-op statuses carry the rest.
 - **`WritableDestination` stops a group being built to write where a ROUTE serves**: inside an archive, or inside a
@@ -44,4 +44,4 @@ one executor call, an **op** (`proposal_ops`) is one path that may be a whole di
   closed on read; the revision is its binding. Neither claim takes the other's kind (`NotAFileGroup` /
   `NotAServerGroup`). `DETAILS.md` § A server group.
 
-Service layer above this (selectors, analytics): `../../agent/suggested_ops/CLAUDE.md`.
+Service layers above this: `../../suggested_ops/CLAUDE.md` (proposing), `../../agent/suggestion_answers/CLAUDE.md`.

@@ -927,7 +927,8 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
     let expected = super::capture_expected_sources(volume.as_ref(), &typed).await.expected;
     let parent = crate::wire_path::start_path(&parent).expect("the parent's app path");
     let rows = super::rename_rows(&parent, &ops, &typed, &expected).expect("rows");
-    let ClaimOutcome::Claimed(claimed) = crate::agent::suggested_ops::approve(&conn, group_id, 200).expect("approve")
+    let ClaimOutcome::Claimed(claimed) =
+        crate::agent::suggestion_answers::approve(&conn, group_id, 200).expect("approve")
     else {
         panic!("the claim is refused");
     };
@@ -1121,7 +1122,7 @@ async fn an_approved_group_is_journaled_under_its_proposer() {
             .await
             .expected;
         let ClaimOutcome::Claimed(claimed) =
-            crate::agent::suggested_ops::approve(&conn, group_id, 200).expect("approve")
+            crate::agent::suggestion_answers::approve(&conn, group_id, 200).expect("approve")
         else {
             panic!("the claim is refused");
         };

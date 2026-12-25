@@ -1,7 +1,7 @@
 # Suggested-ops tools — details
 
 Pull-tier docs for `tools/suggestions/`. Must-knows: `CLAUDE.md`. The rows and the lifecycle:
-`../../main_db/proposals/DETAILS.md`. Selector resolution and the metric: `../../agent/suggested_ops/DETAILS.md`.
+`../../main_db/proposals/DETAILS.md`. Selector resolution and the metric: `../../suggested_ops/DETAILS.md`.
 
 ## The three tools, and why the access classes fall where they do
 
@@ -116,7 +116,7 @@ A move or copy names its sources one of two ways: `paths` (every file keeps its 
 (`[{ path, newName }]`, the same list a rename takes). Under move or copy the model lists EVERY file in `renames`, and a
 file given its own name keeps it. That's the shape the model already knows for "this file becomes that name", it costs
 almost no prefix, and `proposal_ops.destination` already means exactly this per op. The group stays ONE operation: the
-bridge hands the engine one per-source name map (§ The approval bridge in `../../agent/suggested_ops/DETAILS.md`), so 12
+bridge hands the engine one per-source name map (§ The approval bridge in `../../agent/suggestion_answers/DETAILS.md`), so 12
 renamed invoices are one approval, one queue row, and one undo, which puts every original name back.
 
 - **Shapes**: `renames` under move or copy plans as `PlannedOps::Named` (a `NamedShape` plus `TransferOp`s), the only
@@ -206,7 +206,7 @@ the write; any refusal writes nothing.
   (a look-alike of a saved host, `tеstnas` with a Cyrillic `е`, can't stand in for it; an internationalized name goes
   as `xn--`); a URL is ASCII `http` or `https` with a host and no account in it; every string is capped. A start folder
   outside the remote root refuses here rather than at the save. One token, `badField`, with the rule's sentence.
-- **Against what's saved** (`SavedServers` and its checks, in `../../agent/suggested_ops/server/` so the approval runs the
+- **Against what's saved** (`SavedServers` and its checks, in `../../suggested_ops/server/` so the approval runs the
   same ones: one in-memory read per call through `saved_servers::saved_now` and `saved_by_id`, ❌ never the network):
   - `alreadySaved` (an add): the draft's place id through `target_ids::place_id`, the listing's own id funnel, so a
     host's case or a URL's path can't dodge it; an SMB host by its address (any case) and port. It carries the id to
@@ -216,7 +216,7 @@ the write; any refusal writes nothing.
   - `unknownServer`: an `editing` id (or an S3 `account`) nothing saved has.
   - An edit stores `previous`, the saved entry's editable fields AND its address, read here; the approval re-reads the
     entry and re-runs `alreadySaved` and `nameTaken`, because a server saved since can make either true
-    (`../../agent/suggested_ops/DETAILS.md` § Approving a server).
+    (`../../agent/suggestion_answers/DETAILS.md` § Approving a server).
   - An NFS add that names no `uid` / `gid` takes this Mac's (`saved_servers::nfs_places::this_mac_identity`), the add
     form's own no-contact fallback, so the card shows the identity the click saves.
 - **The report** is `propose_suggestions`' `ProposeReport` with one `opCount: 0` group; the rail line counts the card,

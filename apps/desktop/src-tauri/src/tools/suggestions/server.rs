@@ -3,7 +3,7 @@
 //!
 //! `Access::Propose`. It stages one zero-op `SaveServer` group on the proposal spine and
 //! nothing else: it saves no server, contacts no host, and takes no secret. The user's click
-//! is what saves (`suggested_ops::server`), through the add and edit server sheets' own cores.
+//! is what saves (`agent::suggestion_answers::server`), through the add and edit server sheets' own cores.
 //!
 //! Only on a turn the user started: its handler reads the turn's origin and refuses a wake or a
 //! follow-up itself, so the dispatch gate stays tier-only (`DETAILS.md` § Proposing a server).
@@ -20,11 +20,11 @@ use super::propose::{
     write_group,
 };
 use super::server_plan::{Known, ServerProblem, SshNames, plan_server};
-use crate::agent::suggested_ops::server::SavedServers;
 use crate::main_db::AgentDb;
 use crate::main_db::proposals::{GroupIntent, NewGroup};
 use crate::main_db::types::TurnOrigin;
 use crate::network::ssh_config::ssh_hosts_now;
+use crate::suggested_ops::server::SavedServers;
 use crate::tools::policy::{Caller, ToolCtx};
 use crate::tools::{ToolError, ToolResult};
 use cmdr_operation_log::types::Initiator;

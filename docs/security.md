@@ -520,8 +520,8 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   `memory_edit`, jailed to `<data-dir>/ai/memory/` (relative `.md` paths only, no `..`, no symlink along the chain,
   containment re-checked against a canonicalized parent) and capped at 60 KB, plus 8 KB for the lessons Cmdr writes
   there from the user's answers to suggestions (a typed reason included, minus what Cmdr recognizes as an address or a
-  password: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § A server's lesson). Two consequences worth
-  stating plainly: **(a)** everything the agent saves there is sent to the user's provider on every later message,
+  password: `apps/desktop/src-tauri/src/agent/suggestion_answers/DETAILS.md` § A server's lesson). Two consequences
+  worth stating plainly: **(a)** everything the agent saves there is sent to the user's provider on every later message,
   indefinitely, which includes anything it inferred from OCR of their photos — the system prompt forbids saving that,
   but the prohibition is a prompt, not a gate; **(b)** the write path is reachable from untrusted text (a crafted
   filename, a sentence photographed in an image, a line of a file `inspect_file` read), so what lands there could be

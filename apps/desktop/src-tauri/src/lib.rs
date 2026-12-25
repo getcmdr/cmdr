@@ -188,6 +188,7 @@ mod spotlight;
 mod state_recovery;
 mod subprocess;
 // Synchronize folders (⌘S): the dialog's sessions and the presets file.
+mod suggested_ops;
 mod sync;
 mod system_events;
 // What the OS says about how things should look: accent, Display options, Liquid Glass, Text Size.
@@ -551,7 +552,7 @@ pub fn run() {
             volume_lifecycle::eject::init_ejecting_volume_emitter(app.handle());
 
             // The status-corner indicator subscribes to this rather than polling `main.db`.
-            agent::suggested_ops::init_suggestions_event_emitter(app.handle());
+            suggested_ops::init_suggestions_event_emitter(app.handle(), agent::activity::on_suggestions_moved);
             // Every Ask Cmdr turn — a rail send or a wake — streams over this one event, keyed
             // by conversation. Before the agent starts, since a wake can fire from launch replay.
             agent::chat::stream::init_turn_event_emitter(app.handle());

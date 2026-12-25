@@ -8,8 +8,8 @@
 //! - `llm`: the `AgentLlm` seam — the provider-agnostic trait, its
 //!   genai-backed impl, the deterministic fake, and the typed message-part model.
 //! - `store`: the conversations, messages, and spend in `crate::main_db`; `start(app)` opens it.
-//! - `suggested_ops`: the service over the proposal spine (selector resolution against the
-//!   drive index, and the acceptance-rate metric).
+//! - `suggestion_answers`: what the user's answer to a suggestion does (the claim, the operation or the
+//!   saved server it becomes, and what the agent learns).
 //! - `memory`: the Markdown folder the agent writes about the user, jailed and capped.
 //! - `line`: what the rail's tool line says about a call.
 //! - `compact`: tool results as the model reads them, in fewer tokens than the stored JSON.
@@ -31,7 +31,7 @@ pub mod pricing;
 pub mod private_text;
 pub mod prompts;
 pub mod store;
-pub mod suggested_ops;
+pub mod suggestion_answers;
 pub mod tool_gate;
 pub mod types;
 pub mod wake;

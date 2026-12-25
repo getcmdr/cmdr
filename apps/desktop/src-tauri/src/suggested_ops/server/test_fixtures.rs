@@ -3,7 +3,7 @@
 //! host (Testnas) with two saved shares.
 
 use super::saved::{SavedPlaceDraft, SavedRow, SavedServers};
-use crate::main_db::proposals::ServerDraft;
+use crate::main_db::proposals::{ServerDraft, ServerEdit};
 use crate::main_db::types::DraftProtocol;
 use crate::network::s3_known_places::S3ProviderChoice;
 
@@ -158,4 +158,43 @@ pub(crate) fn saved() -> SavedServers {
         });
     }
     saved
+}
+
+/// A draft for a server nothing in the fixture has.
+pub(crate) fn new_sftp() -> ServerDraft {
+    ServerDraft {
+        display_name: Some("Render farm".into()),
+        host: Some("render.lan".into()),
+        port: Some(22),
+        username: Some("test_user_13".into()),
+        remote_root: Some("/".into()),
+        ..ServerDraft::new(DraftProtocol::Sftp)
+    }
+}
+
+/// The draft `propose_server` makes of it.
+pub(crate) fn from_ssh_box() -> ServerDraft {
+    ServerDraft {
+        host: Some("box.example.com".into()),
+        port: Some(2222),
+        username: Some("test_user_1".into()),
+        key_file: Some("/keys/id_test".into()),
+        ssh_host: Some("testbox".into()),
+        remote_root: Some("/".into()),
+        ..ServerDraft::new(DraftProtocol::Sftp)
+    }
+}
+
+pub(crate) fn sftp_edit(previous: ServerDraft) -> ServerEdit {
+    ServerEdit {
+        editing: SFTP_ID.into(),
+        previous,
+    }
+}
+
+pub(crate) fn renamed_sftp() -> ServerDraft {
+    ServerDraft {
+        display_name: Some("Builds".into()),
+        ..sftp_saved()
+    }
 }

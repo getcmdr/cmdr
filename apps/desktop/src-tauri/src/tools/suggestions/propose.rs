@@ -31,10 +31,6 @@ use super::input::{
     PlannedSources, PlannedSweep, check_own_names, plan_sweep,
 };
 use super::problem::PlaceField;
-use crate::agent::suggested_ops::{
-    DriveIndex, OpSelector, SelectorIndex, SelectorOps, SelectorRefusal, SleepingIndex, resolve_selector_ops,
-    selector_group,
-};
 use crate::location::miss::LocationMissResult;
 use crate::location::same_share::Via;
 use crate::main_db::AgentDb;
@@ -43,6 +39,10 @@ use crate::main_db::proposals::{
     GroupIntent, NewGroup, NewSweep, ReproposeOutcome, create_sweep, get_group, get_sweep,
 };
 use crate::main_db::types::{ProposalStatus, ProposalVerb};
+use crate::suggested_ops::{
+    DriveIndex, OpSelector, SelectorIndex, SelectorOps, SelectorRefusal, SleepingIndex, resolve_selector_ops,
+    selector_group,
+};
 use crate::tools::policy::ToolCtx;
 use crate::tools::{ToolError, ToolResult};
 use cmdr_operation_log::types::Initiator;
@@ -756,8 +756,8 @@ pub(super) fn write_group(
     let offline = entry.offline;
     let (group_id, outcome) = match entry.group_id {
         Some(group_id) => {
-            let outcome = crate::agent::suggested_ops::repropose(conn, group_id, &entry.group, now)
-                .map_err(ApplyRefusal::Store)?;
+            let outcome =
+                crate::suggested_ops::repropose(conn, group_id, &entry.group, now).map_err(ApplyRefusal::Store)?;
             match outcome {
                 ReproposeOutcome::Reproposed => (group_id, GroupOutcome::Amended),
                 ReproposeOutcome::NotPending { .. } | ReproposeOutcome::Unknown => {
@@ -766,7 +766,7 @@ pub(super) fn write_group(
             }
         }
         None => (
-            crate::agent::suggested_ops::add_group(conn, sweep_id, &entry.group, now).map_err(ApplyRefusal::Store)?,
+            crate::suggested_ops::add_group(conn, sweep_id, &entry.group, now).map_err(ApplyRefusal::Store)?,
             GroupOutcome::Created,
         ),
     };

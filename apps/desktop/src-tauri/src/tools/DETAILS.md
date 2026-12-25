@@ -80,9 +80,8 @@ app answers is its own file in `hosted/`
 quiet grant check; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `tags.rs`, macOS only: the Finder tag write, over `actions::tags::apply_tag_action`, which the pane `tag` tool shares; `content_gate.rs`: the write rules, over `sensitive.rs`, § The sensitive-content gate). The crate's rules:
 `crates/cmdr-agent-tools/DETAILS.md`.
 
-**What's left of the cycle.** `tools` still imports `agent::{suggested_ops, memory, chat::budget, llm::types}`,
-because the proposal and memory handlers go through the agent's services and the size contract shares the one token
-estimator. `agent` imports `tools`, and `mcp` imports `tools` but no `agent`. The `tools-module-boundary` check pins
+**What's left of the cycle.** `tools` still imports `agent::{memory, chat::budget, llm::types}`, because the
+memory handlers write the agent's folder and the size contract shares the one token estimator. `agent` imports `tools`, and `mcp` imports `tools` but no `agent`. The `tools-module-boundary` check pins
 exactly that list.
 
 That isn't a circle of modules, and `module-cycles` holds it there. The one edge from those `agent` modules back is
@@ -380,10 +379,10 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
 - **A review re-checks a stored destination** (#1354): a link can appear under it while the group waits, so the review
   read (`commands/agent/suggested_ops_checks.rs::destination_lands_on`, every render) re-runs the `WriteTarget` walk through
   `write_lands_off_volume` and the card names `destinationLandsOn`, where the files really go. Disclosed, ❌ never
-  refused at approval: an approved group runs as if the person started it (`agent/suggested_ops/CLAUDE.md`). A walk
+  refused at approval: an approved group runs as if the person started it (`agent/suggestion_answers/CLAUDE.md`). A walk
   past the host's 2 s deadline (a hung mount) is `Landing::Unchecked`, which the card shows as `destinationState:
   unknown` ("couldn't check"), ❌ never as landing where its text says. The walk takes a slot of the list's
-  destination-check gate (`held`), freed when the walk's thread ends (`agent/suggested_ops/DETAILS.md`).
+  destination-check gate (`held`), freed when the walk's thread ends (`suggested_ops/DETAILS.md`).
 - **Which fields** is `fields(tool)`: for the crate's own tools (`create_folder`, `create_file`, `tag_items`) the crate's request types declare them (`cmdr_agent_tools::path_fields`, a `parent` a write target and the tag `paths` write sources), so a path field the door misses can't exist for those; for the app's tools, JSON pointers with `*` over arrays, plus a scope string (split and re-spelled by the search parser's own rules,
   `cmdr_search::query::split_scope_segments` and `escape_scope_value`, read with this platform's flavor (`crates/cmdr-search/DETAILS.md` § "The scope text"), so a quoted or escaped part can't hide a
   `..`; `!` excludes; only absolute parts resolved, a `~name` staying a pattern) and `await`'s `value` under `condition: "path"`.
