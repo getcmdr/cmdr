@@ -43,7 +43,8 @@ impl FileLook {
 
     /// Whether `now` is provably this very file, unchanged. ❗ It takes a size AND a date: a
     /// file saved over in place keeps its node and may keep its size.
-    pub(crate) fn is_still(&self, now: &Self) -> bool {
+    #[must_use]
+    pub fn is_still(&self, now: &Self) -> bool {
         self.size.is_some() && self.modified_at.is_some() && self == now
     }
 }

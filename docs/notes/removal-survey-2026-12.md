@@ -5,6 +5,8 @@ without a folder are in `crates/cmdr-operations/src/`.
 
 **Both losses below are fixed since** (#2436 by `removal/replace.rs`, #2437 by `crates/cmdr-archive`'s
 `mutation/original.rs` and `transfer/original_look.rs`), so what this note says about them describes the code before.
+The placeholders and the undo of a move between drives (part 3 of the small version) are fixed too (#2484:
+`removal/placeholder.rs`, `transfer/volume/move_file.rs`).
 
 ## The short version
 

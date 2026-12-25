@@ -4,13 +4,15 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::metadata::MetadataAsk;
 use cmdr_fs::os_error::OsErrorClass;
-use cmdr_fs::volume::{InMemoryVolume, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{InMemoryVolume, NodeIdentity, VolumeError, VolumeReadStream};
 use tokio_util::sync::CancellationToken;
 
 /// What a volume answers for a path the OS calls busy (`EBUSY`, `ERROR_BUSY`).
@@ -34,6 +36,10 @@ pub(crate) struct HeldVolume {
     on_refusal: Option<OnRefusal>,
     /// What opening any file to read is refused with.
     unreadable: Mutex<Option<VolumeError>>,
+    /// What the next question for a path's node is refused with.
+    lost_look: Mutex<Option<VolumeError>>,
+    /// Whether it tells no sizes.
+    sizeless: AtomicBool,
     /// Called once, right after the next file was opened to read.
     once_opened: Mutex<Option<OnceOpened>>,
 }
@@ -53,6 +59,21 @@ impl HeldVolume {
         *self.unreadable.lock_ignore_poison() = error;
     }
 
+    /// Refuse the next question for a path's node with `error`.
+    pub(crate) fn lose_the_next_look(&self, error: VolumeError) {
+        *self.lost_look.lock_ignore_poison() = Some(error);
+    }
+
+    /// Whether a lost look is still ahead.
+    pub(crate) fn has_a_look_to_lose(&self) -> bool {
+        self.lost_look.lock_ignore_poison().is_some()
+    }
+
+    /// Tell no sizes from now on.
+    pub(crate) fn tell_no_sizes(&self) {
+        self.sizeless.store(true, Ordering::Relaxed);
+    }
+
     pub(crate) fn over(inner: &Arc<InMemoryVolume>) -> Self {
         Self {
             inner: Arc::clone(inner),
@@ -60,6 +81,8 @@ impl HeldVolume {
             tries: Mutex::new(Vec::new()),
             on_refusal: None,
             unreadable: Mutex::new(None),
+            lost_look: Mutex::new(None),
+            sizeless: AtomicBool::new(false),
             once_opened: Mutex::new(None),
         }
     }
@@ -142,6 +165,27 @@ type Answer<'a> = Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 
 crate::forward_volume_methods!(impl Volume for HeldVolume, inner => every_other_method {
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+
+    fn get_metadata<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let entry = self.inner.get_metadata(path).await?;
+            let size = entry.size.filter(|_| !self.sizeless.load(Ordering::Relaxed));
+            Ok(FileEntry { size, ..entry })
+        })
+    }
+
+    fn node_identity<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<NodeIdentity>, VolumeError>> + Send + 'a>> {
+        match self.lost_look.lock_ignore_poison().take() {
+            Some(e) => Box::pin(async move { Err(e) }),
+            None => self.inner.node_identity(path),
+        }
     }
 
     fn delete<'a>(&'a self, path: &'a AppPath) -> Answer<'a> {

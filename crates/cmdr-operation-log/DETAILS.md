@@ -1105,8 +1105,14 @@ because of what stands somewhere else**, and it does that only on a record's wor
   the copy landed, and the planner stores them on the row (`operation_items.came_home`, `src/store/came_home.rs`) with
   the time. The skip is `MovedCopyInUse`, which gets the retries above, or `MovedCopyStays` for any other refusal.
 - **A moved copy saved over while its bytes were on their way home** isn't deleted in the first place: the save isn't in
-  what came home. `move_file_across_volumes` looks at it before the read and again before the delete, and a different
-  look is `BothKept` (`HalfMoved::refused` is `None`).
+  what came home. `move_file_across_volumes` looks at it before the read and again right before the delete, and unless
+  that's provably the same file (`FileLook::is_still`), it's `BothKept` (`HalfMoved::refused` is `None`). So a look that
+  failed keeps both, and so does a file without a size or a date: from a server that reports no dates, no undo of a move
+  removes the moved copy. A link is known by where it leads instead.
+- **Nor is one whose bytes aren't proven to be on the drive at home.** The home volume's barrier
+  (`Volume::flush_writes`) runs after the copy landed and before those last looks, once per file. Refused, it's
+  `BothKept` too, and `HalfMoved::landed` stays blank, so no later undo deletes the moved copy either: comparing the
+  bytes would read them from the computer's memory, which has them whatever the drive did.
 - **The record is written down at once** (`bookkeeping::write_down_now`), ❌ not with the page: a big undo that a crash
   cuts off has to know its own file at home again.
 - **The next try deletes the moved copy only when both files are still exactly those** (`FileLook::is_still`: a size AND
@@ -1139,8 +1145,8 @@ comes at most half a second after the copy home, and up to three times. That hal
 move between two drives has between its copy and its delete.
 
 Pinned by `planner_tests/came_home_tests.rs` (held once then done, either file edited, replaced, or undated, other bytes
-behind the same look, a crash or an app restart between, a row without the record, S3, and a refused right) and the
-migration tests in `src/store/`.
+behind the same look, a copy nobody can check, a refused barrier, a crash or an app restart between, a row without the
+record, S3, and a refused right) and the migration tests in `src/store/`.
 
 ### What counts as already gone
 
@@ -1504,10 +1510,10 @@ created-in-place override below and is the ONE per-item decision: the reversal a
   reporting success having restored nothing. Creating a directory only ever adds. Trash's `dest` is the recorded
   in-trash location; a same-volume undo is a `rename`, a cross-volume one goes through
   `transfer::volume::move_file_across_volumes` — the bytes land whole at the target (staged on a `.cmdr-tmp-*` and
-  renamed into place) before the source side goes, so a stop mid-file leaves the source untouched and no partial behind.
-  A link that no rename carries home is made there again as itself, then removed here, ❌ never followed: its bytes are
-  those of what it leads to. **A DIRECTORY row crosses volumes only for an empty folder** (`inverse.rs`,
-  `cmdr-operations`' `rollback/empty_folder.rs`; also on one volume where no rename carries it,
+  renamed into place) and pass its barrier before the source side goes, so a stop mid-file leaves the source untouched
+  and no partial behind. A link that no rename carries home is made there again as itself, then removed here, ❌ never
+  followed: its bytes are those of what it leads to. **A DIRECTORY row crosses volumes only for an empty folder**
+  (`inverse.rs`, `cmdr-operations`' `rollback/empty_folder.rs`; also on one volume where no rename carries it,
   `RollbackRunner::one_rename_carries`: an object store, or two disks under `root`): made at home, then removed here,
   each only while it's empty, ❌ never recursively. One with something in it by now stays (`DirNotEmpty`): its files
   were somebody else's doing. Where a MOVE's folder finds a real folder at home (a file's undo just made it, or the
