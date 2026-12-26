@@ -12,7 +12,7 @@
 //! Paths are used here for one thing only, picking between two sides that have
 //! BOTH left.
 
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{ExecutionStatus, OperationId};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -272,6 +272,7 @@ fn progress_at_stop(
         sources_removed: sources.map(|counts| counts.removed),
         sources_left: sources.map(|counts| counts.left),
         items_moved: None,
+        items_done: state.endings.header(ExecutionStatus::Failed).items_done,
     })
 }
 

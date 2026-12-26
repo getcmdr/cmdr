@@ -214,7 +214,7 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
         SettledOp {
             operation_type: event.operation_type,
             ending: SettledEnding::Failed,
-            files_done: stop.map(|at| u64::from(at.files_done)),
+            files_done: stop.map(|at| at.items_done),
             files_skipped: None,
             bytes_done: stop.map(|at| at.bytes_done),
             error: Some(event.error.clone()),

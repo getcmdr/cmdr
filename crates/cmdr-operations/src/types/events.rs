@@ -466,6 +466,11 @@ pub struct ProgressAtStop {
     /// it had moved). `None` for one that copies first: its originals are all still there.
     #[serde(default)]
     pub items_moved: Option<u32>,
+    // What the operation did, as its history counts it: without the skipped items that `files_done`
+    // (the bar's count) holds. For the host's record of how it ended, so it doesn't cross the wire.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub items_done: u64,
 }
 
 /// A queued operation found, when its turn came, that some of the top-level

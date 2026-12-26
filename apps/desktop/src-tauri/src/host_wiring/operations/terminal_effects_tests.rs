@@ -178,6 +178,23 @@ fn a_complete_tells_agents_what_it_did_apart_from_what_it_skipped() {
     assert_eq!(*fx.1.lock_ignore_poison(), (Some(2), Some(4)));
 }
 
+/// So does one that stopped on a problem: the bar's count holds the skipped files too.
+#[test]
+fn an_error_tells_agents_what_it_did_and_never_the_bars_count() {
+    let fx = Recorder::default();
+    // Read from its wire shape, since only the engine makes one. The count itself never crosses the wire.
+    let mut stop = serde_json::from_value::<WriteErrorEvent>(serde_json::json!({
+        "operationId": "op-stopped-some-skipped",
+        "operationType": "copy",
+        "error": error_event("unused").error,
+        "progressAtStop": { "filesDone": 6, "filesTotal": 9, "bytesDone": 60, "bytesTotal": 90 },
+    }))
+    .expect("a stopped copy's wire shape");
+    stop.progress_at_stop.as_mut().expect("how far it got").items_done = 2;
+    terminal_effects::error(&fx, stop, |_| {});
+    assert_eq!(*fx.1.lock_ignore_poison(), (Some(2), None));
+}
+
 #[test]
 fn instant_ops_have_no_completion_category() {
     for operation_type in [

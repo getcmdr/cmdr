@@ -380,14 +380,18 @@ async fn a_merge_inside_one_volume_that_a_reason_keeps_counts_its_files() {
 }
 
 /// A move inside one server that stops on a refusal says how many items it had moved, the number its
-/// history has.
+/// history has, ❌ never the one it skipped too, which the bar's count holds.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_move_that_stops_says_how_many_items_it_had_moved() {
     let log = TestOperationLog::new("volume-endings-items-moved");
     let engine = TestOperations::journaling_into(&log);
     let share = Arc::new(InMemoryVolume::new("Share").with_space_info(10_000_000, 10_000_000));
     let volume: Arc<dyn Volume> = Arc::clone(&share) as _;
-    seed(&volume, &["/src/a.txt", "/src/b.txt", "/dst/other.txt"]).await;
+    seed(
+        &volume,
+        &["/src/a.txt", "/src/clash.txt", "/src/b.txt", "/dst/clash.txt"],
+    )
+    .await;
     share.set_rename_to_failing(&app_path_buf("/dst/b.txt"));
     let events = Arc::new(CollectorEventSink::new());
 
@@ -396,7 +400,7 @@ async fn a_move_that_stops_says_how_many_items_it_had_moved() {
             Arc::clone(&events) as _,
             "share".to_string(),
             Arc::clone(&volume),
-            app_path_bufs(["/src/a.txt", "/src/b.txt"]),
+            app_path_bufs(["/src/a.txt", "/src/clash.txt", "/src/b.txt"]),
             "share".to_string(),
             Arc::clone(&volume),
             app_path_buf("/dst"),
@@ -416,7 +420,7 @@ async fn a_move_that_stops_says_how_many_items_it_had_moved() {
     assert!(volume.exists(&app_path_buf("/src/b.txt")).await);
     let errors = events.errors.lock_ignore_poison();
     let stop = errors[0].progress_at_stop.as_ref().expect("how far it got");
-    assert_eq!(stop.items_moved, Some(1));
+    assert_eq!((stop.items_moved, stop.items_done), (Some(1), 1));
     let conn = open_read_connection(log.db()).expect("read conn");
     let row = read_operation(&conn, &OperationId::from_wire(&started.operation_id)).expect("read op");
     assert_eq!(row.expect("op row").items_done, 1, "and its history");
