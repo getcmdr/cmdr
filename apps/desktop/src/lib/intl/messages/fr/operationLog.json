@@ -545,6 +545,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "Cette opération n’a rien modifié, il n’y a donc pas de retour en arrière à faire.",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Connectez le disque utilisé par cette opération, puis réessayez.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

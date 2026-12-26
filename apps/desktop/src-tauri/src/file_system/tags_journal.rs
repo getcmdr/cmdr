@@ -195,6 +195,7 @@ impl TagWrites {
             // A failed one keeps the plan it opened with, so the history can say how far it got.
             item_count: finished.then_some(count),
             items_done: count,
+            landed: count,
             bytes_total: 0,
             dev_summary: None,
         });

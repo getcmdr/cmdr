@@ -255,7 +255,7 @@ impl<'a> Walker<'a> {
     /// with no write.
     async fn intend(&mut self, i: usize, before: &AttributeState) -> Result<(), Stop> {
         let Some(target) = self.target_of(i, before) else {
-            return self.item_done(i, None);
+            return self.item_was_right(i);
         };
         self.intended.push((i, self.row(i, before, &target)));
         if self.intended.len() == INTENDED_CHUNK {
@@ -309,7 +309,7 @@ impl<'a> Walker<'a> {
             return Ok(());
         };
         let Some(target) = self.target_of(i, &before) else {
-            return self.item_done(i, None);
+            return self.item_was_right(i);
         };
         let path = self.nodes[i].path.clone();
         let verdict = match self.volume.write_attributes(&path, &target).await {
@@ -345,8 +345,14 @@ impl<'a> Walker<'a> {
         crate::rollback::notify_modified(&**self.volume, self.volume_id, path).await;
     }
 
-    /// Target item `i` handled: `verdict` says why it stayed as it was, `None` when it
-    /// changed or needed no change.
+    /// Target item `i` needed no change: it holds what was asked for already.
+    fn item_was_right(&mut self, i: usize) -> Result<(), Stop> {
+        self.state.settle(ItemEnding::InPlace, 1);
+        self.handled(i);
+        Ok(())
+    }
+
+    /// Target item `i` handled: `verdict` says why it stayed as it was, `None` when it changed.
     fn item_done(&mut self, i: usize, verdict: Option<Verdict>) -> Result<(), Stop> {
         let path = self.nodes[i].path.clone();
         if let Some(verdict) = verdict {
@@ -364,12 +370,17 @@ impl<'a> Walker<'a> {
         } else {
             self.changed();
         }
-        self.done += 1;
-        self.emit_progress(Some(&path), false);
+        self.handled(i);
         Ok(())
     }
 
-    /// One target item holds what was asked for.
+    fn handled(&mut self, i: usize) {
+        self.done += 1;
+        let path = self.nodes[i].path.clone();
+        self.emit_progress(Some(&path), false);
+    }
+
+    /// One target item was changed.
     fn changed(&self) {
         let ending = ItemEnding::landed(0);
         self.state.settle(ending, 1);

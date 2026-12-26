@@ -224,6 +224,7 @@ fn note_back(writer: &OperationLogWriter, back: BackFromPrivateName) {
 const NOTHING_WRITTEN: FinalizeOutcome = FinalizeOutcome {
     rollback_unit_rows: 0,
     search_only_rows: 0,
+    awaits_undo: true,
 };
 
 /// One operation's journal, fixed when it opened: the operation is wholly

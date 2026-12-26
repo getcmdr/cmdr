@@ -910,6 +910,12 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
+  "operationLog.rollback.refusalNothingToUndo": "This operation didn’t change anything, so there’s nothing to roll back.",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "description": "Shown on a row of the Operation log for an operation that ended without changing any file: it was canceled or stopped before its first item, or every item was skipped. It takes the place of the Roll back button, so it says why there’s none. Neutral and short; nothing went wrong. The apostrophes are curly typographic apostrophes (U+2019).",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Connect the drive this operation used, then try again.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "description": "Shown on a row of the Operation log when the user presses Roll back but a disk, phone, or network share the operation touched isn’t connected right now. Actionable: reconnect it and press the button again. \"Drive\" covers external disks and network shares alike.",

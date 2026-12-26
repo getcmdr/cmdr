@@ -203,6 +203,8 @@ pub struct FinalizeOutcome {
     pub rollback_unit_rows: u64,
     /// `search_only` rows durably written.
     pub search_only_rows: u64,
+    /// Whether any row awaits an undo. `true` too when nobody could look.
+    pub awaits_undo: bool,
 }
 
 /// A retention request. Prunes whole operations by age and/or a size budget,
@@ -549,6 +551,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
                 FinalizeOutcome {
                     rollback_unit_rows: 0,
                     search_only_rows: 0,
+                    awaits_undo: true,
                 }
             });
             let _ = reply.send(outcome);

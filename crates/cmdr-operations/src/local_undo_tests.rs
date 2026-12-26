@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, symlink};
-use cmdr_operation_log::types::{OperationId, RollbackState};
+use cmdr_operation_log::types::{NotRollbackableReason, OperationId};
 
 use crate::host::OperationEventSink;
 use crate::testing::app_path_of;
@@ -107,9 +107,9 @@ async fn undoing_a_folder_merge_cancelled_midway_brings_back_what_moved_or_says_
     );
 }
 
-/// A merge stopped before it moved anything has nothing an undo could get wrong.
+/// A merge stopped before it moved anything has nothing to undo, ❌ not a merge that no undo can sort out.
 #[tokio::test]
-async fn a_folder_merge_cancelled_before_its_first_file_is_no_reason_against_an_undo() {
+async fn a_folder_merge_cancelled_before_its_first_file_has_nothing_to_undo() {
     let rig = Rig::over(Journaled::stopping_at(|path| path.ends_with("to/album")));
     rig.write("from/album/one", "one");
     std::fs::create_dir(rig.at("to/album")).unwrap();
@@ -118,7 +118,8 @@ async fn a_folder_merge_cancelled_before_its_first_file_is_no_reason_against_an_
 
     assert_eq!(rig.engine.events.cancelled.lock_ignore_poison().len(), 1);
     assert!(rig.at("from/album/one").is_file(), "nothing moved");
-    assert_eq!(rig.engine.row(&id).rollback_state, RollbackState::Rollbackable);
+    let row = rig.engine.row(&id);
+    assert_eq!(row.not_rollbackable_reason, Some(NotRollbackableReason::NothingToUndo));
 }
 
 #[tokio::test]

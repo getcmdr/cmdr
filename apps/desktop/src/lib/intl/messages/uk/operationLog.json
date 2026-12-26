@@ -544,6 +544,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "Ця операція нічого не змінила, тож відкочувати нічого.",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Підʼєднайте диск, який використовувала ця операція, а потім спробуйте ще раз.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

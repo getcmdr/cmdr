@@ -548,6 +548,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "Dieser Vorgang hat nichts verändert, deshalb gibt es nichts rückgängig zu machen.",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Schließ das Laufwerk an, das dieser Vorgang benutzt hat, und versuche es dann noch einmal.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

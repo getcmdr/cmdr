@@ -12,7 +12,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{Initiator, OperationId, RollbackState, SkipReason};
+use cmdr_operation_log::types::{Initiator, NotRollbackableReason, OperationId, RollbackState, SkipReason};
 
 use super::bulk::BulkRenameRow;
 use super::tests::{names_in, remote_row};
@@ -402,6 +402,15 @@ async fn a_chain_cancelled_partway_keeps_every_item_apart_and_undoes() {
             operation: started.operation.operation_id,
             swaps_left_out: 0,
         };
+        if at_item == 1 {
+            // Its one landed copy, beside its original, is no row's: ❌ no undo that finds nothing.
+            ran.log.writer().flush_blocking().expect("the journal drains");
+            let conn = open_read_connection(ran.log.db()).expect("a read connection");
+            let row = read_operation(&conn, &ran.operation).expect("read").expect("a row");
+            let reason = row.not_rollbackable_reason;
+            assert_eq!(reason, Some(NotRollbackableReason::JournalIncomplete));
+            continue;
+        }
         let left = ran.undo().await;
         let after = holds(&volume).await;
         if at_item % 2 == 0 {

@@ -74,6 +74,7 @@ fn done() -> FinalizeInputs {
         ended_at: 2,
         item_count: None,
         items_done: 1,
+        landed: 1,
         bytes_total: 10,
         dev_summary: None,
     }
@@ -127,6 +128,9 @@ fn open_resolves_an_operation_a_crash_left_rolling_back() {
     // A previous run's writer leaves "op" mid-rollback with no inverse ever opened.
     let crashed = OperationLogWriter::spawn(&path).expect("spawn writer");
     crashed.open_operation(header("op")).expect("open op");
+    crashed
+        .record_items(&OperationId::from_wire("op"), item("a.txt"))
+        .expect("record");
     crashed
         .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("mark rolling back");

@@ -4,7 +4,10 @@
 //! by age would never prune it (no `ended_at`), its tree would never backfill, and it
 //! would sit at the `not_rollbackable` it opened with.
 
-use crate::store::{OperationLogStoreError, OperationRow, any_row_overwrote, open_read_connection, ops_left_running};
+use crate::store::{
+    OperationLogStoreError, OperationRow, any_row_overwrote, items_awaiting_reversal, open_read_connection,
+    ops_left_running,
+};
 use crate::types::{NotRollbackableReason, OpKind, RollbackState};
 use crate::writer::OperationLogWriter;
 
@@ -31,7 +34,17 @@ pub(crate) fn end_interrupted_on_open(writer: &OperationLogWriter) {
         }
     };
     for op in stale {
-        let eligibility = interrupted_eligibility(&op, || any_row_overwrote(&conn, &op.op_id));
+        let mut eligibility = interrupted_eligibility(&op, || any_row_overwrote(&conn, &op.op_id));
+        // An undo needs a row to take back. ❌ Never `nothing_to_undo`: the rows the crash lost may
+        // have been of items that did land.
+        if matches!(eligibility, Some((RollbackState::Rollbackable, _)))
+            && matches!(items_awaiting_reversal(&conn, &op.op_id), Ok(false))
+        {
+            eligibility = Some((
+                RollbackState::NotRollbackable,
+                Some(NotRollbackableReason::JournalIncomplete),
+            ));
+        }
         if let Err(e) = writer.end_interrupted(&op.operation_id(), eligibility) {
             log::warn!(target: "operation_log", "interrupted ops: ending {} failed: {e}", op.op_id);
         } else {

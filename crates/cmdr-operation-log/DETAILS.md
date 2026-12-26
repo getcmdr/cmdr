@@ -369,6 +369,13 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   (`search_row_incomplete`). Compared against ISSUED, never the planned `item_count`. The correcting re-finalize fires
   only on a real drop, so it's rare.
 
+- **Something to undo, `only_with_something_to_undo`**: an op stays `rollbackable` only while a durable row of it awaits
+  an undo (`FinalizeOutcome::awaits_undo`, the rows a reversal streams). ❗ Without one, `FinalizeInputs::landed` (what
+  the engine's ending record says took effect) picks the reason: nothing landed ⇒ `nothing_to_undo` (stopped or refused
+  before its first item, or every item left out), something did ⇒ `journal_incomplete`, since the rows miss it. A batch
+  rename that copies, cancelled between a landed copy and its original, is one. ❌ Never `items_done`: a finished op's
+  counts what it skipped. Any other state, and its reason, stands. Last, after completeness.
+
 The `WriterJournal` also **batches** rows and **auto-assigns `seq`** in recording order, so record points never track it
 (§ "When a waiting row reaches the writer").
 
@@ -1864,6 +1871,8 @@ op ended):
   note finalize never got, and guessing could carry untouched files away; every other kind (a copy without overwrites,
   trash, rename, create, tag) ⇒ `rollbackable`, since every inverse rechecks before it acts and the rows the crash lost
   simply aren't reversed.
+- One that would end `rollbackable` with no row awaiting an undo ends `journal_incomplete`. ❌ Not `nothing_to_undo`:
+  the rows the crash lost may have been of items that did land.
 - A tag or attributes edit gets its `items_done` from its rows, since one row is one item there: the history said
   "Changed the tags on 0 items" about an edit that had changed thousands. An item in doubt isn't counted. Any other kind
   keeps 0, and so does an undo: `store/brought_back.rs` reads an interrupted one's as "never written".

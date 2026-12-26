@@ -48,7 +48,7 @@ use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError, VolumeReadStream};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{EntryType, ExecutionStatus, Initiator, OpKind, RollbackState};
+use cmdr_operation_log::types::{EntryType, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, RollbackState};
 use tokio::sync::Notify;
 
 use super::faulty_volume::{FaultyOp, FaultyVolume, forward_volume_methods};
@@ -446,14 +446,13 @@ impl Ran {
     /// was, and what else the op wrote can still be undone.
     fn assert_rollbackable_while_the_original_survives(&self, original_survived: bool) {
         let label = self.label();
-        let (rollback, _) = self.journal();
-        let expected = if original_survived {
-            RollbackState::Rollbackable
-        } else {
-            RollbackState::NotRollbackable
-        };
+        let conn = open_read_connection(self.log.db()).expect("read conn");
+        let row = read_operation(&conn, &self.op_id).expect("read").expect("op row");
+        // With nothing else landed, there's nothing to undo, which isn't a file that's gone.
+        let undoable = row.rollback_state == RollbackState::Rollbackable
+            || row.not_rollbackable_reason == Some(NotRollbackableReason::NothingToUndo);
         assert_eq!(
-            rollback, expected,
+            undoable, original_survived,
             "{label}: rollbackable exactly while the original survives (survived: {original_survived})"
         );
     }

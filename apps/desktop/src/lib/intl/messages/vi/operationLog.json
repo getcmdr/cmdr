@@ -544,6 +544,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "Thao tác này không thay đổi gì, nên không có gì để hoàn tác.",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Hãy kết nối ổ đĩa mà thao tác này đã dùng, rồi thử lại.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

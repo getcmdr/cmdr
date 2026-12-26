@@ -543,6 +543,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "這項操作沒有更動任何內容，所以沒有可復原的。",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "請連接這項操作用過的磁碟機，然後再試一次。",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

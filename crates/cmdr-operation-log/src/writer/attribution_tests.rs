@@ -172,6 +172,7 @@ fn with_recording_off_a_credit_stores_nothing() {
             ended_at: 1,
             item_count: None,
             items_done: 1,
+            landed: 1,
             bytes_total: 0,
             dev_summary: None,
         });

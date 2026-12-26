@@ -15,7 +15,9 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::metadata::{AttributeChange, AttributeRefusal, AttributeState, AttributeWriteError, BitChange};
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{BackendKind, InMemoryVolume, ListingProgress, Volume, VolumeError};
-use cmdr_operation_log::store::{OperationItemRow, open_read_connection, read_operation_items, reconstruct_dir_path};
+use cmdr_operation_log::store::{
+    OperationItemRow, OperationRow, open_read_connection, read_operation, read_operation_items, reconstruct_dir_path,
+};
 use cmdr_operation_log::types::{Initiator, OperationId};
 use tokio_util::sync::CancellationToken;
 
@@ -395,6 +397,13 @@ impl Rig {
         self.log.writer().flush_blocking().expect("the journal flushes");
         let conn = open_read_connection(self.log.db()).expect("read conn");
         read_operation_items(&conn, id.as_str(), 10_000).expect("rows")
+    }
+
+    /// What the history says of `id`.
+    pub(super) fn op_row(&self, id: &OperationId) -> OperationRow {
+        self.log.writer().flush_blocking().expect("the journal flushes");
+        let conn = open_read_connection(self.log.db()).expect("read conn");
+        read_operation(&conn, id.as_str()).expect("read").expect("a row")
     }
 
     /// Each row as `(path, mode before, mode after)`, in `seq` order.

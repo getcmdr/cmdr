@@ -544,6 +544,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "Ez a művelet semmin sem változtatott, így nincs mit visszagörgetni.",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Csatlakoztasd a meghajtót, amit ez a művelet használt, aztán próbáld újra.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

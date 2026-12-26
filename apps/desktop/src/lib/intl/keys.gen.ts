@@ -5031,6 +5031,7 @@ export type MessageKey =
   | 'operationLog.rollback.refusalJournalIncomplete'
   | 'operationLog.rollback.refusalMayBeDeletedForGood'
   | 'operationLog.rollback.refusalNothingSelected'
+  | 'operationLog.rollback.refusalNothingToUndo'
   | 'operationLog.rollback.refusalOverwrote'
   | 'operationLog.rollback.refusalPermanentDelete'
   | 'operationLog.rollback.refusalStagedConflictResolved'

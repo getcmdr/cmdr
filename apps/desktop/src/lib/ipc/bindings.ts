@@ -21370,6 +21370,11 @@ export type NotRollbackableReason =
    *  `TrashLocationUnknown`, whose items are surely in the trash.
    */
   | 'mayBeDeletedForGood'
+  /**
+   *  No row of it awaits an undo: it was stopped or refused before anything landed, or
+   *  everything it was asked to do was left out.
+   */
+  | 'nothingToUndo'
 
 // Whether the OS will show Cmdr's notifications.
 export type NotificationPermission =

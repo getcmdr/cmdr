@@ -141,6 +141,30 @@ fn every_kind_ends_failed_at_its_start_with_only_the_rollback_its_rows_allow() {
     assert_eq!(queued.rollback_state, RollbackState::Rollbackable);
 }
 
+/// The rows a crash lost may have been of items that did land, so an operation with none at all
+/// can't say that nothing happened. It says its record isn't whole, and offers no empty undo.
+#[test]
+fn one_with_no_row_left_offers_no_undo_and_does_not_claim_nothing_happened() {
+    let crashed = Crashed::new();
+    crashed.left("copy", OpKind::Copy, ExecutionStatus::Running, None, false);
+    let source = crate::writer::SourceItem::on_volume("v", vec![("/src".to_string(), "a.txt".to_string())]);
+    crashed
+        .writer
+        .retract_sources(&OperationId::from_wire("copy"), source)
+        .expect("the row goes");
+
+    let (_log, path, _dir) = crashed.relaunch();
+
+    let op = read(&path, "copy");
+    assert_eq!(
+        (op.rollback_state, op.not_rollbackable_reason),
+        (
+            RollbackState::NotRollbackable,
+            Some(NotRollbackableReason::JournalIncomplete)
+        )
+    );
+}
+
 /// A tag or attributes row is one item, so the history can say how many surely changed, where it
 /// said "0 items" about an edit that had changed thousands. One in doubt isn't counted, and an
 /// undo's own count stays with the reconcile.

@@ -248,6 +248,7 @@ describe('rollbackRefusalNotice', () => {
         'mayBeDeletedForGood',
         'Windows didn’t say where it put some of these items, so they may be deleted for good and Cmdr can’t put them back. Look in the Recycle Bin.',
       ],
+      ['nothingToUndo', 'This operation didn’t change anything, so there’s nothing to roll back.'],
     ]
     for (const [reason, notice] of cases) {
       expect(tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason }))).toBe(notice)
@@ -265,6 +266,7 @@ describe('rollbackRefusalNotice', () => {
       'stagedConflictResolved',
       'trashLocationUnknown',
       'mayBeDeletedForGood',
+      'nothingToUndo',
     ]
     for (const reason of reasons) {
       const sentence = tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason })).toLowerCase()

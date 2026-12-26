@@ -2275,6 +2275,10 @@ a staged move files that never arrive.
   what it skipped or found in place already (`ItemEnding::InPlace`). A finished one counts every item it settled, up to
   its plan. A rollback that comes after the last item ends as canceled too, on every engine.
 - **A delete counts files.** One that only took empty folders counts those (`folders_removed`), or it would say 0.
+- **Whether History offers an undo comes from here too**: `Endings::took_effect` goes to the journal beside the header's
+  counts, which holds it against the rows (`crates/cmdr-operation-log/DETAILS.md` § "The decisions the capture layer
+  owns"). So an item that needed nothing is `InPlace`, ❌ not landed: a Change attributes run where every item was right
+  already has nothing to undo.
 - **A staged move settles after Phase 3**, when each file is where it stays. Before that, a stop landed nothing.
 
 A driver that runs as one step of a compound operation speaks for that call alone: a synchronize part's state starts its

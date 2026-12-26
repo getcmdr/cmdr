@@ -83,6 +83,7 @@ fn rollback_unit_shortfall_forces_journal_incomplete() {
     let written = FinalizeOutcome {
         rollback_unit_rows: 2,
         search_only_rows: 0,
+        awaits_undo: true,
     };
     let (state, reason, coverage, coverage_reason) = apply_completeness(
         RollbackState::Rollbackable,
@@ -109,6 +110,7 @@ fn search_only_shortfall_downgrades_coverage_not_rollback() {
     let written = FinalizeOutcome {
         rollback_unit_rows: 1,
         search_only_rows: 9,
+        awaits_undo: true,
     };
     let (state, reason, coverage, coverage_reason) = apply_completeness(
         RollbackState::Rollbackable,
@@ -133,6 +135,7 @@ fn complete_journal_leaves_state_untouched() {
     let written = FinalizeOutcome {
         rollback_unit_rows: 5,
         search_only_rows: 2,
+        awaits_undo: true,
     };
     let (state, reason, coverage, coverage_reason) = apply_completeness(
         RollbackState::Rollbackable,
@@ -159,6 +162,7 @@ fn existing_coverage_downgrade_is_preserved_over_search_shortfall() {
     let written = FinalizeOutcome {
         rollback_unit_rows: 1,
         search_only_rows: 0,
+        awaits_undo: true,
     };
     let (_, _, coverage, coverage_reason) = apply_completeness(
         RollbackState::Rollbackable,
@@ -227,6 +231,7 @@ fn done_inputs(kind: OpKind) -> FinalizeInputs {
         ended_at: 2,
         item_count: None,
         items_done: 0,
+        landed: 0,
         bytes_total: 0,
         dev_summary: None,
     }
@@ -324,6 +329,82 @@ fn writer_journal_canceled_op_stays_rollbackable_for_reached_items() {
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
     assert_eq!(row.item_count, 1000);
     assert_eq!(row.items_done, 300);
+}
+
+/// Whatever ended it, an operation with no row an undo would take has nothing to undo, so History
+/// offers none and says why. One that did land something the rows don't name says that its record isn't
+/// whole. Any other reason stands, and one row is enough for the offer.
+#[test]
+fn an_operation_that_landed_nothing_offers_no_undo() {
+    let (_dir, writer, path) = temp_writer();
+    let journal = WriterJournal::new(writer.clone());
+    let left_out = JournalItem {
+        outcome: ItemOutcome::Skipped,
+        ..leaf(0, "taken.txt", false)
+    };
+    let nothing = (
+        RollbackState::NotRollbackable,
+        Some(NotRollbackableReason::NothingToUndo),
+    );
+    let incomplete = (
+        RollbackState::NotRollbackable,
+        Some(NotRollbackableReason::JournalIncomplete),
+    );
+    for (op_id, kind, status, landed, rows, ends) in [
+        ("stopped", OpKind::Copy, ExecutionStatus::Canceled, 0, vec![], nothing),
+        ("refused", OpKind::Rename, ExecutionStatus::Failed, 0, vec![], nothing),
+        (
+            "skipped",
+            OpKind::Move,
+            ExecutionStatus::Done,
+            0,
+            vec![left_out.clone()],
+            nothing,
+        ),
+        (
+            "unrecorded",
+            OpKind::Move,
+            ExecutionStatus::Canceled,
+            1,
+            vec![],
+            incomplete,
+        ),
+        (
+            "deleted",
+            OpKind::Delete,
+            ExecutionStatus::Canceled,
+            0,
+            vec![],
+            (
+                RollbackState::NotRollbackable,
+                Some(NotRollbackableReason::PermanentDelete),
+            ),
+        ),
+        (
+            "partway",
+            OpKind::Copy,
+            ExecutionStatus::Canceled,
+            1,
+            vec![left_out, leaf(1, "b.txt", false)],
+            (RollbackState::Rollbackable, None),
+        ),
+    ] {
+        let id = OperationId::from_wire(op_id);
+        journal.open(open_op(op_id, kind));
+        journal.record_items(&id, rows);
+        journal.finalize(
+            &id,
+            FinalizeInputs {
+                execution_status: status,
+                landed,
+                ..done_inputs(kind)
+            },
+        );
+
+        let conn = open_read_connection(&path).expect("read conn");
+        let row = read_operation(&conn, op_id).expect("read").expect("row");
+        assert_eq!((row.rollback_state, row.not_rollbackable_reason), ends, "{op_id}");
+    }
 }
 
 #[test]

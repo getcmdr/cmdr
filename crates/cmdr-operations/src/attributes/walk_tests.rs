@@ -7,6 +7,8 @@ use cmdr_fs::metadata::{AttributeModelAnswer, AttributesUnavailable, BitChange, 
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::{AttributeWriteLie, Volume, VolumeError};
 
+use cmdr_operation_log::types::NotRollbackableReason;
+
 use super::AttributesInside::{Both, Files, Folders};
 use super::test_support::*;
 use crate::types::AttributeSkips;
@@ -316,6 +318,8 @@ async fn a_change_nothing_needs_journals_nothing() {
 
     assert!(rig.rows(&ran.id).is_empty());
     assert_eq!(ran.complete().files_processed, 4);
+    let reason = rig.op_row(&ran.id).not_rollbackable_reason;
+    assert_eq!(reason, Some(NotRollbackableReason::NothingToUndo));
 }
 
 /// An item replaced between the scan and its write (another node under the same name) is

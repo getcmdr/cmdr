@@ -545,6 +545,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "Tato operace nic nezměnila, takže není co vracet.",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Připojte disk, který tato operace používala, a zkuste to znovu.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

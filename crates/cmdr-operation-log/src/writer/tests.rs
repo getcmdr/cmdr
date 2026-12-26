@@ -119,9 +119,10 @@ fn open_record_finalize_round_trips_one_operation() {
         outcome,
         FinalizeOutcome {
             rollback_unit_rows: 3,
-            search_only_rows: 0
+            search_only_rows: 0,
+            awaits_undo: true,
         },
-        "finalize reports the durable per-row_role counts"
+        "finalize reports what the durable rows hold"
     );
     writer.flush_blocking().expect("flush");
 
@@ -261,7 +262,8 @@ fn finalize_counts_split_by_row_role() {
         outcome,
         FinalizeOutcome {
             rollback_unit_rows: 1,
-            search_only_rows: 2
+            search_only_rows: 2,
+            awaits_undo: true,
         }
     );
     writer.shutdown();

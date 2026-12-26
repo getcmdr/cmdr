@@ -543,6 +543,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "这项操作没有改动任何内容，所以没有可回滚的。",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "请连接这项操作用过的驱动器，然后重试。",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

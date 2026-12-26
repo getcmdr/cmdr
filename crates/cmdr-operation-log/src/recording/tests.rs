@@ -113,6 +113,7 @@ fn finalize(journal: OpJournal) -> u64 {
             ended_at: 2,
             item_count: None,
             items_done: 2,
+            landed: 2,
             bytes_total: 20,
             dev_summary: None,
         })

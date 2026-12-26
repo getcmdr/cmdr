@@ -168,6 +168,9 @@ pub struct FinalizeInputs {
     pub item_count: Option<u64>,
     /// Items the operation finished.
     pub items_done: u64,
+    /// How many items it brought somewhere, changed, or took away: `items_done` without the ones a
+    /// finished operation skipped. Held against the rows, which should name every one of them.
+    pub landed: u64,
     /// Bytes it moved or wrote.
     pub bytes_total: u64,
     /// A dev-only summary for the Debug panel and the dump bin; never shown to users.
@@ -235,6 +238,26 @@ pub(crate) fn compute_eligibility(
             ),
         },
     }
+}
+
+/// An operation is offered for an undo only while a row of it awaits one, whatever its kind and
+/// ending. Without one, `landed` tells an operation that did nothing from one whose record misses
+/// something (a batch rename cancelled between a landed copy and its original): only the first may
+/// say there's nothing to undo. Any other state already says why there's no undo, or that one ran.
+fn only_with_something_to_undo(
+    decided: (RollbackState, Option<NotRollbackableReason>),
+    awaits_undo: bool,
+    landed: u64,
+) -> (RollbackState, Option<NotRollbackableReason>) {
+    if decided.0 != RollbackState::Rollbackable || awaits_undo {
+        return decided;
+    }
+    let reason = if landed == 0 {
+        NotRollbackableReason::NothingToUndo
+    } else {
+        NotRollbackableReason::JournalIncomplete
+    };
+    (RollbackState::NotRollbackable, Some(reason))
 }
 
 /// Apply the per-`row_role` completeness downgrade. A `rollback_unit`
@@ -601,12 +624,14 @@ impl OperationJournal for WriterJournal {
                 return FinalizeOutcome {
                     rollback_unit_rows: 0,
                     search_only_rows: 0,
+                    awaits_undo: true,
                 };
             }
         };
 
         // Completeness: downgrade if the durable rows fall short of issued.
-        // Rare (only a real drop/DB error), so the correcting re-finalize is rare.
+        // Rare (a real drop/DB error, or an operation that landed nothing), so the correcting
+        // re-finalize is rare.
         let (rb, rr, cov, cvr) = apply_completeness(
             state,
             reason,
@@ -615,6 +640,7 @@ impl OperationJournal for WriterJournal {
             accum.issued,
             outcome,
         );
+        let (rb, rr) = only_with_something_to_undo((rb, rr), outcome.awaits_undo, inputs.landed);
         if (rb, rr, cov, cvr) != (state, reason, accum.coverage, accum.coverage_reason) {
             let corrected = FinalizeOperation {
                 rollback_state: rb,
@@ -739,6 +765,7 @@ impl OperationJournal for CapturingJournal {
         FinalizeOutcome {
             rollback_unit_rows: counts.rollback_unit,
             search_only_rows: counts.search_only,
+            awaits_undo: counts.rollback_unit > 0,
         }
     }
 }

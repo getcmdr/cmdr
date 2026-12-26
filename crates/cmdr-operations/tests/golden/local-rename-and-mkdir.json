@@ -52,9 +52,9 @@
       "items": [],
       "itemsDone": 0,
       "kind": "Rename",
-      "notRollbackable": null,
+      "notRollbackable": "NothingToUndo",
       "reverses": false,
-      "rollback": "Rollbackable",
+      "rollback": "NotRollbackable",
       "sourceVolume": "root",
       "status": "Failed"
     },
@@ -89,9 +89,9 @@
       "items": [],
       "itemsDone": 0,
       "kind": "CreateFolder",
-      "notRollbackable": null,
+      "notRollbackable": "NothingToUndo",
       "reverses": false,
-      "rollback": "Rollbackable",
+      "rollback": "NotRollbackable",
       "sourceVolume": "root",
       "status": "Failed"
     }

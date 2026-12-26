@@ -470,5 +470,7 @@ export function notRollbackableNotice(reason: NotRollbackableReason): MessageKey
       return 'operationLog.rollback.refusalTrashLocationUnknown'
     case 'mayBeDeletedForGood':
       return 'operationLog.rollback.refusalMayBeDeletedForGood'
+    case 'nothingToUndo':
+      return 'operationLog.rollback.refusalNothingToUndo'
   }
 }

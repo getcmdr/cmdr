@@ -546,6 +546,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "Den här åtgärden ändrade ingenting, så det finns inget att ångra.",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Anslut enheten som åtgärden använde och försök igen.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

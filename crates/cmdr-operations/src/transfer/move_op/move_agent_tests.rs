@@ -271,7 +271,12 @@ async fn a_cross_fs_clash_under_keep_both_with_the_flag_is_skipped_not_renamed_a
 
     assert_eq!(fixture.names_in("dst"), vec!["notes.txt"], "nothing landed beside it");
     assert_eq!(fixture.read("src/notes.txt"), "SRC");
-    assert_eq!(fixture.op_row().rollback_state, RollbackState::Rollbackable);
+    let reason = fixture.op_row().not_rollbackable_reason;
+    assert_eq!(
+        reason,
+        Some(NotRollbackableReason::NothingToUndo),
+        "it was the only item"
+    );
 }
 
 /// Without the flag, a kept-both clash is today's: renamed aside, and the undo refused.

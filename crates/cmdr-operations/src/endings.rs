@@ -437,6 +437,13 @@ impl Endings {
         self.0.lock_ignore_poison().removed
     }
 
+    /// How many items it changed anything for so far: landed or gone, ❌ not one that was in place
+    /// already. What an undo would be about, whatever the header counts.
+    pub(crate) fn took_effect(&self) -> usize {
+        let totals = self.0.lock_ignore_poison();
+        totals.landed + totals.removed + totals.folders_removed
+    }
+
     /// The completion event these endings make: its counts and its reasons. The engine adds only
     /// what isn't about how an item ended, by struct update.
     pub(crate) fn completion(&self, operation_id: &str, operation_type: WriteOperationType) -> WriteCompleteEvent {

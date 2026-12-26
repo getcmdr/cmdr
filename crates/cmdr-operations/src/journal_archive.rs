@@ -36,6 +36,7 @@ pub(crate) fn finalize_archive_op(
             ended_at: now_secs(),
             item_count,
             items_done,
+            landed: endings.took_effect() as u64,
             bytes_total,
             dev_summary: None,
         },

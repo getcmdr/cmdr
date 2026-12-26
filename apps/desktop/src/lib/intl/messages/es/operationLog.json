@@ -544,6 +544,10 @@
   "@operationLog.rollback.refusalMayBeDeletedForGood": {
     "sourceHash": "b1c56b7"
   },
+  "operationLog.rollback.refusalNothingToUndo": "Esta operación no cambió nada, así que no hay nada que revertir.",
+  "@operationLog.rollback.refusalNothingToUndo": {
+    "sourceHash": "109bad2"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Conecta la unidad que usó esta operación y vuelve a intentarlo.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

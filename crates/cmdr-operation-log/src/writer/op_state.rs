@@ -4,7 +4,7 @@
 use rusqlite::Connection;
 
 use super::{FinalizeOperation, FinalizeOutcome, OpenOperation};
-use crate::store::OperationLogStoreError;
+use crate::store::{OperationLogStoreError, items_awaiting_reversal};
 use crate::types::{
     ExecutionStatus, ItemOutcome, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole, SearchCoverage,
     SearchCoverageReason, TreeSummaryState,
@@ -39,7 +39,7 @@ pub(super) fn apply_open(conn: &Connection, open: &OpenOperation) -> Result<(), 
     Ok(())
 }
 
-/// Write the terminal state and return the per-`row_role` durable counts.
+/// Write the terminal state and return what the durable rows hold.
 pub(super) fn apply_finalize(
     conn: &Connection,
     f: &FinalizeOperation,
@@ -75,10 +75,10 @@ pub(super) fn apply_finalize(
             f.dev_summary,
         ],
     )?;
-    count_rows_by_role(conn, f.op_id.as_str())
+    read_rows_written(conn, f.op_id.as_str())
 }
 
-fn count_rows_by_role(conn: &Connection, op_id: &str) -> Result<FinalizeOutcome, OperationLogStoreError> {
+fn read_rows_written(conn: &Connection, op_id: &str) -> Result<FinalizeOutcome, OperationLogStoreError> {
     let count_for = |role: RowRole| -> Result<u64, OperationLogStoreError> {
         let n: i64 = conn.query_row(
             "SELECT COUNT(*) FROM operation_items WHERE op_id = ?1 AND row_role = ?2",
@@ -90,6 +90,7 @@ fn count_rows_by_role(conn: &Connection, op_id: &str) -> Result<FinalizeOutcome,
     Ok(FinalizeOutcome {
         rollback_unit_rows: count_for(RowRole::RollbackUnit)?,
         search_only_rows: count_for(RowRole::SearchOnly)?,
+        awaits_undo: items_awaiting_reversal(conn, op_id)?,
     })
 }
 

@@ -593,8 +593,26 @@ pub(super) fn finalize_op_recorded(
     execution_status: ExecutionStatus,
     endings: &Endings,
 ) {
-    let counts = endings.header(execution_status);
-    finalize_op_with_counts(scope, kind, execution_status, counts);
+    let HeaderCounts {
+        item_count,
+        items_done,
+        bytes_total,
+    } = endings.header(execution_status);
+    journal_finalize(
+        scope,
+        FinalizeInputs {
+            execution_status,
+            kind,
+            archive_subkind: None,
+            net_new: false,
+            ended_at: now_secs(),
+            item_count,
+            items_done,
+            landed: endings.took_effect() as u64,
+            bytes_total,
+            dev_summary: None,
+        },
+    );
 }
 
 /// [`finalize_op_recorded`] for an op of one item that no engine state follows (a rename, a new
@@ -610,26 +628,4 @@ pub(super) fn finalize_one_item(scope: &OpScope, kind: OpKind, ending: Option<It
         None => ExecutionStatus::Failed,
     };
     finalize_op_recorded(scope, kind, execution_status, &endings);
-}
-
-fn finalize_op_with_counts(scope: &OpScope, kind: OpKind, execution_status: ExecutionStatus, counts: HeaderCounts) {
-    let HeaderCounts {
-        item_count,
-        items_done,
-        bytes_total,
-    } = counts;
-    journal_finalize(
-        scope,
-        FinalizeInputs {
-            execution_status,
-            kind,
-            archive_subkind: None,
-            net_new: false,
-            ended_at: now_secs(),
-            item_count,
-            items_done,
-            bytes_total,
-            dev_summary: None,
-        },
-    );
 }

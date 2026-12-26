@@ -176,6 +176,9 @@ token_enum! {
         /// it took may be deleted for good. An answer of its own, apart from
         /// `TrashLocationUnknown`, whose items are surely in the trash.
         MayBeDeletedForGood => "may_be_deleted_for_good",
+        /// No row of it awaits an undo: it was stopped or refused before anything landed, or
+        /// everything it was asked to do was left out.
+        NothingToUndo => "nothing_to_undo",
     }
 }
 
