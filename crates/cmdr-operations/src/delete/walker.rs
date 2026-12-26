@@ -324,7 +324,7 @@ pub(crate) fn delete_files_with_progress_inner(
         // Only remove if empty (files should already be deleted)
         state.scope().host().announce(dir);
         match fs::remove_dir(dir) {
-            Ok(()) => {}
+            Ok(()) => state.endings.folder_removed(),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(_) if state.stays_unreached_under(&crate::wire_paths::engine_text(dir)) => {}
             // The rest still goes; deepest first, so this one is the cause of any above it.

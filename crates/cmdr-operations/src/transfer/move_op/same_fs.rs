@@ -268,6 +268,7 @@ pub(super) fn move_with_rename(
                 // skipped child just leaves the source non-empty; no skip-set
                 // bookkeeping is needed (there's no later source-delete phase).
                 let steps_before = move_tx.steps.len();
+                let explained_before = state.endings.left_for_a_reason();
                 let mut files_skipped = 0;
                 let out_of_reach_before = state.out_of_reach_count();
                 let merged = merge_move_directory(
@@ -310,7 +311,12 @@ pub(super) fn move_with_rename(
                 }
                 // A folder that couldn't be taken whole isn't moved, so what counts is the items of
                 // it that were.
-                if out_of_reach {
+                let kept_for_a_reason =
+                    state.endings.left_for_a_reason() > explained_before && path_exists_or_is_symlink(source);
+                if kept_for_a_reason {
+                    state.endings.folder_kept();
+                }
+                if out_of_reach || kept_for_a_reason {
                     landed_items = move_tx.renamed_since(steps_before);
                 }
                 // The one row this item journals names the PRE-EXISTING

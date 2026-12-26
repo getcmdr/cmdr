@@ -256,6 +256,47 @@ fn a_stopped_move_does_not_count_an_item_that_was_already_in_place() {
     }
 }
 
+/// Clicks Rollback as the last file lands, after the loop's last look and before the copy says it's done.
+struct RollsBackAsTheLastLands {
+    inner: ConflictResponderSink,
+    state: Arc<WriteOperationState>,
+}
+
+impl SinkDecorator for RollsBackAsTheLastLands {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &self.inner
+    }
+    fn emit_source_item_done(&self, event: crate::types::WriteSourceItemDoneEvent) {
+        self.state.intent().set_for_test(OperationIntent::RollingBack);
+        self.inner.emit_source_item_done(event);
+    }
+}
+
+/// It answered that it was done, so its history said "Copied 1 item" of a copy that was taken back.
+#[test]
+fn a_copy_rolled_back_after_its_last_file_ends_as_canceled() {
+    let rig = Rig::new("endings-late-rollback");
+    let state = rig.state();
+    let events = RollsBackAsTheLastLands {
+        inner: ConflictResponderSink::new(&state, ConflictResolution::Skip, true),
+        state: Arc::clone(&state),
+    };
+    let sources = [rig.write("notes.txt")];
+
+    let config = WriteOperationConfig::default();
+    let ended = copy_files_with_progress_inner(&events, "op", &state, &sources, &rig.dst, &config);
+
+    assert!(!rig.dst.join("notes.txt").exists(), "it was taken back");
+    assert_eq!(
+        events.inner.inner.cancelled.lock_ignore_poison().len(),
+        1,
+        "and said so"
+    );
+    let status = crate::journal::execution_status_from_error(ended.as_ref().err());
+    assert_eq!(status, ExecutionStatus::Canceled);
+    assert_eq!(state.endings.header(status).items_done, 0);
+}
+
 struct StopsAtTheSecondClash {
     answers: ConflictResponderSink,
     state: Arc<WriteOperationState>,
@@ -326,6 +367,26 @@ fn a_merge_that_breaks_off_counts_what_it_had_moved() {
             "never more done than there were"
         );
     }
+}
+
+/// A folder a rename merged, whose Locked file stayed: the folder still stands, so it isn't one that moved,
+/// and what counts is the files that did.
+#[cfg(target_os = "macos")] // The seam that calls an item system-locked.
+#[test]
+fn a_merged_folder_that_a_locked_file_keeps_is_not_a_moved_folder() {
+    use crate::locked_sources::test_seam::pretend_system_locked;
+    let rig = Rig::new("endings-kept-folder");
+    let locked = rig.write("album/locked.txt");
+    rig.write("album/one.txt");
+    rig.write("album/two.txt");
+    write(&rig.dst, "album/there.txt");
+    pretend_system_locked(&locked);
+
+    let complete = completed(&rig.run(Engine::Rename, &rig.state(), &[rig.src.join("album")]));
+
+    assert_eq!((complete.files_processed, complete.files_skipped), (3, 1));
+    let top = complete.top_level_skipped.expect("a tally");
+    assert_eq!((top.folders, top.folders_kept), (0, 1));
 }
 
 /// Locked items the move leaves: a file, and a folder whose files count one by one where the engine

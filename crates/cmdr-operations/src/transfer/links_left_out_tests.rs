@@ -314,6 +314,11 @@ async fn a_move_leaves_the_links_and_their_folders_and_loses_nothing(rig: &Rig) 
         "the links, the folders that hold them, and what nobody picked"
     );
     assert_eq!(links_left_out(&events), PICKED_LINKS + NESTED_LINKS);
+    let top = completed(&events).top_level_skipped.expect("a tally");
+    assert_eq!(
+        top.folders_kept, 1,
+        "`proj` stands, with its links, so it isn't a folder that moved"
+    );
     assert!(
         completed(&events).appeared_during_move.is_none(),
         "nothing reads as new"
