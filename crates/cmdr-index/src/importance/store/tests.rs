@@ -355,33 +355,6 @@ fn writing_the_same_path_upserts() {
     writer.shutdown();
 }
 
-/// Purging a volume drops every weight row but keeps the schema (the
-/// file stays; only the data goes). Used when a consumer forgets a volume.
-#[test]
-fn purge_clears_the_weights() {
-    let (store, _dir) = fresh_store();
-    let path = store.db_path().to_path_buf();
-    let writer = ImportanceWriter::spawn(&path).expect("spawn");
-    writer
-        .write_weights(
-            1,
-            vec![WeightRow {
-                path: "/p".to_string(),
-                score: 0.5,
-                signals_json: "{}".to_string(),
-            }],
-        )
-        .expect("write");
-    writer.flush_blocking().expect("flush");
-
-    writer.purge_volume().expect("purge");
-    writer.flush_blocking().expect("flush");
-
-    let store2 = ImportanceStore::open(&path).expect("open");
-    assert_eq!(store2.weight_for("/p").expect("read"), None, "weights gone after purge");
-    writer.shutdown();
-}
-
 /// A schema bump recreates the weights, and an older build's combined file that
 /// still holds visits is the one file it must never recreate: they
 /// haven't moved out yet. The open refuses, and the file stays whole.

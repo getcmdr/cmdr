@@ -235,7 +235,6 @@ completion.
   `StoredRowFate`, which is what keeps the delete and the insert from disagreeing. The transition model this implements
   is `scheduler/DETAILS.md` § Transition semantics, the skip and its signals-not-score equality key are the same file's
   § "Only what moved is written", and the index-served range math is `store/DETAILS.md` § The folded-key primary key.
-- `purge_volume` — drop all weights (a consumer forgot the volume); the schema stays.
 - `next_generation()` — read the current generation on the writer thread's OWN connection and return `current + 1`, so
   the generation stays a single-writer-owned value with no reader racing a concurrent write.
 - `flush_blocking`, `checkpoint_wal`, `shutdown`.

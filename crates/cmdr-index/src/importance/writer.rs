@@ -19,15 +19,15 @@
 //!   CURRENT generation — write only the rows whose SIGNALS moved, delete the ones
 //!   the pass no longer scores, leave the rest untouched. Blocks, and reports the
 //!   [`WeightDelta`] a weight-map consumer applies instead of reloading.
-//! - [`purge_volume`](ImportanceWriter::purge_volume): drop all weights
-//!   (a consumer forgot the volume). Schema stays.
 //!
 //! Writes are applied under a single transaction per message so a crash mid-pass
 //! leaves the prior generation intact (crash-safety: recompute is idempotent and
 //! re-runs from the bus on the next scan completion).
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::mpsc;
@@ -115,14 +115,13 @@ enum WriteMessage {
         rescored_subtrees: Vec<String>,
         reply: mpsc::Sender<IncrementalWrite>,
     },
-    /// Drop all weight rows (a consumer forgot the volume).
-    PurgeVolume,
     /// Read the current recompute generation on the writer's own connection and
     /// reply with `current + 1` — the generation the caller stamps its next pass
     /// at. Reading it here (not on a separate connection) keeps the generation a
     /// single-writer-owned value: no reader races a concurrent write.
     NextGeneration(mpsc::Sender<u64>),
     /// Barrier: signal once all prior messages are committed.
+    #[cfg(any(test, feature = "testing", feature = "tooling"))]
     Flush(mpsc::Sender<()>),
     /// TRUNCATE the WAL file at a quiet point (recompute completion). Replies once
     /// the checkpoint attempt finishes, so a caller can sequence "recompute, then
@@ -137,6 +136,7 @@ enum WriteMessage {
 pub struct ImportanceWriter {
     sender: mpsc::SyncSender<WriteMessage>,
     thread_handle: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
+    #[cfg(test)]
     db_path: PathBuf,
 }
 
@@ -160,12 +160,14 @@ impl ImportanceWriter {
         Ok(Self {
             sender,
             thread_handle: Arc::new(Mutex::new(Some(handle))),
+            #[cfg(test)]
             db_path: db_path.to_path_buf(),
         })
     }
 
     /// The weights file this writer serves.
-    pub fn db_path(&self) -> &Path {
+    #[cfg(test)]
+    pub(crate) fn db_path(&self) -> &Path {
         &self.db_path
     }
 
@@ -176,6 +178,7 @@ impl ImportanceWriter {
     /// Fire-and-forget: nothing can stop it and a failure only logs, which is what a
     /// test or a dev tool staging weights wants. A live recompute goes through
     /// [`write_full_pass`](ImportanceWriter::write_full_pass) instead.
+    #[cfg(any(test, feature = "testing", feature = "tooling"))]
     pub fn write_weights(&self, generation: u64, rows: Vec<WeightRow>) -> Result<(), ImportanceStoreError> {
         self.send(WriteMessage::WriteWeights {
             generation,
@@ -259,11 +262,6 @@ impl ImportanceWriter {
         })
     }
 
-    /// Drop every weight row for this volume (forget). Schema stays.
-    pub fn purge_volume(&self) -> Result<(), ImportanceStoreError> {
-        self.send(WriteMessage::PurgeVolume)
-    }
-
     /// The generation the next recompute pass should stamp: the current stored
     /// generation plus one, read on the writer thread's own connection. Blocks
     /// until the writer replies, so it also acts as a barrier for prior messages.
@@ -280,6 +278,7 @@ impl ImportanceWriter {
 
     /// Block until all prior messages are committed. Returns once the writer
     /// thread has drained the queue up to this barrier.
+    #[cfg(any(test, feature = "testing", feature = "tooling"))]
     pub fn flush_blocking(&self) -> Result<(), ImportanceStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::Flush(tx))?;
@@ -359,11 +358,6 @@ fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>) {
                 });
                 let _ = reply.send(write);
             }
-            WriteMessage::PurgeVolume => {
-                if let Err(e) = apply_purge(&conn) {
-                    log::warn!(target: "importance", "purge_volume failed: {e}");
-                }
-            }
             WriteMessage::NextGeneration(reply) => {
                 let next = super::store::read_generation(&conn).map(|g| g + 1).unwrap_or_else(|e| {
                     log::warn!(target: "importance", "next_generation read failed: {e}");
@@ -371,6 +365,7 @@ fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>) {
                 });
                 let _ = reply.send(next);
             }
+            #[cfg(any(test, feature = "testing", feature = "tooling"))]
             WriteMessage::Flush(done) => {
                 let _ = done.send(());
             }
@@ -716,12 +711,6 @@ fn insert_rows<'a>(
             generation as i64
         ])?;
     }
-    Ok(())
-}
-
-/// Drop every weight row. Schema stays.
-fn apply_purge(conn: &Connection) -> Result<(), ImportanceStoreError> {
-    conn.execute_batch("DELETE FROM weights;")?;
     Ok(())
 }
 
