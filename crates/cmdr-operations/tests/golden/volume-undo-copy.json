@@ -46,7 +46,8 @@
             "skipReasons": [],
             "topLevelSkipped": {
               "files": 0,
-              "folders": 0
+              "folders": 0,
+              "kindUnknown": 0
             },
             "unlistedInArchive": 0
           }
