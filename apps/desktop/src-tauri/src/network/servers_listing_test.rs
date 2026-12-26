@@ -8,10 +8,10 @@ use cmdr_fs::server_meta::{ServerProtocol, ServerStatus, ShareListAccount};
 use cmdr_fs::volume::ConnectionState;
 
 use super::{SERVER_ICON_ID, SMB_SERVER_ICON_ID, ServerOpens, ServerRow, ServerRowInputs, ServerSources, server_rows};
-use crate::network::saved_listing::{SavedPlace, SavedServer, ServerNameSource};
 use crate::network::share_list_path::ShareListAddress;
 use crate::network::{HostSource, NetworkHost};
 use crate::volumes::SmbMountInfo;
+use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource};
 
 /// Everything the rows read, owned, so a test states only what it's about.
 #[derive(Default)]

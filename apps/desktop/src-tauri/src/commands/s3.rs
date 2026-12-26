@@ -13,9 +13,10 @@
 use serde::{Deserialize, Serialize};
 
 use crate::network::keychain::{self, KeychainError};
-use crate::network::s3_known_places::{self, KnownS3Place, S3ProviderChoice};
+use crate::network::s3_known_places;
 use crate::network::s3_volume_wiring;
 use cmdr_s3::UnattendedReconnect;
+use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
 use std::time::Duration;
 
 use crate::s3_costs::{CostEstimate, CostEstimateRequest};

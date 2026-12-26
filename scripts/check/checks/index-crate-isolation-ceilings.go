@@ -1113,6 +1113,21 @@ var surfaceGuardedCrates = []struct {
 		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
 		// exposes, with no headroom.
 		//
+		// The root holds the wire types of the Servers list and of a dial, the S3 place a store
+		// keeps, and the ids a target, an S3 account, and an NFS server go by. One public module,
+		// `server_fields`: the name and start-folder rules every store shares. A new item is
+		// argued in `crates/cmdr-saved-servers/DETAILS.md` first.
+		Name: "cmdr-saved-servers",
+		Ceilings: surfaceCeilings{
+			RootPromises:   14,
+			PublicModules:  1,
+			SubsystemItems: 12,
+		},
+	},
+	{
+		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
 		// The root holds proposing (`propose`, `add_group`, `repropose`, a selector's freeze and
 		// the group it makes), the selector with its resolver seam, the pending set's moves, and
 		// what the host connects. One public module, `facts`: a source's stat and what a group

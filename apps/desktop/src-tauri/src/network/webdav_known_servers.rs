@@ -25,10 +25,10 @@ use cmdr_webdav::WebdavConnectionParams;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::saved_server_fields::{self, OwnAddress, Relocation};
 use super::server_list_file;
 use super::server_list_file::{PersonEntry, PersonList};
 use crate::state_recovery::StateFile;
+use cmdr_saved_servers::server_fields::{self, OwnAddress, Relocation};
 
 use crate::ignore_poison::IgnorePoison;
 
@@ -54,7 +54,7 @@ pub struct KnownWebdavServer {
     /// the same space as `remote_root`, at or under it. `None` is the root.
     ///
     /// ❗ Every writer runs it through
-    /// `saved_server_fields::start_folder_under_root` first, so a stored value
+    /// `server_fields::start_folder_under_root` first, so a stored value
     /// never sits outside the root it belongs to, and the root itself stores as
     /// `None`. `serde(default)` lets a server saved before the field existed land
     /// at its root, the way it always has.
@@ -103,12 +103,12 @@ pub struct KnownWebdavServer {
 
 impl KnownWebdavServer {
     /// What the UI calls this server: its name, or `username@host` with the host
-    /// read off the URL (`saved_server_fields::server_label`).
+    /// read off the URL (`server_fields::server_label`).
     pub fn label(&self) -> String {
         let host = self
             .endpoint()
             .map_or_else(|| self.url.trim().to_string(), |(host, _)| host);
-        saved_server_fields::server_label(&self.display_name, &self.username, &host)
+        server_fields::server_label(&self.display_name, &self.username, &host)
     }
 
     /// The `(host, port)` this entry's URL names, the port being the scheme's own
@@ -144,7 +144,7 @@ impl KnownWebdavServer {
                 ("webdav", 443),
             ],
         };
-        saved_server_fields::spells_own_address(&self.display_name, &own)
+        server_fields::spells_own_address(&self.display_name, &own)
     }
 }
 
@@ -223,13 +223,6 @@ pub fn normalize_url(url: &str) -> String {
 /// way or a server would get two entries and one volume.
 fn same_server(entry: &KnownWebdavServer, url: &str, username: &str) -> bool {
     normalize_url(&entry.url) == normalize_url(url) && entry.username == username
-}
-
-/// Connection params for a saved WebDAV entry, or `None` when its address isn't
-/// an `http`/`https` URL.
-pub(crate) fn webdav_params(url: &str, username: &str, remote_root: &str) -> Option<WebdavConnectionParams> {
-    let parsed = url::Url::parse(url.trim()).ok()?;
-    matches!(parsed.scheme(), "http" | "https").then(|| WebdavConnectionParams::new(parsed, username, remote_root))
 }
 
 /// Loads the store from the app's data dir into memory.

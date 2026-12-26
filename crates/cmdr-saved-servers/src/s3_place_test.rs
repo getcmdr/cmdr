@@ -1,7 +1,6 @@
 //! The saved entry an S3 target describes, held against the one the store keys.
 
-use super::s3_place;
-use crate::network::s3_known_places::{KnownS3Place, S3ProviderChoice};
+use super::*;
 
 fn place(key: &str, bucket: Option<&str>, pinned: bool) -> KnownS3Place {
     KnownS3Place {
@@ -37,4 +36,18 @@ fn a_target_and_its_saved_entry_derive_one_id() {
         ..clean
     };
     assert_eq!(typed.volume_id(), clean.volume_id());
+}
+
+/// The wire names match the crate's `kind_name`, which the price table and the
+/// `s3_connected` counter key on.
+#[test]
+fn gcs_and_spaces_travel_by_their_kind_names() {
+    let gcs = serde_json::to_value(S3ProviderChoice::Gcs).unwrap();
+    assert_eq!(gcs, serde_json::json!({ "kind": "gcs" }));
+    let spaces: S3ProviderChoice =
+        serde_json::from_value(serde_json::json!({ "kind": "digitalocean", "region": " fra1 " })).unwrap();
+    let provider = spaces.to_provider().unwrap();
+    assert_eq!(provider, S3Provider::DigitalOcean { region: "fra1".into() });
+    assert_eq!(provider.kind_name(), "digitalocean");
+    assert_eq!(S3ProviderChoice::Gcs.to_provider().unwrap().kind_name(), "gcs");
 }

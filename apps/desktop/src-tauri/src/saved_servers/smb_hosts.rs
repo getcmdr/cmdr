@@ -3,7 +3,7 @@
 //! re-exported here.
 
 use crate::network::manual_servers;
-use crate::network::saved_server_fields::SavedServerOutcome;
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
 
 pub(crate) use crate::network::saved_listing::smb_hosts::{
     SmbHostGroup, forgotten_server, smb_host_group, smb_host_groups, smb_secret_scope,

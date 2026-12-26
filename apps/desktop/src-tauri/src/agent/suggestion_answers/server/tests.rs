@@ -13,7 +13,6 @@ use rusqlite::Connection;
 use super::*;
 use crate::agent::store::{ConversationEvent, StoredContent, create_conversation, list_messages};
 use crate::ignore_poison::IgnorePoison;
-use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::ssh_config::SshProxy;
 use crate::suggested_ops::server::test_fixtures::{
     NFS_ID, S3_ACCOUNT, SFTP_ID, SMB_HOST, SMB_SHARE, from_ssh_box, new_sftp, renamed_sftp, saved, sftp_edit,
@@ -25,6 +24,7 @@ use cmdr_main_db::proposals::{
 };
 use cmdr_main_db::types::{ProposalOutcomeKind, ProposalStatus};
 use cmdr_main_db::{MIGRATIONS, run_migrations};
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
 
 fn migrated_conn() -> Connection {
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
@@ -653,7 +653,7 @@ impl ServerSaver for CoreSaver {
 /// slipped through would show as a filed attempt, never as a quiet success.
 #[tokio::test]
 async fn each_protocol_saves_through_the_real_stores_lists_back_and_dials_nothing() {
-    use crate::network::s3_known_places::S3ProviderChoice;
+    use cmdr_saved_servers::S3ProviderChoice;
 
     let _secrets = crate::test_support::isolate_secrets();
     let conn = migrated_conn();

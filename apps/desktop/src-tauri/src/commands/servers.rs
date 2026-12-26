@@ -26,23 +26,23 @@
 use crate::network::nfs_volume_wiring;
 use crate::network::one_shot_credentials::SecretOffer;
 use crate::network::s3_volume_wiring;
-use crate::network::saved_server_fields::{self, SavedServerOutcome};
 use crate::network::sftp_volume_wiring;
 use crate::network::webdav_volume_wiring;
 use crate::network::{
     known_shares, manual_servers, nfs_known_places, s3_known_places, server_places, sftp_known_servers,
     webdav_known_servers,
 };
+use cmdr_saved_servers::server_fields::{self, SavedServerOutcome};
 use cmdr_sftp::SftpConnectionParams;
 use cmdr_sftp::auth::SignInWith;
 
 // Every core lives below `commands` (`saved_servers`), where Ask Cmdr reads and saves too.
 use crate::saved_servers::{
     SavedEntry, nfs_places, outcome_from_s3, outcome_from_sftp, outcome_from_webdav, save_edit, save_target,
-    saved_by_id, set_pinned, smb_hosts, target_ids, webdav_params,
+    saved_by_id, set_pinned, smb_hosts,
 };
 pub use crate::saved_servers::{SavedPlaceRefusal, ServerConnectOutcome};
-use crate::saved_servers::{SavedServer, ServerTarget};
+use cmdr_saved_servers::{SavedServer, ServerTarget, webdav_params};
 
 // ============================================================================
 // Listing
@@ -170,8 +170,7 @@ pub async fn connect_server(
             auto_reconnect,
         } => {
             // ❗ Before the dial, so a refusal registers nothing and saves nothing.
-            let Ok(start_folder) =
-                saved_server_fields::sftp_start_folder_under_root(&remote_root, start_folder.as_deref())
+            let Ok(start_folder) = server_fields::sftp_start_folder_under_root(&remote_root, start_folder.as_deref())
             else {
                 return ServerConnectOutcome::StartFolderOutsideRoot;
             };
@@ -202,8 +201,7 @@ pub async fn connect_server(
             let Some(mut params) = webdav_params(&url, &username, &remote_root) else {
                 return ServerConnectOutcome::InvalidUrl;
             };
-            let Ok(start_folder) = saved_server_fields::start_folder_under_root(&remote_root, start_folder.as_deref())
-            else {
+            let Ok(start_folder) = server_fields::start_folder_under_root(&remote_root, start_folder.as_deref()) else {
                 return ServerConnectOutcome::StartFolderOutsideRoot;
             };
             params.auto_reconnect = auto_reconnect;
@@ -525,7 +523,7 @@ pub async fn update_saved_server(server: ServerTarget, editing: Option<String>) 
 #[tauri::command]
 #[specta::specta]
 pub fn saved_server_id(server: ServerTarget) -> Option<String> {
-    target_ids::place_id(server).map(cmdr_fs::volume::VolumeId::into_unswept)
+    cmdr_saved_servers::place_id(server).map(cmdr_fs::volume::VolumeId::into_unswept)
 }
 
 /// Names the saved S3 account the listing calls `id`, and moves it to `endpoint`
@@ -549,7 +547,7 @@ pub fn saved_server_id(server: ServerTarget) -> Option<String> {
 pub async fn update_saved_s3_account(
     id: String,
     name: String,
-    endpoint: Option<s3_known_places::S3ProviderChoice>,
+    endpoint: Option<cmdr_saved_servers::S3ProviderChoice>,
 ) -> SavedServerOutcome {
     let outcome = crate::server_move::edit_s3_account(&id, &name, endpoint).await;
     if outcome == SavedServerOutcome::Saved {

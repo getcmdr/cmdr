@@ -1,10 +1,10 @@
 //! Saved entries the servers suites share (`network/saved_listing/listing_test.rs`,
 //! and `commands/servers_test.rs` over the commands).
 
-use super::SavedServer;
 use crate::network::known_shares;
 use crate::network::sftp_known_servers::KnownSftpServer;
 use crate::network::webdav_known_servers::KnownWebdavServer;
+use cmdr_saved_servers::SavedServer;
 
 /// The listing over manual entries alone, with no share history and nothing
 /// discovered: the stores come in as arguments, so no cell races another over

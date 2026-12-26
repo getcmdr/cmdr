@@ -16,9 +16,9 @@ use cmdr_fs::log_error::LogError;
 use cmdr_fs::volume::remote_paths::RemoteRoot;
 use cmdr_fs::volume::{Volume, VolumeError, VolumeId};
 
-use super::saved_server_fields::SavedServerOutcome;
 use crate::volume_broadcast::{self, RootChangeKind, VolumeRootChanged};
 use crate::volume_registry::{RootReplacement, VolumeManager};
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
 
 /// How long the live session gets to confirm the folders an edit names, shared
 /// by the root and the start folder. The IPC writes tier: a person is waiting on
@@ -42,12 +42,12 @@ pub struct ConnectedPlace {
 
 /// The fields of an edit the live volume cares about.
 pub struct PlaceEdit<'a> {
-    /// What the place is called now (`saved_server_fields::server_label`).
+    /// What the place is called now (`server_fields::server_label`).
     pub label: &'a str,
     /// The server-side root.
     pub remote_root: &'a str,
     /// The start folder, already checked to sit at or under `remote_root` and
-    /// normalized (`saved_server_fields::start_folder_under_root`).
+    /// normalized (`server_fields::start_folder_under_root`).
     pub start_folder: Option<&'a str>,
 }
 

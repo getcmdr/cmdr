@@ -3,8 +3,9 @@
 
 use super::super::{ServerNameSource, ServerProtocol};
 use super::s3_accounts;
-use crate::network::s3_known_places::{self, KnownS3Place, S3ProviderChoice};
-use crate::network::saved_server_fields::SavedServerOutcome;
+use crate::network::s3_known_places;
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
+use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
 
 fn place(key: &str, bucket: Option<&str>, pinned: bool) -> KnownS3Place {
     KnownS3Place {
@@ -50,7 +51,7 @@ fn an_accounts_buckets_list_as_places_under_one_row() {
         "an unnamed account reads as its key on its host"
     );
     let params = place(key, None, false).params().expect("valid");
-    assert_eq!(account.id, s3_known_places::account_id(&params).as_str());
+    assert_eq!(account.id, cmdr_saved_servers::s3_account_id(&params).as_str());
 
     let mut places: Vec<(&str, bool)> = account
         .places
@@ -107,7 +108,7 @@ async fn renaming_the_account_relabels_its_row_and_an_empty_name_unnames_it() {
     assert_eq!(account.display_name, "AKIARENAMED@s3.eu-central-1.wasabisys.com");
     assert_eq!(account.name_source, ServerNameSource::Fallback);
 
-    let nobody = s3_known_places::account_id(&place("AKIANOBODY", None, false).params().expect("valid"));
+    let nobody = cmdr_saved_servers::s3_account_id(&place("AKIANOBODY", None, false).params().expect("valid"));
     assert_eq!(
         crate::server_move::edit_s3_account(nobody.as_str(), "Ghost", None).await,
         SavedServerOutcome::Unreachable,

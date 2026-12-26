@@ -2,18 +2,17 @@
 //! edit in place, or an edit that moves a server to a new address.
 
 use super::nfs_places::nfs_place;
-use super::s3_places::s3_place;
-use super::{SavedEntry, ServerTarget, saved_by_id};
+use super::{SavedEntry, saved_by_id};
 use crate::network::nfs_known_places::KnownNfsPlace;
 use crate::network::nfs_volume_wiring;
-use crate::network::s3_known_places::KnownS3Place;
 use crate::network::s3_volume_wiring;
-use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::sftp_known_servers::KnownSftpServer;
 use crate::network::sftp_volume_wiring;
 use crate::network::webdav_known_servers::KnownWebdavServer;
 use crate::network::webdav_volume_wiring;
 use cmdr_fs::volume::VolumeId;
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
+use cmdr_saved_servers::{KnownS3Place, ServerTarget, s3_place};
 
 /// Saves `server` with no saved entry behind the request: an "Add anyway".
 ///

@@ -651,7 +651,8 @@ fn a_share_no_mount_went_through_has_no_row() {
 /// root's.
 #[test]
 fn an_s3_path_in_a_saved_bucket_names_the_bucket_place_over_the_account_root() {
-    use crate::network::s3_known_places::{self, KnownS3Place, S3ProviderChoice};
+    use crate::network::s3_known_places;
+    use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
     let place = |bucket: Option<&str>| KnownS3Place {
         provider: S3ProviderChoice::Aws {
             region: "eu-west-1".to_string(),

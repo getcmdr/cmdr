@@ -8,12 +8,13 @@
 //! again when the user approves it (`DETAILS.md` § Approving a server). One copy, so the two can't
 //! disagree about what "saved already" or "that name is taken" means.
 
-use crate::network::s3_known_places::{self, S3ProviderChoice};
-use crate::network::{nfs_known_places, saved_server_fields};
+use crate::network::nfs_known_places;
+use crate::network::s3_known_places;
+use crate::saved_servers::SavedEntry;
 use crate::saved_servers::smb_hosts::SmbHostGroup;
-use crate::saved_servers::{SavedEntry, SavedServer, ServerNameSource, ServerProtocol};
 use cmdr_main_db::proposals::ServerDraft;
 use cmdr_main_db::types::DraftProtocol;
+use cmdr_saved_servers::{S3ProviderChoice, SavedServer, ServerNameSource, ServerProtocol, server_fields};
 
 /// Every saved server, one per saved-listing row.
 #[derive(Debug, Clone, Default)]
@@ -115,7 +116,7 @@ fn protocol_of(protocol: ServerProtocol) -> DraftProtocol {
 
 /// A name a person chose, or `None` for a stand-in: a draft carries only what a person can edit.
 fn named(name: &str) -> Option<String> {
-    saved_server_fields::is_named(name).then(|| name.trim().to_string())
+    server_fields::is_named(name).then(|| name.trim().to_string())
 }
 
 /// An SMB host: its shares are its places, and an edit of any of them is an edit of the host.
@@ -172,7 +173,7 @@ fn draft_of(entry: SavedEntry) -> Option<ServerDraft> {
             account_id: place
                 .params()
                 .ok()
-                .map(|params| s3_known_places::account_id(&params).into_unswept()),
+                .map(|params| cmdr_saved_servers::s3_account_id(&params).into_unswept()),
             bucket: place.bucket,
             ..ServerDraft::new(DraftProtocol::S3)
         },

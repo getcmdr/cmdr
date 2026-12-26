@@ -539,8 +539,8 @@ that against the `cargo metadata` graph, and caps the public surface of `cmdr-in
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`,
 `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`,
 `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
-`cmdr-suggested-ops`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the numbers their audits landed
-on. The vendored fork is an ordinary member.
+`cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the
+numbers their audits landed on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
   stdio to the agent socket, starting Cmdr with no window when nothing listens; everything else goes to the bundled
@@ -630,6 +630,9 @@ on. The vendored fork is an ordinary member.
   handlers and schemas, the `Host` a host answers them through, the call types, the place vocabulary and location
   resolver (`place/`), and the one result fitter and size estimate. The app's table entries, `admit`, and the gates stay
   in `tools/`, whose `hosted/` builds the `Host`. See `crates/cmdr-agent-tools/CLAUDE.md`
+- `crates/cmdr-saved-servers/`: the vocabulary of the servers a person saved: which server to dial, a Servers list row,
+  an S3 place's provider and ids, and the name and start-folder rules. Types and pure functions; the stores and the
+  dials are the app's. See `crates/cmdr-saved-servers/CLAUDE.md`
 - `crates/cmdr-suggested-ops/`: proposing over `cmdr-main-db`'s spine, below the app's `tools/`, whose propose tools
   call it: selector resolution against the drive index, the facts about a group's sources, and the pending set's moves.
   See `crates/cmdr-suggested-ops/CLAUDE.md`

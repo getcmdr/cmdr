@@ -209,7 +209,7 @@ the write; any refusal writes nothing.
   outside the remote root refuses here rather than at the save. One token, `badField`, with the rule's sentence.
 - **Against what's saved** (`SavedServers` and its checks, in `../../suggested_ops/server/` so the approval runs the
   same ones: one in-memory read per call through `saved_servers::saved_now` and `saved_by_id`, ❌ never the network):
-  - `alreadySaved` (an add): the draft's place id through `target_ids::place_id`, the listing's own id funnel, so a
+  - `alreadySaved` (an add): the draft's place id through `cmdr_saved_servers::place_id`, the listing's own id funnel, so a
     host's case or a URL's path can't dodge it; an SMB host by its address (any case) and port. It carries the id to
     send as `editing` instead. An add never silently replaces a saved entry's settings.
   - `nameTaken`: a `name` equal under `fold_name` to ANOTHER saved row's listed name (a stand-in address included), so

@@ -18,11 +18,11 @@ use cmdr_sftp::auth::{SignInReason, SignInWith, UnattendedReconnect};
 use cmdr_sftp::volume::testing::{FIXTURE_PASSWORD, FIXTURE_ROOT, FIXTURE_USER, fixture_port};
 
 use crate::network::one_shot_credentials::SecretOffer;
-use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::sftp_known_servers::KnownSftpServer;
 use crate::network::sftp_volume_wiring::{self, SftpConnection};
 use crate::network::{keychain, sftp_host_keys, sftp_known_servers};
 use crate::saved_servers::ServerConnectOutcome;
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_sftp::{SftpConnectionParams, SftpVolume};
 
 const FIXTURE: &str = "sftp-servers/start.sh (sftp-fixture)";

@@ -1,15 +1,15 @@
 //! The S3 half of the saved-server listing: an account's saved places grouped into
 //! one account.
 
-use super::wire::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
 use crate::network::s3_known_places;
 use cmdr_fs::volume::VolumeId;
+use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
 
 /// Every saved S3 place, grouped under its ACCOUNT: one [`SavedServer`] per
 /// endpoint plus access key id, its places the saved buckets (and the root,
 /// when saved), each with its own id and pin.
 ///
-/// ❗ The account's id is its ROOT place's id (`s3_known_places::account_id`),
+/// ❗ The account's id is its ROOT place's id (`cmdr_saved_servers::s3_account_id`),
 /// which names the account whether or not the root is saved. The account row
 /// carries no pin of its own: its places do, the way an SMB host's shares do.
 ///
@@ -27,12 +27,12 @@ pub(super) fn s3_accounts(
             log::warn!(target: "volume", "a saved S3 place's provider no longer makes an endpoint; leaving it out of the listing");
             continue;
         };
-        let volume_id = s3_known_places::place_id(&params);
+        let volume_id = cmdr_saved_servers::s3_place_id(&params);
         let Some(app_root) = app_roots.get(&volume_id).cloned() else {
             log::warn!(target: "volume", "a saved S3 place has no place in the volume listing; leaving it out");
             continue;
         };
-        let account_id = s3_known_places::account_id(&params);
+        let account_id = cmdr_saved_servers::s3_account_id(&params);
         let place = SavedPlace {
             connected: manager.get(&volume_id).is_some(),
             volume_id: volume_id.into_unswept(),
@@ -74,9 +74,9 @@ pub(super) fn s3_accounts(
 
 /// What the Servers list shows as an S3 account's address: the endpoint URL for "Other",
 /// the endpoint host for a preset.
-fn s3_address(provider: &s3_known_places::S3ProviderChoice, host: &str) -> String {
+fn s3_address(provider: &cmdr_saved_servers::S3ProviderChoice, host: &str) -> String {
     match provider {
-        s3_known_places::S3ProviderChoice::Other { endpoint, .. } => endpoint.trim().to_string(),
+        cmdr_saved_servers::S3ProviderChoice::Other { endpoint, .. } => endpoint.trim().to_string(),
         _ => host.to_string(),
     }
 }

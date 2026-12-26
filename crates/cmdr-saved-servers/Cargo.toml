@@ -1,0 +1,32 @@
+[package]
+name = "cmdr-saved-servers"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[dependencies]
+# The id funnel (`cmdr_fs::volume::ids`), `ServerProtocol`, and how a remote path is spelled.
+cmdr-fs = { path = "../cmdr-fs" }
+# Each protocol's connection params: what a saved address and its place id are read through.
+cmdr-nfs = { path = "../cmdr-nfs" }
+cmdr-s3 = { path = "../cmdr-s3" }
+cmdr-webdav = { path = "../cmdr-webdav" }
+log = "0.4"
+# Every type here crosses IPC or sits in a store.
+serde = { version = "1", features = ["derive"] }
+# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
+# uses: two `specta` crates in one graph would make these `Type` impls stop
+# satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive"] }
+url = "2"
+
+[dev-dependencies]
+# The provider's wire words.
+serde_json = "1"

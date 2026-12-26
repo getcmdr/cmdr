@@ -13,9 +13,9 @@
 //! rows it filed under that host, so "what the row showed" and "what Forget took"
 //! can't disagree.
 
-use super::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
 use crate::network::known_shares::KnownNetworkShare;
 use crate::network::{NetworkHost, manual_servers};
+use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
 
 /// SMB's port when a store row names none.
 const DEFAULT_SMB_PORT: u16 = 445;

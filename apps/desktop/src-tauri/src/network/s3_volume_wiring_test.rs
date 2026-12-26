@@ -12,8 +12,9 @@ use cmdr_s3::volume::testing::{FIXTURE_ACCESS_KEY, FIXTURE_BUCKET, VERSITYGW, fi
 
 use super::{S3Connection, failed};
 use crate::network::one_shot_credentials::SecretOffer;
-use crate::network::s3_known_places::{self, S3ProviderChoice};
+use crate::network::s3_known_places;
 use crate::network::{keychain, s3_volume_wiring};
+use cmdr_saved_servers::S3ProviderChoice;
 
 /// VersityGW as the "Other S3-compatible" choice the add form sends.
 fn fixture_choice() -> S3ProviderChoice {
@@ -122,7 +123,7 @@ async fn s3_integration_a_refused_secret_registers_and_remembers_nothing() {
     .await;
     assert_eq!(outcome, S3Connection::KeysRejected, "VersityGW names a wrong secret");
 
-    let params = s3_known_places::KnownS3Place {
+    let params = cmdr_saved_servers::KnownS3Place {
         provider: fixture_choice(),
         access_key_id: FIXTURE_ACCESS_KEY.to_string(),
         bucket: Some("cmdr-test-2".to_string()),

@@ -33,6 +33,7 @@ members = [
   "crates/cmdr-restic",
   "crates/cmdr-s3",
   "crates/cmdr-search",
+  "crates/cmdr-saved-servers",
   "crates/cmdr-scope",
   "crates/cmdr-sftp",
   "crates/cmdr-smb",

@@ -3,16 +3,15 @@
 mod nfs_servers;
 mod s3_accounts;
 pub(crate) mod smb_hosts;
-mod wire;
 
+use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
 use nfs_servers::nfs_servers;
 use s3_accounts::s3_accounts;
 use smb_hosts::smb_hosts;
-pub use wire::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol, ServerTarget};
 
-use crate::network::webdav_known_servers::webdav_params;
 use crate::network::{known_shares, manual_servers, sftp_known_servers, webdav_known_servers};
 use cmdr_fs::volume::VolumeId;
+use cmdr_saved_servers::webdav_params;
 
 /// The listing, over a manual-server list the caller supplies.
 ///

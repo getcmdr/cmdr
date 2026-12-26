@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 use super::connect_wiring::{self, AttemptTable};
 use super::live_server_edit::{self, ConnectedPlace, PlaceEdit};
 use super::nfs_known_places::{self, KnownNfsPlace};
-use super::saved_server_fields::{self, SavedServerOutcome};
+use cmdr_saved_servers::server_fields::{self, SavedServerOutcome};
 
 /// What a connect attempt produced, in the terms the add form branches on.
 ///
@@ -240,13 +240,13 @@ fn failed(error: NfsConnectError) -> NfsConnection {
 /// for the export's root.
 fn export_relative(folder: Option<&str>) -> Option<String> {
     // Every absolute path is under `/`, so the refusal can't happen.
-    saved_server_fields::start_folder_under_root("/", folder).unwrap_or_default()
+    server_fields::start_folder_under_root("/", folder).unwrap_or_default()
 }
 
 /// The server's name this dial or edit goes by: the one typed, else the one
 /// saved (a blank Name leaves it alone: `nfs_known_places::adopt_typed_name`).
 fn server_name_for(typed: &str, place: &KnownNfsPlace) -> String {
-    if saved_server_fields::is_named(typed) {
+    if server_fields::is_named(typed) {
         typed.trim().to_string()
     } else {
         nfs_known_places::server_name(place)

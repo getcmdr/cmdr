@@ -5,10 +5,10 @@ use std::collections::HashMap;
 use cmdr_fs::server_meta::ServerProtocol;
 
 use super::{ParentRowSwitch, TopFolderParent, place_parent, share_list_parent, share_top_parent};
-use crate::network::saved_listing::{SavedPlace, SavedServer, ServerNameSource};
 use crate::network::servers_listing::{ServerRow, ServerRowInputs, server_rows};
 use crate::network::smb_share_parent::ShareParent;
 use crate::network::{HostSource, NetworkHost};
+use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource};
 
 const ACCOUNT: &str = "s3-s3-example-com-443-test-key-1-root";
 const ACCOUNT_ROOT: &str = "s3://test_key_1@s3.example.com:443/";

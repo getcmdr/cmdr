@@ -2,7 +2,7 @@
 //! branches on these values and never on a message.
 
 use super::*;
-use crate::network::saved_server_fields::SavedServerOutcome;
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
 
 /// The secret store is keyed per account, ❌ never per host.
 ///

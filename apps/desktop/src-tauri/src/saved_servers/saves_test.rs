@@ -2,10 +2,9 @@
 //! writes, and that it contacts nothing.
 
 use super::save_target;
-use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::{nfs_known_places, s3_known_places, sftp_known_servers, webdav_known_servers};
-use crate::saved_servers::ServerTarget;
-use crate::saved_servers::target_ids::place_id;
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
+use cmdr_saved_servers::{ServerTarget, place_id};
 
 /// Saves `target` and answers its place id, asserting the save went through with no
 /// dial filed and no volume registered under that id.
@@ -63,7 +62,7 @@ async fn an_add_without_a_dial_writes_the_store_and_contacts_nothing() {
 
     let s3 = saved_without_contact(ServerTarget::S3 {
         display_name: "Archive".to_string(),
-        provider: s3_known_places::S3ProviderChoice::Wasabi {
+        provider: cmdr_saved_servers::S3ProviderChoice::Wasabi {
             region: "eu-central-1".to_string(),
         },
         access_key_id: "AKIASAVEDNOCONTACT".to_string(),

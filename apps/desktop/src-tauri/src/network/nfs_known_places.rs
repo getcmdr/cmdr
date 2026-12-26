@@ -26,10 +26,10 @@ use cmdr_nfs::{NfsConnectionParams, NfsIdentity, NfsServer};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::saved_server_fields;
 use super::server_list_file;
 use super::server_list_file::{PersonEntry, PersonList};
 use crate::state_recovery::StateFile;
+use cmdr_saved_servers::server_fields;
 
 use crate::ignore_poison::IgnorePoison;
 
@@ -101,9 +101,9 @@ impl KnownNfsPlace {
         self.params().volume_id()
     }
 
-    /// The id of the server this place belongs to ([`server_id`]).
+    /// The id of the server this place belongs to (`nfs_server_id`).
     pub fn server_id(&self) -> VolumeId {
-        server_id(&self.server())
+        cmdr_saved_servers::nfs_server_id(&self.server())
     }
 
     /// The entry a connect's RESOLVED params describe: the real export, and the
@@ -141,16 +141,8 @@ pub struct KnownNfsServer {
 
 impl KnownNfsServer {
     fn id(&self) -> VolumeId {
-        server_id(&NfsServer::new(&self.host, self.port))
+        cmdr_saved_servers::nfs_server_id(&NfsServer::new(&self.host, self.port))
     }
-}
-
-/// The id a SERVER is listed under: the place id of its root export (`/`), which
-/// folds the host and the port exactly the way every place id under it does,
-/// whether or not that export is saved. The S3 store's account id, for the same
-/// reason.
-pub fn server_id(server: &NfsServer) -> VolumeId {
-    cmdr_fs::volume::nfs_volume_id(&server.host, server.identity_port(), "/")
 }
 
 fn reconnects_automatically() -> bool {
@@ -263,13 +255,13 @@ pub fn server_name(place: &KnownNfsPlace) -> String {
 }
 
 /// What the UI calls the server `place` is on: its name, else its host
-/// (`saved_server_fields::server_label`, with no account to put before it).
+/// (`server_fields::server_label`, with no account to put before it).
 pub fn server_label(place: &KnownNfsPlace) -> String {
     server_label_named(&server_name(place), place)
 }
 
 fn server_label_named(name: &str, place: &KnownNfsPlace) -> String {
-    saved_server_fields::server_label(name, "", &place.host)
+    server_fields::server_label(name, "", &place.host)
 }
 
 /// What the UI calls a place: the export's path without its leading `/`
@@ -295,7 +287,7 @@ pub fn place_label_named(name: &str, place: &KnownNfsPlace) -> String {
 /// The newest name typed wins.
 pub fn adopt_typed_name(place: &KnownNfsPlace, name: &str) {
     let name = name.trim();
-    if !saved_server_fields::is_named(name) {
+    if !server_fields::is_named(name) {
         return;
     }
     let id = place.server_id();

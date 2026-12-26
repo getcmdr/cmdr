@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::favorites::store::{self, FavoriteVolume};
-use crate::saved_servers::ServerTarget;
 use crate::tools::grant_rig::{Given, Rig, rig, rig_with, token};
 use crate::tools::{Caller, ToolCtx, ToolError, execute_tool};
+use cmdr_saved_servers::ServerTarget;
 
 /// A server on an address routed nowhere (RFC 5737), saved and never dialed.
 fn a_server() -> ServerTarget {
@@ -31,9 +31,7 @@ const SERVER_ROOT: &str = "sftp://test_user_1@192.0.2.81:22/srv";
 /// Saves [`a_server`] and answers its volume id.
 async fn save_a_server() -> String {
     crate::saved_servers::save_target(a_server()).await;
-    crate::saved_servers::target_ids::place_id(a_server())
-        .expect("an id")
-        .into_unswept()
+    cmdr_saved_servers::place_id(a_server()).expect("an id").into_unswept()
 }
 
 /// The saved servers' row, and nothing else.

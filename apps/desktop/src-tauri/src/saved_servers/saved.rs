@@ -1,14 +1,14 @@
 //! The saved entry a place's volume id names, across every server store.
 
-use crate::network::webdav_known_servers::webdav_params;
 use crate::network::{known_shares, nfs_known_places, s3_known_places, sftp_known_servers, webdav_known_servers};
+use cmdr_saved_servers::webdav_params;
 
 /// A saved entry, found by the id its place carries.
 pub(crate) enum SavedEntry {
     Sftp(sftp_known_servers::KnownSftpServer),
     Webdav(webdav_known_servers::KnownWebdavServer),
     /// One saved S3 place (a bucket, or an account root).
-    S3(s3_known_places::KnownS3Place),
+    S3(cmdr_saved_servers::KnownS3Place),
     /// One saved NFS place (an export).
     Nfs(nfs_known_places::KnownNfsPlace),
     /// A saved SMB share whose last mount had that id.

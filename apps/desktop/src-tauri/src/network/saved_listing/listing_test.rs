@@ -1,11 +1,11 @@
 //! What the servers listing lists: every store's entries, SMB hosts grouped with
 //! their shares, and the id a save is found by.
 
-use super::{ServerNameSource, ServerProtocol, ServerTarget, listing, smb_hosts};
+use super::{listing, smb_hosts};
 use crate::network::manual_servers::{self, ManualServerEntry};
 use crate::network::{known_shares, sftp_known_servers, webdav_known_servers};
-use crate::saved_servers::target_ids::place_id;
 use crate::saved_servers::test_fixtures::{find, listing_of as saved_servers_of, sftp_entry, share_row, webdav_entry};
+use cmdr_saved_servers::{ServerNameSource, ServerProtocol, ServerTarget, place_id};
 
 fn manual_entry(address: &str) -> ManualServerEntry {
     ManualServerEntry {

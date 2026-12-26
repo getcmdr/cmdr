@@ -21,10 +21,10 @@ use std::sync::{Mutex, OnceLock};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::saved_server_fields::{self, OwnAddress, Relocation};
 use super::server_list_file;
 use super::server_list_file::{PersonEntry, PersonList};
 use crate::state_recovery::StateFile;
+use cmdr_saved_servers::server_fields::{self, OwnAddress, Relocation};
 
 use crate::ignore_poison::IgnorePoison;
 
@@ -49,10 +49,10 @@ pub struct KnownSftpServer {
     pub remote_root: String,
     /// Where a pane lands when the place itself is opened: an absolute,
     /// normalized server-side path at or under `remote_root`. `None` is the account's
-    /// home folder (`saved_server_fields::landing_folder`), ❌ never written here.
+    /// home folder (`server_fields::landing_folder`), ❌ never written here.
     ///
     /// ❗ Every writer runs it through
-    /// `saved_server_fields::sftp_start_folder_under_root` first, so a stored value
+    /// `server_fields::sftp_start_folder_under_root` first, so a stored value
     /// never sits outside the root it belongs to, and the root itself stays when a
     /// person typed it: `None` would open home. `serde(default)` reads a server saved
     /// before the field existed as having none.
@@ -107,9 +107,9 @@ pub struct KnownSftpServer {
 
 impl KnownSftpServer {
     /// What the UI calls this server: its name, or `username@host`
-    /// (`saved_server_fields::server_label`).
+    /// (`server_fields::server_label`).
     pub fn label(&self) -> String {
-        saved_server_fields::server_label(&self.display_name, &self.username, &self.host)
+        server_fields::server_label(&self.display_name, &self.username, &self.host)
     }
 
     /// Whether its name only repeats its own address: `sftp://` or `ssh://` with
@@ -121,7 +121,7 @@ impl KnownSftpServer {
             port: self.port,
             schemes: &[("sftp", 22), ("ssh", 22)],
         };
-        saved_server_fields::spells_own_address(&self.display_name, &own)
+        server_fields::spells_own_address(&self.display_name, &own)
     }
 }
 

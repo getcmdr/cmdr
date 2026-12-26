@@ -6,10 +6,9 @@
 //! another approved card) can make either answer change.
 
 use super::saved::{SavedRow, SavedServers};
-use crate::saved_servers::ServerTarget;
-use crate::saved_servers::target_ids::place_id;
 use cmdr_main_db::proposals::ServerDraft;
 use cmdr_main_db::types::DraftProtocol;
+use cmdr_saved_servers::{ServerTarget, place_id};
 
 /// SMB's port, the add form's default.
 pub(crate) const SMB_PORT: u16 = 445;
@@ -86,7 +85,7 @@ impl SavedServers {
             }
             DraftProtocol::Nfs => {
                 let server = cmdr_nfs::NfsServer::new(draft.host.as_deref().unwrap_or_default(), draft.port);
-                let own_row = crate::network::nfs_known_places::server_id(&server);
+                let own_row = cmdr_saved_servers::nfs_server_id(&server);
                 (
                     target_of(draft).ok_or(AddClash::Unkeyable)?,
                     Some(own_row.into_unswept()),

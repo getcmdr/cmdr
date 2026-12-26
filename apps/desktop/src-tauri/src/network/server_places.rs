@@ -9,9 +9,10 @@ use cmdr_fs::volume::remote_paths::RemoteRoot;
 use cmdr_fs::volume::{BackendKind, ConnectionState, VolumeId};
 
 use crate::network::{
-    nfs_known_places, nfs_volume_wiring, s3_known_places, s3_volume_wiring, saved_server_fields, sftp_known_servers,
-    sftp_volume_wiring, smb_in_app_only, webdav_known_servers, webdav_volume_wiring,
+    nfs_known_places, nfs_volume_wiring, s3_known_places, s3_volume_wiring, sftp_known_servers, sftp_volume_wiring,
+    smb_in_app_only, webdav_known_servers, webdav_volume_wiring,
 };
+use cmdr_saved_servers::server_fields;
 
 /// One SFTP, WebDAV, S3, or NFS place, from the stores and the registry.
 #[derive(Debug, Clone)]
@@ -26,7 +27,7 @@ pub(crate) struct ServerPlace {
     pub app_root: String,
     /// Where opening the place lands when that isn't `app_root`, as an app path: the
     /// saved start folder, else, for a CONNECTED SFTP server, the account's home folder
-    /// (`saved_server_fields::landing_folder`). `None` when there is neither, when the
+    /// (`server_fields::landing_folder`). `None` when there is neither, when the
     /// root doesn't hold it, and for a live volume nothing saved.
     ///
     /// ❗ The one place a landing is decided. Nothing knows a home before the server
@@ -123,7 +124,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             log::warn!(target: "volume", "a saved S3 place's provider no longer makes an endpoint; skipping its row");
             continue;
         };
-        let id = s3_known_places::place_id(&params);
+        let id = cmdr_saved_servers::s3_place_id(&params);
         let root = RemoteRoot::new(
             cmdr_fs::volume::s3_app_root(params.host(), params.port(), params.access_key_id()),
             std::path::Path::new(&params.remote_root()),
@@ -191,10 +192,10 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
     places
 }
 
-/// Where a place lands (`saved_server_fields::landing_folder`) as the app path a pane
+/// Where a place lands (`server_fields::landing_folder`) as the app path a pane
 /// opens, or `None` for the root.
 ///
-/// ❗ Silent where `saved_server_fields::start_folder_for_root` logs: the list is
+/// ❗ Silent where `server_fields::start_folder_for_root` logs: the list is
 /// rebuilt on every `volumes-changed`, so a start folder the root no longer holds
 /// would log once per refresh. It lands at the root either way.
 fn landing_under(
@@ -203,7 +204,7 @@ fn landing_under(
     start_folder: Option<&str>,
     home: Option<&str>,
 ) -> Option<String> {
-    saved_server_fields::landing_folder(remote_root, start_folder, home)
+    server_fields::landing_folder(remote_root, start_folder, home)
         .and_then(|folder| root.to_app_path(&folder))
         .map(|landing| landing.to_string_lossy().into_owned())
 }

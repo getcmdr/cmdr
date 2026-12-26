@@ -1492,8 +1492,9 @@ is mounted, ❌ never entered here). Every door in the frontend opens one by pat
 
 ## The saved-server listing
 
-`saved_listing/` lists every saved server, one row per account or host; `saved_servers` re-exports it with the wire
-types (`wire.rs`), whose doc comments ship in `bindings.ts`.
+`saved_listing/` lists every saved server, one row per account or host; `saved_servers` re-exports it. Its
+wire types are `cmdr-saved-servers`' (`crates/cmdr-saved-servers/src/listing.rs`), whose doc comments ship in
+`bindings.ts`.
 
 - `listing(manual, known, hosts)` (`mod.rs`) is a pure fold over the stores: the manual SMB list, the share store, and
   the discovery list come in as arguments (the manual store reads a FILE through an `AppHandle`), so a cell drives it
@@ -1905,7 +1906,7 @@ the connected places and an unpin the list never hears about leaves a row nothin
 ### The start folder, and what a connect carries beside its params
 
 A saved SFTP or WebDAV place has a remote root, which is a CEILING (`RemoteRoot::to_remote_path` refuses anything above
-it), and an optional start folder: where a pane lands when the place itself is opened. `saved_server_fields.rs` holds the
+it), and an optional start folder: where a pane lands when the place itself is opened. `server_fields.rs` holds the
 rule both stores share:
 
 - **At or under the root, by whole path components.** Both sides go through
@@ -1919,7 +1920,7 @@ rule both stores share:
   lands the place at its root, because nobody is there to read a refusal.
 
 ❗ **Where a place opens is decided in ONE place**, `server_places.rs` (`ServerPlace::landing_path`, over
-`saved_server_fields::landing_folder`): the start folder, else, for a connected SFTP server, the account's home folder,
+`server_fields::landing_folder`): the start folder, else, for a connected SFTP server, the account's home folder,
 else the root. It sits there because that module already joins the store with the live registry, and every door reads its
 answer: the volume row's `landing_path`, `place_landing` (the same, without waiting for `volumes-changed`), and
 `connect_volume`'s `opensAt`. A folder the root doesn't hold, home included, is no landing.
@@ -1936,7 +1937,7 @@ what an edit stored, the same trap `remember`'s pin rule closes for `pinned`.
 ### An unnamed server's label, and names that only repeat the address
 
 An SFTP or WebDAV entry's `display_name` holds only a name a person typed; empty means unnamed. What the UI calls the
-server is `saved_server_fields::server_label`, reached through the stores' `label()`: the name when there is one, else
+server is `server_fields::server_label`, reached through the stores' `label()`: the name when there is one, else
 `username@host` (no port, scheme, or path, and the host alone for an account with no username). Every read goes through
 it: `server_places::server_places` (the volume list and the switcher), `commands/servers.rs`'s listing (the Servers list, which
 publishes `name_source: fallback` for an unnamed account so the frontend never derives a label), and both wirings'
@@ -1945,7 +1946,7 @@ publishes `name_source: fallback` for an unnamed account so the frontend never d
 ❗ **A label that looks exactly like the address sends a person to edit the wrong field.** Unnamed servers were saved
 with the whole typed address as their name (`sftp://test_user_3@192.168.50.10:22/share/ZFS1_DATA/testshare`), which left the
 edit sheet's name as its only URL-shaped field, and a root got widened through the name. So each store's load runs
-`clear_address_shaped_names`, which unnames an entry whose name `saved_server_fields::spells_own_address` reads as that
+`clear_address_shaped_names`, which unnames an entry whose name `server_fields::spells_own_address` reads as that
 entry's OWN address, and writes the file back only when one changed. Conservative, because a match erases a name:
 
 - A spelling with a scheme (`sftp`/`ssh`, or `https`/`http`/`davs`/`dav`/`webdav`) may carry any path and may leave the

@@ -10,11 +10,11 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::problem::NameRule;
-use crate::network::saved_server_fields;
 use crate::network::ssh_config::SshHost;
 use crate::suggested_ops::server::{AddClash, SFTP_PORT, SMB_PORT, SavedServers};
 use cmdr_main_db::proposals::{ServerDraft, ServerEdit};
 use cmdr_main_db::types::DraftProtocol;
+use cmdr_saved_servers::server_fields;
 
 /// The remote root the add form saves when its folder field stays empty (`normalizeRoot`).
 const DEFAULT_ROOT: &str = "/";
@@ -688,7 +688,7 @@ fn check_start_folder(draft: &ServerDraft) -> Result<(), ServerProblem> {
         return Ok(());
     }
     let root = draft.remote_root.as_deref().unwrap_or(DEFAULT_ROOT);
-    saved_server_fields::start_folder_under_root(root, draft.start_folder.as_deref())
+    server_fields::start_folder_under_root(root, draft.start_folder.as_deref())
         .map(|_| ())
         .map_err(|_| ServerProblem::BadField {
             field: Field::StartFolder.key(),
