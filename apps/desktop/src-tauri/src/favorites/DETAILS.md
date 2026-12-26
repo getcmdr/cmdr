@@ -233,7 +233,7 @@ Registered in the `ipc.rs` manifest, which feeds both runtime dispatch and the s
 
 ## The read side
 
-The listing builds a favorite row in two stages (`target.rs` header), because neither alone sees
+The listing builds a favorite row in two stages (`volumes/favorite_probe.rs` header), because neither alone sees
 enough. ❗ Every stored favorite publishes a row, a missing or offline one included: hiding is what
 made favorites on an unmounted share silently vanish.
 

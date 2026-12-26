@@ -3070,7 +3070,7 @@ pub use connection_reporter::{ConnectionReporter, ReportedState};
 pub use entry_kind::EntryKind;
 pub use error::{ErrnoField, LinkSignIn, VolumeError};
 pub use favorite_target::{
-    DeviceBackend, Discovered, FavoriteReach, FavoriteTarget, FavoriteVolume, OnDisk, UnpluggedKind,
+    DeviceBackend, Discovered, Favorite, FavoriteReach, FavoriteTarget, FavoriteVolume, OnDisk, UnpluggedKind,
 };
 pub use flushed::Flushed;
 pub use folder_twins::{FolderTwins, FoldersGo};

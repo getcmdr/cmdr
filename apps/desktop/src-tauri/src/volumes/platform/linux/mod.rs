@@ -112,7 +112,8 @@ fn favorite_location(
     mounts: &[MountEntry],
     exists: impl FnOnce(&Path) -> bool,
 ) -> LocationInfo {
-    use crate::favorites::target::{FavoriteTarget, Probe, on_disk};
+    use crate::volumes::favorite_probe::{Probe, on_disk};
+    use cmdr_fs::volume::FavoriteTarget;
 
     // ❗ Only an OS path has a containing mount (the table lookup matches `/` for anything), and a
     // scheme path has no native form.
@@ -336,8 +337,8 @@ mod tests {
     // -- favorites discovery --
 
     use crate::favorites::store::Favorite;
-    use crate::favorites::target::OnDisk;
     use cmdr_fs::volume::FavoriteReach;
+    use cmdr_fs::volume::OnDisk;
 
     fn favorite(path: &str) -> Favorite {
         Favorite {

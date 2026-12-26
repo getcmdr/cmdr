@@ -228,7 +228,8 @@ fn favorite_location(
     fda_pending: bool,
     exists: impl FnOnce(&Path) -> bool,
 ) -> LocationInfo {
-    use crate::favorites::target::{FavoriteTarget, OnDisk, Probe, on_disk};
+    use crate::volumes::favorite_probe::{Probe, on_disk};
+    use cmdr_fs::volume::{FavoriteTarget, OnDisk};
 
     // ❗ Only an OS path has a containing mount: a scheme path has no native form.
     let native = favorite.native_path();
@@ -239,7 +240,7 @@ fn favorite_location(
     } else if fda_pending
         && native
             .as_deref()
-            .is_some_and(crate::restricted_paths::tcc_paths::is_potentially_tcc_restricted)
+            .is_some_and(cmdr_fs::tcc_paths::is_potentially_tcc_restricted)
     {
         Probe::TakenOnTrust
     } else {
@@ -414,9 +415,9 @@ mod tests {
 
     // -- favorites discovery --
 
-    use crate::favorites::store::{Favorite, FavoriteVolume};
-    use crate::favorites::target::OnDisk;
     use cmdr_fs::volume::FavoriteReach;
+    use cmdr_fs::volume::OnDisk;
+    use cmdr_fs::volume::{Favorite, FavoriteVolume};
 
     fn favorite(path: &str) -> Favorite {
         Favorite {
