@@ -88,8 +88,16 @@ pub(crate) async fn resolve(parent_volume_id: &str, path: &str) -> Result<Arc<dy
     // path, where `resolve` answers the archive around it: a pane listing it was
     // refused by it, and it hands a password on to the archive around it when the
     // refusal can only have been that one's (`cmdr-archive`'s `locked_level`).
+    //
+    // One inside a restic snapshot too: the backup around it answers for its path, and
+    // took the archive's password for its own. While the BACKUP is locked nothing confirms
+    // an archive in it, so the path stays the backup's then, and so does its password.
     let entered = manager.resolve_to_list(parent_volume_id, &path).await;
-    let resolved = if entered.routed == Some(RoutedKind::NestedArchive) {
+    let enters = matches!(
+        entered.routed,
+        Some(RoutedKind::NestedArchive | RoutedKind::ArchiveInSnapshot)
+    );
+    let resolved = if enters {
         entered
     } else {
         manager.resolve(parent_volume_id, &path).await

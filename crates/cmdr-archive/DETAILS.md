@@ -59,7 +59,7 @@ child `src/volume_streams.rs` (`ArchiveVolumeReadStream`, the sequential extract
 `LocalArchiveFile`), the remote byte source in `src/volume_remote_source.rs` (`VolumeByteSource`; none of these touches
 `ArchiveVolume`'s fields), the password and its unlock seam in `src/volume_password.rs`, the `ArchiveError` →
 `VolumeError` mapping in `src/volume_errors.rs`, what an extract finds at the top of it in `src/volume_top_level.rs`
-(`top_level` sorts the entries into what can land, the links, and unusable names; `check_password` asks for the password
+(`top_level` sorts the entries into the links, unusable names, and the rest; `check_password` asks for the password
 before anything is written; `listing_fetches_it_whole` says when reading the contents list costs the whole archive), and
 its copy scan in `src/volume_scan.rs`: sizes from the central directory, plus every entry handed to a transfer tree's
 recorder from the same index, so a copy out of an archive draws a full tree rather than one opaque row per source. Every

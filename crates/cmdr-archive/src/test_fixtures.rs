@@ -613,13 +613,28 @@ pub fn build_solid_7z(files: &[(&str, &[u8])]) -> Vec<u8> {
 /// coder chain `7z a -p` makes (a wrong password then reaches the LZMA2 decoder as
 /// garbage, the case the reader must still type `WrongPassword`).
 pub fn build_encrypted_7z(files: &[(&str, &[u8])], password: &str, encrypt_header: bool) -> Vec<u8> {
+    use sevenz_rust2::{EncoderConfiguration, EncoderMethod};
+    let lzma = EncoderConfiguration::new(EncoderMethod::LZMA2);
+    encrypted_7z(files, password, encrypt_header, Some(lzma))
+}
+
+/// [`build_encrypted_7z`] with nothing compressed, as `7z a -mx=0 -p` makes: a wrong password
+/// decrypts to bytes that look like any others, and only each file's checksum tells.
+pub fn build_encrypted_stored_7z(files: &[(&str, &[u8])], password: &str) -> Vec<u8> {
+    encrypted_7z(files, password, false, None)
+}
+
+fn encrypted_7z(
+    files: &[(&str, &[u8])],
+    password: &str,
+    encrypt_header: bool,
+    compressor: Option<sevenz_rust2::EncoderConfiguration>,
+) -> Vec<u8> {
+    use sevenz_rust2::Password;
     use sevenz_rust2::encoder_options::AesEncoderOptions;
-    use sevenz_rust2::{EncoderConfiguration, EncoderMethod, Password};
     let mut writer = sevenz_rust2::ArchiveWriter::new(Cursor::new(Vec::new())).expect("7z writer");
-    writer.set_content_methods(vec![
-        AesEncoderOptions::new(Password::new(password)).into(),
-        EncoderConfiguration::new(EncoderMethod::LZMA2),
-    ]);
+    let cipher = AesEncoderOptions::new(Password::new(password)).into();
+    writer.set_content_methods([cipher].into_iter().chain(compressor).collect());
     writer.set_encrypt_header(encrypt_header);
     for (name, data) in files {
         let entry = sevenz_rust2::ArchiveEntry::new_file(name);

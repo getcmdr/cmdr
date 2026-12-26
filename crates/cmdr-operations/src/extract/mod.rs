@@ -21,5 +21,9 @@ mod ending_tests;
 mod examine_tests;
 #[cfg(all(test, unix))] // On `test_support`'s disk.
 mod landing_tests;
+#[cfg(all(test, unix))] // On `test_support`'s disk.
+mod link_tests;
+#[cfg(all(test, unix))] // On `test_support`'s disk.
+mod new_folder_tests;
 #[cfg(all(test, unix))] // A real folder of links and POSIX names, on `LocalPosixVolume`.
 mod test_support;

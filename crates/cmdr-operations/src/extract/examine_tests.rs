@@ -59,9 +59,10 @@ async fn a_size_the_archive_doesnt_know_is_no_size() {
     assert_eq!((files, folder.as_str()), (1, "notes.txt"));
 }
 
-/// What an extract leaves is counted apart, ❌ never among the files that land.
+/// A link lands with everything else, so it's one of the files, and one beside the archive's only
+/// folder needs a folder around both.
 #[tokio::test]
-async fn top_level_links_and_unusable_names_are_left_out_of_the_count() {
+async fn a_top_level_link_is_one_of_the_files() {
     let scene = Scene::new();
     let items = [
         LinkItem::Dir("Trip"),
@@ -69,7 +70,19 @@ async fn top_level_links_and_unusable_names_are_left_out_of_the_count() {
         LinkItem::Link("latest", b"Trip"),
     ];
     scene.archive("photos.tar.gz", &links_archive(LinksFormat::TarGz, &items));
-    assert_eq!(scene.examine("photos.tar.gz").await, ready("Trip", true, 1, Some(2), 1));
+    assert_eq!(
+        scene.examine("photos.tar.gz").await,
+        ready("photos", false, 2, Some(2), 0)
+    );
+}
+
+/// What an extract leaves is counted apart, ❌ never among the files that land.
+#[tokio::test]
+async fn names_no_folder_takes_are_left_out_of_the_count() {
+    let scene = Scene::new();
+    let bytes = build_zip(&[stored("../escaped.txt", "out"), stored("Trip/a.txt", "aa")]);
+    scene.archive("photos.zip", &bytes);
+    assert_eq!(scene.examine("photos.zip").await, ready("Trip", true, 1, Some(2), 1));
 }
 
 #[tokio::test]

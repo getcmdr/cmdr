@@ -2,17 +2,12 @@
 
 use std::sync::Arc;
 
-use cmdr_archive::test_fixtures::{
-    LinkItem, LinksFormat, build_solid_7z, build_stored_rar, build_tar_gz, build_zip, dir, gzipped, links_archive,
-    stored,
-};
+use cmdr_archive::ArchiveFormat;
+use cmdr_archive::test_fixtures::{build_solid_7z, build_stored_rar, build_tar_gz, build_zip, dir, gzipped, stored};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_operation_log::rollback::{execute_rollback, rollback_operation};
-use cmdr_operation_log::types::Initiator;
 
 use super::test_support::{Scene, refusal, settled};
 use crate::event_sinks::CollectorEventSink;
-use crate::rollback::Reversal;
 use crate::testing::TestOperationLog;
 use crate::types::{ConflictResolution, ExtractLanding, VolumeCopyConfig, WriteOperationError};
 
@@ -173,17 +168,23 @@ async fn loose_entries_land_side_by_side_under_the_persons_clash_policy() {
 /// replace the archive while it's being read.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_loose_entry_never_lands_on_its_own_archive() {
+    // One that unpacks itself has no archive's name.
+    for name in ["photos.zip", "setup.exe"] {
+        never_lands_on_its_own_archive(name).await;
+    }
+}
+
+async fn never_lands_on_its_own_archive(name: &str) {
     let scene = Scene::new();
-    let bytes = build_zip(&[stored("photos.zip", "not the archive"), stored("a.txt", "a")]);
-    scene.archive("out/photos.zip", &bytes);
+    let bytes = build_zip(&[stored(name, "not the archive"), stored("a.txt", "a")]);
+    let at = format!("out/{name}");
+    scene.archive_named_otherwise(&at, &bytes, ArchiveFormat::Zip);
     let events = Arc::new(CollectorEventSink::new());
     let config = VolumeCopyConfig {
         conflict_resolution: ConflictResolution::Overwrite,
         ..VolumeCopyConfig::default()
     };
-    let started = scene
-        .start("out/photos.zip", ExtractLanding::Loose, config, &events)
-        .await;
+    let started = scene.start(&at, ExtractLanding::Loose, config, &events).await;
     started.expect("only the turn reads what's inside");
     settled(&events).await;
     let why = refusal(&events);
@@ -191,53 +192,8 @@ async fn a_loose_entry_never_lands_on_its_own_archive() {
         matches!(why, WriteOperationError::LandsOnItsOwnArchive { .. }),
         "{why:?}"
     );
-    assert_eq!(std::fs::read(scene.out("photos.zip")).expect("read"), bytes);
+    assert_eq!(std::fs::read(scene.out(name)).expect("read"), bytes, "{name}");
     assert!(!scene.out("a.txt").exists(), "refused before anything landed");
-}
-
-/// Top-level links stay and are counted, whichever way the rest lands; one deeper down lands as
-/// any archive's does.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_top_level_link_stays_in_the_archive_and_is_counted() {
-    let several = [
-        LinkItem::File("a.txt", b"a"),
-        LinkItem::Link("latest", b"a.txt"),
-        LinkItem::Dir("sub"),
-        LinkItem::File("sub/b.txt", b"b"),
-        LinkItem::Link("sub/near", b"b.txt"),
-    ];
-    let one_folder = [
-        LinkItem::Dir("Trip"),
-        LinkItem::File("Trip/a.txt", b"a"),
-        LinkItem::Link("latest", b"Trip"),
-    ];
-    let own = &[
-        "photos/",
-        "photos/a.txt: a",
-        "photos/sub/",
-        "photos/sub/b.txt: b",
-        "photos/sub/near -> b.txt",
-    ][..];
-    let loose = &["a.txt: a", "sub/", "sub/b.txt: b", "sub/near -> b.txt"][..];
-    let lone = &["Trip/", "Trip/a.txt: a"][..];
-    for (items, landing, landed) in [
-        (&several[..], ExtractLanding::OwnFolder, own),
-        (&several[..], ExtractLanding::Loose, loose),
-        (&one_folder[..], ExtractLanding::OwnFolder, lone),
-    ] {
-        for (format, name) in [
-            (LinksFormat::Zip, "photos.zip"),
-            (LinksFormat::TarGz, "photos.tar.gz"),
-            (LinksFormat::SevenZ, "photos.7z"),
-        ] {
-            let scene = Scene::new();
-            scene.archive(name, &links_archive(format, items));
-            let events = scene.extract(name, landing).await;
-            assert_eq!(scene.landed(), landed, "{name} {landing:?}");
-            let complete = events.complete.lock_ignore_poison();
-            assert_eq!(complete[0].files_skipped, 1, "{name} {landing:?}: {complete:?}");
-        }
-    }
 }
 
 /// A name that leads out of the folder lands nothing out there, and the rest still lands.
@@ -306,13 +262,6 @@ async fn undoing_an_extract_takes_the_folder_it_made() {
     settled(&events).await;
     assert!(scene.out("photos (1)/sub/b.txt").exists());
 
-    let volumes = &**scene.engine.volumes();
-    let plan = rollback_operation(volumes, log.writer(), &operation, |_| Ok(())).expect("it can be undone");
-    let reversal = Reversal::on(&scene.engine, "extract-test");
-    let (writer, inverse) = (log.writer(), &plan.inverse_op_id);
-    let runner = reversal.runner();
-    let report = execute_rollback(volumes, writer, &plan.original, inverse, Initiator::User, runner).await;
-
-    assert_eq!(report.skipped, 0, "{report:?}");
+    assert_eq!(scene.undo(&log, &operation).await, 0);
     assert_eq!(scene.landed(), ["photos/"]);
 }

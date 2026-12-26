@@ -9,7 +9,8 @@ use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, LockedContainer, Volume, VolumeError};
 
 use crate::test_fixtures::{
-    LinkItem, LinksFormat, apple_double_sidecar, build_encrypted_7z, build_tar_gz, build_zip, links_archive, stored,
+    LinkItem, LinksFormat, apple_double_sidecar, build_encrypted_7z, build_encrypted_stored_7z, build_tar_gz,
+    build_zip, links_archive, stored,
 };
 use crate::testing::at;
 use crate::{ArchiveFormat, ArchiveVolume, TarCodec};
@@ -146,6 +147,30 @@ async fn a_locked_file_asks_for_its_password_up_front() {
             "{password:?}: {asked:?}"
         );
     }
+    archive.set_password("test-password".to_string());
+    assert!(archive.check_password(&top.index).await.is_ok());
+}
+
+/// Nothing but its checksum tells a stored file decrypted with a wrong password from the real one,
+/// so a small one is read to its end. Bigger than one chunk, or the first would say it anyway.
+#[tokio::test]
+async fn a_stored_locked_files_wrong_password_is_found_at_its_end() {
+    let photo = vec![7u8; 3 << 20];
+    let bytes = build_encrypted_stored_7z(&[("photos/a.raw", &photo)], "test-password");
+    let archive = archive(&bytes, ArchiveFormat::SevenZ).await;
+    let top = archive.top_level(archive.root()).await.expect("its names read");
+    archive.set_password("a-wrong-password".to_string());
+    let asked = archive.check_password(&top.index).await;
+    assert!(
+        matches!(
+            asked,
+            Err(VolumeError::NeedsPassword {
+                wrong_attempt: true,
+                ..
+            })
+        ),
+        "{asked:?}"
+    );
     archive.set_password("test-password".to_string());
     assert!(archive.check_password(&top.index).await.is_ok());
 }

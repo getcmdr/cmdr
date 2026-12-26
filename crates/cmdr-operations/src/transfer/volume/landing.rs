@@ -26,6 +26,7 @@
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use std::sync::Arc;
 
+use super::free_folder_name::free_folder_name;
 use super::listed_name::{ListedName, join_under};
 use std::borrow::Cow;
 
@@ -36,7 +37,7 @@ use super::super::dest_name_index::{DestLookup, DestNameIndex};
 use super::super::transfer_driver::{FetchFut, NameAtDest};
 use super::super::transfer_probe::{DriverPhase, OperationProbe};
 use super::super::volume_outage::through_outages;
-use super::transfer_error::{AtPath, WriteFailure, failed_path_text};
+use super::transfer_error::{AtPath, PathedVolumeError, WriteFailure, failed_path_text};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{Volume, VolumeError};
 
@@ -140,6 +141,10 @@ async fn name_at_destination(
     if destination_refuses(state, dest) {
         return Ok(NameAtDest::Free(dest.to_owned()));
     }
+    // A folder that must be a new one never clashes: a taken name counts up instead.
+    if state.root_must_be_new() {
+        return free_folder_name(state, dest_volume, dest).await.map(NameAtDest::Free);
+    }
     // Pathed, so a share that stays gone is worded as the lost connection it is.
     let landing = through_outages(state, &[dest_volume], || async move {
         landing_at(dest_volume, dest, DestFolder::Unlisted, new_name)
@@ -164,6 +169,35 @@ async fn name_at_destination(
 /// no Windows class to check, as its `std::path` name had none.
 pub(super) fn destination_refuses(state: &WriteOperationState, dest: &AppPath) -> bool {
     dest.file_name().is_some_and(|name| refuses_spelled(state, name))
+}
+
+/// Whether the destination can't hold a folder named as `path` is, by the rules of its file
+/// system or by its own word. The write would be refused, and ask about it.
+///
+/// # Errors
+///
+/// What the destination answered where it couldn't say.
+pub(crate) async fn refuses_folder_name(
+    state: &Arc<WriteOperationState>,
+    dest_volume: &Arc<dyn Volume>,
+    path: &AppPath,
+) -> Result<bool, WriteOperationError> {
+    if let Some(folder) = path.parent() {
+        let host = state.scope().host();
+        state.destination_names.resolve_on(host, dest_volume, folder).await;
+    }
+    if destination_refuses(state, path) {
+        return Ok(true);
+    }
+    let answer: Result<bool, PathedVolumeError> = through_outages(state, &[dest_volume], || async {
+        match dest_volume.entry_kind(path).await {
+            Ok(_) | Err(VolumeError::NotFound(_)) => Ok(false),
+            Err(VolumeError::InvalidName(_)) => Ok(true),
+            Err(error) => Err(error).at_destination(path),
+        }
+    })
+    .await;
+    answer.map_err(|error| WriteFailure::from(error).error)
 }
 
 /// [`destination_refuses`] for one name: a listed child's, before anything is written for
