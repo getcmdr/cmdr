@@ -125,13 +125,14 @@ fn a_move_within_one_aws_account_copies_on_the_server_and_deletes_the_source() {
     // One workload: the account is billed once. LISTs: the scan's stat (1)
     // and its listing plus the walk's (2), readying the destination (3) and
     // checking the move (3), the name probe (1), making the folder (3), and the
-    // sweep's two and the emptied folder's capped one (3): 16. The copy reports
+    // sweep's two, its last look at the files, and the emptied folder's capped
+    // one (4): 17. The copy reports
     // its landed time, so nothing is listed to read it back. HEADs: the stat,
     // the probe, two making the folder, the copy's source (no no-overwrite or
     // verifying HEAD in a fresh folder), the sweep's: 6. Plus one `CopyObject`
     // and the marker's PUT; the deletes are free.
     assert_eq!(planned.len(), 1);
-    close(totals(&planned)[0], 18.0 * 5e-6 + 6.0 * 4e-7);
+    close(totals(&planned)[0], 19.0 * 5e-6 + 6.0 * 4e-7);
 }
 
 #[test]
