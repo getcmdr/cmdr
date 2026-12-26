@@ -13,7 +13,7 @@
 //! - `lookup.rs`: those lookups bounded in time and cached, so an app saved on a stalled mount
 //!   holds neither the menu nor Settings.
 //!
-//! An app is the open rules' [`RuleApp`](crate::open_rules::RuleApp), and two are
+//! An app is the open rules' [`RuleApp`], and two are
 //! the same app by `rules::same_app`.
 //! `crates/cmdr-file-tools/DETAILS.md` § "Send to" has the decisions.
 

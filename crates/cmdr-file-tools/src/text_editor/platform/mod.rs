@@ -35,8 +35,4 @@ pub use imp::open_in_editor;
 /// The `playwright-e2e` build records the file instead (`commands/file_actions/platform/windows.rs`),
 /// so nothing there calls this; it stays compiled so the E2E build still type-checks the real launch.
 #[cfg(target_os = "windows")]
-#[cfg_attr(
-    feature = "playwright-e2e",
-    expect(unused_imports, reason = "the E2E build records instead of launching")
-)]
 pub use imp::open_in_editor;
