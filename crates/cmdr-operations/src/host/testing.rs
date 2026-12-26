@@ -39,8 +39,8 @@ use super::super::types::{
     WriteConflictComparedEvent, WriteProgressEvent,
 };
 use super::{
-    EngineEvents, InstantMutationFact, OperationErrorReport, OperationVolumes, OwnWrites, Pacing, UnregisteredVolume,
-    VolumeAnswer,
+    EngineEvents, InstantMutationFact, OperationErrorReport, OperationVolumes, OwnWrites, Pacing, ShareReopening,
+    UnregisteredVolume, VolumeAnswer,
 };
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::Initiator;
@@ -142,7 +142,12 @@ pub struct FakeVolumes {
     unnoticed: Mutex<HashMap<VolumeId, Arc<dyn Volume>>>,
     /// Set by [`Self::play_share`].
     shares: Mutex<Vec<FakeShare>>,
+    /// Set by [`Self::play_reopening`].
+    reopening: Mutex<Option<Reopening>>,
 }
+
+/// What [`FakeVolumes`] answers when a share is to be opened again.
+type Reopening = Arc<dyn Fn() -> VolumeAnswer<'static, ShareReopening> + Send + Sync>;
 
 /// A mounted share [`FakeVolumes`] knows, and what asking for its direct connection answers.
 struct FakeShare {
@@ -164,6 +169,11 @@ struct FakeRoute {
 }
 
 impl FakeVolumes {
+    /// From now on, asking for a share to be opened again runs `answer`.
+    pub fn play_reopening(&self, answer: impl Fn() -> VolumeAnswer<'static, ShareReopening> + Send + Sync + 'static) {
+        *self.reopening.lock_ignore_poison() = Some(Arc::new(answer));
+    }
+
     /// From now on, `volume_id`'s recorded paths move as `root_move` says, as the app's
     /// saved-roots rebase answers for a drive back on another letter.
     pub fn move_root(&self, volume_id: &VolumeId, root_move: RootMove) {
@@ -406,6 +416,14 @@ impl OperationVolumes for FakeVolumes {
             self.register(volume_id, volume);
         }
         Box::pin(async {})
+    }
+
+    fn reopen_share<'a>(&'a self, _volume: &'a Arc<dyn Volume>) -> VolumeAnswer<'a, ShareReopening> {
+        let play = self.reopening.lock_ignore_poison().clone();
+        match play {
+            Some(answer) => answer(),
+            None => Box::pin(async { ShareReopening::StillOut }),
+        }
     }
 
     fn local_disk_id(&self) -> Option<&VolumeId> {

@@ -198,6 +198,26 @@ fn a_refused_unmount_leaves_a_later_pull_to_be_told_and_one_that_happened_stays_
     assert_eq!(cause(&leaves, "approver-test-unmounted"), DepartureCause::OnPurpose);
 }
 
+/// A share has no BSD node, so nothing but its ask says that somebody wanted it gone (#2413).
+#[test]
+fn a_share_somebody_unmounts_leaves_on_purpose_and_a_refused_unmount_says_nothing() {
+    use crate::volume_broadcast::{DepartureCause, departures};
+
+    let fx = fixture();
+    let (stays, leaves) = (path("RefusedShare"), path("UnmountedShare"));
+    fx.registered_volume("approver-test-share-stays", "", &stays);
+    fx.registered_volume("approver-test-share-leaves", "", &leaves);
+    fx.approver.on_network_unmount_ask(&stays);
+    fx.approver.on_network_unmount_ask(&leaves);
+
+    fx.host.mounted.lock_ignore_poison().remove(&leaves);
+    fx.approver.on_idle();
+
+    let cause = |mount: &Path, id| departures::cause_of_leaving(&mount.to_string_lossy(), Some(id));
+    assert_eq!(cause(&stays, "approver-test-share-stays"), DepartureCause::WentAway);
+    assert_eq!(cause(&leaves, "approver-test-share-leaves"), DepartureCause::OnPurpose);
+}
+
 #[test]
 fn a_raw_umount_stops_the_index_nobody_asked_the_approver_to_stop() {
     let fx = fixture();

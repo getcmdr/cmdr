@@ -149,6 +149,8 @@ struct Waiter {
     id: u64,
     volume_name: String,
     kind: WaiterKind,
+    /// Its share has to be opened again by the person ([`OutageSlotGuard::set_by_hand`]).
+    by_hand: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,6 +232,7 @@ impl OutageSlot {
                 id,
                 volume_name: volume_name.to_owned(),
                 kind,
+                by_hand: false,
             });
             if kind == (WaiterKind::Retry { file: true }) {
                 waiting.files_moving = waiting.files_moving.saturating_sub(1);
@@ -256,6 +259,15 @@ impl OutageSlot {
             .lock_ignore_poison()
             .holding_up()
             .map(|waiter| waiter.volume_name.clone())
+    }
+
+    /// Whether the volume [`Self::waiting_for`] names comes back only once the person opens its
+    /// share again.
+    pub(crate) fn needs_opening_by_hand(&self) -> bool {
+        self.waiting
+            .lock_ignore_poison()
+            .holding_up()
+            .is_some_and(|waiter| waiter.by_hand)
     }
 
     /// Whether the operation waits on a server that still reads connected: a file
@@ -285,6 +297,20 @@ impl OutageSlot {
 pub(crate) struct OutageSlotGuard {
     slot: Arc<OutageSlot>,
     id: u64,
+}
+
+impl OutageSlotGuard {
+    /// Whether this waiter's share has to be opened again by the person. Answers whether that's
+    /// news.
+    pub(crate) fn set_by_hand(&self, by_hand: bool) -> bool {
+        self.slot.change(|waiting| {
+            waiting
+                .waiters
+                .iter_mut()
+                .find(|waiter| waiter.id == self.id)
+                .is_some_and(|waiter| std::mem::replace(&mut waiter.by_hand, by_hand) != by_hand)
+        })
+    }
 }
 
 impl Drop for OutageSlotGuard {

@@ -1,0 +1,338 @@
+//! The rules for opening a dropped share again, on an in-memory SMB server and with the OS half
+//! scripted. The real mounts are `volume_lifecycle/platform/macos/share_back_live_test.rs`.
+
+use super::*;
+use std::sync::atomic::AtomicUsize;
+
+use cmdr_smb::volume::testing::memory_server::MemorySmbServer;
+use cmdr_smb::volume::{MountAnchor, connect_smb_volume};
+
+use crate::network::smb_direct_off::AskedBy;
+use crate::network::smb_upgrade::register_session_unless_switched_off;
+
+const HOST: &str = "127.0.0.1";
+const DOCS: &str = "docs";
+const PATH: &str = "/Volumes/docs";
+const SERVER: u32 = 0x2413;
+
+/// A share with a direct session, on a server that names itself.
+struct Fixture {
+    server: MemorySmbServer,
+    volume_id: VolumeId,
+    volume: Arc<dyn Volume>,
+}
+
+impl Fixture {
+    async fn start() -> Self {
+        let server = MemorySmbServer::start(&[DOCS]).await;
+        server.identify_as(SERVER);
+        let volume_id = cmdr_fs::volume::smb_volume_id(HOST, server.port(), DOCS);
+        let volume = connect_smb_volume(
+            DOCS,
+            MountAnchor::at_share_root(PATH),
+            &volume_id,
+            SmbConnectionParams::new(HOST, DOCS, server.port(), None, None),
+            crate::volume_host::host(),
+        )
+        .await
+        .expect("a guest gets in");
+        crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), DOCS, None).await;
+        register_session_unless_switched_off(&volume_id, volume, AskedBy::Cmdr, &[HOST], DOCS)
+            .await
+            .expect("both switches are on");
+        let volume = crate::volume_registry::get_volume_manager()
+            .get(&volume_id)
+            .expect("it's registered");
+        file_mount(&volume_id, PATH, info(server.port()));
+        Self {
+            server,
+            volume_id,
+            volume,
+        }
+    }
+
+    /// The session drops, then the mount goes, as the unmount handler reports it.
+    async fn drops(&self) {
+        self.end_the_session().await;
+        note_left(&self.volume_id, self.volume.as_ref(), PATH, false);
+    }
+
+    async fn end_the_session(&self) {
+        let volume = Arc::clone(&self.volume);
+        tokio::task::spawn_blocking(move || volume.on_unmount())
+            .await
+            .expect("it ends");
+    }
+
+    async fn open_as(
+        &self,
+        account: SmbConnectionParams,
+        mounts: &AtomicUsize,
+        answer: ShareReopening,
+    ) -> ShareReopening {
+        open(self.volume_id.clone(), account, CancellationToken::new(), |_| async {
+            mounts.fetch_add(1, Ordering::SeqCst);
+            answer
+        })
+        .await
+    }
+
+    fn guest(&self) -> SmbConnectionParams {
+        SmbConnectionParams::new(HOST, DOCS, self.server.port(), None, None)
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        crate::volume_registry::get_volume_manager().unregister(&self.volume_id);
+    }
+}
+
+fn info(port: u16) -> SmbMountInfo {
+    SmbMountInfo {
+        server: HOST.to_string(),
+        share: DOCS.to_string(),
+        subpath: None,
+        username: Some("GUEST".to_string()),
+        port,
+    }
+}
+
+#[tokio::test]
+async fn a_dropped_share_is_mounted_once_its_server_lets_the_session_in() {
+    let share = Fixture::start().await;
+    share.drops().await;
+    let mounts = AtomicUsize::new(0);
+    assert_eq!(
+        share.open_as(share.guest(), &mounts, ShareReopening::Opened).await,
+        ShareReopening::Opened
+    );
+    assert_eq!(mounts.load(Ordering::SeqCst), 1);
+}
+
+/// Each one leaves the share to the person, with nothing sent to the server.
+#[tokio::test]
+async fn a_share_that_was_taken_away_or_might_have_been_stays_away() {
+    let share = Fixture::start().await;
+    // A raw `umount` of a share that was fine: nobody can say who did it.
+    note_left(&share.volume_id, share.volume.as_ref(), PATH, false);
+    assert_eq!(dropped(&share.volume_id), None, "the session was still up");
+    share.end_the_session().await;
+    note_left(&share.volume_id, share.volume.as_ref(), PATH, true);
+    assert_eq!(dropped(&share.volume_id), None, "somebody asked for it");
+    note_left(&share.volume_id, share.volume.as_ref(), "/Volumes/docs-1", false);
+    assert_eq!(dropped(&share.volume_id), None, "another mount than the one we know");
+
+    let dials = share.server.connections_opened();
+    let mounts = AtomicUsize::new(0);
+    assert_eq!(
+        share.open_as(share.guest(), &mounts, ShareReopening::Opened).await,
+        ShareReopening::UpToPerson
+    );
+    assert_eq!(mounts.load(Ordering::SeqCst), 0);
+    assert_eq!(share.server.connections_opened(), dials);
+}
+
+#[tokio::test]
+async fn a_disconnect_or_a_forgotten_password_after_the_drop_keeps_it_away() {
+    let share = Fixture::start().await;
+    share.drops().await;
+    let_go(&[SmbServer::new("testnas.local", share.server.port())]);
+    assert!(dropped(&share.volume_id).is_some(), "another server's");
+    let_go(&[SmbServer::new(HOST, share.server.port())]);
+    assert_eq!(dropped(&share.volume_id), None);
+    share.drops().await;
+    let_go_of(share.volume_id.as_str());
+    assert_eq!(dropped(&share.volume_id), None);
+}
+
+/// ❗ Every further try is one step closer to a locked account.
+#[tokio::test]
+async fn a_sign_in_the_server_turns_down_is_never_tried_twice_and_never_reaches_the_os() {
+    let share = Fixture::start().await;
+    let mut mount = info(share.server.port());
+    mount.username = Some("test_user_1".to_string());
+    file_mount(&share.volume_id, PATH, mount);
+    share.drops().await;
+    // The in-memory server lets in guests only, so it turns every account down.
+    let account = || {
+        SmbConnectionParams::new(
+            HOST,
+            DOCS,
+            share.server.port(),
+            Some("test_user_1"),
+            Some("not-the-password"),
+        )
+    };
+    let mounts = AtomicUsize::new(0);
+    assert_eq!(
+        share.open_as(account(), &mounts, ShareReopening::Opened).await,
+        ShareReopening::UpToPerson
+    );
+    let dials = share.server.connections_opened();
+    assert_eq!(
+        share.open_as(account(), &mounts, ShareReopening::Opened).await,
+        ShareReopening::UpToPerson
+    );
+    assert_eq!(share.server.connections_opened(), dials, "it wasn't asked again");
+    assert_eq!(mounts.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn another_server_at_the_address_gets_no_sign_in() {
+    let share = Fixture::start().await;
+    share.drops().await;
+    let mounts = AtomicUsize::new(0);
+    for guid in [SERVER + 1, 0] {
+        share.server.identify_as(guid);
+        let dials = share.server.connections_opened();
+        assert_eq!(
+            share.open_as(share.guest(), &mounts, ShareReopening::Opened).await,
+            ShareReopening::UpToPerson
+        );
+        assert_eq!(
+            share.server.connections_opened(),
+            dials + 1,
+            "asked who it is, and nothing more"
+        );
+    }
+    assert_eq!(mounts.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_server_that_is_still_away_is_asked_again_later() {
+    let share = Fixture::start().await;
+    share.drops().await;
+    let mounts = AtomicUsize::new(0);
+    // Nothing listens on port 1.
+    let away = SmbConnectionParams::new(HOST, DOCS, 1, None, None);
+    assert_eq!(
+        share.open_as(away, &mounts, ShareReopening::Opened).await,
+        ShareReopening::StillOut
+    );
+    assert!(dropped(&share.volume_id).is_some(), "the next tick asks again");
+    assert_eq!(mounts.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_mount_the_os_refused_is_left_to_the_person() {
+    let share = Fixture::start().await;
+    share.drops().await;
+    let mounts = AtomicUsize::new(0);
+    share.open_as(share.guest(), &mounts, ShareReopening::UpToPerson).await;
+    share.open_as(share.guest(), &mounts, ShareReopening::Opened).await;
+    assert_eq!(mounts.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn an_attempt_nobody_waits_for_mounts_nothing() {
+    let share = Fixture::start().await;
+    share.drops().await;
+    let call_off = CancellationToken::new();
+    call_off.cancel();
+    let answer = open(share.volume_id.clone(), share.guest(), call_off, |_| async {
+        panic!("nothing may be mounted")
+    })
+    .await;
+    assert_eq!(answer, ShareReopening::StillOut);
+}
+
+/// ❗ Each test has its process to itself (nextest), so the settings it flips are its own.
+#[tokio::test]
+async fn what_the_person_switched_off_stays_off() {
+    let share = Fixture::start().await;
+    share.drops().await;
+    let mount = dropped(&share.volume_id).expect("it dropped");
+    assert!(may_open(&mount, &share.guest()));
+
+    crate::network::set_network_enabled_flag(false);
+    assert!(!may_open(&mount, &share.guest()), "networking");
+    crate::network::set_network_enabled_flag(true);
+
+    crate::network::smb_switches::set_smb_in_app_only(true);
+    assert!(!may_open(&mount, &share.guest()), "no system mounts");
+    crate::network::smb_switches::set_smb_in_app_only(false);
+
+    crate::network::smb_switches::set_direct_smb_enabled(false);
+    assert!(!may_open(&mount, &share.guest()), "direct connections");
+    crate::network::smb_switches::set_direct_smb_enabled(true);
+    assert!(may_open(&mount, &share.guest()));
+}
+
+#[test]
+fn the_session_and_the_mount_have_to_be_one_account() {
+    assert!(same_account(None, "Guest"));
+    assert!(same_account(Some("GUEST"), "Guest"));
+    assert!(same_account(Some("test_user_1"), "test_user_1"));
+    assert!(!same_account(Some("test_user_1"), "Guest"));
+    assert!(!same_account(None, "test_user_1"));
+    assert!(!same_account(Some("test_user_2"), "test_user_1"));
+}
+
+#[test]
+fn only_a_path_the_os_picks_by_itself_is_tried() {
+    let at = |path: &str| SystemMount {
+        path: path.to_string(),
+        info: info(445),
+    };
+    for path in ["/Volumes/docs", "/Volumes/Docs", "/Volumes/docs-1", "/Volumes/docs-12"] {
+        assert!(os_would_mount_there(&at(path)), "{path}");
+    }
+    for path in [
+        "/Users/test_user_1/docs",
+        "/Volumes/docs-old",
+        "/Volumes/docs-",
+        "/Volumes/other",
+    ] {
+        assert!(!os_would_mount_there(&at(path)), "{path}");
+    }
+    let mut inside = at("/Volumes/docs");
+    inside.info.subpath = Some("reports".to_string());
+    assert!(!os_would_mount_there(&inside), "a folder inside the share");
+}
+
+/// macOS picks the mount path, so what lands beside the old one goes away again.
+#[cfg(target_os = "macos")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_share_back_a_mount_that_lands_elsewhere_goes_away_again() {
+    let _netfs = crate::test_support::NetfsFixtureLock::acquire();
+    let port: u16 = std::env::var("SMB_CONSUMER_BOTH_PORT")
+        .ok()
+        .and_then(|port| port.parse().ok())
+        .unwrap_or(10482);
+    let mount = SystemMount {
+        path: "/Volumes/public-77".to_string(),
+        info: SmbMountInfo {
+            server: HOST.to_string(),
+            share: "public".to_string(),
+            subpath: None,
+            username: None,
+            port,
+        },
+    };
+    let volume_id = cmdr_fs::volume::smb_volume_id(HOST, port, "public");
+    DROPPED.lock_ignore_poison().insert(volume_id.clone(), mount.clone());
+    let mut answer = ShareReopening::StillOut;
+    // A NetFS call right after another test's dead mount can find the kernel still busy with it.
+    // The next tick asks again, and so does this.
+    for _ in 0..5 {
+        answer = mount_and_serve(MountOrder {
+            volume_id: volume_id.clone(),
+            mount: mount.clone(),
+            account: SmbConnectionParams::new(HOST, "public", port, None, None),
+            call_off: CancellationToken::new(),
+        })
+        .await;
+        if answer != ShareReopening::StillOut {
+            break;
+        }
+    }
+    assert_eq!(answer, ShareReopening::UpToPerson);
+    let left: Vec<_> = crate::volumes::smb_mounts()
+        .expect("the mount table")
+        .into_iter()
+        .filter(|(_, info)| info.port == port && info.server == HOST)
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}

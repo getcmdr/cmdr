@@ -4,6 +4,7 @@
 //! `volume/copy_outage_tests.rs`.
 
 use super::*;
+use crate::host::ShareReopening;
 use crate::outage_slot::OutagePolicy;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::OutageVolume;
@@ -246,6 +247,110 @@ async fn a_volume_unmounted_mid_outage_with_no_successor_is_given_up_on_at_the_b
     assert!(matches!(ended, OutageEnd::GaveUp { .. }), "got {ended:?}");
     assert_eq!(nas.rejoins(), 0);
     assert_eq!(volume.connection_state(), Some(ConnectionState::Disconnected));
+}
+
+/// The share's mount went away and the host opens it again: the wait carries on by itself, under
+/// the successor that registered, with nobody mounting anything (#2413).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_share_unmounted_mid_outage_is_opened_again_and_the_wait_carries_on() {
+    let engine = TestOperations::new();
+    let op = engine.register_state("outage-reopened", quick_state(&engine));
+    let (nas, volume) = nas("outage-reopened");
+    nas.unmount();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let (control, registry, times) = (Arc::clone(&nas), Arc::clone(engine.volumes()), Arc::clone(&asked));
+    engine.volumes().play_reopening(move || {
+        // The server isn't back for the first two.
+        if times.fetch_add(1, Ordering::SeqCst) < 2 {
+            return Box::pin(async { ShareReopening::StillOut });
+        }
+        control.become_reachable();
+        let (_, successor) = self::nas("outage-reopened");
+        registry.register(&test_volume_id("smb-testnas-share"), successor);
+        Box::pin(async { ShareReopening::Opened })
+    });
+
+    let ended = wait_while_out(op.state(), &[&volume], None).await;
+
+    assert_eq!(ended, OutageEnd::Back);
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        3,
+        "once per tick, and not again once it's open"
+    );
+    assert_eq!(nas.rejoins(), 1);
+}
+
+/// A drop that left the mount alone is the session's own reconnect to fix: nothing is opened.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_share_that_is_still_mounted_is_never_opened_again() {
+    let engine = TestOperations::new();
+    let op = engine.register_state("outage-still-mounted", quick_state(&engine));
+    let (nas, volume) = nas("outage-still-mounted");
+    nas.go_away();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let times = Arc::clone(&asked);
+    engine.volumes().play_reopening(move || {
+        times.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async { ShareReopening::UpToPerson })
+    });
+
+    let ended = wait_while_out(op.state(), &[&volume], None).await;
+
+    assert!(matches!(ended, OutageEnd::GaveUp { .. }), "got {ended:?}");
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
+}
+
+/// Where Cmdr doesn't open the share, the operation says that the person can, still ends at its
+/// budget, and carries on once somebody did.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_share_cmdr_does_not_open_says_so_and_still_gives_up_at_the_budget() {
+    let engine = TestOperations::new();
+    let op = engine.register_state("outage-by-hand", quick_state(&engine));
+    let (nas, volume) = nas("outage-by-hand");
+    nas.unmount();
+    engine
+        .volumes()
+        .play_reopening(|| Box::pin(async { ShareReopening::UpToPerson }));
+    let (state, id) = (Arc::clone(op.state()), op.id().to_owned());
+    let said = tokio::spawn(async move {
+        wait_until_async(WAIT, "the activity to ask for the person", || {
+            state.activity(&id, None).is_some_and(|activity| {
+                activity.reopen_by_hand && activity.reconnecting_volume.as_deref() == Some("Testnas")
+            })
+        })
+        .await;
+    });
+
+    let ended = wait_while_out(op.state(), &[&volume], None).await;
+
+    said.await.expect("it said so");
+    assert!(matches!(ended, OutageEnd::GaveUp { .. }), "got {ended:?}");
+    assert!(!op.state().outage.needs_opening_by_hand(), "the wait is over");
+}
+
+/// Opening a share takes seconds, and longer on a server that stalls: a Cancel doesn't wait for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_while_the_share_is_being_opened_ends_the_wait_at_once() {
+    let engine = TestOperations::new();
+    let op = engine.register_state("outage-cancel-opening", ample_state(&engine));
+    let (nas, volume) = nas("outage-cancel-opening");
+    nas.unmount();
+    let asked = Arc::new(tokio::sync::Notify::new());
+    let opening = Arc::clone(&asked);
+    engine.volumes().play_reopening(move || {
+        opening.notify_one();
+        Box::pin(std::future::pending())
+    });
+    let op_id = op.id().to_owned();
+    tokio::spawn(async move {
+        asked.notified().await;
+        engine.cancel_write_operation(&op_id, false);
+    });
+
+    let ended = tokio::time::timeout(WAIT, wait_while_out(op.state(), &[&volume], None)).await;
+
+    assert_eq!(ended.expect("the cancel ends it"), OutageEnd::Cancelled);
 }
 
 /// A Cancel ends the wait while an attempt hangs, and drops that attempt

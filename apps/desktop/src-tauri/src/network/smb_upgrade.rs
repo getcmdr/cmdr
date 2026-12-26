@@ -346,6 +346,7 @@ pub(crate) async fn register_session_unless_switched_off(
         log::info!("Direct connections were switched off while {volume_id} was being dialed, so its session is closed");
         return Err(off);
     }
+    crate::network::smb_share_back::note_mount(volume_id, &volume.root().wire());
     register_replacing_predecessor(volume_id, std::sync::Arc::new(volume)).await;
     Ok(())
 }

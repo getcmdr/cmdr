@@ -254,6 +254,10 @@ fn activity_lines(activity: Option<&TransferActivity>) -> String {
     if let Some(volume) = &activity.reconnecting_volume {
         yaml.push_str(&format!("    reconnectingVolume: {volume:?}\n"));
     }
+    // Only when true: the wait goes on, but the share comes back only once the user opens it.
+    if activity.reopen_by_hand {
+        yaml.push_str("    reopenByHand: true\n");
+    }
     yaml
 }
 

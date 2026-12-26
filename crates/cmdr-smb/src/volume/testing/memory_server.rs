@@ -17,7 +17,7 @@
 //! wait until the request is reached, act, and let it go. No sleeps.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -132,6 +132,8 @@ struct Shared {
     next_id: AtomicU64,
     holds: Mutex<Vec<Arc<HoldPoint>>>,
     refuses_flushes: AtomicBool,
+    /// The first field of the GUID NEGOTIATE answers with; `0` is no GUID at all.
+    guid: AtomicU32,
     connections_opened: AtomicUsize,
     open: tokio::sync::watch::Sender<usize>,
 }
@@ -151,6 +153,7 @@ impl MemorySmbServer {
             next_id: AtomicU64::new(1),
             holds: Mutex::new(Vec::new()),
             refuses_flushes: AtomicBool::new(false),
+            guid: AtomicU32::new(0),
             connections_opened: AtomicUsize::new(0),
             open: tokio::sync::watch::Sender::new(0),
         });
@@ -225,6 +228,11 @@ impl MemorySmbServer {
             .get(share)
             .and_then(|tree| tree.get(path))
             .is_some_and(|node| node.data.is_some() && node.on_disk)
+    }
+
+    /// Names itself with a GUID of its own from the next NEGOTIATE on, as every real server does.
+    pub fn identify_as(&self, guid: u32) {
+        self.shared.guid.store(guid, Ordering::SeqCst);
     }
 
     /// Refuses every FLUSH from now on, as a server whose disk is full does.
