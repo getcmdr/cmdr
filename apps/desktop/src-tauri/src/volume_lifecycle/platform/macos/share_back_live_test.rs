@@ -210,13 +210,17 @@ async fn a_copy_carries_on(fixture: u16, share_name: &str, account: Option<(&str
         "{:?}",
         events.errors.lock_ignore_poison()
     );
-    assert_eq!(share.mounts(), [share.path.clone()], "once, and where it was");
+    assert_eq!(
+        share.mounts(),
+        std::slice::from_ref(&share.path),
+        "once, and where it was"
+    );
     let landed = crate::volumes::os_mount_path(&share.path).join(&folder);
     for file in 0..FILES {
         let there = std::fs::read(landed.join(format!("{file}.bin"))).expect("the copied file");
         assert!(there == bytes(file), "{file}.bin differs");
     }
-    std::fs::remove_dir_all(&landed).expect("the test's own folder goes");
+    cmdr_fs::dir_read::remove_dir_all(&landed).expect("the test's own folder goes");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
