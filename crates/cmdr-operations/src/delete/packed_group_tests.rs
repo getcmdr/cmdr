@@ -168,13 +168,13 @@ async fn history(log: &TestOperationLog, op_id: &str) -> (ExecutionStatus, Vec<S
     let db = log.db().to_path_buf();
     let ended = || {
         let conn = open_read_connection(&db).ok()?;
-        let row = read_operation(&conn, op_id).ok().flatten()?;
+        let row = read_operation(&conn, &OperationId::from_wire(op_id)).ok().flatten()?;
         (!matches!(row.execution_status, ExecutionStatus::Queued | ExecutionStatus::Running))
             .then_some((conn, row.execution_status))
     };
     wait_until_async(WAIT, "the delete to be journaled", || ended().is_some()).await;
     let (conn, status) = ended().expect("just seen");
-    let mut went: Vec<String> = read_operation_items(&conn, op_id, 100)
+    let mut went: Vec<String> = read_operation_items(&conn, &OperationId::from_wire(op_id), 100)
         .expect("items")
         .into_iter()
         .filter(|item| item.entry_type == EntryType::File)

@@ -9,7 +9,7 @@ use super::test_support::*;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_fs::volume::app_paths::RootMove;
 use cmdr_operation_log::store::{open_read_connection, read_typed_rollback_units};
-use cmdr_operation_log::types::{OpKind, RollbackState};
+use cmdr_operation_log::types::{OpKind, OperationId, RollbackState};
 
 #[tokio::test]
 async fn an_undo_acts_and_journals_on_the_volumes_live_root() {
@@ -58,7 +58,7 @@ async fn an_undo_acts_and_journals_on_the_volumes_live_root() {
     // The inverse op's own rows name where it acted, so its undo and the crash reconcile
     // read the drive's paths, not the old letter's.
     let conn = open_read_connection(rig.writer.db_path()).expect("conn");
-    let rows = read_typed_rollback_units(&conn, "inv-1", i64::MAX, 100).expect("inverse rows");
+    let rows = read_typed_rollback_units(&conn, &OperationId::from_wire("inv-1"), i64::MAX, 100).expect("inverse rows");
     assert!(!rows.is_empty(), "the inverse op journals what it reversed");
     for row in &rows {
         let paths = [

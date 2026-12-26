@@ -13,6 +13,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{OperationSnapshot, WriteProgressEvent};
 use tauri::{AppHandle, Manager};
 
@@ -73,7 +74,7 @@ pub(crate) fn note_progress(app: &AppHandle, event: &WriteProgressEvent) {
 }
 
 /// A `write-complete`: the operation's work is all done.
-pub(crate) fn note_completed(app: &AppHandle, operation_id: &str) {
+pub(crate) fn note_completed(app: &AppHandle, operation_id: &OperationId) {
     update(app, |aggregate| aggregate.note_completed(operation_id));
 }
 

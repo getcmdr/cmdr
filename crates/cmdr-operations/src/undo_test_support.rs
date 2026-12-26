@@ -126,15 +126,13 @@ impl Journaled {
     /// What the history says of `id`.
     pub(crate) fn row(&self, id: &OperationId) -> OperationRow {
         let conn = open_read_connection(self.log.db()).expect("a read connection");
-        read_operation(&conn, id.as_str())
-            .expect("reads")
-            .expect("it's journaled")
+        read_operation(&conn, &id).expect("reads").expect("it's journaled")
     }
 
     /// The rows of `id`, as the history dialog reads them.
     pub(crate) fn items(&self, id: &OperationId) -> Vec<OperationItemView> {
         let conn = open_read_connection(self.log.db()).expect("a read connection");
-        get_operation(&conn, id.as_str(), 1_000, 0)
+        get_operation(&conn, &id, 1_000, 0)
             .expect("reads")
             .expect("it's journaled")
             .items

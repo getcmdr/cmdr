@@ -12,6 +12,7 @@ use crate::query::{TreeBackfill, TreeBackfillStart};
 use crate::store::{open_read_connection, operation_log_db_path, read_operation, read_operation_items};
 use crate::types::{
     EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, RollbackState, RowRole,
+    test_op_id,
 };
 use crate::writer::{JournalItem, OpenOperation, OperationLogWriter};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -82,8 +83,12 @@ fn done() -> FinalizeInputs {
 /// The operation's item count in `path`, or `None` when it has no header row.
 fn rows(path: &Path, op_id: &str) -> Option<usize> {
     let conn = open_read_connection(path).expect("read conn");
-    read_operation(&conn, op_id).expect("read")?;
-    Some(read_operation_items(&conn, op_id, 100).expect("items").len())
+    read_operation(&conn, &test_op_id(op_id)).expect("read")?;
+    Some(
+        read_operation_items(&conn, &test_op_id(op_id), 100)
+            .expect("items")
+            .len(),
+    )
 }
 
 #[test]
@@ -136,7 +141,10 @@ fn open_resolves_an_operation_a_crash_left_rolling_back() {
 
     log.writer().expect("writer").flush_blocking().expect("flush");
     let conn = open_read_connection(&path).expect("read conn");
-    let state = read_operation(&conn, "op").expect("read").expect("row").rollback_state;
+    let state = read_operation(&conn, &test_op_id("op"))
+        .expect("read")
+        .expect("row")
+        .rollback_state;
     assert_eq!(
         state,
         RollbackState::Rollbackable,
@@ -177,10 +185,13 @@ fn an_operation_opened_before_the_journal_journals_nothing_through_its_journal()
 fn a_tree_backfill_needs_an_open_log() {
     let detached = OperationLog::detached();
     assert!(matches!(
-        TreeBackfill::start(&detached, "op").expect("answer"),
+        TreeBackfill::start(&detached, &test_op_id("op")).expect("answer"),
         (TreeBackfillStart::UnknownOperation, None)
     ));
-    assert!(!detached.tree_backfills().cancel("op"), "nothing to cancel");
+    assert!(
+        !detached.tree_backfills().cancel(&test_op_id("op")),
+        "nothing to cancel"
+    );
 
     let (_dir, path) = temp_db();
     let log = opened(&path);
@@ -189,12 +200,12 @@ fn a_tree_backfill_needs_an_open_log() {
     writer.flush_blocking().expect("flush");
     assert!(
         matches!(
-            TreeBackfill::start(&log, "op").expect("answer"),
+            TreeBackfill::start(&log, &test_op_id("op")).expect("answer"),
             (TreeBackfillStart::Built, None)
         ),
         "an op opened now is built from its first row"
     );
-    assert_eq!(log.tree_backfills().status("op"), None);
+    assert_eq!(log.tree_backfills().status(&test_op_id("op")), None);
 }
 
 /// The next operation after the journal arrives journals normally, whatever
@@ -227,6 +238,6 @@ fn an_opened_log_writes_an_operations_rows_while_it_stands_still() {
     cmdr_fs::testing::wait_until(
         std::time::Duration::from_secs(6),
         "the waiting row to reach the database",
-        || read_operation_items(&conn, "still", 10).is_ok_and(|items| items.len() == 1),
+        || read_operation_items(&conn, &test_op_id("still"), 10).is_ok_and(|items| items.len() == 1),
     );
 }

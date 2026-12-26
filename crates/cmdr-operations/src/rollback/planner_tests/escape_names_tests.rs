@@ -15,7 +15,7 @@ use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, Namer, PathArithmetic};
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_operation_log::store::{open_read_connection, read_typed_rollback_units};
-use cmdr_operation_log::types::{OpKind, RollbackState};
+use cmdr_operation_log::types::{OpKind, OperationId, RollbackState};
 
 #[tokio::test]
 async fn an_undo_journals_a_name_that_needs_an_escape_as_itself() {
@@ -46,7 +46,8 @@ async fn an_undo_journals_a_name_that_needs_an_escape_as_itself() {
         assert!(!exists(&v, &to.wire()).await, "{name:?}: and gone from where it was");
 
         let conn = open_read_connection(rig.writer.db_path()).expect("read conn");
-        let rows = read_typed_rollback_units(&conn, "undo", i64::MAX, 100).expect("the undo's rows");
+        let rows =
+            read_typed_rollback_units(&conn, &OperationId::from_wire("undo"), i64::MAX, 100).expect("the undo's rows");
         let acted_on: Vec<AppPathBuf> = rows.into_iter().map(|unit| unit.source_path).collect();
         assert_eq!(
             acted_on,

@@ -22,6 +22,7 @@ use super::copy_links::LinksSinceCopy;
 use super::live_roots::LiveRoots;
 use super::target::removal_target;
 use super::{ROLLBACK_PAGE, RollbackProgress, RollbackRunner, SnapshotVerdict, VolumeLookup, verify_snapshot};
+use crate::types::OperationId;
 
 /// Whether a copy's original is still where it was copied from (`unit.source_path`
 /// on `unit.source_volume_id`), as the file that was copied: present, a file, and
@@ -159,7 +160,7 @@ pub(super) struct OriginalChecks<'a> {
 #[derive(Clone, Copy)]
 pub(super) struct PackedOriginals<'a> {
     pub(super) writer: &'a OperationLogWriter,
-    pub(super) op_id: &'a str,
+    pub(super) op_id: &'a OperationId,
 }
 
 /// Why a pass refused: the reason, and the `seq` of the original it stopped at, when it was

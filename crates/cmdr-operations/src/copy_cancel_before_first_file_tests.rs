@@ -128,7 +128,7 @@ async fn stopped(place: Place, rollback: bool, previewed: bool, from: &Path, to:
         );
     }
     let conn = open_read_connection(log.db()).expect("the log reads");
-    let row = read_operation(&conn, &started.operation_id)
+    let row = read_operation(&conn, &OperationId::from_wire(&started.operation_id))
         .expect("the log reads")
         .expect("journaled");
     assert_eq!(row.execution_status, ExecutionStatus::Canceled, "{what}");

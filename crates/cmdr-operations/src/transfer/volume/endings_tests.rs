@@ -9,7 +9,7 @@ use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, SkipReason};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipReason};
 
 use super::move_same::move_within_same_volume_with_progress;
 use super::{copy_volumes_with_progress, move_volumes_with_progress};
@@ -398,7 +398,7 @@ async fn journaled(verb: WriteOperationType, bound: Option<ExpectedSources>) -> 
     })
     .await;
     let conn = open_read_connection(log.db()).expect("read conn");
-    let row = read_operation(&conn, &started.operation_id)
+    let row = read_operation(&conn, &OperationId::from_wire(&started.operation_id))
         .expect("read op")
         .expect("op row");
     (row.item_count, row.items_done)

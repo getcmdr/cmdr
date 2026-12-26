@@ -264,7 +264,7 @@ async fn a_rollback_is_credited_to_the_agent_that_asked_for_it() {
 
     let call = CallCtx {
         consent: Consent::AgreedRollback {
-            operation_id: copied.op_id.clone(),
+            operation_id: OperationId::from_wire(copied.op_id.as_str()),
             cautions: Vec::new(),
         },
         ..by_agent()

@@ -584,11 +584,15 @@ async fn retention_cannot_prune_a_rollbacks_source_mid_stream() {
     // The op and every item survived the prune.
     let conn = open_read_connection(rig.writer.db_path()).expect("conn");
     assert!(
-        read_operation(&conn, "op").expect("read").is_some(),
+        read_operation(&conn, &OperationId::from_wire("op"))
+            .expect("read")
+            .is_some(),
         "the rolling_back op is not pruned"
     );
     assert_eq!(
-        read_operation_items(&conn, "op", 100).expect("items").len(),
+        read_operation_items(&conn, &OperationId::from_wire("op"), 100)
+            .expect("items")
+            .len(),
         2,
         "its source rows survive"
     );

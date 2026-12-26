@@ -27,7 +27,7 @@ impl OperationLogWriter {
     ) -> Result<bool, OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::RecordOwnRollback {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             items,
             reply: tx,
         })?;
@@ -35,7 +35,11 @@ impl OperationLogWriter {
     }
 }
 
-pub(super) fn apply(conn: &mut Connection, op_id: &str, items: &DecidedItems) -> Result<bool, OperationLogStoreError> {
+pub(super) fn apply(
+    conn: &mut Connection,
+    op_id: &OperationId,
+    items: &DecidedItems,
+) -> Result<bool, OperationLogStoreError> {
     let updates = decided_rows(conn, op_id, items)?;
     if !updates.is_empty() {
         apply_set_item_outcomes(conn, op_id, &updates)?;
@@ -47,7 +51,7 @@ pub(super) fn apply(conn: &mut Connection, op_id: &str, items: &DecidedItems) ->
 /// folder, as `retract.rs` finds a source's rows, ❌ never by path text.
 fn decided_rows(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     items: &DecidedItems,
 ) -> Result<Vec<ItemOutcomeUpdate>, OperationLogStoreError> {
     let mut by_folder: HashMap<i64, &DecidedNames> = HashMap::new();

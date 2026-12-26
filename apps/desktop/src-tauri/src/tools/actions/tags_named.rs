@@ -73,9 +73,7 @@ pub(super) async fn execute_named<R: Runtime>(
         &pane,
         changed,
         &super::skipped_note(&outcome.skipped),
-        operation_id
-            .as_ref()
-            .map(cmdr_operation_log::types::OperationId::as_str),
+        operation_id.as_ref(),
     )
 }
 

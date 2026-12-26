@@ -9,7 +9,7 @@ use super::{
     AWAITS_REVERSAL_SQL, ITEM_COLUMNS, OperationItemRow, OperationLogStoreError, awaits_reversal, fold_name,
     map_item_row,
 };
-use crate::types::{ItemOutcome, RowRole, SkipReason};
+use crate::types::{ItemOutcome, OperationId, RowRole, SkipReason};
 
 /// The item a name went back to, by the row of the rename that had freed it.
 pub(crate) struct FirstOwner {
@@ -72,7 +72,11 @@ pub(crate) fn name_given_back(
 
 /// Whether a row of `op_id` that takes an item FROM the name `name` still awaits its reversal.
 /// Only asked about a batch rename's private name, whose random part makes it the one row.
-pub(crate) fn awaits_leaving(conn: &Connection, op_id: &str, name: &str) -> Result<bool, OperationLogStoreError> {
+pub(crate) fn awaits_leaving(
+    conn: &Connection,
+    op_id: &OperationId,
+    name: &str,
+) -> Result<bool, OperationLogStoreError> {
     let sql = format!(
         "SELECT EXISTS (SELECT 1 FROM operation_items \
          WHERE source_name_folded = ?1 AND op_id = ?2 AND {AWAITS_REVERSAL_SQL})"
@@ -90,7 +94,7 @@ pub(crate) fn awaits_leaving(conn: &Connection, op_id: &str, name: &str) -> Resu
 
 /// Whether any row of `op_id` still awaits its reversal: the rows
 /// [`super::read_rollback_rows_page`] streams, asked for one.
-pub(crate) fn items_awaiting_reversal(conn: &Connection, op_id: &str) -> Result<bool, OperationLogStoreError> {
+pub(crate) fn items_awaiting_reversal(conn: &Connection, op_id: &OperationId) -> Result<bool, OperationLogStoreError> {
     let sql = format!(
         "SELECT EXISTS (SELECT 1 FROM operation_items WHERE op_id = ?1 AND row_role = ?2 AND {AWAITS_REVERSAL_SQL})"
     );
@@ -110,7 +114,7 @@ pub(crate) fn items_awaiting_reversal(conn: &Connection, op_id: &str) -> Result<
 /// [`awaits_leaving`] about a private name only.
 pub(crate) fn row_leading_to(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     name: &str,
 ) -> Result<Option<i64>, OperationLogStoreError> {
     Ok(conn
@@ -124,7 +128,7 @@ pub(crate) fn row_leading_to(
 /// row between them waits too.
 pub(crate) fn half_undone_pairs(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     prefix: &str,
 ) -> Result<Vec<[i64; 2]>, OperationLogStoreError> {
     let waits =

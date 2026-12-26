@@ -10,7 +10,7 @@ use super::prune::{
 use super::tests::fresh;
 use super::*;
 use crate::store::{operation_log_db_path, read_operation, read_operation_items};
-use crate::types::OperationId;
+use crate::types::{OperationId, test_op_id};
 
 /// Journal a whole op of `item_count` file rows under a per-op directory, so each
 /// op both adds bulk and interns a unique dir. `ended_at = op_index` orders ops by
@@ -174,11 +174,15 @@ fn prune_removes_old_operation_and_gcs_its_dirs() {
     writer.flush_blocking().expect("flush");
 
     assert!(
-        read_operation(store.conn(), "old").expect("read").is_none(),
+        read_operation(store.conn(), &test_op_id("old"))
+            .expect("read")
+            .is_none(),
         "old op pruned"
     );
     assert!(
-        read_operation(store.conn(), "recent").expect("read").is_some(),
+        read_operation(store.conn(), &test_op_id("recent"))
+            .expect("read")
+            .is_some(),
         "recent op kept"
     );
     assert_eq!(dir_count("oldtree"), 0, "the old op's unique dir is GC'd");
@@ -242,7 +246,8 @@ fn a_compress_keeps_its_originals_until_its_pruned() {
         };
 
         prune(Some(6_000), None);
-        let kept = crate::store::originals::read_originals_page(store.conn(), "op-5000", -1, 10).expect("read");
+        let kept =
+            crate::store::originals::read_originals_page(store.conn(), &test_op_id("op-5000"), -1, 10).expect("read");
         assert_eq!(kept.len(), 2, "still inside the window");
         assert_eq!(folders(), 1, "the GC keeps a folder only an original names");
 
@@ -251,7 +256,11 @@ fn a_compress_keeps_its_originals_until_its_pruned() {
         } else {
             prune(Some(1_000), None);
         }
-        assert!(read_operation(store.conn(), "op-5000").expect("read").is_none());
+        assert!(
+            read_operation(store.conn(), &test_op_id("op-5000"))
+                .expect("read")
+                .is_none()
+        );
         let left: i64 = store
             .conn()
             .query_row("SELECT COUNT(*) FROM operation_originals", [], |row| row.get(0))
@@ -322,11 +331,15 @@ fn age_prune_takes_an_originals_inverse_with_it() {
     writer.flush_blocking().expect("flush");
 
     assert!(
-        read_operation(store.conn(), "original").expect("read").is_none(),
+        read_operation(store.conn(), &test_op_id("original"))
+            .expect("read")
+            .is_none(),
         "old original pruned"
     );
     assert!(
-        read_operation(store.conn(), "inverse").expect("read").is_none(),
+        read_operation(store.conn(), &test_op_id("inverse"))
+            .expect("read")
+            .is_none(),
         "the inverse goes with its original, so it never resurfaces as a rollbackable op"
     );
 
@@ -394,11 +407,15 @@ fn size_prune_brings_db_under_budget_and_shrinks_the_file() {
 
     // The newest ops survive; some old ones are gone.
     assert!(
-        read_operation(store.conn(), "op-39").expect("read").is_some(),
+        read_operation(store.conn(), &test_op_id("op-39"))
+            .expect("read")
+            .is_some(),
         "the newest op is retained"
     );
     assert!(
-        read_operation(store.conn(), "op-0").expect("read").is_none(),
+        read_operation(store.conn(), &test_op_id("op-0"))
+            .expect("read")
+            .is_none(),
         "the oldest op was pruned first"
     );
     writer.shutdown();
@@ -431,17 +448,29 @@ fn size_prune_skips_a_rolling_back_op() {
     writer.flush_blocking().expect("flush");
 
     assert!(
-        read_operation(store.conn(), "op-0").expect("read").is_some(),
+        read_operation(store.conn(), &test_op_id("op-0"))
+            .expect("read")
+            .is_some(),
         "the rolling_back op is never pruned, even under extreme budget pressure"
     );
     assert_eq!(
-        read_operation_items(store.conn(), "op-0", 1000).expect("items").len(),
+        read_operation_items(store.conn(), &test_op_id("op-0"), 1000)
+            .expect("items")
+            .len(),
         200,
         "its streamed source rows are intact"
     );
     // The unprotected newer ops were pruned to chase the (unreachable) budget.
-    assert!(read_operation(store.conn(), "op-1").expect("read").is_none());
-    assert!(read_operation(store.conn(), "op-2").expect("read").is_none());
+    assert!(
+        read_operation(store.conn(), &test_op_id("op-1"))
+            .expect("read")
+            .is_none()
+    );
+    assert!(
+        read_operation(store.conn(), &test_op_id("op-2"))
+            .expect("read")
+            .is_none()
+    );
     writer.shutdown();
 }
 
@@ -534,15 +563,21 @@ fn size_prune_removes_a_rolled_back_pair_together() {
     writer.flush_blocking().expect("flush");
 
     assert!(
-        read_operation(store.conn(), "original").expect("read").is_none(),
+        read_operation(store.conn(), &test_op_id("original"))
+            .expect("read")
+            .is_none(),
         "the original was pruned"
     );
     assert!(
-        read_operation(store.conn(), "inverse").expect("read").is_none(),
+        read_operation(store.conn(), &test_op_id("inverse"))
+            .expect("read")
+            .is_none(),
         "its inverse pruned together — no dangling link left behind"
     );
     assert!(
-        read_operation(store.conn(), "op-100").expect("read").is_some(),
+        read_operation(store.conn(), &test_op_id("op-100"))
+            .expect("read")
+            .is_some(),
         "the newest op survives"
     );
     writer.shutdown();
@@ -577,7 +612,7 @@ fn retention_over_mixed_ages_and_sizes() {
     // Everything older than the age cutoff is gone.
     for op_index in 0..15 {
         assert!(
-            read_operation(store.conn(), &format!("op-{op_index}"))
+            read_operation(store.conn(), &test_op_id(&format!("op-{op_index}")))
                 .expect("read")
                 .is_none(),
             "op-{op_index} is past the age cutoff"

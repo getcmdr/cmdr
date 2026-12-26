@@ -98,7 +98,7 @@ fn the_scratch_disk_on_windows_keeps_a_lasting_identity() {
 
 fn units(log: &TestOperationLog, op_id: &str) -> Vec<RollbackUnit> {
     let conn = open_read_connection(log.db()).expect("read conn");
-    read_typed_rollback_units(&conn, op_id, i64::MAX, 1_000).expect("units")
+    read_typed_rollback_units(&conn, &OperationId::from_wire(op_id), i64::MAX, 1_000).expect("units")
 }
 
 fn unit_landing_at<'a>(units: &'a [RollbackUnit], path: &Path) -> &'a RollbackUnit {

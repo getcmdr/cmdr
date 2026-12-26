@@ -167,6 +167,19 @@ pub struct OperationRow {
     pub dev_summary: Option<String>,
 }
 
+/// An op id binds as the text its column holds: the store's one way out of the type (a
+/// read comes back through [`op_id_at`]).
+impl rusqlite::ToSql for OperationId {
+    fn to_sql(&self, a: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        self.as_str().to_sql(a)
+    }
+}
+
+/// The op id in column `index` of a row: the store's one way into the type.
+pub(crate) fn op_id_at(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<OperationId> {
+    row.get::<_, String>(index).map(OperationId::from_wire)
+}
+
 impl OperationRow {
     /// The row's id, typed: the one door from this wire row's text to an [`OperationId`].
     pub(crate) fn operation_id(&self) -> OperationId {
@@ -181,7 +194,7 @@ pub struct OperationItemRow {
     /// The row's own key.
     pub item_id: i64,
     /// The operation the item belongs to.
-    pub op_id: String,
+    pub op_id: OperationId,
     /// The item's position within its operation.
     pub seq: i64,
     /// File, directory, or symlink.
@@ -386,15 +399,15 @@ pub(super) fn fill_beside_the_row(conn: &Connection, rows: &mut [OperationRow]) 
         row.inverse_op_id = stmt
             .query_row(rusqlite::params![row.op_id], |r| r.get::<_, String>(0))
             .optional()?;
-        row.nothing_rolled_back =
-            row.rollback_state == RollbackState::PartiallyRolledBack && !brought_back::anything(conn, &row.op_id)?;
+        row.nothing_rolled_back = row.rollback_state == RollbackState::PartiallyRolledBack
+            && !brought_back::anything(conn, &row.operation_id())?;
     }
     agents::fill(conn, rows);
     Ok(())
 }
 
 /// Read one operation header by id, or `None` if absent.
-pub fn read_operation(conn: &Connection, op_id: &str) -> Result<Option<OperationRow>, OperationLogStoreError> {
+pub fn read_operation(conn: &Connection, op_id: &OperationId) -> Result<Option<OperationRow>, OperationLogStoreError> {
     let sql = format!("SELECT {OPERATION_COLUMNS} FROM operations WHERE op_id = ?1");
     let mut out = {
         let mut stmt = conn.prepare_cached(&sql)?;
@@ -431,7 +444,7 @@ pub(super) const ITEM_COLUMNS: &str = "item_id, op_id, seq, entry_type, row_role
 pub(super) fn map_item_row(row: &rusqlite::Row<'_>) -> Result<OperationItemRow, OperationLogStoreError> {
     Ok(OperationItemRow {
         item_id: row.get(0)?,
-        op_id: row.get(1)?,
+        op_id: op_id_at(row, 1)?,
         seq: row.get(2)?,
         entry_type: decode(row.get(3)?, EntryType::from_token, "entry_type")?,
         row_role: decode(row.get(4)?, RowRole::from_token, "row_role")?,
@@ -465,7 +478,7 @@ pub(super) fn map_item_row(row: &rusqlite::Row<'_>) -> Result<OperationItemRow, 
 /// Read an operation's items in `seq` order (ascending), up to `limit`.
 pub fn read_operation_items(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     limit: u32,
 ) -> Result<Vec<OperationItemRow>, OperationLogStoreError> {
     let sql = format!("SELECT {ITEM_COLUMNS} FROM operation_items WHERE op_id = ?1 ORDER BY seq ASC LIMIT ?2");
@@ -527,7 +540,7 @@ pub(super) fn resolve_dir(conn: &Connection, dir_id: i64) -> Result<(String, Str
 /// (`rollback_unit.rs`).
 pub(crate) fn read_rollback_units_page(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     before_seq: i64,
     limit: u32,
     namer_of: &(dyn Fn(&str) -> Option<Namer> + Sync),
@@ -545,7 +558,7 @@ pub(crate) fn read_rollback_units_page(
 #[cfg(any(test, feature = "testing"))]
 pub fn read_typed_rollback_units(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     before_seq: i64,
     limit: u32,
 ) -> Result<Vec<RollbackUnit>, OperationLogStoreError> {
@@ -571,7 +584,7 @@ pub(crate) const ROLLBACK_PAGE: u32 = 512;
 /// read again forever.
 pub(crate) fn read_rollback_rows_page(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     before_seq: i64,
     limit: u32,
 ) -> Result<Vec<OperationItemRow>, OperationLogStoreError> {
@@ -613,7 +626,7 @@ pub(crate) fn read_rollback_rows_page(
 /// off the tree summary (`units_selectable`, `unit_bytes_selectable`).
 pub(crate) fn read_rollback_progress_totals(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     kind: OpKind,
 ) -> Result<(u64, u64), OperationLogStoreError> {
     let sql = format!(
@@ -641,7 +654,7 @@ pub(crate) fn read_rollback_progress_totals(
 /// `(op_id, seq)` index.
 pub(crate) fn read_item_row(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     seq: i64,
 ) -> Result<Option<OperationItemRow>, OperationLogStoreError> {
     let sql = format!("SELECT {ITEM_COLUMNS} FROM operation_items WHERE op_id = ?1 AND seq = ?2");
@@ -666,7 +679,7 @@ const ANY_INVERSE_REVERSED_SQL: &str = "SELECT EXISTS (SELECT 1 FROM operations 
 /// that stops at the first hit; the row filter isn't index-served past `op_id`, so a
 /// miss reads the whole op. The startup reconcile is its only caller, and only for an
 /// op a crash left `rolling_back`.
-pub(crate) fn has_rollback_outcome(conn: &Connection, op_id: &str) -> Result<bool, OperationLogStoreError> {
+pub(crate) fn has_rollback_outcome(conn: &Connection, op_id: &OperationId) -> Result<bool, OperationLogStoreError> {
     let hit = conn
         .prepare_cached(HAS_ROLLBACK_OUTCOME_SQL)?
         .query_row(rusqlite::params![op_id, ItemOutcome::RolledBack.as_token()], |row| {
@@ -679,7 +692,10 @@ pub(crate) fn has_rollback_outcome(conn: &Connection, op_id: &str) -> Result<boo
 /// it, not only the newest) journaled a `done` row, meaning it durably reversed
 /// something. An `EXISTS` over the `operations_rolls_back` index and each inverse's
 /// rows, stopping at the first hit.
-pub(crate) fn any_inverse_reversed(conn: &Connection, original_op_id: &str) -> Result<bool, OperationLogStoreError> {
+pub(crate) fn any_inverse_reversed(
+    conn: &Connection,
+    original_op_id: &OperationId,
+) -> Result<bool, OperationLogStoreError> {
     let hit = conn
         .prepare_cached(ANY_INVERSE_REVERSED_SQL)?
         .query_row(rusqlite::params![original_op_id, ItemOutcome::Done.as_token()], |row| {
@@ -725,7 +741,7 @@ pub(crate) fn ops_left_running(conn: &Connection) -> Result<Vec<OperationRow>, O
 /// Whether any of `op_id`'s rows overwrote an existing file: the fact finalize turns
 /// into `not_rollbackable(overwrote)`. An `EXISTS` that stops at the first hit; a miss
 /// reads the op's rows, which only an interrupted op pays, once.
-pub(crate) fn any_row_overwrote(conn: &Connection, op_id: &str) -> Result<bool, OperationLogStoreError> {
+pub(crate) fn any_row_overwrote(conn: &Connection, op_id: &OperationId) -> Result<bool, OperationLogStoreError> {
     let hit = conn
         .prepare_cached("SELECT EXISTS (SELECT 1 FROM operation_items WHERE op_id = ?1 AND overwrote = 1)")?
         .query_row(rusqlite::params![op_id], |row| row.get::<_, bool>(0))?;
@@ -738,7 +754,7 @@ pub(crate) fn any_row_overwrote(conn: &Connection, op_id: &str) -> Result<bool, 
 /// reads them all ([`any_inverse_reversed`]).
 pub fn read_inverse_op(
     conn: &Connection,
-    original_op_id: &str,
+    original_op_id: &OperationId,
 ) -> Result<Option<OperationRow>, OperationLogStoreError> {
     let sql = format!(
         "SELECT {OPERATION_COLUMNS} FROM operations \

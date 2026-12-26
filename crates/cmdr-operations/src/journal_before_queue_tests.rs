@@ -14,7 +14,7 @@ use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::OperationLog;
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::store::{open_read_connection, operation_log_db_path, read_operation};
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
 
 use crate::Operations;
 use crate::host::testing::FakeVolumes;
@@ -38,7 +38,7 @@ impl EngineEvents for JournalAsTheyLeave {
         let before = std::mem::replace(&mut *self.listed.lock_ignore_poison(), now.clone());
         for gone in before.difference(&now) {
             let conn = open_read_connection(&self.db).expect("read conn");
-            let row = read_operation(&conn, gone).expect("read");
+            let row = read_operation(&conn, &OperationId::from_wire(gone)).expect("read");
             let ending = row.map(|row| (row.kind, row.execution_status));
             self.left.lock_ignore_poison().push(ending);
         }

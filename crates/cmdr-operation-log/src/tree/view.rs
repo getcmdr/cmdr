@@ -15,7 +15,7 @@ pub use super::wire::{
     TreeTally, UnexpandableReason,
 };
 use crate::store::{OperationLogStoreError, read_operation};
-use crate::types::RollbackState;
+use crate::types::{OperationId, RollbackState};
 
 /// The most rows one answer carries.
 pub(crate) const MAX_LIMIT: u32 = 200;
@@ -27,7 +27,7 @@ pub(crate) const MAX_EXPANDED: usize = 2_000;
 /// window, the expansion, and the toggles touch.
 pub(crate) fn operation_tree(
     conn: &rusqlite::Connection,
-    op_id: &str,
+    op_id: &OperationId,
     request: &OperationTreeRequest,
     registry: &BackfillRegistry,
 ) -> Result<Option<OperationTreeView>, OperationLogStoreError> {

@@ -56,8 +56,15 @@ impl Credited {
     }
 
     /// [`Self::to`] for an operation that's already on its own, by the id its start answered.
-    pub(crate) fn started(host: &Host, call: &CallCtx, operation_id: &str) {
-        drop(Self::to(host, call, &OperationId::from_wire(operation_id)));
+    pub(crate) fn started(host: &Host, call: &CallCtx, operation_id: &OperationId) {
+        drop(Self::to(host, call, operation_id));
+    }
+
+    /// [`Self::started`] for the id a start answered in, as text; hands it back typed.
+    pub(crate) fn started_as(host: &Host, call: &CallCtx, answered: String) -> OperationId {
+        let operation_id = OperationId::from_wire(answered);
+        Self::started(host, call, &operation_id);
+        operation_id
     }
 }
 

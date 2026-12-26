@@ -124,7 +124,9 @@ async fn cancelling_an_undo_that_still_waits_gives_the_operation_back() {
     volumes.register("v", v.clone());
     let state_of = |op: &str| {
         let conn = open_read_connection(&db).expect("read conn");
-        let row = read_operation(&conn, op).expect("read").expect("the operation");
+        let row = read_operation(&conn, &OperationId::from_wire(op))
+            .expect("read")
+            .expect("the operation");
         row.rollback_state
     };
     for (op, from, to) in [("first", "/a.txt", "/b.txt"), ("second", "/c.txt", "/d.txt")] {
@@ -164,7 +166,9 @@ struct StateAtEveryChange {
 impl EngineEvents for StateAtEveryChange {
     fn operations_changed(&self, snapshot: OperationsChanged) {
         let conn = open_read_connection(&self.db).expect("read conn");
-        let row = read_operation(&conn, self.op).expect("read").expect("the operation");
+        let row = read_operation(&conn, &OperationId::from_wire(self.op))
+            .expect("read")
+            .expect("the operation");
         let said = (snapshot.operations.len(), row.rollback_state);
         self.said.lock_ignore_poison().push(said);
     }

@@ -5,6 +5,7 @@ use crate::report_state::capture_listing_failure;
 use crate::ui_state::listing_errors::RecentListingError;
 use cmdr_fs::volume::friendly_error::ErrorCategory;
 use cmdr_listing::testing::test_listing_id;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
 use jiff::Timestamp;
 use std::time::{Duration, Instant};
@@ -45,7 +46,7 @@ fn raw(sequence: u64) -> ReportState {
             visible_columns: Some(cmdr_menu::columns::FullColumnSet::DEFAULT),
         }],
         operations: vec![RawOperationSnapshot {
-            operation_id: Some(OPERATION_ID.to_string()),
+            operation_id: Some(OperationId::from_wire(OPERATION_ID)),
             operation_type: WriteOperationType::Copy,
             lifecycle: LifecycleStatus::Paused,
             phase: Some(WriteOperationPhase::Copying),
@@ -315,7 +316,7 @@ fn volume_wire_words_read_back_to_report_enums_and_unknown_ones_are_absent() {
 #[test]
 fn the_transform_drops_an_operation_id_that_could_spell_a_name() {
     let mut state = raw(1);
-    state.operations[0].operation_id = Some("copy-PRIVATE-NAME-ASYMMETRIC".to_string());
+    state.operations[0].operation_id = Some(OperationId::from_wire("copy-PRIVATE-NAME-ASYMMETRIC"));
     let report = redact_snapshots(&[state], &RedactionContext::for_test([0x11; 32], "ERR-IDS"));
     assert_eq!(report[0].operations[0].operation_id, None);
 }

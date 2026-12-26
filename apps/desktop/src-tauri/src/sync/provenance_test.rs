@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{ExecutionStatus, Initiator};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId};
 use cmdr_operations::testing::{CollectorEventSink, TestOperationLog};
 use cmdr_sync::model::{CompareOptions, PlanAction, SyncMode, SyncSide};
 use cmdr_sync::presets::SyncLocation;
@@ -105,7 +105,7 @@ async fn credited(sessions: &SyncSessions, id: &str) -> Initiator {
         };
         parts
             .iter()
-            .filter_map(|id| read_operation(&conn, id).ok().flatten())
+            .filter_map(|id| read_operation(&conn, &OperationId::from_wire(id)).ok().flatten())
             .collect()
     };
     wait_until_async(Duration::from_secs(5), "the run's journal rows to finish", || {

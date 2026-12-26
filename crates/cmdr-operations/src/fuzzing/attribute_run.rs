@@ -123,7 +123,7 @@ fn writes_on(calls: &[Call], side: Side) -> Vec<String> {
 fn rows_of(log: &TestOperationLog, id: &str) -> Vec<JournalRow> {
     log.writer().flush_blocking().expect("the journal flushes");
     let conn = open_read_connection(log.db()).expect("the journal opens for reading");
-    read_operation_items(&conn, id, 100_000)
+    read_operation_items(&conn, &cmdr_operation_log::types::OperationId::from_wire(id), 100_000)
         .expect("the journal's rows read")
         .into_iter()
         .filter_map(|row| {

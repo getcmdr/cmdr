@@ -10,7 +10,7 @@ use super::*;
 use crate::store::{OperationLogStore, operation_log_db_path};
 use crate::types::{
     EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, RollbackState, RowRole,
-    SearchCoverage, SearchCoverageReason,
+    SearchCoverage, SearchCoverageReason, test_op_id,
 };
 use crate::writer::{FinalizeOperation, JournalItem, OpenOperation, OperationLogWriter};
 
@@ -483,7 +483,7 @@ fn a_row_names_the_newest_operation_that_rolls_it_back() {
 
     // The detail read answers the same, so a surface can't learn one thing from
     // the feed and another from the row it expanded.
-    let detail = get_operation(store.conn(), "op-copy", 10, 0)
+    let detail = get_operation(store.conn(), &test_op_id("op-copy"), 10, 0)
         .expect("detail read")
         .expect("the operation exists");
     assert_eq!(detail.operation.inverse_op_id.as_deref(), Some("inv-second"));
@@ -608,7 +608,9 @@ fn get_operation_returns_header_and_paged_items() {
         ],
     );
 
-    let detail = get_operation(store.conn(), "op", 2, 0).expect("get").expect("present");
+    let detail = get_operation(store.conn(), &test_op_id("op"), 2, 0)
+        .expect("get")
+        .expect("present");
     assert_eq!(detail.operation.op_id, "op");
     assert_eq!(detail.total_items, 3, "reports the full count, not the page size");
     assert_eq!(detail.items.len(), 2, "first page of two");
@@ -616,13 +618,17 @@ fn get_operation_returns_header_and_paged_items() {
     assert_eq!(detail.items[0].source_path, "/home/docs/a.txt", "dir prefix resolved");
     assert_eq!(detail.items[0].source_volume_id, "vol-1");
 
-    let page2 = get_operation(store.conn(), "op", 2, 2).expect("get").expect("present");
+    let page2 = get_operation(store.conn(), &test_op_id("op"), 2, 2)
+        .expect("get")
+        .expect("present");
     assert_eq!(page2.items.len(), 1, "remaining item");
     assert_eq!(page2.items[0].seq, 2);
     assert_eq!(page2.items[0].source_path, "/home/docs/c.txt");
 
     assert!(
-        get_operation(store.conn(), "absent", 10, 0).expect("get").is_none(),
+        get_operation(store.conn(), &test_op_id("absent"), 10, 0)
+            .expect("get")
+            .is_none(),
         "absent op ⇒ None"
     );
 
@@ -714,7 +720,7 @@ fn a_row_waiting_for_its_write_is_in_no_answer() {
         ],
     );
 
-    let detail = get_operation(store.conn(), "op-tag", 10, 0)
+    let detail = get_operation(store.conn(), &test_op_id("op-tag"), 10, 0)
         .expect("read")
         .expect("the operation");
     let paths: Vec<_> = detail.items.iter().map(|item| item.source_path.as_str()).collect();

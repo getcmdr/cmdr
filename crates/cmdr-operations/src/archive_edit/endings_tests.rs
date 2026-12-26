@@ -4,7 +4,7 @@
 use cmdr_fs::testing::{skip_without_symlinks, symlink};
 use cmdr_local::LocalVolume;
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
-use cmdr_operation_log::types::{Initiator, SkipReason};
+use cmdr_operation_log::types::{Initiator, OperationId, SkipReason};
 
 use super::test_support::*;
 use crate::types::{LeftOutOfArchive, LeftOutReason};
@@ -51,7 +51,9 @@ impl Rig {
     fn row(&self, operation: &str) -> OperationRow {
         self.log.writer().flush_blocking().expect("the journal flushes");
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        read_operation(&conn, operation).expect("read").expect("a row")
+        read_operation(&conn, &OperationId::from_wire(operation))
+            .expect("read")
+            .expect("a row")
     }
 }
 

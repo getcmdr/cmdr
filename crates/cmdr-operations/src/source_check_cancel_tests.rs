@@ -189,7 +189,7 @@ async fn run(route: Route, changed: bool, cancels: bool) -> (Arc<CollectorEventS
 
     assert!(!changed || on_disk.exists(), "{route:?}: nothing touched the source");
     let conn = open_read_connection(log.db()).expect("the log reads");
-    let row = read_operation(&conn, &started.operation_id)
+    let row = read_operation(&conn, &OperationId::from_wire(&started.operation_id))
         .expect("the log reads")
         .expect("the operation is journaled");
     (collector, row.execution_status)

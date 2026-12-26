@@ -171,7 +171,7 @@ fn capture_operations() -> Vec<RawOperationSnapshot> {
 
 fn capture_operation(operation: OperationSnapshot, progress: Option<OperationStatus>) -> RawOperationSnapshot {
     RawOperationSnapshot {
-        operation_id: Some(operation.operation_id),
+        operation_id: Some(OperationId::from_wire(operation.operation_id)),
         operation_type: operation.operation_type,
         lifecycle: operation.status,
         phase: progress.as_ref().map(|status| status.phase),
@@ -250,7 +250,7 @@ mod tests {
 
         let raw = capture_operation(operation, Some(progress));
 
-        assert_eq!(raw.operation_id.as_deref(), Some(id));
+        assert_eq!(raw.operation_id.as_ref().map(OperationId::as_str), Some(id));
         assert_eq!(raw.operation_type, WriteOperationType::Move);
         assert_eq!(raw.lifecycle, LifecycleStatus::Paused);
         assert_eq!(raw.phase, Some(WriteOperationPhase::Copying));

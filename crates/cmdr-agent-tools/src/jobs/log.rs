@@ -19,7 +19,7 @@ use std::sync::Arc;
 use cmdr_fs::byte_size::format_size;
 use cmdr_operation_log::query::{self, NameFilter, NameMatch, OperationItemView, OperationSearchFilters};
 use cmdr_operation_log::store::OperationRow;
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, RollbackState};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId, RollbackState};
 use cmdr_search::translate::LocalDays;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -327,9 +327,14 @@ impl Tool for OperationsListTool {
             rows.into_iter()
                 .map(|row| {
                     Ok(ListedOperation {
-                        first_items: query::get_operation(conn, &row.op_id, NAMED_ITEMS, 0)?
-                            .map(|detail| detail.items)
-                            .unwrap_or_default(),
+                        first_items: query::get_operation(
+                            conn,
+                            &OperationId::from_wire(row.op_id.as_str()),
+                            NAMED_ITEMS,
+                            0,
+                        )?
+                        .map(|detail| detail.items)
+                        .unwrap_or_default(),
                         row,
                         days: Arc::clone(&days),
                     })
@@ -379,10 +384,10 @@ impl Tool for OperationsGetTool {
         let limit = page_limit(request.limit, DEFAULT_ITEM_LIMIT);
         let offset = page_offset(request.offset);
         let unknown = |operation_id| Failure::Tool(LogRefusal::UnknownOperation { operation_id });
-        if !may_hear_of(host, call, &request.operation_id).await {
+        let op_id = OperationId::from_wire(request.operation_id.as_str());
+        if !may_hear_of(host, call, &op_id).await {
             return Err(unknown(request.operation_id));
         }
-        let op_id = request.operation_id.clone();
         let detail = read_journal(host, None, move |conn| {
             query::get_operation(conn, &op_id, limit, offset)
         })
@@ -420,9 +425,9 @@ pub async fn operations_get(host: &Host, ctx: &CallCtx, params: &Value) -> ToolA
 /// One journal row as the job tools answer it, for `operation_status`'s outcome.
 pub(crate) async fn journaled_operation<R: Send + 'static>(
     host: &Host,
-    op_id: &str,
+    op_id: &OperationId,
 ) -> Result<Option<OperationRow>, Failure<R>> {
-    let id = op_id.to_string();
+    let id = op_id.clone();
     read_journal(host, None, move |conn| {
         cmdr_operation_log::store::read_operation(conn, &id)
     })

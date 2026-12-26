@@ -23,7 +23,7 @@ pub(super) async fn undo(cell: &Cell, log: &TestOperationLog, op_id: &str) -> Ro
     let op_id = OperationId::from_wire(op_id.to_string());
     let db = log.db().to_path_buf();
     wait_until_async(WAIT, "the operation to be journaled", || {
-        let row = open_read_connection(&db).and_then(|conn| read_operation(&conn, op_id.as_str()));
+        let row = open_read_connection(&db).and_then(|conn| read_operation(&conn, &op_id));
         row.is_ok_and(|row| row.is_some_and(|row| row.ended_at.is_some()))
     })
     .await;
@@ -178,7 +178,7 @@ async fn history_counts(log: &TestOperationLog, op_id: &str) -> (u64, u64) {
     let db = log.db().to_path_buf();
     let read = || {
         let conn = open_read_connection(&db).ok()?;
-        read_operation(&conn, op_id)
+        read_operation(&conn, &OperationId::from_wire(op_id))
             .ok()
             .flatten()
             .filter(|row| row.execution_status == ExecutionStatus::Done)

@@ -11,7 +11,7 @@ use super::test_support::{Journal, created_dir, item, journal};
 use super::view::TreeCheckbox;
 use super::view_test_support::{dir, finish, key, render, request, tree};
 use crate::store::reconstruct_dir_path;
-use crate::types::{EntryType, ItemOutcome, OpKind, RollbackState, RowRole, SearchCoverage};
+use crate::types::{EntryType, ItemOutcome, OpKind, RollbackState, RowRole, SearchCoverage, test_op_id};
 use crate::writer::JournalItem;
 
 use SelectionBase::{Everything, Nothing};
@@ -64,8 +64,10 @@ fn dirs(j: &Journal) -> (i64, i64) {
 
 fn resolve(j: &Journal, base: SelectionBase, toggles: &[SelectionToggle]) -> RollbackSelection {
     let conn = j.read();
-    let context = read_op_tree_context(&conn, "op").expect("read").expect("op");
-    let mut reader = OpReader::new(&conn, "op", context);
+    let context = read_op_tree_context(&conn, &test_op_id("op"))
+        .expect("read")
+        .expect("op");
+    let mut reader = OpReader::new(&conn, &test_op_id("op"), context);
     let selection = RollbackSelection {
         base,
         toggles: toggles.to_vec(),
@@ -283,8 +285,10 @@ fn a_created_folder_goes_along_only_when_everything_under_it_does() {
     let (proj, sub) = dirs(&j);
     let decide = |base, toggles: &[SelectionToggle]| -> HashMap<i64, bool> {
         let conn = j.read();
-        let context = read_op_tree_context(&conn, "op").expect("read").expect("op");
-        let mut reader = OpReader::new(&conn, "op", context);
+        let context = read_op_tree_context(&conn, &test_op_id("op"))
+            .expect("read")
+            .expect("op");
+        let mut reader = OpReader::new(&conn, &test_op_id("op"), context);
         let selection = RollbackSelection {
             base,
             toggles: toggles.to_vec(),
@@ -381,7 +385,7 @@ impl Lcg {
 fn n_of_m_matches_a_brute_force_over_paths() {
     let (j, files) = nested_copy();
     let conn = j.read();
-    let folder_paths: HashMap<i64, String> = read_tree_dirs(&conn, "op")
+    let folder_paths: HashMap<i64, String> = read_tree_dirs(&conn, &test_op_id("op"))
         .expect("summary")
         .iter()
         .map(|row| (row.dir_id, reconstruct_dir_path(&conn, row.dir_id).expect("path")))
@@ -402,8 +406,10 @@ fn n_of_m_matches_a_brute_force_over_paths() {
             })
             .collect();
         // The engine's per-row decision, through the same resolver.
-        let context = read_op_tree_context(&conn, "op").expect("read").expect("op");
-        let mut reader = OpReader::new(&conn, "op", context);
+        let context = read_op_tree_context(&conn, &test_op_id("op"))
+            .expect("read")
+            .expect("op");
+        let mut reader = OpReader::new(&conn, &test_op_id("op"), context);
         let wire = RollbackSelection {
             base,
             toggles: toggles.clone(),

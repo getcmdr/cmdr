@@ -215,7 +215,7 @@ async fn a_merge_cancelled_after_its_first_child_says_it_cannot_be_undone() {
         "{result:?}"
     );
     let conn = open_read_connection(log.db()).expect("read conn");
-    let row = read_operation(&conn, "rename-merge-cancel-history")
+    let row = read_operation(&conn, &OperationId::from_wire("rename-merge-cancel-history"))
         .expect("read op")
         .expect("op row");
     assert_eq!(row.items_done, 1, "the history counts it too");

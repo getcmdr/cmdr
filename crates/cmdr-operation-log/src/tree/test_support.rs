@@ -12,6 +12,7 @@ use crate::store::{
 };
 use crate::types::{
     EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SearchCoverage, SkipReason,
+    test_op_id,
 };
 use crate::writer::{FinalizeOperation, ItemOutcomeUpdate, JournalItem, OpenOperation, OperationLogWriter};
 
@@ -138,15 +139,15 @@ impl Journal {
             Some("built"),
             "{op_id} reads built"
         );
-        let kept = read_tree_dirs(&conn, op_id).expect("summary rows");
-        let fresh = aggregate_op(&conn, op_id).expect("aggregate");
+        let kept = read_tree_dirs(&conn, &test_op_id(op_id)).expect("summary rows");
+        let fresh = aggregate_op(&conn, &test_op_id(op_id)).expect("aggregate");
         assert_eq!(kept, fresh, "{op_id}: the maintained summary equals the aggregate");
     }
 
     /// The op's summary rows, one line per folder, by `volume:path`.
     pub(super) fn golden(&self, op_id: &str) -> Vec<String> {
         let conn = self.read();
-        let mut lines: Vec<String> = read_tree_dirs(&conn, op_id)
+        let mut lines: Vec<String> = read_tree_dirs(&conn, &test_op_id(op_id))
             .expect("summary rows")
             .iter()
             .map(|row| render(&conn, row))

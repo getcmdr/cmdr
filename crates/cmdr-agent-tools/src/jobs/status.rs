@@ -75,7 +75,7 @@ impl Tool for OperationStatusTool {
                 takes: Some("an operation id"),
             });
         }
-        let op_id = request.operation_id.as_str();
+        let op_id = &OperationId::from_wire(request.operation_id);
         let wait = wait_for(request.wait_seconds)?;
         let settled_ops = Arc::clone(host.settled_ops().ok_or(Failure::Unavailable("settledOperations"))?);
         // Ahead of every read and the wait: another agent's operation is one nobody ever had.
@@ -266,7 +266,7 @@ impl Question {
 
 /// One read of an operation, from every source at once.
 struct StatusView {
-    operation_id: String,
+    operation_id: OperationId,
     state: State,
     kind: Option<WriteOperationType>,
     progress: Option<OperationStatus>,
@@ -274,10 +274,18 @@ struct StatusView {
     journal: Option<OperationRow>,
 }
 
-async fn read_status(host: &Host, settled_ops: &dyn SettledOps, op_id: &str) -> Result<StatusView, Failure<NoRefusal>> {
+async fn read_status(
+    host: &Host,
+    settled_ops: &dyn SettledOps,
+    op_id: &OperationId,
+) -> Result<StatusView, Failure<NoRefusal>> {
     let settled = settled_ops.settled(op_id);
     let engine = host.engine();
-    let live = engine.and_then(|ops| ops.list_operations().into_iter().find(|op| op.operation_id == op_id));
+    let live = engine.and_then(|ops| {
+        ops.list_operations()
+            .into_iter()
+            .find(|op| op.operation_id == op_id.as_str())
+    });
     // A host without a journal still answers from the engine and the settled record.
     let journal = match host.log_reads() {
         Some(_) => journaled_operation(host, op_id).await?,
@@ -318,12 +326,11 @@ async fn read_status(host: &Host, settled_ops: &dyn SettledOps, op_id: &str) -> 
         State::Unknown
     };
 
-    let id = OperationId::from_wire(op_id);
     let going = matches!(state, State::Running | State::Paused);
-    let progress = engine.filter(|_| going).and_then(|ops| ops.get_operation_status(&id));
-    let question = engine.filter(|_| going).and_then(|ops| pending_question(ops, &id));
+    let progress = engine.filter(|_| going).and_then(|ops| ops.get_operation_status(op_id));
+    let question = engine.filter(|_| going).and_then(|ops| pending_question(ops, op_id));
     Ok(StatusView {
-        operation_id: op_id.to_string(),
+        operation_id: op_id.clone(),
         state,
         kind,
         progress,
@@ -360,9 +367,9 @@ fn pending_question(ops: &Operations, id: &OperationId) -> Option<Question> {
 
 impl StatusView {
     /// An operation nothing remembers.
-    fn unknown(op_id: &str) -> Self {
+    fn unknown(op_id: &OperationId) -> Self {
         Self {
-            operation_id: op_id.to_string(),
+            operation_id: op_id.clone(),
             state: State::Unknown,
             kind: None,
             progress: None,
@@ -380,7 +387,7 @@ impl StatusView {
     /// rest (`timedOut`, `cancelled`).
     fn answer(&self, waited: Option<&str>) -> Value {
         let mut out = Map::new();
-        out.insert("operationId".into(), json!(self.operation_id));
+        out.insert("operationId".into(), json!(self.operation_id.as_str()));
         out.insert("state".into(), json!(self.state.token()));
         if let Some(kind) = self.kind.or_else(|| self.journal.as_ref().map(journal_kind)) {
             out.insert("kind".into(), json!(kind));

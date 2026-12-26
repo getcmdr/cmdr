@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::capture::FinalizeInputs;
 use crate::rollback::{RollbackRefusal, VolumeLookup, rollback_operation};
 use crate::store::{open_read_connection, operation_log_db_path, read_operation, read_operation_items};
-use crate::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole};
+use crate::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, test_op_id};
 use crate::writer::{JournalItem, OpenOperation, OperationLogWriter};
 use crate::{OpJournal, OperationLog};
 use cmdr_fs::volume::Volume;
@@ -37,14 +37,18 @@ impl Rig {
     fn row_count(&self, op_id: &str) -> Option<usize> {
         self.writer.flush_blocking().expect("flush");
         let conn = open_read_connection(&self.path).expect("read conn");
-        read_operation(&conn, op_id).expect("read")?;
-        Some(read_operation_items(&conn, op_id, 100).expect("items").len())
+        read_operation(&conn, &test_op_id(op_id)).expect("read")?;
+        Some(
+            read_operation_items(&conn, &test_op_id(op_id), 100)
+                .expect("items")
+                .len(),
+        )
     }
 
     fn rollback_state(&self, op_id: &str) -> Option<RollbackState> {
         self.writer.flush_blocking().expect("flush");
         let conn = open_read_connection(&self.path).expect("read conn");
-        read_operation(&conn, op_id)
+        read_operation(&conn, &test_op_id(op_id))
             .expect("read")
             .map(|row| row.rollback_state)
     }

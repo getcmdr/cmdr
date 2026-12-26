@@ -684,7 +684,14 @@ async fn journaled_extract(name: &str, bytes: &[u8], format: ArchiveFormat, pers
     cmdr_fs::testing::wait_until_async(std::time::Duration::from_secs(10), "the journal row", || {
         cmdr_operation_log::store::open_read_connection(&db)
             .ok()
-            .and_then(|conn| cmdr_operation_log::store::read_operation(&conn, &id).ok().flatten())
+            .and_then(|conn| {
+                cmdr_operation_log::store::read_operation(
+                    &conn,
+                    &cmdr_operation_log::types::OperationId::from_wire(&id),
+                )
+                .ok()
+                .flatten()
+            })
             .is_some_and(|row| row.execution_status == cmdr_operation_log::types::ExecutionStatus::Done)
     })
     .await;

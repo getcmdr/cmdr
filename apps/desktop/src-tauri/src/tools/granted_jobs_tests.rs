@@ -2,6 +2,7 @@
 //! another's id answers byte for byte like one that never was.
 
 use cmdr_agent_tools::{SettledEnding, SettledOp, SkipList};
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::WriteOperationType;
 use cmdr_operations::testing::QueuedOperationFixture;
 use serde_json::{Value, json};
@@ -112,11 +113,11 @@ async fn anothers_operation_reads_like_one_that_never_was() {
         error: None,
         skipped: SkipList::Unrecorded,
     };
-    crate::ui_state::terminal_ops::record(&over, ended.clone());
-    crate::ui_state::terminal_ops::record("a-persons-op", ended);
+    crate::ui_state::terminal_ops::record(&OperationId::from_wire(&over), ended.clone());
+    crate::ui_state::terminal_ops::record(&OperationId::from_wire("a-persons-op"), ended);
     let live = QueuedOperationFixture::park_on(rig.engine(), "jobs-unknown");
     let (holder, queued) = (live.holder_id().to_string(), live.queued_id().to_string());
-    rig.credit(OTHER, &queued);
+    rig.credit(OTHER, &OperationId::from_wire(&queued));
 
     for (n, (tool, never)) in asks("never-was").into_iter().enumerate() {
         let never = without("never-was", rig.call(tool, never).await);
@@ -139,8 +140,8 @@ async fn how_its_own_operation_ended_doesnt_go_away_as_others_end() {
     let rig = rig("jobs-ended", Given::home(&[]));
     let live = QueuedOperationFixture::park_on(rig.engine(), "jobs-ended");
     let mine = live.queued_id().to_string();
-    rig.credit(Rig::AGENT, &mine);
-    rig.credit(OTHER, live.holder_id().as_str());
+    rig.credit(Rig::AGENT, &OperationId::from_wire(&mine));
+    rig.credit(OTHER, &live.holder_id());
     let ends = |id: &str| {
         let ended = SettledOp {
             operation_type: WriteOperationType::Copy,
@@ -151,7 +152,7 @@ async fn how_its_own_operation_ended_doesnt_go_away_as_others_end() {
             error: None,
             skipped: SkipList::Unrecorded,
         };
-        AppTerminalEffects { operations: None }.record_terminal(id, ended);
+        AppTerminalEffects { operations: None }.record_terminal(&OperationId::from_wire(id), ended);
     };
     ends(&mine);
     let ask = async || {
@@ -172,7 +173,7 @@ async fn an_agent_steers_its_own_operation_and_a_sweep_touches_no_other() {
     let rig = rig("jobs-own", Given::home(&[]));
     let mine = QueuedOperationFixture::park_on(rig.engine(), "jobs-own-mine");
     let (holder, queued) = (mine.holder_id().to_string(), mine.queued_id().to_string());
-    rig.credit(Rig::AGENT, &queued);
+    rig.credit(Rig::AGENT, &OperationId::from_wire(&queued));
     let status = rig
         .call("operation_status", json!({ "operationId": queued }))
         .await
@@ -187,7 +188,7 @@ async fn an_agent_steers_its_own_operation_and_a_sweep_touches_no_other() {
         nothing.as_str().expect("words").starts_with("OK: Nothing to pause"),
         "{nothing}"
     );
-    rig.credit(Rig::AGENT, &holder);
+    rig.credit(Rig::AGENT, &OperationId::from_wire(&holder));
     let paused = rig
         .call("queue", json!({ "action": "pause_all" }))
         .await
@@ -208,7 +209,7 @@ async fn waiting_for_an_idle_queue_waits_for_the_agents_own_operations() {
     let live = QueuedOperationFixture::park_on(rig.engine(), "jobs-idle");
     let idle = json!({ "condition": "operations_idle", "timeoutSeconds": 0 });
     rig.call("await", idle.clone()).await.expect("nothing of its own runs");
-    rig.credit(Rig::AGENT, live.queued_id().as_str());
+    rig.credit(Rig::AGENT, &live.queued_id());
     let waiting = rig.refusal("await", idle).await;
     assert!(
         waiting.message.contains("(1 still"),

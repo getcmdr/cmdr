@@ -1,6 +1,7 @@
 //! The aggregate's rules: which bar the queue becomes, per state.
 
 use super::*;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::TransferActivity;
 use cmdr_operations::testing::{RollbackSupport, TransferWaitReason};
 
@@ -113,7 +114,7 @@ fn completing_the_last_operation_clears_the_bar() {
     let mut aggregate = Aggregate::default();
     aggregate.note_operations(&[row("op-1", LifecycleStatus::Running)]);
     aggregate.note_progress(&copying("op-1", 900, 1_000));
-    aggregate.note_completed("op-1");
+    aggregate.note_completed(&OperationId::from_wire("op-1"));
     assert_eq!(
         aggregate.summary(),
         shown(Some(99), Tone::Normal),
@@ -162,7 +163,7 @@ fn a_new_session_starts_from_zero() {
     let mut aggregate = Aggregate::default();
     aggregate.note_operations(&[row("op-1", LifecycleStatus::Running)]);
     aggregate.note_progress(&copying("op-1", 1_000, 1_000));
-    aggregate.note_completed("op-1");
+    aggregate.note_completed(&OperationId::from_wire("op-1"));
     aggregate.note_operations(&[]);
 
     aggregate.note_operations(&[row("op-2", LifecycleStatus::Running)]);
@@ -218,7 +219,7 @@ fn a_completed_operation_stays_full_while_others_run() {
     aggregate.note_operations(&[row("a", LifecycleStatus::Running), row("b", LifecycleStatus::Running)]);
     aggregate.note_progress(&copying("a", 1_000, 1_000));
     aggregate.note_progress(&copying("b", 0, 1_000));
-    aggregate.note_completed("a");
+    aggregate.note_completed(&OperationId::from_wire("a"));
     aggregate.note_operations(&[row("b", LifecycleStatus::Running)]);
     assert_eq!(
         aggregate.summary(),
@@ -409,7 +410,7 @@ fn paused_work_beside_a_failure_reads_paused() {
 fn the_failure_turns_the_bar_red_once_the_last_live_work_ends() {
     let mut aggregate = Aggregate::default();
     aggregate.note_operations(&[row("a", LifecycleStatus::Failed), row("b", LifecycleStatus::Running)]);
-    aggregate.note_completed("b");
+    aggregate.note_completed(&OperationId::from_wire("b"));
     aggregate.note_operations(&[row("a", LifecycleStatus::Failed), row("b", LifecycleStatus::Done)]);
     assert_eq!(aggregate.summary(), shown(Some(100), Tone::Error));
 }

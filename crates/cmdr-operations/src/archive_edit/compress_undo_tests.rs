@@ -99,7 +99,11 @@ impl CompressedRig {
         wait_until_async(Duration::from_secs(10), "the compress to finish", || {
             open_read_connection(&db)
                 .ok()
-                .and_then(|conn| read_operation(&conn, &start.operation_id).ok().flatten())
+                .and_then(|conn| {
+                    read_operation(&conn, &OperationId::from_wire(&start.operation_id))
+                        .ok()
+                        .flatten()
+                })
                 .is_some_and(|row| row.execution_status == ExecutionStatus::Done)
         })
         .await;
@@ -136,7 +140,7 @@ impl CompressedRig {
 
     fn items(&self) -> Vec<OperationItemRow> {
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        read_operation_items(&conn, self.op_id.as_str(), 100).expect("items")
+        read_operation_items(&conn, &self.op_id, 100).expect("items")
     }
 
     /// The original the history names on the archive's row.
@@ -146,7 +150,7 @@ impl CompressedRig {
             "expanded": [], "selection": null, "cursor": null, "offset": 0, "limit": 10,
         }))
         .expect("a request as the dialog sends it");
-        let view = operation_tree(&conn, self.op_id.as_str(), &request, &BackfillRegistry::default())
+        let view = operation_tree(&conn, &self.op_id, &request, &BackfillRegistry::default())
             .expect("the tree reads")
             .expect("the operation is there");
         let [row] = view.rows.as_slice() else {

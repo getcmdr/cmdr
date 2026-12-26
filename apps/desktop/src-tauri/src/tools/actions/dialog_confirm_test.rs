@@ -1,6 +1,7 @@
 //! Tests for `dialog_confirm.rs`: the round-trip, foreground and background, and the names.
 
 use super::*;
+use cmdr_operation_log::types::OperationId;
 use tauri::Emitter;
 
 /// A mock app carrying the two stores the ack signals read.
@@ -230,7 +231,7 @@ fn a_confirm_reply_keeps_its_operation_id_and_typed_refusals() {
     assert_eq!(
         parse(json!({ "requestId": "req-1", "ok": true, "operationId": "op-9" })),
         Some(Ok(ConfirmAck::Started(OperationStartAck::Started {
-            operation_id: Some("op-9".to_string())
+            operation_id: Some(OperationId::from_wire("op-9"))
         })))
     );
     // A move that renamed in place: confirmed, with no operation to name.

@@ -197,7 +197,7 @@ impl Move {
             "{what}: nothing went wrong"
         );
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        let row = read_operation(&conn, self.id().as_str())
+        let row = read_operation(&conn, &OperationId::from_wire(self.id().as_str()))
             .expect("read")
             .expect("the move is in the history");
         assert_eq!(row.execution_status, ExecutionStatus::Canceled, "{what}");

@@ -135,7 +135,7 @@ async fn a_folder_and_everything_inside_renames_and_the_undo_puts_every_byte_bac
 
     local.log.writer().flush_blocking().expect("the journal flushes");
     let conn = open_read_connection(local.log.db()).expect("read conn");
-    let row = read_operation(&conn, id.as_str()).expect("read").expect("a row");
+    let row = read_operation(&conn, &id).expect("read").expect("a row");
     assert_eq!((row.item_count, row.items_done), (2, 2), "the ones that carried it");
     let undo = local
         .engine

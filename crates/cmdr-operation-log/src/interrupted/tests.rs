@@ -8,7 +8,7 @@ use crate::OperationLog;
 use crate::store::{OperationRow, open_read_connection, operation_log_db_path, read_operation};
 use crate::types::{
     ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, RollbackState,
-    RowRole, SearchCoverage, SearchCoverageReason,
+    RowRole, SearchCoverage, SearchCoverageReason, test_op_id,
 };
 use crate::writer::{FinalizeOperation, JournalItem, OpenOperation, OperationLogWriter, PruneRequest};
 
@@ -89,7 +89,9 @@ fn row(overwrote: bool) -> JournalItem {
 
 fn read(path: &Path, op_id: &str) -> OperationRow {
     let conn = open_read_connection(path).expect("read connection");
-    read_operation(&conn, op_id).expect("read").expect("the op is there")
+    read_operation(&conn, &test_op_id(op_id))
+        .expect("read")
+        .expect("the op is there")
 }
 
 #[test]
@@ -340,6 +342,10 @@ fn an_interrupted_op_ages_out_from_when_it_started() {
             .expect("prune");
         writer.flush_blocking().expect("flush");
         let conn = open_read_connection(&path).expect("read connection");
-        assert_eq!(read_operation(&conn, "op").expect("read").is_some(), kept, "at {now}");
+        assert_eq!(
+            read_operation(&conn, &test_op_id("op")).expect("read").is_some(),
+            kept,
+            "at {now}"
+        );
     }
 }

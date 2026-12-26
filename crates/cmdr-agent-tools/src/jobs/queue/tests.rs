@@ -165,7 +165,10 @@ fn live_operations_are_controllable() {
         row("op-paused", LifecycleStatus::Paused),
     ];
     for id in ["op-queued", "op-running", "op-paused"] {
-        assert!(is_controllable(&operations, id), "{id} should still be actionable");
+        assert!(
+            is_controllable(&operations, &OperationId::from_wire(id)),
+            "{id} should still be actionable"
+        );
     }
 }
 
@@ -174,14 +177,14 @@ fn a_retained_failure_is_not_controllable() {
     // It's in the snapshot so the queue window can show why it stopped, but
     // pausing or cancelling it does nothing at all.
     let operations = vec![row("op-failed", LifecycleStatus::Failed)];
-    assert!(!is_controllable(&operations, "op-failed"));
+    assert!(!is_controllable(&operations, &OperationId::from_wire("op-failed")));
 }
 
 #[test]
 fn an_unknown_id_is_not_controllable() {
     assert!(!is_controllable(
         &[row("op-running", LifecycleStatus::Running)],
-        "op-other"
+        &OperationId::from_wire("op-other")
     ));
 }
 

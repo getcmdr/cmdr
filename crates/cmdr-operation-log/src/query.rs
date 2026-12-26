@@ -45,6 +45,7 @@ use super::store::{
     fill_beside_the_row, join_leaf_text, map_item_row, map_operation_row, resolve_dir,
 };
 use super::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
+use crate::types::OperationId;
 
 // The item tree: its summary status and backfill, which the hosts drive and wire, and
 // its windowed view with the rollback selection (`crate::tree`, `DETAILS.md` § "Tree
@@ -67,7 +68,7 @@ pub use landed::{LandedAt, landed_at};
 /// `building`. O(expansion + window + toggles) for any op size.
 pub fn operation_tree(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     request: &OperationTreeRequest,
     registry: &BackfillRegistry,
 ) -> Result<Option<OperationTreeView>, OperationLogStoreError> {
@@ -262,7 +263,7 @@ pub fn operations_started_by(
 /// display), dir prefixes resolved. `None` if the op is absent.
 pub fn get_operation(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     item_limit: u32,
     item_offset: u32,
 ) -> Result<Option<OperationDetail>, OperationLogStoreError> {

@@ -31,7 +31,7 @@ pub(crate) fn end_interrupted_on_open(writer: &OperationLogWriter) {
         }
     };
     for op in stale {
-        let eligibility = interrupted_eligibility(&op, || any_row_overwrote(&conn, &op.op_id));
+        let eligibility = interrupted_eligibility(&op, || any_row_overwrote(&conn, &op.operation_id()));
         if let Err(e) = writer.end_interrupted(&op.operation_id(), eligibility) {
             log::warn!(target: "operation_log", "interrupted ops: ending {} failed: {e}", op.op_id);
         } else {

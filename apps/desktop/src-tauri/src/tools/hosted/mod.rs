@@ -10,6 +10,7 @@
 use std::sync::{Arc, OnceLock};
 
 use cmdr_agent_tools::{About, CallCtx, Consent, Host, ToolAnswer, ToolFailure};
+use cmdr_operation_log::types::OperationId;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::ask::AskFacts;
@@ -163,7 +164,7 @@ pub(crate) fn call_ctx(ctx: &ToolCtx) -> CallCtx {
                 }),
                 _,
             ) => Consent::AgreedRollback {
-                operation_id: operation_id.clone(),
+                operation_id: OperationId::from_wire(operation_id.as_str()),
                 cautions: agreed.clone(),
             },
             (_, Caller::External { direct: true }) => Consent::NobodyToAsk,

@@ -108,7 +108,7 @@ impl OperationLogWriter {
     ) -> Result<RetractedRows, OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::RetractSources {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             sources,
             reply: tx,
         })?;
@@ -124,7 +124,7 @@ impl OperationLogWriter {
 /// spelling matches the way recording matched it), or when it names the item itself.
 pub(super) fn apply_retract_sources(
     conn: &mut Connection,
-    op_id: &str,
+    op_id: &OperationId,
     sources: &[SourceItem],
 ) -> Result<RetractedRows, OperationLogStoreError> {
     retract(conn, op_id, sources)
@@ -133,7 +133,7 @@ pub(super) fn apply_retract_sources(
 
 fn retract(
     conn: &mut Connection,
-    op_id: &str,
+    op_id: &OperationId,
     sources: &[SourceItem],
 ) -> Result<RetractedRows, OperationLogStoreError> {
     let tx = conn.unchecked_transaction()?;
@@ -167,7 +167,7 @@ fn retract(
 /// pass over the op's rows.
 fn rows_under(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     sources: &[SourceItem],
 ) -> Result<Vec<(usize, RowFacts)>, OperationLogStoreError> {
     let mut by_item: HashMap<(i64, &str), usize> = HashMap::with_capacity(sources.len());
@@ -221,7 +221,7 @@ fn rows_under(
 /// from-scratch aggregate of the surviving rows has no row for.
 pub(super) fn prune_emptied_folders(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     placements: &[i64],
 ) -> Result<(), OperationLogStoreError> {
     for &start in placements {

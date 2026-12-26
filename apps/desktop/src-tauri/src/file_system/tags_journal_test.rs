@@ -6,7 +6,7 @@ use cmdr_fs::volume::{InMemoryVolume, Volume, XattrReadMode};
 use cmdr_operation_log::store::{
     OperationItemRow, OperationRow, open_read_connection, read_operation_items, recent_operations,
 };
-use cmdr_operation_log::types::RollbackState;
+use cmdr_operation_log::types::{OperationId, RollbackState};
 use cmdr_operations::testing::TestOperationLog;
 
 use crate::file_system::tags::TAGS_XATTR;
@@ -66,7 +66,7 @@ fn journaled(log: &TestOperationLog) -> (OperationRow, Vec<OperationItemRow>) {
     let mut ops = recent_operations(&conn, 10).expect("operations");
     assert_eq!(ops.len(), 1, "one action is one operation");
     let op = ops.remove(0);
-    let rows = read_operation_items(&conn, &op.op_id, 10).expect("rows");
+    let rows = read_operation_items(&conn, &OperationId::from_wire(&op.op_id), 10).expect("rows");
     (op, rows)
 }
 
@@ -190,7 +190,7 @@ async fn a_tag_write_journals_each_files_exact_prior_value() {
     assert_eq!(op.initiator, Initiator::AiClient);
     assert_eq!(op.rollback_state, RollbackState::Rollbackable);
     assert_eq!(op.source_volume_id.as_deref(), Some(DISK));
-    let items = read_operation_items(&conn, op_id.as_str(), 10).unwrap();
+    let items = read_operation_items(&conn, &op_id, 10).unwrap();
     assert_eq!(items.len(), 2);
     let custom_row = items[0].tags.as_ref().expect("tag values");
     assert_eq!(

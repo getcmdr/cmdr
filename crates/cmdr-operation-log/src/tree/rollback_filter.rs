@@ -18,6 +18,7 @@ use super::read::{DirCache, OpReader};
 use super::selection::{Picked, RollbackSelection, Selection, SelectionBase};
 use super::summary::{OpTreeContext, RowFacts, read_op_tree_context};
 use crate::store::{OperationItemRow, OperationLogStoreError};
+use crate::types::OperationId;
 
 // Defined here, where it's decided, and public as `rollback::SelectionRefusal`, beside
 // the refusal that carries it.
@@ -58,7 +59,7 @@ pub(crate) enum Narrowed {
 /// selectable unit (`N = 0`).
 pub(crate) fn narrow(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     wire: &RollbackSelection,
 ) -> Result<Narrowed, OperationLogStoreError> {
     let Some(context) = read_op_tree_context(conn, op_id)? else {
@@ -80,7 +81,7 @@ pub(crate) fn narrow(
         return Ok(Narrowed::Refused(SelectionRefusal::NothingSelected));
     }
     Ok(Narrowed::Some(Box::new(RollbackFilter {
-        op_id: op_id.to_string(),
+        op_id: op_id.clone(),
         context,
         selection,
         dirs: DirCache::new(),
@@ -97,7 +98,7 @@ const DIR_CACHE_CAP: usize = 65_536;
 /// The engine's per-row filter for one run: no DB read per row, one summary read per
 /// distinct folder (cached for the run).
 pub(crate) struct RollbackFilter {
-    op_id: String,
+    op_id: OperationId,
     context: OpTreeContext,
     selection: Selection,
     /// The run's summary rows, lent to each page's reader.

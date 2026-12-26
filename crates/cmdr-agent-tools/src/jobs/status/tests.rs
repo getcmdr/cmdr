@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::host::SkipList;
 use cmdr_operation_log::store::{OperationLogStore, open_read_connection, operation_log_db_path};
-use cmdr_operation_log::types::{Initiator, NotRollbackableReason, OpKind, RollbackState, SearchCoverage};
+use cmdr_operation_log::types::{Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, SearchCoverage};
 use cmdr_operation_log::writer::{FinalizeOperation, OpenOperation, OperationLogWriter};
 use cmdr_operations::testing::{QueuedOperationFixture, TestOperations};
 use cmdr_operations::{SkipCause, SkippedItem, SkippedItems, WriteOperationError, WriteOperationType};
@@ -49,9 +49,9 @@ impl FakeSettled {
 }
 
 impl SettledOps for FakeSettled {
-    fn settled(&self, operation_id: &str) -> Option<SettledOp> {
+    fn settled(&self, operation_id: &OperationId) -> Option<SettledOp> {
         self.reads.fetch_add(1, Ordering::SeqCst);
-        self.ops.lock().expect("the record").get(operation_id).cloned()
+        self.ops.lock().expect("the record").get(operation_id.as_str()).cloned()
     }
 
     fn subscribe(&self) -> watch::Receiver<u64> {

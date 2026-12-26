@@ -228,12 +228,12 @@ pub struct PruneRequest {
 enum WriteMessage {
     OpenOperation(Box<OpenOperation>),
     RecordItems {
-        op_id: String,
+        op_id: OperationId,
         items: Vec<JournalItem>,
     },
     /// Rows recorded before their items are written: all of them commit, or none does.
     IntendItems {
-        op_id: String,
+        op_id: OperationId,
         items: Vec<JournalItem>,
         reply: mpsc::Sender<Result<(), OperationLogStoreError>>,
     },
@@ -244,36 +244,36 @@ enum WriteMessage {
         finalize: Box<FinalizeOperation>,
         reply: mpsc::Sender<FinalizeOutcome>,
     },
-    AttributeOperation(String, OperationAgent),
-    ReleaseAttributions(Vec<String>, Box<dyn FnOnce() + Send>),
+    AttributeOperation(OperationId, OperationAgent),
+    ReleaseAttributions(Vec<OperationId>, Box<dyn FnOnce() + Send>),
     RetractSources {
-        op_id: String,
+        op_id: OperationId,
         sources: Vec<SourceItem>,
         reply: mpsc::Sender<Result<RetractedRows, OperationLogStoreError>>,
     },
     SetRollbackState {
-        op_id: String,
+        op_id: OperationId,
         state: RollbackState,
         reason: Option<NotRollbackableReason>,
         reply: mpsc::Sender<()>,
     },
     ClaimRollback {
-        op_id: String,
+        op_id: OperationId,
         from: RollbackState,
         reply: mpsc::Sender<Result<bool, OperationLogStoreError>>,
     },
     SetItemOutcomes {
-        op_id: String,
+        op_id: OperationId,
         updates: Vec<ItemOutcomeUpdate>,
         reply: mpsc::Sender<()>,
     },
     RecordOwnRollback {
-        op_id: String,
+        op_id: OperationId,
         items: DecidedItems,
         reply: mpsc::Sender<Result<bool, OperationLogStoreError>>,
     },
     EndInterrupted {
-        op_id: String,
+        op_id: OperationId,
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
         reply: mpsc::Sender<()>,
     },
@@ -282,12 +282,12 @@ enum WriteMessage {
         reply: mpsc::Sender<()>,
     },
     FillSelfDirs {
-        op_id: String,
+        op_id: OperationId,
         seqs: Vec<i64>,
         reply: mpsc::Sender<()>,
     },
     WriteTreeSummary {
-        op_id: String,
+        op_id: OperationId,
         generation: i64,
         rows: Vec<TreeDirRow>,
         reply: mpsc::Sender<Option<TreeSummaryWrite>>,
@@ -358,7 +358,7 @@ impl OperationLogWriter {
     /// caller). Blocks briefly under backpressure.
     pub fn record_items(&self, op_id: &OperationId, items: Vec<JournalItem>) -> Result<(), OperationLogStoreError> {
         self.send(WriteMessage::RecordItems {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             items,
         })
     }
@@ -388,7 +388,7 @@ impl OperationLogWriter {
     ) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::SetRollbackState {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             state,
             reason,
             reply: tx,
@@ -407,7 +407,7 @@ impl OperationLogWriter {
     ) -> Result<bool, OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::ClaimRollback {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             from,
             reply: tx,
         })?;
@@ -425,7 +425,7 @@ impl OperationLogWriter {
     ) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::SetItemOutcomes {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             updates,
             reply: tx,
         })?;
@@ -443,7 +443,7 @@ impl OperationLogWriter {
     ) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::EndInterrupted {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             eligibility,
             reply: tx,
         })?;
@@ -531,7 +531,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
     let WriterState { conn, held, refused } = state;
     match msg {
         WriteMessage::OpenOperation(open) => {
-            if let Err(e) = apply_open_credited(conn, &open, held.take(open.op_id.as_str())) {
+            if let Err(e) = apply_open_credited(conn, &open, held.take(&open.op_id)) {
                 log::warn!(target: "operation_log", "open_operation({}) failed: {e}", open.op_id);
             }
         }
@@ -639,7 +639,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
 /// before this batch knows its result is stale.
 fn apply_set_item_outcomes(
     conn: &mut Connection,
-    op_id: &str,
+    op_id: &OperationId,
     updates: &[ItemOutcomeUpdate],
 ) -> Result<(), OperationLogStoreError> {
     let tx = conn.unchecked_transaction()?;

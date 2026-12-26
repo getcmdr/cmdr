@@ -2,7 +2,7 @@
 //! it was going to, and the map stays within its bound whatever never ends.
 
 use cmdr_operation_log::store::{open_read_connection, operation_log_db_path, read_operation};
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
 use cmdr_operation_log::writer::{OpenOperation, OperationLogWriter};
 use cmdr_operations::testing::QueuedOperationFixture;
 
@@ -163,6 +163,8 @@ fn an_entry_outlives_its_operation_until_the_journal_holds_the_credit() {
     writer.flush_blocking().expect("flush");
     assert_eq!(ops.agent_of(&op("op-1")), None);
     let conn = open_read_connection(&path).expect("read");
-    let row = read_operation(&conn, "op-1").expect("read").expect("the row");
+    let row = read_operation(&conn, &OperationId::from_wire("op-1"))
+        .expect("read")
+        .expect("the row");
     assert_eq!(row.agent, Some(credited));
 }

@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use cmdr_grants::AgentRef;
-use cmdr_operation_log::types::Initiator;
+use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::{CarriedProtected, ConflictResolution, ExpectedSources, LeftBehind, PlannedWrite, Reversibility};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
@@ -89,7 +89,7 @@ pub enum Consent {
     /// rechecks decide), so the yes is just the id they saw.
     AgreedRollback {
         /// The operation the question named.
-        operation_id: String,
+        operation_id: OperationId,
         /// The protected ground the question named, where a restore would land: the yes covers
         /// exactly these, and a restore into any other is refused `needsPerson`.
         cautions: Vec<Caution>,

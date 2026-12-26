@@ -25,6 +25,7 @@ use std::collections::HashSet;
 use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::name_fold::fold_name;
 use cmdr_fs::volume::RenameWork;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     BulkRenameRow, ClashAnswer, ConflictResolution, MutationError, Operations, PlannedWrite, RenameStartError,
     RenameTarget, Reversibility,
@@ -82,14 +83,14 @@ pub(crate) enum RenameAnswer {
     Renamed {
         from: String,
         to: String,
-        operation_id: String,
+        operation_id: OperationId,
         reversibility: Reversibility,
     },
     /// Several renames, or one that copies, run as one operation of the engine's, which isn't
     /// over yet.
     Started {
         renames: usize,
-        operation_id: String,
+        operation_id: OperationId,
         swaps_left_out: usize,
         reversibility: Reversibility,
     },
@@ -112,7 +113,7 @@ fn shape(answer: RenameAnswer) -> Value {
             "renamed": 1,
             "from": from,
             "to": to,
-            "operationId": operation_id,
+            "operationId": operation_id.as_str(),
             "reversibility": ReversibilityView::from(reversibility),
         })),
         RenameAnswer::Started {
@@ -123,7 +124,7 @@ fn shape(answer: RenameAnswer) -> Value {
         } => wire(&json!({
             "started": "rename",
             "renames": renames,
-            "operationId": operation_id,
+            "operationId": operation_id.as_str(),
             "swapsLeftOut": swaps_left_out,
             "reversibility": ReversibilityView::from(reversibility),
         })),
@@ -337,7 +338,7 @@ async fn rename_in_one_call(
     Ok(RenameAnswer::Renamed {
         from: intent.sources[0].path.clone(),
         to: landing.wire().into_owned(),
-        operation_id: operation_id.as_str().to_string(),
+        operation_id,
         reversibility: intent.reversibility,
     })
 }
@@ -443,10 +444,10 @@ async fn start(host: &Host, call: &CallCtx, request: &RenameRequest) -> Result<R
             }
             other => Failure::internal(other),
         })?;
-    Credited::started(host, call, &started.operation.operation_id);
+    let operation_id = Credited::started_as(host, call, started.operation.operation_id);
     Ok(RenameAnswer::Started {
         renames,
-        operation_id: started.operation.operation_id,
+        operation_id,
         swaps_left_out: started.swaps_left_out,
         reversibility: intent.reversibility,
     })

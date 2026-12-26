@@ -7,6 +7,7 @@ use rusqlite::Transaction;
 
 use super::migrations::read_schema_version;
 use super::*;
+use crate::types::test_op_id;
 
 // ── Synthetic ladders, so the runner mechanism is tested independent of the
 //    production schema. `widget` is a throwaway table these steps evolve. ──
@@ -177,7 +178,7 @@ fn a_pre_migration_item_row_reads_as_no_recorded_skip_reason() {
 
     run_migrations(&conn, MIGRATIONS).expect("migrate to the current version");
 
-    let items = read_operation_items(&conn, "op", 10).expect("read items");
+    let items = read_operation_items(&conn, &test_op_id("op"), 10).expect("read items");
     assert_eq!(items.len(), 1, "the pre-migration row survives the step");
     assert_eq!(items[0].outcome, ItemOutcome::Skipped, "its outcome is untouched");
     assert_eq!(
@@ -371,7 +372,7 @@ fn v4_migration_keeps_older_rows_with_no_recorded_identity() {
 
     run_migrations(&conn, MIGRATIONS).expect("migrate to current");
 
-    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(&conn, &test_op_id("op"), i64::MAX, 10).expect("units");
     assert_eq!(units.len(), 1, "the pre-migration row survives the step");
     assert_eq!(
         units[0].dest_path.as_ref().map(|p| p.as_str()),
@@ -407,7 +408,7 @@ fn v7_migration_keeps_older_rows_with_no_attributes_change() {
     assert_eq!(read_schema_version(&conn).expect("version"), 7);
     // The reader selects every column a current row has.
     run_migrations(&conn, MIGRATIONS).expect("migrate to current");
-    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(&conn, &test_op_id("op"), i64::MAX, 10).expect("units");
     assert_eq!(units.len(), 1, "the pre-migration row survives the step");
     assert_eq!(units[0].source_path.as_str(), "/work/a.txt");
     assert_eq!(units[0].attributes, None, "no change was recorded, so none is made up");
@@ -430,11 +431,16 @@ fn v8_migration_leaves_an_older_compress_with_no_claim_about_its_originals() {
 
     assert_eq!(read_schema_version(&conn).expect("version"), 8);
     run_migrations(&conn, MIGRATIONS).expect("migrate to current");
-    let op = read_operation(&conn, "op").expect("read").expect("the row survives");
+    let op = read_operation(&conn, &test_op_id("op"))
+        .expect("read")
+        .expect("the row survives");
     assert_eq!(op.rollback_state, RollbackState::Rollbackable);
-    assert_eq!(originals::read_originals_total(&conn, "op").expect("read"), None);
+    assert_eq!(
+        originals::read_originals_total(&conn, &test_op_id("op")).expect("read"),
+        None
+    );
     assert!(
-        originals::read_originals_page(&conn, "op", -1, 10)
+        originals::read_originals_page(&conn, &test_op_id("op"), -1, 10)
             .expect("read")
             .is_empty()
     );
@@ -476,7 +482,7 @@ fn v8_migration_survives_a_crash_halfway_and_an_older_app() {
     );
     run_migrations(&conn, MIGRATIONS).expect("migrate to current");
     assert!(
-        read_operation(&conn, "op").expect("read").is_some(),
+        read_operation(&conn, &test_op_id("op")).expect("read").is_some(),
         "the history is whole"
     );
 
@@ -488,7 +494,10 @@ fn v8_migration_survives_a_crash_halfway_and_an_older_app() {
         "{refused:?}"
     );
     run_migrations(&conn, MIGRATIONS).expect("the newer app opens it again");
-    assert_eq!(originals::read_originals_total(&conn, "op").expect("read"), Some(5));
+    assert_eq!(
+        originals::read_originals_total(&conn, &test_op_id("op")).expect("read"),
+        Some(5)
+    );
 }
 
 /// A v8 journal holding a finished copy of `/work/a.txt` to `/backup/a.txt`, `mtime` 7.
@@ -520,7 +529,7 @@ fn v9_migration_keeps_older_rows_with_no_date_for_the_original() {
 
     assert_eq!(read_schema_version(&conn).expect("version"), 9);
     run_migrations(&conn, MIGRATIONS).expect("migrate to current");
-    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(&conn, &test_op_id("op"), i64::MAX, 10).expect("units");
     assert_eq!(units.len(), 1, "the pre-migration row survives the step");
     assert_eq!(units[0].source_path.as_str(), "/work/a.txt");
     assert_eq!((units[0].size, units[0].mtime), (Some(5), Some(7)));
@@ -576,7 +585,7 @@ fn v9_migration_survives_a_crash_halfway_and_an_older_app() {
         "the older app changes nothing in the file"
     );
     run_migrations(&conn, MIGRATIONS).expect("the newer app opens it again");
-    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(&conn, &test_op_id("op"), i64::MAX, 10).expect("units");
     assert_eq!((units[0].mtime, units[0].source_mtime), (Some(7), Some(6)));
 }
 
@@ -593,7 +602,7 @@ fn v10_migration_leaves_older_rows_with_no_word_of_a_file_that_came_home() {
     run_migrations(&conn, &MIGRATIONS[..10]).expect("migrate to v10");
 
     assert_eq!(read_schema_version(&conn).expect("version"), 10);
-    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(&conn, &test_op_id("op"), i64::MAX, 10).expect("units");
     assert_eq!(units.len(), 1, "it still awaits its undo");
     assert_eq!(
         (units[0].rollback_skip_reason, units[0].came_home),
@@ -602,7 +611,7 @@ fn v10_migration_leaves_older_rows_with_no_word_of_a_file_that_came_home() {
     // Text nothing here writes proves nothing either.
     conn.execute_batch("UPDATE operation_items SET came_home = '{\"home\":true}';")
         .expect("damage");
-    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(&conn, &test_op_id("op"), i64::MAX, 10).expect("units");
     assert_eq!(units[0].came_home, None);
     assert!(matches!(
         run_migrations(&conn, &MIGRATIONS[..9]),
@@ -622,14 +631,17 @@ fn the_pending_outcome_leaves_older_rows_alone_and_an_older_build_refuses_the_fi
     let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
     seed_a_v8_copy(&conn);
     run_migrations(&conn, older).expect("migrate to the version before");
-    let before = read_operation_items(&conn, "op", 10).expect("rows");
+    let before = read_operation_items(&conn, &test_op_id("op"), 10).expect("rows");
 
     run_migrations(&conn, up_to_it).expect("the step");
 
     let version = MIGRATIONS[step].version;
     assert_eq!(read_schema_version(&conn).expect("version"), version);
     assert!(!before.is_empty());
-    assert_eq!(read_operation_items(&conn, "op", 10).expect("rows"), before);
+    assert_eq!(
+        read_operation_items(&conn, &test_op_id("op"), 10).expect("rows"),
+        before
+    );
 
     conn.execute_batch("UPDATE operation_items SET outcome = 'pending';")
         .expect("this build waits on a write");
@@ -642,7 +654,7 @@ fn the_pending_outcome_leaves_older_rows_alone_and_an_older_build_refuses_the_fi
         version,
         "refused, and untouched"
     );
-    let after = read_operation_items(&conn, "op", 10).expect("rows");
+    let after = read_operation_items(&conn, &test_op_id("op"), 10).expect("rows");
     assert_eq!(after.len(), before.len());
     assert!(after.iter().all(|row| row.outcome == ItemOutcome::Pending));
 }
@@ -704,7 +716,7 @@ fn the_pending_step_survives_a_crash_halfway_and_an_older_app() {
         "the older app changes nothing in the file"
     );
     run_migrations(&conn, MIGRATIONS).expect("the newer app opens it again");
-    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(&conn, &test_op_id("op"), i64::MAX, 10).expect("units");
     assert_eq!(units[0].outcome, ItemOutcome::Pending, "still there for the undo");
 }
 

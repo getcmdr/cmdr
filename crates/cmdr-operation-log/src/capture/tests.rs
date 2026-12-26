@@ -5,7 +5,7 @@ use super::open_ops::RECORD_BATCH;
 use super::*;
 use crate::store::{open_read_connection, operation_log_db_path, read_operation};
 use crate::types::OperationId;
-use crate::types::{EntryType, Initiator, ItemOutcome};
+use crate::types::{EntryType, Initiator, ItemOutcome, test_op_id};
 
 // ── Pure eligibility (the per-kind table) ───────────────────────────────────
 
@@ -247,7 +247,9 @@ fn writer_journal_round_trips_a_clean_copy() {
 
     assert_eq!(outcome.rollback_unit_rows, 2);
     let conn = open_read_connection(&path).expect("read conn");
-    let row = read_operation(&conn, "op-copy").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op-copy"))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.kind, OpKind::Copy);
     assert_eq!(row.execution_status, ExecutionStatus::Done);
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
@@ -269,7 +271,7 @@ fn writer_journal_overwrite_finalizes_not_rollbackable() {
     writer.flush_blocking().expect("flush");
 
     let conn = open_read_connection(&path).expect("read conn");
-    let row = read_operation(&conn, "op-ow").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op-ow")).expect("read").expect("row");
     assert_eq!(row.rollback_state, RollbackState::NotRollbackable);
     assert_eq!(row.not_rollbackable_reason, Some(NotRollbackableReason::Overwrote));
 }
@@ -291,7 +293,9 @@ fn writer_journal_dropped_rollback_row_finalizes_journal_incomplete() {
     writer.flush_blocking().expect("flush");
 
     let conn = open_read_connection(&path).expect("read conn");
-    let row = read_operation(&conn, "op-drop").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op-drop"))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.rollback_state, RollbackState::NotRollbackable);
     assert_eq!(
         row.not_rollbackable_reason,
@@ -319,7 +323,9 @@ fn writer_journal_canceled_op_stays_rollbackable_for_reached_items() {
     writer.flush_blocking().expect("flush");
 
     let conn = open_read_connection(&path).expect("read conn");
-    let row = read_operation(&conn, "op-cancel").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op-cancel"))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.execution_status, ExecutionStatus::Canceled);
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
     assert_eq!(row.item_count, 1000);
@@ -359,7 +365,9 @@ fn writer_journal_search_leaf_drop_downgrades_coverage_only() {
     assert_eq!(outcome.rollback_unit_rows, 1);
     assert_eq!(outcome.search_only_rows, 3);
     let conn = open_read_connection(&path).expect("read conn");
-    let row = read_operation(&conn, "op-trash").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op-trash"))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
     assert_eq!(row.search_coverage, SearchCoverage::Full);
 }
@@ -388,7 +396,9 @@ fn writer_journal_note_coverage_downgrade_reaches_finalize() {
     writer.flush_blocking().expect("flush");
 
     let conn = open_read_connection(&path).expect("read conn");
-    let row = read_operation(&conn, "op-capped").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op-capped"))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
     assert_eq!(row.search_coverage, SearchCoverage::TopLevelOnly);
     assert_eq!(row.search_coverage_reason, Some(SearchCoverageReason::Capped));
@@ -442,15 +452,19 @@ fn a_crash_mid_batch_keeps_whole_batches_and_no_move_claims_a_rollback() {
     };
     for op_id in ["op-move", "op-copy"] {
         assert_eq!(rows(op_id), RECORD_BATCH, "{op_id}: the committed batch, whole");
-        let op = read_operation(&conn, op_id).expect("read").expect("row");
+        let op = read_operation(&conn, &test_op_id(op_id)).expect("read").expect("row");
         assert_eq!(op.execution_status, ExecutionStatus::Failed, "{op_id}");
     }
-    let moved = read_operation(&conn, "op-move").expect("read").expect("row");
+    let moved = read_operation(&conn, &test_op_id("op-move"))
+        .expect("read")
+        .expect("row");
     assert_eq!(moved.rollback_state, RollbackState::NotRollbackable);
     assert_eq!(
         moved.not_rollbackable_reason,
         Some(NotRollbackableReason::JournalIncomplete)
     );
-    let copied = read_operation(&conn, "op-copy").expect("read").expect("row");
+    let copied = read_operation(&conn, &test_op_id("op-copy"))
+        .expect("read")
+        .expect("row");
     assert_eq!(copied.rollback_state, RollbackState::Rollbackable);
 }

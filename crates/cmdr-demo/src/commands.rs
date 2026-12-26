@@ -7,16 +7,17 @@
 //! or a string for arguments that don't parse, as Tauri does).
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 use std::time::Duration;
-
-use cmdr_fs::archive_format::{archive_boundary_candidate_at, has_supported_archive_extension};
 
 use cmdr_brief_columns::{
     BriefColumnsIpcError, BriefColumnsQuery, FontMetrics, FontMetricsError, FontMetricsStore,
     compute_brief_column_text_widths, widths_from_parallel,
 };
+use cmdr_fs::archive_format::{archive_boundary_candidate_at, has_supported_archive_extension};
 use cmdr_fs::deadline::TimedOut;
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{ResolvedVolume, Volume, VolumeId};
 use cmdr_listing::host::{ListingVolumes, Unregistered};
 use cmdr_listing::{
@@ -25,8 +26,6 @@ use cmdr_listing::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-use cmdr_fs::volume::host::VolumeHost;
 
 use crate::about::{ABOUT_COMMANDS, DemoAbout};
 use crate::backend_listings::BackendListings;
@@ -291,7 +290,8 @@ impl Demo {
             if let (Some((copy, sources)), Ok(answer)) = (claim, &answered)
                 && let Some(operation_id) = answer.get("operationId").and_then(Value::as_str)
             {
-                self.imports.claim(operation_id, copy, &sources).await;
+                let operation_id = OperationId::from_wire(operation_id);
+                self.imports.claim(&operation_id, copy, &sources).await;
             }
             return answered;
         }

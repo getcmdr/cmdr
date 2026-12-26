@@ -2390,7 +2390,8 @@ crate-private for it. A helper only this crate's tests call stays `#[cfg(test)]`
   `FinalizeOperation`, `set_rollback_state`, and the rest), and the rollback entry points with `InversePlan`. Two named
   doors in: `new_operation_id()` mints one, `OperationId::from_wire` adopts text that already is one (an IPC argument, a
   row, an event's field). No blanket `From<String>`, so a volume id can't become an op id by `.into()`. Store rows and
-  `OperationRow` (a wire type) stay text.
+  `OperationRow` (a wire type) stay text: the type binds through its one `ToSql` in `store/mod.rs`, and a read comes
+  back through `store::op_id_at`. The `bare-operation-id` check keeps every other production id typed.
 - **`rollback`**: the planner (`check_rollbackable`, `rollback_operation` and `execute_rollback` with their
   `_with_selection` twins and `SelectionRefusal`, `undo_order`, the reconcile), its `RollbackRunner` / `VolumeLookup`
   seams, and the fail-safe verdicts the engine's in-flight reversals share (`verify_snapshot`, `SnapshotVerdict`,

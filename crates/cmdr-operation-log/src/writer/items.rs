@@ -7,13 +7,13 @@ use super::{JournalItem, SummaryBatch};
 use crate::store::{OperationLogStoreError, attributes_codec, fold_name, intern_child_dir, intern_dir};
 use crate::tree::TreeAxis;
 use crate::tree::summary::RowFacts;
-use crate::types::{EntryType, ItemOutcome};
+use crate::types::{EntryType, ItemOutcome, OperationId};
 
 /// Insert an item batch in ONE transaction, interning dirs and folding names, with
 /// the op's tree-summary delta for exactly the rows that inserted. A per-row error
 /// logs and drops that row (a journal problem never fails the op); the surviving
 /// rows still commit.
-pub(super) fn apply_record_items(conn: &mut Connection, op_id: &str, items: &[JournalItem]) {
+pub(super) fn apply_record_items(conn: &mut Connection, op_id: &OperationId, items: &[JournalItem]) {
     let tx = match conn.unchecked_transaction() {
         Ok(tx) => tx,
         Err(e) => {
@@ -43,7 +43,7 @@ pub(super) fn apply_record_items(conn: &mut Connection, op_id: &str, items: &[Jo
 /// inserts with none, and the summary batch marks the op unbuilt.
 pub(super) fn insert_one_item(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     item: &JournalItem,
     outcome: ItemOutcome,
     axis: TreeAxis,

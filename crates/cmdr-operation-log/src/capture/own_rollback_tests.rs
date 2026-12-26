@@ -7,7 +7,7 @@ use super::retract_tests::{done, open_move, staged, temp_writer};
 use super::*;
 use crate::store::{open_read_connection, read_operation, read_operation_items};
 use crate::tree::summary::{aggregate_op, read_tree_dirs};
-use crate::types::{ItemOutcome, SkipReason};
+use crate::types::{ItemOutcome, SkipReason, test_op_id};
 
 /// A row's outcome, with the reason its item was left.
 type Ended = (ItemOutcome, Option<SkipReason>);
@@ -68,7 +68,7 @@ fn every_row_a_rollback_decided_says_so_whenever_it_was_sent() {
     journal.finalize(&op, done());
 
     let conn = open_read_connection(&path).expect("read");
-    let rows = read_operation_items(&conn, "op", 100).expect("items");
+    let rows = read_operation_items(&conn, &test_op_id("op"), 100).expect("items");
     let ends: Vec<_> = rows.iter().map(|row| (row.outcome, row.rollback_skip_reason)).collect();
     assert_eq!(
         ends,
@@ -79,14 +79,14 @@ fn every_row_a_rollback_decided_says_so_whenever_it_was_sent() {
             (ItemOutcome::Done, None)
         ]
     );
-    let row = read_operation(&conn, "op").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op")).expect("read").expect("row");
     assert_eq!(
         (row.rollback_state, row.not_rollbackable_reason),
         (RollbackState::PartiallyRolledBack, None)
     );
     assert_eq!(
-        read_tree_dirs(&conn, "op").expect("tree"),
-        aggregate_op(&conn, "op").expect("aggregate"),
+        read_tree_dirs(&conn, &test_op_id("op")).expect("tree"),
+        aggregate_op(&conn, &test_op_id("op")).expect("aggregate"),
         "the summary moved with the rows"
     );
 }
@@ -122,7 +122,7 @@ fn a_noted_reason_and_a_lost_row_both_outrank_the_rollback() {
         journal.finalize(&op, done());
 
         let conn = open_read_connection(&path).expect("read");
-        let row = read_operation(&conn, "op").expect("read").expect("row");
+        let row = read_operation(&conn, &test_op_id("op")).expect("read").expect("row");
         assert_eq!(
             (row.rollback_state, row.not_rollbackable_reason),
             (RollbackState::NotRollbackable, Some(reason)),

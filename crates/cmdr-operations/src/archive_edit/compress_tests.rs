@@ -471,7 +471,9 @@ async fn compress_journals_subkind_and_net_new_from_the_driver() {
     .await;
     log.writer().flush_blocking().expect("flush the journal");
     let conn = open_read_connection(&jdb).expect("read conn");
-    let running = read_operation(&conn, &start.operation_id).expect("read").expect("row");
+    let running = read_operation(&conn, &OperationId::from_wire(&start.operation_id))
+        .expect("read")
+        .expect("row");
     assert_eq!(
         (running.execution_status, running.archive_subkind),
         (ExecutionStatus::Running, Some(ArchiveSubkind::Compress))
@@ -488,14 +490,16 @@ async fn compress_journals_subkind_and_net_new_from_the_driver() {
         || {
             open_read_connection(&jdb_poll)
                 .ok()
-                .and_then(|c| read_operation(&c, &op_id).ok().flatten())
+                .and_then(|c| read_operation(&c, &OperationId::from_wire(&op_id)).ok().flatten())
                 .is_some_and(|r| r.execution_status == ExecutionStatus::Done)
         },
     )
     .await;
 
     let conn = open_read_connection(&jdb).expect("read conn");
-    let row = read_operation(&conn, &start.operation_id).expect("read").expect("row");
+    let row = read_operation(&conn, &OperationId::from_wire(&start.operation_id))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.kind, OpKind::ArchiveEdit);
     assert_eq!(
         row.archive_subkind,
@@ -507,7 +511,7 @@ async fn compress_journals_subkind_and_net_new_from_the_driver() {
         RollbackState::Rollbackable,
         "a net-new compress is rollbackable (delete the created archive)"
     );
-    let items = read_operation_items(&conn, &start.operation_id, 100).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(&start.operation_id), 100).expect("items");
     assert_eq!(
         items.len(),
         1,
@@ -568,14 +572,16 @@ async fn compress_journals_the_source_volume_and_what_it_packed() {
         || {
             open_read_connection(&jdb_poll)
                 .ok()
-                .and_then(|c| read_operation(&c, &op_id).ok().flatten())
+                .and_then(|c| read_operation(&c, &OperationId::from_wire(&op_id)).ok().flatten())
                 .is_some_and(|r| r.execution_status == ExecutionStatus::Done)
         },
     )
     .await;
 
     let conn = open_read_connection(&jdb).expect("read conn");
-    let row = read_operation(&conn, &start.operation_id).expect("read").expect("row");
+    let row = read_operation(&conn, &OperationId::from_wire(&start.operation_id))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.source_volume_id.as_deref(), Some(source_id.as_str()));
     assert_eq!(row.dest_volume_id.as_deref(), Some(parent_id.as_str()));
     // `one.txt`, the `album` folder, and `album/two.txt`.

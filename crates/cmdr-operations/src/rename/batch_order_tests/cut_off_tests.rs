@@ -9,6 +9,7 @@ use cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX;
 use cmdr_operation_log::OperationLog;
 use cmdr_operation_log::rollback::execute_rollback;
 use cmdr_operation_log::store::read_operation_items;
+use cmdr_operation_log::types::OperationId;
 
 use super::dying_drive::DyingDrive;
 use super::stuck_undo_tests::{assert_each_is_findable, case_changes, cycles, swaps};
@@ -245,7 +246,9 @@ async fn die_at_every_step_of_the_undo(batch: &Batch, made: bool) -> usize {
         let writer = app.log.writer();
         writer.flush_blocking().expect("the journal drains");
         let conn = open_read_connection(app.log.db()).expect("a read connection");
-        let row = read_operation(&conn, &operation).expect("read").expect("a row");
+        let row = read_operation(&conn, &OperationId::from_wire(&operation))
+            .expect("read")
+            .expect("a row");
         let id = OperationId::from_wire(&operation);
         writer
             .set_rollback_state(&id, RollbackState::RollingBack, None)
@@ -275,7 +278,9 @@ async fn die_at_every_step_of_the_undo(batch: &Batch, made: bool) -> usize {
         assert_eq!(holds(&volume).await, before, "{what}: {report:?}");
         assert_eq!(report.skipped, 0, "{what}: {report:?}");
         let conn = open_read_connection(app.log.db()).expect("a read connection");
-        let row = read_operation(&conn, &operation).expect("read").expect("a row");
+        let row = read_operation(&conn, &OperationId::from_wire(&operation))
+            .expect("read")
+            .expect("a row");
         assert_eq!(row.rollback_state, RollbackState::RolledBack, "{what}");
     }
     unreachable!("an undo has an end")
@@ -413,7 +418,7 @@ async fn undoing_a_long_batch_that_died_inside_a_swap_goes_home_or_says_it_cant(
         let held = holds(&volume).await;
         assert_eq!(held[..2], ["a=b", "b=a"], "{what}: the swap is done");
         let conn = open_read_connection(app.log.db()).expect("a read connection");
-        let items = read_operation_items(&conn, &operation, 1_000).expect("the rows");
+        let items = read_operation_items(&conn, &OperationId::from_wire(&operation), 1_000).expect("the rows");
         let last = items.last().expect("rows");
         assert!(
             last.source_name.starts_with(BULK_RENAME_TEMP_PREFIX),

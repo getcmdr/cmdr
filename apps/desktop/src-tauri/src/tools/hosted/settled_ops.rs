@@ -2,6 +2,7 @@
 //! signal, which the sink bumps on every settle and every park.
 
 use cmdr_agent_tools::{SettledOp, SettledOps};
+use cmdr_operation_log::types::OperationId;
 use tokio::sync::watch;
 
 use crate::ui_state::terminal_ops;
@@ -10,7 +11,7 @@ use crate::ui_state::terminal_ops;
 pub(crate) struct AppSettledOps;
 
 impl SettledOps for AppSettledOps {
-    fn settled(&self, operation_id: &str) -> Option<SettledOp> {
+    fn settled(&self, operation_id: &OperationId) -> Option<SettledOp> {
         terminal_ops::lookup(operation_id).map(|op| op.outcome)
     }
 

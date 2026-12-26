@@ -35,7 +35,7 @@ impl OperationLogWriter {
         op_id: &OperationId,
         agent: OperationAgent,
     ) -> Result<(), OperationLogStoreError> {
-        self.send(WriteMessage::AttributeOperation(op_id.to_string(), agent))
+        self.send(WriteMessage::AttributeOperation(op_id.clone(), agent))
     }
 
     /// Stop holding the credits of `op_ids`, which are over: any row they were going to
@@ -51,7 +51,6 @@ impl OperationLogWriter {
         op_ids: Vec<OperationId>,
         done: Box<dyn FnOnce() + Send>,
     ) -> Result<bool, OperationLogStoreError> {
-        let op_ids = op_ids.iter().map(OperationId::to_string).collect();
         self.send_if_room(WriteMessage::ReleaseAttributions(op_ids, done))
     }
 
@@ -91,7 +90,7 @@ impl WriterState {
 }
 
 /// The credits waiting for their operation's row, by operation id.
-pub(super) struct HeldAttributions(BTreeMap<String, OperationAgent>);
+pub(super) struct HeldAttributions(BTreeMap<OperationId, OperationAgent>);
 
 impl HeldAttributions {
     pub(super) fn new() -> Self {
@@ -99,12 +98,12 @@ impl HeldAttributions {
     }
 
     /// Takes the credit held for `op_id`, if any.
-    pub(super) fn take(&mut self, op_id: &str) -> Option<OperationAgent> {
+    pub(super) fn take(&mut self, op_id: &OperationId) -> Option<OperationAgent> {
         self.0.remove(op_id)
     }
 
     /// Lets go of the credits of operations that are over, then says so.
-    pub(super) fn release(&mut self, op_ids: &[String], done: Box<dyn FnOnce() + Send>) {
+    pub(super) fn release(&mut self, op_ids: &[OperationId], done: Box<dyn FnOnce() + Send>) {
         for op_id in op_ids {
             self.take(op_id);
         }
@@ -113,7 +112,7 @@ impl HeldAttributions {
 
     /// Holds a credit (the first one stands). Past the bound the oldest goes: ids are UUIDv7,
     /// so the smallest is the oldest.
-    pub(super) fn hold(&mut self, op_id: String, agent: OperationAgent) {
+    pub(super) fn hold(&mut self, op_id: OperationId, agent: OperationAgent) {
         self.0.entry(op_id).or_insert(agent);
         if self.0.len() > MAX_HELD
             && let Some((dropped, _)) = self.0.pop_first()
@@ -129,7 +128,12 @@ impl HeldAttributions {
 }
 
 /// Store a credit, or hold it while the operation has no row. A failure logs and drops it.
-pub(super) fn apply_attribute(conn: &Connection, held: &mut HeldAttributions, op_id: String, agent: OperationAgent) {
+pub(super) fn apply_attribute(
+    conn: &Connection,
+    held: &mut HeldAttributions,
+    op_id: OperationId,
+    agent: OperationAgent,
+) {
     let stored = match has_row(conn, &op_id) {
         Ok(true) => agents::insert(conn, &op_id, &agent),
         Ok(false) => return held.hold(op_id, agent),
@@ -152,7 +156,7 @@ pub(super) fn apply_open_credited(
     };
     let tx = conn.unchecked_transaction()?;
     apply_open(&tx, open)?;
-    match credit_and_commit(tx, open.op_id.as_str(), &agent) {
+    match credit_and_commit(tx, &open.op_id, &agent) {
         Ok(()) => Ok(()),
         // The row went with its transaction (a full disk ends all of it, whichever statement
         // found it full), so it opens again by itself.
@@ -163,12 +167,16 @@ pub(super) fn apply_open_credited(
     }
 }
 
-fn credit_and_commit(tx: Transaction<'_>, op_id: &str, agent: &OperationAgent) -> Result<(), OperationLogStoreError> {
+fn credit_and_commit(
+    tx: Transaction<'_>,
+    op_id: &OperationId,
+    agent: &OperationAgent,
+) -> Result<(), OperationLogStoreError> {
     agents::insert(&tx, op_id, agent)?;
     Ok(tx.commit()?)
 }
 
-fn has_row(conn: &Connection, op_id: &str) -> Result<bool, OperationLogStoreError> {
+fn has_row(conn: &Connection, op_id: &OperationId) -> Result<bool, OperationLogStoreError> {
     Ok(conn
         .prepare_cached("SELECT EXISTS (SELECT 1 FROM operations WHERE op_id = ?1)")?
         .query_row(rusqlite::params![op_id], |row| row.get(0))?)

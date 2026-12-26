@@ -8,7 +8,7 @@ use std::sync::Arc;
 use super::test_support::*;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_operation_log::store::{open_read_connection, read_inverse_op};
-use cmdr_operation_log::types::{ExecutionStatus, OpKind, RollbackState};
+use cmdr_operation_log::types::{ExecutionStatus, OpKind, OperationId, RollbackState};
 
 /// More file rows than two pages (512 each) plus one created folder, newest last, so
 /// the first page holds the folder and 511 files.
@@ -53,7 +53,7 @@ fn corrupt_row(rig: &Rig, seq: i64) {
 
 fn inverse_status(rig: &Rig) -> ExecutionStatus {
     let conn = open_read_connection(rig.writer.db_path()).expect("read conn");
-    read_inverse_op(&conn, "op")
+    read_inverse_op(&conn, &OperationId::from_wire("op"))
         .expect("read inverse")
         .expect("inverse present")
         .execution_status

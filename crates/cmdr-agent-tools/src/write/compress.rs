@@ -18,6 +18,7 @@
 
 use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::archive_format::{ArchiveFormat, format_for_name};
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{ConflictResolution, PlannedWrite, Reversibility, StartAnswers, VolumeCopyConfig};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -91,7 +92,7 @@ pub(crate) enum CompressAnswer {
     Started {
         archive: Location,
         format: ArchiveKind,
-        operation_id: String,
+        operation_id: OperationId,
         sources: usize,
         reversibility: Reversibility,
     },
@@ -118,7 +119,7 @@ fn shape(answer: CompressAnswer) -> Value {
             "started": "compress",
             "archive": archive,
             "format": format.token(),
-            "operationId": operation_id,
+            "operationId": operation_id.as_str(),
             "sources": sources,
             "reversibility": ReversibilityView::from(reversibility),
         })),
@@ -313,11 +314,11 @@ async fn start(
         )
         .await
         .map_err(|error| Failure::Tool(TransferRefusal::EngineRefused { error: Box::new(error) }))?;
-    Credited::started(host, call, &started.operation_id);
+    let operation_id = Credited::started_as(host, call, started.operation_id);
     Ok(CompressAnswer::Started {
         archive,
         format,
-        operation_id: started.operation_id,
+        operation_id,
         sources,
         reversibility: intent.reversibility,
     })

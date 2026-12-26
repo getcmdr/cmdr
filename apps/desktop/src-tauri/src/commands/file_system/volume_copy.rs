@@ -16,7 +16,7 @@ use std::sync::Arc;
 use tokio::time::Duration;
 
 use cmdr_fs::deadline::{Deadline, timeout_detached_typed};
-use cmdr_operation_log::types::Initiator;
+use cmdr_operation_log::types::{Initiator, OperationId};
 
 /// Unified copy across volume types (local, MTP, extract out of a `.zip`).
 /// Emits write-progress, write-complete, write-error, write-cancelled.
@@ -79,9 +79,10 @@ async fn copy_between_volumes_on(
             None,
         )
         .await?;
+    let operation_id = OperationId::from_wire(started.operation_id.as_str());
     // A copy out of a promised drop's folder (a browser image) holds that folder until
     // it ends: `drop_in/folders.rs`. A no-op for every other copy.
-    let _ = crate::drop_in::folders::claim_for_operation(&started.operation_id, &sources);
+    let _ = crate::drop_in::folders::claim_for_operation(&operation_id, &sources);
     Ok(started)
 }
 
@@ -152,10 +153,11 @@ pub(super) async fn move_between_volumes_on(
         )
         .await?;
     log::debug!("move command: started {:.1?} after receipt", received.elapsed());
+    let operation_id = OperationId::from_wire(started.operation_id.as_str());
     // The dialog's Move on a promised drop (`drop_in/folders.rs`), same as a copy.
-    let _ = crate::drop_in::folders::claim_for_operation(&started.operation_id, &sources);
+    let _ = crate::drop_in::folders::claim_for_operation(&operation_id, &sources);
     // A paste of an Explorer cut owes Explorer a word once it lands (`clipboard/cut_paste.rs`).
-    let _ = crate::clipboard::cut_paste::claim_for_operation(&started.operation_id, &sources);
+    let _ = crate::clipboard::cut_paste::claim_for_operation(&operation_id, &sources);
     Ok(started)
 }
 
@@ -227,8 +229,9 @@ pub async fn compress_files(
             initiator,
         )
         .await?;
+    let operation_id = OperationId::from_wire(started.operation_id.as_str());
     // The dialog's Compress on a promised drop (`drop_in/folders.rs`), same as a copy.
-    let _ = crate::drop_in::folders::claim_for_operation(&started.operation_id, &sources);
+    let _ = crate::drop_in::folders::claim_for_operation(&operation_id, &sources);
     Ok(started)
 }
 
@@ -376,6 +379,7 @@ mod tests {
     use std::sync::{Arc, OnceLock};
 
     use crate::test_support::TestDir;
+    use cmdr_operation_log::types::OperationId;
     use cmdr_operations::testing::CollectorEventSink;
     use cmdr_operations::{OperationEventSink, Operations, WriteOperationError};
 
@@ -465,13 +469,16 @@ mod tests {
             crate::test_support::wait_until_async(std::time::Duration::from_secs(5), "the copy's row finishes", || {
                 open_read_connection(&db)
                     .ok()
-                    .and_then(|c| read_operation(&c, &op_id).ok().flatten())
+                    .and_then(|c| read_operation(&c, &OperationId::from_wire(&op_id)).ok().flatten())
                     .is_some_and(|row| row.execution_status != ExecutionStatus::Running)
             })
             .await;
-            let row = read_operation(&open_read_connection(log.db()).expect("read"), &started.operation_id)
-                .expect("read")
-                .expect("the copy journaled a row");
+            let row = read_operation(
+                &open_read_connection(log.db()).expect("read"),
+                &OperationId::from_wire(&started.operation_id),
+            )
+            .expect("read")
+            .expect("the copy journaled a row");
             assert_eq!(row.initiator, initiator);
         }
     }

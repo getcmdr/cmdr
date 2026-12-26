@@ -249,7 +249,7 @@ async fn cancel_during_remote_close_does_not_publish_or_complete() {
     .await;
     log.writer().flush_blocking().expect("the journal flushes");
     let conn = open_read_connection(log.db()).expect("read conn");
-    let row = read_operation(&conn, &start.operation_id)
+    let row = read_operation(&conn, &OperationId::from_wire(&start.operation_id))
         .expect("read")
         .expect("a row");
     assert_eq!(

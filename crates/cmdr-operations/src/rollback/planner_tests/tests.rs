@@ -70,9 +70,11 @@ async fn copy_rollback_removes_copies_and_created_dirs() {
     // The original op's items are all marked rolled_back, and the inverse op is
     // journaled linking back to it.
     let conn = open_read_connection(rig.writer.db_path()).expect("conn");
-    let items = read_operation_items(&conn, "op", 100).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire("op"), 100).expect("items");
     assert!(items.iter().all(|i| i.outcome == ItemOutcome::RolledBack));
-    let inverse = read_inverse_op(&conn, "op").expect("inv").expect("present");
+    let inverse = read_inverse_op(&conn, &OperationId::from_wire("op"))
+        .expect("inv")
+        .expect("present");
     assert_eq!(inverse.op_id, "inv-1");
     assert_eq!(inverse.kind, OpKind::Delete, "undoing a copy is a delete");
     assert_eq!(inverse.rolls_back_op_id.as_deref(), Some("op"));

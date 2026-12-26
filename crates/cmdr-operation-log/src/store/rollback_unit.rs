@@ -14,7 +14,7 @@ use rusqlite::Connection;
 use super::came_home::CameHome;
 use super::escape_mark::{StoredPathReading, StoredPathRefusal, stored_path_reading};
 use super::{OperationItemRow, OperationLogStoreError, awaits_reversal, join_leaf_text, resolve_dir};
-use crate::types::{EntryType, ItemOutcome, SkipReason};
+use crate::types::{EntryType, ItemOutcome, OperationId, SkipReason};
 
 /// One `rollback_unit` row with its interned dir prefixes resolved to full paths
 /// and real volume ids — everything the rollback engine needs to reverse the
@@ -175,7 +175,7 @@ impl<'a> UnitReader<'a> {
     /// volume the host can't name (the rollback's `VolumeLookup::namer`).
     pub(crate) fn for_op(
         conn: &Connection,
-        op_id: &str,
+        op_id: &OperationId,
         namer_of: &'a (dyn Fn(&str) -> Option<Namer> + Sync),
     ) -> Result<Self, OperationLogStoreError> {
         Ok(Self {

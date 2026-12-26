@@ -8,9 +8,9 @@ use std::sync::mpsc;
 use rusqlite::{Connection, OptionalExtension};
 
 use super::{OperationLogWriter, WriteMessage, writer_gone};
-use crate::store::{OperationLogStoreError, fold_name, items_awaiting_reversal};
+use crate::store::{OperationLogStoreError, fold_name, items_awaiting_reversal, op_id_at};
 use crate::tree::summary::mark_unbuilt;
-use crate::types::{ItemOutcome, OpKind, RollbackState, SkipReason};
+use crate::types::{ItemOutcome, OpKind, OperationId, RollbackState, SkipReason};
 
 /// An item that left a private name, each name a row's own spelling (`AppName::wire`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,13 +52,13 @@ fn follow(conn: &mut Connection, back: &BackFromPrivateName) -> Result<(), Opera
     let private = fold_name(&back.private);
     let tx = conn.unchecked_transaction()?;
     // An undo journals the same names under an operation of its own, which nothing ever undoes.
-    let op: Option<(String, String)> = tx
+    let op: Option<(OperationId, String)> = tx
         .query_row(
             "SELECT op.op_id, op.rollback_state FROM operation_items AS item JOIN operations AS op USING (op_id) \
              WHERE (item.source_name_folded = ?1 OR item.dest_name_folded = ?1) \
                AND op.kind = ?2 AND op.rolls_back_op_id IS NULL LIMIT 1",
             rusqlite::params![private, OpKind::Rename.as_token()],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((op_id_at(row, 0)?, row.get(1)?)),
         )
         .optional()?;
     // An undo running right now keeps its own books.
@@ -143,7 +143,7 @@ fn follow(conn: &mut Connection, back: &BackFromPrivateName) -> Result<(), Opera
 fn hop(
     conn: &Connection,
     column: &'static str,
-    op_id: &str,
+    op_id: &OperationId,
     private: &str,
 ) -> Result<Option<Hop>, OperationLogStoreError> {
     let sql = format!(

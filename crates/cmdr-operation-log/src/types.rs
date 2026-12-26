@@ -483,6 +483,12 @@ impl std::fmt::Display for OperationId {
     }
 }
 
+/// An op id a test spells out (`"op-copy"`).
+#[cfg(test)]
+pub(crate) fn test_op_id(id: &str) -> OperationId {
+    OperationId::from_wire(id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

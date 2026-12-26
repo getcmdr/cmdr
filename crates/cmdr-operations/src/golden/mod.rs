@@ -24,7 +24,7 @@ use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::store::{open_read_connection, read_operation, read_operation_items, recent_operations};
-use cmdr_operation_log::types::EntryType;
+use cmdr_operation_log::types::{EntryType, OperationId};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
@@ -178,8 +178,10 @@ fn journal(db: &Path) -> Value {
     let ops = recent_operations(&conn, 50).expect("the journal reads");
     let mut rows = Vec::new();
     for op in ops.iter().rev() {
-        let row = read_operation(&conn, &op.op_id).expect("reads").expect("the op row");
-        let mut items: Vec<Value> = read_operation_items(&conn, &op.op_id, 1_000)
+        let row = read_operation(&conn, &OperationId::from_wire(op.op_id.as_str()))
+            .expect("reads")
+            .expect("the op row");
+        let mut items: Vec<Value> = read_operation_items(&conn, &OperationId::from_wire(op.op_id.as_str()), 1_000)
             .expect("items read")
             .into_iter()
             .map(|item| {

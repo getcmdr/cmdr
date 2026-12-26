@@ -623,7 +623,9 @@ async fn a_remote_edit_journals_as_a_zip_edit_never_as_an_overwrite() {
     journal::finalize_archive_op(scope, ArchiveSubkind::Edit, false, done, &state.endings);
 
     let conn = open_read_connection(log.db()).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
     assert_eq!(
         row.not_rollbackable_reason,
         Some(NotRollbackableReason::ZipEditUnsupported)

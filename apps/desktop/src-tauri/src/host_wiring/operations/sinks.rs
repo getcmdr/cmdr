@@ -19,6 +19,7 @@ use tauri_specta::Event;
 use super::source_item_batch::SourceItemBatch;
 use super::terminal_effects::{self, AppTerminalEffects};
 use crate::operations_host::wire;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     ArmedConflict, ConflictInfo, DryRunResult, OperationEventSink, ScanProgressEvent, WriteCancelledEvent,
     WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteProgressEvent,
@@ -28,7 +29,7 @@ use cmdr_operations::{
 
 /// Logs a terminal event that didn't go out: the frontend's view then waits for an ending that
 /// never comes and closes as cancelled, so the reason has to be in the log.
-fn warn_if_lost(event: &str, operation_id: &str, sent: tauri::Result<()>) {
+fn warn_if_lost(event: &str, operation_id: &OperationId, sent: tauri::Result<()>) {
     if let Err(e) = sent {
         log::warn!(target: "op_manager", "couldn't emit {event} for op={operation_id}: {e}");
     }
@@ -79,9 +80,9 @@ impl OperationEventSink for TauriEventSink {
     }
     fn emit_complete(&self, event: WriteCompleteEvent) {
         self.flush_items();
-        crate::shell_progress::note_completed(&self.app, &event.operation_id);
+        crate::shell_progress::note_completed(&self.app, &OperationId::from_wire(event.operation_id.as_str()));
         terminal_effects::complete(&self.effects(), event, |event| {
-            let operation_id = event.operation_id.clone();
+            let operation_id = OperationId::from_wire(event.operation_id.as_str());
             warn_if_lost(
                 "write-complete",
                 &operation_id,
@@ -92,7 +93,7 @@ impl OperationEventSink for TauriEventSink {
     fn emit_cancelled(&self, event: WriteCancelledEvent) {
         self.flush_items();
         terminal_effects::cancelled(&self.effects(), event, |event| {
-            let operation_id = event.operation_id.clone();
+            let operation_id = OperationId::from_wire(event.operation_id.as_str());
             warn_if_lost(
                 "write-cancelled",
                 &operation_id,
@@ -103,7 +104,7 @@ impl OperationEventSink for TauriEventSink {
     fn emit_error(&self, event: WriteErrorEvent) {
         self.flush_items();
         terminal_effects::error(&self.effects(), event, |event| {
-            let operation_id = event.operation_id.clone();
+            let operation_id = OperationId::from_wire(event.operation_id.as_str());
             warn_if_lost("write-error", &operation_id, wire::WriteError(event).emit(&self.app));
         });
     }

@@ -5,6 +5,7 @@
 //! host recorded it (the app's terminal ring, `ui_state/terminal_ops.rs`). The signal is what
 //! lets `operation_status` wait without polling.
 
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{SkippedItems, WriteOperationError, WriteOperationType};
 use tokio::sync::watch;
 
@@ -12,7 +13,7 @@ use tokio::sync::watch;
 pub trait SettledOps: Send + Sync {
     /// How `operation_id` ended, while the host still remembers it. `None` for an operation
     /// that's still going, one never seen, or one old enough to have dropped off the record.
-    fn settled(&self, operation_id: &str) -> Option<SettledOp>;
+    fn settled(&self, operation_id: &OperationId) -> Option<SettledOp>;
 
     /// A receiver whose value changes each time any operation settles OR parks on a question
     /// (a name clash, sources gone, Locked items). Subscribe BEFORE reading state, then wait

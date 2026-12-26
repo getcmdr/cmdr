@@ -14,7 +14,7 @@ use crate::tree::TreeAxis;
 use crate::tree::summary::{
     FACT_COLUMNS, OpTreeContext, RowFacts, TreeDelta, apply_delta, map_facts, mark_unbuilt, read_op_tree_context,
 };
-use crate::types::EntryType;
+use crate::types::{EntryType, OperationId};
 
 /// One writer batch's summary change, gathered while its rows are written.
 pub(super) struct SummaryBatch {
@@ -31,7 +31,7 @@ pub(super) struct SummaryBatch {
 
 impl SummaryBatch {
     /// Start a batch for `op_id`, reading its kind, axis, and whether it's built.
-    pub(super) fn begin(conn: &Connection, op_id: &str) -> Self {
+    pub(super) fn begin(conn: &Connection, op_id: &OperationId) -> Self {
         let (context, broken) = match read_op_tree_context(conn, op_id) {
             Ok(context) => (context, false),
             Err(e) => {
@@ -103,14 +103,14 @@ impl SummaryBatch {
     }
 
     /// A read the summary needed failed.
-    pub(super) fn fail(&mut self, op_id: &str, e: &OperationLogStoreError) {
+    pub(super) fn fail(&mut self, op_id: &OperationId, e: &OperationLogStoreError) {
         log::warn!(target: "operation_log", "tree summary({op_id}): reading a row failed: {e}");
         self.broken = true;
     }
 
     /// Write the batch's delta, or mark the op unbuilt when that can't be exact. Call
     /// inside the batch's transaction, after its rows.
-    pub(super) fn finish(self, conn: &Connection, op_id: &str) {
+    pub(super) fn finish(self, conn: &Connection, op_id: &OperationId) {
         let was_built = self.context.is_none_or(|c| c.built);
         if self.broken {
             if was_built {
@@ -131,7 +131,7 @@ impl SummaryBatch {
 /// The rows a `(op_id, seq)` outcome update touches, before it does.
 pub(super) fn read_row_facts(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     seq: i64,
 ) -> Result<Vec<RowFacts>, OperationLogStoreError> {
     let sql = format!("SELECT {FACT_COLUMNS} FROM operation_items WHERE op_id = ?1 AND seq = ?2");
@@ -146,7 +146,7 @@ pub(super) fn read_row_facts(
 
 fn apply_in_savepoint(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     delta: TreeDelta,
     emptied: &[i64],
 ) -> Result<(), OperationLogStoreError> {
@@ -165,7 +165,7 @@ fn apply_in_savepoint(
     }
 }
 
-fn give_up(conn: &Connection, op_id: &str) {
+fn give_up(conn: &Connection, op_id: &OperationId) {
     if let Err(e) = mark_unbuilt(conn, op_id) {
         log::warn!(target: "operation_log", "tree summary({op_id}): marking it unbuilt failed: {e}");
     }

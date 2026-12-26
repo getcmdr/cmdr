@@ -16,6 +16,7 @@ use cmdr_fs::app_path::{AppPathBuf, Namer, NotAnAppPath, PathFlavor, is_escape, 
 use rusqlite::{Connection, OptionalExtension};
 
 use super::OperationLogStoreError;
+use crate::types::OperationId;
 
 /// The `meta` key holding the newest op id written before escapes went live (empty when the
 /// log held none).
@@ -118,7 +119,10 @@ pub(crate) fn stamp_escape_mark(conn: &Connection, escapes_live: bool) -> Result
 /// How `op_id`'s stored paths read: [`StoredPathReading::Literal`] for every op while no mark
 /// is stamped (a store no live build opened yet) and for an op at or below the mark;
 /// [`StoredPathReading::Live`] for one written since.
-pub(crate) fn stored_path_reading(conn: &Connection, op_id: &str) -> Result<StoredPathReading, OperationLogStoreError> {
+pub(crate) fn stored_path_reading(
+    conn: &Connection,
+    op_id: &OperationId,
+) -> Result<StoredPathReading, OperationLogStoreError> {
     let mark: Option<String> = conn
         .query_row(
             "SELECT value FROM meta WHERE key = ?1",
@@ -127,7 +131,7 @@ pub(crate) fn stored_path_reading(conn: &Connection, op_id: &str) -> Result<Stor
         )
         .optional()?;
     Ok(match mark {
-        Some(last_literal) if op_id > last_literal.as_str() => StoredPathReading::Live,
+        Some(last_literal) if op_id.as_str() > last_literal.as_str() => StoredPathReading::Live,
         _ => StoredPathReading::Literal,
     })
 }
@@ -136,6 +140,7 @@ pub(crate) fn stored_path_reading(conn: &Connection, op_id: &str) -> Result<Stor
 mod tests {
     use super::*;
     use crate::store::migrations::{MIGRATIONS, run_migrations};
+    use crate::types::test_op_id;
 
     fn db() -> Connection {
         let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in memory");
@@ -143,7 +148,7 @@ mod tests {
         conn
     }
 
-    fn add_op(conn: &Connection, op_id: &str) {
+    fn add_op(conn: &Connection, op_id: &OperationId) {
         conn.execute(
             "INSERT INTO operations (op_id, kind, initiator, execution_status, rollback_state, started_at,
                                      item_count, items_done, bytes_total, search_coverage)
@@ -160,32 +165,50 @@ mod tests {
     #[test]
     fn every_op_reads_literal_until_escapes_go_live() {
         let conn = db();
-        add_op(&conn, OLD);
+        add_op(&conn, &test_op_id(OLD));
         stamp_escape_mark(&conn, false).expect("no-op");
-        assert_eq!(stored_path_reading(&conn, OLD).ok(), Some(StoredPathReading::Literal));
-        assert_eq!(stored_path_reading(&conn, NEW).ok(), Some(StoredPathReading::Literal));
+        assert_eq!(
+            stored_path_reading(&conn, &test_op_id(OLD)).ok(),
+            Some(StoredPathReading::Literal)
+        );
+        assert_eq!(
+            stored_path_reading(&conn, &test_op_id(NEW)).ok(),
+            Some(StoredPathReading::Literal)
+        );
     }
 
     #[test]
     fn the_mark_is_stamped_once_and_splits_older_ops_from_newer() {
         let conn = db();
-        add_op(&conn, OLD);
-        add_op(&conn, NEWER);
+        add_op(&conn, &test_op_id(OLD));
+        add_op(&conn, &test_op_id(NEWER));
         stamp_escape_mark(&conn, true).expect("stamps");
-        add_op(&conn, NEW);
+        add_op(&conn, &test_op_id(NEW));
         // A later open leaves the mark where it was.
         stamp_escape_mark(&conn, true).expect("idempotent");
-        assert_eq!(stored_path_reading(&conn, OLD).ok(), Some(StoredPathReading::Literal));
-        assert_eq!(stored_path_reading(&conn, NEWER).ok(), Some(StoredPathReading::Literal));
-        assert_eq!(stored_path_reading(&conn, NEW).ok(), Some(StoredPathReading::Live));
+        assert_eq!(
+            stored_path_reading(&conn, &test_op_id(OLD)).ok(),
+            Some(StoredPathReading::Literal)
+        );
+        assert_eq!(
+            stored_path_reading(&conn, &test_op_id(NEWER)).ok(),
+            Some(StoredPathReading::Literal)
+        );
+        assert_eq!(
+            stored_path_reading(&conn, &test_op_id(NEW)).ok(),
+            Some(StoredPathReading::Live)
+        );
     }
 
     #[test]
     fn an_empty_log_marks_nothing_old() {
         let conn = db();
         stamp_escape_mark(&conn, true).expect("stamps");
-        add_op(&conn, OLD);
-        assert_eq!(stored_path_reading(&conn, OLD).ok(), Some(StoredPathReading::Live));
+        add_op(&conn, &test_op_id(OLD));
+        assert_eq!(
+            stored_path_reading(&conn, &test_op_id(OLD)).ok(),
+            Some(StoredPathReading::Live)
+        );
     }
 
     /// Review 2's N7 input: a pre-mark row that literally held two escape code points names

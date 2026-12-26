@@ -304,7 +304,7 @@ struct Seen {
 
 fn execution_status(db: &Path, op_id: &str) -> Option<ExecutionStatus> {
     let conn = open_read_connection(db).expect("read conn");
-    read_operation(&conn, op_id)
+    read_operation(&conn, &OperationId::from_wire(op_id))
         .expect("read operation")
         .map(|row| row.execution_status)
 }
@@ -517,7 +517,7 @@ async fn an_op_queued_behind_a_copy_reads_its_row_finalized_when_admitted() {
     // finalize that ran after `on_settled` can't win a race to the row.
     let at_admission = move || {
         let conn = open_read_connection(&db).expect("read conn");
-        let row = read_operation(&conn, read_id.as_str()).expect("read");
+        let row = read_operation(&conn, &read_id).expect("read");
         let _ = row_tx.send(row.map(|r| (r.execution_status, r.rollback_state)));
     };
     spawn_on_lane(&engine, &reader, &lane, at_admission, async {});

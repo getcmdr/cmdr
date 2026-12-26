@@ -21,16 +21,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
 use crate::ignore_poison::IgnorePoison;
+use cmdr_operation_log::types::OperationId;
 
 /// The registry of live drop folders under one root.
 #[derive(Debug)]
 pub(crate) struct DropFolders {
     root: PathBuf,
     /// Operation id → the drop folder it reads from.
-    claims: HashMap<String, String>,
+    claims: HashMap<OperationId, String>,
     /// The last few operations that ended before anything claimed for them. The claim
     /// lands after `start_volume_copy` returns, and a one-image copy can finish first.
-    ended_unclaimed: VecDeque<String>,
+    ended_unclaimed: VecDeque<OperationId>,
 }
 
 /// How many unclaimed endings to remember: far more than can race one claim.
@@ -75,11 +76,11 @@ impl DropFolders {
 
     /// Records that operation `operation_id` reads from a drop folder, when any of
     /// `source_paths` lies inside one. Returns whether it claimed one.
-    pub(crate) fn claim(&mut self, operation_id: &str, source_paths: &[PathBuf]) -> bool {
+    pub(crate) fn claim(&mut self, operation_id: &OperationId, source_paths: &[PathBuf]) -> bool {
         let Some(drop_id) = source_paths.iter().find_map(|p| self.drop_id_of(p)) else {
             return false;
         };
-        self.claims.insert(operation_id.to_string(), drop_id);
+        self.claims.insert(operation_id.clone(), drop_id);
         if let Some(i) = self.ended_unclaimed.iter().position(|id| id == operation_id) {
             // It already ended: release it now, the way its ending would have.
             self.ended_unclaimed.remove(i);
@@ -90,12 +91,12 @@ impl DropFolders {
 
     /// The operation finished: drops its claim, and removes the folder once no other
     /// operation reads from it.
-    pub(crate) fn release_for_operation(&mut self, operation_id: &str) {
+    pub(crate) fn release_for_operation(&mut self, operation_id: &OperationId) {
         let Some(drop_id) = self.claims.remove(operation_id) else {
             if self.ended_unclaimed.len() == ENDED_MEMORY {
                 self.ended_unclaimed.pop_front();
             }
-            self.ended_unclaimed.push_back(operation_id.to_string());
+            self.ended_unclaimed.push_back(operation_id.clone());
             return;
         };
         if !self.claims.values().any(|d| *d == drop_id) {
@@ -181,13 +182,13 @@ pub(crate) fn release_drop(drop_id: &str) -> bool {
 /// [`DropFolders::claim`] on the process-wide registry, for a write start's sources. A drop
 /// folder is on this disk, so each source crosses to the OS's spelling; one with no native
 /// form (a phone's, a share's) is in no drop folder.
-pub(crate) fn claim_for_operation(operation_id: &str, source_paths: &[cmdr_fs::app_path::AppPathBuf]) -> bool {
+pub(crate) fn claim_for_operation(operation_id: &OperationId, source_paths: &[cmdr_fs::app_path::AppPathBuf]) -> bool {
     let natives: Vec<PathBuf> = source_paths.iter().filter_map(|path| path.to_native().ok()).collect();
     FOLDERS.lock_ignore_poison().claim(operation_id, &natives)
 }
 
 /// [`DropFolders::release_for_operation`] on the process-wide registry.
-pub(crate) fn release_for_operation(operation_id: &str) {
+pub(crate) fn release_for_operation(operation_id: &OperationId) {
     FOLDERS.lock_ignore_poison().release_for_operation(operation_id);
 }
 

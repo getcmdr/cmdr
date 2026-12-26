@@ -401,7 +401,8 @@ pub async fn execute_rollback_with_selection(
             return abandon_run(writer, original, inverse_op_id, inv_kind);
         }
     };
-    let mut filter: Option<RollbackFilter> = match selection.map(|wire| narrow(&conn, &original.op_id, wire)) {
+    let original_op_id = original.operation_id();
+    let mut filter: Option<RollbackFilter> = match selection.map(|wire| narrow(&conn, &original_op_id, wire)) {
         None | Some(Ok(Narrowed::Everything)) => None,
         Some(Ok(Narrowed::Some(filter))) => Some(*filter),
         Some(Ok(Narrowed::Refused(refusal))) => {
@@ -420,12 +421,12 @@ pub async fn execute_rollback_with_selection(
     // credits (`credits_progress`).
     let totals = match &filter {
         Some(filter) => filter.progress_totals(),
-        None => read_rollback_progress_totals(&conn, &original.op_id, original.kind).unwrap_or_default(),
+        None => read_rollback_progress_totals(&conn, &original_op_id, original.kind).unwrap_or_default(),
     };
     let mut stand = ProgressStand::over(totals);
     // How this op's stored paths read (its escape mark, and the host's namer per volume).
     let namer_of = |volume_id: &str| volumes.namer(volume_id);
-    let reader = match UnitReader::for_op(&conn, &original.op_id, &namer_of) {
+    let reader = match UnitReader::for_op(&conn, &original_op_id, &namer_of) {
         Ok(reader) => reader,
         Err(e) => {
             log::warn!(target: "operation_log", "rollback: the escape mark didn't read: {e}");
@@ -448,7 +449,7 @@ pub async fn execute_rollback_with_selection(
     let mut originals = OriginalChecks {
         packed: PackedOriginals {
             writer,
-            op_id: &original.op_id,
+            op_id: &original_op_id,
         },
         links: LinksSinceCopy::new(original.started_at),
     };
@@ -457,7 +458,6 @@ pub async fn execute_rollback_with_selection(
     let mut rotations = Rotations::default();
     let mut group = HomeGroup::default();
     let mut stayed = StayedNames::default();
-    let original_op_id = original.operation_id();
     let mut hands = Hands {
         volumes,
         runner,
@@ -485,7 +485,7 @@ pub async fn execute_rollback_with_selection(
         };
     }
     'pages: loop {
-        let rows = match read_rollback_rows_page(&conn, &original.op_id, before, ROLLBACK_PAGE) {
+        let rows = match read_rollback_rows_page(&conn, &original_op_id, before, ROLLBACK_PAGE) {
             Ok(rows) => rows,
             Err(e) => {
                 log::warn!(target: "operation_log", "rollback: page read failed: {e}");

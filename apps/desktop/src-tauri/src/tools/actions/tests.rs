@@ -6,6 +6,7 @@ use super::nav::{
     select_volume_result, still_on_another_volume,
 };
 use super::*;
+use cmdr_operation_log::types::OperationId;
 
 #[test]
 fn test_tool_error_invalid_params() {
@@ -794,7 +795,7 @@ fn parse_operation_start_response_extracts_the_spawned_operation_id() {
     assert_eq!(
         parse_operation_start_response(payload, "r-1"),
         Some(Ok(OperationStartAck::Started {
-            operation_id: Some("op-42".to_string())
+            operation_id: Some(OperationId::from_wire("op-42"))
         }))
     );
 }
@@ -1064,11 +1065,11 @@ fn a_started_operation_passes_its_id_through() {
     let started = operation_start_result(
         "copy",
         OperationStartAck::Started {
-            operation_id: Some("op-42".to_string()),
+            operation_id: Some(OperationId::from_wire("op-42")),
         },
     )
     .expect("a start is an OK");
-    assert_eq!(started, Some("op-42".to_string()));
+    assert_eq!(started, Some(OperationId::from_wire("op-42")));
 }
 
 // === parse_tab_opened_response: a new tab says whether the pane took it ===

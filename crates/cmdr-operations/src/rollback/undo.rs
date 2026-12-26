@@ -180,7 +180,7 @@ impl crate::Operations {
         let mut rows = Vec::with_capacity(operation_ids.len());
         let mut unknown = Vec::new();
         for op_id in operation_ids {
-            match read_operation(&conn, op_id.as_str()) {
+            match read_operation(&conn, op_id) {
                 Ok(Some(row)) => rows.push(row),
                 _ => unknown.push(refused(op_id.as_str(), RollbackRefusal::UnknownOperation)),
             }

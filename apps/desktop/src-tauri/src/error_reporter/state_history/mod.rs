@@ -181,7 +181,10 @@ fn redact_snapshots(snapshots: &[ReportState], redaction: &RedactionContext) -> 
                 .operations
                 .iter()
                 .map(|operation| DiagnosticOperationSnapshot {
-                    operation_id: operation.operation_id.as_deref().and_then(keep_operation_id),
+                    operation_id: operation
+                        .operation_id
+                        .as_ref()
+                        .and_then(|id| keep_operation_id(id.as_str())),
                     operation_type: operation.operation_type,
                     lifecycle: operation.lifecycle,
                     phase: operation.phase,
@@ -241,6 +244,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
     use crate::ui_state::listing_errors::RecentListingError;
     use crate::ui_state::pane_state::{MountErrorInfo, PaneFileEntry, PaneState, TabInfo, TypeToJumpInfo};
     use cmdr_fs::volume::friendly_error::{ErrorCategory, ListingErrorReason};
+    use cmdr_operation_log::types::OperationId;
     use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
 
     let pane = PaneState {
@@ -302,7 +306,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
         show_hidden: true,
         panes: vec![raw_pane],
         operations: vec![RawOperationSnapshot {
-            operation_id: Some("0199a2e7-47d8-7c31-a897-c58f415f4f91".to_string()),
+            operation_id: Some(OperationId::from_wire("0199a2e7-47d8-7c31-a897-c58f415f4f91")),
             operation_type: WriteOperationType::Copy,
             lifecycle: LifecycleStatus::Paused,
             phase: Some(WriteOperationPhase::Copying),

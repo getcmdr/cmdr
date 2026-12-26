@@ -224,7 +224,7 @@ impl MoveLoop {
 
     pub(super) fn op_row(&self) -> OperationRow {
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        read_operation(&conn, &self.op_id)
+        read_operation(&conn, &OperationId::from_wire(&self.op_id))
             .expect("read op")
             .expect("the move is journaled")
     }
@@ -233,7 +233,7 @@ impl MoveLoop {
     /// to full paths.
     pub(super) fn items(&self) -> Vec<OperationItemView> {
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        get_operation(&conn, &self.op_id, 1_000, 0)
+        get_operation(&conn, &OperationId::from_wire(&self.op_id), 1_000, 0)
             .expect("read op detail")
             .expect("the move is journaled")
             .items
@@ -535,7 +535,8 @@ async fn a_cross_fs_move_records_the_node_that_ends_up_at_the_final_path() {
 
     let landed = fixture.path("dst/album/notes.txt");
     let conn = open_read_connection(fixture.log.db()).expect("read conn");
-    let units = read_typed_rollback_units(&conn, &fixture.op_id, i64::MAX, 100).expect("units");
+    let units =
+        read_typed_rollback_units(&conn, &OperationId::from_wire(&fixture.op_id), i64::MAX, 100).expect("units");
     let unit = units
         .iter()
         .find(|unit| unit.dest_path.as_ref().map(|p| p.as_str()) == Some(app_text(&landed).as_str()))

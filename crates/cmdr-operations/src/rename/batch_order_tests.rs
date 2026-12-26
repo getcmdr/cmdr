@@ -181,7 +181,9 @@ impl Ran {
     async fn undo(&self) -> usize {
         self.log.writer().flush_blocking().expect("the journal drains");
         let conn = open_read_connection(self.log.db()).expect("a read connection");
-        let row = read_operation(&conn, &self.operation).expect("read").expect("a row");
+        let row = read_operation(&conn, &OperationId::from_wire(&self.operation))
+            .expect("read")
+            .expect("a row");
         assert_eq!(
             row.rollback_state,
             RollbackState::Rollbackable,

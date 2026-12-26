@@ -15,16 +15,16 @@ use rusqlite::{Connection, OptionalExtension};
 use super::{OperationLogWriter, WriteMessage, writer_gone};
 use crate::store::{OperationLogStoreError, intern_child_dir};
 use crate::tree::summary::{TreeDirRow, read_op_tree_context};
-use crate::types::{EntryType, TreeSummaryState};
+use crate::types::{EntryType, OperationId, TreeSummaryState};
 
 impl OperationLogWriter {
     /// Intern the own folder of `op_id`'s DIR rows at `seqs` that have none yet (rows
     /// journaled before the tree summary existed), for a backfill. Blocks for the
     /// reply (a barrier: a read after it sees the filled rows).
-    pub(crate) fn fill_self_dirs(&self, op_id: &str, seqs: Vec<i64>) -> Result<(), OperationLogStoreError> {
+    pub(crate) fn fill_self_dirs(&self, op_id: &OperationId, seqs: Vec<i64>) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::FillSelfDirs {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             seqs,
             reply: tx,
         })?;
@@ -36,13 +36,13 @@ impl OperationLogWriter {
     /// failed (nothing changed).
     pub(crate) fn write_tree_summary(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         generation: i64,
         rows: Vec<TreeDirRow>,
     ) -> Result<Option<TreeSummaryWrite>, OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::WriteTreeSummary {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             generation,
             rows,
             reply: tx,
@@ -53,7 +53,7 @@ impl OperationLogWriter {
 
 /// `FillSelfDirs` on the writer thread. A failure leaves the rows unfilled, and the
 /// backfill ends unbuilt (see [`fill_self_dirs`]).
-pub(super) fn apply_fill_self_dirs(conn: &mut Connection, op_id: &str, seqs: &[i64]) {
+pub(super) fn apply_fill_self_dirs(conn: &mut Connection, op_id: &OperationId, seqs: &[i64]) {
     if let Err(e) = fill_self_dirs(conn, op_id, seqs) {
         log::warn!(target: "operation_log", "fill_self_dirs({op_id}) failed: {e}");
     }
@@ -62,7 +62,7 @@ pub(super) fn apply_fill_self_dirs(conn: &mut Connection, op_id: &str, seqs: &[i
 /// `WriteTreeSummary` on the writer thread: what it did, `None` if it failed.
 pub(super) fn apply_write_tree_summary(
     conn: &mut Connection,
-    op_id: &str,
+    op_id: &OperationId,
     generation: i64,
     rows: &[TreeDirRow],
 ) -> Option<TreeSummaryWrite> {
@@ -92,7 +92,7 @@ pub(crate) enum TreeSummaryWrite {
 /// it now would make the writer's later deltas disagree with it. A row whose folder
 /// doesn't intern keeps none, and the backfill then leaves the op unbuilt
 /// (`crate::tree_backfill`), as the writer's insert path does.
-fn fill_self_dirs(conn: &mut Connection, op_id: &str, seqs: &[i64]) -> Result<(), OperationLogStoreError> {
+fn fill_self_dirs(conn: &mut Connection, op_id: &OperationId, seqs: &[i64]) -> Result<(), OperationLogStoreError> {
     let tx = conn.unchecked_transaction()?;
     let Some(context) = read_op_tree_context(&tx, op_id)? else {
         return Ok(());
@@ -146,7 +146,7 @@ fn fill_self_dirs(conn: &mut Connection, op_id: &str, seqs: &[i64]) -> Result<()
 /// either the old unbuilt op or the new built one.
 fn write_tree_summary(
     conn: &mut Connection,
-    op_id: &str,
+    op_id: &OperationId,
     generation: i64,
     rows: &[TreeDirRow],
 ) -> Result<TreeSummaryWrite, OperationLogStoreError> {
@@ -172,7 +172,7 @@ fn write_tree_summary(
     Ok(answer)
 }
 
-fn write_rows(conn: &Connection, op_id: &str, rows: &[TreeDirRow]) -> Result<(), OperationLogStoreError> {
+fn write_rows(conn: &Connection, op_id: &OperationId, rows: &[TreeDirRow]) -> Result<(), OperationLogStoreError> {
     // Whatever a failed or half-kept summary left behind goes first: the backfill
     // REPLACES the op's rows.
     conn.prepare_cached("DELETE FROM operation_tree_dirs WHERE op_id = ?1")?

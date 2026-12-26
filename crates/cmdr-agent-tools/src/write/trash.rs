@@ -8,7 +8,7 @@
 //! covers exactly them. The start holds to what a person agreed to, and the engine walks again
 //! after admission and refuses what the yes didn't cover, before anything goes.
 
-use cmdr_operation_log::types::NotRollbackableReason;
+use cmdr_operation_log::types::{NotRollbackableReason, OperationId};
 use cmdr_operations::{
     ClashAnswer, ConflictResolution, PlannedWrite, Reversibility, ReversibilityUnknown, WriteOperationConfig,
 };
@@ -49,7 +49,7 @@ pub(crate) struct TrashRequest {
 pub(super) enum TrashAnswer {
     /// The engine accepted it (queued or running): follow `operation_id`.
     Started {
-        operation_id: String,
+        operation_id: OperationId,
         sources: usize,
         reversibility: Reversibility,
     },
@@ -182,9 +182,9 @@ async fn start(host: &Host, call: &CallCtx, request: &TrashRequest) -> Result<Tr
         .trash_files_start(sink, source_paths, None, config, call.initiator, Some(expected))
         .await
         .map_err(|error| Failure::Tool(TransferRefusal::EngineRefused { error: Box::new(error) }))?;
-    Credited::started(host, call, &started.operation_id);
+    let operation_id = Credited::started_as(host, call, started.operation_id);
     Ok(TrashAnswer::Started {
-        operation_id: started.operation_id,
+        operation_id,
         sources,
         reversibility: intent.reversibility,
     })
@@ -211,7 +211,7 @@ fn shape(answer: TrashAnswer) -> Value {
             reversibility,
         } => wire(&json!({
             "started": "trash",
-            "operationId": operation_id,
+            "operationId": operation_id.as_str(),
             "sources": sources,
             "reversibility": ReversibilityView::from(reversibility),
         })),

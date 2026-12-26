@@ -143,7 +143,7 @@ impl Rig {
     fn rows(&self, id: &OperationId) -> Vec<(String, ItemOutcome)> {
         self.log.writer().flush_blocking().expect("the journal flushes");
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        let rows = read_operation_items(&conn, id.as_str(), 10).expect("rows");
+        let rows = read_operation_items(&conn, &id, 10).expect("rows");
         rows.into_iter().map(|row| (row.source_name, row.outcome)).collect()
     }
 }

@@ -251,7 +251,7 @@ async fn cancelling_a_queued_move_while_it_asks_ends_it_as_cancelled() {
     assert!(names_in(&fx.dst).is_empty(), "nothing moved");
     assert!(fx.sources[1].exists(), "the source still there stays put");
     let conn = open_read_connection(log.db()).expect("the log reads");
-    let row = read_operation(&conn, op_id.as_str()).expect("the log reads");
+    let row = read_operation(&conn, &op_id).expect("the log reads");
     assert_eq!(
         row.map(|row| row.execution_status),
         Some(ExecutionStatus::Canceled),

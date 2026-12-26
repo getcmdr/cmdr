@@ -758,10 +758,10 @@ pub(super) async fn start_up_to(
         }
     }
     .map_err(|error| Failure::Tool(TransferRefusal::EngineRefused { error: Box::new(error) }))?;
-    Credited::started(host, call, &started.operation_id);
+    let operation_id = Credited::started_as(host, call, started.operation_id);
     Ok(TransferAnswer::Started {
         kind,
-        operation_id: started.operation_id,
+        operation_id,
         sources,
         reversibility: intent.reversibility,
         leaves_behind: intent.leaves_behind,

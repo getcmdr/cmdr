@@ -91,7 +91,7 @@ pub async fn get_operation_log_detail(
     item_offset: u32,
 ) -> Result<Option<OperationDetail>, String> {
     with_read_connection(app, None, move |conn| {
-        query::get_operation(conn, &operation_id, item_limit, item_offset)
+        query::get_operation(conn, &OperationId::from_wire(operation_id), item_limit, item_offset)
     })
     .await
 }
@@ -109,10 +109,11 @@ pub async fn start_operation_log_tree_backfill(
     operation_id: String,
 ) -> Result<TreeBackfillStart, String> {
     let log = crate::operation_log_host::operation_log().clone();
-    let (start, job) = tauri::async_runtime::spawn_blocking(move || TreeBackfill::start(&log, &operation_id))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
+    let (start, job) =
+        tauri::async_runtime::spawn_blocking(move || TreeBackfill::start(&log, &OperationId::from_wire(operation_id)))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
     if let Some(mut job) = job {
         tauri::async_runtime::spawn_blocking(move || {
             loop {
@@ -140,7 +141,7 @@ pub async fn start_operation_log_tree_backfill(
 pub fn cancel_operation_log_tree_backfill(operation_id: String) {
     crate::operation_log_host::operation_log()
         .tree_backfills()
-        .cancel(&operation_id);
+        .cancel(&OperationId::from_wire(operation_id));
 }
 
 /// One window of an operation's item tree: the rows under the request's expanded
@@ -156,7 +157,7 @@ pub async fn get_operation_log_tree(
     // The log's own registry, so an op its backfill is building answers `building`.
     let backfills = Arc::clone(crate::operation_log_host::operation_log().tree_backfills());
     with_read_connection(app, None, move |conn| {
-        query::operation_tree(conn, &operation_id, &request, &backfills)
+        query::operation_tree(conn, &OperationId::from_wire(operation_id), &request, &backfills)
     })
     .await
 }

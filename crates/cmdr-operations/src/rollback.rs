@@ -580,7 +580,7 @@ impl crate::Operations {
     pub fn rollback_gate(&self, op_id: &OperationId) -> Result<OperationRow, RollbackRefusal> {
         let writer = self.operation_log().writer().ok_or(RollbackRefusal::UnknownOperation)?;
         let conn = open_read_connection(writer.db_path()).map_err(|_| RollbackRefusal::UnknownOperation)?;
-        let row = read_operation(&conn, op_id.as_str())
+        let row = read_operation(&conn, op_id)
             .map_err(|_| RollbackRefusal::UnknownOperation)?
             .ok_or(RollbackRefusal::UnknownOperation)?;
         check_rollbackable(self.host().volumes(), &row)?;

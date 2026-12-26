@@ -11,7 +11,7 @@ impl OperationLogWriter {
     /// did. Without room (or once the writer is gone) `items` keeps every row, in order.
     pub(crate) fn offer_items(&self, op_id: &OperationId, items: &mut Vec<JournalItem>) -> bool {
         let batch = WriteMessage::RecordItems {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             items: std::mem::take(items),
         };
         match self.sender.try_send(batch) {

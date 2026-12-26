@@ -1,5 +1,6 @@
 //! What a transfer answers: started, a dry run's plan, or a miss, and how each reads on the wire.
 
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{ConflictResolution, LeftBehind, Reversibility};
 use serde_json::{Value, json};
 
@@ -26,7 +27,7 @@ pub(super) enum TransferAnswer {
     /// The engine accepted it (queued or running): follow `operation_id`.
     Started {
         kind: TransferKind,
-        operation_id: String,
+        operation_id: OperationId,
         sources: usize,
         reversibility: Reversibility,
         /// What a move that copies leaves where it is (`WriteIntent::leaves_behind`).
@@ -88,7 +89,7 @@ pub(super) fn shape(answer: TransferAnswer) -> Value {
             leaves_behind.as_ref(),
             json!({
                 "started": kind.token(),
-                "operationId": operation_id,
+                "operationId": operation_id.as_str(),
                 "sources": sources,
                 "reversibility": ReversibilityView::from(reversibility),
             }),

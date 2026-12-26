@@ -276,7 +276,7 @@ async fn journaled_rows(
     );
 
     let conn = open_read_connection(log.db()).expect("read conn");
-    let detail = cmdr_operation_log::query::get_operation(&conn, &op_id, 1_000, 0)
+    let detail = cmdr_operation_log::query::get_operation(&conn, &OperationId::from_wire(&op_id), 1_000, 0)
         .expect("read detail")
         .expect("the transfer is journaled");
     let rows_of = |entry_type: EntryType| {

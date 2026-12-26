@@ -17,6 +17,7 @@ use cmdr_agent_tools::{CallCtx, GrantedGround, Host, jobs};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::VolumeId;
 use cmdr_grants::Containment;
+use cmdr_operation_log::types::OperationId;
 use serde_json::json;
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -109,15 +110,13 @@ impl<'a> GrantedViews<'a> {
     }
 
     /// Which of these operations the caller started.
-    pub(crate) async fn started_among(&self, ids: impl IntoIterator<Item = String>) -> HashSet<String> {
+    pub(crate) async fn started_among(&self, ids: impl IntoIterator<Item = OperationId>) -> HashSet<OperationId> {
         jobs::own_operations(&self.host, &self.call, ids).await
     }
 
     /// Whether the caller started this operation. One nobody had is one it didn't.
-    pub(crate) async fn started(&self, operation_id: &str) -> bool {
-        self.started_among([operation_id.to_string()])
-            .await
-            .contains(operation_id)
+    pub(crate) async fn started(&self, operation_id: &OperationId) -> bool {
+        self.started_among([operation_id.clone()]).await.contains(operation_id)
     }
 
     /// Where a pane's folder physically is, links followed: what its rows are judged under.
@@ -426,9 +425,11 @@ async fn state_yaml<R: Runtime>(
     if opts.includes("operations") {
         let queue = views.host.engine().map(operations::snapshot_operations_of);
         let mut queue = queue.unwrap_or_default();
-        let ids = queue.iter().map(|row| row.snapshot.operation_id.clone());
+        let ids = queue
+            .iter()
+            .map(|row| OperationId::from_wire(row.snapshot.operation_id.as_str()));
         let own = views.started_among(ids).await;
-        queue.retain(|row| own.contains(&row.snapshot.operation_id));
+        queue.retain(|row| own.contains(row.snapshot.operation_id.as_str()));
         yaml.push_str(&operations::build_operations_yaml(&queue, super::now_unix_ms()));
     }
     // No `recentErrors`: the app keeps the last few of everybody's, so which ones are still there says how many
@@ -477,7 +478,8 @@ async fn open_dialogs<R: Runtime>(app: &AppHandle<R>, views: &GrantedViews<'_>) 
             continue;
         }
         if let Some(id) = prompt.operation_id.take() {
-            prompt.operation_id = if views.started(&id).await { Some(id) } else { None };
+            let started = views.started(&OperationId::from_wire(id.as_str())).await;
+            prompt.operation_id = started.then_some(id);
         }
         entries.push(super::format_archive_password_dialog(&prompt));
     }

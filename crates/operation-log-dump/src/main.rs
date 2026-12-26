@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use cmdr_operation_log::store::{
     OperationItemRow, open_read_connection, read_operation_items, recent_operations, reconstruct_dir_path,
 };
-use cmdr_operation_log::types::OperationAgent;
+use cmdr_operation_log::types::{OperationAgent, OperationId};
 use rusqlite::Connection;
 
 fn main() {
@@ -96,7 +96,7 @@ fn main() {
             println!("  summary: {summary}");
         }
 
-        match read_operation_items(&conn, &op.op_id, 1000) {
+        match read_operation_items(&conn, &OperationId::from_wire(op.op_id.as_str()), 1000) {
             Ok(items) => {
                 for item in &items {
                     print_item(&conn, item);

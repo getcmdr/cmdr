@@ -13,7 +13,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::store::{OperationLogStoreError, tree_item_indexes_exist};
-use crate::types::{RollbackState, TreeSummaryState};
+use crate::types::{OperationId, RollbackState, TreeSummaryState};
 
 /// Where an op's tree summary stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,7 +62,7 @@ pub struct BackfillProgress {
 /// folder indexes' build settled, and who waits for it ([`Self::when_indexes_settled`]).
 #[derive(Debug, Default)]
 pub struct BackfillRegistry {
-    running: Mutex<HashMap<String, Running>>,
+    running: Mutex<HashMap<OperationId, Running>>,
     indexes: Mutex<IndexesWatch>,
 }
 
@@ -102,15 +102,15 @@ pub(crate) enum Claim {
 
 impl BackfillRegistry {
     /// The progress of `op_id`'s running backfill, if one is running.
-    pub(crate) fn status(&self, op_id: &str) -> Option<BackfillProgress> {
+    pub(crate) fn status(&self, op_id: &OperationId) -> Option<BackfillProgress> {
         self.running.lock_ignore_poison().get(op_id).map(|r| r.progress)
     }
 
     /// Record `op_id`'s backfill progress, registering it on the first report.
-    pub(crate) fn report(&self, op_id: &str, progress: BackfillProgress) {
+    pub(crate) fn report(&self, op_id: &OperationId, progress: BackfillProgress) {
         self.running
             .lock_ignore_poison()
-            .entry(op_id.to_string())
+            .entry(op_id.clone())
             .and_modify(|r| r.progress = progress)
             .or_insert(Running {
                 progress,
@@ -119,19 +119,19 @@ impl BackfillRegistry {
     }
 
     /// Forget `op_id`'s backfill: it finished, stopped, or was cancelled.
-    pub(crate) fn remove(&self, op_id: &str) {
+    pub(crate) fn remove(&self, op_id: &OperationId) {
         self.running.lock_ignore_poison().remove(op_id);
     }
 
     /// Claim `op_id` for a new backfill, or join the one running.
-    pub(crate) fn claim(&self, op_id: &str) -> Claim {
+    pub(crate) fn claim(&self, op_id: &OperationId) -> Claim {
         let mut running = self.running.lock_ignore_poison();
         if let Some(existing) = running.get_mut(op_id) {
             existing.cancelled = false;
             return Claim::Joined;
         }
         running.insert(
-            op_id.to_string(),
+            op_id.clone(),
             Running {
                 progress: BackfillProgress { done: 0, total: 0 },
                 cancelled: false,
@@ -143,7 +143,7 @@ impl BackfillRegistry {
     /// Ask `op_id`'s running backfill to stop at its next step (the dialog closed, or
     /// moved to another op). `false` when none is running. A start that comes first
     /// takes the cancel back.
-    pub fn cancel(&self, op_id: &str) -> bool {
+    pub fn cancel(&self, op_id: &OperationId) -> bool {
         match self.running.lock_ignore_poison().get_mut(op_id) {
             Some(running) => {
                 running.cancelled = true;
@@ -190,7 +190,7 @@ impl BackfillRegistry {
     /// Whether `op_id`'s backfill was asked to stop; if so it's forgotten in the same
     /// lock, so a [`Self::claim`] that comes after starts afresh instead of joining a
     /// backfill that's stopping.
-    pub(crate) fn stop_if_cancelled(&self, op_id: &str) -> bool {
+    pub(crate) fn stop_if_cancelled(&self, op_id: &OperationId) -> bool {
         let mut running = self.running.lock_ignore_poison();
         if running.get(op_id).is_some_and(|r| r.cancelled) {
             running.remove(op_id);
@@ -208,7 +208,7 @@ impl BackfillRegistry {
 /// build it yet; then a running backfill's progress; else not built.
 pub(crate) fn read_tree_summary_status(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     registry: &BackfillRegistry,
 ) -> Result<Option<TreeSummaryStatus>, OperationLogStoreError> {
     let row = conn

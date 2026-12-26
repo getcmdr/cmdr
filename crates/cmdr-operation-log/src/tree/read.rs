@@ -15,6 +15,7 @@ use rusqlite::{Connection, OptionalExtension};
 use super::TreeAxis;
 use super::summary::{FACT_COLUMNS, OpTreeContext, RowFacts, TreeDirRow, map_facts, map_tree_dir};
 use crate::store::{IS_HISTORY_SQL, OperationLogStoreError, originals::read_original_held_by};
+use crate::types::OperationId;
 
 // Every `operation_tree_dirs` read selects the same 15 columns, in `map_tree_dir`'s order.
 
@@ -163,7 +164,7 @@ pub(crate) type DirCache = HashMap<i64, Option<TreeDirRow>>;
 /// One request's reads of one op, each row cached on first read.
 pub(crate) struct OpReader<'c> {
     conn: &'c Connection,
-    op_id: String,
+    op_id: OperationId,
     pub(crate) context: OpTreeContext,
     dirs: DirCache,
     /// Summary point reads this reader made (cache misses), for the read-count gates.
@@ -175,15 +176,15 @@ pub(crate) struct OpReader<'c> {
 }
 
 impl<'c> OpReader<'c> {
-    pub(crate) fn new(conn: &'c Connection, op_id: &str, context: OpTreeContext) -> Self {
+    pub(crate) fn new(conn: &'c Connection, op_id: &OperationId, context: OpTreeContext) -> Self {
         Self::with_dirs(conn, op_id, context, DirCache::new())
     }
 
     /// A reader that starts from `dirs`, rows an earlier reader of the same op read.
-    pub(crate) fn with_dirs(conn: &'c Connection, op_id: &str, context: OpTreeContext, dirs: DirCache) -> Self {
+    pub(crate) fn with_dirs(conn: &'c Connection, op_id: &OperationId, context: OpTreeContext, dirs: DirCache) -> Self {
         OpReader {
             conn,
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             context,
             dirs,
             dir_reads: 0,

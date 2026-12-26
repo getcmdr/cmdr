@@ -342,7 +342,7 @@ async fn a_refused_name_leaves_no_row_in_the_stored_log() {
     rig.log.writer().flush_blocking().expect("the journal flushes");
     let conn = open_read_connection(rig.log.db()).expect("journal");
     let part = &started.part_operation_ids[0];
-    let rows = read_operation_items(&conn, part, 100).expect("rows");
+    let rows = read_operation_items(&conn, &OperationId::from_wire(part), 100).expect("rows");
     assert!(
         rows.iter()
             .all(|row| row.outcome == ItemOutcome::Done && row.rollback_skip_reason.is_none()),

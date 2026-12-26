@@ -90,14 +90,16 @@ impl Rig {
 
     pub(super) fn read_op(&self, op_id: &str) -> OperationRow {
         let conn = open_read_connection(self.writer.db_path()).expect("read conn");
-        read_operation(&conn, op_id).expect("read").expect("op present")
+        read_operation(&conn, &OperationId::from_wire(op_id))
+            .expect("read")
+            .expect("op present")
     }
 
     /// An operation's persisted item rows in `seq` order — how the journal reads back
     /// after a rollback resolved each item.
     pub(super) fn read_items(&self, op_id: &str) -> Vec<OperationItemRow> {
         let conn = open_read_connection(self.writer.db_path()).expect("read conn");
-        read_operation_items(&conn, op_id, 1_000).expect("read items")
+        read_operation_items(&conn, &OperationId::from_wire(op_id), 1_000).expect("read items")
     }
 
     /// Seed an operation header + item rows + a terminal `rollback_state`, exactly
@@ -227,7 +229,8 @@ impl Rig {
     /// gone leaves this out (`copy_original_tests.rs`).
     pub(super) async fn put_originals(&self, op_id: &str) {
         let conn = open_read_connection(self.writer.db_path()).expect("read conn");
-        let units = read_typed_rollback_units(&conn, op_id, i64::MAX, 10_000).expect("read units");
+        let units =
+            read_typed_rollback_units(&conn, &OperationId::from_wire(op_id), i64::MAX, 10_000).expect("read units");
         for unit in units.iter().filter(|unit| unit.entry_type == EntryType::File) {
             let volume = self
                 .vm

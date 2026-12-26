@@ -45,7 +45,8 @@ fn side(conn: &rusqlite::Connection, dir_id: i64, name: &str) -> (String, String
 /// Every row of `op_id`, in `seq` order, resolved.
 fn shapes(db: &Path, op_id: &str) -> Vec<Shape> {
     let conn = open_read_connection(db).expect("read conn");
-    let rows: Vec<OperationItemRow> = read_operation_items(&conn, op_id, 10_000).expect("items");
+    let rows: Vec<OperationItemRow> =
+        read_operation_items(&conn, &OperationId::from_wire(op_id), 10_000).expect("items");
     rows.iter()
         .map(|r| Shape {
             entry_type: r.entry_type,
@@ -486,7 +487,9 @@ fn a_trash_with_no_known_landing_is_not_rollbackable() {
         journal::finalize_op_recorded(st.scope(), OpKind::Trash, ExecutionStatus::Done, &st.endings);
 
         let conn = open_read_connection(log.db()).expect("read conn");
-        let op = read_operation(&conn, "op").expect("read").expect("row");
+        let op = read_operation(&conn, &OperationId::from_wire("op"))
+            .expect("read")
+            .expect("row");
         assert_eq!(op.rollback_state, RollbackState::NotRollbackable);
         assert_eq!(op.not_rollbackable_reason, Some(reason));
     }
@@ -562,7 +565,9 @@ fn a_volume_items_search_leaves_join_under_its_app_paths() {
         ]
     );
     let conn = open_read_connection(log.db()).expect("read conn");
-    let op = read_operation(&conn, "op").expect("read").expect("row");
+    let op = read_operation(&conn, &OperationId::from_wire("op"))
+        .expect("read")
+        .expect("row");
     assert_eq!(op.search_coverage, SearchCoverage::TopLevelOnly);
     assert_eq!(
         op.search_coverage_reason,

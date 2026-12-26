@@ -29,7 +29,7 @@ use crate::tree::status::{BackfillProgress, BackfillRegistry, Claim, UnbuiltReas
 use crate::tree::summary::{
     AGGREGATE_CHUNK, OpTreeContext, RowFacts, TreeDelta, read_facts_after, read_op_tree_context,
 };
-use crate::types::{EntryType, RollbackState};
+use crate::types::{EntryType, OperationId, RollbackState};
 use crate::writer::{OperationLogWriter, TreeSummaryWrite};
 
 /// What asking for an op's backfill answered.
@@ -104,7 +104,7 @@ pub struct TreeBackfillEvent {
 /// One op's backfill, claimed in the registry until it ends or is dropped. Drive it
 /// with [`Self::step`] until it answers [`TreeBackfillStep::Finished`].
 pub struct TreeBackfill {
-    op_id: String,
+    op_id: OperationId,
     conn: Connection,
     writer: OperationLogWriter,
     registry: Arc<BackfillRegistry>,
@@ -130,7 +130,7 @@ impl TreeBackfill {
     /// opens, every op is unknown. Cancel through `log.tree_backfills()`.
     pub fn start(
         log: &OperationLog,
-        op_id: &str,
+        op_id: &OperationId,
     ) -> Result<(TreeBackfillStart, Option<TreeBackfill>), OperationLogStoreError> {
         match log.writer() {
             Some(writer) => Self::start_on(&writer, log.tree_backfills(), op_id),
@@ -142,7 +142,7 @@ impl TreeBackfill {
     pub(crate) fn start_on(
         writer: &OperationLogWriter,
         registry: &Arc<BackfillRegistry>,
-        op_id: &str,
+        op_id: &OperationId,
     ) -> Result<(TreeBackfillStart, Option<TreeBackfill>), OperationLogStoreError> {
         let conn = open_read_connection(writer.db_path())?;
         match read_readiness(&conn, op_id)? {
@@ -155,7 +155,7 @@ impl TreeBackfill {
             return Ok((TreeBackfillStart::Joined, None));
         }
         let job = TreeBackfill {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             conn,
             writer: writer.clone(),
             registry: Arc::clone(registry),
@@ -166,7 +166,7 @@ impl TreeBackfill {
     }
 
     /// The op this backfill builds.
-    pub fn op_id(&self) -> &str {
+    pub fn op_id(&self) -> &OperationId {
         &self.op_id
     }
 
@@ -324,7 +324,7 @@ enum Readiness {
 /// The op's own readiness, deliberately NOT `read_tree_summary_status`: that one puts
 /// the journal's folder indexes first, and a backfill doesn't need them (it reads by
 /// `(op_id, seq)`, and its one write queues behind their build on the writer).
-fn read_readiness(conn: &Connection, op_id: &str) -> Result<Readiness, OperationLogStoreError> {
+fn read_readiness(conn: &Connection, op_id: &OperationId) -> Result<Readiness, OperationLogStoreError> {
     let Some(context) = read_op_tree_context(conn, op_id)? else {
         return Ok(Readiness::Gone);
     };

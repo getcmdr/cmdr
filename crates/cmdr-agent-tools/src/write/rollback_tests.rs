@@ -17,7 +17,7 @@ use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, RollbackState};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId, RollbackState};
 use cmdr_operation_log::writer::OpenOperation;
 use cmdr_operations::host::OperationEventSink;
 use cmdr_operations::testing::{QueuedOperationFixture, TestOperationLog};
@@ -51,7 +51,7 @@ fn call_by(initiator: Initiator) -> CallCtx {
 fn agreed_rollback(operation_id: &str) -> CallCtx {
     CallCtx {
         consent: Consent::AgreedRollback {
-            operation_id: operation_id.to_string(),
+            operation_id: OperationId::from_wire(operation_id),
             cautions: Vec::new(),
         },
         ..agent_call()
@@ -62,7 +62,7 @@ fn agreed_rollback(operation_id: &str) -> CallCtx {
 fn agreed_rollback_to(operation_id: &str, cautions: Vec<crate::ctx::Caution>) -> CallCtx {
     CallCtx {
         consent: Consent::AgreedRollback {
-            operation_id: operation_id.to_string(),
+            operation_id: OperationId::from_wire(operation_id),
             cautions,
         },
         ..agent_call()
@@ -93,7 +93,10 @@ async fn finished(log: &TestOperationLog, answer: &Value) -> String {
 /// The operation's journaled rollback state.
 fn state_of(log: &TestOperationLog, id: &str) -> RollbackState {
     let conn = open_read_connection(log.db()).expect("read connection");
-    read_operation(&conn, id).expect("read").expect("a row").rollback_state
+    read_operation(&conn, &OperationId::from_wire(id))
+        .expect("read")
+        .expect("a row")
+        .rollback_state
 }
 
 fn read(rig: &Rig, rel: &str) -> String {
@@ -506,8 +509,8 @@ impl OperationEventSink for HoldsTheEnd {
 }
 
 impl SettledOps for HoldsTheEnd {
-    fn settled(&self, operation_id: &str) -> Option<SettledOp> {
-        let ended = self.ended.borrow().iter().any(|id| id == operation_id);
+    fn settled(&self, operation_id: &OperationId) -> Option<SettledOp> {
+        let ended = self.ended.borrow().iter().any(|id| id == operation_id.as_str());
         ended.then_some(SettledOp {
             operation_type: WriteOperationType::Copy,
             ending: SettledEnding::Completed,
@@ -640,7 +643,7 @@ async fn a_stopped_call_leaves_the_rollback_running_and_it_still_finishes() {
     rig.make("docs/a.txt", "from a");
     let id = copied(&rig, &log, Initiator::Agent, &["docs/a.txt"]).await;
     // A call stopped before that starts nothing (`a_call_stopped_during_that_wait_starts_no_rollback`).
-    let left = cmdr_operation_log::types::OperationId::from_wire(id.as_str());
+    let left = OperationId::from_wire(id.as_str());
     rig._engine.operation_left_the_list(&left).await;
     let cancel = CancellationToken::new();
     cancel.cancel();

@@ -267,7 +267,7 @@ pub(super) fn last_hop_of(conn: &Connection, kind: OpKind, unit: &RollbackUnit, 
         return None;
     }
     let private = unit.source_path.file_name()?.wire().into_owned();
-    let row = row_leading_to(conn, op_id.as_str(), &private).unwrap_or_else(|e| {
+    let row = row_leading_to(conn, op_id, &private).unwrap_or_else(|e| {
         log::warn!(target: "operation_log", "rollback: reading a rotation's rows failed: {e}");
         None
     });
@@ -290,7 +290,7 @@ pub(super) fn home_of(
     if last_seq == unit.seq {
         return Some(before);
     }
-    let row = read_item_row(conn, op_id.as_str(), last_seq).ok().flatten();
+    let row = read_item_row(conn, op_id, last_seq).ok().flatten();
     let reading = row.and_then(|row| reader.unit_of(conn, &row).ok());
     match reading.map(|reading| live_roots.rebase(reading)) {
         Some(UnitReading::Read(last)) => Some(last.source_path),
@@ -333,7 +333,7 @@ pub(super) fn rejoin_halves(conn: &Connection, writer: &OperationLogWriter, op_i
         skip_reason: None,
         came_home: None,
     };
-    let rejoined = half_undone_pairs(conn, op_id.as_str(), BULK_RENAME_TEMP_PREFIX).and_then(|pairs| {
+    let rejoined = half_undone_pairs(conn, op_id, BULK_RENAME_TEMP_PREFIX).and_then(|pairs| {
         if pairs.is_empty() {
             return Ok(());
         }
@@ -397,7 +397,7 @@ fn first_hop_awaits(conn: &Connection, op_id: &OperationId, private: &AppPath) -
     let Some(name) = private.file_name() else {
         return false;
     };
-    awaits_leaving(conn, op_id.as_str(), &name.wire()).unwrap_or_else(|e| {
+    awaits_leaving(conn, op_id, &name.wire()).unwrap_or_else(|e| {
         log::warn!(target: "operation_log", "rollback: reading a rotation's rows failed: {e}");
         true
     })

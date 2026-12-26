@@ -5,6 +5,7 @@
 use super::*;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::PathArithmetic;
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 use std::future::Future;
 use std::path::Path;
@@ -90,7 +91,7 @@ async fn a_volume_rename_journals_a_backslash_name_as_one_name() {
         .into_iter()
         .find(|op| op.kind == OpKind::Rename)
         .expect("the rename's row");
-    let items = read_operation_items(&conn, &op.op_id, 10).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(&op.op_id), 10).expect("items");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].source_name, "a\\b.txt");
     assert_eq!(items[0].dest_name.as_deref(), Some("c\\d.txt"));
@@ -131,7 +132,7 @@ async fn an_instant_rename_journals_its_row_through_the_real_store() {
         .into_iter()
         .filter(|op| op.kind == OpKind::Rename)
         .map(|op| {
-            let items = read_operation_items(&conn, &op.op_id, 10).expect("items");
+            let items = read_operation_items(&conn, &OperationId::from_wire(&op.op_id), 10).expect("items");
             (op, items)
         })
         .find(|(_, items)| items.iter().any(|item| item.source_name == old_name))

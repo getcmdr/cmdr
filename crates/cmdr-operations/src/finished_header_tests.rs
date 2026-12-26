@@ -10,7 +10,7 @@ use std::time::Duration;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{AppTestDir, wait_until_async};
 use cmdr_operation_log::store::{open_read_connection, read_operation, read_operation_items};
-use cmdr_operation_log::types::Initiator;
+use cmdr_operation_log::types::{Initiator, OperationId};
 
 use super::OperationEventSink;
 use super::event_sinks::CollectorEventSink;
@@ -82,8 +82,10 @@ impl Header {
 /// `op_id`'s header and the volumes its rows name.
 fn read_header(log: &TestOperationLog, op_id: &str) -> Header {
     let conn = open_read_connection(log.db()).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
-    let items = read_operation_items(&conn, op_id, 100).expect("items");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 100).expect("items");
     let volume_of = |dir_id: i64| {
         conn.query_row("SELECT volume_id FROM dirs WHERE dir_id = ?1", [dir_id], |r| {
             r.get::<_, String>(0)

@@ -59,14 +59,18 @@ fn outcomes(rig: &Rig, id: &OperationId) -> Vec<ItemOutcome> {
 /// What the history shows of the operation: how many items.
 fn shown(rig: &Rig, id: &OperationId) -> u32 {
     let conn = open_read_connection(rig.log.db()).expect("read conn");
-    let detail = query::get_operation(&conn, id.as_str(), 10, 0).expect("read");
+    let detail = query::get_operation(&conn, &id, 10, 0).expect("read");
     detail.expect("the operation").total_items
 }
 
 /// How many items the history says the undo of `id` put back.
 fn undone_in_the_history(rig: &Rig, id: &OperationId) -> u64 {
     let conn = open_read_connection(rig.log.db()).expect("read conn");
-    let op = |id: &str| read_operation(&conn, id).expect("read").expect("the operation");
+    let op = |id: &str| {
+        read_operation(&conn, &OperationId::from_wire(id))
+            .expect("read")
+            .expect("the operation")
+    };
     let undo = op(&op(id.as_str()).inverse_op_id.expect("its undo"));
     assert_eq!(undo.items_done, undo.item_count, "nothing was skipped");
     undo.items_done
@@ -266,9 +270,7 @@ async fn a_history_that_takes_no_rows_does_not_stop_the_change() {
     assert_eq!(ran.complete().files_processed, 3);
     assert_eq!(modes(&rig, &names).await, [CHANGED; 3]);
     let conn = open_read_connection(rig.log.db()).expect("read conn");
-    let op = read_operation(&conn, ran.id.as_str())
-        .expect("read")
-        .expect("the operation");
+    let op = read_operation(&conn, &ran.id).expect("read").expect("the operation");
     assert_eq!(
         (op.rollback_state, op.not_rollbackable_reason),
         (

@@ -9,7 +9,7 @@ use crate::store::{
     OperationLogStore, operation_log_db_path, ops_in_rolling_back, read_inverse_op, read_operation,
     read_operation_items, read_typed_rollback_units, reconstruct_dir_path,
 };
-use crate::types::OperationId;
+use crate::types::{OperationId, test_op_id};
 
 /// Open a fresh store + writer over one temp-dir DB. The store owns the schema
 /// lifecycle; the writer opens its own write connection. Shared with
@@ -126,7 +126,9 @@ fn open_record_finalize_round_trips_one_operation() {
     writer.flush_blocking().expect("flush");
 
     // Read the header back.
-    let op = read_operation(store.conn(), "op-1").expect("read op").expect("present");
+    let op = read_operation(store.conn(), &test_op_id("op-1"))
+        .expect("read op")
+        .expect("present");
     assert_eq!(op.kind, OpKind::Copy);
     assert_eq!(op.initiator, Initiator::User);
     assert_eq!(op.execution_status, ExecutionStatus::Done);
@@ -141,7 +143,7 @@ fn open_record_finalize_round_trips_one_operation() {
     assert_eq!(op.dev_summary.as_deref(), Some("Copy 3 items"));
 
     // Read the items back in seq order.
-    let items = read_operation_items(store.conn(), "op-1", 100).expect("read items");
+    let items = read_operation_items(store.conn(), &test_op_id("op-1"), 100).expect("read items");
     assert_eq!(items.len(), 3);
     assert_eq!(items[0].seq, 0);
     assert_eq!(items[0].source_name, "Photo.JPG");
@@ -328,7 +330,7 @@ fn rollback_units_page_streams_reverse_and_excludes_search_leaves() {
 
     let conn = store.conn();
     // First page of 2: newest seq first (2, 1).
-    let page1 = read_typed_rollback_units(conn, "op", i64::MAX, 2).expect("page1");
+    let page1 = read_typed_rollback_units(conn, &test_op_id("op"), i64::MAX, 2).expect("page1");
     assert_eq!(page1.iter().map(|u| u.seq).collect::<Vec<_>>(), vec![2, 1]);
     assert_eq!(page1[0].source_path.as_str(), "/src/c");
     assert_eq!(page1[0].dest_path.as_ref().map(|p| p.as_str()), Some("/dst/c"));
@@ -338,9 +340,9 @@ fn rollback_units_page_streams_reverse_and_excludes_search_leaves() {
     // Next page: everything with seq < 1 ⇒ just seq 0. The search-only leaf (seq
     // 3) never appears in any page.
     let cursor = page1.last().expect("last").seq;
-    let page2 = read_typed_rollback_units(conn, "op", cursor, 2).expect("page2");
+    let page2 = read_typed_rollback_units(conn, &test_op_id("op"), cursor, 2).expect("page2");
     assert_eq!(page2.iter().map(|u| u.seq).collect::<Vec<_>>(), vec![0]);
-    let all: Vec<_> = read_typed_rollback_units(conn, "op", i64::MAX, 100)
+    let all: Vec<_> = read_typed_rollback_units(conn, &test_op_id("op"), i64::MAX, 100)
         .expect("all")
         .into_iter()
         .map(|u| u.seq)
@@ -385,7 +387,7 @@ fn rollback_unit_keeps_the_exact_spelling_of_a_case_twin_folder() {
     }
     writer.flush_blocking().expect("flush");
 
-    let units = read_typed_rollback_units(store.conn(), "op-lower", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(store.conn(), &test_op_id("op-lower"), i64::MAX, 10).expect("units");
     assert_eq!(units.len(), 1);
     assert_eq!(
         units[0].dest_path.as_ref().map(|p| p.as_str()),
@@ -443,7 +445,9 @@ fn set_rollback_state_and_item_outcomes_persist() {
     writer
         .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("set rolling_back");
-    let op = read_operation(store.conn(), "op").expect("read").expect("row");
+    let op = read_operation(store.conn(), &test_op_id("op"))
+        .expect("read")
+        .expect("row");
     assert_eq!(op.rollback_state, RollbackState::RollingBack);
 
     writer
@@ -469,9 +473,11 @@ fn set_rollback_state_and_item_outcomes_persist() {
         .set_rollback_state(&OperationId::from_wire("op"), RollbackState::PartiallyRolledBack, None)
         .expect("set partial");
 
-    let op = read_operation(store.conn(), "op").expect("read").expect("row");
+    let op = read_operation(store.conn(), &test_op_id("op"))
+        .expect("read")
+        .expect("row");
     assert_eq!(op.rollback_state, RollbackState::PartiallyRolledBack);
-    let items = read_operation_items(store.conn(), "op", 100).expect("items");
+    let items = read_operation_items(store.conn(), &test_op_id("op"), 100).expect("items");
     assert_eq!(items[0].outcome, ItemOutcome::RolledBack);
     assert_eq!(items[1].outcome, ItemOutcome::Skipped);
     // The skip's reason rides along; a reversed item has none to report.
@@ -491,7 +497,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
             }],
         )
         .expect("set outcomes on retry");
-    let items = read_operation_items(store.conn(), "op", 100).expect("items");
+    let items = read_operation_items(store.conn(), &test_op_id("op"), 100).expect("items");
     assert_eq!(items[1].outcome, ItemOutcome::RolledBack);
     assert_eq!(
         items[1].rollback_skip_reason, None,
@@ -534,12 +540,12 @@ fn reconcile_reads_find_rolling_back_ops_and_their_inverse() {
         .map(|o| o.op_id)
         .collect();
     assert_eq!(rolling, vec!["orig".to_string()], "only the mid-rollback op");
-    let inverse = read_inverse_op(store.conn(), "orig")
+    let inverse = read_inverse_op(store.conn(), &test_op_id("orig"))
         .expect("inverse")
         .expect("present");
     assert_eq!(inverse.op_id, "inv");
     assert!(
-        read_inverse_op(store.conn(), "never-rolled-back")
+        read_inverse_op(store.conn(), &test_op_id("never-rolled-back"))
             .expect("none")
             .is_none(),
         "no inverse ⇒ None"
@@ -588,7 +594,7 @@ fn a_recorded_dest_identity_round_trips_through_the_journal() {
         .expect("record");
     writer.flush_blocking().expect("flush");
 
-    let units = read_typed_rollback_units(store.conn(), "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(store.conn(), &test_op_id("op"), i64::MAX, 10).expect("units");
     let identities: Vec<_> = units.iter().map(|u| (u.seq, u.dest_identity)).collect();
     assert_eq!(identities, vec![(1, None), (0, Some(landed))]);
 }
@@ -659,7 +665,7 @@ fn an_attributes_change_round_trips_and_a_damaged_one_reads_as_none() {
         )
         .expect("damage one row");
 
-    let units = read_typed_rollback_units(store.conn(), "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(store.conn(), &test_op_id("op"), i64::MAX, 10).expect("units");
     let read: Vec<_> = units.iter().map(|u| (u.seq, u.attributes)).collect();
     assert_eq!(read, vec![(1, None), (0, Some(change))]);
 }
@@ -721,7 +727,7 @@ fn batches_past_the_channel_capacity_all_land_in_order() {
     assert_eq!(outcome.rollback_unit_rows, batches as u64);
 
     let conn = crate::store::open_read_connection(&operation_log_db_path(dir.path())).expect("read conn");
-    let items = read_operation_items(&conn, "op-many", u32::MAX).expect("items");
+    let items = read_operation_items(&conn, &test_op_id("op-many"), u32::MAX).expect("items");
     let seqs: Vec<i64> = items.iter().map(|i| i.seq).collect();
     assert_eq!(seqs, (0..batches as i64).collect::<Vec<_>>());
 }

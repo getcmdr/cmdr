@@ -267,12 +267,12 @@ pub async fn queue_move_locked(host: &Host, ctx: &CallCtx, params: &Value) -> To
 fn steer(
     engine: Option<&Operations>,
     request: &QueueRequest,
-    own: Option<&HashSet<String>>,
+    own: Option<&HashSet<OperationId>>,
 ) -> Result<QueueOutcome, Failure<QueueRefusal>> {
     let by_id = || {
         let id = operation_id_from(request.operation_id.as_deref(), "an operation id for that action")?;
         match own {
-            Some(own) if !own.contains(id.as_str()) => Err(not_controllable(&id)),
+            Some(own) if !own.contains(&id) => Err(not_controllable(&id)),
             _ => Ok(id),
         }
     };
@@ -379,9 +379,9 @@ fn answer_locked(
 fn cancel(
     engine: Option<&Operations>,
     request: &QueueRequest,
-    own: Option<&HashSet<String>>,
+    own: Option<&HashSet<OperationId>>,
 ) -> Result<QueueOutcome, Failure<QueueRefusal>> {
-    let steers = |id: &OperationId| own.is_none_or(|own| own.contains(id.as_str()));
+    let steers = |id: &OperationId| own.is_none_or(|own| own.contains(id));
     if let Some(names) = &request.operation_ids {
         let ids: Vec<OperationId> = names.iter().map(|id| OperationId::from_wire(id.as_str())).collect();
         if ids.is_empty() {
@@ -522,7 +522,7 @@ fn it_them(count: usize) -> &'static str {
 /// been a no-op anyway.
 fn require_controllable(engine: Option<&Operations>, operation_id: &OperationId) -> Result<(), Failure<QueueRefusal>> {
     let operations = engine.map(Operations::list_operations).unwrap_or_default();
-    if is_controllable(&operations, operation_id.as_str()) {
+    if is_controllable(&operations, operation_id) {
         Ok(())
     } else {
         Err(not_controllable(operation_id))
@@ -539,7 +539,7 @@ fn not_controllable(operation_id: &OperationId) -> Failure<QueueRefusal> {
 /// agent under a grant.
 fn sweep_own(
     engine: Option<&Operations>,
-    own: &HashSet<String>,
+    own: &HashSet<OperationId>,
     status: LifecycleStatus,
     flip: impl Fn(&Operations, &OperationId) -> PauseOutcome,
 ) -> PauseAllOutcome {
@@ -548,7 +548,7 @@ fn sweep_own(
     };
     ops.list_operations()
         .iter()
-        .filter(|op| op.status == status && own.contains(&op.operation_id))
+        .filter(|op| op.status == status && own.contains(op.operation_id.as_str()))
         .map(|op| flip(ops, &OperationId::from_wire(op.operation_id.as_str())))
         .collect()
 }
@@ -560,10 +560,10 @@ fn sweep_own(
 /// operation stopped (`cmdr-operations` DETAILS § "Retained failures"). Those
 /// ids are long over, so acting on one is precisely the silent no-op this guard
 /// exists to turn into a refusal. Typed status match, never a message test.
-fn is_controllable(operations: &[OperationSnapshot], operation_id: &str) -> bool {
+fn is_controllable(operations: &[OperationSnapshot], operation_id: &OperationId) -> bool {
     operations
         .iter()
-        .any(|op| op.operation_id == operation_id && op.status != LifecycleStatus::Failed)
+        .any(|op| op.operation_id == operation_id.as_str() && op.status != LifecycleStatus::Failed)
 }
 
 #[cfg(test)]

@@ -154,7 +154,7 @@ fn a_crash_after_the_timer_fired_keeps_the_rows_of_an_operation_standing_still()
     assert_eq!(written_in_order(&path, &moved), ["f0", "f1", "f2"]);
     let conn = open_read_connection(&path).expect("read conn");
     let state = |op: &OperationId| {
-        let row = read_operation(&conn, op.as_str()).expect("read").expect("row");
+        let row = read_operation(&conn, &op).expect("read").expect("row");
         (row.rollback_state, row.not_rollbackable_reason)
     };
     assert_eq!(state(&copy), (RollbackState::Rollbackable, None));
@@ -259,7 +259,7 @@ fn rows_taken_back_are_never_flushed_and_their_neighbors_are() {
     disk.journal.flush_by_timer();
     disk.writer.flush_blocking().expect("flush");
     let conn = open_read_connection(&disk.path).expect("read conn");
-    let names: Vec<String> = crate::store::read_operation_items(&conn, op.as_str(), 10)
+    let names: Vec<String> = crate::store::read_operation_items(&conn, &op, 10)
         .expect("items")
         .into_iter()
         .map(|item| item.source_name)
@@ -268,7 +268,7 @@ fn rows_taken_back_are_never_flushed_and_their_neighbors_are() {
 
     let outcome = disk.journal.finalize(&op, ended(OpKind::Move));
     assert_eq!(outcome.rollback_unit_rows, 1);
-    let state = read_operation(&conn, op.as_str()).expect("read").expect("row");
+    let state = read_operation(&conn, &op).expect("read").expect("row");
     assert_eq!(state.rollback_state, RollbackState::Rollbackable);
 }
 
@@ -523,6 +523,6 @@ fn the_timer_racing_full_batches_and_the_end_loses_and_doubles_nothing() {
     let expected: Vec<String> = (0..TOTAL).map(|i| format!("f{i}")).collect();
     assert_eq!(disk.written(&op), expected);
     let conn = open_read_connection(&disk.path).expect("read conn");
-    let state = read_operation(&conn, op.as_str()).expect("read").expect("row");
+    let state = read_operation(&conn, &op).expect("read").expect("row");
     assert_eq!(state.rollback_state, RollbackState::Rollbackable);
 }

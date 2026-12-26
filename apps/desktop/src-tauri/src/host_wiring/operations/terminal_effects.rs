@@ -30,9 +30,9 @@ pub(crate) trait TerminalEffects {
     /// MCP's terminal ring, which `await operation_complete` and `operation_status` read. It
     /// signals no waiter yet: the skip list arrives with `write-settled` ([`Self::note_settled`]),
     /// and a waiter woken before it would read "completed" with nothing left out.
-    fn record_terminal(&self, operation_id: &str, outcome: SettledOp);
+    fn record_terminal(&self, operation_id: &OperationId, outcome: SettledOp);
     /// `write-settled`: the skip list joins the ring entry, then waiters wake.
-    fn note_settled(&self, operation_id: &str, skipped: Option<SkippedItems>);
+    fn note_settled(&self, operation_id: &OperationId, skipped: Option<SkippedItems>);
     /// The one log line that keeps a failure's technical reason.
     fn warn_failure(&self, event: &WriteErrorEvent);
     /// The manager's out-of-band failure list.
@@ -43,10 +43,10 @@ pub(crate) trait TerminalEffects {
     /// The pane's free-space readout re-reads purgeable space on its next poll.
     fn expect_space_change(&self);
     /// A promised drop's folder the operation read from goes (`drop_in/folders.rs`).
-    fn release_drop_folder(&self, operation_id: &str);
+    fn release_drop_folder(&self, operation_id: &OperationId);
     /// A paste of a clipboard-marked cut (Explorer's Ctrl+X) settles: told to the source when the
     /// move took everything (`moved_all`), forgotten otherwise (`clipboard/cut_paste.rs`).
-    fn settle_clipboard_cut(&self, operation_id: &str, moved_all: bool);
+    fn settle_clipboard_cut(&self, operation_id: &OperationId, moved_all: bool);
 }
 
 /// The production effects, retaining failures on `operations` (`None` only
@@ -60,13 +60,13 @@ impl TerminalEffects for AppTerminalEffects<'_> {
         emit_completion_analytics(event);
     }
 
-    fn record_terminal(&self, operation_id: &str, outcome: SettledOp) {
+    fn record_terminal(&self, operation_id: &OperationId, outcome: SettledOp) {
         // Asked while the queue still holds it, so the entry is there.
-        let agent = agent_ops().agent_of(&OperationId::from_wire(operation_id));
+        let agent = agent_ops().agent_of(operation_id);
         terminal_ops::record_quietly(operation_id, outcome, agent);
     }
 
-    fn note_settled(&self, operation_id: &str, skipped: Option<SkippedItems>) {
+    fn note_settled(&self, operation_id: &OperationId, skipped: Option<SkippedItems>) {
         terminal_ops::settle(operation_id, skipped);
     }
 
@@ -125,11 +125,11 @@ impl TerminalEffects for AppTerminalEffects<'_> {
         cmdr_local::live_space::expect_space_change();
     }
 
-    fn release_drop_folder(&self, operation_id: &str) {
+    fn release_drop_folder(&self, operation_id: &OperationId) {
         crate::drop_in::folders::release_for_operation(operation_id);
     }
 
-    fn settle_clipboard_cut(&self, operation_id: &str, moved_all: bool) {
+    fn settle_clipboard_cut(&self, operation_id: &OperationId, moved_all: bool) {
         crate::clipboard::cut_paste::settle_for_operation(operation_id, moved_all);
     }
 }
@@ -157,6 +157,7 @@ fn took_everything(event: &WriteCompleteEvent) -> bool {
 /// `write-complete`: analytics, then the ring, the drop-folder release, the clipboard cut's
 /// settle, then the emit.
 pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emit: impl FnOnce(WriteCompleteEvent)) {
+    let operation_id = OperationId::from_wire(event.operation_id.as_str());
     // Categorical only (op, a count bucket, a bool); never names or paths. Fires
     // before the emit so it can read the event the emit moves.
     fx.completion_analytics(&event);
@@ -164,7 +165,7 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
     // `listing_errors` uses), since the manager removes the op before
     // `operations-changed` could carry a terminal status.
     fx.record_terminal(
-        &event.operation_id,
+        &operation_id,
         SettledOp {
             operation_type: event.operation_type,
             ending: SettledEnding::Completed,
@@ -176,16 +177,17 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
         },
     );
     // The copy out of a promised drop's folder is done with it.
-    fx.release_drop_folder(&event.operation_id);
+    fx.release_drop_folder(&operation_id);
     // A paste of an Explorer cut tells Explorer, off this thread.
-    fx.settle_clipboard_cut(&event.operation_id, took_everything(&event));
+    fx.settle_clipboard_cut(&operation_id, took_everything(&event));
     emit(event);
 }
 
 /// `write-cancelled`: the ring, the drop-folder release, the clipboard cut forgotten, then the emit.
 pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, emit: impl FnOnce(WriteCancelledEvent)) {
+    let operation_id = OperationId::from_wire(event.operation_id.as_str());
     fx.record_terminal(
-        &event.operation_id,
+        &operation_id,
         SettledOp {
             operation_type: event.operation_type,
             ending: SettledEnding::Cancelled,
@@ -196,18 +198,19 @@ pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, e
             skipped: SkipList::Pending,
         },
     );
-    fx.release_drop_folder(&event.operation_id);
-    fx.settle_clipboard_cut(&event.operation_id, false);
+    fx.release_drop_folder(&operation_id);
+    fx.settle_clipboard_cut(&operation_id, false);
     emit(event);
 }
 
 /// `write-error`: the ring, the `warn!`, the retained failure, the clipboard cut forgotten, then
 /// the emit. A failed copy KEEPS its drop folder, so the error dialog's Retry still finds the files.
 pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: impl FnOnce(WriteErrorEvent)) {
+    let operation_id = OperationId::from_wire(event.operation_id.as_str());
     // How far it got, when it measured anything before it stopped.
     let stop = event.progress_at_stop.as_ref();
     fx.record_terminal(
-        &event.operation_id,
+        &operation_id,
         SettledOp {
             operation_type: event.operation_type,
             ending: SettledEnding::Failed,
@@ -218,7 +221,7 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
             skipped: SkipList::Pending,
         },
     );
-    fx.settle_clipboard_cut(&event.operation_id, false);
+    fx.settle_clipboard_cut(&operation_id, false);
     fx.warn_failure(&event);
     fx.note_volume_gone(&event);
     // Retained so the failure outlives the record the manager is about to
@@ -230,7 +233,8 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
 
 /// `write-settled`: the skip list into the ring and the waiters woken, the free-space hint, then the emit.
 pub(crate) fn settled(fx: &impl TerminalEffects, event: WriteSettledEvent, emit: impl FnOnce(WriteSettledEvent)) {
-    fx.note_settled(&event.operation_id, event.skipped.clone());
+    let operation_id = OperationId::from_wire(event.operation_id.as_str());
+    fx.note_settled(&operation_id, event.skipped.clone());
     fx.expect_space_change();
     emit(event);
 }

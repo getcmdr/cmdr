@@ -9,7 +9,7 @@ use super::status::{BackfillProgress, BackfillRegistry, UnbuiltReason};
 use super::summary::{TreeDirRow, read_op_tree_context, read_tree_dirs};
 use super::test_support::{Journal, created_dir, item, journal};
 use crate::tree_backfill::{TreeBackfill, TreeBackfillEnd, TreeBackfillStart, TreeBackfillStep};
-use crate::types::{EntryType, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
+use crate::types::{EntryType, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason, test_op_id};
 use crate::writer::{JournalItem, PruneRequest};
 
 fn file(seq: i64, src: (&str, &str), dest: Option<(&str, &str)>, size: i64) -> JournalItem {
@@ -128,7 +128,7 @@ fn sql(j: &Journal, statement: &str) {
 /// Turn `op_id` into what a pre-summary journal holds: no summary rows, no own
 /// folders, not built. Answers the rows the writer had kept, for comparison.
 fn make_pre_summary(j: &Journal, op_id: &str) -> Vec<TreeDirRow> {
-    let kept = read_tree_dirs(&j.read(), op_id).expect("summary rows");
+    let kept = read_tree_dirs(&j.read(), &test_op_id(op_id)).expect("summary rows");
     sql(
         j,
         &format!(
@@ -142,7 +142,7 @@ fn make_pre_summary(j: &Journal, op_id: &str) -> Vec<TreeDirRow> {
 
 fn start(j: &Journal, registry: &Arc<BackfillRegistry>, op_id: &str) -> (TreeBackfillStart, Option<TreeBackfill>) {
     j.writer.flush_blocking().expect("flush");
-    TreeBackfill::start_on(&j.writer, registry, op_id).expect("start")
+    TreeBackfill::start_on(&j.writer, registry, &test_op_id(op_id)).expect("start")
 }
 
 fn started(j: &Journal, registry: &Arc<BackfillRegistry>, op_id: &str) -> TreeBackfill {
@@ -181,9 +181,13 @@ fn a_backfill_builds_exactly_what_the_writer_would_have_kept() {
         assert_eq!(end, TreeBackfillEnd::Built, "{op_id}");
         let last = progress.last().expect("progress");
         assert!(last.total > 0 && last.done == last.total, "{op_id}: read every row");
-        assert_eq!(read_tree_dirs(&j.read(), op_id).expect("rows"), kept, "{op_id}");
+        assert_eq!(
+            read_tree_dirs(&j.read(), &test_op_id(op_id)).expect("rows"),
+            kept,
+            "{op_id}"
+        );
         j.assert_exact(op_id);
-        assert_eq!(registry.status(op_id), None, "{op_id}: the claim is gone");
+        assert_eq!(registry.status(&test_op_id(op_id)), None, "{op_id}: the claim is gone");
     }
 }
 
@@ -226,7 +230,9 @@ fn a_folder_row_that_cant_get_its_own_folder_leaves_the_op_unbuilt() {
     let (end, _) = drive(&mut started(&j, &registry, "move"));
 
     assert_eq!(end, TreeBackfillEnd::Unreadable);
-    let context = read_op_tree_context(&j.read(), "move").expect("context").expect("op");
+    let context = read_op_tree_context(&j.read(), &test_op_id("move"))
+        .expect("context")
+        .expect("op");
     assert!(!context.built, "nothing is stamped, so the next open retries");
 }
 
@@ -248,13 +254,13 @@ fn a_cancelled_backfill_stamps_nothing_and_a_rerun_completes() {
         TreeBackfillStep::Progress(BackfillProgress { done: 4_096, .. })
     ));
     assert_eq!(
-        registry.status("op"),
+        registry.status(&test_op_id("op")),
         Some(BackfillProgress {
             done: 4_096,
             total: 5_000
         })
     );
-    registry.cancel("op");
+    registry.cancel(&test_op_id("op"));
     assert_eq!(job.step(), TreeBackfillStep::Finished(TreeBackfillEnd::Cancelled));
     assert_eq!(
         job.step(),
@@ -262,12 +268,12 @@ fn a_cancelled_backfill_stamps_nothing_and_a_rerun_completes() {
         "it stays over"
     );
     assert_eq!(j.summary_state("op"), None, "nothing stamped");
-    assert!(read_tree_dirs(&j.read(), "op").expect("rows").is_empty());
-    assert_eq!(registry.status("op"), None);
+    assert!(read_tree_dirs(&j.read(), &test_op_id("op")).expect("rows").is_empty());
+    assert_eq!(registry.status(&test_op_id("op")), None);
 
     let (end, _) = drive(&mut started(&j, &registry, "op"));
     assert_eq!(end, TreeBackfillEnd::Built);
-    assert_eq!(read_tree_dirs(&j.read(), "op").expect("rows"), kept);
+    assert_eq!(read_tree_dirs(&j.read(), &test_op_id("op")).expect("rows"), kept);
 }
 
 /// One backfill per op: a second ask joins it, and a join takes back a cancel the
@@ -282,7 +288,7 @@ fn a_second_ask_joins_and_takes_back_a_cancel() {
 
     let mut job = started(&j, &registry, "op");
     job.step();
-    registry.cancel("op");
+    registry.cancel(&test_op_id("op"));
     assert!(matches!(start(&j, &registry, "op"), (TreeBackfillStart::Joined, None)));
     assert_eq!(drive(&mut job).0, TreeBackfillEnd::Built);
     assert!(
@@ -300,7 +306,7 @@ fn a_dropped_job_frees_its_op() {
     j.finalize("op", RollbackState::Rollbackable, 5);
     make_pre_summary(&j, "op");
     drop(started(&j, &registry, "op"));
-    assert_eq!(registry.status("op"), None);
+    assert_eq!(registry.status(&test_op_id("op")), None);
     drive(&mut started(&j, &registry, "op"));
     j.assert_exact("op");
 }
@@ -333,7 +339,7 @@ fn outcomes_that_land_mid_backfill_make_it_start_over() {
         "it read again"
     );
     j.assert_exact("op");
-    let root = read_tree_dirs(&j.read(), "op")
+    let root = read_tree_dirs(&j.read(), &test_op_id("op"))
         .expect("rows")
         .into_iter()
         .find(|row| row.parent_dir_id.is_none())
@@ -476,7 +482,7 @@ fn a_backfill_runs_while_the_folder_indexes_are_still_building() {
 
     assert!(matches!(start(&j, &registry, "new"), (TreeBackfillStart::Built, None)));
     assert_eq!(drive(&mut started(&j, &registry, "old")).0, TreeBackfillEnd::Built);
-    assert_eq!(read_tree_dirs(&j.read(), "old").expect("rows"), kept);
+    assert_eq!(read_tree_dirs(&j.read(), &test_op_id("old")).expect("rows"), kept);
 }
 
 #[test]
@@ -506,5 +512,5 @@ fn a_twenty_thousand_row_backfill_stays_quick() {
     let (end, progress) = drive(&mut started(&j, &registry, "op"));
     assert_eq!(end, TreeBackfillEnd::Built);
     assert_eq!(progress.len(), 6, "a start and five chunks");
-    assert_eq!(read_tree_dirs(&j.read(), "op").expect("rows"), kept);
+    assert_eq!(read_tree_dirs(&j.read(), &test_op_id("op")).expect("rows"), kept);
 }

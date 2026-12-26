@@ -14,7 +14,7 @@ use crate::types::{ItemOutcome, OperationId};
 
 /// What became of a batch of pending rows.
 pub(super) struct SettledRows {
-    pub(super) op_id: String,
+    pub(super) op_id: OperationId,
     /// The rows whose write landed, each with the values it left.
     pub(super) written: Vec<JournalItem>,
     /// The `seq`s of the ones whose write never happened.
@@ -32,7 +32,7 @@ impl OperationLogWriter {
     ) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::IntendItems {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             items,
             reply: tx,
         })?;
@@ -48,7 +48,7 @@ impl OperationLogWriter {
         never_written: Vec<i64>,
     ) -> Result<(), OperationLogStoreError> {
         self.send(WriteMessage::SettleItems(SettledRows {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             written,
             never_written,
         }))
@@ -59,7 +59,7 @@ impl OperationLogWriter {
 /// writer knows that every row is there or none is.
 pub(super) fn apply_intend_items(
     conn: &mut Connection,
-    op_id: &str,
+    op_id: &OperationId,
     items: &[JournalItem],
 ) -> Result<(), OperationLogStoreError> {
     let tx = conn.unchecked_transaction()?;

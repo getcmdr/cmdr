@@ -34,6 +34,7 @@
 //! `host_wiring/operations/sinks.rs`). It carries no payload: a waiter re-reads the
 //! state it cares about, so one signal serves every id.
 
+use cmdr_operation_log::types::OperationId;
 use std::collections::VecDeque;
 use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -46,7 +47,7 @@ use tokio::sync::watch;
 /// One settled operation: how it ended, as its terminal event said.
 #[derive(Debug, Clone)]
 pub struct TerminalOp {
-    pub operation_id: String,
+    pub operation_id: OperationId,
     /// The kind, the ending (a typed enum mapped one-to-one from the terminal
     /// event, never a message substring), and the counts that event carried.
     pub outcome: SettledOp,
@@ -68,7 +69,7 @@ static CHANGES: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::channel(0
 /// Record a settled operation and wake waiters, as the entry stands (tests only: the app records
 /// through [`record_quietly`] and [`settle`]).
 #[cfg(test)]
-pub fn record(operation_id: &str, outcome: SettledOp) {
+pub fn record(operation_id: &OperationId, outcome: SettledOp) {
     record_quietly(operation_id, outcome, None);
     bump();
 }
@@ -78,13 +79,13 @@ pub fn record(operation_id: &str, outcome: SettledOp) {
 /// [`SkipList::Pending`], which `operation_status` reads as "not at rest yet", until `write-settled`
 /// follows (always: the engine's settled guard fires once per operation) and [`settle`] fills it in
 /// and wakes waiters, so no read answers "completed" before the skip list is in.
-pub fn record_quietly(operation_id: &str, outcome: SettledOp, started_by: Option<AgentId>) {
+pub fn record_quietly(operation_id: &OperationId, outcome: SettledOp, started_by: Option<AgentId>) {
     let settled_at_unix_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
     let entry = TerminalOp {
-        operation_id: operation_id.to_string(),
+        operation_id: operation_id.clone(),
         outcome,
         started_by,
         settled_at_unix_ms,
@@ -105,13 +106,13 @@ pub fn record_quietly(operation_id: &str, outcome: SettledOp, started_by: Option
 
 /// `write-settled` reached the ring: attach what the operation left out to its entry (when the
 /// ring still holds it), and wake waiters.
-pub fn settle(operation_id: &str, skipped: Option<SkippedItems>) {
+pub fn settle(operation_id: &OperationId, skipped: Option<SkippedItems>) {
     {
         let mut buf = match BUFFER.lock() {
             Ok(b) => b,
             Err(poisoned) => poisoned.into_inner(),
         };
-        if let Some(entry) = buf.iter_mut().rev().find(|op| op.operation_id == operation_id) {
+        if let Some(entry) = buf.iter_mut().rev().find(|op| op.operation_id == *operation_id) {
             entry.outcome.skipped = skipped.map_or(SkipList::Unrecorded, SkipList::Known);
         }
     }
@@ -140,12 +141,12 @@ fn bump() {
 /// The most recent terminal record for `operation_id`, if it's still in the
 /// ring. Walks newest-first so a re-used id (shouldn't happen — ids are unique)
 /// would resolve to its latest settle.
-pub fn lookup(operation_id: &str) -> Option<TerminalOp> {
+pub fn lookup(operation_id: &OperationId) -> Option<TerminalOp> {
     let buf = match BUFFER.lock() {
         Ok(b) => b,
         Err(poisoned) => poisoned.into_inner(),
     };
-    buf.iter().rev().find(|op| op.operation_id == operation_id).cloned()
+    buf.iter().rev().find(|op| op.operation_id == *operation_id).cloned()
 }
 
 #[cfg(test)]
@@ -164,7 +165,7 @@ mod tests {
 
     fn record_as(operation_id: &str, operation_type: WriteOperationType, ending: SettledEnding) {
         record(
-            operation_id,
+            &OperationId::from_wire(operation_id),
             SettledOp {
                 operation_type,
                 ending,
@@ -191,8 +192,8 @@ mod tests {
         let _guard = TEST_LOCK.lock_ignore_poison();
         clear_for_test();
         record_as("op-1", WriteOperationType::Copy, SettledEnding::Completed);
-        let found = lookup("op-1").expect("recorded op is found");
-        assert_eq!(found.operation_id, "op-1");
+        let found = lookup(&OperationId::from_wire("op-1")).expect("recorded op is found");
+        assert_eq!(found.operation_id.as_str(), "op-1");
         assert_eq!(found.outcome.operation_type, WriteOperationType::Copy);
         assert_eq!(found.outcome.ending, SettledEnding::Completed);
     }
@@ -202,7 +203,7 @@ mod tests {
         let _guard = TEST_LOCK.lock_ignore_poison();
         clear_for_test();
         record_as("op-1", WriteOperationType::Move, SettledEnding::Cancelled);
-        assert!(lookup("op-nope").is_none());
+        assert!(lookup(&OperationId::from_wire("op-nope")).is_none());
     }
 
     #[test]
@@ -232,9 +233,18 @@ mod tests {
             record_as(&format!("op-{i}"), WriteOperationType::Delete, SettledEnding::Completed);
         }
         // The five oldest are gone; the earliest surviving id is `op-5`.
-        assert!(lookup("op-4").is_none(), "op-4 should have been evicted");
-        assert!(lookup("op-5").is_some(), "op-5 should still be present");
-        assert!(lookup(&format!("op-{}", CAPACITY + 4)).is_some(), "newest present");
+        assert!(
+            lookup(&OperationId::from_wire("op-4")).is_none(),
+            "op-4 should have been evicted"
+        );
+        assert!(
+            lookup(&OperationId::from_wire("op-5")).is_some(),
+            "op-5 should still be present"
+        );
+        assert!(
+            lookup(&OperationId::from_wire(format!("op-{}", CAPACITY + 4))).is_some(),
+            "newest present"
+        );
     }
 
     #[test]
@@ -246,7 +256,7 @@ mod tests {
         record_as("op-x", WriteOperationType::Copy, SettledEnding::Cancelled);
         record_as("op-x", WriteOperationType::Copy, SettledEnding::Completed);
         assert_eq!(
-            lookup("op-x").expect("present").outcome.ending,
+            lookup(&OperationId::from_wire("op-x")).expect("present").outcome.ending,
             SettledEnding::Completed
         );
     }

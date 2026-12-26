@@ -8,7 +8,7 @@ use super::test_support::{Journal, created_dir, item, journal};
 use crate::rollback::reconcile_rolling_back_on_open;
 use crate::store::{read_operation, read_operation_items};
 use crate::types::OperationId;
-use crate::types::{EntryType, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
+use crate::types::{EntryType, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason, test_op_id};
 use crate::writer::{JournalItem, PruneRequest};
 
 fn copied_file(seq: i64, dir: &str, name: &str, size: i64) -> JournalItem {
@@ -98,7 +98,7 @@ fn every_kind_of_batch_keeps_the_summary_equal_to_the_aggregate() {
     );
     j.assert_exact("delete");
     assert!(
-        read_tree_dirs(&j.read(), "delete")
+        read_tree_dirs(&j.read(), &test_op_id("delete"))
             .expect("rows")
             .iter()
             .all(|row| row.totals.units_selectable == 0),
@@ -125,7 +125,7 @@ fn reversing_holding_back_and_finishing_keep_the_summary_exact() {
     j.outcomes("op", &[(1, ItemOutcome::RolledBack, None)]);
     j.outcomes("op", &[(3, ItemOutcome::RolledBack, None)]);
     j.assert_exact("op");
-    let root = read_tree_dirs(&j.read(), "op")
+    let root = read_tree_dirs(&j.read(), &test_op_id("op"))
         .expect("rows")
         .into_iter()
         .find(|row| row.parent_dir_id.is_none())
@@ -181,7 +181,12 @@ fn a_dropped_row_never_counts() {
         "op",
         vec![copied_file(0, "/dst", "a", 1), copied_file(1, "/dst", "b", 2)],
     );
-    assert_eq!(read_operation_items(&j.read(), "op", 10).expect("items").len(), 1);
+    assert_eq!(
+        read_operation_items(&j.read(), &test_op_id("op"), 10)
+            .expect("items")
+            .len(),
+        1
+    );
     j.assert_exact("op");
 }
 
@@ -198,13 +203,15 @@ fn a_summary_write_that_fails_marks_the_op_unbuilt_and_keeps_every_row() {
         vec![copied_file(0, "/dst", "a", 1), copied_file(1, "/dst", "b", 2)],
     );
     assert_eq!(
-        read_operation_items(&j.read(), "op", 10).expect("items").len(),
+        read_operation_items(&j.read(), &test_op_id("op"), 10)
+            .expect("items")
+            .len(),
         2,
         "no row dropped"
     );
     assert_eq!(j.summary_state("op"), None, "the next tree open rebuilds it");
     assert!(
-        read_tree_dirs(&j.read(), "op").expect("rows").is_empty(),
+        read_tree_dirs(&j.read(), &test_op_id("op")).expect("rows").is_empty(),
         "its partial write rolled back"
     );
 
@@ -213,8 +220,8 @@ fn a_summary_write_that_fails_marks_the_op_unbuilt_and_keeps_every_row() {
     j.record("op", vec![copied_file(2, "/dst", "c", 4)]);
     j.outcomes("op", &[(0, ItemOutcome::RolledBack, None)]);
     assert_eq!(j.summary_state("op"), None);
-    assert!(read_tree_dirs(&j.read(), "op").expect("rows").is_empty());
-    let items = read_operation_items(&j.read(), "op", 10).expect("items");
+    assert!(read_tree_dirs(&j.read(), &test_op_id("op")).expect("rows").is_empty());
+    let items = read_operation_items(&j.read(), &test_op_id("op"), 10).expect("items");
     assert_eq!(items.len(), 3);
     assert_eq!(items[0].outcome, ItemOutcome::RolledBack, "the outcome landed anyway");
 }
@@ -229,7 +236,7 @@ fn an_outcome_batch_whose_summary_fails_still_lands_its_outcomes() {
     );
     j.outcomes("op", &[(0, ItemOutcome::RolledBack, None)]);
     assert_eq!(j.summary_state("op"), None);
-    let items = read_operation_items(&j.read(), "op", 10).expect("items");
+    let items = read_operation_items(&j.read(), &test_op_id("op"), 10).expect("items");
     assert_eq!(items[0].outcome, ItemOutcome::RolledBack);
 }
 
@@ -267,9 +274,9 @@ fn prune_takes_an_ops_summary_and_gc_keeps_a_survivors_own_folders() {
 
     prune_older_than(&j, 1_000, 10);
     let conn = j.read();
-    assert!(read_operation(&conn, "old").expect("read").is_none());
+    assert!(read_operation(&conn, &test_op_id("old")).expect("read").is_none());
     assert!(
-        read_tree_dirs(&conn, "old").expect("rows").is_empty(),
+        read_tree_dirs(&conn, &test_op_id("old")).expect("rows").is_empty(),
         "no orphan summary rows"
     );
     assert_eq!(
@@ -305,7 +312,7 @@ fn reconciled(j: &Journal, op_id: &str) -> RollbackState {
         .set_rollback_state(&OperationId::from_wire(op_id), RollbackState::RollingBack, None)
         .expect("rolling back");
     reconcile_rolling_back_on_open(&j.writer);
-    read_operation(&j.read(), op_id)
+    read_operation(&j.read(), &test_op_id(op_id))
         .expect("read")
         .expect("op")
         .rollback_state
@@ -346,7 +353,7 @@ fn reconcile_reads_an_unbuilt_ops_rows() {
 fn the_status_says_why_a_summary_cant_be_read_yet() {
     let j = journal();
     let registry = BackfillRegistry::default();
-    let status = |op: &str| read_tree_summary_status(&j.read(), op, &registry).expect("status");
+    let status = |op: &str| read_tree_summary_status(&j.read(), &test_op_id(op), &registry).expect("status");
 
     assert_eq!(status("nope"), None);
     record_copy(&j, "op");
@@ -364,7 +371,7 @@ fn the_status_says_why_a_summary_cant_be_read_yet() {
     j.finalize("op", RollbackState::Rollbackable, 5);
     assert_eq!(status("op"), Some(TreeSummaryStatus::Unbuilt(UnbuiltReason::NotBuilt)));
     let progress = BackfillProgress { done: 2, total: 5 };
-    registry.report("op", progress);
+    registry.report(&test_op_id("op"), progress);
     assert_eq!(status("op"), Some(TreeSummaryStatus::Building(progress)));
     j.writer
         .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
@@ -373,8 +380,8 @@ fn the_status_says_why_a_summary_cant_be_read_yet() {
         status("op"),
         Some(TreeSummaryStatus::Unbuilt(UnbuiltReason::RollingBack))
     );
-    registry.remove("op");
-    assert_eq!(registry.status("op"), None);
+    registry.remove(&test_op_id("op"));
+    assert_eq!(registry.status(&test_op_id("op")), None);
 
     sql(&j, "DROP INDEX operation_items_dest_dir;");
     assert_eq!(

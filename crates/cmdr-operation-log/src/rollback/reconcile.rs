@@ -4,7 +4,7 @@
 
 use crate::store::{any_inverse_reversed, has_rollback_outcome, open_read_connection, ops_in_rolling_back};
 use crate::tree::summary::summary_shows_rollback_outcome;
-use crate::types::RollbackState;
+use crate::types::{OperationId, RollbackState};
 use crate::writer::OperationLogWriter;
 
 /// On open, resolve every operation left `rolling_back` by a crash mid-rollback
@@ -32,8 +32,9 @@ pub fn reconcile_rolling_back_on_open(writer: &OperationLogWriter) {
         }
     };
     for op in stuck {
-        let resolved = reconcile_one(&conn, &op.op_id);
-        if let Err(e) = writer.set_rollback_state(&op.operation_id(), resolved, None) {
+        let op_id = op.operation_id();
+        let resolved = reconcile_one(&conn, &op_id);
+        if let Err(e) = writer.set_rollback_state(&op_id, resolved, None) {
             log::warn!(target: "operation_log", "rollback reconcile: set state for {} failed: {e}", op.op_id);
         } else {
             log::info!(target: "operation_log", "rollback reconcile: {} left rolling_back ⇒ {resolved:?}", op.op_id);
@@ -55,7 +56,7 @@ pub fn reconcile_rolling_back_on_open(writer: &OperationLogWriter) {
 /// A BUILT tree summary answers the original's clause from its volume-root rows (a
 /// handful, kept exact in the outcome transactions themselves); only an unbuilt op
 /// pays the `EXISTS` over its rows.
-fn reconcile_one(conn: &rusqlite::Connection, op_id: &str) -> RollbackState {
+fn reconcile_one(conn: &rusqlite::Connection, op_id: &OperationId) -> RollbackState {
     let original_touched = summary_shows_rollback_outcome(conn, op_id).and_then(|summary| match summary {
         Some(hit) => Ok(hit),
         None => has_rollback_outcome(conn, op_id),

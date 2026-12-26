@@ -13,8 +13,8 @@
 
 use rusqlite::{Connection, OptionalExtension};
 
-use super::super::store::OperationLogStoreError;
-use super::super::types::RollbackState;
+use super::super::store::{OperationLogStoreError, op_id_at};
+use super::super::types::{OperationId, RollbackState};
 use super::PruneRequest;
 
 /// Tiered `incremental_vacuum` caps, mirroring `indexing/writer/maintenance.rs`:
@@ -167,9 +167,9 @@ fn prune_by_size(conn: &mut Connection, budget: u64) -> Result<(), OperationLogS
         if live_size_bytes(conn)? <= budget {
             return Ok(());
         }
-        let seed: Option<String> = conn
+        let seed: Option<OperationId> = conn
             .prepare_cached(&oldest_sql)?
-            .query_row([], |row| row.get(0))
+            .query_row([], |row| op_id_at(row, 0))
             .optional()?;
         let Some(seed) = seed else {
             // Nothing left we're allowed to prune; the vacuum still reclaims what
@@ -188,10 +188,10 @@ fn prune_by_size(conn: &mut Connection, budget: u64) -> Result<(), OperationLogS
 /// excluded from the delete set — [`delete_op_set`] nulls the dangling link to
 /// them instead. `seed` itself is never protected (the caller selects only
 /// unprotected ops).
-fn rollback_pair_component(conn: &Connection, seed: &str) -> Result<Vec<String>, OperationLogStoreError> {
+fn rollback_pair_component(conn: &Connection, seed: &OperationId) -> Result<Vec<OperationId>, OperationLogStoreError> {
     let prunable = prunable_ops_fragment();
-    let mut set = vec![seed.to_string()];
-    let mut add = |op_id: Option<String>| {
+    let mut set = vec![seed.clone()];
+    let mut add = |op_id: Option<OperationId>| {
         if let Some(id) = op_id
             && !set.contains(&id)
         {
@@ -199,20 +199,20 @@ fn rollback_pair_component(conn: &Connection, seed: &str) -> Result<Vec<String>,
         }
     };
     // The op this one rolls back (if any), unless it's protected.
-    let target: Option<String> = conn
+    let target: Option<OperationId> = conn
         .prepare_cached(&format!(
             "SELECT rolls_back_op_id FROM operations \
              WHERE op_id = ?1 AND rolls_back_op_id IS NOT NULL \
              AND rolls_back_op_id IN (SELECT op_id FROM operations WHERE {prunable})"
         ))?
-        .query_row(rusqlite::params![seed], |row| row.get(0))
+        .query_row(rusqlite::params![seed], |row| op_id_at(row, 0))
         .optional()?;
     add(target);
     // Ops that roll this one back, unless protected.
     let mut stmt = conn.prepare_cached(&format!(
         "SELECT op_id FROM operations WHERE rolls_back_op_id = ?1 AND {prunable}"
     ))?;
-    let inverses = stmt.query_map(rusqlite::params![seed], |row| row.get::<_, String>(0))?;
+    let inverses = stmt.query_map(rusqlite::params![seed], |row| op_id_at(row, 0))?;
     for inv in inverses {
         add(Some(inv?));
     }
@@ -222,7 +222,7 @@ fn rollback_pair_component(conn: &Connection, seed: &str) -> Result<Vec<String>,
 /// Delete a set of whole operations (their items too), nulling any surviving op's
 /// `rolls_back_op_id` that points into the set first (the self-FK would otherwise
 /// reject the delete).
-fn delete_op_set(conn: &Connection, op_ids: &[String]) -> Result<(), OperationLogStoreError> {
+fn delete_op_set(conn: &Connection, op_ids: &[OperationId]) -> Result<(), OperationLogStoreError> {
     if op_ids.is_empty() {
         return Ok(());
     }

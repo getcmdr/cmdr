@@ -7,7 +7,7 @@ use super::*;
 use crate::handle::OpJournal;
 use crate::query::{self, NameFilter, NameMatch, OperationSearchFilters};
 use crate::store::{open_read_connection, operation_log_db_path, read_operation, read_operation_items};
-use crate::types::{EntryType, Initiator, ItemOutcome};
+use crate::types::{EntryType, Initiator, ItemOutcome, test_op_id};
 use crate::writer::offer::held::{HeldWriter, Queued};
 use cmdr_fs::entry::TagsChange;
 
@@ -88,7 +88,7 @@ impl OnDisk {
     /// Every row the database holds, as `(seq, name, outcome, after)`.
     fn held(&self) -> Vec<(i64, String, ItemOutcome, Vec<u8>)> {
         let conn = open_read_connection(&self.path).expect("read conn");
-        let rows = read_operation_items(&conn, "op", 10_000).expect("rows");
+        let rows = read_operation_items(&conn, &test_op_id("op"), 10_000).expect("rows");
         rows.into_iter()
             .map(|row| (row.seq, row.source_name, row.outcome, row.tags.expect("tags").after))
             .collect()
@@ -97,7 +97,7 @@ impl OnDisk {
     /// The names the history shows, and its count of them.
     fn shown(&self) -> (Vec<String>, u32) {
         let conn = open_read_connection(&self.path).expect("read conn");
-        let detail = query::get_operation(&conn, "op", 10_000, 0)
+        let detail = query::get_operation(&conn, &test_op_id("op"), 10_000, 0)
             .expect("read")
             .expect("the operation");
         let names = detail
@@ -126,7 +126,9 @@ impl OnDisk {
 
     fn state(&self) -> (RollbackState, Option<NotRollbackableReason>) {
         let conn = open_read_connection(&self.path).expect("read conn");
-        let op = read_operation(&conn, "op").expect("read").expect("the operation");
+        let op = read_operation(&conn, &test_op_id("op"))
+            .expect("read")
+            .expect("the operation");
         (op.rollback_state, op.not_rollbackable_reason)
     }
 }
@@ -218,7 +220,7 @@ fn a_crash_leaves_the_rows_for_the_undo() {
     assert_eq!(disk.state(), (RollbackState::Rollbackable, None));
     assert_eq!(disk.shown(), (vec![], 0));
     let conn = open_read_connection(&disk.path).expect("read conn");
-    let units = crate::store::read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    let units = crate::store::read_typed_rollback_units(&conn, &test_op_id("op"), i64::MAX, 10).expect("units");
     let names: Vec<_> = units.iter().map(|unit| (unit.seq, unit.outcome)).collect();
     assert_eq!(names, [(1, ItemOutcome::Pending), (0, ItemOutcome::Pending)]);
 }

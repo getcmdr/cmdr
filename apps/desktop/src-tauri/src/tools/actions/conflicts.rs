@@ -29,9 +29,10 @@ use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{ConflictId, ConflictResolution, ConflictResolutionOutcome};
 
 pub async fn execute_resolve_conflict(params: &Value) -> ToolResult {
-    let operation_id = params
+    let operation_id = &params
         .get("operationId")
         .and_then(|v| v.as_str())
+        .map(OperationId::from_wire)
         .ok_or_else(|| ToolError::invalid_params("Missing 'operationId' parameter. See cmdr://state operations."))?;
 
     // Required, never "whatever is pending": naming the clash is what stops an
@@ -52,12 +53,7 @@ pub async fn execute_resolve_conflict(params: &Value) -> ToolResult {
 
     // Before `install` nothing is registered, so the id is unknown.
     let outcome = crate::operations_host::operations().map_or(ConflictResolutionOutcome::UnknownOperation, |ops| {
-        ops.resolve_write_conflict(
-            &OperationId::from_wire(operation_id),
-            conflict_id,
-            resolution,
-            apply_to_all,
-        )
+        ops.resolve_write_conflict(operation_id, conflict_id, resolution, apply_to_all)
     });
     report(operation_id, conflict_id, outcome)
 }
@@ -88,18 +84,18 @@ fn parse_resolution(raw: Option<&str>) -> Result<ConflictResolution, ToolError> 
 /// carried on with theirs. Everything else is a refusal, because nothing
 /// happened and the caller's picture of the operation is wrong — the mapping
 /// `queue`'s `pause_reply` follows, for the same reason.
-fn report(operation_id: &str, conflict_id: ConflictId, outcome: ConflictResolutionOutcome) -> ToolResult {
+fn report(operation_id: &OperationId, conflict_id: ConflictId, outcome: ConflictResolutionOutcome) -> ToolResult {
     let token = outcome_token(outcome);
     match outcome {
         ConflictResolutionOutcome::Resolved => Ok(json!({
             "outcome": token,
-            "operationId": operation_id,
+            "operationId": operation_id.as_str(),
             "conflictId": conflict_id.0,
             "message": format!("Answered clash {} of operation {operation_id}; it carried on with your answer.", conflict_id.0),
         })),
         ConflictResolutionOutcome::AlreadyResolved => Ok(json!({
             "outcome": token,
-            "operationId": operation_id,
+            "operationId": operation_id.as_str(),
             "conflictId": conflict_id.0,
             "message": format!(
                 "Clash {} of operation {operation_id} was already answered by another surface, so the operation carried on with THAT answer, not yours.",
@@ -136,9 +132,9 @@ fn report(operation_id: &str, conflict_id: ConflictId, outcome: ConflictResoluti
 
 /// A refusal that carries the arbitration verdict as typed `data`, so the agent
 /// branches on the outcome rather than on the sentence.
-fn refusal(message: String, operation_id: &str, conflict_id: ConflictId, token: RefusalToken) -> ToolError {
+fn refusal(message: String, operation_id: &OperationId, conflict_id: ConflictId, token: RefusalToken) -> ToolError {
     ToolError::refused(token, message)
-        .fact("operationId", operation_id)
+        .fact("operationId", operation_id.as_str())
         .fact("conflictId", conflict_id.0)
 }
 
@@ -184,7 +180,7 @@ mod tests {
             ConflictResolutionOutcome::NoPendingConflict,
             ConflictResolutionOutcome::UnknownOperation,
         ] {
-            let data = report("op-1", ConflictId(2), outcome)
+            let data = report(&OperationId::from_wire("op-1"), ConflictId(2), outcome)
                 .expect_err("a refusal")
                 .data
                 .expect("the refusal carries data");
@@ -204,7 +200,7 @@ mod tests {
             (ConflictResolutionOutcome::UnknownOperation, false),
         ] {
             assert_eq!(
-                report("op-1", ConflictId(2), outcome).is_ok(),
+                report(&OperationId::from_wire("op-1"), ConflictId(2), outcome).is_ok(),
                 expected_ok,
                 "report for {outcome:?}"
             );
@@ -213,8 +209,12 @@ mod tests {
 
     #[test]
     fn a_refusal_carries_the_verdict_as_typed_data() {
-        let error = report("op-1", ConflictId(2), ConflictResolutionOutcome::StaleAnswer)
-            .expect_err("a stale answer is a refusal");
+        let error = report(
+            &OperationId::from_wire("op-1"),
+            ConflictId(2),
+            ConflictResolutionOutcome::StaleAnswer,
+        )
+        .expect_err("a stale answer is a refusal");
         let data = error.data.expect("the refusal carries data");
         assert_eq!(data["refusal"], "stale_answer");
         assert_eq!(data["conflictId"], 2);
@@ -222,8 +222,12 @@ mod tests {
 
     #[test]
     fn a_successful_answer_reports_the_outcome_as_a_field_not_only_prose() {
-        let result = report("op-1", ConflictId(2), ConflictResolutionOutcome::AlreadyResolved)
-            .expect("someone else answering the same clash still leaves it settled");
+        let result = report(
+            &OperationId::from_wire("op-1"),
+            ConflictId(2),
+            ConflictResolutionOutcome::AlreadyResolved,
+        )
+        .expect("someone else answering the same clash still leaves it settled");
         assert_eq!(result["outcome"], "already_resolved");
         assert_eq!(result["conflictId"], 2);
     }

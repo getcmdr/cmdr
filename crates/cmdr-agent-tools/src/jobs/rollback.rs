@@ -71,7 +71,7 @@ pub(crate) struct RollbackRequest {
 #[non_exhaustive]
 pub struct RollbackPlan {
     /// The operation to take back.
-    pub operation_id: String,
+    pub operation_id: OperationId,
     /// What it did.
     pub kind: OpKind,
     /// Which archive edit it was, for the one-line summary a question words (`None` for any
@@ -247,7 +247,7 @@ const PAGE: u32 = 1_000;
 /// be, before anything is set or asked. `cancel` ends the wait for an operation that just ended.
 async fn plan_for(
     host: &Host,
-    operation_id: &str,
+    operation_id: &OperationId,
     cancel: &CancellationToken,
 ) -> Result<RollbackPlan, Failure<RollbackToolRefusal>> {
     let engine = host.engine().ok_or(Failure::Unavailable("engine"))?;
@@ -257,15 +257,14 @@ async fn plan_for(
         engine
             .list_operations()
             .iter()
-            .any(|op| op.operation_id == operation_id && op.status != LifecycleStatus::Failed)
+            .any(|op| op.operation_id == operation_id.as_str() && op.status != LifecycleStatus::Failed)
     };
     if running() && has_ended(host, engine, operation_id).await {
-        let id = OperationId::from_wire(operation_id);
         // Out of time, or stopped, is no answer of its own: the list is asked again right below.
         tokio::select! {
             biased;
             () = cancel.cancelled() => {}
-            _ = rt::time::timeout(LETTING_GO, engine.operation_left_the_list(&id)) => {}
+            _ = rt::time::timeout(LETTING_GO, engine.operation_left_the_list(operation_id)) => {}
         }
     }
     if running() {
@@ -273,7 +272,7 @@ async fn plan_for(
             operation_id: operation_id.to_string(),
         }));
     }
-    let row = match engine.rollback_gate(&OperationId::from_wire(operation_id)) {
+    let row = match engine.rollback_gate(operation_id) {
         Ok(row) => row,
         // An operation has no undo until it ends, and the engine doesn't know every running one: the
         // app's own tag edits are only in the journal.
@@ -288,9 +287,9 @@ async fn plan_for(
         }
         Err(refusal) => return Err(refusal_of(refusal)),
     };
-    let cautions = restore_cautions(host, &row.op_id, row.kind).await?;
+    let cautions = restore_cautions(host, operation_id, row.kind).await?;
     Ok(RollbackPlan {
-        operation_id: row.op_id,
+        operation_id: operation_id.clone(),
         kind: row.kind,
         archive_subkind: row.archive_subkind,
         started_by: row.initiator,
@@ -305,7 +304,7 @@ async fn plan_for(
 /// Whether an operation that's still on the engine's list is over by every other account: the
 /// host's settled record, or the journal's row. A journal nobody can read says neither, so the
 /// engine's list stands.
-async fn has_ended(host: &Host, engine: &Operations, operation_id: &str) -> bool {
+async fn has_ended(host: &Host, engine: &Operations, operation_id: &OperationId) -> bool {
     if host
         .settled_ops()
         .is_some_and(|settled| settled.settled(operation_id).is_some())
@@ -320,12 +319,12 @@ async fn has_ended(host: &Host, engine: &Operations, operation_id: &str) -> bool
 async fn journaled_status(
     host: &Host,
     engine: &Operations,
-    operation_id: &str,
+    operation_id: &OperationId,
 ) -> Result<Option<ExecutionStatus>, Failure<RollbackToolRefusal>> {
     let Some(writer) = engine.operation_log().writer() else {
         return Ok(None);
     };
-    let (db, id) = (writer.db_path().to_path_buf(), operation_id.to_string());
+    let (db, id) = (writer.db_path().to_path_buf(), operation_id.clone());
     let row = host
         .runtime()
         .spawn_blocking(move || open_read_connection(&db).and_then(|conn| read_operation(&conn, &id)))
@@ -347,7 +346,7 @@ fn is_going(status: ExecutionStatus) -> bool {
 /// rollback only removes, and a tag's only writes tags, so none of them restores an entry.
 async fn restore_cautions(
     host: &Host,
-    operation_id: &str,
+    operation_id: &OperationId,
     kind: OpKind,
 ) -> Result<Vec<Caution>, Failure<RollbackToolRefusal>> {
     if !matches!(kind, OpKind::Move | OpKind::Trash | OpKind::Rename) {
@@ -358,7 +357,7 @@ async fn restore_cautions(
     let Some(writer) = engine.operation_log().writer() else {
         return Ok(Vec::new());
     };
-    let (db, id) = (writer.db_path().to_path_buf(), operation_id.to_string());
+    let (db, id) = (writer.db_path().to_path_buf(), operation_id.clone());
     let targets = host
         .runtime()
         .spawn_blocking(move || restore_targets(&db, &id))
@@ -402,7 +401,7 @@ async fn restore_cautions(
 /// Where the operation's restores would put entries: each moved row's original place, without a
 /// place under another (restoring a folder restores what's in it). `None` when the journal holds
 /// more rows than [`MAX_ROWS_CHECKED`], since an unchecked restore would otherwise ride a yes.
-fn restore_targets(db: &std::path::Path, operation_id: &str) -> Result<Option<Vec<String>>, String> {
+fn restore_targets(db: &std::path::Path, operation_id: &OperationId) -> Result<Option<Vec<String>>, String> {
     let conn = open_read_connection(db).map_err(|e| e.to_string())?;
     let mut paths: Vec<String> = Vec::new();
     let mut offset = 0;
@@ -492,7 +491,7 @@ impl Tool for RollbackOperation {
                 takes: Some("an operation id"),
             });
         }
-        let plan = plan_for(host, &request.operation_id, &call.cancel).await?;
+        let plan = plan_for(host, &OperationId::from_wire(request.operation_id), &call.cancel).await?;
         if request.dry_run == Some(true) {
             let needs_person = permitted(call, &plan).is_err();
             return Ok(RollbackAnswer::DryRun { plan, needs_person });
@@ -504,7 +503,7 @@ impl Tool for RollbackOperation {
             .host()
             .operation_sink()
             .ok_or(Failure::Unavailable("operationSink"))?;
-        let (id, initiator) = (OperationId::from_wire(&plan.operation_id), call.initiator);
+        let (id, initiator) = (plan.operation_id.clone(), call.initiator);
         let mut credit = Credited::later(host, call);
         let mut undo = host.runtime().spawn(async move {
             engine
@@ -560,7 +559,7 @@ impl Tool for RollbackOperation {
                 "needsPerson": needs_person,
             })),
             RollbackAnswer::Running { plan } => wire(&json!({
-                "operationId": plan.operation_id,
+                "operationId": plan.operation_id.as_str(),
                 "outcome": "rollingBack",
                 "note": "It's still going. operation_status shows it finish: its rollbackState leaves rollingBack.",
             })),
@@ -603,7 +602,7 @@ struct SkipView {
 
 fn plan_view(plan: &RollbackPlan) -> Value {
     json!({
-        "operationId": plan.operation_id,
+        "operationId": plan.operation_id.as_str(),
         "kind": plan.kind,
         "startedBy": plan.started_by,
         "items": plan.items,
@@ -615,7 +614,7 @@ fn plan_view(plan: &RollbackPlan) -> Value {
 fn done_view(plan: &RollbackPlan, tally: &Tally) -> Value {
     let ending = ending_of(tally);
     let mut view = json!({
-        "operationId": plan.operation_id,
+        "operationId": plan.operation_id.as_str(),
         "outcome": ending,
         "restored": tally.restored,
         "skipped": tally.skipped,
@@ -656,7 +655,7 @@ pub async fn plan_rollback(
             params,
         ));
     }
-    plan_for(host, &request.operation_id, cancel)
+    plan_for(host, &OperationId::from_wire(request.operation_id), cancel)
         .await
         .map_err(|failure| failure_for::<RollbackRequest, _>(failure, params))
 }

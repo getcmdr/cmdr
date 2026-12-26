@@ -17,6 +17,7 @@ use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_operation_log::types::OperationId;
 
 use crate::ignore_poison::IgnorePoison;
 
@@ -33,11 +34,11 @@ struct MarkedCut {
 pub(crate) struct CutPastes {
     marked: Option<MarkedCut>,
     /// Operation id → the native paths its move took off the clipboard.
-    claimed: HashMap<String, Vec<PathBuf>>,
+    claimed: HashMap<OperationId, Vec<PathBuf>>,
     /// The last few operations that ended before anything claimed for them, and whether each
     /// moved everything: the claim lands after the start returns, and a one-file rename can
     /// finish first (as `drop_in/folders.rs` meets it).
-    ended_unclaimed: VecDeque<(String, bool)>,
+    ended_unclaimed: VecDeque<(OperationId, bool)>,
 }
 
 /// How many unclaimed endings to remember: far more than can race one claim.
@@ -67,7 +68,7 @@ impl CutPastes {
 
     /// A move started on `sources`: it claims the noted cut when it moves exactly those paths
     /// (any order).
-    pub(crate) fn claim(&mut self, operation_id: &str, sources: &[AppPathBuf]) -> Claimed {
+    pub(crate) fn claim(&mut self, operation_id: &OperationId, sources: &[AppPathBuf]) -> Claimed {
         let Some(marked) = &self.marked else {
             return Claimed::No;
         };
@@ -83,19 +84,19 @@ impl CutPastes {
             let moved_all = self.ended_unclaimed.remove(i).is_some_and(|(_, moved_all)| moved_all);
             return Claimed::AlreadyEnded(moved_all.then_some(marked.native));
         }
-        self.claimed.insert(operation_id.to_string(), marked.native);
+        self.claimed.insert(operation_id.clone(), marked.native);
         Claimed::Pending
     }
 
     /// The operation ended: its claimed paths when it moved every one of them (`moved_all`),
     /// else `None`. Either way the claim goes; an operation nothing claimed yet is remembered
     /// for a claim still on its way.
-    pub(crate) fn settle(&mut self, operation_id: &str, moved_all: bool) -> Option<Vec<PathBuf>> {
+    pub(crate) fn settle(&mut self, operation_id: &OperationId, moved_all: bool) -> Option<Vec<PathBuf>> {
         let Some(native) = self.claimed.remove(operation_id) else {
             if self.ended_unclaimed.len() == ENDED_MEMORY {
                 self.ended_unclaimed.pop_front();
             }
-            self.ended_unclaimed.push_back((operation_id.to_string(), moved_all));
+            self.ended_unclaimed.push_back((operation_id.clone(), moved_all));
             return None;
         };
         moved_all.then_some(native)
@@ -111,7 +112,7 @@ pub(crate) fn note_read(app: &[String], native: &[PathBuf], marked_cut: bool) {
 
 /// [`CutPastes::claim`] on the process-wide ledger; a move that already ended settles here.
 /// Returns whether it claimed the cut.
-pub(crate) fn claim_for_operation(operation_id: &str, sources: &[AppPathBuf]) -> bool {
+pub(crate) fn claim_for_operation(operation_id: &OperationId, sources: &[AppPathBuf]) -> bool {
     let claimed = CUT_PASTES.lock_ignore_poison().claim(operation_id, sources);
     match claimed {
         Claimed::No => false,
@@ -127,7 +128,7 @@ pub(crate) fn claim_for_operation(operation_id: &str, sources: &[AppPathBuf]) ->
 
 /// [`CutPastes::settle`] on the process-wide ledger, then the OS arm tells the source when the
 /// move took everything. Never blocks: the arm works on its own thread.
-pub(crate) fn settle_for_operation(operation_id: &str, moved_all: bool) {
+pub(crate) fn settle_for_operation(operation_id: &OperationId, moved_all: bool) {
     let settled = CUT_PASTES.lock_ignore_poison().settle(operation_id, moved_all);
     if let Some(native) = settled {
         super::platform::after_cut_paste(native);
@@ -173,17 +174,30 @@ mod tests {
     #[test]
     fn a_move_of_the_cut_paths_claims_them_and_settles_with_their_native_paths() {
         let mut ledger = noted(&["/a/x", "/a/y"], true);
-        assert_eq!(ledger.claim("op-1", &app(&["/a/y", "/a/x"])), Claimed::Pending);
-        assert_eq!(ledger.settle("op-1", true), Some(natives(&["N:/a/x", "N:/a/y"])));
-        assert_eq!(ledger.settle("op-1", true), None, "settles once");
+        assert_eq!(
+            ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/y", "/a/x"])),
+            Claimed::Pending
+        );
+        assert_eq!(
+            ledger.settle(&OperationId::from_wire("op-1"), true),
+            Some(natives(&["N:/a/x", "N:/a/y"]))
+        );
+        assert_eq!(
+            ledger.settle(&OperationId::from_wire("op-1"), true),
+            None,
+            "settles once"
+        );
     }
 
     #[test]
     fn a_move_of_other_paths_claims_nothing() {
         let mut ledger = noted(&["/a/x", "/a/y"], true);
-        assert_eq!(ledger.claim("op-1", &app(&["/a/x"])), Claimed::No);
         assert_eq!(
-            ledger.claim("op-2", &app(&["/a/x", "/a/y"])),
+            ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/x"])),
+            Claimed::No
+        );
+        assert_eq!(
+            ledger.claim(&OperationId::from_wire("op-2"), &app(&["/a/x", "/a/y"])),
             Claimed::Pending,
             "the cut stays claimable"
         );
@@ -193,23 +207,35 @@ mod tests {
     fn a_copy_on_the_clipboard_is_nothing_to_claim() {
         let mut ledger = noted(&["/a/x"], true);
         ledger.note_read(&texts(&["/a/x"]), &natives(&["N:/a/x"]), false);
-        assert_eq!(ledger.claim("op-1", &app(&["/a/x"])), Claimed::No);
+        assert_eq!(
+            ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/x"])),
+            Claimed::No
+        );
     }
 
     #[test]
     fn one_cut_is_claimed_by_one_move() {
         let mut ledger = noted(&["/a/x"], true);
-        assert_eq!(ledger.claim("op-1", &app(&["/a/x"])), Claimed::Pending);
-        assert_eq!(ledger.claim("op-2", &app(&["/a/x"])), Claimed::No);
+        assert_eq!(
+            ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/x"])),
+            Claimed::Pending
+        );
+        assert_eq!(
+            ledger.claim(&OperationId::from_wire("op-2"), &app(&["/a/x"])),
+            Claimed::No
+        );
     }
 
     #[test]
     fn a_move_that_left_something_behind_tells_nobody() {
         let mut ledger = noted(&["/a/x"], true);
-        assert_eq!(ledger.claim("op-1", &app(&["/a/x"])), Claimed::Pending);
-        assert_eq!(ledger.settle("op-1", false), None);
         assert_eq!(
-            ledger.settle("op-1", true),
+            ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/x"])),
+            Claimed::Pending
+        );
+        assert_eq!(ledger.settle(&OperationId::from_wire("op-1"), false), None);
+        assert_eq!(
+            ledger.settle(&OperationId::from_wire("op-1"), true),
             None,
             "the claim went with the first settle"
         );
@@ -219,14 +245,17 @@ mod tests {
     #[test]
     fn a_move_that_ended_before_its_claim_settles_at_the_claim() {
         let mut ledger = noted(&["/a/x"], true);
-        assert_eq!(ledger.settle("op-1", true), None);
+        assert_eq!(ledger.settle(&OperationId::from_wire("op-1"), true), None);
         assert_eq!(
-            ledger.claim("op-1", &app(&["/a/x"])),
+            ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/x"])),
             Claimed::AlreadyEnded(Some(natives(&["N:/a/x"])))
         );
 
         let mut ledger = noted(&["/a/x"], true);
-        assert_eq!(ledger.settle("op-2", false), None);
-        assert_eq!(ledger.claim("op-2", &app(&["/a/x"])), Claimed::AlreadyEnded(None));
+        assert_eq!(ledger.settle(&OperationId::from_wire("op-2"), false), None);
+        assert_eq!(
+            ledger.claim(&OperationId::from_wire("op-2"), &app(&["/a/x"])),
+            Claimed::AlreadyEnded(None)
+        );
     }
 }

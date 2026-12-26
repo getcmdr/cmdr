@@ -455,13 +455,16 @@ async fn a_compress_journals_for_the_caller_and_undo_removes_the_archive() {
         wait_until_async(WAIT, "the journal row to settle", || {
             open_read_connection(&db)
                 .ok()
-                .and_then(|conn| read_operation(&conn, &id).ok().flatten())
+                .and_then(|conn| read_operation(&conn, &OperationId::from_wire(&id)).ok().flatten())
                 .is_some_and(|row| row.execution_status == ExecutionStatus::Done)
         })
         .await;
-        let row = read_operation(&open_read_connection(&db).expect("read connection"), &id)
-            .expect("read")
-            .expect("a row");
+        let row = read_operation(
+            &open_read_connection(&db).expect("read connection"),
+            &OperationId::from_wire(&id),
+        )
+        .expect("read")
+        .expect("a row");
         assert_eq!(row.kind, OpKind::ArchiveEdit);
         assert_eq!(
             row.initiator, initiator,

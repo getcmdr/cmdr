@@ -6,6 +6,7 @@ use std::pin::Pin;
 use std::sync::OnceLock;
 
 use cmdr_fs::volume::friendly_error::ErrorCategory;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
 use jiff::Timestamp;
 
@@ -97,7 +98,7 @@ pub(crate) struct RawEntryIdentity {
 #[derive(Debug, Clone)]
 pub(crate) struct RawOperationSnapshot {
     /// As the engine named it. The transform keeps only a genuine random one.
-    pub(crate) operation_id: Option<String>,
+    pub(crate) operation_id: Option<OperationId>,
     pub(crate) operation_type: WriteOperationType,
     pub(crate) lifecycle: LifecycleStatus,
     pub(crate) phase: Option<WriteOperationPhase>,

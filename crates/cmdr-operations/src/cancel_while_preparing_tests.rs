@@ -74,7 +74,7 @@ impl Rig {
         assert!(self.heard.errors.lock_ignore_poison().is_empty(), "{what}");
         self.log.writer().flush_blocking().expect("the journal drains");
         let conn = open_read_connection(self.log.db()).expect("the log reads");
-        let row = read_operation(&conn, &started.operation_id)
+        let row = read_operation(&conn, &OperationId::from_wire(&started.operation_id))
             .expect("the log reads")
             .expect("journaled");
         assert_eq!(row.execution_status, ExecutionStatus::Canceled, "{what}");

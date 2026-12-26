@@ -5,6 +5,7 @@
 #![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
 use super::test_support::*;
+use cmdr_operation_log::types::OperationId;
 
 #[tokio::test]
 async fn copy_into_adds_a_local_directory_tree_and_skips_conflicts() {
@@ -987,7 +988,9 @@ async fn a_running_copy_into_a_zip_is_journaled_as_an_edit() {
 
     log.writer().flush_blocking().expect("flush the journal");
     let conn = open_read_connection(log.db()).expect("read conn");
-    let running = read_operation(&conn, &start.operation_id).expect("read").expect("row");
+    let running = read_operation(&conn, &OperationId::from_wire(&start.operation_id))
+        .expect("read")
+        .expect("row");
     events.release();
 
     assert_eq!(

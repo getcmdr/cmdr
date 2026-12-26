@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::testing::wait_until_async;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::host::OperationEventSink;
 use cmdr_operations::testing::{CollectorEventSink, TestOperationLog, TestOperations};
 use cmdr_operations::{SkipCause, SkippedItems};
@@ -152,19 +153,21 @@ pub(in crate::write) async fn done_row(log: &TestOperationLog, id: &str) -> cmdr
     wait_until_async(WAIT, "the journal row to settle", || {
         open_read_connection(&db)
             .ok()
-            .and_then(|conn| read_operation(&conn, id).ok().flatten())
+            .and_then(|conn| read_operation(&conn, &OperationId::from_wire(id)).ok().flatten())
             .is_some_and(|row| row.execution_status == ExecutionStatus::Done)
     })
     .await;
     let conn = open_read_connection(&db).expect("read connection");
-    read_operation(&conn, id).expect("read").expect("a row")
+    read_operation(&conn, &OperationId::from_wire(id))
+        .expect("read")
+        .expect("a row")
 }
 
 /// Roll operation `id` back, as a caller `initiator` would, and wait for it.
 pub(in crate::write) async fn roll_back(rig: &Rig, id: &str) -> cmdr_operations::UndoReport {
     rig._engine
         .undo_operations(
-            &[cmdr_operation_log::types::OperationId::from_wire(id)],
+            &[OperationId::from_wire(id)],
             cmdr_operation_log::types::Initiator::Agent,
             Arc::new(CollectorEventSink::new()) as Arc<dyn OperationEventSink>,
         )

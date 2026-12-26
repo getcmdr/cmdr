@@ -253,7 +253,9 @@ impl Play<'_> {
     }
 
     fn operation(&self) -> OperationRow {
-        read_operation(self.journal, &self.op).expect("read").expect("a row")
+        read_operation(self.journal, &OperationId::from_wire(&self.op))
+            .expect("read")
+            .expect("a row")
     }
 
     /// Undoes what's left, up to `cut`, and checks what that left. `false` when `cut` never came.
@@ -352,7 +354,7 @@ impl Play<'_> {
                 )
                 .expect("booked");
         }
-        let rows = read_operation_items(self.journal, &self.op, 10).expect("the rows");
+        let rows = read_operation_items(self.journal, &OperationId::from_wire(&self.op), 10).expect("the rows");
         let state = match rows.iter().all(|row| row.outcome == ItemOutcome::RolledBack) {
             true => RollbackState::RolledBack,
             false => RollbackState::PartiallyRolledBack,
@@ -363,7 +365,7 @@ impl Play<'_> {
 
     async fn check(&mut self, when: &str, report: Option<RollbackReport>, only_some: bool) {
         let seats = self.seats().await;
-        let rows = read_operation_items(self.journal, &self.op, 10).expect("the rows");
+        let rows = read_operation_items(self.journal, &OperationId::from_wire(&self.op), 10).expect("the rows");
         let mut wrong = Vec::new();
         for stranger in &self.strangers {
             if seats.get(stranger).map(String::as_str) != Some("?") {

@@ -57,6 +57,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Listener, Manager, Runtime};
 
 use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
+use cmdr_operation_log::types::OperationId;
 
 #[cfg(test)]
 use super::error_codes::{INTERNAL_ERROR, INVALID_PARAMS};
@@ -476,7 +477,7 @@ fn parse_mcp_ack(payload: &str, expected_id: &str) -> Option<Result<(), AckRefus
 pub(crate) enum OperationStartAck {
     /// The operation started. `None` when the press spawned none (a move that
     /// renamed in place).
-    Started { operation_id: Option<String> },
+    Started { operation_id: Option<OperationId> },
     /// The FE refused the start because a dialog is in the way, and named it
     /// (`blockedBy`). Its gate runs after `refuse_while_dialog_blocks` reads the
     /// tracker, so this is a dialog that opened in between.
@@ -496,7 +497,10 @@ fn parse_operation_start_response(payload: &str, expected_id: &str) -> Option<Re
         return None;
     }
     if resp.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
-        let operation_id = resp.get("operationId").and_then(|v| v.as_str()).map(str::to_string);
+        let operation_id = resp
+            .get("operationId")
+            .and_then(|v| v.as_str())
+            .map(OperationId::from_wire);
         Some(Ok(OperationStartAck::Started { operation_id }))
     } else if let Some(blocking_dialog) = resp.get("blockedBy").and_then(|v| v.as_str()) {
         Some(Ok(OperationStartAck::Blocked {
@@ -749,7 +753,7 @@ pub(super) async fn mcp_open_dialog<R: Runtime>(
 /// A blocked start is [`dialog_block_error`], the same refusal
 /// `refuse_while_dialog_blocks` gives, so the agent sees one answer whichever side
 /// caught the dialog.
-pub(super) fn operation_start_result(verb: &str, ack: OperationStartAck) -> Result<Option<String>, ToolError> {
+pub(super) fn operation_start_result(verb: &str, ack: OperationStartAck) -> Result<Option<OperationId>, ToolError> {
     match ack {
         OperationStartAck::Started { operation_id } => Ok(operation_id),
         OperationStartAck::Blocked { blocking_dialog } => Err(dialog_block_error(verb, &blocking_dialog)),

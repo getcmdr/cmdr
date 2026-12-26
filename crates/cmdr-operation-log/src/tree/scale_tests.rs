@@ -32,6 +32,7 @@ use crate::store::{
     OperationLogStore, build_tree_item_indexes, fold_name, intern_child_dir, intern_dir, open_read_connection,
     operation_log_db_path, read_rollback_rows_page,
 };
+use crate::types::test_op_id;
 
 /// A seeded journal.
 struct Seeded {
@@ -192,7 +193,7 @@ fn seed(shape: Shape) -> Seeded {
     tx.commit().expect("commit");
     build_tree_item_indexes(&conn).expect("indexes");
     for op in ["del", "copy"] {
-        let rows = aggregate_op(&conn, op).expect("aggregate");
+        let rows = aggregate_op(&conn, &test_op_id(op)).expect("aggregate");
         let mut put = conn
             .prepare(
                 "INSERT INTO operation_tree_dirs (op_id, dir_id, parent_dir_id, name_folded, self_seq, child_dirs, \
@@ -250,7 +251,7 @@ struct Read {
 }
 
 fn tree(conn: &Connection, op: &str, request: &OperationTreeRequest) -> OperationTreeView {
-    operation_tree(conn, op, request, &BackfillRegistry::default())
+    operation_tree(conn, &test_op_id(op), request, &BackfillRegistry::default())
         .expect("tree")
         .expect("op")
 }
@@ -357,8 +358,10 @@ fn three_files() -> RollbackSelection {
 /// The engine's per-row decision over the copy's first `rows` rows, with a
 /// three-file selection: how many it takes.
 fn engine_decisions(conn: &Connection, rows: i64) -> u64 {
-    let context = read_op_tree_context(conn, "copy").expect("context").expect("op");
-    let mut reader = OpReader::new(conn, "copy", context);
+    let context = read_op_tree_context(conn, &test_op_id("copy"))
+        .expect("context")
+        .expect("op");
+    let mut reader = OpReader::new(conn, &test_op_id("copy"), context);
     let mut resolved = Selection::resolve(&mut reader, &three_files()).expect("resolve");
     let sql = format!("SELECT {FACT_COLUMNS} FROM operation_items WHERE op_id = 'copy' AND seq < ?1 ORDER BY seq");
     let mut stmt = conn.prepare(&sql).expect("prepare");
@@ -378,14 +381,14 @@ fn engine_decisions(conn: &Connection, rows: i64) -> u64 {
 /// through the run's filter, with a three-file selection. How many it takes, and the
 /// summary point reads the run made.
 fn engine_skip_pass(conn: &Connection) -> (u64, u64) {
-    let mut filter = match narrow(conn, "copy", &three_files()).expect("narrow") {
+    let mut filter = match narrow(conn, &test_op_id("copy"), &three_files()).expect("narrow") {
         Narrowed::Some(filter) => *filter,
         Narrowed::Everything | Narrowed::Refused(_) => panic!("three files narrow the run"),
     };
     let mut before = i64::MAX;
     let mut taken = 0;
     loop {
-        let rows = read_rollback_rows_page(conn, "copy", before, SKIP_PASS_PAGE).expect("page");
+        let rows = read_rollback_rows_page(conn, &test_op_id("copy"), before, SKIP_PASS_PAGE).expect("page");
         let Some(last) = rows.last() else { break };
         before = last.seq;
         let mut page = filter.on(conn);
@@ -404,7 +407,7 @@ fn stream_only(conn: &Connection) -> u64 {
     let mut before = i64::MAX;
     let mut streamed = 0;
     loop {
-        let rows = read_rollback_rows_page(conn, "copy", before, SKIP_PASS_PAGE).expect("page");
+        let rows = read_rollback_rows_page(conn, &test_op_id("copy"), before, SKIP_PASS_PAGE).expect("page");
         let Some(last) = rows.last() else { break };
         before = last.seq;
         streamed += rows.len() as u64;
@@ -532,7 +535,9 @@ fn whether_anything_came_back_stays_flat_as_the_operation_grows() {
         let read = Read {
             name: "the operation's header",
             run: Box::new(|conn| {
-                let row = crate::store::read_operation(conn, "copy").expect("read").expect("row");
+                let row = crate::store::read_operation(conn, &test_op_id("copy"))
+                    .expect("read")
+                    .expect("row");
                 u64::from(row.nothing_rolled_back)
             }),
         };

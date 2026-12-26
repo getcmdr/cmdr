@@ -993,10 +993,12 @@ async fn a_transfer_onto_a_second_local_volume_journals_each_end_under_its_own_v
         let op_id = rig.run(vec![report.clone()], TransferLeaves::default()).await;
 
         let conn = open_read_connection(rig.log().db()).expect("read conn");
-        let header = read_operation(&conn, &op_id).expect("read").expect("journaled");
+        let header = read_operation(&conn, &OperationId::from_wire(&op_id))
+            .expect("read")
+            .expect("journaled");
         assert_eq!(header.source_volume_id.as_deref(), Some("root"), "{route:?}");
         assert_eq!(header.dest_volume_id.as_deref(), Some("usb"), "{route:?}");
-        let units = read_typed_rollback_units(&conn, &op_id, i64::MAX, 100).expect("units");
+        let units = read_typed_rollback_units(&conn, &OperationId::from_wire(&op_id), i64::MAX, 100).expect("units");
         assert!(!units.is_empty(), "{route:?}: the landing is journaled");
         for unit in &units {
             assert_eq!(unit.source_volume_id, "root", "{route:?}: {unit:?}");
@@ -1033,10 +1035,12 @@ async fn a_transfer_onto_a_volume_mounted_under_root_keeps_every_row_on_root() {
             .await;
 
         let conn = open_read_connection(rig.log().db()).expect("read conn");
-        let header = read_operation(&conn, &op_id).expect("read").expect("journaled");
+        let header = read_operation(&conn, &OperationId::from_wire(&op_id))
+            .expect("read")
+            .expect("journaled");
         assert_eq!(header.source_volume_id.as_deref(), Some("root"), "{route:?}");
         assert_eq!(header.dest_volume_id.as_deref(), Some("usb"), "{route:?}");
-        let units = read_typed_rollback_units(&conn, &op_id, i64::MAX, 100).expect("units");
+        let units = read_typed_rollback_units(&conn, &OperationId::from_wire(&op_id), i64::MAX, 100).expect("units");
         assert!(units.len() >= 2, "{route:?}: the file and the folder: {units:?}");
         for unit in &units {
             assert_eq!(unit.source_volume_id, "root", "{route:?}: {unit:?}");

@@ -268,13 +268,15 @@ async fn journal_of(log: &TestOperationLog, op_id: &str) -> JournalShape {
     wait_until_async(WAIT, "the journal row to finish", || {
         open_read_connection(log.db())
             .ok()
-            .and_then(|conn| read_operation(&conn, op_id).ok().flatten())
+            .and_then(|conn| read_operation(&conn, &OperationId::from_wire(op_id)).ok().flatten())
             .is_some_and(|row| row.ended_at.is_some())
     })
     .await;
     let conn = open_read_connection(log.db()).expect("a read connection");
-    let row = read_operation(&conn, op_id).expect("read").expect("the op row");
-    let mut items: Vec<_> = read_operation_items(&conn, op_id, 1000)
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read")
+        .expect("the op row");
+    let mut items: Vec<_> = read_operation_items(&conn, &OperationId::from_wire(op_id), 1000)
         .expect("items")
         .into_iter()
         .map(|item| {

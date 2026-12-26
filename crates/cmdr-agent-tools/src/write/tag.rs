@@ -356,7 +356,7 @@ impl Tool for TagItemsTool {
             })
             .await;
         if let Some(operation_id) = &written.operation_id {
-            Credited::started(host, call, operation_id.as_str());
+            Credited::started(host, call, operation_id);
         }
         if written.changed == 0 && written.unchanged == 0 {
             // With an operation in the history, that write is in doubt (the share left in the middle of

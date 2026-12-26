@@ -13,6 +13,7 @@
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::validation::ValidationError;
 use cmdr_fs::volume::VolumeError;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{ConflictResolution, CreateOutcome, MutationError, Operations, PlannedWrite, Reversibility};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -170,7 +171,7 @@ pub(crate) enum CreateAnswer {
     Created {
         kind: NewEntry,
         location: Location,
-        operation_id: String,
+        operation_id: OperationId,
         reversibility: Reversibility,
     },
     /// The parent is inside a zip: the edit runs as its own operation, which isn't over yet.
@@ -178,7 +179,7 @@ pub(crate) enum CreateAnswer {
         kind: NewEntry,
         parent: Location,
         name: String,
-        operation_id: String,
+        operation_id: OperationId,
         reversibility: Reversibility,
     },
     /// `dryRun`: the plan, and nothing else happened.
@@ -206,7 +207,7 @@ fn shape(answer: CreateAnswer) -> Value {
         } => wire(&serde_json::json!({
             "created": kind.token(),
             "location": location,
-            "operationId": operation_id,
+            "operationId": operation_id.as_str(),
             "reversibility": ReversibilityView::from(reversibility),
         })),
         CreateAnswer::Started {
@@ -219,7 +220,7 @@ fn shape(answer: CreateAnswer) -> Value {
             "started": kind.token(),
             "in": parent,
             "name": name,
-            "operationId": operation_id,
+            "operationId": operation_id.as_str(),
             "reversibility": ReversibilityView::from(reversibility),
             "note": STARTED_NOTE,
         })),
@@ -376,16 +377,16 @@ async fn create(
                 volume_id: parent_place.volume_id,
                 path,
             },
-            operation_id: operation_id.as_str().to_string(),
+            operation_id,
             reversibility: intent.reversibility,
         },
         CreateOutcome::ArchiveEditStarted(edit_operation_id) => {
-            Credited::started(host, call, &edit_operation_id);
+            let operation_id = Credited::started_as(host, call, edit_operation_id);
             CreateAnswer::Started {
                 kind,
                 parent: parent_place,
                 name,
-                operation_id: edit_operation_id,
+                operation_id,
                 reversibility: intent.reversibility,
             }
         }
@@ -396,7 +397,7 @@ async fn create(
 async fn run_engine(
     engine: &Operations,
     kind: NewEntry,
-    operation_id: cmdr_operation_log::types::OperationId,
+    operation_id: OperationId,
     volume_id: String,
     parent: AppPathBuf,
     name: String,

@@ -13,7 +13,7 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, RollbackState};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId, RollbackState};
 use cmdr_operations::host::OperationEventSink;
 use cmdr_operations::testing::{CollectorEventSink, TestOperationLog, TestOperations};
 use cmdr_operations::{ConflictResolution, SkipCause};
@@ -189,12 +189,14 @@ async fn the_journal_credits_the_caller_and_says_undo_can_reverse_it() {
         wait_until_async(WAIT, "the journal row to settle", || {
             open_read_connection(&db)
                 .ok()
-                .and_then(|conn| read_operation(&conn, &id).ok().flatten())
+                .and_then(|conn| read_operation(&conn, &OperationId::from_wire(&id)).ok().flatten())
                 .is_some_and(|row| row.execution_status == ExecutionStatus::Done)
         })
         .await;
         let conn = open_read_connection(&db).expect("read connection");
-        let row = read_operation(&conn, &id).expect("read").expect("a row");
+        let row = read_operation(&conn, &OperationId::from_wire(&id))
+            .expect("read")
+            .expect("a row");
         assert_eq!(row.kind, OpKind::Copy);
         assert_eq!(
             row.initiator, initiator,

@@ -10,7 +10,7 @@
 use rusqlite::{Connection, OptionalExtension};
 
 use super::{OperationLogStoreError, decode, join_leaf_text, resolve_dir};
-use crate::types::EntryType;
+use crate::types::{EntryType, OperationId};
 
 /// One original as its row stores it, its folder still interned.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,7 +26,10 @@ pub(crate) struct OriginalRow {
 
 /// How many originals `op_id` says it packed, `None` when it never said: every operation
 /// but a compress, and every compress journaled before originals were kept.
-pub(crate) fn read_originals_total(conn: &Connection, op_id: &str) -> Result<Option<u64>, OperationLogStoreError> {
+pub(crate) fn read_originals_total(
+    conn: &Connection,
+    op_id: &OperationId,
+) -> Result<Option<u64>, OperationLogStoreError> {
     let total: Option<Option<i64>> = conn
         .prepare_cached("SELECT originals_total FROM operations WHERE op_id = ?1")?
         .query_row(rusqlite::params![op_id], |row| row.get(0))
@@ -36,7 +39,10 @@ pub(crate) fn read_originals_total(conn: &Connection, op_id: &str) -> Result<Opt
 
 /// The original that kept `op_id`'s archive when it was last undone, as the path it was packed
 /// from. `None` when no single one did.
-pub(crate) fn read_original_held_by(conn: &Connection, op_id: &str) -> Result<Option<String>, OperationLogStoreError> {
+pub(crate) fn read_original_held_by(
+    conn: &Connection,
+    op_id: &OperationId,
+) -> Result<Option<String>, OperationLogStoreError> {
     let held: Option<(i64, String)> = conn
         .prepare_cached(
             "SELECT o.dir_id, o.name FROM operations op
@@ -53,7 +59,7 @@ pub(crate) fn read_original_held_by(conn: &Connection, op_id: &str) -> Result<Op
 /// first page), so a compress of a million files never sits in memory whole.
 pub(crate) fn read_originals_page(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     after_seq: i64,
     limit: u32,
 ) -> Result<Vec<OriginalRow>, OperationLogStoreError> {

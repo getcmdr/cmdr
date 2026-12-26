@@ -20,6 +20,7 @@
 //! the volume's memory, gone on reload.
 
 use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _, RelativeAppPath};
+use cmdr_operation_log::types::OperationId;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -139,7 +140,7 @@ enum Phase {
     /// transfer dialog is up, or the drop landed nowhere.
     Offered,
     /// A transfer reads from it; its end sweeps the batch.
-    Claimed(String),
+    Claimed(OperationId),
 }
 
 struct Batch {
@@ -171,7 +172,7 @@ struct State {
     /// Every batch with a staging folder.
     staged: HashMap<u64, Batch>,
     /// Transfers that claimed a batch (or settled before their command answered), by operation id.
-    transfers: HashMap<String, Transfer>,
+    transfers: HashMap<OperationId, Transfer>,
 }
 
 /// The visit's imports, over the page's one volume.
@@ -345,14 +346,14 @@ impl DemoImports {
 
     /// A transfer command answered with `operation_id`, reading `sources`: every
     /// offered batch a source lies in is now that transfer's, swept at its end.
-    pub async fn claim(&self, operation_id: &str, copy: bool, sources: &[AppPathBuf]) {
+    pub async fn claim(&self, operation_id: &OperationId, copy: bool, sources: &[AppPathBuf]) {
         let settled_already = {
             let mut state = self.state();
             let mut claimed = false;
             for (batch, staged) in state.staged.iter_mut() {
                 let staging = staging_of(*batch);
                 if staged.phase == Phase::Offered && sources.iter().any(|source| source.starts_with(&staging)) {
-                    staged.phase = Phase::Claimed(operation_id.to_string());
+                    staged.phase = Phase::Claimed(operation_id.clone());
                     claimed = true;
                 }
             }
@@ -360,7 +361,7 @@ impl DemoImports {
                 state.transfers.remove(operation_id);
                 return;
             }
-            let transfer = state.transfers.entry(operation_id.to_string()).or_default();
+            let transfer = state.transfers.entry(operation_id.clone()).or_default();
             transfer.copy = copy;
             transfer.settled
         };
@@ -372,28 +373,28 @@ impl DemoImports {
     /// One write-engine event, as the page hears it. Notes a transfer's progress,
     /// and answers the operation id of a `write-settled` that ended a transfer
     /// holding a batch, for the caller to [`settle`](Self::settle).
-    pub fn heard(&self, event: &str, payload: &Value) -> Option<String> {
-        let operation_id = payload.get("operationId")?.as_str()?;
+    pub fn heard(&self, event: &str, payload: &Value) -> Option<OperationId> {
+        let operation_id = OperationId::from_wire(payload.get("operationId")?.as_str()?);
         let mut state = self.state();
         match event {
             "write-progress" => {
                 let bytes = payload.get("bytesDone").and_then(Value::as_u64)?;
-                let transfer = state.transfers.entry(operation_id.to_string()).or_default();
+                let transfer = state.transfers.entry(operation_id.clone()).or_default();
                 transfer.landed = transfer.landed.max(bytes);
                 None
             }
             "write-complete" => {
                 let bytes = payload.get("bytesProcessed").and_then(Value::as_u64)?;
-                state.transfers.entry(operation_id.to_string()).or_default().landed = bytes;
+                state.transfers.entry(operation_id.clone()).or_default().landed = bytes;
                 None
             }
             "write-settled" => {
-                let held = Phase::Claimed(operation_id.to_string());
+                let held = Phase::Claimed(operation_id.clone());
                 if state.staged.values().any(|staged| staged.phase == held) {
-                    Some(operation_id.to_string())
+                    Some(operation_id.clone())
                 } else {
                     // Its command may not have answered yet; `claim` finishes it then.
-                    state.transfers.entry(operation_id.to_string()).or_default().settled = true;
+                    state.transfers.entry(operation_id.clone()).or_default().settled = true;
                     None
                 }
             }
@@ -403,10 +404,10 @@ impl DemoImports {
 
     /// The transfer `operation_id` ended (done, cancelled, or failed): sweeps the
     /// batches it held, giving back the room of whatever didn't land.
-    pub async fn settle(&self, operation_id: &str) {
+    pub async fn settle(&self, operation_id: &OperationId) {
         let (batches, transfer) = {
             let mut state = self.state();
-            let held = Phase::Claimed(operation_id.to_string());
+            let held = Phase::Claimed(operation_id.clone());
             let batches: Vec<u64> = state
                 .staged
                 .iter()

@@ -8,7 +8,7 @@ use super::view::{
     OperationTreeRequest, OperationTreeRow, OperationTreeView, TreeCheckbox, TreeRowKey, operation_tree,
 };
 use crate::types::OperationId;
-use crate::types::{ExecutionStatus, RollbackState, SearchCoverage, SearchCoverageReason};
+use crate::types::{ExecutionStatus, RollbackState, SearchCoverage, SearchCoverageReason, test_op_id};
 use crate::writer::FinalizeOperation;
 
 /// A request with no hand toggles, the first 200 rows.
@@ -51,7 +51,7 @@ impl OperationTreeRequest {
 /// The op's tree for `request`.
 pub(super) fn tree(j: &Journal, op_id: &str, request: &OperationTreeRequest) -> OperationTreeView {
     let conn = j.read();
-    operation_tree(&conn, op_id, request, &BackfillRegistry::default())
+    operation_tree(&conn, &test_op_id(op_id), request, &BackfillRegistry::default())
         .expect("tree read")
         .expect("the op exists")
 }

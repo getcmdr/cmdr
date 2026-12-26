@@ -12,7 +12,7 @@ use cmdr_agent_tools::place::{IndexSources, VolumeFact, VolumeFacts, VolumeKind}
 use cmdr_agent_tools::write::copy_items;
 use cmdr_agent_tools::{Consent, Host};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, RollbackState};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId, RollbackState};
 use cmdr_operations::testing::{CollectorEventSink, TestOperationLog};
 use serde_json::{Value, json};
 use tauri::test::{MockRuntime, mock_app};
@@ -107,7 +107,7 @@ impl Rig {
         wait_until_async(WAIT, "the journal row to settle", || {
             open_read_connection(&db)
                 .ok()
-                .and_then(|conn| read_operation(&conn, &id).ok().flatten())
+                .and_then(|conn| read_operation(&conn, &OperationId::from_wire(&id)).ok().flatten())
                 .is_some_and(|row| row.execution_status == ExecutionStatus::Done)
         })
         .await;
@@ -117,7 +117,10 @@ impl Rig {
 
     fn state_of(&self, id: &str) -> RollbackState {
         let conn = open_read_connection(self.log.db()).expect("read connection");
-        read_operation(&conn, id).expect("read").expect("a row").rollback_state
+        read_operation(&conn, &OperationId::from_wire(id))
+            .expect("read")
+            .expect("a row")
+            .rollback_state
     }
 }
 
@@ -199,7 +202,7 @@ async fn the_question_names_the_operation_and_who_started_it_and_a_yes_takes_it_
     // The call that arrives after the yes carries it as THIS operation's, and runs.
     let call =
         call_ctx(&ToolCtx::for_test(Caller::External { direct: false }, CancellationToken::new()).having_asked(facts));
-    assert!(matches!(&call.consent, Consent::AgreedRollback { operation_id, .. } if *operation_id == id));
+    assert!(matches!(&call.consent, Consent::AgreedRollback { operation_id, .. } if operation_id.as_str() == id));
     let answer = cmdr_agent_tools::jobs::operations_rollback(&rig.host, &call, &rollback_params(&id))
         .await
         .expect("it rolls back");

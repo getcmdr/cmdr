@@ -8,7 +8,7 @@ use crate::types::OperationId;
 
 /// Some of the originals one compress packed, and how many there are in all.
 pub(super) struct OriginalsBatch {
-    op_id: String,
+    op_id: OperationId,
     total: u64,
     originals: Vec<JournalItem>,
 }
@@ -25,7 +25,7 @@ impl OperationLogWriter {
         originals: Vec<JournalItem>,
     ) -> Result<(), OperationLogStoreError> {
         self.send(WriteMessage::RecordOriginals(OriginalsBatch {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             total,
             originals,
         }))
@@ -33,9 +33,13 @@ impl OperationLogWriter {
 
     /// Note which original (by its `seq`) kept the archive when `op_id` was last undone, or
     /// `None` when no single one did. Doesn't wait: the skip's own outcome is written after it.
-    pub(crate) fn note_original_held_by(&self, op_id: &str, seq: Option<i64>) -> Result<(), OperationLogStoreError> {
+    pub(crate) fn note_original_held_by(
+        &self,
+        op_id: &OperationId,
+        seq: Option<i64>,
+    ) -> Result<(), OperationLogStoreError> {
         self.send(WriteMessage::NoteOriginalHeldBy(OriginalHeldBy {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             seq,
         }))
     }
@@ -43,7 +47,7 @@ impl OperationLogWriter {
 
 /// Which original kept an operation's archive.
 pub(super) struct OriginalHeldBy {
-    op_id: String,
+    op_id: OperationId,
     seq: Option<i64>,
 }
 
@@ -68,7 +72,7 @@ pub(super) fn apply_record_originals(conn: &Connection, batch: &OriginalsBatch) 
 }
 
 fn write_batch(conn: &Connection, batch: &OriginalsBatch) -> Result<(), OperationLogStoreError> {
-    let op_id = batch.op_id.as_str();
+    let op_id = &batch.op_id;
     let tx = conn.unchecked_transaction()?;
     tx.prepare_cached("UPDATE operations SET originals_total = ?2 WHERE op_id = ?1")?
         .execute(rusqlite::params![op_id, batch.total as i64])?;
@@ -84,7 +88,11 @@ fn write_batch(conn: &Connection, batch: &OriginalsBatch) -> Result<(), Operatio
     Ok(())
 }
 
-fn insert_original(conn: &Connection, op_id: &str, original: &JournalItem) -> Result<(), OperationLogStoreError> {
+fn insert_original(
+    conn: &Connection,
+    op_id: &OperationId,
+    original: &JournalItem,
+) -> Result<(), OperationLogStoreError> {
     let dir_id = intern_dir(conn, &original.source_volume_id, &original.source_dir)?;
     conn.prepare_cached(
         "INSERT INTO operation_originals (op_id, seq, entry_type, dir_id, name, size, mtime)

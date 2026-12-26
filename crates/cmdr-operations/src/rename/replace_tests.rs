@@ -40,7 +40,7 @@ async fn finished_op_naming(log: &TestOperationLog, source_name: &str) -> Operat
         let conn = open_read_connection(log.db()).expect("read conn");
         found = recent_operations(&conn, 50).expect("ops").into_iter().find(|op| {
             !matches!(op.execution_status, ExecutionStatus::Queued | ExecutionStatus::Running)
-                && read_operation_items(&conn, &op.op_id, 10)
+                && read_operation_items(&conn, &OperationId::from_wire(&op.op_id), 10)
                     .expect("items")
                     .iter()
                     .any(|item| item.source_name == source_name)

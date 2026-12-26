@@ -494,10 +494,9 @@ impl Rig {
     }
 
     /// Credits a live operation to an agent, as a tool that started it does.
-    pub(super) fn credit(&self, exe: &str, operation_id: &str) {
-        let id = OperationId::from_wire(operation_id);
-        self.credits.credit(&id, &agent(exe).agent_ref());
-        self.credits.started(&id);
+    pub(super) fn credit(&self, exe: &str, operation_id: &OperationId) {
+        self.credits.credit(operation_id, &agent(exe).agent_ref());
+        self.credits.started(operation_id);
     }
 
     /// One tool call, through the whole dispatch.

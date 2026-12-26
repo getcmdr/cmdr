@@ -19,6 +19,7 @@ use crate::transfer_sides::test_hook;
 use crate::types::TransferRole;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_local::LocalVolume;
+use cmdr_operation_log::types::OperationId;
 
 fn state(engine: &TestOperations) -> Arc<WriteOperationState> {
     Arc::new(
@@ -346,7 +347,7 @@ async fn what_went_before_the_source_drive_left_is_in_the_history() {
         &state.endings,
     );
     let conn = cmdr_operation_log::store::open_read_connection(log.db()).expect("read conn");
-    let detail = cmdr_operation_log::query::get_operation(&conn, "op-vanished", 100, 0)
+    let detail = cmdr_operation_log::query::get_operation(&conn, &OperationId::from_wire("op-vanished"), 100, 0)
         .expect("read")
         .expect("the move is in the history");
     let listed: Vec<_> = detail.items.iter().map(|item| item.source_path.clone()).collect();

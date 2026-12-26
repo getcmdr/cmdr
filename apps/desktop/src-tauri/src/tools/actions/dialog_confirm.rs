@@ -30,6 +30,7 @@ use super::{
 use crate::tools::ask::{TOOL_ASK_DIALOG, ToolAskRegistry, ToolAskResponse};
 use crate::tools::refusal_tokens;
 use crate::ui_state::dialog_state::SoftDialogTracker;
+use cmdr_operation_log::types::OperationId;
 
 /// The inline rename editor's id in `SoftDialogTracker`, and in the frontend's `dialog-registry.ts`.
 pub(super) const RENAME_EDITOR: &str = "rename";
@@ -253,7 +254,7 @@ async fn confirm_and_await_start<R: Runtime>(
 
 /// The OK line for a confirm, naming the started `operationId`. `None` is a move that renamed in
 /// place.
-fn confirm_ok(dialog_type: &str, background: bool, operation_id: Option<String>) -> Value {
+fn confirm_ok(dialog_type: &str, background: bool, operation_id: Option<OperationId>) -> Value {
     let noun = if dialog_type == DELETE { "Delete" } else { "Transfer" };
     match (background, operation_id) {
         (false, Some(id)) => json!(format!("OK: {noun} dialog confirmed (operationId: {id}).")),

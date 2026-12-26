@@ -427,8 +427,10 @@ impl Ran {
     /// The journal's word on the op, and every file path it recorded.
     fn journal(&self) -> (RollbackState, Vec<String>) {
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        let row = read_operation(&conn, &self.op_id).expect("read").expect("op row");
-        let detail = cmdr_operation_log::query::get_operation(&conn, &self.op_id, 1_000, 0)
+        let row = read_operation(&conn, &OperationId::from_wire(&self.op_id))
+            .expect("read")
+            .expect("op row");
+        let detail = cmdr_operation_log::query::get_operation(&conn, &OperationId::from_wire(&self.op_id), 1_000, 0)
             .expect("read detail")
             .expect("the op is journaled");
         let files = detail

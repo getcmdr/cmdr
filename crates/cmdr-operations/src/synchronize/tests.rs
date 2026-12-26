@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{Initiator, OpKind, RollbackState, SkipReason};
+use cmdr_operation_log::types::{Initiator, OpKind, OperationId, RollbackState, SkipReason};
 
 use super::test_support::{Rig, in_memory, in_replacement, reasons, verdict_for, verdicts};
 use super::{SyncDeleteHow, SyncSide, SyncStep};
@@ -552,7 +552,11 @@ async fn deletes_go_permanently_or_aside_and_hold_to_what_was_reviewed() {
     let rows: Vec<_> = started
         .part_operation_ids
         .iter()
-        .map(|id| read_operation(&conn, id).expect("read").expect("a journaled part"))
+        .map(|id| {
+            read_operation(&conn, &OperationId::from_wire(id))
+                .expect("read")
+                .expect("a journaled part")
+        })
         .collect();
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].kind, OpKind::Delete);
@@ -602,7 +606,7 @@ async fn a_trash_step_takes_the_item_to_the_trash_and_is_undoable() {
     completed_once(&events);
     assert!(!native.exists());
     let conn = open_read_connection(rig.log.db()).expect("journal");
-    let row = read_operation(&conn, &started.part_operation_ids[0])
+    let row = read_operation(&conn, &OperationId::from_wire(&started.part_operation_ids[0]))
         .expect("read")
         .expect("journaled");
     assert_eq!(row.kind, OpKind::Trash);
@@ -629,7 +633,11 @@ async fn new_copies_stay_undoable_beside_an_overwrite() {
     let rows: Vec<_> = started
         .part_operation_ids
         .iter()
-        .map(|id| read_operation(&conn, id).expect("read").expect("a journaled part"))
+        .map(|id| {
+            read_operation(&conn, &OperationId::from_wire(id))
+                .expect("read")
+                .expect("a journaled part")
+        })
         .collect();
     assert_eq!(rows.len(), 2);
     assert!(rows.iter().all(|r| r.kind == OpKind::Copy));

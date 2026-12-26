@@ -57,23 +57,35 @@ impl DemoOperations {
             "get_operation_log_detail" => {
                 let a: DetailArgs = parse(command, args)?;
                 answer(self.read_log(None, |conn| {
-                    query::get_operation(conn, &a.operation_id, a.item_limit, a.item_offset)
+                    query::get_operation(
+                        conn,
+                        &OperationId::from_wire(a.operation_id),
+                        a.item_limit,
+                        a.item_offset,
+                    )
                 }))
             }
             "start_operation_log_tree_backfill" => {
                 let a: TreeBackfillArgs = parse(command, args)?;
-                answer(self.start_tree_backfill(&a.operation_id))
+                answer(self.start_tree_backfill(&OperationId::from_wire(a.operation_id)))
             }
             "cancel_operation_log_tree_backfill" => {
                 let a: TreeBackfillArgs = parse(command, args)?;
-                e.operation_log().tree_backfills().cancel(&a.operation_id);
+                e.operation_log()
+                    .tree_backfills()
+                    .cancel(&OperationId::from_wire(a.operation_id));
                 ok(())
             }
             "get_operation_log_tree" => {
                 let a: TreeArgs = parse(command, args)?;
                 answer(self.read_log(None, |conn| {
                     // The log's own registry, so an op its backfill is building answers `building`.
-                    query::operation_tree(conn, &a.operation_id, &a.request, e.operation_log().tree_backfills())
+                    query::operation_tree(
+                        conn,
+                        &OperationId::from_wire(a.operation_id),
+                        &a.request,
+                        e.operation_log().tree_backfills(),
+                    )
                 }))
             }
             // Settings' "Keep a log of file operations" toggle, live, as the app's `set_recording`.
@@ -89,7 +101,7 @@ impl DemoOperations {
     /// The desktop's `start_operation_log_tree_backfill`: start, join, or say why
     /// not, and run a started job on the page's event loop, one chunk per turn (the
     /// page has no thread to block), each step out as `operation-log-tree-backfill`.
-    fn start_tree_backfill(&self, operation_id: &str) -> Result<TreeBackfillStart, String> {
+    fn start_tree_backfill(&self, operation_id: &OperationId) -> Result<TreeBackfillStart, String> {
         let (start, job) = TreeBackfill::start(self.engine.operation_log(), operation_id).map_err(|e| e.to_string())?;
         if let Some(mut job) = job {
             let sink = Arc::clone(&self.sink);

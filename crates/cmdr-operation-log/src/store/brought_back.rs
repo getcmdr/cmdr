@@ -3,8 +3,8 @@
 
 use rusqlite::Connection;
 
-use super::{OperationLogStoreError, ROLLBACK_PAGE, decode};
-use crate::types::{EntryType, ItemOutcome, SearchCoverageReason, TreeSummaryState};
+use super::{OperationLogStoreError, ROLLBACK_PAGE, decode, op_id_at};
+use crate::types::{EntryType, ItemOutcome, OperationId, SearchCoverageReason, TreeSummaryState};
 
 /// Whether any rollback of `op_id` took anything back, a leftover folder it swept away
 /// included: Cmdr removed that from the disk, so "nothing" would be untrue.
@@ -17,7 +17,7 @@ use crate::types::{EntryType, ItemOutcome, SearchCoverageReason, TreeSummaryStat
 /// existed. Rows past those that could still hold something read as "something came back": an
 /// unproven "nothing" isn't said. Pinned by
 /// `whether_anything_came_back_stays_flat_as_the_operation_grows`.
-pub(super) fn anything(conn: &Connection, op_id: &str) -> Result<bool, OperationLogStoreError> {
+pub(super) fn anything(conn: &Connection, op_id: &OperationId) -> Result<bool, OperationLogStoreError> {
     let (in_summary, has_summary) = conn
         .prepare_cached(
             "SELECT EXISTS (SELECT 1 FROM operation_tree_dirs \
@@ -56,14 +56,14 @@ pub(super) fn anything(conn: &Connection, op_id: &str) -> Result<bool, Operation
 
 /// What an inverse's header says of it.
 struct Inverse {
-    op_id: String,
+    op_id: OperationId,
     /// The items it brought back, a file whose moved copy stayed included; folders it only swept away aren't counted.
     items_done: i64,
     /// A crash cut it off, so `items_done` was never written.
     interrupted: bool,
 }
 
-fn inverses_of(conn: &Connection, op_id: &str) -> Result<Vec<Inverse>, OperationLogStoreError> {
+fn inverses_of(conn: &Connection, op_id: &OperationId) -> Result<Vec<Inverse>, OperationLogStoreError> {
     let mut stmt = conn.prepare_cached(
         "SELECT op_id, items_done, search_coverage_reason IS ?2 FROM operations WHERE rolls_back_op_id = ?1",
     )?;
@@ -71,7 +71,7 @@ fn inverses_of(conn: &Connection, op_id: &str) -> Result<Vec<Inverse>, Operation
         rusqlite::params![op_id, SearchCoverageReason::Interrupted.as_token()],
         |row| {
             Ok(Inverse {
-                op_id: row.get(0)?,
+                op_id: op_id_at(row, 0)?,
                 items_done: row.get(1)?,
                 interrupted: row.get(2)?,
             })
@@ -88,7 +88,7 @@ struct Tail {
     is_full: bool,
 }
 
-fn read_tail(conn: &Connection, inverse_op_id: &str) -> Result<Tail, OperationLogStoreError> {
+fn read_tail(conn: &Connection, inverse_op_id: &OperationId) -> Result<Tail, OperationLogStoreError> {
     let mut stmt = conn.prepare_cached(
         "SELECT entry_type, outcome FROM operation_items WHERE op_id = ?1 ORDER BY seq DESC LIMIT ?2",
     )?;

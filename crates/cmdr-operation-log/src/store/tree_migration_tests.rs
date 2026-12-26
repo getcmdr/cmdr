@@ -3,6 +3,7 @@
 
 use super::migrations::read_schema_version;
 use super::*;
+use crate::types::test_op_id;
 
 /// A v5 file with one op of two rows, written with raw SQL (the v5 shape, not today's
 /// writer), at `path`.
@@ -36,7 +37,7 @@ fn a_v5_journal_migrates_keeping_every_row_and_reads_unbuilt() {
         "the open runs every later step too"
     );
 
-    let items = read_operation_items(conn, "old", 10).expect("items");
+    let items = read_operation_items(conn, &test_op_id("old"), 10).expect("items");
     assert_eq!(items.len(), 2, "every row survives the step");
     assert!(
         items.iter().all(|item| item.self_dir_id.is_none()),
@@ -210,7 +211,7 @@ fn a_folder_index_build_that_cant_finish_says_so_and_runs_again_next_launch() {
     let conn = open_read_connection(&path).expect("read connection");
     assert!(!tree_item_indexes_exist(&conn).expect("lookup"));
     assert_eq!(
-        read_tree_summary_status(&conn, "old", log.tree_backfills()).expect("status"),
+        read_tree_summary_status(&conn, &test_op_id("old"), log.tree_backfills()).expect("status"),
         Some(TreeSummaryStatus::IndexesUnavailable),
         "the tree says it couldn't prepare, rather than building forever"
     );
@@ -231,7 +232,7 @@ fn a_folder_index_build_that_cant_finish_says_so_and_runs_again_next_launch() {
         "the next launch builds them"
     );
     assert_eq!(
-        read_tree_summary_status(&conn, "old", next.tree_backfills()).expect("status"),
+        read_tree_summary_status(&conn, &test_op_id("old"), next.tree_backfills()).expect("status"),
         Some(TreeSummaryStatus::Unbuilt(crate::tree::status::UnbuiltReason::NotBuilt))
     );
 }

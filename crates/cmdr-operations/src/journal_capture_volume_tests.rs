@@ -106,7 +106,9 @@ async fn volume_copy_journals_under_the_real_volume_ids_not_root() {
     journal::finalize_op_recorded(state.scope(), OpKind::Copy, ExecutionStatus::Done, &state.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read")
+        .expect("op row");
     // The operation header carries the REAL volume ids + the AI-client provenance.
     assert_eq!(row.source_volume_id.as_deref(), Some("smb-src"));
     assert_eq!(row.dest_volume_id.as_deref(), Some("smb-dst"));
@@ -115,7 +117,7 @@ async fn volume_copy_journals_under_the_real_volume_ids_not_root() {
     // No overwrite ⇒ rollbackable.
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
 
-    let items = read_operation_items(&conn, op_id, 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 1000).expect("items");
     assert_eq!(items.len(), 2, "two leaf rows, got {items:?}");
     assert!(items.iter().all(|i| i.row_role == RowRole::RollbackUnit));
 
@@ -179,10 +181,12 @@ async fn overwriting_volume_copy_finalizes_not_rollbackable() {
     journal::finalize_op_recorded(state.scope(), OpKind::Copy, ExecutionStatus::Done, &state.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read")
+        .expect("op row");
     // Overwriting an existing dest ⇒ not rollbackable (the original is gone).
     assert_eq!(row.rollback_state, RollbackState::NotRollbackable);
-    let items = read_operation_items(&conn, op_id, 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 1000).expect("items");
     assert!(
         items.iter().any(|i| i.overwrote),
         "the overwriting leaf must be flagged, got {items:?}"
@@ -232,14 +236,16 @@ async fn cross_volume_move_journals_per_leaf_move_rows() {
     journal::finalize_op_recorded(state.scope(), OpKind::Move, ExecutionStatus::Done, &state.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read")
+        .expect("op row");
     assert_eq!(row.kind, OpKind::Move);
     // A cross-volume move is journaled per leaf: no overwrite ⇒ rollbackable.
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
 
     // Per-leaf rows: one `rollback_unit` per moved FILE, source on the source
     // volume, dest on the dest volume.
-    let items = read_operation_items(&conn, op_id, 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 1000).expect("items");
     let files: Vec<_> = items.iter().filter(|i| i.entry_type == EntryType::File).collect();
     assert_eq!(files.len(), 2, "one leaf row per moved file, got {items:?}");
     assert!(files.iter().all(|i| i.row_role == RowRole::RollbackUnit));
@@ -288,11 +294,13 @@ async fn volume_delete_journals_per_leaf_under_the_real_volume_id() {
     journal::finalize_op_recorded(state.scope(), OpKind::Delete, ExecutionStatus::Done, &state.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read")
+        .expect("op row");
     assert_eq!(row.kind, OpKind::Delete);
     // Delete is never rollbackable.
     assert_eq!(row.rollback_state, RollbackState::NotRollbackable);
-    let items = read_operation_items(&conn, op_id, 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 1000).expect("items");
     let files: Vec<_> = items.iter().filter(|i| i.entry_type == EntryType::File).collect();
     assert_eq!(files.len(), 2, "one leaf row per deleted file, got {items:?}");
     let vols = dir_volume_ids(&conn, op_id);
@@ -454,13 +462,13 @@ impl VolumeLoop {
 
     fn items(&self) -> Vec<cmdr_operation_log::store::OperationItemRow> {
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        read_operation_items(&conn, &self.op_id, 1_000).expect("items")
+        read_operation_items(&conn, &OperationId::from_wire(&self.op_id), 1_000).expect("items")
     }
 
     /// The dest paths this operation journaled, by entry type.
     fn journaled_dests(&self, entry_type: EntryType) -> Vec<String> {
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        let detail = cmdr_operation_log::query::get_operation(&conn, &self.op_id, 1_000, 0)
+        let detail = cmdr_operation_log::query::get_operation(&conn, &OperationId::from_wire(&self.op_id), 1_000, 0)
             .expect("read detail")
             .expect("the copy is journaled");
         let mut out: Vec<String> = detail
@@ -735,7 +743,7 @@ async fn edit_in_place_keeping_its_length(dest: &InMemoryVolume, path: &str, byt
 /// same-length edit and deleted it with the user's changes.
 async fn assert_file_rows_carry_their_landed_mtime(db: &Path, op_id: &str, dest: &dyn Volume, files: usize) {
     let conn = open_read_connection(db).expect("read conn");
-    let detail = cmdr_operation_log::query::get_operation(&conn, op_id, 1_000, 0)
+    let detail = cmdr_operation_log::query::get_operation(&conn, &OperationId::from_wire(op_id), 1_000, 0)
         .expect("read detail")
         .expect("the transfer is journaled");
     let rows: Vec<_> = detail
@@ -965,7 +973,7 @@ async fn a_copy_that_kept_both_names_goes_back_whole() {
         fixture.copy(&sources).await;
 
         let conn = open_read_connection(fixture.log.db()).expect("read conn");
-        let detail = cmdr_operation_log::query::get_operation(&conn, &fixture.op_id, 1_000, 0)
+        let detail = cmdr_operation_log::query::get_operation(&conn, &OperationId::from_wire(&fixture.op_id), 1_000, 0)
             .expect("read detail")
             .expect("the copy is journaled");
         let mut ends: Vec<(String, String)> = detail

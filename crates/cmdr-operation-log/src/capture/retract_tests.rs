@@ -6,7 +6,7 @@ use super::open_ops::RECORD_BATCH;
 use super::*;
 use crate::store::{open_read_connection, operation_log_db_path, read_operation, read_operation_items};
 use crate::tree::summary::{aggregate_op, read_tree_dirs};
-use crate::types::{EntryType, Initiator, ItemOutcome, OperationId};
+use crate::types::{EntryType, Initiator, ItemOutcome, OperationId, test_op_id};
 
 pub(super) fn temp_writer() -> (tempfile::TempDir, OperationLogWriter, std::path::PathBuf) {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -76,7 +76,7 @@ pub(super) fn done() -> FinalizeInputs {
 /// The names the op's rows still carry, sorted.
 fn survivors(path: &std::path::Path, op_id: &str) -> Vec<String> {
     let conn = open_read_connection(path).expect("read conn");
-    let mut names: Vec<String> = read_operation_items(&conn, op_id, 10_000)
+    let mut names: Vec<String> = read_operation_items(&conn, &test_op_id(op_id), 10_000)
         .expect("items")
         .into_iter()
         .map(|item| item.source_name)
@@ -114,7 +114,9 @@ fn a_retracted_source_leaves_the_op_rollbackable_with_only_the_rows_that_landed(
 
     assert_eq!(survivors(&path, "op-retract"), vec!["kept.txt"]);
     let conn = open_read_connection(&path).expect("read conn");
-    let row = read_operation(&conn, "op-retract").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op-retract"))
+        .expect("read")
+        .expect("row");
     assert_eq!(
         row.rollback_state,
         RollbackState::Rollbackable,
@@ -122,8 +124,8 @@ fn a_retracted_source_leaves_the_op_rollbackable_with_only_the_rows_that_landed(
     );
     assert_eq!(row.not_rollbackable_reason, None);
     assert_eq!(
-        read_tree_dirs(&conn, "op-retract").expect("summary"),
-        aggregate_op(&conn, "op-retract").expect("aggregate"),
+        read_tree_dirs(&conn, &test_op_id("op-retract")).expect("summary"),
+        aggregate_op(&conn, &test_op_id("op-retract")).expect("aggregate"),
         "the summary moved in the retraction's own transaction"
     );
 }
@@ -179,7 +181,9 @@ fn retracting_a_source_nothing_recorded_changes_nothing() {
 
     assert_eq!(survivors(&path, "op-none"), vec!["a.txt"]);
     let conn = open_read_connection(&path).expect("read conn");
-    let row = read_operation(&conn, "op-none").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op-none"))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
 }
 
@@ -353,10 +357,12 @@ fn one_retraction_takes_back_many_sources_and_counts_each() {
 
     assert_eq!(survivors(&path, "op-many"), vec!["kept.txt", "one.txt"]);
     let conn = open_read_connection(&path).expect("read conn");
-    let row = read_operation(&conn, "op-many").expect("read").expect("row");
+    let row = read_operation(&conn, &test_op_id("op-many"))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
     assert_eq!(
-        read_tree_dirs(&conn, "op-many").expect("summary"),
-        aggregate_op(&conn, "op-many").expect("aggregate")
+        read_tree_dirs(&conn, &test_op_id("op-many")).expect("summary"),
+        aggregate_op(&conn, &test_op_id("op-many")).expect("aggregate")
     );
 }

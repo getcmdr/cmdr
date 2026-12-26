@@ -13,6 +13,7 @@ use crate::test_support::wait_until_async;
 use crate::ui_state::terminal_ops;
 use cmdr_agent_tools::{SettledEnding, SettledOp};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::host::testing::{FakeVolumes, RecordingEngineEvents};
 use cmdr_operations::testing::{CancelRollback, QueuedOperationFixture};
 use cmdr_operations::{
@@ -54,10 +55,10 @@ impl TerminalEffects for Recorder {
     fn completion_analytics(&self, event: &WriteCompleteEvent) {
         self.push(Fired::Analytics(completion_category(event.operation_type)));
     }
-    fn record_terminal(&self, _operation_id: &str, outcome: SettledOp) {
+    fn record_terminal(&self, _operation_id: &OperationId, outcome: SettledOp) {
         self.push(Fired::Terminal(outcome.ending));
     }
-    fn note_settled(&self, _operation_id: &str, _skipped: Option<cmdr_operations::SkippedItems>) {}
+    fn note_settled(&self, _operation_id: &OperationId, _skipped: Option<cmdr_operations::SkippedItems>) {}
     fn warn_failure(&self, _event: &WriteErrorEvent) {
         self.push(Fired::Warned);
     }
@@ -70,10 +71,10 @@ impl TerminalEffects for Recorder {
     fn expect_space_change(&self) {
         self.push(Fired::SpaceHint);
     }
-    fn release_drop_folder(&self, _operation_id: &str) {
+    fn release_drop_folder(&self, _operation_id: &OperationId) {
         self.push(Fired::DropReleased);
     }
-    fn settle_clipboard_cut(&self, _operation_id: &str, moved_all: bool) {
+    fn settle_clipboard_cut(&self, _operation_id: &OperationId, moved_all: bool) {
         self.push(Fired::CutSettled(moved_all));
     }
 }
@@ -281,14 +282,14 @@ fn the_production_ring_already_holds_the_outcome_when_the_emit_runs() {
     let complete_id = format!("terminal-ring-complete-{}", uuid::Uuid::new_v4());
     let mut seen = None;
     terminal_effects::complete(&fx, complete_event(&complete_id, WriteOperationType::Copy), |event| {
-        seen = terminal_ops::lookup(&event.operation_id).map(|op| op.outcome.ending)
+        seen = terminal_ops::lookup(&OperationId::from_wire(event.operation_id.as_str())).map(|op| op.outcome.ending)
     });
     assert_eq!(seen, Some(SettledEnding::Completed));
 
     let cancel_id = format!("terminal-ring-cancel-{}", uuid::Uuid::new_v4());
     let mut seen = None;
     terminal_effects::cancelled(&fx, cancelled_event(&cancel_id), |event| {
-        seen = terminal_ops::lookup(&event.operation_id).map(|op| op.outcome.ending);
+        seen = terminal_ops::lookup(&OperationId::from_wire(event.operation_id.as_str())).map(|op| op.outcome.ending);
     });
     assert_eq!(seen, Some(SettledEnding::Cancelled));
 }

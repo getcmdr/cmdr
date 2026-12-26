@@ -14,7 +14,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 use super::{TreeAxis, UnitRole, unit_role};
 use crate::store::{IS_HISTORY_SQL, OperationItemRow, OperationLogStoreError};
-use crate::types::{EntryType, ItemOutcome, OpKind, RowRole, SkipReason, TreeSummaryState};
+use crate::types::{EntryType, ItemOutcome, OpKind, OperationId, RowRole, SkipReason, TreeSummaryState};
 
 /// The subtree totals of one folder: every row placed in it or anywhere below it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -238,7 +238,7 @@ pub(crate) struct OpTreeContext {
 /// Read [`OpTreeContext`] for `op_id`, `None` for an op with no header.
 pub(crate) fn read_op_tree_context(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
 ) -> Result<Option<OpTreeContext>, OperationLogStoreError> {
     let row = conn
         .prepare_cached("SELECT kind, rolls_back_op_id IS NOT NULL, tree_summary FROM operations WHERE op_id = ?1")?
@@ -362,7 +362,11 @@ fn min_seq(a: Option<i64>, b: Option<i64>) -> Option<i64> {
 /// Apply `delta` to `op_id`'s summary rows. Runs on the writer's connection, inside
 /// the transaction that wrote the rows the delta describes. A folder row created here
 /// adds one to its parent's `child_dirs`.
-pub(crate) fn apply_delta(conn: &Connection, op_id: &str, delta: TreeDelta) -> Result<(), OperationLogStoreError> {
+pub(crate) fn apply_delta(
+    conn: &Connection,
+    op_id: &OperationId,
+    delta: TreeDelta,
+) -> Result<(), OperationLogStoreError> {
     let placed = delta.roll_up(conn)?;
     let mut new_children: HashMap<i64, i64> = HashMap::new();
     {
@@ -423,7 +427,7 @@ pub(crate) fn apply_delta(conn: &Connection, op_id: &str, delta: TreeDelta) -> R
 
 /// Mark `op_id`'s summary unbuilt: the next open of its tree rebuilds it exactly from
 /// its rows, and until then the writer maintains nothing for it.
-pub(crate) fn mark_unbuilt(conn: &Connection, op_id: &str) -> Result<(), OperationLogStoreError> {
+pub(crate) fn mark_unbuilt(conn: &Connection, op_id: &OperationId) -> Result<(), OperationLogStoreError> {
     conn.prepare_cached("UPDATE operations SET tree_summary = NULL WHERE op_id = ?1")?
         .execute(rusqlite::params![op_id])?;
     Ok(())
@@ -436,7 +440,7 @@ pub(crate) const AGGREGATE_CHUNK: i64 = 4_096;
 /// rows must always equal, and what a backfill writes. Reads the rows in `seq`
 /// chunks, so it never holds the op in memory, only its folders.
 #[cfg(test)]
-pub(crate) fn aggregate_op(conn: &Connection, op_id: &str) -> Result<Vec<TreeDirRow>, OperationLogStoreError> {
+pub(crate) fn aggregate_op(conn: &Connection, op_id: &OperationId) -> Result<Vec<TreeDirRow>, OperationLogStoreError> {
     let Some(context) = read_op_tree_context(conn, op_id)? else {
         return Ok(Vec::new());
     };
@@ -458,7 +462,7 @@ pub(crate) fn aggregate_op(conn: &Connection, op_id: &str) -> Result<Vec<TreeDir
 /// pages without a gap.
 pub(crate) fn read_facts_after(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
     after: i64,
     limit: i64,
 ) -> Result<Vec<RowFacts>, OperationLogStoreError> {
@@ -503,7 +507,10 @@ impl TreeDelta {
 
 /// Every summary row of `op_id`, by `dir_id`.
 #[cfg_attr(not(test), expect(dead_code, reason = "the tree view is its first non-test caller"))]
-pub(crate) fn read_tree_dirs(conn: &Connection, op_id: &str) -> Result<Vec<TreeDirRow>, OperationLogStoreError> {
+pub(crate) fn read_tree_dirs(
+    conn: &Connection,
+    op_id: &OperationId,
+) -> Result<Vec<TreeDirRow>, OperationLogStoreError> {
     let mut stmt = conn.prepare_cached(
         "SELECT dir_id, parent_dir_id, name_folded, self_seq, child_dirs, direct_files, files, bytes, \
             units_selectable, unit_files_selectable, unit_bytes_selectable, units_rolled_back, \
@@ -543,7 +550,7 @@ pub(crate) fn map_tree_dir(row: &rusqlite::Row<'_>) -> rusqlite::Result<TreeDirR
 /// summary isn't built, so the caller falls back to reading the rows.
 pub(crate) fn summary_shows_rollback_outcome(
     conn: &Connection,
-    op_id: &str,
+    op_id: &OperationId,
 ) -> Result<Option<bool>, OperationLogStoreError> {
     match read_op_tree_context(conn, op_id)? {
         Some(context) if context.built => {}

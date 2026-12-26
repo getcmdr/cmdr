@@ -6,7 +6,7 @@
 use cmdr_operation_log::query::{RollbackSelection, SelectionBase, SelectionToggle};
 use cmdr_operation_log::rollback::{execute_rollback, execute_rollback_with_selection, reconcile_rolling_back_on_open};
 use cmdr_operation_log::store::read_typed_rollback_units;
-use cmdr_operation_log::types::SkipReason;
+use cmdr_operation_log::types::{OperationId, SkipReason};
 
 use super::dying_drive::DyingDrive;
 use super::*;
@@ -162,7 +162,8 @@ async fn a_swap_with_one_file_edited_since_stays_swapped() {
 fn hops_of(ran: &Ran) -> Vec<(AppPathBuf, AppPathBuf)> {
     ran.log.writer().flush_blocking().expect("the journal drains");
     let conn = open_read_connection(ran.log.db()).expect("a read connection");
-    let mut units = read_typed_rollback_units(&conn, &ran.operation, i64::MAX, 100).expect("the rows read");
+    let mut units = read_typed_rollback_units(&conn, &OperationId::from_wire(&ran.operation), i64::MAX, 100)
+        .expect("the rows read");
     units.sort_by_key(|unit| unit.seq);
     units
         .into_iter()
@@ -296,7 +297,9 @@ async fn die_at_every_rename(batch: &'static Batch, held: Option<usize>, made: b
 
         ran.log.writer().flush_blocking().expect("the journal drains");
         let conn = open_read_connection(ran.log.db()).expect("a read connection");
-        let row = read_operation(&conn, &ran.operation).expect("read").expect("a row");
+        let row = read_operation(&conn, &OperationId::from_wire(&ran.operation))
+            .expect("read")
+            .expect("a row");
         let writer = ran.log.writer();
         let id = OperationId::from_wire(&ran.operation);
         writer
@@ -562,7 +565,9 @@ async fn roll_back_every_choice(batch: &'static Batch, part: u32, parts: usize) 
         assert_eq!(hops_of(&ran).len(), hops);
         let writer = ran.log.writer();
         let conn = open_read_connection(ran.log.db()).expect("a read connection");
-        let row = read_operation(&conn, &ran.operation).expect("read").expect("a row");
+        let row = read_operation(&conn, &OperationId::from_wire(&ran.operation))
+            .expect("read")
+            .expect("a row");
         writer
             .set_rollback_state(
                 &OperationId::from_wire(&ran.operation),

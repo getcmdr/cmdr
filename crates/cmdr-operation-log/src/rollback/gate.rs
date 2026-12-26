@@ -104,11 +104,12 @@ fn summarize_inverse(
     filter: Option<&RollbackFilter>,
 ) -> InverseSummary {
     let namer_of = |volume_id: &str| volumes.namer(volume_id);
-    let Ok(reader) = UnitReader::for_op(conn, &op.op_id, &namer_of) else {
+    let op_id = op.operation_id();
+    let Ok(reader) = UnitReader::for_op(conn, &op_id, &namer_of) else {
         return InverseSummary::default();
     };
     let sampled = match filter.map(|filter| filter.sample_seq(conn)) {
-        Some(Ok(Some(seq))) => read_item_row(conn, &op.op_id, seq)
+        Some(Ok(Some(seq))) => read_item_row(conn, &op_id, seq)
             .ok()
             .flatten()
             .and_then(|row| reader.unit_of(conn, &row).ok()),
@@ -116,7 +117,7 @@ fn summarize_inverse(
     };
     let reading = match sampled {
         Some(reading) => reading,
-        None => match read_rollback_units_page(conn, &op.op_id, i64::MAX, 1, &namer_of) {
+        None => match read_rollback_units_page(conn, &op_id, i64::MAX, 1, &namer_of) {
             Ok(mut page) if !page.is_empty() => page.swap_remove(0),
             _ => return InverseSummary::default(),
         },
@@ -188,13 +189,13 @@ where
     F: FnOnce(&InversePlan) -> Result<(), RollbackRefusal>,
 {
     let conn = open_read_connection(writer.db_path()).map_err(|_| RollbackRefusal::UnknownOperation)?;
-    let op = read_operation(&conn, op_id.as_str())
+    let op = read_operation(&conn, op_id)
         .map_err(|_| RollbackRefusal::UnknownOperation)?
         .ok_or(RollbackRefusal::UnknownOperation)?;
 
     check_rollbackable(volumes, &op)?;
 
-    let filter = match selection.map(|wire| narrow(&conn, op_id.as_str(), wire)) {
+    let filter = match selection.map(|wire| narrow(&conn, op_id, wire)) {
         None | Some(Ok(Narrowed::Everything)) => None,
         Some(Ok(Narrowed::Some(filter))) => Some(*filter),
         Some(Ok(Narrowed::Refused(refusal))) => return Err(RollbackRefusal::Selection(refusal)),

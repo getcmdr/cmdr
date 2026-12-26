@@ -151,7 +151,7 @@ impl MoveRun {
     /// Where each journaled file came from and went.
     fn journaled_files(&self) -> Vec<(String, String)> {
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        let detail = cmdr_operation_log::query::get_operation(&conn, OP, 1_000, 0)
+        let detail = cmdr_operation_log::query::get_operation(&conn, &OperationId::from_wire(OP), 1_000, 0)
             .expect("read")
             .expect("the move is in the history");
         let mut files: Vec<_> = detail
@@ -270,11 +270,13 @@ async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes() {
             }
             {
                 let conn = open_read_connection(run.log.db()).expect("read conn");
-                let row = read_operation(&conn, OP).expect("read").expect("the row");
+                let row = read_operation(&conn, &OperationId::from_wire(OP))
+                    .expect("read")
+                    .expect("the row");
                 assert_eq!(row.execution_status, ExecutionStatus::Canceled, "{what}");
                 assert_eq!(row.rollback_state, RollbackState::Rollbackable, "{what}");
                 assert!(
-                    read_operation_items(&conn, OP, 1_000)
+                    read_operation_items(&conn, &OperationId::from_wire(OP), 1_000)
                         .expect("items")
                         .iter()
                         .all(|item| !item.overwrote),

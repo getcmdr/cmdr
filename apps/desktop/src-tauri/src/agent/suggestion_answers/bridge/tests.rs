@@ -20,6 +20,7 @@ use crate::main_db::proposals::{
 use crate::main_db::types::{OpStatus, ProposalStatus};
 use crate::operations_host::app_engine;
 use crate::test_support::TestDir;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::testing::CollectorEventSink;
 use cmdr_operations::{
     OperationEventSink, SourceItemOutcome, WriteOperationType, WriteSettledEvent, WriteSourceItemDoneEvent,
@@ -1145,13 +1146,16 @@ async fn an_approved_group_is_journaled_under_its_proposer() {
         crate::test_support::wait_until_async(std::time::Duration::from_secs(5), "the delete's row finishes", || {
             open_read_connection(&db)
                 .ok()
-                .and_then(|c| read_operation(&c, &op_id).ok().flatten())
+                .and_then(|c| read_operation(&c, &OperationId::from_wire(&op_id)).ok().flatten())
                 .is_some_and(|row| row.execution_status != ExecutionStatus::Running)
         })
         .await;
-        let row = read_operation(&open_read_connection(log.db()).expect("read"), &started.operation_id)
-            .expect("read")
-            .expect("the delete journaled a row");
+        let row = read_operation(
+            &open_read_connection(log.db()).expect("read"),
+            &OperationId::from_wire(&started.operation_id),
+        )
+        .expect("read")
+        .expect("the delete journaled a row");
         assert_eq!(
             row.initiator, proposer,
             "the approval credits whoever proposed the group"

@@ -278,7 +278,7 @@ impl BenchJournal {
         op_id: &cmdr_operation_log::types::OperationId,
     ) -> Result<usize, OperationLogStoreError> {
         let conn = open_read_connection(&self.db_path)?;
-        let items = read_operation_items(&conn, op_id.as_str(), u32::MAX)?;
+        let items = read_operation_items(&conn, op_id, u32::MAX)?;
         Ok(items.iter().filter(|item| item.entry_type == EntryType::File).count())
     }
 }

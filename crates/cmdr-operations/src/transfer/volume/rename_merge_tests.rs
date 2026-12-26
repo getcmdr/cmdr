@@ -560,7 +560,9 @@ async fn journaled_same_volume_move_answering(
     assert!(result.is_ok(), "expected Ok, got {:?}", result);
 
     let conn = open_read_connection(log.db()).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
     (row, state.skips.snapshot())
 }
 

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume};
 use cmdr_operation_log::store::{open_read_connection, read_operation, recent_operations};
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, RollbackState};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId, RollbackState};
 use cmdr_operations::testing::{TestOperationLog, TestOperations};
 use serde_json::{Value, json};
 
@@ -72,7 +72,7 @@ async fn a_folder_is_created_and_the_journal_credits_whoever_asked() {
         assert_eq!(answer["reversibility"], json!({ "verdict": "fullyRollbackable" }));
         let operation_id = answer["operationId"].as_str().expect("an operation id");
         let conn = open_read_connection(log.db()).expect("read connection");
-        let row = read_operation(&conn, operation_id)
+        let row = read_operation(&conn, &OperationId::from_wire(operation_id))
             .expect("read")
             .expect("a journal row");
         assert_eq!(row.kind, OpKind::CreateFolder);
@@ -101,9 +101,12 @@ async fn an_empty_file_is_created_and_journaled() {
     assert_eq!(std::fs::metadata(&made).expect("metadata").len(), 0);
     assert_eq!(answer["created"], "file");
     let conn = open_read_connection(log.db()).expect("read connection");
-    let row = read_operation(&conn, answer["operationId"].as_str().expect("an id"))
-        .expect("read")
-        .expect("a journal row");
+    let row = read_operation(
+        &conn,
+        &OperationId::from_wire(answer["operationId"].as_str().expect("an id")),
+    )
+    .expect("read")
+    .expect("a journal row");
     assert_eq!((row.kind, row.initiator), (OpKind::CreateFile, Initiator::AiClient));
 }
 
@@ -310,7 +313,7 @@ fn a_zip_create_answers_started_with_the_edits_own_operation() {
             kind: NewEntry::Folder,
             parent,
             name: "x".into(),
-            operation_id: "op-1".into(),
+            operation_id: OperationId::from_wire("op-1"),
             reversibility: Reversibility::Not(NotRollbackableReason::ZipEditUnsupported),
         },
         8_000,

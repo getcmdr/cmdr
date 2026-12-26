@@ -1034,12 +1034,12 @@ async fn journaled_move_out_row(
     wait_until_async(Duration::from_secs(5), "the move-out's journal row to finish", || {
         open_read_connection(&jdb)
             .ok()
-            .and_then(|c| read_operation(&c, &id).ok().flatten())
+            .and_then(|c| read_operation(&c, &OperationId::from_wire(&id)).ok().flatten())
             .is_some_and(|r| r.execution_status != cmdr_operation_log::types::ExecutionStatus::Running)
     })
     .await;
     let conn = open_read_connection(log.db()).expect("read conn");
-    read_operation(&conn, op_id).expect("read")
+    read_operation(&conn, &OperationId::from_wire(op_id)).expect("read")
 }
 
 /// A move out of a zip journals one archive-edit row under the initiator of whoever

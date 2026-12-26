@@ -644,7 +644,7 @@ pub(super) async fn rollback_plan(
 ) -> AskPlan {
     match cmdr_agent_tools::jobs::plan_rollback(host, params, cancel).await {
         Ok(plan) => AskPlan::Ask(AskFacts::Rollback {
-            operation_id: plan.operation_id,
+            operation_id: plan.operation_id.to_string(),
             op_kind: plan.kind,
             archive_subkind: plan.archive_subkind,
             started_by: plan.started_by,

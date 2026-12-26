@@ -70,13 +70,15 @@ fn grouped_copy_journals_leaf_files_and_created_dir_rows() {
     journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
     assert_eq!(row.kind, OpKind::Copy);
     assert_eq!(row.execution_status, ExecutionStatus::Done);
     // No overwrite ⇒ rollbackable.
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
 
-    let items = read_operation_items(&conn, op_id, 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 1000).expect("items");
     let files: Vec<_> = items.iter().filter(|i| i.entry_type == EntryType::File).collect();
     let dirs: Vec<_> = items.iter().filter(|i| i.entry_type == EntryType::Dir).collect();
     // Two leaf files (a.txt, b.txt).
@@ -131,7 +133,8 @@ fn a_copy_waiting_on_a_clash_has_its_landed_files_in_the_history() {
             "both landed files to reach the history while the prompt is up",
             || {
                 !events.conflicts.lock_ignore_poison().is_empty()
-                    && read_operation_items(&conn, op_id, 10).is_ok_and(|items| items.len() == 2)
+                    && read_operation_items(&conn, &OperationId::from_wire(op_id), 10)
+                        .is_ok_and(|items| items.len() == 2)
             },
         );
         let clash = events.conflicts.lock_ignore_poison()[0].conflict_id;
@@ -151,9 +154,11 @@ fn a_copy_waiting_on_a_clash_has_its_landed_files_in_the_history() {
     journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(log.db()).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
-    let items = read_operation_items(&conn, op_id, 10).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 10).expect("items");
     assert_eq!(items.len(), 2, "nothing journaled twice: {items:?}");
 }
 
@@ -192,7 +197,9 @@ fn a_finished_same_fs_move_reports_the_items_it_moved() {
     engine.status().unregister(op_id);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
     assert_eq!(row.item_count, 1, "one top-level item was moved");
     assert_eq!(
         row.items_done, 1,
@@ -247,7 +254,9 @@ fn local_copy_header_carries_planned_count_items_done_and_dest_volume() {
     engine.status().unregister(op_id);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
     assert_eq!(
         row.item_count, status.files_total as u64,
         "finalize refines item_count to the scanned total, not the provisional open count"
@@ -304,7 +313,9 @@ fn overwriting_copy_finalizes_not_rollbackable() {
     journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
     assert_eq!(
         row.rollback_state,
         RollbackState::NotRollbackable,
@@ -340,10 +351,12 @@ fn same_fs_move_journals_the_top_level_item_as_rollback_unit() {
     journal::finalize_op_recorded(st.scope(), OpKind::Move, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
     assert_eq!(row.kind, OpKind::Move);
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
-    let items = read_operation_items(&conn, op_id, 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 1000).expect("items");
     // A same-FS move records ONE top-level rollback_unit row (the whole `photos`
     // subtree moved by one rename); its `search_only` leaves come from the drive
     // index (search-leaf enumeration), not enumerated here.
@@ -383,7 +396,9 @@ fn initiator_threads_from_the_op_into_the_journal_row() {
         journal::finalize_op_recorded(st.scope(), OpKind::Copy, ExecutionStatus::Done, &st.endings);
 
         let conn = open_read_connection(jdb).expect("read conn");
-        let row = read_operation(&conn, op_id).expect("read").expect("row");
+        let row = read_operation(&conn, &OperationId::from_wire(op_id))
+            .expect("read")
+            .expect("row");
         assert_eq!(row.initiator, initiator);
     }
 }
@@ -414,10 +429,12 @@ fn delete_journals_search_leaves_and_stays_not_rollbackable() {
     journal::finalize_op_recorded(st.scope(), OpKind::Delete, ExecutionStatus::Done, &st.endings);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, op_id).expect("read op").expect("op row");
+    let row = read_operation(&conn, &OperationId::from_wire(op_id))
+        .expect("read op")
+        .expect("op row");
     // Delete is never rollbackable.
     assert_eq!(row.rollback_state, RollbackState::NotRollbackable);
-    let items = read_operation_items(&conn, op_id, 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 1000).expect("items");
     // Both deleted leaves are journaled so "when did I delete dog.jpg" is searchable.
     assert_eq!(items.len(), 2, "expected 2 deleted-leaf rows, got {items:?}");
     assert!(items.iter().any(|i| i.source_name == "dog.jpg"));
@@ -503,12 +520,14 @@ fn trashed_dir_records_search_leaves_and_stays_full() {
     let _trash = trash(&engine, "op-trash-leaves", std::slice::from_ref(&dir));
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, "op-trash-leaves").expect("read").expect("row");
+    let row = read_operation(&conn, &OperationId::from_wire("op-trash-leaves"))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.kind, OpKind::Trash);
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
     assert_eq!(row.search_coverage, SearchCoverage::Full);
 
-    let items = read_operation_items(&conn, "op-trash-leaves", 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire("op-trash-leaves"), 1000).expect("items");
     let units: Vec<_> = items.iter().filter(|i| i.row_role == RowRole::RollbackUnit).collect();
     let leaves: Vec<_> = items.iter().filter(|i| i.row_role == RowRole::SearchOnly).collect();
     assert_eq!(units.len(), 1, "one top-level trash unit, got {items:?}");
@@ -538,7 +557,8 @@ fn trashed_item_records_the_node_it_landed_as_in_the_trash() {
     let _trash = trash(&engine, "op-trash-identity", std::slice::from_ref(&dir));
 
     let conn = open_read_connection(log.db()).expect("read conn");
-    let units = read_typed_rollback_units(&conn, "op-trash-identity", i64::MAX, 10).expect("units");
+    let units =
+        read_typed_rollback_units(&conn, &OperationId::from_wire("op-trash-identity"), i64::MAX, 10).expect("units");
     assert_eq!(units.len(), 1, "{units:?}");
     let in_trash = units[0]
         .dest_path
@@ -569,7 +589,7 @@ fn failed_trash_item_records_no_search_leaves_but_a_sibling_keeps_its_own() {
     let _trash = trash(&engine, "op-trash-partial", &[good.clone(), missing.clone()]);
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let items = read_operation_items(&conn, "op-trash-partial", 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire("op-trash-partial"), 1000).expect("items");
     // The succeeded item: its top-level row + its one search leaf.
     assert!(
         items
@@ -665,7 +685,7 @@ fn capture_stays_off_the_hot_path_under_writer_load() {
     let kept_up = time_delete(&kept_up_engine, "perf-b", &pb);
     {
         let conn = open_read_connection(kept_up_log.db()).expect("read");
-        let items = read_operation_items(&conn, "perf-b", 100_000).expect("items");
+        let items = read_operation_items(&conn, &OperationId::from_wire("perf-b"), 100_000).expect("items");
         assert_eq!(items.len(), N, "every deleted leaf journaled under normal load");
     }
 
@@ -919,7 +939,7 @@ fn same_fs_move_dir_records_search_leaves() {
     super::journal_search::test_hook::clear();
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let items = read_operation_items(&conn, op_id, 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 1000).expect("items");
     let units: Vec<_> = items.iter().filter(|i| i.row_role == RowRole::RollbackUnit).collect();
     let leaves: Vec<_> = items.iter().filter(|i| i.row_role == RowRole::SearchOnly).collect();
     assert_eq!(units.len(), 1, "one top-level move unit, got {items:?}");
@@ -944,12 +964,14 @@ fn over_cap_trash_is_top_level_only_capped_but_still_rollbackable() {
     let _trash = trash(&engine, "op-trash-capped", std::slice::from_ref(&dir));
 
     let conn = open_read_connection(jdb).expect("read conn");
-    let row = read_operation(&conn, "op-trash-capped").expect("read").expect("row");
+    let row = read_operation(&conn, &OperationId::from_wire("op-trash-capped"))
+        .expect("read")
+        .expect("row");
     assert_eq!(row.search_coverage, SearchCoverage::TopLevelOnly);
     assert_eq!(row.search_coverage_reason, Some(SearchCoverageReason::Capped));
     // The cap only bounds search — the top-level unit is still the undo unit.
     assert_eq!(row.rollback_state, RollbackState::Rollbackable);
-    let items = read_operation_items(&conn, "op-trash-capped", 1000).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire("op-trash-capped"), 1000).expect("items");
     assert_eq!(items.len(), 1, "top-level row only, no search leaves, got {items:?}");
     assert_eq!(items[0].row_role, RowRole::RollbackUnit);
 }

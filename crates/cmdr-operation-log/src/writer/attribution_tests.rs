@@ -58,7 +58,7 @@ fn finish(writer: &OperationLogWriter, id: &str, ended_at: i64) {
 }
 
 fn credited(conn: &Connection, id: &str) -> Option<OperationAgent> {
-    read_operation(conn, id).expect("read").expect("the row").agent
+    read_operation(conn, &op(id)).expect("read").expect("the row").agent
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn every_read_carries_the_agent_and_one_agents_operations_can_be_asked_for() {
     let feed = recent_operations(conn, 10, 0).expect("feed");
     let agents: Vec<_> = feed.into_iter().map(|row| row.agent).collect();
     assert_eq!(agents, [None, Some(agent(2)), Some(agent(1))]);
-    let detail = get_operation(conn, "a", 10, 0).expect("get").expect("the op");
+    let detail = get_operation(conn, &op("a"), 10, 0).expect("get").expect("the op");
     assert_eq!(detail.operation.agent, Some(agent(1)));
 
     let of = |id: String| {
@@ -237,7 +237,7 @@ fn a_credit_that_cant_be_stored_never_costs_the_operation_its_row() {
     writer.attribute_operation(&op("before"), agent(1)).expect("credit");
     finish(&writer, "before", 2);
 
-    let row = read_operation(store.conn(), "before")
+    let row = read_operation(store.conn(), &op("before"))
         .expect("credits that can't be read never hide the operation")
         .expect("the row");
     assert_eq!(row.execution_status, ExecutionStatus::Done);
@@ -303,9 +303,9 @@ fn a_release_never_waits_for_a_writer_that_is_behind() {
 fn held_credits_stay_within_their_bound_and_the_oldest_goes_first() {
     let mut held = HeldAttributions::new();
     for n in 0..MAX_HELD + 3 {
-        held.hold(format!("{n:08}"), agent(1));
+        held.hold(op(&format!("{n:08}")), agent(1));
     }
     assert_eq!(held.len(), MAX_HELD);
-    assert_eq!(held.take("00000002"), None);
-    assert_eq!(held.take("00000003"), Some(agent(1)));
+    assert_eq!(held.take(&op("00000002")), None);
+    assert_eq!(held.take(&op("00000003")), Some(agent(1)));
 }

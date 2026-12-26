@@ -174,7 +174,7 @@ async fn history_knows_the_old_entry_by_its_own_name() {
     swap.rig.log.writer().flush_blocking().expect("the journal flushes");
     let log = open_read_connection(swap.rig.log.db()).expect("the log");
     for id in &started.part_operation_ids {
-        for row in read_operation_items(&log, id, 100).expect("rows") {
+        for row in read_operation_items(&log, &OperationId::from_wire(id), 100).expect("rows") {
             if row.dest_name.is_none() {
                 let folder = reconstruct_dir_path(&log, row.source_dir_id).expect("a row's folder");
                 removed.push(format!("{folder}/{}", row.source_name));

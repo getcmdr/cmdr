@@ -2,6 +2,7 @@
 //! progress ticks in, a [`ShellProgress`] out, no clock and no OS. The rules,
 //! with their whys: `DETAILS.md` § "The aggregate".
 
+use cmdr_operation_log::types::OperationId;
 use std::collections::HashMap;
 
 use cmdr_operations::{
@@ -132,8 +133,8 @@ impl Aggregate {
     }
 
     /// Takes a `write-complete`: the operation's work is all done.
-    pub(crate) fn note_completed(&mut self, operation_id: &str) {
-        if let Some(entry) = self.session.get_mut(operation_id) {
+    pub(crate) fn note_completed(&mut self, operation_id: &OperationId) {
+        if let Some(entry) = self.session.get_mut(operation_id.as_str()) {
             entry.completed = true;
             entry.parked = false;
         }

@@ -354,7 +354,9 @@ impl EditHistory {
         use cmdr_operation_log::store::{open_read_connection, read_operation};
         let id = self.settled(1).await;
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        let row = read_operation(&conn, &id).expect("read").expect("one edit");
+        let row = read_operation(&conn, &OperationId::from_wire(&id))
+            .expect("read")
+            .expect("one edit");
         assert_eq!(row.kind, OpKind::ArchiveEdit);
         assert_eq!(row.archive_subkind, Some(ArchiveSubkind::Edit));
         assert_eq!(row.execution_status, status);
@@ -385,7 +387,7 @@ impl EditHistory {
         let conn = open_read_connection(self.log.db()).expect("read conn");
         wait_until_async(Duration::from_secs(5), "the admitted delete to open its row", || {
             self.log.writer().flush_blocking().expect("flush journal");
-            read_operation(&conn, &id)
+            read_operation(&conn, &OperationId::from_wire(&id))
                 .expect("read")
                 .is_some_and(|row| row.execution_status == ExecutionStatus::Running)
         })
@@ -570,7 +572,7 @@ fn only_row(log: &TestOperationLog) -> cmdr_operation_log::store::OperationRow {
         .collect::<Result<_, _>>()
         .expect("read ids");
     assert_eq!(ids.len(), 1, "one edit, one row: {ids:?}");
-    cmdr_operation_log::store::read_operation(&conn, &ids[0])
+    cmdr_operation_log::store::read_operation(&conn, &OperationId::from_wire(&ids[0]))
         .expect("read")
         .expect("the row")
 }

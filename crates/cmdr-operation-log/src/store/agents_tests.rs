@@ -3,6 +3,7 @@
 
 use super::migrations::read_schema_version;
 use super::*;
+use crate::types::test_op_id;
 
 /// The step's place in the ladder, found by what it adds, so a renumber leaves these cells alone.
 fn step() -> usize {
@@ -114,10 +115,14 @@ fn a_journal_from_the_version_before_keeps_every_row_and_claims_no_agent() {
         history,
         "every row as it was, and no agent row made up"
     );
-    let made = read_operation(conn, "made").expect("read").expect("the create");
+    let made = read_operation(conn, &test_op_id("made"))
+        .expect("read")
+        .expect("the create");
     assert_eq!(made.initiator, Initiator::AiClient);
     assert_eq!(made.agent, None, "nothing recorded its agent, so none is claimed");
-    let copied = read_operation(conn, "copied").expect("read").expect("the copy");
+    let copied = read_operation(conn, &test_op_id("copied"))
+        .expect("read")
+        .expect("the copy");
     assert_eq!(copied.inverse_op_id.as_deref(), Some("undone"));
 }
 
@@ -155,7 +160,7 @@ fn a_journal_from_v9_takes_every_later_step_in_one_start() {
         (2, 0),
         "every item is still there, and none claims it came home"
     );
-    agents::insert(conn, "made", &agent()).expect("the v11 table is there");
+    agents::insert(conn, &test_op_id("made"), &agent()).expect("the v11 table is there");
 }
 
 /// A history the version with the agents left (v11): the next start keeps every row and the agent
@@ -165,7 +170,7 @@ fn a_journal_from_v11_keeps_its_agents_and_the_older_app_refuses_it_afterwards()
     let dir = tempfile::tempdir().expect("temp dir");
     let path = operation_log_db_path(dir.path());
     let old = seed_history_at(&path, 11);
-    agents::insert(&old, "made", &agent()).expect("a credit");
+    agents::insert(&old, &test_op_id("made"), &agent()).expect("a credit");
     let history = everything(&old);
     drop(old);
 
@@ -175,7 +180,9 @@ fn a_journal_from_v11_keeps_its_agents_and_the_older_app_refuses_it_afterwards()
     let newest = MIGRATIONS.last().expect("ladder non-empty").version;
     assert_eq!(read_schema_version(conn).expect("version"), newest);
     assert_eq!(everything(conn), history);
-    let made = read_operation(conn, "made").expect("read").expect("the create");
+    let made = read_operation(conn, &test_op_id("made"))
+        .expect("read")
+        .expect("the create");
     assert_eq!(made.agent, Some(agent()));
     assert!(matches!(
         run_migrations(conn, &MIGRATIONS[..11]),
@@ -190,7 +197,7 @@ fn a_second_start_changes_nothing() {
     let path = operation_log_db_path(dir.path());
     drop(seed_history(&path));
     let first = OperationLogStore::open(&path, &|_| None).expect("the first start");
-    agents::insert(first.conn(), "made", &agent()).expect("a credit");
+    agents::insert(first.conn(), &test_op_id("made"), &agent()).expect("a credit");
     let (rows, tables) = (everything(first.conn()), schema(first.conn()));
     drop(first);
 
@@ -198,7 +205,7 @@ fn a_second_start_changes_nothing() {
 
     assert_eq!(everything(second.conn()), rows);
     assert_eq!(schema(second.conn()), tables);
-    let made = read_operation(second.conn(), "made")
+    let made = read_operation(second.conn(), &test_op_id("made"))
         .expect("read")
         .expect("the create");
     assert_eq!(made.agent, Some(agent()));
@@ -243,7 +250,7 @@ fn a_cut_off_in_the_middle_of_the_step_leaves_the_old_journal_and_the_next_start
 
     let store = OperationLogStore::open(&cut, &|_| panic!("a cut-off file is a good file")).expect("finish the step");
     assert_eq!(everything(store.conn()), history, "the history is whole");
-    agents::insert(store.conn(), "made", &agent()).expect("the table is there");
+    agents::insert(store.conn(), &test_op_id("made"), &agent()).expect("the table is there");
 }
 
 /// Two processes that open the same old journal at once both end up with it: the one that comes
@@ -274,7 +281,7 @@ fn an_older_build_refuses_the_new_file_and_leaves_every_byte() {
     let path = operation_log_db_path(dir.path());
     let conn = seed_history(&path);
     run_migrations(&conn, MIGRATIONS).expect("migrate");
-    agents::insert(&conn, "made", &agent()).expect("a credit");
+    agents::insert(&conn, &test_op_id("made"), &agent()).expect("a credit");
     let flush = || {
         conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
             .expect("checkpoint");
@@ -290,7 +297,9 @@ fn an_older_build_refuses_the_new_file_and_leaves_every_byte() {
     );
     assert!(flush() == bytes, "the older build changes nothing in the file");
     run_migrations(&conn, MIGRATIONS).expect("the newer build opens it again");
-    let made = read_operation(&conn, "made").expect("read").expect("the create");
+    let made = read_operation(&conn, &test_op_id("made"))
+        .expect("read")
+        .expect("the create");
     assert_eq!(made.agent, Some(agent()), "the credit survives a downgrade and back");
 }
 
@@ -301,7 +310,7 @@ fn a_credit_goes_with_its_operation_and_needs_one() {
     let store = OperationLogStore::open(&operation_log_db_path(dir.path()), &|_| None).expect("open");
     let conn = store.conn();
     assert!(
-        agents::insert(conn, "nowhere", &agent()).is_err(),
+        agents::insert(conn, &test_op_id("nowhere"), &agent()).is_err(),
         "no operation, no credit"
     );
     conn.execute_batch(
@@ -309,14 +318,14 @@ fn a_credit_goes_with_its_operation_and_needs_one() {
              VALUES ('op', 'copy', 'ai_client', 'done', 'rollbackable', 1);",
     )
     .expect("an operation");
-    agents::insert(conn, "op", &agent()).expect("credit");
+    agents::insert(conn, &test_op_id("op"), &agent()).expect("credit");
     let someone_else = OperationAgent {
         id: "00000000000000000000000000000002".into(),
         ..agent()
     };
-    agents::insert(conn, "op", &someone_else).expect("a second credit is no fault");
+    agents::insert(conn, &test_op_id("op"), &someone_else).expect("a second credit is no fault");
     assert_eq!(
-        agents::read(conn, "op").expect("read"),
+        agents::read(conn, &test_op_id("op")).expect("read"),
         Some(agent()),
         "the first stands"
     );
@@ -324,5 +333,5 @@ fn a_credit_goes_with_its_operation_and_needs_one() {
     conn.execute_batch("DELETE FROM operations WHERE op_id = 'op';")
         .expect("delete");
 
-    assert_eq!(agents::read(conn, "op").expect("read"), None);
+    assert_eq!(agents::read(conn, &test_op_id("op")).expect("read"), None);
 }

@@ -81,7 +81,7 @@ impl UndoRig {
         journal::finalize_op_recorded(state.scope(), kind, ExecutionStatus::Done, &state.endings);
         result.expect("the operation ran");
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        let units = read_typed_rollback_units(&conn, "op", i64::MAX, 100).expect("units");
+        let units = read_typed_rollback_units(&conn, &OperationId::from_wire("op"), i64::MAX, 100).expect("units");
         assert_eq!(
             units.iter().any(|unit| unit.dest_identity.is_some()),
             rows == Rows::WithNode && crate::local_disk::keeps_node_identity(dest),

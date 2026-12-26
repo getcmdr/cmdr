@@ -13,6 +13,7 @@ use crate::ui_state::pane_state::{PaneListing, PaneState};
 use crate::ui_state::terminal_ops;
 use cmdr_agent_tools::SettledEnding;
 use cmdr_index::Freshness;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{LifecycleStatus, OperationSnapshot, Operations, WriteOperationType};
 
 /// Execute the `await` tool: poll until a condition is met. Pane conditions
@@ -382,9 +383,10 @@ async fn await_operation_complete<R: Runtime>(
     timeout_s: u64,
     views: Option<&GrantedViews<'_>>,
 ) -> ToolResult {
-    let operation_id = params
+    let operation_id = &params
         .get("value")
         .and_then(|v| v.as_str())
+        .map(OperationId::from_wire)
         .ok_or_else(|| ToolError::invalid_params("operation_complete requires 'value' (the operationId)"))?;
     let unknown = || {
         ToolError::invalid_params(format!(
@@ -402,7 +404,9 @@ async fn await_operation_complete<R: Runtime>(
 
     loop {
         let terminal = terminal_ops::lookup(operation_id);
-        let is_live = queued_operations(app).iter().any(|op| op.operation_id == operation_id);
+        let is_live = queued_operations(app)
+            .iter()
+            .any(|op| op.operation_id == operation_id.as_str());
         match classify_operation_complete(terminal.as_ref().map(|op| op.outcome.ending), is_live) {
             CompleteResolution::Settled(status) => {
                 let (kind, settled_at) = terminal
@@ -442,9 +446,9 @@ async fn await_operations_idle<R: Runtime>(
 
     loop {
         polls += 1;
-        let mut snapshot: Vec<(String, LifecycleStatus)> = queued_operations(app)
+        let mut snapshot: Vec<(OperationId, LifecycleStatus)> = queued_operations(app)
             .iter()
-            .map(|op| (op.operation_id.clone(), op.status))
+            .map(|op| (OperationId::from_wire(op.operation_id.as_str()), op.status))
             .collect();
         if let Some(views) = views {
             let own = views.started_among(snapshot.iter().map(|(id, _)| id.clone())).await;
@@ -491,7 +495,7 @@ async fn await_operations_idle<R: Runtime>(
 /// The operation snapshot a decision was made on, for the log: `id=status` per
 /// row, or `none` for an empty one. The empty case is the whole point, so it
 /// gets a word rather than rendering as nothing at all.
-fn describe_operations(snapshot: &[(String, LifecycleStatus)]) -> String {
+fn describe_operations(snapshot: &[(OperationId, LifecycleStatus)]) -> String {
     if snapshot.is_empty() {
         return "none".to_string();
     }
@@ -663,8 +667,8 @@ mod operation_await_tests {
         assert_eq!(describe_operations(&[]), "none");
         assert_eq!(
             describe_operations(&[
-                ("op-a".to_string(), LifecycleStatus::Paused),
-                ("op-b".to_string(), LifecycleStatus::Done),
+                (OperationId::from_wire("op-a"), LifecycleStatus::Paused),
+                (OperationId::from_wire("op-b"), LifecycleStatus::Done),
             ]),
             "op-a=Paused, op-b=Done"
         );

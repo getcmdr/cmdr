@@ -20,6 +20,7 @@ use tauri::{AppHandle, Runtime};
 
 use super::{ToolError, ToolResult};
 use crate::tools::policy::ToolCtx;
+use cmdr_operation_log::types::OperationId;
 
 pub async fn execute_tag<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     #[cfg(not(target_os = "macos"))]
@@ -115,9 +116,7 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
         &pane,
         changed,
         &skipped_note(&outcome.skipped),
-        operation_id
-            .as_ref()
-            .map(cmdr_operation_log::types::OperationId::as_str),
+        operation_id.as_ref(),
     )
 }
 
@@ -126,7 +125,13 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
 /// having gone through. A journaled write names its operation, so the caller can undo it with
 /// `operations_rollback` without first listing the history.
 #[cfg(target_os = "macos")]
-fn tag_answer(action: &str, pane: &str, changed: usize, skipped_note: &str, operation_id: Option<&str>) -> ToolResult {
+fn tag_answer(
+    action: &str,
+    pane: &str,
+    changed: usize,
+    skipped_note: &str,
+    operation_id: Option<&OperationId>,
+) -> ToolResult {
     if changed == 0 && !skipped_note.is_empty() {
         return Err(ToolError::internal(format!(
             "Nothing changed in the {pane} pane.{skipped_note}"
@@ -414,7 +419,7 @@ mod tests {
     #[test]
     fn a_journaled_tag_write_names_the_operation_to_roll_back() {
         assert_eq!(
-            tag_answer("set", "left", 1, "", Some("op-1")).expect("one was tagged"),
+            tag_answer("set", "left", 1, "", Some(&OperationId::from_wire("op-1"))).expect("one was tagged"),
             json!("OK: Set tags on 1 item in the left pane. operationId: op-1 (operations_rollback undoes it).")
         );
     }

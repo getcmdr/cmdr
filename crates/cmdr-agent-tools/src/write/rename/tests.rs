@@ -487,13 +487,16 @@ async fn a_rename_journals_for_the_caller_and_undo_puts_the_name_back() {
         wait_until_async(WAIT, "the journal row to settle", || {
             open_read_connection(&db)
                 .ok()
-                .and_then(|conn| read_operation(&conn, &id).ok().flatten())
+                .and_then(|conn| read_operation(&conn, &OperationId::from_wire(&id)).ok().flatten())
                 .is_some_and(|row| row.execution_status == ExecutionStatus::Done)
         })
         .await;
-        let row = read_operation(&open_read_connection(&db).expect("read connection"), &id)
-            .expect("read")
-            .expect("a row");
+        let row = read_operation(
+            &open_read_connection(&db).expect("read connection"),
+            &OperationId::from_wire(&id),
+        )
+        .expect("read")
+        .expect("a row");
         assert_eq!(row.kind, OpKind::Rename);
         assert_eq!(
             row.initiator, initiator,

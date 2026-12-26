@@ -394,7 +394,7 @@ impl Rig {
     pub(super) fn rows(&self, id: &OperationId) -> Vec<OperationItemRow> {
         self.log.writer().flush_blocking().expect("the journal flushes");
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        read_operation_items(&conn, id.as_str(), 10_000).expect("rows")
+        read_operation_items(&conn, &id, 10_000).expect("rows")
     }
 
     /// Each row as `(path, mode before, mode after)`, in `seq` order.

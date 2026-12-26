@@ -98,7 +98,7 @@ fn an_applied_bulk_rename_journals_the_mtime_undo_verifies_on() {
     super::super::super::journal::finalize_one_item(&scope, OpKind::Rename, Some(ItemEnding::landed(0)));
 
     let conn = open_read_connection(log.db()).expect("read conn");
-    let items = read_operation_items(&conn, op_id, 10).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(op_id), 10).expect("items");
     assert_eq!(items.len(), 1, "one row per applied rename");
     assert_eq!(
         items[0].mtime,
@@ -194,7 +194,7 @@ impl UndoLoop {
         use cmdr_operation_log::store::{open_read_connection, read_operation};
         let writer = self.log.writer();
         let conn = open_read_connection(writer.db_path()).expect("read conn");
-        let original = read_operation(&conn, &self.op_id)
+        let original = read_operation(&conn, &OperationId::from_wire(&self.op_id))
             .expect("read op")
             .expect("the applied batch is journaled");
         assert_eq!(
@@ -564,7 +564,7 @@ impl LandingJournal {
         use cmdr_operation_log::store::{open_read_connection, read_operation_items};
         super::super::super::journal::finalize_one_item(&self.scope, OpKind::Rename, Some(ItemEnding::landed(0)));
         let conn = open_read_connection(self.log.db()).expect("read conn");
-        read_operation_items(&conn, &self.op_id, 100).expect("items")
+        read_operation_items(&conn, &OperationId::from_wire(&self.op_id), 100).expect("items")
     }
 }
 
@@ -743,7 +743,8 @@ fn a_skipped_row_is_logged_but_never_offered_to_undo_as_a_rollback_unit() {
     assert_eq!(rows.len(), 2, "both rows are in the log: {rows:?}");
 
     let conn = open_read_connection(bed.log.db()).expect("read conn");
-    let units = read_typed_rollback_units(&conn, &bed.op_id, i64::MAX, 100).expect("rollback units");
+    let units =
+        read_typed_rollback_units(&conn, &OperationId::from_wire(&bed.op_id), i64::MAX, 100).expect("rollback units");
     assert_eq!(
         units.len(),
         1,

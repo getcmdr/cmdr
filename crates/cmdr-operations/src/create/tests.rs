@@ -9,6 +9,7 @@ use crate::host::testing::PaneListings;
 use crate::testing::{TestOperationLog, TestOperations};
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppName, PathArithmetic};
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 use std::future::Future;
 use std::path::Path;
@@ -129,11 +130,11 @@ async fn create_directory_managed_journals_a_create_folder_op() {
         .find(|o| o.kind == OpKind::CreateFolder)
         .expect("a create_folder op");
     assert_eq!(op.rollback_state, RollbackState::Rollbackable);
-    let items = read_operation_items(&conn, &op.op_id, 10).expect("items");
+    let items = read_operation_items(&conn, &OperationId::from_wire(&op.op_id), 10).expect("items");
     assert_eq!(items.len(), 1, "expected one created-dir row, got {items:?}");
     assert_eq!(items[0].entry_type, EntryType::Dir);
     assert_eq!(items[0].source_name, "made-folder");
-    let _ = read_operation(&conn, &op.op_id);
+    let _ = read_operation(&conn, &OperationId::from_wire(&op.op_id));
     assert!(created.ends_with("made-folder"));
 }
 
