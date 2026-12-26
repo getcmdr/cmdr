@@ -172,6 +172,12 @@ fn is_under(path: &str, dir: &str) -> bool {
     !dir.is_empty() && folded_components(path).starts_with(&dir)
 }
 
+/// Whether `dir` is a disk's root, which protects every place, other disks and phones too: what tools no launch
+/// connected hand in (`from_app.rs`). ❌ Not a case for [`is_under`]: a root has no component to compare.
+fn is_whole_disk(dir: &Path) -> bool {
+    dir.has_root() && dir.parent().is_none()
+}
+
 /// `path` with symlinks followed: the longest prefix that exists, resolved, plus the rest.
 /// A prefix is what makes `~/link.zip/inner` and `~/link-to-ssh/gone.txt` resolve at all.
 /// Blocking. `path` is native and holds no `..` (a typed app path's `to_native`, or a host
@@ -280,7 +286,7 @@ fn never_grantable(path: &str, data_dir: Option<&Path>, moved: &[Moved]) -> Opti
     if let Some(reason) = classify_on(path, moved) {
         return Some(reason.never_kind());
     }
-    if data_dir.is_some_and(|dir| is_under(path, &dir.to_string_lossy())) {
+    if data_dir.is_some_and(|dir| is_whole_disk(dir) || is_under(path, &dir.to_string_lossy())) {
         return Some(NeverKind::CmdrData);
     }
     rules::app_container(&folded_components(path)).then_some(NeverKind::AppContainer)
@@ -440,9 +446,10 @@ fn holds_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Re
     let judge = |text: &str, data_dir: Option<&Path>| -> Vec<Holds> {
         let parts = folded_components(text);
         let data_parts = data_dir.map(|dir| folded_components(&dir.to_string_lossy()));
-        let above_data = data_parts
-            .as_ref()
-            .is_some_and(|data| !parts.is_empty() && data.starts_with(&parts));
+        let above_data = data_dir.is_some_and(is_whole_disk)
+            || data_parts
+                .as_ref()
+                .is_some_and(|data| !parts.is_empty() && data.starts_with(&parts));
         let mut found = Vec::new();
         if above_data {
             found.push(Holds::CmdrData);

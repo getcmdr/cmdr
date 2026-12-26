@@ -413,7 +413,7 @@ fn connected(slot: &'static OnceLock<FromApp>) -> &'static FromApp {
 
 /// An app that holds nothing: no volume, no index, no running engine. Its data folder is the whole disk, so the
 /// content gate refuses everything rather than reading what it can't tell apart.
-fn unconnected() -> &'static FromApp {
+pub(super) fn unconnected() -> &'static FromApp {
     static NOTHING: OnceLock<FromApp> = OnceLock::new();
     fn nowhere<'a>(_: &'a str, path: &'a AppPath) -> BoxFuture<'a, ResolvedVolume> {
         let path = path.to_owned();

@@ -306,3 +306,38 @@ fn prose_about_keys_and_public_keys_pass() {
         assert_eq!(refuse_private_key_text(text), Ok(()), "{text}");
     }
 }
+
+/// Tools no launch connected protect the whole disk (`from_app::unconnected`), so every gate refuses. A root
+/// folder has no name to compare, and read as "no folder" it protected nothing.
+#[test]
+fn a_whole_disk_as_the_data_dir_refuses_every_place() {
+    let whole_disk = (crate::tools::from_app::unconnected().data_dir_place)();
+    let whole_disk = whole_disk.as_deref();
+    let dir = crate::test_support::TestDir::new("gate-whole-disk");
+    let text = cmdr_fs::app_path::app_text::of_native(&dir).expect("plain text");
+    let file = format!("{text}/notes.txt");
+
+    for path in [file.as_str(), "mtp://test-device/1/notes.txt"] {
+        assert_eq!(
+            gate_on(path, whole_disk, &[]),
+            Err(GateStop::Protected(Protected::CmdrData)),
+            "a read of {path}"
+        );
+        assert_eq!(
+            write_gate_on(path, whole_disk, &[]),
+            Err(WriteStop::Protected(Protected::CmdrData)),
+            "a new entry at {path}"
+        );
+        assert!(
+            sits_in_on(path, false, whole_disk, &[]).cmdr_data,
+            "taking {path} along"
+        );
+        assert!(lands_in_on(path, false, whole_disk, &[]).cmdr_data, "landing at {path}");
+    }
+    assert!(
+        holds_on(&text, whole_disk, &[])
+            .expect("it resolves")
+            .contains(&Holds::CmdrData),
+        "moving a folder"
+    );
+}
