@@ -33,9 +33,12 @@ pub enum ProviderPush {
 static EFFECTS: OnceLock<AiEffects> = OnceLock::new();
 
 /// Connects the app's effects. `lib.rs` calls it ahead of the managed policy, whose narrowing stops the
-/// same calls, and ahead of anything that could start one. The first call wins.
+/// same calls, and ahead of anything that could start one. The first call wins, and a second is a
+/// wiring mistake: its stops would never run.
 pub fn connect(effects: AiEffects) {
-    let _ = EFFECTS.set(effects);
+    if EFFECTS.set(effects).is_err() {
+        crate::log_error!(target: "ai::effects", "the AI effects were already connected, so this list never runs");
+    }
 }
 
 /// The connected effects. `None` is a wiring mistake, said out loud with what goes undone.

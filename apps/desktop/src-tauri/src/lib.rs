@@ -189,8 +189,8 @@ mod space_poller;
 mod spotlight;
 mod state_recovery;
 mod subprocess;
-// Synchronize folders (⌘S): the dialog's sessions and the presets file.
 mod suggested_ops;
+// Synchronize folders (⌘S): the dialog's sessions and the presets file.
 mod sync;
 mod system_events;
 // What the OS says about how things should look: accent, Display options, Liquid Glass, Text Size.

@@ -55,3 +55,22 @@ fn a_stop_with_nobody_connected_is_an_error_in_the_log() {
         "nothing said that the running turns went on"
     );
 }
+
+/// Two lists can't both run, so the one that lost says so.
+#[test]
+fn a_second_connect_is_an_error_in_the_log() {
+    let list = || AiEffects {
+        stop_turns: Box::new(|| 0),
+        stop_verdicts: Box::new(|| 0),
+        readiness_moved: Box::new(|| {}),
+        provider_configured: Box::new(|_| {}),
+    };
+    connect(list());
+
+    let ((), logs) = capture_logs(|| connect(list()));
+
+    assert!(
+        logs.iter()
+            .any(|line| line.target == "ai::effects" && line.level == log::Level::Error)
+    );
+}
