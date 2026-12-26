@@ -188,6 +188,10 @@
   "@fileOperations.newEntry.waitingForVolume": {
     "sourceHash": "7df5200"
   },
+  "fileOperations.newEntry.openShareAgain": "Väntar på att {volume} ska komma tillbaka. Öppna den delade mappen igen om servern är på. Cmdr skapar sedan ”{name}”. Klicka på ”Avbryt” för att sluta vänta.",
+  "@fileOperations.newEntry.openShareAgain": {
+    "sourceHash": "d6a4090"
+  },
   "fileOperations.mkfile.title": "Ny fil",
   "@fileOperations.mkfile.title": {
     "sourceHash": "44dedd0"
@@ -773,6 +777,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Väntar på att {volume} ska komma tillbaka…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.openShareAgain": "Väntar på att {volume} ska komma tillbaka. Öppna den delade mappen igen om servern är på.",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "sourceHash": "12c7728"
   },
   "fileOperations.transferProgress.waitingForItemInUse": "Väntar på {name}, som används…",
   "@fileOperations.transferProgress.waitingForItemInUse": {

@@ -96,7 +96,6 @@ use crate::rt::time::Instant;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::held_volumes::is_switched_off;
-use super::super::host::ShareReopening;
 use super::super::state::WriteOperationState;
 use super::super::types::{WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::retry::WaitBudget;
@@ -469,18 +468,16 @@ async fn wait_for_volume(
                 );
             }
             if !rejoined && is_let_go(volume) {
-                match reopen(state, volume, deadline).await {
-                    // Its successor is in the registry now, so the next look finds it.
-                    Some(ShareReopening::Opened) => rejoined = rejoin_if_served_again(state, volume),
-                    Some(answer @ (ShareReopening::StillOut | ShareReopening::UpToPerson)) => {
-                        let news = slot.set_by_hand(answer == ShareReopening::UpToPerson);
-                        // An instant op has no heartbeat to carry it to the windows.
-                        if news && let Some(announce) = announce {
-                            announce_wait(state, announce);
-                        }
-                    }
-                    // A cancel or the deadline ended the attempt: the loop reads which.
-                    None => continue,
+                // `None`: a cancel or the deadline ended the attempt, and the loop reads which.
+                let Some(up_to_person) = reopen(state, volume, deadline).await else {
+                    continue;
+                };
+                rejoined = rejoin_if_served_again(state, volume);
+                // An instant op has no heartbeat to carry the news to the windows.
+                if slot.set_by_hand(up_to_person && !rejoined)
+                    && let Some(announce) = announce
+                {
+                    announce_wait(state, announce);
                 }
             }
             match attempt_once(state, volume, Some(deadline)).await {
@@ -534,15 +531,12 @@ fn is_let_go(volume: &Arc<dyn Volume>) -> bool {
 }
 
 /// Asks the host to open the share again ([`OperationVolumes::reopen_share`](crate::host::OperationVolumes::reopen_share)),
-/// `None` when the work stopped or the deadline passed first.
+/// and answers whether that's up to the person. `None` when the work stopped or the deadline
+/// passed first.
 ///
 /// ❗ No attempt timeout, unlike [`attempt_once`]: the host bounds its own steps, and a mount
 /// dropped halfway only has to be taken away again.
-async fn reopen(
-    state: &Arc<WriteOperationState>,
-    volume: &Arc<dyn Volume>,
-    deadline: Instant,
-) -> Option<ShareReopening> {
+async fn reopen(state: &Arc<WriteOperationState>, volume: &Arc<dyn Volume>, deadline: Instant) -> Option<bool> {
     tokio::select! {
         biased;
         () = state.stop_work.cancelled() => None,

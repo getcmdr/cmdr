@@ -7,7 +7,7 @@
 //! - **Only a share that went by itself.** [`note_left`] files one only when nobody asked the OS
 //!   to unmount it AND its connection was lost by then. Anything else ("ejected", "can't tell") has
 //!   no entry in [`DROPPED`], and no entry means the person opens it.
-//! - **Only as whoever was signed in**: the held session's own account, and the mount's was the
+//! - **Only as whoever was signed in**: the lost session's own account, and the mount's was the
 //!   same. ❌ The Keychain is never read here, and nothing asks for a password.
 //! - **One refused sign-in is the last.** The server is asked over smb2 first, so a password it
 //!   turns down never reaches the OS's mount.
@@ -21,7 +21,6 @@ use std::time::Duration;
 
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{Volume, VolumeId};
-use cmdr_operations::host::ShareReopening;
 use cmdr_smb::volume::{SmbConnectionParams, SmbVolume};
 use tokio_util::sync::CancellationToken;
 
@@ -48,13 +47,32 @@ struct SystemMount {
     info: SmbMountInfo,
 }
 
+/// A share that left by itself.
+#[derive(Clone)]
+struct DroppedShare {
+    mount: SystemMount,
+    /// Who the lost connection was signed in as.
+    account: SmbConnectionParams,
+}
+
+/// What an attempt came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShareReopening {
+    /// Not back yet, or no share at all: ask again later.
+    StillOut,
+    /// It's mounted where it was, and served again.
+    Opened,
+    /// Cmdr doesn't open this one, so the person has to.
+    UpToPerson,
+}
+
 /// The mount beside each direct session, by volume id. The OS forgets how a share was mounted
 /// once it's gone, so this is read while it's there.
 static MOUNTED: LazyLock<Mutex<HashMap<VolumeId, SystemMount>>> = LazyLock::new(Mutex::default);
 
 /// The shares that left by themselves and may be opened again. Whatever makes one the person's
 /// again takes it out.
-static DROPPED: LazyLock<Mutex<HashMap<VolumeId, SystemMount>>> = LazyLock::new(Mutex::default);
+static DROPPED: LazyLock<Mutex<HashMap<VolumeId, DroppedShare>>> = LazyLock::new(Mutex::default);
 
 /// One attempt per share, however many files of however many operations wait for it. Called off
 /// when the last of them stops waiting.
@@ -85,26 +103,30 @@ fn file_mount(volume_id: &VolumeId, root: &str, info: SmbMountInfo) {
 /// ❗ Before `on_unmount`, which leaves every session reading as lost. A connection that was
 /// still up says the server was fine, so what took the mount was no drop, and nobody can say what
 /// it was (a raw `umount` reaches no one).
+#[allow(
+    dead_code,
+    reason = "Linux never learns who asked for an unmount, so its watcher files nothing"
+)]
 pub(crate) fn note_left(volume_id: &VolumeId, volume: &dyn Volume, path: &str, asked: bool) {
     let Some(share) = volume.as_any().downcast_ref::<SmbVolume>() else {
         return;
     };
     // Off the socket, ❌ not the volume's state: macOS can drop the mount within milliseconds of
     // the server hanging up, before any call has failed and moved the state.
-    let had_dropped = share.connection_is_lost();
+    let lost = share.lost_sign_in();
+    log::info!(
+        target: "volume",
+        "{volume_id} unmounted (asked for: {asked}, connection lost: {})",
+        lost.is_some(),
+    );
     let mount = MOUNTED
         .lock_ignore_poison()
         .get(volume_id)
-        .filter(|mount| !asked && had_dropped && mount.path == path)
+        .filter(|mount| !asked && mount.path == path)
         .cloned();
-    log::info!(
-        target: "volume",
-        "{volume_id} unmounted (asked for: {asked}, connection lost: {had_dropped}); an operation waiting for it {} open it again",
-        if mount.is_some() { "may" } else { "won't" },
-    );
     let mut dropped = DROPPED.lock_ignore_poison();
-    match mount {
-        Some(mount) => dropped.insert(volume_id.clone(), mount),
+    match mount.zip(lost) {
+        Some((mount, account)) => dropped.insert(volume_id.clone(), DroppedShare { mount, account }),
         None => dropped.remove(volume_id),
     };
 }
@@ -114,7 +136,7 @@ pub(crate) fn let_go(servers: &[SmbServer]) {
     let hosts = crate::network::fresh_discovered_hosts();
     DROPPED
         .lock_ignore_poison()
-        .retain(|_, mount| !mount_is_from(&mount.info, servers, &hosts));
+        .retain(|_, share| !mount_is_from(&share.mount.info, servers, &hosts));
 }
 
 /// The person had Cmdr forget the saved share `volume_id`.
@@ -122,29 +144,35 @@ pub(crate) fn let_go_of(volume_id: &str) {
     DROPPED.lock_ignore_poison().retain(|id, _| id.as_str() != volume_id);
 }
 
-fn dropped(volume_id: &VolumeId) -> Option<SystemMount> {
+fn dropped(volume_id: &VolumeId) -> Option<DroppedShare> {
     DROPPED.lock_ignore_poison().get(volume_id).cloned()
 }
 
-/// Opens the share `volume` served, if it's one Cmdr may open and its server is back. Dropping
-/// the answer calls the attempt off once nobody else waits on it.
-pub(crate) async fn reopen(volume: &Arc<dyn Volume>) -> ShareReopening {
+/// Whether nothing made `mount` the person's again.
+fn is_still_dropped(volume_id: &VolumeId, mount: &SystemMount) -> bool {
+    dropped(volume_id).is_some_and(|share| share.mount == *mount)
+}
+
+/// Opens the share `volume` served, if it's one Cmdr may open and its server is back, and answers
+/// whether that's up to the person. Dropping the answer calls the attempt off once nobody else
+/// waits on it.
+pub(crate) async fn reopen(volume: &Arc<dyn Volume>) -> bool {
     let Some(share) = volume.as_any().downcast_ref::<SmbVolume>() else {
-        return ShareReopening::StillOut;
+        return false;
     };
     // Where nobody tells a person's unmount from a drop, nothing is ever a drop.
     if !os_mount::TELLS_WHO_UNMOUNTED {
-        return ShareReopening::UpToPerson;
+        return true;
     }
-    let (volume_id, account) = (share.volume_id().clone(), share.connection_params().await);
+    let volume_id = share.volume_id().clone();
     let waiter = format!("share-back-{}", NEXT_WAITER.fetch_add(1, Ordering::Relaxed));
     let place = volume_id.to_string();
-    ATTEMPTS
+    let answer = ATTEMPTS
         .dial(&place, &waiter, Share::Plain, move |call_off| {
-            open(volume_id, account, call_off, mount_and_serve)
+            open(volume_id, call_off, mount_and_serve)
         })
-        .await
-        .unwrap_or(ShareReopening::StillOut)
+        .await;
+    answer == Some(ShareReopening::UpToPerson)
 }
 
 /// What the OS half of an attempt gets.
@@ -156,17 +184,12 @@ struct MountOrder {
 }
 
 /// The attempt, with the OS half handed in so its rules run without a real mount.
-async fn open<F, Fut>(
-    volume_id: VolumeId,
-    account: SmbConnectionParams,
-    call_off: CancellationToken,
-    mount_and_serve: F,
-) -> ShareReopening
+async fn open<F, Fut>(volume_id: VolumeId, call_off: CancellationToken, mount_and_serve: F) -> ShareReopening
 where
     F: FnOnce(MountOrder) -> Fut,
     Fut: Future<Output = ShareReopening>,
 {
-    let Some(mount) = dropped(&volume_id) else {
+    let Some(DroppedShare { mount, account }) = dropped(&volume_id) else {
         return ShareReopening::UpToPerson;
     };
     if !may_open(&mount, &account) {
@@ -188,7 +211,7 @@ where
         ServerAnswer::LetsIn => {}
     }
     // The server took a while: the person may have ejected or switched off meanwhile.
-    if dropped(&volume_id).as_ref() != Some(&mount) || !may_open(&mount, &account) {
+    if !is_still_dropped(&volume_id, &mount) || !may_open(&mount, &account) {
         return ShareReopening::UpToPerson;
     }
     if call_off.is_cancelled() {
@@ -378,7 +401,7 @@ fn is_back(volume_id: &VolumeId, mount: &SystemMount, landed: &MountResult) -> b
     let same_share = crate::volumes::smb_mount_info_at(&landed.mount_path).is_some_and(|info| {
         info.subpath.is_none() && cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share) == *volume_id
     });
-    same_share && nfc(&landed.mount_path) == nfc(&mount.path) && dropped(volume_id).as_ref() == Some(mount)
+    same_share && nfc(&landed.mount_path) == nfc(&mount.path) && is_still_dropped(volume_id, mount)
 }
 
 /// Whether the mount path is free, or the share is back there already (somebody else opened it).

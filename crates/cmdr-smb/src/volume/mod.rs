@@ -521,16 +521,14 @@ impl SmbVolume {
         &self.inner.volume_id
     }
 
-    /// Who this share is signed in to, and as whom: what its own reconnect dials with.
-    pub async fn connection_params(&self) -> SmbConnectionParams {
-        self.inner.params.read().await.clone()
-    }
-
-    /// Whether the connection to the server is gone, or silent past every chance to answer: read
-    /// off the socket, so it's true before any call has failed on it and moved
-    /// [`Volume::connection_state`](cmdr_fs::volume::Volume::connection_state). No I/O.
-    pub fn connection_is_lost(&self) -> bool {
-        self.session_state() == ConnectionState::Disconnected || self.inner.live_connection.is_lost()
+    /// Who a LOST connection was signed in to, and as whom; `None` while it's up. Lost is gone, or
+    /// silent past every chance to answer, read off the socket: it's true before any call has
+    /// failed on it and moved [`Volume::connection_state`](cmdr_fs::volume::Volume::connection_state).
+    /// No I/O, and `None` too in the instant a reconnect swaps the account.
+    pub fn lost_sign_in(&self) -> Option<SmbConnectionParams> {
+        let lost = self.session_state() == ConnectionState::Disconnected || self.inner.live_connection.is_lost();
+        lost.then(|| self.inner.params.try_read().ok().map(|params| params.clone()))
+            .flatten()
     }
 
     /// Test-only: drops the smb2 client session. After calling this, any code

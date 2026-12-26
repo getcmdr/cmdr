@@ -26,7 +26,12 @@ and § "The approval-hook spike" differ, the spike wins.
   volumes of its synthesized container.
 - **`DADiskCreateFromVolumePath` runs `statfs` then `realpath`** (`DiskArbitration/DADisk.c:413-421`), so it hangs on a
   DMG whose backing file lives on a hung SMB share. It returns NULL for a path that's no longer a mount.
-- **DA doesn't track SMB**: `diskutil info /Volumes/testshare` prints "Could not find disk".
+- **`diskutil info` doesn't know an SMB share** (`diskutil info /Volumes/testshare` prints "Could not find disk"), but
+  DA does track it, as a disk with no BSD name. An unmount through `NSWorkspace` (Finder's call) or `diskutil` raises an
+  approval ask and `WillUnmount`; a raw `/sbin/umount`, `umount -f`, and macOS dropping the mount because the server
+  hung up raise neither, only `Disappeared` and `DidUnmount` (macOS 27.2.0, a DA session and an `NSWorkspace` observer
+  beside a guest mount of a Docker Samba through a TCP proxy, 2026-12-26). The drop came within 20 ms of the hang-up
+  with the mount idle; a mount that was reconnecting stayed for the two and a half minutes watched.
 - **IOKit ancestry of an APFS volume** (`ioreg -p IOService -t`): `AppleAPFSVolume` → `AppleAPFSContainer` (the
   synthesized whole disk) → `AppleAPFSContainerScheme` → `IOMedia` (the physical store partition) → the physical whole.
 

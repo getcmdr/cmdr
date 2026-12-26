@@ -304,6 +304,14 @@
       "name": "the folder or filename being created, e.g. photos"
     }
   },
+  "fileOperations.newEntry.openShareAgain": "Waiting for {volume} to come back. If the server is on, open the share again. Cmdr then creates “{name}”. Press Cancel to stop waiting.",
+  "@fileOperations.newEntry.openShareAgain": {
+    "description": "The other form of fileOperations.newEntry.waitingForVolume, in the same new-folder and new-file dialogs: the network share isn’t connected any more, and Cmdr doesn’t open it by itself (someone ejected it, or Cmdr can’t tell why it’s gone, or the server didn’t accept the sign-in). Once the person opens the share again, in Cmdr or in Finder, Cmdr makes the entry on its own. Use the same words for the first and the last sentence as that message. “On” means the server is switched on. “Share” is a shared folder on a server.",
+    "placeholders": {
+      "volume": "the name of the network share, as the volume list shows it (for example Testnas)",
+      "name": "the folder or filename being created, e.g. photos"
+    }
+  },
   "fileOperations.mkfile.title": "New file",
   "@fileOperations.mkfile.title": {
     "description": "Title of the dialog that creates a new empty file (Shift+F4).",
@@ -1230,6 +1238,15 @@
     },
     "screenshot": "transfer-dialog.png",
     "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
+  "fileOperations.transferProgress.openShareAgain": "Waiting for {volume} to come back. If the server is on, open the share again.",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "description": "The other form of fileOperations.transferProgress.waitingForVolume, in the same places: the network share a copy, a move, or a delete uses isn’t connected any more, and Cmdr doesn’t open it by itself (someone ejected it, or Cmdr can’t tell why it’s gone, or the server didn’t accept the sign-in). Once the person opens the share again, in Cmdr or in Finder, the operation carries on where it stopped. It takes a line of its own and may wrap to two. Use the same words for the first sentence as that message, with a period where it has an ellipsis. “On” means the server is switched on. “Share” is a shared folder on a server.",
+    "placeholders": {
+      "volume": "the name of the network share, as the volume list shows it (for example Testnas)"
+    },
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string replaces the line under the progress bars."
   },
   "fileOperations.transferProgress.waitingForItemInUse": "Waiting for {name}, which is in use…",
   "@fileOperations.transferProgress.waitingForItemInUse": {

@@ -187,6 +187,10 @@
   "@fileOperations.newEntry.waitingForVolume": {
     "sourceHash": "7df5200"
   },
+  "fileOperations.newEntry.openShareAgain": "正在等待 {volume} 恢复连接。如果服务器已开机，请重新打开共享。随后 Cmdr 就会创建“{name}”。点按“取消”即可停止等待。",
+  "@fileOperations.newEntry.openShareAgain": {
+    "sourceHash": "d6a4090"
+  },
   "fileOperations.mkfile.title": "新建文件",
   "@fileOperations.mkfile.title": {
     "sourceHash": "44dedd0"
@@ -770,6 +774,10 @@
   "fileOperations.transferProgress.waitingForVolume": "正在等待 {volume} 恢复连接…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.openShareAgain": "正在等待 {volume} 恢复连接。如果服务器已开机，请重新打开共享。",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "sourceHash": "12c7728"
   },
   "fileOperations.transferProgress.waitingForItemInUse": "正在等待：{name} 正在使用中…",
   "@fileOperations.transferProgress.waitingForItemInUse": {

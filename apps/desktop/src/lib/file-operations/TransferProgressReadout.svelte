@@ -40,7 +40,7 @@
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { formatDuration, formatFilesPerSecond, seconds, type Seconds } from '#lib/units/index.js'
     import { isAllWorkDone, shownFraction } from './progress-readout'
-    import type { StallNotice, TransferWaitLine } from './transfer/transfer-stall'
+    import { type StallNotice, type TransferWaitLine, waitingForVolumeKey } from './transfer/transfer-stall'
     import type { FadedNumbers } from './operation-session/operation-session.svelte'
     import type { SizeEstimate } from '#lib/ipc/bindings.js'
 
@@ -114,6 +114,13 @@
             ? tString('fileOperations.transferProgress.waitingForItemsInUse', { count, countText: formatNumber(count) })
             : tString('fileOperations.transferProgress.waitingForItemInUse', { name })
     })
+
+    /** "Open the share again" is two sentences, so it takes the whole line and wraps. */
+    const openShareText = $derived(
+        !stall && waitLine?.kind === 'reconnecting' && waitLine.openByHand
+            ? tString(waitingForVolumeKey(true), { volume: waitLine.volumeName })
+            : null,
+    )
 
     const isCompact = $derived(density === 'compact')
 
@@ -219,7 +226,7 @@
             })
         }
         if (waitLine?.kind === 'reconnecting') {
-            return tString('fileOperations.transferProgress.waitingForVolume', { volume: waitLine.volumeName })
+            return tString(waitingForVolumeKey(false), { volume: waitLine.volumeName })
         }
         if (waitLine?.kind === 'opening') {
             return tString('fileOperations.transferProgress.openingSource', {
@@ -292,6 +299,8 @@
          down, the moment the estimator warms up. -->
     {#if inUseText !== null}
         <span class="in-use" use:useShortenMiddle={{ text: inUseText, tooltipWhenTruncated: true }}></span>
+    {:else if openShareText !== null}
+        <span class="open-share">{openShareText}</span>
     {:else}
         <span class="left">{leftText ?? ''}</span>
         <span class="time" class:stalled={stall !== null || waitLine?.kind === 'reconnecting'}
@@ -395,6 +404,15 @@
         min-width: 100%;
         text-align: end;
         color: var(--color-text-tertiary);
+    }
+
+    /* The readout's own width too, so the text wraps and doesn't widen the columns. */
+    .open-share {
+        grid-column: 1 / -1;
+        width: 0;
+        min-width: 100%;
+        text-align: end;
+        color: var(--color-text-secondary);
     }
 
     /* A no-break space keeps the empty line's box, so the readout's height is

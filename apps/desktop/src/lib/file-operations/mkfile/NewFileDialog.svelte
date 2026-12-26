@@ -135,6 +135,7 @@
                 kind="file"
                 since={submission.submittedAt}
                 waitingFor={outageWait.waitingFor}
+                openByHand={outageWait.openByHand}
             />
         {/if}
     </div>

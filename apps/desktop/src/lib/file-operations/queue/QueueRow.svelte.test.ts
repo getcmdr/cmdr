@@ -854,6 +854,7 @@ describe('QueueRow reporting', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        reopenByHand: false,
         itemsInUse: null,
       },
     }
@@ -888,6 +889,7 @@ describe('QueueRow reporting', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: 'Testnas',
+        reopenByHand: false,
         itemsInUse: null,
       },
     }
@@ -916,6 +918,7 @@ describe('QueueRow reporting', () => {
             openingSource: false,
             sourceInboundBytesPerSecond: null,
             reconnectingVolume: 'Testnas',
+            reopenByHand: false,
             itemsInUse: null,
           }
         : null,
@@ -923,6 +926,11 @@ describe('QueueRow reporting', () => {
     render({ row: buildRow('running', 'create_folder', waiting(true)) })
     expect(target.textContent).toContain('Waiting for Testnas to come back…')
     expect(target.textContent).not.toContain('0 files')
+
+    const byHand = waiting(true)
+    if (byHand.activity) byHand.activity.reopenByHand = true
+    render({ row: buildRow('running', 'create_folder', byHand) })
+    expect(target.textContent).toContain('If the server is on, open the share again.')
 
     render({ row: buildRow('running', 'create_folder', waiting(false)) })
     expect(target.textContent).not.toContain('Waiting for')

@@ -12,7 +12,6 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{Volume, VolumeId};
 use cmdr_operation_log::types::{Initiator, OperationId};
-use cmdr_operations::host::ShareReopening;
 use cmdr_operations::testing::{CollectorEventSink, app_path_of, copy_between_volumes};
 use cmdr_operations::{OperationEventSink, VolumeCopyConfig};
 use tokio_util::sync::CancellationToken;
@@ -97,7 +96,7 @@ impl MountedShare {
             direct
                 .as_any()
                 .downcast_ref::<cmdr_smb::volume::SmbVolume>()
-                .is_some_and(cmdr_smb::volume::SmbVolume::connection_is_lost)
+                .is_some_and(|share| share.lost_sign_in().is_some())
         })
         .await;
         force_unmount(&self.path);
@@ -212,7 +211,7 @@ async fn a_copy_carries_on(fixture: u16, share_name: &str, account: Option<(&str
         events.errors.lock_ignore_poison()
     );
     assert_eq!(share.mounts(), [share.path.clone()], "once, and where it was");
-    let landed = std::path::Path::new(&share.path).join(&folder);
+    let landed = crate::volumes::os_mount_path(&share.path).join(&folder);
     for file in 0..FILES {
         let there = std::fs::read(landed.join(format!("{file}.bin"))).expect("the copied file");
         assert!(there == bytes(file), "{file}.bin differs");
@@ -259,6 +258,6 @@ async fn smb_integration_share_back_an_ejected_share_stays_away() {
     share.hears_of_the_unmount().await;
     share.proxy.restore();
 
-    assert_eq!(smb_share_back::reopen(&share.volume).await, ShareReopening::UpToPerson);
+    assert!(smb_share_back::reopen(&share.volume).await, "the person's to open");
     assert_eq!(share.mounts(), Vec::<String>::new());
 }

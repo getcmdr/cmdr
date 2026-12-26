@@ -4,7 +4,6 @@
 //! `volume/copy_outage_tests.rs`.
 
 use super::*;
-use crate::host::ShareReopening;
 use crate::outage_slot::OutagePolicy;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::OutageVolume;
@@ -262,12 +261,12 @@ async fn a_share_unmounted_mid_outage_is_opened_again_and_the_wait_carries_on() 
     engine.volumes().play_reopening(move || {
         // The server isn't back for the first two.
         if times.fetch_add(1, Ordering::SeqCst) < 2 {
-            return Box::pin(async { ShareReopening::StillOut });
+            return Box::pin(async { false });
         }
         control.become_reachable();
         let (_, successor) = self::nas("outage-reopened");
         registry.register(&test_volume_id("smb-testnas-share"), successor);
-        Box::pin(async { ShareReopening::Opened })
+        Box::pin(async { false })
     });
 
     let ended = wait_while_out(op.state(), &[&volume], None).await;
@@ -292,7 +291,7 @@ async fn a_share_that_is_still_mounted_is_never_opened_again() {
     let times = Arc::clone(&asked);
     engine.volumes().play_reopening(move || {
         times.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async { ShareReopening::UpToPerson })
+        Box::pin(async { true })
     });
 
     let ended = wait_while_out(op.state(), &[&volume], None).await;
@@ -309,9 +308,7 @@ async fn a_share_cmdr_does_not_open_says_so_and_still_gives_up_at_the_budget() {
     let op = engine.register_state("outage-by-hand", quick_state(&engine));
     let (nas, volume) = nas("outage-by-hand");
     nas.unmount();
-    engine
-        .volumes()
-        .play_reopening(|| Box::pin(async { ShareReopening::UpToPerson }));
+    engine.volumes().play_reopening(|| Box::pin(async { true }));
     let (state, id) = (Arc::clone(op.state()), op.id().to_owned());
     let said = tokio::spawn(async move {
         wait_until_async(WAIT, "the activity to ask for the person", || {

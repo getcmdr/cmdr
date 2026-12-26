@@ -188,6 +188,10 @@
   "@fileOperations.newEntry.waitingForVolume": {
     "sourceHash": "7df5200"
   },
+  "fileOperations.newEntry.openShareAgain": "Очікування, поки том «{volume}» знову стане доступним. Якщо сервер увімкнено, відкрийте спільну папку ще раз. Після цього Cmdr створить «{name}». Натисніть «Скасувати», щоб зупинити очікування.",
+  "@fileOperations.newEntry.openShareAgain": {
+    "sourceHash": "d6a4090"
+  },
   "fileOperations.mkfile.title": "Новий файл",
   "@fileOperations.mkfile.title": {
     "sourceHash": "44dedd0"
@@ -771,6 +775,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Очікування, поки том «{volume}» знову стане доступним…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.openShareAgain": "Очікування, поки том «{volume}» знову стане доступним. Якщо сервер увімкнено, відкрийте спільну папку ще раз.",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "sourceHash": "12c7728"
   },
   "fileOperations.transferProgress.waitingForItemInUse": "Очікування: {name} зараз використовується…",
   "@fileOperations.transferProgress.waitingForItemInUse": {

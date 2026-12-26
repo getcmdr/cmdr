@@ -171,13 +171,14 @@ pub trait OperationVolumes: VolumeLookup {
     /// went away ([`Volume::retirement`]). Asked on every reconnect tick of an operation that
     /// waits for it (`../transfer/volume_outage.rs`); the host decides everything else: whether
     /// the share went by itself, whether Cmdr may sign in, and whether it's the same share at the
-    /// same place. The operation never carries on from this answer: only a successor in the
-    /// registry lets it.
+    /// same place. Answers whether opening it is up to the person, which the wait then says;
+    /// `false` when it's open, not back yet, or no share. The operation never carries on from
+    /// this answer: only a successor in the registry lets it.
     ///
     /// ❗ Dropping the answer (a Cancel, the wait's deadline) calls the attempt off, and a mount
     /// that lands after that goes away again. ❗ No dialog may open from here.
-    fn reopen_share<'a>(&'a self, _volume: &'a Arc<dyn Volume>) -> VolumeAnswer<'a, ShareReopening> {
-        Box::pin(async { ShareReopening::StillOut })
+    fn reopen_share<'a>(&'a self, _volume: &'a Arc<dyn Volume>) -> VolumeAnswer<'a, bool> {
+        Box::pin(async { false })
     }
 
     /// Which volume id is this host's LOCAL DISK, the one the engine's `std::fs`
@@ -212,17 +213,6 @@ impl<'a> LocalDisk<'a> {
     pub fn volume_id(&self) -> &'a VolumeId {
         self.volume_id
     }
-}
-
-/// What asking for a share to be opened again came to ([`OperationVolumes::reopen_share`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShareReopening {
-    /// Not back yet, or no share at all: ask again later.
-    StillOut,
-    /// It's mounted where it was, and served again.
-    Opened,
-    /// Cmdr doesn't open this one itself, so the wait says that a person can.
-    UpToPerson,
 }
 
 /// Why no volume is registered under an id. Each caller maps it into its own

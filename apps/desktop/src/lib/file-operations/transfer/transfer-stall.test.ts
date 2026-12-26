@@ -10,7 +10,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import type { TransferActivity } from '#lib/tauri-commands/index.js'
-import { STALL_NOTICE_SECONDS, stallNoticeFor, waitLineFor } from './transfer-stall'
+import { STALL_NOTICE_SECONDS, stallNoticeFor, waitingForVolumeKey, waitLineFor } from './transfer-stall'
 
 function activity(over: Partial<TransferActivity> = {}): TransferActivity {
   return {
@@ -20,6 +20,7 @@ function activity(over: Partial<TransferActivity> = {}): TransferActivity {
     openingSource: false,
     sourceInboundBytesPerSecond: null,
     reconnectingVolume: null,
+    reopenByHand: false,
     itemsInUse: null,
     ...over,
   }
@@ -154,7 +155,16 @@ describe('waitLineFor', () => {
     expect(waitLineFor(activity({ waitingOn: 'reconnecting', reconnectingVolume: 'Testnas' }))).toEqual({
       kind: 'reconnecting',
       volumeName: 'Testnas',
+      openByHand: false,
     })
+  })
+
+  // #2413: macOS dropped the mount and Cmdr may not open it by itself.
+  it('says when the person has to open the share again', () => {
+    const line = waitLineFor(activity({ waitingOn: 'reconnecting', reconnectingVolume: 'Testnas', reopenByHand: true }))
+    expect(line).toEqual({ kind: 'reconnecting', volumeName: 'Testnas', openByHand: true })
+    expect(waitingForVolumeKey(true)).toBe('fileOperations.transferProgress.openShareAgain')
+    expect(waitingForVolumeKey(false)).toBe('fileOperations.transferProgress.waitingForVolume')
   })
 
   // #2230: an undo gives a file something else holds a moment. The bar stands still
@@ -180,7 +190,7 @@ describe('waitLineFor', () => {
           sourceInboundBytesPerSecond: 5,
         }),
       ),
-    ).toEqual({ kind: 'reconnecting', volumeName: 'Testnas' })
+    ).toEqual({ kind: 'reconnecting', volumeName: 'Testnas', openByHand: false })
   })
 })
 

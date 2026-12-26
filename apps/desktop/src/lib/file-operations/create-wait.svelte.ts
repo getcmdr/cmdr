@@ -18,6 +18,8 @@ import { waitLineFor } from './transfer/transfer-stall'
 export interface CreateWait {
   /** The volume the create is waiting to come back, or `null` while it isn't waiting (or isn't past its deadline yet). */
   readonly waitingFor: string | null
+  /** Whether that volume's share is back only once the person opens it again. */
+  readonly openByHand: boolean
   /** The footer's left button label: Close while a slow create carries on regardless, else Cancel. */
   readonly cancelButtonKey: MessageKey
   /** The footer's left button: stops a wait for a dropped share (nothing gets made), then closes. */
@@ -30,14 +32,18 @@ export interface CreateWait {
  */
 export function bindCreateWait(submission: CreateSubmission, close: () => void): CreateWait {
   const session = bindOperationSession(() => submission.operationId)
-  const waitingFor = (): string | null => {
+  const wait = (): { volumeName: string; openByHand: boolean } | null => {
     if (submission.phase !== 'stillCreating') return null
     const line = waitLineFor(session.current?.progress?.activity)
-    return line?.kind === 'reconnecting' ? line.volumeName : null
+    return line?.kind === 'reconnecting' ? line : null
   }
+  const waitingFor = (): string | null => wait()?.volumeName ?? null
   return {
     get waitingFor(): string | null {
       return waitingFor()
+    },
+    get openByHand(): boolean {
+      return wait()?.openByHand ?? false
     },
     get cancelButtonKey(): MessageKey {
       return submission.phase === 'stillCreating' && waitingFor() === null

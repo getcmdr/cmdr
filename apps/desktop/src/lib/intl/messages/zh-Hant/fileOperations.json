@@ -187,6 +187,10 @@
   "@fileOperations.newEntry.waitingForVolume": {
     "sourceHash": "7df5200"
   },
+  "fileOperations.newEntry.openShareAgain": "正在等 {volume} 恢復連線。如果伺服器已開機，請重新打開共享資料夾。接著 Cmdr 就會建立「{name}」。按一下「取消」即可停止等待。",
+  "@fileOperations.newEntry.openShareAgain": {
+    "sourceHash": "d6a4090"
+  },
   "fileOperations.mkfile.title": "新增檔案",
   "@fileOperations.mkfile.title": {
     "sourceHash": "44dedd0"
@@ -770,6 +774,10 @@
   "fileOperations.transferProgress.waitingForVolume": "正在等 {volume} 恢復連線⋯",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.openShareAgain": "正在等 {volume} 恢復連線。如果伺服器已開機，請重新打開共享資料夾。",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "sourceHash": "12c7728"
   },
   "fileOperations.transferProgress.waitingForItemInUse": "正在等待：{name} 正在使用中⋯",
   "@fileOperations.transferProgress.waitingForItemInUse": {
