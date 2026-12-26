@@ -86,7 +86,7 @@
       "why": "the settle guard emits `write-settled` twice",
       "file": "crates/cmdr-operations/src/state/settled_guard.rs",
       "find": "inner.sink.emit_settled(WriteSettledEvent {",
-      "replace": "inner.sink.emit_settled(WriteSettledEvent { operation_id: inner.operation_id.clone(), operation_type: inner.operation_type.clone(), volume_id: inner.volume_id.clone(), skipped: None }); inner.sink.emit_settled(WriteSettledEvent {",
+      "replace": "inner.sink.emit_settled(WriteSettledEvent { operation_id: inner.operation_id.to_string(), operation_type: inner.operation_type.clone(), volume_id: inner.volume_id.clone(), skipped: None }); inner.sink.emit_settled(WriteSettledEvent {",
       "input": "fuzz/seeds/write_sequences/a-local-disk-copies-onto-a-share",
       "expect": "the operation settled twice"
     },
