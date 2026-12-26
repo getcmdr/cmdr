@@ -75,6 +75,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "257a2f9"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr no pudo terminar con {countText} elemento.} many {Cmdr no pudo terminar con {countText} elementos.} other {Cmdr no pudo terminar con {countText} elementos.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "52c89ba"
+  },
   "transfer.skipReason.nameRefused": "{count, plural, one {Se omitió {countText} elemento por un nombre que el destino no puede guardar.} many {Se omitieron {countText} elementos por nombres que el destino no puede guardar.} other {Se omitieron {countText} elementos por nombres que el destino no puede guardar.}}",
   "@transfer.skipReason.nameRefused": {
     "sourceHash": "d96a115"
@@ -102,6 +106,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Se omitió {countText} elemento porque el destino no puede guardar enlaces.} many {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.} other {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "3e35ef2"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {Se omitió {countText} elemento reservado, al que los agentes no tienen acceso.} many {Se omitieron {countText} elementos reservados, a los que los agentes no tienen acceso.} other {Se omitieron {countText} elementos reservados, a los que los agentes no tienen acceso.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "7d5e346"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {Se omitió {countText} enlace simbólico que un agente no puede seguir.} many {Se omitieron {countText} enlaces simbólicos que un agente no puede seguir.} other {Se omitieron {countText} enlaces simbólicos que un agente no puede seguir.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "7e0876d"
   },
   "transfer.outOfReach.stayed": "{count, plural, one {{countText} elemento sigue donde estaba, igual que la carpeta que lo contiene: {items}. Esta computadora no puede abrirlo por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} many {{countText} elementos siguen donde estaban, igual que las carpetas que los contienen: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} other {{countText} elementos siguen donde estaban, igual que las carpetas que los contienen: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.}}",
   "@transfer.outOfReach.stayed": {

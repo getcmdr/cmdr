@@ -267,6 +267,14 @@
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"
   },
+  "operationLog.skipReason.protected": "代理无权访问这一项，所以 Cmdr 跳过了它。",
+  "@operationLog.skipReason.protected": {
+    "sourceHash": "49a1f52"
+  },
+  "operationLog.skipReason.linkNotFollowed": "代理无法跟随这个符号链接，所以 Cmdr 跳过了它。",
+  "@operationLog.skipReason.linkNotFollowed": {
+    "sourceHash": "96cd2d2"
+  },
   "operationLog.skipReason.alreadyGone": "这一项已经回到原来的样子了。",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

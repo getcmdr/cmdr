@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "刪除完成：{countText} {count, plural, other {個空資料夾}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "已壓縮 {phrase}。",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, other {Cmdr 無法完成 {countText} 個項目。}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, other {{countText} 個資料夾裡還有項目。}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, other {已略過 {countText} 個項目：目標位置存不了連結。}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, other {已略過 {countText} 個項目：代理程式無權取用。}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, other {已略過 {countText} 個符號連結：代理程式無法跟隨。}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "「{folderName}」中的「{name}」",
   "@transfer.outOfReach.item": {

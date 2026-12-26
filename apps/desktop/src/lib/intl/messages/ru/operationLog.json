@@ -268,6 +268,14 @@
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"
   },
+  "operationLog.skipReason.protected": "Cmdr пропустил этот объект, потому что он закрыт для агентов.",
+  "@operationLog.skipReason.protected": {
+    "sourceHash": "49a1f52"
+  },
+  "operationLog.skipReason.linkNotFollowed": "Cmdr пропустил эту символическую ссылку, потому что агент не может перейти по ней.",
+  "@operationLog.skipReason.linkNotFollowed": {
+    "sourceHash": "96cd2d2"
+  },
   "operationLog.skipReason.alreadyGone": "Этот объект уже вернулся в прежнее состояние.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

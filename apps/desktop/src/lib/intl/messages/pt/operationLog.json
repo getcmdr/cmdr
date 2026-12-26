@@ -269,6 +269,14 @@
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"
   },
+  "operationLog.skipReason.protected": "O Cmdr ignorou este item porque os agentes não têm acesso a ele.",
+  "@operationLog.skipReason.protected": {
+    "sourceHash": "49a1f52"
+  },
+  "operationLog.skipReason.linkNotFollowed": "O Cmdr ignorou este link simbólico porque um agente não pode segui-lo.",
+  "@operationLog.skipReason.linkNotFollowed": {
+    "sourceHash": "96cd2d2"
+  },
   "operationLog.skipReason.alreadyGone": "Este item já tinha voltado ao que era.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

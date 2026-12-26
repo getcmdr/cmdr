@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, one {Toen Cmdr stopte, was er al # onderdeel verplaatst.} other {Toen Cmdr stopte, waren er al # onderdelen verplaatst.}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Je hebt geen bevoegdheid om hier bestanden naar de prullenbak te verplaatsen.} other {Je hebt geen bevoegdheid om hier bestanden naar de prullenmand te verplaatsen.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

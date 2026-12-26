@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, one {Mire a Cmdr leállt, már # elemet áthelyezett.} other {Mire a Cmdr leállt, már # elemet áthelyezett.}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Nincs engedélyed itt fájlokat a Lomtárba helyezni.} other {Nincs engedélyed itt fájlokat a Kukába helyezni.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

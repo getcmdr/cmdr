@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "Mazání dokončeno: {countText} {count, plural, one {prázdná složka} few {prázdné složky} many {prázdné složky} other {prázdných složek}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "Zkomprimováno: {phrase}.",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr nechal {countText} položku nedokončenou.} few {Cmdr nechal {countText} položky nedokončené.} many {Cmdr nechal {countText} položky nedokončené.} other {Cmdr nechal {countText} položek nedokončených.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} složka ještě obsahuje položky.} few {{countText} složky ještě obsahují položky.} many {{countText} složky ještě obsahuje položky.} other {{countText} složek ještě obsahuje položky.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr přeskočil {countText} položku, protože cíl neumí uložit odkazy.} few {Cmdr přeskočil {countText} položky, protože cíl neumí uložit odkazy.} many {Cmdr přeskočil {countText} položky, protože cíl neumí uložit odkazy.} other {Cmdr přeskočil {countText} položek, protože cíl neumí uložit odkazy.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {Cmdr přeskočil {countText} položku, ke které agenti nemají přístup.} few {Cmdr přeskočil {countText} položky, ke kterým agenti nemají přístup.} many {Cmdr přeskočil {countText} položky, ke kterým agenti nemají přístup.} other {Cmdr přeskočil {countText} položek, ke kterým agenti nemají přístup.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {Cmdr přeskočil {countText} symbolický odkaz, který agent nemůže následovat.} few {Cmdr přeskočil {countText} symbolické odkazy, které agent nemůže následovat.} many {Cmdr přeskočil {countText} symbolického odkazu, které agent nemůže následovat.} other {Cmdr přeskočil {countText} symbolických odkazů, které agent nemůže následovat.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "„{name}“ ve složce „{folderName}“",
   "@transfer.outOfReach.item": {

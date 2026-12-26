@@ -42,6 +42,42 @@ describe('items that were gone before the operation started (#2528)', () => {
   })
 })
 
+it('says nothing more when every item had left and the notice said so (#2528)', () => {
+  const skipReasons: SkipReasonCount[] = [{ reason: 'sourceGone', count: 2 }]
+  const input = { operationType: 'move' as const, filesProcessed: 2, filesSkipped: 2, skipReasons }
+  const plan = (nothingLeft: boolean) =>
+    planCompletionToasts({ ...input, nothingLeft }, { keptOpen: false, doneToasts: true })
+  expect(plan(false).message).not.toBeNull()
+  expect(plan(true).message).toBeNull()
+})
+
+it('counts the empty folders a delete took beside an item that had left', () => {
+  const skipReasons: SkipReasonCount[] = [{ reason: 'sourceGone', count: 1 }]
+  const input = { operationType: 'delete' as const, filesProcessed: 1, filesSkipped: 1, foldersRemoved: 1, skipReasons }
+  expect(planCompletionToasts(input, { keptOpen: false, doneToasts: true })).toMatchObject({
+    level: 'success',
+    message: 'Delete complete: 1 empty folder\n1 item was gone by the time this started.',
+  })
+})
+
+it('counts what a compress packed when nobody can tell whether a file or a folder left', () => {
+  const skipReasons: SkipReasonCount[] = [{ reason: 'sourceGone', count: 1 }]
+  const input = { operationType: 'compress' as const, filesProcessed: 6, filesSkipped: 1, skipReasons }
+  const topLevelSkipped = { files: 0, folders: 0, kindUnknown: 1 }
+  const said = (fileCount: number, folderCount: number) =>
+    composeTransferCompleteToast({ ...input, fileCount, folderCount, topLevelSkipped }).split('\n')[0]
+  expect(said(1, 1)).toBe('Compressed 5 files.')
+  expect(said(3, 0)).toBe('Compressed 2 files.')
+})
+
+it('never calls a folder moved that something in it kept (#2528)', () => {
+  const skipReasons: SkipReasonCount[] = [{ reason: 'linkNotHeld', count: 1 }]
+  const input = { filesProcessed: 4, filesSkipped: 1, fileCount: 0, folderCount: 1, skipReasons }
+  const topLevelSkipped = { files: 0, folders: 0, kindUnknown: 0, foldersKept: 1 }
+  const said = composeTransferCompleteToast({ operationType: 'move', ...input, topLevelSkipped })
+  expect(said).toBe('Move complete: moved 3 files.\nSkipped 1 item because the destination can’t hold links.')
+})
+
 it('leaves what “Move into the archive” kept to its own toast, and out of the count', () => {
   const skipReasons: SkipReasonCount[] = [{ reason: 'originalKept', count: 1 }]
   const input = { filesProcessed: 5, filesSkipped: 1, skipReasons }

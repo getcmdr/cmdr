@@ -110,6 +110,8 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         asked_about_archive: None,
         kept_aside: Vec::new(),
         unlisted_in_archive: 0,
+        folders_removed: 0,
+        nothing_left: false,
     }
 }
 

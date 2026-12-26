@@ -271,6 +271,14 @@
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"
   },
+  "operationLog.skipReason.protected": "Cmdr hat dieses Objekt übersprungen, weil es für Agenten gesperrt ist.",
+  "@operationLog.skipReason.protected": {
+    "sourceHash": "49a1f52"
+  },
+  "operationLog.skipReason.linkNotFollowed": "Cmdr hat diese symbolische Verknüpfung übersprungen, weil ein Agent ihr nicht folgen kann.",
+  "@operationLog.skipReason.linkNotFollowed": {
+    "sourceHash": "96cd2d2"
+  },
   "operationLog.skipReason.alreadyGone": "Das war schon wieder so wie vorher.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

@@ -24,5 +24,7 @@ export function completionPayload(event: WriteCompleteEvent): TransferCompletePa
     askedAboutArchive: event.askedAboutArchive ?? null,
     keptAside: event.keptAside ?? [],
     unlistedInArchive: event.unlistedInArchive ?? 0,
+    foldersRemoved: event.foldersRemoved ?? 0,
+    nothingLeft: event.nothingLeft ?? false,
   }
 }

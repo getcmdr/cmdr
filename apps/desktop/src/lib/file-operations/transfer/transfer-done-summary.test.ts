@@ -39,6 +39,17 @@ describe('canceledMessage', () => {
     expect(said(1_234)).toBe('You’ve canceled this delete. 1,234 files are already gone, and the rest are still there.')
   })
 
+  it('says how many items a stopped move took, which stay in their new place', () => {
+    const said = (filesProcessed: number) => canceledMessage({ operationType: 'move', filesProcessed })
+    expect(said(0)).toBe('You’ve canceled this move. Nothing was moved.')
+    expect(said(1)).toBe(
+      'You’ve canceled this move. 1 item is already in its new place, and the rest are where they were.',
+    )
+    expect(said(1_234)).toBe(
+      'You’ve canceled this move. 1,234 items are already in their new place, and the rest are where they were.',
+    )
+  })
+
   it('leaves the others without a count', () => {
     expect(canceledMessage({ operationType: 'compress', filesProcessed: 3 })).toBe('You’ve canceled this compression.')
   })
@@ -55,6 +66,50 @@ it('names what was gone before a delete started, never as already there', () => 
     ],
   })
   expect(doneTitle('delete', done)).toBe('Deleted 1 file')
+  expect(doneSkippedLines(done)).toEqual(['1 item was gone by the time this started.'])
+})
+
+it('says that Locked items stayed, and that others weren’t finished', () => {
+  const done = event({
+    operationType: 'move',
+    filesProcessed: 6,
+    filesSkipped: 4,
+    lockedKept: { skipped: 2, systemLocked: 1 },
+    skipReasons: [
+      { reason: 'locked', count: 3 },
+      { reason: 'failed', count: 1 },
+    ],
+  })
+  expect(doneSkippedLines(done)).toEqual([
+    '2 locked items stayed where they were.',
+    '1 item is locked by macOS, so it stayed where it was.',
+    'Cmdr couldn’t finish 1 item.',
+  ])
+})
+
+it('names what an agent’s copy left out, never as already there', () => {
+  const done = event({
+    filesProcessed: 5,
+    filesSkipped: 3,
+    skipReasons: [
+      { reason: 'protected', count: 2 },
+      { reason: 'linkNotFollowed', count: 1 },
+    ],
+  })
+  expect(doneSkippedLines(done)).toEqual([
+    'Skipped 2 items that are kept from agents.',
+    'Skipped 1 symbolic link that an agent can’t follow.',
+  ])
+})
+
+it('counts the folders of a delete that only took empty ones', () => {
+  const done = event({ operationType: 'delete', filesProcessed: 1, filesSkipped: 1, foldersRemoved: 2 })
+  expect(doneTitle('delete', done)).toBe('Delete complete: 2 empty folders')
+})
+
+it('says what left before a compress got its turn', () => {
+  const skipReasons: SkipReasonCount[] = [{ reason: 'sourceGone', count: 1 }]
+  const done = event({ operationType: 'compress', filesProcessed: 3, filesSkipped: 1, skipReasons })
   expect(doneSkippedLines(done)).toEqual(['1 item was gone by the time this started.'])
 })
 

@@ -21,6 +21,7 @@ describe('a refused permanent delete', () => {
     bytesTotal: 0,
     sourcesRemoved: null,
     sourcesLeft: null,
+    itemsMoved: null,
   })
 
   // A permanent delete can't be undone, so one the OS stopped partway says what's already gone.
@@ -44,5 +45,26 @@ describe('a refused permanent delete', () => {
     expect(getUserFriendlyMessage(error, 'delete', progress(0)).message).not.toContain('already deleted')
     expect(getUserFriendlyMessage(error, 'delete').message).not.toContain('already deleted')
     expect(getUserFriendlyMessage(error, 'copy', progress(312)).message).not.toContain('already deleted')
+  })
+})
+
+describe('a move that stopped partway (#2528)', () => {
+  const error: WriteOperationError = { type: 'io_error', path: '/a', message: 'Input/output error' }
+  const progress = (itemsMoved: number | null): ProgressAtStop => ({
+    filesDone: 0,
+    filesTotal: 3,
+    bytesDone: 0,
+    bytesTotal: 0,
+    sourcesRemoved: null,
+    sourcesLeft: null,
+    itemsMoved,
+  })
+
+  it('says how many items it had moved, whatever stopped it', () => {
+    const said = (moved: number | null) => getUserFriendlyMessage(error, 'move', progress(moved)).message
+    expect(said(1)).toContain('Cmdr had already moved 1 item when it stopped.')
+    expect(said(1_234)).toContain(`Cmdr had already moved ${formatInteger(1_234)} items when it stopped.`)
+    expect(said(0)).not.toContain('already moved')
+    expect(said(null)).not.toContain('already moved')
   })
 })

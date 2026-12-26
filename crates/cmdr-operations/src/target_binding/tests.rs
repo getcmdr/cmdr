@@ -134,6 +134,14 @@ async fn the_volume_resolver_skips_a_clash_where_nothing_was_expected() {
     let items = events.source_items_done.lock_ignore_poison().clone();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].outcome, SourceItemOutcome::Skipped);
+    assert_eq!(items[0].skip_reason, Some(SkipReason::TargetChanged));
+    let complete = events.complete.lock_ignore_poison()[0].clone();
+    let said: Vec<_> = complete.skip_reasons.iter().map(|r| (r.reason, r.count)).collect();
+    assert_eq!(
+        said,
+        [(SkipReason::TargetChanged, 1)],
+        "❌ not a file that was there already"
+    );
 }
 
 /// Inside the cross-volume resolver: a landing that still is what was reviewed

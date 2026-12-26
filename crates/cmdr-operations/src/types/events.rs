@@ -460,9 +460,10 @@ pub struct ProgressAtStop {
     /// A cross-filesystem move only: originals still standing in the source, in
     /// top-level items.
     pub sources_left: Option<u32>,
-    /// A move only: how many items had already gone to their new place, by the record
-    /// that the operation log counts from too (a folder it was merging counts what of it
-    /// had moved).
+    /// A move that renames only: how many items had already gone to their new place, by
+    /// the record the operation log counts from too (a folder it was merging counts what of
+    /// it had moved). `None` for one that copies first: its originals are all still there.
+    #[serde(default)]
     pub items_moved: Option<u32>,
 }
 

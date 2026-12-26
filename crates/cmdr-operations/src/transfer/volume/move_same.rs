@@ -27,7 +27,7 @@ use super::super::super::journal;
 use super::super::super::manager;
 use super::super::super::refused_destination::refuse_unholdable_destination_on;
 use super::super::super::state::WriteOperationState;
-use super::super::super::transfer_sides::transfer_stop_event;
+use super::super::super::transfer_sides::rename_stop_event;
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder, from_sources};
 use super::super::super::types::{
     CancelRollback, SourceItemOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteOperationError, WriteOperationPhase,
@@ -261,13 +261,7 @@ impl crate::Operations {
                     }
                     Err(e) => {
                         log::warn!(target: "move", "move operation {} failed: detail={:?}", op_id, e.log_detail());
-                        events.emit_error(transfer_stop_event(
-                            op_id.as_str(),
-                            WriteOperationType::Move,
-                            &state,
-                            e,
-                            None,
-                        ));
+                        events.emit_error(rename_stop_event(op_id.as_str(), &state, e));
                     }
                 }
 

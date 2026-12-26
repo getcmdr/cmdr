@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "Удаление завершено: {countText} {count, plural, one {пустая папка} few {пустые папки} many {пустых папок} other {пустой папки}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "Сжато: {phrase}.",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr не удалось завершить обработку {countText} объекта.} few {Cmdr не удалось завершить обработку {countText} объектов.} many {Cmdr не удалось завершить обработку {countText} объектов.} other {Cmdr не удалось завершить обработку {countText} объекта.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {В {countText} папке еще есть объекты.} few {В {countText} папках еще есть объекты.} many {В {countText} папках еще есть объекты.} other {В {countText} папки еще есть объекты.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr пропустил {countText} объект, потому что место назначения не может хранить ссылки.} few {Cmdr пропустил {countText} объекта, потому что место назначения не может хранить ссылки.} many {Cmdr пропустил {countText} объектов, потому что место назначения не может хранить ссылки.} other {Cmdr пропустил {countText} объекта, потому что место назначения не может хранить ссылки.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {Cmdr пропустил {countText} объект, закрытый для агентов.} few {Cmdr пропустил {countText} объекта, закрытых для агентов.} many {Cmdr пропустил {countText} объектов, закрытых для агентов.} other {Cmdr пропустил {countText} объекта, закрытых для агентов.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {Cmdr пропустил {countText} символическую ссылку: агент не может перейти по ней.} few {Cmdr пропустил {countText} символические ссылки: агент не может перейти по ним.} many {Cmdr пропустил {countText} символических ссылок: агент не может перейти по ним.} other {Cmdr пропустил {countText} символической ссылки: агент не может перейти по ним.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "«{name}» в папке «{folderName}»",
   "@transfer.outOfReach.item": {

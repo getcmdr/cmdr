@@ -75,6 +75,7 @@ mod own_archive;
 mod remote;
 mod remote_tail;
 mod routing;
+mod sources_left;
 
 pub use driver::ArchiveEditRequest;
 pub(crate) use own_archive::refuse_landing_on_its_own_archive;

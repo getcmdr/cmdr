@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "Suppression terminée : {countText} {count, plural, one {dossier vide} many {dossiers vides} other {dossiers vides}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "{phrase} compressés.",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr n’a pas pu terminer {countText} élément.} many {Cmdr n’a pas pu terminer {countText} éléments.} other {Cmdr n’a pas pu terminer {countText} éléments.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} dossier contient encore des éléments.} many {{countText} dossiers contiennent encore des éléments.} other {{countText} dossiers contiennent encore des éléments.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} élément ignoré car la destination ne peut pas contenir de liens.} many {{countText} éléments ignorés car la destination ne peut pas contenir de liens.} other {{countText} éléments ignorés car la destination ne peut pas contenir de liens.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {{countText} élément ignoré car les agents n’y ont pas accès.} many {{countText} éléments ignorés car les agents n’y ont pas accès.} other {{countText} éléments ignorés car les agents n’y ont pas accès.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {{countText} lien symbolique ignoré car un agent ne peut pas le suivre.} many {{countText} liens symboliques ignorés car un agent ne peut pas les suivre.} other {{countText} liens symboliques ignorés car un agent ne peut pas les suivre.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "« {name} » dans « {folderName} »",
   "@transfer.outOfReach.item": {

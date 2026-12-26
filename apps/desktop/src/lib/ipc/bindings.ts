@@ -23309,6 +23309,12 @@ export type ProgressAtStop = {
    *  top-level items.
    */
   sourcesLeft: number | null
+  /**
+   *  A move that renames only: how many items had already gone to their new place, by
+   *  the record the operation log counts from too (a folder it was merging counts what of
+   *  it had moved). `None` for one that copies first: its originals are all still there.
+   */
+  itemsMoved?: number | null
 }
 
 /**
@@ -28350,6 +28356,18 @@ export type SkipReason =
    *  `appeared_during_move` says which of the two; no rollback stores it.
    */
   | 'originalKept'
+  /**
+   *  An agent's copy, move, or compress left the item out because the host keeps it from agents:
+   *  credentials, Cmdr's own data, what starts programs. Only a transfer's
+   *  `source_item_done` and its counts carry it; no rollback stores it.
+   */
+  | 'protected'
+  /**
+   *  An agent's copy or move left a symbolic link out: it never follows one inside a folder,
+   *  and this link couldn't land as a link. Only a transfer's `source_item_done` and its
+   *  counts carry it; no rollback stores it.
+   */
+  | 'linkNotFollowed'
 
 /**
  *  How many items one completed operation left out for one typed reason. Typed,
@@ -30902,6 +30920,12 @@ export type TopLevelSkipped = {
   folders: number
   // Items nobody can tell the kind of: they were gone before the operation looked.
   kindUnknown: number
+  /**
+   *  Picked folders a move took something from and still left standing, because something in
+   *  them stayed for a reason of its own (a link the destination can't hold, a Locked file). ❌
+   *  Not among `folders`: part of them landed. A clash isn't such a reason: "skipped N" says it.
+   */
+  foldersKept?: number
 }
 
 // How many rows a file has, and whether that is a count or an estimate.
@@ -34305,6 +34329,16 @@ export type WriteCompleteEvent = {
    *  items were picked: a refused name says nothing true about the folder it belongs to.
    */
   unlistedInArchive?: number
+  /**
+   *  How many folders a delete removed, for one that only took empty ones: `files_processed`
+   *  counts none of them.
+   */
+  foldersRemoved?: number
+  /**
+   *  Every item had left while the operation waited its turn, and `write-sources-gone`
+   *  (`NothingLeft`) said so already.
+   */
+  nothingLeft?: boolean
 }
 
 /**

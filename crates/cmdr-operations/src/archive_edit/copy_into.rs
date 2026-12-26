@@ -35,6 +35,7 @@ use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_mana
 use super::fresh_listing::PlanProgress;
 use super::opened_zip::{apply_edit, open_for_edit, still_the_same};
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
+use super::sources_left::{Edit, sources_left};
 use cmdr_archive::mutator::AttributesPrint;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -570,32 +571,12 @@ impl crate::Operations {
                 );
 
                 // What left while this waited its turn is told, and the rest goes on (`queued_sources.rs`).
-                let source_paths = match crate::source_binding::retain_bound_sources_on(
-                    source_volume.as_ref(),
-                    &*events,
-                    op_id.as_str(),
-                    operation_type,
-                    &state,
-                    None,
-                    source_paths,
-                )
-                .await
-                {
-                    Ok(kept) => kept,
-                    // Its terminal event is out.
-                    Err(ended) => {
-                        let status = super::super::journal::execution_status_from_error(ended.outcome().as_ref().err());
-                        super::super::journal::finalize_archive_op(
-                            state.scope(),
-                            prov.subkind,
-                            prov.net_new,
-                            status,
-                            &state.endings,
-                        );
-                        task_guard.disarm();
-                        ops.manager().on_settled(&op_id);
-                        return;
-                    }
+                let edit = Edit(op_id.as_str(), operation_type, prov.subkind, prov.net_new);
+                let Some(source_paths) = sources_left(edit, &*source_volume, &*events, &state, source_paths).await
+                else {
+                    task_guard.disarm();
+                    ops.manager().on_settled(&op_id);
+                    return;
                 };
 
                 let hooks = MutatorHooks::new(
