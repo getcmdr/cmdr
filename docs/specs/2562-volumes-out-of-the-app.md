@@ -120,7 +120,9 @@ second builder is free.
 - **Ask lazily for what opens something.** The secret store opens the system keyring on its first read, and the index
   must not be read before it's installed, so a launch list holds an adapter that asks per call, ❌ not the thing itself.
 - **nextest hides what tests share.** Run the test binary itself (`cmdr_lib-… network:: --skip switched_off`) to see
-  them in one process: 836 pass side by side.
+  them in one process. No folder or store is shared any more. What's left is two switches a person sets for the whole
+  app (direct connections, required encryption): cells that flip them trip one or two of the other 837 per run. Making
+  the switches values of a `FromApp` would end that; it changes nothing for nextest, so it's not needed for the move.
 - **Handing things in adds lines**: `smb_upgrade.rs` went over the length limit. Its adopter pass now sits in
   `smb_launch_upgrade.rs`, beside its only user.
 
