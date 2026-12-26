@@ -104,12 +104,7 @@ fn answers<R: Runtime>(
             resolve_to_list: |volume_id, path| get_volume_manager().resolve_to_list(volume_id.as_str(), path).boxed(),
             cached_space: |volume_id| crate::space_poller::cached_space(volume_id.as_str()),
             sent_path: |text| crate::wire_path::app_path(text).ok().flatten(),
-            list: || {
-                crate::volume_listing::complete(crate::volumes::list_locations(
-                    crate::network::smb_share_label::mounted,
-                ))
-                .boxed()
-            },
+            list: || crate::volume_listing::complete(crate::volume_discovery::list_locations()).boxed(),
             list_within: |limit| crate::volume_listing::list_with_timeout(limit).boxed(),
             is_smb_fs_type: crate::volumes::is_smb_fs_type,
             is_network_fs_type: crate::volumes::is_network_fs_type,

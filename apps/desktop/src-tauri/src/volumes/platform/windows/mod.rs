@@ -12,17 +12,18 @@
 //! one id with one switcher row.
 
 pub(crate) mod device_tree;
-mod drive_icons;
 mod drives;
 pub(crate) mod storage;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::volumes::cloud_drives::CloudDriveFolder;
 use crate::volumes::{
-    DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, NetworkMount, SmbMountInfo, SmbShareLabel, VolumeInfo,
+    DEFAULT_VOLUME_ID, DiscoverySources, LocationCategory, LocationInfo, NetworkMount, RowSources, SmbMountInfo,
+    SmbShareLabel, VolumeInfo,
 };
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -31,8 +32,12 @@ use cmdr_fs::volume::windows_eject::{LetterCheck, check_letter};
 use cmdr_fs::volume::windows_volume_ids::{
     WindowsDrive, WindowsDriveKind, alias_roots_of, covering_drive, is_letter_root,
 };
-use cmdr_fs::volume::{SpaceInfo, Volume, VolumeId, favorite_volume_id, path_volume_id, root_volume_id};
+use cmdr_fs::volume::{Favorite, SpaceInfo, Volume, VolumeId, favorite_volume_id, path_volume_id, root_volume_id};
 use cmdr_local::LocalVolume;
+
+/// Fills the icons of a whole list, `kinds` holding each drive row's kind by its root. Blocking,
+/// under one short wait for all of them: a drive that can hang is never asked.
+pub(crate) type RowIcons = fn(&mut [LocationInfo], &HashMap<String, WindowsDriveKind>);
 
 /// What the synthetic `network` volume reports as its `fs_type`, and what a mapped share's row
 /// carries: the SMB name the other arms report, so a consumer classifying by fs type sees a share.
@@ -125,9 +130,10 @@ fn system_drive_root() -> String {
 
 /// The user's favorites, then one row per drive and folder mount (the system drive as the main
 /// volume, a mapped drive under the network group).
-pub(crate) fn list_locations(_share_label: SmbShareLabel) -> Vec<LocationInfo> {
+pub(crate) fn list_locations(sources: DiscoverySources) -> Vec<LocationInfo> {
     let drives = fresh_drive_table();
-    let mut locations: Vec<LocationInfo> = crate::favorites::store::list()
+    let mut locations: Vec<LocationInfo> = sources
+        .favorites
         .into_iter()
         .map(|favorite| favorite_location(favorite, &drives, |path| path.exists()))
         .collect();
@@ -152,7 +158,7 @@ pub(crate) fn list_locations(_share_label: SmbShareLabel) -> Vec<LocationInfo> {
         .filter(|drive| !drive.is_alias)
         .map(|drive| (drive.root.clone(), drive.kind))
         .collect();
-    drive_icons::fill_icons(&mut locations, &kinds);
+    (sources.rows.icons)(&mut locations, &kinds);
     locations
 }
 
@@ -212,11 +218,7 @@ fn has_recycle_bin(drive: &WindowsDrive) -> bool {
 /// ❗ Stat'd (`exists`, injected so a test can prove which ones aren't) only on a local fixed or
 /// RAM drive: a share can hang the listing, a disc spins up, and a path no drive holds (an
 /// unmapped `\\server\share`, an unplugged letter) is left to the reach pass.
-fn favorite_location(
-    favorite: crate::favorites::store::Favorite,
-    drives: &[WindowsDrive],
-    exists: impl FnOnce(&Path) -> bool,
-) -> LocationInfo {
+fn favorite_location(favorite: Favorite, drives: &[WindowsDrive], exists: impl FnOnce(&Path) -> bool) -> LocationInfo {
     use crate::volumes::favorite_probe::{Probe, on_disk};
     use cmdr_fs::volume::FavoriteTarget;
 
@@ -276,7 +278,7 @@ fn row(id: VolumeId, name: &str, path: &Path, category: LocationCategory) -> Loc
 /// The row of the drive, folder mount, or share holding `path` (either separator, long-path
 /// prefix or not). A mapped share's UNC spelling answers its alias row: the same id, rooted at
 /// the spelling the path uses, so a pane on `//server/share/x` stays consistent with its root.
-pub(crate) fn resolve_path_volume_fast(path: &str, _share_label: SmbShareLabel) -> Option<VolumeInfo> {
+pub(crate) fn resolve_path_volume_fast(path: &str, _sources: RowSources) -> Option<VolumeInfo> {
     drive_for(path).map(|drive| drive_row(&drive))
 }
 
@@ -485,6 +487,18 @@ pub(crate) fn live_volume_space(path: &str) -> Option<SpaceInfo> {
 mod tests {
     use super::*;
 
+    /// No favorites, no icons.
+    fn sources() -> DiscoverySources {
+        DiscoverySources {
+            favorites: Vec::new(),
+            rows: RowSources {
+                fda_pending: false,
+                share_label: |share| share.share.clone(),
+                icons: |_rows, _kinds| {},
+            },
+        }
+    }
+
     #[test]
     fn a_row_publishes_the_app_path() {
         let desktop = row(
@@ -504,8 +518,8 @@ mod tests {
             format!("{system}Windows"),
             format!(r"\\?\{}", system.replace('/', "\\")),
         ] {
-            let volume = resolve_path_volume_fast(&path, crate::network::smb_share_label::mounted)
-                .unwrap_or_else(|| panic!("no volume for {path}"));
+            let volume =
+                resolve_path_volume_fast(&path, sources().rows).unwrap_or_else(|| panic!("no volume for {path}"));
             assert_eq!(volume.id, root_volume_id(), "{path}");
             assert_eq!(volume.path, system, "{path}");
             assert_eq!(volume.category, LocationCategory::MainVolume, "{path}");
@@ -516,21 +530,17 @@ mod tests {
     #[test]
     fn a_relative_or_posix_path_resolves_to_nothing() {
         for path in ["Users", "/Users", "smb://x/y"] {
-            assert!(
-                resolve_path_volume_fast(path, crate::network::smb_share_label::mounted).is_none(),
-                "{path}"
-            );
+            assert!(resolve_path_volume_fast(path, sources().rows).is_none(), "{path}");
         }
     }
 
     #[test]
     fn every_listed_drive_resolves_to_its_own_row() {
-        for location in list_locations(crate::network::smb_share_label::mounted)
+        for location in list_locations(sources())
             .into_iter()
             .filter(|l| l.category != LocationCategory::Favorite)
         {
-            let resolved = resolve_path_volume_fast(&location.path, crate::network::smb_share_label::mounted)
-                .expect("a listed drive resolves");
+            let resolved = resolve_path_volume_fast(&location.path, sources().rows).expect("a listed drive resolves");
             assert_eq!(resolved.id, location.id, "{}", location.path);
             assert_eq!(resolved.path, location.path);
         }
@@ -538,8 +548,7 @@ mod tests {
 
     #[test]
     fn an_unmapped_share_is_an_smb_volume_of_its_own() {
-        let volume = resolve_path_volume_fast("//testnas.local/media/x", crate::network::smb_share_label::mounted)
-            .expect("a share resolves");
+        let volume = resolve_path_volume_fast("//testnas.local/media/x", sources().rows).expect("a share resolves");
         assert_eq!(volume.id, cmdr_fs::volume::smb_volume_id("testnas.local", 445, "media"));
         assert_eq!(volume.path, "//testnas.local/media/");
         assert_eq!(volume.category, LocationCategory::Network);
@@ -566,8 +575,8 @@ mod tests {
         }
     }
 
-    fn favorite(id: &str, name: &str, path: &str) -> crate::favorites::store::Favorite {
-        crate::favorites::store::Favorite {
+    fn favorite(id: &str, name: &str, path: &str) -> Favorite {
+        Favorite {
             id: id.to_string(),
             path: path.to_string(),
             name: name.to_string(),

@@ -3,6 +3,7 @@
 //! enrichment layer, only run for local mounts. The resource readers and the
 //! volume-space query are the local backend's (`cmdr_local::{nsurl, space}`).
 
+use crate::volumes::RowSources;
 use cmdr_local::nsurl::{get_bool_resource, get_string_resource};
 
 /// Display name derived purely from a mount path: the last path component, or
@@ -101,20 +102,17 @@ pub(crate) fn is_volume_ejectable(url: &objc2_foundation::NSURL, mount_point: &s
 /// `start_indexing_after_fda_decision` (deny path) and a fresh launch with
 /// FDA granted (allow path) both clear the gate and re-emit
 /// `volumes-changed`, populating icons.
-pub(crate) fn get_icon_for_path(path: &str) -> Option<String> {
-    if crate::fda_gate::is_fda_pending_runtime() {
-        return None;
-    }
-    crate::icons::get_icon_for_path(path)
+pub(crate) fn get_icon_for_path(path: &str, sources: RowSources) -> Option<String> {
+    get_icon_for_native(crate::volumes::os_mount_path(path), sources)
 }
 
 /// [`get_icon_for_path`] for a favorite's folder: app text the caller crossed to its native file
 /// (`Favorite::native_path`), ❌ never through the mount-text door.
-pub(crate) fn get_icon_for_native(path: &std::path::Path) -> Option<String> {
-    if crate::fda_gate::is_fda_pending_runtime() {
+pub(crate) fn get_icon_for_native(path: &std::path::Path, sources: RowSources) -> Option<String> {
+    if sources.fda_pending {
         return None;
     }
-    crate::icons::get_icon_for_native(path)
+    (sources.icons)(path)
 }
 
 #[cfg(test)]

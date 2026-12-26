@@ -9,7 +9,7 @@ use super::{
     is_network_fs_type, is_smb_fs_type, is_volume_ejectable, parse_smb_mount_source, supports_trash_for_mount,
     volume_id_for, volume_name_from_path,
 };
-use crate::volumes::SmbShareLabel;
+use crate::volumes::{RowSources, SmbShareLabel};
 use cmdr_fs::volume::VolumeId;
 use cmdr_fs::volume::canonical_root::collapse_by_volume_id;
 use cmdr_fs::volume::friendly_error::Provider;
@@ -400,10 +400,10 @@ fn build_attached_location(
 
 /// Get attached volumes (external drives, USB, network mounts, etc.), from a fresh
 /// snapshot of the mount table. [`attached_volumes_in`] has the rules.
-pub fn get_attached_volumes(share_label: SmbShareLabel) -> Vec<LocationInfo> {
+pub fn get_attached_volumes(sources: RowSources) -> Vec<LocationInfo> {
     // A table nobody could read means no rows this pass. The switcher keeps what it has and the
     // next discovery asks again; ❌ nothing downstream may read this list as "the disk is empty".
-    attached_volumes_in(&enumerate_mounts().unwrap_or_default(), share_label)
+    attached_volumes_in(&enumerate_mounts().unwrap_or_default(), sources)
 }
 
 /// The attached volumes in a `getfsstat(MNT_NOWAIT)` snapshot already taken
@@ -411,7 +411,7 @@ pub fn get_attached_volumes(share_label: SmbShareLabel) -> Vec<LocationInfo> {
 /// table once). Enriches only LOCAL mounts through blocking macOS APIs: a hung
 /// network mount contributes its getfsstat-derived entry and never blocks the
 /// others. See `DETAILS.md` § "Hung mounts".
-pub(super) fn attached_volumes_in(mounts: &[MountEntry], share_label: SmbShareLabel) -> Vec<LocationInfo> {
+pub(super) fn attached_volumes_in(mounts: &[MountEntry], sources: RowSources) -> Vec<LocationInfo> {
     use objc2::rc::autoreleasepool;
     use objc2_foundation::{NSString, NSURL};
 
@@ -421,12 +421,12 @@ pub(super) fn attached_volumes_in(mounts: &[MountEntry], share_label: SmbShareLa
         let discovered: Vec<(&MountEntry, LocationInfo)> = mounts
             .iter()
             .filter_map(|mount| {
-                let row = build_attached_location(mount, share_label, |path| {
+                let row = build_attached_location(mount, sources.share_label, |path| {
                     let url = NSURL::fileURLWithPath(&NSString::from_str(path));
                     LocalVolumeMeta {
                         name: get_volume_name(&url, path),
                         is_ejectable: is_volume_ejectable(&url, path),
-                        icon: get_icon_for_path(path),
+                        icon: get_icon_for_path(path, sources),
                         is_disk_image: disk_image::is_disk_image_mount(path),
                         uuid: get_volume_uuid(&url),
                     }

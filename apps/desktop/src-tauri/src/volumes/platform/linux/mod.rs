@@ -23,6 +23,7 @@ mod smb;
 #[cfg(test)]
 mod test_support;
 
+pub(crate) use super::unix::RowIcons;
 pub(crate) use cloud::{cloud_drive_folders, cloud_storage_folder};
 pub(crate) use cmdr_local::linux_mounts::{
     device_is_mounted as has_mount_identity, mount_device_at as mount_identity_at,
@@ -48,9 +49,11 @@ use fs_type::supports_trash_for_mount;
 use mounts::get_mounted_volumes;
 use std::path::Path;
 
-use cmdr_fs::volume::{VolumeId, root_volume_id};
+use cmdr_fs::volume::{Favorite, VolumeId, root_volume_id};
 
-use crate::volumes::{LocationCategory, LocationInfo, SmbMountInfo, SmbShareLabel, VolumeInfo};
+use crate::volumes::{
+    DiscoverySources, LocationCategory, LocationInfo, RowSources, SmbMountInfo, SmbShareLabel, VolumeInfo,
+};
 
 /// What the synthetic `network` volume reports as its `fs_type`: what Linux calls an SMB mount.
 pub(crate) const NETWORK_FS_TYPE: &str = "cifs";
@@ -78,11 +81,11 @@ pub(crate) fn mount_type_and_source_for(path: &Path) -> Option<(String, String)>
 /// rule catches one filesystem reachable through two categories (a CIFS mount
 /// that's also GVFS-mounted); `get_mounted_volumes` already collapses double
 /// mounts within its own category.
-pub fn list_locations(_share_label: SmbShareLabel) -> Vec<LocationInfo> {
+pub fn list_locations(sources: DiscoverySources) -> Vec<LocationInfo> {
     // An unreadable table lists no attached volumes; favorites, root, cloud
     // drives, and GVFS shares don't come from it, so they still show.
     let mounts = linux_mounts::parse_proc_mounts().unwrap_or_default();
-    let locations = get_favorites(&mounts)
+    let locations = get_favorites(sources.favorites, &mounts)
         .into_iter()
         .chain(get_main_volume(&mounts))
         .chain(get_mounted_volumes(&mounts))
@@ -91,13 +94,12 @@ pub fn list_locations(_share_label: SmbShareLabel) -> Vec<LocationInfo> {
     dedupe_locations(locations)
 }
 
-/// Get the user's favorites from the editable store (`favorites.json`), one row each.
+/// One row per stored favorite, in their order.
 ///
 /// ❗ Every stored favorite publishes a row, a missing one included; the reach pass
-/// (`favorites/reach.rs`) words it. Seeds the platform defaults on first launch (file absent); see
-/// `favorites/CLAUDE.md`.
-fn get_favorites(mounts: &[MountEntry]) -> Vec<LocationInfo> {
-    crate::favorites::store::list()
+/// (`favorites/reach.rs`) words it.
+fn get_favorites(favorites: Vec<Favorite>, mounts: &[MountEntry]) -> Vec<LocationInfo> {
+    favorites
         .into_iter()
         .map(|favorite| favorite_location(favorite, mounts, |path| path.exists()))
         .collect()
@@ -107,11 +109,7 @@ fn get_favorites(mounts: &[MountEntry]) -> Vec<LocationInfo> {
 /// network path, ever: the containing mount's type comes from the parsed table, and only a folder
 /// on a local disk is stat'd (`exists`, injected so a test can prove which ones aren't). Linux has
 /// no TCC, so there's no FDA-pending skip.
-fn favorite_location(
-    favorite: crate::favorites::store::Favorite,
-    mounts: &[MountEntry],
-    exists: impl FnOnce(&Path) -> bool,
-) -> LocationInfo {
+fn favorite_location(favorite: Favorite, mounts: &[MountEntry], exists: impl FnOnce(&Path) -> bool) -> LocationInfo {
     use crate::volumes::favorite_probe::{Probe, on_disk};
     use cmdr_fs::volume::FavoriteTarget;
 
@@ -188,7 +186,7 @@ fn get_main_volume(mounts: &[MountEntry]) -> Option<LocationInfo> {
 
 /// Build a `VolumeInfo` for the volume containing `path` using only
 /// mount table data. Does NOT call `list_locations()`.
-pub fn resolve_path_volume_fast(path: &str, _share_label: SmbShareLabel) -> Option<VolumeInfo> {
+pub fn resolve_path_volume_fast(path: &str, _sources: RowSources) -> Option<VolumeInfo> {
     // A GVFS share never reaches the mount table (one FUSE mount serves them all), so the
     // walk below would answer that FUSE root: the share's own row, as discovery lists it.
     if let Some(root) = smb::gvfs_share_root(path) {
@@ -336,7 +334,6 @@ mod tests {
 
     // -- favorites discovery --
 
-    use crate::favorites::store::Favorite;
     use cmdr_fs::volume::FavoriteReach;
     use cmdr_fs::volume::OnDisk;
 
