@@ -128,6 +128,7 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
     .await
     .expect("second connection to the Docker SMB container");
     crate::network::smb_upgrade::register_replacing_predecessor(
+        &crate::network_host::network().live,
         &cmdr_fs::testing::test_volume_id(&volume_id),
         Arc::new(successor),
     )

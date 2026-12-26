@@ -14,8 +14,11 @@ use cmdr_saved_servers::{SavedServer, ServerNameSource, ServerProtocol, server_f
 use cmdr_suggested_ops::server::{SavedPlaceDraft, SavedRow, SavedServers};
 
 /// What's saved now, through the Servers list's own reads.
-pub(crate) fn saved_servers_now<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> SavedServers {
-    let (rows, smb_hosts) = crate::saved_servers::saved_now(crate::config::resolved_app_data_dir(app).ok().as_deref());
+pub(crate) fn saved_servers_now() -> SavedServers {
+    let (rows, smb_hosts) = crate::saved_servers::saved_now(
+        crate::network_host::network().live.registry,
+        crate::network_host::network().data_dir.as_deref(),
+    );
     from_listing(rows, smb_hosts, crate::saved_servers::saved_by_id)
 }
 

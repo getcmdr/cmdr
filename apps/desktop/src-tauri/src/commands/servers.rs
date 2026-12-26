@@ -37,6 +37,7 @@ use cmdr_sftp::SftpConnectionParams;
 use cmdr_sftp::auth::SignInWith;
 
 // Every core lives below `commands` (`saved_servers`), where Ask Cmdr reads and saves too.
+use crate::network::saved_listing::smb_hosts::ForgottenServer;
 use crate::saved_servers::{
     SavedEntry, nfs_places, outcome_from_s3, outcome_from_sftp, outcome_from_webdav, save_edit, save_target,
     saved_by_id, set_pinned, smb_hosts,
@@ -55,9 +56,10 @@ use cmdr_saved_servers::{SavedServer, ServerTarget, webdav_params};
 /// network traffic.
 #[tauri::command]
 #[specta::specta]
-pub fn list_saved_servers(app: tauri::AppHandle) -> Vec<SavedServer> {
+pub fn list_saved_servers() -> Vec<SavedServer> {
     crate::saved_servers::listing(
-        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+        crate::network_host::network().live.registry,
+        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
         known_shares::get_all_known_shares(),
         &crate::network::fresh_discovered_hosts(),
     )
@@ -69,16 +71,17 @@ pub fn list_saved_servers(app: tauri::AppHandle) -> Vec<SavedServer> {
 #[tauri::command]
 #[specta::specta]
 pub fn place_landing(volume_id: String) -> Option<String> {
-    server_places::landing_of(&volume_id)
+    server_places::landing_of(crate::network_host::network().live.registry, &volume_id)
 }
 
 /// The id of the saved server whose Servers row opens the share list at `path`, or `None`:
 /// what Edit server edits on a share list. Cached state only, ❌ never the wire.
 #[tauri::command]
 #[specta::specta]
-pub fn saved_server_of_share_list(app: tauri::AppHandle, path: String) -> Option<String> {
+pub fn saved_server_of_share_list(path: String) -> Option<String> {
     crate::network::share_list_volume::saved_server_of_share_list(
-        crate::config::resolved_app_data_dir(&app).ok().as_deref(),
+        crate::network_host::network().live.registry,
+        crate::network_host::network().data_dir.as_deref(),
         &path,
     )
 }
@@ -89,7 +92,7 @@ pub fn saved_server_of_share_list(app: tauri::AppHandle, path: String) -> Option
 #[tauri::command]
 #[specta::specta]
 pub fn share_list_host(path: String) -> Option<crate::network::NetworkHost> {
-    crate::network::share_list_volume::share_list_host(&path)
+    crate::network::share_list_volume::share_list_host(crate::network_host::network().live.registry, &path)
 }
 
 // ============================================================================
@@ -183,6 +186,7 @@ pub async fn connect_server(
             params.auto_reconnect = auto_reconnect;
             outcome_from_sftp(
                 Box::pin(sftp_volume_wiring::connect_and_register(
+                    crate::network_host::network(),
                     &display_name,
                     start_folder,
                     params,
@@ -210,6 +214,7 @@ pub async fn connect_server(
             params.auto_reconnect = auto_reconnect;
             outcome_from_webdav(
                 Box::pin(webdav_volume_wiring::connect_and_register(
+                    crate::network_host::network(),
                     &display_name,
                     start_folder,
                     params,
@@ -227,11 +232,9 @@ pub async fn connect_server(
             auto_reconnect,
         } => outcome_from_s3(
             Box::pin(s3_volume_wiring::connect_and_register(
+                crate::network_host::network(),
                 &display_name,
-                provider,
-                &access_key_id,
-                bucket.as_deref(),
-                auto_reconnect,
+                s3_volume_wiring::typed_place(provider, &access_key_id, bucket.as_deref(), auto_reconnect),
                 &attempt_id,
                 secret,
             ))
@@ -266,7 +269,7 @@ pub fn cancel_server_connect(attempt_id: String) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub async fn disconnect_place(volume_id: String) -> bool {
-    server_places::disconnect_place_inner(&volume_id).await
+    server_places::disconnect_place_inner(&crate::network_host::network().live, &volume_id).await
 }
 
 // ============================================================================
@@ -318,12 +321,25 @@ fn set_place_auto_reconnect_inner(volume_id: &str, on: bool) -> bool {
         return false;
     };
     let moved = match saved {
-        SavedEntry::Sftp(entry) => {
-            sftp_volume_wiring::apply_auto_reconnect(&entry.host, entry.port, &entry.username, on)
+        SavedEntry::Sftp(entry) => sftp_volume_wiring::apply_auto_reconnect(
+            crate::network_host::network().live.registry,
+            &entry.host,
+            entry.port,
+            &entry.username,
+            on,
+        ),
+        SavedEntry::Webdav(entry) => webdav_volume_wiring::apply_auto_reconnect(
+            crate::network_host::network().live.registry,
+            &entry.url,
+            &entry.username,
+            on,
+        ),
+        SavedEntry::S3(_) => {
+            s3_volume_wiring::apply_auto_reconnect(crate::network_host::network().live.registry, volume_id, on)
         }
-        SavedEntry::Webdav(entry) => webdav_volume_wiring::apply_auto_reconnect(&entry.url, &entry.username, on),
-        SavedEntry::S3(_) => s3_volume_wiring::apply_auto_reconnect(volume_id, on),
-        SavedEntry::Nfs(_) => nfs_volume_wiring::apply_auto_reconnect(volume_id, on),
+        SavedEntry::Nfs(_) => {
+            nfs_volume_wiring::apply_auto_reconnect(crate::network_host::network().live.registry, volume_id, on)
+        }
         // A share has no such switch: the kernel mount's own reconnect is macOS's.
         SavedEntry::Smb(_) => false,
     };
@@ -357,7 +373,7 @@ pub async fn forget_server(id: String) -> bool {
     let Some(saved) = saved_by_id(&id) else {
         return false;
     };
-    let root = server_places::place_root(&id);
+    let root = server_places::place_root(crate::network_host::network().live.registry, &id);
     let forgotten = match saved {
         SavedEntry::Sftp(entry) => sftp_known_servers::forget(&entry.host, entry.port, &entry.username),
         SavedEntry::Webdav(entry) => webdav_known_servers::forget(&entry.url, &entry.username),
@@ -382,10 +398,10 @@ pub async fn forget_server(id: String) -> bool {
     crate::volume_broadcast::emit_volume_gone(&id, root.as_deref().unwrap_or_default());
     // ❗ AFTER the gone event: the wiring requests its own `volumes-changed`, so
     // disconnecting first would put the republish ahead of the redirect.
-    let _ = sftp_volume_wiring::disconnect(&id).await
-        || webdav_volume_wiring::disconnect(&id).await
-        || s3_volume_wiring::disconnect(&id).await
-        || nfs_volume_wiring::disconnect(&id).await;
+    let _ = sftp_volume_wiring::disconnect(&crate::network_host::network().live, &id).await
+        || webdav_volume_wiring::disconnect(&crate::network_host::network().live, &id).await
+        || s3_volume_wiring::disconnect(&crate::network_host::network().live, &id).await
+        || nfs_volume_wiring::disconnect(&crate::network_host::network().live, &id).await;
     crate::volume_broadcast::emit_volumes_changed();
     true
 }
@@ -404,10 +420,10 @@ pub async fn forget_server(id: String) -> bool {
 /// [`forget_server_secret`] report whether there was one.
 #[tauri::command]
 #[specta::specta]
-pub async fn has_server_secret(id: String, app: tauri::AppHandle) -> bool {
+pub async fn has_server_secret(id: String) -> bool {
     has_server_secret_among(
         &id,
-        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
     )
     .await
 }
@@ -416,7 +432,7 @@ pub async fn has_server_secret(id: String, app: tauri::AppHandle) -> bool {
 pub(crate) async fn has_server_secret_among(id: &str, manual: Vec<manual_servers::ManualServerEntry>) -> bool {
     let Some(saved) = saved_by_id(id) else {
         // An SMB host's listing id names no place, but its shares' passwords.
-        return smb_secret(id, manual, crate::network::keychain::has_server_credentials).await;
+        return smb_secret(id, manual, has_smb_entries).await;
     };
     match saved {
         SavedEntry::Sftp(entry) => super::sftp::has_sftp_credentials(entry.host, entry.port, entry.username).await,
@@ -424,7 +440,7 @@ pub(crate) async fn has_server_secret_among(id: &str, manual: Vec<manual_servers
         SavedEntry::S3(entry) => super::s3::has_s3_credentials(entry.provider, entry.access_key_id).await,
         // `AUTH_SYS` has no secret to remember.
         SavedEntry::Nfs(_) => false,
-        SavedEntry::Smb(_) => smb_secret(id, manual, crate::network::keychain::has_server_credentials).await,
+        SavedEntry::Smb(_) => smb_secret(id, manual, has_smb_entries).await,
     }
 }
 
@@ -435,10 +451,10 @@ pub(crate) async fn has_server_secret_among(id: &str, manual: Vec<manual_servers
 /// server" are two requests, and the sheet offers them separately.
 #[tauri::command]
 #[specta::specta]
-pub async fn forget_server_secret(id: String, app: tauri::AppHandle) -> bool {
+pub async fn forget_server_secret(id: String) -> bool {
     forget_server_secret_among(
         &id,
-        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
     )
     .await
 }
@@ -480,14 +496,21 @@ async fn smb_secret(
     let id = id.to_string();
     cmdr_fs::deadline::blocking_with_timeout(std::time::Duration::from_secs(15), false, move || {
         let hosts = crate::network::fresh_discovered_hosts();
-        smb_hosts::smb_secret_scope(&id, manual, &hosts).is_some_and(|scope| act(&scope.names, &scope.shares))
+        smb_hosts::smb_secret_scope(crate::network_host::network().live.registry, &id, manual, &hosts)
+            .is_some_and(|scope| act(&scope.names, &scope.shares))
     })
     .await
 }
 
+/// Whether a password is stored under any of `names` and `shares`.
+fn has_smb_entries(names: &[String], shares: &[String]) -> bool {
+    crate::network::keychain::has_server_credentials(crate::secrets::store(), names, shares)
+}
+
 /// Forgets the SMB entries under `names` and `shares`, answering whether one was there.
 fn forget_smb_entries(names: &[String], shares: &[String]) -> bool {
-    crate::network::keychain::forget_server_credentials(names, shares).is_ok_and(|gone| gone > 0)
+    crate::network::keychain::forget_server_credentials(crate::secrets::store(), names, shares)
+        .is_ok_and(|gone| gone > 0)
 }
 
 /// Saves an edited server, or adds one without connecting.
@@ -612,10 +635,9 @@ pub async fn update_saved_smb_host(
     name: String,
     username: Option<String>,
     address: Option<String>,
-    app: tauri::AppHandle,
 ) -> SavedServerOutcome {
     let edit = manual_servers::HostEdit { name, username };
-    let outcome = smb_hosts::edit_host(&id, edit, address.as_deref(), &app).await;
+    let outcome = smb_hosts::edit_host(&id, edit, address.as_deref()).await;
     if outcome == SavedServerOutcome::Saved {
         crate::volume_broadcast::emit_volumes_changed();
     }
@@ -639,13 +661,12 @@ pub async fn eject_and_update_saved_smb_host(
     username: Option<String>,
     address: Option<String>,
     attempt_id: String,
-    app: tauri::AppHandle,
 ) -> crate::server_move::smb::EjectAndSaveOutcome {
     use crate::server_move::smb::{EjectAndSaveOutcome, register_eject_and_save};
 
     let (cancel, _attempt) = register_eject_and_save(&attempt_id);
     let edit = manual_servers::HostEdit { name, username };
-    let outcome = smb_hosts::eject_and_edit_host(&id, edit, address.as_deref(), &cancel, &app).await;
+    let outcome = smb_hosts::eject_and_edit_host(&id, edit, address.as_deref(), &cancel).await;
     if matches!(
         outcome,
         EjectAndSaveOutcome::Settled {
@@ -672,10 +693,11 @@ pub async fn eject_and_update_saved_smb_host(
 /// ❗ Emits `volumes-changed`: a pinned share of the host leaves the switcher.
 #[tauri::command]
 #[specta::specta]
-pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
+pub fn forget_saved_smb_host(id: String) -> bool {
     let Some(group) = smb_hosts::smb_host_group(
+        crate::network_host::network().live.registry,
         &id,
-        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
     ) else {
         return false;
     };
@@ -683,8 +705,9 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
     // is "Forget saved password"'s). Its names come off the rows, so before they go.
     let hosts = crate::network::fresh_discovered_hosts();
     if let Some(scope) = smb_hosts::smb_secret_scope(
+        crate::network_host::network().live.registry,
         &id,
-        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
         &hosts,
     ) {
         crate::network::keychain::forget_session_credentials(&scope.names);
@@ -693,12 +716,12 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
     // host the row stands for (a server saved by name lists under the discovered host's
     // id): served from the cache, a re-added server would list again without asking for
     // the account the person just made Cmdr forget. Before the rows go, which say which.
-    crate::network::share_list_volume::forget_server_share_lists(&id);
+    crate::network::share_list_volume::forget_server_share_lists(crate::network_host::network().live.registry, &id);
     let manual = group.manual
         && manual_servers::remove_manual_server(
             &id,
-            crate::config::resolved_app_data_dir(&app).ok().as_deref(),
-            &crate::events::network_mapping::TauriNetworkEvents::new(app.clone()),
+            crate::network_host::network().data_dir.as_deref(),
+            &*crate::network_host::network().events,
         )
         .is_ok();
     let rows = known_shares::forget_rows(&group.rows);
@@ -717,13 +740,14 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
             .collect();
         crate::favorites::store::forget_volume_letters(&gone);
         // And the folders the panes remembered on its places (`server-forget-follow.ts`).
-        crate::volume_broadcast::emit_server_forgotten(smb_hosts::forgotten_server(
-            gone,
-            &id,
-            &group.host,
-            group.port,
-            &hosts,
-        ));
+        let ForgottenServer {
+            volume_ids,
+            share_list_paths,
+        } = smb_hosts::forgotten_server(gone, &id, &group.host, group.port, &hosts);
+        crate::volume_broadcast::emit_server_forgotten(crate::volume_broadcast::ServerForgotten {
+            volume_ids,
+            share_list_paths,
+        });
         crate::volume_broadcast::emit_volumes_changed();
     }
     forgotten
@@ -741,19 +765,18 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
 /// read a password.
 #[tauri::command]
 #[specta::specta]
-pub fn forget_saved_smb_host_password(
-    id: String,
-    app: tauri::AppHandle,
-) -> Result<bool, crate::network::keychain::KeychainError> {
+pub fn forget_saved_smb_host_password(id: String) -> Result<bool, crate::network::keychain::KeychainError> {
     let hosts = crate::network::fresh_discovered_hosts();
     let Some(scope) = smb_hosts::smb_secret_scope(
+        crate::network_host::network().live.registry,
         &id,
-        manual_servers::all(crate::config::resolved_app_data_dir(&app).ok().as_deref()),
+        manual_servers::all(crate::network_host::network().data_dir.as_deref()),
         &hosts,
     ) else {
         return Ok(false);
     };
-    let gone = crate::network::keychain::forget_server_credentials(&scope.names, &scope.shares)?;
+    let gone =
+        crate::network::keychain::forget_server_credentials(crate::secrets::store(), &scope.names, &scope.shares)?;
     Ok(gone > 0)
 }
 

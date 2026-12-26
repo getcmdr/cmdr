@@ -182,7 +182,7 @@ pub struct SuggestedOpPage {
 #[tauri::command]
 #[specta::specta]
 pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView>, SuggestedOpsError> {
-    let summaries = with_read_connection(app.clone(), Vec::new(), move |conn| {
+    let summaries = with_read_connection(app, Vec::new(), move |conn| {
         let groups = list_groups(conn, Some(ProposalStatus::Pending))?;
         let mut out = Vec::with_capacity(groups.len());
         for summary in groups {
@@ -206,7 +206,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
     let saved = summaries
         .iter()
         .any(|(summary, _)| summary.server.is_some())
-        .then(|| crate::suggested_ops::saved_servers_now(&app));
+        .then(|| crate::suggested_ops::saved_servers_now());
     let rows = summaries
         .into_iter()
         .zip(checks)
@@ -216,7 +216,12 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
                 &summary.group,
                 VolumeFacts {
                     registered: &|id| manager.get(id),
-                    saved_name: &crate::network::server_places::saved_place_name,
+                    saved_name: &|id| {
+                        crate::network::server_places::saved_place_name(
+                            crate::network_host::network().live.registry,
+                            id,
+                        )
+                    },
                 },
                 destination_state,
             );

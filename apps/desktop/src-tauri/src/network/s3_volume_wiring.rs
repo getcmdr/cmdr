@@ -6,6 +6,9 @@
 //! remember the place for next time, in that order. The rule:
 //! `network/DETAILS.md` § "Backends never register themselves".
 
+use crate::network::from_app::FromApp;
+use crate::network::live_volumes::LiveVolumes;
+use cmdr_volumes::VolumeManager;
 use std::sync::Arc;
 
 use cmdr_fs::app_path::AppPath;
@@ -82,6 +85,23 @@ pub fn cancel_dials_to(place: &VolumeId) -> usize {
     ATTEMPTS.cancel_dials_to(place)
 }
 
+/// The place a person typed, as the store holds it.
+pub fn typed_place(
+    provider: S3ProviderChoice,
+    access_key_id: &str,
+    bucket: Option<&str>,
+    auto_reconnect: bool,
+) -> KnownS3Place {
+    KnownS3Place {
+        provider,
+        access_key_id: access_key_id.trim().to_string(),
+        bucket: bucket.map(str::trim).filter(|b| !b.is_empty()).map(str::to_string),
+        auto_reconnect,
+        pinned: true,
+        last_connected_at: String::new(),
+    }
+}
+
 /// Dials the place `provider` + `access_key_id` + `bucket` names, and on
 /// success registers the volume and remembers the place.
 ///
@@ -92,23 +112,14 @@ pub fn cancel_dials_to(place: &VolumeId) -> usize {
 /// name alone (`s3_known_places::adopt_typed_name`). ❗ A cancelled connect
 /// leaves nothing behind.
 pub async fn connect_and_register(
+    app: &FromApp,
     display_name: &str,
-    provider: S3ProviderChoice,
-    access_key_id: &str,
-    bucket: Option<&str>,
-    auto_reconnect: bool,
+    place: KnownS3Place,
     attempt_id: &str,
     secret: Option<SecretOffer>,
 ) -> S3Connection {
-    let place = KnownS3Place {
-        provider,
-        access_key_id: access_key_id.trim().to_string(),
-        bucket: bucket.map(str::trim).filter(|b| !b.is_empty()).map(str::to_string),
-        auto_reconnect,
-        pinned: true,
-        last_connected_at: String::new(),
-    };
     connect_and_register_since(
+        app,
         connect_wiring::DialTicket::now(),
         display_name,
         place,
@@ -121,6 +132,7 @@ pub async fn connect_and_register(
 /// [`connect_and_register`] for `place` as the store holds it, read at
 /// `set_out`, which was taken BEFORE that read (`connect_wiring::DialTicket`).
 pub async fn connect_and_register_since(
+    app: &FromApp,
     set_out: connect_wiring::DialTicket,
     display_name: &str,
     place: KnownS3Place,
@@ -142,7 +154,7 @@ pub async fn connect_and_register_since(
     // saved yet included.
     let places = vec![volume_id.clone(), cmdr_saved_servers::s3_account_id(&params)];
     let (host, offer) =
-        one_shot_credentials::host_for_dial(&params.credential_service(), params.access_key_id(), secret).await;
+        one_shot_credentials::host_for_dial(app, &params.credential_service(), params.access_key_id(), secret).await;
     let (cancel, attempt) = ATTEMPTS.register_dialing(attempt_id, places, set_out);
     // The root reads as its account, so a name typed in this very add is its label already.
     let label = match place.bucket {
@@ -162,7 +174,7 @@ pub async fn connect_and_register_since(
     };
     // Only now: a secret filed before the dial outlived a refused one.
     offer.went_through().await;
-    connect_wiring::install_retiring_incumbent(&volume_id, Arc::new(volume)).await;
+    connect_wiring::install_retiring_incumbent(&app.live, &volume_id, Arc::new(volume)).await;
     s3_known_places::adopt_typed_name(&place, display_name);
     s3_known_places::remember(place);
     log::info!(target: "volume", "registered S3 volume {volume_id}");
@@ -201,14 +213,20 @@ fn failed(error: S3ConnectError) -> S3Connection {
 /// (blank leaves it alone: `s3_known_places::adopt_typed_name`); renaming an
 /// account is `s3_known_places::rename_account`. A name reaches the switcher and
 /// the Servers list at once (both read the store) and a live volume on its next connect.
-pub async fn save_without_connecting(place: KnownS3Place, display_name: &str) -> SavedServerOutcome {
+pub async fn save_without_connecting(
+    volumes: &VolumeManager,
+    place: KnownS3Place,
+    display_name: &str,
+) -> SavedServerOutcome {
     let Some(volume_id) = place.volume_id() else {
         // Nothing saved under an endpoint no dial could reach: there's no field
         // on the sheet this refusal could go under but the address, and it's
         // validated there first.
         return SavedServerOutcome::Unreachable;
     };
-    on_live_volume(volume_id.as_str(), |live| live.set_auto_reconnect(place.auto_reconnect));
+    on_live_volume(volumes, volume_id.as_str(), |live| {
+        live.set_auto_reconnect(place.auto_reconnect)
+    });
     s3_known_places::adopt_typed_name(&place, display_name);
     s3_known_places::remember(place);
     SavedServerOutcome::Saved
@@ -216,37 +234,34 @@ pub async fn save_without_connecting(place: KnownS3Place, display_name: &str) ->
 
 /// Moves "reconnect automatically" on a saved place: the store, and a connected
 /// volume's live copy. Answers whether a saved entry was there.
-pub fn apply_auto_reconnect(volume_id: &str, on: bool) -> bool {
+pub fn apply_auto_reconnect(volumes: &VolumeManager, volume_id: &str, on: bool) -> bool {
     if !s3_known_places::set_auto_reconnect(volume_id, on) {
         return false;
     }
-    on_live_volume(volume_id, |live| live.set_auto_reconnect(on));
+    on_live_volume(volumes, volume_id, |live| live.set_auto_reconnect(on));
     true
 }
 
 /// Whether an unattended reconnect can actually happen for a mounted volume.
 /// `None` when nothing S3 is registered under that id.
-pub async fn unattended_reconnect(volume_id: &str) -> Option<UnattendedReconnect> {
-    let manager = crate::volume_registry::get_volume_manager();
-    let volume = manager.get(volume_id)?;
+pub async fn unattended_reconnect(volumes: &VolumeManager, volume_id: &str) -> Option<UnattendedReconnect> {
+    let volume = volumes.get(volume_id)?;
     let s3 = volume.as_any().downcast_ref::<S3Volume>()?;
     Some(s3.unattended_reconnect().await)
 }
 
 /// The versioning state of the bucket `path` is in, `None` when nothing S3 is
 /// registered under that id or the volume doesn't know (`S3Volume::bucket_versioning`).
-pub async fn bucket_versioning(volume_id: &str, path: &AppPath) -> Option<BucketVersioning> {
-    let manager = crate::volume_registry::get_volume_manager();
-    let volume = manager.get(volume_id)?;
+pub async fn bucket_versioning(volumes: &VolumeManager, volume_id: &str, path: &AppPath) -> Option<BucketVersioning> {
+    let volume = volumes.get(volume_id)?;
     let s3 = volume.as_any().downcast_ref::<S3Volume>()?;
     s3.bucket_versioning(path).await
 }
 
 /// Drops an S3 volume's client and takes it out of the registry, answering
 /// whether there was one.
-pub async fn disconnect(volume_id: &str) -> bool {
-    let manager = crate::volume_registry::get_volume_manager();
-    let Some(volume) = manager.get(volume_id) else {
+pub async fn disconnect(live: &LiveVolumes, volume_id: &str) -> bool {
+    let Some(volume) = live.registry.get(volume_id) else {
         return false;
     };
     // Typed rather than a guess at the id's shape.
@@ -254,17 +269,16 @@ pub async fn disconnect(volume_id: &str) -> bool {
         return false;
     };
     s3.disconnect().await;
-    manager.unregister(volume_id);
-    crate::volume_broadcast::emit_volumes_changed();
+    live.registry.unregister(volume_id);
+    live.news.volumes_changed();
     log::info!(target: "volume", "disconnected S3 volume {volume_id}");
     true
 }
 
 /// Runs `act` on the registered `S3Volume` under `volume_id`, if that's what
 /// is there. Typed rather than a guess at the id's shape.
-fn on_live_volume(volume_id: &str, act: impl FnOnce(&S3Volume)) {
-    let manager = crate::volume_registry::get_volume_manager();
-    if let Some(live) = manager.get(volume_id)
+fn on_live_volume(volumes: &VolumeManager, volume_id: &str, act: impl FnOnce(&S3Volume)) {
+    if let Some(live) = volumes.get(volume_id)
         && let Some(s3) = live.as_any().downcast_ref::<S3Volume>()
     {
         act(s3);

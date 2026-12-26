@@ -62,12 +62,18 @@ pub async fn suggested_ops_approve_server(
     let db_path = super::db_path(&app).ok_or(SuggestedOpsError::StoreNotOpen)?;
     let now = now_secs();
     let memory = crate::agent_memory::store_for(&app);
-    let saver = AppSaver::new(app);
     let outcome = tauri::async_runtime::spawn_blocking(move || {
         let conn = cmdr_main_db::open_write_connection(&db_path)
             .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;
-        tauri::async_runtime::block_on(approve_server(&conn, group_id, revision, &saver, now, memory.as_ref()))
-            .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })
+        tauri::async_runtime::block_on(approve_server(
+            &conn,
+            group_id,
+            revision,
+            &AppSaver,
+            now,
+            memory.as_ref(),
+        ))
+        .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })
     })
     .await
     .map_err(|e| SuggestedOpsError::Unexpected { detail: e.to_string() })??;

@@ -10,6 +10,7 @@
 #![cfg(any(target_os = "macos", target_os = "linux"))] // Builds on `backend_suites::smb_test_support`, which the Docker SMB fixtures keep to macOS and Linux
 
 use super::*;
+use crate::network::testing::OwnNetwork;
 use crate::operations_host::backend_suites::smb_test_support::*;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
@@ -26,6 +27,7 @@ const PAYLOAD: &[u8] = b"a photo the upgrade must not strand";
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_direct_connection() {
+    let own = OwnNetwork::new();
     use crate::test_support::wait_until_async;
 
     let seeder = make_docker_volume().await;
@@ -61,11 +63,16 @@ async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
         &cmdr_fs::testing::test_volume_id(&volume_id),
         docker_guest_params(),
-        crate::volume_host::host(),
+        own.host.clone(),
     )
     .await
     .expect("the direct connection to the Docker SMB container");
-    register_replacing_predecessor(&cmdr_fs::testing::test_volume_id(&volume_id), Arc::new(successor)).await;
+    register_replacing_predecessor(
+        &own.live,
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        Arc::new(successor),
+    )
+    .await;
 
     let respelled = || {
         listing
@@ -79,7 +86,9 @@ async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_
         .into_iter()
         .map(|e| e.path.wire().into_owned())
         .collect();
-    let direct = crate::volume_registry::get_volume_manager()
+    let direct = own
+        .live
+        .registry
         .get(&volume_id)
         .expect("the direct volume is registered");
     let read = async {
@@ -94,7 +103,7 @@ async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_
     }
     .await;
 
-    crate::volume_registry::get_volume_manager().unregister(&volume_id);
+    own.live.registry.unregister(&volume_id);
     seeder
         .delete(AppPath::from_normalized(&photo).expect("a canonical app path"))
         .await

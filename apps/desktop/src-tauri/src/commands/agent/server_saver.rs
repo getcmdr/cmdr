@@ -12,19 +12,11 @@ use cmdr_saved_servers::SshHost;
 use cmdr_suggested_ops::server::SavedServers;
 
 /// The app's saved-server stores and save cores.
-pub(super) struct AppSaver {
-    app: tauri::AppHandle,
-}
-
-impl AppSaver {
-    pub fn new(app: tauri::AppHandle) -> Self {
-        Self { app }
-    }
-}
+pub(super) struct AppSaver;
 
 impl ServerSaver for AppSaver {
     fn saved(&self) -> SavedServers {
-        crate::suggested_ops::saved_servers_now(&self.app)
+        crate::suggested_ops::saved_servers_now()
     }
 
     fn ssh_host(&self, alias: &str) -> Option<SshHost> {
@@ -32,7 +24,6 @@ impl ServerSaver for AppSaver {
     }
 
     fn save(&self, save: ServerSave) -> BoxFuture<'static, SaveResult> {
-        let app = self.app.clone();
         Box::pin(async move {
             match save {
                 ServerSave::Add(target) => SaveResult::of_outcome(save_target(target).await),
@@ -46,7 +37,8 @@ impl ServerSaver for AppSaver {
                     manual_servers::save_manual_server_without_contact(
                         &address,
                         &HostEdit { name, username },
-                        crate::config::resolved_app_data_dir(&app).ok().as_deref(),
+                        crate::network_host::network().data_dir.as_deref(),
+                        &*crate::network_host::network().live.news,
                     )
                     .map(|_| ()),
                 ),
@@ -55,9 +47,7 @@ impl ServerSaver for AppSaver {
                     host_id,
                     name,
                     username,
-                } => SaveResult::of_outcome(
-                    smb_hosts::edit_host(&host_id, HostEdit { name, username }, None, &app).await,
-                ),
+                } => SaveResult::of_outcome(smb_hosts::edit_host(&host_id, HostEdit { name, username }, None).await),
             }
         })
     }

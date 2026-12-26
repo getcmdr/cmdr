@@ -4,6 +4,7 @@
 //! repeated-id race went untested in both backends that carried a copy.
 
 use super::*;
+use crate::network::testing::OwnNetwork;
 use cmdr_fs::testing::test_volume_id;
 
 static TABLE: AttemptTable = AttemptTable::new("a test");
@@ -64,6 +65,7 @@ fn a_second_attempt_under_one_id_stays_cancelable_after_the_first_ends() {
 
 #[tokio::test]
 async fn two_dials_of_one_saved_place_leave_one_volume_serving_its_id() {
+    let own = OwnNetwork::new();
     // ❗ Two panes can dial one saved place at once, and `connect_saved_place`
     // checks the registry with a `get`, not a claim, so both dials pass it. That
     // still can't register the place twice: both mint the same id from
@@ -76,13 +78,11 @@ async fn two_dials_of_one_saved_place_leave_one_volume_serving_its_id() {
     let second: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("second dial").with_root("/srv/data"));
 
     tokio::join!(
-        install_retiring_incumbent(&volume_id, Arc::clone(&first)),
-        install_retiring_incumbent(&volume_id, Arc::clone(&second)),
+        install_retiring_incumbent(&own.live, &volume_id, Arc::clone(&first)),
+        install_retiring_incumbent(&own.live, &volume_id, Arc::clone(&second)),
     );
 
-    let serving = crate::volume_registry::get_volume_manager()
-        .get(&volume_id)
-        .expect("the place is registered");
+    let serving = own.live.registry.get(&volume_id).expect("the place is registered");
     assert!(Arc::ptr_eq(&serving, &second), "the later install holds the one id");
     assert!(!Arc::ptr_eq(&serving, &first));
 }

@@ -14,16 +14,28 @@ use cmdr_fs::volume::host::credentials::{
     CredentialStore, CredentialsNotForgotten, CredentialsNotStored, StoredCredentials,
 };
 
+use cmdr_secrets::SecretStore;
+use std::sync::Arc;
+
 use super::keychain;
 
 /// Answers a backend's credential questions from the OS secret store.
-pub struct KeychainCredentials;
+pub struct KeychainCredentials {
+    secrets: Arc<dyn SecretStore>,
+}
+
+impl KeychainCredentials {
+    /// The adapter over `secrets`.
+    pub fn new(secrets: Arc<dyn SecretStore>) -> Self {
+        Self { secrets }
+    }
+}
 
 impl CredentialStore for KeychainCredentials {
     fn credentials(&self, service: &str, scope: Option<&str>) -> Option<StoredCredentials> {
         // A miss and an unreadable store are the same answer to a backend: it
         // falls back to what it was handed, or connects as a guest.
-        match keychain::get_credentials(service, scope) {
+        match keychain::get_credentials(&*self.secrets, service, scope) {
             Ok(stored) => Some(StoredCredentials {
                 username: stored.username,
                 secret: stored.password,
@@ -46,14 +58,14 @@ impl CredentialStore for KeychainCredentials {
         // The typed reason stops here — the seam carries only "it didn't land" —
         // so this is the last place that can say WHY, and a sign-in that silently
         // stops being remembered is exactly what someone would file a bug about.
-        keychain::save_credentials(service, scope, &credentials.username, &credentials.secret).map_err(|e| {
+        keychain::save_credentials(&*self.secrets, service, scope, &credentials.username, &credentials.secret).map_err(|e| {
             log::warn!(target: "volume", "the secret store wouldn't keep credentials: server={service:?}, source=secret_store, operation=set, error_kind={}, detail={:?}", e.kind(), cmdr_fs::log_detail::LogDetail(&e.to_string()));
             CredentialsNotStored
         })
     }
 
     fn forget_credentials(&self, service: &str, scope: Option<&str>) -> Result<(), CredentialsNotForgotten> {
-        match keychain::delete_credentials(service, scope) {
+        match keychain::delete_credentials(&*self.secrets, service, scope) {
             Ok(()) | Err(keychain::KeychainError::NotFound(_)) => Ok(()),
             Err(e) => {
                 // Same reason as a refused save: the seam carries only "it stayed".
@@ -67,7 +79,7 @@ impl CredentialStore for KeychainCredentials {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::isolate_secrets;
+    use crate::network::testing::OwnNetwork;
 
     fn creds(username: &str, secret: &str) -> StoredCredentials {
         StoredCredentials {
@@ -81,13 +93,13 @@ mod tests {
     /// calls its second field.
     #[test]
     fn a_saved_secret_comes_back_intact() {
-        let _secrets = isolate_secrets();
+        let own = OwnNetwork::new();
         let server = "credential-store-test.local";
-        KeychainCredentials
+        KeychainCredentials::new(Arc::clone(&own.secrets))
             .save_credentials(server, None, &creds("test_user_1", "pa55"))
             .expect("the test store always accepts");
 
-        let read = KeychainCredentials
+        let read = KeychainCredentials::new(Arc::clone(&own.secrets))
             .credentials(server, None)
             .expect("what we just saved");
         assert_eq!(read.username, "test_user_1");
@@ -99,40 +111,50 @@ mod tests {
     /// server-level one or a user would silently sign in to the wrong share.
     #[test]
     fn a_share_scoped_entry_is_separate_from_the_server_wide_one() {
-        let _secrets = isolate_secrets();
+        let own = OwnNetwork::new();
         let server = "credential-store-scopes.local";
-        KeychainCredentials
+        KeychainCredentials::new(Arc::clone(&own.secrets))
             .save_credentials(server, None, &creds("wide", "wide-secret"))
             .expect("the test store always accepts");
-        KeychainCredentials
+        KeychainCredentials::new(Arc::clone(&own.secrets))
             .save_credentials(server, Some("photos"), &creds("narrow", "narrow-secret"))
             .expect("the test store always accepts");
 
         assert_eq!(
-            KeychainCredentials
+            KeychainCredentials::new(Arc::clone(&own.secrets))
                 .credentials(server, Some("photos"))
                 .unwrap()
                 .username,
             "narrow"
         );
-        assert_eq!(KeychainCredentials.credentials(server, None).unwrap().username, "wide");
+        assert_eq!(
+            KeychainCredentials::new(Arc::clone(&own.secrets))
+                .credentials(server, None)
+                .unwrap()
+                .username,
+            "wide"
+        );
     }
 
     /// A forgotten entry reads as a miss, and forgetting one that isn't there
     /// isn't a refusal.
     #[test]
     fn a_forgotten_entry_is_gone_and_forgetting_nothing_succeeds() {
-        let _secrets = isolate_secrets();
+        let own = OwnNetwork::new();
         let server = "credential-store-forget.local";
-        KeychainCredentials
+        KeychainCredentials::new(Arc::clone(&own.secrets))
             .save_credentials(server, Some("repo"), &creds("repo", "pa55"))
             .expect("the test store always accepts");
 
-        KeychainCredentials
+        KeychainCredentials::new(Arc::clone(&own.secrets))
             .forget_credentials(server, Some("repo"))
             .expect("forgets");
-        assert!(KeychainCredentials.credentials(server, Some("repo")).is_none());
-        KeychainCredentials
+        assert!(
+            KeychainCredentials::new(Arc::clone(&own.secrets))
+                .credentials(server, Some("repo"))
+                .is_none()
+        );
+        KeychainCredentials::new(Arc::clone(&own.secrets))
             .forget_credentials(server, Some("repo"))
             .expect("nothing left to forget is fine");
     }
@@ -140,9 +162,9 @@ mod tests {
     /// Nothing stored reads as `None`, not as an error a backend has to classify.
     #[test]
     fn nothing_stored_reads_as_a_miss() {
-        let _secrets = isolate_secrets();
+        let own = OwnNetwork::new();
         assert!(
-            KeychainCredentials
+            KeychainCredentials::new(Arc::clone(&own.secrets))
                 .credentials("credential-store-never-saved.local", None)
                 .is_none()
         );

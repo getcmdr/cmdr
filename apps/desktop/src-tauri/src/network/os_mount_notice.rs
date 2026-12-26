@@ -37,18 +37,7 @@ use crate::network::smb_connect_failure::CredentialsNeededReason;
 use crate::network::smb_connect_failure::UpgradeFailure;
 use crate::network::smb_server_address::CredentialLookup;
 use cmdr_fs::log_private::LogPrivate;
-use std::sync::{Arc, LazyLock, Mutex, OnceLock};
-
-/// Who [`announce_os_mount_fallback`] and [`withdraw_os_mount_notice`] tell, kept once
-/// from `lib.rs::setup`. The notice is the one thing this module says out loud,
-/// and a share's session-state transitions don't come this way: those go
-/// through the volume host's event seam.
-static EVENTS: OnceLock<Arc<dyn NetworkEvents>> = OnceLock::new();
-
-/// Keeps `events`, so the fallback notice can reach the frontend.
-pub fn install(events: Arc<dyn NetworkEvents>) {
-    let _ = EVENTS.set(events);
-}
+use std::sync::{LazyLock, Mutex};
 
 /// Whether an auto upgrade's caller may raise the kernel-mount notice when the
 /// direct connect fails. ❌ Deliberately no `Default`: every trigger picks one.
@@ -179,6 +168,7 @@ pub(crate) fn announce_os_mount_fallback(
     reason: UpgradeFailure,
     sign_in: Option<CredentialsNeededReason>,
     notice: FallbackNotice,
+    events: &dyn NetworkEvents,
 ) {
     let after_update = update_explains_a_block(
         crate::after_update::is_first_run_after_update(),
@@ -205,16 +195,14 @@ pub(crate) fn announce_os_mount_fallback(
         share = LogPrivate::volume(share),
     );
     let blocked_after_update = reason == UpgradeFailure::BlockedByThisMac && after_update;
-    if let Some(events) = EVENTS.get() {
-        events.fell_back_to_os_mount(OsMountFallback {
-            volume_id: volume_id.to_string(),
-            share: share.to_string(),
-            reason,
-            display_name: crate::network::smb_server_address::friendly_server_name(server),
-            after_update: blocked_after_update,
-            sign_in,
-        });
-    }
+    events.fell_back_to_os_mount(OsMountFallback {
+        volume_id: volume_id.to_string(),
+        share: share.to_string(),
+        reason,
+        display_name: crate::network::smb_server_address::friendly_server_name(server),
+        after_update: blocked_after_update,
+        sign_in,
+    });
 }
 
 /// Forgets `server` once a direct session lands on it.
@@ -246,11 +234,9 @@ pub(crate) fn forget_unmounted_volume(volume_id: &str) {
 /// fallback on another of its shares with nothing on screen to account for it.
 /// Harmless when no notice named this volume: nothing is forgotten, and the
 /// frontend finds no toast to dismiss.
-pub(crate) fn withdraw_os_mount_notice(volume_id: &str) {
+pub(crate) fn withdraw_os_mount_notice(volume_id: &str, events: &dyn NetworkEvents) {
     OS_MOUNT_NOTICES.lock_ignore_poison().forget_volume(volume_id);
-    if let Some(events) = EVENTS.get() {
-        events.os_mount_notice_withdrawn(volume_id);
-    }
+    events.os_mount_notice_withdrawn(volume_id);
 }
 
 /// Whether the run-wide ledger counts `server` as told, for tests that drive it

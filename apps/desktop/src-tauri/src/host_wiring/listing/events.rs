@@ -370,7 +370,10 @@ impl ListingEndEffects for AppListingEndEffects {
     }
 
     fn share_parent(&self, volume_id: &VolumeId) -> Option<ShareParent> {
-        crate::network::smb_share_parent::share_parent_of(volume_id.as_str())
+        crate::network::smb_share_parent::share_parent_of(
+            crate::network_host::network().live.registry,
+            volume_id.as_str(),
+        )
     }
 
     fn top_folder_parent(
@@ -380,7 +383,13 @@ impl ListingEndEffects for AppListingEndEffects {
         at_volume_top: bool,
         share: Option<&ShareParent>,
     ) -> Option<TopFolderParent> {
-        crate::network::top_folder_parent::top_folder_parent_of(volume_id.as_str(), &path.wire(), at_volume_top, share)
+        crate::network::top_folder_parent::top_folder_parent_of(
+            crate::network_host::network().live.registry,
+            volume_id.as_str(),
+            &path.wire(),
+            at_volume_top,
+            share,
+        )
     }
 
     fn volume_root(&self, volume_id: &VolumeId) -> Option<AppPathBuf> {
@@ -389,7 +398,11 @@ impl ListingEndEffects for AppListingEndEffects {
     }
 
     fn share_list_account(&self, volume_id: &VolumeId, path: &AppPath) -> Option<ShareListAccount> {
-        crate::network::share_list_volume::listed_account(volume_id.as_str(), path)
+        crate::network::share_list_volume::listed_account(
+            crate::network_host::network().live.registry,
+            volume_id.as_str(),
+            path,
+        )
     }
 }
 

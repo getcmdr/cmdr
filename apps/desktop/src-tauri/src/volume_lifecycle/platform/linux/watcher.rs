@@ -245,7 +245,8 @@ fn check_for_mount_changes() {
     if !changes.mounted.is_empty() {
         std::thread::spawn(|| {
             crate::network::manual_servers::remember_mounted_servers(
-                crate::config::standalone_app_data_dir().as_deref(),
+                crate::network_host::network().data_dir.as_deref(),
+                &*crate::network_host::network().live.news,
             )
         });
     }
@@ -361,7 +362,8 @@ fn register_volume_with_manager(volume_path: &str) {
         &name,
         crate::volumes::os_mount_path(volume_path),
         mount,
-        &crate::volume_host::host(),
+        &crate::network_host::network().host,
+        &crate::network_host::network().live,
     ) else {
         return;
     };

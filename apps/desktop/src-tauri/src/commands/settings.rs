@@ -103,7 +103,7 @@ pub fn update_service_resolve_timeout(timeout_ms: u64) {
 #[tauri::command]
 #[specta::specta]
 pub fn set_direct_smb_connection(enabled: bool) {
-    crate::network::smb_direct_switch::set_direct_connections_enabled(enabled, &crate::volume_host::host().runtime());
+    crate::network::smb_direct_switch::set_direct_connections_enabled(crate::network_host::network(), enabled);
 }
 
 /// Show or hide other apps' macOS safe-save scratch (`*.sb-*`) on every drive
@@ -173,7 +173,11 @@ pub fn set_smb_in_app_only(enabled: bool) {
 #[tauri::command]
 #[specta::specta]
 pub fn set_require_smb_encryption(value: bool) {
-    crate::network::smb_encryption::set_user_choice(value, &crate::volume_host::host());
+    crate::network::smb_encryption::set_user_choice(
+        value,
+        &crate::network_host::network().host,
+        &crate::network_host::network().live,
+    );
 }
 
 /// The person's Quick Look size limit (`advanced.quickLookSizeLimitMb`, decimal MB), pushed live

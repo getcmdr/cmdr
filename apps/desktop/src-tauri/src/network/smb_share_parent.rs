@@ -26,6 +26,7 @@ use crate::network::share_choices::{choose_parent_row, parent_row_override};
 use crate::network::smb_server_address::{ServerAddress, friendly_server_name, resolve_server_address};
 use crate::network::{HostSource, NetworkHost, service_name_to_hostname};
 use crate::volumes::{SmbMountInfo, smb_mount_info_at};
+use cmdr_volumes::VolumeManager;
 use serde::{Deserialize, Serialize};
 
 /// Where `..` in a share's top folder leads, and the share's own switch.
@@ -46,12 +47,16 @@ pub struct ShareParent {
 /// Where `..` leads out of the share behind `volume_id`, or `None` when no SMB share
 /// is behind it: no volume under that id, or no SMB mount at its root YET (a saved
 /// share whose mount is still on its way). A later top-folder listing asks again.
-pub(crate) fn share_parent_of(volume_id: &str) -> Option<ShareParent> {
-    share_parent_with(volume_id, smb_mount_info_at)
+pub(crate) fn share_parent_of(volumes: &VolumeManager, volume_id: &str) -> Option<ShareParent> {
+    share_parent_with(volumes, volume_id, smb_mount_info_at)
 }
 
-fn share_parent_with(volume_id: &str, read: impl FnOnce(&str) -> Option<SmbMountInfo>) -> Option<ShareParent> {
-    let (root, info) = share_at_root(volume_id, read)?;
+fn share_parent_with(
+    volumes: &VolumeManager,
+    volume_id: &str,
+    read: impl FnOnce(&str) -> Option<SmbMountInfo>,
+) -> Option<ShareParent> {
+    let (root, info) = share_at_root(volumes, volume_id, read)?;
     // The server and account the person saved, which the mount's own spelling can lose
     // (macOS reports the address it resolved a name to).
     let saved = known_shares::saved_share_of_mount(&info.server, info.port, &info.share, &root);
@@ -71,17 +76,18 @@ fn share_parent_with(volume_id: &str, read: impl FnOnce(&str) -> Option<SmbMount
 
 /// Saves the share's switch, given the default it's measured against. Answers `false`
 /// when no SMB share is behind `volume_id`, and then nothing was saved.
-pub(crate) fn set_parent_row_of(volume_id: &str, show: bool, default_show: bool) -> bool {
-    set_parent_row_with(volume_id, show, default_show, smb_mount_info_at)
+pub(crate) fn set_parent_row_of(volumes: &VolumeManager, volume_id: &str, show: bool, default_show: bool) -> bool {
+    set_parent_row_with(volumes, volume_id, show, default_show, smb_mount_info_at)
 }
 
 fn set_parent_row_with(
+    volumes: &VolumeManager,
     volume_id: &str,
     show: bool,
     default_show: bool,
     read: impl FnOnce(&str) -> Option<SmbMountInfo>,
 ) -> bool {
-    let Some((_, info)) = share_at_root(volume_id, read) else {
+    let Some((_, info)) = share_at_root(volumes, volume_id, read) else {
         return false;
     };
     let hosts = crate::network::fresh_discovered_hosts();
@@ -95,8 +101,12 @@ fn set_parent_row_with(
 /// it there (the kernel's cached mount table in the app). A direct share is read off
 /// its mount too: its OS mount stays up underneath the session, and spells the server
 /// and share the way the auto upgrade sees them. Answered with the root it sits at.
-fn share_at_root(volume_id: &str, read: impl FnOnce(&str) -> Option<SmbMountInfo>) -> Option<(String, SmbMountInfo)> {
-    let volume = crate::volume_registry::get_volume_manager().get(volume_id)?;
+fn share_at_root(
+    volumes: &VolumeManager,
+    volume_id: &str,
+    read: impl FnOnce(&str) -> Option<SmbMountInfo>,
+) -> Option<(String, SmbMountInfo)> {
+    let volume = volumes.get(volume_id)?;
     // A server URL (an SFTP or WebDAV place) has no native spelling, so no share is mounted there.
     let root = volume.root().to_native().ok()?.to_string_lossy().into_owned();
     let info = read(&root)?;

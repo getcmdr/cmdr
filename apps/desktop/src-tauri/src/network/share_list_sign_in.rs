@@ -17,8 +17,10 @@
 //! pane listing and a person's mount reach it: every non-pane reader stays on the share
 //! cache (memory only).
 
+use cmdr_secrets::SecretStore;
 use std::future::Future;
 use std::path::Path;
+use std::sync::Arc;
 
 use cmdr_smb::{ShareListError, ShareListResult};
 
@@ -226,9 +228,9 @@ const STORE_READ_LIMIT: std::time::Duration = std::time::Duration::from_secs(60)
 
 /// [`crate::network::keychain::read_server_credentials_once`] on a blocking task, under
 /// the name the frontend files a server's password by (its discovery `name`).
-async fn stored_once(server: String) -> Option<SmbCredentials> {
+async fn stored_once(secrets: Arc<dyn SecretStore>, server: String) -> Option<SmbCredentials> {
     cmdr_fs::deadline::blocking_with_timeout(STORE_READ_LIMIT, None, move || {
-        crate::network::keychain::read_server_credentials_once(&server)
+        crate::network::keychain::read_server_credentials_once(&*secrets, &server)
     })
     .await
 }
@@ -325,7 +327,11 @@ fn dial_target(hostname: String, ip: Option<String>, found: Option<String>) -> (
 /// store, the session memo, and `smb_client::list_shares` (its cache, and the person's
 /// `network.timeout` and `network.shareCacheDuration`), with a refused account logged for the
 /// sign-in diagnostics.
-pub(crate) async fn list_for_pane(data_dir: Option<&Path>, host: &crate::network::NetworkHost) -> Listed {
+pub(crate) async fn list_for_pane(
+    secrets: &Arc<dyn SecretStore>,
+    data_dir: Option<&Path>,
+    host: &crate::network::NetworkHost,
+) -> Listed {
     use crate::network::smb_sign_in_diagnostics::{CredentialSource, log_sign_in_refusal};
 
     let hostname = host
@@ -340,7 +346,7 @@ pub(crate) async fn list_for_pane(data_dir: Option<&Path>, host: &crate::network
     let ladder = Ladder {
         typed_username,
         known: || known_under(&names),
-        stored_once: || stored_once(host.name.clone()),
+        stored_once: || stored_once(Arc::clone(secrets), host.name.clone()),
     };
     let (dial_host, dial_ip) = dial_address(host).await;
     sign_in_and_list(ladder, |credentials, guest| {
@@ -442,6 +448,7 @@ pub(crate) async fn list_with_system_saved_password(
 /// Mounts `share` on `server` for a person who sent no credentials (see the module
 /// docs), under the server's discovery name `host_name` (else `server`), on `port`.
 pub(crate) async fn mount_with_session<T, M, MF>(
+    secrets: &Arc<dyn SecretStore>,
     data_dir: Option<&Path>,
     server: &str,
     host_name: Option<&str>,
@@ -464,7 +471,7 @@ where
     mount_signed_in(
         typed_account,
         || known_under(&names),
-        || stored_once(name.clone()),
+        || stored_once(Arc::clone(secrets), name.clone()),
         mount,
     )
     .await

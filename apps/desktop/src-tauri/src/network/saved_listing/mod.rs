@@ -5,6 +5,7 @@ mod s3_accounts;
 pub(crate) mod smb_hosts;
 
 use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
+use cmdr_volumes::VolumeManager;
 use nfs_servers::nfs_servers;
 use s3_accounts::s3_accounts;
 use smb_hosts::smb_hosts;
@@ -25,14 +26,14 @@ use std::path::Path;
 /// come in as arguments too, so a cell never races another over the
 /// process-global copies.
 pub(crate) fn listing(
+    volumes: &VolumeManager,
     manual: Vec<manual_servers::ManualServerEntry>,
     known: Vec<known_shares::KnownNetworkShare>,
     hosts: &[crate::network::NetworkHost],
 ) -> Vec<SavedServer> {
-    let manager = crate::volume_registry::get_volume_manager();
     // The app roots, from the module that mints them for the volume listing, so
     // the Servers list's rows and the switcher's rows spell one prefix.
-    let app_roots: std::collections::HashMap<VolumeId, String> = crate::network::server_places::server_places()
+    let app_roots: std::collections::HashMap<VolumeId, String> = crate::network::server_places::server_places(volumes)
         .into_iter()
         .map(|place| (place.id, place.app_root))
         .collect();
@@ -45,7 +46,7 @@ pub(crate) fn listing(
             continue;
         };
         let place = SavedPlace {
-            connected: manager.get(&volume_id).is_some(),
+            connected: volumes.get(&volume_id).is_some(),
             volume_id,
             name: entry.label(),
             pinned: entry.pinned,
@@ -74,7 +75,7 @@ pub(crate) fn listing(
             continue;
         };
         let place = SavedPlace {
-            connected: manager.get(&volume_id).is_some(),
+            connected: volumes.get(&volume_id).is_some(),
             volume_id,
             name: entry.label(),
             pinned: entry.pinned,
@@ -92,9 +93,9 @@ pub(crate) fn listing(
         ));
     }
 
-    servers.extend(s3_accounts(manager, &app_roots));
-    servers.extend(nfs_servers(manager, &app_roots));
-    servers.extend(smb_hosts(manual, known, hosts));
+    servers.extend(s3_accounts(volumes, &app_roots));
+    servers.extend(nfs_servers(volumes, &app_roots));
+    servers.extend(smb_hosts(volumes, manual, known, hosts));
     servers
 }
 
@@ -129,12 +130,15 @@ fn server_of_only_place(
 /// Cmdr's server proposals) rather than showing it.
 ///
 /// ❗ Cached state only, like [`listing`].
-pub(crate) fn saved_now(data_dir: Option<&Path>) -> (Vec<SavedServer>, Vec<smb_hosts::SmbHostGroup>) {
+pub(crate) fn saved_now(
+    volumes: &VolumeManager,
+    data_dir: Option<&Path>,
+) -> (Vec<SavedServer>, Vec<smb_hosts::SmbHostGroup>) {
     let manual = manual_servers::all(data_dir);
     let known = known_shares::get_all_known_shares();
     let hosts = crate::network::fresh_discovered_hosts();
-    let smb = smb_hosts::smb_host_groups(manual.clone(), known.clone(), &hosts);
-    (listing(manual, known, &hosts), smb)
+    let smb = smb_hosts::smb_host_groups(volumes, manual.clone(), known.clone(), &hosts);
+    (listing(volumes, manual, known, &hosts), smb)
 }
 
 #[cfg(test)]

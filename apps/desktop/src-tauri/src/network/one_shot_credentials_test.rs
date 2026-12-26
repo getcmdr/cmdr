@@ -4,6 +4,7 @@
 //! touches the durable store, so a cell that needed one would be testing the
 //! wrong thing.
 
+use crate::network::testing::OwnNetwork;
 use std::sync::Arc;
 
 use cmdr_fs::volume::host::credentials::{CredentialStore, InMemoryCredentials, StoredCredentials};
@@ -149,27 +150,27 @@ fn an_offer_reads_the_sign_in_sheets_wire_shape() {
 /// The dial answers from memory until then.
 #[tokio::test]
 async fn a_remembered_offer_is_written_only_when_the_dial_goes_through() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let service = "one-shot-remember.local:22";
     let offer = SecretOffer {
         secret: "typed-just-now".to_string(),
         remember: true,
     };
 
-    let (host, dial) = super::host_for_dial(service, ACCOUNT, Some(offer)).await;
+    let (host, dial) = super::host_for_dial(&own, service, ACCOUNT, Some(offer)).await;
     assert_eq!(
         host.credentials().credentials(service, Some(ACCOUNT)).map(|c| c.secret),
         Some("typed-just-now".to_string()),
         "the dial reads the typed secret"
     );
     assert!(
-        crate::network::keychain::get_credentials(service, Some(ACCOUNT)).is_err(),
+        crate::network::keychain::get_credentials(&*own.secrets, service, Some(ACCOUNT)).is_err(),
         "nothing is written before the dial went through"
     );
 
     dial.went_through().await;
     assert_eq!(
-        crate::network::keychain::get_credentials(service, Some(ACCOUNT))
+        crate::network::keychain::get_credentials(&*own.secrets, service, Some(ACCOUNT))
             .expect("written once it went through")
             .password,
         "typed-just-now"
@@ -179,14 +180,14 @@ async fn a_remembered_offer_is_written_only_when_the_dial_goes_through() {
 /// A dial that didn't go through (cancelled, refused, a host key to approve) writes nothing.
 #[tokio::test]
 async fn a_remembered_offer_whose_dial_did_not_go_through_writes_nothing() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let service = "one-shot-cancelled.local:22";
     let offer = SecretOffer {
         secret: "typed-just-now".to_string(),
         remember: true,
     };
 
-    let (_host, dial) = super::host_for_dial(service, ACCOUNT, Some(offer)).await;
+    let (_host, dial) = super::host_for_dial(&own, service, ACCOUNT, Some(offer)).await;
     drop(dial);
-    assert!(crate::network::keychain::get_credentials(service, Some(ACCOUNT)).is_err());
+    assert!(crate::network::keychain::get_credentials(&*own.secrets, service, Some(ACCOUNT)).is_err());
 }

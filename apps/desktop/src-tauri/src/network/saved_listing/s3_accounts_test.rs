@@ -3,7 +3,9 @@
 
 use super::super::{ServerNameSource, ServerProtocol};
 use super::s3_accounts;
+use crate::network::from_app::FromApp;
 use crate::network::s3_known_places;
+use crate::network::testing::OwnNetwork;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
 
@@ -20,9 +22,9 @@ fn place(key: &str, bucket: Option<&str>, pinned: bool) -> KnownS3Place {
     }
 }
 
-fn listed(key: &str) -> Vec<super::SavedServer> {
-    let manager = crate::volume_registry::get_volume_manager();
-    let app_roots = crate::network::server_places::server_places()
+fn listed(own: &FromApp, key: &str) -> Vec<super::SavedServer> {
+    let manager = own.live.registry;
+    let app_roots = crate::network::server_places::server_places(own.live.registry)
         .into_iter()
         .map(|place| (place.id, place.app_root))
         .collect();
@@ -34,12 +36,13 @@ fn listed(key: &str) -> Vec<super::SavedServer> {
 
 #[test]
 fn an_accounts_buckets_list_as_places_under_one_row() {
+    let own = OwnNetwork::new();
     // A key no other cell uses: the store is process-global.
     let key = "AKIAGROUPED";
     s3_known_places::remember(place(key, Some("photos"), true));
     s3_known_places::remember(place(key, Some("backups"), false));
 
-    let accounts = listed(key);
+    let accounts = listed(&own, key);
     assert_eq!(accounts.len(), 1, "one row per account");
     let account = &accounts[0];
     assert_eq!(account.protocol, ServerProtocol::S3);
@@ -75,13 +78,14 @@ fn an_accounts_buckets_list_as_places_under_one_row() {
 
 #[test]
 fn the_name_typed_with_an_add_names_the_account_row_and_its_buckets_keep_theirs() {
+    let own = OwnNetwork::new();
     let key = "AKIANAMED";
     let photos = place(key, Some("cmdr-s3-test"), true);
     s3_known_places::remember(photos.clone());
     s3_known_places::remember(place(key, None, true));
     s3_known_places::adopt_typed_name(&photos, "Cloudflare R2 test3");
 
-    let accounts = listed(key);
+    let accounts = listed(&own, key);
     assert_eq!(accounts.len(), 1);
     assert_eq!(accounts[0].display_name, "Cloudflare R2 test3");
     assert_eq!(accounts[0].name_source, ServerNameSource::User);
@@ -94,17 +98,18 @@ fn the_name_typed_with_an_add_names_the_account_row_and_its_buckets_keep_theirs(
 
 #[tokio::test]
 async fn renaming_the_account_relabels_its_row_and_an_empty_name_unnames_it() {
+    let own = OwnNetwork::new();
     let key = "AKIARENAMED";
     s3_known_places::remember(place(key, Some("photos"), true));
-    let id = listed(key)[0].id.clone();
+    let id = listed(&own, key)[0].id.clone();
 
     let saved = crate::server_move::edit_s3_account(&id, "Studio", None).await;
     assert_eq!(saved, SavedServerOutcome::Saved);
-    assert_eq!(listed(key)[0].display_name, "Studio");
+    assert_eq!(listed(&own, key)[0].display_name, "Studio");
 
     let unnamed = crate::server_move::edit_s3_account(&id, "", None).await;
     assert_eq!(unnamed, SavedServerOutcome::Saved);
-    let account = &listed(key)[0];
+    let account = &listed(&own, key)[0];
     assert_eq!(account.display_name, "AKIARENAMED@s3.eu-central-1.wasabisys.com");
     assert_eq!(account.name_source, ServerNameSource::Fallback);
 

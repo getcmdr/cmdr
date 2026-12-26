@@ -13,9 +13,9 @@
 //! already has its session costs one prefix check and one registry read.
 
 use crate::ignore_poison::IgnorePoison;
+use crate::network::from_app::FromApp;
 use crate::network::os_mount_notice::FallbackNotice;
 use crate::volumes::SmbMountInfo;
-use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::BackendKind;
 use std::collections::HashMap;
 use std::path::Path;
@@ -125,13 +125,13 @@ fn plan(
 /// where a saved password nobody read yet gets its one Keychain read (#1515).
 ///
 /// `let_go_if_unmounted` is `resolve_and_register_smb_volume`'s.
-pub(crate) fn upgrade_on_pane_open(volume_id: &str, let_go_if_unmounted: fn(&str), runtime: &Runtime) {
+pub(crate) fn upgrade_on_pane_open(app: &FromApp, volume_id: &str, let_go_if_unmounted: fn(&str)) {
     if !crate::network::smb_switches::is_direct_smb_enabled()
         || cmdr_fs::volume::VolumeScheme::of(volume_id) != cmdr_fs::volume::VolumeScheme::Smb
     {
         return;
     }
-    let volume = crate::volume_registry::get_volume_manager().get(volume_id);
+    let volume = app.live.registry.get(volume_id);
     // The OS path the registry read the volume's root from, as the mount table spells it.
     let root_std = volume.as_ref().and_then(|v| v.root().to_native_row().ok());
     let upgrade = plan(
@@ -151,12 +151,15 @@ pub(crate) fn upgrade_on_pane_open(volume_id: &str, let_go_if_unmounted: fn(&str
         cmdr_fs::log_private::LogPrivate::dir_path(&upgrade.mount_path)
     );
     // The dial holds the mDNS browse for its own resolution (`discover_server`).
-    runtime.spawn(dial(upgrade, let_go_if_unmounted));
+    let runtime = app.host.runtime();
+    let app = app.clone();
+    runtime.spawn(async move { dial(&app, upgrade, let_go_if_unmounted).await });
 }
 
 /// Dials `upgrade` through the shared auto-upgrade funnel.
-async fn dial(upgrade: PaneUpgrade, let_go_if_unmounted: fn(&str)) {
+async fn dial(app: &FromApp, upgrade: PaneUpgrade, let_go_if_unmounted: fn(&str)) {
     crate::network::smb_upgrade::resolve_and_register_smb_volume(
+        app,
         &upgrade.info,
         &upgrade.mount_path,
         FallbackNotice::Announce,

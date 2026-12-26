@@ -29,10 +29,23 @@ pub(crate) async fn save_target(server: ServerTarget) -> SavedServerOutcome {
 
 async fn save_entry(entry: Entry) -> SavedServerOutcome {
     match entry {
-        Entry::Sftp(entry) => sftp_volume_wiring::save_without_connecting(entry).await,
-        Entry::Webdav(entry) => webdav_volume_wiring::save_without_connecting(entry).await,
-        Entry::S3 { place, account_name } => s3_volume_wiring::save_without_connecting(place, &account_name).await,
-        Entry::Nfs { place, server_name } => nfs_volume_wiring::save_without_connecting(place, &server_name).await,
+        Entry::Sftp(entry) => {
+            sftp_volume_wiring::save_without_connecting(&crate::network_host::network().live, entry).await
+        }
+        Entry::Webdav(entry) => {
+            webdav_volume_wiring::save_without_connecting(&crate::network_host::network().live, entry).await
+        }
+        Entry::S3 { place, account_name } => {
+            s3_volume_wiring::save_without_connecting(
+                crate::network_host::network().live.registry,
+                place,
+                &account_name,
+            )
+            .await
+        }
+        Entry::Nfs { place, server_name } => {
+            nfs_volume_wiring::save_without_connecting(crate::network_host::network(), place, &server_name).await
+        }
     }
 }
 

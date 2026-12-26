@@ -14,6 +14,31 @@ Reference: `benchmarks/smb/CLAUDE.md` is a standalone throughput benchmark of th
 the alternative we measured before standardizing on the in-house `smb2`. It has its own `Cargo.toml` and isn't part
 of the app build.
 
+## What the app hands in
+
+`network` reads no global of the app's: `from_app.rs::FromApp` is everything it's handed, and `network_host::network()`
+is where the app keeps the one it built (`host_wiring/network.rs`).
+
+- **`live`** (`live_volumes.rs`): the registry with `VolumeNews`, who hears when a volume in it changes. One value,
+  because every connect, disconnect, and edit needs both.
+- **`host`**: the `VolumeHost`. Also the way to the open listings (`listings()`), the drive index (`indexing()`), and the
+  runtime (`runtime()`), so none of the three is a field.
+- **`events`**: `NetworkEvents`, hosts and the kernel-mount notice.
+- **`secrets`**: the store passwords are in. The app's is asked per call: the first read opens the system keyring, which
+  must wait for the first password anyone needs.
+- **`data_dir`**: `None` when the folder couldn't be made, and then nothing is saved.
+
+**Decision/Why: the struct is for the border.** A function the app calls takes `&FromApp` when it uses most of it;
+inside, one takes the field it uses (`&VolumeManager`, `&LiveVolumes`, `&dyn SecretStore`, the folder). A function that
+took the whole value for one field would say nothing about what it touches, and its test would have to build all of it.
+
+**Tests** hold a `testing::OwnNetwork`: an empty registry, a folder, and a file store of their own, and a record of what
+was said (`news.said()`, `events.heard()`). They run side by side in one process. What they still share is this module's
+own memory (the saved lists, the session passwords, the discovery list, the notice ledger, the direct-connection
+switches), so a test names servers no other test does. `smb_switched_off*` flips the switches for the whole process and
+needs one to itself. A test whose subject is a pane, a running operation, or a command takes
+`OwnNetwork::beside_the_app()`.
+
 ## Architecture
 
 - **Discovery**: `mdns_discovery.rs`: Pure Rust mDNS using `mdns-sd` crate. Cross-platform. `discovery_gate.rs` decides
@@ -25,14 +50,14 @@ of the app build.
   - `smb_cache.rs`: in-memory cache for share lists, keyed by server address, plus the listing budget a caller that names none gets: the person's `network.timeout` (default 15 s) and `network.shareCacheDuration` (default 30 s), read from `settings.json` at launch and pushed live by `settings-applier.ts`
   - The OS's share-list tools, one per arm of `os_mount/platform/`: `macos/smbutil.rs` (`smbutil view -G`, for older Samba/NAS servers; its output parser is `smbutil_output.rs`, compiled for the tests everywhere), `linux/smbclient.rs` (`smbclient -L`, needs the `samba-client` package; `linux/distro.rs` turns `crate::platform::LinuxDistro` into its install hint), and none on Windows yet. Only Linux's takes a password (`list_shares_cli_with_password` answers `None` on macOS)
   - The protocol layer under all of them is the `cmdr-smb` crate: the addr builder, the guest / authenticated `smb2::SmbClient` listing calls, the `classify_*` / `is_auth_error` classification, and the `ShareInfo` / `AuthMode` / `ShareListResult` / `ShareListError` vocabulary. `crates/cmdr-smb/DETAILS.md` says what belongs there and what stays here
-  - `smb_upgrade.rs`: Upgrade OS-mounted SMB volumes to direct smb2 connections. Shared by four upgrade paths (startup, mount-time watcher, pane-open, manual "Connect directly"). Contains `shares_to_adopt` (the adopter pass's pick from the kernel mount table), `AdopterTries` (one try per share per run from that pass), `register_smb_volume`, `resolve_and_register_smb_volume` (the shared resolve+creds+register used by all three fire-and-forget auto-upgrade paths, which signs in per `smb_server_address::auto_sign_in`), `try_smb_upgrade`, the per-volume upgrade lock, and the bounded mount-identity read (`smb_mount_identity.rs`, a seam: each OS reads which share a mount is its own way).
+  - `smb_upgrade.rs`: Upgrade OS-mounted SMB volumes to direct smb2 connections. Shared by four upgrade paths (startup, mount-time watcher, pane-open, manual "Connect directly"). Contains `register_smb_volume`, `resolve_and_register_smb_volume` (the shared resolve+creds+register used by all three fire-and-forget auto-upgrade paths, which signs in per `smb_server_address::auto_sign_in`), `try_smb_upgrade`, the per-volume upgrade lock, and the bounded mount-identity read (`smb_mount_identity.rs`, a seam: each OS reads which share a mount is its own way).
   - `smb_pane_upgrade.rs`: the pane-open upgrade. A pane landing on an OS-mounted share Cmdr hasn't upgraded tries the direct connection for that one share, behind a per-share cooldown (§ "A pane on an OS-mounted share tries the direct connection").
   - `smb_server_address.rs`: who a `statfs` server string is: what to dial (`resolve_server_address`, § "A server nothing has discovered is not dialed"), what to call it (`friendly_server_name`, `resolve_ip_to_hostname*`), which saved credentials go with it (`get_keychain_password`, `system_keychain_aliases`), and who an auto upgrade signs in as (`auto_sign_in`). Shared by `smb_upgrade.rs` and `smb_connect_directly.rs`, so the auto and manual upgrade paths can't disagree about which server a mount is.
   - `smb_share_label.rs`: what the UI calls a share ("private on Home NAS"), the one builder every surface calls (§ "Mount path disambiguation for same-name shares").
   - `smb_connect_failure.rs`: why an smb2 connect didn't get in, read by type. A `Refusal` (who the attempt went out as, and whether sign-in or the share said no, with the log advice for each) or an `UpgradeFailure` (read off a `FailedDial` plus `MountEvidence` by `of_dial`, § "This Mac refusing the route"); plus `UpgradeError` and `log_direct_connect_failure`. Shared by `share_access.rs` and both upgrade paths (§ "An auth rejection says what was actually rejected").
   - `smb_connect_directly.rs`: the manual "Connect directly" upgrade, with Cmdr's stored credentials (or as a guest, where the mount is a guest's), the sign-in sheet's, or Finder's saved password. Behind the three `upgrade_to_smb_volume*` commands, the MCP `upgrade_smb_to_direct` tool, and the indexer's `ensure_direct_smb`. Owns `UpgradeResult` (§ "Connect directly answers a gone volume").
   - `smb_direct_switch.rs`: the per-share "Use Cmdr's fast direct connection" switch, read and set by volume id for the volume switcher, and what a flip of it or of the setting for every share does right now. Behind `get_smb_direct_connection_enabled` / `set_smb_direct_connection_enabled` / `allow_smb_direct_connection`. Owns `DirectConnectionSwitch` (§ "The per-share direct-connection switch", § "Switched off closes at once").
-  - `smb_launch_upgrade.rs`: the upgrade of the shares the OS had mounted already, at launch and on each Servers visit (`file_system/volume/backends/DETAILS.md` § "SMB auto-upgrade lifecycle").
+  - `smb_launch_upgrade.rs`: the upgrade of the shares the OS had mounted already, at launch and on each Servers visit: `shares_to_adopt` (the pass's pick from the kernel mount table), `AdopterTries` (one try per share per run), `UpgradePass` (one pass at a time) (`file_system/volume/backends/DETAILS.md` § "SMB auto-upgrade lifecycle").
   - `smb_switches.rs`: the two switches for every share, "Connect directly to SMB shares" and "Keep SMB shares inside Cmdr only", as the app last set them.
   - `smb_direct_off.rs`: which of the two switches covers a share (`switched_off`, `DirectOffScope`), and closing the sessions it covers (`note_session`, `close_*`). A leaf under every path that dials (§ "Switched off closes at once").
   - `smb_share_parent.rs`: "Show “..” in the top folder", where `..` out of a share leads and its per-share override, by volume id. Behind `get_smb_share_parent` / `set_smb_share_parent_row` (§ "Show “..” in the top folder"). Its pure rule and the share key (`ShareRef`, `names_share`) sit in the leaf `share_choices.rs`, shared with `known_shares`.
@@ -52,7 +77,7 @@ of the app build.
     through `diskutil` under the eject tool's own deadline.
 - **Server identity**: `server_identity.rs`: `SmbServer` (host + port, compared with `SmbServer::is`) is the one answer to "which SMB server is this"; `same_machine` is the name equivalence under it (mDNS service name, `.local` hostname, IP, enriched from the discovery state) and only answers "which MACHINE": one machine can run several servers, so a port-blind caller is a bug. Callers that still compare machines alone, because no port exists there: the Finder system-keychain aliases, the direct-connection opt-out list (`ShareRef` has no port), the OS-mount notice ledger, and the Linux GVFS mount check. Used by the mount-path disambiguation and the already-mounted short-circuit so string-shape differences can't split one server into two.
 - **Auth** (platform-agnostic):
-  - `keychain.rs`: SMB credential management. Delegates storage to `crate::secrets::store()` (see `crates/cmdr-secrets/CLAUDE.md` for backend details)
+  - `keychain.rs`: SMB credential management. Keeps them in the `SecretStore` it's handed (see `crates/cmdr-secrets/CLAUDE.md` for backend details)
   - `system_saved_password/`: the password macOS (Finder) saved for a server, for a share list's sign-in, read only on a person's action (§ "The password macOS saved")
 - **Dialing a saved place**: `dial_flights.rs`: one dial per place, however many callers ask (the core is `apps/desktop/src-tauri/src/saved_servers/mod.rs`, under both the `connect_saved_place` command and Ask Cmdr's `connect_volume`). A caller with no typed secret joins a dial already out; one carrying a secret waits it out, then dials its own; each caller's cancel lets only that caller go, and the dial is called off once nobody waits. Why: a saved place registers only when its dial lands, so "already registered?" can't guard the 30 s a dial is out, and two dials register two volumes. The flight dials under an attempt id of its own, so a call-off can arrive before an SFTP or S3 dial (which reads the Keychain first) has filed it: `connect_wiring::call_off_early` marks the id so the attempt registers already cancelled.
 - **Server places**: `server_places.rs`: every SFTP, WebDAV, S3, and NFS place, saved or live, from the stores and the
@@ -143,7 +168,7 @@ Linux uses `gio mount` (GVFS) instead.
 ### Custom auth UI with Keychain integration (not system dialog)
 
 Full UX control (login form appears in-pane), smart defaults (pre-fill username from connection history), and
-guest/credentials toggle. `keychain.rs` delegates to `crate::secrets::store()` for platform-agnostic credential storage
+guest/credentials toggle. `keychain.rs` stores through the `SecretStore` handed in, for platform-agnostic credential storage
 (macOS Keychain, Linux Secret Service, encrypted file fallback). Passwords never stored in our settings file.
 `CMDR_SECRET_STORE=file` forces the plain file backend in dev and E2E builds (set by `tauri-wrapper.ts`); release builds ignore it (`crates/cmdr-secrets/CLAUDE.md`).
 
@@ -354,7 +379,7 @@ After first credential fetch, credentials cached in `CREDENTIAL_CACHE` (LazyLock
 
 ### Credential storage via `secrets` module
 
-All credential storage backends now live in `crate::secrets` (see `crates/cmdr-secrets/CLAUDE.md`). `keychain.rs` is platform-agnostic and delegates to `crate::secrets::store()`. The `is_file_backed()` check (used by the frontend to show a one-time info toast when the store fell back to a file for lack of a keyring) delegates to `crate::secrets::is_file_backed()`.
+All credential storage backends now live in `crate::secrets` (see `crates/cmdr-secrets/CLAUDE.md`). `keychain.rs` is platform-agnostic and works over the store it's handed. The `is_file_backed()` check (used by the frontend to show a one-time info toast when the store fell back to a file for lack of a keyring) delegates to `crate::secrets::is_file_backed()`.
 
 ### "Sneaky mount" for SmbVolume
 

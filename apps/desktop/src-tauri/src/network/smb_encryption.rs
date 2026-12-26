@@ -7,6 +7,7 @@
 //! every policy change ([`on_policy_applied`]). ❗ A flip reaches the next session built, never
 //! one that's already up.
 
+use crate::network::live_volumes::LiveVolumes;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::managed_policy::ManagedPolicy;
@@ -21,23 +22,23 @@ pub(crate) fn effective(user_choice: bool, policy: &ManagedPolicy) -> bool {
 
 /// At launch, from the setting as stored (absent reads as off, its default), ❗ before any SMB
 /// volume is built: a launch-time upgrade would otherwise open its sessions in the clear.
-pub fn init(stored_choice: Option<bool>, host: &VolumeHost) {
+pub fn init(stored_choice: Option<bool>, host: &VolumeHost, live: &LiveVolumes) {
     USER_CHOICE.store(stored_choice.unwrap_or(false), Ordering::Release);
-    apply(&crate::managed_policy::current(), host);
+    apply(&crate::managed_policy::current(), host, live);
 }
 
 /// The person's switch, pushed live by the settings applier.
-pub fn set_user_choice(required: bool, host: &VolumeHost) {
+pub fn set_user_choice(required: bool, host: &VolumeHost, live: &LiveVolumes) {
     USER_CHOICE.store(required, Ordering::Release);
-    apply(&crate::managed_policy::current(), host);
+    apply(&crate::managed_policy::current(), host, live);
 }
 
 /// The organization's policy changed (`crate::policy_effects`).
-pub fn on_policy_applied(new: &ManagedPolicy, host: &VolumeHost) {
-    apply(new, host);
+pub fn on_policy_applied(new: &ManagedPolicy, host: &VolumeHost, live: &LiveVolumes) {
+    apply(new, host, live);
 }
 
-fn apply(policy: &ManagedPolicy, host: &VolumeHost) {
+fn apply(policy: &ManagedPolicy, host: &VolumeHost, live: &LiveVolumes) {
     let required = effective(USER_CHOICE.load(Ordering::Acquire), policy);
     let changed = required != cmdr_smb::SmbEncryption::is_required();
     if changed {
@@ -52,9 +53,9 @@ fn apply(policy: &ManagedPolicy, host: &VolumeHost) {
     // have a hole (`smb_mount_gate`). Off the caller, since it probes mounts and swaps
     // registry entries.
     if changed {
-        let host = host.clone();
+        let (host, live) = (host.clone(), live.clone());
         host.runtime()
-            .spawn(async move { crate::network::smb_mount_gate::follow_requirement(&host).await });
+            .spawn(async move { crate::network::smb_mount_gate::follow_requirement(&host, &live).await });
     }
 }
 
@@ -77,16 +78,17 @@ mod tests {
     /// process, so the global flips here reach no other test.
     #[test]
     fn the_session_switch_follows_the_setting_and_the_policy() {
-        let host = &crate::volume_host::host();
-        init(None, host);
+        let app = crate::network_host::network();
+        let (host, live) = (&app.host, &app.live);
+        init(None, host, live);
         assert!(!cmdr_smb::SmbEncryption::is_required(), "off by default");
-        set_user_choice(true, host);
+        set_user_choice(true, host, live);
         assert!(cmdr_smb::SmbEncryption::is_required());
-        set_user_choice(false, host);
+        set_user_choice(false, host, live);
         assert!(!cmdr_smb::SmbEncryption::is_required());
-        on_policy_applied(&forcing(&[REQUIRE_SMB_ENCRYPTION]), host);
+        on_policy_applied(&forcing(&[REQUIRE_SMB_ENCRYPTION]), host, live);
         assert!(cmdr_smb::SmbEncryption::is_required(), "the policy alone requires it");
-        on_policy_applied(&ManagedPolicy::default(), host);
+        on_policy_applied(&ManagedPolicy::default(), host, live);
         assert!(!cmdr_smb::SmbEncryption::is_required());
         cmdr_smb::SmbEncryption::set_required(false);
     }
