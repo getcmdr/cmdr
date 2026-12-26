@@ -613,7 +613,7 @@ pub fn run() {
             // while the user hasn't decided about FDA. Without it, NSWorkspace icon
             // resolution stacks several TCC prompts (MediaLibrary, AppData, Desktop,
             // Documents, Downloads, ...) on top of our in-app onboarding modal.
-            // See `crate::fda_gate` and `crates/cmdr-volumes/src/discovery/CLAUDE.md` § "FDA gate".
+            // See `crate::fda_gate` and `crates/cmdr-volumes/src/discovery/DETAILS.md` § "Key decisions".
             // No answer yet reads as not granted, so the gate stays shut and nothing trips a prompt. A launch
             // that reaches the explorer opens it from the frontend (`fda_gate.rs`).
             let os_fda_granted_for_gate = fda_check.answer_now().unwrap_or_else(|| {

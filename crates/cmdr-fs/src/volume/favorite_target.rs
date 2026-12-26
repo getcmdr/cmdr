@@ -10,6 +10,7 @@
 
 use crate::volume::VolumeId;
 use serde::{Deserialize, Serialize};
+#[cfg(cmdr_host)]
 use std::path::PathBuf;
 
 use super::DeviceUnavailableReason;
@@ -33,6 +34,7 @@ pub struct Favorite {
     pub volume: Option<FavoriteVolume>,
 }
 
+#[cfg(cmdr_host)]
 impl Favorite {
     /// The folder as this OS names it, for a mount lookup, a stat, or the local walker: the
     /// stored path read as an app path (a trailing `/` dropped, each escape decoded at the
