@@ -41,7 +41,7 @@ impl Drop for Holder {
 
 /// The app root of the volume `dir` sits on (`D:/`).
 fn volume_root_of(dir: &AppTestDir) -> String {
-    crate::volumes::resolve_path_volume_fast(&dir.app_path().wire())
+    crate::volumes::resolve_path_volume_fast(&dir.app_path().wire(), crate::network::smb_share_label::mounted)
         .expect("the scratch folder is on a listed drive")
         .path
 }

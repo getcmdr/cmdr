@@ -72,7 +72,7 @@ pub(crate) fn is_network_mount(mount_path: &str) -> bool {
 }
 
 pub(crate) fn is_ejectable(mount_path: &str) -> bool {
-    crate::volumes::list_locations()
+    crate::volumes::list_locations(crate::network::smb_share_label::mounted)
         .into_iter()
         .find(|v| v.path == mount_path)
         .is_some_and(|v| v.is_ejectable)

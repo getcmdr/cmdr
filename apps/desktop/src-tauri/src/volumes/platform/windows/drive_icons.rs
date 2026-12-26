@@ -189,7 +189,7 @@ mod tests {
             Some(&shells),
             crate::icons::platform::stock_drive_icon(StockDriveIcon::Fixed).as_ref()
         );
-        let locations = super::super::list_locations();
+        let locations = super::super::list_locations(crate::network::smb_share_label::mounted);
         let system = locations
             .iter()
             .find(|l| l.id.as_str() == DEFAULT_VOLUME_ID)

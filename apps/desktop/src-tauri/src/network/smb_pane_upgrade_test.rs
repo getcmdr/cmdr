@@ -152,10 +152,13 @@ async fn the_dial_reads_the_switch_again_at_act_time() {
     crate::network::known_shares::set_direct_connection_enabled(server, share, false);
 
     let start = Instant::now();
-    dial(PaneUpgrade {
-        mount_path: "/Volumes/pane-open-switched-off".to_string(),
-        info: mount_of(server, share),
-    })
+    dial(
+        PaneUpgrade {
+            mount_path: "/Volumes/pane-open-switched-off".to_string(),
+            info: mount_of(server, share),
+        },
+        |_| {},
+    )
     .await;
     let elapsed = start.elapsed();
 

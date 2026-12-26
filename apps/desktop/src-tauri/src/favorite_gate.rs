@@ -128,9 +128,11 @@ async fn favorite_volume_for_with_timeout(
     path: &str,
     fs_timeout: Duration,
 ) -> Result<FavoriteVolume, AddFavoriteError> {
-    favorite_volume_for_with(path, crate::volume_listing::network_mount_under, |path| {
-        crate::location::path_volume::resolve_path_volume_with_timeout(path, fs_timeout)
-    })
+    favorite_volume_for_with(
+        path,
+        |native| crate::volume_listing::network_mount_under(native, crate::network::smb_share_label::mounted),
+        |path| crate::location::path_volume::resolve_path_volume_with_timeout(path, fs_timeout),
+    )
     .await
 }
 

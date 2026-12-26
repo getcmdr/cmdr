@@ -44,6 +44,24 @@ fn a_named_servers_share_reads_by_the_typed_name() {
     );
 }
 
+/// ❗ A live mount off port 445 is named with its port, as its saved row is: two servers on one
+/// machine each exporting `private` read identically as "private on localhost" (QA round 2).
+#[test]
+fn a_live_mount_off_445_names_its_port() {
+    let mount = |server: &str, share: &str, port| SmbMountInfo {
+        server: server.to_string(),
+        share: share.to_string(),
+        username: None,
+        port,
+        subpath: None,
+    };
+    assert_eq!(
+        mounted(&mount("localhost", "private", 11482)),
+        "private on localhost:11482"
+    );
+    assert_eq!(mounted(&mount("192.0.2.9", "testshare", 445)), "testshare on 192.0.2.9");
+}
+
 /// The address stands in when nobody named the server, and a server on ANOTHER port of
 /// the same machine never borrows the name: one machine can run several.
 #[test]

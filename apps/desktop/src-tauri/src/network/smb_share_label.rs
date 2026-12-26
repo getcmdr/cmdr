@@ -8,12 +8,14 @@
 
 use crate::network::known_shares::KnownNetworkShare;
 use crate::network::server_identity::SmbServer;
+use crate::volumes::SmbMountInfo;
 
-/// A mounted share's label, read off its mount: `server` and `port` as `statfs` gave them.
-/// macOS only, like its caller (`volumes::mounts`); Linux mounts don't name shares this way.
-#[cfg(target_os = "macos")]
-pub(crate) fn mounted(share: &str, server: &str, port: u16) -> String {
+/// A mounted share's label, read off its mount: the server and port as `statfs` gave them. What
+/// discovery is handed to name a share with (`volumes::SmbShareLabel`).
+pub(crate) fn mounted(mount: &SmbMountInfo) -> String {
     use crate::network::server_identity::smb_server;
+
+    let (share, server, port) = (&mount.share, mount.server.as_str(), mount.port);
 
     let typed = crate::network::manual_servers::typed_name(&[SmbServer::new(server, port)]);
     let name =

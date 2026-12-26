@@ -57,7 +57,7 @@ fn a_windows_drive_reads_as_local_and_a_mapped_share_as_smb() {
 #[tokio::test]
 async fn every_drive_the_switcher_lists_is_a_volume_the_agent_sees() {
     let volumes = snapshot_volumes().await;
-    let drives: Vec<_> = crate::volumes::list_locations()
+    let drives: Vec<_> = crate::volumes::list_locations(crate::network::smb_share_label::mounted)
         .into_iter()
         .filter(|loc| loc.category != cmdr_fs::volume::LocationCategory::Favorite)
         .collect();

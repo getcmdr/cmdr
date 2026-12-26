@@ -1,4 +1,4 @@
-//! Linux: volume and location discovery and live mount watching.
+//! Linux: volume and location discovery.
 //!
 //! Provides a sidebar location picker with:
 //! - Favorites (Home, Desktop, Documents, Downloads)
@@ -11,15 +11,10 @@
 //! The discovery primitives are split across themed submodules, mirroring the macOS arm; this
 //! module holds the orchestrators that assemble them, and re-exports what the seam reaches.
 
-// Reached by the seam directly, ❌ never through this root: the watcher announces through
-// `volume_broadcast`, which lists through this root, so a re-export here closes a module cycle.
-pub(crate) mod watcher;
-
 mod cloud;
 mod fs_type;
 pub(crate) mod gvfs_shares;
 pub(crate) mod gvfs_tracker;
-mod gvfs_watcher;
 mod ids;
 mod mounts;
 mod network_mounts;
@@ -34,9 +29,8 @@ pub(crate) use cmdr_local::linux_mounts::{
 };
 pub(crate) use cmdr_local::space::get_volume_space as live_volume_space;
 pub(crate) use fs_type::{get_mount_point, is_network_fs_type, is_smb_fs_type};
-pub(crate) use gvfs_watcher::{let_go_if_unmounted, once_late_shares_are_known};
 pub(crate) use ids::volume_id_for_mount;
-pub(crate) use mounts::{mount_rows, registrable_mount_roots};
+pub(crate) use mounts::{is_private_to_another_user, mount_rows, registrable_mount_roots, this_user};
 pub(crate) use smb::{
     enrich_from_volume_registry, get_smb_mount_info, is_gvfs_share, parse_gvfs_smb_dirname, smb_mounts,
 };
@@ -56,7 +50,7 @@ use std::path::Path;
 
 use cmdr_fs::volume::{VolumeId, root_volume_id};
 
-use crate::volumes::{LocationCategory, LocationInfo, SmbMountInfo, VolumeInfo};
+use crate::volumes::{LocationCategory, LocationInfo, SmbMountInfo, SmbShareLabel, VolumeInfo};
 
 /// What the synthetic `network` volume reports as its `fs_type`: what Linux calls an SMB mount.
 pub(crate) const NETWORK_FS_TYPE: &str = "cifs";
@@ -84,7 +78,7 @@ pub(crate) fn mount_type_and_source_for(path: &Path) -> Option<(String, String)>
 /// rule catches one filesystem reachable through two categories (a CIFS mount
 /// that's also GVFS-mounted); `get_mounted_volumes` already collapses double
 /// mounts within its own category.
-pub fn list_locations() -> Vec<LocationInfo> {
+pub fn list_locations(_share_label: SmbShareLabel) -> Vec<LocationInfo> {
     // An unreadable table lists no attached volumes; favorites, root, cloud
     // drives, and GVFS shares don't come from it, so they still show.
     let mounts = linux_mounts::parse_proc_mounts().unwrap_or_default();
@@ -193,7 +187,7 @@ fn get_main_volume(mounts: &[MountEntry]) -> Option<LocationInfo> {
 
 /// Build a `VolumeInfo` for the volume containing `path` using only
 /// mount table data. Does NOT call `list_locations()`.
-pub fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
+pub fn resolve_path_volume_fast(path: &str, _share_label: SmbShareLabel) -> Option<VolumeInfo> {
     // A GVFS share never reaches the mount table (one FUSE mount serves them all), so the
     // walk below would answer that FUSE root: the share's own row, as discovery lists it.
     if let Some(root) = smb::gvfs_share_root(path) {
@@ -239,7 +233,7 @@ pub fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
 }
 
 /// The twin of macOS `volumes::network_mount_under`, named as `resolve_path_volume_fast` names it.
-pub(crate) fn network_mount_under(path: &Path) -> Option<crate::volumes::NetworkMount> {
+pub(crate) fn network_mount_under(path: &Path, _share_label: SmbShareLabel) -> Option<crate::volumes::NetworkMount> {
     network_mount_in(&linux_mounts::parse_proc_mounts()?, path)
 }
 

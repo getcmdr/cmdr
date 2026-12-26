@@ -9,6 +9,7 @@ use super::{
     is_network_fs_type, is_smb_fs_type, is_volume_ejectable, parse_smb_mount_source, supports_trash_for_mount,
     volume_id_for, volume_name_from_path,
 };
+use crate::volumes::SmbShareLabel;
 use cmdr_fs::volume::VolumeId;
 use cmdr_fs::volume::canonical_root::collapse_by_volume_id;
 use cmdr_fs::volume::friendly_error::Provider;
@@ -76,19 +77,23 @@ pub(super) fn mount_entry_for_test(mount_point: &str, fs_type: &str) -> MountEnt
 /// The network mount `path` lies on, from the same non-blocking table: what the favorites add gate
 /// asks before it `statfs`es anything, so a folder on a slow share it already knows costs no round
 /// trip. `None` on a local disk. See `crate::volume_listing::network_mount_under`.
-pub(crate) fn network_mount_under(path: &Path) -> Option<crate::volumes::NetworkMount> {
-    network_mount_in(&enumerate_mounts()?, path)
+pub(crate) fn network_mount_under(path: &Path, share_label: SmbShareLabel) -> Option<crate::volumes::NetworkMount> {
+    network_mount_in(&enumerate_mounts()?, path, share_label)
 }
 
 /// [`network_mount_under`] over a table already read.
-fn network_mount_in(mounts: &[MountEntry], path: &Path) -> Option<crate::volumes::NetworkMount> {
+fn network_mount_in(
+    mounts: &[MountEntry],
+    path: &Path,
+    share_label: SmbShareLabel,
+) -> Option<crate::volumes::NetworkMount> {
     let mount = mount_under(mounts, path)?;
     if cmdr_fs::filesystem_kind::mount_is_local_disk(Some(&mount.mount_from), Some(&mount.fs_type)) {
         return None;
     }
     Some(crate::volumes::NetworkMount {
         mount_point: mount.mount_point.clone(),
-        name: network_name(mount),
+        name: network_name(mount, share_label),
     })
 }
 
@@ -304,23 +309,13 @@ fn smb_info(mount: &MountEntry) -> Option<SmbMountInfo> {
 }
 
 /// The display name for a network mount, from the non-blocking `f_mntfromname`.
-/// SMB mounts read as "share on server"; other network mounts fall back to the
+/// SMB mounts read as `share_label` words them; other network mounts fall back to the
 /// path. No syscalls: everything comes from the `getfsstat` snapshot. Pure.
-fn network_name(mount: &MountEntry) -> String {
+fn network_name(mount: &MountEntry, share_label: SmbShareLabel) -> String {
     match smb_info(mount) {
-        Some(info) => smb_share_name(&info),
+        Some(info) => share_label(&info),
         None => volume_name_from_path(&mount.mount_point),
     }
-}
-
-/// What an SMB share's row is called: "share on server". Also what the path resolver names it
-/// (`resolve_path_volume_fast`), so a favorite stores the same words the switcher shows.
-///
-/// The server is its typed name when a person named it, else its address with the port off
-/// 445, as the saved row names it: two servers on one machine would otherwise read identically
-/// (`network::smb_share_label`).
-pub(super) fn smb_share_name(info: &SmbMountInfo) -> String {
-    crate::network::smb_share_label::mounted(&info.share, &info.server, info.port)
 }
 
 /// Classify one mount-table entry into a switcher [`LocationInfo`], or `None` if
@@ -334,6 +329,7 @@ pub(super) fn smb_share_name(info: &SmbMountInfo) -> String {
 /// enrichment behind a closure also keeps the classification unit-testable.
 fn build_attached_location(
     mount: &MountEntry,
+    share_label: SmbShareLabel,
     resolve_local: impl FnOnce(&str) -> LocalVolumeMeta,
 ) -> Option<LocationInfo> {
     let path = mount.mount_point.as_str();
@@ -351,7 +347,7 @@ fn build_attached_location(
         // to key on). Ejectable without asking: a network mount ejects the way
         // Finder ejects it, by unmounting (`eject::unmounts_like_a_share`).
         let id = volume_id_for(path, Some(&fs_type), smb_info(mount).as_ref(), None);
-        (id, network_name(mount), true, None, false)
+        (id, network_name(mount, share_label), true, None, false)
     } else {
         // Local mount: safe to run the blocking enrichment.
         let meta = resolve_local(path);
@@ -404,10 +400,10 @@ fn build_attached_location(
 
 /// Get attached volumes (external drives, USB, network mounts, etc.), from a fresh
 /// snapshot of the mount table. [`attached_volumes_in`] has the rules.
-pub fn get_attached_volumes() -> Vec<LocationInfo> {
+pub fn get_attached_volumes(share_label: SmbShareLabel) -> Vec<LocationInfo> {
     // A table nobody could read means no rows this pass. The switcher keeps what it has and the
     // next discovery asks again; ❌ nothing downstream may read this list as "the disk is empty".
-    attached_volumes_in(&enumerate_mounts().unwrap_or_default())
+    attached_volumes_in(&enumerate_mounts().unwrap_or_default(), share_label)
 }
 
 /// The attached volumes in a `getfsstat(MNT_NOWAIT)` snapshot already taken
@@ -415,7 +411,7 @@ pub fn get_attached_volumes() -> Vec<LocationInfo> {
 /// table once). Enriches only LOCAL mounts through blocking macOS APIs: a hung
 /// network mount contributes its getfsstat-derived entry and never blocks the
 /// others. See `DETAILS.md` § "Hung mounts".
-pub(super) fn attached_volumes_in(mounts: &[MountEntry]) -> Vec<LocationInfo> {
+pub(super) fn attached_volumes_in(mounts: &[MountEntry], share_label: SmbShareLabel) -> Vec<LocationInfo> {
     use objc2::rc::autoreleasepool;
     use objc2_foundation::{NSString, NSURL};
 
@@ -425,7 +421,7 @@ pub(super) fn attached_volumes_in(mounts: &[MountEntry]) -> Vec<LocationInfo> {
         let discovered: Vec<(&MountEntry, LocationInfo)> = mounts
             .iter()
             .filter_map(|mount| {
-                let row = build_attached_location(mount, |path| {
+                let row = build_attached_location(mount, share_label, |path| {
                     let url = NSURL::fileURLWithPath(&NSString::from_str(path));
                     LocalVolumeMeta {
                         name: get_volume_name(&url, path),

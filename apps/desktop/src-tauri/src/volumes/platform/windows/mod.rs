@@ -22,7 +22,9 @@ use std::time::{Duration, Instant};
 
 use crate::ignore_poison::IgnorePoison;
 use crate::volumes::cloud_drives::CloudDriveFolder;
-use crate::volumes::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
+use crate::volumes::{
+    DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, NetworkMount, SmbMountInfo, SmbShareLabel, VolumeInfo,
+};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::path_grammar::{self, PathFlavor, PathKind, app_spelling};
 use cmdr_fs::volume::windows_eject::{LetterCheck, check_letter};
@@ -123,7 +125,7 @@ fn system_drive_root() -> String {
 
 /// The user's favorites, then one row per drive and folder mount (the system drive as the main
 /// volume, a mapped drive under the network group).
-pub(crate) fn list_locations() -> Vec<LocationInfo> {
+pub(crate) fn list_locations(_share_label: SmbShareLabel) -> Vec<LocationInfo> {
     let drives = fresh_drive_table();
     let mut locations: Vec<LocationInfo> = crate::favorites::store::list()
         .into_iter()
@@ -273,7 +275,7 @@ fn row(id: VolumeId, name: &str, path: &Path, category: LocationCategory) -> Loc
 /// The row of the drive, folder mount, or share holding `path` (either separator, long-path
 /// prefix or not). A mapped share's UNC spelling answers its alias row: the same id, rooted at
 /// the spelling the path uses, so a pane on `//server/share/x` stays consistent with its root.
-pub(crate) fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
+pub(crate) fn resolve_path_volume_fast(path: &str, _share_label: SmbShareLabel) -> Option<VolumeInfo> {
     drive_for(path).map(|drive| drive_row(&drive))
 }
 
@@ -368,7 +370,7 @@ fn unit_members(
     unit
 }
 
-pub(crate) fn network_mount_under(_path: &Path) -> Option<NetworkMount> {
+pub(crate) fn network_mount_under(_path: &Path, _share_label: SmbShareLabel) -> Option<NetworkMount> {
     None
 }
 
@@ -399,12 +401,6 @@ pub(crate) fn smb_mount_info_at(_mount_point: &str) -> Option<SmbMountInfo> {
 pub(crate) fn smb_mounts() -> Option<Vec<(String, SmbMountInfo)>> {
     Some(Vec::new())
 }
-
-/// Nothing comes late: the mount table lists every share.
-pub(crate) fn once_late_shares_are_known(_pass: impl FnOnce() + Send + 'static) {}
-
-/// Every unmount has its own event, which takes the volume with it.
-pub(crate) fn let_go_if_unmounted(_mount_path: &str) {}
 
 /// Every volume root as `(mount point, source, fs type)`: a share's source is its UNC root,
 /// a local volume's its own root.
@@ -507,7 +503,8 @@ mod tests {
             format!("{system}Windows"),
             format!(r"\\?\{}", system.replace('/', "\\")),
         ] {
-            let volume = resolve_path_volume_fast(&path).unwrap_or_else(|| panic!("no volume for {path}"));
+            let volume = resolve_path_volume_fast(&path, crate::network::smb_share_label::mounted)
+                .unwrap_or_else(|| panic!("no volume for {path}"));
             assert_eq!(volume.id, root_volume_id(), "{path}");
             assert_eq!(volume.path, system, "{path}");
             assert_eq!(volume.category, LocationCategory::MainVolume, "{path}");
@@ -518,17 +515,21 @@ mod tests {
     #[test]
     fn a_relative_or_posix_path_resolves_to_nothing() {
         for path in ["Users", "/Users", "smb://x/y"] {
-            assert!(resolve_path_volume_fast(path).is_none(), "{path}");
+            assert!(
+                resolve_path_volume_fast(path, crate::network::smb_share_label::mounted).is_none(),
+                "{path}"
+            );
         }
     }
 
     #[test]
     fn every_listed_drive_resolves_to_its_own_row() {
-        for location in list_locations()
+        for location in list_locations(crate::network::smb_share_label::mounted)
             .into_iter()
             .filter(|l| l.category != LocationCategory::Favorite)
         {
-            let resolved = resolve_path_volume_fast(&location.path).expect("a listed drive resolves");
+            let resolved = resolve_path_volume_fast(&location.path, crate::network::smb_share_label::mounted)
+                .expect("a listed drive resolves");
             assert_eq!(resolved.id, location.id, "{}", location.path);
             assert_eq!(resolved.path, location.path);
         }
@@ -536,7 +537,8 @@ mod tests {
 
     #[test]
     fn an_unmapped_share_is_an_smb_volume_of_its_own() {
-        let volume = resolve_path_volume_fast("//testnas.local/media/x").expect("a share resolves");
+        let volume = resolve_path_volume_fast("//testnas.local/media/x", crate::network::smb_share_label::mounted)
+            .expect("a share resolves");
         assert_eq!(volume.id, cmdr_fs::volume::smb_volume_id("testnas.local", 445, "media"));
         assert_eq!(volume.path, "//testnas.local/media/");
         assert_eq!(volume.category, LocationCategory::Network);

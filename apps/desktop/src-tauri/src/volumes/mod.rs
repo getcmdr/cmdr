@@ -1,6 +1,6 @@
 //! Volume and location discovery: the favorites, disks, cloud drives, and network shares the
-//! volume switcher lists, plus the live mount watching that keeps the list current. Distinct from
-//! `file_system/volume/` (the `Volume` trait, `VolumeManager`).
+//! volume switcher lists. Distinct from `file_system/volume/` (the `Volume` trait) and
+//! `volume_lifecycle/` (the live mount watching that keeps the list current).
 //!
 //! This module owns the model every OS publishes (one `LocationInfo`, one `SmbMountInfo`), so the
 //! frontend reads one shape everywhere. How each OS finds its mounts is `platform/`, a platform
@@ -17,7 +17,7 @@ pub(crate) use mount_class::{mount_class_at, smb_volume_id_for_path};
 pub(crate) use cmdr_fs::app_path::mount_text::{mount_text_of, os_mount_path};
 pub use model::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, SmbMountInfo, VolumeInfo};
 pub(crate) use model::{
-    DEVICE_STORAGE_CASE_SENSITIVE, NetworkMount, SERVER_PLACE_CASE_SENSITIVE, SMB_SHARE_CASE_SENSITIVE,
+    DEVICE_STORAGE_CASE_SENSITIVE, NetworkMount, SERVER_PLACE_CASE_SENSITIVE, SMB_SHARE_CASE_SENSITIVE, SmbShareLabel,
 };
 
 /// Free and total space for the filesystem holding app path `path`, read at the nearest folder at

@@ -16,10 +16,13 @@ twin. `model.rs` holds it, except the row itself (`LocationInfo`, `LocationCateg
 carries. **Why**: `favorites` decides each favorite's reach from the rows beside it, while discovery reads `favorites`.
 With the row in the app, one of the two would use the other in a circle.
 
-**Decision**: `model.rs` is a leaf, and the seam reaches Linux's `watcher` module directly, ❌ never through the arm's
-root. **Why**: the watcher announces through `volume_broadcast`, which lists through
-`volume_listing`, which reads the model and the arm root. A model in `mod.rs` beside the seam's re-exports, or a watcher
-re-exported by the arm root, closes that into a module cycle (`desktop-rust-module-cycles`).
+**Decision**: `model.rs` is a leaf. **Why**: `cloud_watch` announces through `volume_broadcast`, which lists through
+`volume_listing`, which reads the model and the arm root. A model in `mod.rs` beside the seam's re-exports closes that
+into a module cycle (`desktop-rust-module-cycles`).
+
+**Decision**: this module never names `network`; what to call a share is handed in (`SmbShareLabel`, always
+`network::smb_share_label::mounted`). **Why**: `network` reads the mounts here, so naming it back ties the two together
+(`module-pairs`). Only macOS asks it: Linux and Windows name a share by its folder or drive.
 
 `local_volume_id_for_path` answers which local volume a path lies on, from the path alone, for a command handed a path
 without its volume (`commands/rename.rs`, `commands/file_system/path_checks.rs`): macOS and Linux have one local root
@@ -27,8 +30,8 @@ volume, so every path answers `DEFAULT_VOLUME_ID`, exactly what those commands h
 share is its own volume, so it answers that drive's id (§ "Windows: a volume per drive").
 
 What only one OS has stays in its arm, re-exported under a positive gate: on macOS, disk images, whole-disk units, and
-the readers eject and the SMB paths use; on Linux, the GVFS dirname parser the mount helper reads and the two mount
-watchers. macOS's and Windows' watchers, and the unmount approver, are in `volume_lifecycle/`, above this module.
+the readers eject and the SMB paths use; on Linux, what GVFS has mounted and the parser of its folder names. The mount
+watchers and the unmount approver are in `volume_lifecycle/`, above this module.
 
 **Decision**: one command module, `commands/volumes.rs`, for every OS, over the seam.
 **Why**: a file existing only to be a registration target reads like an OS implementation and invites someone to put
