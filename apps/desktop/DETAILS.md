@@ -184,7 +184,7 @@ for each of the three above, through `CMDR_CACHE_DIR`. A run that sets only `CMD
 - **Error reports**: to triage a bundle (zip + `manifest.json`), read `src-tauri/src/error_reporter/CLAUDE.md` for the
   layout and redaction conventions.
 - **Index DB queries**: the index SQLite DB uses a custom `platform_case` collation, so the `sqlite3` CLI can't query
-  it. Use `cargo run -p index-query -- <db_path> "<sql>"`; see `docs/tooling/index-query.md`.
+  it. Use `cargo run -p index-query --bin index-query -- <db_path> "<sql>"`; see `docs/tooling/index-query.md`.
 - **Dev mock flags** (read by the backend process, so set them in the `pnpm dev` shell): `CMDR_MOCK_LICENSE=commercial`
   mocks the license; `CMDR_SIMULATE_UPDATE_FROM=<version>` forces the "What's new" popup on every launch as if just
   updated from that version (it never stamps `lastSeenVersion`). See `src/lib/whats-new/CLAUDE.md`.

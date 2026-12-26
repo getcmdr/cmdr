@@ -4,7 +4,7 @@ Query the drive index SQLite database with the `platform_case` collation registe
 query these DBs because the custom collation isn't available.
 
 ```sh
-cargo run -p index-query -- <db_path> "<sql>"
+cargo run -p index-query --bin index-query -- <db_path> "<sql>"
 ```
 
 DB paths:
@@ -17,15 +17,15 @@ Examples:
 
 ```sh
 # List top-level directories
-cargo run -p index-query -- ~/Library/Caches/com.veszelovszki.cmdr-dev/drive-index/index-root.db \
+cargo run -p index-query --bin index-query -- ~/Library/Caches/com.veszelovszki.cmdr-dev/drive-index/index-root.db \
   "SELECT e.id, e.name, ds.recursive_size FROM entries e LEFT JOIN dir_stats ds ON ds.entry_id = e.id WHERE e.parent_id = 1 AND e.is_directory = 1 ORDER BY e.name"
 
 # Check dir_stats coverage
-cargo run -p index-query -- ~/Library/Caches/com.veszelovszki.cmdr-dev/drive-index/index-root.db \
+cargo run -p index-query --bin index-query -- ~/Library/Caches/com.veszelovszki.cmdr-dev/drive-index/index-root.db \
   "SELECT (SELECT count(*) FROM dir_stats) as has_stats, (SELECT count(*) FROM entries WHERE is_directory = 1) as total_dirs"
 
 # Walk a specific path (resolve component by component)
-cargo run -p index-query -- ~/Library/Caches/com.veszelovszki.cmdr-dev/drive-index/index-root.db \
+cargo run -p index-query --bin index-query -- ~/Library/Caches/com.veszelovszki.cmdr-dev/drive-index/index-root.db \
   "SELECT id, name FROM entries WHERE parent_id = 1 AND name = 'Users'"
 ```
 
