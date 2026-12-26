@@ -141,7 +141,7 @@ pub(super) use archive::{
 /// Open a local-FS managed op in the journal (header only; the schema opens it
 /// `not_rollbackable` until finalize computes eligibility). `item_count` is the
 /// provisional planned total (the top-level source count, known before the scan);
-/// `finalize_op` refines it to the scanned total. `dest_volume_id` is `Some("root")`
+/// `finalize_op_recorded` refines it to what the engine counted. `dest_volume_id` is `Some("root")`
 /// for a local copy/move (the destination is on the local FS) and `None` for a
 /// delete/trash (no destination volume).
 pub(super) fn open_local_op(

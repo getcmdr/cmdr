@@ -815,7 +815,7 @@ pub(in crate::transfer) fn move_with_staging(
     } else {
         sweep.sparing_streams(destination)
     };
-    let delete_result = delete_sources_after_move(events, operation_id, state, sources, files_done, &sweep, &locked);
+    let delete_result = delete_sources_after_move(events, operation_id, state, sources, &sweep, &locked);
 
     // Phase 5: the staging folder goes, on EVERY path out of Phase 4: Phase 3 renamed the staged
     // tree away, so it's an empty shell whichever way Phase 4 ended.

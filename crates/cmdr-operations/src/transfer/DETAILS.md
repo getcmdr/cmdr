@@ -439,11 +439,10 @@ at all. Pinned by `move_progress_tests.rs::cross_fs_local_move_reports_the_sourc
 **Every move that copies first ticks through `originals_progress.rs`**: this one, a move between two volumes, and a move
 into a zip. A move between volumes sweeps in batches while it still copies, and those stay under the copy's bar; the
 stage is its CLOSING sweep, over the sources that landed, opened only after the barrier that allows it
-(`volume/held_sweeps.rs::sweep_the_rest`). ❗ The stage's counts replace the transfer's in the status cache, so the
-cache keeps what the move had counted for its history row (`StatusCache::header_totals`), ❌ or the history says "1
-item, 0 bytes". Pinned by `volume/move_held_sweep_tests.rs::the_closing_sweep_is_a_stage_of_its_own`,
-`../archive_edit/move_into_stop_tests.rs::removing_the_originals_is_a_stage_of_its_own`, and
-`../status_cache_tests.rs::a_moves_history_totals_are_what_it_carried_not_what_it_removed`.
+(`volume/held_sweeps.rs::sweep_the_rest`). The stage's counts replace the transfer's in the status cache, which the
+history never reads (`../../DETAILS.md` § "One ending per item"). Pinned by
+`volume/move_held_sweep_tests.rs::the_closing_sweep_is_a_stage_of_its_own` and
+`../archive_edit/move_into_stop_tests.rs::removing_the_originals_is_a_stage_of_its_own`.
 
 **A Cancel stops the sweep at its next file** (`remove_landed`'s `stops`), inside a picked folder too, and a Pause parks
 there: a file is looked at only after that question, so a save during the pause keeps it. The folders come after the

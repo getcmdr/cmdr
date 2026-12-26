@@ -8,7 +8,7 @@
 //! It keeps totals per reason, ❌ never an item: 200,000 files cost what one does. Which items
 //! they were is `skip_list.rs`'s (the first ones, for an agent) and the journal's.
 //!
-//! `DETAILS.md` § "One ending per item" says how an engine changes over, and which are left.
+//! `DETAILS.md` § "One ending per item" says how an engine uses it.
 
 use std::sync::Mutex;
 
@@ -409,12 +409,6 @@ impl Endings {
         self.record(why.ending(if is_folder { 0 } else { bytes }), 1);
         self.source_left_out(is_folder);
         self.0.lock_ignore_poison().inside_whole += files.saturating_sub(1);
-    }
-
-    /// How many items the operation settled, landed or not: what a stopped move reports.
-    pub(crate) fn settled(&self) -> usize {
-        let totals = self.0.lock_ignore_poison();
-        totals.settled() - totals.never_started
     }
 
     /// A delete removed a folder.

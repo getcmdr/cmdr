@@ -40,6 +40,7 @@
             "lockedKept": null,
             "mayBeDeleted": null,
             "metadataLeftBehind": null,
+            "nothingLeft": false,
             "operationId": "<volatile>",
             "operationType": "copy",
             "outOfReach": null,

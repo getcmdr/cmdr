@@ -316,7 +316,6 @@ pub(super) fn delete_sources_after_move(
     operation_id: &str,
     state: &Arc<WriteOperationState>,
     sources: &[PathBuf],
-    files_done: usize,
     sweep: &SourceSweep,
     locked: &LockedPlan,
 ) -> Result<LeftInSource, SweepStopped> {
@@ -337,7 +336,7 @@ pub(super) fn delete_sources_after_move(
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,
-            files_processed: files_done,
+            files_processed: state.endings.landed(),
             // No reversal, and none is possible: the copy is already across
             // a filesystem boundary. What the report CAN say is where the
             // user's files are — the whole copy landed and was flushed

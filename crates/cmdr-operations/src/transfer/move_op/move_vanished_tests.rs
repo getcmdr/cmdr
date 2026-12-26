@@ -182,7 +182,6 @@ fn a_sweep_stops_when_the_source_drive_left_rather_than_reading_it_as_done() {
         "op-sweep-vanished",
         &state,
         &sources,
-        1,
         &sweep,
         &LockedPlan::none(),
     )
@@ -219,7 +218,6 @@ fn a_missing_source_on_a_mounted_drive_is_still_counted_done() {
         "op-sweep-mounted",
         &state,
         &sources,
-        1,
         &sweep,
         &LockedPlan::none(),
     )

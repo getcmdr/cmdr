@@ -641,15 +641,18 @@ fn rolling_back_a_duplicate_removes_the_copy_and_keeps_the_original() {
         inner: ConflictResponderSink::new(&state, ConflictResolution::Rename, true),
         state: Arc::clone(&state),
     };
-    copy_files_with_progress_inner(
+    let ended = copy_files_with_progress_inner(
         &events,
         "op-duplicate-rollback",
         &state,
         std::slice::from_ref(&original),
         &folder,
         &WriteOperationConfig::default(),
-    )
-    .expect("a rolled-back copy reports through the cancelled event, not an error");
+    );
+    assert!(
+        matches!(ended, Err(crate::types::WriteOperationError::Cancelled { .. })),
+        "{ended:?}"
+    );
 
     assert_eq!(
         dir_children(&folder),
