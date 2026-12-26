@@ -15,6 +15,12 @@ pub(crate) use mount::mount_share_sync;
 /// `gio mount` keeps the plain answers: no sign-in helper sits between it and the server.
 pub(crate) const CAN_WEDGE: bool = false;
 
+/// Neither GVFS nor the mount table says who took a share away.
+pub(crate) const TELLS_WHO_UNMOUNTED: bool = false;
+
+/// Nothing to take back: a mount is only judged where [`TELLS_WHO_UNMOUNTED`].
+pub(crate) fn take_back_mount(_mount_path: &str) {}
+
 /// A GVFS mount (or a CIFS one the user made), and no Local Network permission: only a firewall
 /// refuses a route.
 pub(crate) const MOUNT_LOG_WORDS: super::MountLogWords = super::MountLogWords {

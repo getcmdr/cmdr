@@ -37,6 +37,8 @@ fn _signatures() {
     let _: fn() -> Option<u32> = sign_in_helper_pid;
     let _: bool = CAN_WEDGE;
     let _: MountLogWords = MOUNT_LOG_WORDS;
+    let _: bool = TELLS_WHO_UNMOUNTED;
+    let _: fn(&str) = take_back_mount;
     let _: fn(&str, &str, &str) = remember_os_sign_in;
     let _: fn(&str) = forget_os_sign_in;
     // An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
@@ -85,6 +87,14 @@ pub(crate) use imp::os_saved_account;
 
 /// Whether this OS's mount can wedge in a sign-in helper (macOS's `NetAuthSysAgent`).
 pub(crate) use imp::CAN_WEDGE;
+
+/// Whether this OS says that somebody asked for a share's unmount, so one nobody asked for is a
+/// drop (`network/smb_share_back.rs`). macOS only.
+pub(crate) use imp::TELLS_WHO_UNMOUNTED;
+
+/// Unmounts what [`mount_share_sync`] just mounted at a path nobody wanted. Blocks for a few
+/// seconds at most, and never forces.
+pub(crate) use imp::take_back_mount;
 
 /// How a log line names what a share falls back to and where it runs. Logs are English (no
 /// catalog), but they land in error reports, so each OS's line names its own mount and machine.

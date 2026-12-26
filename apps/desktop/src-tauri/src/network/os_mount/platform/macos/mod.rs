@@ -7,11 +7,16 @@ mod smbutil;
 use cmdr_smb::{ShareListError, ShareListResult};
 
 pub(crate) use super::unix::smb_mounts_from_host;
-pub(crate) use mount::{mount_share_sync, unmount_smb_shares_from_host};
+pub(crate) use mount::{mount_share_sync, take_back_mount, unmount_smb_shares_from_host};
 pub(crate) use smbutil::{list_shares_cli_as_guest, list_shares_cli_on_open_session};
 
 /// NetFS signs in through `NetAuthSysAgent`, which can wedge.
 pub(crate) const CAN_WEDGE: bool = true;
+
+/// DiskArbitration asks before every unmount somebody requests (Finder, `diskutil`, another app),
+/// a share's included, and never before a drop
+/// (`volume_lifecycle/platform/macos/unmount_approver/`).
+pub(crate) const TELLS_WHO_UNMOUNTED: bool = true;
 
 /// A NetFS mount, on a Mac with a Local Network permission that can refuse Cmdr's own route.
 pub(crate) const MOUNT_LOG_WORDS: super::MountLogWords = super::MountLogWords {

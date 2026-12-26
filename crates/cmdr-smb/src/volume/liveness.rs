@@ -49,6 +49,13 @@ impl LiveConnection {
             .and_then(|c| verdict_for(c.liveness()))
     }
 
+    /// Whether the current connection is torn down or [`Dead`](ConnectionLiveness::Dead). `false`
+    /// while there is no client.
+    pub(super) fn is_lost(&self) -> bool {
+        self.with_connection(|c| matches!(c.liveness(), Liveness::Disconnected | Liveness::Unresponsive { .. }))
+            .unwrap_or(false)
+    }
+
     /// Payload bytes the current connection has received, a frame still
     /// arriving included. `None` while there is no client.
     pub(super) fn bytes_received(&self) -> Option<u64> {

@@ -75,7 +75,7 @@ pub use protected_entries::{Grounds, ProtectedEntries};
 pub use scan_preview_sink::ScanPreviewEventSink;
 #[cfg(any(test, feature = "testing"))]
 use volumes::NoOperationVolumes;
-pub use volumes::{OperationVolumes, UnregisteredVolume, VolumeAnswer};
+pub use volumes::{OperationVolumes, ShareReopening, UnregisteredVolume, VolumeAnswer};
 
 /// Builds a fresh sink for an operation no caller handed one.
 pub type OperationSinkFactory = Box<dyn Fn() -> Arc<dyn OperationEventSink> + Send + Sync>;

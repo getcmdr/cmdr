@@ -1,0 +1,264 @@
+//! Opening a dropped share again, on real macOS mounts of the Docker SMB fixtures (#2413): the
+//! app's own engine and registry, DiskArbitration's asks, and a proxy of the test's own for the
+//! network that goes away. The rules without a mount: `network/smb_share_back_test.rs`.
+//!
+//! `NSWorkspace` posts to a main run loop a test doesn't have, so each test hands the unmount to
+//! the handler itself.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::{Volume, VolumeId};
+use cmdr_operation_log::types::{Initiator, OperationId};
+use cmdr_operations::host::ShareReopening;
+use cmdr_operations::testing::{CollectorEventSink, app_path_of, copy_between_volumes};
+use cmdr_operations::{OperationEventSink, VolumeCopyConfig};
+use tokio_util::sync::CancellationToken;
+
+use super::super::lifecycle::handle_volume_unmounted;
+use crate::network::os_mount::mount_share;
+use crate::network::os_mount_notice::FallbackNotice;
+use crate::network::{smb_share_back, smb_upgrade};
+use crate::test_support::{NetfsFixtureLock, TestDir, wait_until_async};
+use crate::volume_broadcast::departures;
+use crate::volume_registry::get_volume_manager;
+
+#[path = "../../../../../../../crates/cmdr-operations/tests/backend_suites/outage_proxy_test_support.rs"]
+#[expect(dead_code, reason = "shared with the engine's suite, which reads more of it")]
+mod outage_proxy;
+use outage_proxy::OutageProxy;
+
+/// ❗ Not `localhost`: see `NetfsFixtureLock`.
+const HOST: &str = "127.0.0.1";
+const WAIT: Duration = Duration::from_secs(45);
+const FILES: usize = 4;
+const FILE_BYTES: usize = 16 * 1024 * 1024;
+
+fn fixture_port(variable: &str, default: u16) -> u16 {
+    std::env::var(variable)
+        .ok()
+        .and_then(|port| port.parse().ok())
+        .unwrap_or(default)
+}
+
+/// A fixture share, mounted by macOS through a proxy, with Cmdr's direct session on it.
+struct MountedShare {
+    proxy: OutageProxy,
+    path: String,
+    volume_id: VolumeId,
+    volume: Arc<dyn Volume>,
+}
+
+impl MountedShare {
+    async fn new(fixture: u16, share: &str, account: Option<(&str, &str)>) -> Self {
+        let proxy = OutageProxy::start(fixture).await;
+        let (user, password) = account.unzip();
+        let mounted = mount_share(
+            HOST.to_string(),
+            share.to_string(),
+            user.map(str::to_string),
+            password.map(str::to_string),
+            proxy.port(),
+            None,
+            &CancellationToken::new(),
+        )
+        .await
+        .expect("the fixture mounts");
+        let path = mounted.mount_path;
+        smb_upgrade::register_smb_volume(
+            HOST,
+            share,
+            &path,
+            user,
+            password,
+            proxy.port(),
+            FallbackNotice::StayQuiet,
+        )
+        .await;
+        let (volume_id, volume) = get_volume_manager()
+            .find_by_root(crate::volumes::os_mount_path(&path))
+            .expect("the direct session is registered");
+        Self {
+            proxy,
+            path,
+            volume_id,
+            volume,
+        }
+    }
+
+    /// The network goes, and the mount with it: macOS often drops it within milliseconds of the
+    /// server hanging up, and where it takes its time the test does what it does later.
+    async fn drops(&self) {
+        self.proxy.cut();
+        let direct = Arc::clone(&self.volume);
+        wait_until_async(WAIT, "the connection to be lost", || {
+            direct
+                .as_any()
+                .downcast_ref::<cmdr_smb::volume::SmbVolume>()
+                .is_some_and(cmdr_smb::volume::SmbVolume::connection_is_lost)
+        })
+        .await;
+        force_unmount(&self.path);
+        assert_eq!(self.mounts(), Vec::<String>::new());
+        assert!(!self.somebody_asked(), "a drop is nobody's ask");
+        self.hears_of_the_unmount().await;
+    }
+
+    fn somebody_asked(&self) -> bool {
+        departures::somebody_asked(&[self.volume_id.as_str(), &self.path])
+    }
+
+    async fn hears_of_the_unmount(&self) {
+        let path = self.path.clone();
+        tokio::task::spawn_blocking(move || handle_volume_unmounted(&path))
+            .await
+            .expect("the handler runs");
+    }
+
+    /// How often this share is mounted.
+    fn mounts(&self) -> Vec<String> {
+        crate::volumes::smb_mounts()
+            .expect("the mount table")
+            .into_iter()
+            .filter(|(_, info)| info.port == self.proxy.port())
+            .map(|(path, _)| path)
+            .collect()
+    }
+}
+
+impl Drop for MountedShare {
+    fn drop(&mut self) {
+        for path in self.mounts() {
+            force_unmount(&path);
+        }
+        get_volume_manager().unregister(&self.volume_id);
+    }
+}
+
+/// What a drop does to a mount: it goes with nobody asked.
+fn force_unmount(path: &str) {
+    let path = std::ffi::CString::new(path).expect("a mount path");
+    // SAFETY: `path` is a live NUL-terminated string, a mount this test made.
+    unsafe { libc::unmount(path.as_ptr(), libc::MNT_FORCE) };
+}
+
+/// The whole promise: a copy onto a share whose server goes away, and whose mount macOS drops with
+/// it, finishes by itself once the server answers again, on the same path and whole.
+async fn a_copy_carries_on(fixture: u16, share_name: &str, account: Option<(&str, &str)>) {
+    super::unmount_approver::install_for_app();
+    let share = MountedShare::new(fixture, share_name, account).await;
+    let source = TestDir::new("share_back_source");
+    let folder = format!("cmdr-share-back-{}", share.proxy.port());
+    std::fs::create_dir(source.join(&folder)).expect("a source folder");
+    let bytes = |file: usize| -> Vec<u8> { (0..FILE_BYTES).map(|at| (at / 7 + at / 4096 + file) as u8).collect() };
+    for file in 0..FILES {
+        std::fs::write(source.join(&folder).join(format!("{file}.bin")), bytes(file)).expect("a source file");
+    }
+    let local: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
+        "share-back-source",
+        &*source,
+        crate::volume_host::host(),
+    ));
+    let engine = crate::operations_host::test_engine();
+    let events = Arc::new(CollectorEventSink::new());
+    let started = copy_between_volumes(
+        &engine,
+        Arc::clone(&events) as Arc<dyn OperationEventSink>,
+        test_volume_id("share-back-source"),
+        local,
+        vec![app_path_of(&source.join(&folder))],
+        share.volume_id.clone(),
+        Arc::clone(&share.volume),
+        share.volume.root().to_owned(),
+        VolumeCopyConfig::default(),
+        Initiator::User,
+        None,
+    )
+    .await
+    .expect("it starts");
+
+    wait_until_async(WAIT, "the copy to be under way", || {
+        share.proxy.bytes_to_server() > FILE_BYTES as u64 / 2
+    })
+    .await;
+    share.drops().await;
+    assert!(
+        events.complete.lock_ignore_poison().is_empty(),
+        "the drop has to fall into the copy"
+    );
+    assert!(
+        get_volume_manager().get(&share.volume_id).is_none(),
+        "nothing serves it"
+    );
+    wait_until_async(WAIT, "the copy to say it waits", || {
+        engine
+            .get_operation_status(&OperationId::from_wire(started.operation_id.clone()))
+            .and_then(|status| status.activity)
+            .is_some_and(|activity| activity.reconnecting_volume.is_some() && !activity.reopen_by_hand)
+    })
+    .await;
+
+    share.proxy.restore();
+    wait_until_async(WAIT, "the copy to end", || {
+        !events.complete.lock_ignore_poison().is_empty() || !events.errors.lock_ignore_poison().is_empty()
+    })
+    .await;
+
+    assert!(
+        events.errors.lock_ignore_poison().is_empty(),
+        "{:?}",
+        events.errors.lock_ignore_poison()
+    );
+    assert_eq!(share.mounts(), [share.path.clone()], "once, and where it was");
+    let landed = std::path::Path::new(&share.path).join(&folder);
+    for file in 0..FILES {
+        let there = std::fs::read(landed.join(format!("{file}.bin"))).expect("the copied file");
+        assert!(there == bytes(file), "{file}.bin differs");
+    }
+    std::fs::remove_dir_all(&landed).expect("the test's own folder goes");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_share_back_a_copy_as_a_guest_carries_on() {
+    let _netfs = NetfsFixtureLock::acquire();
+    a_copy_carries_on(fixture_port("SMB_CONSUMER_GUEST_PORT", 10480), "public", None).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_share_back_a_copy_as_an_account_carries_on() {
+    let _netfs = NetfsFixtureLock::acquire();
+    a_copy_carries_on(
+        fixture_port("SMB_CONSUMER_AUTH_PORT", 10481),
+        "private",
+        Some(("testuser", "testpass")),
+    )
+    .await;
+}
+
+/// Finder's eject, `diskutil`, and any other app go through DiskArbitration, which asks first. The
+/// server is back, and the share stays away all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_share_back_an_ejected_share_stays_away() {
+    let _netfs = NetfsFixtureLock::acquire();
+    super::unmount_approver::install_for_app();
+    let share = MountedShare::new(fixture_port("SMB_CONSUMER_GUEST_PORT", 10480), "public", None).await;
+    let ejected = tokio::process::Command::new("diskutil")
+        .args(["unmount", &share.path])
+        .output()
+        .await
+        .expect("diskutil runs");
+    assert!(ejected.status.success(), "{ejected:?}");
+    assert!(share.somebody_asked(), "DiskArbitration asked before it unmounted");
+    // Even where the server went away too, which alone would read as a drop.
+    share.proxy.cut();
+    share.hears_of_the_unmount().await;
+    share.proxy.restore();
+
+    assert_eq!(smb_share_back::reopen(&share.volume).await, ShareReopening::UpToPerson);
+    assert_eq!(share.mounts(), Vec::<String>::new());
+}

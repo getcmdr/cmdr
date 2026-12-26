@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::network::smb_direct_off::DirectOffScope;
 
 pub(crate) use platform::{
-    MOUNT_LOG_WORDS, forget_os_sign_in, list_shares_cli_as_guest, list_shares_cli_on_open_session,
+    MOUNT_LOG_WORDS, TELLS_WHO_UNMOUNTED, forget_os_sign_in, list_shares_cli_as_guest, list_shares_cli_on_open_session,
     list_shares_cli_with_password, remember_os_sign_in, smb_mounts_from_host,
 };
 
@@ -128,6 +128,58 @@ pub async fn mount_share(
     timeout_ms: Option<u64>,
     cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<MountResult, MountError> {
+    let (named_server, named_share) = (server.clone(), share.clone());
+    let to_mount = ShareToMount {
+        server,
+        share,
+        username,
+        password,
+        port,
+    };
+    match mount_share_if(to_mount, timeout_ms, cancel, |_| true).await? {
+        Landed::Kept(mounted) => Ok(mounted),
+        // Never: everything is kept.
+        Landed::TakenBack => Err(MountError::MountMissing {
+            server: named_server,
+            share: named_share,
+        }),
+    }
+}
+
+/// A share to mount, and as whom (no username: guest).
+pub(crate) struct ShareToMount {
+    pub(crate) server: String,
+    pub(crate) share: String,
+    pub(crate) username: Option<String>,
+    pub(crate) password: Option<String>,
+    pub(crate) port: u16,
+}
+
+/// Where a mount [`mount_share_if`] made ended up.
+#[derive(Debug)]
+pub(crate) enum Landed {
+    Kept(MountResult),
+    /// `keep` said no. A mount this call made is gone again; one that was there already stays.
+    TakenBack,
+}
+
+/// [`mount_share`], keeping the mount only if `keep` says so once it's there.
+///
+/// ❗ `keep` runs on the mount's own thread, so it also judges a mount that lands long after the
+/// timeout or a cancel gave up on it, which nothing else would ever take away.
+pub(crate) async fn mount_share_if(
+    to_mount: ShareToMount,
+    timeout_ms: Option<u64>,
+    cancel: &tokio_util::sync::CancellationToken,
+    keep: impl FnOnce(&MountResult) -> bool + Send + 'static,
+) -> Result<Landed, MountError> {
+    let ShareToMount {
+        server,
+        share,
+        username,
+        password,
+        port,
+    } = to_mount;
     use netfs_wedge::{GaveUpWhy, NETFS_CALLS};
 
     if let Some(refusal) = netfs_wedge::refusal_while_stuck(&NETFS_CALLS, platform::sign_in_helper_pid(), &server) {
@@ -146,7 +198,15 @@ pub async fn mount_share(
         let _call = call;
         let result = platform::mount_share_sync(&server, &share, username.as_deref(), password.as_deref(), port);
         watch.finish(result.is_ok());
-        result
+        result.map(|mounted| {
+            if keep(&mounted) {
+                return Landed::Kept(mounted);
+            }
+            if !mounted.already_mounted {
+                platform::take_back_mount(&mounted.mount_path);
+            }
+            Landed::TakenBack
+        })
     });
 
     let gave_up = tokio::select! {
@@ -172,7 +232,7 @@ pub async fn mount_share(
             Err(share_access::clarify_share_not_found(not_found, &attempt, budget_left).await)
         }
         Err(refusal) => Err(share_access::refusal_for_identity(refusal, &attempt)),
-        Ok(mounted) => Ok(mounted),
+        Ok(landed) => Ok(landed),
     }
 }
 

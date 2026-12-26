@@ -219,7 +219,7 @@ impl Client<'_> {
             *previous_file
         };
         Some(match header.command {
-            Command::Negotiate => Reply::ok(negotiated()),
+            Command::Negotiate => Reply::ok(negotiated(self.shared)),
             Command::SessionSetup => signed_in(body),
             Command::TreeConnect => {
                 let request = TreeConnectRequest::unpack(&mut cursor).expect("a TREE_CONNECT");
@@ -671,11 +671,14 @@ fn standard_info(node: &Node, out: &mut WriteCursor) {
 }
 
 /// SMB 2.1: no negotiate contexts, no validation round, and guests go unsigned.
-fn negotiated() -> NegotiateResponse {
+fn negotiated(shared: &Shared) -> NegotiateResponse {
     NegotiateResponse {
         security_mode: SecurityMode::new(SecurityMode::SIGNING_ENABLED),
         dialect_revision: Dialect::Smb2_1,
-        server_guid: Guid::ZERO,
+        server_guid: Guid {
+            data1: shared.guid.load(Ordering::SeqCst),
+            ..Guid::ZERO
+        },
         capabilities: Capabilities::new(Capabilities::LARGE_MTU),
         max_transact_size: MAX_IO,
         max_read_size: MAX_IO,

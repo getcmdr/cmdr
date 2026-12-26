@@ -254,6 +254,11 @@ impl Host for AppHost {
         disk_units::is_volume_mounted_at(bsd_name, path)
     }
 
+    fn is_mount_point(&self, path: &Path) -> bool {
+        // A table that wouldn't answer leaves the ask standing: calling it off is the claim.
+        cmdr_local::mount_table::is_mount_point(&path.to_string_lossy()) == Some(true)
+    }
+
     fn stop(&self, volume_id: &str) -> RemovableStop {
         // The wait outlives the chain's budget on purpose: a stop the ask stopped waiting for still
         // answers, and its continuation records the release for the resume.
@@ -318,6 +323,9 @@ unsafe extern "C-unwind" fn unmount_approval(disk: NonNull<DADisk>, context: *mu
         // SAFETY: DiskArbitration hands a live disk object for the callback's duration.
         let disk = unsafe { disk.as_ref() };
         let Some((asked, _)) = described_disk(disk) else {
+            if let Some(path) = network_mount_path(disk) {
+                callbacks.approver.on_network_unmount_ask(&path);
+            }
             return Answer::Approve;
         };
         callbacks.approver.on_unmount_ask(&asked, |whole_unit| {
@@ -396,6 +404,15 @@ fn described_disk(disk: &DADisk) -> Option<(AskedDisk, bool)> {
         path: disk_units::volume_path(&description),
     };
     Some((asked, disk_units::is_whole(&description)))
+}
+
+/// Where a network volume is mounted: DiskArbitration lists a share like any disk, with no BSD node
+/// (verified on macOS 27.2, `smbfs` mounts, 2026-12-26). `None` for a disk that has one.
+fn network_mount_path(disk: &DADisk) -> Option<PathBuf> {
+    if disk_units::bsd_name(disk).is_some() {
+        return None;
+    }
+    disk_units::volume_path(&disk_units::description(disk)?)
 }
 
 /// The BSD unit of a disk that IS a whole disk, `None` for one of its volumes.

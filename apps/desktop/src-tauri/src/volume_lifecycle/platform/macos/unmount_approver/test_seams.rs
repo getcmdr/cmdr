@@ -252,6 +252,10 @@ impl Host for FakeHost {
         self.is_mounted(path)
     }
 
+    fn is_mount_point(&self, path: &Path) -> bool {
+        self.is_mounted(path)
+    }
+
     fn stop(&self, volume_id: &str) -> RemovableStop {
         let was_mounted = self.root_of(volume_id).is_some_and(|root| self.is_mounted(&root));
         self.stops.run(volume_id, was_mounted);

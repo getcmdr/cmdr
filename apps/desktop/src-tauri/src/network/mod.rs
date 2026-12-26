@@ -136,6 +136,8 @@ pub(crate) mod smb_mount_gate;
 pub(crate) mod smb_move_landing;
 // Saved SMB share places: recorded when Cmdr mounts a share, brought back by `connect_saved_place`.
 pub(crate) mod smb_saved_shares;
+// Opening a share again after macOS dropped its mount, while an operation waits for it.
+pub(crate) mod smb_share_back;
 // Which server each share is on (its NEGOTIATE GUID), so two addresses of one NAS prove one share.
 pub(crate) mod smb_server_guid;
 // What the UI calls a share ("private on Home NAS"): the one spelling every surface shares.

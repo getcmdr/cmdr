@@ -34,6 +34,8 @@ pub(crate) trait Host: Send + Sync + 'static {
     fn volume_at_active_root(&self, path: &Path) -> Option<String>;
     /// Whether `bsd_name` is still mounted at `path`, from the non-blocking mount table.
     fn is_mounted_at(&self, bsd_name: &str, path: &Path) -> bool;
+    /// Whether anything is still mounted at `path`, from the non-blocking mount table.
+    fn is_mount_point(&self, path: &Path) -> bool;
     /// Stop the volume's index and wait for it to let go of the drive.
     fn stop(&self, volume_id: &str) -> RemovableStop;
     /// Stop the volume's index after its drive went away with nobody asking Cmdr to let go of it
@@ -98,6 +100,9 @@ struct State {
     chain: Chain,
     records: Records,
     causes: Causes,
+    /// Network volumes somebody asked to unmount, by the key the departure was noted under and
+    /// their mount path, until the next idle.
+    network_asks: Vec<(String, PathBuf)>,
 }
 
 /// The approver's own state, minus DiskArbitration.
@@ -247,6 +252,22 @@ impl Approver {
             deadline.saturating_duration_since(self.gate.now()),
         );
         answer
+    }
+
+    /// Somebody asked for the network volume at `path` to unmount: Finder, `diskutil`, another app.
+    /// Always approved, since a share holds nothing Cmdr has to let go of first. The ask matters
+    /// because nothing raises one when a share drops, so it's what tells the two apart
+    /// (`network/smb_share_back.rs`).
+    pub(crate) fn on_network_unmount_ask(&self, path: &Path) {
+        let key = self
+            .host
+            .volume_at_active_root(path)
+            .unwrap_or_else(|| path.to_string_lossy().into_owned());
+        crate::volume_broadcast::departures::system_asked(&key);
+        self.state
+            .lock_ignore_poison()
+            .network_asks
+            .push((key, path.to_path_buf()));
     }
 
     /// DiskArbitration asks before an eject too, and the approver answers at once: the drive was let
@@ -413,10 +434,19 @@ impl Approver {
     /// stopped and still owes back goes to the gate, which settles and checks it off this queue.
     pub(crate) fn on_idle(&self) {
         self.gate.clear_all_unmount_pending();
-        let (still_pending, candidates) = {
+        let (still_pending, candidates, network_asks) = {
             let mut state = self.state.lock_ignore_poison();
-            (state.records.still_pending(), state.records.idle())
+            (
+                state.records.still_pending(),
+                state.records.idle(),
+                std::mem::take(&mut state.network_asks),
+            )
         };
+        for (key, path) in network_asks {
+            if self.host.is_mount_point(&path) {
+                crate::volume_broadcast::departures::system_refused(&key);
+            }
+        }
         for volume in still_pending {
             // Asked about, and still mounted: another app or the kernel refused, so a later pull is one.
             if self.host.is_mounted_at(&volume.bsd_name, &volume.path) {

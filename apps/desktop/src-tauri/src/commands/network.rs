@@ -570,6 +570,8 @@ pub async fn disconnect_network_host(host: NetworkHost) -> crate::volume_lifecyc
     smb_client::invalidate_cache(&host.id);
 
     let targets = crate::network::server_identity::smb_servers_of(&host);
+    // Also the shares that dropped a while ago, which have no mount left to take away.
+    crate::network::smb_share_back::let_go(&targets);
     let in_app_ids = crate::network::smb_in_app_only::in_app_volume_ids_of(&targets);
     let disconnected = crate::volume_lifecycle::eject::unmount_host_shares(targets).await;
     // In-app-only shares of this host have no mount to unmount: their

@@ -75,6 +75,10 @@
 //!   looks for that successor ([`rejoin_if_served_again`]) and, once
 //!   [`Volume::rejoin_as_superseded`] agrees, dials again: the operation carries
 //!   on with the instance it holds, ❌ never a swapped-in successor.
+//! - **A share whose mount went away is opened again.** While nothing serves it, each attempt
+//!   tick asks the host to ([`reopen`]). The host opens only a share that went by itself, with
+//!   the sign-in the session had; where it doesn't, the wait goes on and says that the person
+//!   can open it (`OutageSlotGuard::set_by_hand`).
 //! - **A person's switch ends it at once.** A volume whose direct connection was
 //!   switched off ([`ConnectionState::SwitchedOff`]) is never dialed or waited for,
 //!   whether the switch flipped before the wait or during it, and the work stops with
@@ -92,6 +96,7 @@ use crate::rt::time::Instant;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::held_volumes::is_switched_off;
+use super::super::host::ShareReopening;
 use super::super::state::WriteOperationState;
 use super::super::types::{WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::retry::WaitBudget;
@@ -401,7 +406,7 @@ async fn wait_for_volume(
         deadline = deadline.min(budget.deadline(&policy));
     }
 
-    let _slot = state.outage.begin(&name);
+    let slot = state.outage.begin(&name);
     let _phase = TaskPhaseGuard::enter(TaskPhase::WaitingForVolume);
     log::warn!(
         target: "copy",
@@ -463,6 +468,21 @@ async fn wait_for_volume(
                     name = LogPrivate::volume(&name),
                 );
             }
+            if !rejoined && is_let_go(volume) {
+                match reopen(state, volume, deadline).await {
+                    // Its successor is in the registry now, so the next look finds it.
+                    Some(ShareReopening::Opened) => rejoined = rejoin_if_served_again(state, volume),
+                    Some(answer @ (ShareReopening::StillOut | ShareReopening::UpToPerson)) => {
+                        let news = slot.set_by_hand(answer == ShareReopening::UpToPerson);
+                        // An instant op has no heartbeat to carry it to the windows.
+                        if news && let Some(announce) = announce {
+                            announce_wait(state, announce);
+                        }
+                    }
+                    // A cancel or the deadline ended the attempt: the loop reads which.
+                    None => continue,
+                }
+            }
             match attempt_once(state, volume, Some(deadline)).await {
                 Attempt::Reconnected => return came_back(outages, &lane, &name, started),
                 Attempt::Cancelled => return OutageEnd::Cancelled,
@@ -497,7 +517,7 @@ async fn wait_for_volume(
 /// every task of a running operation holds its `Arc`s for the whole run, and
 /// that instance's own credentials keep the rights the work started with.
 fn rejoin_if_served_again(state: &Arc<WriteOperationState>, volume: &Arc<dyn Volume>) -> bool {
-    if !volume.retirement().is_some_and(Retirement::is_retired) {
+    if !is_let_go(volume) {
         return false;
     }
     let Some((_, successor)) = state.scope().host().volumes().find_by_root(volume.root()) else {
@@ -506,6 +526,29 @@ fn rejoin_if_served_again(state: &Arc<WriteOperationState>, volume: &Arc<dyn Vol
     !std::ptr::addr_eq(Arc::as_ptr(&successor), Arc::as_ptr(volume))
         && successor.lane_key() == volume.lane_key()
         && volume.rejoin_as_superseded(successor.as_ref())
+}
+
+/// Whether the registry let `volume` go: its share's last mount went away.
+fn is_let_go(volume: &Arc<dyn Volume>) -> bool {
+    volume.retirement().is_some_and(Retirement::is_retired)
+}
+
+/// Asks the host to open the share again ([`OperationVolumes::reopen_share`](crate::host::OperationVolumes::reopen_share)),
+/// `None` when the work stopped or the deadline passed first.
+///
+/// ❗ No attempt timeout, unlike [`attempt_once`]: the host bounds its own steps, and a mount
+/// dropped halfway only has to be taken away again.
+async fn reopen(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    deadline: Instant,
+) -> Option<ShareReopening> {
+    tokio::select! {
+        biased;
+        () = state.stop_work.cancelled() => None,
+        () = crate::rt::time::sleep_until(deadline) => None,
+        answer = state.scope().host().volumes().reopen_share(volume) => Some(answer),
+    }
 }
 
 /// Holds the current copy task (if any) in a phase, and puts back the one it

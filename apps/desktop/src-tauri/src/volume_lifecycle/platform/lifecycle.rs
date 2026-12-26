@@ -120,6 +120,9 @@ pub(super) fn handle_volume_left(volume_path: &str, share: Option<&VolumeId>) {
         RootRemoval::Unregistered { id, volume } => {
             gone_id = Some(id.to_string());
             served = gone_id.clone();
+            // Before `on_unmount`, which ends the session it reads.
+            let asked = crate::volume_broadcast::departures::somebody_asked(&[id.as_str(), volume_path]);
+            crate::network::smb_share_back::note_left(&id, volume.as_ref(), volume_path, asked);
             // The last mount of this filesystem is gone, so the volume really is
             // leaving. `on_unmount` lets an `SmbVolume` disconnect its session.
             volume.on_unmount();

@@ -14,6 +14,12 @@ use super::wnet_rules::{self, ConnectAnswer, ConnectAttempt, MappedShare};
 use crate::network::os_mount::{MountError, MountResult};
 use crate::network::server_identity::SmbServer;
 
+/// A mapped drive stays mapped while its server is away, so one that leaves was taken away.
+pub(crate) const TELLS_WHO_UNMOUNTED: bool = false;
+
+/// Nothing to take back: a mount is only judged where [`TELLS_WHO_UNMOUNTED`].
+pub(crate) fn take_back_mount(_mount_path: &str) {}
+
 /// Maps `share` on `server` to the highest free drive letter, or answers the letter already
 /// mapped to it. The mount path is the drive's app root (`Z:/`).
 ///

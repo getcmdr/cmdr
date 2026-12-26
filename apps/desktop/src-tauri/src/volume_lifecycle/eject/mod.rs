@@ -719,7 +719,14 @@ pub async fn disconnect_smb(volume_id: &str) -> Result<(), EjectError> {
     let mount_path = crate::volumes::mount_text_of(volume.root());
     if platform::disconnect_unmounts(mount_path.as_deref()) {
         let mount_path = mount_path.ok_or_else(|| nothing_registered_under(volume_id))?;
-        run_teardown(volume_id, Teardown::volume_tool(UnmountVerb::Unmount, &mount_path)).await?;
+        // No eject flight to say it: the person asked.
+        crate::volume_broadcast::departures::system_asked(volume_id);
+        let gone = run_teardown(volume_id, Teardown::volume_tool(UnmountVerb::Unmount, &mount_path)).await;
+        // ❗ One that didn't answer in time may still land, so what it asked for stands.
+        if matches!(&gone, Err(error) if !matches!(error, EjectError::TimedOut)) {
+            crate::volume_broadcast::departures::withdrawn(volume_id);
+        }
+        gone?;
         // The unmount notification will fire shortly and trigger on_unmount + volume-manager removal.
     } else {
         volume.on_unmount();

@@ -49,6 +49,7 @@ impl WriteOperationState {
             opening_source: false,
             source_inbound_bytes_per_second: None,
             reconnecting_volume: self.reconnecting_volume(waiting_on),
+            reopen_by_hand: self.reopen_by_hand(waiting_on),
             items_in_use: self.items_in_use(waiting_on),
         })
     }
@@ -62,6 +63,12 @@ impl WriteOperationState {
         } else {
             None
         }
+    }
+
+    /// Whether the volume [`reconnecting_volume`](Self::reconnecting_volume) names waits for the
+    /// person to open its share again, on the same terms.
+    pub(crate) fn reopen_by_hand(&self, waiting_on: TransferWaitReason) -> bool {
+        waiting_on == TransferWaitReason::Reconnecting && self.outage.needs_opening_by_hand()
     }
 
     /// Is this running operation parked on a question nobody has answered yet: a

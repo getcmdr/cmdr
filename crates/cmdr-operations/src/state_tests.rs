@@ -50,6 +50,7 @@ fn enrich_progress_keeps_an_activity_the_caller_already_decided() {
         opening_source: false,
         source_inbound_bytes_per_second: None,
         reconnecting_volume: None,
+        reopen_by_hand: false,
         items_in_use: None,
     };
     event.activity = Some(wedged.clone());

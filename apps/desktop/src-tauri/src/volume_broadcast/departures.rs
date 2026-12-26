@@ -51,7 +51,6 @@ impl Departures {
         self.asked.retain(|_, asker| *asker != Asker::Eject(flight_id));
     }
 
-    #[allow(dead_code, reason = "only macOS learns of a refused unmount this way")]
     fn call_off_system(&mut self, key: &str) {
         if self.asked.get(key) == Some(&Asker::System) {
             self.asked.remove(key);
@@ -112,6 +111,11 @@ pub(crate) fn system_refused(key: &str) {
     DEPARTURES.lock_ignore_poison().call_off_system(key);
 }
 
+/// [`system_refused`], for an ask Cmdr made itself outside an eject flight ("Disconnect").
+pub(crate) fn withdrawn(key: &str) {
+    DEPARTURES.lock_ignore_poison().call_off_system(key);
+}
+
 /// An operation stopped because `volume_id` was gone, and tells the person so.
 pub(crate) fn told_by_operation(volume_id: &str) {
     DEPARTURES.lock_ignore_poison().told.insert(volume_id.to_string());
@@ -120,6 +124,16 @@ pub(crate) fn told_by_operation(volume_id: &str) {
 /// `key` (a volume ID, or a mount path) is here, so whatever was said about it leaving is void.
 pub(crate) fn arrived(key: &str) {
     DEPARTURES.lock_ignore_poison().forget(key);
+}
+
+/// Whether somebody asked one of `keys` (volume IDs, or mount paths) to leave. Spends nothing.
+#[cfg_attr(
+    target_os = "linux",
+    allow(dead_code, reason = "Linux never learns who asked for an unmount")
+)]
+pub(crate) fn somebody_asked(keys: &[&str]) -> bool {
+    let departures = DEPARTURES.lock_ignore_poison();
+    keys.iter().any(|key| departures.asked.contains_key(*key))
 }
 
 /// Why the mount at `volume_path` left, with every note on it spent. `served` is the volume that was

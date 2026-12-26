@@ -32,7 +32,7 @@ pub(crate) type SmbShareLabel = fn(&SmbMountInfo) -> String;
 
 /// Information about an SMB mount, from its mount source (`statfs` on macOS, `/proc/mounts` on
 /// Linux) or a GVFS share's folder name.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SmbMountInfo {
     /// Server hostname or IP (for example, "192.168.50.10").
     pub server: String,

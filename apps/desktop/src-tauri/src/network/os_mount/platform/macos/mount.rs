@@ -671,6 +671,31 @@ pub fn unmount_smb_shares_from_host(targets: &[SmbServer]) -> Vec<String> {
     unmounted
 }
 
+/// Unmounts the share this process just mounted at `mount_path`. A plain `unmount(2)`, tried again
+/// while something that noticed the new volume still looks at it.
+pub(crate) fn take_back_mount(mount_path: &str) {
+    let Ok(path) = std::ffi::CString::new(mount_path) else {
+        return;
+    };
+    let mut error = None;
+    for _ in 0..TAKE_BACK_TRIES {
+        // SAFETY: `path` is a live NUL-terminated string, and `unmount` only reads it.
+        if unsafe { libc::unmount(path.as_ptr(), 0) } == 0 {
+            log::info!("Unmounted {:?} again", LogPrivate::dir_path(mount_path));
+            return;
+        }
+        error = std::io::Error::last_os_error().raw_os_error();
+        std::thread::sleep(TAKE_BACK_PAUSE);
+    }
+    log::warn!(
+        "Couldn't unmount {:?} again: source=os, code={error:?}",
+        LogPrivate::dir_path(mount_path)
+    );
+}
+
+const TAKE_BACK_TRIES: usize = 6;
+const TAKE_BACK_PAUSE: std::time::Duration = std::time::Duration::from_millis(500);
+
 #[cfg(test)]
 #[path = "mount_test.rs"]
 mod tests;
