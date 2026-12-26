@@ -11,6 +11,7 @@
 //! as `a.jpg` and still reads as itself, the way a device's object does.
 
 use super::copy::copy_volumes_with_progress;
+use super::links_last_test_support::FoldingDisk;
 use super::rename_merge_test_support::make_state;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
@@ -30,6 +31,12 @@ const SECOND: &str = "SECOND";
 /// Copies a source `/album` listing `a.jpg` twice into a fresh `/inbox` under
 /// `policy`, and answers what landed in `inbox/album`, by content.
 async fn copy_twins_under(policy: ConflictResolution) -> BTreeSet<String> {
+    copy_pair_under(policy, "a.jpg").await
+}
+
+/// [`copy_twins_under`] with the second item listed as `second_name`, onto a disk that ignores
+/// case.
+async fn copy_pair_under(policy: ConflictResolution, second_name: &str) -> BTreeSet<String> {
     let engine = TestOperations::new();
     let source = InMemoryVolume::new("Phone").with_space_info(10_000_000, 10_000_000);
     source.create_directory(app_path!("/album")).await.unwrap();
@@ -41,16 +48,17 @@ async fn copy_twins_under(policy: ConflictResolution) -> BTreeSet<String> {
         .create_file(app_path!("/album/b.jpg"), SECOND.as_bytes())
         .await
         .unwrap();
-    source.set_reported_name(Path::new("/album/b.jpg"), "a.jpg");
+    source.set_reported_name(Path::new("/album/b.jpg"), second_name);
     let source: Arc<dyn Volume> = Arc::new(source);
 
     let dest_dir = TempDir::new().unwrap();
     std::fs::create_dir(dest_dir.path().join("inbox")).unwrap();
-    let dest: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
+    let disk = Arc::new(LocalVolume::local_folder(
         "Dest",
         dest_dir.path().to_path_buf(),
         crate::host::testing::pane_order_host(),
     ));
+    let dest: Arc<dyn Volume> = Arc::new(FoldingDisk::new(disk));
 
     copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
@@ -87,4 +95,20 @@ async fn a_repeated_name_under_rename_lands_both_items() {
 async fn a_repeated_name_under_skip_lands_the_first_item_only() {
     let landed = copy_twins_under(ConflictResolution::Skip).await;
     assert_eq!(landed.len(), 1, "the second item is skipped, got {landed:?}");
+}
+
+/// An archive made on Linux can hold `a.jpg` and `A.jpg`, one file on most Macs: the second is the
+/// same clash, ❌ never a `DestinationExists` that ends the copy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_name_repeated_in_another_case_is_a_clash_too() {
+    let both = BTreeSet::from([FIRST.to_string(), SECOND.to_string()]);
+    assert_eq!(copy_pair_under(ConflictResolution::Rename, "A.jpg").await, both);
+    for policy in [
+        ConflictResolution::Skip,
+        ConflictResolution::Stop,
+        ConflictResolution::Overwrite,
+    ] {
+        let landed = copy_pair_under(policy, "A.jpg").await;
+        assert_eq!(landed.len(), 1, "{policy:?}: {landed:?}");
+    }
 }

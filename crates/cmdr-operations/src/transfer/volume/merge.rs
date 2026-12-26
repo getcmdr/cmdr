@@ -259,7 +259,7 @@ struct Level {
     entries: Vec<FileEntry>,
     /// Per entry, whether an earlier entry of this listing has its name, in any
     /// Unicode form. A source can list one name twice (two same-named items on a
-    /// phone or camera, a zip holding a path twice, two form twins), and the
+    /// phone or camera, a zip holding a path twice, two form or case twins), and the
     /// second can't take the level's answer: the first is landing on that
     /// name (`DETAILS.md` § "A source listing one name twice").
     repeats: Vec<bool>,
@@ -573,14 +573,16 @@ impl<'a> Walk<'a, '_> {
                 .zip(&names)
                 .map(|(entry, name)| (&**name, merges_as_a_directory(entry), entry.size.unwrap_or(0))),
         );
-        // Keyed by the composed spelling: two names that differ only in Unicode
+        // Keyed by the folded spelling: two names that differ only in Unicode
         // form land on one name wherever the destination composes new names, and
-        // meet as look-alikes everywhere else (#1691).
+        // meet as look-alikes everywhere else (#1691). Two that differ in case are
+        // one file on most Macs and Windows disks, and an archive made on Linux
+        // can hold both: only the destination, asked afresh, knows.
         let repeats = {
             let mut seen: HashSet<std::borrow::Cow<'_, str>> = HashSet::with_capacity(entries.len());
             names
                 .iter()
-                .map(|name| !seen.insert(cmdr_fs::name_fold::composed(name)))
+                .map(|name| !seen.insert(cmdr_fs::name_fold::fold_name(name)))
                 .collect()
         };
         Ok(Level {
