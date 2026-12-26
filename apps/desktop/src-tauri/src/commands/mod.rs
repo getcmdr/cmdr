@@ -42,7 +42,7 @@ pub mod multi_rename;
 pub mod native_paths;
 pub mod network;
 pub mod nfs;
-// Cmdr's own "open with this app" rules (`../file_system/open_rules/`).
+// Cmdr's own "open with this app" rules (`crates/cmdr-file-tools/src/open_rules/`).
 pub mod open_rules;
 pub mod operation_log;
 pub mod platform;
@@ -53,7 +53,7 @@ pub mod restricted_paths;
 pub mod search;
 pub mod security_log;
 pub mod selection;
-// "Open with"'s remembered "Send to" apps (`../file_system/send_to/`).
+// "Open with"'s remembered "Send to" apps (`crates/cmdr-file-tools/src/send_to/`).
 pub mod send_to;
 pub mod state_recovery;
 // `Cmdr > Services` has no counterpart off macOS, so there's no stub either: the

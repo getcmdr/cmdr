@@ -89,8 +89,8 @@ David), all as recommended.
 - **The human gate** (`tools/ask.rs`, `tools/ask_plans.rs`, frontend `apps/desktop/src/lib/tool-ask/`).
 - **Settled operations**: `ui_state/terminal_ops.rs`, a ring of FINISHED ops, fed from
   `operations_host/terminal_effects.rs`; `await operation_complete` polls it (`tools/actions/await_condition.rs`).
-- **Tags** are written and journaled by app modules (`file_system/tags_io.rs`, `file_system/tags_journal.rs`), macOS
-  only, adapted in `tools/actions/tags.rs`.
+- **Tags** are written and journaled by app modules (`crates/cmdr-file-tools/src/tags_io.rs`,
+  `crates/cmdr-file-tools/src/tags_journal.rs`), macOS only, adapted in `tools/actions/tags.rs`.
 - **Live listing runs on Tauri's runtime**: `tauri::async_runtime::spawn` / `spawn_blocking`, `tauri::Error`
   (`tools/read/listing/live.rs`, `gate.rs`).
 - **Search**: `SearchQuery` is already in `crates/cmdr-search/src/types.rs`; `LiveAnswer` and `AnswerEnding` are
@@ -491,8 +491,8 @@ M3a `disk_access`; M3b `index_reads`, `live_listing`, `space`; M4 `live_search`;
 
 - **Scope**: `src/write/`: parsing sources and destination, placing both ends (live volume required),
   `sourcesSpanVolumes`, `WriteIntent` (kind, sources, destination, policy, reversibility, expected sources), `dryRun`,
-  the start and outcome shapes. Answer the `Tags` seam over `file_system/tags_io.rs` and `tags_journal.rs`. Tools:
-  `create_folder` (`parent` + `name`), `create_file`, `tag_items` (`needs: Needs::ColorTags`).
+  the start and outcome shapes. Answer the `Tags` seam over `crates/cmdr-file-tools/src/tags_io.rs` and
+  `tags_journal.rs`. Tools: `create_folder` (`parent` + `name`), `create_file`, `tag_items` (`needs: Needs::ColorTags`).
 - **Files**: crate `src/write/`, `src/schemas/`, `tools/hosted/` (the `Tags` answer), hotspots, `agent_path_tests.rs`
   (`PATH_SHAPED` gains `destination`).
 - **Landmines**: `destination` isn't in `PATH_SHAPED` today, so a missing `fields` entry would pass silently. A create's

@@ -24,7 +24,7 @@ use super::super::windows_shell_path::{ShellLaunchPaths, win32_code};
 use super::apartment::in_apartment;
 
 /// A thread for one Shell call. The Shell loads third-party extensions into the caller, so it
-/// gets the same 8 MB stack a macOS framework call does (`file_system/CLAUDE.md`).
+/// gets the same 8 MB stack a macOS framework call does (`crates/cmdr-file-tools/CLAUDE.md`).
 pub const SHELL_THREAD_STACK: usize = 8 * 1024 * 1024;
 
 /// Runs `call` in an apartment on a thread of its own, named `name`, and blocks until it answers:

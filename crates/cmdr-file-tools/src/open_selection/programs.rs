@@ -18,7 +18,7 @@ const RUNS_ON_MACOS: &[&str] = &[
     "action", "app", "command", "fileloc", "inetloc", "jar", "jnlp", "terminal", "tool", "workflow",
 ];
 
-/// macOS apps beside the terminals Cmdr's own setting knows (`file_system/terminal/`) that run what
+/// macOS apps beside the terminals Cmdr's own setting knows (`crates/cmdr-file-tools/src/terminal/`) that run what
 /// they're handed: more terminals, and python.org's Python Launcher, which takes `.py`.
 const MACOS_RUNNERS: &[&str] = &[
     "co.zeit.hyper",

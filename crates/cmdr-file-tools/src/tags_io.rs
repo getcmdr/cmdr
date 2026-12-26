@@ -4,7 +4,7 @@
 //! Every network-bound wait here is bounded from outside the work
 //! (`cmdr_fs::deadline`): a reply can give up while the read or write lands behind it,
 //! and it's the work that patches the listing. Flow and decisions:
-//! `file_system/DETAILS.md` § "Finder tags".
+//! `crates/cmdr-file-tools/DETAILS.md` § "Finder tags".
 //!
 //! macOS only; `tags_io_off_macos.rs` stands in under this name elsewhere.
 

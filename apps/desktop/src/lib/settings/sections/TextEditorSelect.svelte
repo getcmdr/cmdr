@@ -7,7 +7,7 @@
      * are `AppChoiceSelect.svelte`'s; this row brings `list_text_editors`, its
      * options, and one step of its own: a "Choose an app…" pick is stored the way
      * Rust canonicalizes it, a bundle id unless the user picked a different copy
-     * than the one macOS would launch (`src-tauri/src/file_system/DETAILS.md` §
+     * than the one macOS would launch (`crates/cmdr-file-tools/DETAILS.md` §
      * Text editor).
      *
      * Rationale: `DETAILS.md` § "Edit files in".

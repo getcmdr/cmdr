@@ -4,7 +4,7 @@
      * what to switch, and a button that opens the pane it lives in.
      *
      * Without this, every later Get info press did nothing at all, since macOS drops
-     * the ask without a word (`src-tauri/src/file_system/get_info.rs`).
+     * the ask without a word (`crates/cmdr-file-tools/src/get_info.rs`).
      */
     import Button from '#lib/ui/Button.svelte'
     import ToastActions from '#lib/ui/toast/ToastActions.svelte'

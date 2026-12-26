@@ -10,9 +10,12 @@ use core_services::{LSCopyAllRoleHandlersForContentType, kLSRolesAll};
 
 use super::super::rules::normalize_extension;
 use super::super::{OpenRuleAppChoice, RuleApp};
-use crate::open_with::{
-    app_icon_data_url, find_rule_app, installed_app_on_this_disk, read_app_display_name, read_bundle_identifier,
-};
+use crate::open_with::imp::{app_icon_data_url, find_rule_app, installed_app_on_this_disk};
+use crate::open_with::{read_app_display_name, read_bundle_identifier};
+
+/// What the app answers here to `FromApp::offers_open_rules`, for this crate's own tests.
+#[cfg(test)]
+pub(crate) const OFFERED: bool = true;
 
 /// [`super::find_app`].
 pub fn find_app(app: &RuleApp) -> Option<PathBuf> {

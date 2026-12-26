@@ -1,4 +1,4 @@
-//! The pure rules behind Windows' "Open with" list (`file_system/shell_handlers_windows.rs`):
+//! The pure rules behind Windows' "Open with" list (`crates/cmdr-file-tools/src/shell_handlers_windows.rs`):
 //! which type key a file's extension asks about, and which listed handler is the type's
 //! default. Pure text, so the tests run on every OS.
 

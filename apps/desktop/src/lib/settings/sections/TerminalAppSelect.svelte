@@ -10,7 +10,7 @@
      * structurally.
      *
      * Rationale, and why the app list lives in Rust: `DETAILS.md` § "Open terminal
-     * here", and `src-tauri/src/file_system/DETAILS.md`.
+     * here", and `crates/cmdr-file-tools/DETAILS.md`.
      */
     import { tString } from '#lib/intl/messages.svelte.js'
     import { listTerminalApps } from '#lib/tauri-commands/index.js'

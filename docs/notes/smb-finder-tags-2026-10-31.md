@@ -1,8 +1,8 @@
 # Finder tags on a share: what a sweep costs, before and after smb2
 
-Why a pane reads tags over `smb2` rather than through the macOS mount. The design:
-`apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Finder tags". What each server does, and what the engine under
-this costs: `~/projects-git/vdavid/smb2/docs/notes/named-streams-and-xattrs.md`.
+Why a pane reads tags over `smb2` rather than through the macOS mount. The design: `crates/cmdr-file-tools/DETAILS.md` §
+"Finder tags". What each server does, and what the engine under this costs:
+`~/projects-git/vdavid/smb2/docs/notes/named-streams-and-xattrs.md`.
 
 ## Rig
 

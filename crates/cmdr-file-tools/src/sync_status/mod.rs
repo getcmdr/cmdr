@@ -34,12 +34,12 @@ use std::time::Duration;
 /// Sync status for a file in a cloud-synced folder (Dropbox, iCloud, etc.).
 // DEFAULT-OK: the zero value is `Unknown`, which is the ABSENCE of a claim rather than
 // one — the variant exists to carry exactly that.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
 pub enum SyncStatus {
     Synced,
     /// Stub file, content in cloud only.

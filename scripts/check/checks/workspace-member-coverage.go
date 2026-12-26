@@ -57,11 +57,11 @@ var rustScannerJurisdictions = map[string]ScannerJurisdiction{
 	},
 	"desktop-rust-derive-default-justified": {
 		Kinds: []MemberKind{KindApp},
-		Why:   "narrowed further to the filesystem trees (the app's `file_system/`, and all of `cmdr-fs`, `cmdr-local`, and `cmdr-operations`, and `cmdr-ui-state`'s `pane_state.rs`), where a zero value is a claim about a disk; elsewhere a `Default` carries no filesystem fact and the rule would be churn. Each governed member must scan at least one file, so a tree moving away fails instead of passing on nothing",
+		Why:   "narrowed further to the filesystem trees (the app's `file_system/`, and all of `cmdr-fs`, `cmdr-local`, `cmdr-operations`, and `cmdr-file-tools`, and `cmdr-ui-state`'s `pane_state.rs`), where a zero value is a claim about a disk; elsewhere a `Default` carries no filesystem fact and the rule would be churn. Each governed member must scan at least one file, so a tree moving away fails instead of passing on nothing",
 	},
 	"desktop-rust-probe-unwrap-justified": {
 		Kinds: []MemberKind{KindApp},
-		Why:   "narrowed further to the app's `file_system/` and all of `cmdr-local` and `cmdr-operations`, the trees where `Volume::is_directory` is called or answered. Each governed member must scan at least one file, so a tree moving away fails instead of passing on nothing",
+		Why:   "narrowed further to the app's `file_system/` and all of `cmdr-local`, `cmdr-operations`, and `cmdr-file-tools`, the trees where `Volume::is_directory` is called or answered. Each governed member must scan at least one file, so a tree moving away fails instead of passing on nothing",
 	},
 	"desktop-rust-discarded-outcome": {
 		AppTreeOnly: true,

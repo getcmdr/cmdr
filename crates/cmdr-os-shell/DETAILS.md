@@ -27,6 +27,7 @@ It depends on `cmdr-fs` alone, for app paths, their native spellings, and poison
   cache.
 - **`cf_plist.rs`**: Core Foundation property lists as `plist::Value`, for every CFPreferences reader (the Dock, managed
   policy, Finder's saved tags).
+- **`macos_version.rs`**: whether this Mac runs at least a given version, for a framework call an older one lacks.
 - **`apple_languages.rs`**: the languages the person reads, in their order.
 - **`subprocess.rs`**: runs a child, and stops it once its time is up. For anything that can reach a network host or
   wait on the person; a local tool that answers from its own state (`sw_vers`) needs none.

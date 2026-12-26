@@ -59,7 +59,7 @@ export function asOpenPathError(error: unknown): OpenPathError | null {
  * Routes through the backend `openPath` command (not the opener plugin) so the
  * `playwright-e2e` build can record the open instead of launching an external
  * app. Otherwise the E2E suite floods the desktop with orphan TextEdit/Preview
- * windows it can't close. See `src-tauri/src/file_system/default_app.rs`.
+ * windows it can't close. See `crates/cmdr-file-tools/src/default_app.rs`.
  * @param path - Path to the file to open.
  * @param volumeId - The volume the row lives on, which refuses when its paths aren't ones
  *   another app can open right now (a direct SMB share whose macOS mount is gone).

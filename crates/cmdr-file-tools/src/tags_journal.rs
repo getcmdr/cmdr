@@ -30,7 +30,7 @@ pub(super) struct TagWrite {
 
 /// The value a file with no tags attribute gets back on an undo: the empty array, which
 /// reads as no tags everywhere. A restore can't REMOVE the attribute instead: a QNAP
-/// answers success to that and keeps it (`file_system/DETAILS.md` § "Finder tags").
+/// answers success to that and keeps it (`crates/cmdr-file-tools/DETAILS.md` § "Finder tags").
 fn no_tags_value() -> Vec<u8> {
     encode_tags_plist(&[]).expect("an empty plist array always encodes")
 }

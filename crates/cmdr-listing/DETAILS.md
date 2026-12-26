@@ -1109,10 +1109,9 @@ What the local reader fetches eagerly and what it defers: `crates/cmdr-local/DET
 ## Finder tags
 
 `FileEntry.tags` holds macOS Finder tags (`com.apple.metadata:_kMDItemUserTags`), which the app reads and writes in
-`apps/desktop/src-tauri/src/file_system/tags_io.rs`, through the volume. Each tag is `(name, color)` where color `0` =
-none (a colorless named tag), `1` grey, `2` green, `3` purple, `4` blue, `5` yellow, `6` red, `7` orange. The per-file
-xattr is the display source of truth — Finder rewrites every file's xattr on a recolor, so we never read the system tag
-registry.
+`crates/cmdr-file-tools/src/tags_io.rs`, through the volume. Each tag is `(name, color)` where color `0` = none (a
+colorless named tag), `1` grey, `2` green, `3` purple, `4` blue, `5` yellow, `6` red, `7` orange. The per-file xattr is
+the display source of truth — Finder rewrites every file's xattr on a recolor, so we never read the system tag registry.
 
 **Why deferred, visible-range-first.** A `getxattr` for tags costs **~15 µs/file** (benchmarked 2026-06-28, synthetic
 200k-file dir, warm), ≈6× the per-entry `lstat` the core listing already pays (the `_kMDItemUserTags` namespace isn't
@@ -1149,8 +1148,8 @@ dots, or turn a detected package back into a folder, until the next enrich. It o
 incoming entry already has tags; a package only onto a same-named non-symlink folder), so it never masks a real change;
 clearing flows solely through the enrich paths.
 
-**Write path, the context menu, and the toggle** (the app's `tags.rs`):
-`apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Finder tags".
+**Write path, the context menu, and the toggle** (the app's `tags.rs`): `crates/cmdr-file-tools/DETAILS.md` § "Finder
+tags".
 
 **The sweep and the holds** (`fact_sweep.rs`).
 

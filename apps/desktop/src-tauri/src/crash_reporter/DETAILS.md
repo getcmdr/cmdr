@@ -695,7 +695,7 @@ address lands exactly on `ConnectingTcpRemote::poll` in 0.63.0's binary (verifie
   keyed on. Behavior only changes when the file provably isn't this image.
 - **Same window, other symptom**: AppKit's out-of-process panels can refuse a process whose bundle was replaced, which is
   what CRASH-6AUVK itself was (`+[NSOpenPanel openPanel]` returned nil; rfd issue #111 has the same repro). Our own
-  picker handles nil (`file_system/DETAILS.md` § Open with), and so does `tauri-plugin-dialog`'s `rfd` through our
+  picker handles nil (`crates/cmdr-file-tools/DETAILS.md` § Open with), and so does `tauri-plugin-dialog`'s `rfd` through our
   vendored copy (`vendor/rfd/CMDR-PATCH.md`, Change 2).
 - **Known gap**: Linux and Windows keep `std`'s names. A Linux package upgrade can replace the binary the same way; it'd
   need the ELF build id compared the same way.

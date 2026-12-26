@@ -754,11 +754,11 @@ whole design:
   `rowHasFileOnThisMac` rejects with `fileExplorer.open.notOnThisMac` (pointing at the live View key), then calls
   `openFile(path, volumeId)`, which now waits for macOS's answer and throws a typed `OpenPathError`. The backend asks
   the ROW's volume too, because a direct SMB share whose macOS mount went away keeps `/Volumes/…` rows, has no switcher
-  row, and so classifies as `local` here (`apps/desktop/src-tauri/src/file_system/default_app.rs`). Its `notOnThisMac`
-  gets the same toast, `notOpened` / `launchRefused` get `fileExplorer.open.didNotOpen`, and `timedOut` only logs (the
-  app may still open). Every refusal toast reuses the "Opening…" toast's id and waits for it to land, so the reason
-  replaces it rather than the other way round. "Open with" is decided in Rust (`menu/open_with/mod.rs::launch_with` asks
-  the listing's volume) and announced through `open-with-copy-bridge.ts`.
+  row, and so classifies as `local` here (`crates/cmdr-file-tools/src/default_app.rs`). Its `notOnThisMac` gets the same
+  toast, `notOpened` / `launchRefused` get `fileExplorer.open.didNotOpen`, and `timedOut` only logs (the app may still
+  open). Every refusal toast reuses the "Opening…" toast's id and waits for it to land, so the reason replaces it rather
+  than the other way round. "Open with" is decided in Rust (`menu/open_with/mod.rs::launch_with` asks the listing's
+  volume) and announced through `open-with-copy-bridge.ts`.
 - **Cmdr's own open-with rules apply inside that same `openFile`** (macOS; `#lib/open-rules/CLAUDE.md`). A file whose
   rule has an Open app opens there, and the "Opening…" toast names it, because `default_app_name` answers the rule's app
   first. When that app is gone, Rust opens NOTHING and answers `ruleAppMissing { extension, appName }`: a silent
@@ -783,7 +783,7 @@ whole design:
 - **Enter on a selection (#2192)** goes through `selection-open.ts`, the KEY only: a double-click, the menu's Open, ⇧⏎,
   ⌘↓, and `open_under_cursor` keep to one row. With `behavior.enterOpensSelection` off (the default) it's the ordinary
   Enter, in the same tick. On, it opens every selected file through one `openSelection` call, and Rust groups them by
-  app (`apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Opening a selection").
+  app (`crates/cmdr-file-tools/DETAILS.md` § "Opening a selection").
   - **It opens the selection only when Enter would hand the cursor's row and every selected row to an app**
     (`activationOf`, then `goesToAnApp` for the looks a listing can't answer). A folder, an archive Enter browses or
     asks about, or a file inside an archive (the viewer shows those) anywhere among them means Enter acts on the
@@ -2843,14 +2843,14 @@ header shows the name or the count alone.
 ## Sharing a row
 
 The native context menu's `Share` (macOS) is a submenu listing what macOS can send the right-clicked selection to. The
-services and the submenu live in Rust (`src-tauri/src/file_system/DETAILS.md` § "The Share submenu"); what this
-directory owns is whether the item MAY appear, pushed as `PaneContextMenuFacts.canShare` from
+services and the submenu live in Rust (`crates/cmdr-file-tools/DETAILS.md` § "The Share submenu"); what this directory
+owns is whether the item MAY appear, pushed as `PaneContextMenuFacts.canShare` from
 `pane-pointer.ts::handleContextMenu`. Rust adds one more condition of its own: macOS has to actually offer a service.
 The same flag gates the context menu's `Services` submenu, which asks the same question for the same reason (a macOS
 service takes file URLs too): `src-tauri/src/menu/DETAILS.md` § "Services in the right-click menu".
 `PaneContextMenuFacts.canTag`, the Finder tag colors, is `rowCanHoldTags`: the volume's `canStoreXattrs` plus the same
 row checks, ❌ not `rowIsOsVisible` (a tag goes through the volume, so a share whose mount is gone still takes one).
-Why: `src-tauri/src/file_system/DETAILS.md` § "Finder tags". `PaneContextMenuFacts.canChangeAttributes`, the "Change
+Why: `crates/cmdr-file-tools/DETAILS.md` § "Finder tags". `PaneContextMenuFacts.canChangeAttributes`, the "Change
 attributes…" row, is `rowCanChangeAttributes`: the volume's `canChangeAttributes` plus the same row checks (a `.zip`
 FILE stays offered, what's inside it doesn't). The search-results snapshot and the Search dialog leave it out: the
 dialog reads one pane's selection.

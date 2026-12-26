@@ -773,7 +773,7 @@ the empty state: there's no better place to say it, and nothing to retry by hand
 else on the card heading, which takes `tabindex="-1"` for that moment and drops it on blur. Each row says what the
 backend found (`SendToView.status`): nothing for a found app, "{appName} isn't installed" for a gone one (like rules),
 and "Cmdr couldn't check on {appName} in time…" when the lookup ran out of time. The last isn't a verdict: the backend
-sends the checked list when its lookup lands (`file_system/DETAILS.md` § "Send to"), and the card takes it.
+sends the checked list when its lookup lands (`crates/cmdr-file-tools/DETAILS.md` § "Send to"), and the card takes it.
 
 ### The theme row (`ThemeSelect.svelte`, `ThemeStatusLine.svelte`)
 
@@ -813,8 +813,8 @@ in the themes folder. Rust reads it fresh from `settings.json` and serves the th
 
 ### "Edit files in": the text editor row
 
-Its options are what macOS lists as plain-text editors (`list_text_editors`, `src-tauri/src/file_system/DETAILS.md` §
-Text editor); `text-editor-options.ts` only presents that answer.
+Its options are what macOS lists as plain-text editors (`list_text_editors`, `crates/cmdr-file-tools/DETAILS.md` § Text
+editor); `text-editor-options.ts` only presents that answer.
 
 - **Rows**: "System default (TextEdit)" first (plain "System default" when nothing on this Mac claims plain text), then
   the other editors sorted by name with an `Intl.Collator` in the UI language, then "Choose an app…". LaunchServices'
@@ -836,7 +836,7 @@ Text editor); `text-editor-options.ts` only presents that answer.
 ### "Open terminal here uses": a row whose options are read off the machine
 
 Neither macOS nor Windows has a default terminal an app can launch at a folder, so Cmdr keeps its own list per OS. The
-Rust side owns it (`src-tauri/src/file_system/terminal/mod.rs`: which apps it knows, how each one takes a folder, which
+Rust side owns it (`crates/cmdr-file-tools/src/terminal/mod.rs`: which apps it knows, how each one takes a folder, which
 are installed right now, and which one the default launches, `defaultId`); this row only renders the answer, in the
 order the backend listed it, and shows `defaultId` when the stored app is gone.
 

@@ -32,8 +32,8 @@ once a count answered, and the button repeats the count. A count refused (`TagRe
 line: the scope can't be searched here, Spotlight took too long (its search was stopped), Spotlight couldn't run, or the
 disk stopped answering; never "Counting…" forever. The merge warning shows when the new name is a known tag or the count
 found it in scope, and names the color the count answered (`mergeColor`: Finder's registry, then what the files carry,
-`apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Named tags: the tag editor"); before the count lands,
-`mergeColorFor` guesses from the suggestions.
+`crates/cmdr-file-tools/DETAILS.md` § "Named tags: the tag editor"); before the count lands, `mergeColorFor` guesses
+from the suggestions.
 
 ## Decisions for review
 

@@ -6,8 +6,8 @@ map (`apps/desktop/src-tauri/src/commands/sync_status.rs`), and `file_system::sy
 
 This doc holds the protocol research, which is the part that took the work, plus what the current module shape means for
 anyone building the Linux arm. ❗ The step-by-step file plan this doc once carried described a single
-`file_system/sync_status.rs`; that module is now a six-file directory with its own concurrency design, so the shape
-below replaces it.
+`crates/cmdr-file-tools/src/sync_status.rs`; that module is now a six-file directory with its own concurrency design, so
+the shape below replaces it.
 
 Linux support isn't advertised and this gap isn't on the ledger in `docs/notes/linux-gaps-2026-08-10.md`, which records
 what a Linux user hits today. Nothing blocks on this.
@@ -46,8 +46,8 @@ Neither path needs a new dependency: `std::os::unix::net::UnixStream`, `dirs`, a
 
 ## What the current module means for the build
 
-`file_system/sync_status/` is not a single function any more. Read its `CLAUDE.md` and `DETAILS.md` before designing the
-Linux arm; the questions below are the ones that shape it.
+`crates/cmdr-file-tools/src/sync_status/` is not a single function any more. Read its `CLAUDE.md` and `DETAILS.md`
+before designing the Linux arm; the questions below are the ones that shape it.
 
 - **The public API is `statuses_within(paths, deadline) -> (HashMap<String, SyncStatus>, bool)`**, plus
   `status_within_blocking`, `invalidate_dir`, and `invalidate_path`. A Linux arm has to answer the same shape, deadline

@@ -8,10 +8,11 @@ use super::super::plan::{AtPath, DefaultApp, Desktop};
 use super::super::programs;
 use crate::from_app::SentPaths;
 use crate::open_rules::RuleOpen;
-use crate::open_with::{alias_target, default_app_for_file, read_bundle_identifier};
+use crate::open_with::imp::{alias_target, default_app_for_file};
+use crate::open_with::read_bundle_identifier;
 
 /// LaunchServices descends into FileProvider XPC for a file that lives in the cloud
-/// (`file_system/CLAUDE.md`).
+/// (`crates/cmdr-file-tools/CLAUDE.md`).
 const THREAD_STACK_SIZE: usize = 8 * 1024 * 1024;
 
 // DEFAULT-OK: an empty cache of answers asked for so far, which claims nothing.

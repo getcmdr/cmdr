@@ -1,6 +1,6 @@
 //! macOS: "Send to" in "Open with" (#772). A click on a remembered app opens the rows with it
 //! like any pick; a pick that launched and that `send_to::remember::should_remember` keeps goes
-//! first in the list. The list itself is `file_system/send_to/`.
+//! first in the list. The list itself is `crates/cmdr-file-tools/src/send_to/`.
 //!
 //! Remembering runs on one queue thread, in pick order, with the time taken at the pick: reading
 //! the app's bundle is disk, and two quick picks must end with the second first.
@@ -15,8 +15,9 @@ use tauri::AppHandle;
 use super::super::{Launch, launch_with};
 use super::{OPEN_WITH_SEND_TO_ID_PREFIX, OpenWithTarget, PickedFrom};
 use crate::file_system::open_rules::platform as rules_platform;
+use crate::file_system::send_to::host::note_used_blocking;
 use crate::file_system::send_to::remember::should_remember;
-use crate::file_system::tool_wiring::send_to::note_used_blocking;
+use crate::file_system::tool_wiring::send_to::windows_of;
 
 const LOG_TARGET: &str = "send_to";
 
@@ -103,7 +104,7 @@ static QUEUE: LazyLock<Option<Sender<Remembering>>> = LazyLock::new(|| {
         .stack_size(8 * 1024 * 1024)
         .spawn(move || {
             for Remembering { app, app_path, now } in rx {
-                note_used_blocking(&app, rules_platform::rule_app_at(&app_path), now);
+                note_used_blocking(windows_of(&app), rules_platform::rule_app_at(&app_path), now);
             }
         });
     match spawned {

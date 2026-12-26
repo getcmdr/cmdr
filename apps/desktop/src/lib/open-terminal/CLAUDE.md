@@ -1,7 +1,7 @@
 # Open terminal here (frontend)
 
 The frontend half of `file.openTerminalHere`: which folder "here" means, whether the command is offered at all, and the
-two toasts around the launch. Backend counterpart: `src-tauri/src/file_system/terminal/mod.rs`.
+two toasts around the launch. Backend counterpart: `crates/cmdr-file-tools/src/terminal/mod.rs`.
 
 ## Module map
 

@@ -28,7 +28,7 @@ dependency runs one way, observer to handlers.
 
 The observer `RcBlock` closures aren't kept in our own static; `addObserverForName:object:queue:usingBlock:` retains the
 block for the lifetime of the registration, and we never remove the observer. Same pattern as
-`file_system/open_with.rs`. `DualPaneExplorer` uses the `volume-unmounted` event (carrying the volume path) to redirect
+`crates/cmdr-file-tools/src/open_with.rs`. `DualPaneExplorer` uses the `volume-unmounted` event (carrying the volume path) to redirect
 panes off ejected volumes.
 
 ## Linux: the two mount watchers

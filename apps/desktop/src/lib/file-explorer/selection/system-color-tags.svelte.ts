@@ -7,7 +7,7 @@
  * a Hungarian Mac is the red tag even after the Mac (or Cmdr) switches to English. So the names
  * matched are English, Cmdr's own language, and every name macOS ships for that color, read once
  * from Finder's string table (`get_system_tag_color_names`, evidence in
- * `src-tauri/src/file_system/tag_editor/platform/macos_color_names.rs`). Names match by `tagKey`
+ * `crates/cmdr-file-tools/src/tag_editor/platform/macos_color_names.rs`). Names match by `tagKey`
  * (case and Unicode form folded), ends trimmed.
  *
  * The same read brings red's name on this Mac today ({@link currentRedTagName}).
@@ -22,7 +22,7 @@ import { isColoredTag } from './tag-dots-utils'
 
 const log = getAppLogger('fileExplorer')
 
-/** The English names Finder writes for color index 1-7 (`system_color_name` in `file_system/tags.rs`, plus en-GB's "Grey"). */
+/** The English names Finder writes for color index 1-7 (`system_color_name` in `crates/cmdr-file-tools/src/tags.rs`, plus en-GB's "Grey"). */
 const ENGLISH_COLOR_NAMES: Record<number, readonly string[]> = {
   1: ['Gray', 'Grey'],
   2: ['Green'],

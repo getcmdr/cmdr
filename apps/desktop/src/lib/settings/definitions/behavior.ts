@@ -319,7 +319,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     terms: ['F4', 'Sublime Text', 'VS Code', 'BBEdit', 'TextEdit'],
     type: 'string',
     // Mirrors `SYSTEM_DEFAULT_EDITOR_CHOICE` in `#lib/text-editor/text-editor-choice.ts`
-    // and `SYSTEM_DEFAULT_CHOICE` in `src-tauri/src/file_system/text_editor/`.
+    // and `SYSTEM_DEFAULT_CHOICE` in `crates/cmdr-file-tools/src/text_editor/`.
     default: 'system',
     // The options are whatever macOS lists right now, so they can't be registry
     // constants.
@@ -353,7 +353,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // never has to touch this row. On Windows the backend reads it as "the
     // default" (the first installed of Windows Terminal, PowerShell, Command
     // Prompt), so one registry default serves both. Mirrors `TERMINAL_APP_BUNDLE_ID` in
-    // `src-tauri/src/file_system/terminal/platform/macos.rs`.
+    // `crates/cmdr-file-tools/src/terminal/platform/macos.rs`.
     default: 'com.apple.Terminal',
     // Rendered by `TerminalAppSelect.svelte`, not `SettingSelect`: the options
     // are whatever is installed right now, so they can't be registry constants.

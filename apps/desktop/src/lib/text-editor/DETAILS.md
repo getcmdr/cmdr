@@ -1,7 +1,7 @@
 # Text editor: details
 
 Depth behind `CLAUDE.md`. What macOS counts as a text editor, the three launch forms, and how a "Choose an app…" pick is
-stored live in `src-tauri/src/file_system/DETAILS.md` § Text editor. The Settings row that picks the app is
+stored live in `crates/cmdr-file-tools/DETAILS.md` § Text editor. The Settings row that picks the app is
 `apps/desktop/src/lib/settings/sections/DETAILS.md` § "Edit files in".
 
 ## The stored choice

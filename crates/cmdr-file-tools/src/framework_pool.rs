@@ -2,7 +2,7 @@
 //! framework calls, and on every OS for blocking reads that can hang on a dead
 //! mount (the "Tell me about this" card's `about_facts` pool).
 //!
-//! See `file_system/CLAUDE.md`: NSURL / File Provider lookups make synchronous XPC
+//! See `crates/cmdr-file-tools/CLAUDE.md`: NSURL / File Provider lookups make synchronous XPC
 //! round-trips through provider override chains, so they need a big stack and must
 //! never run on rayon (2 MB workers) or on tokio's blocking pool (which the runtime
 //! also needs for real I/O). This pool gives them dedicated threads that are

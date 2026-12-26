@@ -15,7 +15,7 @@ use crate::file_system::open_rules::platform::always::{
     AlwaysRow, ListedApp,
 };
 use crate::file_system::open_with::{AppCandidate, OpenWithLaunchError, OpenWithMenu};
-use crate::file_system::tool_wiring::app_picker::{OpenPanelFor, pick_app_via_open_panel};
+use crate::file_system::tool_wiring::app_picker::platform::{OpenPanelFor, pick_app_via_open_panel};
 use crate::intl::{menu_t, menu_t_with};
 use crate::menu::MenuContext;
 use crate::menu::context_menu_slots::Placeheld;

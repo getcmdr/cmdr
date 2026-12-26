@@ -213,12 +213,12 @@ pub struct FileContextInfo {
     /// The Google Drive web URLs for this item, when it resolves to one. `Some`
     /// gates the Drive menu group, which is self-validating: no ID, no item; its
     /// `gemini_url` gates `Ask Gemini` alone, since folders have none. See
-    /// `file_system/google_drive/` for why this isn't a path-prefix check (Drive's
+    /// `crates/cmdr-file-tools/src/google_drive/` for why this isn't a path-prefix check (Drive's
     /// mirror mode puts real files outside `~/Library/CloudStorage`).
     pub google_drive_links: Slow<Option<DriveItemLinks>>,
     /// The right-clicked rows' File Provider actions, when their provider offers any. Drawn
     /// as one flat group below the cloud items, and kept in `MenuContext` so a click can run
-    /// one. `file_system/file_provider_actions/`.
+    /// one. `crates/cmdr-file-tools/src/file_provider_actions/`.
     pub file_provider_offer: Slow<Option<ProviderOffer>>,
     /// Whether the menu has "Open with" at all ([`FactsRequest::offers_open_with`]). A request
     /// check, so never pending.

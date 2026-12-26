@@ -3,7 +3,7 @@
 //! (`crates/cmdr-operation-log/DETAILS.md` § "A tag write restores the exact prior value").
 //!
 //! The planner treats the value as opaque bytes, so these cells use made-up blobs: the
-//! codec lives in the app (`file_system/tags.rs`).
+//! codec lives in the app (`crates/cmdr-file-tools/src/tags.rs`).
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;

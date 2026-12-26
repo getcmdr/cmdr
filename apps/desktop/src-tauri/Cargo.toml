@@ -483,7 +483,7 @@ windows-sys = { version = "0.61", features = [
 # (`commands/file_system/drag/platform/windows/`): OLE's `IDropTarget`, the Shell's data object
 # and `SHDoDragDrop`, `CF_HDROP` reads, and the window and key reads around them; the same
 # features wry turns on, so no new crate. And "Open with" and F4's editors
-# (`file_system/shell_handlers_windows.rs`): `IAssocHandler` invoked on an item array's data
+# (`crates/cmdr-file-tools/src/shell_handlers_windows.rs`): `IAssocHandler` invoked on an item array's data
 # object (ID lists are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON`
 # (`Win32_UI_WindowsAndMessaging`).
 windows = { version = "0.62", features = [
@@ -533,7 +533,7 @@ windows-core = "0.62"
 cmdr-update-trust = { path = "../../../crates/cmdr-update-trust" }
 # Percent-encoding the folder inside Warp's `warp://action/new_window?path=…` URI
 # ("open terminal here"). Sits here rather than in `[dependencies]` for the
-# reason `cmdr-update-trust` gives: `file_system/terminal.rs` is macOS-only, so on Linux the lib never
+# reason `cmdr-update-trust` gives: `crates/cmdr-file-tools/src/terminal.rs` is macOS-only, so on Linux the lib never
 # touches it. `urlencoding` can't do the job: it escapes `/` too, and
 # the scheme wants a literal path. Already in the lockfile via `cmdr-webdav`.
 percent-encoding = "2"
@@ -549,7 +549,7 @@ objc2-foundation = { version = "0.3", features = [
     "NSData", "NSFileManager", "NSNotification", "NSBundle", "NSDistributedNotificationCenter", "NSUserDefaults",
     # `NSCurrentLocaleDidChangeNotification`, half of the live-language-change signal (`intl/live_locale.rs`).
     "NSLocale",
-    # `NSPredicate`: evaluating File Provider actions' activation rules (`file_system/file_provider_actions/`).
+    # `NSPredicate`: evaluating File Provider actions' activation rules (`crates/cmdr-file-tools/src/file_provider_actions/`).
     "NSOperation", "NSPredicate", "NSProcessInfo",
     # `NSSetUncaughtExceptionHandler`: the crash report's uncaught Objective-C exception reason
     # (`crash_reporter/objc_exception.rs`).
@@ -579,7 +579,7 @@ objc2-app-kit = { version = "0.3", features = [
     # Drawing an NSWorkspace icon into an RGBA buffer (`icons/macos_workspace.rs`):
     # the context to draw into, and `NSCompositingOperation` to draw with.
     "NSGraphicsContext", "NSGraphics",
-    # The system share sheet (`file_system/share.rs`): `NSSharingServicePicker`, plus
+    # The system share sheet (`crates/cmdr-file-tools/src/share.rs`): `NSSharingServicePicker`, plus
     # `NSView` for the content view it anchors its popover to.
     "NSSharingService", "NSView",
     # `Cmdr > Services` (`services_menu/`): the per-file pasteboard items the
