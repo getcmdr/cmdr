@@ -62,7 +62,7 @@ fn everything(conn: &Connection) -> Vec<String> {
         let mut stmt = conn
             .prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2"))
             .expect("rows");
-        let columns: Vec<String> = stmt.column_names().into_iter().map(str::to_string).collect();
+        let columns: Vec<String> = stmt.column_names().map(str::to_string).collect();
         let mut rows = stmt.query([]).expect("rows");
         while let Some(row) = rows.next().expect("row") {
             let cells: Vec<String> = columns

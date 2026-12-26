@@ -332,7 +332,7 @@
   "@operationLog.summary.stopped": {
     "sourceHash": "8bf635d"
   },
-  "operationLog.summary.withSkipped": "{summary} (ignorés : {skippedText})",
+  "operationLog.summary.withSkipped": "{summary} (ignorés : {skippedText})",
   "@operationLog.summary.withSkipped": {
     "sourceHash": "765c9a2"
   },
