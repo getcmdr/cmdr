@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use cmdr_fs::volume::{Presence, RoutedKind, Volume};
+use cmdr_fs::volume::{Presence, RoutedKind, Volume, VolumeId};
 use cmdr_operation_log::types::{Initiator, OperationId};
 
 use super::plan::{Extract, not_an_archive};
@@ -41,9 +41,9 @@ impl Operations {
     pub async fn start_extract(
         &self,
         events: Arc<dyn OperationEventSink>,
-        source_volume_id: String,
+        source_volume_id: VolumeId,
         archive_path: AppPathBuf,
-        dest_volume_id: String,
+        dest_volume_id: VolumeId,
         dest_path: String,
         landing: ExtractLanding,
         config: VolumeCopyConfig,
@@ -85,7 +85,7 @@ impl Operations {
         let started = self
             .copy_between_volumes(
                 events,
-                source_volume_id,
+                source_volume_id.clone(),
                 archive,
                 vec![root],
                 dest_volume_id,
@@ -93,7 +93,10 @@ impl Operations {
                 dest,
                 config,
                 initiator,
-                SourcesAtTurn::Planned(Box::new(Extract(landing))),
+                SourcesAtTurn::Planned(Box::new(Extract {
+                    landing,
+                    source_volume_id,
+                })),
             )
             .await?;
         attach_retry(self, &OperationId::from_wire(started.operation_id.as_str()), recipe);
@@ -103,7 +106,7 @@ impl Operations {
     /// The volume serving what's inside the archive at `path`.
     async fn archive_to_extract(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &AppPath,
     ) -> Result<Arc<dyn Volume>, WriteOperationError> {
         let volumes = self.host().volumes();

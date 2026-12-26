@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use cmdr_archive::test_fixtures::{LinkItem, LinksFormat, links_archive};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 
 use super::test_support::{Scene, settled};
@@ -212,7 +213,10 @@ async fn a_destination_without_links_gets_the_rest() {
             } else {
                 stick
             });
-            scene.engine.volumes().register("stick", Arc::clone(&stick));
+            scene
+                .engine
+                .volumes()
+                .register(&test_volume_id("stick"), Arc::clone(&stick));
             scene.archive("photos.tar.gz", &links_archive(LinksFormat::TarGz, FLAT));
             let events = Arc::new(CollectorEventSink::new());
             let config = VolumeCopyConfig::default();

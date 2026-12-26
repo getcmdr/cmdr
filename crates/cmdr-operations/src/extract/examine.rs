@@ -5,7 +5,7 @@ use std::sync::Arc;
 use cmdr_archive::volume::TopLevel;
 use cmdr_archive::{ArchiveIndex, ArchiveVolume};
 use cmdr_fs::app_path::AppPathBuf;
-use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
+use cmdr_fs::volume::{RoutedKind, Volume, VolumeError, VolumeId};
 
 use super::plan::{holds_nothing, own_folder, top_level_of};
 use crate::Operations;
@@ -19,7 +19,7 @@ impl Operations {
     /// ❗ Unbounded: a server can stop answering halfway, and a big compressed tar on a slow
     /// disk takes minutes. A caller puts a deadline around it, and leaves the read to finish
     /// behind one that passed: what it parsed is kept for the extract.
-    pub async fn examine_archive(&self, volume_id: &str, archive_path: AppPathBuf) -> ArchiveExamination {
+    pub async fn examine_archive(&self, volume_id: &VolumeId, archive_path: AppPathBuf) -> ArchiveExamination {
         let path = self.serving_root(volume_id).await.place(archive_path);
         let resolved = self.host().volumes().resolve_folder(volume_id, &path).await;
         let Some(archive) = resolved.volume.filter(|_| resolved.unconfirmed.is_none()) else {

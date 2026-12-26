@@ -236,9 +236,9 @@ async fn a_locked_archive_in_a_snapshot_unlocks_and_extracts() {
         let started = super::test_engine()
             .start_extract(
                 Arc::clone(&events) as _,
-                drive.volume_id.clone(),
+                test_volume_id(&drive.volume_id),
                 native_app_path(&sevenz),
-                dest_id,
+                test_volume_id(&dest_id),
                 dest_root.display().to_string(),
                 ExtractLanding::OwnFolder,
                 VolumeCopyConfig::default(),

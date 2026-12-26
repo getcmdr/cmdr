@@ -6,10 +6,10 @@ use cmdr_archive::test_fixtures::{
     build_encrypted_7z, build_tar_gz, build_zip, build_zipcrypto_zip, encrypted_entry, stored,
 };
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::wait_until_async;
+use cmdr_fs::testing::{test_volume_id, wait_until_async};
 use cmdr_operation_log::types::OperationId;
 
-use super::test_support::{Scene, WITHIN, refusal, settled};
+use super::test_support::{DISK, Scene, WITHIN, refusal, settled};
 use crate::RetryOutcome;
 use crate::event_sinks::CollectorEventSink;
 use crate::types::{ExtractLanding, VolumeCopyConfig, WriteOperationError};
@@ -198,9 +198,9 @@ async fn a_start_refuses_what_it_can_see() {
         .engine
         .start_extract(
             events.clone(),
-            super::test_support::DISK.to_string(),
+            test_volume_id(DISK),
             scene.path("photos.zip"),
-            super::test_support::DISK.to_string(),
+            test_volume_id(DISK),
             scene.dir.join("out/box.zip").display().to_string(),
             ExtractLanding::OwnFolder,
             config(),

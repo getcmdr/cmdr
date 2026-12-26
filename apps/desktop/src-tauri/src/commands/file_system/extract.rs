@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::{BlockingBudget, timeout_detached_typed};
+use cmdr_fs::volume::VolumeId;
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::{
     ArchiveExamination, ExtractLanding, OperationEventSink, Operations, VolumeCopyConfig, WriteOperationError,
@@ -82,9 +83,9 @@ async fn extract_archive_on(
     let started = engine
         .start_extract(
             events,
-            source_volume_id,
+            VolumeId::from_wire(source_volume_id),
             archive.clone(),
-            dest_volume_id,
+            VolumeId::from_wire(dest_volume_id),
             dest_path,
             landing,
             config.unwrap_or_default(),
@@ -123,7 +124,7 @@ async fn examine_within(
     let looking = async move {
         // The slot goes back when the read ends, ❌ not when the dialog stops waiting for it.
         let _slot = slot;
-        Ok(engine.examine_archive(&volume_id, archive).await)
+        Ok(engine.examine_archive(&VolumeId::from_wire(volume_id), archive).await)
     };
     timeout_detached_typed(deadline, || (), |_| (), looking)
         .await
@@ -176,7 +177,9 @@ mod tests {
         static ONE: BlockingBudget = BlockingBudget::new(1);
         let engine: &'static TestOperations = Box::leak(Box::new(TestOperations::new()));
         let disk: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Disk").with_local_fs_access());
-        engine.volumes().register("disk", Arc::clone(&disk));
+        engine
+            .volumes()
+            .register(&VolumeId::from_wire("disk"), Arc::clone(&disk));
         let dir = crate::test_support::TestDir::new("examine-hang");
         let file = dir.join("photos.tar.gz");
         std::fs::write(&file, build_tar_gz(&[("a.txt", b"a")])).expect("write the archive");

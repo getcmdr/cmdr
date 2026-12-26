@@ -10,7 +10,7 @@ use cmdr_archive::volume::TopLevel;
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, respelled_text};
 use cmdr_fs::archive_format::archive_stem;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
+use cmdr_fs::volume::{RoutedKind, Volume, VolumeError, VolumeId};
 use cmdr_operation_log::types::SkipReason;
 
 use crate::archive_edit::refuse_landing_on_its_own_archive;
@@ -29,7 +29,11 @@ use crate::types::{
 use crate::wire_paths::app_child;
 
 /// An extract, waiting for its turn.
-pub(super) struct Extract(pub(super) ExtractLanding);
+pub(super) struct Extract {
+    pub(super) landing: ExtractLanding,
+    /// The drive holding the archive.
+    pub(super) source_volume_id: VolumeId,
+}
 
 impl PlansAtTurn for Extract {
     fn plan<'a>(
@@ -37,7 +41,7 @@ impl PlansAtTurn for Extract {
         turn: Turn<'a>,
         config: VolumeCopyConfig,
     ) -> Pin<Box<dyn Future<Output = Result<Option<Planned>, WriteOperationError>> + Send + 'a>> {
-        Box::pin(plan_at_turn(turn, self.0, config))
+        Box::pin(async move { plan_at_turn(turn, &self, config).await })
     }
 }
 
@@ -52,7 +56,7 @@ impl PlansAtTurn for Extract {
 /// How the operation ends without copying anything. `Cancelled` too, which the caller says.
 async fn plan_at_turn(
     turn: Turn<'_>,
-    landing: ExtractLanding,
+    extract: &Extract,
     config: VolumeCopyConfig,
 ) -> Result<Option<Planned>, WriteOperationError> {
     // Reading an archive can take a while (a compressed tar is read whole), so the dialog
@@ -82,7 +86,7 @@ async fn plan_at_turn(
     let top = match read_top_level(&turn).await {
         Ok(top) => top,
         Err(why @ WriteOperationError::Cancelled { .. }) => return Err(why),
-        Err(why) => return turn.over_unread(why).await,
+        Err(why) => return turn.over_unread(why, &extract.source_volume_id).await,
     };
     // A pause meant "write nothing yet", and from here on the destination is looked at for good.
     if turn.state.stop_or_park_async().await {
@@ -99,9 +103,9 @@ async fn plan_at_turn(
         });
         return Ok(None);
     }
-    match landing {
+    match extract.landing {
         ExtractLanding::OwnFolder => turn.as_one_folder(&top, config).await,
-        ExtractLanding::Loose => turn.side_by_side(top, config).await,
+        ExtractLanding::Loose => turn.side_by_side(top, &extract.source_volume_id, config).await,
     }
     .map(Some)
 }
@@ -160,13 +164,18 @@ impl Turn<'_> {
 
     /// Every top-level entry a source of its own, as a copy of all of them from a pane is, so
     /// it's held to what that start is held to.
-    async fn side_by_side(&self, top: TopLevel, config: VolumeCopyConfig) -> Result<Planned, WriteOperationError> {
+    async fn side_by_side(
+        &self,
+        top: TopLevel,
+        source_volume_id: &VolumeId,
+        config: VolumeCopyConfig,
+    ) -> Result<Planned, WriteOperationError> {
         let everything = top.entries.into_iter().chain(top.links);
         let sources: Vec<AppPathBuf> = everything.map(|entry: FileEntry| entry.path).collect();
         let leaves = TransferLeaves::default();
         refuse_twin_transfer(
             self.state.scope().host(),
-            self.source_volume_id(),
+            source_volume_id,
             &sources,
             Some((self.dest_volume.as_ref(), self.dest_path)),
             &leaves,
@@ -198,13 +207,17 @@ impl Turn<'_> {
     /// waited is said as any queued transfer says it, ❌ never as a failure. The folder holding
     /// the archive is asked, since the archive's own volume can't tell a file that's gone from
     /// one that doesn't open.
-    async fn over_unread(&self, why: WriteOperationError) -> Result<Option<Planned>, WriteOperationError> {
+    async fn over_unread(
+        &self,
+        why: WriteOperationError,
+        source_volume_id: &VolumeId,
+    ) -> Result<Option<Planned>, WriteOperationError> {
         let archive = self.source_volume.root();
         let Some(folder) = archive.parent() else {
             return Err(why);
         };
         let volumes = self.state.scope().host().volumes();
-        let resolved = volumes.resolve_folder(self.source_volume_id(), folder).await;
+        let resolved = volumes.resolve_folder(source_volume_id, folder).await;
         let Some(holder) = resolved.volume else {
             return Err(why);
         };
@@ -226,10 +239,6 @@ impl Turn<'_> {
                 path: failed_path_text(archive),
             }),
         }
-    }
-
-    fn source_volume_id(&self) -> &str {
-        (self.state.journal_volumes.as_ref()).map_or("", |(source, _)| source)
     }
 }
 

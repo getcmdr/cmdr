@@ -8,6 +8,7 @@ use cmdr_archive::test_fixtures::{
 };
 use cmdr_archive::{ArchiveVolume, format_for_name};
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume};
 
@@ -103,7 +104,7 @@ async fn an_archive_with_nothing_to_extract_says_why() {
     }
     let gone = scene
         .engine
-        .examine_archive("no-such-drive", scene.path("empty.zi"))
+        .examine_archive(&test_volume_id("no-such-drive"), scene.path("empty.zi"))
         .await;
     assert_eq!(gone, ArchiveExamination::Unknown);
 }
@@ -114,7 +115,9 @@ async fn an_archive_with_nothing_to_extract_says_why() {
 async fn a_compressed_tar_on_a_server_isnt_read() {
     let engine = TestOperations::new();
     let server: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Server"));
-    engine.volumes().register("server", Arc::clone(&server));
+    engine
+        .volumes()
+        .register(&test_volume_id("server"), Arc::clone(&server));
     let files: &[(&str, &[u8])] = &[("a.txt", b"aa")];
     for (path, bytes, answer) in [
         ("/photos.tar.gz", build_tar_gz(files), ArchiveExamination::Unknown),
@@ -129,6 +132,10 @@ async fn a_compressed_tar_on_a_server_isnt_read() {
         let format = format_for_name(path).expect("a known name");
         let archive = ArchiveVolume::new_at(Arc::clone(&server), at.clone(), format, VolumeHost::detached());
         engine.volumes().route(&at, RoutedKind::Archive, Arc::new(archive));
-        assert_eq!(engine.examine_archive("server", at).await, answer, "{path}");
+        assert_eq!(
+            engine.examine_archive(&test_volume_id("server"), at).await,
+            answer,
+            "{path}"
+        );
     }
 }
