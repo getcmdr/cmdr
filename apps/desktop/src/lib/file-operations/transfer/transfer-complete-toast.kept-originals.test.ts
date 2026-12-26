@@ -117,7 +117,7 @@ describe('a "Move into the archive" delete that kept originals', () => {
         filesSkipped: 0,
         fileCount: 0,
         folderCount: 1,
-        topLevelSkipped: { files: 0, folders: 1 },
+        topLevelSkipped: { files: 0, folders: 1, kindUnknown: 0 },
         appearedDuringMove: { ...kept, unprovenCount: 1 },
       },
       quiet,
@@ -130,7 +130,7 @@ describe('a "Move into the archive" delete that kept originals', () => {
 
   it('makes no fuss about a changed file a trash kept, and never calls its folder moved', () => {
     const trash = { operationType: 'trash', filesSkipped: 0, fileCount: 0, folderCount: 1 } as const
-    const stayed = { files: 0, folders: 1 }
+    const stayed = { files: 0, folders: 1, kindUnknown: 0 }
     const some = planCompletionToasts({ ...trash, filesProcessed: 1, topLevelSkipped: stayed }, quiet)
     expect(some.message).toBe('Moved 1 item to trash')
     expect([some.kept, some.refused]).toEqual([null, null])

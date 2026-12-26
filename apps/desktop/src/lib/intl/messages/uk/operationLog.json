@@ -256,6 +256,14 @@
   "@operationLog.skipReason.linkLoop": {
     "sourceHash": "dfe0538"
   },
+  "operationLog.skipReason.sourceGone": "Цього елемента вже не було на початок операції.",
+  "@operationLog.skipReason.sourceGone": {
+    "sourceHash": "b95e28e"
+  },
+  "operationLog.skipReason.originalKept": "Cmdr залишив цей елемент, бо не вдалося підтвердити, що він є в архіві повністю.",
+  "@operationLog.skipReason.originalKept": {
+    "sourceHash": "0961b28"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr пропустив цей елемент, бо місце призначення не може зберігати посилання.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

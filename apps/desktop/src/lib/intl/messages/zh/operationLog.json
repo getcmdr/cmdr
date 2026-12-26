@@ -255,6 +255,14 @@
   "@operationLog.skipReason.linkLoop": {
     "sourceHash": "dfe0538"
   },
+  "operationLog.skipReason.sourceGone": "这项操作开始时，这一项已经不在了。",
+  "@operationLog.skipReason.sourceGone": {
+    "sourceHash": "b95e28e"
+  },
+  "operationLog.skipReason.originalKept": "Cmdr 无法确认压缩文件里有这一项的全部内容，所以保留了它。",
+  "@operationLog.skipReason.originalKept": {
+    "sourceHash": "0961b28"
+  },
   "operationLog.skipReason.linkNotHeld": "目标位置无法存放链接，所以 Cmdr 跳过了这一项。",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

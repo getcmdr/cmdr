@@ -123,6 +123,10 @@
   "@transfer.skipReason.changed": {
     "sourceHash": "098dbdb"
   },
+  "transfer.skipReason.sourceGone": "{count, plural, other {{countText} mục đã không còn nữa khi thao tác này bắt đầu.}}",
+  "@transfer.skipReason.sourceGone": {
+    "sourceHash": "d1b03a6"
+  },
   "transfer.skipReason.unverifiable": "{count, plural, other {Cmdr không kiểm tra được {countText} mục.}}",
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"

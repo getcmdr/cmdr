@@ -1,16 +1,14 @@
 //! What a fresh compress packed, journaled for its undo: it deletes the archive only while
 //! every original is still in place, unchanged (`crates/cmdr-operation-log/DETAILS.md` § "A
-//! compress's originals must still be there"). And how a delete of those originals is
-//! summed up (`delete/packed_sweep.rs`).
+//! compress's originals must still be there").
 
 use std::time::UNIX_EPOCH;
 
-use cmdr_operation_log::capture::FinalizeInputs;
-use cmdr_operation_log::types::{EntryType, ExecutionStatus, ItemOutcome, OpKind, RowRole};
+use cmdr_operation_log::types::{EntryType, ItemOutcome, RowRole};
 use cmdr_operation_log::writer::JournalItem;
 
 use super::super::packed_originals::PackedOriginal;
-use super::{OpScope, journal_finalize, journal_split_app, now_secs};
+use super::{OpScope, journal_split_app};
 
 /// Originals handed to the journal's writer per message: one transaction each.
 const ORIGINALS_BATCH: usize = 512;
@@ -62,36 +60,4 @@ pub(crate) fn record_packed_originals<'a>(
             break;
         }
     }
-}
-
-/// What a delete of a compress's originals took, the files and their bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct OriginalsGone {
-    pub files: usize,
-    pub bytes: u64,
-}
-
-/// [`super::finalize_op`] for a delete that may keep what it was asked to take (a compress's
-/// originals that changed since): the history sums a finished operation up by its item
-/// count, so that's what went, ❌ never the plan, or it'd say files still there were deleted.
-pub(crate) fn finalize_op_counting(
-    scope: &OpScope,
-    kind: OpKind,
-    execution_status: ExecutionStatus,
-    gone: OriginalsGone,
-) {
-    journal_finalize(
-        scope,
-        FinalizeInputs {
-            execution_status,
-            kind,
-            archive_subkind: None,
-            net_new: false,
-            ended_at: now_secs(),
-            item_count: Some(gone.files as u64),
-            items_done: gone.files as u64,
-            bytes_total: gone.bytes,
-            dev_summary: None,
-        },
-    );
 }

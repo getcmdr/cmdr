@@ -32,7 +32,6 @@ pub(crate) enum ItemEnding {
     /// No path on this computer reaches it, or its name's place (`out_of_reach.rs`).
     OutOfReach { bytes: u64 },
     /// Gone, as asked.
-    #[allow(dead_code, reason = "a delete's ending, for when those engines report here")]
     Removed { bytes: u64 },
 }
 
@@ -45,6 +44,13 @@ impl ItemEnding {
         }
     }
 }
+
+/// "Move into the archive" kept an original, on a disk, on a server, or inside a zip alike.
+/// `appeared_during_move` says why, in its own sentences.
+pub(crate) const ORIGINAL_KEPT: ItemEnding = ItemEnding::LeftOut {
+    why: LeftOut::Because(SkipReason::OriginalKept),
+    bytes: 0,
+};
 
 /// What an item that landed left in its old place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -219,6 +225,10 @@ struct Totals {
     top_level: TopLevelSkipped,
     /// Planned items beyond the one that each source left out whole counts as.
     inside_whole: usize,
+    /// Of `left_out`, the picked items that had left or changed before the operation started.
+    never_started: usize,
+    /// It takes items away ([`Endings::plan_removal`]).
+    is_removal: bool,
 }
 
 impl Totals {
@@ -230,6 +240,18 @@ impl Totals {
     /// Every item the operation settled: `files_processed`.
     fn settled(&self) -> usize {
         self.landed + self.in_place + self.removed + self.skipped()
+    }
+
+    /// The header of an operation that settled something, all of it left out: its plan was never
+    /// made, or names items that are all still there. `None` for any other.
+    fn nothing_done(&self) -> Option<HeaderCounts> {
+        let only_never_started = self.planned.is_none() && self.settled() == self.never_started;
+        let all_stayed = self.is_removal && self.removed == 0;
+        (self.settled() > 0 && (only_never_started || all_stayed)).then_some(HeaderCounts {
+            item_count: Some(0),
+            items_done: 0,
+            bytes_total: 0,
+        })
     }
 }
 
@@ -259,6 +281,15 @@ impl Endings {
     /// their `bytes`.
     pub(crate) fn plan(&self, items: usize, bytes: u64) {
         self.0.lock_ignore_poison().planned = Some((items, bytes));
+    }
+
+    /// [`Self::plan`] for an operation that takes items away. The history sums a finished one up by
+    /// its item count, so there that's what went, ❌ never the plan: it would say that files still
+    /// there were deleted.
+    pub(crate) fn plan_removal(&self, items: usize, bytes: u64) {
+        let mut totals = self.0.lock_ignore_poison();
+        totals.planned = Some((items, bytes));
+        totals.is_removal = true;
     }
 
     /// [`Self::plan`] for an engine that adds to what is planned already.
@@ -334,6 +365,7 @@ impl Endings {
         let mut totals = self.0.lock_ignore_poison();
         totals.top_level.files += sources.files;
         totals.top_level.folders += sources.folders;
+        totals.top_level.kind_unknown += sources.kind_unknown;
     }
 
     /// [`Self::sources_left_out`] for one source.
@@ -341,6 +373,26 @@ impl Endings {
         self.sources_left_out(TopLevelSkipped {
             files: usize::from(!is_folder),
             folders: usize::from(is_folder),
+            ..TopLevelSkipped::default()
+        });
+    }
+
+    /// A picked item had left or changed, by `why`, before the operation got to start, so it's no
+    /// part of what the history says was done. `is_folder`: `None` where nobody can tell any more.
+    pub(crate) fn source_never_started(&self, why: SkipReason, is_folder: Option<bool>) {
+        self.record(NotLanded::because(why).ending(0), 1);
+        match is_folder {
+            Some(is_folder) => self.source_left_out(is_folder),
+            None => self.source_of_unknown_kind_left_out(),
+        }
+        self.0.lock_ignore_poison().never_started += 1;
+    }
+
+    /// [`Self::source_left_out`] for one that can't be looked at.
+    pub(crate) fn source_of_unknown_kind_left_out(&self) {
+        self.sources_left_out(TopLevelSkipped {
+            kind_unknown: 1,
+            ..TopLevelSkipped::default()
         });
     }
 
@@ -355,7 +407,14 @@ impl Endings {
 
     /// How many items the operation settled, landed or not: what a stopped move reports.
     pub(crate) fn settled(&self) -> usize {
-        self.0.lock_ignore_poison().settled()
+        let totals = self.0.lock_ignore_poison();
+        totals.settled() - totals.never_started
+    }
+
+    /// How many items are gone so far, as asked: what a stopped delete or trash reports, the same
+    /// number its history has.
+    pub(crate) fn removed(&self) -> usize {
+        self.0.lock_ignore_poison().removed
     }
 
     /// The completion event these endings make: its counts and its reasons. The engine adds only
@@ -390,13 +449,26 @@ impl Endings {
         }
     }
 
-    /// The history's header. A finished operation settled every item it planned; one that stopped
+    /// The history's header. A finished operation settled every item it planned (a removal counts
+    /// what went, [`Self::plan_removal`]); one that stopped
     /// says how many it carried out, ❌ never the ones it left out or found in place as well ("Copied 30
     /// items, then canceled").
     pub(crate) fn header(&self, execution_status: ExecutionStatus) -> HeaderCounts {
         let totals = self.0.lock_ignore_poison();
         let done = match execution_status {
-            ExecutionStatus::Done => totals.settled() + totals.inside_whole,
+            ExecutionStatus::Done => {
+                if let Some(nothing) = totals.nothing_done() {
+                    return nothing;
+                }
+                if totals.is_removal && totals.removed > 0 {
+                    return HeaderCounts {
+                        item_count: Some(totals.removed as u64),
+                        items_done: totals.removed as u64,
+                        bytes_total: totals.bytes,
+                    };
+                }
+                totals.settled() - totals.never_started + totals.inside_whole
+            }
             _ => totals.landed + totals.removed,
         };
         match totals.planned {

@@ -256,6 +256,14 @@
   "@operationLog.skipReason.linkLoop": {
     "sourceHash": "dfe0538"
   },
+  "operationLog.skipReason.sourceGone": "Esto ya no estaba al empezar la operación.",
+  "@operationLog.skipReason.sourceGone": {
+    "sourceHash": "b95e28e"
+  },
+  "operationLog.skipReason.originalKept": "Cmdr conservó esto porque no pudo confirmar que el archivo comprimido lo contenga todo.",
+  "@operationLog.skipReason.originalKept": {
+    "sourceHash": "0961b28"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr omitió esto porque el destino no puede guardar enlaces.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

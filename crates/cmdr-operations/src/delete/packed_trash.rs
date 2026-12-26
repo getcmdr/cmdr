@@ -19,13 +19,12 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_operation_log::types::SkipReason;
 
+use super::super::endings::ORIGINAL_KEPT;
 use super::super::event_sinks::{OperationEventSink, SinkDecorator};
 use super::super::packed_originals::{PackedOriginals, Verdict};
 use super::super::state::WriteOperationState;
 use super::super::transfer::left_in_source::LeftInSource;
-use super::super::types::{
-    SourceItemOutcome, TopLevelSkipped, WriteCompleteEvent, WriteOperationError, WriteSourceItemDoneEvent,
-};
+use super::super::types::{SourceItemOutcome, WriteCompleteEvent, WriteOperationError, WriteSourceItemDoneEvent};
 use super::super::wire_paths::{engine_text, start_native_io};
 use super::packed_sweep::archive_in_place;
 use super::trash::{BatchPersonWait, FinderFallback, ToTrash, TrashQueue, move_to_trash_with, trash_files_through};
@@ -73,6 +72,7 @@ pub(super) fn trash_originals_through(
             );
             for source in sources {
                 kept.note(source, Some(Verdict::Unproven));
+                state.settle(ORIGINAL_KEPT, 1);
             }
             kept.archive_unconfirmed.store(packed.is_some(), Ordering::Relaxed);
             Box::new([].iter())
@@ -106,6 +106,8 @@ struct Originals<'a> {
 enum Turn {
     Goes,
     Stays(Verdict),
+    /// A `._name` whose item stays, which is what counts.
+    StaysWithItsItem,
     /// A folder that stays, and what's to be asked by itself in it.
     ComesApart(Vec<PathBuf>),
     /// The operation is stopping or paused, so nothing found so far counts.
@@ -166,8 +168,7 @@ impl<'a> Originals<'a> {
             .item_with_tags_in(native)
             .is_some_and(|item| cmdr_fs::disk::symlink_metadata(item).is_ok())
         {
-            // Its item stayed, and is what counts.
-            return Turn::Stays(Verdict::NotHeld);
+            return Turn::StaysWithItsItem;
         }
         match self.packed.judge_contents(path, native) {
             Verdict::Unchanged => Turn::Goes,
@@ -283,6 +284,12 @@ impl TrashQueue for Originals<'_> {
                     if let Some(source) = self.picked_over(&native) {
                         self.kept.note(source, Some(verdict));
                     }
+                    self.state.settle(ORIGINAL_KEPT, 1);
+                }
+                Turn::StaysWithItsItem => {
+                    if let Some(source) = self.picked_over(&native) {
+                        self.kept.note(source, Some(Verdict::NotHeld));
+                    }
                 }
                 Turn::ComesApart(parts) => {
                     if let Some(source) = self.picked_over(&native) {
@@ -358,7 +365,7 @@ impl SinkDecorator for PackedTrashSink<'_> {
     fn emit_complete(&self, mut event: WriteCompleteEvent) {
         self.kept.refused.store(event.refused.is_some(), Ordering::Relaxed);
         let mut left = LeftInSource::default();
-        let mut skipped = TopLevelSkipped::default();
+        let mut skipped = event.top_level_skipped.unwrap_or_default();
         let sources = self.kept.sources.lock_ignore_poison();
         for staying in &*sources {
             self.inner.emit_source_item_done(WriteSourceItemDoneEvent {

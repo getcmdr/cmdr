@@ -1,12 +1,12 @@
 /**
- * What the progress dialog's done state says about a finished operation: its
+ * What the progress dialog's alert says about a canceled operation, and its done state about a finished one: its
  * title, the size / time / average-speed line, and the skipped line. Pure, so
  * the wording rules are pinned without rendering. The figures line holds
  * numbers, not text: the dialog renders sizes and rates through `<Size>` the way
  * every other readout does (`#lib/units`).
  */
 
-import type { WriteCompleteEvent } from '#lib/ipc/bindings.js'
+import type { WriteCancelledEvent, WriteCompleteEvent } from '#lib/ipc/bindings.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
@@ -14,7 +14,7 @@ import { joinSentences } from '#lib/intl/sentence-join.js'
 import { attributeSkipSentences } from '../attributes/attributes-outcome'
 import { askedAboutArchiveSentences } from './asked-about-archive'
 import { leftOutSentences } from './compress-left-out'
-import { trashedPhrase } from './transfer-complete-toast'
+import { itemsDone, trashedPhrase } from './transfer-complete-toast'
 import { countsWithinReach } from './out-of-reach-toast'
 import { skipReasonSentences, unexplainedSkips } from './skip-reasons'
 
@@ -30,12 +30,11 @@ export function doneTitle(
   event: WriteCompleteEvent,
   { fileCount, folderCount }: { fileCount?: number; folderCount?: number } = {},
 ): string {
-  const { filesProcessed, filesSkipped } = countsWithinReach(event)
+  const count = itemsDone(event)
   if (operationType === 'trash') {
-    const phrase = trashedPhrase(filesProcessed, fileCount, folderCount, event.topLevelSkipped)
+    const phrase = trashedPhrase(count, fileCount, folderCount, event.topLevelSkipped)
     if (phrase !== null) return tString('transfer.trashSplit', { phrase })
   }
-  const count = Math.max(0, filesProcessed - filesSkipped)
   if (operationType === 'tag') {
     return tString('fileOperations.transferProgress.titleDoneTagRename', { count, countText: formatInteger(count) })
   }
@@ -44,6 +43,18 @@ export function doneTitle(
     count,
     countText: formatInteger(count),
   })
+}
+
+/** What the alert after a cancel says became of the items. What a delete took can't come back, so it says
+ *  how many: the number the operation log has too. */
+export function canceledMessage(event: Pick<WriteCancelledEvent, 'operationType' | 'filesProcessed'>): string {
+  if (event.operationType === 'delete') {
+    return tString('fileOperations.transferProgress.canceledDeleteMessage', {
+      count: event.filesProcessed,
+      countText: formatInteger(event.filesProcessed),
+    })
+  }
+  return tString('fileOperations.transferProgress.canceledAlertMessage', { type: event.operationType })
 }
 
 /** What was left out, a line each: "Skipped 12 files that already existed", then a counted sentence

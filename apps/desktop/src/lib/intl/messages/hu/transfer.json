@@ -123,6 +123,10 @@
   "@transfer.skipReason.changed": {
     "sourceHash": "098dbdb"
   },
+  "transfer.skipReason.sourceGone": "{count, plural, one {{countText} elem már nem volt meg, amikor ez elindult.} other {{countText} elem már nem volt meg, amikor ez elindult.}}",
+  "@transfer.skipReason.sourceGone": {
+    "sourceHash": "d1b03a6"
+  },
   "transfer.skipReason.unverifiable": "{count, plural, one {A Cmdr nem tudott ellenőrizni {countText} elemet.} other {A Cmdr nem tudott ellenőrizni {countText} elemet.}}",
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"

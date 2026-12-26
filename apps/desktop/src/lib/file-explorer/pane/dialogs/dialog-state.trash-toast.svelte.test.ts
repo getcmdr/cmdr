@@ -190,7 +190,7 @@ describe('a completed trash', () => {
     dialogs.startTransferProgress(props('trash'))
     setForegroundOperationId('op-1')
 
-    dialogs.handleTransferComplete({ ...ONE_FILE, topLevelSkipped: { files: 0, folders: 1 } })
+    dialogs.handleTransferComplete({ ...ONE_FILE, topLevelSkipped: { files: 0, folders: 1, kindUnknown: 0 } })
 
     expect(rememberTrashForUndo).toHaveBeenCalledWith('op-1', { sourcePaths: [], itemCount: 1, canBePutBack: true })
   })

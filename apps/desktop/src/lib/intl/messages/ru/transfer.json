@@ -123,6 +123,10 @@
   "@transfer.skipReason.changed": {
     "sourceHash": "098dbdb"
   },
+  "transfer.skipReason.sourceGone": "{count, plural, one {К началу операции {countText} объекта уже не было.} few {К началу операции {countText} объектов уже не было.} many {К началу операции {countText} объектов уже не было.} other {К началу операции {countText} объекта уже не было.}}",
+  "@transfer.skipReason.sourceGone": {
+    "sourceHash": "d1b03a6"
+  },
   "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr не удалось проверить {countText} объект.} few {Cmdr не удалось проверить {countText} объекта.} many {Cmdr не удалось проверить {countText} объектов.} other {Cmdr не удалось проверить {countText} объекта.}}",
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"

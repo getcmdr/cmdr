@@ -256,6 +256,14 @@
   "@operationLog.skipReason.linkLoop": {
     "sourceHash": "dfe0538"
   },
+  "operationLog.skipReason.sourceGone": "Mục này đã không còn nữa khi thao tác bắt đầu.",
+  "@operationLog.skipReason.sourceGone": {
+    "sourceHash": "b95e28e"
+  },
+  "operationLog.skipReason.originalKept": "Cmdr giữ lại mục này vì chưa xác nhận được là tệp nén chứa trọn vẹn nó.",
+  "@operationLog.skipReason.originalKept": {
+    "sourceHash": "0961b28"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr đã bỏ qua mục này vì đích không chứa được liên kết.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

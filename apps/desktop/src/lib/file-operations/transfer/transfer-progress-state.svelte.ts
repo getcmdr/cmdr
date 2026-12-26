@@ -1027,9 +1027,12 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
       return settleSlow
     },
     /** Set while the "you canceled this" alert should be up, naming what was
-     *  canceled by the backend's own word for it. `acknowledgeCancel` clears it. */
-    get cancelAcknowledgement(): { operationType: WriteCancelledEvent['operationType'] } | null {
-      return pendingCancelAck === null ? null : { operationType: pendingCancelAck.event.operationType }
+     *  canceled by the backend's own word for it, and how many items it was through by then.
+     *  `acknowledgeCancel` clears it. */
+    get cancelAcknowledgement(): Pick<WriteCancelledEvent, 'operationType' | 'filesProcessed'> | null {
+      if (pendingCancelAck === null) return null
+      const { operationType, filesProcessed } = pendingCancelAck.event
+      return { operationType, filesProcessed }
     },
     get operationSettled(): boolean {
       return session()?.settled ?? false

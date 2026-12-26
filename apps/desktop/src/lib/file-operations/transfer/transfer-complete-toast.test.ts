@@ -125,7 +125,7 @@ describe('composeTransferCompleteToast', () => {
         filesSkipped: count,
         fileCount: 0,
         folderCount: 1,
-        topLevelSkipped: { files: 0, folders: 0 },
+        topLevelSkipped: { files: 0, folders: 0, kindUnknown: 0 },
         skipReasons: [{ reason: 'linkNotHeld', count }],
       })
     expect(copied(1)).toBe('Copied 1 folder.\nSkipped 1 item because the destination can’t hold links.')
@@ -180,7 +180,7 @@ describe('composeTransferCompleteToast', () => {
           filesSkipped: 2,
           fileCount: 1,
           folderCount: 1,
-          topLevelSkipped: { files: 0, folders: 0 },
+          topLevelSkipped: { files: 0, folders: 0, kindUnknown: 0 },
           skipReasons: links(2),
         }),
       ).toBe(`Copied 1 file and 1 folder.\n${TWO_LINKS}`)
@@ -193,7 +193,7 @@ describe('composeTransferCompleteToast', () => {
           ...mixed,
           fileCount: 6,
           folderCount: 0,
-          topLevelSkipped: { files: 3, folders: 0 },
+          topLevelSkipped: { files: 3, folders: 0, kindUnknown: 0 },
         }),
       ).toBe(`Copied 3 files, skipped 2 files (already at the target).\n${ONE_LINK}`)
       expect(composeTransferCompleteToast(mixed)).toBe(
@@ -209,7 +209,7 @@ describe('composeTransferCompleteToast', () => {
           ...alone,
           fileCount: 1,
           folderCount: 0,
-          topLevelSkipped: { files: 1, folders: 0 },
+          topLevelSkipped: { files: 1, folders: 0, kindUnknown: 0 },
         }),
       ).toBe(`Nothing copied\n${ONE_LINK}`)
       expect(composeTransferCompleteToast({ operationType: 'move', ...alone })).toBe(`Nothing moved\n${ONE_LINK}`)
@@ -440,7 +440,7 @@ describe('composeTransferCompleteToast', () => {
           filesSkipped: 3,
           fileCount: 2,
           folderCount: 1,
-          topLevelSkipped: { files: 1, folders: 0 },
+          topLevelSkipped: { files: 1, folders: 0, kindUnknown: 0 },
         }),
       ).toBe('Copied 1 file and 1 folder, skipped 3 files (already at the target).')
     })
@@ -454,7 +454,7 @@ describe('composeTransferCompleteToast', () => {
           filesSkipped: 1,
           fileCount: 0,
           folderCount: 1,
-          topLevelSkipped: { files: 0, folders: 1 },
+          topLevelSkipped: { files: 0, folders: 1, kindUnknown: 0 },
         }),
       ).toBe('Copy complete: file already at the target, not copied.')
     })
@@ -468,7 +468,7 @@ describe('composeTransferCompleteToast', () => {
           filesSkipped: 1,
           fileCount: 0,
           folderCount: 1,
-          topLevelSkipped: { files: 0, folders: 0 },
+          topLevelSkipped: { files: 0, folders: 0, kindUnknown: 0 },
         }),
       ).toBe('Copied 1 folder, skipped 1 file (already at the target).')
     })
@@ -484,7 +484,7 @@ describe('composeTransferCompleteToast', () => {
           filesSkipped: 2,
           fileCount: 2,
           folderCount: 1,
-          topLevelSkipped: { files: 0, folders: 0 },
+          topLevelSkipped: { files: 0, folders: 0, kindUnknown: 0 },
         }),
       ).toBe('Moved 2 files and 1 folder, skipped 2 files (already at the target).')
     })
@@ -497,7 +497,7 @@ describe('composeTransferCompleteToast', () => {
           filesSkipped: 4,
           fileCount: 1,
           folderCount: 1,
-          topLevelSkipped: { files: 1, folders: 1 },
+          topLevelSkipped: { files: 1, folders: 1, kindUnknown: 0 },
         }),
       ).toBe('Copy complete: skipped all 4 files (already at the target), nothing was copied.')
     })

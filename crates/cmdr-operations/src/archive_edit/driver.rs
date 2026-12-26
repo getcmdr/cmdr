@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use super::super::OperationEventSink;
-use super::super::endings::ItemEnding;
+use super::super::endings::{ItemEnding, ORIGINAL_KEPT};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::packed_attributes::are_plain;
 use super::super::packed_originals::{PackedOriginals, Verdict, judge_source_archive};
@@ -438,6 +438,11 @@ impl crate::Operations {
                 };
 
                 let final_progress = hooks.latest_progress();
+                let originals_kept = match originals.as_ref().and_then(OriginalsInArchive::kept) {
+                    Some(Kept::NotHeld(kept)) => kept,
+                    Some(_) => entries_to_delete,
+                    None => 0,
+                };
                 let (result, left) = match originals {
                     Some(originals) => match originals.kept() {
                         // The rest of them went, or the edit has an ending of its own.
@@ -458,14 +463,17 @@ impl crate::Operations {
                 };
                 let execution_status = terminal_status(&result);
                 if result.is_ok() {
-                    // What a compress's originals kept has a field of its own (`appeared_during_move`).
                     let bytes = final_progress.bytes_total;
                     let changed = match only_deletes {
                         true => ItemEnding::Removed { bytes },
                         false => ItemEnding::landed(bytes),
                     };
-                    state.endings.plan(final_progress.entries_changed, bytes);
+                    match only_deletes {
+                        true => state.endings.plan_removal(final_progress.entries_changed, bytes),
+                        false => state.endings.plan(final_progress.entries_changed, bytes),
+                    }
                     state.settle(changed, final_progress.entries_changed);
+                    state.settle(ORIGINAL_KEPT, originals_kept);
                 }
                 emit_archive_terminal(
                     events.as_ref(),

@@ -308,39 +308,37 @@ The full top-level inventory is here:
   notes; a test's `root` that undoes is `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a
   both-local transfer between two volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`,
   since Windows' `root` is the system drive alone, #1351; a local delete or trash outside `root`'s own root journals
-  under the registered volume holding it, `local_start::one_local_side`, #1433; a finished local op's `items_done` is
-  the larger of the status cache's and its terminal event's count, `local_start::CompletionTally`, since delete and
-  trash move the cache only on a throttled frame), `journal_search.rs`, `journal_archive.rs` (an archive edit's own open
-  and finalize), `journal_landed.rs` (which node each landed item is, and a volume transfer's landed dates, read for its
-  rows; `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node that landed"). The scratch dir
-  archive edits stage local bytes in: `scratch_dir.rs` (the remote edit itself is `archive_edit/remote.rs`). Entry
-  points: `create/` + `create.rs`, `rename/` + `rename.rs`, `create_numbered.rs` (paste-as-file's numbered create),
-  `routing.rs` (the one routing every cross-volume transfer takes: `start_volume_{copy,move,compress}`, plus
-  `start_rename_by_move` (`src/routing/renames.rs`); `routing/retry.rs` is the Retry recipe a copy or move leaves with
-  the manager), `routed_writes.rs` (the refusal every drive-only entry point asks first for an in-zip or
-  `.git/<category>/` path, `host/DETAILS.md`), `twin_names.rs` (the refusal for a name two files share) and
-  `out_of_reach.rs` (what an operation leaves behind because no path reaches it; both § "Two files under one listed
-  name"). `preflight.rs` is the start's one read of each top-level source (§ "One read of each source"), and
-  `start_clock.rs` its stage-by-stage `debug` timing. `serving_root.rs` takes a start's paths to the root their share
-  answers at (a Windows share at `Z:/` and at its UNC root is one volume, and the engine compares paths as text), so ❗
-  a new start asks it first. `source_binding.rs` is the optional set of sources an op may touch (keyed, as
+  under the registered volume holding it, `local_start::one_local_side`, #1433), `journal_search.rs`,
+  `journal_archive.rs` (an archive edit's own open and finalize), `journal_landed.rs` (which node each landed item is,
+  and a volume transfer's landed dates, read for its rows; `crates/cmdr-operation-log/DETAILS.md` § "A landed item must
+  still be the node that landed"). The scratch dir archive edits stage local bytes in: `scratch_dir.rs` (the remote edit
+  itself is `archive_edit/remote.rs`). Entry points: `create/` + `create.rs`, `rename/` + `rename.rs`,
+  `create_numbered.rs` (paste-as-file's numbered create), `routing.rs` (the one routing every cross-volume transfer
+  takes: `start_volume_{copy,move,compress}`, plus `start_rename_by_move` (`src/routing/renames.rs`); `routing/retry.rs`
+  is the Retry recipe a copy or move leaves with the manager), `routed_writes.rs` (the refusal every drive-only entry
+  point asks first for an in-zip or `.git/<category>/` path, `host/DETAILS.md`), `twin_names.rs` (the refusal for a name
+  two files share) and `out_of_reach.rs` (what an operation leaves behind because no path reaches it; both § "Two files
+  under one listed name"). `preflight.rs` is the start's one read of each top-level source (§ "One read of each
+  source"), and `start_clock.rs` its stage-by-stage `debug` timing. `serving_root.rs` takes a start's paths to the root
+  their share answers at (a Windows share at `Z:/` and at its UNC root is one volume, and the engine compares paths as
+  text), so ❗ a new start asks it first. `source_binding.rs` is the optional set of sources an op may touch (keyed, as
   `TransferLeaves::per_source` is, by the source's app path through `source_keys.rs`), `target_binding.rs` its twin for
   the landings (§ "Binding the targets"), and `synchronize.rs` + `synchronize/` the synchronize run (§ "Synchronize";
   `src/state/child.rs` is the per-part state it runs each driver on). `queued_sources.rs` is the check an op that waited
   in the queue runs on its sources when admitted, parking on `sources_gone_slot.rs` (a leaf the state owns, like
   `outage_slot.rs`). Layering, so the three stay out of a cycle: `source_binding` → `queued_sources` → `state` →
-  `sources_gone_slot`, how a check ended the op is the leaf `check_ended.rs`, and the empty batch's terminal shape is
-  `WriteCompleteEvent::all_skipped` in `types`. `locked_sources.rs` is a move's question about Locked items and the plan
-  its answer makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"), and
-  `unopenable_archive.rs` + `unopenable_archive_slot.rs` a compress's about an archive Cmdr couldn't open
-  (`src/archive_edit/DETAILS.md` § "An archive Cmdr couldn't open"). `refused_name.rs` is a transfer's question about a
-  name the destination refuses, asked through the conflict slot (§ "A name the destination refuses"); its "Skip all"
-  latch is `refused_names_latch.rs`, a leaf the state owns, and `refused_destination.rs` refuses a new destination
-  folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what test cells outside the
-  engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the park-window wait, and the
-  queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing periods as Linux's FAT
-  drivers do). Every server backend's cells through this pipeline are a test target of their own,
-  `tests/backend_suites/` (§ "The backend suites"); the few that need the app around the engine are the app's
+  `sources_gone_slot`, how a check ended the op is the leaf `check_ended.rs`, and the empty batch's completion comes
+  from `Endings` like any other. `locked_sources.rs` is a move's question about Locked items and the plan its answer
+  makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"), and `unopenable_archive.rs` +
+  `unopenable_archive_slot.rs` a compress's about an archive Cmdr couldn't open (`src/archive_edit/DETAILS.md` § "An
+  archive Cmdr couldn't open"). `refused_name.rs` is a transfer's question about a name the destination refuses, asked
+  through the conflict slot (§ "A name the destination refuses"); its "Skip all" latch is `refused_names_latch.rs`, a
+  leaf the state owns, and `refused_destination.rs` refuses a new destination folder for its name before it's made.
+  Fixtures: `testing/` (an engine a test owns, and what test cells outside the engine reach beyond its public list),
+  `test_support.rs` (the placeholder conflict, the park-window wait, and the queued-operation fixture), and
+  `fat_on_linux_test_support.rs` (a volume that drops trailing periods as Linux's FAT drivers do). Every server
+  backend's cells through this pipeline are a test target of their own, `tests/backend_suites/` (§ "The backend
+  suites"); the few that need the app around the engine are the app's
   (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
   bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
   the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The
@@ -1226,9 +1224,9 @@ a source that wears no ACL costs no ACL read: at 200,000 sources that read was ~
 
 **`start_write_operation` emits `write-error` for handler errors.** The spawn wrapper matches on the handler's `Result`:
 `Ok(Ok(()))` is a no-op, `Ok(Err(Cancelled))` says `write-cancelled` if nobody did (below), `Ok(Err(e))` emits
-`write-error` as a safety net ONLY when the handler emitted none itself (`CompletionTally` notes one), and
-`Err(join_error)` handles panics. A second emit wasn't harmless: each `write-error` is a WARN line in the app's log, a
-retained failure, and a frontend event, and every refused trash in ERR-J3GAK logged its reason twice. Pinned by
+`write-error` as a safety net ONLY when the handler emitted none itself (`ErrorHeard` notes one), and `Err(join_error)`
+handles panics. A second emit wasn't harmless: each `write-error` is a WARN line in the app's log, a retained failure,
+and a frontend event, and every refused trash in ERR-J3GAK logged its reason twice. Pinned by
 `a_handler_that_emits_its_own_error_gets_no_second_one`.
 
 **Every managed start owns the last word on a cancel** (`ending_said.rs`: `local_start.rs`, the volume copy, both volume
@@ -3535,6 +3533,11 @@ job still had plans for those files.
   learns why, and the empty batch's `write-complete`. ❌ Not a `write-error`: nothing went wrong, so nothing is retained
   as a failure. One cancelled while its sources were looked at says `write-cancelled` instead, with no notice, and so
   does a bound operation whose binding kept nothing.
+- **It's told at the end too.** Each one is recorded as `SkipReason::SourceGone` (`Endings::source_never_started`; a
+  bound source that changed as `Drift`), so the completion says "1 item was gone by the time this started." and the
+  counts leave it out. The history's header doesn't count it at all, not even in the plan of an operation whose every
+  source left: "Copied 0 items". Its kind is `TopLevelSkipped::kind_unknown`, since nobody can look at it any more; the
+  binding knows what was reviewed, so it says file or folder.
 - **No human-wait clock edge.** The question comes before the write phase's first progress sample, so no rate window can
   straddle it.
 - **Observable and answerable by an agent**: `cmdr://state` renders the parked question as `pendingSourcesGone`, and the

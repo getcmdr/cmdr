@@ -22,7 +22,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, LaneKey, Volume};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipReason};
 
 const WAIT: Duration = Duration::from_secs(5);
 
@@ -144,6 +144,10 @@ async fn settled(collector: &CollectorEventSink) {
     .await;
 }
 
+fn reasons(complete: &crate::types::WriteCompleteEvent) -> Vec<(SkipReason, usize)> {
+    complete.skip_reasons.iter().map(|r| (r.reason, r.count)).collect()
+}
+
 fn names_in(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = cmdr_fs::dir_read::read_dir(dir)
         .expect("read the folder")
@@ -193,7 +197,16 @@ async fn a_queued_move_whose_sources_partly_left_asks_then_moves_the_rest() {
         collector.errors.lock_ignore_poison().is_empty(),
         "no failure: the rest moved"
     );
-    assert_eq!(collector.complete.lock_ignore_poison().len(), 1);
+    let complete = collector.complete.lock_ignore_poison().clone();
+    assert_eq!(complete.len(), 1);
+    assert_eq!((complete[0].files_processed, complete[0].files_skipped), (3, 1));
+    assert_eq!(reasons(&complete[0]), [(SkipReason::SourceGone, 1)], "and it's told");
+    let top = complete[0].top_level_skipped.expect("a tally");
+    assert_eq!(
+        (top.files, top.folders, top.kind_unknown),
+        (0, 0, 1),
+        "nobody can look at it any more"
+    );
     assert_eq!(names_in(&fx.dst), vec!["a.mp3", "c.mp3"]);
     let gone_item = collector
         .source_items_done
@@ -397,6 +410,7 @@ async fn a_queued_move_whose_sources_all_left_completes_and_says_why() {
     let complete = collector.complete.lock_ignore_poison();
     assert_eq!(complete.len(), 1, "it completes with nothing to do");
     assert_eq!((complete[0].files_processed, complete[0].files_skipped), (2, 2));
+    assert_eq!(reasons(&complete[0]), [(SkipReason::SourceGone, 2)]);
     assert_eq!(engine.pending_sources_gone(&op_id), None, "and asks nobody anything");
 }
 

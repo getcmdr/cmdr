@@ -256,6 +256,14 @@
   "@operationLog.skipReason.linkLoop": {
     "sourceHash": "dfe0538"
   },
+  "operationLog.skipReason.sourceGone": "Položka už neexistovala, než operace začala.",
+  "@operationLog.skipReason.sourceGone": {
+    "sourceHash": "b95e28e"
+  },
+  "operationLog.skipReason.originalKept": "Cmdr položku ponechal, protože nemohl potvrdit, že ji archiv obsahuje celou.",
+  "@operationLog.skipReason.originalKept": {
+    "sourceHash": "0961b28"
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr položku přeskočil, protože cíl neumí uložit odkazy.",
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"

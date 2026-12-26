@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { SkipReasonCount, WriteCompleteEvent } from '#lib/ipc/bindings.js'
-import { doneFigures, doneSkippedLines, doneTitle } from './transfer-done-summary'
+import { canceledMessage, doneFigures, doneSkippedLines, doneTitle } from './transfer-done-summary'
 
 function event(over: Partial<WriteCompleteEvent> = {}): WriteCompleteEvent {
   return {
@@ -29,6 +29,33 @@ describe('doneTitle', () => {
     const done = event({ operationType: 'attributes', filesProcessed: 5, filesSkipped: 2, bytesProcessed: 0 })
     expect(doneTitle('attributes', done)).toBe('Changed the attributes of 3 items')
   })
+})
+
+describe('canceledMessage', () => {
+  it('says how many files a stopped delete took, which can’t come back', () => {
+    const said = (filesProcessed: number) => canceledMessage({ operationType: 'delete', filesProcessed })
+    expect(said(0)).toBe('You’ve canceled this delete. No files were deleted.')
+    expect(said(1)).toBe('You’ve canceled this delete. 1 file is already gone, and the rest are still there.')
+    expect(said(1_234)).toBe('You’ve canceled this delete. 1,234 files are already gone, and the rest are still there.')
+  })
+
+  it('leaves the others without a count', () => {
+    expect(canceledMessage({ operationType: 'compress', filesProcessed: 3 })).toBe('You’ve canceled this compression.')
+  })
+})
+
+it('names what was gone before a delete started, never as already there', () => {
+  const done = event({
+    operationType: 'delete',
+    filesProcessed: 3,
+    filesSkipped: 2,
+    skipReasons: [
+      { reason: 'sourceGone', count: 1 },
+      { reason: 'originalKept', count: 1 },
+    ],
+  })
+  expect(doneTitle('delete', done)).toBe('Deleted 1 file')
+  expect(doneSkippedLines(done)).toEqual(['1 item was gone by the time this started.'])
 })
 
 describe('a compress that left items out', () => {

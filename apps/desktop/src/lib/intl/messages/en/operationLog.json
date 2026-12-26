@@ -435,6 +435,18 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
+  "operationLog.skipReason.sourceGone": "This was gone by the time the operation started.",
+  "@operationLog.skipReason.sourceGone": {
+    "description": "Why a copy, move, delete, or move to trash left one item out: it had already been moved or deleted, by the user or another app, before the operation got its turn. Nothing went wrong. Same meaning as transfer.skipReason.sourceGone. Shown under the item tree for the row under the cursor, and read by screen readers.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
+  "operationLog.skipReason.originalKept": "Cmdr kept this because it couldn’t confirm that the archive holds all of it.",
+  "@operationLog.skipReason.originalKept": {
+    "description": "Why “Move into the archive” (compress files, then remove the originals) left one original where it was: the file changed after it was packed, or it has something the archive can't store, like tags. 'The archive' is the one the user just made. Nothing went wrong, and nothing was lost. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
   "operationLog.skipReason.linkNotHeld": "Cmdr left this out because the destination can’t hold links.",
   "@operationLog.skipReason.linkNotHeld": {
     "description": "Why a copy or a Synchronize folders run left one item out: it is a link, and the destination's file system can't store links (a USB stick formatted as FAT or exFAT). \"Links\" are symbolic links, and on Windows also junctions, so say 'links', never 'symbolic links'. For a folder, everything inside it is a link, or one would have taken its place, so don't say 'this is a link'. Nothing went wrong with the item, which is still where it was. Say \"can’t hold links\" as errors.write.linksNotSupported.title does. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",

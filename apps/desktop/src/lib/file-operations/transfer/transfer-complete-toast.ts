@@ -215,8 +215,16 @@ function completionLevel(input: TransferCompleteToastInput, somethingUnsettled: 
   // Theirs to know, and no news of a problem: they said yes to it.
   if (input.askedAboutArchive) return 'info'
   if ((input.keptAside?.length ?? 0) > 0) return 'info'
+  const { filesSkipped } = countsWithinReach(input)
+  return filesSkipped > 0 && itemsDone(input) === 0 ? 'info' : 'success'
+}
+
+/** How many items the operation carried out: what it settled, less what it left out. */
+export function itemsDone(
+  input: Pick<TransferCompleteToastInput, 'filesProcessed' | 'filesSkipped' | 'outOfReach'>,
+): number {
   const { filesProcessed, filesSkipped } = countsWithinReach(input)
-  return filesSkipped > 0 && filesSkipped === filesProcessed ? 'info' : 'success'
+  return Math.max(0, filesProcessed - filesSkipped)
 }
 
 /** Whether the toast has a sentence on why something was skipped. */
@@ -243,17 +251,27 @@ function composeKeptOriginalsToast(
 function nothingWent(
   input: Pick<
     TransferCompleteToastInput,
-    'operationType' | 'filesProcessed' | 'filesSkipped' | 'alreadyGone' | 'outOfReach' | 'keptAside' | 'topLevelSkipped'
+    | 'operationType'
+    | 'filesProcessed'
+    | 'filesSkipped'
+    | 'alreadyGone'
+    | 'outOfReach'
+    | 'keptAside'
+    | 'topLevelSkipped'
+    | 'skipReasons'
   >,
   kept: string | null,
   outOfReach: string | null,
 ): boolean {
   // The completion toast is the only one that says where a part was kept.
   if ((input.keptAside?.length ?? 0) > 0) return false
+  // Nor does anything else say why an item was left out.
+  if (skipReasonSentences(input.skipReasons).length > 0) return false
+  const nothingDone = itemsDone(input) === 0
   return (
-    (kept !== null && input.filesProcessed === 0) ||
+    (kept !== null && nothingDone) ||
     // Everything a "Move into the archive" trash was given changed since, so all of it stays.
-    (input.operationType === 'trash' && input.filesProcessed === 0 && hasSkippedTopLevel(input.topLevelSkipped)) ||
+    (input.operationType === 'trash' && nothingDone && hasSkippedTopLevel(input.topLevelSkipped)) ||
     (outOfReach !== null && countsWithinReach(input).filesProcessed === 0) ||
     everyItemWasAlreadyGone(input.alreadyGone)
   )
@@ -470,11 +488,14 @@ function composeTrashOutcome({
   fileCount,
   folderCount,
   filesProcessed,
+  filesSkipped,
   topLevelSkipped,
 }: TransferCompleteToastInput): string {
-  const phrase = trashedPhrase(filesProcessed, fileCount, folderCount, topLevelSkipped)
+  const trashed = Math.max(0, filesProcessed - filesSkipped)
+  if (trashed === 0 && filesSkipped > 0) return nothingLanded('trash')
+  const phrase = trashedPhrase(trashed, fileCount, folderCount, topLevelSkipped)
   return phrase === null
-    ? tString('transfer.trash', { countText: formatNumber(filesProcessed), count: filesProcessed })
+    ? tString('transfer.trash', { countText: formatNumber(trashed), count: trashed })
     : tString('transfer.trashSplit', { phrase })
 }
 
@@ -496,8 +517,16 @@ export function trashedPhrase(
   return trashed === fileCount + folderCount ? describeCounts(fileCount, folderCount) : null
 }
 
-function hasSkippedTopLevel(skipped: TopLevelSkipped | null | undefined): boolean {
-  return skipped ? skipped.files + skipped.folders > 0 : false
+/** Whether nothing at all came of one of the picked items. */
+export function hasSkippedTopLevel(skipped: TopLevelSkipped | null | undefined): boolean {
+  return skipped ? skipped.files + skipped.folders + skipped.kindUnknown > 0 : false
+}
+
+/** A delete's sentence. One that only took empty folders counts no files, and is still complete. */
+function composeDeleteOutcome(filesProcessed: number, filesSkipped: number): string {
+  const deleted = Math.max(0, filesProcessed - filesSkipped)
+  if (deleted === 0 && filesSkipped > 0) return nothingLanded('delete')
+  return tString('transfer.delete', { countText: formatNumber(deleted), count: deleted })
 }
 
 /**
@@ -552,9 +581,7 @@ function composeOutcome(all: TransferCompleteToastInput): string {
   if (operationType === 'trash') {
     return composeTrashOutcome(input)
   }
-  if (operationType === 'delete') {
-    return tString('transfer.delete', { countText: formatNumber(filesProcessed), count: filesProcessed })
-  }
+  if (operationType === 'delete') return composeDeleteOutcome(filesProcessed, filesSkipped)
   // Compress packs sources into ONE new archive, so it gets its own dedicated wording
   // rather than the copy/move "Copied/Moved" verb select.
   if (operationType === 'compress') return composeCompressOutcome(input)
@@ -592,9 +619,14 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
   // doesn't report (in-archive, a same-volume rename) is one whose skips ARE top-level
   // files today, so it keeps the wording it has rather than silently switching
   // to "nothing was skipped".
-  if (fileCount !== undefined && folderCount !== undefined) {
-    const movedFiles = fileCount - (topLevelSkipped?.files ?? filesSkipped)
-    const movedFolders = folderCount - (topLevelSkipped?.folders ?? 0) - (input.outOfReach?.foldersKept ?? 0)
+  if (fileCount !== undefined && folderCount !== undefined && canSplit(fileCount, folderCount, topLevelSkipped)) {
+    const unknown = topLevelSkipped?.kindUnknown ?? 0
+    const movedFiles = fileCount - (topLevelSkipped?.files ?? filesSkipped) - (folderCount === 0 ? unknown : 0)
+    const movedFolders =
+      folderCount -
+      (topLevelSkipped?.folders ?? 0) -
+      (folderCount === 0 ? 0 : unknown) -
+      (input.outOfReach?.foldersKept ?? 0)
     const phrase = describeCounts(movedFiles, movedFolders)
 
     if (phrase === null) {
@@ -617,6 +649,12 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
 
   // Fallback (clipboard paste): no selection split available, report file counts.
   return composeFileOnlyToast(operationType, filesProcessed, filesSkipped)
+}
+
+/** Whether each kind's count can be told: an item that left before anyone looked was a file or a folder,
+ *  and only a selection of one kind says which. */
+function canSplit(fileCount: number, folderCount: number, skipped: TopLevelSkipped | null | undefined): boolean {
+  return (skipped?.kindUnknown ?? 0) === 0 || fileCount === 0 || folderCount === 0
 }
 
 /** "Nothing copied": every item was left out for a reason its own sentence says. */

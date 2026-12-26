@@ -1,20 +1,47 @@
-//! How a delete that went all the way through reports itself, for both walkers.
+//! How a delete or trash says it's over. Every count is `Endings`' own, so the message, the
+//! stopped one, and the history can't disagree.
 
 use crate::event_sinks::OperationEventSink;
 use crate::state::WriteOperationState;
-use crate::types::{WriteCompleteEvent, WriteOperationType};
+use crate::types::{
+    CancelRollback, MayBeDeletedItems, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError, WriteOperationType,
+};
 
-/// Tells the person a permanent delete is done. A delete leaves nothing out and copies
-/// nothing, so every tally that belongs to a transfer is empty.
-pub(super) fn emit_deleted(
-    events: &dyn OperationEventSink,
-    operation_id: &str,
+/// The completion of a delete or trash, for a caller that adds what only it knows. What no path
+/// reaches counts as left out from here on.
+pub(super) fn completion(
     state: &WriteOperationState,
-    files_done: usize,
-    bytes_done: u64,
-) {
-    events.emit_complete(WriteCompleteEvent {
+    operation_id: &str,
+    operation_type: WriteOperationType,
+) -> WriteCompleteEvent {
+    state.settle_unreached();
+    WriteCompleteEvent {
         out_of_reach: state.out_of_reach([]),
-        ..WriteCompleteEvent::counted(operation_id, WriteOperationType::Delete, files_done, 0, bytes_done)
+        ..state.endings.completion(operation_id, operation_type)
+    }
+}
+
+/// Tells the person a permanent delete is done, for both walkers.
+pub(super) fn emit_deleted(events: &dyn OperationEventSink, state: &WriteOperationState, operation_id: &str) {
+    events.emit_complete(completion(state, operation_id, WriteOperationType::Delete));
+}
+
+/// Tells the person a delete or trash was stopped, with what's gone already, and answers the
+/// error the engine ends with. Neither can be rolled back.
+pub(super) fn emit_stopped(
+    events: &dyn OperationEventSink,
+    state: &WriteOperationState,
+    operation_id: &str,
+    operation_type: WriteOperationType,
+    may_be_deleted: Option<MayBeDeletedItems>,
+) -> WriteOperationError {
+    events.emit_cancelled(WriteCancelledEvent {
+        operation_id: operation_id.to_string(),
+        operation_type,
+        files_processed: state.endings.removed(),
+        rollback: CancelRollback::none().with_may_be_deleted(may_be_deleted),
     });
+    WriteOperationError::Cancelled {
+        message: "Operation cancelled by user".into(),
+    }
 }

@@ -15,7 +15,7 @@ use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_operation_log::types::{Initiator, RollbackState};
 
 use super::packed_archive_tests::undo;
-use super::packed_sweep_tests::{ActOn, Cell, LOCAL, append_to, counts, set_modified};
+use super::packed_sweep_tests::{ActOn, Cell, LOCAL, append_to, counts, set_modified, went_and_kept};
 use super::packed_trash::trash_originals_through;
 use super::trash::FinderFallback;
 use crate::OperationEventSink;
@@ -95,7 +95,7 @@ async fn a_file_that_grew_while_it_was_packed_stays_out_of_the_trash() {
             !cell.local("docs/other").exists(),
             "{archive}: an untouched folder goes whole"
         );
-        assert_eq!(done.files_processed, 4, "{archive}");
+        assert_eq!(went_and_kept(&done), (4, 1), "{archive}");
         assert!(done.refused.is_none(), "{archive}: {:?}", done.refused);
         assert!(
             done.appeared_during_move.is_none(),
@@ -124,7 +124,7 @@ async fn a_file_changed_after_the_compress_stays_out_of_the_trash() {
 
     assert_eq!(std::fs::read(&grown).expect("kept"), b"line and line");
     assert_eq!(std::fs::read(&saved).expect("kept"), b"final");
-    assert_eq!(done.files_processed, 0);
+    assert_eq!(went_and_kept(&done), (0, 2));
     let outcomes = events.inner.source_items_done.lock_ignore_poison();
     assert_eq!(outcomes.len(), 2);
     assert!(outcomes.iter().all(|event| !event.source_removed));
@@ -148,8 +148,8 @@ async fn a_folder_nothing_changed_in_goes_whole() {
     let (done, events) = trash(&cell, &sources, &packed_by).await;
 
     assert!(!docs.exists());
-    assert_eq!(done.files_processed, 1);
-    assert!(done.top_level_skipped.is_none() && done.appeared_during_move.is_none());
+    assert_eq!(went_and_kept(&done), (1, 0));
+    assert!(done.appeared_during_move.is_none());
     assert_eq!(reported(&events), [(sources[0].wire().into_owned(), true)]);
 }
 
@@ -320,7 +320,7 @@ async fn a_file_saved_while_the_trash_is_paused_stays() {
 
     let done = events.completed().await;
     assert_eq!(paths.map(|path| path.exists()), [false, true]);
-    assert_eq!(done.files_processed, 1);
+    assert_eq!(went_and_kept(&done), (1, 1));
 }
 
 /// A file whose date can't show a save may hold something newer, and the completion says that it stayed
@@ -358,7 +358,7 @@ async fn originals_whose_archive_is_gone_or_changed_stay_out_of_the_trash() {
         let (done, _) = trash(&cell, &sources, &packed_by).await;
 
         assert!(file.exists(), "gone: {gone}");
-        assert_eq!(done.files_processed, 0, "gone: {gone}");
+        assert_eq!(went_and_kept(&done), (0, 1), "gone: {gone}");
         let left = done.appeared_during_move.expect("what stayed is news");
         assert!(left.archive_unconfirmed, "gone: {gone}");
     }
@@ -467,6 +467,6 @@ async fn a_trash_naming_a_compress_nobody_remembers_keeps_everything() {
     let (done, _) = trash(&cell, &[app_path_of(&cell.local("docs"))], "test-missing-compress").await;
 
     assert!(file.exists());
-    assert_eq!(done.files_processed, 0);
+    assert_eq!(went_and_kept(&done), (0, 1));
     assert_eq!(counts(done.appeared_during_move), (0, 0, 1));
 }

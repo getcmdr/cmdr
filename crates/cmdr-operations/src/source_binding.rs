@@ -22,11 +22,10 @@ use std::path::{Path, PathBuf};
 use cmdr_fs::file_identity::{FileId, Follow};
 
 use super::check_ended::CheckEnded;
-use super::endings::NotLanded;
 use super::event_sinks::OperationEventSink;
 use super::queued_sources::{announce_cancelled, kept_after_queue_local, kept_after_queue_on, local_source_is_gone};
 use super::state::WriteOperationState;
-use super::types::{SourceItemOutcome, WriteCompleteEvent, WriteOperationType, WriteSourceItemDoneEvent};
+use super::types::{SourceItemOutcome, WriteOperationType, WriteSourceItemDoneEvent};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::SkipReason;
@@ -432,6 +431,7 @@ impl ExpectedSources {
         volume: &dyn Volume,
         events: &dyn OperationEventSink,
         operation_id: &str,
+        state: &WriteOperationState,
         sources: &[AppPathBuf],
     ) -> Vec<usize> {
         let mut kept = Vec::with_capacity(sources.len());
@@ -445,6 +445,7 @@ impl ExpectedSources {
                 // mismatched: the difference between "changed" and "gone" is what
                 // decides whether every stale search snapshot may drop its row.
                 let gone = !volume.exists(&source).await;
+                note_left_out(state, self.by_path.get(&*source), gone);
                 announce_skip_named(events, operation_id, &source, gone);
             }
         }
@@ -463,6 +464,7 @@ impl ExpectedSources {
         &self,
         events: &dyn OperationEventSink,
         operation_id: &str,
+        state: &WriteOperationState,
         sources: &[PathBuf],
     ) -> Vec<usize> {
         let mut kept = Vec::with_capacity(sources.len());
@@ -470,7 +472,9 @@ impl ExpectedSources {
             if self.matches_locally(source) {
                 kept.push(position);
             } else {
-                announce_skip(events, operation_id, source, local_source_is_gone(source));
+                let gone = local_source_is_gone(source);
+                note_left_out(state, self.bound_to_native(source), gone);
+                announce_skip(events, operation_id, source, gone);
             }
         }
         kept
@@ -499,7 +503,7 @@ pub fn retain_bound_sources(
         let kept = kept_after_queue_local(events, operation_id, operation_type, state, &sources)?;
         return Ok(select(&sources, &kept));
     };
-    let kept = expected.kept_positions_local(events, operation_id, &sources);
+    let kept = expected.kept_positions_local(events, operation_id, state, &sources);
     finish_or_keep(events, operation_id, operation_type, state, sources, kept)
 }
 
@@ -523,7 +527,9 @@ pub(crate) async fn retain_bound_sources_on(
         let kept = kept_after_queue_on(volume, events, operation_id, operation_type, state, &sources).await?;
         return Ok(select(&sources, &kept));
     };
-    let kept = expected.kept_positions_on(volume, events, operation_id, &sources).await;
+    let kept = expected
+        .kept_positions_on(volume, events, operation_id, state, &sources)
+        .await;
     finish_or_keep(events, operation_id, operation_type, state, sources, kept)
 }
 
@@ -544,7 +550,7 @@ pub(crate) fn retain_bound_sources_with_sizes(
         let kept = kept_after_queue_local(events, operation_id, operation_type, state, &sources)?;
         return Ok((select(&sources, &kept), item_sizes.map(|sizes| select(&sizes, &kept))));
     };
-    let kept = expected.kept_positions_local(events, operation_id, &sources);
+    let kept = expected.kept_positions_local(events, operation_id, state, &sources);
     let item_sizes = item_sizes.map(|sizes| select(&sizes, &kept));
     let sources = finish_or_keep(events, operation_id, operation_type, state, sources, kept)?;
     Ok((sources, item_sizes))
@@ -573,10 +579,26 @@ fn finish_or_keep<T: Clone>(
             announce_cancelled(events, operation_id, operation_type);
             return Err(CheckEnded::Cancelled);
         }
-        announce_empty_batch(events, operation_id, operation_type, sources.len());
+        announce_empty_batch(events, operation_id, operation_type, state, sources.len());
         return Err(CheckEnded::NothingLeft);
     }
     Ok(select(&sources, &kept))
+}
+
+/// Records a source the operation won't touch, for its completion. It's of the kind it was reviewed
+/// as, where the binding names it at all.
+fn note_left_out(state: &WriteOperationState, reviewed: Option<&SourceFingerprint>, gone: bool) {
+    let is_folder = reviewed.map(SourceFingerprint::is_directory);
+    state.endings.source_never_started(why_left_out(gone), is_folder);
+}
+
+/// Gone, or no longer what was reviewed.
+fn why_left_out(gone: bool) -> SkipReason {
+    if gone {
+        SkipReason::SourceGone
+    } else {
+        SkipReason::Drift
+    }
 }
 
 fn announce_skip(events: &dyn OperationEventSink, operation_id: &str, source: &Path, source_removed: bool) {
@@ -609,8 +631,7 @@ fn emit_skipped(events: &dyn OperationEventSink, operation_id: &str, source_path
         source_path,
         source_removed,
         outcome: SourceItemOutcome::Skipped,
-        // Changed or gone, it's no longer what was reviewed; `source_removed` says which.
-        skip_reason: Some(SkipReason::Drift),
+        skip_reason: Some(why_left_out(source_removed)),
     });
 }
 
@@ -619,30 +640,19 @@ fn emit_skipped(events: &dyn OperationEventSink, operation_id: &str, source_path
 /// ❌ Not a `write-error`. Every source was already announced as a `Skipped`
 /// item, so the caller has its per-source answers; a failure dialog on top of them
 /// would be the engine editorializing about a decision the person is entitled to
-/// make differently. The event's shape is [`WriteCompleteEvent::all_skipped`],
-/// shared with the queue check whose every source left (`queued_sources.rs`).
+/// make differently.
 fn announce_empty_batch(
     events: &dyn OperationEventSink,
     operation_id: &str,
     operation_type: WriteOperationType,
+    state: &WriteOperationState,
     skipped: usize,
 ) {
     log::info!(
         target: "source_binding",
         "operation {operation_id} has nothing left to do: all {skipped} source(s) were skipped"
     );
-    events.emit_complete(WriteCompleteEvent::all_skipped(operation_id, operation_type, skipped));
-}
-
-impl WriteOperationState {
-    /// Records the `picked` items of a copy or move whose sources all changed or left before its
-    /// engine ran: each a skip its own event announced as [`SkipReason::Drift`]. A cancel settled
-    /// none.
-    pub(crate) fn note_nothing_left(&self, ended: CheckEnded, picked: usize) {
-        if ended == CheckEnded::NothingLeft {
-            self.settle(NotLanded::because(SkipReason::Drift).ending(0), picked);
-        }
-    }
+    events.emit_complete(state.endings.completion(operation_id, operation_type));
 }
 
 #[cfg(test)]

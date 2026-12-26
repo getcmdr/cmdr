@@ -404,7 +404,8 @@ async fn journaled(verb: WriteOperationType, bound: Option<ExpectedSources>) -> 
     (row.item_count, row.items_done)
 }
 
-/// The header counts every item, also when the start's own check left them all out.
+/// The header counts every item, but for the ones the start's own check left out: nothing was done
+/// about those.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_finished_operations_header_counts_every_item() {
     for verb in [WriteOperationType::Copy, WriteOperationType::Move] {
@@ -413,7 +414,7 @@ async fn a_finished_operations_header_counts_every_item() {
         let none_of_them = ExpectedSources::new([]);
         assert_eq!(
             journaled(verb, Some(none_of_them)).await,
-            (2, 2),
+            (0, 0),
             "{verb:?}, all left out"
         );
     }
