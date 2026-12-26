@@ -219,7 +219,7 @@ cmdr-volumes = { path = "../../../crates/cmdr-volumes" }
 # over one. No `tauri` in its tree; `src/state_recovery/` listens to it.
 cmdr-state-recovery = { path = "../../../crates/cmdr-state-recovery" }
 # Passwords, API keys, and the license key, in each OS's own secret store. No `tauri` in its tree;
-# `src/secrets/` holds the one store.
+# `src/secrets.rs` holds the one store.
 cmdr-secrets = { path = "../../../crates/cmdr-secrets" }
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"

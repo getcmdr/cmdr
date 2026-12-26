@@ -334,7 +334,7 @@ fn e2e_data_dir_missing(is_e2e: bool, data_dir: Option<&str>) -> bool {
 ///
 /// `CMDR_E2E_MODE=1` with no `CMDR_DATA_DIR` resolves every persisted store (favorites, settings,
 /// secrets, analytics, install id, go-to history) to the OS-default prod dir, since each subsystem
-/// falls back there independently (`favorites/store.rs`, `settings/loader.rs`, `secrets/mod.rs`,
+/// falls back there independently (`favorites/store.rs`, `settings/loader.rs`, `secrets.rs`,
 /// `install_id.rs`, …). A manually launched E2E app that then mutates state (e.g. `favorites.add`
 /// during a screenshot capture) writes straight into prod. Production never sets `CMDR_E2E_MODE`,
 /// and every real harness sets `CMDR_DATA_DIR`, so this combination is always a misconfiguration:

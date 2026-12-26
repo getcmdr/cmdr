@@ -1,6 +1,6 @@
 //! The app's one secret store, [`store`]: which one it is comes from `cmdr-secrets`, by OS. Here is what the
 //! app decides: the folder a file store goes in, whether this build honors the plaintext override, and
-//! that a test never opens the real one.
+//! that a test never opens the real one. `crates/cmdr-secrets/CLAUDE.md`.
 
 use std::path::PathBuf;
 use std::sync::LazyLock;

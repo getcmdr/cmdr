@@ -142,10 +142,10 @@ From the card and David's comments on it (2026-12-15 and 2026-12-19). A builder 
 - **Turning agents on**: there's no agent switch. The socket starts when `developer.mcpEnabled` is on
   (`mcp/config.rs::McpConfig::from_settings_and_env`, read in `lib.rs` setup), and `CMDR_MCP_ENABLED` overrides it **in
   every build**, release included (a gap G0 closes).
-- **Secrets**: macOS keeps them in the legacy login keychain (`secrets/platform/macos/keychain.rs`); dev builds use
-  `CMDR_SECRET_STORE=file` (`secrets.json`). Nothing uses the data protection keychain. `security-framework` 3.7.0 has
-  `PasswordOptions::use_protected_keychain()` (needs the crate's `OSX_10_15` feature, off today) and `set_access_group`.
-  `sha2`, `hmac`, and `blake3` are already in the workspace.
+- **Secrets**: macOS keeps them in the legacy login keychain (`crates/cmdr-secrets/src/platform/macos/keychain.rs`); dev
+  builds use `CMDR_SECRET_STORE=file` (`secrets.json`). Nothing uses the data protection keychain. `security-framework`
+  3.7.0 has `PasswordOptions::use_protected_keychain()` (needs the crate's `OSX_10_15` feature, off today) and
+  `set_access_group`. `sha2`, `hmac`, and `blake3` are already in the workspace.
 - **Signing**: `apps/desktop/src-tauri/Entitlements.plist` is a deliberately empty dict, and `tauri.macos.conf.json`
   points every macOS bundle at it, local builds included. Tauri 2.13.1 (bundler 2.11.1) has no provisioning-profile key;
   the profile ships through `bundle.macOS.files`. The release pipeline signs `Contents/Helpers/cmdr` itself

@@ -21,7 +21,7 @@ pub(crate) const MOUNT_LOG_WORDS: super::MountLogWords = super::MountLogWords {
 };
 
 /// Nothing to hand over: every NetFS mount takes Cmdr's credentials itself, and the Keychain
-/// item Finder saves is Finder's (`secrets/system_keychain_smb.rs` only reads it).
+/// item Finder saves is Finder's (`crates/cmdr-secrets/src/system_keychain_smb.rs` only reads it).
 pub(crate) fn remember_os_sign_in(_server: &str, _username: &str, _password: &str) {}
 
 /// Nothing was handed over.

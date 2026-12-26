@@ -1,6 +1,6 @@
 # State recovery notices: details
 
-Issue #461. Must-knows in `CLAUDE.md`; the backend flow in `apps/desktop/src-tauri/src/state_recovery/DETAILS.md`.
+Issue #461. Must-knows in `CLAUDE.md`; the backend flow in `crates/cmdr-state-recovery/DETAILS.md`.
 
 ## Decisions
 

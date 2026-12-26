@@ -2,7 +2,7 @@
 
 The toast that tells the person Cmdr couldn't read one of its own state files and started it fresh: which state reset,
 and where the old copy went (#461). The backend sets the file aside and queues the notice:
-`apps/desktop/src-tauri/src/state_recovery/CLAUDE.md`.
+`crates/cmdr-state-recovery/CLAUDE.md`.
 
 ## Module map
 
@@ -12,7 +12,7 @@ and where the old copy went (#461). The backend sets the file aside and queues t
 - `unsaved-lists.ts` + `UnsavedListToastContent.svelte`: the sibling notice that a change to a list the person built
   (saved servers, favorites, presets) didn't save (#1502): one toast per `SavedList` (its id), naming the change
   (`UnsavedChange`) and the reason, with "Try again" (`retryUnsavedList`). Backend:
-  `apps/desktop/src-tauri/src/state_recovery/unsaved.rs`.
+  `crates/cmdr-state-recovery/src/unsaved.rs`.
 - Copy: `#lib/intl/messages/en/stateRecovery.json`. IPC: `#lib/tauri-commands/state-recovery.ts`.
 
 ## Must-knows

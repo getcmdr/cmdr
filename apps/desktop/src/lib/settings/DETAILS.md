@@ -875,7 +875,7 @@ Linux without Secret Service) via `crate::secrets`. Access goes through the `sav
 `deleteAiApiKey` Tauri commands; a stored key is never readable from a window (`docs/security.md` § "AI API keys").
 `ai.cloudProviderConfigs` in `settings.json` only holds non-secret fields (`model`, `baseUrl`). This keeps API keys out
 of Time Machine, cloud-sync backups, and any tool that mirrors `~/Library/Application Support`. Same secret store backs
-SMB credentials. See `src-tauri/src/secrets/CLAUDE.md`.
+SMB credentials. See `crates/cmdr-secrets/CLAUDE.md`.
 
 ### What the settings resource shows
 

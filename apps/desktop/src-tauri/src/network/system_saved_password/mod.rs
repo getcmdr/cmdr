@@ -6,7 +6,7 @@
 //! - **The account** ([`account_for`]): an attribute-only lookup that raises no prompt, so the
 //!   sign-in sheet pre-fills it and decides whether to offer "Use the password macOS saved".
 //! - **The password** ([`read_once`]): a data read, which raises macOS's consent dialog
-//!   (`secrets/system_keychain_smb.rs`). ❗ It takes a [`PersonAsked`], which only an IPC command
+//!   (`crates/cmdr-secrets/src/system_keychain_smb.rs`). ❗ It takes a [`PersonAsked`], which only an IPC command
 //!   a person's action sent can mint (`commands.rs` here), so a background thread, prefetch,
 //!   upgrade sweep, or launch path has none to pass: a surprise Keychain prompt there would be
 //!   awkward. ❗ At most once per server per run, a denial included (`SYSTEM_READS`), the rule

@@ -1,7 +1,24 @@
-# Secrets details
+# cmdr-secrets details
 
 Depth for the pluggable secret store. `CLAUDE.md` holds the must-knows; this file holds rationale and Linux migration
 notes.
+
+## The public surface
+
+Kept as narrow as its callers allow, since everything here is next to people's passwords. A new name should say who
+asks.
+
+- `SecretStore` and `SecretStoreError`: every caller, and the fakes that licensing's and the wipe's tests build.
+- `open`, `StoreSetup`, and `OpenedStore`: the app's `secrets.rs` alone, once per run.
+- `item_name`: "Delete all Cmdr data", to name what it couldn't remove.
+- `system_keychain_smb` (macOS): `server_query_candidates`, `account_for_any`, `read_password`, and what the last one
+  answers. The network's two saved-password arms ask.
+- `testing::file_store` (a feature, off in every shipped build): the file store the app's `TestStore` writes to.
+
+No backend is public, so nobody can pick one past `open`. What this needs from the app comes in through `StoreSetup`:
+the data folder (asked only when a file store opens, so a Mac on the Keychain never makes it here), the E2E answer, and
+whether this build honors the plaintext override. **Why the app decides that last one**: it turns on the app's
+`playwright-e2e` feature, and a copy of the feature here could be on or off by itself.
 
 ## Decisions
 
@@ -14,25 +31,25 @@ notes.
 - **`EncryptedFileStore` and `PlainFileStore` have separate `Mutex` statics** (compiled on different platforms).
 - **The Linux probe** (`KeyringStore::is_available()`, a full write-read-delete once at startup) catches locked keyrings
   that silently accept writes without persisting.
-- **The test backend refuses to guess a directory**: `init_store()` returns `TestStore` under `cfg(test)`, and
-  `TestStore` resolves `CMDR_DATA_DIR` fresh on every operation rather than sampling it once, so a test's
-  `crate::test_support::isolate_secrets()` lands whatever order the process-global `LazyLock` initialized in. When that
-  var is unset it panics instead of falling back to the platform data dir. The fallback is the developer's real
-  `secrets.json`: the suite wrote five live fixtures into one, and the entries it left behind then broke
-  `commands::sftp` and `commands::webdav`'s "nothing is stored before anything is saved" opener on every subsequent
-  run, on every branch. `TestStore` is `#[cfg(test)]`-only and the crate has no integration-test targets, so the panic
-  is unreachable from any shipped build. Which tests need the helper, and why the reach is wider than it looks:
-  `docs/testing.md` § "Secret-store isolation (Rust)".
+- **The test backend refuses to guess a directory**: the app's `init_store()` returns `TestStore` under its own
+  `cfg(test)`, so no feature decides whether a test can reach the Keychain, and `TestStore` resolves `CMDR_DATA_DIR`
+  fresh on every operation rather than sampling it once, so a test's `crate::test_support::isolate_secrets()` lands
+  whatever order the process-global `LazyLock` initialized in. When that var is unset it panics instead of falling back
+  to the platform data dir. The fallback is the developer's real `secrets.json`: the suite wrote five live fixtures into
+  one, and the entries it left behind then broke `commands::sftp` and `commands::webdav`'s "nothing is stored before
+  anything is saved" opener on every subsequent run, on every branch. `TestStore` is `#[cfg(test)]`-only and the app has
+  no integration-test targets, so the panic is unreachable from any shipped build. Which tests need the helper, and why
+  the reach is wider than it looks: `docs/testing.md` § "Secret-store isolation (Rust)".
 
 ## Linux migration notes
 
-- **Encrypted-file path**: `~/.local/share/com.veszelovszki.cmdr/credentials.enc`, matching the app data dir
-  convention. (Linux alpha users from before this convention would re-enter SMB passwords after upgrade.)
+- **Encrypted-file path**: `~/.local/share/com.veszelovszki.cmdr/credentials.enc`, matching the app data dir convention.
+  (Linux alpha users from before this convention would re-enter SMB passwords after upgrade.)
 - **A new machine id makes `credentials.enc` unreadable for good** (a home folder restored onto a new install, a cloned
   VM). `get` and `keys` answer the error and touch nothing. The first `set` or `delete` sets the file aside through
-  `state_recovery::set_aside` (`StateFile::Credentials`, one notice) and starts an empty store. Before that, every save
-  read the file first and failed, so no password could ever be saved again (#537). The module also compiles for tests on
-  any Unix (with `cocoon` as a dev-dependency), so these cells run on a Mac.
+  `cmdr_state_recovery::set_aside` (`StateFile::Credentials`, one notice) and starts an empty store. Before that, every
+  save read the file first and failed, so no password could ever be saved again (#537). The module also compiles for
+  tests on any Unix (with `cocoon` as a dev-dependency), so these cells run on a Mac.
 - ❗ **Set-aside needs a key this machine REALLY has.** The machine id is read at every operation (`machine_key`): a
   machine id that exists but can't be read right now (EIO, EACCES) fails the operation, ❌ never the fixed fallback key,
   which would fail to open this machine's own file and set it aside on the next save. The fallback keys only a machine
@@ -42,12 +59,21 @@ notes.
   wrote (container format v1, test-only key); `a_store_file_from_cocoon_0_5_format_v1_still_opens` decrypts it on
   whatever cocoon is linked. ❌ Never regenerate it: add a fixture per new format version instead.
 - ⚠️ **Known limitation: two OSes sharing one home folder** (a dual boot, each with its own machine id) can't share
-  `credentials.enc`: each one's first save sets the other's file aside. A keyring (Secret Service) avoids it; per-id file
-  names would trade it for a restored home starting empty without a notice.
+  `credentials.enc`: each one's first save sets the other's file aside. A keyring (Secret Service) avoids it; per-id
+  file names would trade it for a restored home starting empty without a notice.
 - **`keyring-core` over `keyring = "3"`**: adopted during the keyring v4 ecosystem split, when the canonical `keyring`
   crate became a sample/example crate and the cross-platform API moved to `keyring-core` with each backend shipping
   separately. We picked the zbus-based backend (`zbus-secret-service-keyring-store` with `rt-tokio-crypto-rust`) since
   we already use zbus + tokio + RustCrypto, so no system libdbus is needed.
+
+## Dev, E2E, and the file stores
+
+- File stores follow `CMDR_DATA_DIR`, so dev and prod credentials stay apart. The dev file isn't encrypted: it's the
+  developer's own machine and dev folder. A store on a system backend is kept apart by the instance suffix instead, so a
+  stray dev launch can't mix into prod's items.
+- **`fell_back_to_file`** drives a one-time toast about where credentials are kept (`is_file_backed`). True only for a
+  store that fell back for lack of a keyring; one chosen on purpose answers false, so dev shows no toast.
+- The Keychain listing (`keys`) reads attributes only, which raises no consent dialog.
 
 ## Windows (Credential Manager)
 
@@ -66,8 +92,8 @@ notes.
 - **Errors**: `ERROR_NOT_FOUND` → `NotFound`, `ERROR_NO_SUCH_LOGON_SESSION` (no profile loaded, so no vault) →
   `AccessDenied`, the rest → `Other`. The crate's Win32 error type is private, so `ERROR_ACCESS_DENIED` can only be
   `Other`.
-- **No probe, no fallback.** Credential Manager doesn't accept a write it then drops (the reason Linux probes), and every
-  interactive session has a vault, so the arm always answers `CredentialManagerStore` and `is_file_backed()` stays
+- **No probe, no fallback.** Credential Manager doesn't accept a write it then drops (the reason Linux probes), and
+  every interactive session has a vault, so the arm always answers `CredentialManagerStore` and `is_file_backed()` stays
   false. A vault that's out of reach fails each operation; ❌ secrets never move into a file instead.
 - ❗ **2,560 bytes a secret** (`CRED_MAX_CREDENTIAL_BLOB_SIZE`); past it `set` refuses whole with `Other`. Today's
   secrets (SMB `user\0password`, API keys, the license JSON) fit; a new, larger secret type would need splitting.
@@ -79,9 +105,9 @@ notes.
 - ❗ **A logon without credentials has no vault.** Over key-based OpenSSH (and in other network or S4U logons) every
   call answers `ERROR_NO_SUCH_LOGON_SESSION`, so `AccessDenied` (verified on Windows 10 22H2 build 19045, the builder,
   2026-11-18). An interactive desktop session, a CI runner, and SYSTEM have one.
-- **Tested on the builder** against the real Credential Manager under a `CmdrTest-<tag>-<pid>` service whose
-  credentials each test deletes on drop (`credential_manager.rs` tests). Over SSH they fail for the reason above; run
-  the test binary from a scheduled task as SYSTEM instead (all five passed that way, none left behind, 2026-11-18).
+- **Tested on the builder** against the real Credential Manager under a `CmdrTest-<tag>-<pid>` service whose credentials
+  each test deletes on drop (`credential_manager.rs` tests). Over SSH they fail for the reason above; run the test
+  binary from a scheduled task as SYSTEM instead (all five passed that way, none left behind, 2026-11-18).
 
 ## `system_keychain_smb.rs` mechanics (macOS)
 
