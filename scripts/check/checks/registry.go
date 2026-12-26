@@ -2245,8 +2245,10 @@ var AllChecks = []CheckDefinition{
 		IsFast:      true,
 		// Pure Go over the manifests, the registry, and the Windows allowlist: no
 		// cargo, no compile.
+		// The share-list cases ride along only because `cmdr-network` embeds them
+		// (`TestRustInputsCoverEveryEmbeddedFile`); this check never reads them.
 		Inputs: inputs(
-			[]string{"Cargo.toml", "apps/desktop/src-tauri/Cargo.toml", "crates/**"},
+			[]string{"Cargo.toml", "apps/desktop/src-tauri/Cargo.toml", "crates/**", "apps/desktop/src/lib/servers/share-list-path-cases.json"},
 			runnerDataInputs("member-coverage-allowlist.json"),
 		),
 		Run: RunWorkspaceMemberCoverage,
@@ -2275,8 +2277,10 @@ var AllChecks = []CheckDefinition{
 		IsFast:      true,
 		// `cargo metadata` over the workspace plus a source walk of the crates whose
 		// public surface is capped; no compile, so it's cheap enough for the fast lane.
+		// The share-list cases ride along only because `cmdr-network` embeds them
+		// (`TestRustInputsCoverEveryEmbeddedFile`); this check never reads them.
 		Inputs: inputs(
-			[]string{"Cargo.toml", "Cargo.lock", "apps/desktop/src-tauri/Cargo.toml", "crates/**"},
+			[]string{"Cargo.toml", "Cargo.lock", "apps/desktop/src-tauri/Cargo.toml", "crates/**", "apps/desktop/src/lib/servers/share-list-path-cases.json"},
 		),
 		Run: RunIndexCrateIsolation,
 	},
