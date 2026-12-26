@@ -1428,6 +1428,7 @@ dependencies = [
  "cmdr-s3",
  "cmdr-saved-servers",
  "cmdr-search",
+ "cmdr-secrets",
  "cmdr-sftp",
  "cmdr-smb",
  "cmdr-state-recovery",
@@ -1442,7 +1443,6 @@ dependencies = [
  "cmdr-visits",
  "cmdr-volumes",
  "cmdr-webdav",
- "cocoon",
  "core-foundation 0.10.1",
  "core-services",
  "criterion",
@@ -1463,7 +1463,6 @@ dependencies = [
  "image",
  "jiff 1.1.1",
  "kamadak-exif",
- "keyring-core",
  "libc",
  "log",
  "mdns-sd",
@@ -1532,12 +1531,10 @@ dependencies = [
  "webview2-com",
  "windows 0.62.2",
  "windows-core 0.62.2",
- "windows-native-keyring-store",
  "windows-sys 0.61.2",
  "wiremock",
  "xattr",
  "zbus 5.19.0",
- "zbus-secret-service-keyring-store",
  "zip",
 ]
 
@@ -2234,6 +2231,26 @@ dependencies = [
  "time",
  "tokio-util",
  "unicode-normalization",
+]
+
+[[package]]
+name = "cmdr-secrets"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "cmdr-state-recovery",
+ "cocoon",
+ "core-foundation 0.10.1",
+ "keyring-core",
+ "log",
+ "regex",
+ "security-framework",
+ "security-framework-sys",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "windows-native-keyring-store",
+ "zbus-secret-service-keyring-store",
 ]
 
 [[package]]

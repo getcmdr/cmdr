@@ -30,7 +30,7 @@ fn test_encryption_roundtrip() {
 fn a_store_file_from_cocoon_0_5_format_v1_still_opens() {
     let fixture = PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/src/secrets/engine/testdata/credentials-cocoon-0.5.enc"
+        "/src/testdata/credentials-cocoon-0.5.enc"
     ));
     let raw = std::fs::read(&fixture).expect("the fixture is committed");
     assert_eq!(
@@ -69,8 +69,8 @@ fn test_read_store_missing_file() {
 
 // ── A file this machine can't read (#537) ────────────────────────────
 
-use crate::state_recovery::{StateFile, StateRecovery, testing as recovery};
 use cmdr_fs::testing::TestDir;
+use cmdr_state_recovery::{StateFile, StateRecovery, testing as recovery};
 
 /// `credentials.enc` written under one machine's key, then opened under another's: a home
 /// folder restored onto a new install, or a cloned VM.

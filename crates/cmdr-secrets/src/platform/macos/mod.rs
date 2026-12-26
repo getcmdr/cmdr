@@ -2,7 +2,7 @@
 
 mod keychain;
 
-use crate::secrets::engine::{OpenedStore, SecretStoreError};
+use crate::{OpenedStore, SecretStoreError};
 use log::info;
 use std::path::PathBuf;
 

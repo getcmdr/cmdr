@@ -1,3 +1,12 @@
+// The lint set this crate is held to lives in the workspace root's
+// `[workspace.lints]`, opted into by `Cargo.toml`'s `lints.workspace = true`.
+// `unused_crate_dependencies` can't go with them: it's judged per compilation
+// unit, so it belongs on the lib alone. `missing_docs` and `unreachable_pub` are
+// this crate's own contract, as in every crate whose surface is capped.
+#![warn(unused_crate_dependencies)]
+#![warn(unreachable_pub)]
+#![deny(missing_docs)]
+
 //! Generic key-value secret storage with pluggable backends.
 //!
 //! Backend selection happens in [`open`], which the host calls once and keeps:
@@ -39,8 +48,11 @@ pub enum SecretStoreError {
 
 /// Generic key-value secret storage.
 pub trait SecretStore: Send + Sync {
+    /// Stores `value` under `key`, over what was there.
     fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretStoreError>;
+    /// The secret under `key`, or `NotFound`.
     fn get(&self, key: &str) -> Result<Vec<u8>, SecretStoreError>;
+    /// Removes `key`, or `NotFound`.
     fn delete(&self, key: &str) -> Result<(), SecretStoreError>;
     /// Every key this store holds for Cmdr (this instance's, on the Keychain), so "Delete all Cmdr
     /// data" can remove each one. ❌ No default impl: a backend that forgot it would leave every
@@ -121,7 +133,7 @@ fn plaintext_override(secret_store_env: Option<&str>, e2e_mode: bool, honored: b
 }
 
 /// For the host's tests, which keep their secrets in a folder of their own.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing {
     use std::path::PathBuf;
 

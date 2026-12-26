@@ -1,7 +1,7 @@
 //! macOS Keychain backend via `security-framework`.
 
 use super::super::service_name::service_name;
-use crate::secrets::engine::{SecretStore, SecretStoreError};
+use crate::{SecretStore, SecretStoreError};
 use cmdr_fs::log_private::LogPrivate;
 use log::debug;
 use security_framework::item::{ItemClass, ItemSearchOptions, Limit, SearchResult};
@@ -13,7 +13,7 @@ pub(super) fn item_name() -> &'static str {
 }
 
 /// Stores secrets in the macOS Keychain.
-pub struct KeychainStore;
+pub(crate) struct KeychainStore;
 
 impl SecretStore for KeychainStore {
     fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretStoreError> {

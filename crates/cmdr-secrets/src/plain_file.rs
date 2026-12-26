@@ -19,12 +19,12 @@ static FILE_STORE_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 struct StoreContents(HashMap<String, Vec<u8>>);
 
 /// Stores secrets as plain JSON on disk.
-pub struct PlainFileStore {
+pub(crate) struct PlainFileStore {
     path: PathBuf,
 }
 
 impl PlainFileStore {
-    pub fn new(dir: PathBuf) -> Self {
+    pub(crate) fn new(dir: PathBuf) -> Self {
         Self {
             path: dir.join("secrets.json"),
         }
