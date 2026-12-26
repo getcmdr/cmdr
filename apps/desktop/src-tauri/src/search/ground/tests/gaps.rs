@@ -5,6 +5,7 @@ use crate::search::execute::run_blocking_on;
 use crate::search::execute::testing::run_live_into;
 use crate::search::live::events::CollectorSearchEventSink;
 use cmdr_fs::testing::test_volume_id;
+use cmdr_index::store::{EntryRow, IndexStore, ROOT_ID};
 use cmdr_search::run::SearchRunCoverage;
 
 /// Enter, and everything the note above the results is made of.
@@ -147,6 +148,77 @@ fn a_drive_indexed_after_a_search_in_a_folder_is_searched_whole() {
     assert_eq!(found(&typed(query("", "a"))), whole, "typed");
 }
 
+/// Save files into the drive's index under `ids`, as one of a scan's parallel walkers does. Each file is
+/// named after its id.
+fn save_files(bench: &Bench, ids: std::ops::Range<i64>) {
+    let db = bench.data.path().join(format!("index-{VOLUME_ID}.db"));
+    let conn = IndexStore::open_write_connection(&db).expect("write connection");
+    let rows: Vec<EntryRow> = ids
+        .map(|id| EntryRow {
+            id,
+            parent_id: ROOT_ID,
+            name: format!("late-{id}"),
+            is_directory: false,
+            is_symlink: false,
+            logical_size: Some(1),
+            physical_size: Some(1),
+            modified_at: None,
+            inode: None,
+            tags: Vec::new(),
+        })
+        .collect();
+    IndexStore::insert_entries_v2_batch(&conn, &rows).expect("save the files");
+}
+
+/// A scan's walkers take their ids before their rows are saved, so a file can land below one a search has
+/// read already. While the scan runs a search goes on with what it has, and the first one after it finds
+/// every file (#2571).
+#[test]
+fn a_file_saved_below_the_newest_one_is_found_right_after_the_scan() {
+    let bench = Bench::with(&drive_of(&[("t/x.txt", 1)]));
+    bench.index_folder("");
+    let count = || typed(query("", "late-*")).total_count;
+    assert_eq!(count(), 0);
+
+    let scan = volumes::scan_running_for_test(VOLUME_ID);
+    save_files(&bench, 1_010..1_020);
+    // A folder the arena may lack is what makes a typed search of the whole drive catch up.
+    volumes::mark_shown_beyond(VOLUME_ID, &[at("t")]);
+    assert_eq!(count(), 10);
+    save_files(&bench, 1_000..1_010);
+    let arenas = volumes::arenas_built_for_test();
+    volumes::mark_shown_beyond(VOLUME_ID, &[at("t")]);
+    count();
+    assert_eq!(
+        volumes::arenas_built_for_test(),
+        arenas,
+        "nothing is read whole during the scan"
+    );
+    drop(scan);
+
+    assert_eq!(count(), 20, "typed");
+    assert_eq!(enter("", "late-*").match_count, 20, "on Enter");
+    assert_eq!(volumes::arenas_built_for_test(), arenas + 1, "read whole once");
+
+    // Outside a scan, new rows are topped up as ever.
+    save_files(&bench, 1_020..1_030);
+    volumes::mark_shown_beyond(VOLUME_ID, &[at("t")]);
+    assert_eq!(typed(query("t", "late-*")).total_count, 0);
+    assert_eq!(count(), 30);
+    assert_eq!(volumes::arenas_built_for_test(), arenas + 1);
+}
+
+/// The same on Enter, where the first search after the scan is a live one.
+#[test]
+fn enter_finds_a_file_saved_below_the_newest_one() {
+    let bench = Bench::with(&drive_of(&[("t/x.txt", 1)]));
+    bench.index_folder("");
+    save_files(&bench, 1_010..1_020);
+    assert_eq!(enter("", "late-*").match_count, 10);
+    save_files(&bench, 1_000..1_010);
+    assert_eq!(enter("", "late-*").match_count, 20);
+}
+
 /// An agent's look at one index ([`run_blocking_on`]) starts from the same arena, and it names what it
 /// didn't search, so a folder it lacks would pass for one without a copy.
 #[test]
@@ -177,7 +249,7 @@ fn typing_in_the_middle_of_a_long_walk_finds_what_is_listed() {
     bench.index_folder("b");
     // The root is listed and its thousands of folders are known by name, as a walk leaves them.
     let db = bench.data.path().join(format!("index-{VOLUME_ID}.db"));
-    let conn = cmdr_index::store::IndexStore::open_write_connection(&db).expect("write connection");
+    let conn = IndexStore::open_write_connection(&db).expect("write connection");
     conn.execute_batch(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10100)
          INSERT INTO entries (parent_id, name, name_folded, is_directory) SELECT 1, 'w' || i, 'w' || i, 1 FROM n;

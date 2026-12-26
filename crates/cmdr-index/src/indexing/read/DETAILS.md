@@ -339,15 +339,21 @@ coverage — permanently invisible to search, with nothing to trigger a re-walk.
 
 ### The freshness token
 
-`CoverageToken` is the volume's `current_epoch` paired with the highest entry id the database has handed out. Ids come
-from one monotonic per-volume counter, so any walk that writes rows moves the pair, and both halves are an index seek
-rather than a scan. It's opaque and equality-only on purpose: the only question worth asking is "is the snapshot I'm
-serving the covered half from still the one this answer describes?". `Index::coverage_token(volume_id)` reads it without
-doing a descent, which is what a caller takes when it loads that snapshot.
+`CoverageToken` is the volume's `current_epoch`, the highest entry id in the database, and how often rows arrived below
+that id. Ids come from one monotonic per-volume counter, so any walk that writes rows moves one of them, and each is an
+index seek rather than a scan. It's opaque and equality-only on purpose: the only question worth asking is "is the
+snapshot I'm serving the covered half from still the one this answer describes?". `Index::coverage_token(volume_id)`
+reads it without doing a descent, which is what a caller takes when it loads that snapshot.
 
 Rejected as the token: `Index::search_generation`, which is process-global, fed only by root's writer, stamped `0` for
 every non-root volume, and ticks about 5.7 times a second on an idle boot disk. And `current_epoch` alone, which a walk
 never bumps.
+
+**The third part is for a copy that's topped up by id.** Parallel walkers take ids before their rows are saved, so a
+batch can land below one that's in already. The watermark doesn't move then, and "the rows past my highest id" misses it
+for good. `insert_entries_v2_batch` counts such a batch in `meta` (`late_rows`) in the rows' own transaction, and a
+truncate counts as one, since ids start over. `CoverageToken::only_grew_upward_since` is the question search asks
+(`apps/desktop/src-tauri/src/search/DETAILS.md` § "Decision 12").
 
 **It's a watermark, not a version, and the difference has one real edge.** Deleting the highest-id row lowers the mark,
 so an unequal token means "something changed", never "this one is newer" — ❌ don't order two tokens or treat one as a

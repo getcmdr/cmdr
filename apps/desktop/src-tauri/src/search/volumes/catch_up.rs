@@ -6,7 +6,10 @@ use std::time::{Duration, Instant};
 use cmdr_fs::volume::VolumeId;
 
 use super::live_arenas::{self, LiveArena, PATIENCE};
-use super::{LoadedVolume, SEARCH_INDICES, VolumeLoad, ensure_volume, get_loaded_raw, load_gate};
+use super::{
+    LoadedVolume, SEARCH_INDICES, SearchDirs, VolumeLoad, ensure_volume, get_loaded_raw, load_gate, owes_a_whole_read,
+    read_whole_again,
+};
 use crate::ignore_poison::IgnorePoison;
 use crate::index_host::index;
 use crate::search::index::{SearchIndex, read_created_rows};
@@ -23,7 +26,8 @@ use crate::search::query::to_index_relative;
 /// ([`read_created_rows`]), which is the half a coverage answer depends on:
 /// a few milliseconds and a few MB where a rebuild read every row again and held a
 /// second copy of the arena through its merge (`search/DETAILS.md` § "Decision 12").
-/// A volume that isn't warm any more loads cold, which is newer than any answer.
+/// A volume that isn't warm any more loads cold, which is newer than any answer, and one that
+/// [`owes_a_whole_read`] is read again whole.
 ///
 /// The caller drops its own handle to the arena first, or the catch-up has to copy
 /// it rather than extend it.
@@ -55,6 +59,21 @@ pub(super) fn catch_up_within(volume_id: &str, asked_at: Instant, patience: Dura
         // Both taken BEFORE the rows, as a load's are (see `load_volume_blocking`).
         let read_started_at = Instant::now();
         let coverage_token = index().coverage_token(&VolumeId::from_wire(volume_id));
+        if owes_a_whole_read(volume_id, &warm, &[coverage_token]) {
+            drop(warm);
+            if live_arenas::wait_for_room(volume_id, patience.saturating_sub(asked_at.elapsed())) {
+                let Some(dirs) = SearchDirs::current() else {
+                    return VolumeLoad::Failed("search data dir not initialized".to_string());
+                };
+                log::debug!("Search index of '{volume_id}' read again whole: a scan saved rows out of order");
+                return read_whole_again(volume_id, &dirs);
+            }
+            log::warn!("Search index of '{volume_id}' not read again, other searches keep reading two arenas of it");
+            if let Some(warm) = get_loaded_raw(volume_id) {
+                return VolumeLoad::Loaded(warm);
+            }
+            continue;
+        }
         let created = match read_created_rows(&warm.index, &warm.pool) {
             Ok(created) => created,
             Err(e) => return VolumeLoad::Failed(format!("catch up '{volume_id}': {e}")),

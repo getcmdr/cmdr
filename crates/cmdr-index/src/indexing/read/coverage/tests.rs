@@ -13,7 +13,7 @@ use rusqlite::Connection;
 use super::*;
 use crate::indexing::aggregator::compute_all_aggregates;
 use crate::indexing::scanner::exclusion_policy_fingerprint;
-use crate::indexing::store::{EXCLUSION_POLICY_KEY, ROOT_ID};
+use crate::indexing::store::{EXCLUSION_POLICY_KEY, EntryRow, ROOT_ID};
 
 // ── Fixture plumbing ─────────────────────────────────────────────────
 
@@ -716,6 +716,40 @@ fn an_unchanged_index_reports_an_unchanged_token() {
     let conn = open_test_index();
     insert_dir(&conn, ROOT_ID, "projects");
     assert_eq!(coverage(&conn, "/").token, coverage(&conn, "/").token);
+}
+
+/// Parallel walkers take ids before their rows are saved, so a batch can land below one that's in
+/// already. Whoever read the rows past its highest id has to hear of it: the watermark alone doesn't move.
+#[test]
+fn a_batch_landing_below_another_is_told_apart_from_one_above() {
+    let conn = open_test_index();
+    let land = |ids: std::ops::Range<i64>| {
+        let rows: Vec<EntryRow> = ids
+            .map(|id| EntryRow {
+                id,
+                parent_id: ROOT_ID,
+                name: format!("file-{id}"),
+                is_directory: false,
+                is_symlink: false,
+                logical_size: None,
+                physical_size: None,
+                modified_at: None,
+                inode: None,
+                tags: Vec::new(),
+            })
+            .collect();
+        IndexStore::insert_entries_v2_batch(&conn, &rows).expect("insert a batch");
+        coverage(&conn, "/").token
+    };
+    let first = land(100..110);
+    let above = land(200..210);
+    assert!(above.only_grew_upward_since(&first));
+    let below = land(150..160);
+    assert!(!below.only_grew_upward_since(&above));
+    assert_ne!(below, above, "the same highest id, and not the same rows");
+    let above_again = land(300..310);
+    assert!(above_again.only_grew_upward_since(&below));
+    assert!(!above_again.only_grew_upward_since(&above), "it stays told");
 }
 
 // ── The measured exit criterion ──────────────────────────────────────

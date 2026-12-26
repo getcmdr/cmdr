@@ -26,7 +26,8 @@ machine's calendar (`cmdr_agent_tools::zone::SystemZone`) and the home folder.
 - **A stale root arena is SERVED**, refreshed in the background: ❌ never reload-on-mismatch. Two searches CATCH UP
   first (append created rows, ❌ never reload whole): one limited to a folder (❌ not the drive's root), and
   one whose coverage answer the arena can't honor, or the NEXT query silently returns fewer. `LoadedVolume::honors`:
-  equal tokens or rows READ after the answer, ❌ never token alone.
+  equal tokens or rows READ after the answer, ❌ never token alone. One exception: rows a scan saved out of id order are
+  missed by every catch-up, so the arena is read again whole once the scan is over (`owes_a_whole_read`).
 - **At most two arenas per volume**: a new one asks `volumes/live_arenas.rs` first.
 - **Superseding a run ≠ cancelling it**: events stop, its reads run on, and stop with the last run on them. Cancel is the dialog close (which SPARES
   `keep_run_id`), Escape, or quit — ❌ never the arena idle-drop, `RunOrigin::Dialog` only.

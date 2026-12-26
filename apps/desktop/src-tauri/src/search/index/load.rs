@@ -174,11 +174,11 @@ fn load_range(
 /// They keep a warm arena honest after a walk wrote rows behind it, without a rebuild's
 /// full read and arena-sized peak ([`SearchIndex::append_created`] puts them in).
 ///
-/// **Why that is every created row.** Ids come from the volume writer's one counter,
-/// which only climbs within a process, so a row created after the arena's read has
-/// an id past everything it read. The arena and the coverage token lean on the same
-/// property, with the same edge across a restart (`cmdr-index`'s `read/DETAILS.md`
-/// § "The freshness token"), and a restart drops every arena anyway.
+/// **Why that is every created row, outside a scan.** Ids come from the volume writer's one
+/// counter, which only climbs within a process, so a row created after the arena's read has
+/// an id past everything it read. A restart drops every arena. A scan's parallel walkers take
+/// ids before their rows are saved, so there a lower one can land later: the arena is then read
+/// again whole (`volumes::owes_a_whole_read`).
 ///
 /// **What it doesn't carry**: rows deleted or updated since the read. Those stay as
 /// the arena read them, the same staleness background indexing leaves in any warm
