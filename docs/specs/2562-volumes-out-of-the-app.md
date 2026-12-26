@@ -37,11 +37,10 @@ edit to eject would rebuild 24,000 lines of network.
    The app keeps `state_recovery/` (who hears, the two events, and the plugin stores' check, 440 lines nothing below the
    app asks for) and `secrets.rs` (the one store). Both re-export what callers ask, so few changed. § "What piece 3
    taught".
-4. **The network** (`network`, 24,125 / 23,752) into `cmdr-network`. The largest; two landings.
-   - First landing, still in the app: done. `network` takes everything as arguments, from
-     `crates/cmdr-network/src/from_app.rs`'s `FromApp`; the app keeps the one instance in `network_host.rs`, answered by
-     `host_wiring/network.rs`.
-   - Second landing: the move. What's left, and in what order: § "Piece 4: the move".
+4. **The network**: done, in `crates/cmdr-network`. The app keeps `network_host.rs` (the one instance of what it hands
+   in, answered by `host_wiring/network.rs`), the commands, the event payloads (`events/network_mapping.rs`), and
+   `network_cells/` (the tests whose subject is a pane, a running operation, or a command). § "What piece 4's second
+   landing taught".
 5. **The drives' life** (`volume_lifecycle` and the volume wiring, 16,365 / 13,932) into `cmdr-drives`.
    - Needs: registry 26, broadcast 25, listings 15, index 12, host 6, write engine 3: 87 calls.
    - Eject's Shell calls are in `cmdr-os-shell` already.
@@ -67,12 +66,14 @@ one-minute load in brackets), 2026-12-26:
 - **State recovery, in the app**: 31, 25, and 36 s (9). **In `cmdr-state-recovery`**: 3.0, 1.5, and 1.5 s (11).
 - **Secrets, in the app**: 43, 24, and 32 s (11 to 20). **In `cmdr-secrets`**: 3.2, 1.6, and 1.5 s (10 to 11).
 - **An app test after an edit in `cmdr-secrets`**: 38 s (10), one run.
+- **The network, on the M1 builder, in the app**: 24.5, 23.6, and 23.7 s (3 to 4). **In `cmdr-network`**: 4.2, 4.2, and
+  4.1 s (11 to 12). **An app test after an edit in `cmdr-network`**: 23.3 and 23.4 s (5 to 6).
 - **The file tools, in the app**: 30, 28, and 29 s (5).
 - **The file tools, in `cmdr-file-tools`**: 5.8, 6.5, and 6.3 s (8 to 9).
 - **An app test after an edit in `cmdr-file-tools`**: 52 and 43 s, with the Mac busy (35 to 43), so not to be compared.
 
 So a crate pays off about five to eightfold for the tests that move with their code, and changes nothing for a test that
-stays in the app. The app itself is at about half the 60 s the issue names. **Next**: piece 4's second landing.
+stays in the app. The app itself is at about half the 60 s the issue names. **Next**: piece 5.
 
 ## What piece 1 taught
 
@@ -128,36 +129,22 @@ stays in the app. The app itself is at about half the 60 s the issue names. **Ne
 - **Handing things in adds lines**: `smb_upgrade.rs` went over the length limit. Its adopter pass now sits in
   `smb_launch_upgrade.rs`, beside its only user.
 
-## Piece 4: the move
+## What piece 4's second landing taught
 
-**What still names the app**, in code (counted 2026-12-26). `volumes`, `state_recovery`, `secrets::system_keychain_smb`,
-and `ignore_poison` don't count: each re-exports a crate, so the script renames them.
-
-- **Answers to hand in**: `test_mode` 4 (whether to adopt the machine's mounts, twice; an E2E run; the stubbed
-  share-list refusal, E2E builds only), `security_log`'s two notes (called from `smb_client` and `smb_connect_failure`),
-  `managed_policy` 3 (hand in the one `bool` it's asked for), `favorites` 2 (`smb_move_landing.rs`; ❗ they follow
-  BEFORE the panes hear, so it's an awaited answer, ❌ not part of `VolumeNews::share_moved`), `after_update` 1,
-  `platform::capabilities` 1, `platform::LinuxDistro` 1.
-- **Small modules that go below both**: `timestamps` 15 (36 other app files use it) and `native_text` 1. `subprocess` is
-  in `cmdr-os-shell` already.
-- **`system_saved_password/commands.rs`**: two `tauri` commands, the last `AppHandle` in the module. ❗ That file is
-  also the only place that can make a `PersonAsked`, the proof that a person asked for macOS's password. If the commands
-  stay in the app, the crate has to let the app make one, and then any app code can: keep it to one public constructor,
-  and list it in the root `clippy.toml` beside `read_password`, so clippy refuses every call without an `#[expect]` (it
-  goes by the item itself, so a rename or a re-export doesn't slip past, as it would a text search). ❗ A crate with a
-  `clippy.toml` of its own doesn't read the root's, so `cmdr-network` gets none, or copies both lines. The other way to
-  the password window, "Use saved password" on a mounted share, takes no `PersonAsked` yet: have it take one too.
-- **IPC types**: 28 `specta::Type` derives in 20 files stay on the types, as in piece 3. The event payloads are out
-  already (`events/network_mapping.rs`).
-- **Tests that must stay in the app**, since their subject is above the network: the `smb_switched_off*` suites (write
-  engine, viewer), the engine cells of `share_list_volume_test.rs`, and the four SFTP and WebDAV cells that go through
-  `commands::servers`. The rest only need `cmdr_network::testing` to build its registry and host without the app's.
-- The script has to reach strings too: 14 `deserialize_with = "crate::state_recovery::lenient_entries"`.
-
-**Would I cut the move in two? Yes, but not by files.** First a small landing in the app that hands in the answers above
-and sinks the two small modules: about ten call sites, reviewable by reading. Then the whole module in one move by
-script. Sending the saved lists ahead (about 2,200 lines) isn't worth a landing of its own: a script moves 2,000 lines
-as surely as 24,000, and the lists would need their module path, their visibility, and their docs changed twice.
+- **The tests were the larger half of the work.** The code left with one script; the tests first had to stop naming the
+  app. What needs the running app moved to `network_cells/` before the move, so the move split nothing.
+- **A test guard inside a crate needs a feature.** The app's tests link the crate without `cfg(test)`, so a guard on
+  `cfg(test)` alone is off exactly there. `any(test, feature = "testing")`, with the app turning `testing` on as a
+  dev-dependency.
+- **Start with everything `pub(crate)`, and let the compiler open what the app calls**, on all three systems and with
+  the E2E features: each asks for items the others don't.
+- **A doc comment on a command or a wire type stays as it was, module path included**, or `bindings.ts` changes.
+- **A checker that reads source can go quiet or wrong after a move.** `type-drift` skips a file it can't find and says
+  OK, and reads the `serde` line only right above an enum. Run it from before the move on the old files to compare.
+- **Another `network` exists** (`crates/cmdr-index/src/media_index/network`), so a script over docs has to leave bare
+  `network/…` references there alone, and the frontend's `network/DETAILS.md` too.
+- **`.github/` names source paths** (the change filter in `ci.yml`, CodeQL's accepted findings). `ci-coverage` fails
+  until they follow a move.
 
 ## What piece 6 taught
 

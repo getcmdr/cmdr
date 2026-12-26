@@ -261,7 +261,7 @@ pub struct VolumeReconnectRequested {
 /// silent, and the share keeps working at a fraction of the speed. The frontend
 /// raises a notice with a retry button.
 ///
-/// Emitted at most once per server per app run (`cmdr_network::os_mount_notice`), so a
+/// Emitted at most once per server per app run (`network::os_mount_notice`), so a
 /// NAS whose password went stale speaks once rather than once per mounted share.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]

@@ -299,7 +299,7 @@ use cmdr_network::os_mount::{self, MountError, MountResult};
 ///   becomes the server's session credential once the mount proves it)
 /// * `password` - Optional password for authentication. With neither, the mount
 ///   signs in as the server's session credential, else its stored password, read
-///   at most once per session (`cmdr_network::share_list_sign_in::mount_with_session`)
+///   at most once per session (`network::share_list_sign_in::mount_with_session`)
 /// * `port` - SMB port (default 445)
 /// * `timeout_ms` - Optional timeout in milliseconds (default: 20000)
 /// * `host_name` - The name the person knows the server by (the discovery list's
@@ -309,7 +309,7 @@ use cmdr_network::os_mount::{self, MountError, MountResult};
 ///   off by. `None` can't be called off.
 ///
 /// ❗ A mount that went through is SAVED as a share place, with the account it
-/// signed in as (`cmdr_network::smb_saved_shares`, `crates/cmdr-network/DETAILS.md` § "Saved SMB shares"):
+/// signed in as (`network::smb_saved_shares`, `network/DETAILS.md` § "Saved SMB shares"):
 /// this is Cmdr's own mount, which is someone's intent, unlike the mounts the
 /// watcher and the upgrade paths see.
 ///
@@ -450,7 +450,7 @@ pub async fn mount_network_share(
 ///
 /// Called from the "Connect directly for faster access" UI action. Every answer,
 /// a volume that's gone or isn't an SMB mount included:
-/// `cmdr_network::smb_connect_directly::UpgradeResult`.
+/// `network::smb_connect_directly::UpgradeResult`.
 #[tauri::command]
 #[specta::specta]
 pub async fn upgrade_to_smb_volume(volume_id: String) -> UpgradeResult {
@@ -464,7 +464,7 @@ pub async fn upgrade_to_smb_volume(volume_id: String) -> UpgradeResult {
 
 /// Whether the SMB share behind `volume_id` may use Cmdr's fast direct connection
 /// (the per-share switch), or `None` when there's no SMB share behind it to ask
-/// about. See `cmdr_network::smb_direct_switch`.
+/// about. See `network::smb_direct_switch`.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_smb_direct_connection_enabled(volume_id: String) -> Option<bool> {
@@ -473,7 +473,7 @@ pub async fn get_smb_direct_connection_enabled(volume_id: String) -> Option<bool
 
 /// Switches the SMB share behind `volume_id` onto or off Cmdr's fast direct
 /// connection. Off closes the share's direct connection now, whatever is running on it; on
-/// only saves, and the caller runs "Connect directly". See `cmdr_network::smb_direct_switch`.
+/// only saves, and the caller runs "Connect directly". See `network::smb_direct_switch`.
 #[tauri::command]
 #[specta::specta]
 pub async fn set_smb_direct_connection_enabled(volume_id: String, enabled: bool) -> DirectConnectionSwitch {
@@ -482,7 +482,7 @@ pub async fn set_smb_direct_connection_enabled(volume_id: String, enabled: bool)
 
 /// Lets a share connect directly again, by the names its refusal carried
 /// (`MountError::DirectConnectionOff`): the offer a share kept inside Cmdr only makes when
-/// it's opened while switched off. See `cmdr_network::smb_direct_switch`.
+/// it's opened while switched off. See `network::smb_direct_switch`.
 #[tauri::command]
 #[specta::specta]
 pub async fn allow_smb_direct_connection(server: String, share: String) {
@@ -492,7 +492,7 @@ pub async fn allow_smb_direct_connection(server: String, share: String) {
 
 /// Where `..` in the top folder of the SMB share behind `volume_id` leads (the server
 /// and its name), plus the share's own "Show “..”" choice, or `None` when no SMB
-/// share is behind it. See `cmdr_network::smb_share_parent`.
+/// share is behind it. See `network::smb_share_parent`.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_smb_share_parent(volume_id: String) -> Option<ShareParent> {

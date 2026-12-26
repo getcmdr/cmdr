@@ -26,7 +26,7 @@
 //! switches Cmdr off and on, and nothing else tells them so. [`effective_notice`]
 //! promotes that one case, and the event says `after_update` so the notice can
 //! name the update as the likely cause. Only where the OS has that permission
-//! ([`update_explains_a_block`]): on Linux and Windows a blocked dial is a firewall
+//! ([`ThisRun::update_explains_a_block`](crate::from_app::ThisRun::update_explains_a_block)): on Linux and Windows a blocked dial is a firewall
 //! whichever launch it is, and the frontend words it so.
 
 use crate::NetworkHost;

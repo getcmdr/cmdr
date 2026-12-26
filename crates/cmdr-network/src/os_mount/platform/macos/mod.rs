@@ -6,7 +6,6 @@ mod smbutil;
 
 use cmdr_smb::{ShareListError, ShareListResult};
 
-pub use super::unix::smb_mounts_from_host;
 pub use mount::{mount_share_sync, unmount_smb_shares_from_host};
 pub(crate) use smbutil::{list_shares_cli_as_guest, list_shares_cli_on_open_session};
 
@@ -91,6 +90,11 @@ fn process_name(pid: u32) -> Option<String> {
     let written = usize::try_from(written).ok().filter(|&n| n > 0)?;
     let bytes = buffer.get(..written)?;
     Some(String::from_utf8_lossy(bytes).into_owned())
+}
+
+/// The SMB mounts from `targets`: the kernel's mount table names them all.
+pub fn smb_mounts_from_host(targets: &[crate::server_identity::SmbServer]) -> Vec<String> {
+    super::unix::smb_mounts_from_host(targets)
 }
 
 #[cfg(test)]

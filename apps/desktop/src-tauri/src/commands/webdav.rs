@@ -67,7 +67,7 @@ impl From<UnattendedReconnect> for WebdavUnattendedReconnect {
 /// here, unlike `approve_sftp_host_key`: only this exact fingerprint is ever
 /// trusted, so a pin of a certificate the server has since replaced trusts
 /// nothing, and the next dial shows the new one as CHANGED
-/// (`cmdr_network::webdav_certificates`).
+/// (`network::webdav_certificates`).
 ///
 /// ❗ On a blocking task: the write is a durable temp-and-rename.
 #[tauri::command]
