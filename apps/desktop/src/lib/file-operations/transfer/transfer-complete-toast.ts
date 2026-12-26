@@ -53,6 +53,7 @@ import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import { askedAboutArchiveSentences } from './asked-about-archive'
 import { leftOutSentences } from './compress-left-out'
+import { composeExtractOutcome } from './extract-complete-toast'
 import { lockedKeptSentences } from './locked-kept'
 import { composeOutOfReachToast, countsWithinReach } from './out-of-reach-toast'
 import { trashRefusedCountSentence, trashRefusedReasons } from './trash-refused-messages'
@@ -80,6 +81,8 @@ export interface TransferCompleteToastInput {
   /** The name of the one item an in-place operation started on, as a person reads it, when it
    *  started on exactly one. Change attributes names it in place of "1 item". */
   onlyName?: string
+  /** The name of the archive a `copy` extracted, as a person reads it. Absent on a plain copy. */
+  extractedArchive?: string
   /** What a cross-filesystem move left in the source because it never carried it: items that
    *  appeared there mid-move (a download finishing, a sync app), and originals saved over after
    *  their copy started. Absent on the ordinary move, and on every copy. Adds a sentence per kind;
@@ -224,7 +227,7 @@ function completionLevel(input: TransferCompleteToastInput, somethingUnsettled: 
   if ((input.keptAside?.length ?? 0) > 0) return 'info'
   const { filesSkipped } = countsWithinReach(input)
   const didNothing = itemsDone(input) === 0 && (input.foldersRemoved ?? 0) === 0
-  return filesSkipped > 0 && didNothing ? 'info' : 'success'
+  return didNothing && (filesSkipped > 0 || input.extractedArchive !== undefined) ? 'info' : 'success'
 }
 
 /** How many items the operation carried out: what it settled, less what it left out. */
@@ -595,6 +598,15 @@ function composeOutcome(all: TransferCompleteToastInput): string {
 
   if (operationType === 'sync' || operationType === 'archive_edit') {
     return composeRunOutcome(operationType, filesProcessed, filesSkipped)
+  }
+
+  if (input.extractedArchive !== undefined) {
+    return composeExtractOutcome({
+      archiveName: input.extractedArchive,
+      landed: itemsDone(all),
+      alreadyThere: unexplainedSkips(filesSkipped, input.skipReasons),
+      foundNothing: all.filesProcessed === 0 && (input.unlistedInArchive ?? 0) === 0,
+    })
   }
 
   return composeTransferOutcome(input)

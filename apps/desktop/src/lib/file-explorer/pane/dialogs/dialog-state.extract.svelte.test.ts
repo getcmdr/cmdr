@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { WriteCompleteEvent } from '#lib/ipc/bindings.js'
 import type { WriteOperationError } from '../../types'
 
 vi.mock('#lib/tauri-commands/index.js', async () => ({
@@ -126,6 +127,13 @@ const needsPassword: WriteOperationError = {
   container: 'archive',
   wrongAttempt: false,
 }
+const completed = (operationId: string, filesProcessed: number): WriteCompleteEvent => ({
+  operationId,
+  operationType: 'copy',
+  filesProcessed,
+  filesSkipped: 0,
+  bytesProcessed: 0,
+})
 const refusal = (type: WriteOperationError['type']) => Object.assign(new Error('refused'), { type, path: '/x' })
 
 let minted = 0
@@ -258,7 +266,8 @@ describe('several archives', () => {
     for (let started = 1; started <= 3; started++) {
       await settle()
       expect(extracted()).toEqual(THREE.slice(0, started))
-      expect(clearSelection).not.toHaveBeenCalled()
+      // Dropped with the first start: what's selected while the slow ones go on was picked since.
+      expect(clearSelection).toHaveBeenCalledTimes(started === 1 ? 0 : 1)
       expect(getToasts()).toHaveLength(0)
       finish[started - 1]()
     }
@@ -326,6 +335,17 @@ describe('several archives', () => {
     await settle()
     expect(dialogs.showUnlockDialog).toBe(true)
     expect(getToasts()).toHaveLength(1)
+  })
+
+  it('says so when one that ran in the background landed nothing, and stays quiet about the rest', async () => {
+    confirmExtract(THREE)
+    await settle()
+    clearAllToasts()
+    listeners.complete?.(completed('op-1', 3))
+    listeners.complete?.(completed('op-2', 0))
+    listeners.complete?.({ ...completed('op-3', 0), nothingLeft: true })
+    await settle()
+    expect(getToasts().map((toast) => toast.content)).toEqual(['There were no files to extract from “two.7z”.'])
   })
 
   it('answers an MCP confirm once, with the first operation that started', async () => {

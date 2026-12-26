@@ -53,7 +53,8 @@ function isExtractable(row: ExtractCandidate, alone: boolean): boolean {
   return format === 'zip' || (format === 'ooxml' && alone) || isConfirmedSfxArchive(row.path)
 }
 
-/** One key for every part of a RAR set: the path up to `.partN.rar`, `.rar`, or `.rNN`. */
+/** One key for every part of a RAR set: the path up to `.partN.rar`, `.rar`, or `.rNN`. The first part
+ *  of a self-extracting set is an `.exe`, with the plain names after it. */
 function setKeyOf(path: string): string {
-  return path.toLowerCase().replace(/(\.part\d+)?\.(rar|r\d\d)$/, '')
+  return path.toLowerCase().replace(/(\.part\d+)?\.(exe|rar|r\d\d)$/, '')
 }

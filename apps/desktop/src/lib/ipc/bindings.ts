@@ -10530,11 +10530,11 @@ export type ArchiveExamination =
       folder: string
       // Whether `folder` is the archive's own only top-level folder.
       hasOwnFolder: boolean
-      // How many files it holds, however deep.
+      // How many files and links it holds, however deep.
       files: number
       // The unpacked size, `null` when the format doesn't record it.
       bytes: number | null
-      // Top-level links and entries with names Cmdr can't use, which stay in the archive.
+      // Entries with names Cmdr can't use, which stay in the archive wherever the rest lands.
       leftOut: number
     }
   // It holds nothing to extract.

@@ -22,13 +22,14 @@ import {
   answerOperationStarted,
   startTransferOperation,
 } from '#lib/file-operations/transfer/transfer-dispatch.js'
+import { itemsDone } from '#lib/file-operations/transfer/transfer-complete-toast.js'
 import { getUserFriendlyMessage } from '#lib/file-operations/transfer/transfer-error-messages.js'
 import { shownName } from '#lib/path/escape.js'
 import { lastName } from '#lib/path/grammar.js'
 import { addToast } from '#lib/ui/toast/index.js'
 import { plainText } from '#lib/utils/plain-text.js'
 import type { WriteOperationError } from '../../types'
-import type { TransferProgressPropsData } from '../dialogs/dialog-props'
+import type { TransferCompletePayload, TransferProgressPropsData } from '../dialogs/dialog-props'
 import { createTransferPaneEffects, type TransferPaneEffectsDeps } from './transfer-pane-effects'
 
 const log = getAppLogger('fileExplorer')
@@ -66,6 +67,17 @@ export function startsFor(
   }))
 }
 
+/** Whether an extract ended with nothing to show for it. In the background nobody would hear of it, so
+ *  this speaks, unless a notice already said that the archive had gone. */
+export function extractLandedNothing(props: TransferProgressPropsData, payload: TransferCompletePayload): boolean {
+  return props.extract !== undefined && itemsDone(payload) === 0 && !payload.nothingLeft
+}
+
+/** The archive an extract unpacks, as a person reads its name. `undefined` for any other operation. */
+export function extractedArchiveName(props: TransferProgressPropsData | null): string | undefined {
+  return props?.extract && shownName(lastName(props.extract.archivePath))
+}
+
 interface RefusedStart {
   props: TransferProgressPropsData
   error: WriteOperationError
@@ -100,6 +112,8 @@ export async function startExtracts(starts: TransferProgressPropsData[], deps: E
     startedCount += 1
     if (firstOperationId === null) {
       firstOperationId = result.operationId
+      // ❗ Now, not after the last one: starts can be slow, and rows picked meanwhile are for something else.
+      createTransferPaneEffects(deps, () => starts[0]).dropSelectionAtBackgroundStart()
       if (mcpRequestId) answerOperationStarted(mcpRequestId, firstOperationId)
     }
     deps.watch(props, result.operationId)
@@ -110,7 +124,6 @@ export async function startExtracts(starts: TransferProgressPropsData[], deps: E
     total: starts.length,
   })
   if (firstOperationId !== null) {
-    createTransferPaneEffects(deps, () => starts[0]).dropSelectionAtBackgroundStart()
     showQueueBatchHandoffToast(
       tString('fileOperations.extract.startedToast', { countText: formatInteger(startedCount), count: startedCount }),
       firstOperationId,
