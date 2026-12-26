@@ -695,8 +695,12 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
     // the account the person just made Cmdr forget. Before the rows go, which say which.
     crate::network::share_list_volume::forget_server_share_lists(&id);
     let manual = group.manual
-        && manual_servers::remove_manual_server(&id, crate::config::resolved_app_data_dir(&app).ok().as_deref(), &app)
-            .is_ok();
+        && manual_servers::remove_manual_server(
+            &id,
+            crate::config::resolved_app_data_dir(&app).ok().as_deref(),
+            &crate::events::network_mapping::TauriNetworkEvents::new(app.clone()),
+        )
+        .is_ok();
     let rows = known_shares::forget_rows(&group.rows);
     let forgotten = manual || rows > 0;
     if forgotten {

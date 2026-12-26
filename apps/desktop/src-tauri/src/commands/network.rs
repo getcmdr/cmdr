@@ -656,7 +656,14 @@ pub async fn connect_to_server(
     } else {
         manual_servers::Reachability::Skip
     };
-    manual_servers::add_manual_server(&address, &details, reachability, data_dir.as_deref(), &app_handle).await
+    manual_servers::add_manual_server(
+        &address,
+        &details,
+        reachability,
+        data_dir.as_deref(),
+        &crate::events::network_mapping::TauriNetworkEvents::new(app_handle.clone()),
+    )
+    .await
 }
 
 /// Sets the account the SMB server `host` is used with: "Sign in as…" in its share
@@ -681,7 +688,7 @@ pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>, a
         &server,
         username.as_deref(),
         crate::config::resolved_app_data_dir(&app_handle).ok().as_deref(),
-        &app_handle,
+        &crate::events::network_mapping::TauriNetworkEvents::new(app_handle.clone()),
     );
     if set {
         crate::volume_broadcast::emit_volumes_changed();
@@ -702,12 +709,14 @@ pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>, a
 pub fn note_network_action(app_handle: tauri::AppHandle) {
     manual_servers::load_manual_servers(
         crate::config::resolved_app_data_dir(&app_handle).ok().as_deref(),
-        &app_handle,
+        &crate::events::network_mapping::TauriNetworkEvents::new(app_handle.clone()),
     );
     crate::network::smb_launch_upgrade::upgrade_existing_smb_mounts(crate::volume_lifecycle::let_go_if_unmounted);
 
     #[cfg(feature = "smb-e2e")]
-    crate::network::virtual_smb_hosts::setup_virtual_smb_hosts(&app_handle);
+    crate::network::virtual_smb_hosts::setup_virtual_smb_hosts(
+        &crate::events::network_mapping::TauriNetworkEvents::new(app_handle.clone()),
+    );
 }
 
 /// The Servers view (a pane on the network volume) is on screen, or no longer is.
@@ -740,6 +749,8 @@ pub fn set_servers_view_shown(shown: bool) {
 pub fn set_network_enabled(enabled: bool, app_handle: tauri::AppHandle) {
     crate::network::set_network_enabled_flag(enabled);
     if !enabled {
-        crate::network::clear_discovered_hosts(&app_handle);
+        crate::network::clear_discovered_hosts(&crate::events::network_mapping::TauriNetworkEvents::new(
+            app_handle.clone(),
+        ));
     }
 }

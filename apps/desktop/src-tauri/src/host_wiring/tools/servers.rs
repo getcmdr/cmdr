@@ -4,10 +4,11 @@ use futures_util::future::FutureExt;
 use tauri::{AppHandle, Runtime};
 use tauri_specta::Event as _;
 
+use crate::events::network_mapping::VolumeReconnectRequested;
 use crate::network::manual_servers::{self, Reachability};
 use crate::network::smb_connect_directly::{DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off};
 use crate::network::smb_connect_failure::CredentialsNeededReason;
-use crate::network::{VolumeReconnectRequested, known_shares, server_places, ssh_config};
+use crate::network::{known_shares, server_places, ssh_config};
 use cmdr_tools::from_app::{AddedServer, DirectConnection, SavedShare, Servers, WhyCredentials};
 
 pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
@@ -21,7 +22,7 @@ pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
                     &Default::default(),
                     Reachability::Check,
                     crate::config::resolved_app_data_dir(&app).ok().as_deref(),
-                    &app,
+                    &crate::events::network_mapping::TauriNetworkEvents::new(app.clone()),
                 )
                 .await
                 .map(|result| AddedServer {
@@ -36,7 +37,7 @@ pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
             manual_servers::remove_manual_server(
                 host_id,
                 crate::config::resolved_app_data_dir(&remove).ok().as_deref(),
-                &remove,
+                &crate::events::network_mapping::TauriNetworkEvents::new(remove.clone()),
             )
         }),
         label: Box::new(move |host_id| {

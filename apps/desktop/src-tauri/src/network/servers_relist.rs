@@ -140,35 +140,11 @@ fn app_relist() -> &'static Arc<Relist> {
     })
 }
 
-/// Asks the app's Servers list to re-list once its inputs go quiet. Any thread.
+/// Asks the app's Servers list to re-list once its inputs go quiet. Any thread. What asks on
+/// every change of an input: `crate::events::network_mapping::relist_servers_on_changes`.
 pub(crate) fn request() {
     if let Some(wait) = app_relist().request() {
         tauri::async_runtime::spawn(wait);
-    }
-}
-
-/// Subscribes the re-list to every event that changes a Servers row's input: discovery
-/// (found, lost, resolved) and the volume list, which every mount, unmount, saved-store
-/// write, and remembered mounted server republishes (`volume_broadcast.rs`).
-///
-/// ❗ By the typed event's NAME with an untyped listener: the re-list needs only "it
-/// changed", so it never parses the payload, and a payload it can't read still re-lists.
-/// tauri-specta's typed listeners are banned in `clippy.toml` (`src-tauri/DETAILS.md`
-/// § "Typed events from Rust").
-pub(crate) fn subscribe(app: &tauri::AppHandle) {
-    use tauri::Listener;
-    use tauri_specta::Event;
-
-    use crate::network::events::{NetworkHostFound, NetworkHostLost, NetworkHostResolved};
-    use crate::volume_broadcast::VolumesChanged;
-
-    for name in [
-        NetworkHostFound::NAME,
-        NetworkHostLost::NAME,
-        NetworkHostResolved::NAME,
-        VolumesChanged::NAME,
-    ] {
-        app.listen_any(name, |_| request());
     }
 }
 

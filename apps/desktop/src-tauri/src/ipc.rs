@@ -56,6 +56,10 @@ use crate::events::index_mapping::{
     IndexReplayProgressEvent, IndexRescanNotificationEvent, IndexScanAbortedEvent, IndexScanCompleteEvent,
     IndexScanProgressEvent, IndexScanStartedEvent, MediaEnrichProgressEvent, MediaEnrichTerminalEvent,
 };
+use crate::events::network_mapping::{
+    NetworkDiscoveryStateChanged, NetworkHostFound, NetworkHostLost, NetworkHostResolved, SmbFellBackToOsMount,
+    SmbOsMountNoticeWithdrawn, VolumeConnectionChanged, VolumeReconnectRequested,
+};
 use crate::file_system::git::wiring::GitStateChangedPayload;
 use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused};
 use crate::file_viewer::{CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress};
@@ -68,10 +72,6 @@ use crate::managed_policy::ManagedPolicyChanged;
 use crate::mtp::{
     MtpDeviceConnected, MtpDeviceDisconnected, MtpExclusiveAccessError, MtpPermissionError, MtpPtpcameradRestored,
     MtpPtpcameradSuppressed, MtpStorageRemoved,
-};
-use crate::network::{
-    NetworkDiscoveryStateChanged, NetworkHostFound, NetworkHostLost, NetworkHostResolved, SmbFellBackToOsMount,
-    SmbOsMountNoticeWithdrawn, VolumeConnectionChanged, VolumeReconnectRequested,
 };
 use crate::operations_host::{VolumesBusyChanged, wire};
 use crate::proxy::RefusedProxyQueued;

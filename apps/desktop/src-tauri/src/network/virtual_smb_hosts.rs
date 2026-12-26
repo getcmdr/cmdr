@@ -12,8 +12,8 @@
 //! `SMB_E2E_{SERVICE}_HOST` or `SMB_E2E_HOST` (default: `localhost`).
 
 use log::info;
-use tauri::AppHandle;
 
+use super::events::NetworkEvents;
 use super::{HostSource, NetworkHost};
 
 /// Host for all virtual SMB servers. Override for Docker networking
@@ -42,7 +42,7 @@ fn port_for(env_key: &str, default_port: u16) -> u16 {
 ///
 /// They enter the cache as pinned hosts (`discovery_cache::on_host_found`), so they
 /// count as identity evidence whether or not a browse runs.
-pub fn setup_virtual_smb_hosts(app_handle: &AppHandle) {
+pub fn setup_virtual_smb_hosts(events: &dyn NetworkEvents) {
     let hosts = [
         (
             "virtual-smb-guest",
@@ -157,7 +157,7 @@ pub fn setup_virtual_smb_hosts(app_handle: &AppHandle) {
                 port,
                 source: HostSource::Discovered,
             },
-            app_handle,
+            events,
         );
         registered.push(format!("{name} ({hostname}:{port})"));
     }
