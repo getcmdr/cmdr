@@ -1,6 +1,7 @@
 //! The app's answer to `OperationCredit`: the agent goes into the operation log, and into `AgentOps` while the
 //! operation is live. Nothing here waits for the operation or can fail it.
 
+use crate::tools::from_app::from_app;
 use std::sync::Arc;
 
 use cmdr_agent_tools::OperationCredit;
@@ -61,7 +62,7 @@ impl OperationCredit for AppOperationCredit {
     reason = "off macOS nothing calls it: the pane `tag` tool, the one that starts something itself, is macOS's"
 )]
 pub(crate) fn credit_to_caller(ctx: &ToolCtx, operation_id: &OperationId) {
-    let (Some(agent), Ok(engine)) = (ctx.agent(), crate::operations_host::operations()) else {
+    let (Some(agent), Some(engine)) = (ctx.agent(), (from_app().engines.operations)()) else {
         return;
     };
     let seam = AppOperationCredit::over(engine.clone(), Arc::clone(agent_ops::agent_ops()));

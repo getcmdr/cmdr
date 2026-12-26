@@ -5,6 +5,7 @@
 //! Enter policy and what's under the cursor, the settings registry) split into a round trip and a pure
 //! `*_plan`, which is what the tests cover.
 
+use crate::tools::from_app::from_app;
 use cmdr_agent_tools::write::TransferKind;
 use cmdr_agent_tools::{Caution, PlaceIdentity, WriteIntent};
 use cmdr_operations::{ConflictResolution, LeftBehind, PlannedWrite, Reversibility};
@@ -325,11 +326,7 @@ async fn volume_name(volume_id: &str) -> String {
         .find(|volume| volume.id == volume_id)
         .map(|volume| volume.name);
     let name = listed
-        .or_else(|| {
-            crate::volume_registry::get_volume_manager()
-                .get(volume_id)
-                .map(|volume| volume.name().to_string())
-        })
+        .or_else(|| (from_app().volumes.get)(volume_id).map(|volume| volume.name().to_string()))
         .unwrap_or_else(|| volume_id.to_string());
     fact_text(&name)
 }

@@ -21,6 +21,7 @@
 //! What NEVER crosses is image bytes: [`FileFacts`] is text-only by construction, pinned by
 //! `tests::file_facts_is_text_only_no_byte_fields`.
 
+use crate::tools::from_app::from_app;
 use std::path::Path;
 
 use cmdr_fs::volume::VolumeId;
@@ -290,7 +291,7 @@ pub async fn execute_image_facts<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, 
         return shape(&super::image_look::look_now(look, held, paths, &ctx.cancel).await);
     }
 
-    let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;
+    let data_dir = (from_app().data_dir)().map_err(ToolError::internal)?;
     let mut volumes = resolve_search_volumes(volume_filter).await;
     let views = match ctx.scope() {
         Some(scope) => Some(GrantedViews::open(app, ctx, scope).await?),

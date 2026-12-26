@@ -12,6 +12,7 @@
 //! (`../DETAILS.md` § The location contract). A place that doesn't resolve, or whose folder can't be
 //! listed, is a typed miss with a `side`, an `Ok` result.
 
+use crate::tools::from_app::from_app;
 use std::time::Duration;
 
 use cmdr_fs::volume::VolumeError;
@@ -201,7 +202,7 @@ fn side_token(side: SyncSide) -> &'static str {
 
 /// Both sides placed, or the first miss as the answer.
 pub(crate) async fn place_both(params: &Value) -> Result<Result<(Location, Location), Value>, ToolError> {
-    let facts = crate::location::facts::now().await;
+    let facts = (from_app().volumes.facts)().await;
     let left = match place_side(&facts, params, "left").await? {
         Placed::Here(location) => location,
         Placed::Miss(miss) => return Ok(Err(miss_answer(SyncSide::Left, &miss)?)),

@@ -8,6 +8,7 @@
 //! show it. Every refusal names the rows it means, and one bad row refuses the WHOLE plan, so
 //! the user never sees a partial plan they'd read as complete.
 
+use crate::tools::from_app::from_app;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
@@ -426,19 +427,18 @@ async fn build_draft<R: Runtime>(
     proposer: Proposer,
     params: &Value,
 ) -> Result<RenameDraft, ProposalRefusal> {
-    let facts = crate::location::facts::now().await;
+    let facts = (from_app().volumes.facts)().await;
     // An empty ledger IS the fail-closed ledger, so a missing registration refuses every
     // content claim rather than waving it through.
     let no_facts = ImageFactsLedger::default();
     let registered = app.try_state::<ImageFactsLedger>();
     let ledger = registered.as_deref().unwrap_or(&no_facts);
-    let volumes = crate::volume_registry::get_volume_manager();
     check_plan(
         params,
         &facts,
         ledger,
         evidence_scope,
-        |volume_id| volumes.get(volume_id),
+        from_app().volumes.get,
         proposer.reads_through_links,
         &crate::tools::suggestions::snapshot::snapshot_deadline(),
     )

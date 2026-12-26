@@ -65,18 +65,9 @@ use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager
 #[path = "materialize_stream.rs"]
 mod stream;
 
+pub(crate) use cmdr_viewer::preview_temp::{MaterializedFile, PREVIEW_CAP_BYTES};
+pub(crate) use stream::stream_member_to_temp_in;
 use stream::stream_to_file;
-pub(crate) use stream::{StreamedMember, stream_member_to_temp_in, unless_stopped};
-
-/// Max bytes to materialize for a single preview. Above this the open is refused
-/// (typed) before any extraction, which doubles as the zip-bomb guard.
-///
-/// 256 MiB comfortably covers real preview content (documents, images, PDFs, most
-/// media) while bounding the temp write, extraction time, and decompression
-/// amplification. Chosen independently of the FE copy-selection ceiling
-/// (`COPY_REFUSE_BYTES`, 100 MB) — that caps a *selection*, this caps a whole-entry
-/// materialization.
-pub(crate) const PREVIEW_CAP_BYTES: u64 = 256 * 1024 * 1024;
 
 /// Prefix on each extraction's subdir. The startup reaper matches on it, and it's the
 /// `.cmdr-` family the project uses for recoverable temps.
@@ -89,18 +80,6 @@ const DEFAULT_EXTRACT_DIRNAME: &str = "cmdr-viewer-extract";
 
 /// The per-instance extract dir, stashed at startup by [`init_materialize_dir`].
 static MATERIALIZE_DIR: LazyLock<RwLock<Option<PathBuf>>> = LazyLock::new(|| RwLock::new(None));
-
-/// A successful extraction: the temp file to open, and the subdir to remove when done.
-#[derive(Debug)]
-pub(crate) struct MaterializedFile {
-    /// The extracted file on local disk, named with the source's basename so the
-    /// viewer shows the right title and classifies media by the right extension.
-    pub(crate) temp_file: PathBuf,
-    /// The `.cmdr-viewer-<uuid>/` subdir wrapping `temp_file`. Whoever receives this
-    /// removes it: the viewer and Quick Look by handing it to the kept copies
-    /// (`copy_cache.rs`), the agent's `inspect_file` in its own `Drop` guard.
-    pub(crate) cleanup_dir: PathBuf,
-}
 
 /// A temp that owns `materialized`'s subdir and removes it on drop, matched by no view
 /// switch (`PreviewTemp::unkeyed`): what the kept copies hold, a document's picture, and

@@ -12,7 +12,8 @@ transport for outside clients; `../agent/` is the in-process runtime, with the g
 - `resources/`: the read-only `cmdr://` views. `resources/CLAUDE.md`.
 - `read/`: the agent's reads (`state`, `importance`, `volumes`, `inspect/`, `about`, …).
 - `propose/`, `suggestions/`: staged plans. `propose/CLAUDE.md`, `suggestions/CLAUDE.md`.
-- `hosted/`: hosts `cmdr-agent-tools` (path-addressed handlers; `host_params`).
+- `hosted/`: hosts `cmdr-agent-tools` (path-addressed handlers; `host_params`). `from_app.rs`: all a tool needs of the
+  running app, connected once at launch.
 - `memory.rs`: the agent's notes (rules: `crates/cmdr-agent-memory/`). `quiet.rs`: `nothing_to_suggest`, a
   pure signal. `connect.rs`: `connect_volume`. `ssh_hosts.rs`: `list_ssh_hosts`. `meta.rs`: the tool-search pair. `sensitive.rs`: the content gate. `policy.rs`: `admit`, `Caller`, `ToolCtx`,
   direct mode. `ask.rs` + `ask_plans.rs`: the one way a tool waits for a person. `mod.rs`:
@@ -37,6 +38,7 @@ transport for outside clients; `../agent/` is the in-process runtime, with the g
 - **A call is checked against its declared schema before a handler sees it** (`params.rs`). Every schema, nested
   ones too, sets `additionalProperties: false`. Params are camelCase, tool names snake_case.
 - **Whatever a user can reach, an agent must reach, answer, and OBSERVE**, modals too.
+- **What a tool needs of the running app goes through `from_app.rs`**, ❌ never a new `crate::` path out of `tools/`.
 - **A handler calls a deterministic core** and only SHAPES the result.
 - **A place is `path` + optional `volumeId` in, `location` out, via `crate::location`'s resolver**, a miss a typed `Ok`.
   Inputs first pass `agent_path.rs`. `DETAILS.md` § An agent's path.

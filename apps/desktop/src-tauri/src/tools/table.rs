@@ -823,7 +823,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Unscoped("Cmdr's own sweep names places anywhere, unfiltered"),
         load: Load::Deferred,
-        run: app_params crate::tools::read::importance::execute_important_folders
+        run: params_only crate::tools::read::importance::execute_important_folders
     },
     "folder_importance" => {
         id: FolderImportance,

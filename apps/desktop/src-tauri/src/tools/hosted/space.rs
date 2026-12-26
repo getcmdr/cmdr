@@ -1,6 +1,7 @@
 //! The app's answer to the agent tools' `Space` seam: the space poller's cached readings, which
 //! cover whatever something watches (the boot volume always, plus the volumes the panes show).
 
+use crate::tools::from_app::from_app;
 use cmdr_agent_tools::Space;
 use cmdr_fs::volume::SpaceInfo;
 
@@ -9,6 +10,6 @@ pub(super) struct AppSpace;
 
 impl Space for AppSpace {
     fn space(&self, volume_id: &str) -> Option<SpaceInfo> {
-        crate::space_poller::cached_space(volume_id)
+        (from_app().volumes.cached_space)(volume_id)
     }
 }

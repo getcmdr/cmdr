@@ -3,37 +3,17 @@
 //! locate, the stat, the temp family, and the reaper.
 
 use cmdr_fs::app_path::AppPath;
-use std::future::Future;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use super::super::ViewerError;
 use super::super::pending_open::PendingOpen;
 use super::super::volume_error::map_volume_error;
+use cmdr_fs::deadline::unless_stopped;
+use cmdr_viewer::preview_temp::StreamedMember;
+
 use super::{MaterializedFile, TEMP_SUBDIR_PREFIX, stopped_error, temp_basename};
 use crate::file_system::volume::{RoutedKind, Volume, VolumeError, VolumeReadStream};
-
-/// How often a wait on an archive looks whether anyone still wants it.
-const STOP_CHECK_INTERVAL: Duration = Duration::from_millis(200);
-
-/// What `wait`, a read out of an ARCHIVE, comes to, or `None` once `stopped` says so.
-///
-/// An archive comes from anyone, and a crafted one can keep its decoder at work for hours
-/// without a byte coming out, so a check between chunks would never run. Dropping the wait
-/// and its stream is an archive's cancel: the decoder runs on a thread of its own and stops
-/// once nobody listens. ❌ Never for another volume's stream (see [`stream_to_file`]).
-pub(crate) async fn unless_stopped<T>(wait: impl Future<Output = T>, stopped: impl Fn() -> bool) -> Option<T> {
-    let mut wait = std::pin::pin!(wait);
-    loop {
-        // Bounded waits on ONE future: starting it over could lose a chunk it already took.
-        match tokio::time::timeout(STOP_CHECK_INTERVAL, wait.as_mut()).await {
-            Ok(done) => return Some(done),
-            Err(_) if stopped() => return None,
-            Err(_) => {}
-        }
-    }
-}
 
 /// Streams the file into `temp_file`, enforcing the byte-cap as a backstop against a
 /// reported size that understates the real one. Records progress on `open` against
@@ -166,13 +146,4 @@ pub(crate) async fn stream_member_to_temp_in(
             Err(e)
         }
     }
-}
-
-/// Which member a [`stream_member_to_temp_in`] stream carries: its path on the archive volume
-/// (for the error mapping), its listed name (the temp's), and its declared size.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct StreamedMember<'a> {
-    pub(crate) entry_path: &'a AppPath,
-    pub(crate) name: &'a str,
-    pub(crate) size: u64,
 }

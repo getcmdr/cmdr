@@ -587,13 +587,17 @@ var surfaceGuardedCrates = []struct {
 		//     own `search_cancel`, since a session runs one search of either kind.
 		//     Folding into `search_start` / `search_poll` was the alternative; it bends
 		//     the text search's row-shaped wire around offsets it never carries.
+		//
+		// Raised on 2026-12-26 for `preview_temp` (#2051): the shape of a bounded local copy, its
+		// cap, and a one-pass read's member, which the app's puller and the agents' reader both
+		// name. One module, three items.
 		Name:       "cmdr-viewer",
 		HandleType: "Viewer",
 		Ceilings: surfaceCeilings{
-			RootPromises:   60,
+			RootPromises:   61,
 			HandleMethods:  37,
-			PublicModules:  22,
-			SubsystemItems: 141,
+			PublicModules:  23,
+			SubsystemItems: 144,
 		},
 	},
 	{

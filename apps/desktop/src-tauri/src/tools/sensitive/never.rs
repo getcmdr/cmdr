@@ -5,6 +5,7 @@
 //! per-user dirs, and its home, each as spelled and with its links followed. So judging a place is
 //! pure, which is what lets a walk ask before it touches anything.
 
+use crate::tools::from_app::from_app;
 use std::path::PathBuf;
 
 use cmdr_grants::{NeverGrantable, NeverKind, PlaceFacts};
@@ -27,7 +28,7 @@ impl AppNeverGrantable {
     /// This host's, as it stands. Blocking: it follows the links of the host's own dirs.
     #[allow(dead_code, reason = "the grant book (G6a) builds the first scope outside tests")]
     pub(crate) fn now() -> Self {
-        Self::of(crate::config::standalone_app_data_dir(), &MOVED_DIRS, dirs::home_dir())
+        Self::of((from_app().data_dir_place)(), &MOVED_DIRS, dirs::home_dir())
     }
 
     pub(super) fn of(data_dir: Option<PathBuf>, moved: &[(Dir, PathBuf)], home: Option<PathBuf>) -> Self {

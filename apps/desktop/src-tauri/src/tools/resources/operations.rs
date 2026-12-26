@@ -34,6 +34,7 @@
 //! the files in flight (`activeFolders:`), read off the live transfer tree's
 //! follow-the-work window, the third source of the join.
 
+use crate::tools::from_app::from_app;
 use cmdr_fs::pluralize::pluralize;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
@@ -66,7 +67,7 @@ pub(crate) struct OperationRow {
 /// clash the operation is parked on.
 pub(crate) fn snapshot_operations() -> Vec<OperationRow> {
     // Before `install` nothing is registered.
-    crate::operations_host::operations()
+    (from_app().engines.operations)()
         .map(snapshot_operations_of)
         .unwrap_or_default()
 }

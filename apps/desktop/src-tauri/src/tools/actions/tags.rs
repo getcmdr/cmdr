@@ -13,6 +13,7 @@
 //! macOS-only: Finder tags don't exist elsewhere, so off macOS it returns a clean
 //! not-supported error.
 
+use crate::tools::from_app::from_app;
 use serde_json::Value;
 #[cfg(target_os = "macos")]
 use serde_json::json;
@@ -284,7 +285,7 @@ fn refresh_listing_tags(
         .volume_id
         .as_deref()
         .map_or_else(cmdr_fs::volume::root_volume_id, cmdr_fs::volume::VolumeId::from_wire);
-    let listings = crate::listing_host::listings();
+    let listings = (from_app().engines.listings)();
     // The youngest listing showing the pane's folder, as the pane's own.
     let Ok(folder) = cmdr_fs::app_path::app_text::parse_on_volume(&state.path) else {
         return;

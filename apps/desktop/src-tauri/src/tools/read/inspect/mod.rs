@@ -90,6 +90,7 @@ mod spreadsheet;
 mod tests;
 mod text;
 
+use crate::tools::from_app::from_app;
 use std::collections::HashSet;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
@@ -105,17 +106,16 @@ use tauri::{AppHandle, Runtime};
 
 use cmdr_media_meta::PHOTO_HEAD_LEN;
 
-use crate::file_viewer::materialize::{MaterializedFile, extract_if_routed_for_inspect, materialize_for_inspect};
 use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop, PROTECTED_NOTE, Protected};
 use crate::tools::{ToolCtx, ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
-use crate::volume_registry::get_volume_manager;
 use cmdr_agent_tools::zone::{format_local_date, format_local_datetime};
 use cmdr_search::query::format_size;
 use cmdr_viewer::content_kind::{
     CLASSIFY_HEAD_LEN, ViewerContentKind, classify_viewer_content, looks_binary, media_mime,
 };
 use cmdr_viewer::encoding::detect_from_head;
+use cmdr_viewer::preview_temp::MaterializedFile;
 use cmdr_viewer::{ArchiveFailureKind, ViewerError};
 
 pub use archive::ArchiveContent;
@@ -399,7 +399,7 @@ pub(crate) fn inspect_path(path: &str, ask: &TextAsk, cancel: &AtomicBool) -> Fi
 
 /// [`inspect_path`] with the whole [`Ask`], the media half included.
 pub(crate) fn inspect_path_asking(path: &str, ask: &Ask, cancel: &AtomicBool) -> FileRow {
-    inspect_path_with(path, ask, cancel, &extract_if_routed_for_inspect)
+    inspect_path_with(path, ask, cancel, &from_app().previews.pull_routed)
 }
 
 /// [`inspect_path`] with the archive extract step injected (tests shrink its cap and
@@ -427,8 +427,7 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
     // The volume that holds the path: the longest registered mount root over it, else the
     // main drive. It is the archive's parent for routing, and the one place a path with no
     // scheme can still be unreadable through `std::fs` (a device volume's namespace).
-    let manager = get_volume_manager();
-    let owning_volume = manager.mount_id_for_path(path);
+    let owning_volume = (from_app().volumes.holding)(path);
     if owning_volume.is_none() && is_virtual_path(path) {
         return FileRow::UnsupportedVolume { path: owned };
     }
@@ -444,7 +443,7 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
     if let Some(row) = inspect_routed_path(&owned, &at, volume_id.as_str(), ask, cancel, extract) {
         return row;
     }
-    match materialize_for_inspect(&at, volume_id.as_str(), cancel) {
+    match (from_app().previews.pull)(&at, volume_id.as_str(), cancel) {
         Ok(Some(materialized)) => return inspect_materialized(&owned, &at, ask, cancel, materialized),
         Ok(None) => {}
         Err(e) => return status_for(owned, ReadFailure::Viewer(e)),
@@ -489,9 +488,7 @@ fn inspect_routed_path(
     cancel: &AtomicBool,
     extract: ExtractFn,
 ) -> Option<FileRow> {
-    use crate::volume_registry::app_path_routes_over_its_parent;
-
-    if !app_path_routes_over_its_parent(at) {
+    if !(from_app().volumes.routes_over_its_parent)(at) {
         return None;
     }
     let materialized = match extract(at, volume_id, cancel) {
@@ -740,7 +737,7 @@ pub(crate) async fn run_on(params: &Value, held: Option<Held>) -> Result<Inspect
     // Facts only for a `missing` row to classify, so a call that found every file
     // pays nothing for placement.
     let facts = match needs_facts(&rows) {
-        true => Some(crate::location::facts::now().await),
+        true => Some((from_app().volumes.facts)().await),
         false => None,
     };
     let mut placed = place_rows(rows, facts.as_ref(), &registry_owner);

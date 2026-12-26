@@ -15,6 +15,7 @@
 //! but a rename, move, or copy is unrepresentable rather than checked again downstream. The
 //! names themselves are checked by `names.rs`, on the placed group.
 
+use crate::tools::from_app::from_app;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -607,8 +608,7 @@ fn explicit_naming(
 /// A destination a group may be built with, or the refusal that says why not. Asked of the
 /// PLACED path, so a re-addressed destination is checked where it will really write.
 pub(super) fn writable(location: Location) -> Result<WritableDestination, GroupProblem> {
-    WritableDestination::new(location, crate::volume_registry::app_path_routes_over_its_parent).map_err(|why| match why
-    {
+    WritableDestination::new(location, from_app().volumes.routes_over_its_parent).map_err(|why| match why {
         UnwritableDestination::Routed => GroupProblem::DestinationTakesNoWrites,
         UnwritableDestination::NotAPath => GroupProblem::DestinationNotAPath,
     })

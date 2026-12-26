@@ -16,6 +16,7 @@
 //! member, a cancel, an unexpected yield). The runner reads those alone, which yields
 //! today's row and today's error, word for word.
 
+use crate::tools::from_app::from_app;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -28,13 +29,11 @@ use cmdr_fs::archive_format::{ArchiveFormat, NameVerdict, archive_boundary_candi
 use super::Ask;
 use super::archive::{self, ArchiveRoute};
 use super::runner::{Deliver, MemberRead, Passes};
-use crate::file_viewer::materialize::{
-    PREVIEW_CAP_BYTES, StreamedMember, materialize_dir, stream_member_to_temp_in, unless_stopped,
-};
 use crate::tools::is_virtual_path;
 use crate::tools::sensitive;
-use crate::volume_registry::get_volume_manager;
+use cmdr_fs::deadline::unless_stopped;
 use cmdr_fs::volume::{ExtractStep, SequentialExtract, Volume, VolumeError};
+use cmdr_viewer::preview_temp::{PREVIEW_CAP_BYTES, StreamedMember};
 
 /// Opens the one-pass extract over a group's wanted members, as a value so a test can count
 /// the opens. Production: [`open_sequential`].
@@ -61,7 +60,7 @@ pub(super) fn passes(paths: &[String], ask: Ask) -> Passes {
         run: Arc::new(move |paths, cancel, deliver| {
             let seams = PassSeams {
                 open: &open_sequential,
-                temp_dir: materialize_dir(),
+                temp_dir: (from_app().previews.dir)(),
                 cap: PREVIEW_CAP_BYTES,
             };
             run_pass(paths, &ask, cancel, deliver, &seams);
@@ -163,13 +162,8 @@ pub(super) fn run_pass(paths: &[String], ask: &Ask, cancel: &AtomicBool, deliver
             name: &member.node.name,
             size: file.size,
         };
-        let written = tauri::async_runtime::block_on(stream_member_to_temp_in(
-            extract.current_stream(),
-            streamed,
-            &seams.temp_dir,
-            seams.cap,
-            cancel,
-        ));
+        let written =
+            (from_app().previews.write_member)(extract.current_stream(), streamed, &seams.temp_dir, seams.cap, cancel);
         let Ok(extracted) = written else {
             return;
         };
@@ -223,7 +217,7 @@ fn same_volume(a: &Arc<dyn Volume>, b: &Arc<dyn Volume>) -> bool {
 /// archive, the checks in `inspect_path_with` and `archive::inspect_archive_path` order.
 fn extractable(path: &str, cap: u64) -> Option<(ArchiveRoute, ArchiveNode)> {
     sensitive::path_gate(path).ok()?;
-    let owning_volume = get_volume_manager().mount_id_for_path(path);
+    let owning_volume = (from_app().volumes.holding)(path);
     if owning_volume.is_none() && is_virtual_path(path) {
         return None;
     }

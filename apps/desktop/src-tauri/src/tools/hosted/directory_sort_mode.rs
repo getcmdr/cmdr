@@ -3,6 +3,7 @@
 //! persists it there), so `list_dir` places folders the way the panes do. A missing, unreadable,
 //! or unknown value reads as the setting's default.
 
+use crate::tools::from_app::from_app;
 use cmdr_listing::DirectorySortMode;
 
 /// The setting's stored key.
@@ -10,7 +11,7 @@ const KEY: &str = "listing.directorySortMode";
 
 /// The stored mode, or the default.
 pub(super) fn read() -> DirectorySortMode {
-    crate::config::standalone_app_data_dir()
+    (from_app().data_dir_place)()
         .and_then(|dir| std::fs::read_to_string(dir.join("settings.json")).ok())
         .map_or_else(DirectorySortMode::default, |text| from_settings_text(&text))
 }

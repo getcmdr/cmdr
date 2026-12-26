@@ -17,6 +17,7 @@
 //!   user approves or rejects it there; the bridge renames on approval, with its live drift
 //!   check. Rows that aren't ready are left out and counted.
 
+use crate::tools::from_app::from_app;
 use cmdr_fs::volume::VolumeId;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -590,7 +591,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
                 .ok_or_else(|| ToolError::internal(format!("'{p}' has no filename")))
         })
         .collect::<Result<_, _>>()?;
-    let siblings = crate::listing_host::listings()
+    let siblings = (from_app().engines.listings)()
         .cached_entries(&VolumeId::from_wire(volume_id.as_str()), &folder)
         .ok_or_else(|| ToolError::internal("The pane's listing isn't available yet"))?;
     let siblings = match ctx.reads_through_links() {
@@ -642,14 +643,14 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     }
 
     // The folder's filesystem judges each new name, as in the sheet's session.
-    let rules = match crate::operations_host::operations() {
-        Ok(engine) => {
+    let rules = match (from_app().engines.operations)() {
+        Some(engine) => {
             let (engine, volume_id, folder) = (engine.clone(), volume_id.clone(), folder.clone());
             tokio::task::spawn_blocking(move || engine.naming_in_folder(&volume_id, Some(&folder)).0)
                 .await
                 .unwrap_or(NameRules::POSIX)
         }
-        Err(_) => NameRules::POSIX,
+        None => NameRules::POSIX,
     };
     // A mask and a regex per row: off the async worker for a big folder.
     let (rows, siblings) = tokio::task::spawn_blocking({

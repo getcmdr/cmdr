@@ -12,6 +12,7 @@ one, except `blocking_typed_result_with_timeout_on`, which takes a held `rt::Run
   race a JOIN HANDLE instead: the caller gets its answer, and the work runs on to its own end.
 - **A timeout is a typed answer**: `TimedOut<T>` for a non-`Result` return, or the caller's own error variant minted by
   `on_timeout`. `DeadlineError` is the one shared type, and only for work that can't refuse.
+- **`unless_stopped` DROPS its future** when nobody wants it: only for a read out of an archive.
 - **Multi-leg work shares ONE `Deadline`** (`timeout_detached_within`), and an optional leg takes `Deadline::fraction`
   so it can't starve the leg that answers.
 - **A helper that takes a future boxes it at the call, ❌ never as an `async fn`**: that carries the work inside every

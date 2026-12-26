@@ -12,5 +12,6 @@
 pub(crate) mod index;
 pub(crate) mod listing;
 pub(crate) mod operations;
+pub(crate) mod tools;
 pub(crate) mod volume_routes;
 pub(crate) mod volumes;

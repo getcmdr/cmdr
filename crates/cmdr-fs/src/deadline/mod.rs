@@ -448,6 +448,27 @@ where
     }
 }
 
+/// How often a wait on an archive looks whether anyone still wants it.
+const STOP_CHECK_INTERVAL: Duration = Duration::from_millis(200);
+
+/// What `wait`, a read out of an ARCHIVE, comes to, or `None` once `stopped` says so.
+///
+/// An archive comes from anyone, and a crafted one can keep its decoder at work for hours
+/// without a byte coming out, so a check between chunks would never run. Dropping the wait
+/// and its stream is an archive's cancel: the decoder runs on a thread of its own and stops
+/// once nobody listens. ❌ Never for another volume's stream.
+pub async fn unless_stopped<T>(wait: impl Future<Output = T>, stopped: impl Fn() -> bool) -> Option<T> {
+    let mut wait = std::pin::pin!(wait);
+    loop {
+        // Bounded waits on ONE future: starting it over could lose a chunk it already took.
+        match crate::rt::time::timeout(STOP_CHECK_INTERVAL, wait.as_mut()).await {
+            Ok(done) => return Some(done),
+            Err(_) if stopped() => return None,
+            Err(_) => {}
+        }
+    }
+}
+
 /// What [`race_detached`] came back with.
 pub enum Raced<T> {
     /// The work ended inside the deadline. `Err` only when its task panicked.

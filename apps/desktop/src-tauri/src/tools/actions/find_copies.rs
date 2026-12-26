@@ -23,6 +23,7 @@
 //!   vouch for it carries a `caveat`: a stale index misses the copy made since.
 //! - No hash and no byte ever reaches the model: only places and counts.
 
+use crate::tools::from_app::from_app;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -43,7 +44,6 @@ use super::{ToolError, ToolResult};
 use crate::sync::app::app_sync;
 use crate::tools::hosted::index_reads::AppIndexReads;
 use crate::tools::policy::ToolCtx;
-use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
 use cmdr_agent_tools::place::{
     LocationInput, LocationMissResult, MissToken, VolumeFacts, resolve, volume_not_connected,
 };
@@ -371,7 +371,7 @@ enum Found {
 async fn search_area(size: u64, area: &Area) -> Found {
     let query = size_query(size, area);
     let volume_id = area.index_volume_id.clone();
-    let answer = tokio::task::spawn_blocking(move || crate::search::run_blocking_on(&query, &volume_id)).await;
+    let answer = tokio::task::spawn_blocking(move || (from_app().search.on_volume)(&query, &volume_id)).await;
     match answer {
         Ok(None) => Found::Skipped("notIndexed"),
         Ok(Some(Err(message))) => {
@@ -406,11 +406,11 @@ async fn search_area(size: u64, area: &Area) -> Found {
 /// compare. Only a place a route serves (inside an archive, a repo's `.git` trees) goes through
 /// its route.
 async fn reader_of(volume_id: &str, path: &AppPath) -> Option<Arc<dyn Volume>> {
-    let manager = get_volume_manager();
-    if app_path_routes_over_its_parent(path) {
-        manager.resolve(volume_id, path).await.volume
+    let volumes = from_app().volumes;
+    if (volumes.routes_over_its_parent)(path) {
+        (volumes.resolve)(volume_id, path).await.volume
     } else {
-        manager.get(volume_id)
+        (volumes.get)(volume_id)
     }
 }
 
@@ -626,7 +626,7 @@ pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx,
             "One call proves up to {MAX_FILES} files. Split the rest into another call."
         )));
     }
-    let facts = crate::location::facts::now().await;
+    let facts = (from_app().volumes.facts)().await;
     let (areas, not_searched) = match parse_places(params, "scope")?.filter(|scope| !scope.is_empty()) {
         None => areas_everywhere(&facts),
         Some(scope) => match areas_in_scope(&facts, &scope) {

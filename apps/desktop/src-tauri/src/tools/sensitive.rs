@@ -13,6 +13,7 @@
 //! `sensitive/platform/`. Why each rule, and which call sites: `DETAILS.md` § The
 //! sensitive-content gate.
 
+use crate::tools::from_app::from_app;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::sync::mpsc::{RecvTimeoutError, channel};
@@ -196,13 +197,13 @@ fn resolve_existing_parts(path: &Path) -> Option<(PathBuf, PathBuf)> {
 /// the path as given and again after following symlinks; ❗ every branch that can't tell where
 /// a local path goes refuses ([`GateStop::Unresolved`]). Blocking: run it under a deadline.
 pub(crate) fn path_gate(path: &str) -> Result<(), GateStop> {
-    gate_against(path, crate::config::standalone_app_data_dir().as_deref())
+    gate_against(path, (from_app().data_dir_place)().as_deref())
 }
 
 /// [`path_gate`] on the path as given, following no link: the rules plus Cmdr's real data dir.
 /// Pure, for a caller that may not touch the volume (a DB-only read on a turn Cmdr started).
 pub(crate) fn names_gate(path: &str) -> Result<(), Protected> {
-    check_rules(path, crate::config::standalone_app_data_dir().as_deref(), &MOVED)
+    check_rules(path, (from_app().data_dir_place)().as_deref(), &MOVED)
 }
 
 fn gate_against(path: &str, data_dir: Option<&Path>) -> Result<(), GateStop> {
@@ -250,7 +251,7 @@ fn gate_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Res
 /// them (the card's own resolve never enters a share: `about/place.rs`). The rules run on
 /// `path` as given and again on `real`. Blocking only for the host's own dirs' realpath.
 pub(crate) fn resolved_gate(path: &str, real: &Path) -> Result<(), Protected> {
-    let data_dir = crate::config::standalone_app_data_dir();
+    let data_dir = (from_app().data_dir_place)();
     check_rules(path, data_dir.as_deref(), &MOVED)?;
     check_resolved(real, data_dir.as_deref(), &MOVED_DIRS)
 }
@@ -339,7 +340,7 @@ pub(crate) enum WriteStop {
 /// places ([`rules::autostart`]). Blocking, because it follows links: [`write_target_gate_within`]
 /// brings a deadline.
 pub(crate) fn write_target_gate(path: &str) -> Result<(), WriteStop> {
-    write_gate_on(path, crate::config::standalone_app_data_dir().as_deref(), &MOVED_DIRS)
+    write_gate_on(path, (from_app().data_dir_place)().as_deref(), &MOVED_DIRS)
 }
 
 fn write_gate_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Result<(), WriteStop> {
@@ -427,7 +428,7 @@ pub(crate) enum Holds {
 /// and after following every link: Cmdr's data first, then private data, then autostart. Blocking,
 /// because it follows links: [`holds_within`] brings a deadline.
 pub(crate) fn holds(path: &str) -> Result<Vec<Holds>, WriteStop> {
-    holds_on(path, crate::config::standalone_app_data_dir().as_deref(), &MOVED_DIRS)
+    holds_on(path, (from_app().data_dir_place)().as_deref(), &MOVED_DIRS)
 }
 
 /// `CmdrData` only where the REAL data dir sits under the path (`above_data`): a folder that only
@@ -498,7 +499,7 @@ pub(crate) fn holds_within(path: &str, budget: Duration) -> Result<Vec<Holds>, W
 /// profile), not when only its own name matches a file rule: a `.env` FOLDER is a Python venv,
 /// walked as any other.
 pub(crate) fn sits_in(path: &str, is_directory: bool) -> Grounds {
-    let data_dir = crate::config::standalone_app_data_dir();
+    let data_dir = (from_app().data_dir_place)();
     let by_name = sits_in_on(path, is_directory, data_dir.as_deref(), &MOVED);
     // A link above an anchored rule hides what sits under it on the spelling the walk was handed:
     // the entry is judged where its folder really is too (`physical.rs`).
@@ -546,7 +547,7 @@ fn sits_in_on(path: &str, is_directory: bool, data_dir: Option<&Path>, moved: &[
 /// destination as a leaf and never merge into it. A folder is judged by what lands UNDER it, like [`sits_in`], so
 /// `.git/hooks` is autostart ground while `.git` itself is walked.
 pub(crate) fn lands_in(path: &str, is_directory: bool) -> Grounds {
-    let data_dir = crate::config::standalone_app_data_dir();
+    let data_dir = (from_app().data_dir_place)();
     let by_name = lands_in_on(path, is_directory, data_dir.as_deref(), &MOVED);
     // The same for where it lands: a destination folder that is a link into `~/.config` lands its
     // entries in the place the link leads to (`physical.rs`).
