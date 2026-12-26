@@ -21,6 +21,7 @@
             "durabilityUnconfirmed": null,
             "filesProcessed": 4,
             "filesSkipped": 0,
+            "foldersRemoved": 0,
             "keptAside": [],
             "leftOut": null,
             "lockedKept": null,
@@ -34,6 +35,7 @@
             "topLevelSkipped": {
               "files": 0,
               "folders": 0,
+              "foldersKept": 0,
               "kindUnknown": 0
             },
             "unlistedInArchive": 0

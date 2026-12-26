@@ -67,9 +67,21 @@ fn landed_whole(
     source: &AppPath,
     source_removed: bool,
 ) {
+    landed_with(state, events, operation_id, source, source_removed, 1);
+}
+
+/// [`landed_whole`] for one that counts as `items`.
+fn landed_with(
+    state: &WriteOperationState,
+    events: &dyn OperationEventSink,
+    operation_id: &str,
+    source: &AppPath,
+    source_removed: bool,
+    items: usize,
+) {
     let tree = state.transfer_tree.reporter();
     tree.complete_whole(tree.source(source));
-    landed(state, 1);
+    landed(state, items);
     emit_source_outcome(events, operation_id, source, SourceVerdict::Done, source_removed);
 }
 
@@ -853,6 +865,7 @@ pub async fn move_within_same_volume_with_progress(
                                 state.scope().host().announce_app_on(&*volume, from);
                                 state.scope().host().announce_app_on(&*volume, to);
                             };
+                            let explained_before = state.endings.left_for_a_reason();
                             let merged = rename_merge_directory(&merge_ctx, &source_app, &dest_item_app, &note).await;
                             // One that stopped partway moved children no row names. As the local
                             // twin in `move_op/same_fs.rs`.
@@ -902,7 +915,16 @@ pub async fn move_within_same_volume_with_progress(
                                 entry_kind_through_outages(&state, &volume, &source_app, PathRole::Source).await,
                                 Err(e) if matches!(e.volume_error(), VolumeError::NotFound(_))
                             );
-                            landed_whole(&state, &*events, &operation_id, &source_app, source_removed);
+                            // A folder that still stands for a reason of its own isn't one that moved, so
+                            // what counts is the items of it that did.
+                            let kept = !source_removed && state.endings.left_for_a_reason() > explained_before;
+                            let items = if kept {
+                                state.endings.folder_kept();
+                                renamed.load(std::sync::atomic::Ordering::Relaxed)
+                            } else {
+                                1
+                            };
+                            landed_with(&state, &*events, &operation_id, &source_app, source_removed, items);
                             // A rename moves no bytes: the item counts 1 (driver's
                             // milestone), the byte axis stays at 0.
                             return Ok(TransferOutcome::Transferred { bytes: 0 });

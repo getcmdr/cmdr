@@ -243,6 +243,10 @@ pub struct WriteCompleteEvent {
     /// items were picked: a refused name says nothing true about the folder it belongs to.
     #[serde(default)]
     pub unlisted_in_archive: usize,
+    /// How many folders a delete removed, for one that only took empty ones: `files_processed`
+    /// counts none of them.
+    #[serde(default)]
+    pub folders_removed: usize,
 }
 
 impl WriteCompleteEvent {
@@ -276,6 +280,7 @@ impl WriteCompleteEvent {
             asked_about_archive: None,
             kept_aside: Vec::new(),
             unlisted_in_archive: 0,
+            folders_removed: 0,
         }
     }
 }

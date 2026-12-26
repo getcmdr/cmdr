@@ -681,7 +681,10 @@ pub(super) async fn delete_volume_files_with_progress_probed(
 
         match delete_entry(&volume, state, &entry.path, entry.listed, None).await {
             // A folder already gone is as removed as one we took.
-            Ok(Removed::Deleted | Removed::AlreadyGone) => {
+            Ok(removed @ (Removed::Deleted | Removed::AlreadyGone)) => {
+                if removed == Removed::Deleted {
+                    state.endings.folder_removed();
+                }
                 countdown.entry_done(events, operation_id, &entry.path, true)
             }
             Err(EntryStop::Cancelled) => {

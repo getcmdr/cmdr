@@ -101,6 +101,15 @@ pub(super) fn count_left_behind(
         by_reason: Vec::new(),
         top_level: TopLevelSkipped::default(),
     };
+    // The folders above what stayed for a reason of its own.
+    let mut kept: HashSet<&Path> = HashSet::new();
+    for (path, _) in left.iter().filter(|(_, why)| why.reason().is_some()) {
+        for above in path.ancestors().skip(1) {
+            if !kept.insert(above) {
+                break;
+            }
+        }
+    }
     let mut holding_files: HashSet<&Path> = HashSet::new();
     let mut by_source: HashMap<PathBuf, FilesOfSource> = HashMap::new();
     for file in files {
@@ -126,7 +135,9 @@ pub(super) fn count_left_behind(
     let outermost = |path: &Path| !path.ancestors().skip(1).any(|above| left.contains_key(above));
     for source in sources {
         match by_source.get(source) {
-            Some(files) if !files.all_stayed => {}
+            Some(files) if !files.all_stayed => {
+                behind.top_level.folders_kept += usize::from(kept.contains(source.as_path()));
+            }
             Some(files) if files.is_the_source => behind.top_level.files += 1,
             Some(_) => behind.top_level.folders += 1,
             None => behind.top_level.folders += usize::from(left.contains_key(source)),

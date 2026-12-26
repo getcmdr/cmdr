@@ -685,6 +685,9 @@ pub async fn move_volumes_with_progress(
                             state.endings.source_left_out(true);
                             SourceVerdict::Skipped(created.skip_reason())
                         } else {
+                            if source_is_dir && created.left_for_a_reason() {
+                                state.endings.folder_kept();
+                            }
                             SourceVerdict::Done
                         };
                     emit_source_outcome(&*events, &operation_id, &source_path, verdict, false);
