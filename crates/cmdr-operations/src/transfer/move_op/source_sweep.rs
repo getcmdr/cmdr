@@ -224,6 +224,11 @@ struct KeptOriginals {
 impl SourceSweep {
     /// Why `source` stayed, when everything the move left out of it has one reason.
     fn kept_reason(&self, source: &Path) -> Option<SkipReason> {
+        // Left out itself, so its own reason holds for all of it. ❌ Never the walk below for each of
+        // these: "Skip all" over thousands of files would compare every one with every other.
+        if let Some(why) = self.skipped.get(source) {
+            return why.reason();
+        }
         shared_reason(
             self.skipped
                 .iter()
