@@ -173,7 +173,7 @@ pub fn sweep_leftover_temps(dir: &Path) {
     }
 }
 
-/// Writes `json` to `path` durably (`crate::config::durable_write_json`, through
+/// Writes `json` to `path` durably (`cmdr_fs::durable::durable_write_json`, through
 /// `<name>.json.tmp`), creating the folder when it's missing. Refuses with
 /// [`StateWriteError::NotLoaded`] while [`read_state_file`] holds `path`.
 pub fn write_state_file(path: &Path, json: &str) -> Result<(), StateWriteError> {
@@ -183,7 +183,7 @@ pub fn write_state_file(path: &Path, json: &str) -> Result<(), StateWriteError> 
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    crate::config::durable_write_json(path, &path.with_extension("json.tmp"), json)?;
+    cmdr_fs::durable::durable_write_json(path, &path.with_extension("json.tmp"), json)?;
     Ok(())
 }
 

@@ -191,7 +191,7 @@ phone (getcmdr/cmdr#560, a user with ~10 SMB shares jumping between them all day
 - `DISK_LOCK` (a separate `Mutex<()>`) serializes the read-modify-write cycle so concurrent commands
   can't clobber each other. `load_or_seed` re-checks the cache under the disk lock so two concurrent
   first-access callers can't both seed.
-- Atomic writes via `config::durable_write_json` (write-tmp + fsync + rename + parent-dir fsync),
+- Atomic writes via `cmdr_fs::durable::durable_write_json` (write-tmp + fsync + rename + parent-dir fsync),
   the same data-loss-class discipline the rest of the app uses.
 - The disk lock is never held across an `.await`; the in-memory guard is always dropped before any
   `fs` call. (The commands themselves run the store calls inside `spawn_blocking`, so even the

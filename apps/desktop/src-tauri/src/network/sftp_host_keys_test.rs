@@ -3,7 +3,7 @@
 //!
 //! In-memory only: these run before `load_trusted_host_keys` names a file, so
 //! `save()` is a no-op and the cells assert on the lookup rather than on the
-//! write. The durability of the write itself is `config::durable_write_json`'s
+//! write. The durability of the write itself is `cmdr_fs::durable::durable_write_json`'s
 //! own contract.
 
 use super::*;

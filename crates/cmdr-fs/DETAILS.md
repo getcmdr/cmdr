@@ -123,7 +123,10 @@ the next section.
   entry that still waits for its real name. `sync_file_data` is the full flush for a writer of one file (with the
   `fsync` fallback a Samba mount needs). The OS split is `src/durable/platform/` (one sync reaches the platter on Linux,
   Windows, and wasm, so the barrier is nothing there). The rule and its measurements:
-  `crates/cmdr-operations/src/transfer/DETAILS.md` § Durability.
+  `crates/cmdr-operations/src/transfer/DETAILS.md` § Durability. `small_file.rs` holds `durable_write_json`, how every
+  small state file is replaced: temp, `fsync`, rename (retried while another program holds the file), folder `fsync`.
+- `location.rs`: `Location`, a path with the volume it lives on: what the tools, the panes, and `main.db` all name a
+  place by.
 - `clone_file/`: `clone_writable`, a writable copy-on-write clone of one file (APFS `clonefile`), or `None` where the
   filesystem can't or the file carries flags or an ACL, for the zip writer's lean append. The OS split is
   `src/clone_file/platform/`.

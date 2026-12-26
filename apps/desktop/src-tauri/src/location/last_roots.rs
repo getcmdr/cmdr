@@ -238,7 +238,7 @@ fn write_now() {
             return;
         }
     };
-    if let Err(e) = crate::config::durable_write_json(&path, &path.with_extension("json.tmp"), &json) {
+    if let Err(e) = cmdr_fs::durable::durable_write_json(&path, &path.with_extension("json.tmp"), &json) {
         log::warn!(target: "volume", "Couldn't save the volume roots: {e}");
     }
 }
