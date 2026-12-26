@@ -136,8 +136,8 @@ answer alike about the same folder, so change the two together.
 ⚠️ It answers for the WALK only. Aggregation (the window after the walk, when folder totals are computed) has released
 its ground by then and reports through no per-volume read, so a caller that needs the whole "still moving" answer adds
 its own terms: the frontend ORs in `isVolumeAggregating` plus the per-folder `recursiveSizePending`
-(`views/FullList.svelte`), and `list_dir` leans on its coverage block for that window
-(`apps/desktop/src-tauri/src/tools/DETAILS.md` § The honesty (coverage) contract).
+(`views/FullList.svelte`), and `list_dir` leans on its coverage block for that window (`crates/cmdr-tools/DETAILS.md` §
+The honesty (coverage) contract).
 
 `RescanReason` lives here too: `JournalGap`, `ReplayOverflow`, `WatcherStartFailed`, `ReconcilerBufferOverflow`,
 `IncompletePreviousScan`, `WatcherChannelOverflow`, `IngestionBacklog`. Every path that falls back to a full rescan

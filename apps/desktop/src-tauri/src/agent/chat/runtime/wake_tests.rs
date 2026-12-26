@@ -15,7 +15,7 @@ use crate::agent::chat::runtime::{AgentChatEvent, CallContext, ToolDispatchOutco
 use crate::agent::llm::fake::{FakeAgentLlm, ScriptedTurn};
 use crate::agent::llm::types::AgentToolCall;
 use crate::agent::store;
-use crate::tools::{AgentToolResult, ToolId};
+use cmdr_tools::{AgentToolResult, ToolId};
 
 /// A wake goes through `ChatRuntime` like every other turn: the rail never calls `run_turn`
 /// directly, and neither may the agent. What that buys here is the write connection, the

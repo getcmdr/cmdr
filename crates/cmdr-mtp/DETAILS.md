@@ -184,10 +184,10 @@ code units. `mtp-rs` refuses a longer one in `upload`, `create_folder`, and `ren
 becomes `MtpConnectionError::NameTooLong`, then `VolumeError::InvalidName` (`volume/mapping.rs`), the same variant
 `cmdr-adb` maps ADB's `ENAMETOOLONG` to: only a different name can work, so ❌ never the retryable `IoError`. Pinned by
 `volume/move_rename_test.rs`. That's the backstop; an AI proposal naming a phone destination refuses the name earlier,
-at proposal time (`apps/desktop/src-tauri/src/tools/suggestions/names.rs`). Android's shared storage also refuses FAT's
-reserved `" * : < > ? \ |` (Android's FUSE layer; unverified on a device). Nothing here refuses those, and the virtual
-device (a folder on the host) takes whatever the host's disk takes, so that rule is enforced only at proposal time. An
-ADB destination takes the same proposal rules.
+at proposal time (`crates/cmdr-tools/src/suggestions/names.rs`). Android's shared storage also refuses FAT's reserved
+`" * : < > ? \ |` (Android's FUSE layer; unverified on a device). Nothing here refuses those, and the virtual device (a
+folder on the host) takes whatever the host's disk takes, so that rule is enforced only at proposal time. An ADB
+destination takes the same proposal rules.
 
 ## A write needs its length up front
 

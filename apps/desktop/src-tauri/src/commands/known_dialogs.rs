@@ -24,5 +24,5 @@ pub fn register_known_dialogs(app: AppHandle, dialogs: Vec<KnownDialog>) {
     }
     // The question that window showed can't be answered now, and its wait would otherwise run out
     // the whole expiry.
-    crate::tools::ask::window_reloaded(&app);
+    cmdr_tools::ask::window_reloaded(&app);
 }

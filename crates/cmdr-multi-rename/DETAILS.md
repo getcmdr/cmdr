@@ -195,9 +195,9 @@ it today), "next step" chaining, and editing names in an editor.
   their own toast (`multiRename.swapsSkipped`). A folder whose new name another folder took since stays where it is.
 - `plan::preview_names` is the preview BY FILE NAME (a gone name is `Missing` in place; the counter numbers only the
   files still there). The session and the desktop's MCP `multi_rename` tool
-  (`apps/desktop/src-tauri/src/tools/actions/multi_rename.rs`) both call it, so an agent's dry run shows exactly the
-  statuses the sheet would. The tool needs no session: it previews against the pane's cached listing and, for a real
-  run, stages the ready rows as a rename proposal rather than calling `run.rs`.
+  (`crates/cmdr-tools/src/actions/multi_rename.rs`) both call it, so an agent's dry run shows exactly the statuses the
+  sheet would. The tool needs no session: it previews against the pane's cached listing and, for a real run, stages the
+  ready rows as a rename proposal rather than calling `run.rs`.
 
 ## Media fields (`media.rs`, `crates/cmdr-media-meta`)
 
@@ -213,7 +213,7 @@ and answers the sheet.
 - **The MCP `multi_rename` tool shares this cache and loader** with no sheet: it seeds its own `SessionMedia`, takes an
   open session's answers over the same folder (`SessionMedia::adopt`, same listing stamp only, one lock at a time), and
   awaits `SessionMedia::read_all` (the same `run`, inline, no re-queue behind it). Cap and cancel:
-  `apps/desktop/src-tauri/src/tools/actions/DETAILS.md`.
+  `crates/cmdr-tools/src/actions/DETAILS.md`.
 - **The cache** (`SessionMedia`, one per session, `Arc`-shared with its loader): each file's `MediaRead` (`Reading`,
   `Read(Arc<MediaFacts>)`, `Unreadable`, `NotMedia`) with the listing's size and modified time it was read for, the read
   queue, the files in flight, and running counts for `MediaProgress`. `MultiRename::open` seeds it from the listing: a

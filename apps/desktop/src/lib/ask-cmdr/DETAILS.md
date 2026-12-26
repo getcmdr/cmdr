@@ -846,7 +846,7 @@ engine's exclusive final rename remains the data-safety boundary.
 Checking and applying used to get a fixed five seconds, so a 500-row job on a NAS could time out every time while
 working fine. David's call (#152): no hard cap. A slow check shows a count and Stop checking, and a stuck stat can't
 hold the review hostage. Mechanism, including why the waiter owns the progress clock and how a stop detaches the scan:
-`apps/desktop/src-tauri/src/tools/propose/rename/check.rs`.
+`crates/cmdr-tools/src/propose/rename/check.rs`.
 
 - **Progress**: `bulk-rename-check-progress` lands in `proposal.checkProgress`, and `renameCheckProgress` sums the
   batches that reported. A finished batch stays in the sum at its full count until the last one ends, so the job's total

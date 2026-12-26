@@ -17,7 +17,7 @@
 //! - **`walk.rs`**: [`physical_place()`], the one walk from a request's path to where it physically is.
 //! - **`kind.rs`**: [`VolumeKind`] and [`connection_state_token`], the wire words.
 //!
-//! The contract: `apps/desktop/src-tauri/src/tools/DETAILS.md` § The location contract.
+//! The contract: `crates/cmdr-tools/DETAILS.md` § The location contract.
 
 mod kind;
 mod miss;

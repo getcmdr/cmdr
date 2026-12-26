@@ -19,7 +19,7 @@ use super::types::{
     AgentDelta, AgentLlmError, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentUsage,
 };
 use super::{AgentDeltaStream, AgentLlm};
-use crate::tools::{ToolDeclaration, ToolId};
+use cmdr_tools::{ToolDeclaration, ToolId};
 
 /// One scripted assistant turn.
 pub enum ScriptedTurn {

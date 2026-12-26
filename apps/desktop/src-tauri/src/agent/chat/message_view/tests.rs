@@ -7,7 +7,7 @@ use super::*;
 use crate::agent::line::LinePath;
 use crate::agent::llm::types::{AgentToolCall, ProviderTag, ReasoningState};
 use crate::agent::store::ConversationEvent;
-use crate::tools::{AgentToolResult, ToolId};
+use cmdr_tools::{AgentToolResult, ToolId};
 
 fn stored(content: store::StoredContent) -> StoredMessage {
     StoredMessage {

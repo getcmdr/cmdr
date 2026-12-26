@@ -23,8 +23,8 @@ pub use repeat::{TurnCall, moves_the_turn_on, repeat_marks};
 pub use subject::subject_of;
 
 use crate::location::miss::MissToken;
-use crate::tools::connect::ConnectOutcome;
 use cmdr_agent_memory::MemoryRefusalKind;
+use cmdr_tools::connect::ConnectOutcome;
 
 /// A line's identity: the assistant row that made the call, plus the call's id. ❌ Never the
 /// call id alone: ids collide across rounds (the fake mints `fake-call-{index}` per round, and
@@ -65,7 +65,7 @@ impl LinePath {
 }
 
 /// Whether a line's hand-written arm covers a tool, or the tool flows through the generic one
-/// ([`SubjectSpec`](crate::tools::SubjectSpec)). Returned by the three hand arms, so a test can hold
+/// ([`SubjectSpec`](cmdr_tools::SubjectSpec)). Returned by the three hand arms, so a test can hold
 /// them to the table's `Custom` entries in both directions.
 enum Arm<T> {
     Hand(T),

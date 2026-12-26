@@ -85,22 +85,22 @@ use crate::space_poller::{LowDiskSpacePayload, VolumeSpaceChanged};
 use crate::state_recovery::StateRecoveryQueued;
 use crate::state_recovery::unsaved::UnsavedListsChanged;
 use crate::suggested_ops::SuggestionsChanged;
-use crate::tools::propose::rename::BulkRenameCheckProgress;
 use crate::volume_broadcast::{
     ServerForgotten, ServerPlaceMoved, VolumeContextAction, VolumeMounted, VolumeRootChanged, VolumeUnmounted,
     VolumesChanged,
 };
 use crate::volume_lifecycle::eject::VolumesEjectingChanged;
+use cmdr_tools::propose::rename::BulkRenameCheckProgress;
 // Window-management events: emit_to-targeted window lifecycle.
-use crate::tools::window_events::{
-    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, FocusAbout, FocusConfirmation,
-    FocusFileViewer, McpSettingsClose, OpenFileViewer, OpenSettings,
-};
 use crate::window_events::{
     ExecuteCommand, ForegroundOperation, FunctionKeyBarHideRequested, MouseNav, OpenErrorReport, OpenFavorite,
     PersistRestrictedSetting, QueueRowContextAction, QueueSelectAll, RevealPath, ShowSearchResultInFolder,
     TabContextAction, TagsSkipped, ViewerContextMenuAction, ViewerEditAction, ViewerHistoryAction,
     ViewerWordWrapToggled,
+};
+use cmdr_tools::window_events::{
+    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, FocusAbout, FocusConfirmation,
+    FocusFileViewer, McpSettingsClose, OpenFileViewer, OpenSettings,
 };
 // AI + system/misc events.
 use crate::ai::{
@@ -388,7 +388,7 @@ macro_rules! ipc_command_manifest {
                     crate::ui_state::notify_dialog_opened,
                     crate::ui_state::notify_dialog_closed,
                     crate::commands::known_dialogs::register_known_dialogs,
-                    crate::tools::ask::answer_tool_ask,
+                    cmdr_tools::ask::answer_tool_ask,
                     crate::ui_state::notify_archive_password_prompt,
                     crate::ui_state::notify_archive_password_dismissed,
                     crate::commands::sync_status::get_sync_status,
@@ -1306,8 +1306,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             // (file_system/send_to/).
             crate::file_system::send_to::SendToChanged,
             // A question for a person, and its withdrawal (tools/ask.rs).
-            crate::tools::ask::ToolAskRequested,
-            crate::tools::ask::ToolAskDismissed,
+            cmdr_tools::ask::ToolAskRequested,
+            cmdr_tools::ask::ToolAskDismissed,
             // Operation manager registry snapshot (crates/cmdr-operations/src/manager.rs).
             wire::OperationsChanged,
             SuggestionsChanged,

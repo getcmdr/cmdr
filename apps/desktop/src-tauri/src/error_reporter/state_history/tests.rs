@@ -270,7 +270,7 @@ fn report_times_keep_their_bytes() {
 #[test]
 fn volume_wire_words_read_back_to_report_enums_and_unknown_ones_are_absent() {
     use crate::file_system::volume::{ConnectionState as S, DeviceReadiness as R, DeviceUnavailableReason as Why};
-    use crate::tools::resources::volumes::{connection_state_token, device_readiness_token};
+    use cmdr_tools::resources::volumes::{connection_state_token, device_readiness_token};
     for state in [
         S::Direct,
         S::OsMount,

@@ -15,8 +15,8 @@ use crate::agent::chat::spend_pause::SpendQuestion;
 use crate::agent::line::{LineRef, ToolOutcome, ToolSubject};
 use crate::agent::llm::types::{AgentStopReason, AgentUsage};
 use crate::agent::store::TurnStats;
-use crate::tools::ToolId;
-use crate::tools::propose::rename::RenameProposalSnapshot;
+use cmdr_tools::ToolId;
+use cmdr_tools::propose::rename::RenameProposalSnapshot;
 
 /// The sink the runtime emits progress through. A plain unbounded channel; the IPC command forwards
 /// it to a Tauri `Channel`. Send failures (a closed receiver, e.g. the rail was closed)

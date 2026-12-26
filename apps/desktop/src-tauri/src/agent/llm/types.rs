@@ -19,7 +19,7 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 
-use crate::tools::{AgentToolResult, ToolId};
+use cmdr_tools::{AgentToolResult, ToolId};
 
 /// The role of a message in the conversation. DB token form is snake_case (the
 /// `messages.role` column); IPC uses the wire `MessageView`, not this type.
@@ -200,12 +200,12 @@ impl AgentToolCall {
     /// persisted.
     ///
     /// A malformed `use_tool` stays itself, so it reaches its own handler and hears why
-    /// ([`use_tool_target`](crate::tools::meta::use_tool_target)).
+    /// ([`use_tool_target`](cmdr_tools::meta::use_tool_target)).
     pub fn effective(&self) -> Cow<'_, AgentToolCall> {
         if self.tool != ToolId::UseTool {
             return Cow::Borrowed(self);
         }
-        match crate::tools::meta::use_tool_target(&self.arguments) {
+        match cmdr_tools::meta::use_tool_target(&self.arguments) {
             Ok((tool, arguments)) => Cow::Owned(AgentToolCall {
                 call_id: self.call_id.clone(),
                 tool,

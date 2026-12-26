@@ -16,7 +16,7 @@ use tauri_specta::Event as _;
 use crate::background::WhenReady;
 use crate::ignore_poison::IgnorePoison;
 use crate::reveal::delivery::{RevealOrigin, RevealRequest, park_requests, take_requests};
-use crate::tools::GoToTarget;
+use cmdr_tools::GoToTarget;
 
 use native::reveal_paths;
 

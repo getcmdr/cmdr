@@ -13,9 +13,9 @@ use crate::agent::chat::budget::{
     PLAN_ROW_TOKENS_PER_FILE, RENAME_TOKENS_PER_FILE, files_per_batch,
 };
 use crate::agent::llm::types::MemoryNotes;
-use crate::tools::ToolId;
-use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 use cmdr_agent_memory::MemoryNote;
+use cmdr_tools::ToolId;
+use cmdr_tools::budget::MAX_TOOL_RESULT_TOKENS;
 
 /// Average OCR text per screenshot in the real corpus the fabrication incident came from,
 /// well under `image_facts`' 2,000-char per-file cap. Every per-file number below assumes
@@ -111,7 +111,7 @@ fn assert_near(measured: usize, documented: usize, what: &str) {
 /// an 11-file `image_facts` batch fit and a 12-file one did not.
 #[test]
 fn every_call_pays_the_pinned_fixed_overhead() {
-    let tools = crate::tools::agent_tool_declarations();
+    let tools = cmdr_tools::agent_tool_declarations();
     assert_eq!(tools.len(), 22, "the overhead below is the cost of THESE declarations");
 
     let system = estimate_prompt_tokens(&crate::agent::chat::system_prompt::system_prompt(), &[], &[]);
@@ -274,7 +274,7 @@ fn assemble_rename_turn(files: usize, budget: usize) -> (usize, usize, usize) {
         1_100,
     ));
 
-    let tools = crate::tools::agent_tool_declarations();
+    let tools = cmdr_tools::agent_tool_declarations();
     let system_prompt = crate::agent::chat::system_prompt::system_prompt();
     let real_prefix = PrefixInputs {
         system_prompt: &system_prompt,

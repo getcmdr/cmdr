@@ -6,9 +6,9 @@ use serde_json::Value;
 
 use super::{Arm, LinePane, LinePath, LineResource, ToolSubject, bounded, len_u32};
 use crate::agent::llm::types::AgentToolCall;
-use crate::tools::SubjectSpec;
-use crate::tools::ToolId;
-use crate::tools::read::expand_tilde;
+use cmdr_tools::SubjectSpec;
+use cmdr_tools::ToolId;
+use cmdr_tools::read::expand_tilde;
 
 /// What `call` looked at. `result` refines it where the arguments can't say (`list_pane_files`
 /// takes none: its folder lives in its answer). `memory_root` is the memory folder, so a memory
@@ -74,7 +74,7 @@ pub(super) fn hand_subject(
 
 /// Which view a `cmdr://` URI reads. `None` for one that isn't a view.
 fn resource_view(uri: &str) -> Option<ToolSubject> {
-    let (base, _query) = crate::tools::resources::split_uri(uri);
+    let (base, _query) = cmdr_tools::resources::split_uri(uri);
     let view = match base {
         "cmdr://state" => LineResource::State,
         "cmdr://dialogs/available" => LineResource::Dialogs,

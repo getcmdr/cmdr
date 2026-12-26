@@ -256,22 +256,22 @@
       "negated": 1,
       "outsideSeam": 2
     },
-    "apps/desktop/src-tauri/src/tools/actions/app.rs": {
+    "crates/cmdr-tools/src/actions/app.rs": {
       "outsideSeam": 2
     },
-    "apps/desktop/src-tauri/src/tools/actions/memory.rs": {
+    "crates/cmdr-tools/src/actions/memory.rs": {
       "negated": 1,
       "outsideSeam": 3
     },
-    "apps/desktop/src-tauri/src/tools/actions/nav.rs": {
+    "crates/cmdr-tools/src/actions/nav.rs": {
       "negated": 2,
       "outsideSeam": 8
     },
-    "apps/desktop/src-tauri/src/tools/actions/tags.rs": {
+    "crates/cmdr-tools/src/actions/tags.rs": {
       "negated": 1,
       "outsideSeam": 13
     },
-    "apps/desktop/src-tauri/src/tools/mod.rs": {
+    "crates/cmdr-tools/src/lib.rs": {
       "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/volume_lifecycle/drive_release/mod.rs": {

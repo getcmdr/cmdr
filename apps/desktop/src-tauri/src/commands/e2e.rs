@@ -254,7 +254,7 @@ pub async fn e2e_propose_suggestions(
     app: tauri::AppHandle,
     params: serde_json::Value,
 ) -> Result<serde_json::Value, String> {
-    crate::tools::suggestions::propose_in_thread(&app, None, cmdr_operation_log::types::Initiator::Agent, &params)
+    cmdr_tools::suggestions::propose_in_thread(&app, None, cmdr_operation_log::types::Initiator::Agent, &params)
         .await
         .map_err(|e| format!("{e:?}"))
 }
@@ -270,7 +270,7 @@ pub async fn e2e_propose_suggestions(
 #[cfg(feature = "playwright-e2e")]
 #[tauri::command]
 pub async fn e2e_propose_server(app: tauri::AppHandle, params: serde_json::Value) -> Result<serde_json::Value, String> {
-    crate::tools::suggestions::propose_server_in_thread(
+    cmdr_tools::suggestions::propose_server_in_thread(
         &app,
         None,
         cmdr_operation_log::types::Initiator::Agent,

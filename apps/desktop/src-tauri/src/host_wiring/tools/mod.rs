@@ -23,13 +23,13 @@ use crate::file_system::volume::unlock::unlock_within;
 use crate::file_viewer::materialize;
 use crate::security_log::{self, SecurityEvent};
 use crate::test_mode::AutomatedRun;
-use crate::tools::from_app::{
-    self, Apps, Automation, BackgroundStatus, Download, Engines, FromApp, Logs, NoDownload, Previews, Search,
-    Suggestions, Tags, UnlockAsk, Volumes, Window,
-};
 use crate::volume_registry::get_volume_manager;
 use crate::window_events::{CommandRoad, ExecuteCommand};
 use cmdr_fs::volume::{UnlockError, UnlockOutcome};
+use cmdr_tools::from_app::{
+    self, Apps, Automation, BackgroundStatus, Download, Engines, FromApp, Logs, NoDownload, Previews, Search,
+    Suggestions, Tags, UnlockAsk, Volumes, Window,
+};
 
 /// Connects the tools. Call once in `setup()`, before anything can call one.
 pub(crate) fn connect(app: &AppHandle) {

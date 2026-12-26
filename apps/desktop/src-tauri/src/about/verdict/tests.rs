@@ -27,8 +27,8 @@ use crate::agent::llm::types::{AgentMessage, AgentPart, AgentUsage, CallSettings
 use crate::agent::llm::{AgentDeltaStream, AgentLlm};
 use crate::agent::pricing::PricedCost;
 use crate::test_support::{TestDir, wait_until_async};
-use crate::tools::ToolDeclaration;
-use crate::tools::read::inspect::{FileRow, TextAsk};
+use cmdr_tools::ToolDeclaration;
+use cmdr_tools::read::inspect::{FileRow, TextAsk};
 
 const LONG: Duration = Duration::from_secs(10);
 const VERDICT: [&str; 3] = ["A plain text file. ", "Cmdr can't tell ", "what depends on it."];
@@ -106,7 +106,7 @@ impl World {
         Arc::new(
             move |path: &str, ask: &TextAsk, cancel: &std::sync::atomic::AtomicBool| -> FileRow {
                 reads.fetch_add(1, Ordering::SeqCst);
-                crate::tools::read::inspect::inspect_path(path, ask, cancel)
+                cmdr_tools::read::inspect::inspect_path(path, ask, cancel)
             },
         )
     }

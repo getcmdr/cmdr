@@ -6,8 +6,8 @@ Many of the app's tools act on a pane's selection and open a dialog for a person
 there are no panes, so an agent couldn't copy a file from A to B at all. The path-addressed family takes explicit places
 and answers typed results, and needs no pane, events, or `AppHandle`. A crate keeps that family Tauri-free, so the
 core-only binary (#1997) can host the same handlers (`docs/specs/agent-access-plan.md` Decision 8). The pane-driven
-handlers stay in the app's `tools/`: `apps/desktop/src-tauri/src/tools/DETAILS.md` § The rule, "Decision: a module for
-pane-driven handlers, a crate for path-addressed ones".
+handlers stay in the app's `tools/`: `crates/cmdr-tools/DETAILS.md` § The rule, "Decision: a module for pane-driven
+handlers, a crate for path-addressed ones".
 
 ## Module map
 
@@ -51,13 +51,13 @@ what the app must answer as a trait (`Arc<dyn Seam>`, one per file under `src/ho
 - **The result budget**: `max_result_tokens`, the app's `MAX_TOOL_RESULT_TOKENS`.
 - **`OperationLogReads`** (seam): a fresh read-only journal connection on demand, `Ok(None)` when no journal exists ("no
   history"). Blocking, so handlers call it on the runtime's blocking pool. The app answers it in
-  `apps/desktop/src-tauri/src/tools/hosted/log_reads.rs` (holding its `AppHandle` for the data folder);
-  `operations_rollback`, still app-side, reads through the same function.
+  `crates/cmdr-tools/src/hosted/log_reads.rs` (holding its `AppHandle` for the data folder); `operations_rollback`,
+  still app-side, reads through the same function.
 - **`SettledOps`** (seam): how a recently settled op ended (`SettledOp`: kind, `SettledEnding`, the terminal event's
   counts, the typed error), plus one `watch` signal that changes on every settle AND every park on a question. The app
   answers it from its terminal ring (`crates/cmdr-ui-state/src/terminal_ops.rs`, via
-  `apps/desktop/src-tauri/src/tools/hosted/settled_ops.rs`); the ring stores `SettledOp` itself, so there's one outcome
-  type, not a mirror.
+  `crates/cmdr-tools/src/hosted/settled_ops.rs`); the ring stores `SettledOp` itself, so there's one outcome type, not a
+  mirror.
 
 The seams, one trait per file under `src/host/`, each `Option<Arc<dyn …>>` on the `Host` (`None` when a host supplied
 none, which the caller answers as "unavailable"):
@@ -119,13 +119,13 @@ none, which the caller answers as "unavailable"):
   write tool that starts something new owes a `Credited` and a line in `src/write/credit_tests.rs`. The app's half:
   `apps/desktop/src-tauri/src/grants/DETAILS.md` § "Which agent did it".
 
-**In the app** (`apps/desktop/src-tauri/src/tools/hosted/mod.rs`): `host(app)` manages a `HostSlot` on the app on first
-use (so a test's bare `tauri::test::mock_app()` gets one the same way), builds it in `build_host`, and caches it only
-once the write engine is installed. Freezing a host built before `install` would keep its "nothing running" answer
-forever; the app can't reach that, since `setup()` installs the engine first. `call_ctx` maps `ToolCtx` onto `CallCtx`
-(`initiator` from the caller, `started` from the turn's origin, an outside client counting as person-started), and
-`tool_result` / `tool_error` map `ToolFailure` back onto `ToolError` field for field, as plain functions (a `From` would
-read as a reach back into `tools`: `scripts/check/checks/DETAILS.md` § "The six traps").
+**In the app** (`crates/cmdr-tools/src/hosted/mod.rs`): `host(app)` manages a `HostSlot` on the app on first use (so a
+test's bare `tauri::test::mock_app()` gets one the same way), builds it in `build_host`, and caches it only once the
+write engine is installed. Freezing a host built before `install` would keep its "nothing running" answer forever; the
+app can't reach that, since `setup()` installs the engine first. `call_ctx` maps `ToolCtx` onto `CallCtx` (`initiator`
+from the caller, `started` from the turn's origin, an outside client counting as person-started), and `tool_result` /
+`tool_error` map `ToolFailure` back onto `ToolError` field for field, as plain functions (a `From` would read as a reach
+back into `tools`: `scripts/check/checks/DETAILS.md` § "The six traps").
 
 **Decision: `WriteIntent` is a fact a host reads, never builds.** `CallCtx.consent` says where a call stands on a
 person's yes (`Agreed(intent)`, `NobodyToAsk` for true direct mode only, `NotAsked` for a call whose ask plan found
@@ -140,8 +140,7 @@ write; a transfer's expected sources join it with the transfer tools.
 it reads (`VolumeFact`, `VolumeFacts`, `IndexSources`, `RootSources`), the miss shape (`LocationMissResult`,
 `MissToken`, `volume_not_connected`), the same-share proof (`ShareIdentity`, `ServerGuidFact`, `Via`, and the
 `VolumeFacts` methods `same_share_as`, `readers`, `preferred_member`, `redirect_group_ids`, `connect_target`), and the
-wire words (`VolumeKind`, `connection_state_token`). The rules: `apps/desktop/src-tauri/src/tools/DETAILS.md` § The
-location contract.
+wire words (`VolumeKind`, `connection_state_token`). The rules: `crates/cmdr-tools/DETAILS.md` § The location contract.
 
 - **The app keeps what reads its state**: `location/facts.rs` gathers the facts (`facts::now`, the registry, the saved
   stores, the index) and `last_roots.rs` stays; `resolve.rs`, `miss.rs`, and `share_identity.rs` there are re-export
@@ -150,7 +149,7 @@ location contract.
   the visit recorder.
 - **The `VolumeFacts` seam** (`src/host/volume_facts.rs`, `VolumeFactsSource`): `Host::volume_facts()` answers the
   host's snapshot, `None` when a host supplies none. The app answers it in
-  `apps/desktop/src-tauri/src/tools/hosted/volume_facts.rs` over `facts::now`.
+  `crates/cmdr-tools/src/hosted/volume_facts.rs` over `facts::now`.
 
 ## The one walk (`crates/cmdr-agent-tools/src/place/walk.rs`)
 
@@ -158,7 +157,7 @@ location contract.
 `cmdr_fs::physical_walk` goes one name at a time. For each place, the caller's check comes first, then the host's
 `DiskAccess::before_touch`, then the look. `list_dir`'s gate calls it with a check that lets everything by; the app's
 path door calls it with an agent's scope as the check, so a name past the scope's edge is never touched
-(`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes). ❌ Never a second walk over a request's path.
+(`crates/cmdr-tools/DETAILS.md` § Scopes). ❌ Never a second walk over a request's path.
 
 - **A stop carries where it stopped and the names left** (`PlaceStop`), so a caller can say what a place it never looked
   at would have been.
@@ -188,7 +187,7 @@ is the crate's, so the app's callers read `crate::location::facts::now()` until 
 - **`operations_list` / `operations_get`** moved in from the app unchanged (decision 3 of the plan): same params, same
   texts, same key order. Under the app's `preserve_order` serde_json, `Map::remove` swap-removes, so renaming `opId` to
   `operationId` puts `devSummary` first in a row; the app's goldens pin that byte order
-  (`apps/desktop/src-tauri/src/tools/tests/operation_log_golden_tests.rs`).
+  (`crates/cmdr-tools/src/tests/operation_log_golden_tests.rs`).
 - **An `operations_list` row says what it worked on**: `from`, `to`, and up to three `names` (`newNames` when they
   changed) from its first items by `seq`, one paged `get_operation` per row. They're examples: `itemCount` says how many
   there are, and `operations_get` lists them all. An operation that journaled no items has none of the four. Its times
@@ -303,12 +302,11 @@ and the engine's `plan_reversibility` verdict), so a `dryRun` answers the plan a
   would jam the agent's memory), and the autostart places (launch agents and daemons, Login Items,
   `~/.config/autostart`, systemd user units, the shells' startup files, Startup folders, `.git/hooks`: an entry there
   runs later, as the person). Refusals `writeProtected` with `kind`, or `writeTargetUnchecked` when nothing proved where
-  the place is; a host with no gate answers "unavailable". The app's rules:
-  `apps/desktop/src-tauri/src/tools/sensitive.rs` `write_target_gate` (`AUTOSTART` in `sensitive/rules.rs`), also asked
-  by the pane `mkdir` / `mkfile` with a name. `tag_items` needs no gate: it only writes tag attributes, and the path
-  door keeps it on its volume. It has no rename: the pane `tag` tool's `rename` is a managed operation in the app, and
-  its `scope: spotlight` (every file on the disk) is the one tag call a person confirms
-  (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Access classes, `ask_plans::plan_tag`).
+  the place is; a host with no gate answers "unavailable". The app's rules: `crates/cmdr-tools/src/sensitive.rs`
+  `write_target_gate` (`AUTOSTART` in `sensitive/rules.rs`), also asked by the pane `mkdir` / `mkfile` with a name.
+  `tag_items` needs no gate: it only writes tag attributes, and the path door keeps it on its volume. It has no rename:
+  the pane `tag` tool's `rename` is a managed operation in the app, and its `scope: spotlight` (every file on the disk)
+  is the one tag call a person confirms (`crates/cmdr-tools/DETAILS.md` § Access classes, `ask_plans::plan_tag`).
 - **The engine says which create it did**: `CreateOutcome::{Created(path), ArchiveEditStarted(operation id)}`, so the
   answer never guesses from a string or from the undo verdict (the verdict is still the dry run's `reversibility`).
 
@@ -557,7 +555,7 @@ lookup).
 refuses). It runs the same live path a person's search takes, through the host's `LiveSearch` seam (`run_live_collected`
 in the app: the index where it covers the scope, a walk for the rest, which writes nothing to the index). Where it
 covers (`volumeId`, a scope under a dead mount) is `src/read/search/placement.rs`, through the one place resolver
-(`apps/desktop/src-tauri/src/tools/DETAILS.md` § The location contract); `ai_search` routes by its scope only.
+(`crates/cmdr-tools/DETAILS.md` § The location contract); `ai_search` routes by its scope only.
 
 - **`ai_search` stays in the app**, because it calls the model. It reaches the run and the shaping through the crate's
   `run_search` and `shape_ai_search` (and `row_limit` / `wait_budget`, so its caps are `search`'s), so the two tools
@@ -722,10 +720,9 @@ Moved from the app, then typed (a `Tool`, `ListDir`): its words are unchanged, b
   host, so `build_list_dir` and `build_live_list_dir` stay pure over their inputs.
 - **Cells**: the shapers, the gate, and the bounded run are crate cells (`tests.rs`, `live_shape_tests.rs`,
   `live_tests.rs`); the reads of real folders and archives, and the index tiers over the app's real index, are the app's
-  (`apps/desktop/src-tauri/src/tools/tests/list_dir_host_tests.rs` and
-  `apps/desktop/src-tauri/src/tools/transcript_179_tests.rs`, over
-  `apps/desktop/src-tauri/src/tools/hosted/test_host.rs`), and the whole answers are pinned through the dispatch by
-  `apps/desktop/src-tauri/src/tools/tests/list_dir_golden_tests.rs`.
+  (`crates/cmdr-tools/src/tests/list_dir_host_tests.rs` and `crates/cmdr-tools/src/transcript_179_tests.rs`, over
+  `crates/cmdr-tools/src/hosted/test_host.rs`), and the whole answers are pinned through the dispatch by
+  `crates/cmdr-tools/src/tests/list_dir_golden_tests.rs`.
 
 ## `folder_sizes` (`crates/cmdr-agent-tools/src/read/sizes.rs`)
 
@@ -765,8 +762,8 @@ How big each of up to 200 files and folders is, with the coverage each size earn
   `note`); the counts and `combined` read the rows shown.
 - **Cells**: the crate's (`crates/cmdr-agent-tools/src/read/sizes/tests.rs`: each source, qualifier, link, unknown, the
   shaped answer, the request; `stat.rs` and `live_tests.rs` beside it: the stat and the entry gate) over a fake
-  `IndexReads`, and the app's goldens through the dispatch
-  (`apps/desktop/src-tauri/src/tools/tests/folder_sizes_golden_tests.rs`), which run the live tier over a real folder.
+  `IndexReads`, and the app's goldens through the dispatch (`crates/cmdr-tools/src/tests/folder_sizes_golden_tests.rs`),
+  which run the live tier over a real folder.
 
 ## The shared helpers
 
@@ -820,8 +817,8 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
   move refuse only a verdict the engine KNOWS is irreversible (`Not(..)`: a copy into an archive), since an unreachable
   check (a flaky share timing out) says nothing about the write. A person who saw the verdict runs any of them. The
   consent rules themselves (`intent_to_run`, `held_to_the_yes`) are `transfer.rs`'s, one copy.
-- **The leave-out judges where a folder REALLY is**, for sources and landings alike:
-  `apps/desktop/src-tauri/src/tools/DETAILS.md` § the physical spelling.
+- **The leave-out judges where a folder REALLY is**, for sources and landings alike: `crates/cmdr-tools/DETAILS.md` §
+  the physical spelling.
 
 ## The public surface
 
@@ -895,10 +892,10 @@ its request type, refusal, and `Tool` impl stay private: raise the ceiling in th
 - **Crate cells** build a `Host` over `TestOperations` (`src/test_support.rs`) and park operations with
   `QueuedOperationFixture`, so each cell owns its engine. The engine-not-installed answers are pinned only here: the
   app's test binary always builds an engine.
-- **The app's golden cells** (`apps/desktop/src-tauri/src/tools/tests/queue_golden_tests.rs`,
-  `operation_log_golden_tests.rs`) run each tool through `execute_tool` on a mock app and pin the whole answer: text, or
-  code, message, and data. The journal goldens seed a scratch `CMDR_DATA_DIR` per cell (nextest is process-per-test) and
-  compare serialized text, so key order counts.
+- **The app's golden cells** (`crates/cmdr-tools/src/tests/queue_golden_tests.rs`, `operation_log_golden_tests.rs`) run
+  each tool through `execute_tool` on a mock app and pin the whole answer: text, or code, message, and data. The journal
+  goldens seed a scratch `CMDR_DATA_DIR` per cell (nextest is process-per-test) and compare serialized text, so key
+  order counts.
 - **`operation_status` cells** use a fake `SettledOps` (a hand-fired signal and a read counter) and a scratch journal: a
   wait whose signal never fires reads exactly twice, which is the no-poll proof. A moved tool's goldens land before the
   move and pass unchanged after it.

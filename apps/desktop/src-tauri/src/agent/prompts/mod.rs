@@ -48,7 +48,7 @@ const ABOUT_VERDICT_NO_REMOVAL: PromptFile = prompt!("about_verdict_no_removal")
 /// Ask Cmdr's system prompt. Call it once per turn and hold the result: in a dev build each
 /// call reads the file again.
 pub fn system_prompt() -> Cow<'static, str> {
-    let more_tools = crate::tools::deferred_tool_lines();
+    let more_tools = cmdr_tools::deferred_tool_lines();
     render(&SYSTEM, &[("more_tools", &more_tools)])
 }
 

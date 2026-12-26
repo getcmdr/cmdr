@@ -68,7 +68,7 @@ A volume that went away while its selector resolved has no mount root left, so `
 A volume with no live index can still be answered by a sleeping share member's index on disk:
 `SelectorIndex::resolve_stored` reads it through `Index::list_children` (read-only, app paths in, listed folders only),
 and `resolve_over_share` re-addresses each match onto the root's volume. Only `NotIndexed` falls back. The contract:
-`apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` § Where a proposal may point.
+`crates/cmdr-tools/src/suggestions/DETAILS.md` § Where a proposal may point.
 
 **Not available through the index today: "last opened".** The plan's flagship example ("installers you've already
 opened") wants it, and the drive index carries size, modification time, and inode but no access time. The visit counts

@@ -25,7 +25,7 @@ use tokio_util::sync::CancellationToken;
 pub use cache_refresh::{CacheRefresh, RefreshAsk};
 pub use types::{AgentDelta, AgentLlmError, AgentMessage, AgentUsage, CallSettings, ReasoningEffort};
 
-use crate::tools::ToolDeclaration;
+use cmdr_tools::ToolDeclaration;
 
 /// The stream of increments a single [`AgentLlm::respond`] call produces. Always
 /// `'static` (it owns its data), so it survives the borrow of the call arguments.

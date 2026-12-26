@@ -77,11 +77,11 @@
   nothing once the cursor left that item. Both reads are guarded by the listing's sequence, so they name the same items.
   A pane where nothing can change still opens the dialog, which says why; only the search-results snapshot (no listing
   to read) answers with an alert, or the tool's refusal (`source`).
-- The `change_attributes` MCP tool (`apps/desktop/src-tauri/src/tools/actions/attributes.rs`) emits
-  `mcp-change-attributes` with the pane, a `prefill` (the wire `AttributeChangeRequest`, parsed back by
-  `parseChangeRequest`, whole or not at all), and the caller's stamp; the same command opens the dialog armed
-  (`startedBy`), and `withPrefill` sets the named controls as clicks would, so one already at that state everywhere
-  stays untouched. The opener answers the round trip once the dialog is up. Nothing runs until a person presses Change.
+- The `change_attributes` MCP tool (`crates/cmdr-tools/src/actions/attributes.rs`) emits `mcp-change-attributes` with
+  the pane, a `prefill` (the wire `AttributeChangeRequest`, parsed back by `parseChangeRequest`, whole or not at all),
+  and the caller's stamp; the same command opens the dialog armed (`startedBy`), and `withPrefill` sets the named
+  controls as clicks would, so one already at that state everywhere stays untouched. The opener answers the round trip
+  once the dialog is up. Nothing runs until a person presses Change.
 - Where the focused pane can't change attributes (`capabilitiesForPane(…).canChangeAttributes`: a phone, a bucket, an
   archive's insides), the File menu item greys and the palette hides the row, both through the shared per-pane rule
   (`#lib/file-explorer/pane/volume/focused-pane-availability.svelte.ts`). That's chrome: the shortcut still reaches the

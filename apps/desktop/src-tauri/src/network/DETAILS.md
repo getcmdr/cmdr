@@ -1776,7 +1776,7 @@ downcasts through `Volume::as_any` rather than guessing at the id's shape, then 
 `parse.rs` turns text into blocks, and `mod.rs` resolves each alias to `SshHost` (address, port, account, key file,
 proxy). Two consumers: the add form (`list_ssh_config_hosts`, `apps/desktop/src/lib/servers/DETAILS.md` § "Names from the
 SSH config") and Ask Cmdr (`list_ssh_hosts` and `propose_server`'s `sshHost`,
-`apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` § By a name in the SSH config). Nothing is cached: each ask
+`crates/cmdr-tools/src/suggestions/DETAILS.md` § By a name in the SSH config). Nothing is cached: each ask
 reads the file.
 
 - **❌ Never `ssh -G`.** It evaluates `Match exec`, which runs a program. So the reader is ours, and a `Match` block is

@@ -25,11 +25,11 @@ compiles and tests alone, `index-crate-isolation` keeps `tauri` out of it, and t
 - `MediaField::parse` takes the exact name only (case matters, as in every placeholder).
 - `exif.taken` covers videos too: a phone's videos sit beside its photos.
 - `MediaFacts` also holds what no placeholder reads, for the agent's `inspect_file`
-  (`apps/desktop/src-tauri/src/tools/read/inspect/exif.rs` speaks them): `exposure_time`, `f_number`, and `focal_length`
-  as the camera's own rationals (`Ratio`, zero dropped), and `gps` as whole micro-degrees (`GpsPosition`, both
-  coordinates or none, signed by the `Ref`, a zero denominator or a value past the pole dropped). **Decision/Why**:
-  integers keep `MediaFacts` `Eq`, and six decimals is what the rationals carry (about 11 cm). Multi-Rename never reads
-  them: a new placeholder is a `MediaField`, the sheet's own vocabulary.
+  (`crates/cmdr-tools/src/read/inspect/exif.rs` speaks them): `exposure_time`, `f_number`, and `focal_length` as the
+  camera's own rationals (`Ratio`, zero dropped), and `gps` as whole micro-degrees (`GpsPosition`, both coordinates or
+  none, signed by the `Ref`, a zero denominator or a value past the pole dropped). **Decision/Why**: integers keep
+  `MediaFacts` `Eq`, and six decimals is what the rationals carry (about 11 cm). Multi-Rename never reads them: a new
+  placeholder is a `MediaField`, the sheet's own vocabulary.
 
 ## Dates in names (`name_date.rs`)
 
@@ -197,8 +197,8 @@ dev-dependencies turn it on.
 
 ## The agent reads EXIF through this crate too
 
-`apps/desktop/src-tauri/src/tools/read/inspect/exif.rs` calls `read_photo` (by content, so a name-less temp reads) and
-only SHAPES the model-facing strings (`1/250 s`, through `kamadak-exif`'s own display of a rebuilt field).
-**Decision/Why (#1924)**: one EXIF reader, so "date taken" means the same thing to Multi-Rename and to the agent, and
-the agent gets the walks that never read pixels, which a bounded prefix of a photo inside an archive needs (a prefix is
-a file that ends early: what lies past it is not found).
+`crates/cmdr-tools/src/read/inspect/exif.rs` calls `read_photo` (by content, so a name-less temp reads) and only SHAPES
+the model-facing strings (`1/250 s`, through `kamadak-exif`'s own display of a rebuilt field). **Decision/Why (#1924)**:
+one EXIF reader, so "date taken" means the same thing to Multi-Rename and to the agent, and the agent gets the walks
+that never read pixels, which a bounded prefix of a photo inside an archive needs (a prefix is a file that ends early:
+what lies past it is not found).

@@ -249,8 +249,8 @@ The folder-importance subsystem records a lightweight navigation-visit signal to
   maintainer, to PostHog analytics, or into error reports. It's not telemetry. (An error report's log lines do record
   folders being opened, with names redacted as § Shared redactor says.) An agent, whichever AI it runs on, gets a
   folder's rank and the other reasons for it, never how often or how recently the folder was opened
-  (`apps/desktop/src-tauri/src/tools/tests/visits_stay_home_tests.rs` walks the reads an agent can make). Visits are one
-  part of the rank, so the score an agent gets has one decimal: a second one would give the count away.
+  (`crates/cmdr-tools/src/tests/visits_stay_home_tests.rs` walks the reads an agent can make). Visits are one part of
+  the rank, so the score an agent gets has one decimal: a second one would give the count away.
 - **What an agent does see of folders being opened.** What's open right now: both panes, their tabs, and the folders
   Cmdr holds a list of, never since when. In a chat, that's kept for each message of it, with the message's time. On a
   turn the user started, it can also work a pane's Back. In the log lines and the recent errors it reads, a path that
@@ -475,8 +475,8 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   opens the dialog or editor a person confirms, and puts a question to a person before anything `Sensitive`; `mkdir`,
   `mkfile`, and `tag` are the one written exception, running with no question. A turn Cmdr started gets reads,
   proposals, and memory only. `tools::policy::admit` alone decides, and no tool answers a dialog, a question, or a
-  proposal for a person: the matrix is `apps/desktop/src-tauri/src/tools/DETAILS.md` § The rule. None of this moves data
-  by itself, but it's why the disclosure says what the agent can do as well as what it sends.
+  proposal for a person: the matrix is `crates/cmdr-tools/DETAILS.md` § The rule. None of this moves data by itself, but
+  it's why the disclosure says what the agent can do as well as what it sends.
 - **What reaches the provider, as a set:** the user's messages (a password typed there to unlock an archive included);
   file and folder names, paths, sizes, and dates; the app-state envelope; the bounded file contents and image-derived
   text below; EXIF and music tags a `multi_rename` mask reads, which come back in its preview; the agent's notes; the
@@ -489,7 +489,7 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   credential-named keys in JSON) and shows the email address only as set or not. `cmdr://logs` runs `redact_line` over
   each line, and refuses the whole read when the recent log holds private-key armor, so no query can pick a key's body
   off its armor. Canonical: `apps/desktop/src/lib/settings/DETAILS.md` § What the settings resource shows and
-  `apps/desktop/src-tauri/src/tools/resources/DETAILS.md`.
+  `crates/cmdr-tools/src/resources/DETAILS.md`.
 - **The agent may connect a place the user saved, and only when the user asked.** `Access::Session` opens a session to a
   SAVED place by volume id with STORED credentials, and adds or edits no file, server, account, credential, pin, or
   setting, so it can't add a host, type a password, or approve a key (what an injected filename would want). `admit`
@@ -506,7 +506,7 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   item). An edit can't change where a saved server is or which account it signs in as, on any protocol (a username, or
   NFS's uid and gid): the app's edit would move the stored password to a new address, and a new account would act as
   someone the user never picked. An add can't replace a saved server or wear another's name, and the tool refuses on a
-  turn the user didn't start. Canonical: `apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` § Proposing a server.
+  turn the user didn't start. Canonical: `crates/cmdr-tools/src/suggestions/DETAILS.md` § Proposing a server.
 - **The names in `~/.ssh/config` can reach the provider, and what they stand for can't.** `list_ssh_hosts` answers alias
   names (plain, short, at most 200), on a turn the user started, so "add my M1" finds its server. `propose_server` takes
   one as `sshHost`, and Cmdr resolves it locally: the address, account, and key path go on the card for the user, ❌
@@ -514,8 +514,8 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   The saved server offers that one key, with the SSH agent off. Outside AI clients aren't told the tool or the parameter
   exist, direct mode included. A suggestion holding one of the names doesn't exist for them either. The reader never
   writes to `~/.ssh` and never runs `ssh` (`apps/desktop/src-tauri/src/network/DETAILS.md` § SSH config aliases), and
-  file tools still refuse the folder's contents. Canonical: `apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` §
-  By a name in the SSH config.
+  file tools still refuse the folder's contents. Canonical: `crates/cmdr-tools/src/suggestions/DETAILS.md` § By a name
+  in the SSH config.
 - **The agent writes one folder, and what it writes egresses forever after.** `Access::Memory` covers `memory_write` and
   `memory_edit`, jailed to `<data-dir>/ai/memory/` (relative `.md` paths only, no `..`, no symlink along the chain,
   containment re-checked against a canonicalized parent) and capped at 60 KB, plus 8 KB for the lessons Cmdr writes
@@ -542,7 +542,7 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   moved a per-user dir (`XDG_CONFIG_HOME`, a redirected `%APPDATA%`). It checks the real path after following symlinks
   where it can open the file, and contents only: filenames in those folders may still reach the provider. A refusal is
   typed, says why, and lands in the security event log with no path. Rules, call sites, each location with its evidence,
-  and what stays unprotected: `apps/desktop/src-tauri/src/tools/DETAILS.md` § The sensitive-content gate.
+  and what stays unprotected: `crates/cmdr-tools/DETAILS.md` § The sensitive-content gate.
 - **The photo tools send image-derived TEXT, not "just metadata".** `search_photos` (`tools/actions/photos.rs`) returns
   matched image paths plus the in-image OCR snippet and Vision tags; `image_facts` (`tools/actions/image_facts.rs`)
   returns the FULL stored OCR text (up to 2,000 characters per file, for up to 200 files) plus tags for paths the caller
@@ -551,8 +551,8 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   scan's OCR text IS the passport number, so this is sensitive derived content, gated by the same consent above and
   named in its disclosure.
 - **`inspect_file` sends bounded parts of a file's contents, on request.** The one tool that reads inside a file
-  (`apps/desktop/src-tauri/src/tools/read/inspect/`), for up to 200 paths per call, each row typed by what the bytes
-  really are. What egresses, per kind:
+  (`crates/cmdr-tools/src/read/inspect/`), for up to 200 paths per call, each row typed by what the bytes really are.
+  What egresses, per kind:
   - text (any encoding the viewer decodes): a window of lines (`startLine` + `maxLines`, default 200, at most 2,000;
     16,000 characters per row, 1,000 per line, or 4,000 of one line when the model reads on in it with `startChar`);
   - PDF: the text of the requested pages (default three, at most 20 per call, 8,000 characters a page under the row's
@@ -615,8 +615,8 @@ local socket. There's no port, no token on disk, and no web page can reach it. M
 - **What a grant will hold it to**: the dispatch already judges a granted agent's every path and pane against what the
   person allowed, before anything outside is looked at, and answers a missing and an existing place outside alike;
   `search`, the job tools, `await`, and Cmdr's own views leave out what's outside without saying so
-  (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes). No build can make a grant yet, so this holds in tests only
-  and the line above is what every agent gets.
+  (`crates/cmdr-tools/DETAILS.md` § Scopes). No build can make a grant yet, so this holds in tests only and the line
+  above is what every agent gets.
 - **Where grants live, per OS** (`apps/desktop/src-tauri/src/grants/DETAILS.md`): on a macOS release build, one data
   protection keychain item in our access group, readable and writable only by code carrying the group (Cmdr's signed
   app, not `Contents/Helpers/cmdr` and not another program as the person), so a program as the person can't forge,
@@ -633,7 +633,7 @@ local socket. There's no port, no token on disk, and no web page can reach it. M
 Direct mode lets an outside MCP client use the tools that go past a person. A release build never has it: there's no
 setting, and nothing in the environment, `settings.json`, or the Keychain turns it on. Only debug and `playwright-e2e`
 builds honor it, during an E2E run or when `CMDR_MCP_DIRECT_MODE=1` asks, so tests and an agent driving a dev build
-reach everything. The agent never gets it. The mechanism: `apps/desktop/src-tauri/src/tools/DETAILS.md` § Direct mode.
+reach everything. The agent never gets it. The mechanism: `crates/cmdr-tools/DETAILS.md` § Direct mode.
 
 - **In a release build, a socket caller gets little past a person.** It can work the app, open the dialogs a person
   confirms, and read Cmdr's own views, and a person answers before anything `Sensitive`. It can't read file contents or

@@ -13,7 +13,7 @@ use cmdr_about::fact::Fact;
 use cmdr_about::model::{ModelCard, ProtectedReason, Speak, SpokenSize};
 use cmdr_about::payload::Importance;
 
-use crate::tools::sensitive::{self, GateStop, Protected};
+use cmdr_tools::sensitive::{self, GateStop, Protected};
 
 /// How far the gate may follow a path before it answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

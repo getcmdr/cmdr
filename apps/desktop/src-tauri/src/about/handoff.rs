@@ -207,7 +207,7 @@ impl Claimed<'_> {
         let path = &handoff.card.item.path;
         let gated = gate_within(path, handoff.gate_reach, PROBE_BUDGET).await;
         if let Some(refusal) = gated.refusal() {
-            crate::tools::sensitive::note_refusal(crate::security_log::ContentTool::AboutItem, refusal);
+            cmdr_tools::sensitive::note_refusal(crate::security_log::ContentTool::AboutItem, refusal);
         }
         let take_left_out = gated.protected().is_some()
             && matches!(&handoff.card.take, Some(take) if take.contents != Some(VerdictContents::Protected));

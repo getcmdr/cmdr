@@ -27,7 +27,7 @@ each question, builds the host, and hands it to the handle's `install`.
 
 - `volumes.rs`, `index.rs`: the storage backends' host and the index's, one file each. `volume_routes.rs`: what the
   volume registry's routes ask.
-- `tools/`: what the agents' tools need of the app (`apps/desktop/src-tauri/src/tools/from_app/mod.rs`), with the seams and writes that are the app's
+- `tools/`: what the agents' tools need of the app (`crates/cmdr-tools/src/from_app/mod.rs`), with the seams and writes that are the app's
   own (`live_search.rs`, `disk_access.rs`, `tags/`, `app_names/`, `memory_diagnostics/`).
 - `listing/`: `mod.rs` (`install`, the observers, who hears of a changed directory before the panes, the test engines),
   `backends.rs` (`AppListings`, the backends' `cmdr_fs` `ListingHost`), `events.rs` (`TauriListingEvents` and the wire

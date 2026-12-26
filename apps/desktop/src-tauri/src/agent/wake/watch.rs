@@ -25,9 +25,9 @@ use serde_json::Value;
 use crate::agent::chat::runtime::{CallContext, ToolDispatchOutcome, ToolDispatcher, dispatch_ok};
 use crate::agent::llm::types::AgentToolCall;
 use crate::ignore_poison::IgnorePoison;
-use crate::tools::Access;
-use crate::tools::ToolId;
-use crate::tools::quiet::reason_of;
+use cmdr_tools::Access;
+use cmdr_tools::ToolId;
+use cmdr_tools::quiet::reason_of;
 
 /// A dispatcher wrapper that notices what a wake's turn decided.
 pub struct WakeToolWatch<'a> {
@@ -81,7 +81,7 @@ impl<'a> WakeToolWatch<'a> {
 /// preview stages nothing. `propose_server` needs no exception: it refuses in the background, and
 /// only a call that landed counts.
 fn stages_a_proposal(call: &AgentToolCall) -> bool {
-    let is_propose = crate::tools::tool_access(call.tool.as_wire_name()) == Some(Access::Propose);
+    let is_propose = cmdr_tools::tool_access(call.tool.as_wire_name()) == Some(Access::Propose);
     is_propose && (call.tool != ToolId::MultiRename || call.arguments.get("dryRun") == Some(&Value::Bool(false)))
 }
 

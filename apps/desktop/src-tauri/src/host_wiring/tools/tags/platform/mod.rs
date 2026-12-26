@@ -6,7 +6,7 @@ use cmdr_agent_tools::Tags;
 use cmdr_operations::{TagRenameConfig, WriteOperationError};
 use futures_util::future::BoxFuture;
 
-use crate::tools::from_app::{TagRenameAsk, TagWriteAsk, TagsWritten};
+use cmdr_tools::from_app::{TagRenameAsk, TagWriteAsk, TagsWritten};
 
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(target_os = "linux", path = "elsewhere.rs")]

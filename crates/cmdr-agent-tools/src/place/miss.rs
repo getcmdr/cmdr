@@ -2,7 +2,7 @@
 //! `ToolError`.
 //!
 //! A `ToolError` reads as a `problem`, which the repeat breaker counts, so every tool that can't place or read a location answers this one
-//! shape (`apps/desktop/src-tauri/src/tools/DETAILS.md` § The location contract):
+//! shape (`crates/cmdr-tools/DETAILS.md` § The location contract):
 //! `{ miss, location, detail, root?, nearby?, sameShareAs? }`.
 
 use serde::{Deserialize, Serialize};

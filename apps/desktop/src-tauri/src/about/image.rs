@@ -15,7 +15,7 @@ use cmdr_about::payload::ImageContents;
 use cmdr_fs::volume::VolumeId;
 use cmdr_index::media_index::read::{ImageFacts, MediaIndex};
 
-use crate::tools::sensitive::{classify, refuse_private_key_text};
+use cmdr_tools::sensitive::{classify, refuse_private_key_text};
 
 /// Where a picture's index row may be.
 #[derive(Debug, Clone)]

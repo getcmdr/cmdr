@@ -15,7 +15,7 @@ What the UI knows, mirrored for the backend. The frontend (through the commands 
 ## Must-knows
 
 - **These hold state, not policy.** No tool logic and no transport here: anything deciding what a caller may do belongs
-  in `apps/desktop/src-tauri/src/tools/`.
+  in `crates/cmdr-tools/src/`.
 - **The pushed types are IPC types**: a field or its doc comment changes `bindings.ts` (`pnpm bindings:regen`).
 - **The two rings are process-wide**, so their tests take a lock; `testing` publishes the test-only writes.
 - **A pane's listing is a window.** `PaneState` holds a slice starting at `loaded_start`, so convert a global index with

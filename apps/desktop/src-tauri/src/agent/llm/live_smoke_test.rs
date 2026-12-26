@@ -36,7 +36,7 @@ use super::genai_impl::GenaiAgentLlm;
 use super::types::{
     AgentDelta, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentUsage, ProviderTag, ReasoningEffort,
 };
-use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
+use cmdr_tools::{AgentToolResult, ToolDeclaration, ToolId};
 
 fn env_or_skip(var: &str) -> String {
     match std::env::var(var) {
@@ -660,23 +660,23 @@ struct DeferredRun {
 /// The answer a tool-search call gets for real, through the pair's own handlers and the schema gate, and
 /// a canned yes for the tool it reaches. Nothing touches an app, so nothing here moves a pane.
 async fn answer_deferred_call(effective: &super::types::AgentToolCall) -> serde_json::Value {
-    let refused = |error: crate::tools::ToolError| serde_json::json!({ "problem": error.message, "data": error.data });
+    let refused = |error: cmdr_tools::ToolError| serde_json::json!({ "problem": error.message, "data": error.data });
     let name = effective.tool.as_wire_name();
-    if crate::tools::tool_access(name).is_none() {
+    if cmdr_tools::tool_access(name).is_none() {
         return serde_json::json!({ "available": false, "requested": name });
     }
-    if let Err(problem) = crate::tools::validate_params(name, &effective.arguments) {
+    if let Err(problem) = cmdr_tools::validate_params(name, &effective.arguments) {
         let mut answer = refused(problem);
-        if let Some(schema) = crate::tools::meta::schema_for_a_refusal(name) {
+        if let Some(schema) = cmdr_tools::meta::schema_for_a_refusal(name) {
             answer["tool"] = schema;
         }
         return answer;
     }
     match &effective.tool {
-        ToolId::ToolDetails => crate::tools::meta::execute_tool_details(&effective.arguments)
+        ToolId::ToolDetails => cmdr_tools::meta::execute_tool_details(&effective.arguments)
             .await
             .unwrap_or_else(refused),
-        ToolId::UseTool => crate::tools::meta::execute_use_tool(&effective.arguments)
+        ToolId::UseTool => cmdr_tools::meta::execute_use_tool(&effective.arguments)
             .await
             .unwrap_or_else(refused),
         // A model that looks before it acts gets something to look at, or it asks again until the
@@ -701,7 +701,7 @@ async fn answer_deferred_call(effective: &super::types::AgentToolCall) -> serde_
         // The handler's own refusal: the schema gate reads keys, never a value.
         ToolId::Tab if effective.arguments["action"] != "new" => {
             let mut answer = serde_json::json!({ "problem": "Unknown tab action. It takes new, close, close_others, activate, set_pinned, reopen, and move." });
-            answer["tool"] = crate::tools::meta::schema_for_a_refusal(name).unwrap_or_default();
+            answer["tool"] = cmdr_tools::meta::schema_for_a_refusal(name).unwrap_or_default();
             answer
         }
         ToolId::Dialog if effective.arguments["type"] == "tab" => serde_json::json!({
@@ -714,13 +714,13 @@ async fn answer_deferred_call(effective: &super::types::AgentToolCall) -> serde_
         // The real lookup over a scratch folder: it reads only what it's pointed at.
         ToolId::AboutItem => {
             let app = tauri::test::mock_app();
-            let ctx = crate::tools::ToolCtx::for_test(
-                crate::tools::Caller::Agent {
+            let ctx = cmdr_tools::ToolCtx::for_test(
+                cmdr_tools::Caller::Agent {
                     origin: cmdr_main_db::types::TurnOrigin::Text,
                 },
                 CancellationToken::new(),
             );
-            crate::tools::execute_tool(app.handle(), &ctx, name, &effective.arguments)
+            cmdr_tools::execute_tool(app.handle(), &ctx, name, &effective.arguments)
                 .await
                 .unwrap_or_else(refused)
         }
@@ -734,7 +734,7 @@ async fn answer_deferred_call(effective: &super::types::AgentToolCall) -> serde_
 async fn run_deferred_tool_turn(backend: AiBackend, request: &str) -> DeferredRun {
     let llm = GenaiAgentLlm::new(backend);
     let system = crate::agent::chat::system_prompt::system_prompt();
-    let tools = crate::tools::agent_tool_declarations();
+    let tools = cmdr_tools::agent_tool_declarations();
     // The shape a rail turn opens with: the app's facts, then what the person typed.
     let mut messages = vec![AgentMessage {
         role: AgentRole::User,
@@ -844,7 +844,7 @@ async fn assert_reaches(label: &str, backend: AiBackend, request: &str, wanted: 
     let reached = run
         .calls
         .iter()
-        .find(|(_, ran, arguments)| *ran == wanted && crate::tools::validate_params(name, arguments).is_ok());
+        .find(|(_, ran, arguments)| *ran == wanted && cmdr_tools::validate_params(name, arguments).is_ok());
     let Some((sent, _, _)) = reached else {
         panic!(
             "{label}: never reached {name} with arguments its schema takes: {:?}",

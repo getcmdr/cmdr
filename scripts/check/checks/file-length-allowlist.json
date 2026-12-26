@@ -33,7 +33,7 @@
       "lines": 1215,
       "reason": "TODO: move the Windows-path and mount-owner case tables into `redact/path_tests.rs` beside `prose_tests.rs`; the file crossed 1,200 when its fixture names became the longer obviously-fake ones (`test_user_N`, `testshare`) and rustfmt wrapped the case tuples"
     },
-    "apps/desktop/src-tauri/src/tools/table.rs": {
+    "crates/cmdr-tools/src/table.rs": {
       "lines": 1090,
       "reason": "The one authored tool table: nothing but entries, a new tool is one entry, and its schemas already live in `schemas/`. Cutting it by category would hide the order the wire pins and the single view of every tool's access, reach, and load."
     },

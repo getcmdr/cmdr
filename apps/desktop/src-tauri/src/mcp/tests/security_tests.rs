@@ -1,4 +1,4 @@
-use crate::tools::every_listed_tool;
+use cmdr_tools::every_listed_tool;
 use cmdr_ui_state::pane_state::PaneFileEntry;
 
 // =============================================================================

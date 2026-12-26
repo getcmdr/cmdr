@@ -173,7 +173,7 @@ pub(crate) async fn run(verdict: VerdictRun<'_>, decision: Decision, watched: &W
     let (contents, peek) = match gated.protected() {
         Some(_) => {
             if let Some(refusal) = gated.refusal() {
-                crate::tools::sensitive::note_refusal(crate::security_log::ContentTool::AboutVerdict, refusal);
+                cmdr_tools::sensitive::note_refusal(crate::security_log::ContentTool::AboutVerdict, refusal);
             }
             (VerdictContents::Protected, None)
         }

@@ -15,7 +15,7 @@ The Markdown folder the agent writes about the user, at `<data-dir>/ai/memory/`:
 - `lib.rs`: `memory_root` and `MemoryNote`. The app's `agent_memory.rs` holds `store_for`, the lines that need an
   `AppHandle`.
 
-Below both `tools/` (the handlers: `apps/desktop/src-tauri/src/tools/memory.rs`) and `agent/` (the prompt fence:
+Below both `tools/` (the handlers: `crates/cmdr-tools/src/memory.rs`) and `agent/` (the prompt fence:
 `apps/desktop/src-tauri/src/agent/chat/context.rs`), and can name neither (`index-crate-isolation`).
 
 ## Must-knows

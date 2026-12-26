@@ -408,12 +408,12 @@ reaches it.
 verdict's prompt, the agent tool's result, and a card continued in Ask Cmdr all go through it, and the app's one caller
 is `about::model::for_model`, which answers the sensitive gate and the words. Each row keeps its coverage
 (`{ "state": "unknown", "value": "timedOut" }`); the card's prominence stays home. Numbers carry `*Human` twins with any
-uncertainty inside the string (`≥ 2.3 GB` over a lower bound), as every tool result does
-(`apps/desktop/src-tauri/src/tools/DETAILS.md` § Numbers arrive already spoken). The removal row comes along, derived
-from the projected card, so a model restates Cmdr's consequences instead of inventing its own. **Decision: it's the
-first field after the target and path**, before the rows: on a real-model try (2026-11-13) "what is this folder?" came
-back without what removing it would cost, with `removal` last, behind a folder's long child lists. A field's place in
-the JSON is the cheapest nudge there is; the agent tool's description asks for it too.
+uncertainty inside the string (`≥ 2.3 GB` over a lower bound), as every tool result does (`crates/cmdr-tools/DETAILS.md`
+§ Numbers arrive already spoken). The removal row comes along, derived from the projected card, so a model restates
+Cmdr's consequences instead of inventing its own. **Decision: it's the first field after the target and path**, before
+the rows: on a real-model try (2026-11-13) "what is this folder?" came back without what removing it would cost, with
+`removal` last, behind a folder's long child lists. A field's place in the JSON is the cheapest nudge there is; the
+agent tool's description asks for it too.
 
 - **Kept**: the target, the path (through `model_text`) and every `ItemText` as is: name, sizes, dates, hard links, a
   link's target; the real type (Cmdr's tokens plus the extension); bundle id, name, version; signer with team, ticket,

@@ -187,7 +187,7 @@ async fn the_identity_from_accept_reaches_every_call_of_a_connection() {
     for (index, (caller, agent)) in seen.iter().enumerate() {
         assert_eq!(
             *caller,
-            crate::tools::Caller::Socket {
+            cmdr_tools::Caller::Socket {
                 standing: cmdr_grants::Standing::Ungranted
             }
         );
@@ -205,7 +205,7 @@ async fn the_identity_from_accept_reaches_every_call_of_a_connection() {
 /// direct mode: content reads refuse.
 #[tokio::test]
 async fn a_socket_caller_never_gets_direct_mode() {
-    crate::tools::policy::set_direct_mode_for_test(true);
+    cmdr_tools::policy::set_direct_mode_for_test(true);
     let app = app();
     let data = short_data_dir();
     start_socket(app.handle().clone(), data.path()).await.expect("listens");
@@ -222,7 +222,7 @@ async fn a_socket_caller_never_gets_direct_mode() {
     assert_eq!(refused["error"]["data"]["refusal"], json!("directModeOff"), "{refused}");
 
     stop_socket();
-    crate::tools::policy::set_direct_mode_for_test(false);
+    cmdr_tools::policy::set_direct_mode_for_test(false);
 }
 
 #[tokio::test]

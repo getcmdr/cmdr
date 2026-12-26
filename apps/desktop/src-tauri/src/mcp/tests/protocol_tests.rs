@@ -1,4 +1,4 @@
-use crate::tools::every_listed_tool;
+use cmdr_tools::every_listed_tool;
 
 #[test]
 fn test_all_tool_names_are_valid_identifiers() {

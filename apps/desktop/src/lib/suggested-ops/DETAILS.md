@@ -78,9 +78,9 @@ the drive still agree (`apps/desktop/src-tauri/src/suggested_ops/DETAILS.md` § 
 words).
 
 **What's about the destination sits beside it.** "A link sends the files to another drive: …" (a `link` glyph;
-`destinationLandsOn`, re-checked at every read: `apps/desktop/src-tauri/src/tools/DETAILS.md` § "An agent's path"),
-"Cmdr will create this folder" (after a `folder-plus` glyph), "The target isn't connected", and "Cmdr couldn't check the
-target folder" follow the target path in the `To` row rather than crowding the header's pills.
+`destinationLandsOn`, re-checked at every read: `crates/cmdr-tools/DETAILS.md` § "An agent's path"), "Cmdr will create
+this folder" (after a `folder-plus` glyph), "The target isn't connected", and "Cmdr couldn't check the target folder"
+follow the target path in the `To` row rather than crowding the header's pills.
 
 ## The file list
 

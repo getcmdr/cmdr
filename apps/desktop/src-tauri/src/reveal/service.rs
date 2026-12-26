@@ -19,7 +19,7 @@ use objc2_app_kit::{NSApplication, NSPasteboard, NSUpdateDynamicServices};
 use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSString, NSURL};
 use tauri::{AppHandle, Wry};
 
-use crate::tools::GoToTarget;
+use cmdr_tools::GoToTarget;
 
 use super::delivery::{RevealOrigin, RevealRequest, take_requests};
 

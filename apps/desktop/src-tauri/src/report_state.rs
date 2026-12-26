@@ -18,8 +18,8 @@ use crate::error_reporter::state_history::{
     RawOperationSnapshot, RawPaneSnapshot, RawVolumeSnapshot, ReportConnectionState, ReportDeviceReadiness,
     ReportState, StateNow,
 };
-use crate::tools::resources::volumes::{VolumeSummary, snapshot_volumes};
 use crate::volume_registry::get_volume_manager;
+use cmdr_tools::resources::volumes::{VolumeSummary, snapshot_volumes};
 use cmdr_ui_state::PaneStateStore;
 use cmdr_ui_state::listing_errors::{self, RecentListingError};
 use cmdr_ui_state::pane_state::PaneState;

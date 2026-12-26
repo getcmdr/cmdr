@@ -14,7 +14,7 @@ use cmdr_index::importance::{
 use cmdr_index::store::DirStats;
 
 use crate::index_host::index;
-use crate::tools::resources::importance::{PathImportance, snapshot_path_on};
+use cmdr_tools::resources::importance::{PathImportance, snapshot_path_on};
 
 /// Where an item sits in the index and the importance store.
 #[derive(Debug, Clone)]

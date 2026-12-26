@@ -10,10 +10,8 @@ use serde_json::{Value, json};
 
 use super::test_support::*;
 use super::*;
-use crate::tools::ToolId;
-use crate::tools::propose::evidence::{
-    EvidenceProblem, EvidenceScope, EvidenceSource, ImageFactsLedger, RenameEvidence,
-};
+use cmdr_tools::ToolId;
+use cmdr_tools::propose::evidence::{EvidenceProblem, EvidenceScope, EvidenceSource, ImageFactsLedger, RenameEvidence};
 
 /// The chat thread the evidence pin delivers into.
 const THREAD: EvidenceScope = EvidenceScope::Thread(7);

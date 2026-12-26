@@ -71,7 +71,7 @@ async fn a_photos_location_never_reaches_the_prompt() {
 
     let owned = path_of(&photo);
     let core = tokio::task::spawn_blocking(move || {
-        crate::tools::read::inspect::inspect_path(&owned, &ask(), &AtomicBool::new(false))
+        cmdr_tools::read::inspect::inspect_path(&owned, &ask(), &AtomicBool::new(false))
     })
     .await
     .expect("the read ran");

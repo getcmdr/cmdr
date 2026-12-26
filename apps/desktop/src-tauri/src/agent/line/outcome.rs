@@ -5,10 +5,10 @@ use serde_json::Value;
 
 use super::{Arm, IndexUnavailableReason, RefusalReason, ToolOutcome, bounded, count_u32, len_u32};
 use crate::location::miss::MissToken;
-use crate::tools::connect::ConnectOutcome;
-use crate::tools::{Access, tool_access};
-use crate::tools::{AgentToolResult, ToolId};
 use cmdr_agent_memory::MemoryRefusalKind;
+use cmdr_tools::connect::ConnectOutcome;
+use cmdr_tools::{Access, tool_access};
+use cmdr_tools::{AgentToolResult, ToolId};
 
 /// What `result` says happened. The check order is the contract:
 ///

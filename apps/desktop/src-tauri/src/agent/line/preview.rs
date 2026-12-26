@@ -6,8 +6,8 @@ use super::{
     Arm, LinePath, ToolOutcome, ToolPreview, ToolPreviewRow, ToolPreviewRowKind, ToolPreviewRowStatus, bounded,
     bounded_to, count_u32, location_path, outcome_of,
 };
-use crate::tools::read::join_child_path;
-use crate::tools::{AgentToolResult, ToolId};
+use cmdr_tools::read::join_child_path;
+use cmdr_tools::{AgentToolResult, ToolId};
 
 /// How many rows a preview carries. A taste of what the model saw, not a second listing: the
 /// whole result is one Copy away.

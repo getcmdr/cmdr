@@ -25,7 +25,7 @@ use crate::agent::line::{
 };
 use crate::agent::llm::types::{AgentPart, AgentRole, AgentToolCall};
 use crate::agent::store::{ConversationEvent, StoredContent, StoredMessage, TurnContext, TurnStats};
-use crate::tools::AgentToolResult;
+use cmdr_tools::AgentToolResult;
 
 /// What the page's projection needs beyond the rows.
 pub struct PageContext<'a> {

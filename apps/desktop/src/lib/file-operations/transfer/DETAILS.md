@@ -1917,4 +1917,4 @@ change, but it holds the slot until the id lands and can flash a frame.
 `ConfirmPress`. The request id rides the payload into `background.start`, so `startTransferOperation` answers the agent
 with the operation's id; the delete one answers `refusedPermanentDelete` instead of pressing, and a press a guard stops
 answers `notStarted`, both reaching the agent as `data.refusal`. Flow and contract:
-`apps/desktop/src-tauri/src/tools/actions/DETAILS.md` (the dialogs entry).
+`crates/cmdr-tools/src/actions/DETAILS.md` (the dialogs entry).

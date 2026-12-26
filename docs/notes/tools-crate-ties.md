@@ -1,8 +1,8 @@
 # What `tools` still needs from the app
 
-The plan for turning `apps/desktop/src-tauri/src/tools/` into a crate (#2051, step 3): every app module that production
-code in `tools` names, how often, and the way out. Counted with the graph behind `module-pairs` (`buildAppModuleGraph`,
-tests and comments left out).
+The plan for turning `crates/cmdr-tools/src/` into a crate (#2051, step 3): every app module that production code in
+`tools` names, how often, and the way out. Counted with the graph behind `module-pairs` (`buildAppModuleGraph`, tests
+and comments left out).
 
 **410 references to 50 modules at the start of step 2, 69 to 22 now.**
 

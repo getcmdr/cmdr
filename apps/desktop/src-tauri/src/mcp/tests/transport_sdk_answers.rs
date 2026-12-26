@@ -414,7 +414,7 @@ async fn tools_list_on_the_wire_is_the_snapshot_to_the_key() {
         .as_array()
         .expect("a tool array")
         .iter()
-        .filter(|tool| crate::tools::tool_offered(tool["name"].as_str().expect("a tool name")))
+        .filter(|tool| cmdr_tools::tool_offered(tool["name"].as_str().expect("a tool name")))
         .cloned()
         .collect();
     assert_eq!(listed["result"]["tools"], Value::Array(offered_here));

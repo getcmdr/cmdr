@@ -11,7 +11,7 @@ mod subject_tests;
 use serde_json::Value;
 
 use crate::agent::llm::types::AgentToolCall;
-use crate::tools::{AgentToolResult, ToolId};
+use cmdr_tools::{AgentToolResult, ToolId};
 
 /// `rest` under a home folder spelled as this host's app paths are: `C:/Users/u…` on Windows,
 /// where `/Users/u` is no place the panes can go.
@@ -62,7 +62,7 @@ fn to_json<T: serde::Serialize>(value: &T) -> Value {
 fn only_custom_tools_have_hand_arms_and_only_other_tools_reach_the_generic_ones() {
     use crate::agent::line::Arm;
     use crate::agent::line::{outcome::hand_answer, preview::hand_rows, subject::hand_subject};
-    use crate::tools::SubjectSpec;
+    use cmdr_tools::SubjectSpec;
 
     for tool in ToolId::KNOWN {
         let custom = tool.subject_spec() == Some(SubjectSpec::Custom);

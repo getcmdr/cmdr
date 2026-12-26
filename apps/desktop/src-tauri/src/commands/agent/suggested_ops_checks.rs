@@ -26,9 +26,9 @@ use serde::Serialize;
 
 use crate::file_system::volume::VolumeError;
 use crate::ignore_poison::IgnorePoison;
-use crate::tools::agent_path::Landing;
 use cmdr_main_db::proposals::ProposalGroup;
 use cmdr_main_db::types::ProposalVerb;
+use cmdr_tools::agent_path::Landing;
 
 /// How long the destination check may take on a local disk or a kernel mount before the row
 /// says it doesn't know; a volume with a live session gets `io_budget`'s longer wait. A dead
@@ -259,7 +259,7 @@ pub(super) async fn destination_lands_on(group: &ProposalGroup) -> Landing {
         }
     };
     let landing =
-        crate::tools::agent_path::write_lands_off_volume(destination, &crate::go_to_path::registry(), running).await;
+        cmdr_tools::agent_path::write_lands_off_volume(destination, &crate::go_to_path::registry(), running).await;
     match &landing {
         Landing::AsNamed => {}
         Landing::OffVolume(_) => log::info!(

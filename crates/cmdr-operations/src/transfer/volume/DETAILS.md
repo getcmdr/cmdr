@@ -2669,8 +2669,7 @@ The pieces, in the order a copy meets them:
   driver skipping it whole: `source_ended`) takes the rest. With none left to start and none started, events carry no
   `size_estimate` at all, so the note goes. A file that failed keeps its work in the total, as a failed file of known
   length keeps its size. The status cache carries the ledger's `size_estimate` too (`OperationStatus::size_estimate`),
-  so the MCP state reads the bytes written as the readout does
-  (`apps/desktop/src-tauri/src/tools/resources/DETAILS.md`).
+  so the MCP state reads the bytes written as the readout does (`crates/cmdr-tools/src/resources/DETAILS.md`).
 - **A listed size no read promises counts as nothing too**: a `zstd -k` file records its first frame's size, which the
   archive lists but can't promise (a second frame may follow). The archive's scan counts only what
   `ArchiveIndex::copy_size` promises, so the bar doesn't hold that header size on top of the file's work and stop short

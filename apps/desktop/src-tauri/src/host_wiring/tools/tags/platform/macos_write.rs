@@ -8,10 +8,10 @@ use crate::file_system::tags::{TagToggleOutcome, system_color_name};
 use crate::file_system::tags_io::{
     TagVerb, TagWriteError, TagWrites, apply_merge, clear_tags, edit_tags, read_for_merge, toggle_colors,
 };
-use crate::tools::from_app::{
+use cmdr_operations::{TagRenameConfig, WriteOperationError};
+use cmdr_tools::from_app::{
     TagEdits, TagRenameAsk, TagRenameWhere, TagWriteAsk, TagsApplied, TagsLeftAlone, TagsWritten,
 };
-use cmdr_operations::{TagRenameConfig, WriteOperationError};
 
 /// How often a tag rename reports its progress.
 const RENAME_PROGRESS_INTERVAL_MS: u64 = 200;

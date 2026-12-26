@@ -90,8 +90,8 @@ impl StorePlace {
         };
         StorePlace {
             root,
-            kind: crate::tools::resources::importance::floor_kind(volume_id),
-            available: crate::tools::resources::importance::available_for(volume_id),
+            kind: cmdr_tools::resources::importance::floor_kind(volume_id),
+            available: cmdr_tools::resources::importance::available_for(volume_id),
         }
     }
 }
@@ -159,8 +159,8 @@ mod tests {
     /// or on Windows weighs the same, caches and `Documents` alike.
     #[test]
     fn a_folder_is_found_below_its_volumes_root() {
-        use crate::tools::resources::importance::tests::{scored_signals, write_db};
         use cmdr_index::importance::PathClass;
+        use cmdr_tools::resources::importance::tests::{scored_signals, write_db};
 
         let now = 1_000_000;
         let dir = tempfile::tempdir().expect("temp dir");
@@ -217,8 +217,8 @@ mod tests {
     /// The boot disk through the cache, spelled as this machine's tap spells it.
     #[test]
     fn a_boot_disk_folder_is_found_as_the_tap_spells_it() {
-        use crate::tools::resources::importance::tests::{scored_signals, write_db};
         use cmdr_index::importance::PathClass;
+        use cmdr_tools::resources::importance::tests::{scored_signals, write_db};
 
         let dir = tempfile::tempdir().expect("temp dir");
         write_db(

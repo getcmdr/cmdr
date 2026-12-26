@@ -133,14 +133,14 @@ risk.
     confirms. It can't read file contents or confirm a dialog itself. Direct mode, which can, exists only in debug and
     `playwright-e2e` builds (`docs/security.md` § MCP direct mode).
   - Agent grants (getcmdr/cmdr#1994) will narrow that per agent. The part that judges a call against a grant is in
-    (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes), and no build can make a grant yet. What it will leave
-    open: a same-user program that swaps a folder for a link between Cmdr's check and the read can make one listing show
-    names from elsewhere, and can move a create the same way (what's inside a file can't follow: `inspect_file`,
-    `image_facts`, and `multi_rename`'s media fields open it in the folder that was judged); a pane action is judged by
-    where the window says it is when it's asked, so a person navigating in that moment can put one step in another
-    folder (a write there refuses); and how long a refusal takes isn't hidden beyond never looking outside, nor that an
-    answer read from Cmdr's own memory (a search of the index) takes a few milliseconds longer the more the index holds.
-    Any of these needs code already running as the person, or the person's own hand.
+    (`crates/cmdr-tools/DETAILS.md` § Scopes), and no build can make a grant yet. What it will leave open: a same-user
+    program that swaps a folder for a link between Cmdr's check and the read can make one listing show names from
+    elsewhere, and can move a create the same way (what's inside a file can't follow: `inspect_file`, `image_facts`, and
+    `multi_rename`'s media fields open it in the folder that was judged); a pane action is judged by where the window
+    says it is when it's asked, so a person navigating in that moment can put one step in another folder (a write there
+    refuses); and how long a refusal takes isn't hidden beyond never looking outside, nor that an answer read from
+    Cmdr's own memory (a search of the index) takes a few milliseconds longer the more the index holds. Any of these
+    needs code already running as the person, or the person's own hand.
   - `llama-server` has no API key, so any local process or user can run inference on it. It holds no user data beyond
     the current request. Low.
   - Keychain items use the default access control, so the user's other processes are trusted the way macOS trusts them.
@@ -181,7 +181,7 @@ risk.
     before reading status, so a repo's own commands never run (`crates/cmdr-git/CLAUDE.md`).
   - **Size caps before allocating**: the xz dictionary an archive asks for is capped, and a PDF page whose `Parent`
     chain loops reads as unparseable instead of recursing (`crates/cmdr-archive/src/read/DETAILS.md` § Resource caps,
-    `apps/desktop/src-tauri/src/tools/DETAILS.md`).
+    `crates/cmdr-tools/DETAILS.md`).
   - **The card's decoders** cap their input before parsing (an xattr over 64 KB, more than 16 sources, an `Info.plist`
     over 1 MB are refused), parse in Rust (`plist`, `url`, `infer`), and treat every string they yield as the item's
     claim: sanitized (no control or bidi characters, length-capped), shown as text, worded as recorded, and never
@@ -399,8 +399,8 @@ risk.
   and each kind of ground, and the yes covers exactly those (every other protected entry still stays out, or refuses a
   rename); Cmdr's own data never moves and nothing lands in it, whoever agrees; and the destination is held to its
   physical identity from the question to the start, so a link swapped in while a person decides refuses instead of
-  redirecting the write (`apps/desktop/src-tauri/src/tools/DETAILS.md` § The sensitive-content gate; `docs/security.md`
-  § Cloud AI egress, § AI API keys).
+  redirecting the write (`crates/cmdr-tools/DETAILS.md` § The sensitive-content gate; `docs/security.md` § Cloud AI
+  egress, § AI API keys).
 - **Residual risk**:
   - **Prompt injection is mitigated, not solved.** Injected text can make the agent read more than the user meant (and
     so send it to the provider), start or propose a harmful operation (which a person still has to confirm), or save a

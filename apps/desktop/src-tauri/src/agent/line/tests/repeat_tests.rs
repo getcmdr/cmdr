@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::call_with_id;
 use crate::agent::line::{LineRef, TurnCall, moves_the_turn_on, repeat_marks};
-use crate::tools::{AgentToolResult, ToolId};
+use cmdr_tools::{AgentToolResult, ToolId};
 
 fn in_row(message_id: i64, call: &crate::agent::llm::types::AgentToolCall) -> TurnCall<'_> {
     TurnCall {

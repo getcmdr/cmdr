@@ -252,7 +252,7 @@ impl ChatRuntime {
         &self,
         llm: &dyn AgentLlm,
         dispatcher: &dyn ToolDispatcher,
-        tools: &[crate::tools::ToolDeclaration],
+        tools: &[cmdr_tools::ToolDeclaration],
         params: &TurnParams<'_>,
         sink: &ChatEventSink,
         cancel: &CancellationToken,
@@ -339,7 +339,7 @@ impl ChatRuntime {
 struct PrefixParts {
     cmdr_md: Option<String>,
     memory: Vec<cmdr_agent_memory::MemoryNote>,
-    tools: Vec<crate::tools::ToolDeclaration>,
+    tools: Vec<cmdr_tools::ToolDeclaration>,
 }
 
 impl PrefixParts {
@@ -347,7 +347,7 @@ impl PrefixParts {
         Self {
             cmdr_md: read_cmdr_md_attended(),
             memory: crate::agent::chat::session::memory_for_turn(app, prompt_budget),
-            tools: crate::tools::agent_tool_declarations(),
+            tools: cmdr_tools::agent_tool_declarations(),
         }
     }
 }

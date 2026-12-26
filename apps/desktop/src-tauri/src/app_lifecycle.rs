@@ -140,7 +140,7 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
 /// This module's part of a background close: what the window held in the modules `background`
 /// doesn't know. `background::on_main_destroyed` runs it at its place in the order.
 fn forget_window<R: tauri::Runtime>(app: &AppHandle<R>) {
-    crate::tools::ask::window_reloaded(app);
+    cmdr_tools::ask::window_reloaded(app);
     platform::forget_parked_reveals();
     search::cancel_all_live_runs();
 }

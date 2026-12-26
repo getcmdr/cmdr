@@ -28,7 +28,7 @@ pub(super) fn scripted_fake_llm(slot: AgentSlot) -> FakeAgentLlm {
             WakeFakeScript::Quiet => {
                 return FakeAgentLlm::script(vec![
                     ScriptedTurn::CallTools(vec![(
-                        crate::tools::ToolId::NothingToSuggest,
+                        cmdr_tools::ToolId::NothingToSuggest,
                         serde_json::json!({ "reason": "it was all scripted test churn" }),
                     )]),
                     ScriptedTurn::Say(vec!["Nothing worth raising.".to_string()]),
@@ -108,7 +108,7 @@ const RAIL_FAKE_FAIL_MARKER: &str = "[fail:";
 #[cfg(any(debug_assertions, feature = "playwright-e2e"))]
 fn rail_fake_tool_trigger(text: &str, round: usize) -> Option<crate::agent::llm::fake::ScriptedTurn> {
     use crate::agent::llm::fake::ScriptedTurn;
-    use crate::tools::ToolId;
+    use cmdr_tools::ToolId;
     let (name, arguments) = text.strip_prefix("[tool:")?.split_once(']')?;
     if round > 0 {
         return Some(say(&["That's the tool, ", "from the test assistant."]));
@@ -136,7 +136,7 @@ fn rail_fake_tool_trigger(text: &str, round: usize) -> Option<crate::agent::llm:
 /// in the message text, since a fake has no other way to learn the fixture tree's path.
 fn rail_fake_turn(messages: &[crate::agent::llm::types::AgentMessage]) -> crate::agent::llm::fake::ScriptedTurn {
     use crate::agent::llm::fake::{ScriptedTurn, latest_user_turn};
-    use crate::tools::ToolId;
+    use cmdr_tools::ToolId;
     let no_args = || serde_json::json!({});
     let (text, round) = latest_user_turn(messages).unwrap_or(("", 0));
     #[cfg(any(debug_assertions, feature = "playwright-e2e"))]
@@ -186,7 +186,7 @@ fn rail_fake_turn(messages: &[crate::agent::llm::types::AgentMessage]) -> crate:
 /// nobody saved, and the search stays in `folder`.
 fn every_tool_round(folder: &str) -> crate::agent::llm::fake::ScriptedTurn {
     use crate::agent::llm::fake::ScriptedTurn;
-    use crate::tools::ToolId;
+    use cmdr_tools::ToolId;
     use serde_json::json;
     let file = format!("{folder}/file-a.txt");
     ScriptedTurn::SayThenCall {
@@ -222,7 +222,7 @@ fn every_tool_round(folder: &str) -> crate::agent::llm::fake::ScriptedTurn {
 /// content claim needs backing.
 fn rename_plan_call(folder: &str) -> crate::agent::llm::fake::ScriptedTurn {
     use crate::agent::llm::fake::ScriptedTurn;
-    use crate::tools::ToolId;
+    use cmdr_tools::ToolId;
     let row = |from: &str, to: &str| {
         serde_json::json!({
             "sourcePath": format!("{folder}/{from}"),
@@ -279,7 +279,7 @@ fn proposing_wake_fake() -> FakeAgentLlm {
     use crate::agent::llm::fake::ScriptedTurn;
     FakeAgentLlm::script(vec![
         ScriptedTurn::CallTools(vec![(
-            crate::tools::ToolId::ProposeSuggestions,
+            cmdr_tools::ToolId::ProposeSuggestions,
             serde_json::json!({
                 "rationale": "scripted test churn",
                 "groups": [{
@@ -352,7 +352,7 @@ mod tests {
     fn the_rail_fake_picks_its_round_from_the_prompt() {
         use crate::agent::llm::fake::ScriptedTurn;
         use crate::agent::llm::types::{AgentMessage, AgentPart, AgentRole};
-        use crate::tools::ToolId;
+        use cmdr_tools::ToolId;
         let message = |role, text: &str| AgentMessage {
             role,
             parts: vec![AgentPart::Text("<envelope>".into()), AgentPart::Text(text.into())],
@@ -392,7 +392,7 @@ mod tests {
     fn the_rail_fake_calls_the_tool_a_message_names() {
         use crate::agent::llm::fake::ScriptedTurn;
         use crate::agent::llm::types::{AgentMessage, AgentPart, AgentRole};
-        use crate::tools::ToolId;
+        use cmdr_tools::ToolId;
         let message = |role, text: &str| AgentMessage {
             role,
             parts: vec![AgentPart::Text("<envelope>".into()), AgentPart::Text(text.into())],
@@ -427,7 +427,7 @@ mod tests {
     fn the_rail_fake_plays_the_capture_scripts() {
         use crate::agent::llm::fake::ScriptedTurn;
         use crate::agent::llm::types::{AgentLlmError, AgentMessage, AgentPart, AgentRole};
-        use crate::tools::ToolId;
+        use cmdr_tools::ToolId;
         let message = |role, text: &str| AgentMessage {
             role,
             parts: vec![AgentPart::Text("<envelope>".into()), AgentPart::Text(text.into())],

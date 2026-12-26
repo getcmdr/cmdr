@@ -1,8 +1,8 @@
 //! The spec rules `rmcp` leaves to us: Origin validation and the JSON-RPC codes tools answer with.
 
 use crate::mcp::auth::validate_origin;
-use crate::tools::error_codes::{INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR};
 use axum::http::{HeaderMap, HeaderValue, header};
+use cmdr_tools::error_codes::{INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR};
 
 fn headers_with_origin(origin: &'static str) -> HeaderMap {
     let mut headers = HeaderMap::new();

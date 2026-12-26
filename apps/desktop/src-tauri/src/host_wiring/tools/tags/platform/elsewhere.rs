@@ -6,7 +6,7 @@ use cmdr_agent_tools::Tags;
 use cmdr_operations::{TagRenameConfig, WriteOperationError};
 use futures_util::future::{BoxFuture, FutureExt};
 
-use crate::tools::from_app::{TagRenameAsk, TagWriteAsk, TagsWritten};
+use cmdr_tools::from_app::{TagRenameAsk, TagWriteAsk, TagsWritten};
 
 pub(crate) fn tag_writer() -> Option<Arc<dyn Tags>> {
     None

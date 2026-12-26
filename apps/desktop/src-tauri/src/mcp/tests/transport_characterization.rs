@@ -920,7 +920,7 @@ async fn a_dev_only_tool_refuses_off_direct_mode_and_direct_mode_applies_to_the_
         assert_eq!(refused["error"]["data"], json!({"refusal":"directModeOff"}), "{name}");
     }
 
-    crate::tools::policy::set_direct_mode_for_test(true);
+    cmdr_tools::policy::set_direct_mode_for_test(true);
     let past_the_gate = server.tool("resolve_conflict", json!({})).await;
     assert_ne!(
         past_the_gate["error"]["data"]["refusal"],
@@ -928,7 +928,7 @@ async fn a_dev_only_tool_refuses_off_direct_mode_and_direct_mode_applies_to_the_
         "{past_the_gate}"
     );
 
-    crate::tools::policy::set_direct_mode_for_test(false);
+    cmdr_tools::policy::set_direct_mode_for_test(false);
     let refused_again = server.tool("resolve_conflict", json!({})).await;
     assert_eq!(refused_again["error"]["data"]["refusal"], json!("directModeOff"));
 }
@@ -1006,7 +1006,7 @@ async fn tools_list_comes_back_in_the_table_order_every_time() {
     // The snapshot is the list of an OS that offers every tool; the wire carries this OS's.
     let offered_here: Vec<String> = names(&snapshot["tools"])
         .into_iter()
-        .filter(|name| crate::tools::tool_offered(name))
+        .filter(|name| cmdr_tools::tool_offered(name))
         .collect();
     assert_eq!(names(&first["result"]["tools"]), offered_here);
 }

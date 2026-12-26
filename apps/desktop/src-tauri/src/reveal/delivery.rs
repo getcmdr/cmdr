@@ -25,7 +25,7 @@ use cmdr_fs::typed_path::{TypedBy, TypedPathRefusal};
 #[cfg(target_os = "macos")]
 use crate::cli::open_url::{SCHEME as CLI_SCHEME, parse_cli_url};
 use crate::ignore_poison::IgnorePoison;
-use crate::tools::{GoToFailure, GoToTarget, PaneChoice};
+use cmdr_tools::{GoToFailure, GoToTarget, PaneChoice};
 
 use super::{RevealDelivered, RevealNotShown, RevealNotShownReason, RevealTabsDropped};
 
@@ -589,7 +589,7 @@ async fn run_moves<R: Runtime>(app: &AppHandle<R>, pane: PaneChoice, plans: &[Re
     };
     for (index, plan) in plans.iter().enumerate() {
         let tab_opened = !plan.new_tab
-            || crate::tools::open_tab_in_pane(app, pane).await.unwrap_or_else(|err| {
+            || cmdr_tools::open_tab_in_pane(app, pane).await.unwrap_or_else(|err| {
                 // allowed-log-private: a `ToolError`'s agent-facing `String`, no typed value left to mark
                 log::warn!(target: "reveal", "Couldn't open a new tab: {}", err.message);
                 false
@@ -600,7 +600,7 @@ async fn run_moves<R: Runtime>(app: &AppHandle<R>, pane: PaneChoice, plans: &[Re
             return outcome;
         }
         let dir = pane_text(&plan.dir);
-        match crate::tools::go_to_in_pane(app, None, pane, &dir, &plan.entries).await {
+        match cmdr_tools::go_to_in_pane(app, None, pane, &dir, &plan.entries).await {
             Ok(()) => outcome.landed += 1,
             Err(failure) => {
                 // A move that opened the folder but missed the item still counts as landed:

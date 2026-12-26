@@ -164,8 +164,8 @@ run leaves no `approved` rows.
   little: nearly every op in a live group is `pending`.
 - **The creation snapshot (`snapshot_size` / `snapshot_mtime` / `snapshot_inode`) is nullable.** A selector fills it
   from the index row; an explicit path list (and a rename plan) gets one bounded stat per path through the source volume
-  before the write (`apps/desktop/src-tauri/src/tools/suggestions/snapshot.rs`), and a path that was missing, refused,
-  or too slow stays `NULL`. Display only: execution binds a LIVE stat at preflight
+  before the write (`crates/cmdr-tools/src/suggestions/snapshot.rs`), and a path that was missing, refused, or too slow
+  stays `NULL`. Display only: execution binds a LIVE stat at preflight
   (`apps/desktop/src-tauri/src/agent/suggestion_answers/CLAUDE.md`).
 - **`selector` holds the selector's JSON**, for display and provenance. It is never re-run, and that half needs no rule:
   `apps/desktop/src-tauri/src/agent/suggestion_answers/tests.rs::a_selector_freezes_at_creation_and_is_never_resolved_again`

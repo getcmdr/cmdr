@@ -21,7 +21,7 @@ Off direct mode a client refuses the `DevOnly` tools (`dialog_confirm`, `resolve
 `connect_to_server`, `ai_search`), memory, and file contents, with `data: { refusal: "directModeOff" }`, and a
 `Sensitive` tool shows a person a question. To drive a dev app fully, start it with `CMDR_MCP_DIRECT_MODE=1 pnpm dev`.
 An E2E or capture run has it on by itself. Only debug and `playwright-e2e` builds honor either; a release build never
-has direct mode. `apps/desktop/src-tauri/src/tools/DETAILS.md` § Direct mode.
+has direct mode. `crates/cmdr-tools/DETAILS.md` § Direct mode.
 
 ## Connecting with `cmdr mcp`
 
@@ -118,7 +118,7 @@ A tool a person confirms first (`quit`, `eject`, `set_setting`, …) holds its r
 up to five minutes, and `search` and `ai_search` hold one for their whole `maxWaitSeconds` (up to 120), so the script
 waits 310 s by default and a call ends with Cmdr's typed answer; `CMDR_MCP_TIMEOUT` moves it. A shorter client timeout
 cancels the call and takes the question down. To skip the question on a dev app, launch it in direct mode
-(`apps/desktop/src-tauri/src/tools/DETAILS.md` § Direct mode).
+(`crates/cmdr-tools/DETAILS.md` § Direct mode).
 
 ## Authentication
 
@@ -191,7 +191,7 @@ What this means for automation:
 - A `nav_to_path` that fell back or didn't settle is a real answer about the pane, not a transport failure. Don't retry
   it blindly: read `cmdr://state` first, since the pane usually holds the reason (a mount failure, an error pane).
 
-Architecture details: `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "Ack contract".
+Architecture details: `crates/cmdr-tools/src/actions/DETAILS.md` § "Ack contract".
 
 ## Selecting or moving to a row by number
 
@@ -302,7 +302,7 @@ What happens next depends on `mode`:
 Storing an archive password proves nothing about it. Re-read `cmdr://state` either way: the prompt is back with
 `wrongAttempt: true` when it was wrong. A restic repo checks first: a wrong one answers `outcome: "wrong_password"`,
 keeps nothing, and leaves the prompt up; a right one answers with `verified: true`. An agent's unlock never saves to the
-Keychain. The full contract: `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "Answering the password prompt".
+Keychain. The full contract: `crates/cmdr-tools/src/actions/DETAILS.md` § "Answering the password prompt".
 `dialog close archive-password` cancels instead, and forgets the password.
 
 ## A name with `unaddressable: true`: act on it in the app
@@ -312,7 +312,7 @@ results show each such byte as U+FFFD (`caf�.txt`) and mark the entry `unaddre
 for `app_state`'s cursor row; `[unaddressable]` on a `cmdr://state` file line or tab). That shown text names no file, so
 don't send it back to a tool: ask the person to act on the item in Cmdr's window. A path holding U+FFFD that a sibling
 shows as, while its real name differs, refuses with `data.refusal: "ambiguousName"`, even when a file with that literal
-name exists too. The rules: `apps/desktop/src-tauri/src/tools/DETAILS.md` § "An agent's path".
+name exists too. The rules: `crates/cmdr-tools/DETAILS.md` § "An agent's path".
 
 ## Quitting the app
 

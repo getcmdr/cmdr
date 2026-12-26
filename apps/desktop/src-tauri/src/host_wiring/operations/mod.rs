@@ -57,7 +57,7 @@ use volumes::AppOperationVolumes;
 /// an operation. A second call keeps the first engine.
 ///
 /// `protected` is what an agent's copy or compress leaves out of a folder
-/// (`tools::hosted::content_gate::protected_entries`), handed in by `lib.rs`.
+/// (`cmdr_tools::hosted::content_gate::protected_entries`), handed in by `lib.rs`.
 pub fn install(app: &AppHandle, operation_log: OperationLog, protected: Arc<dyn ProtectedEntries>) {
     let sink_app = app.clone();
     let engine = app_answers(Some(app.clone()), operation_log, Some(protected))

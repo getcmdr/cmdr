@@ -31,7 +31,7 @@ use super::types::{
     CallSettings, ProviderTag, ReasoningEffort, ReasoningState,
 };
 use super::{AgentDeltaStream, AgentLlm};
-use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
+use cmdr_tools::{AgentToolResult, ToolDeclaration, ToolId};
 
 mod cache;
 mod reasoning;

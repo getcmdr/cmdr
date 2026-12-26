@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::tools::ToolId;
+use cmdr_tools::ToolId;
 
 // ── The `From` impls ───────────────────────────────────────────────────────────
 

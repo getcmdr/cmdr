@@ -13,10 +13,10 @@ use tauri::{AppHandle, Runtime};
 use super::LOG_TARGET;
 use crate::agent::llm::types::AgentToolCall;
 pub use crate::agent::tool_gate::CallContext;
-use crate::tools::AgentToolResult;
-use crate::tools::propose::evidence::EvidenceScope;
-use crate::tools::propose::rename::RenameProposalSnapshot;
-use crate::tools::{Access, tool_access};
+use cmdr_tools::AgentToolResult;
+use cmdr_tools::propose::evidence::EvidenceScope;
+use cmdr_tools::propose::rename::RenameProposalSnapshot;
+use cmdr_tools::{Access, tool_access};
 
 /// How the runtime executes one tool call. The real impl routes through `agent::tool_gate`
 /// ([`AppHandleDispatcher`]); tests inject a scripted double,
@@ -174,7 +174,7 @@ impl<R: Runtime> ToolDispatcher for AppHandleDispatcher<R> {
             "revoking evidence for {} dropped tool result(s): {call_ids:?}",
             call_ids.len()
         );
-        crate::tools::propose::rename::revoke_image_facts_evidence(&self.app, call_ids);
+        cmdr_tools::propose::rename::revoke_image_facts_evidence(&self.app, call_ids);
     }
 
     fn memory_root(&self) -> Option<PathBuf> {

@@ -2,7 +2,7 @@
 //!
 //! Pure over [`VolumeFacts`], so every rule here is a table test (`resolve_tests.rs`);
 //! a host gathers the facts (the app's `location/facts.rs`). The rules, and why each one exists:
-//! `apps/desktop/src-tauri/src/tools/DETAILS.md` § The location contract.
+//! `crates/cmdr-tools/DETAILS.md` § The location contract.
 //!
 //! - A NAMED volume resolves whether or not it's connected. Its path is checked
 //!   against the volume's root, and a path under a root the volume held earlier

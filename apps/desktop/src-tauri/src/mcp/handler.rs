@@ -1,4 +1,4 @@
-//! What the official SDK calls for each MCP method: `crate::tools` and its `cmdr://` resources,
+//! What the official SDK calls for each MCP method: `cmdr_tools` and its `cmdr://` resources,
 //! carried onto `rmcp`'s wire types.
 //!
 //! The one place every reply passes on its way out, so no tool or resource has to remember to take a
@@ -19,8 +19,8 @@ use tauri::{AppHandle, Runtime};
 
 use super::socket::SocketPeer;
 use crate::grants;
-use crate::tools::resources::{get_all_resources, read_resource_as};
-use crate::tools::{ToolCtx, ToolError, ToolId, execute_tool, get_all_tools};
+use cmdr_tools::resources::{get_all_resources, read_resource_as};
+use cmdr_tools::{ToolCtx, ToolError, ToolId, execute_tool, get_all_tools};
 
 /// What a client reads at `initialize` to decide when to reach for this server.
 const INSTRUCTIONS: &str = concat!(
@@ -199,7 +199,7 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
     }
 }
 
-fn wire_tool(tool: crate::tools::Tool) -> Tool {
+fn wire_tool(tool: cmdr_tools::Tool) -> Tool {
     let schema = match tool.input_schema {
         Value::Object(schema) => schema,
         // `test_tool_input_schemas_are_valid` pins every table entry to an object.
@@ -310,14 +310,14 @@ fn show_strings(value: &mut Value) {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::tools::refusal_tokens;
+    use cmdr_tools::refusal_tokens;
     use serde_json::json;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static TOOL_CALLS_RUNNING: AtomicUsize = AtomicUsize::new(0);
 
     /// Every context a `tools/call` or a `resources/read` built, in order, so a socket test sees what each call stood on.
-    static SEEN: std::sync::Mutex<Vec<(crate::tools::Caller, Option<grants::AgentCall>)>> =
+    static SEEN: std::sync::Mutex<Vec<(cmdr_tools::Caller, Option<grants::AgentCall>)>> =
         std::sync::Mutex::new(Vec::new());
 
     pub(super) fn saw(ctx: &ToolCtx) {
@@ -329,7 +329,7 @@ pub(super) mod tests {
 
     /// The contexts seen so far, for the agent socket's tests (`socket/tests.rs`, unix only).
     #[cfg(unix)]
-    pub(in crate::mcp) fn seen() -> Vec<(crate::tools::Caller, Option<grants::AgentCall>)> {
+    pub(in crate::mcp) fn seen() -> Vec<(cmdr_tools::Caller, Option<grants::AgentCall>)> {
         SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
@@ -454,7 +454,7 @@ pub(super) mod tests {
     /// renumbering left them where JSON-RPC puts them, and `rmcp` agrees.
     #[test]
     fn the_codes_a_tool_answers_with_are_rmcps_too() {
-        use crate::tools::error_codes::{INTERNAL_ERROR, INVALID_PARAMS};
+        use cmdr_tools::error_codes::{INTERNAL_ERROR, INVALID_PARAMS};
         assert_eq!(ErrorCode::INVALID_PARAMS, ErrorCode(INVALID_PARAMS));
         assert_eq!(ErrorCode::INTERNAL_ERROR, ErrorCode(INTERNAL_ERROR));
     }

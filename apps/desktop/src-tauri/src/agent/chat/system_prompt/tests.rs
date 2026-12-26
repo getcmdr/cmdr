@@ -102,7 +102,7 @@ fn prompt_says_to_name_the_pane_because_focus_moves() {
 #[test]
 fn prompt_lists_the_tools_past_the_core_and_says_how_to_reach_them() {
     assert!(SYSTEM_PROMPT.contains("tool_details(names)") && SYSTEM_PROMPT.contains("use_tool(name, params)"));
-    assert!(SYSTEM_PROMPT.contains(&crate::tools::deferred_tool_lines()));
+    assert!(SYSTEM_PROMPT.contains(&cmdr_tools::deferred_tool_lines()));
     assert!(!SYSTEM_PROMPT.contains("{{"), "every slot is filled");
     for gone in [
         "- dialog_confirm:",
@@ -120,7 +120,7 @@ fn prompt_lists_the_tools_past_the_core_and_says_how_to_reach_them() {
 /// Everything the prompt calls by name has to exist, or a model reaches for a tool that isn't there.
 #[test]
 fn every_tool_the_rule_names_exists_and_none_is_past_a_person() {
-    use crate::tools::Access;
+    use cmdr_tools::Access;
     for name in [
         "copy",
         "move",
@@ -150,7 +150,7 @@ fn every_tool_the_rule_names_exists_and_none_is_past_a_person() {
         "operations_list",
     ] {
         assert!(SYSTEM_PROMPT.contains(name), "'{name}' isn't named");
-        let access = crate::tools::tool_access(name).unwrap_or_else(|| panic!("'{name}' isn't a tool"));
+        let access = cmdr_tools::tool_access(name).unwrap_or_else(|| panic!("'{name}' isn't a tool"));
         assert!(!matches!(access, Access::DevOnly(_)), "'{name}' is never the agent's");
     }
     assert!(
@@ -612,7 +612,7 @@ fn prompt_covers_every_item_of_a_cleanup_and_ends_with_a_coverage_line() {
     assert!(
         SYSTEM_PROMPT.contains(&format!(
             "propose_suggestions takes up to {} groups per call",
-            crate::tools::suggestions::MAX_GROUPS
+            cmdr_tools::suggestions::MAX_GROUPS
         )),
         "the cap the prompt names must be the tool's own"
     );

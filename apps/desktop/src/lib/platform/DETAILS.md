@@ -58,9 +58,9 @@ backend says what exists, and a surface asks for exactly the thing it needs.
   `distribution_note` line shown everywhere, with a branch per OS. Kept as a capability because only macOS has a channel
   to star today; revisit when a second channel lands.
 - **`memoryDiagnostics` and `cpuDiagnostics` are the flags no UI asks.** Each decides whether its MCP tool
-  (`memory_diagnostics`, `cpu_diagnostics`) exists on this OS (`apps/desktop/src-tauri/src/tools/DETAILS.md` § The
-  table), and they're here so every arm answers them. Two flags because the readers differ per OS: Linux has the CPU
-  census (`/proc/self/task`) but no memory-map reader yet. `colorTags` gates the `tag` tool the same way.
+  (`memory_diagnostics`, `cpu_diagnostics`) exists on this OS (`crates/cmdr-tools/DETAILS.md` § The table), and they're
+  here so every arm answers them. Two flags because the readers differ per OS: Linux has the CPU census
+  (`/proc/self/task`) but no memory-map reader yet. `colorTags` gates the `tag` tool the same way.
 - **Typed in TS from Rust**: `ipc.rs` exports the struct with `.typ::<PlatformCapabilities>()`, so `bindings.ts` carries
   it like any command's type, and `Capability` is `keyof` it. No IPC command returns it; the init script is the only
   channel.

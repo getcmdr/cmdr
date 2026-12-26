@@ -13,7 +13,7 @@
 //! - `line`: what the rail's tool line says about a call.
 //! - `compact`: tool results as the model reads them, in fewer tokens than the stored JSON.
 //! - `fence`: the markers untrusted text sits between in a prompt.
-//! - `tool_gate`: the gated dispatch into `crate::tools`, the one choke point for an agent call.
+//! - `tool_gate`: the gated dispatch into `cmdr_tools`, the one choke point for an agent call.
 //! - `chat`: the chat runtime and the pure context-assembly core.
 //!
 //! See `CLAUDE.md` for must-knows and `DETAILS.md` for the map.
@@ -97,10 +97,10 @@ pub fn start(app: &AppHandle) {
             // gets the ending it had. Never "running…" forever.
             outcomes::settle_stale_thread_lines(store.conn());
             app.manage(cmdr_main_db::AgentDb::new(db_path.clone()));
-            app.manage(crate::tools::propose::rename::AcceptedRenamePreflights::default());
-            app.manage(crate::tools::propose::rename::RenameChecks::default());
-            app.manage(crate::tools::propose::evidence::ImageFactsLedger::default());
-            app.manage(crate::tools::propose::rename::PaneListingCuts::default());
+            app.manage(cmdr_tools::propose::rename::AcceptedRenamePreflights::default());
+            app.manage(cmdr_tools::propose::rename::RenameChecks::default());
+            app.manage(cmdr_tools::propose::evidence::ImageFactsLedger::default());
+            app.manage(cmdr_tools::propose::rename::PaneListingCuts::default());
             // Register the chat runtime against the same DB so the IPC command is a
             // thin pass-through (`app.state::<chat::runtime::ChatRuntime>()`).
             chat::runtime::register(app, db_path.clone());

@@ -35,8 +35,8 @@
 //! [`DEFAULT_PROMPT_TOKEN_BUDGET`] rather than guessing high.
 
 use crate::agent::llm::types::ProviderTag;
-use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 use cmdr_agent_tools::CHARS_PER_TOKEN_ESTIMATE;
+use cmdr_tools::budget::MAX_TOOL_RESULT_TOKENS;
 
 /// The budget for a model we don't recognize, and twice the tool-result ceiling. Conservative on
 /// purpose: it must fit a model with a small window, since guessing high turns into a hard provider

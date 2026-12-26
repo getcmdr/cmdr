@@ -28,7 +28,7 @@ use crate::agent::llm::types::{AgentDelta, AgentMessage, AgentPart, AgentRole, R
 use crate::agent::llm::{AgentLlm, CallSettings, RefreshAsk};
 use crate::ai::client::AiBackend;
 use crate::ignore_poison::IgnorePoison;
-use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
+use cmdr_tools::{AgentToolResult, ToolDeclaration, ToolId};
 
 const WIRE: &str = "app_state";
 

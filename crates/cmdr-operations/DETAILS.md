@@ -819,9 +819,8 @@ nothing else, so it hands over the frame to send. It ranks under a pause and is 
 **One classifier, two readers.** `WriteOperationState::activity(operation_id)` is the only place a wait is decided.
 `enrich_progress` puts it on every `write-progress` event; `status_cache::get_operation_status` puts it on every
 `OperationStatus`, which is what `cmdr://state`'s `operations:` rows render as `waitingOn` / `stillForSeconds` /
-`inFlight` (`apps/desktop/src-tauri/src/tools/resources/DETAILS.md` § Resources). A poller and a subscriber therefore
-can't disagree: a snapshot saying `moving` while the event stream said `destination` sends an agent down the wrong
-branch.
+`inFlight` (`crates/cmdr-tools/src/resources/DETAILS.md` § Resources). A poller and a subscriber therefore can't
+disagree: a snapshot saying `moving` while the event stream said `destination` sends an agent down the wrong branch.
 
 - **Classified at READ time, never cached.** The status cache echoes the last progress tick's counters; the wait is
   recomputed on every read, because a wait that is over is worth nothing and a stale one is worse than none. This is
@@ -832,7 +831,7 @@ branch.
   renders that as silence rather than a stand-in a poller would act on. Pinned by
   `status_cache_tests.rs::a_settled_operation_reports_no_activity`,
   `state_tests.rs::an_operation_with_nothing_to_say_reports_no_activity`, and
-  `apps/desktop/src-tauri/src/tools/tests/resource_operations_tests.rs::a_backend_that_cannot_classify_its_wait_says_nothing_rather_than_moving`.
+  `crates/cmdr-tools/src/tests/resource_operations_tests.rs::a_backend_that_cannot_classify_its_wait_says_nothing_rather_than_moving`.
 - **`enrich_progress` leaves an activity a caller already set alone.** The stall watchdog emits from the probe it is
   stepping (`transfer_probe::emit_heartbeat`), and its copy is the one that just decided the transfer is wedged; a
   second lookup there would cost the re-emitted event the very activity it exists to carry. Pinned by

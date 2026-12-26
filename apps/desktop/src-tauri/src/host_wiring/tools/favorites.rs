@@ -3,7 +3,7 @@
 use futures_util::future::FutureExt;
 
 use crate::favorite_gate::{self, AddFavoriteError};
-use crate::tools::from_app::{CantAddFavorite, FavoriteRow, Favorites};
+use cmdr_tools::from_app::{CantAddFavorite, FavoriteRow, Favorites};
 
 pub(super) fn answers() -> Favorites {
     Favorites {

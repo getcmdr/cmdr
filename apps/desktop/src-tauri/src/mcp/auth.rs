@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use super::safe_headers::SafeHeaders;
 use super::server::TOKEN_FILE_NAME;
-use crate::tools::error_codes::{INVALID_PARAMS, INVALID_REQUEST};
+use cmdr_tools::error_codes::{INVALID_PARAMS, INVALID_REQUEST};
 
 /// How much of an unauthenticated POST [`guard`] reads to find its `id`. Past this it can't tell, so
 /// it answers as for any other body with no usable id.

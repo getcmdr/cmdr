@@ -13,7 +13,7 @@ use crate::sync::app::app_sync;
 use crate::sync::error::SyncError;
 use crate::sync::oneshot::{OneShot, OneShotEnd, compare_once};
 use crate::sync::session::{NamedKeys, Proposal};
-use crate::tools::from_app::{
+use cmdr_tools::from_app::{
     CompareAsk, CompareEnd, Comparison, Indexing, PlanFromCutListing, Quit, Renames, SyncProposal, Syncs, Translate,
 };
 

@@ -681,7 +681,7 @@ The rules at this edge:
 - **A pane never stands on a `..`**, or every row under it would carry one and each delete, trash, or move from it
   would refuse as a bug: the listing start takes its path as sent, so the senders that can hold a `..` are closed
   before a pane takes one. The CLI refuses it (`cli/open_url.rs`), go-to-path resolves it, and every MCP tool's path input
-  resolves it as the volume does before a handler reads it (`apps/desktop/src-tauri/src/tools/agent_path.rs`). A tab persisted on a `..` path
+  resolves it as the volume does before a handler reads it (`crates/cmdr-tools/src/agent_path.rs`). A tab persisted on a `..` path
   before that still lists, and its rows' writes refuse.
 - **A same-root move's destination on macOS and Linux** is the one sent for every absolute path (the root is `/`); a
   relative or empty one anchors on `/` as a copy's does (`foo` is `/foo`, as the dialog's own validation already read

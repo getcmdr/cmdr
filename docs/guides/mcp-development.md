@@ -1,13 +1,12 @@
 # MCP server developer guide
 
 This guide explains how to extend the Cmdr MCP server with new tools and test your changes. For the architecture, flows,
-and decision rationale, read `apps/desktop/src-tauri/src/tools/DETAILS.md` (the tools) and
-`apps/desktop/src-tauri/src/mcp/DETAILS.md` (the transport); for the must-know invariants, their `CLAUDE.md` files and
-`apps/desktop/src-tauri/src/tools/actions/CLAUDE.md`.
+and decision rationale, read `crates/cmdr-tools/DETAILS.md` (the tools) and `apps/desktop/src-tauri/src/mcp/DETAILS.md`
+(the transport); for the must-know invariants, their `CLAUDE.md` files and `crates/cmdr-tools/src/actions/CLAUDE.md`.
 
 ## Architecture
 
-The transport lives under `apps/desktop/src-tauri/src/mcp/`, and the tools under `apps/desktop/src-tauri/src/tools/`:
+The transport lives under `apps/desktop/src-tauri/src/mcp/`, and the tools under `crates/cmdr-tools/src/`:
 
 ```
 mcp/
@@ -40,8 +39,7 @@ everything else, so nothing can drift:
 - `tool_access()`: what `admit` reads about a tool, and all it reads.
 
 An outside client and the in-process agent share this one table (agent decision D49: extend it, don't fork a parallel
-agent table), and each entry declares only what the tool does. See `apps/desktop/src-tauri/src/tools/DETAILS.md` § The
-rule.
+agent table), and each entry declares only what the tool does. See `crates/cmdr-tools/DETAILS.md` § The rule.
 
 ### Data flow
 
@@ -59,8 +57,8 @@ rule.
 
 ## Adding a new tool
 
-The full list, with #871's sync as the worked example, is `apps/desktop/src-tauri/src/tools/DETAILS.md` § Adding a tool.
-The how-to for the two parts you write:
+The full list, with #871's sync as the worked example, is `crates/cmdr-tools/DETAILS.md` § Adding a tool. The how-to for
+the two parts you write:
 
 ### Step 1: add the handler to the right `tools/actions/` category file
 
@@ -149,7 +147,7 @@ authentication sits above the registry and automatically covers every entry.
   property, or one carrying a property `properties` doesn't list, before your handler runs. Don't mark a field
   `required` the handler is happy without. Every object in every schema MUST declare `additionalProperties: false` (a
   structural test fails otherwise): a swallowed argument becomes a confident wrong answer. The gate reads one level, so
-  a nested object checks itself. `apps/desktop/src-tauri/src/tools/DETAILS.md` § The schema gate.
+  a nested object checks itself. `crates/cmdr-tools/DETAILS.md` § The schema gate.
 
 No separate dispatch match, and nothing else names the tool in Rust unless its `subject` is `Custom`.
 
@@ -250,7 +248,7 @@ Ok(json!("OK"))
 ```
 
 `OK` means "the frontend accepted the dispatched action," not "the operation completed." See
-`apps/desktop/src-tauri/src/tools/actions/CLAUDE.md` for the ack contract.
+`crates/cmdr-tools/src/actions/CLAUDE.md` for the ack contract.
 
 ## Troubleshooting development
 

@@ -287,7 +287,7 @@ All under `apps/desktop/src-tauri/src/`.
   (bind, auth), and the wire protocol. See `apps/desktop/src-tauri/src/mcp/CLAUDE.md`
 - `tools/`: every AI-callable tool, for both callers: the one table, the handlers, the sensitive-content gate, and the
   `cmdr://` resources. Path-addressed handlers live in `crates/cmdr-agent-tools/`, hosted from `tools/hosted/`. See
-  `apps/desktop/src-tauri/src/tools/CLAUDE.md`
+  `crates/cmdr-tools/CLAUDE.md`
 - `ui_state.rs`: the commands the frontend mirrors its state through, into `cmdr-ui-state`'s stores
 - `ai/`: llama-server lifecycle, model download, inference client
 - `analytics/`: Anonymous beta usage analytics: a `/heartbeat` at most every 3 h (true DAU, uptime, a PII-free
@@ -365,9 +365,9 @@ All under `apps/desktop/src-tauri/src/`.
   the thread that owns the inbox, the timer, and the wakes it hands off. Its `agent/outcomes.rs` closes the loop,
   recording what the user did with each proposal on the two channels that reach them and the agent. Its
   `agent/tool_gate.rs` dispatches the top-level `tools/` toolset, where `tools::policy::admit` alone decides
-  (`apps/desktop/src-tauri/src/tools/DETAILS.md` § The rule), and `agent/line/` says what the rail shows of each call.
-  Its `agent/activity/` is the activity view's merged history over the agent's stores, the operation log, and the
-  security log. The promise is in `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its
+  (`crates/cmdr-tools/DETAILS.md` § The rule), and `agent/line/` says what the rail shows of each call. Its
+  `agent/activity/` is the activity view's merged history over the agent's stores, the operation log, and the security
+  log. The promise is in `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its
   `apps/desktop/src-tauri/src/agent/CLAUDE.md`
 - `suggested_ops/`: the app's half of `cmdr-suggested-ops`: the index and volumes it reads, the acceptance-rate metric,
   the `suggestions-changed` event, and reading the saved servers a card is checked against. See its
@@ -439,7 +439,7 @@ All under `apps/desktop/src-tauri/src/`.
 - `quit/`: The quit gate. Every exit path asks it first (the two Tauri handlers and the MCP `quit` tool); with
   non-instant operations in flight it holds the exit, raises the countdown dialog, and runs the teardown on its own
   deadline. See `apps/desktop/src-tauri/src/quit/CLAUDE.md`, the frontend `apps/desktop/src/lib/quit/CLAUDE.md`, and the
-  agent-facing surface in `apps/desktop/src-tauri/src/tools/actions/quit.rs`
+  agent-facing surface in `crates/cmdr-tools/src/actions/quit.rs`
 - `background/`: Background mode: closing the main window keeps Cmdr running with a menu bar item (a tray icon off
   macOS), the window destroyed and rebuilt on demand, and start at login. See
   `apps/desktop/src-tauri/src/background/CLAUDE.md` and the frontend `apps/desktop/src/lib/background/CLAUDE.md`

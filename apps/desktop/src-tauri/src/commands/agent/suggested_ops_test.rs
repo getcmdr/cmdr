@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::file_system::volume::VolumeError;
-use crate::tools::agent_path::Landing;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_main_db::proposals::ProposalGroup;
+use cmdr_tools::agent_path::Landing;
 use std::path::Path;
 use std::time::Duration;
 
@@ -255,7 +255,7 @@ fn a_re_addressed_destination_is_named_as_the_volume_written_to() {
     use crate::location::resolve::{IndexSources, VolumeFact};
     use crate::location::share_identity;
     use crate::network::server_guid::GuidProof;
-    use crate::tools::resources::volumes::VolumeKind;
+    use cmdr_tools::resources::volumes::VolumeKind;
 
     let nas = |id: &str, root: &str, live: bool| VolumeFact {
         id: id.to_string(),
@@ -286,7 +286,7 @@ fn a_re_addressed_destination_is_named_as_the_volume_written_to() {
     };
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
     cmdr_main_db::run_migrations(&conn, cmdr_main_db::MIGRATIONS).expect("migrate");
-    let group_id = crate::tools::suggestions::stage_for_test(
+    let group_id = cmdr_tools::suggestions::stage_for_test(
         &conn,
         &serde_json::json!({ "groups": [{
             "verb": "move",

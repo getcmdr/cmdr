@@ -4,8 +4,8 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::tools::budget::estimate_tokens_of_value;
 use cmdr_agent_tools::estimate_tokens_str;
+use cmdr_tools::budget::estimate_tokens_of_value;
 
 fn call(tool: ToolId, arguments: Value) -> AgentToolCall {
     AgentToolCall {
@@ -328,7 +328,7 @@ first.starts_with(
 #[test]
 fn raw_numbers_leave_only_where_exact_brings_them_back() {
     for tool in ToolId::KNOWN {
-        let schema = crate::tools::tool_schema(tool.as_wire_name()).expect("a table entry");
+        let schema = cmdr_tools::tool_schema(tool.as_wire_name()).expect("a table entry");
         let takes_exact = schema["properties"].get("exact").is_some();
         let drops = shape_of(&tool).is_some_and(|shape| shape.takes_exact);
         assert_eq!(drops, takes_exact, "{tool:?}");
@@ -361,8 +361,8 @@ fn a_typical_listing_costs_the_pinned_tokens() {
 /// tabs and row breaks included, with every cut still named.
 #[test]
 fn spreadsheet_rows_arrive_whole_whether_or_not_the_files_become_a_table() {
-    use crate::tools::read::inspect::{TextAsk, WindowOpts, inspect_path};
     use cmdr_archive::test_fixtures::{build_zip, deflated};
+    use cmdr_tools::read::inspect::{TextAsk, WindowOpts, inspect_path};
     let dir = crate::test_support::TestDir::new("compact-xlsx");
     let names = ["a.xlsm", "b.xlsm", "c.xlsm"];
     let cells = |name: &str| format!("{name} \u{202e}b | \"q\"");

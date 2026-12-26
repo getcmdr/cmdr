@@ -1,7 +1,6 @@
 # Tool questions: details
 
-The backend half, and why the whole thing is shaped this way: `apps/desktop/src-tauri/src/tools/DETAILS.md` § The human
-gate.
+The backend half, and why the whole thing is shaped this way: `crates/cmdr-tools/DETAILS.md` § The human gate.
 
 ## Flow
 

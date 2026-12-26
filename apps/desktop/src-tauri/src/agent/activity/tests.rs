@@ -18,8 +18,8 @@ use super::wire::{
 use crate::agent::llm::types::{AgentToolCall, ProviderTag};
 use crate::agent::types::{ActivityKind, ActivityTrigger, TextReach};
 use crate::security_log::{LogLine, SecurityEvent};
-use crate::tools::ToolId;
 use cmdr_main_db::types::TurnOrigin;
+use cmdr_tools::ToolId;
 
 /// An in-memory `main.db` holding thread 7, the one [`facts`] names.
 fn migrated_conn() -> Connection {

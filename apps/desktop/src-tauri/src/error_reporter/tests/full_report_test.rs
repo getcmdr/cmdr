@@ -217,7 +217,7 @@ async fn assert_state(history: &Value, generation: u64) {
         assert_is_a_moment(&take(failure, "at"));
     }
     // This machine's own volumes, so from the same listing rather than written out.
-    let volumes: Vec<Value> = crate::tools::resources::volumes::snapshot_volumes()
+    let volumes: Vec<Value> = cmdr_tools::resources::volumes::snapshot_volumes()
         .await
         .iter()
         .map(|volume| {

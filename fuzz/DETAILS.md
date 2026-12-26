@@ -200,9 +200,9 @@ mirror of the tree and runs the input through the target once. Format, lanes, an
   proofs.
 - **SFTP**: `russh` / `russh-sftp` parse the wire; Cmdr's SFTP code maps typed results. `known_hosts.rs` reads the
   user's own file, not an attacker's.
-- **Spreadsheets** (`apps/desktop/src-tauri/src/tools/read/inspect/spreadsheet/`): safe Rust over `quick-xml` and the
-  archive reader (`archive_index` fuzzes its directory), with a cap on every growth. Its own tests flip bytes through a
-  whole workbook and hit each cap.
+- **Spreadsheets** (`crates/cmdr-tools/src/read/inspect/spreadsheet/`): safe Rust over `quick-xml` and the archive
+  reader (`archive_index` fuzzes its directory), with a cap on every growth. Its own tests flip bytes through a whole
+  workbook and hit each cap.
 - **Git**: `gix` parses repos and fuzzes upstream.
 - **The ADB host messages** (`host:devices-l`, features): split-and-trim over a 16-bit-length message; nothing to find.
 - **Thumbnails**: the native ImageIO / Vision backend in `cmdr-index`, not Rust code.

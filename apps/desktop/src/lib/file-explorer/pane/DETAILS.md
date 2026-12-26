@@ -1485,9 +1485,9 @@ the stale-context hazard below, since a fresh `copy` reads current pane state ra
 prompt. Browse mode has no such split: re-listing is a read, so both answers retry. "Open with" on a file in a locked
 archive borrows browse mode too (`promptUnlock`, `../open-with-copy-bridge.ts`), so an agent's answer there launches the
 app the person picked; the launch writes only a temp copy. Whole contract, including why the parked operation is already
-settled: `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "Answering the password prompt". Raising or clearing
-the prompt also mirrors it to the backend (`notifyArchivePasswordPrompt` / `-Dismissed`), which is what lets
-`cmdr://state` name the archive at all; ❌ the password is never part of that mirror.
+settled: `crates/cmdr-tools/src/actions/DETAILS.md` § "Answering the password prompt". Raising or clearing the prompt
+also mirrors it to the backend (`notifyArchivePasswordPrompt` / `-Dismissed`), which is what lets `cmdr://state` name
+the archive at all; ❌ the password is never part of that mirror.
 
 **The unlock flow can't aim the re-dispatch either.** `unlock-flow.svelte.ts` owns the prompt and both its modes but
 holds no reference to birth context: it asks `hasBirthContext()` and then calls `redispatchBirthOperation()` or

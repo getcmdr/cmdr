@@ -5,7 +5,7 @@
 //! ❌ It never looks inside the item: contents stay `inspect_file`'s, behind its sensitive gate.
 //! It reads xattrs, an `Info.plist`, a signature, and Spotlight with Cmdr's Full Disk Access,
 //! which is why the app's table classes it `ReadContents`: an outside client off direct mode is
-//! refused (`apps/desktop/src-tauri/src/tools/DETAILS.md` § `about_item`).
+//! refused (`crates/cmdr-tools/DETAILS.md` § `about_item`).
 //!
 //! ❗ The answers are pinned byte for byte by the app's golden cells
 //! (`tools/tests/about_item_golden_tests.rs`), key order included.

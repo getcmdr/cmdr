@@ -7,8 +7,8 @@ use super::{result, u};
 use crate::agent::line::{
     MAX_TEXT_CHARS, PREVIEW_ROWS, ToolPreview, ToolPreviewRow, ToolPreviewRowKind, ToolPreviewRowStatus, preview_of,
 };
-use crate::tools::read::pane_listing::PaneListingScope;
-use crate::tools::{AgentToolResult, ToolId};
+use cmdr_tools::read::pane_listing::PaneListingScope;
+use cmdr_tools::{AgentToolResult, ToolId};
 
 fn preview(tool: ToolId, content: Value) -> ToolPreview {
     preview_of(&tool, &result(content))
@@ -220,7 +220,7 @@ fn matches_count_toward_the_preview_rows() {
 /// that's fine but too large never reads like a damaged one.
 #[test]
 fn inspect_carries_why_a_file_couldnt_be_read() {
-    use crate::tools::read::inspect::UnreadableReason;
+    use cmdr_tools::read::inspect::UnreadableReason;
     let status = |reason| preview(ToolId::InspectFile, fixtures::inspect_unreadable(reason)).rows[0].status;
     for (reason, expected) in [
         (UnreadableReason::Permission, ToolPreviewRowStatus::Permission),
@@ -320,7 +320,7 @@ fn a_tool_with_no_list_shows_no_rows_and_no_counts() {
         (ToolId::ProposeRenamePlan, json!({ "readyForReview": true, "count": 3 })),
         (
             ToolId::ConnectVolume,
-            fixtures::connect(crate::tools::connect::ConnectOutcome::Connected),
+            fixtures::connect(cmdr_tools::connect::ConnectOutcome::Connected),
         ),
     ] {
         let shown = preview(tool.clone(), content);

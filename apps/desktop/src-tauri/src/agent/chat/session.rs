@@ -22,8 +22,8 @@ use crate::agent::llm::genai_impl::GenaiAgentLlm;
 use crate::agent::llm::types::{CallSettings, ProviderTag};
 use crate::ai::client::AiBackend;
 use crate::ai::llm_log::LlmLogContext;
-use crate::tools::resources::volumes::{VolumeSummary, snapshot_volumes};
 use cmdr_agent_memory::MemoryNote;
+use cmdr_tools::resources::volumes::{VolumeSummary, snapshot_volumes};
 use cmdr_ui_state::PaneStateStore;
 
 const LOG_TARGET: &str = "agent::chat";

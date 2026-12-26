@@ -423,7 +423,7 @@ card from the stream instead of sending it, and runs `model::gate_within` beside
   (`route::is_directory`, `dir_stats` on a blocking thread); one the index doesn't hold plans as a file.
 
 Tests: `lookup.rs` (a row still out at the deadline is named and `pending`; a stop ends it), and the tool through the
-real gate in `apps/desktop/src-tauri/src/tools/tests/about_item_tests.rs` (facts on a user turn, `directModeOff`, the direct read logged by tool,
+real gate in `crates/cmdr-tools/src/tests/about_item_tests.rs` (facts on a user turn, `directModeOff`, the direct read logged by tool,
 a wake making zero calls to a share Cmdr dials, a protected path and a link into one).
 
 ## The verdict

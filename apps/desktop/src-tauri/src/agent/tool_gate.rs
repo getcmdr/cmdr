@@ -18,13 +18,13 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::agent::llm::types::AgentToolCall;
-use crate::tools::error_codes::INVALID_PARAMS;
-use crate::tools::policy::{CallFacts, Refusal, Verdict, admit};
-use crate::tools::propose::evidence::EvidenceScope;
-use crate::tools::propose::rename::{Proposer, RenameDispatchOutcome, RenameProposalSnapshot};
-use crate::tools::{Access, Caller, ToolCtx, ToolError, execute_tool, meta, tool_access, validate_params};
-use crate::tools::{AgentToolResult, ToolId};
 use cmdr_main_db::types::TurnOrigin;
+use cmdr_tools::error_codes::INVALID_PARAMS;
+use cmdr_tools::policy::{CallFacts, Refusal, Verdict, admit};
+use cmdr_tools::propose::evidence::EvidenceScope;
+use cmdr_tools::propose::rename::{Proposer, RenameDispatchOutcome, RenameProposalSnapshot};
+use cmdr_tools::{Access, Caller, ToolCtx, ToolError, execute_tool, meta, tool_access, validate_params};
+use cmdr_tools::{AgentToolResult, ToolId};
 
 /// What a tool call knows about the turn it runs in: who started it, for the gate, and the
 /// turn's Stop. One value, so a dispatch path can't take one and forget the other.
@@ -114,8 +114,7 @@ fn is_about_the_params(error: &ToolError) -> bool {
         && match &error.data {
             None => true,
             Some(data) => {
-                data.get("refusal").and_then(Value::as_str)
-                    == Some(crate::tools::refusal_tokens::INVALID_PARAMS.as_str())
+                data.get("refusal").and_then(Value::as_str) == Some(cmdr_tools::refusal_tokens::INVALID_PARAMS.as_str())
             }
         }
 }
@@ -288,7 +287,7 @@ async fn route_call<R: Runtime>(
     if call.tool == ToolId::ProposeRenamePlan {
         // `execute_tool` runs the path door for every other tool; this branch skips it, so it
         // runs here: a plan's source paths reach the plan as their volume answers them.
-        let arguments = match crate::tools::agent_path::typed_params(call.tool.as_wire_name(), &call.arguments).await {
+        let arguments = match cmdr_tools::agent_path::typed_params(call.tool.as_wire_name(), &call.arguments).await {
             Ok(arguments) => arguments,
             Err(err) => {
                 return DispatchOutcome {
@@ -301,7 +300,7 @@ async fn route_call<R: Runtime>(
                 };
             }
         };
-        let RenameDispatchOutcome { result, proposal } = crate::tools::propose::rename::dispatch(
+        let RenameDispatchOutcome { result, proposal } = cmdr_tools::propose::rename::dispatch(
             app,
             scope,
             // The turn's own caller, as every other tool's context carries it. No scope limits it.
@@ -340,12 +339,12 @@ async fn route_call<R: Runtime>(
     // the ledger records what this call actually handed the model. See
     // `propose/evidence.rs` for the guardrail and its revocation seam.
     if call.tool == ToolId::ImageFacts {
-        crate::tools::propose::rename::note_image_facts_delivered(app, scope, &result);
+        cmdr_tools::propose::rename::note_image_facts_delivered(app, scope, &result);
     }
     // A later rename plan is compared against the listing the model last saw, to count plans
     // built from a cut one (`propose/rename/cut_listing.rs`).
     if call.tool == ToolId::ListPaneFiles {
-        crate::tools::propose::rename::note_pane_listing(app, scope, &result);
+        cmdr_tools::propose::rename::note_pane_listing(app, scope, &result);
     }
     DispatchOutcome { result, proposal: None }
 }
@@ -356,7 +355,7 @@ mod tests {
     use crate::agent::llm::AgentLlm;
     use crate::agent::llm::fake::{FakeAgentLlm, ScriptedTurn};
     use crate::agent::llm::types::AgentDelta;
-    use crate::tools::refusal_tokens;
+    use cmdr_tools::refusal_tokens;
     use futures_util::StreamExt;
     use tokio_util::sync::CancellationToken;
 

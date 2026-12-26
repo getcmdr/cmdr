@@ -10,10 +10,9 @@ Phase 1 of #871. The comparison, plan, guards, and view are `crates/cmdr-sync/DE
    `{ volumeId, path }` and refuses with a toast when a pane shows no folder (the Servers list, a share list, search
    results). An archive, the `.git` portal, or a restic snapshot is a folder: the walk reads it and the review's guard
    refuses writing there.
-2. The `propose_sync` agent tool emits `mcp-sync` (`apps/desktop/src-tauri/src/tools/actions/sync.rs`);
-   `mcp-listeners.ts` validate-parses it (`sync-ask.ts` plus `parseStartedBy`) and dispatches the same command with the
-   prefill and its round trip, answered by `answeringDialogOpen`. The tool then waits for
-   `SoftDialogAppeared('synchronize-folders')`.
+2. The `propose_sync` agent tool emits `mcp-sync` (`crates/cmdr-tools/src/actions/sync.rs`); `mcp-listeners.ts`
+   validate-parses it (`sync-ask.ts` plus `parseStartedBy`) and dispatches the same command with the prefill and its
+   round trip, answered by `answeringDialogOpen`. The tool then waits for `SoftDialogAppeared('synchronize-folders')`.
 3. `openSyncDialog` puts the request in `syncDialogState`; the page mounts `SyncDialog` inside its `DialogBoundary`.
 
 ## Last settings

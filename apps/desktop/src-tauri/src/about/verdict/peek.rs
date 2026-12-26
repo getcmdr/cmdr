@@ -14,8 +14,8 @@ use serde::Serialize;
 
 use super::super::event::VerdictContents;
 use crate::security_log::ContentTool;
-use crate::tools::read::inspect::{ArchiveEntries, Content, FileRow, TextAsk, WindowOpts};
-use crate::tools::sensitive;
+use cmdr_tools::read::inspect::{ArchiveEntries, Content, FileRow, TextAsk, WindowOpts};
+use cmdr_tools::sensitive;
 
 /// Lines of a text file, or rows of a spreadsheet, the look reads.
 pub(crate) const PEEK_LINES: usize = 40;
@@ -29,7 +29,7 @@ pub(crate) type ReadFn = Arc<dyn Fn(&str, &TextAsk, &AtomicBool) -> FileRow + Se
 
 /// The real reader: `inspect_file`'s core, gate first.
 pub(crate) fn inspect_reader() -> ReadFn {
-    Arc::new(crate::tools::read::inspect::inspect_path)
+    Arc::new(cmdr_tools::read::inspect::inspect_path)
 }
 
 /// What the look found, as the model reads it.

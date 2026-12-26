@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 use super::events::{AgentChatEvent, ChatEventSink, emit};
 use crate::agent::chat::context::STREAM_STALL_TIMEOUT;
 use crate::agent::llm::types::{AgentDelta, AgentLlmError, AgentMessage, AgentStopReason, AgentUsage};
-use crate::tools::ToolId;
+use cmdr_tools::ToolId;
 
 pub(super) struct StreamOutcome {
     pub(super) final_message: Option<AgentMessage>,

@@ -147,7 +147,7 @@ session's own task and each listing and read carries its own stall limit; a fron
 session's job runs, with no session kept, under a time budget (past it: `TimedOut`, never a partial comparison) and the
 caller's cancel. The budget races the work's join handle (`cmdr_fs::deadline::race_detached`), ❌ never a timeout
 around the work: past it the task is detached and its walk cancelled, so no volume read is dropped mid-flight. A tool shouldn't hold a session: nobody would close it. `propose_sync` only opens the dialog; the shape of
-both tools is `apps/desktop/src-tauri/src/tools/DETAILS.md` § "Adding a tool".
+both tools is `crates/cmdr-tools/DETAILS.md` § "Adding a tool".
 
 ## Tests
 
@@ -157,7 +157,7 @@ both tools is `apps/desktop/src-tauri/src/tools/DETAILS.md` § "Adding a tool".
 - `run_test`: starts through the write engine on a real disk: a mirror, set-aside deletes, a skipped row, a target or
   source changed after the comparison, a folder holding hidden entries kept, type replacements as units, and a plan
   with nothing to do.
-- `apps/desktop/src-tauri/src/tools/actions/compare_test.rs` covers `oneshot.rs` through the tool (counts, budget, cancel).
+- `crates/cmdr-tools/src/actions/compare_test.rs` covers `oneshot.rs` through the tool (counts, budget, cancel).
 - `steps_test`: drafting and the set-aside reserve. `preset_store_test`: the file, its envelope, and recovery.
   `last_settings_test`: one entry across a restart, and an older file's missing fields.
 - `apps/desktop/src-tauri/src/settings/sync.rs`'s own tests pin the parse defaults.

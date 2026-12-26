@@ -10,7 +10,7 @@ use super::memory_notes::{MEMORY_BEGIN, MEMORY_END};
 use super::test_support::*;
 use super::*;
 use crate::agent::llm::types::{AgentPart, MemoryNotes};
-use crate::tools::ToolId;
+use cmdr_tools::ToolId;
 
 fn note(file: &str, text: &str) -> MemoryNote {
     MemoryNote {

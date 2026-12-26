@@ -46,10 +46,10 @@ Must-knows: `CLAUDE.md`.
   (`cmdr_ui_state::terminal_ops::record(...)` via
   `apps/desktop/src-tauri/src/host_wiring/operations/terminal_effects.rs`, before each emit of `write-complete` /
   `write-cancelled` / `write-error`) — the `listing_errors` emit-site pattern. Backs `await operation_complete` and
-  `operation_status` (through `apps/desktop/src-tauri/src/tools/hosted/settled_ops.rs`, the crate's `SettledOps` seam):
-  each entry holds the crate's `SettledOp` (kind, ending, and the counts the terminal event carried). **The change
-  signal** (`subscribe`, a `tokio::sync::watch` counter) bumps after every `settle` (`write-settled`, which attaches the
-  skip list; the ending is recorded `Pending` until then, which `operation_status` reads as not at rest) and every
+  `operation_status` (through `crates/cmdr-tools/src/hosted/settled_ops.rs`, the crate's `SettledOps` seam): each entry
+  holds the crate's `SettledOp` (kind, ending, and the counts the terminal event carried). **The change signal**
+  (`subscribe`, a `tokio::sync::watch` counter) bumps after every `settle` (`write-settled`, which attaches the skip
+  list; the ending is recorded `Pending` until then, which `operation_status` reads as not at rest) and every
   `note_parked` (the sink's conflict, sources-gone, and Locked-items emits, each after its slot is armed), so
   `operation_status` waits on events, never a poll loop. **Why not `operations-changed`**: the manager removes a settled
   op from its registry BEFORE `operations-changed` fires, so that snapshot never carries a terminal status
@@ -73,9 +73,9 @@ sync with actual Tauri window state (see gotchas).
 
 `frontend_registered` is a one-way latch set by the first `register_known_dialogs`
 (`apps/desktop/src-tauri/src/commands/known_dialogs.rs`): whether the main window's frontend has mounted since launch.
-`apps/desktop/src-tauri/src/tools/ask.rs` reads it so a question never goes up in a window nothing listens in yet.
-One-way because a reload registers again, and reading "not mounted" mid-reload would refuse questions the reload
-handling already covers.
+`crates/cmdr-tools/src/ask.rs` reads it so a question never goes up in a window nothing listens in yet. One-way because
+a reload registers again, and reading "not mounted" mid-reload would refuse questions the reload handling already
+covers.
 
 ## Archive-password prompt (`archive_password.rs`)
 
@@ -83,8 +83,8 @@ handling already covers.
 path an answer must name, the parent volume id, `browse` / `transfer`, `wrongAttempt`, and the settled operation id).
 Pushed by the frontend flow as it raises and dismisses the prompt, and cleared by `register_known_dialogs` alongside the
 open-dialog list, since a webview reload never fires the dismiss half. ❌ The password itself never reaches this store —
-it goes straight to the container. `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "Answering the password
-prompt" has the whole contract.
+it goes straight to the container. `crates/cmdr-tools/src/actions/DETAILS.md` § "Answering the password prompt" has the
+whole contract.
 
 ## Why separate state stores?
 
@@ -102,10 +102,10 @@ waits.
 
 `recursiveSizeUpdating` is the frontend's own per-row "can this size still move" answer (walk + aggregation + pending),
 not the raw `recursiveSizePending` field it superficially resembles. `pane_state.rs`'s field doc says what feeds it;
-`pane-mcp-sync.svelte.ts` composes it; `apps/desktop/src-tauri/src/tools/resources/DETAILS.md` § "Directory sizes say
-how much they're worth" renders it. The pattern generalizes: this store is a mirror of what the UI KNOWS, so a field
-here may fold several backend facts, and copying the nearest-named `FileEntry` field into one is how a marker ends up
-quietly narrower than the hourglass it claims to mirror.
+`pane-mcp-sync.svelte.ts` composes it; `crates/cmdr-tools/src/resources/DETAILS.md` § "Directory sizes say how much
+they're worth" renders it. The pattern generalizes: this store is a mirror of what the UI KNOWS, so a field here may
+fold several backend facts, and copying the nearest-named `FileEntry` field into one is how a marker ends up quietly
+narrower than the hourglass it claims to mirror.
 
 ## Dialog state is "soft"
 
@@ -118,7 +118,7 @@ Tab info (id, path, pinned, active) is synced to `PaneState.tabs` via a separate
 at ~100ms in the frontend. The `cmdr://state` resource shows a `tabs:` section per pane only when tabs are synced
 (non-empty). The `tab` tool emits an `mcp-tab` Tauri event that the frontend handles for all tab actions (new, close,
 close_others, activate, set_pinned, reopen, move). `move` is the one round-trip among them:
-`apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § `mcp_round_trip` for explicit FE responses.
+`crates/cmdr-tools/src/actions/DETAILS.md` § `mcp_round_trip` for explicit FE responses.
 
 ## Schema version doesn't apply to MCP state
 

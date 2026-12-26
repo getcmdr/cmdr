@@ -7,13 +7,13 @@ use serde_json::{Value, json};
 
 use super::{to_json, u};
 use crate::location::Location;
-use crate::tools::connect::{ConnectAnswer, ConnectOutcome};
-use crate::tools::read::importance::{ImportantFoldersResult, RankedFolderOut};
-use crate::tools::read::inspect::{
+use cmdr_tools::connect::{ConnectAnswer, ConnectOutcome};
+use cmdr_tools::read::importance::{ImportantFoldersResult, RankedFolderOut};
+use cmdr_tools::read::inspect::{
     ArchiveContent, ArchiveEntries, Content, EntryFacts, EntryPage, FileRow, FindHits, FindLine, InspectResult,
     InspectRow, InspectedFile, NameMatch, NameMatches, PdfContent, TextContent, UnreadableReason,
 };
-use crate::tools::read::pane_listing::{PaneListingEntry, PaneListingResult, PaneListingScope};
+use cmdr_tools::read::pane_listing::{PaneListingEntry, PaneListingResult, PaneListingScope};
 
 fn on_root(path: &str) -> Location {
     Location {
@@ -111,8 +111,8 @@ pub(super) fn inspect_with_find() -> Value {
             }),
             on_root_row(FileRow::Protected {
                 path: u("/.ssh/id_rsa"),
-                reason: crate::tools::sensitive::Protected::Credentials,
-                note: crate::tools::sensitive::PROTECTED_NOTE,
+                reason: cmdr_tools::sensitive::Protected::Credentials,
+                note: cmdr_tools::sensitive::PROTECTED_NOTE,
             }),
             InspectRow {
                 volume_id: None,

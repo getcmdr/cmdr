@@ -38,7 +38,7 @@ mod tests;
 use serde_json::{Map, Value};
 
 use crate::agent::llm::types::AgentToolCall;
-use crate::tools::ToolId;
+use cmdr_tools::ToolId;
 
 /// What the compactor knows about one tool's result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

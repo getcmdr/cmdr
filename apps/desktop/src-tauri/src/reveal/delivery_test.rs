@@ -164,7 +164,7 @@ fn not_shown(name: &str, folder: &str, reason: RevealNotShownReason) -> RevealNo
 
 #[test]
 fn a_move_that_missed_the_file_names_it_and_its_folder() {
-    let missed = GoToFailure::NotPointed(crate::tools::ToolError::internal("not found"));
+    let missed = GoToFailure::NotPointed(cmdr_tools::ToolError::internal("not found"));
     assert_eq!(
         not_shown_for_plan(&plan("/Users/test_user_10/Downloads", &["a.zip"]), &missed),
         not_shown("a.zip", "Downloads", RevealNotShownReason::NotInFolder)
@@ -173,13 +173,13 @@ fn a_move_that_missed_the_file_names_it_and_its_folder() {
 
 #[test]
 fn a_move_that_never_opened_the_folder_says_so() {
-    let refused = GoToFailure::NotOpened(crate::tools::ToolError::internal("refused"));
+    let refused = GoToFailure::NotOpened(cmdr_tools::ToolError::internal("refused"));
     assert_eq!(
         not_shown_for_plan(&plan("/Users/test_user_10/Downloads", &["a.zip"]), &refused),
         not_shown("a.zip", "Downloads", RevealNotShownReason::FolderNotOpened)
     );
     // A folder move names the folder as the item too.
-    let refused = GoToFailure::NotOpened(crate::tools::ToolError::internal("refused"));
+    let refused = GoToFailure::NotOpened(cmdr_tools::ToolError::internal("refused"));
     assert_eq!(
         not_shown_for_plan(&plan("/Volumes/nas/photos", &[]), &refused),
         not_shown("photos", "photos", RevealNotShownReason::FolderNotOpened)
@@ -189,7 +189,7 @@ fn a_move_that_never_opened_the_folder_says_so() {
 #[test]
 fn a_folder_that_stopped_answering_reads_as_not_answering() {
     let stalled = GoToFailure::NotOpened(
-        crate::tools::ToolError::refused(crate::tools::refusal_tokens::FOLDER_STALLED, "stalled")
+        cmdr_tools::ToolError::refused(cmdr_tools::refusal_tokens::FOLDER_STALLED, "stalled")
             .with_internal_code()
             .fact("path", "/Volumes/nas"),
     );

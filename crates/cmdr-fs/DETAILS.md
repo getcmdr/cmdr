@@ -1333,9 +1333,9 @@ through a local helper, a fully-qualified call inline in an expression, a `use` 
   total from `getrusage` (exited threads included), and the task's wakeup and context-switch counters.
   `CpuCensus::between` diffs two snapshots and is pure; exited threads are the process delta minus the live threads'
   deltas. ❌ Don't read `proc_taskinfo.pti_total_user` as nanoseconds: it's Mach ticks (125/3 ns on Apple silicon). Its
-  consumers are the `cpu_diagnostics` MCP tool (`apps/desktop/src-tauri/src/tools/actions/cpu.rs`) and the transfer
-  stall log's CPU line (`../cmdr-operations/src/transfer/transfer_probe_unseen.rs`). Per OS in `process_cpu/platform/`,
-  with `getrusage` for the process total and the live tests shared by both Unixes:
+  consumers are the `cpu_diagnostics` MCP tool (`crates/cmdr-tools/src/actions/cpu.rs`) and the transfer stall log's CPU
+  line (`../cmdr-operations/src/transfer/transfer_probe_unseen.rs`). Per OS in `process_cpu/platform/`, with `getrusage`
+  for the process total and the live tests shared by both Unixes:
   - **macOS**: `proc_pidinfo` per thread, Mach `TASK_POWER_INFO` for wakeups, `PROC_PIDTASKINFO` for the counters.
   - **Linux**: `/proc/self/task/<tid>/stat` for the name (`comm`, cut to 15 bytes; an unnamed thread carries the
     process's name) and the user/system tick counts, `schedstat` for the exact nanosecond runtime, `getrusage` for

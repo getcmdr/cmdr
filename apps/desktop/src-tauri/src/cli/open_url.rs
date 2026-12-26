@@ -14,7 +14,7 @@ use std::path::PathBuf;
 
 use tauri::Url;
 
-use crate::tools::{GoToTarget, PaneChoice};
+use cmdr_tools::{GoToTarget, PaneChoice};
 
 /// The URL scheme the `cmdr` script speaks. ❗ Must match `SCHEME` in `resources/bin/cmdr`.
 pub(crate) const SCHEME: &str = "cmdr-cli";
