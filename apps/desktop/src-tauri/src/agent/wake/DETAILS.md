@@ -170,7 +170,7 @@ change here and make a wake's thread indistinguishable from a chat the user star
 
 **The wake slot has THREE scripts**, because a wake ends three materially different ways and two of them are decided
 by a TOOL CALL rather than by what it says. `force_agent_wake(folder, script)` picks one through
-`test_mode::WakeFakeScript`:
+`chat::e2e_steer::WakeFakeScript`:
 
 - `"reply"` — the ordinary answer. A thread appears and nothing is staged.
 - `"quiet"` — calls `nothing_to_suggest`, so the wake deletes its own thread.

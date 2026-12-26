@@ -184,11 +184,11 @@ pub fn listing_watch_armed(listing_id: String) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub fn force_agent_wake(folder: Option<String>, script: Option<String>) -> Result<(), String> {
+    use crate::agent::chat::e2e_steer::WakeFakeScript;
     use crate::agent::wake::{ForcedWake, WakeControl, send_control};
-    use crate::test_mode::WakeFakeScript;
 
     if let Some(script) = script {
-        crate::test_mode::set_wake_fake_script(match script.as_str() {
+        crate::agent::chat::e2e_steer::set_wake_fake_script(match script.as_str() {
             "quiet" => WakeFakeScript::Quiet,
             "propose" => WakeFakeScript::Propose,
             _ => WakeFakeScript::Reply,
@@ -210,7 +210,7 @@ pub fn force_agent_wake(folder: Option<String>, script: Option<String>) -> Resul
 #[tauri::command]
 #[specta::specta]
 pub fn hold_about_verdict(held: bool) {
-    crate::test_mode::set_about_verdict_held(held);
+    crate::agent::chat::e2e_steer::set_about_verdict_held(held);
 }
 
 /// Holds (`true`) or releases (`false`) Ask Cmdr's tool calls before they run, so the i18n

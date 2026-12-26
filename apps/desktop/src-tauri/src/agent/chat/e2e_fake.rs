@@ -13,7 +13,7 @@ use super::session::AgentSlot;
 /// nothing to do with the wake loop. A wake gets its own sentence instead, which is also what
 /// lets a wake spec tell a thread the agent opened apart from one the user did.
 ///
-/// The wake slot has THREE scripts, selected by `test_mode::wake_fake_script` (which only the
+/// The wake slot has THREE scripts, selected by `e2e_steer::wake_fake_script` (which only the
 /// `playwright-e2e` force-wake command sets), because a wake ends three materially different
 /// ways and two of them are decided by a TOOL CALL rather than by what it says: it can reply,
 /// it can call `nothing_to_suggest` (and delete its own thread), or it can call
@@ -21,10 +21,10 @@ use super::session::AgentSlot;
 /// toast). Nothing else can reach them, and the ordinary wake reply is what an untouched
 /// selector plays.
 pub(super) fn scripted_fake_llm(slot: AgentSlot) -> FakeAgentLlm {
+    use super::e2e_steer::WakeFakeScript;
     use crate::agent::llm::fake::ScriptedTurn;
-    use crate::test_mode::WakeFakeScript;
     if slot == AgentSlot::Wake {
-        match crate::test_mode::wake_fake_script() {
+        match super::e2e_steer::wake_fake_script() {
             WakeFakeScript::Quiet => {
                 return FakeAgentLlm::script(vec![
                     ScriptedTurn::CallTools(vec![(
@@ -71,7 +71,7 @@ fn about_this_fake() -> FakeAgentLlm {
 /// What `CMDR_E2E_ABOUT_VERDICT_PACE` asks of the verdict's fake: `<ms>` waits that long before
 /// each delta, `<ms>,<hold ms>` also holds before the last one, so the streaming and stopped
 /// states hold still for a screenshot or a person's QA, and `<ms>,held` holds until
-/// `test_mode::set_about_verdict_held(false)` releases it (the E2E lanes' choice: a spec ends the
+/// `e2e_steer::set_about_verdict_held(false)` releases it (the E2E lanes' choice: a spec ends the
 /// hold itself, ❌ never by outwaiting it). Only this fake reads it, and the fake itself needs
 /// `CMDR_E2E_ASK_CMDR_FAKE` in a dev or E2E build. Anything that doesn't parse reads as no pacing.
 fn about_verdict_pace(value: &str) -> Option<crate::agent::llm::fake::Pace> {
@@ -80,7 +80,7 @@ fn about_verdict_pace(value: &str) -> Option<crate::agent::llm::fake::Pace> {
     let per_delta = parts.next()?.parse::<u64>().ok()?;
     let hold = match parts.next() {
         None => Hold::For(std::time::Duration::ZERO),
-        Some("held") => Hold::UntilReleased(crate::test_mode::about_verdict_hold()),
+        Some("held") => Hold::UntilReleased(super::e2e_steer::about_verdict_hold()),
         Some(hold) => Hold::For(std::time::Duration::from_millis(hold.parse::<u64>().ok()?)),
     };
     if parts.next().is_some() {
