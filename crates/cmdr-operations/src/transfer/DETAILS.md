@@ -475,20 +475,20 @@ frontend words. The operation still completes as a success.
 
 An original **saved over after its copy started** stays too. Phase 2 stamps each file
 (`source_sweep.rs::stamp_original`: size, mtime, and `(dev, ino)`, via `symlink_metadata`; on a mounted share after an
-open that settles the date, `../../DETAILS.md` § "One answer to 'is this still the same file?'") right BEFORE
-`copy_single_item` reads it, so a write that lands during the copy counts as well as one after it, and the stamp rides
-the ledger as `LandedOriginal`. The sweep stats each original again just before its `remove_file`; any difference, a
-stamp that couldn't be taken, or a drive that gives no date (`unproven_count`) keeps the file, and its directories stay
-through their own `ENOTEMPTY`. The count goes out as `changed_count`, named by the folder holding it (a folder source's
-own name, a file source's parent's). Without it an app saving into the source between the copy and the sweep (the whole
-rest of the copy, plus the flush) lost that save: the destination held what the copy read and the delete took the only
-copy of the new bytes. **Decision/Why an mtime here**: the in-flight ledgers refuse one (§ "What the in-flight ledgers
-record") because a destination filesystem can store a coarser clock than the source, but this compares the SAME file on
-the SAME filesystem twice, so truncation hits both stats alike and can't invent a change. A same-size save inside one
-coarse tick is the gap mtime can't see, which is what the node covers for rename-into-place saves. The remaining window
-is the two syscalls between the recheck and the unlink; POSIX has no compare-and-unlink. Pinned by
-`move_source_drift_tests.rs`. The cross-volume engine follows the same ledger rule with a listing-based stamp, and the
-two share the tally (`left_in_source.rs`): `volume/DETAILS.md` § "Cross-volume move source-delete removes a LEDGER".
+open that settles the date, `../mounted_dates.rs`) right BEFORE `copy_single_item` reads it, so a write that lands
+during the copy counts as well as one after it, and the stamp rides the ledger as `LandedOriginal`. The sweep stats each
+original again just before its `remove_file`; any difference, a stamp that couldn't be taken, or a drive that gives no
+date (`unproven_count`) keeps the file, and its directories stay through their own `ENOTEMPTY`. The count goes out as
+`changed_count`, named by the folder holding it (a folder source's own name, a file source's parent's). Without it an
+app saving into the source between the copy and the sweep (the whole rest of the copy, plus the flush) lost that save:
+the destination held what the copy read and the delete took the only copy of the new bytes. **Decision/Why an mtime
+here**: the in-flight ledgers refuse one (§ "What the in-flight ledgers record") because a destination filesystem can
+store a coarser clock than the source, but this compares the SAME file on the SAME filesystem twice, so truncation hits
+both stats alike and can't invent a change. A same-size save inside one coarse tick is the gap mtime can't see, which is
+what the node covers for rename-into-place saves. The remaining window is the two syscalls between the recheck and the
+unlink; POSIX has no compare-and-unlink. Pinned by `move_source_drift_tests.rs`. The cross-volume engine follows the
+same ledger rule with a listing-based stamp, and the two share the tally (`left_in_source.rs`): `volume/DETAILS.md` §
+"Cross-volume move source-delete removes a LEDGER".
 
 A source that survives the sweep, for any of these reasons, ends on `SourceItemOutcome::Skipped` with
 `source_removed: false`, read off `symlink_metadata` after the sweep rather than off what the sweep intended —
