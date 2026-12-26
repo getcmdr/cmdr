@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, LockedContainer, Volume, VolumeError};
@@ -19,6 +20,15 @@ async fn archive_on(parent: InMemoryVolume, bytes: &[u8], format: ArchiveFormat)
     let path = app_path!("/photos.bin");
     parent.create_file(path, bytes).await.expect("load the archive");
     ArchiveVolume::new_at(Arc::new(parent), path.to_owned(), format, VolumeHost::detached())
+}
+
+/// An archive on a drive the OS reads, by a path this OS can spell: Windows has none without a
+/// drive letter. Nothing is there, so it's only for what's answered before a read.
+fn unread_archive_on_disk(format: ArchiveFormat) -> ArchiveVolume {
+    let path = if cfg!(windows) { "C:/photos.bin" } else { "/photos.bin" };
+    let path = AppPathBuf::parse(path, PathFlavor::HOST).expect("a path");
+    let disk = InMemoryVolume::new("disk").with_local_fs_access();
+    ArchiveVolume::new_at(Arc::new(disk), path, format, VolumeHost::detached())
 }
 
 async fn archive(bytes: &[u8], format: ArchiveFormat) -> ArchiveVolume {
@@ -100,16 +110,13 @@ async fn an_archive_is_only_fetched_whole_to_list_it_when_it_sits_on_a_server() 
     ]);
     let gzipped = ArchiveFormat::Tar(TarCodec::Gzip);
     let server = || InMemoryVolume::new("server");
-    let disk = || InMemoryVolume::new("disk").with_local_fs_access();
 
-    for (parent, mounted, fetched) in [
-        (server(), false, true),
-        (disk(), false, false),
-        // A share the OS mounted: a path like any other, and a server behind it.
-        (disk(), true, true),
-    ] {
-        let tar = archive_on(parent, &tar_gz, gzipped).await;
-        assert_eq!(tar.listing_fetches_it_whole(|_| mounted), fetched);
+    let tar = archive_on(server(), &tar_gz, gzipped).await;
+    assert!(tar.listing_fetches_it_whole(|_| false));
+    // A share the OS mounted: a path like any other, and a server behind it.
+    for mounted in [false, true] {
+        let tar = unread_archive_on_disk(gzipped);
+        assert_eq!(tar.listing_fetches_it_whole(|_| mounted), mounted);
     }
     let on_server = archive_on(server(), &zip, ArchiveFormat::Zip).await;
     assert!(
@@ -117,15 +124,9 @@ async fn an_archive_is_only_fetched_whole_to_list_it_when_it_sits_on_a_server() 
         "a zip's list sits at its end"
     );
 
-    for (parent, fetched) in [(server(), true), (disk(), false)] {
-        let outer = Arc::new(archive_on(parent, &zip, ArchiveFormat::Zip).await);
+    for (outer, fetched) in [(on_server, true), (unread_archive_on_disk(ArchiveFormat::Zip), false)] {
         let path = at(outer.root(), "inner.zip");
-        let inner = ArchiveVolume::new_at(
-            outer as Arc<dyn Volume>,
-            path,
-            ArchiveFormat::Zip,
-            VolumeHost::detached(),
-        );
+        let inner = ArchiveVolume::new_at(Arc::new(outer), path, ArchiveFormat::Zip, VolumeHost::detached());
         assert_eq!(inner.listing_fetches_it_whole(|_| false), fetched);
     }
 }
