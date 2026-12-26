@@ -471,6 +471,10 @@ fn only_known_code_reads_the_visit_signal() {
         crates.join("cmdr-agent-tools/src"),
         crates.join("cmdr-search/src"),
         crates.join("cmdr-operation-log/src"),
+        crates.join("cmdr-suggested-ops/src"),
+        crates.join("cmdr-main-db/src"),
+        crates.join("cmdr-agent-memory/src"),
+        crates.join("cmdr-ui-state/src"),
     ] {
         for path in rust_files(&root) {
             let relative = path
