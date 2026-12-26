@@ -37,6 +37,7 @@ pub mod facts;
 mod host;
 mod pending_move;
 mod selector;
+pub mod server;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

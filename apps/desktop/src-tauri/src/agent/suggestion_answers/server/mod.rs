@@ -27,7 +27,6 @@ use rusqlite::Connection;
 use crate::network::manual_servers::{AddServerError, ManualConnectResult};
 use crate::network::ssh_config::SshHost;
 use crate::saved_servers::PlaceEdit;
-use crate::suggested_ops::server::{AddClash, SMB_PORT, SavedServers};
 use cmdr_agent_memory::MemoryStore;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{
@@ -36,6 +35,7 @@ use cmdr_main_db::proposals::{
 use cmdr_main_db::types::DraftProtocol;
 use cmdr_saved_servers::ServerTarget;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
+use cmdr_suggested_ops::server::{AddClash, SMB_PORT, SavedServers};
 use cmdr_suggested_ops::{SuggestionChange, announce};
 
 const LOG_TARGET: &str = "agent::suggested_ops";

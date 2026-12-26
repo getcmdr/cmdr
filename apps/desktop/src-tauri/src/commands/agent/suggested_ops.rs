@@ -29,7 +29,6 @@ use super::suggested_ops_checks::{destination_lands_on, destination_state, with_
 use super::{now_secs, with_read_connection};
 use crate::agent::suggestion_answers::bridge::{ApprovalOutcome, ApprovalRefusal, NothingLeft};
 use crate::file_system::volume::Volume;
-use crate::suggested_ops::server::{SavedServers, ServerProposalView, server_card};
 use cmdr_main_db::proposals::{AcceptanceOutcome, ClaimRefusal, OpSelection};
 use cmdr_main_db::proposals::{
     GroupSummary, ProposalGroup, ProposalOp, ProposalSweep, count_ops, get_sweep, list_groups, page_ops,
@@ -37,6 +36,7 @@ use cmdr_main_db::proposals::{
 use cmdr_main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
 use cmdr_operations::{RenameStartError, WriteOperationError};
 use cmdr_suggested_ops::facts::{RunsAs, runs_as};
+use cmdr_suggested_ops::server::{ServerProposalView, server_card};
 /// Why a suggested-ops read or answer didn't happen.
 ///
 /// ❌ Not prose: the review dialog shows its own translated notice
@@ -206,7 +206,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
     let saved = summaries
         .iter()
         .any(|(summary, _)| summary.server.is_some())
-        .then(|| SavedServers::now(&app));
+        .then(|| crate::suggested_ops::saved_servers_now(&app));
     let rows = summaries
         .into_iter()
         .zip(checks)

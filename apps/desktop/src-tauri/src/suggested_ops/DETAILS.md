@@ -3,11 +3,11 @@
 Must-knows live in `CLAUDE.md`. Proposing itself, selectors, and the pending set's moves are
 `crates/cmdr-suggested-ops/DETAILS.md`'s.
 
-## Why the saved servers stay here
+## The saved servers
 
-`server/` checks a draft against the saved servers and says what an add would save. Its answer is a `ServerTarget`, the
-entry the server stores, the Servers commands, and the dials all speak, and its input is those stores' own rows. Those
-types are the app's (`network/`, `saved_servers/`), so `server/` can leave once they do.
+`saved_servers.rs` turns the stores' own rows into `SavedServers`, plain facts, through the Servers list's own reads. The
+stores are the app's (`network/`, `saved_servers/`), so this half stays; the checks over the facts and the card are
+`crates/cmdr-suggested-ops/src/server/`'s.
 
 ## The metric
 
@@ -50,11 +50,3 @@ Gotcha: a `saved` SMB row in the switcher is published ONLY while that share's v
 **Header facts.** `sourceVolumeName` and `destinationVolumeName` are each the registered volume's own name, or a saved place's while nobody connected it (`destinationVolumeName` names the source volume for a rename). Both derive from the STORED ids, so a group the proposal re-addressed onto a live sibling names the volume it will write to, never the one the agent asked for (`tools/suggestions/DETAILS.md` § Where a proposal may point). `sourceFolder` is the `proposals.source_folder` column (v12), written with the op list at creation and on every amend from the paths already in memory (`store::proposals::shared_parent`), so a list refresh reads one column instead of streaming every op path of every group.
 
 **Live facts.** `suggested_ops_live_facts(groupId, offset, limit)` stats one window of a group's ops through the source volume, so the dialog draws a page from the frozen rows first and fills in what's true now. Each op answers `present` (size, modified), `missing`, or `unknown`; per-file trouble is that file's `unknown`, never a command error. The call refuses only when it can't ask at all: no store, no group, or a source volume that isn't connected (`sourceNotConnected`) or left (`sourceGone`). The dialog re-asks on scroll faster than a slow share answers, so stats share `facts.rs`'s per-volume `SOURCE_STATS` budget with the proposal-time snapshot and a rename plan's existence check, and a stat that outlives its deadline keeps its permit until it really ends: a dead mount's stragglers stay counted instead of piling up pool threads, and hold only that volume's permits, so they never starve a stat on another volume (`../tools/propose/DETAILS.md` § Where a plan may point). A stat that only got its permit after its caller stopped waiting doesn't start.
-
-## A server card
-
-**The card** (`server/card.rs::server_card`, `SuggestedGroupView.server`): the fields the click saves in a fixed order,
-an edit's old value beside each changed one, `addressIsNew` (no saved server of any protocol is at that host), and an
-SMB edit's `sharesAffected`, counted LIVE from the host's group. An add from the SSH config carries its `sshHost`, and an SFTP
-add with no key file says the first connect will ask (`asksHowToSignIn`: no key, and the agent is off). All read at list time from cached state, ❌ never the
-network.

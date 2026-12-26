@@ -1,7 +1,7 @@
 # cmdr-suggested-ops: details
 
 Must-knows live in `CLAUDE.md`; the persistence layer is `crates/cmdr-main-db/src/proposals/DETAILS.md`; the app's half
-(the metric, the event, the saved servers, what the review reads) is
+(the metric, the event, reading the saved servers, what the review reads) is
 `apps/desktop/src-tauri/src/suggested_ops/DETAILS.md`; what the user's answer does is
 `apps/desktop/src-tauri/src/agent/suggestion_answers/DETAILS.md`; the review surface is
 `apps/desktop/src/lib/suggested-ops/DETAILS.md`; what wakes the agent to propose at all is
@@ -20,8 +20,9 @@ What it needs of the app is handed in:
 
 - **The index and the mount roots**: `DriveIndex` holds the app's `Index` and a function from a volume id to its root.
 - **What a proposal sets off**: `connect`, once at launch, with a function that counts a proposed group and one that
-  hears each move of the pending set. Before it, both are silent, which is what a unit test wants;
-  `the_app_connects_before_anything_can_propose` holds the order in the app.
+  hears each move of the pending set. Before it, each logs an error with what is lost and does nothing else, so a launch
+  that forgot it shows in the log; `the_app_connects_before_anything_can_propose` holds the order in the app.
+- **What's saved**: `server/` takes a `SavedServers`, plain facts the app reads from its stores.
 - **A volume**: `runs_as` and `stat_sources` take the `Volume`; the app's `source_runs_as` looks it up.
 
 ## Selectors: proposing 60 000 ops without naming 60 000 paths
@@ -112,3 +113,11 @@ The app turns each `PendingMove` into the typed `suggestions-changed` event
 (`apps/desktop/src-tauri/src/suggested_ops/changed.rs`) and tells the activity view first
 (`agent::activity::on_suggestions_moved`). A count that can't be read is logged and dropped rather than propagated:
 failing an approval that already succeeded because a badge couldn't refresh would be the tail wagging the dog.
+
+## A server card
+
+**The card** (`card.rs::server_card`, `SuggestedGroupView.server`): the fields the click saves in a fixed order, an
+edit's old value beside each changed one, `addressIsNew` (no saved server of any protocol is at that host), and an SMB
+edit's `sharesAffected`, counted LIVE from the host's group. An add from the SSH config carries its `sshHost`, and an
+SFTP add with no key file says the first connect will ask (`asksHowToSignIn`: no key, and the agent is off). All read at
+list time from cached state, ❌ never the network.

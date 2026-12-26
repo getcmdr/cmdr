@@ -8,7 +8,7 @@ use super::{SaveResult, ServerSave, ServerSaver};
 use crate::network::manual_servers::{self, HostEdit};
 use crate::network::ssh_config::{SshHost, ssh_hosts_blocking};
 use crate::saved_servers::{save_place_edit, save_target, smb_hosts};
-use crate::suggested_ops::server::SavedServers;
+use cmdr_suggested_ops::server::SavedServers;
 
 /// The app's saved-server stores and save cores.
 pub(crate) struct AppSaver {
@@ -23,7 +23,7 @@ impl AppSaver {
 
 impl ServerSaver for AppSaver {
     fn saved(&self) -> SavedServers {
-        SavedServers::now(&self.app)
+        crate::suggested_ops::saved_servers_now(&self.app)
     }
 
     fn ssh_host(&self, alias: &str) -> Option<SshHost> {

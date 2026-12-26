@@ -15,7 +15,7 @@ pub struct SuggestionHost {
     pub pending_moved: Box<dyn Fn(PendingMove) + Send + Sync>,
 }
 
-/// `None` before [`connect`], which is most unit tests, so reporting is a silent no-op there.
+/// `None` before [`connect`], which is most unit tests.
 static HOST: OnceLock<SuggestionHost> = OnceLock::new();
 
 /// Connects the host. Startup only, before anything can propose. The first call wins.
@@ -24,13 +24,22 @@ pub fn connect(host: SuggestionHost) {
 }
 
 pub(crate) fn group_proposed(verb: ProposalVerb, op_count: usize) {
-    if let Some(host) = HOST.get() {
+    if let Some(host) = connected("a proposed group isn't counted") {
         (host.group_proposed)(verb, op_count);
     }
 }
 
 pub(crate) fn pending_moved(moved: PendingMove) {
-    if let Some(host) = HOST.get() {
+    if let Some(host) = connected("no window hears that the suggestions changed") {
         (host.pending_moved)(moved);
     }
+}
+
+/// The connected host, or `None` with what's lost logged: in the app, that's a launch that forgot [`connect`].
+fn connected(lost: &str) -> Option<&'static SuggestionHost> {
+    let host = HOST.get();
+    if host.is_none() {
+        log::error!(target: "agent::suggested_ops", "nothing connected the suggestions at launch, so {lost}");
+    }
+    host
 }

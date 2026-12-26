@@ -73,7 +73,7 @@ approval metric (counted on a SAVE, never the claim: a refused save gives the ca
 writes the thread line and the memory-ring lesson.
 
 **Decision: the anti-spoofing checks run again at the click, through the SAME code `propose_server` ran.**
-`SavedServers` and `place_add` / `name_holder` sit in `../../suggested_ops/server/`, below both, so the two can't disagree. **Why**: a server saved between proposal and click (by the user, or another approved card) can make
+`SavedServers` and `place_add` / `name_holder` sit in `crates/cmdr-suggested-ops/src/server/`, below both, so the two can't disagree. **Why**: a server saved between proposal and click (by the user, or another approved card) can make
 an add one of a saved server (`alreadySaved`, which `remember` would then silently REPLACE by id) or make its name
 another server's (`nameTaken`). An edit re-reads the saved place and refuses `serverChanged` when its address or any
 editable field no longer matches the card's `previous`; the SMB host's share count is the card's description, not the
@@ -110,7 +110,7 @@ still stores one (`mark_server_group_completed`), ready for a core that grows a 
 - An SMB host's edit: `smb_hosts::edit_host` with NO address, so it saves in place and never moves the host or its
   passwords.
 
-**The card** is `apps/desktop/src-tauri/src/suggested_ops/DETAILS.md` § A server card.
+**The card** is `crates/cmdr-suggested-ops/DETAILS.md` § A server card.
 
 ## What the user's answer teaches the agent
 

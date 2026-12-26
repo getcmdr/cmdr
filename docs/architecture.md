@@ -371,7 +371,7 @@ All under `apps/desktop/src-tauri/src/`.
   security log. The promise is in `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its
   `apps/desktop/src-tauri/src/agent/CLAUDE.md`
 - `suggested_ops/`: the app's half of `cmdr-suggested-ops`: the index and volumes it reads, the acceptance-rate metric,
-  the `suggestions-changed` event, and the saved servers a card is checked against. See its
+  the `suggestions-changed` event, and reading the saved servers a card is checked against. See its
   `apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md`
 - `downloads/`: `notify`-based `~/Downloads` watcher, FDA-gated, browser-rename-aware filter, Cmdr-own-write ignore set
 - `search/`: In-memory search index (lazy load, rayon parallel scan, glob/regex) + the host of AI query translation
@@ -634,8 +634,8 @@ numbers their audits landed on. The vendored fork is an ordinary member.
   an S3 place's provider and ids, and the name and start-folder rules. Types and pure functions; the stores and the
   dials are the app's. See `crates/cmdr-saved-servers/CLAUDE.md`
 - `crates/cmdr-suggested-ops/`: proposing over `cmdr-main-db`'s spine, below the app's `tools/`, whose propose tools
-  call it: selector resolution against the drive index, the facts about a group's sources, and the pending set's moves.
-  See `crates/cmdr-suggested-ops/CLAUDE.md`
+  call it: selector resolution against the drive index, the facts about a group's sources, a server card's checks, and
+  the pending set's moves. See `crates/cmdr-suggested-ops/CLAUDE.md`
 - `crates/cmdr-agent-memory/`: the agent's own notes: a jailed, capped Markdown folder under the app data dir, which
   every Ask Cmdr turn carries. Below the app's `tools/`, whose memory tools write it, and `agent/`. See
   `crates/cmdr-agent-memory/CLAUDE.md`

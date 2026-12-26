@@ -11,24 +11,30 @@ use cmdr_main_db::types::DraftProtocol;
 use cmdr_saved_servers::{ServerTarget, place_id};
 
 /// SMB's port, the add form's default.
-pub(crate) const SMB_PORT: u16 = 445;
+pub const SMB_PORT: u16 = 445;
 /// SFTP's port, the add form's default.
-pub(crate) const SFTP_PORT: u16 = 22;
+pub const SFTP_PORT: u16 = 22;
 
 /// Why an add can't be saved beside what's saved.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum AddClash {
+pub enum AddClash {
     /// A bucket under an S3 account nothing saved has.
-    UnknownAccount { id: String },
+    UnknownAccount {
+        /// The account id the draft names.
+        id: String,
+    },
     /// The address is saved already, as the place with this id: an edit of it is the way.
-    AlreadySaved { server_id: String },
+    AlreadySaved {
+        /// The saved place's id, or its row's when it has no place.
+        server_id: String,
+    },
     /// No store could key it: a WebDAV URL no dial could open, or an NFS add with no identity.
     Unkeyable,
 }
 
 /// An add that's clear of what's saved: what it saves, and where that lands.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct PlacedAdd {
+pub struct PlacedAdd {
     /// The row it joins (an S3 account, an NFS server), whose name it may share.
     pub own_row: Option<String>,
     /// The store entry an add saves, with the add form's defaults for every switch the draft
@@ -43,7 +49,7 @@ impl SavedServers {
     /// Where `draft`, an add, lands: refused when its address is saved already, and for S3
     /// when its account isn't. By the stores' own id funnel (`place_id`), ❌ never by comparing
     /// a typed address: the stores normalize (a WebDAV URL gains its trailing slash).
-    pub(crate) fn place_add(&self, draft: &ServerDraft) -> Result<PlacedAdd, AddClash> {
+    pub fn place_add(&self, draft: &ServerDraft) -> Result<PlacedAdd, AddClash> {
         if draft.protocol == DraftProtocol::Smb {
             // An SMB host is its address AND port (`network/DETAILS.md` § SMB hosts in the listing).
             let (host, port) = (
@@ -109,7 +115,7 @@ impl SavedServers {
     /// The saved server other than `own_row` that already wears `name`, folded the way every
     /// name check folds (`fold_name`), so an attacker host can't be called what the NAS is
     /// called.
-    pub(crate) fn name_holder(&self, name: &str, own_row: Option<&str>) -> Option<&SavedRow> {
+    pub fn name_holder(&self, name: &str, own_row: Option<&str>) -> Option<&SavedRow> {
         let folded = cmdr_fs::name_fold::fold_name(name.trim());
         self.rows
             .iter()
@@ -118,7 +124,7 @@ impl SavedServers {
 
     /// Whether any saved server, of any protocol, is at the host `draft` names. What the card
     /// marks "a new address" when it isn't. An S3 draft names a saved account, never a host.
-    pub(crate) fn knows_host_of(&self, draft: &ServerDraft) -> bool {
+    pub fn knows_host_of(&self, draft: &ServerDraft) -> bool {
         let Some(host) = host_of(draft) else {
             return draft.protocol == DraftProtocol::S3;
         };
