@@ -8,6 +8,7 @@
 
 pub(crate) mod cloud_drives;
 pub(crate) mod cloud_watch;
+mod favorite_probe;
 mod model;
 mod mount_class;
 mod platform;

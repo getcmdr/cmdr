@@ -30,7 +30,7 @@ use windows_sys::Win32::System::Ioctl::{
     StorageDeviceProperty,
 };
 
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// Each local volume's probe, by volume id: its storage facts, or `None` when the device wouldn't
 /// say. ❗ Both outcomes are kept, so a device that refuses the query (Storage Spaces, a

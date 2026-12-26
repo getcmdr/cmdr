@@ -1,6 +1,7 @@
-//! Where a favorite row points and whether a pick gets there, as a [`LocationInfo`] carries it.
-//! Vocabulary alone: how the two stages of the listing fill it in is the app's
-//! (`apps/desktop/src-tauri/src/favorites/target.rs`).
+//! A favorite as it's stored, and where its row points and whether a pick gets there, as a
+//! [`LocationInfo`] carries it. Vocabulary alone: how the two stages of the listing fill the row
+//! in is theirs (`apps/desktop/src-tauri/src/volumes/favorite_probe.rs`), and the store is the
+//! app's (`favorites/store.rs`).
 //!
 //! ❗ The doc comments on the serialized types reach `bindings.ts`, so editing one is a bindings
 //! diff.
@@ -9,8 +10,40 @@
 
 use crate::volume::VolumeId;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 use super::DeviceUnavailableReason;
+
+/// A single favorite, persisted verbatim and serialized to the frontend.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Favorite {
+    /// Stable random id minted on add. Never derived from `path`.
+    pub id: String,
+    /// Absolute filesystem path the favorite points at.
+    pub path: String,
+    /// Display label. Defaults to the path's filename on add; the user can override via rename.
+    pub name: String,
+    /// Optional unmodified A–Z key that opens this favorite while its menu is visible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shortcut: Option<String>,
+    /// The volume the folder lives on. `None` only on an entry written before this field existed
+    /// that no listing has claimed yet (`claim_volumes`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<FavoriteVolume>,
+}
+
+impl Favorite {
+    /// The folder as this OS names it, for a mount lookup, a stat, or the local walker: the
+    /// stored path read as an app path (a trailing `/` dropped, each escape decoded at the
+    /// crossing) and crossed once in the plain form
+    /// (`app_text::native_plain`): the priority walker dedupes it against the plain home and tab
+    /// spellings, which a verbatim `\\?\` path never `starts_with`. `None` for a favorite on a
+    /// server or a phone (a scheme path) and for text that's no app path here.
+    pub fn native_path(&self) -> Option<PathBuf> {
+        crate::app_path::app_text::native_plain(&self.path)
+    }
+}
 
 /// Present only on a favorite row: where it points, and whether a pick can get there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]

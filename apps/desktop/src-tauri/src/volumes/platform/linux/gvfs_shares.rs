@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use cmdr_fs::log_private::LogPrivate;
 
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// How long a read gets before its caller hears "couldn't tell". The names come from
 /// `gvfsd-fuse`'s own memory (under a millisecond), so only a frozen daemon reaches it.
