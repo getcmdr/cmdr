@@ -329,7 +329,7 @@ pub async fn copy_between_volumes(
             dest_path,
             config,
             initiator,
-            expected_sources,
+            crate::transfer::volume::SourcesAtTurn::AsAsked(expected_sources),
         )
         .await
 }

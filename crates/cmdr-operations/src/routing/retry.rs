@@ -6,7 +6,8 @@
 //! the queue window is a separate webview that never saw how the job began. So
 //! the BACKEND keeps the recipe: the start's own arguments, captured at the one
 //! routing entry every cross-volume copy and move goes through
-//! (`super::start_volume_copy` / `super::start_volume_move`), held with the
+//! (`super::start_volume_copy` / `super::start_volume_move`) or by an extract's
+//! own start (`../extract/start.rs`), held with the
 //! operation by the manager (as a `manager::StartAgain`, so the manager never
 //! reaches back into the routing it would re-enter), and carried onto its
 //! retained failure.
@@ -42,22 +43,24 @@ use std::sync::Arc;
 use super::super::Operations;
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::StartAgain;
-use super::super::types::{VolumeCopyConfig, WriteOperationError, WriteOperationStartResult};
+use super::super::types::{ExtractLanding, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult};
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::{Presence, VolumeId};
 use cmdr_operation_log::types::Initiator;
 
 /// Which start a retry runs again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum RetryStart {
+pub(crate) enum RetryStart {
     Copy,
     Move,
+    /// The one source is the archive file, ❌ never copied as a file: it's extracted again.
+    Extract(ExtractLanding),
 }
 
 /// Everything a cross-volume copy or move needs to start again. See the module
 /// docs for what carries over and what resets.
 #[derive(Clone)]
-pub(super) struct RetryRecipe {
+pub(crate) struct RetryRecipe {
     pub start: RetryStart,
     pub events: Arc<dyn OperationEventSink>,
     pub source_volume_id: VolumeId,
@@ -110,6 +113,23 @@ impl RetryRecipe {
                     )
                     .await
             }
+            RetryStart::Extract(landing) => {
+                let [archive] = self.source_paths.as_slice() else {
+                    unreachable!("an extract names one archive");
+                };
+                engine
+                    .start_extract(
+                        events,
+                        self.source_volume_id.clone(),
+                        archive.clone(),
+                        self.dest_volume_id.clone(),
+                        self.dest_path.clone(),
+                        landing,
+                        config,
+                        Initiator::User,
+                    )
+                    .await
+            }
             RetryStart::Move => {
                 // A move that failed part way already moved some sources: re-sending them
                 // would fail the retry on the first one, so only what's still there goes.
@@ -155,7 +175,7 @@ impl RetryRecipe {
 }
 
 /// Hands `recipe` to `engine`'s manager as `operation_id`'s way to start again.
-pub(super) fn attach(engine: &Operations, operation_id: &OperationId, recipe: RetryRecipe) {
+pub(crate) fn attach(engine: &Operations, operation_id: &OperationId, recipe: RetryRecipe) {
     engine.manager().attach_retry(operation_id, Arc::new(recipe));
 }
 

@@ -85,6 +85,10 @@ mod remote_source;
 mod scan;
 #[path = "volume_streams.rs"]
 mod streams;
+#[path = "volume_top_level.rs"]
+mod top_level;
+
+pub use top_level::TopLevel;
 
 /// A live content watch on the backing archive, paired with what it observes.
 ///
@@ -362,6 +366,14 @@ impl ArchiveVolume {
         Ok(FileEntry::new(name, path, node.is_dir, node.is_symlink))
     }
 
+    /// The listing's row of `node`, or `None` (logged) for one whose name no row holds.
+    fn listed_row(&self, node: &ArchiveNode) -> Option<FileEntry> {
+        self.node_row(&self.name, node)
+            .inspect_err(|why| why.skip_listed(&node.name, &self.entry_path(&node.path).row_text()))
+            .ok()
+            .map(|row| with_node_facts(row, node))
+    }
+
     /// `NotFound` for the inner path `inner`, named under the archive.
     fn not_found(&self, inner: &str) -> VolumeError {
         VolumeError::NotFound(self.entry_path(inner).row_text())
@@ -513,20 +525,11 @@ impl Volume for ArchiveVolume {
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         let inner = self.inner_path(path);
-        let volume_name = self.name.clone();
         Box::pin(async move {
             let inner = inner?;
             let index = self.index_reporting(on_progress).await?;
             let nodes = index.list(&inner).ok_or_else(|| self.unlistable(&index, &inner))?;
-            let entries: Vec<FileEntry> = nodes
-                .iter()
-                .filter_map(|node| {
-                    self.node_row(&volume_name, node)
-                        .inspect_err(|why| why.skip_listed(&node.name, &self.entry_path(&node.path).row_text()))
-                        .ok()
-                        .map(|row| with_node_facts(row, node))
-                })
-                .collect();
+            let entries: Vec<FileEntry> = nodes.iter().filter_map(|node| self.listed_row(node)).collect();
 
             // One cumulative progress tick, as the trait asks (backends call
             // `on_progress` at least once; the archive listing is atomic so

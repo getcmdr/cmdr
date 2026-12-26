@@ -501,7 +501,7 @@ async fn a_bound_cross_volume_copy_skips_the_source_that_changed_while_it_waited
             crate::testing::app_path_of(&PathBuf::from("/incoming")),
             super::types::VolumeCopyConfig::default(),
             Initiator::Agent,
-            Some(expected),
+            crate::transfer::volume::SourcesAtTurn::AsAsked(Some(expected)),
         )
         .await
         .expect("the copy starts");

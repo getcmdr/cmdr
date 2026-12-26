@@ -63,7 +63,7 @@ async fn a_copy_between_two_local_volumes_needs_no_export_streams() {
             crate::testing::app_path_of(&PathBuf::from("/")),
             VolumeCopyConfig::default(),
             cmdr_operation_log::types::Initiator::User,
-            None,
+            SourcesAtTurn::AsAsked(None),
         )
         .await
         .expect("a local-to-local copy starts without export streams");

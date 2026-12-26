@@ -82,7 +82,7 @@ impl ReadMeter {
 /// Whether finding out what an archive of `format` holds means reading all of it: only a
 /// compressed tar's does. Every other format's contents list sits in one place (a zip's, a
 /// 7z's), or in headers the parse hops between (a plain tar's, a RAR's).
-fn reads_whole_file(format: ArchiveFormat) -> bool {
+pub(super) fn reads_whole_file(format: ArchiveFormat) -> bool {
     match format {
         ArchiveFormat::Tar(codec) => codec != TarCodec::Plain,
         ArchiveFormat::Zip

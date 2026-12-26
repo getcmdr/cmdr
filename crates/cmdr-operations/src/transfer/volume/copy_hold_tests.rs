@@ -7,6 +7,7 @@
 use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::manager::{DeferredStart, ManagedTaskGuard, OperationDescriptor};
 use crate::testing::{TestOperations, pause_write_operation, resume_write_operation};
+use crate::transfer::volume::SourcesAtTurn;
 use crate::types::{OperationSummaryText, RollbackSupport, VolumeCopyConfig, WriteOperationType};
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
@@ -94,7 +95,7 @@ async fn paused_copy(
             crate::testing::app_path_of(&PathBuf::from("/")),
             VolumeCopyConfig::default(),
             Initiator::User,
-            None,
+            SourcesAtTurn::AsAsked(None),
         )
         .await
         .expect("the copy starts");

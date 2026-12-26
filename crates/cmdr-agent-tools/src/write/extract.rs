@@ -2,11 +2,12 @@
 //! path, with no pane or dialog.
 //!
 //! **An extract is a copy whose sources are the archive's top-level entries.** The tool lists them
-//! (`list_directory_as_source`, the engine's own source listing), refuses what no agent can do (an
-//! encrypted entry has no password path; an archive past the limits), and hands the rest to the
-//! transfer layer (`transfer.rs`) as an ordinary copy: every landing runs the sensitive gate, the
-//! person's scoped yes, and the engine's per-entry leave-out, exactly like `copy_items`. Nothing
-//! here decides what's safe to land, so no archive can talk its way around the gate:
+//! (`ArchiveVolume::top_level`, which the window's own extract reads too), refuses what no agent
+//! can do (an encrypted entry has no password path; an archive past the limits), and hands the
+//! rest to the transfer layer (`transfer.rs`) as an ordinary copy: every landing runs the
+//! sensitive gate, the person's scoped yes, and the engine's per-entry leave-out, exactly like
+//! `copy_items`. Nothing here decides what's safe to land, so no archive can talk its way around
+//! the gate:
 //!
 //! - **A hostile name never reaches the engine**: the archive reader's sanitizer drops `../`
 //!   members and over-deep names, and an absolute name reads as relative, so it lands INSIDE the
@@ -28,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+use cmdr_archive::volume::TopLevel;
 use cmdr_archive::{ArchiveIndex, ArchiveVolume};
 use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::volume::{RoutedKind, VolumeError};
@@ -369,14 +371,11 @@ pub(super) async fn list(
     }
     survey(&index, &inner, &shown, limits, forced)?;
 
-    let listed = volume.list_directory_as_source(&at).await.map_err(|_| {
+    let TopLevel { entries, links, .. } = archive.top_level(&at).await.map_err(|_| {
         Failure::Tool(ExtractRefusal::Extract(ExtractOnly::ArchiveUnreadable {
             path: shown.clone(),
         }))
     })?;
-    // A top-level link would land as a regular file holding its target's text (only a link inside a
-    // folder is the engine's to leave out), so it stays in the archive, counted.
-    let (links, entries): (Vec<_>, Vec<_>) = listed.into_iter().partition(|entry| entry.is_symlink);
     if entries.is_empty() {
         return refuse(ExtractOnly::EmptyArchive {
             path: shown,

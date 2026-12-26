@@ -167,7 +167,7 @@ pub(super) async fn find_unique_volume_name(
 }
 
 /// `path` with its leaf spelled the way `dest_volume` wants a new name.
-fn spelled_for(dest_volume: &Arc<dyn Volume>, path: AppPathBuf) -> AppPathBuf {
+pub(super) fn spelled_for(dest_volume: &Arc<dyn Volume>, path: AppPathBuf) -> AppPathBuf {
     // A name holding an escape (a Linux name that isn't UTF-8) has no text to respell,
     // as its `std::path` name had none.
     let (Some(parent), Some(name)) = (path.parent(), path.file_name().filter(|name| !name.holds_escape())) else {
@@ -187,7 +187,7 @@ fn spelled_for(dest_volume: &Arc<dyn Volume>, path: AppPathBuf) -> AppPathBuf {
 /// A listing that fails leaves the probe's "free" standing: the pick is a new
 /// name either way, so the worst case is an identical-looking sibling, never a
 /// write over somebody's file.
-async fn holds_a_look_alike(dest_volume: &Arc<dyn Volume>, path: &AppPath) -> bool {
+pub(super) async fn holds_a_look_alike(dest_volume: &Arc<dyn Volume>, path: &AppPath) -> bool {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return false;
     };

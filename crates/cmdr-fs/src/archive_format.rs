@@ -22,11 +22,14 @@ use std::path::{Path, PathBuf};
 use crate::app_path::{AppPath, AppPathBuf, PathArithmetic, RelativeAppPathBuf, native_text_of};
 #[path = "archive_extensions.rs"]
 mod extensions;
+#[path = "archive_stem.rs"]
+mod stem;
 
 pub use extensions::{
     AddedKind, ArchiveExtensionOverrides, ArchiveExtensions, NameVerdict, archive_extensions,
     archive_extensions_generation, is_built_in_archive_extension, set_archive_extensions,
 };
+pub use stem::archive_stem;
 
 /// The archive formats Cmdr browses as folders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

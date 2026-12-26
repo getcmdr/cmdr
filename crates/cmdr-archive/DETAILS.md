@@ -58,13 +58,16 @@ specific to retrofitting an existing backend:
 child `src/volume_streams.rs` (`ArchiveVolumeReadStream`, the sequential extract's `MemberStream`, and
 `LocalArchiveFile`), the remote byte source in `src/volume_remote_source.rs` (`VolumeByteSource`; none of these touches
 `ArchiveVolume`'s fields), the password and its unlock seam in `src/volume_password.rs`, the `ArchiveError` →
-`VolumeError` mapping in `src/volume_errors.rs`, and its copy scan in `src/volume_scan.rs`: sizes from the central
-directory, plus every entry handed to a transfer tree's recorder from the same index, so a copy out of an archive draws
-a full tree rather than one opaque row per source. Every read stream reports its entry's date from the parsed index, so
-an extract keeps it (contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies keep the source's
-metadata"). It maps the archive-native core (`ArchiveIndex` / `ArchiveNode` / `ArchiveEntryReader` / `ArchiveError`)
-onto `FileEntry` / `VolumeReadStream` / `VolumeError`, and holds an `Arc<dyn Volume>` **parent** (the volume physically
-storing the `.zip`), the archive path, the display name, and an `Arc<ArchiveIndexCache>`.
+`VolumeError` mapping in `src/volume_errors.rs`, what an extract finds at the top of it in `src/volume_top_level.rs`
+(`top_level` sorts the entries into what can land, the links, and unusable names; `check_password` asks for the password
+before anything is written; `listing_fetches_it_whole` says when reading the contents list costs the whole archive), and
+its copy scan in `src/volume_scan.rs`: sizes from the central directory, plus every entry handed to a transfer tree's
+recorder from the same index, so a copy out of an archive draws a full tree rather than one opaque row per source. Every
+read stream reports its entry's date from the parsed index, so an extract keeps it (contract:
+`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies keep the source's metadata"). It maps the
+archive-native core (`ArchiveIndex` / `ArchiveNode` / `ArchiveEntryReader` / `ArchiveError`) onto `FileEntry` /
+`VolumeReadStream` / `VolumeError`, and holds an `Arc<dyn Volume>` **parent** (the volume physically storing the
+`.zip`), the archive path, the display name, and an `Arc<ArchiveIndexCache>`.
 
 **The namer is the format's, not the kind's**: `Volume::namer` answers `ArchiveFormat::namer` (a 7z stores UTF-16 names,
 a zip or tar bytes), where `BackendKind::Archive` alone would say bytes for all three. The operation log reads a
