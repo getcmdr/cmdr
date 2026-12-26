@@ -18,9 +18,10 @@ tests", calls in non-test code by a text scan, so read them as within a few of t
 ## The crates
 
 Four: `cmdr-volumes` (pieces 1 and 2, done), `cmdr-network` (4, over the two small ones of piece 3), `cmdr-drives` (5),
-`cmdr-file-tools` (6). David decided on four on 2026-12-26, where the issue said one or two. **Why**: `module-pairs`
-reads the app crate only, so inside one big crate nothing would keep the layers apart, and an edit to eject would
-rebuild 24,000 lines of network.
+`cmdr-file-tools` (6, done), plus the small `cmdr-os-shell` below the last three (how the system is asked about other
+apps, and a child process with a deadline). David decided on four on 2026-12-26, where the issue said one or two.
+**Why**: `module-pairs` reads the app crate only, so inside one big crate nothing would keep the layers apart, and an
+edit to eject would rebuild 24,000 lines of network.
 
 **What stays in the app**: `commands/`, the statics behind `get_volume_manager()` and `host()`, `volume_broadcast`,
 `volume_listing`, `device_volumes`, `server_volumes`, `icons`, and whatever holds a window or a menu.
@@ -42,15 +43,13 @@ rebuild 24,000 lines of network.
    - Second landing: the move. What's left, and in what order: § "Piece 4: the move".
 5. **The drives' life** (`volume_lifecycle` and the volume wiring, 16,365 / 13,932) into `cmdr-drives`.
    - Needs: registry 26, broadcast 25, listings 15, index 12, host 6, write engine 3: 87 calls.
+   - Eject's Shell calls are in `cmdr-os-shell` already.
    - Blocks it: pieces 1, 2, and 4; `log_error!` (9 uses, an app macro: return the failure and log it above); and
      `tauri::async_runtime::spawn`, which works before a runtime runs where `tokio::spawn` panics.
    - Hard to check: eject and the unmount approver need real disk images on a Mac, and Windows' watcher a real Windows.
-6. **The file tools** (13,808 / 7,826) into `cmdr-file-tools`. Independent of 2 to 5, so a second builder can take it
-   right after piece 1.
-   - Needs: registry 9, listings 7, and by name `platform` 35 (16 of them its Windows and Linux `shell`),
-     `state_recovery` 8, `open_mock` 7, `icons` 5.
-   - Blocks it: `platform`'s shell half has to move below it first. The menus `send_to` and `open_rules` build with
-     `tauri::Runtime` stay in the app.
+6. **The file tools**: done, in `crates/cmdr-file-tools/`, above `crates/cmdr-os-shell/`. The app keeps the menus,
+   `file_system/tool_wiring/` (events, the open panel, and the one place that names `state_recovery`), and
+   `host_wiring/file_tools/` (the list handed over at launch). § "What piece 6 taught".
 
 ## Measured
 
@@ -67,10 +66,12 @@ one-minute load in brackets), 2026-12-26:
 - **State recovery, in the app**: 31, 25, and 36 s (9). **In `cmdr-state-recovery`**: 3.0, 1.5, and 1.5 s (11).
 - **Secrets, in the app**: 43, 24, and 32 s (11 to 20). **In `cmdr-secrets`**: 3.2, 1.6, and 1.5 s (10 to 11).
 - **An app test after an edit in `cmdr-secrets`**: 38 s (10), one run.
+- **The file tools, in the app**: 30, 28, and 29 s (5).
+- **The file tools, in `cmdr-file-tools`**: 5.8, 6.5, and 6.3 s (8 to 9).
+- **An app test after an edit in `cmdr-file-tools`**: 52 and 43 s, with the Mac busy (35 to 43), so not to be compared.
 
-So a crate pays off about eightfold for the tests that move with their code, and changes nothing for a test that stays
-in the app. The app itself is at about half the 60 s the issue names. **Next**: piece 4, with piece 6 beside it if a
-second builder is free.
+So a crate pays off about five to eightfold for the tests that move with their code, and changes nothing for a test that
+stays in the app. The app itself is at about half the 60 s the issue names. **Next**: piece 4's second landing.
 
 ## What piece 1 taught
 
@@ -136,8 +137,8 @@ and `ignore_poison` don't count: each re-exports a crate, so the script renames 
   `managed_policy` 3 (hand in the one `bool` it's asked for), `favorites` 2 (`smb_move_landing.rs`; ❗ they follow
   BEFORE the panes hear, so it's an awaited answer, ❌ not part of `VolumeNews::share_moved`), `after_update` 1,
   `platform::capabilities` 1, `platform::LinuxDistro` 1.
-- **Small modules that go below both**: `timestamps` 15 (36 other app files use it), `subprocess` 7 (8 others),
-  `native_text` 1.
+- **Small modules that go below both**: `timestamps` 15 (36 other app files use it) and `native_text` 1. `subprocess` is
+  in `cmdr-os-shell` already.
 - **`system_saved_password/commands.rs`**: two `tauri` commands, the last `AppHandle` in the module. ❗ That file is
   also the only place that can make a `PersonAsked`, the proof that a person asked for macOS's password. If the commands
   stay in the app, the crate has to let the app make one, and then any app code can: keep it to one public constructor
@@ -150,9 +151,28 @@ and `ignore_poison` don't count: each re-exports a crate, so the script renames 
 - The script has to reach strings too: 14 `deserialize_with = "crate::state_recovery::lenient_entries"`.
 
 **Would I cut the move in two? Yes, but not by files.** First a small landing in the app that hands in the answers above
-and sinks the three small modules: about ten call sites, reviewable by reading. Then the whole module in one move by
+and sinks the two small modules: about ten call sites, reviewable by reading. Then the whole module in one move by
 script. Sending the saved lists ahead (about 2,200 lines) isn't worth a landing of its own: a script moves 2,000 lines
 as surely as 24,000, and the lists would need their module path, their visibility, and their docs changed twice.
+
+## What piece 6 taught
+
+- **What the crate stands on may need a crate too.** The Shell calls serve icons, drag, and eject as well, so they
+  couldn't go into the file tools, and `cmdr-fs` is no place for other apps.
+- **The compiler lists the surface.** After the move, make public only what it says the app can't reach, then take back
+  what no app file names.
+- **A border list that ends the app when it's asked too early finds its own gaps**: four app tests used a tool without
+  connecting it, and the message named the missing call.
+- **Doc lines on wire types and commands are in `bindings.ts`**, so a path in one can't follow its file, and a field
+  that `missing_docs` asks about gets `#[expect(missing_docs)]` below the derive. Put it above, and it cuts a
+  `DEFAULT-OK` comment off its derive.
+- **One section per dependency**: `cfg-gate` reads a crate listed under macOS and again under Linux as macOS-only. Put
+  it under `cfg(unix)`.
+- **An integration test that needs a real backend can stay in the app**: moving it would make every test build of the
+  crate wait for `cmdr-smb`.
+- **Type-checking for Linux and Windows works on a Mac without Docker**: `rustup target add` the two `-gnu` targets,
+  give `CC`, `AR`, `windres`, and `pkg-config` stand-ins that do nothing, and run `cargo check --tests --target …`.
+  About a minute per round, and no linking or running, so the real lanes still decide.
 
 ## What will bite
 
@@ -160,7 +180,7 @@ as surely as 24,000, and the lists would need their module path, their visibilit
   times. A moved test makes its own registry, which also ends the state they share today. Budget as much for tests as
   for code.
 - **Cross-platform code**: only `clippy-linux` and `clippy-windows` compile it off its own system, so both run on every
-  landing, and the Windows lane before pieces 2, 5, and 6 land.
+  landing, and the Windows lane before piece 5 lands.
 - **Log targets**: a line's target is its module path, and filters and past reports know the old ones. Every moved file
   keeps its target by name (`volume_lifecycle/CLAUDE.md`).
 - **IPC types**: `network` is full of `specta::Type` derives. `bindings.ts` must come out unchanged.
