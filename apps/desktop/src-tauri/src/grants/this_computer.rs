@@ -1,11 +1,9 @@
-//! What a grant's places are on this computer: the facts `cmdr_agent_tools::granted::scope` judges on, read
+//! What a grant's places are on this computer: the facts `cmdr_agent_tools::granted` judges on, read
 //! from the running app.
 
 use std::sync::Arc;
 
-use cmdr_agent_tools::granted::scope::{
-    Ground, HostFacts, KnownFolders, carve_outs, lent_folders, read_ground, this_os,
-};
+use cmdr_agent_tools::granted::{Ground, HostFacts, KnownFolders, carve_outs, lent_folders, read_ground, this_os};
 use cmdr_agent_tools::place::VolumeFacts;
 use cmdr_grants::HostPlaces;
 
@@ -39,7 +37,7 @@ pub(crate) fn read_this_computer(
     })
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix))] // The disk is registered at `/`.
 mod tests {
     use super::*;
     use std::path::Path;

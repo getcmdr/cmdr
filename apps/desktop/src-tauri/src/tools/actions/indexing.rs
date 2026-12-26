@@ -1,7 +1,7 @@
 //! The `indexing` tool: per-drive index control (enable / disable / rescan /
 //! forget).
 //!
-//! Thin adapter over the typed `crate::drive_indexing` functions (smart backend /
+//! Thin adapter over the app's typed `drive_indexing` functions (smart backend /
 //! thin frontend). It dispatches no FE action and invents no ack — it returns
 //! the backend result directly (the `connect_to_server` / `remove_manual_server`
 //! precedent, so there is no FE action to ack). The one deliberate wait is the ordering contract:
@@ -16,7 +16,6 @@ use cmdr_fs::volume::VolumeId;
 use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult};
-use crate::drive_indexing::{disable_drive_index, enable_drive_index, forget_drive_index, rescan_drive_index};
 use crate::tools::resources::indexing::freshness_token;
 use cmdr_index::{EnableIndexingOutcome, Freshness};
 
@@ -42,9 +41,9 @@ pub async fn execute_indexing(params: &Value) -> ToolResult {
             // ordering-contract wait can detect the departure.
             let pre = (from_app().engines.index)().volume_status(&id).freshness;
             let outcome = if action == "rescan" {
-                rescan_drive_index(volume_id.to_string()).await
+                (from_app().indexing.rescan)(volume_id.to_string()).await
             } else {
-                enable_drive_index(volume_id.to_string()).await
+                (from_app().indexing.enable)(volume_id.to_string()).await
             };
 
             match outcome {
@@ -61,13 +60,13 @@ pub async fn execute_indexing(params: &Value) -> ToolResult {
                 ))),
             }
         }
-        "disable" => match disable_drive_index(volume_id.to_string()).await {
+        "disable" => match (from_app().indexing.disable)(volume_id.to_string()).await {
             Ok(()) => Ok(json!(format!("OK: Turned off indexing for {volume_id}"))),
             Err(e) => Err(ToolError::internal(format!(
                 "Couldn't turn off indexing for {volume_id}: {e}"
             ))),
         },
-        "forget" => match forget_drive_index(volume_id.to_string()).await {
+        "forget" => match (from_app().indexing.forget)(volume_id.to_string()).await {
             Ok(()) => Ok(json!(format!("OK: Forgot the index for {volume_id}"))),
             Err(e) => Err(ToolError::internal(format!(
                 "Couldn't forget the index for {volume_id}: {e}"

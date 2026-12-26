@@ -27,6 +27,7 @@
 //! Design: `crates/cmdr-fs/DETAILS.md` § "Typed `..`: the volume answers it"; the rules: `DETAILS.md`
 //! § "An agent's path".
 
+use crate::tools::from_app::from_app;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
@@ -272,7 +273,7 @@ pub(crate) async fn typed_params<'p>(tool: &str, params: &'p Value) -> Result<Co
     if fields.is_empty() {
         return Ok(Cow::Borrowed(params));
     }
-    typed_params_over(fields, params, &crate::go_to_path::registry()).await
+    typed_params_over(fields, params, &(from_app().volumes.typed_paths)()).await
 }
 
 async fn typed_params_over<'p>(

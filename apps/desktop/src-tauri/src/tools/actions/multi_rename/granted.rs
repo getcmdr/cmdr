@@ -3,12 +3,11 @@
 //! judged. Why each: `../../DETAILS.md` § Scopes.
 
 use std::collections::HashSet;
-use std::sync::Arc;
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 
-use crate::multi_rename::app_host::loader_through;
+use crate::tools::from_app::{LoaderAsk, from_app};
 use crate::tools::read::inspect::Held;
 use cmdr_multi_rename::media::Loader;
 
@@ -33,7 +32,11 @@ pub(super) fn loader_for(
         let native = cmdr_fs::app_path::app_text::native(&folder.wire())?;
         held.covers(&native).then(|| held.disk(folder.to_owned()))
     });
-    loader_through(disk, volume_id, Arc::new(|_| {}), runtime)
+    (from_app().renames.loader)(LoaderAsk {
+        disk,
+        volume_id,
+        runtime: runtime.clone(),
+    })
 }
 
 /// The folder's entries as a caller with a grant may know them: one outside is a name and a kind, with no date for a

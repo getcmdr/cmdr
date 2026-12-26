@@ -28,13 +28,14 @@
 //!   dialog is mid-close when the event arrives, the new mount may race; the ack times out within
 //!   the 1500 ms budget and the tool surfaces a clean failure. See plan §5.7 risk register.
 
+use crate::tools::from_app::from_app;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_specta::Event as _;
 
-use crate::window_events::{
-    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, CommandRoad, ExecuteCommand, FocusAbout,
-    FocusConfirmation, FocusFileViewer, McpSettingsClose, OpenFileViewer, OpenSettings,
+use crate::tools::window_events::{
+    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, FocusAbout, FocusConfirmation,
+    FocusFileViewer, McpSettingsClose, OpenFileViewer, OpenSettings,
 };
 
 use super::{
@@ -142,7 +143,7 @@ async fn execute_dialog_open<R: Runtime>(
                     "OK: Opened settings. It shows {section} if that names a section in its sidebar, else the last one viewed."
                 )))
             } else {
-                ExecuteCommand::new("app.settings", CommandRoad::Mcp).emit_to(app, "main")?;
+                (from_app().window.run_command)("app.settings")?;
                 wait_for_ack(app, AckSignal::WindowAppeared("settings"), DEFAULT_ACK_TIMEOUT).await?;
                 Ok(json!("OK: Opened settings"))
             }
@@ -167,7 +168,7 @@ async fn execute_dialog_open<R: Runtime>(
         }
         "about" => {
             refuse_behind_open_dialog(app, "about")?;
-            ExecuteCommand::new("app.about", CommandRoad::Mcp).emit_to(app, "main")?;
+            (from_app().window.run_command)("app.about")?;
             // `about` is a soft dialog (ModalDialog overlay in the main window), not a
             // separate Tauri window. Track via SoftDialogTracker.
             wait_for_ack(app, AckSignal::SoftDialogAppeared("about"), DEFAULT_ACK_TIMEOUT).await?;
@@ -179,7 +180,7 @@ async fn execute_dialog_open<R: Runtime>(
             // `OnboardingWizard.svelte`, not a ModalDialog consumer), but it calls
             // `notifyDialogOpened('onboarding')` on mount, so SoftDialogTracker fires.
             refuse_behind_open_dialog(app, "onboarding")?;
-            ExecuteCommand::new("cmdr.openOnboarding", CommandRoad::Mcp).emit_to(app, "main")?;
+            (from_app().window.run_command)("cmdr.openOnboarding")?;
             wait_for_ack(app, AckSignal::SoftDialogAppeared("onboarding"), DEFAULT_ACK_TIMEOUT).await?;
             Ok(json!("OK: Opened onboarding wizard"))
         }

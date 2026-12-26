@@ -1008,7 +1008,7 @@ later PR happened to fix it.
   and compares the answer with `AppTestDir::app_path` (long names) can fail there alone. So test scratch space is
   spelled long (`cmdr_fs::testing::scratch_root`, which `TestDir` and a bare `tempfile::tempdir()` use);
   `std::env::temp_dir()` keeps the short form. Typed text holding a short name is spelled long by Go to path's resolver
-  (`go_to_path/long_names.rs`, #1337).
+  (`crates/cmdr-fs/src/typed_path_host/long_names.rs`, #1337).
 - **What stays the builder's**: anything a hosted runner can't hold (a real second drive, folder mounts, a desktop
   session for the GUI, `run-on-desktop.sh`), a `builder` entry once one exists, and every run on Windows 10 22H2 (hosted
   is Windows Server 2025).

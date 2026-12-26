@@ -34,10 +34,8 @@ use super::{ToolCtx, ToolResult, execute_tool};
 use crate::grants::agent_ops::agent_ops;
 use crate::test_support::TestDir;
 use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
-use cmdr_agent_tools::granted::scope::{
-    AgentScope, HostFacts, KnownFolders, Os, carve_outs, lent_folders, read_ground,
-};
 use cmdr_agent_tools::granted::{AgentCall, Lookup};
+use cmdr_agent_tools::granted::{AgentScope, HostFacts, KnownFolders, Os, carve_outs, lent_folders, read_ground};
 use cmdr_ui_state::PaneStateStore;
 use cmdr_ui_state::dialog_state::SoftDialogTracker;
 use cmdr_ui_state::pane_state::PaneState;

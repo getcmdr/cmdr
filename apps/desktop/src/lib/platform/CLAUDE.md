@@ -14,9 +14,9 @@ behave, as the backend says, read synchronously.
 ## Must-knows
 
 - **To show or hide a feature, ask `hasCapability('quickLook')`, ❌ never `isMacOS()`.** The set is
-  `PlatformCapabilities`, generated from Rust (`apps/desktop/src-tauri/src/platform/capabilities.rs`, one answer per OS
-  arm). New OS-backed surface: add a field there, answer it in every arm, regen bindings. `isMacOS()` stays for
-  genuinely per-platform answers: key glyphs, the OS version. ❌ Never to pick copy: per-OS wording is one catalog block
+  `PlatformCapabilities`, generated from Rust (`crates/cmdr-fs/src/platform_capabilities.rs`, one answer per OS arm).
+  New OS-backed surface: add a field there, answer it in every arm, regen bindings. `isMacOS()` stays for genuinely
+  per-platform answers: key glyphs, the OS version. ❌ Never to pick copy: per-OS wording is one catalog block
   (`../intl/DETAILS.md` § Platform variants).
 - **To follow a platform's habit (dialog button order, Enter and Esc, access keys, menu model, screen readers), ask
   `convention('dialogButtonOrder')`, ❌ never the platform.** Linux answers per desktop (GNOME, KDE, other), so a

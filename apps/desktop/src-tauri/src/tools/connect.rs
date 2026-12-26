@@ -28,7 +28,7 @@
 //! flight and calls it off when nobody else waits; the handler also races the
 //! token itself so it answers in its own vocabulary.
 
-use crate::tools::from_app::from_app;
+use crate::tools::from_app::{DialAsk, from_app};
 use std::time::Duration;
 
 use cmdr_fs::volume::ConnectionState;
@@ -44,7 +44,6 @@ use crate::tools::agent_path::scoped::outside_grant;
 use crate::tools::policy::ToolCtx;
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::{ToolError, ToolResult};
-use crate::volume_registry::connection_news;
 use cmdr_agent_tools::place::{RootSources, Via, VolumeFacts, volume_root};
 use cmdr_fs::location::Location;
 use cmdr_saved_servers::{SavedPlaceDial, SavedPlaceRefusal, ServerConnectOutcome};
@@ -181,7 +180,7 @@ pub async fn execute_connect_volume<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCt
         return Err(outside_grant("/volumeId", volume_id));
     }
     let given = Given {
-        ports: AppPorts { app },
+        ports: AppPorts,
         lists: &|id, root| views.lists_volume(id, root),
         holds: &|id, place| scope.holds_on(id, place),
     };
@@ -190,11 +189,11 @@ pub async fn execute_connect_volume<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCt
 
 /// `connect_volume` under the turn's Stop.
 pub(crate) async fn execute_connect_volume_cancellable<R: Runtime>(
-    app: &AppHandle<R>,
+    _app: &AppHandle<R>,
     params: &Value,
     cancel: &CancellationToken,
 ) -> ToolResult {
-    answer(run(&AppPorts { app }, asked_volume(params)?, cancel).await)
+    answer(run(&AppPorts, asked_volume(params)?, cancel).await)
 }
 
 fn asked_volume(params: &Value) -> Result<&str, ToolError> {
@@ -448,18 +447,15 @@ pub(crate) async fn settle(
 }
 
 /// The app behind [`ConnectPorts`].
-struct AppPorts<'a, R: Runtime> {
-    app: &'a AppHandle<R>,
-}
+struct AppPorts;
 
-impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
+impl ConnectPorts for AppPorts {
     fn facts(&self) -> BoxFuture<'_, VolumeFacts> {
         (from_app().volumes.facts)().boxed()
     }
 
     fn last_connected(&self, volume_id: &str) -> Option<i64> {
-        let row = crate::network::known_shares::share_by_volume_id(volume_id)?;
-        row.last_connected_at
+        (from_app().servers.last_connected_at)(volume_id)?
             .parse::<jiff::Timestamp>()
             .ok()
             .map(jiff::Timestamp::as_second)
@@ -473,8 +469,8 @@ impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
 
     fn reconnect<'a>(&'a self, volume_id: &'a str) -> BoxFuture<'a, Settled> {
         async move {
-            // Subscribed first, so a reconnect that lands at once is still heard.
-            let news = connection_news();
+            // With no window listening, the wait answers `stillReconnecting`, which is honest. Subscribed first, so a reconnect that lands at once is still heard.
+            let news = (from_app().servers.connection_news)();
             let now = || match self.standing(volume_id) {
                 Standing::Registered(None | Some(ConnectionState::Direct | ConnectionState::OsMount)) => {
                     Some(Settled::Live)
@@ -485,7 +481,7 @@ impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
                 Standing::Registered(Some(ConnectionState::Disconnected | ConnectionState::Saved))
                 | Standing::Absent => None,
             };
-            request_reconnect(self.app, volume_id);
+            (from_app().servers.ask_to_reconnect)(volume_id);
             settle(news, volume_id.to_string(), RECONNECT_WAIT, now).await
         }
         .boxed()
@@ -496,7 +492,11 @@ impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
             // Nothing outside this call cancels it: Stop drops the future, which
             // leaves the dial's flight (`network::dial_flights`).
             let attempt_id = format!("ask-cmdr-connect-{}", uuid::Uuid::new_v4());
-            crate::saved_servers::connect_saved_place(volume_id, &attempt_id, None, None).await
+            (from_app().servers.dial)(DialAsk {
+                volume_id: volume_id.to_string(),
+                attempt_id,
+            })
+            .await
         }
         .boxed()
     }
@@ -511,7 +511,7 @@ impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
     }
 
     fn landing(&self, volume_id: &str) -> Option<String> {
-        crate::network::server_places::landing_of(volume_id)
+        (from_app().servers.landing)(volume_id)
     }
 }
 
@@ -561,19 +561,6 @@ impl<P: ConnectPorts> ConnectPorts for Given<'_, P> {
         self.ports
             .landing(volume_id)
             .filter(|place| (self.holds)(volume_id, place))
-    }
-}
-
-/// Asks the frontend's reconnect manager to take `volume_id`, the move connect-flow's
-/// arm 1 makes. With no window listening, the wait answers `stillReconnecting`,
-/// which is honest.
-fn request_reconnect<R: Runtime>(app: &AppHandle<R>, volume_id: &str) {
-    use tauri_specta::Event;
-    let event = crate::network::VolumeReconnectRequested {
-        volume_id: volume_id.to_string(),
-    };
-    if let Err(e) = event.emit(app) {
-        log::warn!(target: "agent::tools", "connect_volume couldn't ask the frontend to reconnect {volume_id}: {e}");
     }
 }
 

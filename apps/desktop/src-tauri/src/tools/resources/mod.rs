@@ -345,7 +345,7 @@ async fn read_resource<R: Runtime>(app: &tauri::AppHandle<R>, uri: &str) -> Resu
         }
         "cmdr://importance" => {
             let data_dir = (from_app().data_dir)().map_err(ResourceError::Unavailable)?;
-            let q = importance::typed_query(query, &crate::go_to_path::registry())
+            let q = importance::typed_query(query, &(from_app().volumes.typed_paths)())
                 .await
                 .map_err(ResourceError::Path)?;
             let facts = (from_app().volumes.facts)().await;

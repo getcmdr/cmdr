@@ -18,6 +18,7 @@
 //! The walk is `cmdr_agent_tools::place::physical_place`, shared with `list_dir`'s live gate; the
 //! scope's rules are `cmdr-grants`'. ❌ Neither gets a second copy here. Design: `DETAILS.md` § Scopes.
 
+use crate::tools::from_app::from_app;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -35,7 +36,7 @@ use serde_json::Value;
 use super::{Field, Refusal, Slot, Use, concrete_pointers, fields, looks_absolute, refuse_an_ambiguous_name};
 use crate::tools::sensitive::kind_token;
 use crate::tools::{ToolError, refusal_tokens};
-use cmdr_agent_tools::granted::scope::{AgentScope, plain};
+use cmdr_agent_tools::granted::{AgentScope, plain};
 use cmdr_fs::typed_path_host::AppHost;
 
 /// Where one path of a call leads, as far as the grant lets anyone look.
@@ -122,7 +123,7 @@ impl<'a> ScopedDoor<'a> {
             scope,
             access: Arc::clone(host.disk_access().ok_or_else(unavailable)?),
             volumes: host.volume_facts().await.ok_or_else(unavailable)?,
-            host: crate::go_to_path::registry(),
+            host: (from_app().volumes.typed_paths)(),
         })
     }
 

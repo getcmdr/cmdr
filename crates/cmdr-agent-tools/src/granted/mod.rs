@@ -3,12 +3,14 @@
 //! `cmdr-grants`'; keeping grants and looking an agent up is the app's (`grants/`).
 
 mod lookup;
-pub mod ops;
+mod ops;
 mod platform;
-pub mod scope;
+mod scope;
 
 pub use lookup::Lookup;
-pub use ops::AgentOps;
+pub use ops::{AgentOps, is_live, journaled};
+pub use platform::{Os, this_os};
+pub use scope::{AgentScope, Ground, HostFacts, KnownFolders, OnGround, carve_outs, lent_folders, plain, read_ground};
 
 use cmdr_grants::{AgentId, AgentKey, AgentLabel, AgentRef, ClientName};
 

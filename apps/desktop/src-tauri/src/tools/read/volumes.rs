@@ -246,10 +246,10 @@ fn order_same_share_rows(rows: Vec<VolumeSnapshot>, shares: &[ShareRecency]) -> 
 
 /// Every saved share's tie to its share, from the saved-share store.
 fn share_recency() -> Vec<ShareRecency> {
-    crate::network::known_shares::saved_shares()
+    (from_app().servers.shares)()
         .into_iter()
         .map(|row| ShareRecency {
-            volume_id: crate::network::known_shares::place_id(&row).into_unswept(),
+            volume_id: row.volume_id,
             share_name: row.share_name,
             last_connected_at: row.last_connected_at,
         })

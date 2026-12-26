@@ -430,7 +430,7 @@ pub async fn execute_search_photos<R: Runtime>(app: &AppHandle<R>, params: &Valu
     // Per-volume coverage from `media_index`'s own derivation (one source of truth).
     let mut coverage = Vec::new();
     for vid in &volumes {
-        if let Ok(state) = crate::media_index_state::volume_state(app, &VolumeId::from_wire(vid)).await {
+        if let Ok(state) = (from_app().indexing.photos)(VolumeId::from_wire(vid)).await {
             coverage.push(derive_coverage(vid, &state));
         }
     }

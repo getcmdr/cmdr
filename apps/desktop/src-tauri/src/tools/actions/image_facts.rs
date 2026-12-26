@@ -305,7 +305,7 @@ pub async fn execute_image_facts<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, 
     let mut coverage = Vec::new();
     // None under a grant: it counts every photo on a volume.
     for vid in volumes.iter().filter(|_| views.is_none()) {
-        if let Ok(state) = crate::media_index_state::volume_state(app, &VolumeId::from_wire(vid)).await {
+        if let Ok(state) = (from_app().indexing.photos)(VolumeId::from_wire(vid)).await {
             coverage.push(derive_coverage(vid, &state));
         }
     }

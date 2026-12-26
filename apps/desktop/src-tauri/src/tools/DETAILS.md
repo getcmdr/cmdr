@@ -419,7 +419,7 @@ Ask Cmdr, the HTTP door, and an agent with no grant never reach any of this: the
 agent's path says. **No grant can exist in a running app until G6a**: the one lookup that hands out a scope is
 `Lookup::granted_for_test`, `#[cfg(test)]`.
 
-**The pieces**: `cmdr-grants` holds the rules (`ResolvedScope::contains`), `../grants/scope.rs` this computer's facts
+**The pieces**: `cmdr-grants` holds the rules (`ResolvedScope::contains`), `crates/cmdr-agent-tools/src/granted/scope.rs` this computer's facts
 (`AgentScope`), `agent_path/scoped.rs` the door (`ScopedDoor`), and `granted.rs` the order things happen in
 (`granted::clear`, `granted::pane_inside`). `execute_tool` reads the pane facts, asks `admit`, checks the schema, then
 hands a granted call to `clear`.
@@ -553,7 +553,7 @@ else can carry one. `clear` still refuses `needsGrant` for one without.
 Tests: `granted_tests.rs` (whole calls through `execute_tool`), `granted_search_tests.rs`, `granted_jobs_tests.rs`, and
 `granted_views_tests.rs`, `granted_volumes_tests.rs`, and `granted_reads_tests.rs` (the filters and what a reader says),
 `read/inspect/held_tests.rs` (a folder swapped after the door), `agent_path/scoped_tests.rs` (the door over real links),
-`../grants/scope_tests.rs`, all over `grant_rig.rs`.
+`crates/cmdr-agent-tools/src/granted/scope_tests.rs`, all over `grant_rig.rs`.
 
 ## The access classes
 

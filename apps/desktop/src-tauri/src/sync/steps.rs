@@ -37,6 +37,7 @@ use cmdr_fs::name_fold::normalize_for_comparison;
 use cmdr_operations::{
     LocalContent, RemoteContent, SourceFingerprint, SyncDeleteHow, SyncSide as EngineSide, SyncStep, TargetExpectation,
 };
+use cmdr_sync::model::rel_path;
 use cmdr_sync::model::{
     ItemId, NodeId, NodeKind, PlanAction, SyncMode, SyncNode, SyncPairs, SyncSide, SyncTree, Verdict,
 };
@@ -487,25 +488,6 @@ fn draft_delete(
         size_hint: node.size,
         replacement: unit_at(units, id, side).map(|u| u.key.clone()),
     });
-}
-
-/// `node`'s path under its root, as plain app names joined by `/`. `None` for a
-/// name that isn't one plain name (the walk never keeps one).
-pub(crate) fn rel_path(tree: &SyncTree, node: NodeId) -> Option<String> {
-    let mut names = Vec::new();
-    let mut next = Some(node);
-    while let Some(id) = next {
-        if id == tree.root() {
-            break;
-        }
-        let name = AppName::from_listed_text(&tree.node(id).name).ok()?;
-        names.push(name.wire().into_owned());
-        next = tree.parent(id);
-    }
-    names.reverse();
-    let joined = names.join("/");
-    RelativeAppPath::new(&joined).ok().filter(|rel| !rel.is_empty())?;
-    Some(joined)
 }
 
 /// Where a copy of row `id` from `from` lands, relative to the other root: the

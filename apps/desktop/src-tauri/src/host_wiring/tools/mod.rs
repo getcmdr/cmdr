@@ -5,39 +5,44 @@ mod disk_access;
 mod favorites;
 mod live_search;
 mod memory_diagnostics;
+mod servers;
 mod tags;
+mod work;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use cmdr_agent_memory::MemoryStore;
 use futures_util::future::FutureExt;
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
+use tauri_specta::Event as _;
 use tokio_util::sync::CancellationToken;
 
 use crate::downloads::commands::GoToLatestError;
 use crate::file_system::volume::unlock::unlock_within;
 use crate::file_viewer::materialize;
 use crate::security_log::{self, SecurityEvent};
+use crate::test_mode::AutomatedRun;
 use crate::tools::from_app::{
-    self, Apps, BackgroundStatus, Download, Engines, FromApp, Logs, NoDownload, Previews, Search, Suggestions, Tags,
-    UnlockAsk, Volumes, Window,
+    self, Apps, Automation, BackgroundStatus, Download, Engines, FromApp, Logs, NoDownload, Previews, Search,
+    Suggestions, Tags, UnlockAsk, Volumes, Window,
 };
 use crate::volume_registry::get_volume_manager;
+use crate::window_events::{CommandRoad, ExecuteCommand};
 use cmdr_fs::volume::{UnlockError, UnlockOutcome};
 
 /// Connects the tools. Call once in `setup()`, before anything can call one.
 pub(crate) fn connect(app: &AppHandle) {
-    let app = app.clone();
-    let notes_of = app.clone();
+    let (data_of, notes_of) = (app.clone(), app.clone());
     from_app::connect(answers(
-        Box::new(move || crate::config::resolved_app_data_dir(&app)),
+        app,
+        Box::new(move || crate::config::resolved_app_data_dir(&data_of)),
         move || crate::agent_memory::store_for(&notes_of),
     ));
 }
 
 /// The app's own answers for a test binary, which runs no launch: the data folder is the one a store without an
-/// `AppHandle` uses, a scratch folder of this process unless the test named one.
+/// `AppHandle` uses, a scratch folder of this process unless the test named one, and the app is a mock one.
 #[cfg(test)]
 pub(crate) fn for_tests() -> FromApp {
     fn data_dir() -> Result<PathBuf, String> {
@@ -45,17 +50,19 @@ pub(crate) fn for_tests() -> FromApp {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         Ok(dir)
     }
-    answers(Box::new(data_dir), || {
+    answers(tauri::test::mock_app().handle(), Box::new(data_dir), || {
         let root = cmdr_agent_memory::memory_root(&data_dir().ok()?);
         Some(MemoryStore::new(root))
     })
 }
 
 /// Each function asks its subsystem per call, ❌ never here: most aren't up yet.
-fn answers(
+fn answers<R: Runtime>(
+    app: &AppHandle<R>,
     data_dir: Box<dyn Fn() -> Result<PathBuf, String> + Send + Sync>,
     memory: impl Fn() -> Option<MemoryStore> + Send + Sync + 'static,
 ) -> FromApp {
+    let (hidden_of, commands_of) = (app.clone(), app.clone());
     FromApp {
         data_dir,
         data_dir_place: crate::config::standalone_app_data_dir,
@@ -65,6 +72,7 @@ fn answers(
             operations: || crate::operations_host::operations().ok(),
             name_order: || Some(Arc::new(crate::operations_host::name_order::AppNameOrder)),
             volume_host: crate::volume_host::host,
+            agent_ops: || Arc::clone(crate::grants::agent_ops::agent_ops()),
         },
         volumes: Volumes {
             facts: || crate::location::facts::now().boxed(),
@@ -82,6 +90,8 @@ fn answers(
             in_git_portal: crate::file_system::git::wiring::portal_serves,
             in_restic_view: crate::file_system::restic::wiring::memo_says_in_a_restic_view,
             unlock: |ask| unlock(ask).boxed(),
+            typed_paths: crate::go_to_path::registry,
+            eject: |volume_id, scope| crate::volume_lifecycle::eject::eject_scoped(volume_id, scope).boxed(),
         },
         search: Search {
             live: || Some(Arc::new(live_search::AppLiveSearch)),
@@ -118,12 +128,28 @@ fn answers(
                 }
             },
             settings_name: crate::intl::settings_window_name_en,
+            toggle_hidden: Box::new(move || crate::menu::toggle_hidden_files(&hidden_of)),
+            run_command: Box::new(move |command| {
+                ExecuteCommand::new(command, CommandRoad::Mcp).emit_to(&commands_of, "main")
+            }),
         },
         logs: Logs {
             dir: crate::logging::log_dir,
             redact_line: crate::redact::redact_line,
             note_content_read: |tool| security_log::record(SecurityEvent::McpContentRead { tool }),
             note_content_refusal: security_log::note_content_refusal,
+            report_error: |site, message| {
+                crate::logging::report_error(
+                    site.target,
+                    crate::logging::LogSite {
+                        module: site.module,
+                        line: site.line,
+                    },
+                    message,
+                    &std::backtrace::Backtrace::force_capture(),
+                );
+            },
+            contain_panics: |f| crate::crash_reporter::contain_panics(f).is_some(),
         },
         suggestions: Suggestions {
             drive_index: crate::suggested_ops::drive_index,
@@ -137,6 +163,22 @@ fn answers(
         },
         memory_diagnostics: memory_diagnostics::snapshot,
         disk_access: || Some(Arc::new(disk_access::AppDiskAccess::now())),
+        servers: servers::answers(app),
+        quit: work::quit(app),
+        indexing: work::indexing(app),
+        sync: work::sync(),
+        renames: work::renames(),
+        translate: work::translate(app),
+        capabilities: crate::platform::capabilities,
+        automation: || automation(crate::test_mode::automated_run()),
+    }
+}
+
+/// Any run counts, `capture` included: it's an E2E run that also takes screenshots.
+fn automation(run: AutomatedRun) -> Automation {
+    Automation {
+        honored: crate::test_mode::E2E_HONORED,
+        running: run != AutomatedRun::None,
     }
 }
 
@@ -164,5 +206,21 @@ async fn latest_download() -> Result<Download, NoDownload> {
         Err(GoToLatestError::WatcherUnavailable) => Err(NoDownload::NotWatching),
         Err(GoToLatestError::Empty) => Err(NoDownload::Empty),
         Err(GoToLatestError::DownloadsDirUnresolved) => Err(NoDownload::NoFolder),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_e2e_and_a_capture_run_are_automated_and_a_persons_launch_is_not() {
+        for (run, running) in [
+            (AutomatedRun::None, false),
+            (AutomatedRun::E2e, true),
+            (AutomatedRun::Capture, true),
+        ] {
+            assert_eq!(automation(run).running, running, "{run:?}");
+        }
     }
 }

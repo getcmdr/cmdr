@@ -41,7 +41,6 @@ use tokio_util::sync::CancellationToken;
 
 use super::same_file::{Place, Sameness, sameness};
 use super::{ToolError, ToolResult};
-use crate::sync::app::app_sync;
 use crate::tools::hosted::index_reads::AppIndexReads;
 use crate::tools::policy::ToolCtx;
 use cmdr_agent_tools::place::{
@@ -639,7 +638,7 @@ pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx,
         },
     };
 
-    let runtime = app_sync().runtime().clone();
+    let runtime = tauri::async_runtime::handle().inner().clone();
     let stop = ctx.cancel.child_token();
     let timer = runtime.spawn({
         let stop = stop.clone();

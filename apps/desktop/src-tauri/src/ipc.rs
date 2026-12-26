@@ -92,12 +92,15 @@ use crate::volume_broadcast::{
 };
 use crate::volume_lifecycle::eject::VolumesEjectingChanged;
 // Window-management events: emit_to-targeted window lifecycle.
+use crate::tools::window_events::{
+    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, FocusAbout, FocusConfirmation,
+    FocusFileViewer, McpSettingsClose, OpenFileViewer, OpenSettings,
+};
 use crate::window_events::{
-    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, ExecuteCommand, FocusAbout, FocusConfirmation,
-    FocusFileViewer, ForegroundOperation, FunctionKeyBarHideRequested, McpSettingsClose, MouseNav, OpenErrorReport,
-    OpenFavorite, OpenFileViewer, OpenSettings, PersistRestrictedSetting, QueueRowContextAction, QueueSelectAll,
-    RevealPath, ShowSearchResultInFolder, TabContextAction, TagsSkipped, ViewerContextMenuAction, ViewerEditAction,
-    ViewerHistoryAction, ViewerWordWrapToggled,
+    ExecuteCommand, ForegroundOperation, FunctionKeyBarHideRequested, MouseNav, OpenErrorReport, OpenFavorite,
+    PersistRestrictedSetting, QueueRowContextAction, QueueSelectAll, RevealPath, ShowSearchResultInFolder,
+    TabContextAction, TagsSkipped, ViewerContextMenuAction, ViewerEditAction, ViewerHistoryAction,
+    ViewerWordWrapToggled,
 };
 // AI + system/misc events.
 use crate::ai::{

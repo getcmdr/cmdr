@@ -124,7 +124,7 @@ fn build_host() -> Host {
     if let Some(engine) = (from_app().engines.operations)() {
         builder = builder.operation_credit(Arc::new(operation_credit::AppOperationCredit::over(
             engine.clone(),
-            Arc::clone(crate::grants::agent_ops::agent_ops()),
+            (from_app().engines.agent_ops)(),
         )));
     }
     builder.build()

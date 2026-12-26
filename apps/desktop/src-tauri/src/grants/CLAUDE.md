@@ -1,14 +1,15 @@
 # Agent grants (the app's side)
 
 Binds `cmdr-grants` (pure vocabulary and rules) to the running app: who is calling (`lookup.rs`, `view.rs`), what a grant
-covers on this computer (`scope.rs`), and where grants are kept (`store/`). The grant book and the dialog arrive in
+covers on this computer (`this_computer.rs`, over `cmdr_agent_tools::granted`), and where grants are kept (`store/`). The grant book and the dialog arrive in
 #1994's later milestones (`docs/specs/agent-grants-plan.md`).
 
 ## Module map
 
 - **`lookup.rs`, `view.rs`**: the caller's standing, and what a surface shows of an agent.
-- **`agent_ops.rs`**: which agent each live operation belongs to (bounded; the history has the rest).
-- **`scope.rs`**: this computer's places (`HostPlaces`) and the ground a place is judged on (`AgentScope`).
+- **`agent_ops.rs`**: this app's `AgentOps`: which agent each live operation belongs to (bounded; the history has the rest).
+- **`this_computer.rs`**: this computer's places (`HostPlaces`) and the ground a place is judged on, read for
+  `AgentScope` (`crates/cmdr-agent-tools/src/granted/scope.rs`).
 - **`store/`**: `select.rs` (pure: facts to backend), `keychain_group.rs` (macOS release: one data protection keychain
   item), `file.rs` (MAC'd `agent-grants.json`), `entitlements.rs` (macOS: does this code hold our group), `mod.rs`
   (`NoStore`, `start_at_launch`, `forget`).

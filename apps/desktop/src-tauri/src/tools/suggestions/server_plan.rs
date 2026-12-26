@@ -5,6 +5,7 @@
 //! saved-server checks (an edit can't move a server, an add can't be one already saved, and no
 //! name can be another saved server's). The field map and why: `DETAILS.md` § Proposing a server.
 
+use crate::tools::from_app::from_app;
 use cmdr_fs::validation::{PlainLeafRefusal, is_invisible_format, validate_plain_leaf};
 use serde::Deserialize;
 use serde_json::Value;
@@ -544,7 +545,7 @@ fn plan_add(
         DraftProtocol::Nfs => {
             // The add form's own fallback when it can't read who owns the export, and the only
             // one that asks the server nothing: this Mac's ids, on the card for the user to see.
-            let this_mac = crate::saved_servers::nfs_places::this_mac_identity();
+            let this_mac = (from_app().servers.nfs_identity)();
             draft.uid = Some(draft.uid.unwrap_or(this_mac.uid));
             draft.gid = Some(draft.gid.unwrap_or(this_mac.gid));
         }

@@ -32,13 +32,14 @@ use tokio_util::sync::CancellationToken;
 
 use super::error::SyncError;
 use super::facts::{Side, roots_overlap};
-use super::steps::{is_reserved, joined, rel_path, reserve_set_aside};
+use super::steps::{is_reserved, joined, reserve_set_aside};
 use super::walk::walk_trees;
 use super::wire::{
     SyncContentProgress, SyncEvent, SyncReady, SyncReview, SyncRowsPage, SyncViewChanged, SyncWalkProgress,
 };
 use crate::ignore_poison::IgnorePoison;
 use crate::settings::SyncSettings;
+use cmdr_sync::model::rel_path;
 pub(crate) use provenance::{NamedKeys, Proposal};
 
 const LOG_TARGET: &str = "sync::session";

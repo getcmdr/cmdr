@@ -6,7 +6,7 @@
 //! `shape_ai_search`, so the two tools answer with one typed result and one set of rules about its
 //! counts and its coverage.
 
-use crate::tools::from_app::from_app;
+use crate::tools::from_app::{from_app, log_error};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -134,21 +134,19 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
     // ── Translate query ──────────────────────────────────────────────
     log::debug!("MCP ai_search: calling translate_search_query");
     let t = std::time::Instant::now();
-    // MCP has no dialog type-toggle context; pass `None` (both files and folders).
-    let translate_result =
-        match crate::ai::search_translation::translate_search_query_with(app, natural_query.to_string(), None).await {
-            Ok(tr) => {
-                log::info!(
-                    "MCP ai_search: translate_search_query succeeded in {:.1}s",
-                    t.elapsed().as_secs_f64()
-                );
-                tr
-            }
-            Err(e) => {
-                log::warn!("MCP ai_search: translate returned {:?}: {e}", e.kind);
-                return Err(translate_refusal(&e));
-            }
-        };
+    let translate_result = match (from_app().translate)(natural_query.to_string()).await {
+        Ok(tr) => {
+            log::info!(
+                "MCP ai_search: translate_search_query succeeded in {:.1}s",
+                t.elapsed().as_secs_f64()
+            );
+            tr
+        }
+        Err(e) => {
+            log::warn!("MCP ai_search: translate returned {:?}: {e}", e.kind);
+            return Err(translate_refusal(&e));
+        }
+    };
 
     let query = build_search_query_from_translate(&translate_result, scope_str, limit);
     // allowed-log-private: the helper logs the query's shape, never its words
@@ -168,7 +166,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
         .map_err(crate::tools::hosted::tool_error)
         .inspect_err(|e| {
             // allowed-log-private: a `ToolError`'s agent-facing `String`, no typed value left to mark
-            crate::log_error!("MCP ai_search: the search couldn't run: {}", e.message);
+            log_error!("MCP ai_search: the search couldn't run: {}", e.message);
         })?;
     log::info!(
         "MCP ai_search: search completed in {:.1}s, {} results (match_count={})",
@@ -205,7 +203,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
             .map_err(crate::tools::hosted::tool_error)
             .inspect_err(|e| {
                 // allowed-log-private: a `ToolError`'s agent-facing `String`, no typed value left to mark
-                crate::log_error!("MCP ai_search: the fallback search couldn't run: {}", e.message);
+                log_error!("MCP ai_search: the fallback search couldn't run: {}", e.message);
             })?;
         log::info!(
             "MCP ai_search: fallback full-drive search completed in {:.1}s, {} results",

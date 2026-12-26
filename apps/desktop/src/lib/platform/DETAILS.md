@@ -33,8 +33,8 @@ The frontend used to ask "is this macOS?" wherever a feature exists only there (
 extension, …), which says nothing about Windows and hides each feature by accident rather than on purpose. Now the
 backend says what exists, and a surface asks for exactly the thing it needs.
 
-- **Source of truth**: `PlatformCapabilities` in `apps/desktop/src-tauri/src/platform/capabilities.rs`, one documented
-  `bool` per OS-provided surface, named after the UI that asks. Each OS arm of the platform seam (`platform/macos.rs`,
+- **Source of truth**: `PlatformCapabilities` in `crates/cmdr-fs/src/platform_capabilities.rs`, one documented `bool`
+  per OS-provided surface, named after the UI that asks. Each OS arm of the platform seam (`platform/macos.rs`,
   `platform/linux/mod.rs`, `platform/windows.rs`) answers every field as a struct literal, so a new field fails to
   compile until each OS has decided. The Linux arm's `imageIndexing` follows the `playwright-e2e` feature: the E2E build
   runs a fake image engine there (`cmdr-index`'s `media_index/scheduler/lifecycle.rs::platform_backends`), and nothing

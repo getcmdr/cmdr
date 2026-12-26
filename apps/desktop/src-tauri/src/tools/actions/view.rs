@@ -1,19 +1,19 @@
 //! View tool handlers (toggle_hidden, set_view_mode, sort).
 
+use crate::tools::from_app::from_app;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::{AckSignal, DEFAULT_ACK_TIMEOUT, PaneStateStore, ToolError, ToolResult, snapshot_generation, wait_for_ack};
-use crate::menu::toggle_hidden_files;
 use cmdr_ui_state::pane_state::PaneListing;
 
 /// Execute toggle_hidden command. Ack: pane generation advances when the FE re-pushes
 /// state with the new visibility flag.
 pub async fn execute_toggle_hidden<R: Runtime>(app: &AppHandle<R>) -> ToolResult {
     let pre_gen = snapshot_generation(app);
-    let result = toggle_hidden_files(app).map_err(ToolError::internal)?;
+    let result = (from_app().window.toggle_hidden)().map_err(ToolError::internal)?;
     wait_for_ack(
         app,
         AckSignal::GenerationAdvanced { from: pre_gen },

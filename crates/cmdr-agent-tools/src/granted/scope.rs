@@ -23,7 +23,7 @@ use cmdr_grants::{
     PlaceFacts, ResolvedScope,
 };
 
-pub use super::platform::{Os, this_os};
+use super::platform::{Os, this_os};
 
 /// One granted call's scope, and the ground it's judged on.
 #[derive(Debug, Clone)]

@@ -3,7 +3,7 @@
 ## Which agent did it
 
 Every operation a socket agent's tool starts is credited to it twice: in the history, for good
-(`crates/cmdr-operation-log/DETAILS.md` § "Which agent did it"), and in `AgentOps` (`agent_ops.rs`), in memory, while
+(`crates/cmdr-operation-log/DETAILS.md` § "Which agent did it"), and in `AgentOps` (`crates/cmdr-agent-tools/src/granted/ops.rs`, this app's in `agent_ops.rs`), in memory, while
 it's live.
 
 - **The path**: the tool makes a `Credited` (`crates/cmdr-agent-tools/src/host/operation_credit.rs`) → the seam's app
@@ -25,7 +25,7 @@ it's live.
 
 ## The host's places
 
-`scope.rs` turns this computer's facts into what a grant is resolved against, from one snapshot: `read_ground` answers a
+`crates/cmdr-agent-tools/src/granted/scope.rs` turns this computer's facts into what a grant is resolved against, from one snapshot: `read_ground` answers a
 `HostPlaces` (home, the lent folders, the carve-outs, the mounted volumes) and the `Ground` (which volume a native place is
 on, and whether its links are this computer's). `AgentScope` pairs a `ResolvedScope` with its `Ground`. How a call uses it:
 `../tools/DETAILS.md` § Scopes.

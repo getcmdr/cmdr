@@ -16,3 +16,11 @@ come straight from the connection params.
 
 **It links the S3, WebDAV, and NFS backends** for their connection params: those own how an address is read (a default
 port, a normalized export), and a second reading here would be a second id.
+
+## How a connect ended
+
+`connect_outcome.rs` holds what dialing a saved place answers (`SavedPlaceDial`), in the one vocabulary the frontend's
+sign-in flow, the servers facade, and the agents' `connect_volume` branch on. The app dials and widens each protocol's
+own outcome into it (`apps/desktop/src-tauri/src/network/server_connect_outcome.rs`). It names `cmdr-sftp`'s host key
+prompt and sign-in reason, which is why this crate links that one. `ssh_host.rs` is a host from `~/.ssh/config`; the app
+reads the file (`network/ssh_config/`).

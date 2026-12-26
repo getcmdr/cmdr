@@ -4,6 +4,9 @@
 //!
 //! ❌ No trait here, and nothing a tool decides: a function reports a fact or does one thing the app owns.
 
+mod servers;
+mod work;
+
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -11,12 +14,16 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use cmdr_agent_memory::MemoryStore;
+use cmdr_agent_tools::granted::AgentOps;
 use cmdr_agent_tools::place::VolumeFacts;
 use cmdr_agent_tools::{ContentTool, DiskAccess, LiveSearch, ProtectedContent};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::deadline::DeadlineError;
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::finder_tags::TagEdit;
+use cmdr_fs::platform_capabilities::PlatformCapabilities;
+use cmdr_fs::typed_path_host::{AppHost, RESOLVE_DEADLINE};
+use cmdr_fs::volume::eject::{EjectError, EjectOutcome, EjectScope};
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
     FavoriteVolume, LocationInfo, ResolvedVolume, SpaceInfo, UnlockError, UnlockOutcome, Volume, VolumeId,
@@ -34,6 +41,12 @@ use cmdr_suggested_ops::facts::RunsAs;
 use cmdr_viewer::ViewerError;
 use cmdr_viewer::preview_temp::{MaterializedFile, StreamedMember};
 use futures_util::future::{BoxFuture, FutureExt};
+
+pub(crate) use servers::{AddedServer, DialAsk, DirectConnection, SavedShare, Servers, WhyCredentials};
+pub(crate) use work::{
+    CompareAsk, CompareEnd, Comparison, Indexing, LoaderAsk, NamedOptions, PlanFromCutListing, Quit, Renames,
+    SyncProposal, Syncs, Translate,
+};
 
 /// What the app hands the tools at launch.
 pub(crate) struct FromApp {
@@ -76,6 +89,31 @@ pub(crate) struct FromApp {
     pub(crate) memory_diagnostics: fn(u32) -> BoxFuture<'static, Result<serde_json::Value, String>>,
     /// Whether macOS privacy stands between Cmdr and a place.
     pub(crate) disk_access: fn() -> Option<Arc<dyn DiskAccess>>,
+    /// The servers and shares a person saved.
+    pub(crate) servers: Servers,
+    /// The gate every quit goes through.
+    pub(crate) quit: Quit,
+    /// Indexing one drive.
+    pub(crate) indexing: Indexing,
+    /// Comparing and synchronizing two folders.
+    pub(crate) sync: Syncs,
+    /// Renaming many files.
+    pub(crate) renames: Renames,
+    /// The model behind `ai_search`.
+    pub(crate) translate: Translate,
+    /// What this OS lets Cmdr offer.
+    pub(crate) capabilities: fn() -> PlatformCapabilities,
+    /// Whether this is an automated run, in a build that honors one: what lets an outside client past a person.
+    pub(crate) automation: fn() -> Automation,
+}
+
+/// Whether an automated run may drive Cmdr without a person.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Automation {
+    /// This build honors automation at all: a debug or E2E one, ❌ never a release.
+    pub(crate) honored: bool,
+    /// This process is an E2E or capture run.
+    pub(crate) running: bool,
 }
 
 /// The engines a tool reads from or starts work on.
@@ -91,6 +129,8 @@ pub(crate) struct Engines {
     pub(crate) name_order: fn() -> Option<Arc<dyn NameOrder>>,
     /// What a volume built for one read runs on.
     pub(crate) volume_host: fn() -> VolumeHost,
+    /// Which live operations agents started.
+    pub(crate) agent_ops: fn() -> Arc<AgentOps>,
 }
 
 /// The volumes Cmdr holds.
@@ -127,6 +167,10 @@ pub(crate) struct Volumes {
     pub(crate) in_restic_view: fn(&str, &AppPath) -> bool,
     /// Hands a password to the container it's for, never saving it.
     pub(crate) unlock: fn(UnlockAsk) -> BoxFuture<'static, Result<UnlockOutcome, UnlockError>>,
+    /// The volumes as the typed-path resolver asks them, for one resolve.
+    pub(crate) typed_paths: fn() -> AppHost,
+    /// Detaches a volume, or its whole disk.
+    pub(crate) eject: for<'a> fn(&'a str, EjectScope) -> BoxFuture<'a, Result<EjectOutcome, EjectError>>,
 }
 
 /// A password for the locked container a path leads into. ❌ No `Debug`: nothing may print it.
@@ -303,13 +347,16 @@ pub(crate) enum NoDownload {
 }
 
 /// The main window, and how Cmdr runs without one.
-#[derive(Clone, Copy)]
 pub(crate) struct Window {
     /// Nothing on screen can act: no window, or a rebuilt one that isn't ready.
     pub(crate) is_gone: fn() -> bool,
     pub(crate) background: fn() -> BackgroundStatus,
     /// What this system calls the settings window, in English.
     pub(crate) settings_name: fn() -> &'static str,
+    /// Shows hidden files or hides them, and answers which.
+    pub(crate) toggle_hidden: Box<dyn Fn() -> Result<bool, String> + Send + Sync>,
+    /// Has the main window run one of its commands.
+    pub(crate) run_command: Box<dyn Fn(&'static str) -> tauri::Result<()> + Send + Sync>,
 }
 
 /// Background mode, as `cmdr://state` says it.
@@ -330,6 +377,41 @@ pub(crate) struct Logs {
     pub(crate) note_content_read: fn(ContentTool),
     /// This tool was refused file contents.
     pub(crate) note_content_refusal: fn(ContentTool, ProtectedContent),
+    /// Logs an error the way the app's own `log_error!` does, so it can raise an error report.
+    pub(crate) report_error: fn(ErrorSite, &str),
+    /// Runs a foreign parser, keeping a panic in it out of the crash reports. `false` when it panicked.
+    pub(crate) contain_panics: fn(&mut dyn FnMut()) -> bool,
+}
+
+/// Where an error was logged.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ErrorSite {
+    pub(crate) target: &'static str,
+    pub(crate) module: &'static str,
+    pub(crate) line: u32,
+}
+
+/// Logs an error that can raise an error report, from the line it's written on.
+macro_rules! log_error {
+    ($($arg:tt)+) => {
+        ($crate::tools::from_app::from_app().logs.report_error)(
+            $crate::tools::from_app::ErrorSite {
+                target: module_path!(),
+                module: module_path!(),
+                line: line!(),
+            },
+            &format!($($arg)+),
+        )
+    };
+}
+pub(crate) use log_error;
+
+/// Runs `f`, a foreign parser's call, turning a panic inside it into `None` and keeping it out of the crash reports.
+/// ❌ Never around our own code: a panic there is a bug, and has to report.
+pub(crate) fn contain_panics<T>(f: impl FnOnce() -> T) -> Option<T> {
+    let (mut f, mut answer) = (Some(f), None);
+    let ran = (from_app().logs.contain_panics)(&mut || answer = f.take().map(|f| f()));
+    answer.filter(|_| ran)
 }
 
 /// What a proposal is checked against.
@@ -453,6 +535,7 @@ fn unconnected() -> &'static FromApp {
             operations: || None,
             name_order: || None,
             volume_host: VolumeHost::detached,
+            agent_ops: Arc::default,
         },
         volumes: Volumes {
             facts: || async { VolumeFacts::default() }.boxed(),
@@ -473,6 +556,15 @@ fn unconnected() -> &'static FromApp {
                 async move {
                     Err(UnlockError::VolumeNotFound {
                         volume_id: ask.volume_id,
+                    })
+                }
+                .boxed()
+            },
+            typed_paths: || AppHost::over(|_| None, RESOLVE_DEADLINE),
+            eject: |volume_id, _| {
+                async move {
+                    Err(EjectError::VolumeNotFound {
+                        volume_id: volume_id.to_string(),
                     })
                 }
                 .boxed()
@@ -508,6 +600,8 @@ fn unconnected() -> &'static FromApp {
                 window_open: false,
             },
             settings_name: || "Settings",
+            toggle_hidden: Box::new(|| Err("no window shows files yet".to_string())),
+            run_command: Box::new(|_| Err(tauri::Error::WindowNotFound)),
         },
         logs: Logs {
             dir: || None,
@@ -515,6 +609,8 @@ fn unconnected() -> &'static FromApp {
             redact_line: |_| Cow::Borrowed(""),
             note_content_read: |_| (),
             note_content_refusal: |_, _| (),
+            report_error: |site, message| crate::log_error!(target: site.target, "{message}"),
+            contain_panics: |f| std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).is_ok(),
         },
         suggestions: Suggestions {
             drive_index: || DriveIndex {
@@ -535,6 +631,18 @@ fn unconnected() -> &'static FromApp {
         policy_refuses_setting: |_, _| true,
         memory_diagnostics: |_| async { Err("nothing measures it yet".to_string()) }.boxed(),
         disk_access: || None,
+        servers: Servers::unconnected(),
+        quit: Quit::unconnected(),
+        indexing: Indexing::unconnected(),
+        sync: Syncs::unconnected(),
+        renames: Renames::unconnected(),
+        translate: work::no_translation(),
+        // Nothing says what this OS can do, so no tool that asks for something of it exists.
+        capabilities: PlatformCapabilities::default,
+        automation: || Automation {
+            honored: false,
+            running: false,
+        },
     })
 }
 

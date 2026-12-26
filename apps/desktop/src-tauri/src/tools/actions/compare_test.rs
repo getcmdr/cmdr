@@ -6,7 +6,6 @@ use cmdr_sync::model::{CompareOptions, NodeKind, SyncNode, SyncTreeBuilder};
 use tokio_util::sync::CancellationToken;
 
 use super::*;
-use crate::sync::oneshot::OneShot;
 use crate::sync::test_support::Disk;
 
 fn ctx() -> ToolCtx {
@@ -222,7 +221,7 @@ async fn an_unreadable_folder_is_unknown_and_counted_never_empty() {
         .expect("children");
     let (left, right) = (left.build(), right.build());
     let pairs = classify(&left, &right, &CompareOptions::default());
-    let done = OneShot { left, right, pairs };
+    let done = Comparison { left, right, pairs };
     let request = CompareRequest::from_params(&json!({})).expect("defaults");
     let place = |path: &str| Location {
         volume_id: "v".to_string(),

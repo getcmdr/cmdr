@@ -12,10 +12,11 @@
 //! (`../DETAILS.md` § The location contract). A place that doesn't resolve, or whose folder can't be
 //! listed, is a typed miss with a `side`, an `Ok` result.
 
-use crate::tools::from_app::from_app;
+use crate::tools::from_app::{CompareAsk, CompareEnd, Comparison, from_app};
 use std::time::Duration;
 
 use cmdr_fs::volume::VolumeError;
+use cmdr_sync::model::rel_path;
 use cmdr_sync::model::{
     ChildState, CompareBy, CompareOptions, NameFilter, NodeId, NodeKind, SyncNode, SyncSide, SyncTree, Verdict,
 };
@@ -25,10 +26,6 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
 use super::{ToolError, ToolResult, fit_to_result_budget};
-use crate::sync::app::app_sync;
-use crate::sync::error::SyncError;
-use crate::sync::oneshot::{OneShot, OneShotEnd, compare_once};
-use crate::sync::steps::rel_path;
 use crate::tools::policy::ToolCtx;
 use cmdr_agent_tools::place::{
     LocationInput, LocationMissResult, MissToken, VolumeFacts, resolve, volume_not_connected,
@@ -353,7 +350,7 @@ fn path_of(tree: &SyncTree, node: NodeId) -> String {
 }
 
 /// Counts, unreadable folders, and one page of rows, read off a finished comparison.
-fn shape(done: &OneShot, request: &CompareRequest, left: &Location, right: &Location) -> ToolResult {
+fn shape(done: &Comparison, request: &CompareRequest, left: &Location, right: &Location) -> ToolResult {
     let mut counts = Counts::default();
     let mut unreadable = Unreadable::default();
     let mut listed_rows: Vec<Row> = Vec::new();
@@ -442,16 +439,16 @@ fn shape(done: &OneShot, request: &CompareRequest, left: &Location, right: &Loca
 }
 
 /// A walk that ended without a comparison, as the answer.
-fn ended(end: OneShotEnd, left: &Location, right: &Location) -> ToolResult {
+fn ended(end: CompareEnd, left: &Location, right: &Location) -> ToolResult {
     let side_place = |side: SyncSide| if side == SyncSide::Left { left } else { right };
     match end {
-        OneShotEnd::TimedOut => Ok(json!({
+        CompareEnd::TimedOut => Ok(json!({
             "comparison": "timedOut",
             "budgetSecs": COMPARE_BUDGET.as_secs(),
             "detail": "The comparison ran past its time budget, so nothing is counted. Narrow it with subfolders false, a filter, or smaller folders, or open the sync dialog for a person (propose_sync).",
         })),
-        OneShotEnd::Failed(SyncError::Cancelled) => Ok(json!({ "comparison": "cancelled" })),
-        OneShotEnd::Failed(SyncError::RootUnreadable { side, error }) => {
+        CompareEnd::Cancelled => Ok(json!({ "comparison": "cancelled" })),
+        CompareEnd::RootUnreadable { side, error } => {
             let (token, detail) = match error {
                 VolumeError::NotFound(_) => (MissToken::NotFound, "Nothing is at that path on the volume."),
                 VolumeError::NotADirectory(_) => (MissToken::NotAFolder, "That path is a file, not a folder."),
@@ -468,7 +465,7 @@ fn ended(end: OneShotEnd, left: &Location, right: &Location) -> ToolResult {
                 &LocationMissResult::on(side_place(side), token, detail.to_string()),
             )
         }
-        OneShotEnd::Failed(SyncError::VolumeNotFound { side }) => miss_answer(
+        CompareEnd::VolumeNotFound { side } => miss_answer(
             side,
             &LocationMissResult::on(
                 side_place(side),
@@ -476,16 +473,16 @@ fn ended(end: OneShotEnd, left: &Location, right: &Location) -> ToolResult {
                 "That volume isn't answering right now. It may have been disconnected.".to_string(),
             ),
         ),
-        OneShotEnd::Failed(SyncError::InvalidPath { side }) => Err(ToolError::invalid_params(format!(
+        CompareEnd::InvalidPath { side } => Err(ToolError::invalid_params(format!(
             "The {} path isn't a folder path Cmdr can read.",
             side_token(side)
         ))),
-        OneShotEnd::Failed(SyncError::TooLarge { side }) => Ok(json!({
+        CompareEnd::TooLarge { side } => Ok(json!({
             "comparison": "tooLarge",
             "side": side_token(side),
             "detail": "That side holds more entries than one comparison can. Compare a smaller folder.",
         })),
-        OneShotEnd::Failed(other) => Err(ToolError::internal(other.to_string())),
+        CompareEnd::Other(detail) => Err(ToolError::internal(detail)),
     }
 }
 
@@ -497,14 +494,13 @@ pub(crate) async fn run_compare(
     ctx: &ToolCtx,
     budget: Duration,
 ) -> ToolResult {
-    let outcome = compare_once(
-        &sync_location(left),
-        &sync_location(right),
-        &request.options,
-        app_sync().runtime(),
-        &ctx.cancel,
+    let outcome = (from_app().sync.compare)(CompareAsk {
+        left: sync_location(left),
+        right: sync_location(right),
+        options: request.options.clone(),
+        cancel: ctx.cancel.clone(),
         budget,
-    )
+    })
     .await;
     match outcome {
         Ok(done) => shape(&done, request, left, right),

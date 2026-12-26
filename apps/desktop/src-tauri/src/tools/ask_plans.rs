@@ -355,14 +355,14 @@ fn tag_plan(params: &Value) -> AskPlan {
 // ── remove_manual_server ────────────────────────────────────────────────────
 
 pub(super) async fn plan_remove_manual_server<R: Runtime>(
-    app: &AppHandle<R>,
+    _app: &AppHandle<R>,
     ctx: &ToolCtx,
     params: &Value,
 ) -> AskPlan {
     let Some(host_id) = params.get("hostId").and_then(|v| v.as_str()) else {
         return AskPlan::NoAsk;
     };
-    match crate::network::manual_servers::manual_server_label(host_id, app) {
+    match (from_app().servers.label)(host_id) {
         Some(name) => AskPlan::Ask(AskFacts::RemoveServer {
             host_id: fact_text(host_id),
             name: fact_text(&name),

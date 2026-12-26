@@ -16,7 +16,7 @@ use cmdr_operation_log::types::Initiator;
 use super::actions::ToolError;
 use super::refusal_tokens::{self, RefusalToken};
 use super::registry::{Access, Reach};
-use crate::test_mode::{self, AutomatedRun};
+use crate::tools::from_app::Automation;
 use cmdr_agent_tools::ContentTool;
 use cmdr_main_db::types::TurnOrigin;
 
@@ -445,8 +445,7 @@ pub fn direct_mode() -> bool {
         return true;
     }
     direct_mode_from(
-        test_mode::E2E_HONORED,
-        test_mode::automated_run(),
+        (from_app().automation)(),
         env_asks_for_direct_mode(std::env::var(DIRECT_MODE_ENV).ok().as_deref()),
     )
 }
@@ -461,11 +460,9 @@ fn env_asks_for_direct_mode(value: Option<&str>) -> bool {
     value == Some("1")
 }
 
-/// Pure core of [`direct_mode`]. `e2e_honored` is [`test_mode::E2E_HONORED`], passed in so tests
-/// can cover the release arm, where it's always off. Any run counts, `capture` included: it's an
-/// E2E run that also takes screenshots.
-fn direct_mode_from(e2e_honored: bool, run: AutomatedRun, env_asks: bool) -> bool {
-    e2e_honored && (run != AutomatedRun::None || env_asks)
+/// Pure core of [`direct_mode`], so tests can cover the release arm, where automation is never honored.
+fn direct_mode_from(automation: Automation, env_asks: bool) -> bool {
+    automation.honored && (automation.running || env_asks)
 }
 
 #[cfg(test)]
@@ -479,7 +476,11 @@ mod tests {
 
     use super::*;
 
-    const RUNS: [AutomatedRun; 3] = [AutomatedRun::None, AutomatedRun::E2e, AutomatedRun::Capture];
+    /// Whether the process is an automated run.
+    const RUNS: [bool; 2] = [false, true];
+    fn automation(honored: bool, running: bool) -> Automation {
+        Automation { honored, running }
+    }
     const AGENT: Caller = Caller::Agent {
         origin: TurnOrigin::Text,
     };
@@ -537,22 +538,25 @@ mod tests {
         // environment variable a way past a person.
         for run in RUNS {
             for env_asks in [false, true] {
-                assert!(!direct_mode_from(false, run, env_asks), "{run:?} {env_asks}");
+                assert!(
+                    !direct_mode_from(automation(false, run), env_asks),
+                    "{run:?} {env_asks}"
+                );
             }
         }
     }
 
     #[test]
     fn an_e2e_or_capture_run_is_direct_in_a_build_that_honors_it() {
-        assert!(direct_mode_from(true, AutomatedRun::E2e, false));
-        assert!(direct_mode_from(true, AutomatedRun::Capture, false));
-        assert!(!direct_mode_from(true, AutomatedRun::None, false));
+        assert!(direct_mode_from(automation(true, true), false));
+        assert!(direct_mode_from(automation(true, true), false));
+        assert!(!direct_mode_from(automation(true, false), false));
     }
 
     #[test]
     fn the_env_var_turns_it_on_in_a_build_that_honors_it() {
         for run in RUNS {
-            assert!(direct_mode_from(true, run, true), "{run:?}");
+            assert!(direct_mode_from(automation(true, run), true), "{run:?}");
         }
     }
 

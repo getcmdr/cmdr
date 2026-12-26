@@ -1,6 +1,6 @@
 //! Async tool handlers: network and settings.
 
-use crate::tools::from_app::from_app;
+use crate::tools::from_app::{DirectConnection, WhyCredentials, from_app};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Runtime};
 
@@ -12,37 +12,36 @@ use crate::tools::{ToolCtx, refusal_tokens};
 // ── Network tools ────────────────────────────────────────────────────
 
 /// Execute `connect_to_server`: parse address, TCP check, persist, inject.
-pub async fn execute_connect_to_server<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_connect_to_server<R: Runtime>(_app: &AppHandle<R>, params: &Value) -> ToolResult {
     let address = params
         .get("address")
         .and_then(|v| v.as_str())
         .ok_or_else(|| ToolError::invalid_params("Missing 'address' parameter"))?;
 
-    use crate::network::manual_servers::{Reachability, add_manual_server};
-    match add_manual_server(address, &Default::default(), Reachability::Check, app).await {
-        Ok(result) => Ok(json!(format!(
+    match (from_app().servers.add)(address.to_string()).await {
+        Ok(added) => Ok(json!(format!(
             "OK: Connected to {} (host ID: {})",
-            result.host.name, result.host.id
+            added.name, added.id
         ))),
-        Err(e) => Err(ToolError::internal(e.to_string())),
+        Err(e) => Err(ToolError::internal(e)),
     }
 }
 
 /// Execute `remove_manual_server`: remove from storage and discovery state.
-pub fn execute_remove_manual_server<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub fn execute_remove_manual_server<R: Runtime>(_app: &AppHandle<R>, params: &Value) -> ToolResult {
     let host_id = params
         .get("hostId")
         .and_then(|v| v.as_str())
         .ok_or_else(|| ToolError::invalid_params("Missing 'hostId' parameter"))?;
 
-    match crate::network::manual_servers::remove_manual_server(host_id, app) {
+    match (from_app().servers.remove)(host_id) {
         Ok(()) => Ok(json!(format!("OK: Removed server {}", host_id))),
         Err(e) => Err(ToolError::internal(e)),
     }
 }
 
 /// Execute `upgrade_smb_to_direct`: upgrade an OS-mounted SMB volume to a direct
-/// smb2 session through `network::smb_connect_directly::connect_directly_unless_switched_off`,
+/// smb2 session through the app's `network::smb_connect_directly::connect_directly_unless_switched_off`,
 /// the code behind the "Connect directly" button, so agents get what users get: stored
 /// Keychain credentials, and the same typed answer. ❗ Except over a switch: a share a person
 /// keeps off the direct connection is refused, since only their click may override it. On `CredentialsNeeded`, agents
@@ -65,14 +64,6 @@ pub async fn execute_upgrade_smb_to_direct<R: Runtime>(
         return Err(outside_grant("/volumeId", volume_id));
     }
 
-    use crate::network::smb_connect_directly::{
-        DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off,
-    };
-    use crate::network::smb_connect_failure::CredentialsNeededReason;
-    // The upgrade takes no `AppHandle`, which is what lets this generic executor
-    // call it. What it can't do is kick mDNS (that needs a concrete handle), so
-    // hostname-keyed Keychain creds need mDNS already running; the
-    // `CredentialsNeeded` answer below says so.
     let switched_off = || {
         ToolError::refused(
             refusal_tokens::DIRECT_CONNECTION_OFF,
@@ -82,49 +73,39 @@ pub async fn execute_upgrade_smb_to_direct<R: Runtime>(
             ),
         )
     };
-    let answer = connect_directly_unless_switched_off(volume_id)
-        .await
-        .map_err(|DirectConnectionOff| switched_off())?;
-    match answer {
-        UpgradeResult::SwitchedOff => Err(switched_off()),
-        UpgradeResult::Success => Ok(json!(format!("OK: Upgraded {} to direct smb2", volume_id))),
-        UpgradeResult::CredentialsNeeded {
-            server,
-            share,
-            display_name,
-            reason,
-            ..
-        } => {
-            let server_label = if display_name.is_empty() { server } else { display_name };
-            let why = match reason {
-                CredentialsNeededReason::NoCredential => {
+    match (from_app().servers.connect_directly)(volume_id.to_string()).await {
+        DirectConnection::SwitchedOff => Err(switched_off()),
+        DirectConnection::Direct => Ok(json!(format!("OK: Upgraded {} to direct smb2", volume_id))),
+        DirectConnection::NeedsCredentials { server, share, why } => {
+            let why = match why {
+                WhyCredentials::NoneSaved => {
                     "Cmdr's Keychain has no password for this share. (If mDNS isn't running, hostname-keyed creds \
                      also won't be found; trigger any network UI action first.)"
                 }
-                CredentialsNeededReason::CredentialRejected => "The server didn't accept the saved password.",
-                CredentialsNeededReason::AccountNotPermitted => {
+                WhyCredentials::Rejected => "The server didn't accept the saved password.",
+                WhyCredentials::AccountNotPermitted => {
                     "The saved account signed in, but this share doesn't let it open; a different account is needed."
                 }
             };
             Ok(json!(format!(
                 "Needs credentials: share={} on {}. {} Agents can't prompt; the user has to enter credentials via \
                  the UI's 'Connect directly' button.",
-                share, server_label, why
+                share, server, why
             )))
         }
-        UpgradeResult::NetworkError { reason, display_name } => Err(ToolError::internal(format!(
-            "Couldn't reach {} while upgrading {} ({:?}). The share is still usable over its OS mount.",
-            display_name, volume_id, reason
+        DirectConnection::Unreachable { server, reason } => Err(ToolError::internal(format!(
+            "Couldn't reach {} while upgrading {} ({}). The share is still usable over its OS mount.",
+            server, volume_id, reason
         ))),
-        UpgradeResult::VolumeGone => Err(ToolError::invalid_params(format!(
+        DirectConnection::VolumeGone => Err(ToolError::invalid_params(format!(
             "Volume {volume_id} isn't mounted anymore (unmounted or ejected), so there's nothing to upgrade. \
              See cmdr://state volumes for the current ids."
         ))),
-        UpgradeResult::MountNotResponding => Err(ToolError::internal(format!(
+        DirectConnection::MountNotResponding => Err(ToolError::internal(format!(
             "Volume {volume_id}'s mount didn't answer a status read in time, so nothing was dialed. The server \
              behind it may be asleep or unreachable; try again later."
         ))),
-        UpgradeResult::NotSmbMount => Err(ToolError::invalid_params(format!(
+        DirectConnection::NotSmbMount => Err(ToolError::invalid_params(format!(
             "Volume {volume_id} isn't an SMB mount, so there's nothing to upgrade. Pick a volume whose kind is \
              smb and connectionState is os_mount in cmdr://state volumes."
         ))),

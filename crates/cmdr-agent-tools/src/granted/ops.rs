@@ -15,7 +15,7 @@ use cmdr_operations::{LifecycleStatus, OperationSnapshot};
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// The most operations held at once.
-pub const MAX_LIVE: usize = 1_024;
+pub(super) const MAX_LIVE: usize = 1_024;
 
 /// Where an entry's operation stands, as far as its removal goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -826,7 +826,12 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
 ## The public surface
 
 Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/checks/index-crate-isolation-ceilings.go`):
-63 root promises, six public modules, 84 items in them. Item by item:
+64 root promises, seven public modules, 103 items in them. Item by item:
+
+- `granted` (one module, 19 items): what a calling agent's grant opens on this computer. `AgentScope` judges a place,
+  `read_ground` builds the ground it judges on from facts the host hands in, `Lookup` is one call's standing with its
+  agent and scope, and `AgentOps` holds which live operations are an agent's. Keeping grants, looking an agent up, and
+  reading this computer are the app's (`apps/desktop/src-tauri/src/grants/`).
 
 - **`pub mod zone` (four items)**: `SystemZone`, `format_local_date`, `format_local_datetime`, `summarize_query`, for
   the desktop host and what sits above it. § The shared helpers.

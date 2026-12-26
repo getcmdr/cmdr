@@ -1,6 +1,6 @@
 //! The `quit` tool and the two answers to the quit confirmation.
 //!
-//! **Quitting goes through the same gate ⌘Q does** (`crate::quit`). A straight
+//! **Quitting goes through the same gate ⌘Q does** (the app's `quit/`). A straight
 //! `app.exit(0)` here would kill a running transfer with no prompt and no
 //! warning, where a person pressing ⌘Q gets a dialog and 15 seconds; an agent
 //! must not have a quieter, more destructive exit than the keyboard.
@@ -16,6 +16,7 @@
 //! Both answers are reached the way every other dialog's are: `dialog_confirm`
 //! and `dialog close` on `quit-confirmation` (`dialog_confirm.rs`, `dialogs.rs`).
 
+use crate::tools::from_app::from_app;
 use serde_json::json;
 use tauri::{AppHandle, Runtime};
 
@@ -31,7 +32,7 @@ use crate::tools::refusal_tokens::{self, RefusalToken};
 /// when it's reported. On the way-through path there's also nothing left to wait
 /// for, since the process is on its way out.
 pub fn execute_quit<R: Runtime>(app: &AppHandle<R>) -> ToolResult {
-    match crate::quit::request_quit(app) {
+    match (from_app().quit.request)() {
         QuitOutcome::Proceed => {
             // The gate is now `Quitting`, so this comes back through
             // `RunEvent::ExitRequested` and sails straight past it.
@@ -56,13 +57,13 @@ pub fn execute_quit<R: Runtime>(app: &AppHandle<R>) -> ToolResult {
 
 /// `dialog_confirm quit-confirmation`: quit now, stopping what's running.
 pub fn confirm_quit() -> ToolResult {
-    report_answer(Answer::Quit, crate::quit::gate().confirm())
+    report_answer(Answer::Quit, (from_app().quit.confirm)())
 }
 
 /// `dialog close quit-confirmation`: call the quit off and keep working. Closing
 /// this dialog means the same thing Escape and the × mean in the UI.
 pub fn keep_working() -> ToolResult {
-    report_answer(Answer::KeepWorking, crate::quit::gate().cancel())
+    report_answer(Answer::KeepWorking, (from_app().quit.keep_working)())
 }
 
 /// Which answer was given, so one reporting path can word both.

@@ -8,6 +8,7 @@
 //! and a pair row names its parent row instead of carrying a path. Layout and why:
 //! `DETAILS.md` § "Memory layout".
 
+use cmdr_fs::app_path::{AppName, RelativeAppPath};
 use std::cmp::Ordering;
 use std::num::NonZeroU32;
 
@@ -608,4 +609,23 @@ impl SyncPairs {
     pub fn item_count(&self) -> usize {
         self.items.len()
     }
+}
+
+/// `node`'s path under its root, as plain app names joined by `/`. `None` for a
+/// name that isn't one plain name (the walk never keeps one).
+pub fn rel_path(tree: &SyncTree, node: NodeId) -> Option<String> {
+    let mut names = Vec::new();
+    let mut next = Some(node);
+    while let Some(id) = next {
+        if id == tree.root() {
+            break;
+        }
+        let name = AppName::from_listed_text(&tree.node(id).name).ok()?;
+        names.push(name.wire().into_owned());
+        next = tree.parent(id);
+    }
+    names.reverse();
+    let joined = names.join("/");
+    RelativeAppPath::new(&joined).ok().filter(|rel| !rel.is_empty())?;
+    Some(joined)
 }

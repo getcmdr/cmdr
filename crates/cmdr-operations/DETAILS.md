@@ -1872,15 +1872,17 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 132 root promises, 75 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 139 root promises, 75 `Operations` methods, one public module (`host`), and
 27 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (137), by who needs them:
+Root promises (139), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
+- **What a quit answers** (2): `QuitOutcome` and `QuitAnswer`. The gate is the app's (`quit/`), and the agent tools'
+  crate reads its answers, so they sit beside the `OperationSnapshot` they carry.
 - **The event sinks** (3): `OperationEventSink` and `ScanPreviewEventSink`, which the app's Tauri sinks implement
   (`host_wiring/operations/sinks.rs`), and `ArmedConflict`, the only thing `emit_conflict` takes.
 - **The queue** (6): `OperationSnapshot` and `OperationsChanged` (`operations-changed`'s payload, which the app wraps

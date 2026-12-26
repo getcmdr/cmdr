@@ -18,12 +18,11 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use serde::Deserialize;
-use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::store::RenameProposalSnapshot;
-use crate::analytics::item_count_bucket;
 use crate::tools::AgentToolResult;
+use crate::tools::from_app::{PlanFromCutListing, from_app};
 use crate::tools::propose::evidence::EvidenceScope;
 use cmdr_fs::app_path::app_text::read_on_volume;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -65,9 +64,9 @@ impl PaneListingCuts {
         self.latest.lock_ignore_poison().insert(thread, seen);
     }
 
-    /// The event's properties when `plan` was built from a listing the thread saw cut, or
+    /// What to count when `plan` was built from a listing the thread saw cut, or
     /// `None` when there's nothing to count.
-    fn cut_plan_props(&self, scope: EvidenceScope, plan: &RenameProposalSnapshot) -> Option<Value> {
+    fn cut_plan(&self, scope: EvidenceScope, plan: &RenameProposalSnapshot) -> Option<PlanFromCutListing> {
         let thread = scope.conversation_id()?;
         let seen = self.latest.lock_ignore_poison().get(&thread).cloned()?;
         if seen.returned >= seen.total {
@@ -82,12 +81,12 @@ impl PaneListingCuts {
         if rows == 0 {
             return None;
         }
-        Some(json!({
-            "rows": item_count_bucket(rows),
-            "listing_returned": item_count_bucket(seen.returned),
-            "listing_total": item_count_bucket(seen.total),
-            "coverage": coverage_token(rows, &seen),
-        }))
+        Some(PlanFromCutListing {
+            rows,
+            listing_returned: seen.returned,
+            listing_total: seen.total,
+            coverage: coverage_token(rows, &seen),
+        })
     }
 }
 
@@ -123,8 +122,8 @@ pub(super) fn count_plan_from_cut_listing<R: Runtime>(
     let Some(cuts) = app.try_state::<PaneListingCuts>() else {
         return;
     };
-    if let Some(props) = cuts.cut_plan_props(scope, plan) {
-        crate::analytics::events::capture("rename_plan_from_cut_listing", props);
+    if let Some(cut) = cuts.cut_plan(scope, plan) {
+        (from_app().renames.note_plan_from_cut_listing)(cut);
     }
 }
 
@@ -133,6 +132,7 @@ mod tests {
     use super::*;
     use crate::tools::propose::evidence::{EvidenceSource, RenameEvidence};
     use crate::tools::propose::rename::RenameProposalRowSnapshot;
+    use serde_json::json;
 
     const THREAD: EvidenceScope = EvidenceScope::Thread(7);
 
@@ -183,14 +183,19 @@ mod tests {
     fn a_plan_from_a_cut_listing_reports_how_its_rows_compare() {
         let cuts = cuts_after(&listing("/shots", 5_000, 200));
 
-        let props = cuts.cut_plan_props(THREAD, &plan("/shots", 150)).expect("counted");
-        assert_eq!(props["coverage"], json!("within_returned"));
-        assert_eq!(props["rows"], json!("101-1000"));
-        assert_eq!(props["listing_returned"], json!("101-1000"));
-        assert_eq!(props["listing_total"], json!("1000+"));
+        let cut = cuts.cut_plan(THREAD, &plan("/shots", 150)).expect("counted");
+        assert_eq!(
+            cut,
+            PlanFromCutListing {
+                rows: 150,
+                listing_returned: 200,
+                listing_total: 5_000,
+                coverage: "within_returned",
+            }
+        );
 
-        let beyond = cuts.cut_plan_props(THREAD, &plan("/shots", 300)).expect("counted");
-        assert_eq!(beyond["coverage"], json!("beyond_returned"));
+        let beyond = cuts.cut_plan(THREAD, &plan("/shots", 300)).expect("counted");
+        assert_eq!(beyond.coverage, "beyond_returned");
     }
 
     /// The case step 2 would refuse: as many rows as the folder holds, from a listing that
@@ -199,28 +204,28 @@ mod tests {
     fn a_plan_with_a_row_for_every_file_is_its_own_token() {
         let cuts = cuts_after(&listing("/shots", 250, 200));
 
-        let props = cuts.cut_plan_props(THREAD, &plan("/shots", 250)).expect("counted");
-        assert_eq!(props["coverage"], json!("matches_total"));
+        let cut = cuts.cut_plan(THREAD, &plan("/shots", 250)).expect("counted");
+        assert_eq!(cut.coverage, "matches_total");
     }
 
     #[test]
     fn a_whole_listing_counts_nothing() {
         let cuts = cuts_after(&listing("/shots", 40, 40));
-        assert_eq!(cuts.cut_plan_props(THREAD, &plan("/shots", 40)), None);
+        assert_eq!(cuts.cut_plan(THREAD, &plan("/shots", 40)), None);
     }
 
     #[test]
     fn a_plan_in_another_folder_counts_nothing() {
         let cuts = cuts_after(&listing("/shots", 5_000, 200));
-        assert_eq!(cuts.cut_plan_props(THREAD, &plan("/elsewhere", 10)), None);
+        assert_eq!(cuts.cut_plan(THREAD, &plan("/elsewhere", 10)), None);
     }
 
     #[test]
     fn another_thread_or_no_thread_counts_nothing() {
         let cuts = cuts_after(&listing("/shots", 5_000, 200));
         let plan = plan("/shots", 10);
-        assert_eq!(cuts.cut_plan_props(EvidenceScope::Thread(8), &plan), None);
-        assert_eq!(cuts.cut_plan_props(EvidenceScope::NoThread, &plan), None);
+        assert_eq!(cuts.cut_plan(EvidenceScope::Thread(8), &plan), None);
+        assert_eq!(cuts.cut_plan(EvidenceScope::NoThread, &plan), None);
     }
 
     /// The model saw only the latest listing it was handed, so that's the one a plan answers
@@ -229,7 +234,7 @@ mod tests {
     fn the_latest_listing_wins_and_a_problem_result_does_not_erase_it() {
         let cuts = cuts_after(&listing("/shots", 5_000, 200));
         cuts.note_listing(THREAD, &listing("/shots", 40, 40));
-        assert_eq!(cuts.cut_plan_props(THREAD, &plan("/shots", 40)), None);
+        assert_eq!(cuts.cut_plan(THREAD, &plan("/shots", 40)), None);
 
         cuts.note_listing(THREAD, &listing("/shots", 5_000, 200));
         cuts.note_listing(
@@ -240,7 +245,7 @@ mod tests {
                 elided: false,
             },
         );
-        assert!(cuts.cut_plan_props(THREAD, &plan("/shots", 40)).is_some());
+        assert!(cuts.cut_plan(THREAD, &plan("/shots", 40)).is_some());
     }
 
     #[test]
@@ -248,22 +253,6 @@ mod tests {
         let mut result = listing("/shots", 5_000, 200);
         result.elided = true;
         let cuts = cuts_after(&result);
-        assert_eq!(cuts.cut_plan_props(THREAD, &plan("/shots", 10)), None);
-    }
-
-    /// Every value is a bucket or a token: never the folder, a name, or a raw count.
-    #[test]
-    fn every_prop_value_is_a_short_token_or_bucket() {
-        let cuts = cuts_after(&listing("/Users/test_user_10/shots", 5_000, 200));
-        let props = cuts
-            .cut_plan_props(THREAD, &plan("/Users/test_user_10/shots", 12))
-            .expect("counted");
-        for (key, value) in props.as_object().expect("props are an object") {
-            let s = value.as_str().unwrap_or_else(|| panic!("{key} is a string token"));
-            assert!(
-                !s.contains('/') && !s.contains("test_user_10") && s.len() <= 24,
-                "prop '{key}' carries a non-categorical value: {s}"
-            );
-        }
+        assert_eq!(cuts.cut_plan(THREAD, &plan("/shots", 10)), None);
     }
 }

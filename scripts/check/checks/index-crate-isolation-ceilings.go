@@ -162,8 +162,12 @@ var surfaceGuardedCrates = []struct {
 		// with `GroundEntry` and `GroundRootSeen` in it), and how it ended (`GroundOutcome`).
 		// Why it's neither a flag on `cover` nor `CoveredEntry` again, in the audit doc below
 		// under "Coverage".
+		// Raised on 2026-12-26 (#2051): what the app says ABOUT an index, which the frontend and the
+		// agent tools both read: `StepsAheadMs`, `MediaIndexVolumeState`, `EnableIndexingOutcome`.
+		// The tools became a crate, so a type they share with the app has to sit below both. Data
+		// alone; the app fills them in. In the audit doc under "What the app says about an index".
 		Ceilings: surfaceCeilings{
-			RootPromises:   59,
+			RootPromises:   62,
 			HandleMethods:  44,
 			PublicModules:  17,
 			SubsystemItems: 158,
@@ -946,8 +950,11 @@ var surfaceGuardedCrates = []struct {
 		// the wire twin of `AttributesConfig`, so it belongs with the engine's own.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
+		// Raised on 2026-12-26 (#2051): `QuitOutcome` and `QuitAnswer`, what asking to quit answers while
+		// operations run. The gate is the app's, and its `quit` tool is a crate of its own, so the
+		// words between them sit beside `OperationSnapshot`, which they carry.
 		Ceilings: surfaceCeilings{
-			RootPromises:   137,
+			RootPromises:   139,
 			HandleMethods:  76,
 			PublicModules:  1,
 			SubsystemItems: 27,
@@ -1031,10 +1038,13 @@ var surfaceGuardedCrates = []struct {
 		// tag rule all three of the host's evaluators ask; and `ResultStream::takes_rows`,
 		// so a walk past the row cap doesn't read tags nobody will see.
 		Name: "cmdr-search",
+		// Raised on 2026-12-26 (#2051): what a translation answers (`TranslateResult`, `AiTranslateError`,
+		// its kind, and the policy's refusal) sits beside the translated query it carries. The app
+		// calls the model; the dialog's commands and the agent tools' crate read the answer.
 		Ceilings: surfaceCeilings{
 			RootPromises:   40,
 			PublicModules:  12,
-			SubsystemItems: 137,
+			SubsystemItems: 141,
 		},
 	},
 	{
@@ -1142,8 +1152,12 @@ var surfaceGuardedCrates = []struct {
 		// `server_fields`: the name and start-folder rules every store shares. A new item is
 		// argued in `crates/cmdr-saved-servers/DETAILS.md` first.
 		Name: "cmdr-saved-servers",
+		// Raised on 2026-12-26 (#2051): how a connect to a saved place ended (`ServerConnectOutcome`,
+		// `SavedPlaceRefusal`, `SavedPlaceDial`, `SftpHostKeyIdentity`, `DirectOffScope`) and a host
+		// from the SSH config (`SshHost`, `SshProxy`). The app dials and reads the file; its servers
+		// facade and the agent tools' crate both branch on the answer.
 		Ceilings: surfaceCeilings{
-			RootPromises:   14,
+			RootPromises:   21,
 			PublicModules:  1,
 			SubsystemItems: 12,
 		},
@@ -1256,10 +1270,12 @@ var surfaceGuardedCrates = []struct {
 		// several volumes, one pair at a time, which the batch (one left and one right
 		// volume, rows keyed by a sync session's `ItemId`) can't express.
 		Name: "cmdr-sync",
+		// Raised on 2026-12-26 (#2051): `rel_path`, a row's path under its root, which the app's run and the
+		// agent tools' `compare_folders` name rows by. Two copies would name one row two ways.
 		Ceilings: surfaceCeilings{
 			RootPromises:   8,
 			PublicModules:  8,
-			SubsystemItems: 97,
+			SubsystemItems: 98,
 		},
 	},
 	{
@@ -1543,10 +1559,14 @@ var surfaceGuardedCrates = []struct {
 		// and `ProtectedContent`, how a read of contents and a refusal of one is written down, which
 		// the app's security log and the tools both name: 63 root promises.
 		Name: "cmdr-agent-tools",
+		// Raised on 2026-12-26 (#2051): `granted`, what a calling agent's grant opens on this computer
+		// (`AgentScope`, `Ground`, the functions that read one), its lookup, and its live operations
+		// (`AgentOps`). It came down from the app's `grants/` whole, since the tools' crate judges
+		// every place by it; keeping grants and looking an agent up stay in the app.
 		Ceilings: surfaceCeilings{
-			RootPromises:   63,
-			PublicModules:  6,
-			SubsystemItems: 84,
+			RootPromises:   64,
+			PublicModules:  7,
+			SubsystemItems: 103,
 		},
 	},
 }

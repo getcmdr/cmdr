@@ -28,7 +28,6 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::{ToolError, ToolResult, fit_to_result_budget, flush_pane_state, pane_target_paths, target_pane_state};
-use crate::multi_rename::app_host::app_multi_rename;
 use crate::tools::policy::{CallFacts, Caller, Refusal, ToolCtx, Verdict, admit, note_content_read};
 use crate::tools::read::inspect::Held;
 use crate::tools::refusal_tokens;
@@ -620,7 +619,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
         media_fields_admitted(ctx.caller())?;
         // What a person's open sheet read went through links.
         let open = match ctx.reads_through_links() {
-            true => app_multi_rename().media_over(&volume_id, &folder),
+            true => (from_app().renames.media_over)(&volume_id, &folder),
             false => Vec::new(),
         };
         // No one watches this read's progress: the call's answer is its end.

@@ -36,6 +36,7 @@
 //! `table.rs` is the data the macro expands. Layering: the table depends on the `actions` handlers and
 //! on `schemas`.
 
+use crate::tools::from_app::from_app;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -88,7 +89,7 @@ impl Needs {
 
     /// Whether the OS this build runs on offers it.
     pub fn met_here(self) -> bool {
-        self.met_by(&crate::platform::capabilities())
+        self.met_by(&(from_app().capabilities)())
     }
 }
 

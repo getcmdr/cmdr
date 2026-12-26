@@ -10,6 +10,7 @@
 //! The checks: `server_plan.rs`. The saved servers they read, and the checks the approval runs
 //! again: `cmdr_suggested_ops::server`.
 
+use crate::tools::from_app::from_app;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
@@ -20,7 +21,6 @@ use super::propose::{
     write_group,
 };
 use super::server_plan::{Known, ServerProblem, SshNames, plan_server};
-use crate::network::ssh_config::ssh_hosts_now;
 use crate::tools::policy::{Caller, ToolCtx};
 use crate::tools::{ToolError, ToolResult};
 use cmdr_main_db::AgentDb;
@@ -88,10 +88,10 @@ pub(crate) async fn propose_server_in_thread<R: Runtime>(
     }
     // An outside client's `sshHost` refuses unread: whether a name exists is an answer too.
     let ssh = match proposer {
-        Initiator::Agent if params.get("sshHost").is_some() => SshNames::Known(ssh_hosts_now().await),
+        Initiator::Agent if params.get("sshHost").is_some() => SshNames::Known((from_app().servers.ssh_hosts)().await),
         _ => SshNames::NotForThisCaller,
     };
-    let saved = crate::suggested_ops::saved_servers_now(app);
+    let saved = (from_app().servers.saved)();
     let db_path = app
         .try_state::<AgentDb>()
         .ok_or_else(|| ToolError::internal("Cmdr's suggestion store isn't open yet."))?

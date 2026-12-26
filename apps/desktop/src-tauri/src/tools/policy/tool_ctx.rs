@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{Caller, ToolError, direct_mode, refusal_tokens};
 use crate::tools::ask::AskFacts;
-use cmdr_agent_tools::granted::scope::AgentScope;
+use cmdr_agent_tools::granted::AgentScope;
 use cmdr_agent_tools::granted::{AgentCall, Lookup};
 use cmdr_main_db::types::TurnOrigin;
 

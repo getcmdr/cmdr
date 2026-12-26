@@ -8,7 +8,8 @@
 /// Named after the UI that asks. A new field is a compile error in every arm until each OS
 /// answers it, and in the browser demo's table (`lib/demo/platform.ts`) through the generated
 /// TS type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
+// DEFAULT-OK: an OS that offers nothing, what a caller reads before anything told it the OS.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformCapabilities {
     /// Quick Look previews of the cursor file (`file.quickLook`).

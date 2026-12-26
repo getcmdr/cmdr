@@ -6,10 +6,10 @@
 //! or that a name goes through a proxy: not here, not in a refusal, not in a log line. The names
 //! alone are what the cloud AI disclosure says goes out (`ai.cloudConsent.askCmdr.item.sshNames`).
 
+use crate::tools::from_app::from_app;
 use serde_json::{Value, json};
 
 use super::{ToolResult, fit_to_result_budget};
-use crate::network::ssh_config::ssh_hosts_now;
 use cmdr_saved_servers::SshHost;
 
 /// The most names one answer holds. A person's config has dozens.
@@ -19,9 +19,9 @@ pub fn list_ssh_hosts_schema() -> Value {
     json!({ "type": "object", "properties": {}, "additionalProperties": false })
 }
 
-/// The registry path. The names are already plain, short, and visible (`network::ssh_config`).
+/// The registry path. The names are already plain, short, and visible (the app's `network::ssh_config`).
 pub async fn execute_list_ssh_hosts(_params: &Value) -> ToolResult {
-    Ok(names_answer(&ssh_hosts_now().await))
+    Ok(names_answer(&(from_app().servers.ssh_hosts)().await))
 }
 
 fn names_answer(hosts: &[SshHost]) -> Value {

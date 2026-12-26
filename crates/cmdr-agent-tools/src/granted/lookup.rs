@@ -37,7 +37,7 @@ impl Lookup {
 
     /// An agent standing on a grant, as the book will answer one. ❌ Never compiled outside tests: it
     /// builds a lookup, not a grant, and writes no book.
-    #[cfg(all(any(test, feature = "testing"), unix))] // `grant_rig.rs`, the one caller, places real folders and links
+    #[cfg(any(test, feature = "testing"))]
     pub fn granted_for_test(agent: Arc<AgentCall>, scope: AgentScope) -> Self {
         Self {
             standing: Standing::Granted {

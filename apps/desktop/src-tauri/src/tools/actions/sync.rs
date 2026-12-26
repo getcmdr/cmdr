@@ -15,6 +15,7 @@ use tauri::{AppHandle, Runtime};
 use super::compare::place_both;
 use super::file_ops::open_dialog;
 use super::{ToolError, ToolResult, refuse_while_dialog_blocks};
+use crate::tools::from_app::{NamedOptions, SyncProposal, from_app};
 use crate::tools::policy::ToolCtx;
 
 /// The soft dialog's id, registered by the frontend (`ModalDialog dialogId`).
@@ -62,7 +63,6 @@ fn record_proposal(
     right: &cmdr_fs::location::Location,
     mode: &str,
 ) -> Result<String, ToolError> {
-    use crate::sync::session::{NamedKeys, Proposal};
     let root = |place: &cmdr_fs::location::Location| {
         cmdr_fs::app_path::app_text::read_on_volume(&place.path)
             .map(|root| (place.volume_id.clone(), root))
@@ -74,21 +74,20 @@ fn record_proposal(
         "mirrorRight" => cmdr_sync::model::SyncMode::MirrorRight,
         _ => cmdr_sync::model::SyncMode::CompareOnly,
     };
-    let named = NamedKeys {
+    let named = NamedOptions {
         by: params.get("compareBy").is_some(),
         subfolders: params.get("subfolders").is_some(),
         include_hidden: params.get("includeHidden").is_some(),
         filter: params.get("filter").is_some(),
     };
-    let proposal = Proposal::new(
-        ctx.caller().initiator(),
-        root(left)?,
-        root(right)?,
-        sync_mode,
-        super::compare::parse_compare_options(params)?,
+    Ok((from_app().sync.propose)(SyncProposal {
+        proposer: ctx.caller().initiator(),
+        left: root(left)?,
+        right: root(right)?,
+        mode: sync_mode,
+        options: super::compare::parse_compare_options(params)?,
         named,
-    );
-    Ok(crate::sync::app::app_sync().propose(proposal))
+    }))
 }
 
 /// Opens the sync dialog on two folders, in `mode`, for a person to review and start.

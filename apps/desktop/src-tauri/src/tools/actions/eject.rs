@@ -12,6 +12,7 @@
 //! agent may not branch on (`no-error-string-match` applies to an agent parsing us
 //! too). The message beside it is for a human reading a transcript.
 
+use crate::tools::from_app::from_app;
 use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult};
@@ -33,7 +34,7 @@ pub async fn execute_eject(params: &Value) -> ToolResult {
             )));
         }
     };
-    match crate::volume_lifecycle::eject::eject_scoped(volume_id, scope).await {
+    match (from_app().volumes.eject)(volume_id, scope).await {
         Ok(outcome) => Ok(json!({
             "outcome": outcome_tag(outcome),
             "volumeId": volume_id,

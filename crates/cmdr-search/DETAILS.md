@@ -205,6 +205,10 @@ re-exports), nine public modules, 86 items inside them. An item is `pub` only be
 - **A source over rows in memory** (raised 2026-11-04 to 36 root promises): `MemorySource`, `MemoryRow`, and
   `MemorySourceError`, from a private module. The browser demo's host builds one from its tree. § "Rows held in memory".
 
+- **What a translation answers** (141 items): `TranslateResult`, `AiTranslateError` with its kind, and
+  `ManagedAiRefusal`, in `translate/answer.rs`. The app calls the model (`ai/search_translation.rs`); the search dialog
+  and the agent tools' crate both read the answer.
+
 Raise a ceiling only when the wider surface is genuinely better, said in the commit and here.
 
 ## A live run's reporting (`run.rs`)

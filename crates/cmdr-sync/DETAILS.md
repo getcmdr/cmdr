@@ -326,3 +326,8 @@ a new item beyond those is argued here first.
 `wasm32-unknown-unknown` and the crate is in `websiteDemoInputs` (`crates/cmdr-demo/DETAILS.md` § The build). `walk` and
 `content` are gated on `cmdr_host`, set by `build.rs` through `cmdr-platform-cfg` (`docs/guides/platform-seams.md` §
 "Named cfgs").
+
+## A row's path
+
+`model::rel_path` is the one name a row goes by under its root. The app's run and the agents' `compare_folders` both
+name rows by it, so an answer and a run can't call one row two things.

@@ -342,7 +342,10 @@ parent). A grant of "one item" for such a type is `RootPromises` moving by one a
 `cmdr-archive` the same way, from its own entry in the check. Four buckets here, measured 2026-07-31 and raised once on
 2026-08-05 for the coverage concept above:
 
-- **53 root promises** — the names `lib.rs` exports, `pub mod` included. 44 at the audit, plus coverage's six types (the
+- **What the app says about an index** (three root promises of the 62): `StepsAheadMs`, `MediaIndexVolumeState`, and
+  `EnableIndexingOutcome` (`src/said.rs`). Data the app fills in and both the frontend and the agent tools' crate read,
+  so it sits below both.
+- **62 root promises** — the names `lib.rs` exports, `pub mod` included. 44 at the audit, plus coverage's six types (the
   read half's three on 2026-08-05, the walk half's three the same day), then `CoveragePhase`, `FolderChangeRollup`, and
   `RemovableStop`, one at a time (§ "The 14 the glob was hiding").
 - **41 methods on `Index`** — the 37 above (`follow_volume_move` among them) plus `Index::builder`, which the headline

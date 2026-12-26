@@ -46,6 +46,7 @@ pub mod sensitive;
 pub mod ssh_hosts;
 mod subject;
 pub mod suggestions;
+pub mod window_events;
 
 // `table.rs` expands the `mcp_tools!` macro that `registry` defines, so `registry` comes first.
 #[macro_use]
