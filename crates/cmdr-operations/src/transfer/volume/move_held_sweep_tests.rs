@@ -463,12 +463,13 @@ async fn a_failed_copy_whose_closing_barrier_refuses_keeps_the_held_sources() {
 
 /// Once nothing is left to copy, removing the originals is a stage of its own, so the bar doesn't
 /// sit full with all of it ahead: it counts the sources that landed, from zero to all of them, and
-/// moves no bytes. A sweep between two copies keeps the copy's bar.
+/// moves no bytes. A sweep between two copies keeps the copy's bar, and the last source always waits
+/// for the closing one, however long its copy took.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_closing_sweep_is_a_stage_of_its_own() {
     for (interval, stage) in [
         (Duration::MAX, vec![(0, 3), (1, 3), (2, 3), (3, 3), (3, 3)]),
-        (Duration::ZERO, Vec::new()),
+        (Duration::ZERO, vec![(2, 3), (3, 3), (3, 3)]),
     ] {
         let engine = TestOperations::new();
         let source = volume("Source");
@@ -502,4 +503,37 @@ async fn the_closing_sweep_is_a_stage_of_its_own() {
             .collect();
         assert_eq!(told, stage, "every {interval:?}");
     }
+}
+
+/// One picked folder whose copy outlasts the barrier interval, the everyday move off a server: its
+/// originals go in the closing stage too, where the dialog used to sit at "Moving… 100%" while they
+/// went.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_folder_slower_than_the_interval_still_gets_its_closing_stage() {
+    let engine = TestOperations::new();
+    let source = volume("Source");
+    source.create_directory(app_path!("/album")).await.unwrap();
+    for path in [app_path!("/album/a.txt"), app_path!("/album/b.txt")] {
+        source.create_file(path, b"loose").await.unwrap();
+    }
+    let mut state = engine.new_operation_state(Duration::ZERO);
+    state.barriers = cmdr_fs::durable::DeviceBarriers::with_interval(Duration::ZERO);
+    let events = Arc::new(CollectorEventSink::new());
+
+    run_move(
+        &Arc::new(state),
+        &events,
+        Arc::clone(&source) as Arc<dyn Volume>,
+        &[PathBuf::from("/album")],
+        volume("Dest") as Arc<dyn Volume>,
+    )
+    .await
+    .expect("the move completes");
+
+    assert!(!source.exists(app_path!("/album")).await, "the original is gone");
+    let told: Vec<_> = (events.progress.lock_ignore_poison().iter())
+        .filter(|event| event.phase == WriteOperationPhase::Deleting)
+        .map(|event| (event.files_done, event.files_total))
+        .collect();
+    assert_eq!(told, [(0, 1), (1, 1), (1, 1)]);
 }
