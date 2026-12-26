@@ -229,7 +229,7 @@ auto-connect, suppression, and the restore check in one place, since every recon
 now exists. `crates/cmdr-mtp/src/connection/volume_registrar.rs` defines `MtpVolumeRegistrar` (two `fn` pointers, `attach` and `detach`);
 `volume_wiring.rs` supplies them, and `mtp::install_connection_manager` hands them to the manager it builds at startup,
 before anything can connect a device. A caller driving sessions with no volume registry takes
-`MtpVolumeRegistrar::detached()`. `volume_wiring.rs` is deliberately the twin of `network/smb_upgrade.rs`, which
+`MtpVolumeRegistrar::detached()`. `volume_wiring.rs` is deliberately the twin of `crates/cmdr-network/src/smb_upgrade.rs`, which
 builds and registers the `SmbVolume` while the SMB session layer never does: a wiring module beside the feature, aware
 of both the backend and the registry, with neither aware of it.
 

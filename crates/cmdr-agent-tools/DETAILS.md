@@ -173,10 +173,10 @@ path door calls it with an agent's scope as the check, so a name past the scope'
 **Decision: a `ShareIdentity` is built from proven facts, ❌ not stored text.** The crate compares a `ServerGuidFact`
 (the GUID's canonical text, whether the server minted it, whether a signed-in session recorded it) and an account the
 host already folded. Parsing a stored GUID, telling a Samba (name-derived) one by its bytes, and the guest rule stay in
-the app (`apps/desktop/src-tauri/src/location/share_identity.rs` `from_stored`, over `network::server_guid`), so the
-crate needn't own SMB's persisted `GuidProof` (a serde- and specta-exported store field) or a second GUID parser. The
-cells that start from stored text (a GUID's spelling, the all-zero GUID, a Samba GUID, a guest sign-in, `identity_of`)
-stay in `apps/desktop/src-tauri/src/location/same_share_tests.rs`; the rules over facts are tested here.
+the app (`apps/desktop/src-tauri/src/location/share_identity.rs` `from_stored`, over `cmdr_network::server_guid`), so
+the crate needn't own SMB's persisted `GuidProof` (a serde- and specta-exported store field) or a second GUID parser.
+The cells that start from stored text (a GUID's spelling, the all-zero GUID, a Samba GUID, a guest sign-in,
+`identity_of`) stay in `apps/desktop/src-tauri/src/location/same_share_tests.rs`; the rules over facts are tested here.
 
 **Decision: `VolumeFacts::now` became `location::facts::now`.** An inherent method can't live in the app once the type
 is the crate's, so the app's callers read `crate::location::facts::now()` until each tool moves onto

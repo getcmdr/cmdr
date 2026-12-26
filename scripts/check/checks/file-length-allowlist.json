@@ -21,14 +21,6 @@
       "lines": 969,
       "reason": "TODO: three things share this file and only one of them is the dispatcher the module map names. Move the six macOS post-construction wrappers (`cleanup_macos_menus`, `set_macos_menu_icons`, `set_display_accelerators`, and their three `*_from_command` main-thread hops, lines 34-110) to `macos_passes.rs`: they hold no routing logic at all, just the `run_on_main_thread` hop onto `macos_appkit.rs` and `display_accelerators.rs`, and they only live here because that is where the AppKit seam used to be. Move the native-edit lane (`NativeEditSelector`, `native_edit_selector_for`, `send_native_edit_action`, lines 111-186, plus the `native_edit_selector_tests` module) to `native_edit.rs`, which gives both bars' id-to-selector table one named home next to the `objc2` call that consumes it. That leaves roughly 650 lines: `handle_menu_event` with its per-family branches and the small routing helpers each one reads (`focused_viewer_label`, `viewer_edit_action_for`, `volume_row_action`) plus their tests, which do belong together because the branch order between them is the contract."
     },
-    "apps/desktop/src-tauri/src/network/manual_servers.rs": {
-      "lines": 804,
-      "reason": "TODO: address parsing (`parse_server_address`, `parse_smb_url`, `extract_protocol`, `validate_host`, `parse_port`, `is_ip_address`) is its own concern. Moved into `manual_server_address.rs`, this file keeps the store and the discovery wiring and falls well under 800."
-    },
-    "apps/desktop/src-tauri/src/network/share_list_volume_test.rs": {
-      "lines": 1216,
-      "reason": "TODO: split by concern: the hidden-share listing cells (smb2 0.43.3 `include_hidden`) can move to a sibling `share_list_volume_hidden_test.rs` beside the existing listing, sign-in, and refresh cells"
-    },
     "apps/desktop/src-tauri/src/redact/tests.rs": {
       "lines": 1215,
       "reason": "TODO: move the Windows-path and mount-owner case tables into `redact/path_tests.rs` beside `prose_tests.rs`; the file crossed 1,200 when its fixture names became the longer obviously-fake ones (`test_user_N`, `testshare`) and rustfmt wrapped the case tuples"
@@ -280,6 +272,10 @@
     "crates/cmdr-mtp/src/connection/mod.rs": {
       "lines": 1204,
       "reason": "TODO: split; the file even carries a comment listing which impl blocks live in submodules, and two more belong there. Move `connect` with `resolve_device_location_id`, `open_device`, `probe_write_capability`, and `get_storages` (roughly 400 lines, one device-open conversation end to end) to `connect.rs`, and the storage-level handlers `handle_storage_added`, `handle_storage_removed`, `invalidate_storage_cache`, and `get_live_storage_space` (roughly 230) to `storage_ops.rs`. That leaves the vocabulary (`MtpDisconnectReason`, `DeviceWatch`, `MtpObjectInfo`, `ConnectedDeviceInfo`, `DeviceEntry`), the `MtpConnectionManager` struct, the priority-gate accessors, `disconnect`, and the small path and icon helpers at roughly 500 lines."
+    },
+    "crates/cmdr-network/src/manual_servers.rs": {
+      "lines": 804,
+      "reason": "TODO: address parsing (`parse_server_address`, `parse_smb_url`, `extract_protocol`, `validate_host`, `parse_port`, `is_ip_address`) is its own concern. Moved into `manual_server_address.rs`, this file keeps the store and the discovery wiring and falls well under 800."
     },
     "crates/cmdr-operations/src/archive_edit/remote_tests.rs": {
       "lines": 1223,

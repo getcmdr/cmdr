@@ -176,11 +176,11 @@
     "apps/desktop/src-tauri/src/mtp/watcher.rs": {
       "outsideSeam": 8
     },
-    "apps/desktop/src-tauri/src/network/smb_mount_gate.rs": {
+    "crates/cmdr-network/src/smb_mount_gate.rs": {
       "negated": 1,
       "outsideSeam": 5
     },
-    "apps/desktop/src-tauri/src/network/smb_server_address.rs": {
+    "crates/cmdr-network/src/smb_server_address.rs": {
       "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/operations_host/backend_suites/mod.rs": {

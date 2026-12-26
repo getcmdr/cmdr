@@ -102,9 +102,9 @@ username (`discovery/DETAILS.md` § "SMB mount sources are percent-escaped").
 Two differences from the macOS twin, both pre-existing: the segments are taken verbatim (percent-decoding is a macOS
 mount-source concern, `discovery/DETAILS.md` § "SMB mount sources are percent-escaped"), and GVFS shares don't come
 through this parser at all but through `parse_gvfs_smb_dirname`, which carries no subpath. That one reads the server,
-share, port, and account off the folder name and URI-decodes each (GVFS's naming: `network/DETAILS.md` § "Linux GVFS
-folder names"); `get_smb_mount_info` asks it first, for a share folder only, so every SMB identity read on Linux takes
-the same door.
+share, port, and account off the folder name and URI-decodes each (GVFS's naming: `crates/cmdr-network/DETAILS.md` §
+"Linux GVFS folder names"); `get_smb_mount_info` asks it first, for a share folder only, so every SMB identity read on
+Linux takes the same door.
 
 ## A path inside a GVFS share resolves to the share
 

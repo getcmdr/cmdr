@@ -531,7 +531,7 @@ describeSmb('Servers list survives: SMB servers', () => {
 
   /**
    * #324, literally: opening the Servers list asks NO server for its shares, read off the backend's share-listing
-   * tally (`network/share_listing_tally.rs`). The rows come from memory, the stores, and the mount table; a saved
+   * tally (`crates/cmdr-network/src/share_listing_tally.rs`). The rows come from memory, the stores, and the mount table; a saved
    * server's shares are read when a pane opens its share list, and a server Cmdr only found the same.
    */
   test('SMB: opening the Servers list asks no server for its shares, saved or found', async ({ tauriPage }) => {

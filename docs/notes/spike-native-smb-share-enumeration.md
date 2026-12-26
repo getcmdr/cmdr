@@ -8,7 +8,7 @@ Cmdr's SMB share listing falls back, for older servers where the pure-Rust `smb2
 `smbutil view //user:password@host`. That leaks the password into the process argument list (`ps aux` /
 `/proc`-equivalent) for the ~sub-second the child runs. (See the `// SECURITY:` block in
 `apps/desktop/src-tauri/src/network/smb_smbutil.rs` and the "Credential channel" section of
-`apps/desktop/src-tauri/src/network/CLAUDE.md`.)
+`crates/cmdr-network/CLAUDE.md`.)
 
 Is there a native macOS framework API to **enumerate the shares** on an SMB server, passing credentials **in memory**
 (never via argv/CLI), callable from Rust FFI, to replace that shell-out?

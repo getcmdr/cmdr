@@ -945,10 +945,9 @@ the share stores composed answers the kernel's decomposed spelling with `STATUS_
 `crates/cmdr-smb/DETAILS.md` § "SMB names are opaque bytes").
 
 - **The pane's open is the volume's pane read.** `list_as_stored` reads through `Volume::list_directory_for_pane`, the
-  one read a backend may spend a dial or a Keychain ask on (a server's share list,
-  `apps/desktop/src-tauri/src/network/DETAILS.md` § "A server's share list is a listing on the `network` volume").
-  `entries_as_stored` (Ask Cmdr's `list_dir`) and a respell take the plain `list_directory_with_cancel`: no person
-  opened anything there.
+  one read a backend may spend a dial or a Keychain ask on (a server's share list, `crates/cmdr-network/DETAILS.md` § "A
+  server's share list is a listing on the `network` volume"). `entries_as_stored` (Ask Cmdr's `list_dir`) and a respell
+  take the plain `list_directory_with_cancel`: no person opened anything there.
 - **The pane seam lists as stored.** `read_directory_with_progress` lists through `list_as_stored`: as given first (free
   on the happy path), and only on `NotFound` asks `Volume::find_stored_spelling`, then lists what it answers. From there
   on the listing IS the stored spelling: `CachedListing::path`, the watch, the overlays, the index enrich, and every
@@ -956,15 +955,16 @@ the share stores composed answers the kernel's decomposed spelling with `STATUS_
   history entry in place (`navigate.ts::adoptStoredSpelling`), so there's no Back step to the other spelling and a
   pinned tab doesn't fork. Favorites stay as the user wrote them: we don't silently edit something a person authored,
   and the cost is one resolve per click, remembered per share until the folder changes.
-- **A backend swap respells what's open.** When `network/smb_upgrade.rs` hands a share from the kernel mount to a direct
-  connection, `respell_listings_on_volume` re-reads each open listing on it through the new backend, holding the
-  directory's refresh turn (`refresh.rs`'s `refresh_turn`). A listing whose path changed spelling is re-keyed, its
-  entries are written whole (the diff matches rows by name, so it can't see every path changing), and the pane adopts
-  the path from `listing-respelled` and refetches its rows. That sweep sees only listings already cached, and a pane
-  landing on the share starts the upgrade the moment it starts listing (`network/smb_pane_upgrade.rs`), so the swap
-  often lands mid-read. So `read_directory_with_progress`, right after its cache insert, re-reads its own listing when
-  the registry no longer serves the id with the backend that read it (`respell_if_read_by_a_replaced_backend`, pointer
-  identity): a swap before the insert is caught there, one after it by the sweep.
+- **A backend swap respells what's open.** When `crates/cmdr-network/src/smb_upgrade.rs` hands a share from the kernel
+  mount to a direct connection, `respell_listings_on_volume` re-reads each open listing on it through the new backend,
+  holding the directory's refresh turn (`refresh.rs`'s `refresh_turn`). A listing whose path changed spelling is
+  re-keyed, its entries are written whole (the diff matches rows by name, so it can't see every path changing), and the
+  pane adopts the path from `listing-respelled` and refetches its rows. That sweep sees only listings already cached,
+  and a pane landing on the share starts the upgrade the moment it starts listing
+  (`crates/cmdr-network/src/smb_pane_upgrade.rs`), so the swap often lands mid-read. So `read_directory_with_progress`,
+  right after its cache insert, re-reads its own listing when the registry no longer serves the id with the backend that
+  read it (`respell_if_read_by_a_replaced_backend`, pointer identity): a swap before the insert is caught there, one
+  after it by the sweep.
 - **Files from outside Cmdr respell where they enter.** A Finder drag-in and a paste of files copied in Finder hand over
   kernel-mount paths (`/Volumes/<share>/…`), which route to the direct SMB volume when the share has one
   (`resolveSourceVolumeId`). The frontend asks `stored_spellings`

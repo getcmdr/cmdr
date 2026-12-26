@@ -141,8 +141,8 @@ shutdown **within one process**.
 ### The real bug: one SMB share reached at three addresses becomes three volumes
 
 `smb_volume_id(server, port, share)` keys a volume on the **server address as the mount records it**
-(`apps/desktop/src-tauri/src/network/smb_upgrade.rs:32-38, 51-60`). `identity_from_statfs` canonicalizes by reading
-`statfs`, and its doc comment already names this failure class:
+(`crates/cmdr-network/src/smb_upgrade.rs:32-38, 51-60`). `identity_from_statfs` canonicalizes by reading `statfs`, and
+its doc comment already names this failure class:
 
 > The two travel together because they come from the same `statfs` row and are answers to the same question. Deriving
 > them apart is how a mount ends up keyed as one share and addressed as another. (`smb_upgrade.rs:26-29`)

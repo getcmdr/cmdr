@@ -981,8 +981,8 @@ no session behind it, so every listing on it would refuse until something dials.
 ### A place whose root moved under the pane
 
 `volume-root-follow.ts` answers `volume-root-changed`: saving an edit to a CONNECTED place moved its root, its start
-folder, or both (`apps/desktop/src-tauri/src/network/DETAILS.md` § "Editing a connected place"), or a mounted drive was
-renamed (`crates/cmdr-volumes/src/registry/DETAILS.md` § "A renamed drive"). Where each path goes is
+folder, or both (`crates/cmdr-network/DETAILS.md` § "Editing a connected place"), or a mounted drive was renamed
+(`crates/cmdr-volumes/src/registry/DETAILS.md` § "A renamed drive"). Where each path goes is
 `../navigation/root-change-follow.ts`; this module applies that rule, in one order:
 
 1. ❗ **The volume store's row moves first** (`applyVolumeRootChanged`). The event arrives before the debounced
@@ -2347,7 +2347,7 @@ share (`../network/DETAILS.md` § "`..` out of a share's top folder"), an SFTP, 
 root → the Servers list on its row, and an S3 bucket opened as its own place → its account's bucket list on the bucket.
 
 - **Rust says where, on every listing** (`listing-complete`'s `topFolderParent` and `atVolumeTop`, and `listing-error`'s
-  `topFolderParent` for the error screen; `src-tauri/src/network/DETAILS.md` § "`..` out of every server's top folder").
+  `topFolderParent` for the error screen; `crates/cmdr-network/DETAILS.md` § "`..` out of every server's top folder").
   ❌ No `if s3` / `if sftp` in the pane: the one kind-shaped answer is Rust's `switch`. A share leaves through its share
   list's door (the arrival lands on the share by name and raises the hint), every other `..` by path: in place
   (`loadDirectory` with `selectPath`), or onto another volume (`onVolumeChange`, exact, with the row queued as the tab's
@@ -2375,7 +2375,7 @@ The `network` volume at `smb://<server>` (exactly one authority, no share) is th
 `network` kind (the Servers list, a listing too: `../network/DETAILS.md` § "The Servers list as a listing"), and a
 share's own `smb://<server>/<share>` is `network` too (a share is mounted, never listed). The ONE routing rule is
 `#lib/servers/share-list-path.ts::isShareListLocation`, which `capabilitiesForPane` answers from; ❌ no other site reads
-the path as a share list. The listing is the backend's (`SmbServerVolume`, `src-tauri/src/network/DETAILS.md`), so the
+the path as a share list. The listing is the backend's (`SmbServerVolume`, `crates/cmdr-network/DETAILS.md`), so the
 pane renders the standard list.
 
 - **The row**: a real listing with a `..`, mirrored to MCP, and nothing else: no writes, no source, no index, no poll,

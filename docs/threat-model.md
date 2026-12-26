@@ -221,8 +221,7 @@ risk.
     session rejected, SMB 3.1.1 pre-auth integrity and a signed final session setup against downgrade, a guest session
     refused when a named login was asked for, and a frame size cap. A refused reply drops the session and tells the
     person (a toast per server, plus the transfer's own stopped reason); a refused guest session is its own pane state.
-    Credentials in the Keychain, keyed by server (`crates/cmdr-smb/CLAUDE.md`,
-    `apps/desktop/src-tauri/src/network/CLAUDE.md`).
+    Credentials in the Keychain, keyed by server (`crates/cmdr-smb/CLAUDE.md`, `crates/cmdr-network/CLAUDE.md`).
   - **SFTP**: trust on first use with a prompt, a changed host key stops the connection, a revoked key is a hard stop,
     and `~/.ssh/known_hosts` is read but never written. No agent forwarding (`crates/cmdr-sftp/DETAILS.md` § Host-key
     trust, § The auth ladder).

@@ -38,8 +38,9 @@ edit to eject would rebuild 24,000 lines of network.
    app asks for) and `secrets.rs` (the one store). Both re-export what callers ask, so few changed. § "What piece 3
    taught".
 4. **The network** (`network`, 24,125 / 23,752) into `cmdr-network`. The largest; two landings.
-   - First landing, still in the app: done. `network` takes everything as arguments, from `network/from_app.rs`'s
-     `FromApp`; the app keeps the one instance in `network_host.rs`, answered by `host_wiring/network.rs`.
+   - First landing, still in the app: done. `network` takes everything as arguments, from
+     `crates/cmdr-network/src/from_app.rs`'s `FromApp`; the app keeps the one instance in `network_host.rs`, answered by
+     `host_wiring/network.rs`.
    - Second landing: the move. What's left, and in what order: § "Piece 4: the move".
 5. **The drives' life** (`volume_lifecycle` and the volume wiring, 16,365 / 13,932) into `cmdr-drives`.
    - Needs: registry 26, broadcast 25, listings 15, index 12, host 6, write engine 3: 87 calls.
@@ -150,7 +151,7 @@ and `ignore_poison` don't count: each re-exports a crate, so the script renames 
   already (`events/network_mapping.rs`).
 - **Tests that must stay in the app**, since their subject is above the network: the `smb_switched_off*` suites (write
   engine, viewer), the engine cells of `share_list_volume_test.rs`, and the four SFTP and WebDAV cells that go through
-  `commands::servers`. The rest only need `network::testing` to build its registry and host without the app's.
+  `commands::servers`. The rest only need `cmdr_network::testing` to build its registry and host without the app's.
 - The script has to reach strings too: 14 `deserialize_with = "crate::state_recovery::lenient_entries"`.
 
 **Would I cut the move in two? Yes, but not by files.** First a small landing in the app that hands in the answers above

@@ -5,7 +5,7 @@
     "apps/desktop/src-tauri/src/error_reporter/breadcrumbs.rs": 3,
     "apps/desktop/src-tauri/src/mcp/auth.rs": 2,
     "apps/desktop/src-tauri/src/mcp/server.rs": 4,
-    "apps/desktop/src-tauri/src/network/smb_cache.rs": 3,
+    "crates/cmdr-network/src/smb_cache.rs": 3,
     "apps/desktop/src-tauri/src/quick_look/controller.rs": 3,
     "crates/cmdr-fs/src/entry.rs": 4,
     "crates/cmdr-git/src/repo.rs": 3,

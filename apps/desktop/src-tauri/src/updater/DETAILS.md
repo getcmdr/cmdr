@@ -289,7 +289,7 @@ three of three, 2026-11-06; `docs/notes/local-network-after-update-2026-11-06.md
 - Only an installed production copy does it (`skip_reason` none, in an Applications folder), on its own 8 MB-stack
   thread, since LaunchServices answers over XPC.
 - The backstop when it doesn't help: the share notice speaks up about a dial this Mac blocked on that launch
-  (`../network/DETAILS.md` § This Mac refusing the route).
+  (`crates/cmdr-network/DETAILS.md` § This Mac refusing the route).
 
 ## The restart, and a second Dock icon
 

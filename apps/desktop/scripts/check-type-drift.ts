@@ -15,9 +15,8 @@ const RUST_FILES = [
   'src-tauri/src/file_system/operations.rs',
   'src-tauri/src/file_system/write_operations.rs',
   'src-tauri/src/file_system/volume_manager.rs',
-  'src-tauri/src/network/discovery.rs',
-  'src-tauri/src/network/smb_client.rs',
-  'src-tauri/src/network/known_shares.rs',
+  '../../crates/cmdr-network/src/smb_client.rs',
+  '../../crates/cmdr-network/src/known_shares.rs',
 ]
 // The hand-written barrel and the two vocabularies it re-exports from their owners.
 const TS_TYPES_FILES = [
@@ -33,6 +32,7 @@ const INTERNAL_RUST_TYPES = new Set([
   'WriteOperationState', // Internal state tracking
   'ConflictResolutionResponse', // Internal response handling
   'KnownSharesStore', // Internal storage wrapper
+  'CompletedMove', // A moved server's old and new keys, never crosses IPC
   'GuestAttempt', // A listing-call argument, never crosses IPC
   // Note: ListingStatus has a known TypeScript/Rust mismatch that works due to
   // how the frontend handles it. The Rust uses tag="status" but TS uses plain strings.

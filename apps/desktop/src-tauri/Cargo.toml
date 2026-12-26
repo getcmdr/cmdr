@@ -92,7 +92,7 @@ cmdr-archive = { path = "../../../crates/cmdr-archive" }
 # The SMB protocol layer: the share-listing vocabulary, the smb2 error
 # classification, and the address builder. No `tauri` in its tree, so
 # `cargo check -p cmdr-smb` verifies it without building the app. Discovery,
-# mounts, the keychain, and every event stay here in `network/`.
+# mounts, the keychain, and every event are `cmdr-network`'s and the app's.
 cmdr-smb = { path = "../../../crates/cmdr-smb" }
 # The SFTP backend: the `Volume` over one SSH connection, the auth ladder, the
 # host-key trust decision, and the byte path. No `tauri` in its tree, so
@@ -158,7 +158,7 @@ cmdr-agent = { path = "../../../crates/cmdr-agent" }
 cmdr-tools = { path = "../../../crates/cmdr-tools" }
 # The vocabulary of the saved servers: which server to dial, a Servers list row, an S3
 # place's provider and ids, and the name and start-folder rules. No `tauri` in its tree;
-# the stores, the listing, and the dials are `network/`'s and `saved_servers/`'s.
+# the stores, the listing, and the dials are `cmdr-network`'s and `saved_servers/`'s.
 cmdr-saved-servers = { path = "../../../crates/cmdr-saved-servers" }
 # The mirror of what the UI knows (panes, open dialogs, the password prompt, recent endings)
 # that the agent tools read. No `tauri` in its tree; `ui_state/` holds the commands that push.

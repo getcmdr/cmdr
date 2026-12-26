@@ -141,13 +141,13 @@ switching volumes. Runs checks **in parallel** with 500ms frontend timeouts per 
 4. Default: `~` for `DEFAULT_VOLUME_ID`, else `firstLandingOn(volumePath, landingPath)`
 
 `firstLandingOn` is the volume's landing. For a server place that's its start folder, else, on SFTP, the account's home
-folder (`VolumeInfo.landingPath`, minted in Rust by `network/server_places.rs`). `landing` is asked only here, through
-`volume-landing.ts`: ❗ for SFTP that asks the backend (`place_landing`), ❌ not the row, which learns the home folder a
-`volumes-changed` debounce after the connect. Everything else lands at its root, except a phone: an `adb://<serial>`
-root becomes `adb://<serial>/sdcard`, where the user's own files are. ❗ It is a LANDING rule reached only by arm 4, ❌
-never a different volume root: the root is unchanged, one Backspace away, and shown in the breadcrumb, and a remembered
-path (arm 3) still wins. Why a phone lands there, and why `/data` is never hidden: `#lib/adb/DETAILS.md` § "Where a
-phone's first navigation lands".
+folder (`VolumeInfo.landingPath`, minted in Rust by `crates/cmdr-network/src/server_places.rs`). `landing` is asked only
+here, through `volume-landing.ts`: ❗ for SFTP that asks the backend (`place_landing`), ❌ not the row, which learns the
+home folder a `volumes-changed` debounce after the connect. Everything else lands at its root, except a phone: an
+`adb://<serial>` root becomes `adb://<serial>/sdcard`, where the user's own files are. ❗ It is a LANDING rule reached
+only by arm 4, ❌ never a different volume root: the root is unchanged, one Backspace away, and shown in the breadcrumb,
+and a remembered path (arm 3) still wins. Why a phone lands there, and why `/data` is never hidden:
+`#lib/adb/DETAILS.md` § "Where a phone's first navigation lands".
 
 ### Picking a volume itself (`picked-volume-path.ts`)
 
@@ -453,7 +453,7 @@ while the switch is on, so the backend's "a manual connect turns the switch back
 inputs are current when the submenu opens: the switch values are re-fetched on every switcher open (the submenu
 re-derives when they land), and `connectionState` rides the live volume list. The fix's label stays its own key
 (`connectDirectlyNow`), apart from the chip popup's `connectDirectly`: a different surface, and "now" marks it as a
-one-time act beside a setting. What the switch is and where it's enforced: `src-tauri/src/network/DETAILS.md` § "The
+one-time act beside a setting. What the switch is and where it's enforced: `crates/cmdr-network/DETAILS.md` § "The
 per-share direct-connection switch".
 
 ### Eject button
@@ -564,7 +564,7 @@ automatically", so every switch behaves alike: the next open shows the new state
 A switch writes through a NARROW command that moves its one field (`set_place_auto_reconnect`, like `set_place_pinned`),
 ❌ never `update_saved_server` with the whole record: a menu holds a snapshot from when it opened, and writing that back
 would clobber a sheet edit saved since. The narrow command still moves both copies the sheet's save moves, the store and
-a connected volume's live switch (`apps/desktop/src-tauri/src/network/DETAILS.md` § "The two per-server switches").
+a connected volume's live switch (`crates/cmdr-network/DETAILS.md` § "The two per-server switches").
 
 **Adding a per-row checkbox**: `row-menu.ts`'s header says where (a `RowToggleKind` member, a `VolumeRowFacts` field, a
 `rowToggles` entry, and the two `flipToggle` maps, each a `Record<RowToggleKind, …>` that won't compile until handled).

@@ -13,7 +13,7 @@ an unmount ask, and an unmount mean to Cmdr.
 
 ## Must-knows
 
-- **❌ `volumes`, `file_system`, and `network` never name this module**, nor does anything they use: it sits above them
+- **❌ `volumes` and `file_system` never name this module**, nor does anything they use: it sits above them
   (`module-pairs`).
 - **Every app-side index stop of a removable drive and every non-root index start goes through `drive_release`**, ❌
   never a bare `Index::start_volume` / `rescan_volume` / `cover` / `stop_removable_volume`. ❌ Never take the gate's lock

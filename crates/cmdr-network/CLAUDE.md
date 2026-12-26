@@ -1,60 +1,37 @@
-# Network support
+# cmdr-network
 
-The app-side half of SMB, plus the saved-server stores and connect wiring SFTP, WebDAV, S3, and NFS share. Protocol
-layers: `crates/cmdr-smb/`, `crates/cmdr-sftp/`, `crates/cmdr-webdav/`, `crates/cmdr-s3/`, `crates/cmdr-nfs/`. Frontend:
-`apps/desktop/src/lib/servers/CLAUDE.md` and `apps/desktop/src/lib/file-explorer/network/CLAUDE.md`.
+Finding, saving, mounting, and connecting servers: the app-side half of SMB, plus the saved-server stores and connect
+wiring SFTP, WebDAV, S3, and NFS share. No `tauri`; commands and events are the app's. Protocols: `crates/cmdr-smb/` and
+its siblings. Frontend: `apps/desktop/src/lib/servers/CLAUDE.md`,
+`apps/desktop/src/lib/file-explorer/network/CLAUDE.md`.
 
-## Module map
-
-SMB (discovery, share listing with CLI fallbacks, `os_mount/`, the OS-mount → direct upgrade), SFTP, WebDAV, S3, and NFS
-(host keys, a saved-server store each, ❗ one entry per PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and
-registers), and their shared seams (`connect_wiring.rs`, `server_list_file.rs`, `one_shot_credentials.rs`,
-`credential_store.rs`). News: `events.rs`. Share lists: `share_list_volume.rs` (❗ only a pane's open dials, #324);
-Servers rows: `servers_listing.rs` over `saved_listing/`, `servers_relist.rs`. `~/.ssh/config`: `ssh_config/`.
+- SMB: `mdns_discovery.rs`, `smb_client.rs` (listing), `os_mount/`, `smb_upgrade.rs` (OS mount → direct).
+- Per protocol: a saved-server store and a `*_volume_wiring.rs` that dials and registers.
+- Rows: `servers_listing.rs` over `saved_listing/`. What the app hands in: `from_app.rs`.
 
 ## Must-knows
 
-- **The Keychain is read once per key, only for a person** (`keychain::read_*_credentials_once`, `CredentialLookup`).
-- **A secret reaches a dial through `SecretOffer` or the store, ❌ never a `password` param.** `remember: false` writes
-  nothing (`one_shot_credentials.rs`).
-- **Key everything by `(host, port, username)`**, ❌ never the host alone; a trusted host KEY keys
-  `(host, port, algorithm)`. ❌ Never write to `~/.ssh` or run `ssh`.
-- **Credentials never go into argv**: `smbclient` via a 0o600 `-A` file, `gio mount` via stdin, `build_smbutil_url`
-  passwordless only.
-- **Compare servers by identity (`server_identity::same_server*`), ❌ never by string**, and ❌ never ship a
-  server-keyed map over IPC: answer a lookup.
-- **NFC-fold every SMB server and share name you send, key, or compare** (❌ never the password, ❌ never a path inside
-  the share, which goes out byte-for-byte), or `TreeConnect` answers `STATUS_BAD_NETWORK_NAME`.
-- **mDNS browses only under a `DiscoveryLease`** (`discovery_gate.rs`), and identity reads `fresh_discovered_hosts`, ❌
-  never the display-only `cached_discovered_hosts`: a stale pairing must never match two servers.
-- **Every NetFS mount sets `UIOption = NoUI`**, or NetAuthAgent pops a dialog and blocks the mount.
-- **Re-register via `register_replacing_predecessor` (SMB) or `install_retiring_incumbent`**, which retire through
-  `on_superseded`; ❌ never a bare overwrite or `on_unmount`, which cuts in-flight transfers. An EDIT to a connected
-  SFTP/WebDAV place shares its session instead: `live_server_edit.rs` (`DETAILS.md` § "Editing a connected place").
-- **Drop a place's session through `server_places::disconnect_place_inner`, ❌ never a wiring's own `disconnect`**: it
-  emits the `VolumeUnmounted` that sends a pane standing on the place home. Eject too.
-- **What a person switched off closes at once and stays off** (`smb_direct_off.rs`): both direct-connection switches,
-  read under `lock_volume_upgrade` before a dial and after, a click's included (`AskedBy`). ❗ Every session lands
-  through `register_session_unless_switched_off`. Auto upgrades dial through `register_smb_volume`, agents and the
-  indexer through `connect_directly_unless_switched_off`, ❌ never a click's `connect_directly` (`DETAILS.md`).
-- **Build every SMB kernel-mount volume through `smb_mount_gate::{mount_volume, os_mount_volume}`**, ❌ never a bare
-  `volumes::local_volume_on_mount(.., SmbShare)`: under "Always require SMB encryption" that bypass browses an
-  unencrypted mount (`DETAILS.md` § "Requiring SMB encryption").
-- **A mount's volume ID and anchor come off ONE `statfs` row** (`identity_from_statfs`), ❌ never derived apart. Every
-  mount read on an async path is bounded (`MOUNT_READ_LIMIT`).
-- **Take what you use as an argument, ❌ never `network_host::network()`** (`from_app.rs`).
-- **Every SMB subprocess takes a deadline** via `cmdr_os_shell::subprocess::output_within`, ❌ not a `timeout` around
-  `spawn_blocking`.
-- **Read a refusal by status AND step (`RefusedAt::of`), ❌ never off `is_auth_error` alone**: access denied at
-  TreeConnect is the share turning an account away, not a wrong password.
-- **❌ A `network` type must not be constructible from a backend type**: a `From` impl welds a module cycle.
-- **Forgetting a server's SMB password takes only its own entries** (`keychain::forget_server_credentials`): every name
-  on ITS port, plus a port-less entry only when a lookup noted finding its password there (`note_found_under_portless`).
-  ❌ Never delete a port-less key blind: it's also the 445 server's key. Every SMB secret Forget resolves its names
-  through `smb_hosts::smb_secret_scope`, ❌ never a row's server name alone (#915).
-- **Saved-server lists: `server_list_file::{read, save}`, `lenient_entries` fields**, ❌ never `unwrap_or_default`.
-- **Only a person's yes adds an SMB link consent** (`smb_link_consents.rs`): ❌ no agent tool may reach `allow`.
-- **Only Cmdr's own mounts (and a favorite on an unsaved share) save an SMB share** (`smb_saved_shares.rs`), keyed by
-  server + share with the id the mount reported, ❌ never by account. An upgrade or watcher writing one invents history.
+- **Take what you use as an argument**; `FromApp` is for the border. **Log lines name their target.**
+- **The Keychain is read once per key, only for a person** (`read_*_credentials_once`).
+- **A secret reaches a dial through `SecretOffer` or the store, ❌ never a `password` param or argv.**
+- **Key by `(host, port, username)`, ❌ never the host alone**; a host KEY by `(host, port, algorithm)`. ❌ Never write
+  to `~/.ssh` or run `ssh`.
+- **Compare servers by `server_identity::same_server*`, ❌ never by string**, and ❌ never send a server-keyed map over
+  IPC.
+- **NFC-fold every SMB server and share name**, ❌ never a password or a path inside the share.
+- **Identity reads `fresh_discovered_hosts`, ❌ never `cached_discovered_hosts`**; mDNS browses only under a
+  `DiscoveryLease`.
+- **Mounts**: `UIOption = NoUI` always; build volumes through `smb_mount_gate`, or required encryption is bypassed; ID
+  and anchor come off ONE `statfs` row; bound every mount read (`MOUNT_READ_LIMIT`) and subprocess (`output_within`).
+- **Re-register via `register_replacing_predecessor` or `install_retiring_incumbent`**, ❌ never a bare overwrite: it
+  cuts transfers. Drop a session only through `disconnect_place_inner`.
+- **What a person switched off stays off**: sessions land through `register_session_unless_switched_off`; agents and the
+  indexer dial through `connect_directly_unless_switched_off`.
+- **Read a refusal by status AND step (`RefusedAt::of`).**
+- **❌ No type here may be constructible from a backend type**: a `From` impl welds a cycle.
+- **Forget takes only its own SMB entries**, by `smb_secret_scope`; ❌ never a port-less key blind.
+- **Saved lists go through `server_list_file::{read, save}`** with `lenient_entries`, ❌ never `unwrap_or_default`.
+- **Only a person's yes adds an SMB link consent**, and only Cmdr's own mounts, a named Add, or a favorite save a share.
 
-Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here.
+The public surface is capped (`index-crate-isolation`). Depth for each rule, architecture, and decisions: `DETAILS.md`.
+Read it before any non-trivial work here.

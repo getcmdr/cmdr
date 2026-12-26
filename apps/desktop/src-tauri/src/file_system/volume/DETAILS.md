@@ -51,8 +51,8 @@ the crate boundary is what makes that a compile error rather than a habit.
      `InMemoryVolume` (in `cmdr-fs`) is the test and stress fixture.
 3. **The app-side half of each backend.** What a backend can't answer from its protocol alone, and what must know the
    concrete type: discovery UI, the keychain, the OS mount, the ptpcamerad workaround, and REGISTRATION. A backend never
-   registers itself; a wiring module (`network/smb_upgrade.rs`, `network/sftp_volume_wiring.rs`,
-   `network/webdav_volume_wiring.rs`, `adb/`, `mtp/volume_wiring.rs`) mints the volume, hands it the app's `VolumeHost`
+   registers itself; a wiring module (`crates/cmdr-network/src/smb_upgrade.rs`, `crates/cmdr-network/src/sftp_volume_wiring.rs`,
+   `crates/cmdr-network/src/webdav_volume_wiring.rs`, `adb/`, `mtp/volume_wiring.rs`) mints the volume, hands it the app's `VolumeHost`
    (`volume_host::host()`), and inserts it. Device backends also register a `DeviceVolumeProvider`
    (`device_volumes.rs`) so the volume list and eject can fold over them. Beside it sits the listing engine's overlay
    seam, `crates/cmdr-listing/src/host/overlays.rs`: a `ListingOverlay` (handed over by `host_wiring::listing::install`) contributes extra rows to ONE directory's listing, folded

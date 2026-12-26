@@ -1,7 +1,7 @@
 /**
  * Where a volume opens when nobody named a folder and nothing is remembered about it.
  *
- * Rust decides it (`network/server_places.rs`), and the volume row carries the answer as
+ * Rust decides it (`crates/cmdr-network/src/server_places.rs`), and the volume row carries the answer as
  * `landingPath`. ❗ An SFTP server with no start folder opens in the account's home folder,
  * which only a connect learns, and the row catches up a debounce later. So for SFTP the
  * backend is asked at the moment of landing, or a server opened right after its connect

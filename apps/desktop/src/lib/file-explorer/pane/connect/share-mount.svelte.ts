@@ -9,7 +9,7 @@
  * controller's: a pinned tab opens the list in a new pane component.
  *
  * ❗ **No credential lives here.** A mount with none signs in with the server's session
- * credential on the backend (`network/share_list_sign_in.rs::mount_with_session`); only an
+ * credential on the backend (`crates/cmdr-network/src/share_list_sign_in.rs::mount_with_session`); only an
  * answer the person types on the sheet crosses, once, for that one remount, and ❌ nothing
  * here keeps its password: Try again mounts with none.
  */

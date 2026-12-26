@@ -4588,7 +4588,7 @@ comes back in one run; a long batch whose first rows reached the log), `src/rena
 two-step case change, on Linux too), `src/in_flight_sweep_parked_tests.rs` (one cell per state of the folder),
 `src/rename/batch_order_tests/killed_tests.rs` (a real process, killed between two real renames),
 `src/rename/real_image.rs` (an APFS image pulled in the middle of a swap and mounted elsewhere, in the `disk-images`
-lane), and the app's `network/smb_switched_off_edits_test.rs`.
+lane), and the app's `network_cells/smb_switched_off_edits_test.rs`.
 
 **Skips are log entries, not rollback units.** Non-landing rows are journaled with `ItemOutcome::Skipped` / `Failed` so
 the operation log stops claiming a smaller batch than the one that ran (they were dropped entirely before). They never

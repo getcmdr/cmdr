@@ -243,7 +243,7 @@ Keep the two paths (os mount for Finder/Terminal compatibility, smb2 direct for 
    (`NetworkMountView`); retry mounts with the entered creds and saves on success.
 4. Don't attempt guest mounts when `authMode === 'creds_required'` and we hold no creds; prompt first
    (`ShareBrowser::activateShare`).
-5. Identity-aware disambiguation + already-mounted short-circuit (`network/server_identity.rs`).
+5. Identity-aware disambiguation + already-mounted short-circuit (`crates/cmdr-network/src/server_identity.rs`).
 
 **P1 – the redesign:** `ServerIdentity`, credential resolver, connect engine, soft login dialog, lifecycle states
 (`NeedsAuth`/`Authenticating`, the `Degraded → NeedsAuth` reauth edge), silent system-Keychain borrow.

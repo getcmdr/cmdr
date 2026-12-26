@@ -116,7 +116,7 @@ All in `store.rs`, unit-tested without disk or an `AppHandle`:
 - `set_shortcut(id, shortcut)` / `set_volume_shortcut(volume_id, shortcut)`: a favorite's or any
   other row's picker letter (§ Picker letters).
 - `follow_share_move(old_id, moved)`: an SMB share whose server moved, at its first mount at the new
-  address (`../network/smb_move_landing.rs`). Re-keyed BY VOLUME ID, with the path rebased from the favorite's
+  address (`crates/cmdr-network/src/smb_move_landing.rs`). Re-keyed BY VOLUME ID, with the path rebased from the favorite's
   own root onto the new mount path. ❌ Never by path prefix: a share's paths are OS paths, and another
   server's same-named share may hold the old mount point by then. Until that mount, the favorite keeps
   the old id, which still names the saved share and dials its new address.
@@ -351,14 +351,14 @@ Servers list path would be written down with nothing able to reopen it.
    unregistered (the Servers list) answers `NotAPlace`.
 
 It answers `FavoriteVolume { id, root, name }` from the resolved row. On macOS the resolver names an
-SMB share the way its switcher row does ("testshare on testnas.local", `network::smb_share_label`),
+SMB share the way its switcher row does ("testshare on testnas.local", `cmdr_network::smb_share_label`),
 so a pick after the share is forgotten says which server it means; a bare share name couldn't. An OS-mounted SMB share
 served by `LocalPosixVolume` reports `BackendKind::Local`, which is admitted like any drive.
 
-**A folder on a share nothing saved saves the share** (D2; the writers: `network/DETAILS.md` § "Saved SMB shares").
+**A folder on a share nothing saved saves the share** (D2; the writers: `crates/cmdr-network/DETAILS.md` § "Saved SMB shares").
 A Finder-mounted share has no `known-shares.json` row, so once it unmounts nothing could dial the
 favorite. For an SMB-scheme volume, `add_favorite` calls
-`network::smb_saved_shares::remember_favorited_share` before persisting: the server, port, share, and
+`cmdr_network::smb_saved_shares::remember_favorited_share` before persisting: the server, port, share, and
 account from the live mount's source, the gate's volume id, `pinned: false`, and ❗ an existing row
 left exactly as it is (pin and account included). Visible effect: the share appears in the Servers
 list, unpinned. Its password lives in Finder's Keychain item, so the first offline pick asks once

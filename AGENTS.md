@@ -117,10 +117,10 @@ Writing them:
   SMB fixtures), `scripts/`.
 - `crates/`: `cmdr-fs` (filesystem vocabulary + host primitives), `cmdr-index` (file, media, folder-importance indexes),
   `cmdr-archive` (zip/tar/7z; a new backend's model), `cmdr-smb` (SMB and its protocol layer), `cmdr-nfs`, `cmdr-s3`,
-  `cmdr-sftp`, and `cmdr-webdav` (those servers), `cmdr-adb` (Android over ADB), `cmdr-mtp` (USB phones), `cmdr-git`
-  (repos, `.git` portal), `cmdr-restic` (restic backups), `cmdr-search` (⌘F), `cmdr-scope` (include and exclude rules),
-  `cmdr-recents`, `cmdr-presets` (preset lists), `cmdr-http` (proxy routing), `cmdr-listing` (pane listings),
-  `cmdr-collation` (filename order), `cmdr-sort` (sort vocabulary), `cmdr-image-formats` (photo/RAW),
+  `cmdr-sftp`, and `cmdr-webdav` (those servers), `cmdr-network` (app-side), `cmdr-adb` (Android), `cmdr-mtp` (USB
+  phones), `cmdr-git` (repos, `.git` portal), `cmdr-restic` (restic backups), `cmdr-search` (⌘F), `cmdr-scope` (include
+  and exclude rules), `cmdr-recents`, `cmdr-presets` (preset lists), `cmdr-http` (proxy routing), `cmdr-listing` (pane
+  listings), `cmdr-collation` (filename order), `cmdr-sort` (sort vocabulary), `cmdr-image-formats` (photo/RAW),
   `cmdr-brief-columns` (Brief columns), `cmdr-cli` (`cmdr`), `cmdr-explorer-command` (Explorer menu DLL), `cmdr-local`
   (local disk), `cmdr-media-meta` (media tags), `cmdr-menu` (menu bar data), `cmdr-operation-log` (mutation journal,
   rollback planner), `cmdr-operations` (write engine), `cmdr-os-shell`, `cmdr-file-tools`, `cmdr-platform-cfg`,

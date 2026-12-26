@@ -45,7 +45,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   drops returns an immediate `false`, so it re-checks `connection_state()` and reports `timedOut: true` unless the
   session is still live, and a transient blip can't evict the user from a network folder. An id nothing registered but
   something still names answers `timedOut: true` too, never a confident `false`: a phone its device provider lists but
-  nobody dialed, or a saved SFTP / WebDAV server nobody connected (`network::server_places::place_root`). On a volume `std::fs`
+  nobody dialed, or a saved SFTP / WebDAV server nobody connected (`cmdr_network::server_places::place_root`). On a volume `std::fs`
   reaches (`local_path()`), both stat it themselves (`path_checks.rs::local_exists`): only `NotFound` / `NotADirectory` is a
   "no", and any other error (EIO, ETIMEDOUT, EACCES from a struggling FUSE daemon like pCloud's) is `timedOut: true`,
   ❌ never a `false` that walks a pane off the drive. Every other volume is asked `Volume::presence`: only `Absent`
@@ -73,7 +73,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `has` / `delete` siblings are crate-internal, reached through `servers.rs`'s `has_server_secret` /
   `forget_server_secret`), and `get_known_sftp_servers`. Cancelling, disconnecting, and forgetting are `servers.rs`'s
   protocol-agnostic `cancel_server_connect` / `disconnect_place` / `forget_server`. ❗ There is
-  deliberately no command that returns a stored secret. The flow behind the commands is `network::sftp_volume_wiring`;
+  deliberately no command that returns a stored secret. The flow behind the commands is `cmdr_network::sftp_volume_wiring`;
   the frontend contract is `crates/cmdr-sftp/DETAILS.md` § "Connecting from the frontend".
   - ❗ **Reconnecting an SFTP volume, and asking what a sign-in would want, both go through `volume_sign_in.rs`**:
     `reconnect_volume`, `reconnect_volume_with_credentials`, `remember_volume_sign_in` (files a sign-in that already
@@ -84,20 +84,20 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
     (`get_sftp_unattended_reconnect`), not a payload.
   - ❗ **`cancel_server_connect` takes the CALLER's own `attempt_id`, made before the connect call.** The connect command
     doesn't answer for up to 30 s, so an id it returned would be useless for arming a cancel button. The table behind
-    it: `network/DETAILS.md` § "The attempt table, and why the id is the caller's".
+    it: `crates/cmdr-network/DETAILS.md` § "The attempt table, and why the id is the caller's".
 - **`webdav.rs`**: the WebDAV surface minus connecting and minus editing without connecting, shaped like `sftp.rs`
   with certificate pins for host keys: `approve_webdav_certificate` (pins the fingerprint the connect's
   `needs_certificate_approval` showed, with no second handshake) / `forget_webdav_certificate` /
   `list_trusted_webdav_certificates`, `save_webdav_credentials` (keyed `scheme://host:port` + username; `has` / `delete` are
   crate-internal, like SFTP's), `get_known_webdav_servers`, and `get_webdav_unattended_reconnect`. Same rules as SFTP: the `attempt_id` is the caller's, reconnect and sign-in go
-  through `volume_sign_in.rs`, and no command returns a stored secret. The flow is `network::webdav_volume_wiring`; the
+  through `volume_sign_in.rs`, and no command returns a stored secret. The flow is `cmdr_network::webdav_volume_wiring`; the
   contract is `crates/cmdr-webdav/DETAILS.md` § "Connecting from the frontend".
 - **`s3.rs`**: the S3 surface the facade has no reason to widen: the ACCOUNT's secret (`save` / `has` / `delete`, keyed
   `s3+<scheme>://<host>:<port>` + the access key id, shared by every bucket under the key), `get_known_s3_places` (each
   saved place with its provider, which an edit sheet resends), `get_s3_unattended_reconnect`, and
   `get_s3_bucket_versioning` (the delete dialog's versions note; detached past its 10 s deadline so a late answer still
   fills the volume's cache, `null` on every unknown). Connecting, saving,
-  pinning, and forgetting all go through `servers.rs`. The flow is `network::s3_volume_wiring`.
+  pinning, and forgetting all go through `servers.rs`. The flow is `cmdr_network::s3_volume_wiring`.
 - **`servers.rs`**: the protocol-agnostic server family, a FACADE over the three above. The Servers list, the switcher, the
   sign-in sheet, and the pane banner speak about servers rather than about SFTP, WebDAV, and SMB, so this is the
   surface they call: `list_saved_servers` (the union of the two saved-server stores plus SMB hosts from
@@ -111,7 +111,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   functions; this file re-exports what the wire needs.
   - `list_saved_servers` names an SFTP or WebDAV account by its label and publishes `name_source: fallback` when
     nobody named it, so the edit sheet can open an empty name field with the label as its placeholder, and nothing on
-    the frontend derives one (`network/DETAILS.md` § "An unnamed server's label, and names that only repeat the
+    the frontend derives one (`crates/cmdr-network/DETAILS.md` § "An unnamed server's label, and names that only repeat the
     address").
   - ❗ **`ServerConnectOutcome` is the SUPERSET** of the two per-protocol enums, so a sign-in UI branches once instead
     of twice. `auth_method_unsupported` stays its own outcome rather than collapsing into `authentication_rejected`: an
@@ -126,12 +126,12 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
     the frontend reads either as a `saved` row that went stale and moves on (reload or close), ❌ never a sentence
     (`apps/desktop/src/lib/servers/DETAILS.md` § The three arms).
   - ❗ **Both commands are thin over `saved_servers/`**, below `commands` so Ask Cmdr's `connect_volume` dials through
-    the same core: one flight per place (`network/dial_flights.rs`), since the registered-id refusal can't guard the
+    the same core: one flight per place (`crates/cmdr-network/src/dial_flights.rs`), since the registered-id refusal can't guard the
     30 s a dial is out, so a second caller joins the first dial instead of starting one. `cancel_server_connect` asks
     the flights first; the backends only ever see the flight's own attempt id. `ServerConnectOutcome` and
     `SavedPlaceRefusal` live there too, re-exported here. Rules: the "Dialing a saved place" entry of
-    `network/DETAILS.md`.
-  - ❗ **An SMB host's identity is where it dials, address AND port**: `apps/desktop/src-tauri/src/network/DETAILS.md` § "SMB hosts in the
+    `crates/cmdr-network/DETAILS.md`.
+  - ❗ **An SMB host's identity is where it dials, address AND port**: `crates/cmdr-network/DETAILS.md` § "SMB hosts in the
     listing".
   - `eject_and_update_saved_smb_host` is `update_saved_smb_host` for the sheet's "Eject and save": the same id and
     fields plus the sheet's attempt id, which `cancel_server_connect` calls off. Both share `saved_servers::smb_hosts::plan_edit`, so
@@ -160,7 +160,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
     saves in place when the address is the same, else MOVES the server to the new one (`server_move.rs`). It answers a
     typed `SavedServerOutcome` (`crates/cmdr-saved-servers/src/server_fields.rs`), and a refusal writes nothing:
     `start_folder_outside_root` (connected or not), for a connected place, whose edit applies live, `root_not_found`,
-    `start_folder_not_found`, and `unreachable` (`network/DETAILS.md` § "Editing a connected place"), and for a move
+    `start_folder_not_found`, and `unreachable` (`crates/cmdr-network/DETAILS.md` § "Editing a connected place"), and for a move
     `address_taken`, `secret_not_moved`, and `account_changed`. An id nothing is saved under any more answers
     `unreachable`, ❌ never a quiet re-save. All three commands are `async`, because a live edit asks the server.
   - ❗ **A saved edit republishes the volume list, whatever it changed** (`update_saved_server` requests
@@ -170,14 +170,14 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   - ❗ **A start folder outside the remote root is a typed refusal on both writers a person types into.**
     `update_saved_server` answers `start_folder_outside_root`, and `connect_server` answers
     `ServerConnectOutcome::StartFolderOutsideRoot` BEFORE dialing, so nothing is registered or saved. Landing the pane
-    somewhere else instead would hide the typo. The rule itself: `network/DETAILS.md` § "The start folder, and what a
+    somewhere else instead would hide the typo. The rule itself: `crates/cmdr-network/DETAILS.md` § "The start folder, and what a
     connect carries beside its params".
   - **This family is where a NEW backend plugs in**, and that is why it exists as a facade over correct, tested
     per-protocol enums rather than as a rewrite of them: one more `ServerTarget` arm, one more saved-server store, and
     whatever outcomes the protocol adds to the superset. The frontend then branches once, in a `switch` it already has.
     S3 plugged in that way: its account is an endpoint plus an access key, its places are buckets (plus the account root),
     and its sign-in is `SignInShape::AccessKeys`. The listing groups an account's places under ONE `SavedServer` whose
-    id is the account root's place id, the SMB host → shares shape (`network/saved_listing/s3_accounts.rs`); every per-place command
+    id is the account root's place id, the SMB host → shares shape (`crates/cmdr-network/src/saved_listing/s3_accounts.rs`); every per-place command
     takes the place's own volume id. Its outcomes add `access_denied`, `bucket_list_refused`, `bucket_not_found`,
     `region_mismatch`, `clock_skewed`, and `not_an_s3_endpoint`, with a wrong secret reusing `authentication_rejected`.
 - **`volume_sign_in.rs`**: the backend-neutral sign-in commands, one per `Volume` trait method: in-place reconnect
@@ -190,8 +190,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   story of its own both answer `password`, the safe way to be wrong, and a share answers `username_password` because
   the share is the identity and the account is a field on it). Real on every OS.
 - **`network.rs`**: SMB/network shares: discovery, share listing (the memory-only account ladder is
-  `../network/smb_account_ladder.rs`), keychain, mounting (with no credentials sent, `mount_network_share` signs in
-  through `../network/share_list_sign_in.rs`), direct-connection upgrade,
+  `crates/cmdr-network/src/smb_account_ladder.rs`), keychain, mounting (with no credentials sent, `mount_network_share` signs in
+  through `crates/cmdr-network/src/share_list_sign_in.rs`), direct-connection upgrade,
   per-volume disconnect (`disconnect_smb_volume`: macOS shells out to
   `diskutil unmount`, Linux drops the smb2 session). Borrow Finder's saved password (macOS):
   `system_has_saved_smb_password` (prompt-free probe driving the "Use saved password" offer) and
@@ -200,13 +200,13 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   absent/denied). User-initiated only. Lazy-startup hooks: `note_network_action` (manual-server
   load + smb-mount upgrade on a user network action), `set_servers_view_shown` (holds the mDNS browse while a Servers
   view is on screen), and `set_network_enabled` (live-applies the `network.enabled` toggle). The "Connect directly"
-  upgrade lives in `network::smb_connect_directly` and the auto-upgrade in `network::smb_upgrade`; the three
+  upgrade lives in `cmdr_network::smb_connect_directly` and the auto-upgrade in `cmdr_network::smb_upgrade`; the three
   `upgrade_to_smb_volume*` commands only delegate (each door holds the browse for its own run), and
   `system_has_saved_smb_password` delegates to `smb_connect_directly::system_has_saved_password`. They answer a bare
   `UpgradeResult`, with no `Err` channel: a volume that's gone, isn't an SMB mount, or whose mount didn't answer in time
   is a variant (`VolumeGone` / `NotSmbMount` / `MountNotResponding`) the frontend words, and elsewhere than macOS the
-  saved-password one answers `CredentialsNeeded`. Their filesystem timeout lives in `network`, around the mount read
-  alone (`network/DETAILS.md` § "Connect directly answers a gone volume"), because the saved-password door goes on to
+  saved-password one answers `CredentialsNeeded`. Their filesystem timeout lives in `cmdr-network`, around the mount read
+  alone (`crates/cmdr-network/DETAILS.md` § "Connect directly answers a gone volume"), because the saved-password door goes on to
   wait for the Keychain consent dialog, which no deadline may cut off.
   `list_shares_with_credentials` carries `#[allow(clippy::too_many_arguments)]`: Tauri params must be top-level args.
 - **`smb_diagnostics.rs`** (debug window only): `list_smb_volumes` (the dashboard's volume picker) and

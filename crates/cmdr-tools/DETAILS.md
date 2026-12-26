@@ -1185,7 +1185,7 @@ core, and returns a typed serde shape as the tool-result JSON the model reads.
   `{ names, returned, total, truncated }`, at most 200. ❗ Names alone: no address, port, account, key path, or word
   that one goes through a proxy, here or in a log. The disclosure says exactly that
   (`ai.cloudConsent.askCmdr.item.sshNames`), so a field added here is a consent change. The file's rules:
-  `apps/desktop/src-tauri/src/network/DETAILS.md` § SSH config aliases.
+  `crates/cmdr-network/DETAILS.md` § SSH config aliases.
 - **`connect_volume`** (`connect.rs`, `Access::Session`) — brings a place the user saved to life by `volumeId`. See §
   Connecting a saved place.
 
@@ -1238,11 +1238,12 @@ it.
 - Registered and `needs_sign_in` / a host key to approve → `needsCredentials` / `needsApproval`, no dial.
 - Not registered (a `saved` row) → the only dial: `saved_servers::connect_saved_place` with no secret and no account, so
   a missing Keychain password answers `needsCredentials` before anything mounts, and every NetFS mount is `NoUI` anyway
-  (`network/CLAUDE.md`). A Keychain access prompt on a user-started turn is acceptable (invariant 7). `connected` echoes
-  the root it landed on, which may have moved (`testshare-2`).
+  (`crates/cmdr-network/CLAUDE.md`). A Keychain access prompt on a user-started turn is acceptable (invariant 7).
+  `connected` echoes the root it landed on, which may have moved (`testshare-2`).
 
 **`opensAt`** beside `location` is where a pane would open the place when that isn't its root: its start folder, or an
-SFTP account's home folder (`network/server_places.rs`'s landing). Added in one step for every arm (`with_landing`).
+SFTP account's home folder (`crates/cmdr-network/src/server_places.rs`'s landing). Added in one step for every arm
+(`with_landing`).
 
 **One share, one connect** (`crates/cmdr-agent-tools/src/place/same_share.rs` `connect_target`, on the same
 `redirectable` proof every read uses): a member whose same-account sibling is serving answers `alreadyConnected` with
@@ -1250,10 +1251,11 @@ the sibling's `location` and `via` naming the volume asked; with none serving, t
 most recently (`known-shares.json`'s `lastConnectedAt`), with `via` when that isn't the one named. Recency is the one
 signal for "the address that works from here"; nothing sniffs networks.
 
-**Shared with the pane's dial.** Every saved-place dial is one flight per place (`network/dial_flights.rs`): a rail call
-during a pane's Enter shares that dial's outcome instead of registering a second volume. Stop drops the call, which
-leaves the flight; the dial is called off once nobody waits on it, so Stop never ends a dial the pane still wants. The
-handler races the turn's token itself, so a stop reads `outcome: cancelled`.
+**Shared with the pane's dial.** Every saved-place dial is one flight per place
+(`crates/cmdr-network/src/dial_flights.rs`): a rail call during a pane's Enter shares that dial's outcome instead of
+registering a second volume. Stop drops the call, which leaves the flight; the dial is called off once nobody waits on
+it, so Stop never ends a dial the pane still wants. The handler races the turn's token itself, so a stop reads
+`outcome: cancelled`.
 
 **The result is always an answer**, `{ outcome, location?, opensAt?, via?, reason?, detail }`: `reason` is the dial's
 own outcome name for `rejected` / `unreachable` / `needsApproval`, mapped exhaustively in `connect.rs::classify` (no
@@ -1933,12 +1935,12 @@ unindexed live share). Two rules, both proof-based:
 
 - **Same share**: both record the same server GUID AND the same share name, ignoring case. The GUID names the BOX, so it
   never groups alone, an all-zero GUID is no GUID, and a Samba GUID (its NetBIOS name, `GuidOrigin::NameDerived`) proves
-  only a name, so it never groups either (`apps/desktop/src-tauri/src/network/server_guid.rs`). The crate compares
-  proven facts (`ServerGuidFact`: canonical text, `minted`, `signed_in`); the app parses and classifies the stored GUID
-  and folds the account first (`apps/desktop/src-tauri/src/location/share_identity.rs` `from_stored`). Where the GUIDs
-  come from, and why a probe's only fills: `apps/desktop/src-tauri/src/network/DETAILS.md` § "Which server a share is
-  on". ❌ No fuzzy "possibly the same". It shows as `sameShareAs: [volumeId]` on `list_volumes` rows,
-  `important_folders`' overview, and not-connected misses.
+  only a name, so it never groups either (`crates/cmdr-network/src/server_guid.rs`). The crate compares proven facts
+  (`ServerGuidFact`: canonical text, `minted`, `signed_in`); the app parses and classifies the stored GUID and folds the
+  account first (`apps/desktop/src-tauri/src/location/share_identity.rs` `from_stored`). Where the GUIDs come from, and
+  why a probe's only fills: `crates/cmdr-network/DETAILS.md` § "Which server a share is on". ❌ No fuzzy "possibly the
+  same". It shows as `sameShareAs: [volumeId]` on `list_volumes` rows, `important_folders`' overview, and not-connected
+  misses.
 - **Redirectable**: the same share AND the same account (a guest is no account) AND both GUIDs recorded by a session
   that signed in as that account (`serverGuidProof: authenticated` on both rows, or the live session's own proof).
   Another account can see different files on the same share, and a GUID the probe or a guest session filled only says

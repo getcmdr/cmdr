@@ -515,9 +515,8 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   never back to the model, in an answer or a refusal. The click resolves the name again and saves nothing if it moved.
   The saved server offers that one key, with the SSH agent off. Outside AI clients aren't told the tool or the parameter
   exist, direct mode included. A suggestion holding one of the names doesn't exist for them either. The reader never
-  writes to `~/.ssh` and never runs `ssh` (`apps/desktop/src-tauri/src/network/DETAILS.md` § SSH config aliases), and
-  file tools still refuse the folder's contents. Canonical: `crates/cmdr-tools/src/suggestions/DETAILS.md` § By a name
-  in the SSH config.
+  writes to `~/.ssh` and never runs `ssh` (`crates/cmdr-network/DETAILS.md` § SSH config aliases), and file tools still
+  refuse the folder's contents. Canonical: `crates/cmdr-tools/src/suggestions/DETAILS.md` § By a name in the SSH config.
 - **The agent writes one folder, and what it writes egresses forever after.** `Access::Memory` covers `memory_write` and
   `memory_edit`, jailed to `<data-dir>/ai/memory/` (relative `.md` paths only, no `..`, no symlink along the chain,
   containment re-checked against a canonicalized parent) and capped at 60 KB, plus 8 KB for the lessons Cmdr writes

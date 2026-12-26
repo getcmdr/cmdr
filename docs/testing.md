@@ -224,8 +224,8 @@ save_sftp_credentials(host, 22, "test_user_1".into(), "pa55".into()).await.unwra
 The reach is wider than it looks: `ai::api_keys`, every `#[tauri::command]` that saves or reads a password, whatever
 takes `network_host::network()`, and `volume_host::host().credentials()` all land there.
 
-A test inside `network` needs none of this: it holds a `network::testing::OwnNetwork`, whose store and folder are its
-own (`apps/desktop/src-tauri/src/network/DETAILS.md` § "What the app hands in").
+A test inside `cmdr-network` needs none of this: it holds a `cmdr_network::testing::OwnNetwork`, whose store and folder
+are its own (`crates/cmdr-network/DETAILS.md` § "What the app hands in").
 
 - **The helper points `CMDR_DATA_DIR` at a scratch dir**, which is the only thing that keeps the store off the
   developer's real one (`~/Library/Application Support/com.veszelovszki.cmdr/secrets.json` on macOS). It also sets
@@ -773,7 +773,7 @@ subsystem's startup path DISCOVERS things rather than being handed them, gate th
 the run only ever sees what it created itself.
 
 **Why:** whatever the machine happens to have becomes a hidden input, and the failure lands on a random innocent spec.
-The startup SMB adopter (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`) found David's real NAS share
+The startup SMB adopter (`cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts`) found David's real NAS share
 mounted under `/Volumes` in every shard, tried a direct connection over the real LAN, and raised a genuine "this share
 is on the slow path" toast — which the global `afterEach` UI-artifact guard then charged to whichever spec was running.
 Five runs, five different red specs, none of them related. It also means a test run was reaching for a Keychain entry
@@ -839,7 +839,7 @@ usually means a real race to fix, not a budget to enlarge. The rare exception is
 and genuinely not optimizable** — then a generous, loudly-commented timeout is correct. Keep this list short; a new
 entry needs a real "we can't make this faster" justification, not convenience.
 
-- **`smb_integration_mount_non_ascii_share`** (`src-tauri/src/network/os_mount/platform/macos/mount_test.rs`): uses a
+- **`smb_integration_mount_non_ascii_share`** (`crates/cmdr-network/src/os_mount/platform/macos/mount_test.rs`): uses a
   **16s** NetFS connect timeout (double the usual 8s). It's one of only three SMB tests that do a real macOS NetFS
   _kernel_ mount (`NetFSMountURLSync`); the other ~36 use the userspace `smb2` lib with no OS mount. The kernel mount
   RTT depends on factors we don't control (the OS mount queue, host CPU/lease contention when the full slow suite + both
@@ -856,10 +856,11 @@ entry needs a real "we can't make this faster" justification, not convenience.
   expiring against a path that has stopped being a mount. The three kernel-mount tests hold `public` on the guest
   fixture, `café` on the `unicode` one, and `private` on the `auth` one, dialed as `127.0.0.1` so the `testuser` session
   it signs in never meets the guest tests on `localhost`.
-- ❌ **A test that calls NetFS takes `NetfsFixtureLock` first** (`network/os_mount/platform/macos/mount_test.rs`), even
-  one that only expects a refusal. macOS hands a mount any live session to the same hostname whatever the port, and
-  every fixture is `localhost`, so two NetFS calls at once land on each other's servers: `café` came back
-  `ShareNotFound` from the guest server on most lane runs while passing alone.
+- ❌ **A test that calls NetFS takes `NetfsFixtureLock` first**
+  (`crates/cmdr-network/src/os_mount/platform/macos/mount_test.rs`), even one that only expects a refusal. macOS hands a
+  mount any live session to the same hostname whatever the port, and every fixture is `localhost`, so two NetFS calls at
+  once land on each other's servers: `café` came back `ShareNotFound` from the guest server on most lane runs while
+  passing alone.
 - **`an_outside_change_in_an_accented_directory_names_the_path_the_pane_opened`**
   (`crates/cmdr-smb/src/volume/unicode_names_integration_test.rs`): a **20 s** delivery budget under a 30 s cap, for
   ~0.3 s of real work. It waits on the fixture Samba's `notifyd`, which lags by seconds when several lanes share the

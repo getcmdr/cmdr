@@ -172,8 +172,7 @@ Rules canonical elsewhere are one line here plus the pointer; the rest are canon
   census: `rust-heap-attribution-2026-09-23.md`.
 - **SMB sockets**: fixed in `smb2` 0.24.1, and pinned in Cmdr by a mount/unmount Docker cell:
   `smb2-socket-lifetime-2026-09-23.md`.
-- **mDNS log storm**: fixed upstream in `mdns-sd` 0.21.5, which is Cmdr's floor:
-  `apps/desktop/src-tauri/src/network/DETAILS.md`.
+- **mDNS log storm**: fixed upstream in `mdns-sd` 0.21.5, which is Cmdr's floor: `crates/cmdr-network/DETAILS.md`.
 - **`memory_diagnostics` over MCP**, release builds included: `docs/tooling/memory-debugging.md`. Its CPU sibling,
   **`cpu_diagnostics`** (per-thread CPU with names, exited threads, wakeups, thread growth): `docs/tooling/mcp.md`.
 - **Each CLIP tower loads on demand, and off the GPU**, so the pair holds ~10 MB where it held ~280–410:

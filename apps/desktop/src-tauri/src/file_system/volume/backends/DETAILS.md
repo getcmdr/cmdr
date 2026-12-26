@@ -18,7 +18,7 @@ here:
   `VolumeHost` it takes in `connect_smb_volume` and stores on `SmbVolumeInner`: pane listings, the secret store, the
   index, the frontend event channel, the concurrency knob, the foreground signal, analytics, and the runtime background
   work spawns onto. The seam set and what each one replaces: `crates/cmdr-fs/src/volume/host/DETAILS.md`.
-- **The `smb-fell-back-to-os-mount` notice is app-side, both halves.** `network/os_mount_notice.rs` decides whether to
+- **The `smb-fell-back-to-os-mount` notice is app-side, both halves.** `crates/cmdr-network/src/os_mount_notice.rs` decides whether to
   speak (once per server per run, and only for a caller whose `FallbackNotice` says someone is watching) and emits the event, holding the only `AppHandle` this corner of the app needs. The
   typed `tauri_specta::Event` structs and the wire `VolumeConnection` enum stay in the always-compiled `events/network_mapping.rs`,
   so `collect_events!` in `ipc.rs` can reference them on EVERY platform; the `smb` module is `#[cfg]`-gated to macOS
@@ -35,7 +35,7 @@ here:
 
 SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in three scenarios:
 
-1. **Startup** (`network::smb_launch_upgrade::upgrade_existing_smb_mounts()`): Reads the kernel's mount table
+1. **Startup** (`cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts()`): Reads the kernel's mount table
    (`volumes::smb_mounts`, the non-blocking `getfsstat` snapshot) for SMB shares no `SmbVolume` serves. ❌ Not the
    volume registry: that fills on a background thread that `statfs`es every mount, so at launch it lags the kernel by
    seconds, and a gate that asked it read "No SMB mounts to upgrade" with four shares up, on every launch (issue #123).
@@ -53,15 +53,15 @@ SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in
    and it's `smbfs`, spawns a background upgrade attempt, which holds the mDNS browse through `discover_server`.
    On Linux, a GVFS share that mounts gets the same attempt from `volume_lifecycle/platform/linux/gvfs_watcher.rs`.
 
-3. **Pane open** (`network::smb_pane_upgrade::upgrade_on_pane_open`, from `list_directory_start_streaming`): a pane
+3. **Pane open** (`cmdr_network::smb_pane_upgrade::upgrade_on_pane_open`, from `list_directory_start_streaming`): a pane
    landing on an OS-mounted share Cmdr hasn't upgraded tries that one share, behind a 60 s per-share cooldown.
-   `network/DETAILS.md` § "A pane on an OS-mounted share tries the direct connection".
+   `crates/cmdr-network/DETAILS.md` § "A pane on an OS-mounted share tries the direct connection".
 
-All three paths check the `network.directSmbConnection` setting (a global `AtomicBool`, `network/smb_switches.rs`), and so does
+All three paths check the `network.directSmbConnection` setting (a global `AtomicBool`, `crates/cmdr-network/src/smb_switches.rs`), and so does
 `smb_upgrade::register_smb_volume` at act time, which also covers a mount Cmdr made itself (the Servers list, a saved
 share). All are best-effort: a failure logs a warning and the volume stays as `LocalPosixVolume`. The "Connect directly"
 UI action (`upgrade_to_smb_volume` command) is the manual path, and the only one that connects a switched-off share; the
-MCP `upgrade_smb_to_direct` tool and the indexer respect the switches (`network/DETAILS.md` § "The per-share
+MCP `upgrade_smb_to_direct` tool and the indexer respect the switches (`crates/cmdr-network/DETAILS.md` § "The per-share
 direct-connection switch").
 
 ### Every upgrade decides at ACT time, never at trigger time
@@ -83,7 +83,7 @@ before the wait is stale by the time it's used. Two rules keep that from turning
 
 ### A first connect that never reached the server gets one more try
 
-`connect_with_retry` (in `network/smb_upgrade.rs`) wraps `connect_smb_volume` on both upgrade paths. The first direct
+`connect_with_retry` (in `crates/cmdr-network/src/smb_upgrade.rs`) wraps `connect_smb_volume` on both upgrade paths. The first direct
 connect to a private LAN address shortly after launch routinely comes back `EHOSTUNREACH` while the route and the macOS
 Local Network permission settle, and the identical attempt moments later succeeds (three times in one session on
 2026-08-01, each followed by a clean connect). Without a retry the user has to notice and click "Connect directly"
@@ -100,7 +100,7 @@ Only `UpgradeFailure::Unreachable` retries. An auth rejection is final (retrying
 in" flow owns that recovery), and so is anything the server itself answered with.
 
 **The reason crosses IPC typed, never as a sentence.** `UpgradeFailure` (variants and the `blockedByThisMac` evidence
-rule: `network/DETAILS.md` § "This Mac refusing the route") is
+rule: `crates/cmdr-network/DETAILS.md` § "This Mac refusing the route") is
 classified in Rust by io kind and smb2 error kind — never by message text — and the frontend
 writes the copy from the catalog (`src/lib/file-explorer/network/upgrade-messages.ts`). The raw error stays in the log
 where it's a diagnostic. Before this, `try_smb_upgrade` built an English sentence in Rust, the toast wrapped it in
@@ -144,7 +144,7 @@ where the mount probes live) are its crate's: `crates/cmdr-local/DETAILS.md` § 
 **Why**: a backend has two faces (`../DETAILS.md` § "Architecture"), and MTP's split along them: the file-ops face was already the `Volume` trait, so all the work was on the lifecycle face, done as an in-place retrofit onto the host seams with the whole suite watching, which left the move itself a `git mv`. The three refusals: the 13 `specta::Type` + `tauri_specta::Event` derives inside the transport layer became one crate-local `MtpDeviceEvents` trait carrying a typed `MtpDeviceEvent`, with the payload structs and their derives in the app-side `apps/desktop/src-tauri/src/mtp/events.rs` — the same "backend says WHAT, host says what the user sees" split every other backend lives under. The nine inline `#[cfg(test)]` gates on real behavior became `any(test, feature = "testing")`, the crate rule that exists precisely because `cfg(test)` is set only for a crate's own test target. And the test hooks became a gated `pub` under `cmdr_mtp::volume::testing`, the argued exception SMB already granted `detach_session_for_test` (`crates/cmdr-fs/src/volume/host/DETAILS.md` § "Visibility that has no cross-crate equivalent"), because the app's scan-oracle cell asserts on the APP's fresh-listing oracle and belongs app-side. What stays app-side: the hotplug watcher (ADB's tracker twin), the macOS workaround, the registrar wiring, the tauri event payloads, and the IPC commands. Where the boundary runs in full: `crates/cmdr-mtp/DETAILS.md`.
 
 **Decision**: a backend never registers itself; an outside wiring module does
-**Why**: registration needs to know both the concrete volume type and the manager, and a backend that reaches the registry to insert itself draws a dependency edge back up into the layer that knows every backend — which is exactly what welds a subsystem into one cycle and what a backend crate cannot do at all. `network/smb_upgrade.rs` and `mtp/volume_wiring.rs` are the two structural twins to copy: the backend exposes a constructor and, where it needs to trigger registration from deep inside (MTP's attach/detach), a `OnceLock` hook the wiring module fills at startup. **Preserve the ORDERING deliberately when you wire one**: MTP's connect path registers volumes before starting its event loop, and a hook adds an indirection that can quietly change when that happens. This is not settleable by static analysis; verify against a real device or the `virtual-mtp` feature.
+**Why**: registration needs to know both the concrete volume type and the manager, and a backend that reaches the registry to insert itself draws a dependency edge back up into the layer that knows every backend — which is exactly what welds a subsystem into one cycle and what a backend crate cannot do at all. `crates/cmdr-network/src/smb_upgrade.rs` and `mtp/volume_wiring.rs` are the two structural twins to copy: the backend exposes a constructor and, where it needs to trigger registration from deep inside (MTP's attach/detach), a `OnceLock` hook the wiring module fills at startup. **Preserve the ORDERING deliberately when you wire one**: MTP's connect path registers volumes before starting its event loop, and a hook adds an indirection that can quietly change when that happens. This is not settleable by static analysis; verify against a real device or the `virtual-mtp` feature.
 
 The SMB backend's own decisions moved with its code: `crates/cmdr-smb/DETAILS.md` § "Decisions".
 
@@ -157,7 +157,7 @@ The SMB backend's own decisions moved with its code: `crates/cmdr-smb/DETAILS.md
   `SmbVolume` flips `unmounted`, forces state to `Disconnected`, cancels the watcher, closes the scan pool, and drops
   the smb2 `Tree` + `SmbClient`. Callers: `volume_lifecycle::platform::lifecycle::handle_volume_unmounted` and `volume_lifecycle::eject`.
 - **`on_superseded`**: a NEWER instance took this volume's id in the `VolumeManager`, but the device is still there.
-  Sole caller: `network::smb_upgrade::register_replacing_predecessor`.
+  Sole caller: `cmdr_network::smb_upgrade::register_replacing_predecessor`.
 
 A third way for a session to end is neither: a person switches the direct connection off, and `Volume::off_switch` closes
 it under everyone holding it, superseded instances included (`crates/cmdr-smb/DETAILS.md` § "Switched off by a person").

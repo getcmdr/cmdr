@@ -1098,7 +1098,7 @@ the shared `smb-consumer` Docker Compose project. Two layers of contention had t
   service set behind each mode lives in that stack's `modeServices` table in `stacklease/registry.go` and must stay in
   lock-step with the fixture's `start.sh`; SMB's `core` carries `smb-consumer-unicode` because it's the only fixture
   with non-ASCII share names, and without it nothing in CI can catch a regression in the escaping macOS requires of
-  every mount URL (`network/mount.rs::build_smb_mount_url`).
+  every mount URL (`crates/cmdr-network/src/os_mount/platform/macos/mount.rs::build_smb_mount_url`).
 - _Cross-process / cross-worktree_: two `check.sh` runs (or a `check.sh` plus a manual `start.sh`) in different
   worktrees have independent orchestrators, so the in-process map can't stop them racing the same containers. The
   orchestrator therefore takes a **machine-wide lease per stack** via the `stacklease` library (holder-id = its own

@@ -33,7 +33,7 @@ before `host_wiring::index::install`, and capturing `index()` would win its slot
   false at a routed container's root (an empty `.zip`), which is never its drive's root (`at_volume_top`). Split in two so a test drives the whole policy without an `AppHandle`: payloads go through a `ListingWire`
   (the `AppHandle` in the app, `WireCollector` in tests), bookkeeping through `ListingEndEffects`, which also answers
   the facts `listing-complete` carries from memory: a share's top folder's `shareParent`, and the account a server's
-  share list signed in as (`shareListAccount`, `network/share_list_volume.rs::listed_account`). The wire structs
+  share list signed in as (`shareListAccount`, `crates/cmdr-network/src/share_list_volume.rs::listed_account`). The wire structs
   (`listing-progress`, `-complete`, `-error`, `-cancelled`, `-read-complete`, `-opening`, `-stalled`,
   `directory-diff`, `listing-respelled`) keep their names and `tauri_specta` derives, so `bindings.ts` doesn't move.
 - `index.rs`, `AppListingIndex`: `index_host::index()`'s `enrich` and `verify_directory`.
@@ -155,8 +155,8 @@ maps `unregistered_volumes::why_unregistered`'s answer onto the engine's `Unregi
 `routes_over_its_parent` is `path_routes_over_its_parent`, which reads the git portal's switch, so it stays app-side
 even though it's pure string work. Pinned by `volumes::tests::the_adapter_answers_from_the_live_registry`.
 
-`share_at` reads the registry and the paths alone, no disk; `connect_share` is `../network/smb_link_doubt.rs`
-(`../network/DETAILS.md` § "A delete or a move asks for the direct connection").
+`share_at` reads the registry and the paths alone, no disk; `connect_share` is `crates/cmdr-network/src/smb_link_doubt.rs`
+(`crates/cmdr-network/DETAILS.md` § "A delete or a move asks for the direct connection").
 
 `on_folder_listed` keeps its listeners in a static (`operations_host/folder_listeners.rs`) the listing command fires
 through `announce_folder_listed` as a pane starts a listing (`commands/file_system/listing.rs`), before the listing itself

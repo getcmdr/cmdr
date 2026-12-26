@@ -1,7 +1,7 @@
 # `cmdr-smb`
 
 Everything Cmdr says to an SMB server: the `SmbVolume` backend and its protocol layer. No `tauri`; discovery, the
-keychain, mounts, and human-facing words stay in the app's `network/`.
+keychain, mounts, and human-facing words are `crates/cmdr-network`'s.
 
 ## Module map
 

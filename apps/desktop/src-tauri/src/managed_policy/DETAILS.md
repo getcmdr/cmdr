@@ -125,7 +125,7 @@ Every key only turns something off or narrows it. Absent or forced to its permis
 
 - **`RequireSMBEncryption`** (bool): every SMB session Cmdr builds must be encrypted, and one that can't (no cipher, or
   a guest session) is refused. It takes a plaintext connection away, so it still only restricts; like the security log
-  key it pins a switch ON: `network.requireSmbEncryption` to on. `network::smb_encryption` ORs it with the person's
+  key it pins a switch ON: `network.requireSmbEncryption` to on. `cmdr_network::smb_encryption` ORs it with the person's
   setting live (`on_policy_applied` from `policy_effects`); a session already up keeps going until it's rebuilt
   (`crates/cmdr-smb/DETAILS.md` § "Requiring encryption"). The macOS kernel mount Finder uses isn't covered: macOS
   negotiates it (decided 2026-11-04, #932).
@@ -229,7 +229,7 @@ while an effect runs. A change then runs, in
 this order, and every stop is over when it returns:
 
 1. `security_log::on_policy_applied`: the entry, key names only, never values. The one effect a launch has.
-2. `network::smb_encryption::on_policy_applied`: re-decides whether new SMB sessions must encrypt.
+2. `cmdr_network::smb_encryption::on_policy_applied`: re-decides whether new SMB sessions must encrypt.
 3. `mcp::stop_for_policy`: closes the agent socket under `DisableAgentAccess`.
 4. `managed_policy::tell_windows`: the `managed-policy-changed` event.
 5. `ai::managed::apply_policy_change`: cancels in-flight AI calls on any narrowing (the turns and the card through
@@ -269,7 +269,7 @@ two hand their work to another thread, so in test builds they log the hand-off (
   the LLM client before every request (the backstop, on a fresh read), plus each redirect hop.
   `any_cloud_refusal` is its host-independent half, for the consent predicate and cloud-only features.
   `ai/DETAILS.md` § Managed policy.
-- **SMB encryption**: `network::smb_encryption::effective` (setting OR policy) sets `cmdr_smb::SmbEncryption`, which
+- **SMB encryption**: `cmdr_network::smb_encryption::effective` (setting OR policy) sets `cmdr_smb::SmbEncryption`, which
   every SMB `ClientConfig` reads when its session is built.
 - **Themes**: `themes::` reads `theme.active` through `overlay` and re-reads on every change (`policy_effects` →
   `themes::on_policy_applied`). A lock on `appearance.appColor` or `theme.mode` wins over a theme's own `accent` or

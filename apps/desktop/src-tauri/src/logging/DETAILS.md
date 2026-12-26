@@ -159,7 +159,7 @@ never coalesce. Don't move `file_timestamp()` back into the file-chain format. T
 
 `storm_watch.rs`. The coalescer above catches identical lines a second apart; nothing caught a line repeating at a steady
 cadence for days. The `mdns-sd` multicast-join retry logged one line every 5 s for 39 hours (9,322 retries for one
-bridge interface, 29.4 MB of a 143 MB log), and a human found it by reading logs (`../network/DETAILS.md` has the
+bridge interface, 29.4 MB of a 143 MB log), and a human found it by reading logs (`crates/cmdr-network/DETAILS.md` has the
 fix). `StormGuard` is a `log::Log` chained under the root filter and above both chains (`dispatch::guarded_root`), so it
 sees every record once, after `NEVER_LOGGED` and before any formatter.
 

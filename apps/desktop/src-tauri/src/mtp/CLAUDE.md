@@ -11,7 +11,7 @@ rules (`resources/99-cmdr-mtp.rules`). The frontend (`src/lib/mtp/CLAUDE.md`) is
   `auto_connect.rs`: the pure retry loop and the `KnownDevices` arrival ledger it keys on.
 - `events.rs`: the seven `tauri_specta` payload structs and the adapter mapping the crate's typed `MtpDeviceEvent`s onto
   five of them. The struct name kebab-cases to the wire event name.
-- `volume_wiring.rs`: registers a storage as an `MtpVolume` (twin of `network/smb_upgrade.rs`), and files MTP as a
+- `volume_wiring.rs`: registers a storage as an `MtpVolume` (twin of `crates/cmdr-network/src/smb_upgrade.rs`), and files MTP as a
   `DeviceVolumeProvider`. `macos_workaround.rs`: ptpcamerad suppression and restore.
 - `mod.rs`: where the app parks the one manager it built (`install_connection_manager`, then `connection_manager()`),
   and the door the crate's names are re-exported through, so a call site writes `crate::mtp::…` either way.

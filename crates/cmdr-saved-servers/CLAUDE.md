@@ -1,8 +1,8 @@
 # cmdr-saved-servers
 
 The vocabulary of the servers a person saved, below everything that stores, lists, dials, or proposes one. Types and
-pure functions only: the stores and the listing are `apps/desktop/src-tauri/src/network/CLAUDE.md`'s, the saves and
-dials `apps/desktop/src-tauri/src/saved_servers/CLAUDE.md`'s. Depth: `DETAILS.md`.
+pure functions only: the stores and the listing are `crates/cmdr-network/CLAUDE.md`'s, the saves and dials
+`apps/desktop/src-tauri/src/saved_servers/CLAUDE.md`'s. Depth: `DETAILS.md`.
 
 ## Module map
 

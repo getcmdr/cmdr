@@ -46,8 +46,8 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
   (`smb2::ErrorKind::SignatureInvalid`), one episode per scope and source. Three sources: a share's session
   (`session`: `cmdr-smb` reports each refused reply through the volume host's `security_refusal` seam, and
   `events/volume_mapping.rs` hands it on, volume-scoped), a direct connection's sign-in (`direct_connection`:
-  `network/smb_connect_failure.rs` `record_security_refusal`, both upgrade paths, volume-scoped, #1007), and a share
-  listing (`share_listing`: `ShareListError::SignatureInvalid`, `network/smb_client.rs` `record_security_refusal`,
+  `crates/cmdr-network/src/smb_connect_failure.rs` `record_security_refusal`, both upgrade paths, volume-scoped, #1007), and a share
+  listing (`share_listing`: `ShareListError::SignatureInvalid`, `crates/cmdr-network/src/smb_client.rs` `record_security_refusal`,
   host-scoped, #1000). `source` exists because each leaves the person a different move: a session reconnects, a direct
   connection that never got in leaves the share on the kernel mount. Session and direct connection each raise their
   own notice (`../security_notices/DETAILS.md`); a listing's error already says it. A guest session offered
@@ -58,8 +58,8 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
   (`smb2::ErrorKind::NegotiateValidationFailed`), the same kind of tampering signal as a refused signature (#931).
   Three sources, all into `note_smb_negotiation_rejection`, one episode per scope: a reconnect (`cmdr-smb` through the
   `security_refusal` seam, `SecurityRefusal::NegotiationInvalid`), a direct connection
-  (`network/smb_connect_failure.rs` `record_security_refusal`, both upgrade paths), and a share listing
-  (`network/smb_client.rs` `record_security_refusal`, keyed by host since no share is open yet). Its own episode apart
+  (`crates/cmdr-network/src/smb_connect_failure.rs` `record_security_refusal`, both upgrade paths), and a share listing
+  (`crates/cmdr-network/src/smb_client.rs` `record_security_refusal`, keyed by host since no share is open yet). Its own episode apart
   from signatures, so the record names the signal. Record-only, no notice: the listing's error, the fallback notice,
   and the reconnecting pane each say it where the person is looking. A share that only accepts encryption the
   connection couldn't agree on, and "Always require SMB encryption" refusing one, aren't recorded: those are settings,

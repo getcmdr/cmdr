@@ -230,9 +230,8 @@ saved-server checks, then the write; any refusal writes nothing.
 
 `sshHost` adds an SFTP server by its alias in the user's `~/.ssh/config`, so "add my M1" needs no address from anyone.
 It's for an SFTP add alone, and in place of `host`, `port`, and `username` (one beside it is `unboundField`).
-`with_ssh_host` resolves it in the handler (`apps/desktop/src-tauri/src/network/DETAILS.md` § SSH config aliases), and
-the draft stores the resolved address, account, and `keyFile` beside the alias. A model-supplied `keyFile` is still
-`secretRefused`.
+`with_ssh_host` resolves it in the handler (`crates/cmdr-network/DETAILS.md` § SSH config aliases), and the draft stores
+the resolved address, account, and `keyFile` beside the alias. A model-supplied `keyFile` is still `secretRefused`.
 
 - ❗ **The model hears the alias and nothing it stands for.** The names go to the AI provider, the rest stays home (the
   cloud AI disclosure promises it). So the group's title is the name (the alias unless the call gave one),

@@ -70,7 +70,7 @@ crate reconnects with backoff (1 s doubling to 15 s) and redelivers the list, so
 caught up. That backoff is for a server that exists and went away; a MISSING `adb` binary ends the loop instead.
 
 **Connect**: `connect_adb_device(serial, attempt_id)` answers an already-dialed volume's id without a second dial;
-otherwise it files `attempt_id` in this module's own `AttemptTable` (`network/connect_wiring.rs`, ADB's table is its
+otherwise it files `attempt_id` in this module's own `AttemptTable` (`crates/cmdr-network/src/connect_wiring.rs`, ADB's table is its
 own so a stray cancel from another backend's sign-in can't reach in) and gets in line for the serial's dial.
 
 ❗ **At most one wire dial per serial** (`volume_wiring.rs`'s `IN_FLIGHT`). The Allow tap is exactly when several

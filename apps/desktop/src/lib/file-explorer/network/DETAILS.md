@@ -24,15 +24,15 @@ Lifecycle:
 
 ❗ **Nothing here lists a server's shares unasked** (#324). Listing a host's shares means connecting to it and signing
 in, as a guest where it lets one in. The Servers list never dials (Rust builds it from memory, the stores, and the mount
-table: `src-tauri/src/network/DETAILS.md`), and a server's shares are read only when a pane opens its share list. There
-is no prefetch: getcmdr/cmdr#1517 stopped it (§ "The Servers list's decisions"), because the reads below stay under the
+table: `crates/cmdr-network/DETAILS.md`), and a server's shares are read only when a pane opens its share list. There is
+no prefetch: getcmdr/cmdr#1517 stopped it (§ "The Servers list's decisions"), because the reads below stay under the
 pane's wait reveal for reachable saved servers, and the one slow server is slow because of an `smbutil` read through a
 session macOS has open, which no background path may make. The backend has no other caller that lists unasked:
 `smb_client::list_shares` is reached through the two listing commands, both frontend-invoked by a person's door, and the
 share-list volume's sign-in ladder (`share_list_sign_in.rs`), which runs only for a pane that opened a share list
 (verified by reading its call sites, 2026-11-26). E2E builds count every call per address
-(`apps/desktop/src-tauri/src/network/share_listing_tally.rs`), which `servers-list-flows.spec.ts` reads: opening Servers
-asks no server at all. Pinned too by `network-store.servers-view.test.ts`.
+(`crates/cmdr-network/src/share_listing_tally.rs`), which `servers-list-flows.spec.ts` reads: opening Servers asks no
+server at all. Pinned too by `network-store.servers-view.test.ts`.
 
 **How long a share list's first read takes** (the wait a prefetch would have hidden; measured 2026-11-26 for
 getcmdr/cmdr#1517: `stall_probe::listing listing_done path=smb://<server>/ read_dir_ms`, a `read_dir_ms` of 0 or 1
@@ -76,7 +76,7 @@ as the share list at the saved address does, ❌ never as the twin or as a host 
   as (Rust's and `forgetShareListsOfMachine`'s copies), an S3 account as every place under it plus, box checked, the
   secret they share (written FIRST, while a place still names the entry), and a host only mDNS knows about gets the
   "Can't remove discovered hosts" toast. ❗ An SMB server with a share still mounted offers "Disconnect and forget":
-  Cmdr saves a mounted share's server right back (`src-tauri/src/network/DETAILS.md` § "Servers behind mounted shares"),
+  Cmdr saves a mounted share's server right back (`crates/cmdr-network/DETAILS.md` § "Servers behind mounted shares"),
   and a share that won't unmount keeps the host, named with its reason where the backend tells (Linux). When each one
   had a reason, the last toast only says the host was kept (`hostKept`); with a share nobody knows the reason for (an
   `unexpected` refusal, or no answer at all), it adds the likely way out, closing what's using the shares
@@ -101,14 +101,14 @@ what the SMB login form used to be, where Tab meant "switch panes" to Cmdr and "
 ## A server's share list
 
 A server's shares are a real listing: the `network` volume at `smb://<server>` (`#lib/servers/share-list-path.ts` writes
-and reads the path; the backend's `SmbServerVolume` lists it, `src-tauri/src/network/share_list_volume.rs`), and the
+and reads the path; the backend's `SmbServerVolume` lists it, `crates/cmdr-network/src/share_list_volume.rs`), and the
 standard views render it with the kind's own words (`../pane/servers/list-kind-words.ts`: the Description column, "8
 shares", "Back to Servers"). An SMB server's Servers row opens one by being its path (a plain folder open); ❌ no
 component here holds a host. What a share list does that a folder doesn't is `../pane/servers/share-list-pane.svelte.ts`
 (pane `DETAILS.md` § "A server's share list"): Enter mounts a share, a door's arrival lands, a sign-in refusal asks.
 
 **Signing in to list.** The backend's ladder signs the listing in (session credential, the typed account's stored
-password read ONCE per session, else guest: `src-tauri/src/network/share_list_sign_in.rs`) and answers a typed refusal
+password read ONCE per session, else guest: `crates/cmdr-network/src/share_list_sign_in.rs`) and answers a typed refusal
 the pane shows as the calm sign-in screen (`ErrorPane`'s Sign in, `share-list-sign-in.ts::askToSignInToList`). ❗ The
 frontend reads no Keychain and keeps no password: every stored read is the backend's, and a typed answer crosses once,
 for its own attempt (a mount's Try again sends none: `share_list_sign_in.rs::mount_with_sheet_answer`). A listing the
@@ -131,7 +131,7 @@ with it. ❌ Not tried on `auth_failed`: that's Cmdr's own password turned down,
 sheet round also asks `systemSavedSmbAccount` (attributes only, no prompt): the account pre-fills the username when
 nothing Cmdr remembers names one, and while the password may still be tried this run (`canTry`), the sheet offers "Use
 the password macOS saved" (the sign-in request's `alternative`, `../../servers/DETAILS.md` § "The sheet contract").
-Backend half: `src-tauri/src/network/DETAILS.md` § "The password macOS saved".
+Backend half: `crates/cmdr-network/DETAILS.md` § "The password macOS saved".
 
 `share-list-sign-in.ts`, the sheet round: every `attempt` is `listWithAccount`, which answers `handed_off` on success
 (nothing here connects a VOLUME, and the loaded list IS the result), keeps the sheet open on `authentication_rejected` /
@@ -182,8 +182,8 @@ English, often a fallback tool's own stderr. `listSharesWithCredentials` throws 
 `share-list-error-messages.test.ts`.
 
 **A saved share on its share list** (§ "The Servers list's decisions", its first bullet): its row carries
-`ShareMeta.saved` (its place's volume id, status, account, and pin; Rust reads them, `src-tauri/src/network/DETAILS.md`
-§ "A server's share list is a listing", and re-lists an open share list from the cache when they change). The row wears
+`ShareMeta.saved` (its place's volume id, status, account, and pin; Rust reads them, `crates/cmdr-network/DETAILS.md` §
+"A server's share list is a listing", and re-lists an open share list from the cache when they change). The row wears
 the status dot (`server-row-words.ts::rowStatusBadge`, drawn by `FileIcon`), Enter on it lands on its PLACE when the
 volume list holds one (`../pane/opening/network-row-open.ts`), so it opens as its saved account; a saved share with no
 place in the volume list (unpinned, unmounted) mounts from the share list like any share. Its menu
@@ -226,8 +226,8 @@ parse is the one that names the share. Pinned by `../pane/servers/share-list-pan
 
 ## The Servers list as a listing
 
-`smb://` lists one folder per server (`src-tauri/src/network/servers_listing.rs`, live through `servers_relist.rs`), and
-the standard views render it like any folder (`capabilitiesForPane` gives it the `network` kind, a listing kind that
+`smb://` lists one folder per server (`crates/cmdr-network/src/servers_listing.rs`, live through `servers_relist.rs`),
+and the standard views render it like any folder (`capabilitiesForPane` gives it the `network` kind, a listing kind that
 mirrors to MCP). ❌ No view holds an `if server`; every Servers fact reaches the views through a generic seam:
 
 - **Words**: `server-row-words.ts` words Rust's `ServerMeta` (the Details cell, "SMB · 192.168.1.111 · as testuser",
@@ -287,7 +287,7 @@ decisions (David, 2026-11-26):
   user with nothing saved would see an empty list), and not listing it.
 - **A server behind a mounted share is saved** the first time Cmdr sees the mount (Finder's, `mount_smbfs`'s, or
   Cmdr's), so it stays after the unmount; Forget offers Disconnect first while a share is still mounted. Only the
-  SERVER, ❌ never its shares (`src-tauri/src/network/DETAILS.md` § "Servers behind mounted shares").
+  SERVER, ❌ never its shares (`crates/cmdr-network/DETAILS.md` § "Servers behind mounted shares").
 - **One NAS at two addresses (LAN and Tailscale) is two rows**, and Edit server changes a saved server's address. ❌
   Never merge two servers by GUID: Samba derives its server GUID from the NetBIOS name (#1518), so a match proves one
   name, not one machine. One server holding several addresses was rejected for now (mounts, saved shares, and passwords
@@ -334,11 +334,11 @@ Servers list (the listing says so, `../pane/DETAILS.md` § "`..` out of a server
 server's row, found BY PATH (`LoadDirectoryArgs.selectPath`, Rust's `find_path_index`): the row reads the server's
 friendly name, its path is the share list's. A path no row has (a Bonjour twin's share list, whose server is saved by IP
 and listed under the IP's path) lands on the row that stands for the host it resolves to, by identity
-(`src-tauri/src/network/DETAILS.md` § "The Servers list's rows"). A restored share-list tab comes back as the Servers
-list on that row the same way (`../pane/navigate/restored-landing.svelte.ts`), with nothing listed at launch. History
-Back restores the cursor like any folder's. Escape doesn't: on a file list it never means "parent". It names the Servers
-list in the MCP mirror (`smb://`) and says "Back to Servers" to a screen reader, like every top folder's `..` naming
-where it leads (`../pane/DETAILS.md` § "`..` out of a server's top folder").
+(`crates/cmdr-network/DETAILS.md` § "The Servers list's rows"). A restored share-list tab comes back as the Servers list
+on that row the same way (`../pane/navigate/restored-landing.svelte.ts`), with nothing listed at launch. History Back
+restores the cursor like any folder's. Escape doesn't: on a file list it never means "parent". It names the Servers list
+in the MCP mirror (`smb://`) and says "Back to Servers" to a screen reader, like every top folder's `..` naming where it
+leads (`../pane/DETAILS.md` § "`..` out of a server's top folder").
 
 ## `..` out of a share's top folder
 
@@ -347,7 +347,7 @@ the cursor on the share it came from (#1238): a person on one share of a Mac cou
 Every SMB share, Cmdr-mounted or OS-mounted; SMB only.
 
 - **The switch is one default plus per-share overrides.** The default is `network.showShareParentRow` (Settings > File
-  systems > SMB, Behavior card). A share's override lives in Rust (`src-tauri/src/network/smb_share_parent.rs`, the
+  systems > SMB, Behavior card). A share's override lives in Rust (`crates/cmdr-network/src/smb_share_parent.rs`, the
   canonical description of storage and identity), stored only while it differs from the default, so the row menu's plain
   checkbox never needs a "use default" state. `share-parent-rule.ts` is the frontend's read of the rule.
 - **`share-parent-row.svelte.ts` caches Rust's answer per volume id** (`getSmbShareParent`: the server's host, its name
@@ -474,7 +474,7 @@ typed sentence the flow's own paths toast, because no credential can fix either.
 **What the sheet says comes from the answer's typed `reason`**, through `REFUSAL_FOR_REASON`, on the opening round and
 on every retry: `noCredential` → `needs_credentials`, `credentialRejected` → `authentication_rejected`, and
 `accountNotPermitted` → `account_not_permitted`. The backend reads which one from who the attempt went out as and which
-step refused it (`src-tauri/src/network/DETAILS.md` § "An auth rejection says what was actually rejected"). ❌ Never
+step refused it (`crates/cmdr-network/DETAILS.md` § "An auth rejection says what was actually rejected"). ❌ Never
 collapse the last two: an account the share turns away SIGNED IN, and answering "wrong password" kept the sheet asking
 for a password that worked (ERR-SHUSC). A refusal opens the sheet on the account it turned away (`usernameHint` as
 `initialUsername`), because the sentence names that account; with nothing offered, the remembered username pre-fills
@@ -493,7 +493,7 @@ reads as something breaking.
 **The flow.** The backend emits
 `smb-fell-back-to-os-mount { volumeId, share, reason, displayName, afterUpdate, signIn }` at most once per SERVER per
 app run, and only for a caller that says someone is watching (who speaks, the ledger, and the rationale:
-`src-tauri/src/network/DETAILS.md` § "Telling the user about a kernel-mount fallback"). `os-mount-notice-bridge.ts`,
+`crates/cmdr-network/DETAILS.md` § "Telling the user about a kernel-mount fallback"). `os-mount-notice-bridge.ts`,
 mounted from `routes/(main)/+page.svelte` beside the other event bridges, turns it into a persistent INFO toast
 rendering `SmbOsMountFallbackToastContent.svelte`, dedup id `smb-os-mount:<volumeId>`.
 
@@ -504,13 +504,13 @@ rendering `SmbOsMountFallbackToastContent.svelte`, dedup id `smb-os-mount:<volum
 (`stuckReason` prop). The same ask gets the same answer, so a button could only fail; the copy says why instead. ❌
 Don't pass the raw `reason` to the toast: the component's questions are "is there anything to offer" and, when not,
 "which sentence", and every retryable variant answers them the same way. Which reasons are which, and the two
-look-alikes that never arrive as this one: `src-tauri/src/network/DETAILS.md` § "Telling the user about a kernel-mount
+look-alikes that never arrive as this one: `crates/cmdr-network/DETAILS.md` § "Telling the user about a kernel-mount
 fallback".
 
 **A share that needs an account says so.** When the server turned the dial away, the event's `signIn` names which
-`CredentialsNeededReason` (the same tag "Connect directly" answers with; who sets it: `src-tauri/src/network/DETAILS.md`
-§ "Telling the user about a kernel-mount fallback"), and the bridge passes it as the `signIn` prop on a retryable
-notice. The sentence becomes `osMountFallback.signInNeeded` (a guest, no account yet), `savedPasswordRejected`, or
+`CredentialsNeededReason` (the same tag "Connect directly" answers with; who sets it: `crates/cmdr-network/DETAILS.md` §
+"Telling the user about a kernel-mount fallback"), and the bridge passes it as the `signIn` prop on a retryable notice.
+The sentence becomes `osMountFallback.signInNeeded` (a guest, no account yet), `savedPasswordRejected`, or
 `accountNotPermitted`, and the button reads `osMountFallback.signIn`. It still runs `connectDirectly`, whose
 `credentialsNeeded` arm probes Finder's saved password and then opens the sheet. `reason` arrives as `unexpected` beside
 it, so the toast reads `signIn` before `osMountFallback.message`.
@@ -522,15 +522,15 @@ withdrawal (below) takes the notice down; the toast also dismisses itself on any
 `mountNotResponding`, which saved nothing. ❌ No parallel "muted shares" store: the switch IS the mute.
 
 **This Mac blocked the connection.** For `blockedByThisMac` (the backend's evidence rule and the ERR-XGS9X incident:
-`src-tauri/src/network/DETAILS.md` § "This Mac refusing the route") the bridge also passes `blockedServer` (the event's
+`crates/cmdr-network/DETAILS.md` § "This Mac refusing the route") the bridge also passes `blockedServer` (the event's
 `displayName`), and the notice swaps its sentence for `directConnectionBlockedByThisMacToast` (names the server and the
 OS-localized `systemStrings.localNetwork`), leads with an "Open {localNetwork} settings" button
 (`openLocalNetworkSettings` in `#lib/tauri-commands`, the same opener Settings > Network uses), and keeps the retry
 beside it as the secondary button: the switch works at once, so pressing the retry right after is the whole fix. On the
 first launch after an update the event carries `afterUpdate`, and the bridge passes `blockedAfterUpdate`: the sentence
 becomes `directConnectionBlockedAfterUpdateToast`, which names the update as the cause and drops the firewall aside
-(#1019, backend side in `src-tauri/src/network/DETAILS.md` § "This Mac refusing the route"). "Connect directly" words
-the same answer through `LocalNetworkBlockedToastContent.svelte` (sentence plus the settings button), raised by
+(#1019, backend side in `crates/cmdr-network/DETAILS.md` § "This Mac refusing the route"). "Connect directly" words the
+same answer through `LocalNetworkBlockedToastContent.svelte` (sentence plus the settings button), raised by
 `announceNoUpgrade` instead of a plain string toast, so the sign-in sheet's rounds get it too.
 
 That is the macOS shape. The backend reads the same evidence on Linux and Windows, where no Local Network permission
@@ -554,7 +554,7 @@ user just opted out of. The volume list doesn't carry the per-share switch, so t
 `smb-os-mount-notice-withdrawn { volumeId }` from `smb_direct_switch`, where the switch goes off whatever route flipped
 it, and the bridge dismisses `smb-os-mount:<volumeId>`. Switching ON leaves the notice up: the connect it starts may
 still fail, and the `direct` broadcast retires the notice when it doesn't. Backend side:
-`src-tauri/src/network/DETAILS.md` § "Telling the user about a kernel-mount fallback".
+`crates/cmdr-network/DETAILS.md` § "Telling the user about a kernel-mount fallback".
 
 ❗ **Only a listing that finished may retire a notice by absence.** A `timedOut` payload is the last complete list
 standing in for a fresh one, and a `discoveryPending` one carries the cached local part beside fresh server rows while
@@ -579,7 +579,7 @@ its error pane whenever `mountNetworkShare` rejects with a failure another crede
 attempt tried; what its `attempt` then runs is `../../servers/DETAILS.md` § "The sheet contract".
 
 A share guests can list but not open reaches here as `auth_required`, not as the "not found" NetFS reports: the backend
-asks the server itself which it was (`src-tauri/src/network/DETAILS.md` § "A share that says not found"). That is what
+asks the server itself which it was (`crates/cmdr-network/DETAILS.md` § "A share that says not found"). That is what
 turned ERR-SHUSC's dead-end pane into a sign-in. A signed-in account the share refuses comes back `permission_denied`
 and keeps the sheet open on `account_not_permitted`, so the user can try another account.
 
@@ -593,25 +593,25 @@ Two properties are load-bearing:
   list's listing does the same for `auth_required` / `signing_required` ("Sign in to {host}", no Retry). Red is feedback
   on something the person did (cmdr-reports#10).
 - **Only a credential refusal keeps the sheet open.** A retry that comes back `share_not_found`, `host_unreachable`, or
-  `mount_missing` (the system reported the share connected and no mount of it is there:
-  `src-tauri/src/network/DETAILS.md` § "A reported mount counts once it's there") answers `handed_off`, closing the
-  sheet onto the pane's error state with its own "Try again" / "Back": the sheet has no words for a share that went
-  missing. Non-auth failures never open it in the first place. Pinned by `../pane/connect/share-mount.svelte.test.ts`.
+  `mount_missing` (the system reported the share connected and no mount of it is there: `crates/cmdr-network/DETAILS.md`
+  § "A reported mount counts once it's there") answers `handed_off`, closing the sheet onto the pane's error state with
+  its own "Try again" / "Back": the sheet has no words for a share that went missing. Non-auth failures never open it in
+  the first place. Pinned by `../pane/connect/share-mount.svelte.test.ts`.
 
 **The pane's words are the frontend's.** The share-mount controller renders `renderMountError(error, host.name)`
 (`mount-error-messages.ts`): one `errors.mount.*` key per `MountError` variant, in a record typed over the variants so a
 new one can't ship without words. It names the host the way the pane shows it, since the backend only knows the address
 it mounted by. `mountNetworkShare` throws the typed value as a `MountFailure` (`mount-error.ts`), and a caught value
 that isn't one (the IPC call itself broke) reads as `unexpected`, its text going to the log. The MCP mirror carries the
-same sentence plus the typed `reason`. Why the variants are cut the way they are: `src-tauri/src/network/DETAILS.md` §
-"A mount refusal is data, and the frontend words it".
+same sentence plus the typed `reason`. Why the variants are cut the way they are: `crates/cmdr-network/DETAILS.md` § "A
+mount refusal is data, and the frontend words it".
 
 **A share kept shut by a switch offers the switch.** With shares kept inside Cmdr only and direct connections switched
 off, opening one answers `direct_connection_off`, from the share list (`MountError`) and for a saved place
 (`ServerConnectOutcome`) alike. Both panes say which switch it is (`wordDirectConnectionOff`) and put "Switch on and
 open" where Try again would be, which would only be refused again. `allow-direct-connection.ts` is that button: the
 share's own switch, plus the setting when it's off too, and the backend has both before the pane opens the share again.
-Why there's no way in: `src-tauri/src/network/DETAILS.md` § "Keeping an SMB share inside Cmdr only".
+Why there's no way in: `crates/cmdr-network/DETAILS.md` § "Keeping an SMB share inside Cmdr only".
 
 ## A mount that waits
 
@@ -634,8 +634,8 @@ seconds." for a line saying it's still waiting for macOS.
   `mountCancelRequested` set returns as if nothing happened.
 - **A cancel or timeout the backend reads as the wedge comes back `sign_in_helper_stuck`**, which the error pane words
   with the command that restarts the helper. Try again re-mounts; while the old NetFS call is still stuck in the same
-  helper, the backend answers the same right away. How the backend decides: `src-tauri/src/network/DETAILS.md` § "A
-  mount Cmdr gave up on, and a wedged sign-in helper".
+  helper, the backend answers the same right away. How the backend decides: `crates/cmdr-network/DETAILS.md` § "A mount
+  Cmdr gave up on, and a wedged sign-in helper".
 
 ## SMB live-reconnect flow (cross-component)
 
@@ -753,7 +753,7 @@ through `holdDiscoveryForServersView()` (an `$effect` on the pane's location, wh
 tells the backend only on the first view shown and the last one gone (`setServersViewShown`). Two panes can each show
 one. `initNetworkDiscovery` re-sends the store's count, so a reloaded page corrects what the one before it left. Between
 browses the backend keeps the hosts it found, so a view opens on them at once and the fresh browse adds and drops hosts
-live. Backend side: `src-tauri/src/network/DETAILS.md` § "Discovery runs only while something needs it".
+live. Backend side: `crates/cmdr-network/DETAILS.md` § "Discovery runs only while something needs it".
 
 ## Key decisions
 

@@ -16,7 +16,7 @@ actions) is `crates/cmdr-file-tools`, whose modules `mod.rs` re-exports. The lea
   per-platform streams speak one `ListingChange`: `watcher/fsevents.rs` (macOS, our `cmdr-fsevent-stream` fork, with
   its own debounce window) and `watcher/notify_stream.rs` (elsewhere, `notify-debouncer-full` over inotify).
 - `index_provider.rs`: the app's `VolumeProvider`, so the index never has to import `VolumeManager`. Its
-  `ensure_direct_smb` is `network::smb_connect_directly::connect_directly`, with every `UpgradeResult` but `Success`
+  `ensure_direct_smb` is `cmdr_network::smb_connect_directly::connect_directly`, with every `UpgradeResult` but `Success`
   read as a refusal. Its presence answer (`mount_identity`, `is_mounted`) reads the non-blocking mount table by
   filesystem identity (`f_fsid` on macOS, `major:minor` from `/proc/self/mountinfo` on Linux), ❌ never by root path: a
   rename moves a mounted drive's root while the drive stays mounted. `index_provider/real_image.rs` pins that on real

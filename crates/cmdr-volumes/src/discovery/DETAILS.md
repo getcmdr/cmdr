@@ -366,8 +366,9 @@ enrichment: one row per SFTP or WebDAV place the app knows, registered or merely
 with the hollow dot). `category: Network`, `fs_type: "sftp"` / `"webdav"`, `is_ejectable: false` (a server has nothing
 to unplug; its control says Disconnect), `supports_trash: false`, `pinned: Some(_)`, and `landing_path`: the saved start
 folder, or a connected SFTP server's home folder, as an app path, or `None` when the place lands at its root
-(`network/DETAILS.md` § "The start folder, and what a connect carries beside its params"). A pane picking a `saved`
-place goes straight to that landing: `apps/desktop/src/lib/file-explorer/navigation/DETAILS.md` § `path-navigation.ts`.
+(`crates/cmdr-network/DETAILS.md` § "The start folder, and what a connect carries beside its params"). A pane picking a
+`saved` place goes straight to that landing: `apps/desktop/src/lib/file-explorer/navigation/DETAILS.md` §
+`path-navigation.ts`.
 
 ❗ **A `saved` row and the volume it becomes share ONE id**, minted by `cmdr_fs::volume::sftp_volume_id` /
 `webdav_volume_id`, the same ids the registry keys on. That identity is what makes a tab restorable: a tab stores
@@ -608,9 +609,9 @@ macOS 26.5.2, `getResourceValue:forKey:`, 2026-08-10).
 
 The unmount path can't use any of this: it goes through `VolumeManager::remove_root` (root-keyed, like `find_by_root`),
 because neither statfs nor NSURL recovers a gone mount's identity. When that unregisters the volume, the watcher hands
-its id to `network::os_mount_notice::forget_unmounted_volume` (the Linux watcher does the same), so a server whose
-slow-connection notice named this share can speak again after a remount (`network/DETAILS.md` § "Telling the user about
-a kernel-mount fallback").
+its id to `cmdr_network::os_mount_notice::forget_unmounted_volume` (the Linux watcher does the same), so a server whose
+slow-connection notice named this share can speak again after a remount (`crates/cmdr-network/DETAILS.md` § "Telling the
+user about a kernel-mount fallback").
 
 **Decision**: Index databases keyed by an ID from the retired scheme are deleted at launch (the reclaim half of
 `Index::start_root_at_launch`, driven by `is_legacy_volume_id`), rather than migrated. **Why**: They're disposable
@@ -672,7 +673,7 @@ The authority half (`user:password@host:port`, with a bracketed IPv6 host) goes 
 password (`//guest:@…`), which must never ride along in the username, and an IPv6 host comes back unbracketed with its
 port (`//guest:@[::1]:18445/public` → `::1`, 18445). The rules: `crates/cmdr-fs/DETAILS.md`.
 
-The escaping half lives with the mount: `network/mount.rs::build_smb_mount_url`.
+The escaping half lives with the mount: `crates/cmdr-network/src/os_mount/platform/macos/mount.rs::build_smb_mount_url`.
 
 ## A mount can sit inside its share
 

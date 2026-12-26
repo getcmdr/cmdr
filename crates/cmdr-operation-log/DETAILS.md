@@ -1253,8 +1253,8 @@ look reads the same right after it landed and after the shared flush, on both.
 An item a volume answers `NotFound` about (or `exists` false) is `SkipReason::AlreadyGone`, which counts as reversed:
 the end state the undo wanted already holds. That's only true for a path the volume still serves. `SftpVolume` and
 `WebdavVolume` refuse a path above their root as `NotFound` too, and a remote place's root can be narrowed after the
-operation ran (`network/DETAILS.md` § "Editing a connected place"). Reading that refusal as "gone" reported a clean undo
-that left every copied file on the server (seen on a real NAS, 2026-09-11).
+operation ran (`crates/cmdr-network/DETAILS.md` § "Editing a connected place"). Reading that refusal as "gone" reported
+a clean undo that left every copied file on the server (seen on a real NAS, 2026-09-11).
 
 So `missing_item` checks every side an item touches (both ends of a restore) against `volume.root()`, by whole names
 (the app path's `starts_with`), and a path outside one is `SkipReason::Failed`: the op lands `partially_rolled_back`. A

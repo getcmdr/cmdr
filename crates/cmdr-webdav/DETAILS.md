@@ -304,8 +304,8 @@ A `multistatus` entity (`&amp;`) reaches the parser as its own `Event::GeneralRe
 A home NAS (Synology, QNAP) serves HTTPS with a certificate nobody issued, which macOS refuses. Cmdr trusts one the way
 SFTP trusts a host key: on first contact the connect answers `CertificateNeedsApproval` carrying the leaf's SHA-256 (a
 `cmdr_fs::volume::tls::CertificatePrompt`, `Unknown` or `Changed`), the sheet shows it, a person pins it, and the next
-dial trusts exactly that certificate. Pins live in the app (`network::webdav_certificates`, keyed `(host, port)`) and
-reach this crate through `VolumeHost::certificates()`, read every time a client is built, so a reconnect sees a pin
+dial trusts exactly that certificate. Pins live in the app (`cmdr_network::webdav_certificates`, keyed `(host, port)`)
+and reach this crate through `VolumeHost::certificates()`, read every time a client is built, so a reconnect sees a pin
 approved since the last one.
 
 **Decision: a custom `rustls` verifier that WRAPS the platform one, ❌ not `add_root_certificate`.** `tls_trust.rs`'s
@@ -902,8 +902,8 @@ the production ladder against Apache behind a black-holed `TcpProxy`.
 
 The sign-in UI's command surface is protocol-agnostic: `connectServer` (a brand-new target) and `connectSavedPlace` (one
 already saved) in `apps/desktop/src-tauri/src/commands/servers.rs`, documented end to end in
-`apps/desktop/src/lib/servers/DETAILS.md`. Both funnel into `network::webdav_volume_wiring::connect_and_register`, which
-answers with outcomes (`ServerConnectOutcome`, widened across protocols)
+`apps/desktop/src/lib/servers/DETAILS.md`. Both funnel into `cmdr_network::webdav_volume_wiring::connect_and_register`,
+which answers with outcomes (`ServerConnectOutcome`, widened across protocols)
 `connected | authentication_rejected | needs_credentials | auth_method_unsupported | needs_certificate_approval | certificate_rejected | not_a_webdav_server | timed_out | unreachable | cancelled`
 (`AuthMethodUnsupported` is its own variant, ❌ never folded into `AuthenticationRejected`: nothing about the password
 is known to be wrong). The rest of the app's commands: `cancelServerConnect`, `disconnectPlace`,

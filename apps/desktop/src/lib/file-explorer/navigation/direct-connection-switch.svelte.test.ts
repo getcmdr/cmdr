@@ -1,6 +1,6 @@
 /**
  * The switcher's "Use Cmdr's fast direct connection" rows: which rows get asked about,
- * and what a pick does. What the switch MEANS is Rust's (`network/smb_direct_switch.rs`);
+ * and what a pick does. What the switch MEANS is Rust's (`crates/cmdr-network/src/smb_direct_switch.rs`);
  * this pins the routing.
  */
 

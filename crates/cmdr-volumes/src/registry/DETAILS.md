@@ -316,8 +316,8 @@ the guard, since putting back the previous value has to be unconditional.
 the share's UNC root (`//server/share/`), the letter takes the active seat, and of two letters the first by name does,
 the drive table's own pick for the switcher's row. Both doors do it: `register` hands the id to the newcomer,
 `register_if_absent` moves the incumbent along through `rerooted`, session and all. `note_mapped_letter` does it for the
-SMB upgrade that has nothing to dial (`network/smb_upgrade.rs`), so the pane lists before the drive watcher hears of the
-letter.
+SMB upgrade that has nothing to dial (`crates/cmdr-network/src/smb_upgrade.rs`), so the pane lists before the drive
+watcher hears of the letter.
 
 **Why**: a share outlives its letter on its UNC root (#1492), so with "the first registered root stays" the next mapping
 came second for good. The pane on `Z:/` read "Path not found", and ⏏ let go of the UNC root while `Z:` stayed mapped.
@@ -351,9 +351,9 @@ it would answer `DeviceDisconnected` for good. So it replaces only while the ent
 (`Arc::ptr_eq`, data pointers only), and answers `Superseded` otherwise. Pinned by
 `root_replace_tests.rs::a_replace_against_an_instance_a_reconnect_displaced_replaces_nothing`.
 
-**Why its own door**: the one caller is a saved SFTP or WebDAV place edited while connected (`network/DETAILS.md` §
-"Editing a connected place"), whose successor is a new instance SHARING the live connection. Every existing path gets
-that case wrong, silently:
+**Why its own door**: the one caller is a saved SFTP or WebDAV place edited while connected
+(`crates/cmdr-network/DETAILS.md` § "Editing a connected place"), whose successor is a new instance SHARING the live
+connection. Every existing path gets that case wrong, silently:
 
 - `register` reads a different root under a taken id as an identity conflict: the incumbent stays active and the new
   root is only recorded as a fallback, so the edit changes nothing but a warn line.

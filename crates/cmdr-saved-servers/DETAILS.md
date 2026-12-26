@@ -1,7 +1,7 @@
 # cmdr-saved-servers: details
 
-Must-knows live in `CLAUDE.md`. The listing's rules are `apps/desktop/src-tauri/src/network/DETAILS.md` § "The
-saved-server listing"; saving and dialing, `apps/desktop/src-tauri/src/saved_servers/DETAILS.md`.
+Must-knows live in `CLAUDE.md`. The listing's rules are `crates/cmdr-network/DETAILS.md` § "The saved-server listing";
+saving and dialing, `apps/desktop/src-tauri/src/saved_servers/DETAILS.md`.
 
 ## The boundary
 
@@ -21,12 +21,12 @@ port, a normalized export), and a second reading here would be a second id.
 
 `connect_outcome.rs` holds what dialing a saved place answers (`SavedPlaceDial`), in the one vocabulary the frontend's
 sign-in flow, the servers facade, and the agents' `connect_volume` branch on. The app dials and widens each protocol's
-own outcome into it (`apps/desktop/src-tauri/src/network/server_connect_outcome.rs`). It names `cmdr-sftp`'s host key
-prompt and sign-in reason, which is why this crate links that one. `ssh_host.rs` is a host from `~/.ssh/config`; the app
-reads the file (`network/ssh_config/`).
+own outcome into it (`crates/cmdr-network/src/server_connect_outcome.rs`). It names `cmdr-sftp`'s host key prompt and
+sign-in reason, which is why this crate links that one. `ssh_host.rs` is a host from `~/.ssh/config`; the app reads the
+file (`crates/cmdr-network/src/ssh_config/`).
 
 ## What a save takes and answers
 
 `save.rs` holds what an approved server card speaks: the fields an edit sets (`PlaceEdit`) and why an SMB add was
 refused (`AddServerError`). The app saves (`apps/desktop/src-tauri/src/saved_servers/saves.rs`) and probes
-(`network/manual_servers_reachability.rs`).
+(`crates/cmdr-network/src/manual_servers_reachability.rs`).

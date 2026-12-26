@@ -23,7 +23,7 @@ it.
 `SftpVolumeInner` holds everything connection-scoped: the session, the rung, the reconnect loop's lock and latch, the
 "reconnect automatically" switch, and the `Retirement`. `SftpVolume::sharing_connection(name, remote_root)` builds
 another instance over the same `inner`, which is how saving an edit to a connected place renames or re-roots it with no
-redial (`apps/desktop/src-tauri/src/network/DETAILS.md` § "Editing a connected place").
+redial (`crates/cmdr-network/DETAILS.md` § "Editing a connected place").
 
 - ❗ **Pure, and installed through a replace that retires nobody.** Building one commits nothing, so the wiring builds
   it first to stat the new root over the live session and drops it on a refusal. `on_superseded` retires the SHARED
@@ -44,9 +44,9 @@ measure the same 14–18 MB/s at 50 ms RTT. Raising it is what lets depth pay at
 ## The home folder
 
 `SftpVolume::home_folder` is where `sftp` would start: the account's home, for a server with no start folder to open at
-(the app decides what counts: `apps/desktop/src-tauri/src/network/DETAILS.md` § "The start folder, and what a connect
-carries beside its params"). `src/volume/home.rs` asks once, right after the dial: a realpath of `.`, then a stat of the
-answer. ❌ Never `/home/<account>`, which is wrong on macOS, a NAS, and a chroot.
+(the app decides what counts: `crates/cmdr-network/DETAILS.md` § "The start folder, and what a connect carries beside
+its params"). `src/volume/home.rs` asks once, right after the dial: a realpath of `.`, then a stat of the answer. ❌
+Never `/home/<account>`, which is wrong on macOS, a NAS, and a chroot.
 
 - **It may never cost the connect.** A refusal, a missing folder, a file, or anything but an absolute POSIX path is
   `None`, and so is a server slower than `HOME_BUDGET` (1 s, against two round trips).
@@ -1116,9 +1116,9 @@ Beyond the four required methods, `volume_impl.rs` states these deliberately:
 
 The sign-in UI's command surface is protocol-agnostic: `connectServer` (a brand-new target) and `connectSavedPlace` (one
 already saved) in `apps/desktop/src-tauri/src/commands/servers.rs`, documented end to end in
-`apps/desktop/src/lib/servers/DETAILS.md`. Both funnel into `network::sftp_volume_wiring::connect_and_register`, which
-is what the rest of this section describes: the round-trip shape, the host-key two-phase approval, and the one secret
-entry are facts about THIS crate's dial, true regardless of which command surface calls it.
+`apps/desktop/src/lib/servers/DETAILS.md`. Both funnel into `cmdr_network::sftp_volume_wiring::connect_and_register`,
+which is what the rest of this section describes: the round-trip shape, the host-key two-phase approval, and the one
+secret entry are facts about THIS crate's dial, true regardless of which command surface calls it.
 
 ❌ **Nothing here is a string to parse.** The wiring answers a typed `SftpConnection`, and the reason it's wide is that
 a sign-in UI genuinely branches on all of it.

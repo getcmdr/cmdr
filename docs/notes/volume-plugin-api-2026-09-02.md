@@ -52,9 +52,9 @@ useful part of the finding.
    - Cancellation: `CancellationToken` has to become a real cancel message, or a plugin wedges the pane.
    - `FileEntry` serializes cleanly already (all `serde` + `specta`, mostly `Option`), so the data model is not a
      problem.
-2. **A declarative connect path.** `network/connect_wiring.rs` now holds the half that's identical across protocols (the
-   attempt table, the cancel race, the supersede order). What stays per-backend is the connection params, the IPC
-   commands, and the sign-in form: `sftp_volume_wiring.rs`, `webdav_volume_wiring.rs`, `smb_upgrade.rs`,
+2. **A declarative connect path.** `crates/cmdr-network/src/connect_wiring.rs` now holds the half that's identical
+   across protocols (the attempt table, the cancel race, the supersede order). What stays per-backend is the connection
+   params, the IPC commands, and the sign-in form: `sftp_volume_wiring.rs`, `webdav_volume_wiring.rs`, `smb_upgrade.rs`,
    `adb/volume_wiring.rs`, `mtp/volume_wiring.rs`. A plugin needs the declarative version: the manifest ships a params
    schema, Cmdr renders the form, dials the plugin, and registers. This is the piece with the least precedent.
 3. **A generic volume-ID constructor.** `crates/cmdr-fs/src/volume/ids.rs` has a hand-written function per scheme

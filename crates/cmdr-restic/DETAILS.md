@@ -234,13 +234,13 @@ as long as it stays loaded; `docs/notes/restic/open-cost.md` § "Streaming the i
   retry, and pane doesn't ask again; an unlock clears it.
 - **Filed as** service `restic://` (`KEYCHAIN_SERVICE`, which no SMB server, SFTP host, or WebDAV URL can spell: the app
   files every service under one `smb://…` account scheme, pinned by
-  `a_restic_repo_entry_never_shares_a_key_with_an_smb_server` in the app's `network/keychain.rs`), scope and username
-  `<volume id>:<repo path>`, the path as the route spelled it. An OS mount and a direct session of one SMB share are ONE
-  volume id (`smb_volume_id` keys on server, port, and share) at one root (the direct session sits at the mount path),
-  so one entry. One repo still gets two entries in two cases: an accented folder, which the kernel's SMB mount spells
-  decomposed and a direct session composed; and a share mounted twice (macOS names the later mount `/Volumes/share-1`),
-  one volume id at two roots. A save never folds or re-keys, so nothing already filed moves; the forget below clears
-  both cases.
+  `a_restic_repo_entry_never_shares_a_key_with_an_smb_server` in `crates/cmdr-network/src/keychain.rs`), scope and
+  username `<volume id>:<repo path>`, the path as the route spelled it. An OS mount and a direct session of one SMB
+  share are ONE volume id (`smb_volume_id` keys on server, port, and share) at one root (the direct session sits at the
+  mount path), so one entry. One repo still gets two entries in two cases: an accented folder, which the kernel's SMB
+  mount spells decomposed and a direct session composed; and a share mounted twice (macOS names the later mount
+  `/Volumes/share-1`), one volume id at two roots. A save never folds or re-keys, so nothing already filed moves; the
+  forget below clears both cases.
 - **Unlock** (`PasswordLocked::unlock` on `ResticVolume`, over `ResticRepos::unlock`): opens the repo with the password
   (scrypt on the blocking pool) and keeps the password (and the opened repo, unless another open holds the slot's lock)
   only after the open returns, with no await before the answer, so a dialog's Cancel (the host dropping the future)

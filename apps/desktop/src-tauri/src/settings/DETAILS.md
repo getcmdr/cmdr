@@ -48,7 +48,7 @@ key noted where it differs from the field name.
   pauses below it, `space_poller/low_space.rs`).
 - `smb_concurrency: Option<u16>` (from `network.smbConcurrency`).
 - `network_timeout_ms: Option<u64>` and `share_cache_duration_ms: Option<u64>` (from `network.timeout` and
-  `network.shareCacheDuration`): the SMB share listing's budget, `network/smb_cache.rs`.
+  `network.shareCacheDuration`): the SMB share listing's budget, `crates/cmdr-network/src/smb_cache.rs`.
 - `max_log_storage_mb: Option<u64>` (from `advanced.maxLogStorageMb`).
 - `error_reports_enabled: Option<bool>` (from `updates.errorReports`; Flow B opt-in, default off).
 - `show_virtual_git_portal: Option<bool>` (from `fileExplorer.git.showVirtualGitPortal`).

@@ -7,11 +7,12 @@ trait and mount registration: `file_system/volume/DETAILS.md`; the registry and 
 ## Why a module of its own
 
 Letting go of a volume means telling its index, its listing watches, its sessions, and the volume list. So eject, the
-drive-release gate, the unmount approver, and the mount watchers use `volumes`, `file_system`, and
-`network`, and none of those may name this module back: that would tie them into one circle again (`module-pairs`).
+drive-release gate, the unmount approver, and the mount watchers use `volumes`, `file_system`, and `cmdr-network`.
+Neither of the first two may name this module back: that would tie them into one circle again (`module-pairs`). The
+crate can't.
 
 - **A server's Disconnect lives here too** (`eject::unmount_host_shares`), since its answer names what stayed with an
-  `EjectError`. `network::os_mount` keeps what the OS does about it.
+  `EjectError`. `cmdr_network::os_mount` keeps what the OS does about it.
 - **Log lines keep the target of the module they came from** (`LOG_TARGET`, `eject`, `volumes::windows`): filters and
   past reports know them.
 
@@ -100,8 +101,8 @@ which process serves a share, for the look at who has files open there (§ "Ejec
   away"). Without the connection on mount, a share remounted in the file manager would stay on the slow mount, and the
   copy would wait out its 15 minutes. `let_go_if_unmounted` lets go of a connection that lands after its share
   unmounted, whichever automatic path made it: `network` calls it at the end of each attempt, handed in by whoever
-  started that attempt (`network::smb_upgrade::resolve_and_register_smb_volume`), since it can't name this module.
-- **Its server joins the Servers list**, as a CIFS share's does (`network/DETAILS.md` § "Servers behind mounted
+  started that attempt (`cmdr_network::smb_upgrade::resolve_and_register_smb_volume`), since it can't name this module.
+- **Its server joins the Servers list**, as a CIFS share's does (`crates/cmdr-network/DETAILS.md` § "Servers behind mounted
   shares").
 - **A session bus that closes gets a last round, then new subscriptions are tried for a minute.** `gvfsd` leaves with
   the bus and takes every share along, with nothing left to send a signal (gvfs 1.54.4, `dbus-daemon` killed and
@@ -410,7 +411,7 @@ pinned to each other by a test rather than by discipline: the tool's tag for a v
 serde name.
 
 **A remote place detaches by dropping its session, and stays saved.** SFTP and WebDAV go through
-`network::server_places::disconnect_place_inner`, the ONE way a place's session is dropped: calling either wiring's
+`cmdr_network::server_places::disconnect_place_inner`, the ONE way a place's session is dropped: calling either wiring's
 `disconnect` directly skips the `VolumeUnmounted` event that sends a pane standing on the place home. Dropping the
 session IS the clean shutdown and can't refuse (there is no `Sftp::close()`; it hangs forever over a `russh` channel),
 so the one unhappy answer is `RemoteNotConnected`: nothing was registered under that id, and the id names a place the

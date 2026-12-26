@@ -107,7 +107,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
   },
   {
     // In a share's top folder, `..` opens the server's share list (#1238). Each share can override it from
-    // its row menu; the overrides live in Rust (`network/smb_share_parent.rs`), stored only while they differ.
+    // its row menu; the overrides live in Rust (`crates/cmdr-network/src/smb_share_parent.rs`), stored only while they differ.
     id: 'network.showShareParentRow',
     section: ['File systems', 'SMB/Network shares'],
     labelKey: 'settings.network.showShareParentRow.label',

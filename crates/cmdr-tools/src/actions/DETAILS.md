@@ -439,10 +439,10 @@ The semantic tools, grouped by category:
   remains an explicit opt-in. Discover ids + status in `cmdr://state` `operations:`. `connect_to_server` (add a manual
   SMB server by address, checks TCP reachability), `remove_manual_server` (remove a manually-added server by host ID),
   `upgrade_smb_to_direct` (upgrade an OS-mounted SMB volume to a direct smb2 session for faster I/O; runs the "Connect
-  directly" button's dial through `network::smb_connect_directly::connect_directly_unless_switched_off`: tries Keychain
-  creds, answers OK or needs-credentials, refuses `directConnectionOff` when a person switched direct connections off,
-  and refuses a server it can't reach as an internal error, and a volume that's gone or isn't an SMB mount as invalid
-  params, since the `volumeId` is what's wrong)
+  directly" button's dial through `cmdr_network::smb_connect_directly::connect_directly_unless_switched_off`: tries
+  Keychain creds, answers OK or needs-credentials, refuses `directConnectionOff` when a person switched direct
+  connections off, and refuses a server it can't reach as an internal error, and a volume that's gone or isn't an SMB
+  mount as invalid params, since the `volumeId` is what's wrong)
 - Conflicts (1): `resolve_conflict` (`operationId` + `conflictId` + `resolution` = `skip` | `overwrite` | `rename` |
   `overwrite_smaller` | `overwrite_older`, optional `applyToAll`). Answers ONE name clash a running operation is parked
   on, the state a person reaches by leaving the transfer dialog on "Ask for each" and clicking Skip on one file. See §

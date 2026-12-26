@@ -6,15 +6,15 @@ Two boundaries run through this crate, and they answer different questions.
 
 **The backend / app boundary** is the `Volume` trait plus the `VolumeHost` seams: `SmbVolume` implements one and asks
 everything else through the other, so nothing here names the app. What stayed up there is what genuinely needs the app:
-finding a share and mounting it (`apps/desktop/src-tauri/src/network/`), minting an `SmbVolume` and registering it
-(`network/smb_upgrade.rs`), and driving every copy, move, and delete with the real event sink and pause gate
-(`crates/cmdr-operations/src/`). App call sites import this crate by name, the way they do `cmdr-sftp` and
+finding a share and mounting it (`crates/cmdr-network`), minting an `SmbVolume` and registering it
+(`crates/cmdr-network/src/smb_upgrade.rs`), and driving every copy, move, and delete with the real event sink and pause
+gate (`crates/cmdr-operations/src/`). App call sites import this crate by name, the way they do `cmdr-sftp` and
 `cmdr-webdav`.
 
-**The protocol / app boundary** is older and sits inside `network/`, which grew as one pile: mDNS discovery, share
-listing, mounting, the keychain, the auto-upgrade passes, and the Tauri events, plus a handful of pure functions over
-`smb2`'s own types that ended up there for no reason beyond proximity. `src/{types,errors,connection}.rs` is those pure
-functions, plus the vocabulary they speak.
+**The protocol / app boundary** is older and sits beside `crates/cmdr-network`, whose code grew as one pile: mDNS
+discovery, share listing, mounting, the keychain, the auto-upgrade passes, and the Tauri events, plus a handful of pure
+functions over `smb2`'s own types that ended up there for no reason beyond proximity. `src/{types,errors,connection}.rs`
+is those pure functions, plus the vocabulary they speak.
 
 The test for the second one is a single question: **can the protocol and its own types answer this?**
 
@@ -63,20 +63,20 @@ Here, because the answer is yes:
 
 In the app, because the answer is no:
 
-- **Discovery** (`network/mdns_discovery.rs`, `manual_servers.rs`, `virtual_smb_hosts.rs`) — mDNS is a different
-  protocol, and the discovered-host registry is app state the frontend subscribes to.
-- **Mounts** (`apps/desktop/src-tauri/src/network/os_mount/platform/`, one arm per OS) — `NetFSMountURLSync` and
-  `gio mount` are OS APIs, not SMB.
-- **The keychain** (`network/keychain.rs`, `credential_store.rs`) — the backend asks for credentials through the
-  `CredentialStore` seam; where they're stored is the host's business.
+- **Discovery** (`crates/cmdr-network/src/mdns_discovery.rs`, `manual_servers.rs`, `virtual_smb_hosts.rs`) — mDNS is a
+  different protocol, and the discovered-host registry is app state the frontend subscribes to.
+- **Mounts** (`crates/cmdr-network/src/os_mount/platform/`, one arm per OS) — `NetFSMountURLSync` and `gio mount` are OS
+  APIs, not SMB.
+- **The keychain** (`crates/cmdr-network/src/keychain.rs`, `credential_store.rs`) — the backend asks for credentials
+  through the `CredentialStore` seam; where they're stored is the host's business.
 - **The CLI fallback** (the same arms: `smbutil` on macOS, `smbclient` on Linux) — subprocesses under the app's deadline
   wrapper, reading app settings.
-- **The upgrade passes** (`network/smb_upgrade.rs`) — they decide when to replace a kernel mount with a direct session,
-  which needs the volume registry, the index, and analytics.
+- **The upgrade passes** (`crates/cmdr-network/src/smb_upgrade.rs`) — they decide when to replace a kernel mount with a
+  direct session, which needs the volume registry, the index, and analytics.
 - **Every event and every word** (`events/network_mapping.rs`'s `VolumeConnectionChanged`, `SmbFellBackToOsMount`,
   `os_mount_notice.rs`) — `tauri_specta` payloads and the once-per-server ledger behind them.
 
-The full app-side story stays in `apps/desktop/src-tauri/src/network/DETAILS.md`; this document doesn't restate it.
+The full app-side story stays in `crates/cmdr-network/DETAILS.md`; this document doesn't restate it.
 
 ## Why `convert_shares` sits in `types.rs` rather than beside the classifiers
 
@@ -95,7 +95,7 @@ forwards `smb2/testing`. The app's `smb-e2e` feature turns it on for the second 
 `cmdr-smb` rather than naming `smb2/testing` directly.
 
 That works because cargo unifies features per package across the whole resolved graph: there is one `smb2` node, and a
-feature any dependent turns on is on for every dependent. So `network/virtual_smb_hosts.rs`, which calls
+feature any dependent turns on is on for every dependent. So `crates/cmdr-network/src/virtual_smb_hosts.rs`, which calls
 `smb2::testing::guest_port()` through the app's OWN direct `smb2` dependency, keeps compiling with no second forward.
 (Verified with `cargo tree -p cmdr -e features -i smb2 --features smb-e2e` and a real
 `cargo check -p cmdr --lib --examples --features smb-e2e` on cargo 1.9x, 2026-08-21: `smb2 feature "testing"` appears
@@ -132,10 +132,10 @@ after one, and a new item should name which of three audiences it serves:
   folding it into `SmbConnectionParams` would miss both listings (they take no params) and freeze the value a reconnect
   reads at the volume's first dial; folding it into `LinkConsents` would weld two unrelated consents into one name; and
   it's the feature, so neither deletable nor gateable.
-- **Constructing and asking after a share**, for `network/smb_upgrade.rs` and the debug window's diagnostics dashboard:
-  `connect_smb_volume`, `SmbVolume` with `volume_id` / `session_state` / `diagnostics`, `SmbConnectionParams` with its
-  five fields, and `ConnectionState`. `SmbVolume::new` is `pub(crate)`: outside, a share is dialed, which is the only
-  way to get the connected client and tree it takes.
+- **Constructing and asking after a share**, for `crates/cmdr-network/src/smb_upgrade.rs` and the debug window's
+  diagnostics dashboard: `connect_smb_volume`, `SmbVolume` with `volume_id` / `session_state` / `diagnostics`,
+  `SmbConnectionParams` with its five fields, and `ConnectionState`. `SmbVolume::new` is `pub(crate)`: outside, a share
+  is dialed, which is the only way to get the connected client and tree it takes.
 - **Placing a mount inside its share**, for the same upgrade path: `MountAnchor` with `at_share_root` and `new`, and
   `SmbVolume::exchange_mount_roots_with`. § "A mount anchored inside the share" has what they're for.
 
@@ -150,22 +150,22 @@ bookkeeping the registry needs crosses the boundary once.
 
 **`try_open_share` is one root promise and one item past the extraction's numbers**, for the protocol-layer audience.
 When a kernel mount can only say "not found", the app needs the server's own answer to "may this identity open this
-share" (`apps/desktop/src-tauri/src/network/DETAILS.md` § "A share that says not found", ERR-SHUSC). The four
-dispositions each lose: a facade would be the app building an `smb2::SmbClient` itself, which no app code does and which
-is what this crate exists to stop; folding it into a listing call would TreeConnect `IPC$` rather than the share; gating
-is no answer for production code; and the probe is the fix, so it can't be deleted. It takes `SmbConnectionParams`, so
-the NFC fold and the `Guest` default come with it rather than being rebuilt by the caller.
+share" (`crates/cmdr-network/DETAILS.md` § "A share that says not found", ERR-SHUSC). The four dispositions each lose: a
+facade would be the app building an `smb2::SmbClient` itself, which no app code does and which is what this crate exists
+to stop; folding it into a listing call would TreeConnect `IPC$` rather than the share; gating is no answer for
+production code; and the probe is the fix, so it can't be deleted. It takes `SmbConnectionParams`, so the NFC fold and
+the `Guest` default come with it rather than being rebuilt by the caller.
 
 **`connection::probe_server_guid` is one more item (22 → 23), for the protocol-layer audience, with no root re-export.**
 The app proves two saved shares one share by the server GUID their NEGOTIATE answers (`serverGuid`,
-`apps/desktop/src-tauri/src/network/DETAILS.md` § "Which server a share is on"). A live direct session already hands it
-over through `SmbVolume::diagnostics` (no new item), but a share saved before Cmdr kept GUIDs has no session to read,
-and the fix is a credential-free NEGOTIATE of its saved address. The four dispositions: a facade would be the app
-dialing an `smb2` connection itself, which this crate exists to stop; no existing call can fold it in, since both
-listings and `try_open_share` run a session setup, which is exactly what this probe must not do; it can't be deleted
-without leaving those shares unprovable forever; and it's production code, so there's nothing to gate. It answers the
-raw `smb2::pack::Guid`, all zeros included: the "an all-zero GUID is no GUID" rule lives in the app's `ServerGuid`,
-beside the store that keeps it.
+`crates/cmdr-network/DETAILS.md` § "Which server a share is on"). A live direct session already hands it over through
+`SmbVolume::diagnostics` (no new item), but a share saved before Cmdr kept GUIDs has no session to read, and the fix is
+a credential-free NEGOTIATE of its saved address. The four dispositions: a facade would be the app dialing an `smb2`
+connection itself, which this crate exists to stop; no existing call can fold it in, since both listings and
+`try_open_share` run a session setup, which is exactly what this probe must not do; it can't be deleted without leaving
+those shares unprovable forever; and it's production code, so there's nothing to gate. It answers the raw
+`smb2::pack::Guid`, all zeros included: the "an all-zero GUID is no GUID" rule lives in the app's `ServerGuid`, beside
+the store that keeps it.
 
 Four public modules is the whole tree a host can name a path into: `connection`, `errors`, `types`, `volume`. Everything
 under `volume` except the four items above is private, `SmbVolumeInner` included. `volume::testing` and
@@ -286,13 +286,13 @@ the NAS's disks) awake forever, and the dial costs about 0.2 s. Pinned by
    `events::volume_mapping::TauriVolumeEvents`, and that adapter alone widens it into
    `events::network_mapping::VolumeConnection`. Converting straight into a `network` type here is what welded the
    backend and `network/` into one module cycle for months; the invariant that keeps it apart, and how it hid from grep,
-   is `network/CLAUDE.md` plus `network/DETAILS.md` § "The one edge that must not come back". The reconnect manager
-   flips to `needs-auth`, stops the futile backoff, and FilePane shows a "Sign in" prompt (`SmbReauthView`) instead of
-   the generic "unreachable" banner. The user signs in via `Volume::reconnect_with_credentials` (Tauri
-   `reconnect_smb_volume_with_credentials`), which updates the in-memory params, runs the reconnect, and ❗ only once a
-   session came up files the credentials as the sheet's Remember box (`SignIn::remember`) says
-   (`session::refresh_remembered_credentials`), so the next reconnect is silent. If the new creds are also wrong, it
-   re-emits `needs_credentials` — a bad retry re-prompts rather than dead-ending.
+   is `crates/cmdr-network/CLAUDE.md` plus `crates/cmdr-network/DETAILS.md` § "The one edge that must not come back".
+   The reconnect manager flips to `needs-auth`, stops the futile backoff, and FilePane shows a "Sign in" prompt
+   (`SmbReauthView`) instead of the generic "unreachable" banner. The user signs in via
+   `Volume::reconnect_with_credentials` (Tauri `reconnect_smb_volume_with_credentials`), which updates the in-memory
+   params, runs the reconnect, and ❗ only once a session came up files the credentials as the sheet's Remember box
+   (`SignIn::remember`) says (`session::refresh_remembered_credentials`), so the next reconnect is silent. If the new
+   creds are also wrong, it re-emits `needs_credentials` — a bad retry re-prompts rather than dead-ending.
    - **Which entry**: the one `refresh_credentials_from_store` reads (the share's own, else the server's), with the
      credentials that actually connected. ❗ A server-level entry for ANOTHER account stays: every other share on the
      server signs in with it, so Remember on files this share its own entry instead.
@@ -422,9 +422,9 @@ credentials, until the last `Arc` drops. Cells: `reconnect_test.rs` `an_unmounte
 ### Switched off by a person
 
 `Volume::off_switch` hands the app the way to close this share's sessions for good when a person switches direct
-connections off (`switched_off.rs`; which sessions and when: `apps/desktop/src-tauri/src/network/DETAILS.md` § "Switched
-off closes at once"). It holds the share's inner weakly, so it reaches the session whichever instance is registered, and
-is spent once the last holder lets go.
+connections off (`switched_off.rs`; which sessions and when: `crates/cmdr-network/DETAILS.md` § "Switched off closes at
+once"). It holds the share's inner weakly, so it reaches the session whichever instance is registered, and is spent once
+the last holder lets go.
 
 - **It isn't an unmount and isn't a drop.** The share may be fine, and served another way a moment later, so everything
   on this one answers `VolumeError::DirectConnectionOff` and the state reads `ConnectionState::SwitchedOff`. That error
@@ -849,8 +849,8 @@ exactly, on two shares alike, and a Samba `msdfs root = yes` share reports plain
 **An anchored mount is the SAME volume as its share.** The ID keys on `(server, port, share)` and leaves the anchor out,
 so the nested mount and the namespace root share one ID, one session, one index, and one set of saved paths, and a
 redundant upgrade attempt short-circuits on `is_already_direct` rather than opening a second connection. Where the
-anchor is read off the mount: `apps/desktop/src-tauri/src/network/DETAILS.md`. How a mount source is parsed into share
-plus subpath, on both platform twins: `crates/cmdr-volumes/src/discovery/DETAILS.md`.
+anchor is read off the mount: `crates/cmdr-network/DETAILS.md`. How a mount source is parsed into share plus subpath, on
+both platform twins: `crates/cmdr-volumes/src/discovery/DETAILS.md`.
 
 ## A share that is a DFS namespace root
 
@@ -983,7 +983,8 @@ different host until a person allows that (share's server, target host) pair**: 
   `SameServerOnly`.
 - **"The same server" takes proof** (smb2's `same_server`): the same host once ASCII case, one trailing dot, and an IP's
   spelling are set aside, and the same port. A short name and its FQDN, or a name and its IP, count as different, and ❌
-  `network::server_identity` stays out of this: it pairs names through mDNS, which anyone on the network can answer.
+  `cmdr_network::server_identity` stays out of this: it pairs names through mDNS, which anyone on the network can
+  answer.
 - **A refusal is that path's alone.** smb2's `DfsTargetNotAllowed` isn't in `ends_the_session`, and `resolve_link` lets
   it through, unlike a referral that couldn't be had. `map_smb_error` makes it
   `VolumeError::LinkNeedsConsent { path, server, target }`, which `transport_fault` doesn't count, so nothing waits on
@@ -998,7 +999,7 @@ different host until a person allows that (share's server, target host) pair**: 
   `nav_to_path` all land on that screen, and none of them may put a password prompt in front of someone. Transfers
   (`WriteOperationError::LinkNeedsConsent`), the index walk, the viewer, Ask Cmdr, and MCP take the typed refusal; no
   agent tool can call the allow command.
-- **Remembered in `network::smb_link_consents`** (`smb-link-consents.json`), loaded before any volume is built,
+- **Remembered in `cmdr_network::smb_link_consents`** (`smb-link-consents.json`), loaded before any volume is built,
   forgotten in Settings > Servers. A file that doesn't read allows nothing. Forgetting stops a link on its next call,
   since smb2 asks every time; a handle already open through it finishes, and the pooled connection stays open with no
   new sign-in.
@@ -1020,7 +1021,7 @@ different host until a person allows that (share's server, target host) pair**: 
 
 "Always require SMB encryption" (Settings > File systems > SMB/Network shares, or the managed policy's
 `RequireSMBEncryption`) reaches this crate as ONE process-wide switch, `SmbEncryption::set_required` (`encryption.rs`).
-The app's `network::smb_encryption` sets it to the setting OR the policy; nothing else calls it.
+The app's `cmdr_network::smb_encryption` sets it to the setting OR the policy; nothing else calls it.
 
 - **Every `ClientConfig` here starts from `encryption::session_config()`** (`..session_config()` where a config would
   say `..Default::default()`): the volume's main session and every reconnect, the scan pool, transfer sessions, a link
@@ -1036,10 +1037,10 @@ The app's `network::smb_encryption` sets it to the setting OR the policy; nothin
   `Error::EncryptionRequired` before anything past the login goes out. Samba at its default offers a cipher, so a NAS
   that never asks for encryption still gets an encrypted session when an account signs in.
 - **No CLI fallback under the requirement**: `smbutil` / `smbclient` don't know about it, so the app's listing skips
-  them while it's on, and a guest listing refused for it asks for an account
-  (`apps/desktop/src-tauri/src/network/DETAILS.md` § "Requiring SMB encryption").
-- **The kernel mount isn't this crate's**: the app gates it (`apps/desktop/src-tauri/src/network/DETAILS.md` §
-  "Requiring SMB encryption", `smb_mount_gate.rs`) and refuses an SMB mount that doesn't prove encrypted with the same
+  them while it's on, and a guest listing refused for it asks for an account (`crates/cmdr-network/DETAILS.md` §
+  "Requiring SMB encryption").
+- **The kernel mount isn't this crate's**: the app gates it (`crates/cmdr-network/DETAILS.md` § "Requiring SMB
+  encryption", `smb_mount_gate.rs`) and refuses an SMB mount that doesn't prove encrypted with the same
   `VolumeError::EncryptionRequired`.
 - **A rebuilt session the backend can't use is typed and final** (#966, #931). Three answers, whatever the credentials:
   Cmdr's own requirement (`Error::EncryptionRequired`), the share's requirement the session agreed on no cipher for
@@ -2309,7 +2310,7 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   refusing a file rewritten meanwhile (§ "Carrying a handle across a reconnect"), through `black_hole_proxy.rs`.
 - `src/connection_integration_test.rs` — the three answers `try_open_share` hears from the `both` fixture: a guest
   refused at TreeConnect, the allowed account let in, and a missing share's bad network name. What the app makes of them
-  is `apps/desktop/src-tauri/src/network/os_mount/share_access_test.rs`.
+  is `crates/cmdr-network/src/os_mount/share_access_test.rs`.
 - **The byte path is split by contract**, all declared from `volume/mod.rs`. A new byte-path cell adds itself to the
   matching contract rather than growing one file; a cell that straddles goes where its ASSERTION lives, not where its
   setup does.
@@ -2368,7 +2369,7 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   (`hold`), say how many connections are open, and say whether a file's bytes were flushed (`on_its_disk`). No sleeps,
   no Docker. ❌ It decides nothing a real server decides (signing, encryption, DFS, xattrs, whether it copies for
   itself, change events), so a promise about those stays in the Docker suites. Behind the `testing` feature, so the
-  app's `apps/desktop/src-tauri/src/network/smb_switched_off_test.rs` drives it too.
+  app's `apps/desktop/src-tauri/src/network_cells/smb_switched_off_test.rs` drives it too.
 - `frame_proxy.rs`: a test-only SMB-aware TCP proxy that hands each message to a rewriter, for playing a server no
   fixture is (unsigned guest traffic only).
 - `credit_cap_proxy.rs`: a `frame_proxy.rs` that rewrites credit grants so a connection's credit window (unspent plus in

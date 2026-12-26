@@ -30,7 +30,7 @@ all live on this side of the boundary.
 
 - `index_mapping.rs` — the payload structs, `route`, the error-report rendering, and `TauriEventSink`.
   `index_mapping/walk_announcer.rs` — the one-second hold on the coverage-branch pair.
-- `network_mapping.rs` — the payloads about hosts, shares, and volume connections, `TauriNetworkEvents` (what `network`
+- `network_mapping.rs` — the payloads about hosts, shares, and volume connections, `TauriNetworkEvents` (what `cmdr-network`
   reports through), and what asks the Servers list to re-list.
 - `volume_mapping.rs` — `TauriVolumeEvents`, mapping `cmdr-fs`'s `VolumeConnection` onto `network_mapping`'s wire enum.
 

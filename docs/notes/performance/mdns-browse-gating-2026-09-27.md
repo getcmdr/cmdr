@@ -2,8 +2,8 @@
 
 The SMB discovery browse used to run for the app's whole life once a user had answered the macOS Local Network prompt.
 It now runs only while something needs it: the Servers view on screen, an SMB upgrade resolving a mount's server, and a
-10 s warm-up at launch. The mechanism and the staleness policy live in `apps/desktop/src-tauri/src/network/DETAILS.md` §
-"Discovery runs only while something needs it"; this note holds the measurement.
+10 s warm-up at launch. The mechanism and the staleness policy live in `crates/cmdr-network/DETAILS.md` § "Discovery
+runs only while something needs it"; this note holds the measurement.
 
 ## Method
 

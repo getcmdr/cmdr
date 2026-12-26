@@ -24,7 +24,7 @@ whether this build honors the plaintext override. **Why the app decides that las
 ## Decisions
 
 - **Generic byte storage, not typed credentials**: the trait stores opaque `&[u8]` / `Vec<u8>` so it stays reusable for
-  any future secret type. Callers (`network/keychain.rs`, `ai/api_keys.rs`) own their own serialization.
+  any future secret type. Callers (`crates/cmdr-network/src/keychain.rs`, `ai/api_keys.rs`) own their own serialization.
 - **Backend chosen at init, not per-operation (Linux)**: the design picks one backend at startup via an `is_available()`
   write-read-delete probe. A consequence: credentials saved to Secret Service won't be found if the service later
   becomes unavailable (for example switching from a full desktop environment to headless mid-session). Acceptable

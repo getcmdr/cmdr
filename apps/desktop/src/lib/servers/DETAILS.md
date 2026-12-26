@@ -56,8 +56,8 @@ segment). `server-path-utils.ts` is the frontend's reader and writer; the Rust t
 
 **An SMB server's share list** is `smb://<key>[:<port>]` on the `network` volume (the Servers list is `smb://`), written
 and read by `share-list-path.ts`, whose header says why the key is the Bonjour name or the typed address and ❌ never an
-IP. Its Rust reader is `apps/desktop/src-tauri/src/network/share_list_path.rs`; both read `share-list-path-cases.json`.
-Rust's grammar spells the root with a trailing `/` (`smb://testnas/`), which both readers fold.
+IP. Its Rust reader is `crates/cmdr-network/src/share_list_path.rs`; both read `share-list-path-cases.json`. Rust's
+grammar spells the root with a trailing `/` (`smb://testnas/`), which both readers fold.
 
 **Why a scheme and not a hint.** `location/path_volume.rs::resolve_path_to_volume` falls through to the mount table,
 which on both platforms walks up to `/` and answers the LOCAL root for any absolute path it doesn't recognize. So a
@@ -107,7 +107,7 @@ banner's Sign in.
 **Ask Cmdr takes the same arms from the backend** (`connect_volume`, `crates/cmdr-tools/DETAILS.md` § Connecting a saved
 place): for arm 1 it emits `volume-reconnect-requested`, which `smbReconnectManager` answers with the same `startCycle`;
 arm 2 answers the model "needs credentials"; arm 3 dials through the same command body. Every dial of a saved place is
-ONE flight per place in the backend (`src-tauri/src/network/dial_flights.rs`): a caller with no typed secret joins a
+ONE flight per place in the backend (`crates/cmdr-network/src/dial_flights.rs`): a caller with no typed secret joins a
 dial already out, one carrying a secret dials its own after it, and each caller's Cancel (or Stop) lets only that caller
 go, so the pane's Cancel never ends the agent's dial or the other way round.
 
@@ -137,7 +137,7 @@ landing; `apps/desktop/test/e2e-playwright/servers.spec.ts`'s synthetic place is
 
 Two dials that both pass the registry check can't register one place twice: both mint the same id from
 `(host, port, username)`, and `install_retiring_incumbent` retires whichever volume held it
-(`apps/desktop/src-tauri/src/network/connect_wiring_test.rs` pins it).
+(`crates/cmdr-network/src/connect_wiring_test.rs` pins it).
 
 ## The sheet contract
 
@@ -199,7 +199,7 @@ there. SMB passes `true` unasked (every read of its Keychain can raise a prompt)
 works, and then the box decides.
 
 ❗ **The read is not cheaper for SFTP, and ❌ don't reason as if it were.** `has_sftp_credentials` is
-`network::keychain::has_credentials`, which is literally `get_credentials(server, share).is_ok()` — the same call
+`cmdr_network::keychain::has_credentials`, which is literally `get_credentials(server, share).is_ok()` — the same call
 `has_server_secret` makes for an SMB host. So the cost argument is about WHEN it is worth paying, ❌ never about which
 protocol. On a right-click it is not worth paying: `../file-explorer/navigation/server-row-actions.ts` offers "Forget
 saved password" on every server row and lets `forgetServerSecret`'s own answer word the empty case, rather than reading
@@ -221,7 +221,7 @@ turning it on there rides the next successful sign-in's offer.
 
 **An S3 edit is the ACCOUNT's or a PLACE's** (`SignInSheet.svelte`'s `s3EditScope`). ❗ The account carries the name and
 the secret; a bucket reads as its own name and keeps only its "Reconnect automatically" switch
-(`src-tauri/src/network/DETAILS.md` § "The S3 twin, a place per entry").
+(`crates/cmdr-network/DETAILS.md` § "The S3 twin, a place per entry").
 
 - **The account** (Edit on the account's Servers row: `openEditServerSheet(server)`, no `placeVolumeId`): the Name
   field, the provider and the key locked (`servers.sheet.identityLockedS3Account`), ❌ no Bucket field and ❌ no
@@ -286,10 +286,10 @@ was contacted, and Save again re-saves the same edit and retries the write.
 (`nameSource: 'fallback'`), with the same "Leave empty to use …" placeholder add mode shows; the sheet's title uses the
 listing's label. An SMB host's edit (`update_saved_smb_host`, reached from the host row's native menu, "Edit server…")
 renames it, sets its account, and moves it when the address changed; there is no secret to write. Naming a host only the
-share history knew saves it as a manual entry (`network/manual_servers.rs` § `name_server_entry_at_path`).
-`serverTargetFrom` sends an empty name as empty and ❌ never falls back to the address. ❗ A name that repeated the
-typed address left it as the sheet's only URL-shaped field, and a root got "widened" through the name
-(`apps/desktop/src-tauri/src/network/DETAILS.md` § "An unnamed server's label, and names that only repeat the address").
+share history knew saves it as a manual entry (`crates/cmdr-network/src/manual_servers.rs` §
+`name_server_entry_at_path`). `serverTargetFrom` sends an empty name as empty and ❌ never falls back to the address. ❗
+A name that repeated the typed address left it as the sheet's only URL-shaped field, and a root got "widened" through
+the name (`crates/cmdr-network/DETAILS.md` § "An unnamed server's label, and names that only repeat the address").
 
 **The root folder is a ceiling, the start folder is a landing.** Both sit in Advanced, which edit mode opens because
 most of the settings someone came to change live there (the name sits above, under the address). The start folder must
@@ -297,8 +297,8 @@ be the root or under it, by whole components: `server-form.ts::isStartFolderUnde
 `start_folder_under_root` (`.` and `..` resolved, a relative path read from `/`), so the sentence arrives before a
 round-trip, once the field has lost focus and again on Save or Connect. Empty opens the root, except on SFTP, where it
 opens the account's home folder, and the field's placeholder and help line say so; typing the root there opens the root
-(`apps/desktop/src-tauri/src/network/DETAILS.md` § "The start folder, and what a connect carries beside its params").
-The backend stays authoritative. A pasted address's path fills the root folder.
+(`crates/cmdr-network/DETAILS.md` § "The start folder, and what a connect carries beside its params"). The backend stays
+authoritative. A pasted address's path fills the root folder.
 
 **Saving answers a typed outcome** (`server-outcomes.ts::readSavedServerOutcome`). `saved` writes the Remember flip and
 the typed password, then closes. ❗ Every refusal writes NOTHING, the password included, keeps the sheet open, and puts
@@ -406,8 +406,8 @@ closes the sheet as `different_account`, and `open-sign-in.ts` opens the add she
   the Add probe may carry a `RefusalHint` (`local_network_permission`: this Mac refused the route to a LAN address,
   which is also how a stuck Local Network permission shows, ERR-XGS9X). The sheet renders it as a softer second line
   (`#server-address-hint`, `wordRefusalHint`) under the same sentence, only while the refusal it came with is on screen,
-  and Add anyway stays: a server that's off looks the same to the probe. Backend rule:
-  `src-tauri/src/network/DETAILS.md` § "This Mac refusing the route".
+  and Add anyway stays: a server that's off looks the same to the probe. Backend rule: `crates/cmdr-network/DETAILS.md`
+  § "This Mac refusing the route".
 - `direct_connection_off`: shares are kept inside Cmdr only, and direct connections are switched off, so nothing opens
   this one. Carries the share (`directOff`), and the pane offers the switch (`../file-explorer/network/DETAILS.md`).
 - `host_key_untrusted` (from `needs_host_key_approval`): the sheet's key step is where the fingerprint is shown and
@@ -536,7 +536,7 @@ anything is dialed. Go to path only hands over addresses WITH a scheme, so a bar
 ❗ **SMB takes an optional username, and nothing else of the account.** It fills from a `user@host` address and stays
 editable in edit mode, because for SMB the account is a preference, not the identity (the address is). It travels as
 `add_smb.username` (`null` when empty, ❌ never `''`) and does two things backend-side: it prefills the first sign-in,
-and the share listing stops answering as guest (`src-tauri/src/network/DETAILS.md` § "Guest-first auth flow"). The add
+and the share listing stops answering as guest (`crates/cmdr-network/DETAILS.md` § "Guest-first auth flow"). The add
 also drops the frontend's cached share lists for that machine (`forgetShareListsOfMachine`), since one fetched before
 the add may be the guest list the account now refuses. No password here: the listing or the mount asks.
 
@@ -573,7 +573,7 @@ somewhere else. Only "Add and open" moves a pane:
 - **"Add anyway"** appears under the address only after `unreachable` or `timed_out`, beside a line saying nothing was
   checked. It saves as typed, contacting nothing until the user connects: `connect_to_server` with
   `check_reachability: false` for SMB (saved `awaitingFirstConnect`, out of discovery and share listing, and its Servers
-  row reads "Not connected yet": `src-tauri/src/network/DETAILS.md` § "A manual server saved without contact"),
+  row reads "Not connected yet": `crates/cmdr-network/DETAILS.md` § "A manual server saved without contact"),
   `update_saved_server` for SFTP, WebDAV, S3, and NFS (plus the typed password when Remember is on). ❌ Never for
   `invalid_url`: `AddServerError` keeps an address that doesn't parse apart from a server that didn't answer, and only
   the second can be added anyway. ❌ Never the default.
@@ -592,7 +592,7 @@ shape that reaches the field and isn't in it is a shape nobody decided.
 ### Names from the SSH config
 
 While SFTP is selected in add mode, the address offers the names in the person's `~/.ssh/config` (#194). The backend
-reads and resolves them (`src-tauri/src/network/DETAILS.md` § "SSH config aliases"); `ssh-hosts.ts` says what each does
+reads and resolves them (`crates/cmdr-network/DETAILS.md` § "SSH config aliases"); `ssh-hosts.ts` says what each does
 here.
 
 - **The field is a `Combobox` only when there are names** (`SftpAddressField.svelte`), so nobody sees an arrow onto an
@@ -671,7 +671,7 @@ asks for the export and the identity to act as instead (`NfsPlaceFields.svelte`,
 - **Advanced** holds the start folder (export-relative) and "Reconnect automatically".
 - **Edit mode** locks the address and the export, since host, port, and export are the place
   (`servers.sheet.identityLockedNfs`); the uid, groups, start folder, name, and switch stay editable, and a changed uid
-  or group redials (`src-tauri/src/network/DETAILS.md` § "The NFS twin, a place per export, and no secret").
+  or group redials (`crates/cmdr-network/DETAILS.md` § "The NFS twin, a place per export, and no secret").
 - ❗ **A typed `nfs://nas/volume1/data/photos` is an ADDRESS, ❌ not an app path.** Go to path and ⌘K hand it to the
   sheet as a prefill; only Cmdr's own spelling, whose export segment carries an escape (`%2F`), navigates or prefills
   the export exactly (`nfsFieldsFromAppPath`). Read as an app path, the unescaped one would name export `/volume1`.
@@ -682,8 +682,8 @@ asks for the export and the identity to act as instead (`NfsPlaceFields.svelte`,
 
 A share Cmdr mounts is saved as a place under its host, with the account it signed in as (cmdr-reports#7): a row on its
 server's share list, pinnable like an SFTP place, and brought back to life in the pane through the same `connect-flow`
-arm 3. Model, store, writers, and what Forget does: `src-tauri/src/network/DETAILS.md` § "Saved SMB shares". What
-differs from an SFTP place on this side:
+arm 3. Model, store, writers, and what Forget does: `crates/cmdr-network/DETAILS.md` § "Saved SMB shares". What differs
+from an SFTP place on this side:
 
 - **The sign-in sheet asks for the account too** (`SignInShape::UsernamePassword`, no guest), prefilled with the account
   the share was saved with: for SMB the share is the place and the account a field on it. The attempt sends the typed

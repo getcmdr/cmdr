@@ -173,31 +173,32 @@ the server.
 
 ### `CredentialStore`
 
-⇐ `network::keychain::{get_credentials, save_credentials}`. Three sites: the session builder's narrow-then-wide lookup
-(`session.rs::refresh_credentials_from_store`, which tries share-level then server-level) and the sign-in path's write
-(`session.rs::refresh_remembered_credentials`, after a sign-in connected: it refreshes the entry the lookup reads, and
-creates one only when the Remember box is on: the server's, or the share's own beside another account's server entry).
+⇐ `cmdr_network::keychain::{get_credentials, save_credentials}`. Three sites: the session builder's narrow-then-wide
+lookup (`session.rs::refresh_credentials_from_store`, which tries share-level then server-level) and the sign-in path's
+write (`session.rs::refresh_remembered_credentials`, after a sign-in connected: it refreshes the entry the lookup reads,
+and creates one only when the Remember box is on: the server's, or the share's own beside another account's server
+entry).
 
 `(service, scope)` generalizes that pair: `(hostname, share)` for SMB, `("host:port", username)` for SFTP, and
 `(endpoint, bucket)` for S3. `secret` rather than `password` because S3's is an access key.
 
-`forget_credentials` drops one entry (⇐ `network::keychain::delete_credentials`); nothing stored is `Ok`, and only a
-store that refuses is `CredentialsNotForgotten`. Its one caller today is a restic repo's "Forget backup password",
+`forget_credentials` drops one entry (⇐ `cmdr_network::keychain::delete_credentials`); nothing stored is `Ok`, and only
+a store that refuses is `CredentialsNotForgotten`. Its one caller today is a restic repo's "Forget backup password",
 through `secret_store::forget_stored_secret`. The one-shot wrapper drops a matching offer too, or the offer would go on
 answering after the forget.
 
 `VolumeHost::with_credentials` is the one seam with a per-dial override, and it exists so a connect can answer its own
 credential without the store ever holding it: the app wraps its real store for one attempt
-(`apps/desktop/src-tauri/src/network/one_shot_credentials.rs`). ❗ Rebuilding a host from `builder()` instead would
-silently drop every other seam, which is why this carries them across. ❗ The volume a dial builds KEEPS that host, so a
-wrapper handing out a secret has to disarm itself when the attempt ends; the app owns that guard.
+(`crates/cmdr-network/src/one_shot_credentials.rs`). ❗ Rebuilding a host from `builder()` instead would silently drop
+every other seam, which is why this carries them across. ❗ The volume a dial builds KEEPS that host, so a wrapper
+handing out a secret has to disarm itself when the attempt ends; the app owns that guard.
 
 ### `HostKeys`
 
 ⇐ nothing that existed before: SFTP is the first backend whose security depends on recognizing a server across sessions,
 and SMB had no equivalent. The app answers it from a durably-written `known-sftp-hosts.json`
-(`network::sftp_host_keys::AppHostKeys`), mirroring `CredentialStore`'s shape for the same reason: the file and the data
-dir it sits in are the app's, and `index-crate-isolation` forbids naming `cmdr` from a guarded crate.
+(`cmdr_network::sftp_host_keys::AppHostKeys`), mirroring `CredentialStore`'s shape for the same reason: the file and the
+data dir it sits in are the app's, and `index-crate-isolation` forbids naming `cmdr` from a guarded crate.
 
 **Why the lookup is keyed by `(host, port, algorithm)`, and why that alone would be a hole.** A healthy server may hold
 several host keys and present whichever the negotiation lands on, so a store keyed by host alone reports a CHANGED key
@@ -224,9 +225,9 @@ one; a bench uses the detached default.
 ### `TrustedCertificates`
 
 ⇐ nothing before it: WebDAV is the first backend that trusts a TLS certificate the OS refused (a NAS's self-signed one).
-The app answers it from `known-webdav-certificates.json` (`network::webdav_certificates::AppTrustedCertificates`), the
-same shape as `HostKeys` for the same reasons, and the same QUESTION shape: the backend asks `pinned(host, port)` every
-time it builds a client, a reconnect included, never takes a verdict handed down at connect.
+The app answers it from `known-webdav-certificates.json` (`cmdr_network::webdav_certificates::AppTrustedCertificates`),
+the same shape as `HostKeys` for the same reasons, and the same QUESTION shape: the backend asks `pinned(host, port)`
+every time it builds a client, a reconnect included, never takes a verdict handed down at connect.
 
 **One question, no `record`.** A pin is the fingerprint a person read off the prompt, and the backend trusts only a
 certificate with exactly that fingerprint, so there's no server to re-ask before writing it and the app writes it itself
@@ -318,7 +319,7 @@ data lives and how much of the disk a copy may take.
 ## What deliberately isn't a seam
 
 - **Registration.** Backends never register themselves; the app's wiring modules do (`mtp/volume_wiring.rs`,
-  `network/smb_upgrade.rs`). Already solved, no seam needed.
+  `crates/cmdr-network/src/smb_upgrade.rs`). Already solved, no seam needed.
 - **Cancellation, progress, and error mapping.** `CancellationToken`, `ListingProgress`, and `friendly_error/` are
   already in `cmdr-fs`, spoken by the `Volume` trait itself.
 - **Anything computable from a `&str`.** Volume id vocabulary (`smb_volume_id`, `mtp_ids`), archive detection
@@ -326,8 +327,8 @@ data lives and how much of the disk a copy may take.
   asking anyone, it's vocabulary — move it down, don't make it a method.
 - **Protocol helpers that happen to live in the app.** `smb_addr` and `is_auth_error` read like host reaches and aren't:
   they answer from SMB's own types (and, for `smb_addr`, the system resolver), and they now live in `crates/cmdr-smb/`
-  with the share-listing vocabulary. Discovery, upgrade, mounts, the keychain, and the UI wiring stayed in `network/`.
-  The boundary test and the full split: `crates/cmdr-smb/DETAILS.md`.
+  with the share-listing vocabulary. Discovery, upgrade, mounts, the keychain, and the UI wiring are
+  `crates/cmdr-network`. The boundary test and the full split: `crates/cmdr-smb/DETAILS.md`.
 - **User-facing prose.** A backend emits typed values; the host renders every word. Diagnostic strings for `log::` are
   fine and stay English.
 
@@ -448,9 +449,9 @@ answer is a small adapter next to the subsystem that can actually give it.
 
 - `ListingHost` ⇒ `host_wiring::listing::backends::AppListings`
 - `VolumeEventSink` ⇒ `events::volume_mapping::TauriVolumeEvents`
-- `CredentialStore` ⇒ `network::credential_store::KeychainCredentials`
-- `HostKeys` ⇒ `network::sftp_host_keys::AppHostKeys`
-- `TrustedCertificates` ⇒ `network::webdav_certificates::AppTrustedCertificates`
+- `CredentialStore` ⇒ `cmdr_network::credential_store::KeychainCredentials`
+- `HostKeys` ⇒ `cmdr_network::sftp_host_keys::AppHostKeys`
+- `TrustedCertificates` ⇒ `cmdr_network::webdav_certificates::AppTrustedCertificates`
 - `IndexNotifier` ⇒ `host_wiring::index::VolumeIndexNotifier`
 - `UserActivity` ⇒ `priority::host_policy::AppUserActivity`
 - `AnalyticsSink` ⇒ `analytics::volume_sink::SpooledVolumeAnalytics`

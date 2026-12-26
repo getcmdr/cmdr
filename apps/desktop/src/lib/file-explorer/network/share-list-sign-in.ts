@@ -213,7 +213,7 @@ export async function askToList(
  * error screen's Sign in, and the ask a listing the person started raises on its own):
  * the sheet, opening with the refusal that asked. `path` is the share list's, which names
  * the server. No guest choice: the listing already tried guest where it could
- * (`network/share_list_sign_in.rs`), and that's what came back refused. `null` when the
+ * (`crates/cmdr-network/src/share_list_sign_in.rs`), and that's what came back refused. `null` when the
  * path names no server this session knows, or another round's sheet is up.
  *
  * ❗ A server no discovered host stands for (one saved without contact) signs in to the

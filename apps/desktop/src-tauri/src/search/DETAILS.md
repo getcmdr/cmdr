@@ -245,7 +245,7 @@ If it's ever worth doing: reconcile AFTER the fact (on a direct SMB session, rec
 `meta` and alias the address-keyed ids to it), rather than changing the primary derivation.
 
 The read-time half of that reconciliation exists: the server GUID is recorded on each saved share row (`serverGuid`,
-`../network/smb_server_guid.rs`), and Ask Cmdr's tools treat address-keyed ids proven one share as one
+`crates/cmdr-network/src/smb_server_guid.rs`), and Ask Cmdr's tools treat address-keyed ids proven one share as one
 (`crates/cmdr-agent-tools/src/place/same_share.rs`, `crates/cmdr-tools/DETAILS.md` § The location contract). The indexes stay keyed per address.
 
 ### Per-volume load (`volumes.rs`)

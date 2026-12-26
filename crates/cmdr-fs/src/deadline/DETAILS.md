@@ -56,8 +56,8 @@ earlier: the work still starts when the returned future is first polled. A wrapp
 ## Callers
 
 Every filesystem-touching IPC command in the app (`commands/`), plus subsystems that do blocking I/O on a deadline of
-their own: the SMB mount reads and one-shot credential writes in `network/`, `reveal/delivery.rs`, and the write
-engine's `conflict_preflight.rs` and `mutation_reply.rs`. It lives in `cmdr-fs`, below the IPC layer and every
+their own: the SMB mount reads and one-shot credential writes in `crates/cmdr-network`, `reveal/delivery.rs`, and the
+write engine's `conflict_preflight.rs` and `mutation_reply.rs`. It lives in `cmdr-fs`, below the IPC layer and every
 subsystem, so none of them depends on `commands` for it, and a Tauri-free crate can wait the same way the app does.
 
 ## Decision: timeout-aware return types

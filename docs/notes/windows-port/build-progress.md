@@ -103,8 +103,8 @@ Builder hygiene (one agent at a time, `CARGO_BUILD_JOBS=2`, but `1` for `-p cmdr
   helpers (each asks `volumes::platform`, which has Windows arms), and gave `smb_mount_gate::probe` Windows the Linux
   answer (never proven encrypted, so refused): 21 left. Each cause, with what it waits on:
   - `cmdr_local::LocalPosixVolume` named in `file_system/mod.rs` (the root volume at `/` and macOS's cloud drives) and
-    `network/smb_mount_gate.rs` (wraps the concrete type and downcasts to it): David's call on how a consumer names the
-    host's local volume, then task 34 for what the root volume is on Windows.
+    `crates/cmdr-network/src/smb_mount_gate.rs` (wraps the concrete type and downcasts to it): David's call on how a
+    consumer names the host's local volume, then task 34 for what the root volume is on Windows.
   - `file_system::volume::eject` and `commands::eject` are `any(macos, linux)`, while `ipc.rs`, `server_move_smb.rs`,
     and `commands/network.rs` reach them on every OS. Inside, `not(target_os = "macos")` arms mean Linux (`umount`), so
     un-gating would hand Windows Linux's eject; it needs a `platform/` seam with a Windows arm (task 39).

@@ -1,7 +1,7 @@
 # Network support details
 
-Pull-tier docs for `src-tauri/src/network/`: architecture, flows, and decision rationale. Read this before any
-non-trivial work here. Must-know invariants and gotchas live in `CLAUDE.md`.
+Pull-tier docs for `cmdr-network`: architecture, flows, and decision rationale. Read this before any non-trivial work
+here. Must-know invariants and gotchas live in `CLAUDE.md`.
 
 Discover, browse, and mount SMB network shares on macOS and Linux, and hold the saved-server stores, the connect wiring,
 and the one-shot credential seam that SFTP, WebDAV, S3, and NFS share. Why SMB's auth flow is shaped the way it is:
@@ -16,7 +16,7 @@ app build.
 
 ## What the app hands in
 
-`network` reads no global of the app's: `from_app.rs::FromApp` is everything it's handed, and `network_host::network()`
+The crate reads no global of the app's: `from_app.rs::FromApp` is everything it's handed, and `network_host::network()`
 is where the app keeps the one it built (`host_wiring/network.rs`).
 
 - **`live`** (`live_volumes.rs`): the registry with `VolumeNews`, who hears when a volume in it changes. One value,
@@ -43,12 +43,22 @@ took the whole value for one field would say nothing about what it touches, and 
 
 **Tests** hold a `testing::OwnNetwork`: an empty registry, a folder, and a file store of their own, and a record of what
 was said (`news.said()`, `events.heard()`). So no two share a folder or a store. What they still share in one process is
-this module's own memory (the saved lists, the session passwords, the discovery list, the notice ledger), so a test
-names servers no other test does, and the person's switches (direct connections, required encryption), which a few cells
-flip for the whole process: `smb_switched_off*`, and some in the upgrade, encryption, and mount-gate suites. Those need
-a process each, which nextest gives them. A test whose subject is a pane, a running operation, or a command needs the
-running app, so it lives in `network_cells/`, over `beside_the_app()`; the scripted servers, saved entries, and
-signed-in fixtures both sides use are `testing/`.
+this crate's own memory (the saved lists, the session passwords, the discovery list, the notice ledger), so a test names
+servers no other test does, and the person's switches (direct connections, required encryption), which a few cells flip
+for the whole process: `smb_switched_off*`, and some in the upgrade, encryption, and mount-gate suites. Those need a
+process each, which nextest gives them. A test whose subject is a pane, a running operation, or a command needs the
+running app, so it lives in the app's `network_cells/`, over `beside_the_app()`; the scripted servers, saved entries,
+and signed-in fixtures both sides use are `testing/`.
+
+The app's tests link this crate without `cfg(test)`, so what guards a test here (no real keychain, no real mount) hangs
+on `any(test, feature = "testing")`, and the app turns `testing` on as a dev-dependency.
+
+## The public surface
+
+`index-crate-isolation` caps it at exactly what's exposed (measured 2026-12-26, at the extraction, #2562). It's wide
+because the app is thin above it: a public module per place kind and per question a command, an event mapping, or the
+volume wiring asks, with the wire types behind it. Everything started `pub(crate)`, and only what the app couldn't
+compile without was opened. Argue a new public item here first.
 
 ## Architecture
 
@@ -228,8 +238,8 @@ Two settings shape it:
 
 The runtime mirror of `network.enabled` lives in `network::NETWORK_ENABLED` (`AtomicBool`), and
 `set_network_enabled_flag` also tells the gate. `lib.rs::setup` seeds it from the persisted settings;
-`commands::network::set_network_enabled` keeps it in sync with the live toggle. `network::is_network_enabled()` is the
-runtime accessor.
+`commands::network::set_network_enabled` keeps it in sync with the live toggle. `cmdr_network::is_network_enabled()` is
+the runtime accessor.
 
 At startup, the warm-up browse runs only if `network.enabled && (firstTriggerDone || smb-e2e feature)`. On a fresh
 install, `firstTriggerDone == false` so we stay quiet and the macOS "Cmdr wants to find devices on local networks"
@@ -504,10 +514,9 @@ Keychain/secret-service round-trips during session. Cache keyed by `"smb://{serv
 
 ### Credential storage via `secrets` module
 
-All credential storage backends now live in `crate::secrets` (see `crates/cmdr-secrets/CLAUDE.md`). `keychain.rs` is
-platform-agnostic and works over the store it's handed. The `is_file_backed()` check (used by the frontend to show a
-one-time info toast when the store fell back to a file for lack of a keyring) delegates to
-`crate::secrets::is_file_backed()`.
+All credential storage backends live in `crates/cmdr-secrets`. `keychain.rs` is platform-agnostic and works over the
+store it's handed. The `is_file_backed()` check (used by the frontend to show a one-time info toast when the store fell
+back to a file for lack of a keyring) asks the app's `secrets::is_file_backed()`.
 
 ### "Sneaky mount" for SmbVolume
 
@@ -801,8 +810,8 @@ backend's English `Share "data" not found on "observermch"`.
 
 - **Every producer answers with data**: `macos/mount.rs::error_from_code` (NetFS codes), `settle_netfs_answer`
   (`MountMissing`), `share_access::clarified`, `linux/mount.rs::classify_mount_error` (`gio` stderr), and
-  `network::os_mount::mount_share`'s timeout, cancel, and join-failure arms (`netfs_wedge::read_given_up`). Each keeps
-  its diagnostic detail in the log.
+  `cmdr_network::os_mount::mount_share`'s timeout, cancel, and join-failure arms (`netfs_wedge::read_given_up`). Each
+  keeps its diagnostic detail in the log.
 - **A variant exists where the fix differs.** `UnsupportedProtocol` (NetFS `-5996`) is fixed in the server's settings.
   `MountRefused` (NetAuth `-6602`) signed in and was still turned down, so ❌ it's not an auth question: the sign-in
   sheet would loop on a password that worked. `GvfsMissing` (Linux, no `gio`) is fixed by installing a package.
@@ -814,7 +823,7 @@ backend's English `Share "data" not found on "observermch"`.
   a guest on a server that lets only accounts in with an auth code that maps to `AuthFailed` (-6600 in the field;
   verified on macOS 26.6.2 / 25G83 against the `auth` fixture,
   `smb_integration_mount_guest_on_an_accounts_only_server_asks_for_credentials`, 2026-09-11), so
-  `network::os_mount::mount_share` reads a guest's `AuthFailed` as `AuthRequired` on both platforms
+  `cmdr_network::os_mount::mount_share` reads a guest's `AuthFailed` as `AuthRequired` on both platforms
   (`share_access::refusal_for_identity`). `gio`'s "permission denied" for a guest reads the same inside
   `classify_mount_error`, which is also the reading `share_access::clarified` gives any guest turned away.
 - **The wire tags are snake_case** (`share_not_found`), and `smb-sign-in.ts` branches on them. Change a variant on both
@@ -826,7 +835,7 @@ the error-copy rules).
 
 ## A mount Cmdr gave up on, and a wedged sign-in helper
 
-`network::os_mount::mount_share` waits on `mount_share_sync` until the timeout or the caller's `CancellationToken`,
+`cmdr_network::os_mount::mount_share` waits on `mount_share_sync` until the timeout or the caller's `CancellationToken`,
 whichever comes first. Neither stops the NetFS call: its blocking thread stays inside `NetFSMountURLSync`. That matters
 because of the wedge in § Gotchas ("A wedged `NetAuthSysAgent` hangs every NetFS mount"): every call queues on the stuck
 daemon, so a retry only stacks another thread behind the first. `os_mount/netfs_wedge.rs` owns both answers (#604,
@@ -1150,12 +1159,12 @@ announced through `SmbFellBackToOsMount`, which carries `display_name` for this 
 `src/lib/file-explorer/network/DETAILS.md` § "This Mac blocked the connection".
 
 **Right after an update it's the permission, and the quiet sweep speaks.** An in-place update can leave the Local
-Network rule on the replaced binary's UUID (#1019, `../updater/DETAILS.md` § Local Network after an update). The first
-launch after an update re-announces the bundle, which fixes it; when a dial is still blocked on that launch,
-`os_mount_notice::effective_notice` turns even the launch sweep's `StayQuiet` into `Announce`, and the event's
-`after_update` makes the notice name the update and the switch. Only on that launch: a fresh install's first dial is
-refused the same way while macOS's prompt is still up, so the app's `after_update.rs` tells an update from a first
-install (its version stamp, else an update check on record). And only where the OS has the permission
+Network rule on the replaced binary's UUID (#1019, `apps/desktop/src-tauri/src/updater/DETAILS.md` § Local Network after
+an update). The first launch after an update re-announces the bundle, which fixes it; when a dial is still blocked on
+that launch, `os_mount_notice::effective_notice` turns even the launch sweep's `StayQuiet` into `Announce`, and the
+event's `after_update` makes the notice name the update and the switch. Only on that launch: a fresh install's first
+dial is refused the same way while macOS's prompt is still up, so the app's `after_update.rs` tells an update from a
+first install (its version stamp, else an update check on record). And only where the OS has the permission
 (`after_update::update_explains_a_block` asks `PlatformCapabilities::local_network_permission`): `of_dial` reads the
 same evidence on Linux and Windows, where the blocker is a firewall whichever launch it is, so nothing is promoted and
 `after_update` stays `false` there.
@@ -1318,14 +1327,15 @@ connection agreed on no cipher for (`Error::EncryptionUnavailable`, read by vari
 its `Unsupported` kind). Repeating gets the same negotiation. The kernel mount stays, and it checks its own negotiation.
 An unconfirmed negotiation also reaches the security log (`smb_connect_failure::record_security_refusal`, both upgrade
 paths; a share listing's through `smb_client.rs`, which also records a listing reply refused for its signature),
-`../security_log/DETAILS.md`. So does a dial whose sign-in reply was refused for its signature
+`apps/desktop/src-tauri/src/security_log/DETAILS.md`. So does a dial whose sign-in reply was refused for its signature
 (`ErrorKind::SignatureInvalid`), marked `SmbSignatureSource::DirectConnection`: it raises its own security notice with
 no Reconnect, since the share stays on the kernel mount and there's no Cmdr session to reconnect (#1007,
-`../security_notices/DETAILS.md`). That notice replaces the fallback notice for this case: `record_security_refusal`
-answers `SecurityRecord::RaisesNotice`, and the auto path then skips `announce_os_mount_fallback`, whose "Try connecting
-directly" would only be refused again (#1013). An unconfirmed negotiation answers `RecordOnly`, so its fallback notice
-stays. `EncryptionRequired` (Cmdr's own "Always require SMB encryption", § "Requiring SMB encryption") is the third such
-reason: the same server gets the same answer until it or the setting changes.
+`apps/desktop/src-tauri/src/security_notices/DETAILS.md`). That notice replaces the fallback notice for this case:
+`record_security_refusal` answers `SecurityRecord::RaisesNotice`, and the auto path then skips
+`announce_os_mount_fallback`, whose "Try connecting directly" would only be refused again (#1013). An unconfirmed
+negotiation answers `RecordOnly`, so its fallback notice stays. `EncryptionRequired` (Cmdr's own "Always require SMB
+encryption", § "Requiring SMB encryption") is the third such reason: the same server gets the same answer until it or
+the setting changes.
 
 **The reason rides along so the notice can drop that button.** `UpgradeFailure::ShareNotOnServer` (the server answering
 `STATUS_BAD_NETWORK_NAME` at TreeConnect) is the one failure here that repeating cannot fix: the same identity asking
@@ -1353,10 +1363,11 @@ so a new trigger must answer the question at the type level rather than inherit 
 
 - `Announce`: someone is looking at the share now. The FSEvents mount watcher (usually a share mounted in Finder a
   moment ago), `mount_network_share` (Cmdr's own connect), and the pane-open upgrade (`smb_pane_upgrade.rs`).
-- `StayQuiet`: nobody asked. The adopter pass (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`), at launch
-  and on each networking intent. A notice arriving unprompted at launch read to an early user as Cmdr reaching out to
-  their NAS uninvited and something breaking, while the share worked all along (issue #128). The yellow `os_mount` dot
-  still marks the share, and its switcher row's direct-connection switch or the chip's dot still act on it.
+- `StayQuiet`: nobody asked. The adopter pass (`cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts`), at
+  launch and on each networking intent. A notice arriving unprompted at launch read to an early user as Cmdr reaching
+  out to their NAS uninvited and something breaking, while the share worked all along (issue #128). The yellow
+  `os_mount` dot still marks the share, and its switcher row's direct-connection switch or the chip's dot still act on
+  it.
 - ❗ **A quiet caller never touches the ledger.** Claiming the server silently would mute a later `Announce` on it for
   the rest of the run: the same muting `clear_os_mount_notice` and `forget_unmounted_volume` exist to prevent, from the
   other direction. Pinned by `os_mount_notice_test.rs::a_quiet_caller_stays_silent_and_leaves_the_server_untold`.
@@ -1374,7 +1385,7 @@ name look like two servers, so the worst case is two notices rather than one, ne
 
 **An E2E run never gets here at all.** The notice's one trigger is the auto-upgrade of a mount the app didn't make, and
 under E2E every such mount is the developer's own, on this machine reliably `/Volumes/testshare`. So the startup adopter
-returns early (`ThisRun::is_e2e`, checked in `network::smb_launch_upgrade::upgrade_existing_smb_mounts` BEFORE the
+returns early (`ThisRun::is_e2e`, checked in `cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts` BEFORE the
 scan), and no E2E run waits on mDNS for a real NAS, reaches for its Keychain entry, opens a session to it, or raises a
 toast about it that then fails whichever spec is running. The FSEvents mount-time path is deliberately NOT gated: a
 mount that appears DURING a run is the test's own fixture.
@@ -2290,11 +2301,11 @@ that's lost is "silent next time".
 
 ## The one edge that must not come back
 
-`network/` and the SMB backend (`crates/cmdr-smb/src/volume/`) sat in a single nine-module dependency cycle for a long
-time, and the edge that closed it was invisible to grep: no line under `network/` named `backends::smb`. It was an
+This crate and the SMB backend (`crates/cmdr-smb/src/volume/`) sat in a single nine-module dependency cycle for a long
+time, and the edge that closed it was invisible to grep: no line in here named `backends::smb`. It was an
 `impl From<ConnectionState> for network::VolumeConnection` living in `crates/cmdr-smb/src/volume/state.rs`.
 `cargo-modules` attributes an impl to the module that defines the type it PRODUCES, so the edge printed as
-`network → backends::smb::state` and looked like `network/` reaching into the backend.
+`network → backends::smb::state` and looked like this code reaching into the backend.
 
 The cut: the backend converts into `cmdr_fs::volume::host::events::VolumeConnection`, the backend-facing enum every
 connecting backend reports in, and `events::volume_mapping` widens that into the wire enum for the frontend. That
@@ -2302,12 +2313,25 @@ adapter already existed for backends on a `VolumeHost`; SMB now shares it instea
 the edge gone, `network` is in no cycle but its own parent ↔ `mdns_discovery` pair, and the backend's component is six
 modules of parent ↔ child.
 
-**So: a type in `network/` must never be constructible from a backend type.** The direction that stays legal is the
-backend naming `cmdr_fs` and `cmdr_smb` types, plus `network/` calling into the backend explicitly the way
-`smb_upgrade.rs` does. The trap and its four siblings are catalogued in `scripts/check/checks/DETAILS.md` § "Rust module
-cycles"; re-measure there before trusting any number.
+**So: a type in here must never be constructible from a backend type.** The direction that stays legal is the backend
+naming `cmdr_fs` and `cmdr_smb` types, plus this crate calling into the backend explicitly the way `smb_upgrade.rs`
+does. The trap and its four siblings are catalogued in `scripts/check/checks/DETAILS.md` § "Rust module cycles";
+re-measure there before trusting any number.
 
 ## Gotchas
+
+### Rules with no section of their own
+
+- **A port-less Keychain entry belongs to port 445's server too.** `keychain::forget_server_credentials` removes every
+  name on the server's own port, plus a port-less entry only when a lookup noted it found that server's password there
+  (`note_found_under_portless`). Deleting one blind forgets another server's password.
+- **`remember: false` writes nothing**: the secret rides `one_shot_credentials.rs` for that dial (§ "A secret used for
+  one dial and never stored").
+- **Credentials stay out of argv**: `smbclient` reads a 0o600 `-A` file, `gio mount` reads stdin, and
+  `build_smbutil_url` only ever carries a passwordless account.
+- **A saved list that can't be read is set aside, never saved over** (`server_list_file::{read, save}`): one bad row is
+  skipped by `lenient_entries`, where `unwrap_or_default` would replace the person's list with an empty one.
+- **Only a person's yes calls `smb_link_consents::allow`**: no agent tool may reach it.
 
 ### Diagnostic privacy
 
@@ -2383,7 +2407,7 @@ credential's shape (`user_empty`, `user_domain=none|backslash|at`, `password_emp
   for a private-range IPv4 or a service name. Other addresses (Tailscale, public DNS) skip the wait, since mDNS won't
   help there. The wait fails open: if mDNS never warms, the IP-only credential lookup still runs. The returned
   `DiscoveredServer` carries the lease, so keep it alive until the dial is done. **Every upgrade path is covered.** The
-  three fire-and-forget paths, startup (`network::smb_launch_upgrade::upgrade_existing_smb_mounts`), mount-time
+  three fire-and-forget paths, startup (`cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts`), mount-time
   (`volume_lifecycle::platform::lifecycle::try_upgrade_smb_mount`, and `volume_lifecycle/platform/linux/gvfs_watcher.rs`
   for a GVFS share), and pane-open (`smb_pane_upgrade::upgrade_on_pane_open`), all go through the shared
   `smb_upgrade::resolve_and_register_smb_volume`, so the resolver choice can't drift between them (a startup copy that

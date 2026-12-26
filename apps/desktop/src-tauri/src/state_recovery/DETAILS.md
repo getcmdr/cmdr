@@ -32,7 +32,7 @@ Issue #461. Must-knows in `CLAUDE.md`. The flow, the unsaved-list notice, and mo
   whole file aside (`keep_copy`: same naming, same three kept) and the person hears it once. The file itself stays
   until the next save writes the entries that read; a launch before that finds a copy of the same bytes already there
   and neither copies nor tells again, so repeat launches can't push an older, different copy out of the three.
-  The shared loader is `../network/server_list_file.rs`.
+  The shared loader is `crates/cmdr-network/src/server_list_file.rs`.
 - **`usage.json`, `ai/ai-state.json`**: through `read_state_file` like the lists above (set aside, or held when the
   rename fails), each starting from its defaults.
 - **`credentials.enc`** (`crates/cmdr-secrets/src/encrypted_file.rs`, Linux without a keyring): on the first `set` or `delete` that
@@ -55,7 +55,7 @@ a backup tool, an antivirus scanner; #1502). A hold that outlasts it comes back 
 goes (audited 2026-12-07):
 
 - **To the person, through the unsaved-list notice** (`unsaved::save_list`): favorites, the multi-rename and sync
-  presets, and the nine saved-server and trust lists (`../network/server_list_file.rs` `save`, typed by `SavedList`).
+  presets, and the nine saved-server and trust lists (`crates/cmdr-network/src/server_list_file.rs` `save`, typed by `SavedList`).
   These hold what the person built, and each keeps its change for the session, so the notice says the change works until
   they quit, and why it didn't save (`UnsavedReason`, classified by `OsErrorClass`: `Blocked`, `DiskFull`, `NotLoaded`,
   `Other`). Its "Try again" rewrites the list's pending JSON.

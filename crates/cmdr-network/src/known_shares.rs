@@ -24,8 +24,8 @@ pub enum ConnectionMode {
 
 /// Authentication options available for a share.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
 #[expect(missing_docs, reason = "a doc line here would land in `bindings.ts`")]
+#[serde(rename_all = "snake_case")]
 pub enum AuthOptions {
     GuestOnly,
     CredentialsOnly,

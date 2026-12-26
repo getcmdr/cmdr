@@ -2,8 +2,8 @@
 
 Passwords, API keys, and the license key, in each OS's own secret store. No `tauri` and no app: the app holds the one
 store (`apps/desktop/src-tauri/src/secrets.rs`: `store()`, `is_file_backed()`). A store takes opaque bytes; the callers
-own their format: `network/keychain.rs`, `ai/api_keys.rs`, `ai/custom_headers/`, `licensing/key_storage.rs`, and the
-agent grants' key. `data_wipe/` lists (`keys`) and deletes them all.
+own their format: `crates/cmdr-network/src/keychain.rs`, `ai/api_keys.rs`, `ai/custom_headers/`,
+`licensing/key_storage.rs`, and the agent grants' key. `data_wipe/` lists (`keys`) and deletes them all.
 
 ## Module map (`src/`)
 

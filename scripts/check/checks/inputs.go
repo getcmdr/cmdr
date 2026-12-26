@@ -144,6 +144,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-menu", Kind: KindApp, Glob: "crates/cmdr-menu/**"},
 	{Pkg: "cmdr-mtp", Kind: KindApp, Glob: "crates/cmdr-mtp/**"},
 	{Pkg: "cmdr-multi-rename", Kind: KindApp, Glob: "crates/cmdr-multi-rename/**"},
+	{Pkg: "cmdr-network", Kind: KindApp, Glob: "crates/cmdr-network/**"},
 	{Pkg: "cmdr-nfs", Kind: KindApp, Glob: "crates/cmdr-nfs/**"},
 	{Pkg: "cmdr-operation-log", Kind: KindApp, Glob: "crates/cmdr-operation-log/**"},
 	{Pkg: "cmdr-operations", Kind: KindApp, Glob: "crates/cmdr-operations/**"},
@@ -429,8 +430,8 @@ var svelteInputs = inputs(treeGlobs(frontendSourceRoots...), []string{
 	// its sources read (`TestSvelteInputsCoverWhatTheFrontendReadsOutsideItsTree`).
 	"apps/desktop/src-tauri/capabilities/*.json",
 	"apps/desktop/src-tauri/src/commands/settings.rs",
-	"apps/desktop/src-tauri/src/network/known_shares.rs",
-	"apps/desktop/src-tauri/src/network/smb_client.rs",
+	"crates/cmdr-network/src/known_shares.rs",
+	"crates/cmdr-network/src/smb_client.rs",
 	"apps/desktop/src-tauri/src/os_app_dirs_cases.json",
 	"apps/desktop/src-tauri/src/settings/archive_extension_fold_cases.json",
 	"apps/desktop/src-tauri/src/settings/archive_extensions.rs",

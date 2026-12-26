@@ -17,7 +17,7 @@ workspace = true
 # 1. It forwards `smb2/testing`, which publishes `smb2::testing`'s port accessors
 #    for the Docker-backed SMB fixture stack. The app turns it on through its own
 #    `smb-e2e` feature, and cargo's feature unification means the app's DIRECT
-#    `smb2` dependency sees the feature too — so `network::virtual_smb_hosts`
+#    `smb2` dependency sees the feature too — so `cmdr_network::virtual_smb_hosts`
 #    keeps compiling without a second `smb2/testing` forward.
 # 2. It widens `volume::testing` (the Docker fixture connection, the share-path
 #    and unique-name helpers, the recursive cleanup, and the byte-integrity

@@ -118,7 +118,7 @@ engine edit runs it without building the app. A new server cell goes there unles
   engine's, and here the real registry names the archive's format. ❗ That cell can't see a route that's lost, since the
   engine then goes by the file's name (with archive routing off it stayed green, 2026-12-23).
 - **The SMB upgrade's hand-over** (`smb_replaced_volume_test.rs`): a running copy survives
-  `network::smb_upgrade::register_replacing_predecessor`.
+  `cmdr_network::smb_upgrade::register_replacing_predecessor`.
 - **The S3 cost estimate** (`s3_cost_integration_test.rs`): the requests the engine sends against what `s3_costs` prices,
   on both fixtures, and against real accounts (`s3_live_engine_sends_what_the_estimate_counts`,
   `apps/desktop/test/s3-servers/live-engine.sh`).

@@ -2,7 +2,7 @@
 
 The app half of the Android-over-ADB backend: the cached `host:track-devices` list, the `DeviceVolumeProvider` that
 puts a device in the switcher, the dial a pane asks for, the two settings, eject, and the IPC commands. The wire and the `Volume` are `crates/cmdr-adb/`. As in `mtp/volume_wiring.rs` and
-`network/sftp_volume_wiring.rs`, the wiring knows the backend and the registry; neither knows the wiring.
+`crates/cmdr-network/src/sftp_volume_wiring.rs`, the wiring knows the backend and the registry; neither knows the wiring.
 
 ## Module map
 

@@ -38,6 +38,7 @@ fn stop_background_services() {
     crate::test_support::note_effect("services stopped");
     ai::manager::shutdown();
     mcp::stop_mcp_server();
+    // allowed-discarded-outcome: it answers `()`; the check only knows the F-key mode's `shut_down`.
     cmdr_network::discovery_gate::shut_down();
     crate::volume_lifecycle::stop_volume_watcher();
     crate::themes::stop_watching();

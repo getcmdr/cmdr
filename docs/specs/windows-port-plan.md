@@ -20,7 +20,8 @@ Each is worth landing even if Windows never ships. Together they're most of the 
    commands defined once per OS, and about 1,000 lines of hand-mirrored stubs; gives Linux compile-time parity with
    macOS.
 2. **Remote backends stop depending on OS-mount code.** Un-gating ADB, SFTP, WebDAV, S3, NFS, and saved servers from
-   `any(macos, linux)` and putting the OS-mount half of `network/` behind its own seam is the biggest layering fix.
+   `any(macos, linux)` and putting the OS-mount half of the network code behind its own seam is the biggest layering
+   fix.
 3. **Typed OS-error classes at the volume boundary.** Classify once in `VolumeError::from_io_at`; consumers match a
    class, network backends construct one instead of faking `libc::EIO`. Raw errnos stop crossing layers (their numbers
    differ per OS), which is the type-level version of the no-string-match rule.
@@ -199,7 +200,7 @@ One line per task, with where its shape lives now. "Win" tasks were worth it wit
 19. [S] Win. Done: the startup seam, `platform_startup/`.
 20. [M] Win. Done: one `volumes/` model (`crates/cmdr-volumes/src/discovery/DETAILS.md`).
 21. [M] Win. Done: the remote backends and saved servers un-gated from `any(macos, linux)`.
-22. [M] Win. Done: `network/os_mount/`, the OS-mount half of `network/` behind its own seam.
+22. [M] Win. Done: `crates/cmdr-network/src/os_mount/`, the OS-mount half of `cmdr-network` behind its own seam.
 23. [S] Win. Done: the icons, intl, viewer read, and crash-reporter seams; the size measurer's inode dedup was left for
     task 9's vocabulary.
 24. [S] Win. Done: `#lib/platform`, no UA sniff (`apps/desktop/src/lib/platform/CLAUDE.md`).
@@ -265,7 +266,7 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
       `OsErrorClass` directly (wire format unchanged), and only a real OS error carries a code. It also fixes the NFS
       and ADB backends reading a server's or a phone's Linux errno through Windows codes. Deciders still on raw errnos:
       `cmdr-local` `local_posix.rs` (the no-replace rename's fallback, the write-access probe), `local_posix/links.rs`,
-      `reading/bulk.rs`; `cmdr-fs` `durable.rs`; the app's `network/smb_connect_failure.rs`; and `cmdr-smb`
+      `reading/bulk.rs`; `cmdr-fs` `durable.rs`; `crates/cmdr-network/src/smb_connect_failure.rs`; and `cmdr-smb`
       `volume/mapping.rs` (`local_errno`).
 37. [S] Windows. Cloud Files placeholders (OneDrive and friends: sync badges, cloud trash) and Mark of the Web on
     extract (`cmdr-operations` + `cmdr-archive`). Needs 36. **Done in code** (2026-12-08), pinned on the Windows lane:
@@ -317,8 +318,8 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     (2026-12-07), unverified on a real desktop: a share mounts as a mapped drive on the highest free letter, Disconnect
     cancels the server's mapped letters, refusals are typed by Win32 code (1219 is `SignedInAsAnother`, off-445 is
     `PortNotSupported`), and Remember and Forget share Windows' own Credential Manager entry with Explorer
-    (`apps/desktop/src-tauri/src/network/DETAILS.md` § "Windows mounting via mapped drives"). Left: `SmbMountInfo` for a
-    drive Explorer mapped (so the adopter and pane-open passes upgrade it too), and the mapped drive's Eject row
+    (`crates/cmdr-network/DETAILS.md` § "Windows mounting via mapped drives"). Left: `SmbMountInfo` for a drive Explorer
+    mapped (so the adopter and pane-open passes upgrade it too), and the mapped drive's Eject row
     (`WNetCancelConnection2W` through the eject seam).
 46. [S] Windows. Small backend arms: `cmdr-nfs` identity (`GetComputerNameExW`, configurable uid/gid), `cmdr-adb`
     `adb.exe` discovery, special folders (`SHGetKnownFolderPath`), thread QoS (EcoQoS, not background mode), WinHTTP

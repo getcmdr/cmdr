@@ -130,7 +130,7 @@ export interface FileEntry {
   /**
    * What a server's row on the Servers list (`smb://` on the `network` volume) says
    * about its server, as facts: the row's own id, protocol, address, status, and
-   * account. Rust decides the rows (`network/servers_listing.rs`); the frontend words
+   * account. Rust decides the rows (`crates/cmdr-network/src/servers_listing.rs`); the frontend words
    * them.
    */
   serverMeta?: ServerMeta
