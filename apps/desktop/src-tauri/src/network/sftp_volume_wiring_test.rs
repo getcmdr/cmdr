@@ -54,7 +54,7 @@ async fn signed_in_already(own: &FromApp, params: &SftpConnectionParams) {
 
     // First contact, then the approval, which is exactly what the frontend does.
     let first =
-        sftp_volume_wiring::connect_and_register(&own, "fixture", None, params.clone(), "fixture-attempt", None, None)
+        sftp_volume_wiring::connect_and_register(own, "fixture", None, params.clone(), "fixture-attempt", None, None)
             .await;
     let SftpConnection::NeedsHostKeyApproval(prompt) = first else {
         // Another cell in this binary may have approved the same fixture already;
@@ -333,7 +333,7 @@ async fn cancelling_a_hanging_connect_ends_it_and_registers_nothing() {
 /// about where the secret came from starts with an empty store.
 async fn host_key_approved(own: &FromApp, params: &SftpConnectionParams) {
     let first =
-        sftp_volume_wiring::connect_and_register(&own, "fixture", None, params.clone(), "fixture-approve", None, None)
+        sftp_volume_wiring::connect_and_register(own, "fixture", None, params.clone(), "fixture-approve", None, None)
             .await;
     let SftpConnection::NeedsHostKeyApproval(prompt) = first else {
         // Another cell in this binary may have approved the same fixture already.

@@ -47,9 +47,9 @@ fn signed_in_already(own: &FromApp, target: &FixtureTarget) {
 
 /// Connects to the stock fixture with its secret stored, under `attempt_id`.
 async fn connected(own: &FromApp, target: &FixtureTarget, display_name: &str, attempt_id: &str) -> String {
-    signed_in_already(&own, target);
+    signed_in_already(own, target);
     let WebdavConnection::Connected { volume_id } =
-        webdav_volume_wiring::connect_and_register(&own, display_name, None, target.params(), attempt_id, None).await
+        webdav_volume_wiring::connect_and_register(own, display_name, None, target.params(), attempt_id, None).await
     else {
         panic!("a fixture with its password stored must connect");
     };

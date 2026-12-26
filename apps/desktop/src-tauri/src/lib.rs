@@ -541,7 +541,9 @@ pub fn run() {
 
             // The `network` volume: the Servers list and each server's share list. It lists
             // nothing until a pane opens a share list, so registering it dials nothing.
-            let servers_relist = network::share_list_volume::register(network_host::network());
+            let servers_relist = network::servers_relist::ServersRelist::new(network_host::network().live.registry, network_host::network().host.clone());
+            let account_changed = servers_relist.clone();
+            network::share_list_volume::register(network_host::network(), std::sync::Arc::new(move || account_changed.request()));
             // The Servers list re-lists whenever an input of its rows changes; nothing until a pane shows it.
             events::network_mapping::relist_servers_on_changes(app.handle(), move || servers_relist.request());
 
