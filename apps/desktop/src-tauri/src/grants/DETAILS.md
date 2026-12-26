@@ -28,7 +28,7 @@ it's live.
 `crates/cmdr-agent-tools/src/granted/scope.rs` turns this computer's facts into what a grant is resolved against, from one snapshot: `read_ground` answers a
 `HostPlaces` (home, the lent folders, the carve-outs, the mounted volumes) and the `Ground` (which volume a native place is
 on, and whether its links are this computer's). `AgentScope` pairs a `ResolvedScope` with its `Ground`. How a call uses it:
-`../tools/DETAILS.md` § Scopes.
+`crates/cmdr-tools/DETAILS.md` § Scopes.
 
 - **Reading them touches nothing a scope leaves out**: the volume facts, the mount table, and the host's own folders.
 - **A missing fact is no ground, so no scope**: no real home, no mount table, or two volumes under one id.
@@ -52,7 +52,7 @@ on, and whether its links are this computer's). `AgentScope` pairs a `ResolvedSc
   empty for a volume nobody has and for one with nothing inside, alike. `leaves_out_below` says a folder has one below it
   that's out, for a reader that would otherwise repeat a sum over it. `covers_away` and `holds_on` answer for a volume that
   wasn't connected when the scope was built (`list_volumes`, `connect_volume`).
-- **Never grantable** isn't decided here: `../tools/sensitive/never.rs` hands in the answer.
+- **Never grantable** isn't decided here: `crates/cmdr-tools/src/sensitive/never.rs` hands in the answer.
 
 ## The store (G2a)
 

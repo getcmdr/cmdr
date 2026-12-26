@@ -1,4 +1,4 @@
-//! Which code names the stored visit signal. What an answer says of it: `crates/cmdr-tools/src/tests/visits_stay_home_tests.rs`.
+//! Which code names the stored visit signal. What an answer says of it: `apps/desktop/src-tauri/src/tool_cells/tests/visits_stay_home_tests.rs`.
 
 use std::path::{Path, PathBuf};
 

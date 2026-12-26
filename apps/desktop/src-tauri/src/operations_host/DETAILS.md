@@ -11,7 +11,7 @@ cells that need the app around it. Who answers the engine's seams (each seam's c
 `host_wiring::volumes::install`, and runs unconditionally. It builds the app's one `Operations` with `Operations::builder` over
 `volume_host::host()` (the engine's runtime), a `TauriEngineEvents` holding the app handle, the operation log
 `operation_log_host::install` returned (passed by value, so the engine's log IS `operation_log()`), the app's answer
-to every optional seam (`app_answers`, shared with the test binary's `test_engine`), the leave-out hook `protected` (what an agent's copy or compress leaves out of a folder: `tools::hosted::content_gate::protected_entries()`, handed in by `lib.rs`), and a sink factory that builds a
+to every optional seam (`app_answers`, shared with the test binary's `test_engine`), the leave-out hook `protected` (what an agent's copy or compress leaves out of a folder: `cmdr_tools::hosted::content_gate::protected_entries()`, handed in by `lib.rs`), and a sink factory that builds a
 `TauriEventSink`, and hands it to `install` here, which keeps it behind `operations()`. That's before anything can start an operation, before the
 ledger claim, and before `init_volume_manager`. Every app caller reaches the engine through `operations()` and calls a
 method on it; the engine's root `pub use` list is all it may name.

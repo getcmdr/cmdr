@@ -11,11 +11,12 @@ import (
 
 // The AI tool layer's boundary, made self-defending.
 //
-// `tools/` holds every AI-callable tool, `mcp/` is the transport for outside clients, and
-// `agent/` is the in-process runtime. `agent` and `mcp` both import `tools`, and `tools` imports
-// neither: outside clients use the same tools with no assistant, so a tool can't depend on one.
-// Handlers would bring the cycle back one convenient import at a time, so it's pinned here.
-// What both need lives below both. Why: `tools/DETAILS.md` § The rule.
+// `cmdr-tools` holds every AI-callable tool, the app's `mcp/` is the transport for outside clients,
+// and its `agent/` is the in-process runtime. Both use the tools, and the tools name neither:
+// outside clients use the same tools with no assistant, so a tool can't depend on one. Cargo keeps
+// the crate from naming the app; this also refuses an `agent` or `mcp` module growing inside the
+// crate, and holds `mcp` to naming no `agent`, which cargo can't. What both need lives below both.
+// Why: `crates/cmdr-tools/DETAILS.md` § The rule.
 
 type moduleBoundaryViolation struct {
 	relPath string
@@ -33,20 +34,23 @@ var (
 	rustRootGroupMember = regexp.MustCompile(`\b(agent|mcp)\b`)
 )
 
-// RunToolsModuleBoundary pins what `tools/` and `mcp/` may import.
+// RunToolsModuleBoundary pins what the tools' crate and `mcp/` may name.
 func RunToolsModuleBoundary(ctx *CheckContext) (CheckResult, error) {
 	roots, err := ScannerRoots(ctx.RootDir, "tools-module-boundary")
 	if err != nil {
 		return CheckResult{}, err
 	}
-	if len(roots) != 1 {
-		return CheckResult{}, fmt.Errorf("expected the app's source tree alone, got %v", roots)
+	if len(roots) != 2 {
+		return CheckResult{}, fmt.Errorf("expected the app's source tree and the tools' crate, got %v; update this check if one moved", roots)
 	}
 
 	var violations []moduleBoundaryViolation
 	scanned := 0
-	for _, module := range []string{"tools", "mcp"} {
-		moduleDir := filepath.Join(roots[0], module)
+	for _, tree := range []struct{ module, dir string }{
+		{"tools", roots[1]},
+		{"mcp", filepath.Join(roots[0], "mcp")},
+	} {
+		module, moduleDir := tree.module, tree.dir
 		moduleScanned, moduleViolations, scanErr := scanModuleBoundary(ctx.RootDir, moduleDir, module)
 		if scanErr != nil {
 			return CheckResult{}, fmt.Errorf("failed to scan %s: %w", moduleDir, scanErr)
@@ -71,7 +75,7 @@ func RunToolsModuleBoundary(ctx *CheckContext) (CheckResult, error) {
 			sb.WriteString(fmt.Sprintf("%s:%d: %s\n", v.relPath, v.line, v.message))
 		}
 		return CheckResult{}, fmt.Errorf(
-			"found %d %s crossing the tool layer's boundary. `mcp` imports no `agent`, and `tools` imports neither `agent` nor `mcp`. Move the shared piece into `tools`, or into a module below it (`crates/cmdr-main-db/`, `crates/cmdr-suggested-ops/`, `crates/cmdr-agent-memory/`):\n%s",
+			"found %d %s crossing the tool layer's boundary. `mcp` imports no `agent`, and `tools` imports neither `agent` nor `mcp`. Move the shared piece into `cmdr-tools`, or into a module below it (`crates/cmdr-main-db/`, `crates/cmdr-suggested-ops/`, `crates/cmdr-agent-memory/`):\n%s",
 			len(violations), Pluralize(len(violations), "import", "imports"),
 			indentOutput(strings.TrimRight(sb.String(), "\n")),
 		)

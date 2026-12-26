@@ -229,7 +229,7 @@ fn the_drive_index_resolves_a_selector_over_a_real_index() {
 }
 
 /// A selector can end in a delete, so a root off this disk, or spelled any way but the app's
-/// one way, never answers with this disk's files. The path door (`tools/agent_path.rs`) turns
+/// one way, never answers with this disk's files. The path door (`crates/cmdr-tools/src/agent_path.rs`) turns
 /// `c:\\Users` into `C:/Users` before a selector is made; past it, only that spelling counts.
 /// The `C:` rows bite on Windows, where the index starts at that drive.
 #[test]

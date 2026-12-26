@@ -402,7 +402,7 @@ portal no, each switch exhaustive), so a change to one is a prompt to check the 
 
 The MCP `favorites` tool wraps the edits in `favorite_gate.rs`, as the commands do (add / rename / remove / reorder), and
 `cmdr://state` `favorites:` reads the favorite rows of the completed listing (id, volume, reach), falling back to
-`store::list()` when discovery timed out (`tools/resources/favorites.rs`). See `tools/resources/DETAILS.md`.
+`store::list()` when discovery timed out (`crates/cmdr-tools/src/resources/favorites.rs`). See `crates/cmdr-tools/src/resources/DETAILS.md`.
 
 ## Analytics
 

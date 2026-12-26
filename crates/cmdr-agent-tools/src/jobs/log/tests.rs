@@ -1,6 +1,6 @@
 //! `operations_list` / `operations_get`'s pure cores: filter and paging parsing, and the row's
 //! `operationId`. The handlers' whole answers are pinned through the app's dispatch
-//! (`tools/tests/operation_log_golden_tests.rs`); a host without a journal is pinned here.
+//! (`apps/desktop/src-tauri/src/tool_cells/tests/operation_log_golden_tests.rs`); a host without a journal is pinned here.
 
 use super::*;
 use crate::test_support::{agent_call, host_without_engine};

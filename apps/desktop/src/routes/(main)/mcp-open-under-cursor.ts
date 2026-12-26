@@ -1,7 +1,7 @@
 /**
  * MCP `open_under_cursor`: the two round trips. One says what opening the cursor's entry would do, for
- * the tool's question (`tools/ask_plans.rs`). The other opens it, and is the backend's only honest
- * ack: a file handed to the OS default app produces no state push (`tools/actions/nav.rs`).
+ * the tool's question (`crates/cmdr-tools/src/ask_plans.rs`). The other opens it, and is the backend's only honest
+ * ack: a file handed to the OS default app produces no state push (`crates/cmdr-tools/src/actions/nav.rs`).
  */
 
 import type { ToolOpenGate } from '#lib/file-explorer/pane/opening/entry-activation.js'

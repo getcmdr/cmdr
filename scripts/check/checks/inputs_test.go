@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -206,7 +207,7 @@ func TestScannerInputsMatchTheirJurisdiction(t *testing.T) {
 // jurisdictionGoverns reports whether a jurisdiction reaches the given member.
 func jurisdictionGoverns(j ScannerJurisdiction, m rustMemberTree) bool {
 	if j.AppTreeOnly {
-		return m.Pkg == "cmdr"
+		return m.Pkg == "cmdr" || slices.Contains(j.AndCrates, m.Pkg)
 	}
 	for _, k := range j.Kinds {
 		if m.Kind == k {
@@ -229,6 +230,7 @@ func TestInputSetsExcludeOnlyAgentDocs(t *testing.T) {
 	for name, set := range map[string][]string{
 		"rustCompileInputs":   rustCompileInputs,
 		"rustAppTreeInputs":   rustAppTreeInputs,
+		"rustAppAndTools":     rustAppAndToolsInputs,
 		"rustScanApp":         rustScanInputs(KindApp),
 		"rustScanAppTool":     rustScanInputs(KindApp, KindTool),
 		"rustScanEveryKind":   rustScanInputs(KindApp, KindTool, KindVendored),

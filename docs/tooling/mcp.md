@@ -8,7 +8,7 @@ Two MCP servers are available when the app is running via `pnpm dev`.
   This is the primary way to test and interact with the running app. Two doors to one handler: the agent socket (every
   build; what `cmdr mcp` forwards to, see § Connecting with `cmdr mcp`) and HTTP on loopback (debug and `playwright-e2e`
   builds only, what `scripts/mcp-call.sh`, the E2E harness, and `mcp-slim` use). A release build has no HTTP door.
-  Architecture docs: `src-tauri/src/mcp/CLAUDE.md` (the transport) and `src-tauri/src/tools/CLAUDE.md` (the tools).
+  Architecture docs: `src-tauri/src/mcp/CLAUDE.md` (the transport) and `crates/cmdr-tools/CLAUDE.md` (the tools).
 - **tauri** (`tauri-plugin-mcp-bridge` WebSocket bridge): Low-level Tauri access: screenshots, DOM inspection, JS
   execution, IPC calls. Use for visual verification and UI automation.
 

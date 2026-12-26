@@ -285,9 +285,6 @@ All under `apps/desktop/src-tauri/src/`.
   `apps/desktop/src-tauri/src/listing_index_sizes/CLAUDE.md`
 - `mcp/`: MCP transport: the agent socket `cmdr mcp` forwards to (peer identity and pin), the debug-only HTTP door
   (bind, auth), and the wire protocol. See `apps/desktop/src-tauri/src/mcp/CLAUDE.md`
-- `tools/`: every AI-callable tool, for both callers: the one table, the handlers, the sensitive-content gate, and the
-  `cmdr://` resources. Path-addressed handlers live in `crates/cmdr-agent-tools/`, hosted from `tools/hosted/`. See
-  `crates/cmdr-tools/CLAUDE.md`
 - `ui_state.rs`: the commands the frontend mirrors its state through, into `cmdr-ui-state`'s stores
 - `ai/`: llama-server lifecycle, model download, inference client
 - `analytics/`: Anonymous beta usage analytics: a `/heartbeat` at most every 3 h (true DAU, uptime, a PII-free
@@ -364,7 +361,7 @@ All under `apps/desktop/src-tauri/src/`.
   to a suggestion does over the proposal spine. Its `agent/wake/` is the proactive half: the pure noticing pipeline plus
   the thread that owns the inbox, the timer, and the wakes it hands off. Its `agent/outcomes.rs` closes the loop,
   recording what the user did with each proposal on the two channels that reach them and the agent. Its
-  `agent/tool_gate.rs` dispatches the top-level `tools/` toolset, where `tools::policy::admit` alone decides
+  `agent/tool_gate.rs` dispatches `cmdr-tools`' toolset, where its `policy::admit` alone decides
   (`crates/cmdr-tools/DETAILS.md` § The rule), and `agent/line/` says what the rail shows of each call. Its
   `agent/activity/` is the activity view's merged history over the agent's stores, the operation log, and the security
   log. The promise is in `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its
@@ -427,7 +424,7 @@ All under `apps/desktop/src-tauri/src/`.
   reads (`facts.rs`), each volume's saved last root, and the volume a sent path is on (`path_volume.rs`). The `Location`
   pair, the pure resolver (a `path` + optional `volumeId` placed on one volume, or a typed miss with `nearby`
   candidates), the one volume-root function, and the same-share proof live in `cmdr-agent-tools`' `place/`, re-exported
-  here. Contract: `tools/DETAILS.md` § The location contract
+  here. Contract: `crates/cmdr-tools/DETAILS.md` § The location contract
 - `space_poller/`: Live disk-space polling (per-volume-type intervals, emitting only what the readout would draw
   differently, paused while the main window is hidden) plus the low-disk-space hysteresis warning
 - `main_window_visibility.rs`: whether the main window can be seen, as its webview reports it; the idle redraw work
@@ -538,7 +535,7 @@ that against the `cargo metadata` graph, and caps the public surface of `cmdr-in
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`,
 `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`, `cmdr-multi-rename`, `cmdr-sync`,
 `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`,
-`cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-ui-state`, `cmdr-cli`, `cmdr-explorer-command`, and
+`cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-ui-state`, `cmdr-tools`, `cmdr-cli`, `cmdr-explorer-command`, and
 `cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
@@ -628,19 +625,22 @@ that against the `cargo metadata` graph, and caps the public surface of `cmdr-in
 - `crates/cmdr-agent-tools/`: the path-addressed agent tools (explicit places in, typed results out, no pane): their
   handlers and schemas, the `Host` a host answers them through, the call types, the place vocabulary and location
   resolver (`place/`), and the one result fitter and size estimate. The app's table entries, `admit`, and the gates stay
-  in `tools/`, whose `hosted/` builds the `Host`. See `crates/cmdr-agent-tools/CLAUDE.md`
+  in `cmdr-tools`, whose `hosted/` builds the `Host`. See `crates/cmdr-agent-tools/CLAUDE.md`
 - `crates/cmdr-saved-servers/`: the vocabulary of the servers a person saved: which server to dial, a Servers list row,
   an S3 place's provider and ids, and the name and start-folder rules. Types and pure functions; the stores and the
   dials are the app's. See `crates/cmdr-saved-servers/CLAUDE.md`
+- `crates/cmdr-tools/`: every AI-callable tool, for both callers: the one table, the handlers, the sensitive-content
+  gate, and the `cmdr://` resources. Below the app's `mcp/` and `agent/`; the app answers what it needs in
+  `host_wiring/tools/`. It links `tauri` for the pane-driven handlers. See `crates/cmdr-tools/CLAUDE.md`
 - `crates/cmdr-ui-state/`: a mirror of what the UI knows, which the tools read: panes, soft dialogs, the archive
   password prompt, and recent listing and write outcomes. See `crates/cmdr-ui-state/CLAUDE.md`
-- `crates/cmdr-suggested-ops/`: proposing over `cmdr-main-db`'s spine, below the app's `tools/`, whose propose tools
-  call it: selector resolution against the drive index, the facts about a group's sources, a server card's checks, and
-  the pending set's moves. See `crates/cmdr-suggested-ops/CLAUDE.md`
+- `crates/cmdr-suggested-ops/`: proposing over `cmdr-main-db`'s spine, below `cmdr-tools`, whose propose tools call it:
+  selector resolution against the drive index, the facts about a group's sources, a server card's checks, and the
+  pending set's moves. See `crates/cmdr-suggested-ops/CLAUDE.md`
 - `crates/cmdr-agent-memory/`: the agent's own notes: a jailed, capped Markdown folder under the app data dir, which
-  every Ask Cmdr turn carries. Below the app's `tools/`, whose memory tools write it, and `agent/`. See
+  every Ask Cmdr turn carries. Below `cmdr-tools`, whose memory tools write it, and `agent/`. See
   `crates/cmdr-agent-memory/CLAUDE.md`
-- `crates/cmdr-main-db/`: `main.db`, the durable database the app's `agent/`, `tools/`, and `ai/` share, below all
+- `crates/cmdr-main-db/`: `main.db`, the durable database the app's `agent/` and `ai/` and `cmdr-tools` share, below all
   three: the migration ladder, the connections, the consent records, and in `src/proposals/` the proposal spine (sweeps,
   reviewable groups, ops, and the claim transaction that binds an approval to what the user saw). See
   `crates/cmdr-main-db/CLAUDE.md`

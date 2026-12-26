@@ -29,7 +29,7 @@ The provider-agnostic `AgentLlm` boundary the whole chat runtime and UI test aga
 - **A model that doesn't reason must say so: `CallSettings.model_reasons = Some(false)`.** An explicit effort 400s on
   it, and on the OpenAI Responses API so does asking for reasoning back, even under `ProviderDefault`.
   `DETAILS.md` § Reasoning effort.
-- **`ToolId` comes from the tool table (`crate::tools`).** A raw provider tool name resolves through
+- **`ToolId` comes from the tool table (`cmdr_tools`).** A raw provider tool name resolves through
   `ToolId::from_wire_name`, and a name outside the table becomes `Unrecognized(raw)`, which is a refusal, not an error.
   ❌ Known doesn't mean allowed: `../tool_gate.rs` decides that with `admit`, never a string match on the name.
 - **A nameless tool call is dropped BOTH ways, and arguments always leave as a JSON object.** Qwen sometimes stops with

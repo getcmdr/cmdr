@@ -187,7 +187,7 @@ is the crate's, so the app's callers read `crate::location::facts::now()` until 
 - **`operations_list` / `operations_get`** moved in from the app unchanged (decision 3 of the plan): same params, same
   texts, same key order. Under the app's `preserve_order` serde_json, `Map::remove` swap-removes, so renaming `opId` to
   `operationId` puts `devSummary` first in a row; the app's goldens pin that byte order
-  (`crates/cmdr-tools/src/tests/operation_log_golden_tests.rs`).
+  (`apps/desktop/src-tauri/src/tool_cells/tests/operation_log_golden_tests.rs`).
 - **An `operations_list` row says what it worked on**: `from`, `to`, and up to three `names` (`newNames` when they
   changed) from its first items by `seq`, one paged `get_operation` per row. They're examples: `itemCount` says how many
   there are, and `operations_get` lists them all. An operation that journaled no items has none of the four. Its times
@@ -258,9 +258,10 @@ the host's seams (`docs/specs/typed-core-plan.md` § 1). Only `shape` and the ad
   its token in `data.refusal`, its fields beside it, and its sentence in `message`, as -32602; `Failure::InvalidParam`
   is `invalidParams`; `Failure::Unavailable(seam)` is -32603 with `refusal: "unavailable"` and `seam`;
   `Failure::Internal` keeps `data: null`.
-- **One refusal key, `data.refusal`.** The token list is the app's `tools/refusal_tokens.rs`; the crate's
-  `refusal_tokens()` is the typed tools' share of it, and the app's cell checks the two agree. `unknownOperation` means
-  "no journal row with this id" (as rollback's does); `notControllable` is `queue`'s "not queued, running, or paused".
+- **One refusal key, `data.refusal`.** The token list is the app's `crates/cmdr-tools/src/refusal_tokens.rs`; the
+  crate's `refusal_tokens()` is the typed tools' share of it, and the app's cell checks the two agree.
+  `unknownOperation` means "no journal row with this id" (as rollback's does); `notControllable` is `queue`'s "not
+  queued, running, or paused".
 - **Key order**: under the app's `preserve_order`, a typed answer serializes in field order, so fields are declared in
   the goldens' order (`operations_list` rows lead with `devSummary`), and a refusal's tag comes first. The crate's own
   build has no `preserve_order`, so its cells compare values, ❌ never text.
@@ -708,8 +709,8 @@ Moved from the app, then typed (a `Tool`, `ListDir`): its words are unchanged, b
   request, its options, the refusal, and the answer), `readers.rs` (which source answers across a proven share's
   members: live index, then one live readdir, then the freshest stored index), `live.rs` (the bounded read), `gate.rs`
   (the privacy and scanner gate), `live_miss.rs` (the misses a read answers instead of rows), `source.rs` (the
-  `coverage` block), and `rows.rs` (a child row and the claim its size carries). The rules: the app's `tools/DETAILS.md`
-  § The location contract.
+  `coverage` block), and `rows.rs` (a child row and the claim its size carries). The rules: the app's
+  `crates/cmdr-tools/DETAILS.md` § The location contract.
 - **The privacy gate asks the host's `DiskAccess`** through the one walk (§ The one walk): `before_touch` for every
   place it visits, BEFORE `lstat` touches it; `after_denial` once the OS refuses one. ❌ Never `canonicalize` first.
 - **One read per volume, abandoned at the deadline**: `live::run_bounded` claims a slot per volume (`IN_FLIGHT`), runs
@@ -720,9 +721,9 @@ Moved from the app, then typed (a `Tool`, `ListDir`): its words are unchanged, b
   host, so `build_list_dir` and `build_live_list_dir` stay pure over their inputs.
 - **Cells**: the shapers, the gate, and the bounded run are crate cells (`tests.rs`, `live_shape_tests.rs`,
   `live_tests.rs`); the reads of real folders and archives, and the index tiers over the app's real index, are the app's
-  (`crates/cmdr-tools/src/tests/list_dir_host_tests.rs` and `crates/cmdr-tools/src/transcript_179_tests.rs`, over
-  `crates/cmdr-tools/src/hosted/test_host.rs`), and the whole answers are pinned through the dispatch by
-  `crates/cmdr-tools/src/tests/list_dir_golden_tests.rs`.
+  (`apps/desktop/src-tauri/src/tool_cells/tests/list_dir_host_tests.rs` and
+  `crates/cmdr-tools/src/transcript_179_tests.rs`, over `crates/cmdr-tools/src/hosted/test_host.rs`), and the whole
+  answers are pinned through the dispatch by `apps/desktop/src-tauri/src/tool_cells/tests/list_dir_golden_tests.rs`.
 
 ## `folder_sizes` (`crates/cmdr-agent-tools/src/read/sizes.rs`)
 
@@ -762,17 +763,18 @@ How big each of up to 200 files and folders is, with the coverage each size earn
   `note`); the counts and `combined` read the rows shown.
 - **Cells**: the crate's (`crates/cmdr-agent-tools/src/read/sizes/tests.rs`: each source, qualifier, link, unknown, the
   shaped answer, the request; `stat.rs` and `live_tests.rs` beside it: the stat and the entry gate) over a fake
-  `IndexReads`, and the app's goldens through the dispatch (`crates/cmdr-tools/src/tests/folder_sizes_golden_tests.rs`),
-  which run the live tier over a real folder.
+  `IndexReads`, and the app's goldens through the dispatch
+  (`apps/desktop/src-tauri/src/tool_cells/tests/folder_sizes_golden_tests.rs`), which run the live tier over a real
+  folder.
 
 ## The shared helpers
 
 - **One fitter, one estimate.** `fit_to_result_budget` takes the budget as a value; the app's
-  `tools::fit_to_result_budget` wraps it at `MAX_TOOL_RESULT_TOKENS`. The estimate (`CHARS_PER_TOKEN_ESTIMATE`,
+  `cmdr_tools::fit_to_result_budget` wraps it at `MAX_TOOL_RESULT_TOKENS`. The estimate (`CHARS_PER_TOKEN_ESTIMATE`,
   `estimate_tokens_str`, `estimate_serialized_tokens`) lives here, and `agent::chat` measures with it too, so the
   agent's elision and every tool's self-cap still share ONE divisor.
-- **The shown-text helpers** are re-exported from the app's `tools/read/mod.rs`; `shown_location` stays there with its
-  only users, the app's pane-driven tools, until a path-addressed tool needs it.
+- **The shown-text helpers** are re-exported from the app's `crates/cmdr-tools/src/read/mod.rs`; `shown_location` stays
+  there with its only users, the app's pane-driven tools, until a path-addressed tool needs it.
 - **Counts group through `cmdr_fs::pluralize::grouped`.** The app's `format_number` was a second copy of it, so it's
   gone rather than moved.
 - **Dates**: the formatters already live in `cmdr-search`, as `LocalDays::format_date` / `format_datetime` over a zone
@@ -875,8 +877,9 @@ Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/chec
 - **The path door's list (3)**: `path_fields`, `PathField`, `PathUse`: the app's path door can't name a crate tool's
   path fields itself, and a list kept beside the tool would be the second definition the types replace.
 - **The typed tools' token list (1)**: `refusal_tokens()`, the refusal tokens the crate's typed tools can answer, which
-  the app's `tools/refusal_tokens.rs` checks itself against (one token, one meaning, across every door). The unit and
-  the adapter (`Tool`, `json::run`) stay crate-private: the surface is still one handler fn and one schema fn per tool.
+  the app's `crates/cmdr-tools/src/refusal_tokens.rs` checks itself against (one token, one meaning, across every door).
+  The unit and the adapter (`Tool`, `json::run`) stay crate-private: the surface is still one handler fn and one schema
+  fn per tool.
 - **`pub mod place` (23 items)**: the one walk (`request_steps`, `RequestSteps`, `physical_place`, `PlaceStop`), and
   `Location`, `LocationInput`, `ResolvedLocation`, `LocationMiss`, `NearbyVolume`, `resolve`, `volume_root`,
   `RootSources`, `VolumeFact`, `VolumeFacts`, `IndexSources`, `LocationMissResult`, `MissToken`, `volume_not_connected`,
@@ -892,10 +895,10 @@ its request type, refusal, and `Tool` impl stay private: raise the ceiling in th
 - **Crate cells** build a `Host` over `TestOperations` (`src/test_support.rs`) and park operations with
   `QueuedOperationFixture`, so each cell owns its engine. The engine-not-installed answers are pinned only here: the
   app's test binary always builds an engine.
-- **The app's golden cells** (`crates/cmdr-tools/src/tests/queue_golden_tests.rs`, `operation_log_golden_tests.rs`) run
-  each tool through `execute_tool` on a mock app and pin the whole answer: text, or code, message, and data. The journal
-  goldens seed a scratch `CMDR_DATA_DIR` per cell (nextest is process-per-test) and compare serialized text, so key
-  order counts.
+- **The app's golden cells** (`apps/desktop/src-tauri/src/tool_cells/tests/queue_golden_tests.rs`,
+  `operation_log_golden_tests.rs`) run each tool through `execute_tool` on a mock app and pin the whole answer: text, or
+  code, message, and data. The journal goldens seed a scratch `CMDR_DATA_DIR` per cell (nextest is process-per-test) and
+  compare serialized text, so key order counts.
 - **`operation_status` cells** use a fake `SettledOps` (a hand-fired signal and a read counter) and a scratch journal: a
   wait whose signal never fires reads exactly twice, which is the no-poll proof. A moved tool's goldens land before the
   move and pass unchanged after it.

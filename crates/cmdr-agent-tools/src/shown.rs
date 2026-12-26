@@ -1,5 +1,5 @@
 //! Serde helpers for the model-facing JSON: the terse-field predicates, and the shown
-//! form of an app path's or name's text. `tools/DETAILS.md` § "An agent's path".
+//! form of an app path's or name's text. `crates/cmdr-tools/DETAILS.md` § "An agent's path".
 
 /// `serde(skip_serializing_if)` predicate for a `bool` field that should only
 /// serialize when `true` (keeps the model-facing JSON terse). The stdlib `Not::not`

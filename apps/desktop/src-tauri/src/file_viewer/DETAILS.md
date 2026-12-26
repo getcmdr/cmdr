@@ -123,7 +123,7 @@ server; not a `.git` blob, see the stamp below) for two minutes after its last h
 - **Tests drive the clock**: the core `CopyCache` takes `now` and the budget; `SharedCopies` has test-only
   `next_deadline`, `expire_as_of`, and `run_out_the_clock`, so a test sees a closed session's copy go with no sleep.
 
-**The second caller: the agent's `inspect_file`** (`tools/read/inspect/`). Archives route first because they have
+**The second caller: the agent's `inspect_file`** (`crates/cmdr-tools/src/read/inspect/`). Archives route first because they have
 richer rows to give; every remaining route or non-OS-visible connected volume goes through
 `materialize_for_inspect(path, volume_id, cancel)`, then the per-kind pipeline reads `temp_file`. Its `Drop` guard
 removes `cleanup_dir`, so the temp lives for one read rather than a session. The inspector's five-second per-path
@@ -305,7 +305,7 @@ archive-inner (archives are read-only this phase): the command rejects it with `
 matching the write-path guards. Covered by `commands/file_viewer.rs` tests; the extraction, cap, cleanup, and media
 paths by `materialize_test.rs`, and the git half by
 `file_viewer::session_test::opens_a_file_out_of_a_git_snapshot_and_reads_its_lines` plus
-`tools::read::inspect::git_snapshot_tests`.
+`cmdr_tools::read::inspect::git_snapshot_tests`.
 
 ### A cloud-only file
 

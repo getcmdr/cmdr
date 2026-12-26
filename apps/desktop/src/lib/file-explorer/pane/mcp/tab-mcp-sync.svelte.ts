@@ -51,7 +51,7 @@ export interface TabMcpSync {
 
 /**
  * Where Back and Forward would take the tab: what the backend judges before an agent working under a
- * grant moves the pane (`tools/granted.rs`), since only the window holds the history.
+ * grant moves the pane (`crates/cmdr-tools/src/granted.rs`), since only the window holds the history.
  */
 function historyEnds(t: TabState): TabHistory {
   const at = t.history.currentIndex

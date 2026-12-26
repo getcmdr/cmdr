@@ -180,8 +180,8 @@ run leaves no `approved` rows.
 
 A verb whose review needs more than a path and a destination keeps it in its OWN table, keyed by op id and cascading
 with it, rather than widening `proposal_ops`. Rename does exactly that: `proposal_rename_evidence` (migration v5) holds
-why each proposed name is believable, and only `tools/propose/rename/` writes or reads it. The spine stays
-verb-agnostic, so adding a verb never means adding a column every other verb leaves NULL.
+why each proposed name is believable, and only `crates/cmdr-tools/src/propose/rename/` writes or reads it. The spine
+stays verb-agnostic, so adding a verb never means adding a column every other verb leaves NULL.
 
 The catch a producer owns: `create_group` is its own transaction, so a sidecar row can only be written afterwards. State
 what a group missing its sidecar means, and fail closed — rename refuses to load such a group at all.
@@ -281,12 +281,12 @@ serves: a path continuing inside an archive, or one inside a repo's virtual `.gi
 must agree, or the executor fence fires on a group this layer allowed.
 
 A stored destination is TYPED both ways (`typed_place`): `WritableDestination::new` refuses text no app path is made of
-(relative, a `..`, which the MCP path door `tools/agent_path.rs` answers before a group is built) and keeps the app
-path's own text, a trailing `/` gone; `ProposalGroup.destination` reads it back as an `AppPathBuf`. A row an older build
-stored with a `..` reads as no destination, so its approval refuses as `TargetMissing`: only its volume could say what
-that `..` meant, ❌ never a lexical guess. Each refusal is its own `UnwritableDestination` (`Routed`, `NotAPath`), so
-the agent hears `destinationTakesNoWrites` or `destinationNotAPath`. A destination holding an escape (a folder whose
-name isn't Unicode text) is a place like any other: the starts decode it at `to_native`.
+(relative, a `..`, which the MCP path door `crates/cmdr-tools/src/agent_path.rs` answers before a group is built) and
+keeps the app path's own text, a trailing `/` gone; `ProposalGroup.destination` reads it back as an `AppPathBuf`. A row
+an older build stored with a `..` reads as no destination, so its approval refuses as `TargetMissing`: only its volume
+could say what that `..` meant, ❌ never a lexical guess. Each refusal is its own `UnwritableDestination` (`Routed`,
+`NotAPath`), so the agent hears `destinationTakesNoWrites` or `destinationNotAPath`. A destination holding an escape (a
+folder whose name isn't Unicode text) is a place like any other: the starts decode it at `to_native`.
 
 **Decision: the constraint is here, not only in the executor.** **Why**: copy or move INTO a zip, and move OUT of one,
 plan from their own `dir_read::walk` rather than the per-source engine, so a source binding has nowhere to be applied; a

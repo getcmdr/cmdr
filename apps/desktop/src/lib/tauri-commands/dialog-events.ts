@@ -177,7 +177,7 @@ export function onMouseNav(handler: (direction: MouseNavDirection) => void): Pro
   })
 }
 
-/** A question a tool wants put to a person (`tools/ask.rs`). */
+/** A question a tool wants put to a person (`crates/cmdr-tools/src/ask.rs`). */
 export const onToolAskRequested = listenEvent(() => events.toolAskRequested)
 
 /** Nobody's waiting on that question any more, so it comes down. */

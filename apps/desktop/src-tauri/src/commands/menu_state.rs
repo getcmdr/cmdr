@@ -332,7 +332,7 @@ pub fn set_commands_unavailable_here<R: Runtime>(app: AppHandle<R>, command_ids:
 /// Called by the main window whenever a dialog opens or closes, or the Ask Cmdr
 /// composer takes or gives up focus. ⚠️ CHROME only: a disabled item's accelerator
 /// still fires, so this stops the app OFFERING what it would refuse; the refusals
-/// themselves live in `tools/actions/mod.rs` and the two frontend gates.
+/// themselves live in `crates/cmdr-tools/src/actions/mod.rs` and the two frontend gates.
 #[tauri::command]
 #[specta::specta]
 pub fn set_file_operations_blocked<R: Runtime>(app: AppHandle<R>, blocked: bool) -> Result<(), String> {

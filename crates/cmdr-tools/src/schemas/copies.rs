@@ -1,5 +1,5 @@
 //! `find_copies`' schema. Each place is the location contract's pair, `path` + optional
-//! `volumeId` (`../DETAILS.md` § The location contract). ⚠️ A schema is PREFIX: one line per
+//! `volumeId` (`crates/cmdr-tools/DETAILS.md` § The location contract). ⚠️ A schema is PREFIX: one line per
 //! property, the rest lives in the table's `desc`.
 
 use serde_json::{Value, json};

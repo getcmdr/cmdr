@@ -2,7 +2,7 @@
 //! and what it answers ([`ToolAnswer`]).
 //!
 //! These are the host-neutral twins of the app's `ToolCtx` and `ToolError`, which
-//! this crate can't name: the app maps one onto the other in `tools/hosted/`, and a
+//! this crate can't name: the app maps one onto the other in `crates/cmdr-tools/src/hosted/`, and a
 //! core-only binary builds them its own way.
 
 use std::sync::Arc;

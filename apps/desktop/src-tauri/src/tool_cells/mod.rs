@@ -4,11 +4,11 @@
 //! this belongs beside its tool.
 
 mod app_answers_tests;
-#[cfg(unix)] // It places real folders and links.
+#[cfg(all(test, unix))] // It places real folders and links.
 mod grant_rig;
 mod path_write_tests;
 mod registry_volumes;
-#[cfg(unix)] // Real temp folders under `/`, as `path_write_tests`.
+#[cfg(all(test, unix))] // Real temp folders under `/`, as `path_write_tests`.
 mod rollback_ask_tests;
 mod visit_signal_tests;
 
@@ -20,13 +20,13 @@ mod actions {
     mod sync_test;
 }
 mod agent_path {
-    #[cfg(target_os = "macos")]
+    #[cfg(all(test, target_os = "macos"))] // It attaches an APFS image.
     #[path = "scoped_real_image.rs"]
     mod real_image;
-    #[cfg(unix)] // The cells place real folders and links.
+    #[cfg(all(test, unix))] // The cells place real folders and links.
     mod scoped_tests;
 }
-#[cfg(unix)] // The cells place real folders and links.
+#[cfg(all(test, unix))] // The cells place real folders and links.
 #[path = ""]
 mod granted {
     #[path = "granted_escape_tests.rs"]
@@ -53,7 +53,7 @@ mod read {
         mod archive_tests;
         mod exif_tests;
         mod git_snapshot_tests;
-        #[cfg(unix)] // The cells swap real folders for links.
+        #[cfg(all(test, unix))] // The cells swap real folders for links.
         mod held_tests;
         mod one_pass_tests;
         mod pdf_in_zip_tests;

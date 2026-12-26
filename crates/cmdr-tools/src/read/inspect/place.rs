@@ -3,7 +3,7 @@
 //! Every row echoes `volumeId`, the volume registry's answer for its path. A
 //! `missing` row under a mount area with nothing mounted there is a dead mount
 //! point, not a lost file, so it reads `noVolumeAtPath`, and the call carries the
-//! resolver's `nearby` once (`tools/DETAILS.md` § The location contract).
+//! resolver's `nearby` once (`crates/cmdr-tools/DETAILS.md` § The location contract).
 //! Only `missing` rows are classified, so a call where every path exists reads no
 //! volume facts at all.
 

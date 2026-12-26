@@ -50,8 +50,8 @@ which:
 - **Reporting lifecycle**: `MtpDeviceEvent` and the `MtpDeviceEvents` trait the app implements.
 - **Finding a device at all**: `list_mtp_devices`, `watch_devices`, and `HotplugEvent`.
 - **What a device takes**: `MAX_NAME_UNITS`, `mtp-rs`'s own limit re-exported, so the app's proposal-time phone-name
-  check (`tools/suggestions/problem.rs`) reads the number the device layer refuses past, ❌ never its own copy. The app
-  has no `mtp-rs` dependency, so this is the one way it can name it.
+  check (`crates/cmdr-tools/src/suggestions/problem.rs`) reads the number the device layer refuses past, ❌ never its
+  own copy. The app has no `mtp-rs` dependency, so this is the one way it can name it.
 
 Those 18, plus the `MtpVolume` re-export the registrar hands the app and the two `pub mod` declarations (a module name
 is itself a promise), are the 21.

@@ -27,7 +27,7 @@ server, an archive, a PDF, an image a user opens, or a download record on a file
 - **Every command passes `-O -a`** (optimized, debug assertions on). Mixing flags rebuilds everything. A target that
   needs its own `RUSTFLAGS` (`write_sequences`: `--cfg tokio_unstable`) gets them from `fuzzTargetRustflags` and builds
   into its own target dir; reproduce it with both (`DETAILS.md` § "Running and reproducing").
-- **`pdf` and `image_headers` MIRROR app code** (`tools/read/inspect/pdf.rs`, `exif.rs`,
+- **`pdf` and `image_headers` MIRROR app code** (`crates/cmdr-tools/src/read/inspect/pdf.rs`, `exif.rs`,
   `crates/cmdr-viewer/src/media.rs`): instrumenting the Tauri app isn't worth it. Change those calls, change the target.
 - **In `pdf`, a panic is not a finding**: the app contains them. Aborts, OOMs, and hangs are.
 - **Every assertion needs a failing mutant on record** (`<target>.mutants.json`) whose input sits in the target's corpus

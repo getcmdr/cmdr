@@ -674,11 +674,11 @@ and building one would read a large file twice; the viewer's own `search_start` 
 The only thing unknown past the threshold is `total_lines`.
 
 **Decision**: a separate seam rather than a flag on `open_session`. **Why**: the one caller today is the Ask Cmdr
-`inspect_file` tool (`tools/read/inspect/`), which reads up to 200 files per call on blocking threads under a per-path
-deadline. A session per file would mean 200 `SESSIONS` entries, watcher subscriptions, and upgrade threads to tear down,
-for windows nobody scrolls. Kept free of session concerns on purpose so `open_session_core` could ride it too if it were
-ever split. Tests: `headless_test.rs` (the three picks, that the fallback leaves the caller's flag set, and that the
-scan opener finds a line exactly with no index).
+`inspect_file` tool (`crates/cmdr-tools/src/read/inspect/`), which reads up to 200 files per call on blocking threads
+under a per-path deadline. A session per file would mean 200 `SESSIONS` entries, watcher subscriptions, and upgrade
+threads to tear down, for windows nobody scrolls. Kept free of session concerns on purpose so `open_session_core` could
+ride it too if it were ever split. Tests: `headless_test.rs` (the three picks, that the fallback leaves the caller's
+flag set, and that the scan opener finds a line exactly with no index).
 
 ## Tail mode + external-change watcher
 

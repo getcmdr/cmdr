@@ -5,7 +5,7 @@ live in `CLAUDE.md`.
 
 ## Purpose
 
-Carries `crate::tools` to outside AI clients over the Model Context Protocol. What a client may do is `admit`'s call, not the transport's: `../tools/DETAILS.md` § The rule.
+Carries `cmdr_tools` to outside AI clients over the Model Context Protocol. What a client may do is `admit`'s call, not the transport's: `crates/cmdr-tools/DETAILS.md` § The rule.
 
 Two doors, one `CmdrMcpHandler`: the agent socket (§ The agent socket), in every build, and the HTTP server below, only
 where `server::HTTP_DOOR` holds (debug and `playwright-e2e` builds). The handler's `Door` decides one thing, the caller
@@ -97,7 +97,7 @@ holding the previous run's token, so it stays record-only. An ordinary JSON-RPC 
 
 ### Handler (`handler.rs`)
 
-`CmdrMcpHandler<R>` is what `rmcp` calls, one per request: `list_tools`, `get_tool` (which `rmcp` reads for `Mcp-Param-*` validation), `call_tool` through `execute_tool`, `list_resources`, `read_resource` through `read_resource_as` (which asks `admit` with the same `ToolCtx` a call gets), and `get_info` with the instructions text and an explicit `serverInfo.name`, since `rmcp`'s default names itself. The instructions say that a person-confirmed tool holds its reply for up to five minutes: with plain-JSON replies, `initialize` is the only moment a client can learn a long wait is a question, not a hang (`../tools/DETAILS.md` § Direct mode).
+`CmdrMcpHandler<R>` is what `rmcp` calls, one per request: `list_tools`, `get_tool` (which `rmcp` reads for `Mcp-Param-*` validation), `call_tool` through `execute_tool`, `list_resources`, `read_resource` through `read_resource_as` (which asks `admit` with the same `ToolCtx` a call gets), and `get_info` with the instructions text and an explicit `serverInfo.name`, since `rmcp`'s default names itself. The instructions say that a person-confirmed tool holds its reply for up to five minutes: with plain-JSON replies, `initialize` is the only moment a client can learn a long wait is a question, not a hang (`crates/cmdr-tools/DETAILS.md` § Direct mode).
 
 - A `ToolError` stays a JSON-RPC error with its typed `data`, ❌ never an `isError` result: a caller branches on `data`.
 - A failed call logs its code and `data`'s typed token at WARN (a person's `declined` at DEBUG, since it's no failure), ❌ never the message (`log_failed_call`): refusals echo arguments, `cmdr.log` ships in error reports, and its redactor only knows paths. A tool name outside the table isn't logged either, since it's any string a client sends. The frontend's listeners do log `path` and `selector`: paths are normal in logs and redacted in reports.
@@ -126,7 +126,7 @@ values through `Deref`. Why this is a type and not a rule: § Authentication.
 
 ### Tests (`tests/`)
 
-Directory module split by test category. Tool, resource, and store tests live with their code (`../tools/tests/`,
+Directory module split by test category. Tool, resource, and store tests live with their code (`crates/cmdr-tools/src/tests/`,
 `crates/cmdr-ui-state/src/pane_state_tests.rs`).
 
 - `protocol_tests.rs`: tool name validation, schema checks, tool count
@@ -225,7 +225,7 @@ The way that keeps the per-launch token is a client that reads `mcp.port` and `m
 }
 ```
 
-Without that header every `/mcp` request is refused (§ What's authenticated). The token gets a client in; what it may then do is `admit`'s call, and `dialog_confirm` also needs direct mode (`../tools/DETAILS.md` § Direct mode).
+Without that header every `/mcp` request is refused (§ What's authenticated). The token gets a client in; what it may then do is `admit`'s call, and `dialog_confirm` also needs direct mode (`crates/cmdr-tools/DETAILS.md` § Direct mode).
 
 ## Gotchas
 
@@ -243,4 +243,4 @@ The live-control commands (`set_mcp_enabled`, `set_mcp_port`, no restart needed)
 
 ### Error codes are JSON-RPC standard
 
-`INVALID_PARAMS = -32602`, `INTERNAL_ERROR = -32603`, etc. These are defined by the JSON-RPC spec, not MCP, and live in `../tools/error_codes.rs`, so tools don't depend on the transport. Don't change them.
+`INVALID_PARAMS = -32602`, `INTERNAL_ERROR = -32603`, etc. These are defined by the JSON-RPC spec, not MCP, and live in `crates/cmdr-tools/src/error_codes.rs`, so tools don't depend on the transport. Don't change them.

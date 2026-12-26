@@ -14,14 +14,14 @@
 //! Each handler REUSES a shipped, deterministic core (the indexing queries, the
 //! importance read API, `snapshot_volumes`) rather than re-deriving listing or
 //! scoring logic, and voices its coverage caveats in the typed result (spec §2.4:
-//! honesty is load-bearing). See `../DETAILS.md` for the catalog and the
+//! honesty is load-bearing). See `crates/cmdr-tools/DETAILS.md` for the catalog and the
 //! reuse/honesty rules.
 
 pub mod importance;
 pub mod inspect;
 pub mod pane_listing;
-pub mod state;
-pub mod volumes;
+pub(crate) mod state;
+pub(crate) mod volumes;
 
 /// Expand a leading `~` to the home folder's app path (agents routinely send `~/Documents`).
 /// Only the tilde prefix, no `~user` form. `cmdr_fs::tilde`'s, so it reads the OS's home: Windows

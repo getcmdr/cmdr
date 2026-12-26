@@ -89,6 +89,9 @@ pub mod hosted {
         crate::hosted::host(app)
     }
 
+    pub mod index_reads {
+        pub use crate::hosted::index_reads::*;
+    }
     pub mod operation_credit {
         pub use crate::hosted::operation_credit::*;
     }
@@ -133,6 +136,9 @@ pub mod read {
         pub mod runner {
             pub use crate::read::inspect::runner::*;
         }
+        pub mod text {
+            pub use crate::read::inspect::text::*;
+        }
         pub mod spreadsheet {
             pub use crate::read::inspect::spreadsheet::*;
         }
@@ -151,6 +157,9 @@ pub fn table_tools() -> Vec<Tool> {
 }
 pub mod resources {
     pub use crate::resources::*;
+    pub mod indexing {
+        pub use crate::resources::indexing::*;
+    }
     pub mod logs {
         pub use crate::resources::logs::*;
     }

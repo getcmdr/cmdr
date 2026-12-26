@@ -35,6 +35,8 @@ cmdr-fs = { path = "../cmdr-fs" }
 cmdr-git = { path = "../cmdr-git" }
 # Who a calling agent is, and what a grant says.
 cmdr-grants = { path = "../cmdr-grants" }
+# The one image-format table: `inspect_file` leaves out the size of a RAW that states
+# only a thumbnail's (`states_size`).
 cmdr-image-formats = { path = "../cmdr-image-formats" }
 # The drive, photo, and folder-importance indexes the reads answer from.
 cmdr-index = { path = "../cmdr-index" }

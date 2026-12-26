@@ -7,12 +7,12 @@
 //! the user saw is what runs" true.
 //!
 //! Resolution reads the **drive index**, ❌ never a live filesystem walk (the no-live-FS rule
-//! in the app's `tools/CLAUDE.md`): a tool handler that walked the filesystem would block on a
+//! in the app's `crates/cmdr-tools/CLAUDE.md`): a tool handler that walked the filesystem would block on a
 //! dead mount and would read ground the user never consented to index.
 //!
 //! A root whose volume has no live index can still resolve over the index a sleeping member
 //! of its share left on disk ([`SleepingIndex`]), read-only, with every match re-addressed
-//! onto the root's own volume. Why and when: `tools/suggestions/DETAILS.md` § Where a
+//! onto the root's own volume. Why and when: `crates/cmdr-tools/src/suggestions/DETAILS.md` § Where a
 //! proposal may point.
 
 use cmdr_fs::volume::VolumeId;

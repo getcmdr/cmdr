@@ -359,7 +359,7 @@ fn record(
 
 /// The decision as the memory ring keeps it: the thread's own, minus a server's address.
 ///
-/// An unnamed card is titled by its address (`tools/suggestions/server_plan.rs`), and a card's
+/// An unnamed card is titled by its address (`crates/cmdr-tools/src/suggestions/server_plan.rs`), and a card's
 /// name is the AI's, so the lesson names the server only when nothing in that name reads as an
 /// address or a password. The thread line keeps the title: it never leaves with a later chat.
 /// A draft that won't read can't say what the address is, so then the name goes too.

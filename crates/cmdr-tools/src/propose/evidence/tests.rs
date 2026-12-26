@@ -4,7 +4,7 @@
 use super::*;
 use serde_json::json;
 
-/// An `image_facts` result shaped exactly like `tools::actions::image_facts` serializes
+/// An `image_facts` result shaped exactly like `cmdr_tools::actions::image_facts` serializes
 /// one, so the ledger is pinned against the real payload rather than a hand-fit stub.
 fn image_facts_result(rows: Vec<Value>) -> Value {
     json!({ "status": "ok", "facts": rows, "coverage": [] })

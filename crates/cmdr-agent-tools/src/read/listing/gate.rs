@@ -3,7 +3,7 @@
 //! resolved link by link and every place is checked against the Full Disk
 //! Access gate before it's stat'ed, then against the volume's root, the other
 //! live volumes, and what the index's scanner skips. Blocking; runs inside the
-//! read. The rules and why each exists: `tools/DETAILS.md` § The live source.
+//! read. The rules and why each exists: `crates/cmdr-tools/DETAILS.md` § The live source.
 
 use std::convert::Infallible;
 use std::path::Path;

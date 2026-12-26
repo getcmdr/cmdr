@@ -17,8 +17,8 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   and a refusal would send the caller back to `quit` over an answer that landed), and either is a refusal carrying
   `data.refusal: "no_quit_pending"` when the gate had nothing pending — the deadline claimed the decision, or another
   surface answered first. **A held quit nobody answers ends with the app quitting anyway** at the countdown, stopping
-  those operations; the reply says so, and the trade is deliberate (`../../quit/DETAILS.md` § "Answering from outside
-  the dialog").
+  those operations; the reply says so, and the trade is deliberate (`apps/desktop/src-tauri/src/quit/DETAILS.md` §
+  "Answering from outside the dialog").
 - **`view.rs`**: `toggle_hidden`, `set_view_mode`, `sort`.
 - **`nav.rs`**: `nav_to_path`, `nav_to_parent`, `nav_back`, `nav_forward`, `scroll_to`, `select_volume`, `move_cursor`,
   `open_under_cursor`.
@@ -36,10 +36,12 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   transport budget only: when it runs out the reply carries what had arrived plus a typed note, and the walk keeps
   going. `limit` clamps to the house `MAX_LIMIT` of 200. ❌ `ai_search` stays `DevOnly`, because Ask Cmdr is already an
   LLM holding the user's prose and nesting a second model call to write a query it can write itself buys two providers
-  and a translation it can't see (`../DETAILS.md` § The tool catalog). The result shape and every rule about it live in
-  the crate (`crates/cmdr-agent-tools/DETAILS.md` § The `search` tool). `ai_search` routes by its scope only.
+  and a translation it can't see (`crates/cmdr-tools/DETAILS.md` § The tool catalog). The result shape and every rule
+  about it live in the crate (`crates/cmdr-agent-tools/DETAILS.md` § The `search` tool). `ai_search` routes by its scope
+  only.
 - **`queue`** and **`queue_move_locked`** live in `cmdr-agent-tools` (`crates/cmdr-agent-tools/src/jobs/queue.rs`),
-  path-addressed, run with `host_params`. Their golden results through the dispatch: `../tests/queue_golden_tests.rs`.
+  path-addressed, run with `host_params`. Their golden results through the dispatch:
+  `apps/desktop/src-tauri/src/tool_cells/tests/queue_golden_tests.rs`.
 - **`conflicts.rs`**: `resolve_conflict` — answers ONE Stop-mode clash a running operation is parked on. Same adapter
   shape as the crate's `queue`, over `Operations::resolve_write_conflict`, and the whole point of it is reporting the
   ARBITRATION honestly: `Resolved` / `AlreadyResolved` answer `OK` (the clash is settled either way), `StaleAnswer` /
@@ -73,19 +75,19 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   Shapes `MediaIndex::facts_for_paths` into the same kind of TEXT-ONLY DTO, and imports `photos.rs`'s
   `resolve_search_volumes` / `derive_coverage` / `build_note` rather than re-deriving them, so the two tools can't drift
   on volume resolution or coverage honesty. With image indexing off, `image_look.rs` answers instead: a live look at the
-  first 20 paths through `cmdr_index::ImageLook`, nothing stored (`../DETAILS.md` has the contract). Per-path `state` is
-  a typed `indexed` / `notIndexed`, never an absent field the caller has to sniff for. Bounded twice: at most 200 paths
-  (over that is `INVALID_PARAMS`, never a silent cut) and 2,000 characters of text per file (a cut sets
-  `textTruncated`). Params parse, truncation, the first-volume-wins merge, and the no-bytes property are unit-tested
-  in-file.
+  first 20 paths through `cmdr_index::ImageLook`, nothing stored (`crates/cmdr-tools/DETAILS.md` has the contract).
+  Per-path `state` is a typed `indexed` / `notIndexed`, never an absent field the caller has to sniff for. Bounded
+  twice: at most 200 paths (over that is `INVALID_PARAMS`, never a silent cut) and 2,000 characters of text per file (a
+  cut sets `textTruncated`). Params parse, truncation, the first-volume-wins merge, and the no-bytes property are
+  unit-tested in-file.
 - **`memory.rs`**: `memory_diagnostics`, the one tool that answers a question about Cmdr itself rather than the user's
   files. Adapter shape like `conflicts.rs`: it dispatches no FE action, invents no ack, and passes
   `system_memory::platform::diagnostics::get_memory_diagnostics` straight through. It exists so the reading can be taken
   from OUTSIDE the app — the command ships in release builds precisely because the interesting numbers only appear in
   one under a real workload, and until this tool nothing could call it there. `sizesPerTag` defaults to 8 (the command
   clamps at 24). macOS only: the tool isn't offered elsewhere (`needs: MemoryDiagnostics`), since a payload of zeros
-  would read as a measurement. How to read the payload: `../../system_memory/platform/diagnostics.rs` module docs and
-  `docs/tooling/memory-debugging.md`.
+  would read as a measurement. How to read the payload:
+  `apps/desktop/src-tauri/src/system_memory/platform/diagnostics.rs` module docs and `docs/tooling/memory-debugging.md`.
 - **`multi_rename.rs`**: `multi_rename`, the Multi-Rename Tool (⌃M) for an external agent, `Access::Propose`. Every
   sheet knob is an optional param under `MultiRenameSpec`'s own camelCase name (a test pins the schema declares each).
   Files come from `resolve_pane_target_paths` (`names`, else the selection, else the cursor item); the preview is the
@@ -243,9 +245,9 @@ its reply is allowed to mean (`parse_mcp_response`, `parse_operation_start_respo
   both panes' tab lists before replying, so `cmdr://state` is current when the tool returns. The backend checks only
   what it can see without the rules (the tab exists in `pane`, and at least one of `toPane` / `toIndex` was given).
   Rules: `apps/desktop/src/lib/file-explorer/tabs/DETAILS.md` § Moving a tab.
-- `open_under_cursor`: 5 s via `mcp_round_trip_parsed`, with a gate the frontend checks as it opens (`../DETAILS.md` §
-  The human gate); opening a file delegates to the OS default app, so neither `GenerationAdvanced` nor `WindowAppeared`
-  would fire.
+- `open_under_cursor`: 5 s via `mcp_round_trip_parsed`, with a gate the frontend checks as it opens
+  (`crates/cmdr-tools/DETAILS.md` § The human gate); opening a file delegates to the OS default app, so neither
+  `GenerationAdvanced` nor `WindowAppeared` would fire.
 - Resources that need FE data use `resource_round_trip` (same pattern, returns the `data` field). Used by
   `cmdr://settings`.
 
@@ -255,10 +257,10 @@ its reply is allowed to mean (`parse_mcp_response`, `parse_operation_start_respo
 `expand_user_path(s)` for optional or conditional sites (the `dialog` tool's optional `path`, the `await` tool's `value`
 when path-shaped). Both in `mod.rs`. Virtual paths (`mtp://…`) don't start with `~`, so expansion is a no-op for them.
 
-No handler here sees an agent's `..`: the dispatch resolves every declared path field first (`../agent_path.rs`,
-`../DETAILS.md` § "An agent's path"), so `nav_to_path` takes a pane where the volume says `x/link/../y` leads, and a
-pane never stands on a path holding a `..` (every row under it would refuse its delete, trash, or move as a bug,
-`../../commands/DETAILS.md` § "Sent paths").
+No handler here sees an agent's `..`: the dispatch resolves every declared path field first
+(`crates/cmdr-tools/src/agent_path.rs`, `crates/cmdr-tools/DETAILS.md` § "An agent's path"), so `nav_to_path` takes a
+pane where the volume says `x/link/../y` leads, and a pane never stands on a path holding a `..` (every row under it
+would refuse its delete, trash, or move as a bug, `apps/desktop/src-tauri/src/commands/DETAILS.md` § "Sent paths").
 
 ## Empty-operation fast-fail (`file_ops.rs`)
 
@@ -550,13 +552,13 @@ so an agent's only exit was cancel. Both flows sat in that blind spot — browsi
 copying out of an encrypted one — which is the same shape the conflict wedge lived in for months. ❌ Don't narrow it
 back.
 
-**Discovery is the `dialogs:` entry** (`../resources/mod.rs::format_archive_password_dialog`), fed by a mirror the
-frontend pushes as it raises the prompt (`crates/cmdr-ui-state/src/archive_password.rs`, `ArchivePasswordPromptStore`;
-cleared on dismissal and on `register_known_dialogs`, since a webview reload never fires the dismiss half). It carries
-`container` (`archive` | `resticRepo`, supplied by the frontend), `name`, `path` (the string an answer must echo back),
-`mode`, `wrongAttempt`, `answerWith`, and for a transfer the `settledOperationId`. `wrongAttempt` is what makes the loop
-closeable from outside for an archive: storing a password proves nothing about it, so the observable that a stored one
-was just REJECTED is the whole feedback signal.
+**Discovery is the `dialogs:` entry** (`crates/cmdr-tools/src/resources/mod.rs::format_archive_password_dialog`), fed by
+a mirror the frontend pushes as it raises the prompt (`crates/cmdr-ui-state/src/archive_password.rs`,
+`ArchivePasswordPromptStore`; cleared on dismissal and on `register_known_dialogs`, since a webview reload never fires
+the dismiss half). It carries `container` (`archive` | `resticRepo`, supplied by the frontend), `name`, `path` (the
+string an answer must echo back), `mode`, `wrongAttempt`, `answerWith`, and for a transfer the `settledOperationId`.
+`wrongAttempt` is what makes the loop closeable from outside for an archive: storing a password proves nothing about it,
+so the observable that a stored one was just REJECTED is the whole feedback signal.
 
 **The container's own answer decides the reply.** The tool goes through the same unlock seam as the dialog
 (`file_system::volume::unlock::unlock_within` → `Volume::as_password_locked`), whose typed `UnlockOutcome` it reports:

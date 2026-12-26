@@ -57,7 +57,7 @@ pub struct ServerDraft {
     pub gid: Option<u32>,
     /// SFTP: the name in the user's `~/.ssh/config` this add came from. The address, account, and key
     /// file beside it are what the name stood for then, and ❌ never go back to the model
-    /// (`tools/suggestions/list.rs`).
+    /// (`crates/cmdr-tools/src/suggestions/list.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ssh_host: Option<String>,
     /// SFTP: the private key's path, from that same config.

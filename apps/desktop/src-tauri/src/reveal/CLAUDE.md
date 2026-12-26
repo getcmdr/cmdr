@@ -42,7 +42,7 @@ jump list (`../shell_open/`).
   before uninstalling (`homebrew.rs` words it for `brew uninstall`). The Homebrew cask does NOT clear it (#1848).
   ❗ The gate blocks TAKING, ❌ never giving up. `DETAILS.md` § "The uninstall problem".
 - **Not a stored setting.** The state reads through to the OS every time.
-- **The pane move is `crate::tools::go_to_in_pane`**, after `open_tab_in_pane` when a move wants a tab. ❌ Don't grow a
+- **The pane move is `cmdr_tools::go_to_in_pane`**, after `open_tab_in_pane` when a move wants a tab. ❌ Don't grow a
   second navigate-then-cursor path.
 - **The drain runs AFTER the frontend's `mcp-*` listeners are up** (`routes/(main)/window-services.ts`, phase 2), or the
   reveal is lost.

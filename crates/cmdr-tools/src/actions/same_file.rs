@@ -1,6 +1,6 @@
 //! Whether two places are one file: what `find_copies` asks before a matching file may count as a
 //! copy, and before two copies may count as two. A file listed as its own copy is a file trashed for good, so every doubt here lands on
-//! "not proven a copy", ❌ never on "a copy". `../DETAILS.md` § The tool catalog.
+//! "not proven a copy", ❌ never on "a copy". `crates/cmdr-tools/DETAILS.md` § The tool catalog.
 //!
 //! - **The node decides where the volume names one** (`Volume::reached_node`: device and inode on
 //!   a local disk, the volume serial and index number on a direct SMB session): one node is one

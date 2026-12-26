@@ -12,6 +12,7 @@ use cmdr_agent_tools::ContentTool;
 use cmdr_fs::app_path::AppPath;
 use cmdr_tools::testing::read::inspect::find::{find_hits_within, prescan_for_private_key};
 use cmdr_tools::testing::read::inspect::place::PlacedRows;
+use cmdr_tools::testing::read::inspect::text;
 use cmdr_tools::testing::read::inspect::*;
 use cmdr_viewer::ViewerError;
 

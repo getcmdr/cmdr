@@ -1,4 +1,4 @@
-# Suggested-ops tools (`tools/suggestions/`)
+# Suggested-ops tools (`crates/cmdr-tools/src/suggestions/`)
 
 The agent's four tools over the proposal spine: `list_suggestions` and `get_suggestion_group` (`Access::Read`), and
 `propose_suggestions` and `propose_server` (`Access::Propose`). They stage and read; the user approves, and no tool

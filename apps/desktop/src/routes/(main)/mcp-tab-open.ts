@@ -4,7 +4,7 @@
  * The backend's "Open in Cmdr" delivery opens several tabs in a row and has to stop at the
  * pane's limit, or the extra folders would overwrite the current tab. The frontend owns
  * that limit (`MAX_TABS_PER_PANE`), so it names the outcome on the request id and
- * `parse_tab_opened_response` (`src-tauri/src/tools/actions/app.rs`) reads it. ❌ Never a
+ * `parse_tab_opened_response` (`crates/cmdr-tools/src/actions/app.rs`) reads it. ❌ Never a
  * sentence the backend would have to match on.
  */
 

@@ -543,7 +543,8 @@ A tool can open a dialog or the inline rename editor while a person types in the
 appears, so the Enter that ends their sentence would confirm a copy they never read. `started-elsewhere-guard.ts` is the
 one answer, active when a host passes `startedBy` (`ModalDialog`, `InlineRenameEditor`). That comes from the opening
 event's `guard: true`, which the backend sets for the agent and for an outside client off direct mode
-(`tools/policy.rs`), and which `mcp-listeners.ts` reads failing closed. A direct-mode client's dialog opens as before.
+(`crates/cmdr-tools/src/policy.rs`), and which `mcp-listeners.ts` reads failing closed. A direct-mode client's dialog
+opens as before.
 
 `opensOnItsOwn` is the same guard for a dialog that appears by itself whoever started the work behind it, like a running
 operation's question. It names nobody, so its line only says the keyboard waits. `letterKeysAnswer` lets a bare letter

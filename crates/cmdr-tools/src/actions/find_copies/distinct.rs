@@ -1,6 +1,6 @@
 //! How many files a set of proven copies really is. One backup at two addresses, under two
 //! spellings, or behind two hard links is one file, and counted twice it reads as "one to spare":
-//! trash that one and the only backup is gone. `../same_file.rs` judges each pair.
+//! trash that one and the only backup is gone. `crates/cmdr-tools/src/actions/same_file.rs` judges each pair.
 
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;

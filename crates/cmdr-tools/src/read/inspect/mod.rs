@@ -34,7 +34,7 @@
 //! Every path gets a typed status (`ok` / `folder` / `missing` / `noVolumeAtPath` /
 //! `unreadable` / `unreachable` / `unsupportedVolume` / `protected`) and the `volumeId` it's on
 //! (`place.rs`), the whole answer is cut to the tool-result budget, and `unanswered`
-//! names each path that got no row, so the model can ask again for the rest. Reuse map and the seams this rides: `../../DETAILS.md` § Reading a file
+//! names each path that got no row, so the model can ask again for the rest. Reuse map and the seams this rides: `crates/cmdr-tools/DETAILS.md` § Reading a file
 //! the way the viewer does.
 //!
 //! ## Privacy
@@ -51,28 +51,28 @@
 //! (principle 2, Rock solid). What the tool does with the thread it can't stop: `runner`.
 //! The members of one solid or compressed archive share one decode (`one_pass`).
 
-pub mod archive;
-pub mod archive_entries;
-pub mod exif;
-pub mod find;
+pub(crate) mod archive;
+pub(crate) mod archive_entries;
+pub(crate) mod exif;
+pub(crate) mod find;
 #[cfg(test)]
 mod find_tests;
 #[cfg(any(test, feature = "testing"))]
 pub(crate) mod fixture;
 pub(crate) mod held;
 mod held_rows;
-pub mod one_pass;
-pub mod params;
+pub(crate) mod one_pass;
+pub(crate) mod params;
 mod pdf;
 #[cfg(test)]
 mod pdf_tests;
-pub mod photo_dates;
+pub(crate) mod photo_dates;
 pub(crate) mod place;
-pub mod runner;
-pub mod spreadsheet;
+pub(crate) mod runner;
+pub(crate) mod spreadsheet;
 #[cfg(test)]
 mod tests;
-pub mod text;
+pub(crate) mod text;
 
 use crate::from_app::from_app;
 use std::collections::HashSet;

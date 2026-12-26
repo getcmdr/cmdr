@@ -1,4 +1,4 @@
-//! What the agents' tools need of the running app (`tools/from_app.rs`): whoever answers each function.
+//! What the agents' tools need of the running app (`crates/cmdr-tools/src/from_app/mod.rs`): whoever answers each function.
 
 mod app_names;
 mod disk_access;

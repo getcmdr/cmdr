@@ -1,7 +1,7 @@
 //! `search`'s cells over a fake live search: what each param becomes in the query, each refusal's
 //! wire, and the facts an answer is spoken with. The shaping's own rules are `result/tests.rs`'s,
 //! the placement's `placement_tests.rs`'s; the whole tool's bytes are pinned by the app's goldens
-//! (`tools/tests/search_golden_tests.rs`).
+//! (`apps/desktop/src-tauri/src/tool_cells/tests/search_golden_tests.rs`).
 
 use std::path::Path;
 use std::sync::Mutex;

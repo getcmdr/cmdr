@@ -11,7 +11,7 @@ stops everything and exits inside a hard budget.
   `quit_app` (Cmdr's own Quit where no app menu owns it: Windows and Linux) is in `../app_lifecycle.rs`.
 - `relaunch.rs`: Restart (update toast, onboarding): quit, then a detached waiter reopens the bundle.
 - Frontend counterpart: `apps/desktop/src/lib/quit/CLAUDE.md`. MCP surface (the `quit` tool and the two answers):
-  `../tools/actions/quit.rs`.
+  `crates/cmdr-tools/src/actions/quit.rs`.
 
 ## Must-knows
 

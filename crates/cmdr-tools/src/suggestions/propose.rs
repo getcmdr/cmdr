@@ -142,7 +142,7 @@ pub async fn execute_propose_suggestions<R: Runtime>(app: &AppHandle<R>, ctx: &T
 /// Stage a sweep, attributing it to the chat thread that asked for it. The link is nullable
 /// and `ON DELETE SET NULL`, so tidying the thread away later leaves the decision record
 /// whole.
-pub(crate) async fn propose_in_thread<R: Runtime>(
+pub async fn propose_in_thread<R: Runtime>(
     app: &AppHandle<R>,
     conversation_id: Option<i64>,
     proposer: Initiator,

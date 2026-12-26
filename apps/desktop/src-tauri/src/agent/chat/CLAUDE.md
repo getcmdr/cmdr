@@ -45,7 +45,7 @@ One message in, an answer out, crash-safe and within budget.
 - **A spend pause keeps the prompt cache warm** (`runtime/keep_warm.rs`): metered reads, ❌ never past
   the deadline (a full write).
 - **What ran is `AgentToolCall::effective`; what's stored and replayed is what the provider sent.**
-  `../../tools/DETAILS.md` § Lazy loading.
+  `crates/cmdr-tools/DETAILS.md` § Lazy loading.
 - **The event seam is `AgentChatEvent` over an `UnboundedSender`**, forwarded onto one
   conversation-keyed event: ❌ never key a turn to the invoke that started it, or a reload loses it.
 - **Terminal events come only from `run_turn`, once per turn** (plus a panicking rail turn's guard). A result row persists BEFORE its `ToolCallFinished`, and a line is

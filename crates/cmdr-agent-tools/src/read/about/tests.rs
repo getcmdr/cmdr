@@ -1,6 +1,6 @@
 //! `about_item`'s cells: the answer's shape over a card of the test's own, the wording each row
 //! and note speaks in, the request's checks, and the biggest card Cmdr can draw still fits one
-//! tool result. The app's golden cells (`tools/tests/about_item_golden_tests.rs`) pin the same
+//! tool result. The app's golden cells (`apps/desktop/src-tauri/src/tool_cells/tests/about_item_golden_tests.rs`) pin the same
 //! answers through its dispatch.
 
 use std::future::Future;

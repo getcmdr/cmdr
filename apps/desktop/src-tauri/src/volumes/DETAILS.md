@@ -125,7 +125,7 @@ only the index (fixes the cheapest store and leaves every store holding user int
   upgrades it to a direct session; its index and mount class come from the generic local paths. Nothing indexes it
   uninvited, as on macOS, where a share waits for its owner's enable; `list_volumes` and `cmdr://state` read each
   Windows row's index status by its id, ❌ never by path, which routed a letter the registry hadn't adopted to `root`
-  (#1481, `tools/resources/volumes.rs::index_statuses`). Its row's `fs_type` is
+  (#1481, `crates/cmdr-tools/src/resources/volumes.rs::index_statuses`). Its row's `fs_type` is
   `NETWORK_FS_TYPE` (`smbfs`), which is exactly what the Windows `is_smb_fs_type` / `is_network_fs_type` answer for,
   so `cmdr://state` and `list_volumes` read it as `kind: smb` and a drive as `kind: local`.
 - **`supports_trash`** is `cmdr_local::recycle_bin`'s answer for the row's root (a fixed disk with a volume GUID and its

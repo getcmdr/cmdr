@@ -273,7 +273,7 @@ macro_rules! mcp_tools {
         /// [`ToolId`] alone, so `agent::llm::types` can hold one without reaching the handlers: a
         /// module of its own is what stops `tools` and `agent` welding into one tangle
         /// (`DETAILS.md` § What's left of the cycle).
-        pub mod tool_id {
+        pub(crate) mod tool_id {
             use crate::subject::SubjectSpec;
 
             /// A tool's typed name, one variant per table entry.

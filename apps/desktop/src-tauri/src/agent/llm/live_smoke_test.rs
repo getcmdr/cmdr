@@ -987,7 +987,7 @@ fn reads_the_logs(arguments: &serde_json::Value) -> bool {
 /// The requests a person types without knowing Cmdr's tool names, which `gpt-4.1-mini` and Ministral 3B
 /// fumbled in the running app. Words don't count here: each run reached the tool with what does the
 /// job, or it didn't. `PLAIN_RUNS` sets the runs per request (default three), and the tally lands in the
-/// log (`tools/DETAILS.md` § Lazy loading has the last one).
+/// log (`crates/cmdr-tools/DETAILS.md` § Lazy loading has the last one).
 async fn tally_plain_requests(label: &str, backend: impl Fn() -> AiBackend) {
     let _ = env_logger::builder().is_test(true).try_init();
     let requests = [

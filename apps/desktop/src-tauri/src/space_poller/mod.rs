@@ -125,7 +125,7 @@ const WATCH_RESOLVE_TIMEOUT: Duration = Duration::from_secs(2);
 /// A READ of the poll cache, never a fresh `statfs`. That's the point: the MCP
 /// resources and the agent's read tools answer "how full is this drive" without
 /// a syscall that a hung NAS could park them on for two minutes
-/// (`tools/CLAUDE.md`: handlers read stores, never the filesystem).
+/// (`crates/cmdr-tools/CLAUDE.md`: handlers read stores, never the filesystem).
 ///
 /// A volume has an entry once something has read it: any volume a pane shows, the
 /// boot volume while the low-disk-space warning is on, and the boot volume whenever

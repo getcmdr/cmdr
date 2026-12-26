@@ -807,7 +807,7 @@ have tracks. **Why hidden ones keep a place**: a column toggled back on returns 
 - **Who owns it**: the tab. `FullList` takes `columnOrder` + `onColumnOrderChange`; without the callback (search
   results) nothing reorders. Persisted as `PersistedTab.columnOrder` (`../tabs/DETAILS.md` § Persistence); a new tab
   copies the active tab's. `cmdr://state` reports a reordered tab as `[columns: …; order: …]` (`TabInfo.column_order`,
-  `src-tauri/src/tools/resources/panes.rs`).
+  `crates/cmdr-tools/src/resources/panes.rs`).
 - Pinned by `full-list-column-model.test.ts` (parse, moves, rename span), `full-list-column-reorder.svelte.test.ts` (the
   drag), `FullListHeader.test.ts` § column order (keys, announcements), `FullList.column-order.test.ts` (header, tracks,
   rows, rename), `../tabs/tab-operations.column-widths.test.ts` § column order (inheritance, persistence), and the E2E

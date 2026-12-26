@@ -774,7 +774,7 @@ this digest; re-reporting it would tell the user twice. A cancel keeps its threa
 
 The agent is allowed to look and decide none of it is worth a person's attention, and when it does
 the user's session list must look exactly as it did. It says so by calling `nothing_to_suggest`
-(`tools/quiet.rs`), and this module acts on the call.
+(`crates/cmdr-tools/src/quiet.rs`), and this module acts on the call.
 
 **Typed, never phrased.** Reading "nothing to report" out of the model's prose would classify
 control flow by text, which `error-string-match` forbids and which breaks on the first copy edit

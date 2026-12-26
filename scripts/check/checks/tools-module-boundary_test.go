@@ -21,6 +21,9 @@ func runToolsBoundaryOn(t *testing.T, files map[string]string) (CheckResult, err
 	}
 	for rel, body := range baseline {
 		full := filepath.Join(srcDir, rel)
+		if inCrate, ok := strings.CutPrefix(rel, "tools/"); ok {
+			full = filepath.Join(root, "crates", "cmdr-tools", "src", inCrate)
+		}
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatalf("mkdir: %v", err)
 		}

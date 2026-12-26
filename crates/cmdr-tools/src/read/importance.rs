@@ -1,7 +1,7 @@
 //! The `important_folders` and `folder_importance` agent tools.
 //!
 //! Both REUSE the shipped `cmdr://importance` snapshot core
-//! (`tools::resources::importance::snapshot_*`), which already handles the headline
+//! (`cmdr_tools::resources::importance::snapshot_*`), which already handles the headline
 //! behaviors: answering OFFLINE for an unmounted-but-scored drive (the importance
 //! stores outlive the mount) and the floored-vs-unscored derivation. This file
 //! places each call on volumes through `crate::location`'s resolver, translates

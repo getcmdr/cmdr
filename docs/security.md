@@ -249,8 +249,8 @@ The folder-importance subsystem records a lightweight navigation-visit signal to
   maintainer, to PostHog analytics, or into error reports. It's not telemetry. (An error report's log lines do record
   folders being opened, with names redacted as § Shared redactor says.) An agent, whichever AI it runs on, gets a
   folder's rank and the other reasons for it, never how often or how recently the folder was opened
-  (`crates/cmdr-tools/src/tests/visits_stay_home_tests.rs` walks the reads an agent can make). Visits are one part of
-  the rank, so the score an agent gets has one decimal: a second one would give the count away.
+  (`apps/desktop/src-tauri/src/tool_cells/tests/visits_stay_home_tests.rs` walks the reads an agent can make). Visits
+  are one part of the rank, so the score an agent gets has one decimal: a second one would give the count away.
 - **What an agent does see of folders being opened.** What's open right now: both panes, their tabs, and the folders
   Cmdr holds a list of, never since when. In a chat, that's kept for each message of it, with the message's time. On a
   turn the user started, it can also work a pane's Back. In the log lines and the recent errors it reads, a path that
@@ -474,7 +474,7 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
 - **The agent can start anything; a person finishes anything sensitive.** On a turn the user started it works the app,
   opens the dialog or editor a person confirms, and puts a question to a person before anything `Sensitive`; `mkdir`,
   `mkfile`, and `tag` are the one written exception, running with no question. A turn Cmdr started gets reads,
-  proposals, and memory only. `tools::policy::admit` alone decides, and no tool answers a dialog, a question, or a
+  proposals, and memory only. `cmdr_tools::policy::admit` alone decides, and no tool answers a dialog, a question, or a
   proposal for a person: the matrix is `crates/cmdr-tools/DETAILS.md` § The rule. None of this moves data by itself, but
   it's why the disclosure says what the agent can do as well as what it sends.
 - **What reaches the provider, as a set:** the user's messages (a password typed there to unlock an archive included);
@@ -543,13 +543,13 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   where it can open the file, and contents only: filenames in those folders may still reach the provider. A refusal is
   typed, says why, and lands in the security event log with no path. Rules, call sites, each location with its evidence,
   and what stays unprotected: `crates/cmdr-tools/DETAILS.md` § The sensitive-content gate.
-- **The photo tools send image-derived TEXT, not "just metadata".** `search_photos` (`tools/actions/photos.rs`) returns
-  matched image paths plus the in-image OCR snippet and Vision tags; `image_facts` (`tools/actions/image_facts.rs`)
-  returns the FULL stored OCR text (up to 2,000 characters per file, for up to 200 files) plus tags for paths the caller
-  names. With image indexing off it computes the same text and tags on demand for up to 20 files a call
-  (`tools/actions/image_look.rs`), storing nothing: the same content kinds, so the same disclosure covers it. A passport
-  scan's OCR text IS the passport number, so this is sensitive derived content, gated by the same consent above and
-  named in its disclosure.
+- **The photo tools send image-derived TEXT, not "just metadata".** `search_photos`
+  (`crates/cmdr-tools/src/actions/photos.rs`) returns matched image paths plus the in-image OCR snippet and Vision tags;
+  `image_facts` (`crates/cmdr-tools/src/actions/image_facts.rs`) returns the FULL stored OCR text (up to 2,000
+  characters per file, for up to 200 files) plus tags for paths the caller names. With image indexing off it computes
+  the same text and tags on demand for up to 20 files a call (`crates/cmdr-tools/src/actions/image_look.rs`), storing
+  nothing: the same content kinds, so the same disclosure covers it. A passport scan's OCR text IS the passport number,
+  so this is sensitive derived content, gated by the same consent above and named in its disclosure.
 - **`inspect_file` sends bounded parts of a file's contents, on request.** The one tool that reads inside a file
   (`crates/cmdr-tools/src/read/inspect/`), for up to 200 paths per call, each row typed by what the bytes really are.
   What egresses, per kind:

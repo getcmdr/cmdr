@@ -107,7 +107,8 @@ facts that none of those carry live here:
   `overwrite_smaller_all` — with neither spelling reachable through any tool, so nothing surfaced it. The drift matters
   because the fallback is silent: a name the map doesn't know becomes `skip`, so a caller asking to be asked per file
   would instead watch every clash get skipped. The backend validates the name against one list
-  (`tools/actions/mod.rs::CONFLICT_POLICIES`), and both callers now log a name this map has never heard of.
+  (`crates/cmdr-tools/src/actions/mod.rs::CONFLICT_POLICIES`), and both callers now log a name this map has never heard
+  of.
 - **The progress dialog's Rollback is a controller plus a button.** `transfer-rollback.svelte.ts` owns the one reversal
   decision (blocked or live, what it promises, the confirmation's asked state) and `TransferRollbackControls.svelte`
   renders the button in its three readings. It's split that way because the two halves can't share a subtree: the button

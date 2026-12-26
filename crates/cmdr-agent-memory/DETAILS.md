@@ -145,8 +145,8 @@ skips the symlink walk and the containment re-check.
 A refusal reaches the model as `{ saved: false, refused: <token>, detail }`. `MemoryRefusal::token()` writes the token;
 `MemoryRefusalKind::from_token` reads it back for anything downstream (the rail's tool line), so nothing parses
 `detail`. The kind is `MemoryRefusal` without its data, plus `Unavailable` (the folder couldn't be reached, which
-`tools/memory.rs` answers without a `MemoryRefusal`) and `Other` (a token this build doesn't know). `token()` goes
-through the kind's own token, so the writer and the reader can't drift; a test round-trips every variant.
+`crates/cmdr-tools/src/memory.rs` answers without a `MemoryRefusal`) and `Other` (a token this build doesn't know).
+`token()` goes through the kind's own token, so the writer and the reader can't drift; a test round-trips every variant.
 
 ## The two caps
 

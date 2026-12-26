@@ -8,7 +8,7 @@
 //!
 //! **Two numbers, one relationship, on purpose asymmetric.** [`resolve_prompt_budget`]
 //! answers "how big may the whole prompt get", [`MAX_TOOL_RESULT_TOKENS`] answers "how big
-//! may ONE tool result get". The second is the tools' own (`tools::budget`), half of
+//! may ONE tool result get". The second is the tools' own (`cmdr_tools::budget`), half of
 //! [`DEFAULT_PROMPT_TOKEN_BUDGET`] (the conservative default) and NOT derived from the resolved
 //! budget, because a tool handler knows nothing about the model and may be serving an external MCP
 //! client with no Ask Cmdr resolution at all. Don't "fix" the asymmetry by deriving the ceiling from the effective
@@ -71,7 +71,7 @@ const _: () = assert!(crate::ai::state::DEFAULT_CONTEXT_SIZE == MIN_LOCAL_CONTEX
 
 /// A single tool result must leave the conversation around it room to fit, so the tools' ceiling is
 /// half of the smallest prompt budget. Checked at COMPILE time: the ceiling is the tools' own rule
-/// (`tools::budget`) and this budget is the chat's, so an edit to either has to meet here.
+/// (`cmdr_tools::budget`) and this budget is the chat's, so an edit to either has to meet here.
 const _: () = assert!(MAX_TOOL_RESULT_TOKENS * 2 == DEFAULT_PROMPT_TOKEN_BUDGET);
 
 /// What every call pays before the user has said a word: the system prompt plus the tool

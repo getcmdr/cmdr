@@ -85,8 +85,8 @@ An author edits the theme file in their own editor with Settings closed; Rust's 
   event reaches every other window); each source replaces its own list, and a list about another selection reads as
   empty.
 - **MCP**: `set_setting` on `appearance.appColor` or `theme.mode` while the theme decides it (`settingSetByTheme`) is
-  refused with `refusal: 'setByTheme'`, in the question's planning (`tools/ask_plans.rs`) and in the main bridge, since
-  the write would change nothing on screen.
+  refused with `refusal: 'setByTheme'`, in the question's planning (`crates/cmdr-tools/src/ask_plans.rs`) and in the
+  main bridge, since the write would change nothing on screen.
 
 Decision/Why the notes travel through `localStorage`, not IPC: they're frontend findings about what the frontend
 painted, Rust has no use for them, and a window opened later reads the current list at once.

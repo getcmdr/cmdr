@@ -1,6 +1,6 @@
 //! The tools' location resolver, re-exported from `cmdr-agent-tools` (`src/place/`), where
 //! it lives Tauri-free so a core-only host resolves the same way. The app gathers the facts
-//! it reads (`facts.rs`). The contract: `tools/DETAILS.md` § The location contract.
+//! it reads (`facts.rs`). The contract: `crates/cmdr-tools/DETAILS.md` § The location contract.
 
 pub(crate) use cmdr_agent_tools::place::{
     IndexSources, LocationInput, LocationMiss, ResolvedLocation, RootSources, VolumeFact, VolumeFacts, resolve,

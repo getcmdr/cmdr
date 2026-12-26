@@ -73,7 +73,7 @@ fn content_of(row: &FileRow) -> &Content {
 }
 
 /// The checked-in encoding fixtures the viewer's own tests use, spelled with no `..` as the
-/// dispatch's path door hands a tool its path (`tools/agent_path.rs`).
+/// dispatch's path door hands a tool its path (`crates/cmdr-tools/src/agent_path.rs`).
 fn fixture(name: &str) -> PathBuf {
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     repo.ancestors()

@@ -73,7 +73,7 @@ pub struct RenameDraftRow {
     /// the ledger recorded; `None` for every source that makes no content claim.
     pub coverage: Option<EvidenceCoverage>,
     /// What the source looked like when the plan was staged: one bounded stat through the
-    /// group's volume (`tools/suggestions/snapshot.rs`), `None` until then or when it
+    /// group's volume (`crates/cmdr-tools/src/suggestions/snapshot.rs`), `None` until then or when it
     /// couldn't be stat'ed. Display only, like every creation snapshot.
     pub snapshot: Option<OpSnapshot>,
 }

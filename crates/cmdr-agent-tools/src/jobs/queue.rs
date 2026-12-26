@@ -9,10 +9,10 @@
 //! Locked items clears the user's lock.
 //!
 //! Discovery of operation ids + their status lives in `cmdr://state` under
-//! `operations:` (the app's two-source join in `tools/resources/operations.rs`).
+//! `operations:` (the app's two-source join in `crates/cmdr-tools/src/resources/operations.rs`).
 //!
 //! ❗ The answers' texts are pinned byte for byte by the app's golden cells
-//! (`tools/tests/queue_golden_tests.rs`): an agent reads them, and they don't move.
+//! (`apps/desktop/src-tauri/src/tool_cells/tests/queue_golden_tests.rs`): an agent reads them, and they don't move.
 
 use std::collections::HashSet;
 

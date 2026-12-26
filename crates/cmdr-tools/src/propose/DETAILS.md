@@ -52,8 +52,8 @@ independent bounds, each answering a different question:
 
 ### The ledger's seams
 
-- **Write**: `../../agent/tool_gate.rs`'s dispatch calls `note_image_facts_delivered` for every `image_facts` result
-  whose `AgentToolResult.elided` is false. That's the only write point.
+- **Write**: `apps/desktop/src-tauri/src/agent/tool_gate.rs`'s dispatch calls `note_image_facts_delivered` for every
+  `image_facts` result whose `AgentToolResult.elided` is false. That's the only write point.
 - **Revoke**: `ImageFactsLedger::revoke_call(call_id)` exists because "the tool returned it" is not "the model read it".
   The incident this guardrail comes from was context assembly collapsing a fresh `image_facts` result to a stub: the
   facts were fetched and then dropped from the prompt, and the model named 12 files it had never seen anything about.
@@ -217,8 +217,8 @@ which is where a model's reading of file contents would sit.
 It is there because a refused plan is otherwise indistinguishable from one nobody made: the suggested-ops panel says
 "nothing is waiting for you right now" either way, which is the truth and not a diagnosis. In one real report a plan
 died at the schema gate, the model told the user it was waiting in the panel, and working out what had happened meant
-reading the conversation rows out of `main.db`. The gate's own half of that trace is in `../DETAILS.md` § What a gate
-refusal answers with.
+reading the conversation rows out of `main.db`. The gate's own half of that trace is in `crates/cmdr-tools/DETAILS.md` §
+What a gate refusal answers with.
 
 ⚠️ **The tool schema asks for `volumeId` on every row; the stored proposal has one, plan-level** (below). A model reads
 one plan, one volume, and sends one `volumeId` beside `renames` — which is what happened, and the boundary can only
@@ -228,10 +228,11 @@ refuse it. Worth revisiting as a schema change rather than defending forever wit
 
 `list_pane_files` stops at a page in a big folder, and the system prompt requires the reply to say "N of M"
 (`prompt_requires_exact_truncation_disclosure`). Nothing checks the model obeyed. `cut_listing.rs` keeps each thread's
-latest `list_pane_files` numbers in process memory (`PaneListingCuts`, fed by `../../agent/tool_gate.rs`; a problem
-result leaves the previous one standing, an elided one never lands), and a plan that stages with rows in a folder last
-seen cut fires `rename_plan_from_cut_listing` (`analytics/DETAILS.md`). The `coverage` token compares the plan's row
-count in that folder against `returned` and `total`.
+latest `list_pane_files` numbers in process memory (`PaneListingCuts`, fed by
+`apps/desktop/src-tauri/src/agent/tool_gate.rs`; a problem result leaves the previous one standing, an elided one never
+lands), and a plan that stages with rows in a folder last seen cut fires `rename_plan_from_cut_listing`
+(`analytics/DETAILS.md`). The `coverage` token compares the plan's row count in that folder against `returned` and
+`total`.
 
 Counting comes first because refusing needs evidence that models misstate coverage. If `matches_total` shows up, the
 refusal is the same comparison at stage time: a plan with a row for every file, from a listing that showed fewer. ❌ Not
@@ -252,9 +253,9 @@ ask, let alone answer wrong; the row snapshot's `volumeId` is filled from the pr
 
 The plan boundary's duplicate check keys each name by `plan.rs::destination_key`, which is
 `cmdr_fs::name_fold::fold_name` (NFC, then lowercase) on every platform: the same fold a move's or copy's names and the
-transfer engine use (`../suggestions/DETAILS.md` § Moving or copying under a new name), so every "are these one name?"
-answer in a proposal agrees. ❌ Not `normalize_for_comparison`: it follows THIS machine's disk (identity off macOS), so
-a Linux run missed a case-only duplicate bound for a case-insensitive share.
+transfer engine use (`crates/cmdr-tools/src/suggestions/DETAILS.md` § Moving or copying under a new name), so every "are
+these one name?" answer in a proposal agrees. ❌ Not `normalize_for_comparison`: it follows THIS machine's disk
+(identity off macOS), so a Linux run missed a case-only duplicate bound for a case-insensitive share.
 
 The opaque ids the frontend holds are the group id and the op ids, as strings. Nothing above the store parses them: an
 id that isn't ours is simply unknown, and `load` answers `None` for it exactly as it does for a group that already left

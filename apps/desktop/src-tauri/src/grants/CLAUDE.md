@@ -16,7 +16,7 @@ covers on this computer (`this_computer.rs`, over `cmdr_agent_tools::granted`), 
 
 ## Must-knows
 
-- ❌ **Nothing here imports `crate::tools`** (`module-pairs`): volume facts and the never-grantable rules are handed in.
+- ❌ **Nothing here imports `cmdr_tools`** (`module-pairs`): volume facts and the never-grantable rules are handed in.
 - ❌ **The only lookup that carries a scope is `#[cfg(test)]`** until the grant book exists. No tool, setting, environment
   variable, or file makes a grant.
 - **A missing host fact means no scope**, ❌ never a wider one. `DETAILS.md` § The host's places.

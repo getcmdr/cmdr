@@ -15,8 +15,8 @@ Pull-tier docs for `agent/chat/`. Must-knows live in `CLAUDE.md`.
    **Each rule that forbids something also names the action to take instead** — a prohibition
    alone leaves the next token to chance, which is how a batch of screenshots got 12
    fabricated names.
-2. **Tool declarations** (`tools` arg): `tools::agent_tool_declarations()`, the core plus the tool-search pair;
-   every other tool is one line of the system prompt (`../../tools/DETAILS.md` § Lazy loading). Stable, cached.
+2. **Tool declarations** (`tools` arg): `cmdr_tools::agent_tool_declarations()`, the core plus the tool-search pair;
+   every other tool is one line of the system prompt (`crates/cmdr-tools/DETAILS.md` § Lazy loading). Stable, cached.
 3. **History**: every persisted turn, each user turn opening with the envelope it was sent with, after the card if it
    continues from one (§ The handed-over card)
    (an `AgentPart::Envelope`, replayed verbatim; a row from before envelopes were stored gets a
@@ -243,7 +243,7 @@ Summarize-on-overflow is still deferred (spec §3).
 
 `propose_rename_plan` items carry typed evidence, and a content claim (`imageText` /
 `imageTags`) is verified against what `image_facts` actually delivered (the `ImageFactsLedger`
-under `../../tools/propose/`). Delivery is recorded at DISPATCH, but only assembly knows what
+under `crates/cmdr-tools/src/propose/`). Delivery is recorded at DISPATCH, but only assembly knows what
 the model ends up reading, so `run_turn` calls
 `ToolDispatcher::revoke_evidence(&elision.elided_call_ids)` right after each assembly, before
 the `respond` goes out.
@@ -331,9 +331,9 @@ In `budget.rs` (how many tokens a prompt and a tool result may spend):
   See § A local window too small to use.
 - `FIXED_PROMPT_OVERHEAD_TOKENS = 10_461` / `RENAME_TOKENS_PER_FILE = 349` / `BATCH_HINT_HEADROOM_PERCENT = 10` — what
   `files_per_batch` divides. See § Sizing a batch from the budget.
-- `tools::budget::MAX_TOOL_RESULT_TOKENS = 8_000` — the most ONE tool result may spend, the tools' own rule. A
+- `cmdr_tools::budget::MAX_TOOL_RESULT_TOKENS = 8_000` — the most ONE tool result may spend, the tools' own rule. A
   compile-time check here holds it at half of `DEFAULT_PROMPT_TOKEN_BUDGET`, the conservative default, not of the resolved budget, because a tool handler doesn't know the model (and may be answering an
-  external MCP client). Enforced via `tools::actions::fit_to_result_budget`. **The asymmetry is load-bearing**, not an
+  external MCP client). Enforced via `cmdr_tools::actions::fit_to_result_budget`. **The asymmetry is load-bearing**, not an
   oversight to tidy up: at a user-chosen 200,000 a proportional ceiling would let one result claim 100,000, and the same
   handler would hand that result to an MCP client whose window is a tenth of it. The `budget.rs` header says so too.
 
@@ -632,7 +632,7 @@ waiting on stops burning its whole budget on one payload. **A person's "no" stic
 turn**: a decline sits in its own ledger, which moving on doesn't touch.
 
 The other half of the same fix is that a refusal has to be worth reading. The rename boundary
-now names WHICH rows and WHICH field (`../../tools/propose/rename/plan.rs`, `rows_problem`), so a
+now names WHICH rows and WHICH field (`crates/cmdr-tools/src/propose/rename/plan.rs`, `rows_problem`), so a
 model that reads it can act on it and never reaches step 2.
 
 ### The turn event (`analytics.rs`), and why it is the funnel's denominator
@@ -683,7 +683,7 @@ follow-up turn a rejection opens), and `resume`, RESERVED: no production caller 
 retry in the rail is a fresh send, so it runs and counts as `text`. It is `TurnParams::origin`
 (`agent::types::TurnOrigin`), stated by each caller rather than read off the opener, because the
 dispatch gate reads the same value per call: `Access::Session` tools run only on a user-started
-origin (`../../tools/DETAILS.md` § The dispatch gate). `resume` is kept for a replay the USER asks
+origin (`crates/cmdr-tools/DETAILS.md` § The dispatch gate). `resume` is kept for a replay the USER asks
 for from a stored transcript (no opener, so it would otherwise inflate whichever origin it was
 folded into), which is why it counts as user-started. ⚠️ A replay the APP starts on its own (say,
 after a crash, or of a wake thread) is not that, and needs an origin of its own. A refusal is always `text`; a wake never
@@ -977,7 +977,7 @@ every dispatcher, test doubles included. A call that hasn't started when Stop la
 dispatched; one in flight is raced against the token and abandoned (its future dropped), answering
 `{ miss: "cancelled", detail }`. Either way the call keeps its result row, so the next turn loads
 a whole call/result pair (crash case c). The race polls the call FIRST, so a handler holding the
-token (`list_dir`'s live read, `../../tools/DETAILS.md` § The live source) answers with its own,
+token (`list_dir`'s live read, `crates/cmdr-tools/DETAILS.md` § The live source) answers with its own,
 more specific `cancelled` in the same poll.
 
 **A call runs on the host runtime, not the turn's.** The turn drives itself on a current-thread
@@ -993,7 +993,7 @@ over `Access`). Both commit on a blocking thread that dropping the future doesn'
 abandoning would record `cancelled` beside a proposal the user can see, or a note the agent reads
 next turn. They run to their own bounded end with their real answer; the loop-top check then ends
 the turn. `Sensitive`, `Initiate`, and `LightWrite` do the same: a person may have just said yes, and
-a question comes down on the turn's token by itself (`tools/DETAILS.md` § The human gate).
+a question comes down on the turn's token by itself (`crates/cmdr-tools/DETAILS.md` § The human gate).
 
 ## The event seam (`AgentChatEvent`)
 

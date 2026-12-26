@@ -1,8 +1,8 @@
 # Suggested-ops tools — details
 
-Pull-tier docs for `tools/suggestions/`. Must-knows: `CLAUDE.md`. The rows and the lifecycle:
+Pull-tier docs for `crates/cmdr-tools/src/suggestions/`. Must-knows: `CLAUDE.md`. The rows and the lifecycle:
 `crates/cmdr-main-db/src/proposals/DETAILS.md`. Selector resolution: `crates/cmdr-suggested-ops/DETAILS.md`. The metric:
-`../../suggested_ops/DETAILS.md`.
+`apps/desktop/src-tauri/src/suggested_ops/DETAILS.md`.
 
 ## The three tools, and why the access classes fall where they do
 
@@ -10,13 +10,14 @@ Pull-tier docs for `tools/suggestions/`. Must-knows: `CLAUDE.md`. The rows and t
 - `get_suggestion_group` — `Read`. One group's ops, paged and budget-cut.
 - `propose_suggestions` — `Propose`. A staged sweep, or an amended pending group.
 
-`Propose` means "stages a proposal and opens a review surface, mutates nothing" (`../DETAILS.md` § The access classes
-has the others). Staging rows in `main.db` IS the proposal, which is why it stays `Propose` — but a standalone `amend`
-tool would be a stored-state mutation with no review surface of its own, so it would be a second way to change what the
-user reviews. Folding the amend into `propose_suggestions` is what keeps the surface honest.
+`Propose` means "stages a proposal and opens a review surface, mutates nothing" (`crates/cmdr-tools/DETAILS.md` § The
+access classes has the others). Staging rows in `main.db` IS the proposal, which is why it stays `Propose` — but a
+standalone `amend` tool would be a stored-state mutation with no review surface of its own, so it would be a second way
+to change what the user reviews. Folding the amend into `propose_suggestions` is what keeps the surface honest.
 
-Only `propose_suggestions` joins `EXPECTED_PROPOSE_TOOL_NAMES` (`../tests/tool_registry_tests/access.rs`), a
-hand-authored allowlist by design: no structural check can prove a handler doesn't mutate.
+Only `propose_suggestions` joins `EXPECTED_PROPOSE_TOOL_NAMES`
+(`crates/cmdr-tools/src/tests/tool_registry_tests/access.rs`), a hand-authored allowlist by design: no structural check
+can prove a handler doesn't mutate.
 
 ## `propose_suggestions`: place, resolve, check, then write
 
@@ -70,7 +71,8 @@ the own-name check (`check_own_names`) each run every group before refusing.
 ## Where a proposal may point
 
 A proposal names only places that can run now, so approval never refuses for a reason the model could have been told
-while it was still talking (`place.rs`, over the location resolver: `../DETAILS.md` § The location contract).
+while it was still talking (`place.rs`, over the location resolver: `crates/cmdr-tools/DETAILS.md` § The location
+contract).
 
 - **Every place resolves**: `destination`, `selector.root`, a rename's `parent`, and each hand-listed source in `paths`
   or `renames`. A source resolves NAMED, with `sourceVolumeId` (one volume per group is the spine's rule, so it stays
@@ -116,8 +118,9 @@ A move or copy names its sources one of two ways: `paths` (every file keeps its 
 (`[{ path, newName }]`, the same list a rename takes). Under move or copy the model lists EVERY file in `renames`, and a
 file given its own name keeps it. That's the shape the model already knows for "this file becomes that name", it costs
 almost no prefix, and `proposal_ops.destination` already means exactly this per op. The group stays ONE operation: the
-bridge hands the engine one per-source name map (§ The approval bridge in `../../agent/suggestion_answers/DETAILS.md`),
-so 12 renamed invoices are one approval, one queue row, and one undo, which puts every original name back.
+bridge hands the engine one per-source name map (§ The approval bridge in
+`apps/desktop/src-tauri/src/agent/suggestion_answers/DETAILS.md`), so 12 renamed invoices are one approval, one queue
+row, and one undo, which puts every original name back.
 
 - **Shapes**: `renames` under move or copy plans as `PlannedOps::Named` (a `NamedShape` plus `TransferOp`s), the only
   way a name reaches `GroupIntent::Move` / `Copy`. A selector's ops enter through `SourceShape::into_intent`, nameless,
@@ -162,10 +165,10 @@ sweep, amend (`sweepId` plus `groupId`, `pending` only), and report shape, one g
 saved-server checks, then the write; any refusal writes nothing.
 
 - **Only on a turn the user started.** The handler reads the turn's origin (`CallContext`, routed by
-  `../../agent/tool_gate.rs`) and answers `refusedInBackground` on a wake or a follow-up, before it reads a store. ❌
-  Not a tool-name check in `admit`: the gate stays tier-only and this rule lives with the one tool it belongs to. A
-  badge saying "AI suggestion: add server testshare-backup" arriving unprompted is the social-engineering shape an
-  injection wants. An outside client counts as a turn a person started, since nothing else makes one call.
+  `apps/desktop/src-tauri/src/agent/tool_gate.rs`) and answers `refusedInBackground` on a wake or a follow-up, before it
+  reads a store. ❌ Not a tool-name check in `admit`: the gate stays tier-only and this rule lives with the one tool it
+  belongs to. A badge saying "AI suggestion: add server testshare-backup" arriving unprompted is the social-engineering
+  shape an injection wants. An outside client counts as a turn a person started, since nothing else makes one call.
 - **No secret, ever.** The schema has no field for one and is closed like every agent schema, so the dispatch gate
   refuses a `password` key by name first; the handler refuses `password`, `secret`, `secretAccessKey`, `keyFile`, and
   their kin again as `secretRefused` (any path that skips the gate), and a URL carrying a password too. `useAgent`,
@@ -217,18 +220,19 @@ saved-server checks, then the write; any refusal writes nothing.
   - `unknownServer`: an `editing` id (or an S3 `account`) nothing saved has.
   - An edit stores `previous`, the saved entry's editable fields AND its address, read here; the approval re-reads the
     entry and re-runs `alreadySaved` and `nameTaken`, because a server saved since can make either true
-    (`../../agent/suggestion_answers/DETAILS.md` § Approving a server).
+    (`apps/desktop/src-tauri/src/agent/suggestion_answers/DETAILS.md` § Approving a server).
   - An NFS add that names no `uid` / `gid` takes this Mac's (`saved_servers::nfs_places::this_mac_identity`), the add
     form's own no-contact fallback, so the card shows the identity the click saves.
 - **The report** is `propose_suggestions`' `ProposeReport` with one `opCount: 0` group; the rail line counts the card,
-  not its ops (`../../agent/line/DETAILS.md`).
+  not its ops (`apps/desktop/src-tauri/src/agent/line/DETAILS.md`).
 
 ### By a name in the SSH config
 
 `sshHost` adds an SFTP server by its alias in the user's `~/.ssh/config`, so "add my M1" needs no address from anyone.
 It's for an SFTP add alone, and in place of `host`, `port`, and `username` (one beside it is `unboundField`).
-`with_ssh_host` resolves it in the handler (`../../network/DETAILS.md` § SSH config aliases), and the draft stores the
-resolved address, account, and `keyFile` beside the alias. A model-supplied `keyFile` is still `secretRefused`.
+`with_ssh_host` resolves it in the handler (`apps/desktop/src-tauri/src/network/DETAILS.md` § SSH config aliases), and
+the draft stores the resolved address, account, and `keyFile` beside the alias. A model-supplied `keyFile` is still
+`secretRefused`.
 
 - ❗ **The model hears the alias and nothing it stands for.** The names go to the AI provider, the rest stays home (the
   cloud AI disclosure promises it). So the group's title is the name (the alias unless the call gave one),
@@ -241,7 +245,7 @@ resolved address, account, and `keyFile` beside the alias. A model-supplied `key
   what); `sshHostUnusable` (the config's address, account, or key path isn't one plain visible thing, the rule every
   typed value meets).
 - **Ask Cmdr's alone.** An outside client's `sshHost` is `unboundField` whether or not the name exists, and nothing
-  reads the config for it. Its schema doesn't list the property (`../DETAILS.md` § The rule).
+  reads the config for it. Its schema doesn't list the property (`crates/cmdr-tools/DETAILS.md` § The rule).
 - ❗ **A card holding an alias doesn't exist for an outside agent** (David, 2026-12-25: outside agents get no alias
   names from Cmdr). The alias is in its `sshHost`, its title, and maybe its rationale, so `audience.rs` withholds the
   whole group, whatever its status: dropped before `list_suggestions` counts anything, `found: false` by id, and
@@ -291,7 +295,7 @@ already dealt with, which is an answer, not a fault.
 
 ## The conversation link
 
-`../../agent/tool_gate.rs` routes `propose_suggestions` through `propose_in_thread` with
+`apps/desktop/src-tauri/src/agent/tool_gate.rs` routes `propose_suggestions` through `propose_in_thread` with
 `EvidenceScope::conversation_id()`, so a sweep records the thread it came out of. The registry path (an external MCP
 client) has no thread and stores `NULL`, which is what a background wake stores too. The column is `ON DELETE SET NULL`,
 so tidying a chat thread away later leaves the decision record whole.
@@ -307,7 +311,8 @@ to has no cap at all, because 60,000 ops in one group is a legitimate group.
 `tests/` runs without a Tauri app: the handlers are thin shells over `plan_sweep` (fixture `VolumeFacts`),
 `apply_planned_sweep` (a `Connection` plus a `SelectorIndex`), `shape_list`, and `shape_group`. One file per concern
 (`input`, `names`, `place`, `propose`, `read`; `place` reuses the conversation-179 facts from
-`../transcript_179_tests.rs`), with the shared fixtures in `tests/mod.rs`. The fake index counts how often it was asked,
-which is what pins "resolved exactly once". The write-path tests run against a real migrated in-memory `main.db`, so the
-store's own guards are in the loop rather than mocked away: removing the pre-check's status guard turns an amendment
-into `AlreadyAnswered` instead of a rewrite, which is how the two layers were confirmed to be independent.
+`crates/cmdr-tools/src/transcript_179_tests.rs`), with the shared fixtures in `tests/mod.rs`. The fake index counts how
+often it was asked, which is what pins "resolved exactly once". The write-path tests run against a real migrated
+in-memory `main.db`, so the store's own guards are in the loop rather than mocked away: removing the pre-check's status
+guard turns an amendment into `AlreadyAnswered` instead of a rewrite, which is how the two layers were confirmed to be
+independent.

@@ -1163,6 +1163,18 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-26, the day `tools` left the app (#2051): what the app names, as the
+		// compiler listed it, with no headroom. It links `tauri`, so it's capped without being on
+		// the app-free list. It should fall; what the numbers hold is in
+		// `crates/cmdr-tools/DETAILS.md` under "The public surface is capped".
+		Name: "cmdr-tools",
+		Ceilings: surfaceCeilings{
+			RootPromises:   41,
+			PublicModules:  25,
+			SubsystemItems: 316,
+		},
+	},
+	{
 		// Measured 2026-12-26, at the extraction (#2051), and set to exactly what the crate
 		// exposes, with no headroom.
 		//

@@ -212,7 +212,7 @@ impl<'a> GrantedViews<'a> {
     /// then: where one stood would say what it leads to, or how its size or date compares. In a folder the window
     /// holds only part of, the row under the cursor alone is listed, if it's no such row: which others are in that
     /// part, and how many, says the same. `list_pane_files` has them all. No `row_revision`, so nobody takes a number
-    /// here for the pane's own (`tools/granted.rs` refuses one). Answers `links` in the new order.
+    /// here for the pane's own (`crates/cmdr-tools/src/granted.rs` refuses one). Answers `links` in the new order.
     fn put_in_an_order_of_their_own(&self, pane: &mut PaneState, folder: &str, links: Vec<bool>) -> Vec<bool> {
         let whole = pane.loaded_start == 0 && pane.files.len() >= pane.total_files;
         let rows = std::mem::take(&mut pane.files).into_iter().zip(links);

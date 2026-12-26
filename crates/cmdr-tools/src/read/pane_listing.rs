@@ -362,7 +362,7 @@ mod tests {
     }
 
     /// `selected_indices` are GLOBAL listing indices; `files` is only the loaded window from
-    /// `loaded_start` (see `PaneState` and `tools::actions`'s `checked_sub(loaded_start)`).
+    /// `loaded_start` (see `PaneState` and `cmdr_tools::actions`'s `checked_sub(loaded_start)`).
     /// Reading the window with a global index hands a rename plan the wrong files.
     #[test]
     fn a_scrolled_pane_selects_the_rows_the_user_picked() {

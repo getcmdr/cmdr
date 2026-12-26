@@ -6,7 +6,7 @@
 mod ack;
 mod tool_error;
 // The category handler modules are `pub(crate)` (not private to `executor`) so the generated
-// dispatch in the sibling `tools/registry.rs` can name their `pub` handler fns; a sibling
+// dispatch in the sibling `crates/cmdr-tools/src/registry.rs` can name their `pub` handler fns; a sibling
 // can't otherwise reach `executor`'s descendants (E0603). `ack` stays private (executor-internal).
 pub(crate) mod app;
 pub(crate) mod async_tools;
@@ -31,7 +31,7 @@ mod named_results;
 pub(crate) mod nav;
 pub(crate) mod photos;
 pub(crate) mod quit;
-pub mod same_file;
+pub(crate) mod same_file;
 pub(crate) mod search;
 pub(crate) mod sync;
 pub(crate) mod tags;

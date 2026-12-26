@@ -31,7 +31,7 @@
 //!
 //! - **Whoever receives a [`MaterializedFile`] removes `cleanup_dir`.** The viewer and
 //!   Quick Look hand theirs to the kept copies, which remove it two minutes after its last
-//!   holder lets go; the agent's `inspect_file` (`tools/read/inspect/`) owns its temp for
+//!   holder lets go; the agent's `inspect_file` (`crates/cmdr-tools/src/read/inspect/`) owns its temp for
 //!   one read and removes it in a `Drop` guard.
 //! - **Bounded, refuse-before-extract.** The volume reports the file's size UP
 //!   FRONT (an archive from its central directory, the portal from the blob header,
@@ -433,7 +433,7 @@ pub(crate) fn extract_if_routed_for_inspect(
 }
 
 /// `entry` of the archive `volume` serves, for `inspect_file` reading an archive through a volume of its own
-/// (`tools/read/inspect/held.rs`): the same bounded temp, with no look at what the manager routes the path to.
+/// (`crates/cmdr-tools/src/read/inspect/held.rs`): the same bounded temp, with no look at what the manager routes the path to.
 pub(crate) fn extract_from_archive_for_inspect(
     volume: std::sync::Arc<dyn Volume>,
     entry: AppPathBuf,

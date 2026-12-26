@@ -16,7 +16,7 @@ fn at(path: &str) -> Location {
 }
 
 /// The host's word is final, whatever the path looks like. What the app answers for an archive, a
-/// repo's history, and the ordinary places beside them: `tools/suggestions/tests/destination.rs`.
+/// repo's history, and the ordinary places beside them: `crates/cmdr-tools/src/suggestions/tests/destination.rs`.
 #[test]
 fn a_place_a_route_serves_cannot_be_a_destination() {
     let place = "/Users/someone/Desktop/backup.zip/invoices";

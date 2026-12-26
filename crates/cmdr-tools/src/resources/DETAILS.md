@@ -1,7 +1,8 @@
 # MCP resources details
 
 The six read-only views both callers read over `cmdr://`. Read this before any non-trivial work here: editing, planning,
-reorganizing, or advising. The tool table beside these: `../DETAILS.md`. The server and auth: `../../mcp/DETAILS.md`.
+reorganizing, or advising. The tool table beside these: `crates/cmdr-tools/DETAILS.md`. The server and auth:
+`apps/desktop/src-tauri/src/mcp/DETAILS.md`.
 
 ## The module
 
@@ -19,11 +20,11 @@ below).
 - `cmdr://state`: Complete app state in YAML (both panes, volumes, dialogs, active `listings` cache, `recentErrors`).
   Right after `focused` / `showHidden` it says `window: open` or `window: none  # …` and `backgroundMode: on|off`
   (`background_yaml`, from `crate::background::status`): with no window, the panes are the last ones shown and every
-  tool that needs the window refuses with `noWindow` (`../DETAILS.md`), so an agent learns that before it tries. Every
-  `volumes:` entry is a VOLUME, ❌ never a favorite: a favorite is a folder on a volume, listed in `favorites:` below,
-  and as a row here it read as `kind: local` (the phone favorite included), so a client saw each one twice
-  (`a_favorite_never_appears_in_volumes_and_every_other_row_renders_as_before`; `snapshot_volumes_from` drops them for
-  every consumer: this resource, `list_volumes`, the chat envelope, and error-report state history). Every entry is
+  tool that needs the window refuses with `noWindow` (`crates/cmdr-tools/DETAILS.md`), so an agent learns that before it
+  tries. Every `volumes:` entry is a VOLUME, ❌ never a favorite: a favorite is a folder on a volume, listed in
+  `favorites:` below, and as a row here it read as `kind: local` (the phone favorite included), so a client saw each one
+  twice (`a_favorite_never_appears_in_volumes_and_every_other_row_renders_as_before`; `snapshot_volumes_from` drops them
+  for every consumer: this resource, `list_volumes`, the chat envelope, and error-report state history). Every entry is
   uniformly structured (`resources/volumes.rs`, pure `build_volumes_yaml` over a snapshot so it's unit-tested off
   fixtures): `name`, `id`, and `kind` (`local` | `smb` | `sftp` | `webdav` | `s3` | `mtp` | `adb` | `network` |
   `virtual`, where `network` is an OS-mounted NFS, AFP, or FTP share with no dedicated backend; derived from the row's
@@ -44,9 +45,9 @@ below).
   poller holds a live value for every volume something watches (the boot volume permanently, plus whatever the panes
   show), and an unwatched volume omits both fields rather than rendering a zero that would read as a full disk. A volume
   on a real mount point carries `mountPath:`, quoted and verbatim (§ "What renders verbatim"), the counterpart of the
-  `root` the agent's `list_volumes` hands over (`../DETAILS.md` § The tool catalog; that tool emits `root` from the
-  location resolver instead, and this YAML keeps `mountPath`, its ai-client contract): it's what a client puts in a
-  `search` scope to cover that drive, so a redacted one would be a scope that matches nothing.
+  `root` the agent's `list_volumes` hands over (`crates/cmdr-tools/DETAILS.md` § The tool catalog; that tool emits
+  `root` from the location resolver instead, and this YAML keeps `mountPath`, its ai-client contract): it's what a
+  client puts in a `search` scope to cover that drive, so a redacted one would be a scope that matches nothing.
   `the_mount_path_renders_verbatim` anchors it. No more bare `- {name}` lines — agents stop guessing which entries carry
   ids. ❗ The snapshot comes from `volume_listing::complete`, the SAME pipeline the app's own volume list and its
   `volumes-changed` push run, ❌ never a second assembly: building its own list from `list_locations` plus a
@@ -65,30 +66,31 @@ below).
   `reason`, `message`) beside it. A pane whose listing isn't settled carries `listing: loading`, `listing: stalled (…)`,
   or `listing: error (see recentErrors)` right after `totalFiles`, which is what tells an empty folder from a stuck or
   failed one. `rowRevision:` sits right above `files:` and names the list those row numbers belong to; `select`,
-  `move_cursor`, and `scroll_to` want it back with a number (`../actions/DETAILS.md` § Ack contract). It's `none` when
-  nobody could check that rows and revision belong together, and a compact read leaves it out: with no rows beside it, a
-  fresh revision would vouch for numbers from an older read. The `listings` section reflects every entry in the listing
-  cache (volumeId, path, entry count), by path, ❌ never since when (`build_listings_yaml`: no age, no order by it, and
-  no listing id, which the log's own lines would date); `recentErrors` is the last 20 directory-listing failures with
-  `atUnixMs`, `listingId`, `volumeId`, `path`, `message` (see `listing_errors.rs` and the freshness contract below); the
-  `path` and `message` fields are run through `crate::redact::redact_line` and `without_folders` before serialization,
-  since failed-listing errors can carry SMB URIs / home paths the user never saw rendered. The `favorites:` section
-  (`resources/favorites.rs`) lists the user's favorites (`id`, `name`, `path`, plus `volume`, `volumeName`, and `reach`
-  (`ready` | `connects` | `unplugged` | `access_off` | `forgotten` | `not_found`, the frontend's and analytics' tokens
-  for `favorites::target::FavoriteReach`) when known) so agents can discover the ids the `favorites` tool's rename /
-  remove / reorder actions take and see which favorites a pick can reach right now; paths render unredacted like
-  `listings:` (user-chosen navigation targets, not error/log leakage). It reads the favorite rows of the SAME completed
-  listing as `volumes:` (`volumes::current_listing`, fetched once per read for both sections); when that listing's
-  discovery timed out (its local half, favorites included, is missing), the store's own list stands in, without `reach`.
-  A kind's trailing action row (the Servers list's "Add server…", `views/trailing-row.ts`) lists last as
-  `+ Add server…  kind=action command=servers.connect` from `PaneFileEntry.action`; `totalFiles` never counts it, and
-  `PaneFileEntry::is_action` keeps every file tool off it, by cursor and by name (`actions/action_row_tests.rs`). File
-  entries carry a `[tags:red,blue]` marker (colored tags as their color name, colorless custom tags by name) when they
-  have Finder tags — mirrored from the FE listing (`PaneFileEntry.tags`), filled visible-range-first by `enrich_tags`,
-  zero cost when absent. Supports `?include=panes,volumes,dialogs,listings,recentErrors,operations,favorites` projection
-  (defaults to all) and `?compact=true` (drops the `files:` list inside each pane while keeping every summary field).
-  Error reports use their own process-local typed state history and do not read or alter this functional resource.
-  Example: `cmdr://state?include=listings,recentErrors` is the minimal payload for "did the last listing succeed?".
+  `move_cursor`, and `scroll_to` want it back with a number (`crates/cmdr-tools/src/actions/DETAILS.md` § Ack contract).
+  It's `none` when nobody could check that rows and revision belong together, and a compact read leaves it out: with no
+  rows beside it, a fresh revision would vouch for numbers from an older read. The `listings` section reflects every
+  entry in the listing cache (volumeId, path, entry count), by path, ❌ never since when (`build_listings_yaml`: no age,
+  no order by it, and no listing id, which the log's own lines would date); `recentErrors` is the last 20
+  directory-listing failures with `atUnixMs`, `listingId`, `volumeId`, `path`, `message` (see `listing_errors.rs` and
+  the freshness contract below); the `path` and `message` fields are run through `crate::redact::redact_line` and
+  `without_folders` before serialization, since failed-listing errors can carry SMB URIs / home paths the user never saw
+  rendered. The `favorites:` section (`resources/favorites.rs`) lists the user's favorites (`id`, `name`, `path`, plus
+  `volume`, `volumeName`, and `reach` (`ready` | `connects` | `unplugged` | `access_off` | `forgotten` | `not_found`,
+  the frontend's and analytics' tokens for `favorites::target::FavoriteReach`) when known) so agents can discover the
+  ids the `favorites` tool's rename / remove / reorder actions take and see which favorites a pick can reach right now;
+  paths render unredacted like `listings:` (user-chosen navigation targets, not error/log leakage). It reads the
+  favorite rows of the SAME completed listing as `volumes:` (`volumes::current_listing`, fetched once per read for both
+  sections); when that listing's discovery timed out (its local half, favorites included, is missing), the store's own
+  list stands in, without `reach`. A kind's trailing action row (the Servers list's "Add server…",
+  `views/trailing-row.ts`) lists last as `+ Add server…  kind=action command=servers.connect` from
+  `PaneFileEntry.action`; `totalFiles` never counts it, and `PaneFileEntry::is_action` keeps every file tool off it, by
+  cursor and by name (`actions/action_row_tests.rs`). File entries carry a `[tags:red,blue]` marker (colored tags as
+  their color name, colorless custom tags by name) when they have Finder tags — mirrored from the FE listing
+  (`PaneFileEntry.tags`), filled visible-range-first by `enrich_tags`, zero cost when absent. Supports
+  `?include=panes,volumes,dialogs,listings,recentErrors,operations,favorites` projection (defaults to all) and
+  `?compact=true` (drops the `files:` list inside each pane while keeping every summary field). Error reports use their
+  own process-local typed state history and do not read or alter this functional resource. Example:
+  `cmdr://state?include=listings,recentErrors` is the minimal payload for "did the last listing succeed?".
 - `cmdr://dialogs/available`: Static metadata about available dialogs
 - `operations:` (inside `cmdr://state`, also `?include=operations`): every queued, running, or paused write operation
   (copy/move/delete/trash/compress/archive-edit) with `operationId`, `type`, `status`
@@ -196,7 +198,7 @@ by the manager until the user dismisses it, so it keeps appearing here as a `fai
   alone (`on_another_disk`, over the same resolver as the tools); any other `?path=` is looked up in every scored
   volume, so a store's own `/documents` still answers, an offline one's too. The agent's importance tools always place a
   call on ONE volume and translate app paths at their own seam (`snapshot_path_on`, `RankedScope.among`;
-  `tools/DETAILS.md` § The location contract).
+  `crates/cmdr-tools/DETAILS.md` § The location contract).
   - **Ranked rows fold near-duplicates and say why** (`collapse_descendants`, `why_text`; shared with the agent's
     `important_folders`). A row folds into a kept ancestor on the same volume unless it scores `CLEARLY_HIGHER` (0.05)
     above it, so a project's members and the projects of a "folder of projects" (which scored within 0.01 of its best
@@ -225,13 +227,14 @@ by the manager until the user dismisses it, so it keeps appearing here as a `fai
   rotated log doesn't blow up MCP memory. Returns oldest-first. **Each returned line is run through unsalted
   `crate::redact::redact_line`** (in the pure, unit-tested `select_log_lines` helper). It runs the same policy as
   uploaded crash/error reports (complete remote references, structured identities, derived IDs, external-text fields
-  capped at 200 chars) with bare tokens instead of report-local ones; `../../redact/DETAILS.md`. The `filter` substring
-  matches against the REDACTED line, never the raw one: matching raw text would let a caller probe whether a path
-  appears in the log by watching the line count. So `select_log_lines` walks the window newest-first, redacts each line,
-  tests the filter, and stops at `limit` matches. A filter on a raw path or name matches nothing; an agent that needs
-  one reads the log file itself (`docs/tooling/logging.md`). **The whole window passes `refuse_private_key_text` first**
-  (`log_lines_of_window`), since a `limit` or a `since` could pick a key's body and leave its armor behind; a hit
-  answers typed `refusal: protected`, lands in the security log as `cmdr_logs`, and holds until the log moves on.
+  capped at 200 chars) with bare tokens instead of report-local ones; `apps/desktop/src-tauri/src/redact/DETAILS.md`.
+  The `filter` substring matches against the REDACTED line, never the raw one: matching raw text would let a caller
+  probe whether a path appears in the log by watching the line count. So `select_log_lines` walks the window
+  newest-first, redacts each line, tests the filter, and stops at `limit` matches. A filter on a raw path or name
+  matches nothing; an agent that needs one reads the log file itself (`docs/tooling/logging.md`). **The whole window
+  passes `refuse_private_key_text` first** (`log_lines_of_window`), since a `limit` or a `since` could pick a key's body
+  and leave its armor behind; a hit answers typed `refusal: protected`, lands in the security log as `cmdr_logs`, and
+  holds until the log moves on.
 
 ## The `read_resource` tool
 
@@ -254,7 +257,7 @@ invalid-params code, as `resources/read` always answered.
 `read_resource_as(app, ctx, uri)` is the one way in, for the tool and for an outside client's `resources/read`: it asks
 `admit`, then gives a caller with a scope the views below and everyone else the whole ones. `GrantedViews` is the judge
 (`app_state` and `await` ask it too): a place counts where it physically is, through the path door's own walk
-(`../DETAILS.md` § Scopes).
+(`crates/cmdr-tools/DETAILS.md` § Scopes).
 
 - **A view is put together from judged parts, ❌ never cut out of the whole one**, so a section added to `cmdr://state`
   stays out until it has an arm in `granted.rs`, and a new `cmdr://` view is an unknown one.
@@ -307,8 +310,8 @@ raw remote URIs. What stays redacted, through unsalted `crate::redact::redact_li
 the user never saw rendered, and an agent reads it to diagnose, not to name things. `resource_operations_tests.rs`
 anchors the verbatim summaries and `currentFile`. One exception in the panes: a path or name holding an escape (bytes no
 text spells) shows each escape as U+FFFD and says `unaddressable: true` (`path:`, the cursor's `name:`) or
-`[unaddressable]` (a file line, a tab), since an agent can't name it back (`../DETAILS.md` § "An agent's path";
-`an_escaped_pane_reads_shown_and_marked_unaddressable`).
+`[unaddressable]` (a file line, a tab), since an agent can't name it back (`crates/cmdr-tools/DETAILS.md` § "An agent's
+path"; `an_escaped_pane_reads_shown_and_marked_unaddressable`).
 
 ### A folder in the log is only a folder
 
@@ -422,7 +425,8 @@ shows when that's Created or Added (`created:<stamp>` / `added:<stamp>`), and on
 three, and the Modified date is already on every line. That date is the pane's pushed `displayedDate`, the frontend's
 `displayedDateColumn` answer; ❌ don't re-derive it here from `sortField` / `sortFallback`, or MCP and the list can
 disagree. Every row date is a local stamp with its offset (`zone::format_local_datetime`, the format rule in
-`../DETAILS.md` § "Numbers arrive already spoken"): the frontend pushes seconds and this builder formats them.
+`crates/cmdr-tools/DETAILS.md` § "Numbers arrive already spoken"): the frontend pushes seconds and this builder formats
+them.
 
 ### Pane state includes pagination
 
@@ -445,7 +449,7 @@ is a ~5s timeout if the frontend is unresponsive, but this avoids stale state is
 The ordinary MCP resources use unsalted `crate::redact::redact_line`: the same policy uploaded crash/error reports get
 (complete remote references, structured identities, derived IDs), with bare tokens in place of report-local ones. The
 builder seams for logs, operations, and recent listing failures pin the output. The canonical policy and rationale live
-in `../../redact/DETAILS.md` § "Decision: one policy; the context only salts tokens".
+in `apps/desktop/src-tauri/src/redact/DETAILS.md` § "Decision: one policy; the context only salts tokens".
 
 ## Favorites aren't volumes, in `cmdr://state` too
 

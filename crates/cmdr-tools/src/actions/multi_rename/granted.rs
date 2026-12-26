@@ -1,6 +1,6 @@
 //! What `multi_rename` has to go by for an agent working under a grant: links that are links, entries outside with a
 //! name and a kind alone, a selection in an order that tells nothing, and the media fields of the files that were
-//! judged. Why each: `../../DETAILS.md` § Scopes.
+//! judged. Why each: `crates/cmdr-tools/DETAILS.md` § Scopes.
 
 use std::collections::HashSet;
 

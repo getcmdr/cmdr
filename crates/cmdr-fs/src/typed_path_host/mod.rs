@@ -66,7 +66,7 @@ impl AppHost {
     }
 
     /// The root of the volume holding `path`, `None` when none does: what the MCP tools' path
-    /// door (`tools/agent_path.rs`) compares to tell a link that leads onto another volume.
+    /// door (`crates/cmdr-tools/src/agent_path.rs`) compares to tell a link that leads onto another volume.
     pub fn root_holding(&self, path: &AppPath) -> Option<AppPathBuf> {
         (self.volume_for)(path).map(|volume| volume.root().to_owned())
     }

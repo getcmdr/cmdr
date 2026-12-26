@@ -31,8 +31,8 @@ tools/
 ui_state/             # Frontend → backend state sync stores (pane_state.rs and friends)
 ```
 
-Every tool is authored **exactly once** in the `mcp_tools!` table in `tools/table.rs`. That one table generates
-everything else, so nothing can drift:
+Every tool is authored **exactly once** in the `mcp_tools!` table in `crates/cmdr-tools/src/table.rs`. That one table
+generates everything else, so nothing can drift:
 
 - `get_all_tools()`: the whole table but `Meta` entries, the `tools/list` payload.
 - `execute_tool()`: the dispatch (generic over `Runtime`), which asks `policy::admit` first, for both callers.
@@ -48,10 +48,10 @@ agent table), and each entry declares only what the tool does. See `crates/cmdr-
    request (`Door::Http`).
 2. **Caller** → the door decides the caller `admit` sees: a socket caller is always off direct mode.
 3. **Parsing** → `rmcp` parses and validates the request and calls `handler.rs`.
-4. **Routing** → `tools/call` dispatches through the generated `execute_tool()` (the macro in `tools/registry.rs`
-   expands it over `table.rs`).
-5. **Execution** → the handler in the matching `tools/actions/` category file emits a Tauri event (or queries state) and
-   waits for the frontend ack before returning `OK`.
+4. **Routing** → `tools/call` dispatches through the generated `execute_tool()` (the macro in
+   `crates/cmdr-tools/src/registry.rs` expands it over `table.rs`).
+5. **Execution** → the handler in the matching `crates/cmdr-tools/src/actions/` category file emits a Tauri event (or
+   queries state) and waits for the frontend ack before returning `OK`.
 6. **Frontend** → `mcp-listeners.ts` validate-parses the event payload and dispatches on the typed command bus, then
    syncs state back to `pane_state.rs`.
 
@@ -60,11 +60,11 @@ agent table), and each entry declares only what the tool does. See `crates/cmdr-
 The full list, with #871's sync as the worked example, is `crates/cmdr-tools/DETAILS.md` § Adding a tool. The how-to for
 the two parts you write:
 
-### Step 1: add the handler to the right `tools/actions/` category file
+### Step 1: add the handler to the right `crates/cmdr-tools/src/actions/` category file
 
 Handlers take `&Value` and do their own extraction/validation. Pick the category file that fits (`nav.rs`,
 `file_ops.rs`, `view.rs`, `app.rs`, `dialogs.rs`, `search.rs`, `async_tools.rs`, `downloads.rs`) — or add a new one and
-declare it `pub(crate) mod …` in `tools/actions/mod.rs` so the generated dispatch can reach it.
+declare it `pub(crate) mod …` in `crates/cmdr-tools/src/actions/mod.rs` so the generated dispatch can reach it.
 
 ```rust
 // in tools/actions/view.rs
@@ -74,15 +74,15 @@ pub async fn execute_my_action<R: Runtime>(app: &AppHandle<R>, params: &Value) -
         .and_then(|v| v.as_str())
         .ok_or_else(|| ToolError::invalid_params("Missing 'target'"))?;
 
-    // Emit an event and wait for the frontend ack (see tools/actions/CLAUDE.md for the ack contract).
+    // Emit an event and wait for the frontend ack (see crates/cmdr-tools/src/actions/CLAUDE.md for the ack contract).
     mcp_round_trip(app, "mcp-my-action", json!({ "target": target }), format!("OK: did {target}")).await
 }
 ```
 
-Follow the `tools/actions/CLAUDE.md` must-knows: read path params through `user_path_param`, choose the right ack
-(`wait_for_ack` vs `mcp_round_trip`), and never return `OK` without waiting for the ack.
+Follow the `crates/cmdr-tools/src/actions/CLAUDE.md` must-knows: read path params through `user_path_param`, choose the
+right ack (`wait_for_ack` vs `mcp_round_trip`), and never return `OK` without waiting for the ack.
 
-### Step 2: add the schema to `schemas/` and ONE entry to the `mcp_tools!` table in `tools/table.rs`
+### Step 2: add the schema to `schemas/` and ONE entry to the `mcp_tools!` table in `crates/cmdr-tools/src/table.rs`
 
 Add a `fn <tool>_schema() -> Value` to the matching `schemas/<category>.rs` (a no-parameter tool reuses
 `schemas::no_params_schema()`):
@@ -139,10 +139,10 @@ authentication sits above the registry and automatically covers every entry.
   (`handler(app, ctx, params).await`, for a handler that needs the caller or a dialog opener's stamp), `params_only`
   (`handler(params).await`, no `app` — `search`, `ai_search`), `sync_app` / `sync_app_params` (sync handlers, no
   `.await`), and `nav` / `nav_params` (the nav family, which routes several tools through one handler by passing the
-  tool name). See the macro doc comment in `tools/registry.rs` for the full list.
+  tool name). See the macro doc comment in `crates/cmdr-tools/src/registry.rs` for the full list.
 - **Schema keys** serialize alphabetically (serde_json `Map` is a `BTreeMap`), so authored key order doesn't affect the
-  wire bytes. A tools/list snapshot test (`tools/tests/tool_snapshot_tests.rs`) pins the exact output; run it after any
-  schema edit and update the fixture when the change is intentional.
+  wire bytes. A tools/list snapshot test (`crates/cmdr-tools/src/tests/tool_snapshot_tests.rs`) pins the exact output;
+  run it after any schema edit and update the fixture when the change is intentional.
 - **The schema is ENFORCED, so author it as the truth.** `validate_params` refuses a call whose params miss a `required`
   property, or one carrying a property `properties` doesn't list, before your handler runs. Don't mark a field
   `required` the handler is happy without. Every object in every schema MUST declare `additionalProperties: false` (a
@@ -161,8 +161,9 @@ payload into a typed command and dispatches on the command bus. No business logi
 ### Step 4: add tests
 
 Look tools up by name in `get_all_tools()`; there are no per-category list functions. Schema-shape tests live in
-`tools/tests/tool_registry_tests/` (beside the other suites, so the authored `mcp_tools!` table stays a lean,
-single-purpose source); cross-cutting checks (name charset, no `fs.`/`shell.` tools) live in `tests/security_tests.rs`.
+`crates/cmdr-tools/src/tests/tool_registry_tests/` (beside the other suites, so the authored `mcp_tools!` table stays a
+lean, single-purpose source); cross-cutting checks (name charset, no `fs.`/`shell.` tools) live in
+`tests/security_tests.rs`.
 
 ```rust
 #[test]
@@ -217,7 +218,7 @@ When adding new tools, follow these principles:
 
 1. **Match user capabilities**: tools do only what a user can do through the UI.
 2. **No raw file access**: don't add `fs.read`, `fs.write`, or similar. `inspect_file` is the bounded way in, and
-   anything yielding file contents passes `tools/sensitive.rs`.
+   anything yielding file contents passes `crates/cmdr-tools/src/sensitive.rs`.
 3. **No shell execution**: don't add `shell.run` or similar.
 4. **Validate all inputs**: check types, bounds, and sanitize strings.
 5. **Use events, not direct calls**: emit events the frontend handles.
@@ -272,6 +273,6 @@ cargo test tools::tests::tool_registry_tests::schemas::test_my_action_schema -- 
 
 ### tools/list snapshot mismatch
 
-`tools/tests/tool_snapshot_tests.rs` pins the exact `tools/list` bytes. A mismatch means a schema, name, description, or
-the tool set changed. If the change is intentional, regenerate the fixture with `UPDATE_SNAPSHOT=1` and read the diff;
-otherwise you drifted the wire output.
+`crates/cmdr-tools/src/tests/tool_snapshot_tests.rs` pins the exact `tools/list` bytes. A mismatch means a schema, name,
+description, or the tool set changed. If the change is intentional, regenerate the fixture with `UPDATE_SNAPSHOT=1` and
+read the diff; otherwise you drifted the wire output.

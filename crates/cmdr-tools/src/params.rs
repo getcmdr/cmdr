@@ -4,7 +4,7 @@
 //! schema never declared used to vanish without a trace. A model that guessed a `name`
 //! filter onto `list_dir` got an ordinary folder listing back and then reported, confidently
 //! and four times over, that it had searched and found nothing. A fabricated zero is exactly
-//! what `tools/CLAUDE.md`'s honesty contract exists to prevent, so an undeclared
+//! what `crates/cmdr-tools/CLAUDE.md`'s honesty contract exists to prevent, so an undeclared
 //! property is now a refusal that names itself.
 //!
 //! **Deliberately not a JSON Schema validator.** It reads ONE level of ONE object schema and

@@ -315,7 +315,7 @@ and the silent-stream check, beside one adapter `Authorization`.
 
 `ToolId` is a typed tool name with an `Unrecognized(String)` fallback, serialized transparently as its bare wire name
 (the genai `fn_name`, the DB token, and the IPC string are one identical value). `mcp_tools!` generates it from the tool
-table, one variant per entry; `types.rs` re-exports it (`../../tools/DETAILS.md` § The table). `from_wire_name` is total:
+table, one variant per entry; `types.rs` re-exports it (`crates/cmdr-tools/DETAILS.md` § The table). `from_wire_name` is total:
 a name outside the table resolves to `Unrecognized` rather than failing, so the raw name stays representable for the
 transparent UI and the typed "tool not available" result. Being known says nothing about being allowed: `delete` parses
 as `ToolId::Delete`, and the gate refuses it by a typed view-membership check, never a string match
@@ -329,7 +329,7 @@ observable typed rather than read out of the model's wording.
 **Lazy tool loading, live** (verified on these models, `smoke_*_deferred_tool`, 2026-11-02; each is one turn on the real
 prefix): `claude-haiku-5-5`, `gpt-5.5`, and `gemini-3.6-flash` read `tool_details`, then `use_tool`, with no problem on the
 way, and each provider takes the stored `use_tool` back on replay. `gpt-4.1-mini` and Ministral 3B on Cmdr's llama-server
-skip `tool_details` and guess. What they do: `../../tools/DETAILS.md` § Lazy loading.
+skip `tool_details` and guess. What they do: `crates/cmdr-tools/DETAILS.md` § Lazy loading.
 
 - **`gemini-3.8-flash`** (the Gemini preset's default): reads `tool_details`, then `use_tool`, with no problem on the
   way (verified `smoke_gemini_default_deferred_tool`, 2026-11-03). The model was under "high demand" that night: a

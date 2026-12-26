@@ -1,5 +1,5 @@
 //! What `find_copies` answers: a row per file asked about, and what the volumes behind the rows can
-//! vouch for. The work is `../find_copies.rs`'s.
+//! vouch for. The work is `crates/cmdr-tools/src/actions/find_copies.rs`'s.
 
 use cmdr_agent_tools::{IndexReads as _, IndexVolumeFact};
 use serde::Serialize;

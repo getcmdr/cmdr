@@ -9,8 +9,8 @@ the surface, so every later slice grows here too.
 - `store/`: the assistant's tables in `main.db`. `store/CLAUDE.md`. The file itself: `crates/cmdr-main-db/CLAUDE.md`.
 - `suggestion_answers/`: what the user's answer to a suggestion does. `suggestion_answers/CLAUDE.md`. Proposing:
   `crates/cmdr-suggested-ops/CLAUDE.md`.
-- `tool_gate.rs`: the dispatch into `../tools/`, shaping what `admit` decides into tool results. `agent_tool_declarations()` is
-  `tools/mod.rs`'s.
+- `tool_gate.rs`: the dispatch into `crates/cmdr-tools/src/`, shaping what `admit` decides into tool results. `agent_tool_declarations()` is
+  `crates/cmdr-tools/src/lib.rs`'s.
 - `line/`: what the rail's tool line says about a call (subject, outcome, preview, repeat mark). `line/CLAUDE.md`.
 - `compact/`: tool results as the prompt carries them; the stored JSON stays whole. Contract: `compact/mod.rs`.
 - `wake/`: the proactive pipeline and the thread driving it. `wake/CLAUDE.md`.
@@ -23,8 +23,8 @@ the surface, so every later slice grows here too.
 
 ## Must-knows
 
-- **The agent can start anything. A person finishes anything sensitive** (invariant 7). `tools::policy::admit` alone
-  decides, from `TurnParams::origin`, ❌ never the opener's shape: `../tools/DETAILS.md` § The rule. The one
+- **The agent can start anything. A person finishes anything sensitive** (invariant 7). `cmdr_tools::policy::admit` alone
+  decides, from `TurnParams::origin`, ❌ never the opener's shape: `crates/cmdr-tools/DETAILS.md` § The rule. The one
   exception is `LightWrite`. `Propose` doesn't touch consent (proposals flow agent → user), so don't re-litigate that.
 - **`Access::Memory` writes only the memory folder**, held by `crates/cmdr-agent-memory/`'s jail plus a hand-authored allowlist: ❌ never tag
   a tool `Memory` without adding its name there. Memory reaches every thread (in a user turn, never the cached prefix), so

@@ -11,7 +11,7 @@
 //! `ai_search` stays in the app (it calls the model) and reaches the run and the shaping through
 //! [`run_search`] and [`shape_ai_search`].
 //!
-//! ❗ Pinned byte for byte by the app's golden cells (`tools/tests/search_golden_tests.rs`).
+//! ❗ Pinned byte for byte by the app's golden cells (`apps/desktop/src-tauri/src/tool_cells/tests/search_golden_tests.rs`).
 
 use std::sync::Arc;
 use std::time::Duration;

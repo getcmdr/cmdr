@@ -7,7 +7,7 @@
 //!
 //! [`AppHost::resolve_typed`] (`cmdr_fs::typed_path_host`) is the ONE resolver for text a person or an agent typed: Go to
 //! path, the `cmdr` CLI's paths, deep links, and the MCP tools' path inputs
-//! (`tools/agent_path.rs`). It
+//! (`crates/cmdr-tools/src/agent_path.rs`). It
 //! runs `cmdr_fs::typed_path` over [`AppHost`]: the volume registry picks the volume
 //! holding a path and answers each `..` through `Volume::parent_for_dot_dot`, under a
 //! timeout, so a hung mount refuses instead of blocking. Decisions: `DETAILS.md`.

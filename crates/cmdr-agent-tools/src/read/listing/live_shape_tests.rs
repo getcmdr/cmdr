@@ -1,6 +1,6 @@
 //! `list_dir`'s answer from a live read: the coverage it voices, the folder sizes it can't
 //! state, and the entry cap. Pure over the entries a read returned, so no volume is read; the
-//! reads of real folders and archives are the app's cells (`tools/tests/list_dir_host_tests.rs`).
+//! reads of real folders and archives are the app's cells (`apps/desktop/src-tauri/src/tool_cells/tests/list_dir_host_tests.rs`).
 
 use cmdr_fs::entry::FileEntry;
 use serde_json::Value;

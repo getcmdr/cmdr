@@ -64,7 +64,7 @@ impl CommandTrigger {
     }
 }
 
-/// Who asked through MCP, where the tool's event said (`tools/DETAILS.md` § Who's calling): the
+/// Who asked through MCP, where the tool's event said (`crates/cmdr-tools/DETAILS.md` § Who's calling): the
 /// same split as the operation log's `initiator`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "snake_case")]

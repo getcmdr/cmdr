@@ -1,7 +1,7 @@
 //! The scoped door over a drive macOS really mounted, under `/Volumes`.
 //!
 //! `#[ignore]`d: it attaches a real APFS image. Hand-run with
-//! `cargo nextest run -p cmdr --run-ignored only -E 'test(scoped::real_image::)'`, or through
+//! `cargo nextest run -p cmdr --run-ignored only -E 'test(tool_cells::agent_path::real_image::)'`, or through
 //! `pnpm check disk-images`.
 
 use std::os::unix::fs::symlink;

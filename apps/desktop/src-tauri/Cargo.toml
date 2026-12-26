@@ -199,9 +199,6 @@ cmdr-recents = { path = "../../../crates/cmdr-recents" }
 # What photos, videos, and music files say about themselves (EXIF, capture dates,
 # tags), read through any volume, for Multi-Rename's `[=source.field]` placeholders.
 cmdr-media-meta = { path = "../../../crates/cmdr-media-meta" }
-# The one image-format table: `inspect_file` leaves out the size of a RAW that states
-# only a thumbnail's (`states_size`).
-cmdr-image-formats = { path = "../../../crates/cmdr-image-formats" }
 # The menu bar as data (items, accelerators, label keys), its enabled-state fold,
 # and what a click asks for, shared with the browser demo. `menu/` builds the
 # native menus from it.

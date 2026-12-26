@@ -1,8 +1,8 @@
 //! MCP (Model Context Protocol) server module.
 //!
-//! Carries `crate::tools` to outside AI clients through two doors: the agent socket (`socket/`,
+//! Carries `cmdr_tools` to outside AI clients through two doors: the agent socket (`socket/`,
 //! what `cmdr mcp` forwards to, in every build) and a Streamable HTTP server (debug and E2E builds
-//! only, `server::HTTP_DOOR`). One handler serves both. The tools themselves live in `crate::tools`.
+//! only, `server::HTTP_DOOR`). One handler serves both. The tools themselves live in `cmdr_tools`.
 
 mod auth;
 pub mod config;

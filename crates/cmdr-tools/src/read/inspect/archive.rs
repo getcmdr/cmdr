@@ -135,7 +135,7 @@ impl ArchiveRoute {
 /// archive-named component, a name that isn't a real archive, an unmount race). The one
 /// resolve the per-path read and the one-pass read (`one_pass.rs`) share.
 pub fn resolve_archive(path: &str, volume_id: &str) -> Option<ArchiveRoute> {
-    // The dispatch's path door already answered every `..` (`tools/agent_path.rs`), so the
+    // The dispatch's path door already answered every `..` (`crates/cmdr-tools/src/agent_path.rs`), so the
     // text reads as the app path it is; text that isn't one has no archive to route through.
     let app_path = (from_app().volumes.sent_path)(path)?;
     // The one inner-path parser (`archive_format.rs`): the archive file, and the path inside

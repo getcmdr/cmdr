@@ -13,7 +13,7 @@
 //! - `rollback-confirmation` → a round-trip the rollback answers: `{ status: "dispatched",
 //!   inverseOpId }` (null for a running operation, which stops in place), or the typed
 //!   `{ status: "refused", refusal }`. Then the tracker loses the id.
-//! - `tool-ask` → the answer goes to the question's wait (`tools/ask.rs`), then the tracker loses the id.
+//! - `tool-ask` → the answer goes to the question's wait (`crates/cmdr-tools/src/ask.rs`), then the tracker loses the id.
 //! - `quit-confirmation` → no ack: the answer goes to the quit gate, which starts a teardown that
 //!   ends the process. See `quit.rs`.
 //!

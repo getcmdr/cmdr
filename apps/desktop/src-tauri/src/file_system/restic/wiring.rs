@@ -34,7 +34,7 @@ pub(super) const MAX_REPO_ROOT_ENTRIES: usize = 32;
 /// hub never met, which answers `false`. That stays safe: the plan's stat goes
 /// through the plain volume, finds nothing there (a view isn't on disk), and
 /// words a plan where nothing exists by the view
-/// (`tools/propose/rename/rows.rs`, `MissingUnderSnapshots`); apply's
+/// (`crates/cmdr-tools/src/propose/rename/rows.rs`, `MissingUnderSnapshots`); apply's
 /// `is_a_view_row` refuses such a row regardless.
 pub fn memo_says_in_a_restic_view(volume_id: &str, path: &AppPath) -> bool {
     restic_route_candidates(path).any(|repo_root| repos().serves_confirmed_at(volume_id, repo_root) == Some(true))

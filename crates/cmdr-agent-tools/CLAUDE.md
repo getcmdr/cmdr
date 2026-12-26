@@ -1,8 +1,8 @@
 # cmdr-agent-tools
 
 The path-addressed agent tools: explicit places in, typed results out, no pane. Handlers and JSON schemas, Tauri-free,
-so the desktop app and a core-only binary host the same tools. The app hosts it from `tools/hosted/`; build history in
-`docs/specs/agent-access-tools-plan.md` (#1993).
+so the desktop app and a core-only binary host the same tools. The app hosts it from `crates/cmdr-tools/src/hosted/`;
+build history in `docs/specs/agent-access-tools-plan.md` (#1993).
 
 ## Module map
 
@@ -15,7 +15,8 @@ so the desktop app and a core-only binary host the same tools. The app hosts it 
   seam that reports a FACT, ❌ never a word. Adding a seam is append-only; a missing one answers a typed "unavailable".
 - **Every tool is a typed `Tool`**: a request type (its derived schema is the input schema), an answer, refusals as
   types, one handler fn calling `json::run::<T>`. The app owns the table entry, its `access`, `admit`, and the gate; ❌
-  no `serde_json::Value` in a request, answer, or refusal. Refusal tokens: the app's `tools/refusal_tokens.rs`.
+  no `serde_json::Value` in a request, answer, or refusal. Refusal tokens: the app's
+  `crates/cmdr-tools/src/refusal_tokens.rs`.
 - **Characterize, then move.** Goldens land FIRST and pass unchanged after; ❌ a moved tool's texts don't move a byte
   outside a named, reviewed commit.
 - **Time and waits go through the host** (`Host::runtime`, `cmdr_fs::rt`; `clippy.toml` refuses ambient ones). ❌ A wait

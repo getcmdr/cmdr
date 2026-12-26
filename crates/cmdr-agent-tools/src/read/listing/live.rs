@@ -1,7 +1,7 @@
 //! `list_dir`'s live source: ONE bounded readdir through the volume's provider,
 //! for a connected volume whose drive index can't answer (it has none, or it
 //! doesn't list the folder). The rules and why each exists:
-//! `tools/DETAILS.md` § The location contract.
+//! `crates/cmdr-tools/DETAILS.md` § The location contract.
 //!
 //! Three layers, each testable alone, then [`answer_live`] shapes the result:
 //!

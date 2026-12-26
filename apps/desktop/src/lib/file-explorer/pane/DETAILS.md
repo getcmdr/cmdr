@@ -889,7 +889,7 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   its `totalFiles` is the snapshot's own count, and `hasParentRow: false` tells the backend gate that one counted row is
   one real file. ❌ Don't turn that push back off: MCP's copy/move/delete pre-check reasons on this store, so a pane
   that pushes nothing leaves it describing whatever directory the pane came FROM, and an old cursor parked on that
-  directory's `..` refused a delete over rows the user could see. Gate: `src-tauri/src/tools/actions/DETAILS.md` §
+  directory's `..` refused a delete over rows the user could see. Gate: `crates/cmdr-tools/src/actions/DETAILS.md` §
   "Empty-operation fast-fail".
 - **The mirrored rows carry the pane's OWN "is this size still moving" answer**, as `recursiveSizeUpdating`.
   `inFluxAnswerFor(volumeId)` composes it exactly as `FullList` composes its hourglass
@@ -900,7 +900,7 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   to 56 KB). Read outside a reactive context on purpose — a push is triggered, not subscribed, and the index storm that
   moves these numbers fires the `listing-index-sizes-changed` ticks that re-push (throttled to one push per 5 s in
   `FilePane.applyIndexSizes`, since each push re-reads and ships the visible range). The rendering side:
-  `src-tauri/src/tools/resources/DETAILS.md` § "Directory sizes say how much they're worth".
+  `crates/cmdr-tools/src/resources/DETAILS.md` § "Directory sizes say how much they're worth".
 - **`has-parent.ts`**: `computeHasParent` folds the snapshot rule via `hasParentRow`, then reads Rust's `atVolumeTop`
   (the listing's own "this is the volume's root"), falling back to the `=== root` compare only until a listing of the
   folder said (or on a routed pane, whose container top has a `..` back out). `topFolderLeadsOut` (a server's top folder
@@ -2058,7 +2058,7 @@ trip: `ok` once the dialog is showing, else a typed failure, so a press that wen
 budget. Whoever refused first has already answered, and the tool takes the first answer for a request. `refuseOpening`
 sends a read-only or destination refusal to an MCP caller typed, with no alert over what the person is doing; a person
 still gets the alert or toast. The opener's own wait for the rows (`ROW_SETTLE_BUDGET_MS`) is why the tool's budget sits
-above it (`tools/actions/file_ops.rs`).
+above it (`crates/cmdr-tools/src/actions/file_ops.rs`).
 
 **Four layers, because four different actors can ask.** They are not redundant: three of them are reachable without
 passing through any of the others.
@@ -2082,15 +2082,15 @@ passing through any of the others.
   `passesHomeFolderGuard` prop) ask the engine, and a refusal opens the error dialog in the confirm dialog's place
   (`DialogState.showHomeFolderRefusal`) or answers MCP with a typed `homeFolder`. A clipboard paste has no confirm UI;
   its start refuses typed. `../../file-operations/delete/DETAILS.md` § "The home folder refuses up front".
-- **MCP** is refused in Rust before dispatching (`tools/actions/mod.rs::refuse_while_dialog_blocks`), which is what
-  turns a ten-second round-trip timeout into an immediate answer. The blocking dialog's id rides in the JSON-RPC error's
-  `data.blockingDialog`, a TYPED field: an agent acts on it to decide what to close, so it's a contract, and the
-  `no-error-string-match` rule applies to a sentence an agent parses just as it does to one our own code would. The
-  conversational sentence stays alongside it for the human reading the transcript, and stops at "close it first": ❌
-  don't restate the id or name the closing tool in prose. That's a second copy of what the typed field carries, and the
-  two drift the moment either side is edited. A dialog that opens just after the Rust check is caught by the frontend's
-  own gate, whose reply names it in `blockedBy`; `mcp_await_operation_start` words that through the same
-  `dialog_block_error`, so the agent gets one refusal whichever side caught it.
+- **MCP** is refused in Rust before dispatching (`crates/cmdr-tools/src/actions/mod.rs::refuse_while_dialog_blocks`),
+  which is what turns a ten-second round-trip timeout into an immediate answer. The blocking dialog's id rides in the
+  JSON-RPC error's `data.blockingDialog`, a TYPED field: an agent acts on it to decide what to close, so it's a
+  contract, and the `no-error-string-match` rule applies to a sentence an agent parses just as it does to one our own
+  code would. The conversational sentence stays alongside it for the human reading the transcript, and stops at "close
+  it first": ❌ don't restate the id or name the closing tool in prose. That's a second copy of what the typed field
+  carries, and the two drift the moment either side is edited. A dialog that opens just after the Rust check is caught
+  by the frontend's own gate, whose reply names it in `blockedBy`; `mcp_await_operation_start` words that through the
+  same `dialog_block_error`, so the agent gets one refusal whichever side caught it.
 - **The native menu items grey out** (`routes/(main)/menu-operation-gate.svelte.ts` →
   `commands/menu.rs::set_file_operations_blocked`). ⚠️ CHROME ONLY. A disabled item's accelerator still fires, so this
   can never be the guard; it only stops the app offering what it would then turn down.

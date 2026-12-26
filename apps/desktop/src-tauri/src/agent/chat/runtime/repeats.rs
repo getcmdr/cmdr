@@ -119,7 +119,7 @@ const DECLINED: &str = "The person already said no to this, so it won't run or a
 const STUCK: &str =
     "This exact call has now been sent three times with nothing changed, so no further tool call will run this turn.";
 
-/// Whether this result is a person's no, from the typed token `tools/ask.rs` answers with.
+/// Whether this result is a person's no, from the typed token `crates/cmdr-tools/src/ask.rs` answers with.
 fn a_person_declined(content: &Value) -> bool {
     content.pointer("/data/refusal").and_then(Value::as_str) == Some("declined")
 }

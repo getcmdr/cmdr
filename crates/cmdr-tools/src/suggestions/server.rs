@@ -75,7 +75,7 @@ pub async fn execute_propose_server<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCt
 }
 
 /// Stage a server suggestion in the chat thread that asked for it.
-pub(crate) async fn propose_server_in_thread<R: Runtime>(
+pub async fn propose_server_in_thread<R: Runtime>(
     app: &AppHandle<R>,
     conversation_id: Option<i64>,
     proposer: Initiator,

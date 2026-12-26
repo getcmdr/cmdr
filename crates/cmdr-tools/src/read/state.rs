@@ -112,7 +112,7 @@ pub struct AppStateSnapshot {
 pub(crate) fn pane_snapshot(state: &PaneState) -> PaneSnapshot {
     // The selection and `cursor_index` are GLOBAL listing indices while `files` holds
     // only the loaded window from `loaded_start`, so every lookup converts first (the same
-    // `checked_sub` conversion `tools::actions` uses). Reading the window with a global index
+    // `checked_sub` conversion `cmdr_tools::actions` uses). Reading the window with a global index
     // hands back the row sitting at that offset inside the window: silently the wrong file.
     let window_row = |index: usize| index.checked_sub(state.loaded_start).and_then(|i| state.files.get(i));
     // Anything selected outside the window can't be named from here, so the list is dropped
@@ -390,7 +390,7 @@ mod tests {
 
     /// `selected_indices` and `cursor_index` are GLOBAL listing indices, while `files` is
     /// only the loaded window starting at `loaded_start` (see `PaneState`, and the
-    /// `checked_sub(loaded_start)` conversions in `tools::actions`). A scrolled pane must
+    /// `checked_sub(loaded_start)` conversions in `cmdr_tools::actions`). A scrolled pane must
     /// therefore report the rows the user actually picked, not the ones sitting at the same
     /// offset inside the window.
     #[test]

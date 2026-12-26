@@ -29,6 +29,10 @@ type ScannerJurisdiction struct {
 	// member list. For the rare check whose remedy exists only inside the app crate,
 	// where pointing it at a crate would report violations with no legal fix.
 	AppTreeOnly bool
+	// AndCrates are crates an app-tree scanner walks too: code that left the app and still
+	// answers to its rule. Only with AppTreeOnly. Each has to be a workspace member, so a
+	// renamed crate fails here and can't drop out of the scan.
+	AndCrates []string
 	// Why records the reason for anything narrower than every first-party member. A
 	// narrowing with no reason is how coverage quietly erodes.
 	Why string
@@ -60,7 +64,8 @@ var rustScannerJurisdictions = map[string]ScannerJurisdiction{
 	},
 	"desktop-rust-discarded-outcome": {
 		AppTreeOnly: true,
-		Why:         "it guards the IPC and MCP surfaces, which only exist in the app tree; a standalone CLI has no surface that could report a success it didn't get. The write engine's crate stays out too: the scanner resolves a callee's return type by NAME across everything it scans, so scanning the library crates beside the app reads `tauri::async_runtime::spawn_blocking` as `cmdr-index`'s and flags 28 sites that drop nothing (measured at the move, 2026-10-17)",
+		AndCrates:   []string{"cmdr-tools"},
+		Why:         "it guards the IPC and MCP surfaces, which only exist in the app tree and the tools' crate; a standalone CLI has no surface that could report a success it didn't get. The write engine's crate stays out too: the scanner resolves a callee's return type by NAME across everything it scans, so scanning the library crates beside the app reads `tauri::async_runtime::spawn_blocking` as `cmdr-index`'s and flags 28 sites that drop nothing (measured at the move, 2026-10-17)",
 	},
 	"desktop-rust-ipc-enum-camelcase": {Kinds: []MemberKind{KindApp, KindTool}},
 	"desktop-rust-jscpd":              {Kinds: []MemberKind{KindApp, KindTool}},
@@ -78,7 +83,8 @@ var rustScannerJurisdictions = map[string]ScannerJurisdiction{
 	},
 	"tools-module-boundary": {
 		AppTreeOnly: true,
-		Why:         "it pins how the app crate's `tools`, `mcp`, and `agent` modules import each other, which no other member has",
+		AndCrates:   []string{"cmdr-tools"},
+		Why:         "it pins how `mcp`, `agent`, and the tools' crate name each other, which no other member does",
 	},
 	"desktop-rust-module-pairs": {
 		AppTreeOnly: true,
@@ -86,7 +92,8 @@ var rustScannerJurisdictions = map[string]ScannerJurisdiction{
 	},
 	"desktop-rust-log-error-macro": {
 		AppTreeOnly: true,
-		Why:         "`log_error!` is a crate-root `macro_rules!` no separate crate can invoke, so a crate has no legal alternative to `log::error!`",
+		AndCrates:   []string{"cmdr-tools"},
+		Why:         "`log_error!` is a crate-root `macro_rules!` no separate crate can invoke, so a crate has no legal alternative to `log::error!`. `cmdr-tools` has one: its own `log_error!`, which the app answers (`from_app/`)",
 	},
 	"desktop-rust-cfg-gate": {
 		Kinds: []MemberKind{KindApp, KindTool, KindVendored},
@@ -215,6 +222,36 @@ func formatEmptyGovernedRoots(treesFunc string, roots []string) string {
 	)
 }
 
+// andCrateDirs are the source trees of a jurisdiction's AndCrates.
+func andCrateDirs(rootDir string, j ScannerJurisdiction) []string {
+	var dirs []string
+	for _, crate := range j.AndCrates {
+		dirs = append(dirs, filepath.Join(rootDir, "crates", crate, "src"))
+	}
+	return dirs
+}
+
+// findMissingAndCrates reports an AndCrates entry no workspace member answers to.
+func findMissingAndCrates(members []WorkspaceMember, scanners map[string]ScannerJurisdiction) []string {
+	names := map[string]bool{}
+	for _, m := range members {
+		names[m.Name] = true
+	}
+	var problems []string
+	for id, j := range scanners {
+		if len(j.AndCrates) > 0 && !j.AppTreeOnly {
+			problems = append(problems, fmt.Sprintf("jurisdiction %q names `AndCrates` without `AppTreeOnly`, which ignores them", id))
+		}
+		for _, crate := range j.AndCrates {
+			if !names[crate] {
+				problems = append(problems, fmt.Sprintf(
+					"jurisdiction %q walks %q, which isn't a workspace member, so that half scans nothing: it was renamed or removed", id, crate))
+			}
+		}
+	}
+	return problems
+}
+
 // ScannerRoots returns the source roots the named Rust scanner should walk. Every
 // scanner resolves its roots through here, which is what keeps the jurisdiction
 // table honest: an undeclared check is an error rather than an empty list, because
@@ -227,7 +264,7 @@ func ScannerRoots(rootDir, checkID string) ([]string, error) {
 				"(scripts/check/checks/workspace-member-coverage.go)", checkID)
 	}
 	if jurisdiction.AppTreeOnly {
-		return existingDirs([]string{appRustSrcDir(rootDir)}), nil
+		return existingDirs(append([]string{appRustSrcDir(rootDir)}, andCrateDirs(rootDir, jurisdiction)...)), nil
 	}
 	if len(jurisdiction.Kinds) == 0 {
 		return nil, fmt.Errorf(
@@ -270,6 +307,7 @@ func RunWorkspaceMemberCoverage(ctx *CheckContext) (CheckResult, error) {
 	problems = append(problems, findUnclassifiedRustChecks(memberCoverageRegistry, classification)...)
 	problems = append(problems, findStaleJurisdictions(memberCoverageRegistry, classification)...)
 	problems = append(problems, findMalformedJurisdictions(classification.scanners)...)
+	problems = append(problems, findMissingAndCrates(members, classification.scanners)...)
 
 	allowlist := loadWindowsPendingAllowlist(ctx.RootDir)
 	windowsProblems, promoted := checkWindowsRatchet(members, &allowlist)

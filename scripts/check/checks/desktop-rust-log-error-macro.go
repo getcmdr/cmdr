@@ -10,11 +10,14 @@ import (
 
 // allowlistedLogErrorSites lists files where raw `log::error!` calls are intentional.
 // Anything outside this list must use `log_error!` so the auto-dispatcher (Flow B) sees
-// user-visible errors. Empty today: the macro's body (`logging/log_error.rs`)
+// user-visible errors. The macro's own body (`logging/log_error.rs`) needs no entry: it
 // builds its record by hand, so it carries the caller's module and line.
 //
 // Paths are relative to the repo root.
-var allowlistedLogErrorSites = map[string]bool{}
+var allowlistedLogErrorSites = map[string]bool{
+	// The tools before the app is connected: the app's way to raise an error is what's missing.
+	"crates/cmdr-tools/src/from_app/mod.rs": true,
+}
 
 type logErrorSite struct {
 	relPath string
@@ -28,8 +31,9 @@ type logErrorSite struct {
 // longer excuses anything). The convention is documented in
 // `apps/desktop/src-tauri/src/error_reporter/CLAUDE.md` § Convention.
 //
-// This is the ONE Rust scanner deliberately pinned to the app tree rather than
-// derived from the workspace members. `log_error!` is a `macro_rules!` at the app
+// This is the ONE Rust scanner deliberately pinned to the app tree (and `cmdr-tools`,
+// whose own `log_error!` hands an error to the app) rather than derived from the
+// workspace members. `log_error!` is a `macro_rules!` at the app
 // crate's root, and a separate crate can't invoke a crate-root macro across the
 // boundary — so pointing this check at `crates/` would turn every diagnostic
 // `log::error!` there into a hard failure with no legal alternative. Crates raise
@@ -145,9 +149,18 @@ func scanForRawLogError(rootDir, srcDir string) ([]logErrorSite, []string, int, 
 		return nil, nil, 0, err
 	}
 
+	return violations, staleLogErrorEntries(relToRoot(rootDir, srcDir), allowlistHits), scanned, nil
+}
+
+// staleLogErrorEntries reports the allowlist entries under srcRel that excuse nothing anymore.
+func staleLogErrorEntries(srcRel string, hitsOf map[string]int) []string {
 	var stale []string
 	for path := range allowlistedLogErrorSites {
-		hits, visited := allowlistHits[path]
+		// Another tree's entry is that tree's scan to judge.
+		if !strings.HasPrefix(path, srcRel+"/") {
+			continue
+		}
+		hits, visited := hitsOf[path]
 		switch {
 		case !visited:
 			stale = append(stale, fmt.Sprintf("%s (file no longer exists)", path))
@@ -156,6 +169,5 @@ func scanForRawLogError(rootDir, srcDir string) ([]logErrorSite, []string, int, 
 		}
 	}
 	sort.Strings(stale)
-
-	return violations, stale, scanned, nil
+	return stale
 }

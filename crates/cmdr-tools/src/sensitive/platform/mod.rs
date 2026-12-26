@@ -1,7 +1,7 @@
 //! Where this OS keeps the per-user dirs it lets a person or an admin move. A platform seam
 //! (`docs/guides/platform-seams.md`).
 //!
-//! The rules in `../rules.rs` spell each dir the way a home folder holds it (`.config`,
+//! The rules in `crates/cmdr-tools/src/sensitive/rules.rs` spell each dir the way a home folder holds it (`.config`,
 //! `AppData/Roaming`). A moved dir has no such spelling: `XDG_CONFIG_HOME=/data/cfg` puts
 //! `gh`'s token at `/data/cfg/gh`, and a redirected `%APPDATA%` puts a Firefox profile on a
 //! file server. Each arm names the variables its OS and the tools on it follow.

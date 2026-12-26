@@ -1,6 +1,6 @@
 //! The servers and shares the user saved, below every caller: the server
 //! commands (`commands::servers`, thin IPC over this) and Ask Cmdr
-//! (`tools::connect`) read, save, edit, and dial them through the same
+//! (`cmdr_tools::connect`) read, save, edit, and dial them through the same
 //! functions. Module map and must-knows: `CLAUDE.md`.
 
 mod dial;

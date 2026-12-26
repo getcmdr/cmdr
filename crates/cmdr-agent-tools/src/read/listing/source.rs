@@ -1,5 +1,5 @@
 //! Where a listing's rows came from, and how far they can be trusted: the
-//! `coverage` block every `list_dir` answer carries (`tools/DETAILS.md`
+//! `coverage` block every `list_dir` answer carries (`crates/cmdr-tools/DETAILS.md`
 //! § The honesty contract). The live read's own block is `live.rs`'s.
 
 use cmdr_index::Freshness;

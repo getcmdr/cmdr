@@ -1,7 +1,7 @@
 //! `folder_sizes`' cells: which source answers each path, the qualifier a size earns, what a link
 //! and an unknown folder say, and the shaped answer's counts and cut. The index is a fake the
 //! cell fills; the live stat and the dispatch are pinned by the app's golden cells
-//! (`tools/tests/folder_sizes_golden_tests.rs`).
+//! (`apps/desktop/src-tauri/src/tool_cells/tests/folder_sizes_golden_tests.rs`).
 
 use std::collections::HashMap;
 use std::future::Future;

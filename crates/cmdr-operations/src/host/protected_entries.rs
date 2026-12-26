@@ -1,6 +1,6 @@
 //! Which entries an agent's transfer leaves out because they're protected:
 //! credentials, Cmdr's own data, and (where they'd land) autostart places.
-//! Cmdr's answer is the sensitive rules (`tools/sensitive.rs`, through the
+//! Cmdr's answer is the sensitive rules (`crates/cmdr-tools/src/sensitive.rs`, through the
 //! agent tools' `ContentGate`); a host that gives none protects nothing.
 
 use cmdr_fs::app_path::AppPath;

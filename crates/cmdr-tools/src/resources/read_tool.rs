@@ -22,7 +22,7 @@ pub enum ResourceError {
     WindowSilent,
     /// A store or file behind the view isn't there. The message says which.
     Unavailable(String),
-    /// A query's path the agent's path door refused (`tools/agent_path.rs`): the same typed
+    /// A query's path the agent's path door refused (`crates/cmdr-tools/src/agent_path.rs`): the same typed
     /// error a tool's path field gets.
     Path(ToolError),
 }

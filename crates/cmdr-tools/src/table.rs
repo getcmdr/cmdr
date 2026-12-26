@@ -409,7 +409,7 @@ mcp_tools! {
 
     // ── Synchronize folders (#871) ──────────────────────────────────────────
     // Two tools over `crates/cmdr-sync`: a read that counts what differs, and the opener of the dialog
-    // a person confirms. Neither starts a copy or a delete. `tools/DETAILS.md` § Adding a tool.
+    // a person confirms. Neither starts a copy or a delete. `crates/cmdr-tools/DETAILS.md` § Adding a tool.
     "compare_folders" => {
         id: CompareFolders,
         brief: "Compare two folder trees by name, size, and date, and count what differs.",
@@ -758,7 +758,7 @@ mcp_tools! {
     // of text per file, spreadsheet rows, archive entry names, image header facts, never bytes). Answers
     // "what's in this file?".
     // PRIVACY: the windows egress to the agent's provider under the cloud AI consent gate;
-    // see `tools/read/inspect/`.
+    // see `crates/cmdr-tools/src/read/inspect/`.
     "inspect_file" => {
         id: InspectFile,
         brief: "Read inside files: metadata, text windows, PDF text, spreadsheet rows, archive entries, image facts.",

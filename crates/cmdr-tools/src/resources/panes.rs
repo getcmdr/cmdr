@@ -44,7 +44,7 @@ pub(crate) fn format_file_compact(
     };
 
     // A name holding an escape reads shown (every escape as U+FFFD) and says it can't be sent
-    // back (`tools/DETAILS.md` § "An agent's path").
+    // back (`crates/cmdr-tools/DETAILS.md` § "An agent's path").
     let mut parts = vec![format!("i:{} {} {}", index, file_type, shown_name(&file.name))];
     // A kind's trailing action row: its command as locale-independent tokens, two spaces
     // after the name like every row's facts (`mcp-row-name.ts`).

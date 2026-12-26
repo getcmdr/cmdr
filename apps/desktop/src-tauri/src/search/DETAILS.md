@@ -96,7 +96,7 @@ pure.
   its `volumeId` through `crate::location` and hands over the index to read, so the paths aren't routed again. It's
   the one way to reach a share that isn't connected: its last root routes to `root` once nothing is mounted there.
   Nothing walks it (`cover` answers `NotIndexed` for an unmounted volume), so the answer is the on-disk arena's rows
-  and an `Interrupted` walk, a lower bound. Caller side: `tools/actions/DETAILS.md` § The search result.
+  and an `Interrupted` walk, a lower bound. Caller side: `crates/cmdr-agent-tools/DETAILS.md` § The `search` tool.
 
 **The engine's two diagnostic lines carry the query's SHAPE plus its SCOPE, never the pattern text.**
 `query.rs::summarize_query_for_diagnostics` reports pattern mode and length (character count, plus byte count when they
@@ -246,7 +246,7 @@ If it's ever worth doing: reconcile AFTER the fact (on a direct SMB session, rec
 
 The read-time half of that reconciliation exists: the server GUID is recorded on each saved share row (`serverGuid`,
 `../network/smb_server_guid.rs`), and Ask Cmdr's tools treat address-keyed ids proven one share as one
-(`crates/cmdr-agent-tools/src/place/same_share.rs`, `../tools/DETAILS.md` § The location contract). The indexes stay keyed per address.
+(`crates/cmdr-agent-tools/src/place/same_share.rs`, `crates/cmdr-tools/DETAILS.md` § The location contract). The indexes stay keyed per address.
 
 ### Per-volume load (`volumes.rs`)
 

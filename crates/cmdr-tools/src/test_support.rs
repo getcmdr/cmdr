@@ -28,6 +28,9 @@ pub(crate) fn native_app_path(path: impl AsRef<Path>) -> AppPathBuf {
     AppPathBuf::from_native(path.as_ref()).expect("a fixture path is Unicode")
 }
 
+/// Which OS the cells run on, read as a value.
+const ON_A_MAC: bool = matches!(std::env::consts::OS.as_bytes(), b"macos");
+
 static VOLUMES: Mutex<BTreeMap<String, Arc<dyn Volume>>> = Mutex::new(BTreeMap::new());
 
 /// Registers `volume` for this test process.
@@ -54,9 +57,10 @@ fn volume_holding(path: &AppPath) -> Option<Arc<dyn Volume>> {
     })
 }
 
-/// This process's data folder: the one a test named, else a scratch one, removed with the process's last thread.
+/// This process's data folder: the one a test named, else a scratch one.
 fn data_dir() -> PathBuf {
     static SCRATCH: LazyLock<PathBuf> =
+        // allowed-fixed-temp-dir: one unique name per process, made only when a cell that names no folder writes there
         LazyLock::new(|| std::env::temp_dir().join(cmdr_fs::testing::unique_test_id("cmdr-tools-data")));
     std::env::var_os("CMDR_DATA_DIR").map_or_else(|| SCRATCH.clone(), PathBuf::from)
 }
@@ -122,9 +126,9 @@ pub(crate) fn app() -> FromApp {
         },
         // The tools this OS has.
         capabilities: || PlatformCapabilities {
-            color_tags: cfg!(target_os = "macos"),
-            memory_diagnostics: cfg!(target_os = "macos"),
-            cpu_diagnostics: cfg!(target_os = "macos"),
+            color_tags: ON_A_MAC,
+            memory_diagnostics: ON_A_MAC,
+            cpu_diagnostics: ON_A_MAC,
             ..PlatformCapabilities::default()
         },
         memory: Box::new(|| Some(MemoryStore::new(cmdr_agent_memory::memory_root(&data_dir())))),

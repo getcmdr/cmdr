@@ -42,7 +42,7 @@ pub fn supports_trash_for_mount(source: Option<&str>, fs_type: Option<&str>) -> 
 
 /// Whether a row's `fs_type` names an SMB share: the kernel client's `cifs` (and its `smb3`
 /// alias, which `/proc/mounts` reports as given), plus the legacy `smbfs`. The macOS and Windows
-/// arms answer the same question; `tools/resources/volumes.rs::kind_for_location` asks it.
+/// arms answer the same question; `crates/cmdr-tools/src/resources/volumes.rs::kind_for_location` asks it.
 pub(crate) fn is_smb_fs_type(fs_type: Option<&str>) -> bool {
     matches!(fs_type, Some("cifs" | "smb3" | "smbfs"))
 }

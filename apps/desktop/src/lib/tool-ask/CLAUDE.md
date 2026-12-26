@@ -1,6 +1,6 @@
 # Tool questions (`tool-ask/`)
 
-The dialog a `Sensitive` tool's question shows (`src-tauri/src/tools/ask.rs`), and the state behind it.
+The dialog a `Sensitive` tool's question shows (`crates/cmdr-tools/src/ask.rs`), and the state behind it.
 
 ## Module map
 

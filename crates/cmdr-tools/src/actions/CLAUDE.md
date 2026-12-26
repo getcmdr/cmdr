@@ -1,7 +1,7 @@
 # Tool actions
 
 The handlers shared with outside clients. Dispatch (`execute_tool`) is generated from the `mcp_tools!` table in
-`../table.rs`, which calls these by path. Up: `../CLAUDE.md`.
+`crates/cmdr-tools/src/table.rs`, which calls these by path. Up: `crates/cmdr-tools/CLAUDE.md`.
 
 ## Files
 
@@ -20,7 +20,7 @@ The handlers shared with outside clients. Dispatch (`execute_tool`) is generated
   waiting, ❌ never word a timeout as a failure. Variants and budgets: DETAILS.md § Ack contract.
 - **A result that carries a list gets `fit_to_result_budget`** (`mod.rs`) and reports `total`/`returned`/`truncated`. A
   row cap doesn't bound a payload (`image_facts` at 200 paths was ~100k tokens), and an oversized result pushes the rest
-  of the caller's turn out of context. ❌ Never cut silently. Depth: `../DETAILS.md` § The size contract.
+  of the caller's turn out of context. ❌ Never cut silently. Depth: `crates/cmdr-tools/DETAILS.md` § The size contract.
 - **`GenerationAdvanced` isn't a per-action proof** (an unrelated push is a rare false positive): switch such a tool to
   `mcp_round_trip`.
 - **Use `mcp_round_trip` when the backend can't fully validate preconditions or must wait on the OS.** It waits for the
@@ -52,7 +52,7 @@ The handlers shared with outside clients. Dispatch (`execute_tool`) is generated
 
 ## Adding new tools
 
-`../DETAILS.md` § Adding a tool.
+`crates/cmdr-tools/DETAILS.md` § Adding a tool.
 
 Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here: editing, planning,
 reorganizing, or advising.

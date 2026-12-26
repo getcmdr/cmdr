@@ -18,7 +18,7 @@
 //! reads, the earlier-roots record, and the app's GUID-to-identity step via
 //! `share_identity.rs`), `last_roots.rs` (each volume's last root, saved across sessions,
 //! and the rebase a restored tab or an undo asks for), and `path_volume.rs` (the volume a path is
-//! on, which the volume commands and the favorites add gate answer from). The contract: `tools/DETAILS.md` § The
+//! on, which the volume commands and the favorites add gate answer from). The contract: `crates/cmdr-tools/DETAILS.md` § The
 //! location contract.
 
 use serde::Serialize;

@@ -21,7 +21,7 @@ use tauri_specta::Event;
 
 /// `execute-command`: the single unified menu/cross-window command relay. The
 /// native menu (`menu/menu_handlers.rs`), the Dock menu, the MCP dialog/app tools
-/// (`tools/actions/`), and the settings window's License section all emit this to
+/// (`crates/cmdr-tools/src/actions/`), and the settings window's License section all emit this to
 /// the main window, which narrows `command_id` to a registry `CommandId` and
 /// dispatches it down the road `road` names. Wire key stays `commandId` via `rename_all`.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]

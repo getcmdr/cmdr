@@ -88,7 +88,7 @@ pub(super) async fn dispatch_until_stopped(
 /// Whether Stop may drop a call of this access class mid-flight. Exhaustive, so a new class
 /// is a decision here.
 /// A call that opens something a person answers, or changes something, runs to its own bounded end: a
-/// question comes down on the turn's token (`tools/ask.rs`), and a yes lets the handler finish.
+/// question comes down on the turn's token (`crates/cmdr-tools/src/ask.rs`), and a yes lets the handler finish.
 fn stop_may_abandon(access: Option<Access>) -> bool {
     match access {
         Some(

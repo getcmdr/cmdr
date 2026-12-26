@@ -353,7 +353,7 @@ the right cluster is named; the TSV keeps the tool's inherited answer.
    read-only flag alone. An entry carrying a mode now declares a Unix creator.
 3. **A local delete under a temp folder refuses as "a mounted volume inside"** (task 35, not fixed): 33 cells.
 4. **`cmdr://state` lists only `root` and MTP on Linux** (#1263, fixed later): Linux now reads the same shared listing
-   as the other platforms (`apps/desktop/src-tauri/src/tools/resources/DETAILS.md` § Gotchas).
+   as the other platforms (`crates/cmdr-tools/src/resources/DETAILS.md` § Gotchas).
 5. **`platform_backends()` had no arm on Windows with `playwright-e2e`** (fixed here): a compile error in that build.
 6. **A link copied over an existing file deleted the file before making the link** (fixed here, older than this run).
    Where the link was refused (always on Windows today, Linux's exFAT and FAT, an immutable folder, a share with no link

@@ -1,6 +1,6 @@
 //! The `compare_folders` tool: two folder trees, compared the way Synchronize folders (⌘S)
 //! compares them, answered as counts per verdict plus a page of rows. It reads names, sizes, and
-//! dates only; bytes are `find_copies`' job (`../DETAILS.md` § The tool catalog).
+//! dates only; bytes are `find_copies`' job (`crates/cmdr-tools/DETAILS.md` § The tool catalog).
 //!
 //! The comparison is `sync::oneshot::compare_once`: the SAME walk and `classify` the dialog's
 //! sessions run, with no session kept. A walk past [`COMPARE_BUDGET`] is cancelled and answers
@@ -9,7 +9,7 @@
 //! `unreadable`.
 //!
 //! Each place is `path` + optional `volumeId` in, `location` out, placed by `crate::location`
-//! (`../DETAILS.md` § The location contract). A place that doesn't resolve, or whose folder can't be
+//! (`crates/cmdr-tools/DETAILS.md` § The location contract). A place that doesn't resolve, or whose folder can't be
 //! listed, is a typed miss with a `side`, an `Ok` result.
 
 use crate::from_app::{CompareAsk, CompareEnd, Comparison, from_app};

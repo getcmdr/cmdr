@@ -181,3 +181,20 @@ func TestScannerMemberKindsRejectsAnAppTreePin(t *testing.T) {
 		t.Fatal("asking an AppTreeOnly scanner for its member kinds must fail, not return an empty list")
 	}
 }
+
+// A crate an app-tree scanner also walks has to exist: a renamed one would drop out of the scan in silence.
+func TestFindMissingAndCrates(t *testing.T) {
+	members := []WorkspaceMember{{Name: "cmdr"}, {Name: "cmdr-tools"}}
+	ok := map[string]ScannerJurisdiction{"a": {AppTreeOnly: true, AndCrates: []string{"cmdr-tools"}, Why: "?"}}
+	if problems := findMissingAndCrates(members, ok); len(problems) != 0 {
+		t.Fatalf("expected none, got %v", problems)
+	}
+	for name, j := range map[string]ScannerJurisdiction{
+		"renamed":        {AppTreeOnly: true, AndCrates: []string{"cmdr-gone"}, Why: "?"},
+		"not pinned app": {Kinds: []MemberKind{KindApp}, AndCrates: []string{"cmdr-tools"}, Why: "?"},
+	} {
+		if problems := findMissingAndCrates(members, map[string]ScannerJurisdiction{"a": j}); len(problems) != 1 {
+			t.Fatalf("%s: expected one problem, got %v", name, problems)
+		}
+	}
+}

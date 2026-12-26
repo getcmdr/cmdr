@@ -905,10 +905,10 @@ same way in the summary, the apply, the suggestions, and the rename.
 
 ### Finder tags MCP consumer
 
-The MCP `tag` tool wraps `tags::toggle_colors` / `set_tags` (and `system_color_name` for canonical names), plus `add` / `remove` through `tags_io::edit_tags` and `rename` through the engine's `start_tag_rename` (the sink is the engine host's own, `operation_sink`; `tools/actions/tags_named.rs`), resolving
+The MCP `tag` tool wraps `tags::toggle_colors` / `set_tags` (and `system_color_name` for canonical names), plus `add` / `remove` through `tags_io::edit_tags` and `rename` through the engine's `start_tag_rename` (the sink is the engine host's own, `operation_sink`; `crates/cmdr-tools/src/actions/tags_named.rs`), resolving
 target paths off the pane state and refreshing via `Listings::apply_row_facts` (`RowFacts::Tags`). `set` and `toggle` merge, so they skip
 unreadable files and name them in the tool result; `clear` keeps nothing, so it overwrites a value it can't decode, but it skips a file it can't READ the same way, since a write with no known before couldn't be undone. `cmdr://state` file entries also surface a
-`[tags:…]` marker mirrored from `PaneFileEntry.tags`. See `tools/resources/DETAILS.md`.
+`[tags:…]` marker mirrored from `PaneFileEntry.tags`. See `crates/cmdr-tools/src/resources/DETAILS.md`.
 
 ## Threading
 

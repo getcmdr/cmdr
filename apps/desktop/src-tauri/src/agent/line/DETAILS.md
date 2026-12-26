@@ -14,7 +14,7 @@ model read in its own turn.
 
 ## The table's subject column
 
-Each table entry says `subject: SubjectSpec::…` (`../../tools/registry.rs`), so a new tool is one entry with no arm here:
+Each table entry says `subject: SubjectSpec::…` (`crates/cmdr-tools/src/registry.rs`), so a new tool is one entry with no arm here:
 
 - `None` → `Nothing`; `Path(key)` → `Place { path }`; `Volume(key)` → `Volume { id }`; `Operation(key)` →
   `Operation { id }`; `Pane` → `Pane { pane }` (`None` when absent or not a pane, which is what the handlers default to
@@ -54,7 +54,7 @@ answer, so the test reads it directly, and nothing can panic in production.
 - `Unrecognized(name)` → `UnknownTool { name }`; a legacy nameless call is `Unrecognized("")`.
 - Arguments missing what a tool needs → `Unparsed`. Paths are `~`-expanded with `read::expand_tilde`. A place's
   `volumeId` argument is not part of the subject: the path is an app path the panes know either way.
-- **A result's place is `location.path`** (the location contract, `../../tools/DETAILS.md` § The location contract), read
+- **A result's place is `location.path`** (the location contract, `crates/cmdr-tools/DETAILS.md` § The location contract), read
   through `mod.rs::location_path`, which falls back to the bare `path` a thread stored before results carried a
   `location`, so an old thread still names its folder.
 - **Every subject path is a `LinePath { text, linkable }`** (`LinePath::of`): `linkable` only for an absolute path

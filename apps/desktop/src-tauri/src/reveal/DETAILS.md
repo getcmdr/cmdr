@@ -120,8 +120,8 @@ All of this is `delivery.rs`, which is macOS-only like the rest of the mechanism
    because a cold-launch URL arrives before `setup` has registered a volume to ask. A `..` no volume answers in time
    drops its path, ❌ never a guess by the text; when nothing is left, one `RevealNotShown` says why. A path with no
    `..` passes untouched.
-5. `plan_moves` decides the pane moves, then each gets its tab through `crate::tools::open_tab_in_pane` if it wants one,
-   and `crate::tools::go_to_in_pane` makes it.
+5. `plan_moves` decides the pane moves, then each gets its tab through `cmdr_tools::open_tab_in_pane` if it wants one,
+   and `cmdr_tools::go_to_in_pane` makes it.
 6. After a move landed, for a Finder request, while the key is ours, `RevealDelivered` goes out. **Decision: after the
    move, ❌ never before it, ❌ never for a terminal open, and ❌ never for a folder that came through some other
    door.** The frontend spends a once-ever "Show in Finder now lands here" notice on the
@@ -243,7 +243,7 @@ the Automation permission.
 
 ## Where the pane primitive lives
 
-`go_to_in_pane` sits in `tools/actions/nav.rs` and is re-exported from `tools` (with `GoToTarget`, `PaneChoice`, and
+`go_to_in_pane` sits in `crates/cmdr-tools/src/actions/nav.rs` and is re-exported from `tools` (with `GoToTarget`, `PaneChoice`, and
 `open_tab_in_pane`) as a named seam. Two callers: the `go_to_latest_download` tool (`PaneChoice::Focused`), which reaches `actions::nav`
 directly from inside the module, and this one, which is the seam's only user. That's why the re-export itself carries a
 `#[cfg(target_os = "macos")]`: without it the export is dead on Linux and `-D unused` fails the build. For the same
@@ -255,7 +255,7 @@ the LEFT and the active tab moves on, so the navigation lands in the active tab.
 
 **Decision: it lives with the tool handlers rather than here or in a neutral module.** "Take a pane there and point at
 that" is spoken entirely in the `mcp-*` frontend protocol (`mcp-tab`, `mcp-nav-to-path`, `mcp-move-cursor`,
-`mcp-select-names`) and needs the round-trip machinery that only exists inside `tools::actions` — the request-id
+`mcp-select-names`) and needs the round-trip machinery that only exists inside `cmdr_tools::actions` — the request-id
 correlation, the typed `NavAck` landing check, the ack budgets. Moving it out would mean either widening `actions`'s
 surface or duplicating that machinery. The name `mcp` is about the protocol these events are named for, not about who
 is allowed to speak it; an OS reveal makes the same move a user or an agent does.

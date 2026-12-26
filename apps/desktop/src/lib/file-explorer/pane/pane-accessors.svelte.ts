@@ -56,7 +56,7 @@ export function createPaneAccessors(paneRefs: Record<'left' | 'right', FilePaneA
     rightVolumeId === 'network' ? 'smb://' : (volumes.find((v) => v.id === rightVolumeId)?.path ?? '/'),
   )
   // Derived volume names for MCP state sync, in the UI language like the switcher's label.
-  // Display only: `tools/actions/nav.rs` tells a landed switch by the pushed volume id.
+  // Display only: `crates/cmdr-tools/src/actions/nav.rs` tells a landed switch by the pushed volume id.
   const serversVolumeName = $derived(tString('fileExplorer.navigation.networkVolume'))
   const leftVolumeName = $derived(
     leftVolumeId === 'network' ? serversVolumeName : volumes.find((v) => v.id === leftVolumeId)?.name,

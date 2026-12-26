@@ -1,6 +1,6 @@
 /**
  * The `mcp-panes-now` round trip, off the bus: where both panes really are, for an agent that works under
- * a grant (`tools/granted/window.rs`). The backend judges its pane calls by the mirror, which trails the
+ * a grant (`crates/cmdr-tools/src/granted/window.rs`). The backend judges its pane calls by the mirror, which trails the
  * window by a debounce, and a focused pane the window never shared. So this pushes both panes and
  * their tabs, then says where each pane is and which one has focus: the backend refuses when the mirror
  * says anything else, as it does for a pane that doesn't mirror at all.

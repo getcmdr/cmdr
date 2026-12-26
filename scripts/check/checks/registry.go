@@ -300,7 +300,7 @@ var AllChecks = []CheckDefinition{
 		Tech:        "🦀 Rust",
 		DependsOn:   nil,
 		IsFast:      true,
-		Inputs:      rustAppTreeInputs,
+		Inputs:      rustAppAndToolsInputs,
 		Run:         RunLogErrorMacro,
 	},
 	{
@@ -365,7 +365,7 @@ var AllChecks = []CheckDefinition{
 		Tech:        "🦀 Rust",
 		DependsOn:   nil,
 		IsFast:      true,
-		Inputs:      rustAppTreeInputs,
+		Inputs:      rustAppAndToolsInputs,
 		Run:         RunDiscardedOutcome,
 	},
 	{
@@ -599,7 +599,7 @@ var AllChecks = []CheckDefinition{
 		App:         AppDesktop,
 		Tech:        "🦀 Rust",
 		IsFast:      true,
-		Inputs:      rustAppTreeInputs,
+		Inputs:      rustAppAndToolsInputs,
 		Run:         RunToolsModuleBoundary,
 	},
 	{

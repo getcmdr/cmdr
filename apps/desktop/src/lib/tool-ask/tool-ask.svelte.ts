@@ -1,5 +1,5 @@
 /**
- * The question a tool is waiting on (`tools/ask.rs`), for a person to answer.
+ * The question a tool is waiting on (`crates/cmdr-tools/src/ask.rs`), for a person to answer.
  *
  * ❌ Never stacks: with another modal up the backend hears who's in the way and refuses, typed. An
  * answer always reaches the backend, so a tool never waits out the expiry behind a question that

@@ -1,6 +1,6 @@
 //! Real result shapes, one per tool. Built from the handler's own result struct where it's
 //! reachable from here (pane listing, inspect, important folders); the rest copy their serde
-//! field names (`tools/actions/` keeps its structs private, and the memory and propose results
+//! field names (`crates/cmdr-tools/src/actions/` keeps its structs private, and the memory and propose results
 //! are `json!` in their handlers).
 
 use serde_json::{Value, json};
@@ -288,7 +288,7 @@ pub(super) fn location_miss() -> Value {
     })
 }
 
-/// `connect_volume` (`tools/connect.rs::ConnectAnswer`).
+/// `connect_volume` (`crates/cmdr-tools/src/connect.rs::ConnectAnswer`).
 pub(super) fn connect(outcome: ConnectOutcome) -> Value {
     let connected = matches!(outcome, ConnectOutcome::Connected | ConnectOutcome::AlreadyConnected);
     to_json(&ConnectAnswer {
@@ -334,7 +334,7 @@ pub(super) fn search(match_count: u64, returned: usize, complete: bool, capped: 
     })
 }
 
-/// `search_photos` (`tools/actions/photos.rs::SearchPhotosResult::Ok`).
+/// `search_photos` (`crates/cmdr-tools/src/actions/photos.rs::SearchPhotosResult::Ok`).
 pub(super) fn search_photos(total: usize, indexing: bool) -> Value {
     let hits: Vec<Value> = (0..total.min(3))
         .map(|i| {
@@ -352,7 +352,7 @@ pub(super) fn search_photos(total: usize, indexing: bool) -> Value {
     })
 }
 
-/// `image_facts` (`tools/actions/image_facts.rs::ImageFactsResult::Ok`).
+/// `image_facts` (`crates/cmdr-tools/src/actions/image_facts.rs::ImageFactsResult::Ok`).
 pub(super) fn image_facts() -> Value {
     json!({
         "status": "ok",
@@ -429,7 +429,7 @@ pub(super) fn server_staged() -> Value {
     })
 }
 
-/// `memory_write` / `memory_edit` (`tools/memory.rs::answer`).
+/// `memory_write` / `memory_edit` (`crates/cmdr-tools/src/memory.rs::answer`).
 pub(super) fn memory_saved() -> Value {
     json!({ "saved": true, "path": "AGENTS.md", "bytes": 120, "remainingBytes": 50_000 })
 }

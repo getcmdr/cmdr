@@ -1,5 +1,5 @@
 //! `queue`'s cells: the reply wording (pure), and the handler over a host with an engine of the
-//! test's own, or with none. The app's golden cells (`tools/tests/queue_golden_tests.rs`) pin the
+//! test's own, or with none. The app's golden cells (`apps/desktop/src-tauri/src/tool_cells/tests/queue_golden_tests.rs`) pin the
 //! same answers through its dispatch.
 
 use super::*;

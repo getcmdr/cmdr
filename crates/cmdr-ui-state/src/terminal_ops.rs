@@ -1,6 +1,6 @@
 //! Terminal-ops ring buffer: the last few write operations that SETTLED
 //! (completed, cancelled, or failed), for the `await operation_complete`
-//! condition and `operation_status` (through `tools/hosted/settled_ops.rs`), plus
+//! condition and `operation_status` (through `crates/cmdr-tools/src/hosted/settled_ops.rs`), plus
 //! the one change signal that fires when an operation settles OR parks on a
 //! question, so `operation_status` waits without polling.
 //!

@@ -786,8 +786,8 @@ live. Backend side: `src-tauri/src/network/DETAILS.md` § "Discovery runs only w
   word (`fileExplorer.navigation.networkVolume`, `Servery` in Czech), while agents read Rust's
   `volume_listing::SERVERS_VOLUME_NAME` (`Servers`) in `cmdr://volumes` in every language.
   `../pane/navigate/volume-selection.ts::selectVolumeByName` takes both, because the row is synthetic and no `findIndex`
-  over the volume list reaches it. ❌ Never tell where a pane is by this name: `tools/actions/nav.rs` did, and every
-  `select_volume` on the Servers list failed outside English.
+  over the volume list reaches it. ❌ Never tell where a pane is by this name: `crates/cmdr-tools/src/actions/nav.rs`
+  did, and every `select_volume` on the Servers list failed outside English.
 
 ## Dependencies
 

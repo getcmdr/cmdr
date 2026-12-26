@@ -87,7 +87,7 @@ export function resolveActivation(
   return 'launch'
 }
 
-/** What `open_under_cursor`'s plan reads (`tools/ask_plans.rs`). */
+/** What `open_under_cursor`'s plan reads (`crates/cmdr-tools/src/ask_plans.rs`). */
 export interface CursorItemDescription {
   activation: ActivationKind
   path: string

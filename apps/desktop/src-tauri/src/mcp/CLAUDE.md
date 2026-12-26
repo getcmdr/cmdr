@@ -1,8 +1,8 @@
 # MCP server
 
-Carries `crate::tools` to outside AI clients over the Model Context Protocol, through two doors sharing one handler:
+Carries `cmdr_tools` to outside AI clients over the Model Context Protocol, through two doors sharing one handler:
 the agent socket (`socket/`, every build: what the bundled `cmdr mcp` forwards to) and Streamable HTTP on `127.0.0.1`
-(debug and `playwright-e2e` builds only, `server::HTTP_DOOR`). The tools themselves, their table, and the `cmdr://` resources: `../tools/CLAUDE.md`. Adding
+(debug and `playwright-e2e` builds only, `server::HTTP_DOOR`). The tools themselves, their table, and the `cmdr://` resources: `crates/cmdr-tools/CLAUDE.md`. Adding
 or changing tools: `docs/guides/mcp-development.md`.
 
 The official SDK (`rmcp`) speaks the protocol. `server.rs` binds and holds the route table, `handler.rs` is what `rmcp`

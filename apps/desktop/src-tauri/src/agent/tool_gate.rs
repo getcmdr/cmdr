@@ -7,7 +7,7 @@
 //! own callers, and it's pure, so the two can't disagree.
 //!
 //! **The agent can start anything. A person finishes anything sensitive.** What it can reach and on
-//! which turns: `admit`'s matrix (`tools/DETAILS.md` § The rule). The origin is the turn's own, handed
+//! which turns: `admit`'s matrix (`crates/cmdr-tools/DETAILS.md` § The rule). The origin is the turn's own, handed
 //! to every call in [`CallContext`], never inferred from what the turn opened with.
 
 use serde_json::{Value, json};

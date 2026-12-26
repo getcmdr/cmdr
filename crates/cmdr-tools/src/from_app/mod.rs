@@ -1,6 +1,5 @@
 //! Everything the tools need of the running app, as one plain set of functions connected once at launch
-//! (`host_wiring/tools.rs`). `tools` names no app module for what's in here, so the tools can become a crate
-//! (#2051, `docs/notes/tools-crate-ties.md`).
+//! (its `host_wiring/tools/`). A crate can't name the app, so what a tool needs of it comes through here.
 //!
 //! ❌ No trait here, and nothing a tool decides: a function reports a fact or does one thing the app owns.
 

@@ -94,7 +94,7 @@ pub(crate) fn volume_loader(volume_id: String, emit: ProgressEmit, runtime: &Run
 }
 
 /// [`volume_loader`] reading each file through `disk` instead, for a caller held to the files a grant holds
-/// (`tools/read/inspect/held.rs`).
+/// (`crates/cmdr-tools/src/read/inspect/held.rs`).
 pub(crate) fn loader_through(
     disk: Option<Arc<dyn Volume>>,
     volume_id: String,

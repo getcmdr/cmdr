@@ -253,8 +253,8 @@ the answer is the same whichever road a command came in by.
   on the open dialog itself. A refusal from this gate would be silent, so the agent would wait out its round-trip budget
   or read it as success. Pane changes behind a copy, move, or delete confirmation can't change what it acts on: the
   dialog confirms the `sourcePaths` it opened with (`dialog-state.svelte.ts`). The `dialog` tool's About and onboarding
-  opens refuse in Rust too while another soft dialog is up (`tools/actions/dialogs.rs`'s `refuse_behind_open_dialog`),
-  where this gate would have kept them off a person's own pick.
+  opens refuse in Rust too while another soft dialog is up (`crates/cmdr-tools/src/actions/dialogs.rs`'s
+  `refuse_behind_open_dialog`), where this gate would have kept them off a person's own pick.
 - **The palette never blocks its own rows** (it closes on the way to the handler); every other road counts it as in the
   way.
 - **The keydown resolver asks the gate too**, before claiming a key. A key the core would refuse stays unclaimed, so Tab

@@ -3,7 +3,7 @@
 //! ⚠️ **A schema is PREFIX**: every property description rides every turn of every
 //! conversation, whether or not the turn searches, so each property gets ONE line and the
 //! knowledge that would fill a paragraph is stated once in the tool's description in
-//! `../table.rs`. ❌ Don't say it in both places.
+//! `crates/cmdr-tools/src/table.rs`. ❌ Don't say it in both places.
 
 use serde_json::{Value, json};
 

@@ -1410,7 +1410,6 @@ dependencies = [
  "cmdr-git",
  "cmdr-grants",
  "cmdr-http",
- "cmdr-image-formats",
  "cmdr-index",
  "cmdr-listing",
  "cmdr-local",

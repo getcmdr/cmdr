@@ -27,7 +27,7 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
   real start or stop) and `mcp/server.rs` `start_mcp_server_background`, so a log that starts mid-session still says
   the server runs.
 - `mcp_content_read` (`tool`: `inspect_file` | `image_facts` | `search_photos` | `multi_rename` | `about_item` |
-  `find_copies`): `../tools/policy.rs` `note_content_read`, an outside client's successful read of file contents (for
+  `find_copies`): `crates/cmdr-tools/src/policy.rs` `note_content_read`, an outside client's successful read of file contents (for
   `find_copies`, a byte-for-byte compare that answers only places and counts; for `about_item`, what Cmdr's Full Disk
   Access records about an item) under direct mode, so a dev or test build only.
   Never the path.
@@ -74,7 +74,7 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
 
 - `content_refusals_started` / `content_refusals_ended` (`tool`: `inspect_file` | `image_facts` | `search_photos` |
   `multi_rename` | `cmdr_logs`, `reason`: `credentials` | `browser_data` | `message_store` | `cmdr_data` | `private_key`):
-  `../tools/sensitive.rs` `note_refusal`, one episode per tool and reason. Never the path, or the log would list
+  `crates/cmdr-tools/src/sensitive.rs` `note_refusal`, one episode per tool and reason. Never the path, or the log would list
   what an injected prompt went looking for.
 
 Not recorded: reads of file data that went ahead. The operation log covers modifications; journaling every read would cost privacy and

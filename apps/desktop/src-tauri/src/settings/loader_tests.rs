@@ -110,7 +110,7 @@ fn restricted_window_settings_parse_set_values() {
 }
 
 /// Direct mode was once a setting. A file that still says it parses, and the key turns nothing on:
-/// direct mode comes from the environment only (`tools::policy::direct_mode`).
+/// direct mode comes from the environment only (`cmdr_tools::policy::direct_mode`).
 #[test]
 fn a_stale_direct_mode_key_is_ignored_harmlessly() {
     let parsed =

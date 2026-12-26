@@ -3,7 +3,7 @@
 //!
 //! The location is placed ONCE by `crate::location`'s resolver, and that volume's
 //! index answers: a dead mount point is a typed miss, ❌ never a second routing of
-//! the path onto `root`'s index (`tools/DETAILS.md` § The location contract).
+//! the path onto `root`'s index (`crates/cmdr-tools/DETAILS.md` § The location contract).
 //!
 //! It REUSES the shipped index query cores (`Index::list_children`, `dir_stats`,
 //! `dir_stats_batch`) and never re-derives listing logic. A connected volume whose

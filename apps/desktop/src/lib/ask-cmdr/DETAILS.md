@@ -951,9 +951,9 @@ source to its catalog string; the raw `detail` renders below it.
 Three properties this column exists for:
 
 - **A name with no content behind it must look like one.** `imageText` / `imageTags` are the only sources the backend
-  verified against delivered image content (`tools/propose/DETAILS.md`); the other three say plainly that nothing inside
-  the file was read ("File details, not contents", "The old name", "What you asked for"). Rewording one of those into
-  something that implies content would undo the guardrail's user-facing half.
+  verified against delivered image content (`crates/cmdr-tools/src/propose/DETAILS.md`); the other three say plainly
+  that nothing inside the file was read ("File details, not contents", "The old name", "What you asked for"). Rewording
+  one of those into something that implies content would undo the guardrail's user-facing half.
 - **A thin match must LOOK thin.** A bare quote made a 14-character hit inside 3,140 characters of recognized text read
   exactly as strong as a decisive one, which is the half of the failure no backend check can close: validation proves
   the model READ something, never that the name is right. So an `imageText` row with a `coverage` renders the quote

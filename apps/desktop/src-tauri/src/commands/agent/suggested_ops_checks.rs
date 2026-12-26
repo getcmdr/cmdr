@@ -229,7 +229,7 @@ pub(super) async fn destination_state(group: &ProposalGroup) -> DestinationState
 }
 
 /// The place a write into the group's destination really lands, when a link leads it off the
-/// volume its text names (`tools/agent_path.rs::write_lands_off_volume`), for every verb whose
+/// volume its text names (`crates/cmdr-tools/src/agent_path.rs::write_lands_off_volume`), for every verb whose
 /// card shows a destination. A rename's parent is where its rows already are, so it's not asked.
 /// Bounded by the registry host's own resolve deadline, its blocking walk off the async threads.
 /// A walk of this destination still running from an earlier read, or a spent ceiling, answers

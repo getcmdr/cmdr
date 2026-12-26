@@ -49,7 +49,7 @@ carrying the link to the door isn't covered there.
 
 - `cmdr://` is registered, so any page or app can fire it, and it can only show Settings.
 - `cmdr-cli://` moves panes, so it stays unregistered (`../cli/DETAILS.md` § "The transport").
-- `cmdr://settings` is also an MCP resource name (`../tools/resources/DETAILS.md`). The two never meet: an MCP client
+- `cmdr://settings` is also an MCP resource name (`crates/cmdr-tools/src/resources/DETAILS.md`). The two never meet: an MCP client
   sends its URI over the agent's own connection, never through the OS, and a link never reaches the resource reader.
 
 ## Which builds claim the scheme

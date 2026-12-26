@@ -116,7 +116,7 @@ async fn write_stream(
 }
 
 /// One member of `inspect_file`'s one-pass read of a sequential archive
-/// (`tools/read/inspect/one_pass.rs`): `stream` (the member's bytes, already open on the
+/// (`crates/cmdr-tools/src/read/inspect/one_pass.rs`): `stream` (the member's bytes, already open on the
 /// shared decode) written to a fresh viewer temp named after `name`, at most `cap`, stopped
 /// when `cancel` flips. The same temp family, cap, and cleanup contract as
 /// a single routed pull; the caller checked the size against `cap` before asking.

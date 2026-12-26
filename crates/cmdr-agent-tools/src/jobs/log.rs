@@ -12,7 +12,7 @@
 //! without a `name`, refuse as `invalidParams`; the old parser ignored them.
 //!
 //! ❗ The answers are pinned byte for byte by the app's golden cells
-//! (`tools/tests/operation_log_golden_tests.rs`), key order included.
+//! (`apps/desktop/src-tauri/src/tool_cells/tests/operation_log_golden_tests.rs`), key order included.
 
 use std::sync::Arc;
 

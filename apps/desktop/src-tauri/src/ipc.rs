@@ -1305,7 +1305,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             // "Open with"'s remembered "Send to" apps changed: Settings reads the new list
             // (file_system/send_to/).
             crate::file_system::send_to::SendToChanged,
-            // A question for a person, and its withdrawal (tools/ask.rs).
+            // A question for a person, and its withdrawal (crates/cmdr-tools/src/ask.rs).
             cmdr_tools::ask::ToolAskRequested,
             cmdr_tools::ask::ToolAskDismissed,
             // Operation manager registry snapshot (crates/cmdr-operations/src/manager.rs).
@@ -1313,7 +1313,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             SuggestionsChanged,
             // The activity view's history moved (agent/activity/).
             crate::agent::activity::wire::ActivityChanged,
-            // How far a rename review's check has got (tools/propose/rename/check.rs).
+            // How far a rename review's check has got (crates/cmdr-tools/src/propose/rename/check.rs).
             BulkRenameCheckProgress,
             // Every Ask Cmdr turn's progress, keyed by conversation: rail sends and wakes
             // alike (agent/chat/stream.rs).
@@ -1498,7 +1498,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             PromiseDropFailed,    // event_name = "promise-drop-failed"
             ErrorReportAutoSent,
             // Window management: `emit_to`-targeted window lifecycle
-            // (tools/actions/, menu/menu_handlers.rs, commands/settings.rs). Struct
+            // (crates/cmdr-tools/src/actions/, menu/menu_handlers.rs, commands/settings.rs). Struct
             // names kebab-case directly to the wire names, so no `event_name`
             // overrides. `execute-command` is also FE-emitted (LicenseSection).
             ExecuteCommand,

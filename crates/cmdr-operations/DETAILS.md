@@ -2054,8 +2054,8 @@ M8a.
   other operation's `skipped` is `None` (it keeps no list), ❌ never a wrong zero. A person's copy records too: the
   field is additive (`null` on the wire when `None`; specta's unified mode can't express `skip_serializing_if`).
 - **The leave-out hook**: `host::ProtectedEntries`, the app's sensitive rules (`host_wiring::operations::install` takes
-  it from `lib.rs`, answered by `tools::hosted::content_gate`), two questions per entry, each answering the kinds of
-  ground (`host::Grounds`: private, autostart, Cmdr's data): `sits_in` (where it sits) and `lands_in` (where it would
+  it from `lib.rs`, answered by `cmdr_tools::hosted::content_gate`), two questions per entry, each answering the kinds
+  of ground (`host::Grounds`: private, autostart, Cmdr's data): `sits_in` (where it sits) and `lands_in` (where it would
   land). It's asked per LISTED child (a folder before it's entered, a file before it lands; a link judged as the link,
   by name), ❌ never of a selected source (the tools' `ContentGate` refuses those) and ❌ never per chunk: the local
   scan walk (`scan.rs`, which maps each entry to its landing under the destination), the volume merge walk

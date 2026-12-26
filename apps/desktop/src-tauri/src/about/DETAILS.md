@@ -284,7 +284,7 @@ test's fixed answers); the rules are in `crates/cmdr-about/DETAILS.md` § The ow
   `LowerBound`, `recursive_size_stale` is `ExactButStale`), and `updating` from the folder's pending writes OR a walk on,
   above, or below it (`IndexStatusResponse::walk_affects` over the index status's walked roots). No stats is
   `Unknown(NotIndexed)`.
-- **Importance** (folders): `tools::resources::importance::snapshot_path_on` with the store path from
+- **Importance** (folders): `cmdr_tools::resources::importance::snapshot_path_on` with the store path from
   `cmdr_agent_tools::place::to_store_path`. A score's band is `ImportanceBand::of_score`, `stale` when it predates the
   volume's latest recompute, the top three positive signals as tokens (and the top three besides visits, for an agent's
   lookup: `crates/cmdr-about/DETAILS.md` § The model's projection), and the visit count from the stored signals; a floored
@@ -393,7 +393,7 @@ numbers read as other tool results word them (`model.rs`); the walk's stop at a 
 ## The agent's lookup
 
 `lookup.rs::look_up(path, volume_id, started, cancel)` backs `about_item`, through the `About` seam the app answers in
-`agent_tool.rs`, which `lib.rs` hands to `tools::hosted` (the tool itself lives in `crates/cmdr-agent-tools/src/read/about.rs`, and hands back the
+`agent_tool.rs`, which `lib.rs` hands to `cmdr_tools::hosted` (the tool itself lives in `crates/cmdr-agent-tools/src/read/about.rs`, and hands back the
 crate's `AboutLookup`). ❌ No second gathering path: it calls
 `route::gather_for` and `session::run` with the card's `Timing::CARD` and pool, through a `Kept` sink that rebuilds the
 card from the stream instead of sending it, and runs `model::gate_within` beside it.
@@ -423,7 +423,7 @@ card from the stream instead of sending it, and runs `model::gate_within` beside
   (`route::is_directory`, `dir_stats` on a blocking thread); one the index doesn't hold plans as a file.
 
 Tests: `lookup.rs` (a row still out at the deadline is named and `pending`; a stop ends it), and the tool through the
-real gate in `crates/cmdr-tools/src/tests/about_item_tests.rs` (facts on a user turn, `directModeOff`, the direct read logged by tool,
+real gate in `apps/desktop/src-tauri/src/tool_cells/tests/about_item_tests.rs` (facts on a user turn, `directModeOff`, the direct read logged by tool,
 a wake making zero calls to a share Cmdr dials, a protected path and a link into one).
 
 ## The verdict

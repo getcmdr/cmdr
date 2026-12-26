@@ -141,7 +141,7 @@ export function announceSelectionUnchanged(heldBy: readonly RowsUnsettledBy[] = 
  * returns whether the caller should stop.
  *
  * The MCP tools are refused in Rust before they ever reach the frontend
- * (`tools/actions/mod.rs::refuse_while_dialog_blocks`), so in practice this catches
+ * (`crates/cmdr-tools/src/actions/mod.rs::refuse_while_dialog_blocks`), so in practice this catches
  * the native menu, whose items stay clickable whatever is on screen.
  */
 export function operationStartIsBlocked(mcpRequestId?: string): boolean {

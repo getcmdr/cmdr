@@ -343,7 +343,7 @@ pub fn run() {
             background::tray::install(app.handle());
 
             // The card lookup the agents' `about_item` reads. Before the engine, so before any
-            // tool's host is built (`tools/hosted/mod.rs`).
+            // tool's host is built (`crates/cmdr-tools/src/hosted/mod.rs`).
             // What the tools need of the app, before anything can call one.
             host_wiring::tools::connect(app.handle());
             cmdr_tools::hosted::set_about(std::sync::Arc::new(about::agent_tool::AppAbout));

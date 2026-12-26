@@ -1,4 +1,4 @@
-# AI tools details
+# `cmdr-tools`: details
 
 Every AI-callable tool: the one authored table, the agent's read families, the `Propose` tier over them, and the two
 `Memory` tools. Handlers shared with outside clients: `actions/DETAILS.md`. Must-knows: `CLAUDE.md`.
@@ -41,8 +41,9 @@ system prompt says which to use.
 
 **There are no per-caller lists.** Every tool is reachable by both callers, or its entry carries a reason (`DevOnly`,
 `AskCmdrOnly`, `Load::Meta`), pinned by `every_tool_is_reachable_by_both_callers_or_carries_a_reason`. `execute_tool`
-asks `admit` before the schema check, a question, or a handler; `../agent/tool_gate.rs` asks it too, to shape a refusal
-as a tool result and because `propose_rename_plan` goes around `execute_tool`. It's pure, so the two can't disagree.
+asks `admit` before the schema check, a question, or a handler; `apps/desktop/src-tauri/src/agent/tool_gate.rs` asks it
+too, to shape a refusal as a tool result and because `propose_rename_plan` goes around `execute_tool`. It's pure, so the
+two can't disagree.
 
 What the agent is told about (the declarations plus the prompt's one-liners, § Lazy loading) is every tool `admit`
 doesn't refuse on a user-started turn, whatever turn the call serves: a user turn and a follow-up can share a thread,
@@ -82,20 +83,20 @@ are there. The lookup `about_item` reads is `about`'s, and `about` reads through
 write, over `actions::tags::apply_tag_action`, which the pane `tag` tool shares; `content_gate.rs`: the write rules,
 over `sensitive.rs`, § The sensitive-content gate). The crate's rules: `crates/cmdr-agent-tools/DETAILS.md`.
 
-**What the tools need of the running app is handed in once** (`from_app.rs`): one plain set of functions, `FromApp`,
-which `host_wiring/tools/` answers and `lib.rs` connects before anything can call a tool. A type the tools share with
-the app comes from a crate. **Why**: `tools` can become a crate only once it names no app module (#2051; what's left:
-`docs/notes/tools-crate-ties.md`), and functions need no trait per question. Each function asks its subsystem per call,
-since most aren't up at the connect. A read before the connect logs an error and answers as an app that holds nothing,
-with the whole disk as Cmdr's data folder, so the content gate refuses rather than guesses. A test binary runs no
-launch: its first read connects the app's own answers (`host_wiring::tools::for_tests`).
+**What the tools need of the running app is handed in once** (`crates/cmdr-tools/src/from_app/mod.rs`): one plain set of
+functions, `FromApp`, which the app's `host_wiring/tools/` answers and its `lib.rs` connects before anything can call a
+tool. A type the tools share with the app comes from a crate below both; an answer the app words its own way gets a
+plain type here. Functions need no trait per question. Each asks its subsystem per call, since most aren't up at the
+connect. A read before the connect logs an error and answers as an app that holds nothing, with the whole disk as Cmdr's
+data folder, so the content gate refuses rather than guesses; automation isn't honored, and a quit is held.
 
-**What `tools` may name.** `agent` and `mcp` sit on top: both import `tools`, and `tools` imports neither. The
-`tools-module-boundary` check pins that, tests included. What a tool and the assistant both need is below both:
-`crates/cmdr-main-db/` (the database and the proposal spine), `crates/cmdr-suggested-ops/` (proposing), and
-`crates/cmdr-agent-memory/`. How large an answer may be is `budget.rs`'s; `ToolDeclaration` and `AgentToolResult` are
-`model_types.rs`'s, while the call itself (`AgentToolCall`) carries a provider's reasoning state, so it's
-`agent::llm::types`'. **Why**: outside clients use the same tools without an assistant, so a tool never depends on one.
+**What the tools may name.** The app's `agent` and `mcp` sit on top: both use this crate, and it names neither. Cargo
+keeps the app out; the `tools-module-boundary` check also refuses a module of either name here, and any `agent` in
+`mcp`, tests included. What a tool and the assistant both need is below both: `crates/cmdr-main-db/` (the database and
+the proposal spine), `crates/cmdr-suggested-ops/` (proposing), and `crates/cmdr-agent-memory/`. How large an answer may
+be is `budget.rs`'s; `ToolDeclaration` and `AgentToolResult` are `model_types.rs`'s, while the call itself
+(`AgentToolCall`) carries a provider's reasoning state, so it's `agent::llm::types`'. **Why**: outside clients use the
+same tools without an assistant, so a tool never depends on one.
 
 `module-cycles` holds the finer grain. A stored message and the rail's line both hold a `ToolId` without wanting the
 handlers, so the macro generates `ToolId` into `table::tool_id`, a module that reaches nothing but `subject.rs`. Don't
@@ -141,8 +142,8 @@ tools with a need.
   about tools, for the in-process agent only. § Lazy loading.
 - `brief`: one line, at most 100 characters (test-capped), for a tool a model hasn't loaded in full. It describes what
   the tool does for anyone holding it, so it never names a parameter.
-- `subject`: what the tool line names (`../agent/line/DETAILS.md` § The table's subject column). `Custom` is the only
-  value that needs code outside the table.
+- `subject`: what the tool line names (`apps/desktop/src-tauri/src/agent/line/DETAILS.md` § The table's subject column).
+  `Custom` is the only value that needs code outside the table.
 
 **Directory split (`tools/`).** The table's `json!` schema blocks dominate the line count and serialize identically
 wherever they live, so they're hoisted into `schemas/*.rs` (one `fn <tool>_schema() -> Value` per tool, grouped by
@@ -192,7 +193,8 @@ exists; the agent's one line in the prompt, and `tool_details` and `use_tool` re
 - A new `mcp-*` event (`propose_sync`'s `mcp-sync`): a parser in `mcp-listeners.ts`, its name in `capability_tests.rs`'s
   `FRONTEND_EVENTS`, and the dialog it opens in that file's `play`. A new soft dialog needs no `dialog` tool arm:
   `close` is generic over the registered ids (`actions/DETAILS.md`).
-- A richer rail line: `subject: SubjectSpec::Custom` and hand arms in `../agent/line/`, held to the table both ways.
+- A richer rail line: `subject: SubjectSpec::Custom` and hand arms in `apps/desktop/src-tauri/src/agent/line`, held to
+  the table both ways.
 - `Sensitive`: an `ask:` plan, and an `AskFacts` variant if no existing one says it (§ The human gate).
 - `Load::Core`, because a flow or the prompt names it: the whole schema joins the prefix, so raise the core's test cap
   and re-pin `FIXED_PROMPT_OVERHEAD_TOKENS`. A deferred line costs about 15 tokens, inside that test's slack until many
@@ -686,12 +688,13 @@ gate and before the handler, only when `admit` answers Ask, so direct mode never
   transfer layer); the start checks the destination's identity once more (`destinationChanged`). `copy_items` and
   `move_items` name it through `plan_copy_items` and `plan_move_items`, and `trash_items` through `plan_trash_items`
   (the crate's `plan_trash`: a trash has no destination); a `dryRun` asks nobody (`NoAsk`).
-  `crates/cmdr-tools/src/path_write_tests.rs` drives all three with the app's real rules. `extract_archive` names the
-  same question through `plan_extract_archive`, over the archive's top-level entries as the sources (the dialog reads as
-  a copy, each item's folder is the archive; `extract_path_tests.rs` drives it with the app's real archive routing and
-  rules). `rename_items` and `compress_items` plan through `plan_rename` / `plan_compress`: a rename's items carry
-  `PathWriteItem::new_name`, so the question lists each old name beside its new one, and a compress's question names the
-  archive it makes. `crates/cmdr-tools/src/path_write_tests.rs` drives them with the app's real rules.
+  `apps/desktop/src-tauri/src/tool_cells/path_write_tests.rs` drives all three with the app's real rules.
+  `extract_archive` names the same question through `plan_extract_archive`, over the archive's top-level entries as the
+  sources (the dialog reads as a copy, each item's folder is the archive; `extract_path_tests.rs` drives it with the
+  app's real archive routing and rules). `rename_items` and `compress_items` plan through `plan_rename` /
+  `plan_compress`: a rename's items carry `PathWriteItem::new_name`, so the question lists each old name beside its new
+  one, and a compress's question names the archive it makes. `apps/desktop/src-tauri/src/tool_cells/path_write_tests.rs`
+  drives them with the app's real rules.
 - **A create or a tag under a grant asks with `AskFacts::LightWrite`** (`granted.rs`, § Scopes), the one question that
   isn't a table entry's `ask:` plan, because it depends on the caller's grant. It carries the action, the names as
   given, where links really lead, and what undo can do, or, for a place outside the grant, that Cmdr hasn't looked. The
@@ -708,10 +711,11 @@ gate and before the handler, only when `admit` answers Ask, so direct mode never
   (`SoftDialogTracker::frontend_registered`, a latch only a background close resets: `forget_frontend`). The window
   exists about 30–40 s before a cold dev frontend mounts, so a call there used to put up a question nothing listened
   for, and wait until the mount woke it.
-- **With no window (background mode, `../background/`), every tool that needs the frontend refuses with `noWindow`**,
-  the same `data.refusal` a question gets: `wait_for_ack` and the round trips (`mcp_round_trip_parsed`,
-  `resource_round_trip`) check `main_window_visibility::is_windowless()` first, so a pane or dialog tool answers at once
-  instead of timing out as `outcome_unknown`. `cmdr://state`'s `window:` line says so up front.
+- **With no window (background mode, `apps/desktop/src-tauri/src/background`), every tool that needs the frontend
+  refuses with `noWindow`**, the same `data.refusal` a question gets: `wait_for_ack` and the round trips
+  (`mcp_round_trip_parsed`, `resource_round_trip`) check `main_window_visibility::is_windowless()` first, so a pane or
+  dialog tool answers at once instead of timing out as `outcome_unknown`. `cmdr://state`'s `window:` line says so up
+  front.
 - **Decision: raw `emit_to` for the two events**, with the specta structs naming the wire and the types. The specta
   helper panics when events aren't mounted, and one of these sends runs in a destructor.
 - **Decision: `open_under_cursor`'s last check is in the frontend**, in `entry-activation.ts::openForTool`, at the
@@ -756,10 +760,10 @@ driving a dev build can reach everything. The agent never gets it, and ❌ no pr
 - **On**, an outside client's successful content read lands in the security log, by tool and never by path
   (`McpContentRead`).
 - **Off, a `Sensitive` call waits for a person**, and the reply can't say so until it ends: the transport answers in
-  plain JSON (`../mcp/DETAILS.md`), so no progress note can go out mid-call. What a caller sees instead: the MCP
-  `initialize` instructions (`mcp/handler.rs`'s `INSTRUCTIONS`), `tool-ask` under `cmdr://state` dialogs, and a
-  `tools::ask` INFO line when the question goes up. A client timeout under `ASK_EXPIRY` ends as `cancelled` and takes
-  the question down, which reads like a hang (#1204).
+  plain JSON (`apps/desktop/src-tauri/src/mcp/DETAILS.md`), so no progress note can go out mid-call. What a caller sees
+  instead: the MCP `initialize` instructions (`mcp/handler.rs`'s `INSTRUCTIONS`), `tool-ask` under `cmdr://state`
+  dialogs, and a `cmdr_tools::ask` INFO line when the question goes up. A client timeout under `ASK_EXPIRY` ends as
+  `cancelled` and takes the question down, which reads like a hang (#1204).
 
 **How a QA agent quits a dev app.** Launch it in direct mode (`CMDR_MCP_DIRECT_MODE=1 pnpm dev --worktree <slug>`, from
 the worktree); then `quit {}` answers at once: `quitting` with nothing running, the process and its `pnpm dev` wrapper
@@ -837,7 +841,8 @@ synchronous reads. The frontend syncs state after meaningful changes (file load,
 
 A tool does what a person could do in the UI, through the same gates, so `admit` has a class to judge and a person has a
 dialog to read. Reading inside a file is `inspect_file`: bounded, through the viewer, and past `sensitive.rs`. Writing
-is a dialog, a question, or a proposal. `../mcp/tests/security_tests.rs` pins that no `fs.` or `shell.` tool exists.
+is a dialog, a question, or a proposal. `apps/desktop/src-tauri/src/mcp/tests/security_tests.rs` pins that no `fs.` or
+`shell.` tool exists.
 
 ### No `open_select_dialog` twin
 
@@ -868,6 +873,32 @@ exists because a person shouldn't have to arrange two panes to duplicate a file;
 budgets, a sensitive-path denylist, per-read logging, and explicit consent. The denylist is § The sensitive-content
 gate. Don't add a `read_file` tool or a `cmdr://file?path=` resource.
 
+## Why it links tauri
+
+58 files take an `AppHandle`: the pane-driven handlers read managed state (`cmdr-ui-state`'s stores, `AgentDb`), emit
+events, and wait for the window's answers. So the crate isn't on `index-crate-isolation`'s app-free list, which would
+refuse `tauri`. Cutting it means an emit, a round trip, and the three stores in `FromApp`; until then, nothing here may
+name the app, which cargo holds, and a type a core-only binary needs belongs in `crates/cmdr-agent-tools/`.
+
+## The public surface is capped
+
+`index-crate-isolation` holds the crate to 41 root promises, 25 public modules, and 316 public items in them: what the
+app named on the day of the move, as the compiler listed it. The root promises are the public modules plus the dispatch
+(`execute_tool`, `get_all_tools`, `validate_params`, the declarations), the caller types, and the "go there" seam
+`reveal` and `cli` share. The biggest part of the rest is `from_app` (what the app fills in), the rename proposal and
+its evidence (the review dialog's commands), and `inspect_file`'s rows (the About card reads through them). The number
+should fall: a `pub` the app stops naming goes back to `pub(crate)`. `testing` isn't counted, since no shipped build has
+it.
+
+## Where a cell lives
+
+- **Here**, beside its tool, when it needs no app. `test_support.rs` answers `FromApp`: a map of volumes a cell
+  registers, the lexical half of the routing rules, the lower crates' test engine, and nothing saved or indexed.
+- **In the app**, under `apps/desktop/src-tauri/src/tool_cells/`, when it needs the real registry with its routes, the
+  engine's hooks, the redactor, or a store: every grant, escape, and path-write cell does. They sit under the same
+  module path and reach this crate through `cmdr_tools::testing`, behind the `testing` feature. The app's test binary
+  hands its own answers over before any test runs (`host_wiring/tools/mod.rs`).
+
 ## Tests (`tests/`)
 
 Directory module split by test category:
@@ -881,8 +912,8 @@ Directory module split by test category:
 - `resource_tests.rs`: resource URI validation, count, mime types (the public `get_all_resources` surface)
 - `resource_state_tests.rs`: `cmdr://state` builder: URI/query parsing, pane/tab/file formatting, and exact
   compatibility-policy bytes for recent listing failures
-- `resource_log_tests.rs`: `cmdr://logs` builder: option parsing, line selection, `since` filter, and exact
-  compatibility-policy bytes
+- `resource_log_tests.rs` (in the app's `tool_cells/tests/`): `cmdr://logs` builder: option parsing, line selection,
+  `since` filter, and exact compatibility-policy bytes
 - `resource_indexing_tests.rs`: `cmdr://indexing` builder: duration/number formatting helpers
 - `resource_operations_tests.rs`, `resource_operations_tree_tests.rs`: `cmdr://state` `operations:` builder
 
@@ -1000,17 +1031,17 @@ core, and returns a typed serde shape as the tool-result JSON the model reads.
   - **`ReadContents`, `Load::Deferred`.** It returns no byte or hash, but through Cmdr's access it would answer "same
     bytes as that file?" about files an outside client can't read, so an outside client gets it only in direct mode.
 - **`important_folders`** (`read/importance.rs`) — top-N or above-threshold across scored volumes, reusing
-  `tools::resources::importance::{snapshot_top, snapshot_threshold, snapshot_overview}` (which read offline volumes
+  `cmdr_tools::resources::importance::{snapshot_top, snapshot_threshold, snapshot_overview}` (which read offline volumes
   too). Every row is a `location` on its volume's root (§ The location contract), with a terse `why` (its top three
   signals) and `folded` (near-duplicate descendants merged into it). `volumeId` scopes to one volume; `under` (a folder,
   on `volumeId` when given, else on the live volume holding it) narrows to one subtree, whose own children then get
   rows, and echoes back as `under`. The overview carries each volume's current generation for staleness, and
   `unplaced: true` for a store scored under an id no volume carries (the Bonjour-addressed share): its rows have no root
   to stand on, so the read skips that store (`RankedScope.among`), ❌ never a row with an invented root. Folding, `why`,
-  and `under` live in the snapshot layer: `tools/resources/DETAILS.md` § `cmdr://importance`. An empty ranking carries
-  `empty` (`EmptyReason`): no scored volume, a kind never scored (MTP, SFTP, ...), no drive index, still on its first
-  pass (no rows AND generation 0; generation alone lies, since only a full pass stamps it), `under` floors, nothing
-  reaches `threshold`, or nothing scored there. A named volume with no store answers this way too, ❌ never an
+  and `under` live in the snapshot layer: `crates/cmdr-tools/src/resources/DETAILS.md` § The module. An empty ranking
+  carries `empty` (`EmptyReason`): no scored volume, a kind never scored (MTP, SFTP, ...), no drive index, still on its
+  first pass (no rows AND generation 0; generation alone lies, since only a full pass stamps it), `under` floors,
+  nothing reaches `threshold`, or nothing scored there. A named volume with no store answers this way too, ❌ never an
   `invalid_params`.
 - **`folder_importance`** (`read/importance.rs`) — `path` + optional `volumeId`; the resolver picks ONE volume and only
   its store answers (`snapshot_path_on`), so `/documents` on one share never answers for another's. Scored (score + the
@@ -1089,7 +1120,8 @@ core, and returns a typed serde shape as the tool-result JSON the model reads.
     tool can't reach the YAML by accident. `app_state` embeds the same map's `volumes`.
 - **`operations_list` / `operations_get`** — the handlers live in `cmdr-agent-tools`
   (`crates/cmdr-agent-tools/src/jobs/log.rs`, run through `host_params`), whose schemas and coverage flags fit either
-  caller; golden results pin their answers byte for byte (`tools/tests/operation_log_golden_tests.rs`).
+  caller; golden results pin their answers byte for byte
+  (`apps/desktop/src-tauri/src/tool_cells/tests/operation_log_golden_tests.rs`).
 - **`operation_status`** — one operation's state by id from the engine, the terminal ring, or the journal, and a
   `waitSeconds` wait that subscribes to the ring's settle-or-park signal (`crates/cmdr-agent-tools/src/jobs/status.rs`).
 - **`create_folder` / `create_file` / `tag_items`** (`cmdr-agent-tools`' `write/`, `Access::LightWrite`,
@@ -1107,30 +1139,30 @@ core, and returns a typed serde shape as the tool-result JSON the model reads.
   `actions/file_ops.rs::protected_target_refusal` for the pane `mkdir` / `mkfile` with a name (after a
   `flush_pane_state`); refusals `writeProtected` (`kind`) and `writeTargetUnchecked`. A person naming the entry in the
   dialog isn't gated.
-- **`search_photos`** (`tools/actions/photos.rs`) — photo search by description (CLIP), in-image text (OCR), or Vision
-  tag. Shapes the `media_index` read API into a TEXT-ONLY DTO (path + volume + typed `matchKind` + optional score +
-  optional OCR snippet / no image bytes), reuses `media_index`'s own `volume_state` for per-volume coverage honesty, and
-  returns a typed status when indexing is off, still building, or the CLIP model isn't installed. Photos only in the
-  cloud were never indexed, so `coverage` counts them (`onlineOnlyCount`) and the note says so in one clause; they keep
-  `incomplete` true, but aren't "still indexing". Privacy: the OCR snippet + tags it returns are image-derived text that
-  egresses to the provider — named in the cloud AI disclosure (see `tools/actions/photos.rs` and `docs/security.md`).
-  **Watch**: when it answers "image indexing is off" and the contents half is what the user asked for, the model should
-  offer to turn indexing on. The transcript that prompted `search` had it answer "off" eight times and then invent
-  name-search arguments. If transcripts show it still doesn't offer, the fix is `search_photos`'s and `search`'s
-  descriptions plus one prompt line, ❌ not a third tool.
-- **`image_facts`** (`tools/actions/image_facts.rs`) — the lookup direction of the same index: given paths the agent
-  already has, the FULL stored OCR text (capped at 2,000 characters per file, a cut flagged) plus the Vision tags for
-  each. It accepts up to 200 paths but answers as many as fit one result (see § The size contract), reporting `total` /
-  `returned` / `truncated` so the caller batches the rest. Backs naming/describing files the user is looking at. Same
-  text-only DTO, same coverage honesty (it reuses `photos.rs`'s helpers), and a typed per-path `indexed` / `notIndexed`
-  so a not-yet-enriched file is never read as an empty one. Privacy: this is the widest derived-content egress the agent
-  has (full recognized text, not a snippet) — same cloud consent gate, same disclosure. With image indexing OFF it looks
-  instead (`actions/image_look.rs`): the first 20 paths go through `cmdr_index::ImageLook`, the indexing engine with
-  nothing stored, each passing `path_gate_within` and the image-search exclusions before a decode. Rows answer
-  `analyzed` / `unreadable` / `excluded` / `protected`, the rest a visible cut. Stop ends the batch, and a look past 60
-  s (a cold model load is ~34 s) ends it too, since its engine thread may be stuck. An image only in the cloud is never
-  opened: it answers `unreadable` with a `note` saying why. Same content kinds, so no consent bump. A platform with no
-  engine answers `imageIndexingOff` with a note saying so.
+- **`search_photos`** (`crates/cmdr-tools/src/actions/photos.rs`) — photo search by description (CLIP), in-image text
+  (OCR), or Vision tag. Shapes the `media_index` read API into a TEXT-ONLY DTO (path + volume + typed `matchKind` +
+  optional score + optional OCR snippet / no image bytes), reuses `media_index`'s own `volume_state` for per-volume
+  coverage honesty, and returns a typed status when indexing is off, still building, or the CLIP model isn't installed.
+  Photos only in the cloud were never indexed, so `coverage` counts them (`onlineOnlyCount`) and the note says so in one
+  clause; they keep `incomplete` true, but aren't "still indexing". Privacy: the OCR snippet + tags it returns are
+  image-derived text that egresses to the provider — named in the cloud AI disclosure (see
+  `crates/cmdr-tools/src/actions/photos.rs` and `docs/security.md`). **Watch**: when it answers "image indexing is off"
+  and the contents half is what the user asked for, the model should offer to turn indexing on. The transcript that
+  prompted `search` had it answer "off" eight times and then invent name-search arguments. If transcripts show it still
+  doesn't offer, the fix is `search_photos`'s and `search`'s descriptions plus one prompt line, ❌ not a third tool.
+- **`image_facts`** (`crates/cmdr-tools/src/actions/image_facts.rs`) — the lookup direction of the same index: given
+  paths the agent already has, the FULL stored OCR text (capped at 2,000 characters per file, a cut flagged) plus the
+  Vision tags for each. It accepts up to 200 paths but answers as many as fit one result (see § The size contract),
+  reporting `total` / `returned` / `truncated` so the caller batches the rest. Backs naming/describing files the user is
+  looking at. Same text-only DTO, same coverage honesty (it reuses `photos.rs`'s helpers), and a typed per-path
+  `indexed` / `notIndexed` so a not-yet-enriched file is never read as an empty one. Privacy: this is the widest
+  derived-content egress the agent has (full recognized text, not a snippet) — same cloud consent gate, same disclosure.
+  With image indexing OFF it looks instead (`actions/image_look.rs`): the first 20 paths go through
+  `cmdr_index::ImageLook`, the indexing engine with nothing stored, each passing `path_gate_within` and the image-search
+  exclusions before a decode. Rows answer `analyzed` / `unreadable` / `excluded` / `protected`, the rest a visible cut.
+  Stop ends the batch, and a look past 60 s (a cold model load is ~34 s) ends it too, since its engine thread may be
+  stuck. An image only in the cloud is never opened: it answers `unreadable` with a `note` saying why. Same content
+  kinds, so no consent bump. A platform with no engine answers `imageIndexingOff` with a note saying so.
 
 - **`list_suggestions` / `get_suggestion_group` / `propose_suggestions`** (`suggestions/`) — the suggested-ops surface
   over the proposal spine: what the agent has already put in front of the user (summaries and counts, never op rows),
@@ -1146,7 +1178,7 @@ core, and returns a typed serde shape as the tool-result JSON the model reads.
   `{ names, returned, total, truncated }`, at most 200. ❗ Names alone: no address, port, account, key path, or word
   that one goes through a proxy, here or in a log. The disclosure says exactly that
   (`ai.cloudConsent.askCmdr.item.sshNames`), so a field added here is a consent change. The file's rules:
-  `../network/DETAILS.md` § SSH config aliases.
+  `apps/desktop/src-tauri/src/network/DETAILS.md` § SSH config aliases.
 - **`connect_volume`** (`connect.rs`, `Access::Session`) — brings a place the user saved to life by `volumeId`. See §
   Connecting a saved place.
 
@@ -1184,7 +1216,7 @@ gathers with the card's own plan, jobs, pool, and budgets, and hands back the on
 Turns "the NAS isn't connected" from a dead end into one call, without any power an injected filename would want: the
 schema is `{ volumeId }` and nothing else, so it can't add a host, take a password, or approve a key. The gate admits it
 for the agent only on a turn the user started (§ The dispatch gate), and an outside client counts as one; the promise is
-agent invariant 7 in `../agent/DETAILS.md`.
+agent invariant 7 in `apps/desktop/src-tauri/src/agent/DETAILS.md`.
 
 **One move per standing, the frontend's own** (`apps/desktop/src/lib/servers/DETAILS.md` § The three arms), because the
 wrong move is silent: re-dialing a registered volume registers a SECOND one, and dialing one the backoff loop owns races
@@ -1386,9 +1418,9 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   "binary, unreadable"; the part listing is strictly more useful, and `word/document.xml` is genuinely where the text
   lives. It follows from the suffix table, and it is NOT gated on the user's `behavior.archiveEnter.ooxml` setting: that
   setting steers the Enter KEY, while this is the tool's own read. The consent copy already covers those documents' text
-  (`../ai/DETAILS.md` § Cloud AI consent, Covered, not built); a reader for them goes where the workbook's does, at the
-  top of `inspect_archive_path`. A workbook's parts still list under its inner folders (`book.xlsx/xl`), and a call with
-  `photoDates` still gets the archive.
+  (`apps/desktop/src-tauri/src/ai/DETAILS.md` § Cloud AI consent, Covered, not built); a reader for them goes where the
+  workbook's does, at the top of `inspect_archive_path`. A workbook's parts still list under its inner folders
+  (`book.xlsx/xl`), and a call with `photoDates` still gets the archive.
 - **Spreadsheets** (`spreadsheet/`): `.xlsx` through the archive route, and a workbook under any other name (`.xlsm`,
   `.xltx`, none) from `read_content`, when a zip signature's text sniff said binary. Both read through one
   `ArchiveVolume`, so a workbook in a zip or on a phone works, and a hostile zip directory meets the archive layer's own
@@ -1409,8 +1441,8 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
     first visible one). A line is the row number, then tab-separated cells from column A, so a gap keeps its place and a
     skipped blank row shows in the numbers. A cell's own line breaks and tabs become a space, so no cell can pass for
     another row. Cut at 1,000 characters a cell, 100 columns, and the row's 16,000 characters, whole rows only past the
-    first; each cut is named (`cellsCut`, `columnsCut`, `nextRow`). ❗ It's one string, so `../agent/compact/` carries
-    it untouched.
+    first; each cut is named (`cellsCut`, `columnsCut`, `nextRow`). ❗ It's one string, so
+    `apps/desktop/src-tauri/src/agent/compact` carries it untouched.
   - **`find`** searches the whole text of every cell on every sheet (or the one named), hidden sheets included, and each
     hit has its `sheet` and row number.
   - A cell whose shared string can't be looked up reads `[unreadable]` and counts in `unreadableCells`, ❌ never blank.
@@ -1896,10 +1928,10 @@ unindexed live share). Two rules, both proof-based:
   never groups alone, an all-zero GUID is no GUID, and a Samba GUID (its NetBIOS name, `GuidOrigin::NameDerived`) proves
   only a name, so it never groups either (`apps/desktop/src-tauri/src/network/server_guid.rs`). The crate compares
   proven facts (`ServerGuidFact`: canonical text, `minted`, `signed_in`); the app parses and classifies the stored GUID
-  and folds the account first (`../location/share_identity.rs` `from_stored`). Where the GUIDs come from, and why a
-  probe's only fills: `apps/desktop/src-tauri/src/network/DETAILS.md` § "Which server a share is on". ❌ No fuzzy
-  "possibly the same". It shows as `sameShareAs: [volumeId]` on `list_volumes` rows, `important_folders`' overview, and
-  not-connected misses.
+  and folds the account first (`apps/desktop/src-tauri/src/location/share_identity.rs` `from_stored`). Where the GUIDs
+  come from, and why a probe's only fills: `apps/desktop/src-tauri/src/network/DETAILS.md` § "Which server a share is
+  on". ❌ No fuzzy "possibly the same". It shows as `sameShareAs: [volumeId]` on `list_volumes` rows,
+  `important_folders`' overview, and not-connected misses.
 - **Redirectable**: the same share AND the same account (a guest is no account) AND both GUIDs recorded by a session
   that signed in as that account (`serverGuidProof: authenticated` on both rows, or the live session's own proof).
   Another account can see different files on the same share, and a GUID the probe or a guest session filled only says
@@ -2096,9 +2128,9 @@ bare `KB` = 1,000), and every typed or model-written size goes through it: `sear
 search AI's `>50mb` / `>2gib` bounds. The selection AI writes raw bytes, so its prompt teaches the same split.
 
 **`exact` on `list_dir`, `search`, and `operations_list` changes nothing in the JSON**, which always holds both forms.
-The in-app model reads compact rows with the spoken form alone (`../agent/compact/mod.rs`), and `exact: true` keeps the
-raw numbers in them. ❌ Never let a tool's raw numbers leave the compact rows without the parameter:
-`raw_numbers_leave_only_where_exact_brings_them_back` holds the two together.
+The in-app model reads compact rows with the spoken form alone (`apps/desktop/src-tauri/src/agent/compact/mod.rs`), and
+`exact: true` keeps the raw numbers in them. ❌ Never let a tool's raw numbers leave the compact rows without the
+parameter: `raw_numbers_leave_only_where_exact_brings_them_back` holds the two together.
 
 ### The remainder: what the page didn't show
 
@@ -2126,12 +2158,12 @@ human-written (`AGENTS.md` § Principles, "Humans to humans").
 ## The size contract: a result never outgrows the caller's context
 
 Every result that carries a LIST is cut to `budget.rs`'s `MAX_TOOL_RESULT_TOKENS` through
-`tools::actions::fit_to_result_budget`, and reports `total` / `returned` / `truncated` so the model can say what it saw
-and ask for the rest. It applies to `list_dir` (children, under the caller's own `limit`), `list_pane_files` (entries,
-on top of its 200-row cap), `image_facts` (per-path rows, on top of the 2,000-char per-file text cap), `search_photos`
-(hits), `search` (entries, on top of its own 200-row cap), `inspect_file` (per-path rows, on top of the 16,000-char
-per-row window cap, with the rows it drops named in `unanswered`), the `operations_*` pages, and the suggested-ops reads
-(group summaries from `list_suggestions`, the op page from `get_suggestion_group`).
+`cmdr_tools::actions::fit_to_result_budget`, and reports `total` / `returned` / `truncated` so the model can say what it
+saw and ask for the rest. It applies to `list_dir` (children, under the caller's own `limit`), `list_pane_files`
+(entries, on top of its 200-row cap), `image_facts` (per-path rows, on top of the 2,000-char per-file text cap),
+`search_photos` (hits), `search` (entries, on top of its own 200-row cap), `inspect_file` (per-path rows, on top of the
+16,000-char per-row window cap, with the rows it drops named in `unanswered`), the `operations_*` pages, and the
+suggested-ops reads (group summaries from `list_suggestions`, the op page from `get_suggestion_group`).
 
 ⚠️ **`search` reports `matchCount`, which is NOT the `total` the rest of this list reports.** Everywhere else `total` is
 what the page was cut from, so `returned == total` means "you saw everything". A search's engine stops emitting rows at
@@ -2151,8 +2183,8 @@ and the system prompt requires the model to disclose "returned of total" wheneve
 
 ## The dispatch gate
 
-`../agent/tool_gate.rs::refuse_unavailable(call_id, tool, origin)` turns `admit`'s answer into a tool result the model
-can read, BEFORE `execute_tool`:
+`apps/desktop/src-tauri/src/agent/tool_gate.rs::refuse_unavailable(call_id, tool, origin)` turns `admit`'s answer into a
+tool result the model can read, BEFORE `execute_tool`:
 
 - A name outside the table ⇒ `{ available: false, requested, reason }`.
 - A call `admit` refuses ⇒ the same, plus the `refusal` token: `refusedInBackground` for a class that waits for a turn
@@ -2175,18 +2207,20 @@ key, since the action may still be running and a problem would trip the repeat b
 turn's Stop. ❌ Never derive it from the opener: a follow-up rides as `UserTurn::Outcomes` today, and the gate must hold
 if that wrapping ever changes.
 
-Every tool × every origin is tested against `admit` (`../agent/tool_gate.rs`), and one scripted turn per class runs
-through the real gate (`../agent/chat/runtime/class_smoke_tests.rs`). What the agent can do and what it can't finish
-alone are proven through whole turns with a fake frontend (`../agent/chat/runtime/capability_tests.rs`), called directly
-and through `use_tool`, and against the real webview (`apps/desktop/test/e2e-playwright/ask-cmdr-capability.spec.ts`).
+Every tool × every origin is tested against `admit` (`apps/desktop/src-tauri/src/agent/tool_gate.rs`), and one scripted
+turn per class runs through the real gate (`apps/desktop/src-tauri/src/agent/chat/runtime/class_smoke_tests.rs`). What
+the agent can do and what it can't finish alone are proven through whole turns with a fake frontend
+(`apps/desktop/src-tauri/src/agent/chat/runtime/capability_tests.rs`), called directly and through `use_tool`, and
+against the real webview (`apps/desktop/test/e2e-playwright/ask-cmdr-capability.spec.ts`).
 
 A refusal's `reason` says what's possible instead. ⚠️ Keep it accurate as the tiers grow: a model told a false limit
 either refuses the question or invents the answer.
 
 ### A propose result always answers `readyForReview`
 
-`true` when it staged, `false` when it didn't. `../agent/tool_gate.rs::ensure_review_verdict` holds it at `dispatch`'s
-single exit: `dispatch` is a two-line wrapper over `route_call`, so every branch funnels through one stamp.
+`true` when it staged, `false` when it didn't. `apps/desktop/src-tauri/src/agent/tool_gate.rs::ensure_review_verdict`
+holds it at `dispatch`'s single exit: `dispatch` is a two-line wrapper over `route_call`, so every branch funnels
+through one stamp.
 
 **It is a choke point rather than a stamp at each refusal site** because four sites already have to agree — the schema
 gate, `execute_tool`'s flattened `ToolError`, `propose_in_thread`'s, and the rename boundary's own typed refusals — and
@@ -2203,10 +2237,10 @@ a plan that DID stage can't be reported as staging nothing, which would be the s
 
 ### What a gate refusal says
 
-The schema gate (`tools/params.rs`) runs inside `route_call`, ahead of the branch, so it covers every agent call. It
-warns on `agent::tools`, carrying the typed `data` (which properties were wrong) beside the sentence. Before that line,
-a plan that never reached the proposal store was invisible: the log held the provider round trips and the repeat
-breaker's warn, and characterizing the report meant reading `main.db`'s conversation rows.
+The schema gate (`crates/cmdr-tools/src/params.rs`) runs inside `route_call`, ahead of the branch, so it covers every
+agent call. It warns on `agent::tools`, carrying the typed `data` (which properties were wrong) beside the sentence.
+Before that line, a plan that never reached the proposal store was invisible: the log held the provider round trips and
+the repeat breaker's warn, and characterizing the report meant reading `main.db`'s conversation rows.
 
 The refusal SENTENCE matters as much as the shape, and its rules live with the gate, not here: a per-row property sent
 at the top level is a `Misplaced` violation naming the row that takes it, because "propose_rename_plan has no volumeId
@@ -2224,13 +2258,13 @@ makes a rename plan's content claim checkable; the guardrail, its refusal shape,
 - `Index::list_children` / `dir_stats` / `dir_stats_batch` — volume-keyed: the caller names the volume the resolver
   placed, so a path can't pick a second index (`crates/cmdr-index/src/indexing/read/DETAILS.md`).
 - `crate::location` — the resolver every location-taking tool shares (§ The location contract).
-- `tools::resources::volumes::VolumeKind::token` — `pub(crate)` so the volume mapper reuses the one kind→token mapping.
-- `tools` re-exports `Access`, `execute_tool`, `tool_access`, `ToolError`, `ToolResult` as `pub(crate)` for the agent
-  runtime and the transport. `snapshot_volumes` and the `importance::snapshot_*` functions are `pub(crate)` too.
+- `resources::volumes::VolumeKind::token`: the volume mapper reuses the one kind→token mapping.
+- The crate's root exports `Access`, `execute_tool`, `tool_access`, `ToolError`, and `ToolResult` for the agent runtime
+  and the transport.
 
 ## Where whole calls get tested
 
 This layer covers the success path with per-tool pure-shaper tests (fixtures for the coverage flags) and the refusal
 path in full. A whole call through the real handlers needs an app with managed state, which the chat runtime's
 `capability_tests.rs` and `class_smoke_tests.rs` build on `mock_app`. The dispatch entry point the runtime calls is
-`agent::tool_gate::dispatch`; the declaration API is `tools::agent_tool_declarations`.
+`agent::tool_gate::dispatch`; the declaration API is `cmdr_tools::agent_tool_declarations`.

@@ -157,7 +157,7 @@ both tools is `crates/cmdr-tools/DETAILS.md` § "Adding a tool".
 - `run_test`: starts through the write engine on a real disk: a mirror, set-aside deletes, a skipped row, a target or
   source changed after the comparison, a folder holding hidden entries kept, type replacements as units, and a plan
   with nothing to do.
-- `crates/cmdr-tools/src/actions/compare_test.rs` covers `oneshot.rs` through the tool (counts, budget, cancel).
+- `apps/desktop/src-tauri/src/tool_cells/actions/compare_test.rs` covers `oneshot.rs` through the tool (counts, budget, cancel).
 - `steps_test`: drafting and the set-aside reserve. `preset_store_test`: the file, its envelope, and recovery.
   `last_settings_test`: one entry across a restart, and an older file's missing fields.
 - `apps/desktop/src-tauri/src/settings/sync.rs`'s own tests pin the parse defaults.

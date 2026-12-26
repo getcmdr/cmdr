@@ -159,6 +159,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-suggested-ops", Kind: KindApp, Glob: "crates/cmdr-suggested-ops/**"},
 	{Pkg: "cmdr-sync", Kind: KindApp, Glob: "crates/cmdr-sync/**"},
 	{Pkg: "cmdr-theme", Kind: KindApp, Glob: "crates/cmdr-theme/**"},
+	{Pkg: "cmdr-tools", Kind: KindApp, Glob: "crates/cmdr-tools/**"},
 	{Pkg: "cmdr-ui-state", Kind: KindApp, Glob: "crates/cmdr-ui-state/**"},
 	{Pkg: "cmdr-update-manifest", Kind: KindApp, Glob: "crates/cmdr-update-manifest/**"},
 	{Pkg: "cmdr-update-trust", Kind: KindApp, Glob: "crates/cmdr-update-trust/**"},
@@ -221,8 +222,8 @@ var rustWorkspaceConfigInputs = []string{
 // typed index (`error_reporter/triage_settings.rs`). Three are read at test time rather than embedded, which makes
 // them inputs all the same: the native-string resolver's tests read the message catalogs
 // (`intl/resolve.rs`), the agent view tests the tool-label key list
-// (`tools/tests/agent_view_tests.rs`), and the encoding-inspect tests their fixtures
-// (`tools/read/inspect/tests.rs`).
+// (`cmdr-tools/src/tests/agent_view_tests.rs`), and the encoding-inspect tests their fixtures
+// (`cmdr-tools/src/read/inspect/tests.rs`).
 //
 // A lane carries this whenever its own set covers the tree that does the
 // embedding, which is what `TestRustInputsCoverEveryEmbeddedFile` walks the whole
@@ -233,6 +234,7 @@ var rustWorkspaceConfigInputs = []string{
 var rustEmbeddedInputs = []string{
 	"CHANGELOG.md",
 	"apps/desktop/src/lib/ask-cmdr/ask-cmdr-tool-label-keys.ts",
+	"crates/cmdr-tools/src/tests/fixtures/tools_list_snapshot.json", // the app's transport tests embed the `tools/list` wire bytes
 	"apps/desktop/src/lib/commands/command-ids.ts",
 	"apps/desktop/src/lib/demo/engine-command-names.ts",
 	"apps/desktop/src/lib/intl/messages/**",
@@ -285,6 +287,14 @@ func rustScanInputs(kinds ...MemberKind) []string {
 // verdict however the workspace is arranged.
 var rustAppTreeInputs = inputs(
 	[]string{"apps/desktop/src-tauri/**"},
+	rustEmbeddedInputs,
+	agentDocExclusions,
+)
+
+// rustAppAndToolsInputs is for the app-tree scanners that walk the tools' crate too
+// (`ScannerJurisdiction.AndCrates`).
+var rustAppAndToolsInputs = inputs(
+	[]string{"apps/desktop/src-tauri/**", "crates/cmdr-tools/**"},
 	rustEmbeddedInputs,
 	agentDocExclusions,
 )

@@ -15,7 +15,7 @@
 //! or loop); an unreadable path is a typed miss. Every size carries its caveats in the string
 //! itself (`≥`, `~`), as `list_dir`'s do, and the answer counts the rows that have none.
 //!
-//! ❗ Pinned by the app's golden cells (`tools/tests/folder_sizes_golden_tests.rs`).
+//! ❗ Pinned by the app's golden cells (`apps/desktop/src-tauri/src/tool_cells/tests/folder_sizes_golden_tests.rs`).
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;

@@ -1,6 +1,6 @@
 //! The `find_copies` tool: for each file it's given, the files elsewhere that hold the same bytes.
 //! Proof, not a guess: same size is only how a candidate is found, and only a byte-for-byte
-//! comparison makes it a copy. `../DETAILS.md` § The tool catalog.
+//! comparison makes it a copy. `crates/cmdr-tools/DETAILS.md` § The tool catalog.
 //!
 //! - **Candidates come from the drive index by size**, through the search arenas
 //!   (`search::run_blocking_on`, one volume at a time): no migration, no stored hashes, no

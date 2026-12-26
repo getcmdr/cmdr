@@ -318,7 +318,7 @@
                     stopThemeFonts = initThemeFonts()
                 },
             },
-            // Questions a tool puts to a person (`tools/ask.rs`).
+            // Questions a tool puts to a person (`crates/cmdr-tools/src/ask.rs`).
             { name: 'toolAsk', run: setupToolAsk },
             // Set up the restricted-settings bridge (persists viewer-originated
             // setting changes; the viewer window has no store capability)

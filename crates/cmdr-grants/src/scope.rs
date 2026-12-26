@@ -33,7 +33,7 @@ pub enum NeverKind {
 }
 
 /// The host's one predicate for "this place is never grantable". The app implements it over
-/// `tools/sensitive.rs::never_grantable`, the only definition.
+/// `crates/cmdr-tools/src/sensitive.rs::never_grantable`, the only definition.
 pub trait NeverGrantable: Send + Sync {
     /// Why `place` is never grantable, or `None`. Judges the place's NAME, ❌ never what is there.
     fn never_grantable(&self, place: &PlaceFacts) -> Option<NeverKind>;

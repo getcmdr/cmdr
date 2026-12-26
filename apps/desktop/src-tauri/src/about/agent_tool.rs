@@ -1,6 +1,6 @@
 //! The app's answer to the agent tools' `About` seam: the card's own host
 //! (`lookup.rs`), the one gathering path "Tell me about this" takes. `lib.rs` hands it to
-//! `tools::hosted`, which names no part of `about`.
+//! `cmdr_tools::hosted`, which names no part of `about`.
 
 use std::future::Future;
 use std::pin::Pin;

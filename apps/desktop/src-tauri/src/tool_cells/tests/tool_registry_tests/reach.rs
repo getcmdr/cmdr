@@ -83,7 +83,7 @@ const EXPECTED_PANE_REACH_TOOL_NAMES: &[&str] = &[
 ];
 
 /// How a scope-filtering tool's filter stands: `Pending` until the commit that implements it names the cell that
-/// proves it, under `tools::granted`.
+/// proves it, under `cmdr_tools::granted`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ScopeFilter {
     Pending,
@@ -264,7 +264,7 @@ fn every_scope_filter_names_a_cell_that_exists() {
             Some(("jobs_tests", _)) => include_str!("../../granted_jobs_tests.rs"),
             Some(("volumes_tests", _)) => include_str!("../../granted_volumes_tests.rs"),
             Some(("views_tests", _)) => include_str!("../../granted_views_tests.rs"),
-            _ => panic!("'{tool}' names no module of `tools::granted`: {cell}"),
+            _ => panic!("'{tool}' names no module of `cmdr_tools::granted`: {cell}"),
         };
         let name = cell.rsplit("::").next().unwrap_or_default();
         assert!(

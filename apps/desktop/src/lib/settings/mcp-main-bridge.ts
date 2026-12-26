@@ -256,7 +256,7 @@ function optionLabel(def: SettingDefinition, value: unknown): string | null {
   return def.constraints?.options?.find((option) => option.value === value)?.label ?? null
 }
 
-/** What the registry says about a setting and this value, for `tools/ask_plans.rs` to decide on. */
+/** What the registry says about a setting and this value, for `crates/cmdr-tools/src/ask_plans.rs` to decide on. */
 function describeSetting(settingId: string, value: unknown): Record<string, unknown> | null {
   const def = getSettingDefinition(settingId)
   if (!def) return null

@@ -661,7 +661,7 @@ fn threshold_note() -> String {
 }
 
 /// `cmdr://importance`'s query, parsed, with `path` and `under` read through the agent's path door
-/// (`tools/agent_path.rs`), as `folder_importance` and `important_folders` read theirs: `~`
+/// (`crates/cmdr-tools/src/agent_path.rs`), as `folder_importance` and `important_folders` read theirs: `~`
 /// expands, a `..` is the volume's answer, and a refusal is the same typed tool error, naming
 /// the query key. A store row is keyed by its resolved place, so the raw text would read a
 /// wrong row.

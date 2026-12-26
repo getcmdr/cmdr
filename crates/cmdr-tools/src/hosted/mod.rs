@@ -23,7 +23,7 @@ const _: () = assert!(MAX_TOOL_RESULT_TOKENS >= 8_000);
 
 pub mod content_gate;
 mod directory_sort_mode;
-pub mod index_reads;
+pub(crate) mod index_reads;
 mod live_listing;
 pub(crate) mod log_reads;
 pub(crate) mod operation_credit;

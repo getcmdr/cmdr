@@ -4,7 +4,7 @@
 //! `AppData/Local/Google/Chrome` just as Windows does. What differs per OS is only where the
 //! host keeps its own per-user dirs when it moved them, which `super::platform` answers.
 //!
-//! Where each location comes from, with its evidence: `../DETAILS.md` § The protected locations.
+//! Where each location comes from, with its evidence: `crates/cmdr-tools/DETAILS.md` § The protected locations.
 
 use super::Protected;
 use Dir::{Anywhere, Home, MacCaches, MacSupport, WinLocal, WinRoaming, XdgCache, XdgConfig, XdgData};

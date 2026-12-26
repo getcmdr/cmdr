@@ -1,5 +1,5 @@
 //! One table, one axis: every tool's class, and what `admit` makes of it across the table. The matrix
-//! itself, cell by cell, is in `tools/policy.rs`; the fence per origin is in `agent/tool_gate.rs`.
+//! itself, cell by cell, is in `crates/cmdr-tools/src/policy.rs`; the fence per origin is in `agent/tool_gate.rs`.
 //!
 //! **The agent can start anything. A person finishes anything sensitive.** No structural check can
 //! prove what a handler does, so each class that changes something is authored by hand below: adding
@@ -25,7 +25,7 @@ const OFF_DIRECT: Caller = Caller::External { direct: false };
 /// `multi_rename` stages its ready rows as a rename group on the same spine, and its handler
 /// (`actions/multi_rename.rs`) only reads the pane's cached listing and writes the proposal rows.
 ///
-/// `propose_server` (`tools/suggestions/server.rs`) stages one zero-op server group: it reads the
+/// `propose_server` (`crates/cmdr-tools/src/suggestions/server.rs`) stages one zero-op server group: it reads the
 /// saved-server stores in memory, writes the proposal rows, takes no secret, contacts no server, and
 /// refuses on a turn the user didn't start. The user's click is what saves.
 const EXPECTED_PROPOSE_TOOL_NAMES: &[&str] = &[
@@ -41,11 +41,11 @@ const EXPECTED_MEMORY_TOOL_NAMES: &[&str] = &["memory_write", "memory_edit"];
 
 /// Each opens a session to a place the user saved, with credentials the user stored.
 ///
-/// `connect_volume` (`tools/connect.rs`): dials only a saved, unregistered place through
+/// `connect_volume` (`crates/cmdr-tools/src/connect.rs`): dials only a saved, unregistered place through
 /// `saved_servers::connect_saved_place` with no secret and no account, hands a dropped one to the
 /// frontend's reconnect manager, and takes no address, secret, or account parameter.
 ///
-/// `upgrade_smb_to_direct` (`tools/actions/async_tools.rs`): moves a share that's already mounted
+/// `upgrade_smb_to_direct` (`crates/cmdr-tools/src/actions/async_tools.rs`): moves a share that's already mounted
 /// to a direct session, with credentials the user stored.
 const EXPECTED_SESSION_TOOL_NAMES: &[&str] = &["connect_volume", "upgrade_smb_to_direct"];
 
@@ -116,7 +116,7 @@ const EXPECTED_DEV_ONLY_TOOL_NAMES: &[&str] = &[
 ];
 
 /// Ask Cmdr's alone: an outside client is never told these exist. Read the handler: `list_ssh_hosts`
-/// (`tools/ssh_hosts.rs`) answers the alias names of `~/.ssh/config` and their count, nothing else.
+/// (`crates/cmdr-tools/src/ssh_hosts.rs`) answers the alias names of `~/.ssh/config` and their count, nothing else.
 const EXPECTED_ASK_CMDR_ONLY_TOOL_NAMES: &[&str] = &["list_ssh_hosts"];
 
 /// The name of every table entry with this class.

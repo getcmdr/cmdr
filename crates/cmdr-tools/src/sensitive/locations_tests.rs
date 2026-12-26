@@ -772,6 +772,7 @@ fn a_backed_up_home_keeps_its_home_anchored_rules() {
 
 fn moved(dirs: &[(Dir, &str)]) -> Vec<(Dir, PathBuf)> {
     dirs.iter()
+        // allowed-native-text: native spellings, written in the table
         .map(|(dir, path)| (*dir, Path::new(path).to_path_buf()))
         .collect()
 }

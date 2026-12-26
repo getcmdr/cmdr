@@ -40,7 +40,7 @@ use super::ToolError;
 use super::refusal_tokens::{self, RefusalToken};
 use cmdr_fs::typed_path_host::AppHost;
 
-pub mod scoped;
+pub(crate) mod scoped;
 
 /// How a tool uses the place a path names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

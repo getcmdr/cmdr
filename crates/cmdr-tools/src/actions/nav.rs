@@ -603,7 +603,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(
             if !["left", "right"].contains(&pane) {
                 return Err(ToolError::invalid_params("pane must be 'left' or 'right'"));
             }
-            // No `..` reaches here: the dispatch's path door (`tools/agent_path.rs`) answered
+            // No `..` reaches here: the dispatch's path door (`crates/cmdr-tools/src/agent_path.rs`) answered
             // it as the volume does, so the pane never stands on a path holding one (rows
             // under it would refuse every delete as a sender bug, `wire_path.rs`).
 

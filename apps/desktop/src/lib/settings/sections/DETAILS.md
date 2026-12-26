@@ -270,7 +270,7 @@ sections compose).
 - **`McpServerSection.svelte`**: `AI > MCP server`: one unlabeled `SectionCard` wrapping the enable switch, port row,
   and the live port-status block, gated via `anyVisible(shouldShow, 'developer.mcpEnabled', 'developer.mcpPort')`. (The
   `developer.mcp*` id prefix is a stable persistence key; homing the setting under AI doesn't touch it.) There's no
-  direct mode switch: direct mode comes from the environment only (`src-tauri/src/tools/DETAILS.md` § Direct mode).
+  direct mode switch: direct mode comes from the environment only (`crates/cmdr-tools/DETAILS.md` § Direct mode).
   Verbose logging is NOT a section here: `developer.verboseLogging` lives in Advanced's "Logging" card (see
   `AdvancedSection` below), whose open-log and copy-diagnostics action buttons ride the Advanced per-card "extra
   content" mechanism.

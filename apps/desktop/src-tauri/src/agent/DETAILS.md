@@ -34,12 +34,12 @@ The backend modules:
   servers: `../suggested_ops/DETAILS.md`.
 - `tool_gate.rs`: the dispatch that shapes what `admit` decides, before `execute_tool`, plus `line/`, what the rail says
   about a call. Its `propose_rename_plan` branch skips `execute_tool`, so it runs the schema gate and the path door
-  (`../tools/agent_path.rs`) itself. Depth: `line/DETAILS.md`, `../tools/DETAILS.md` § The dispatch gate and § An
+  (`crates/cmdr-tools/src/agent_path.rs`) itself. Depth: `line/DETAILS.md`, `crates/cmdr-tools/DETAILS.md` § The dispatch gate and § An
   agent's path.
-- `../tools/`: the toolset, a sibling of this module: one table for both callers (agent decision D49, extend-don't-fork),
+- `crates/cmdr-tools/src/`: the toolset, a sibling of this module: one table for both callers (agent decision D49, extend-don't-fork),
   the handlers/result shapes that reuse the shipped cores
   (drive index, importance, operation log, volumes, app state, the file viewer), and the propose and memory tiers. Depth:
-  `../tools/DETAILS.md`.
+  `crates/cmdr-tools/DETAILS.md`.
 - `chat/`: the chat runtime (single-flight per thread, per-message budgets, cancellation, typed errors,
   crash-safe persistence, the `AgentChatEvent` seam) and the pure, TDD-heavy context-assembly core (stable prefix,
   elide-only compaction, the fresh context envelope on the latest user turn only). `chat/session.rs` is what a turn
@@ -58,7 +58,7 @@ The backend modules:
 ## The promise
 
 **The agent can start anything. A person finishes anything sensitive.** This is the canonical statement; the matrix behind
-it is `../tools/DETAILS.md` § The rule, and `chat/runtime/capability_tests.rs` proves it through whole turns.
+it is `crates/cmdr-tools/DETAILS.md` § The rule, and `chat/runtime/capability_tests.rs` proves it through whole turns.
 
 - **On a turn the user started**, the agent works the app, opens the dialog or editor a person confirms, and asks a person
   before anything `Sensitive`. Only `tag`, a named `mkdir` or `mkfile` (`LightWrite`, the one written exception, accepted by
@@ -95,7 +95,7 @@ file does not contain, and the model would reason about a file shape that isn't 
 `separator_owed` flag rather than testing `returned > 0`. The same rule, and the reason behind it, is in
 `crates/cmdr-viewer/DETAILS.md` § "Rows, not lines"; this note exists because the agent path is the one that looks like it
 could ignore it. This is the privacy line, and it's structural: the one content read is `Access::ReadContents`, hand-allowlisted, and
-`tools::policy::admit` is the only thing deciding who may run what. A new KIND of content egress (a new tool, or a new field on an existing one) is a disclosure-copy change plus a
+`cmdr_tools::policy::admit` is the only thing deciding who may run what. A new KIND of content egress (a new tool, or a new field on an existing one) is a disclosure-copy change plus a
 `CLOUD_AI_CONSENT_VERSION` bump (`ai::cloud_consent`), never a silent widening; `docs/security.md` § Cloud AI egress,
 the user-facing account, has to move with it.
 
@@ -120,23 +120,23 @@ follow-up gets a typed `refusedInBackground`
 (`EXPECTED_SESSION_TOOL_NAMES`), for the reason the other two have one. Third, what a `Session` tool may dial: a SAVED
 place, by volume id, with STORED credentials only. It can't add a host, type a password, or approve a key, which is
 exactly what an injected filename would want. `connect_volume` and `upgrade_smb_to_direct` are on the allowlist
-(`../tools/DETAILS.md` § Connecting a saved place). No egress moves, so consent doesn't either (invariant 8).
+(`crates/cmdr-tools/DETAILS.md` § Connecting a saved place). No egress moves, so consent doesn't either (invariant 8).
 
 **Where a proposal LIVES.** `crates/cmdr-main-db/src/proposals/`, the durable spine in `main.db`, for every verb including rename. Its
 claim transaction binds an approval to a server-owned acceptance record rather than to the client's word. Proposals have
 no expiry; the one thing deliberately held in memory instead is a rename's ACCEPTED preflight, so a restart forces a
-fresh one (`../tools/propose/DETAILS.md`).
+fresh one (`crates/cmdr-tools/src/propose/DETAILS.md`).
 
 **What a `Propose` tool may do.** Stage a proposal and open a review surface. That is its entire power: no filesystem
 write, no silent config mutation, no self-approval. Because no structural check can prove a handler doesn't mutate,
 `Propose` tools are an explicit hand-authored allowlist (`EXPECTED_PROPOSE_TOOL_NAMES` in
-`../tools/tests/tool_registry_tests/access.rs`) rather than something inferred — adding one is a deliberate act a human signs off,
+`crates/cmdr-tools/src/tests/tool_registry_tests/access.rs`) rather than something inferred — adding one is a deliberate act a human signs off,
 having read the handler. It holds four names: `multi_rename`, `propose_rename_plan`, `propose_suggestions`, and `propose_server`
 (a server to save, or a change to a saved one: no secret in either direction, no contact with any server, and only on a
-turn the user started; `../tools/suggestions/DETAILS.md` § Proposing a server).
+turn the user started; `crates/cmdr-tools/src/suggestions/DETAILS.md` § Proposing a server).
 
 **The names in the user's SSH config** reach the provider when the model runs `list_ssh_hosts`, on a turn the user started:
-names only, and what they stand for stays home (`../tools/suggestions/DETAILS.md` § By a name in the SSH config). The
+names only, and what they stand for stays home (`crates/cmdr-tools/src/suggestions/DETAILS.md` § By a name in the SSH config). The
 disclosure names it.
 
 **Consent is unaffected.** Proposals flow agent → user, never to the provider. `Propose` adds no egress, so the
@@ -166,7 +166,7 @@ Each line is a pointer, not a restatement: the mechanism lives in the doc named 
 5. **Assistant prose is never modified.** A tool CALL may be collapsed when it is a rename plan the store no longer
    holds live; prose never. Nothing collapses calls today, so the narrowed form is a contract for whoever builds it.
 6. **A content claim needs a delivery the ledger recorded, in that thread.** Digests, envelopes, patterns, and
-   summaries describe deliveries and are never deliveries. `../tools/propose/CLAUDE.md`, `../tools/propose/DETAILS.md`
+   summaries describe deliveries and are never deliveries. `crates/cmdr-tools/src/propose/CLAUDE.md`, `crates/cmdr-tools/src/propose/DETAILS.md`
    § Evidence.
 7. **The agent can start anything; a person finishes anything sensitive** (§ The promise). Approval originates in the
    frontend as a user action, and no tool approves a proposal, confirms a dialog, or answers an Ask for the agent. It writes
@@ -179,20 +179,20 @@ Each line is a pointer, not a restatement: the mechanism lives in the doc named 
    missing credential answers `needsCredentials` and raises nothing. A proposal may describe a server to save or a
    change to a saved one; it carries no secret, and only the user's approval saves it. `CLAUDE.md`, § The agent can
    propose above,
-   `../tools/DETAILS.md` § The rule, `crates/cmdr-agent-memory/DETAILS.md`, `../tools/DETAILS.md` § The dispatch gate.
+   `crates/cmdr-tools/DETAILS.md` § The rule, `crates/cmdr-agent-memory/DETAILS.md`, `crates/cmdr-tools/DETAILS.md` § The dispatch gate.
 8. **No new egress category without a `CLOUD_AI_CONSENT_VERSION` bump**, and no bump without revisiting the whole
    disclosure (`ai::cloud_consent`, `../ai/DETAILS.md` § Cloud AI consent). `CLAUDE.md`.
 9. **Every cut, cap, or trim is visible** in the result, the log, and (where the user could be misled) the UI.
    `chat/CLAUDE.md`, `chat/DETAILS.md` § Reporting what a turn cost.
 10. **A user-edited name needs no evidence, never claims any, and never inherits the model's**, and it invalidates the
-    accepted preflight so no name reaches the filesystem unchecked. `../tools/propose/CLAUDE.md`,
-    `../tools/propose/DETAILS.md` § Revising one row.
+    accepted preflight so no name reaches the filesystem unchecked. `crates/cmdr-tools/src/propose/CLAUDE.md`,
+    `crates/cmdr-tools/src/propose/DETAILS.md` § Revising one row.
 11. **Every row that reaches the filesystem was preflighted with a fingerprint the writer rechecks.** No path around the
     proposal may skip it. `crates/cmdr-main-db/src/proposals/CLAUDE.md`, `suggestion_answers/DETAILS.md` § The approval bridge. Compress is the
     documented single exception, and that `DETAILS.md` says what would make it stop being safe.
 12. **Evidence validation proves the model READ something, never that the name is right.** So the review surface must
     show how thin a match is, and the offline eval targets the genuine-quote-wrong-name case rather than asserting a
-    refusal that is impossible without understanding the image. `../tools/propose/DETAILS.md` § Coverage,
+    refusal that is impossible without understanding the image. `crates/cmdr-tools/src/propose/DETAILS.md` § Coverage,
     § The name-quality eval.
 
 ## Principles
@@ -242,14 +242,14 @@ Vocabulary: "the agent" is this feature; external MCP clients are "outside clien
 - **D5**: Everything keys by `(volume_id, rel_path)`, and a `volumes` table ships early. Why: NAS, S3, and FTP need
   arrives soon, and retrofitting keys is brutal. Partly built: agent rows key by volume, and the tools speak the
   `Location` vocabulary (`src/location/`): inputs take `path` + optional `volumeId`, outputs carry `location`, and one
-  resolver places both (`../tools/DETAILS.md` § The location contract). No `volumes` table, no stable volume identity yet.
+  resolver places both (`crates/cmdr-tools/DETAILS.md` § The location contract). No `volumes` table, no stable volume identity yet.
   ❌ Never mint a parallel pair type.
 - **D6**: Only the local volume is active at first; SMB, MTP, and S3 knowledge deferred. Why: staleness and reconnect
   semantics differ per volume type; don't block the spine on them.
 - **D7**: Staleness is per volume and first-class; the agent caveats answers ("as of May 28"). Why: it makes answering
   about unmounted volumes possible (an offline index of the NAS). Built for reads: `list_volumes` dates a
   not-connected volume's index (`stale` + `asOf`), and `list_dir` and `search` answer from it (`source:
-  offlineIndex`, `../tools/DETAILS.md` § The honesty contract).
+  offlineIndex`, `crates/cmdr-tools/DETAILS.md` § The honesty contract).
 - **D8**: A deterministic importance scorer gates summaries and event interest, and informs the model. Why: fast, free,
   testable. Built, superseded in placement: a neutral subsystem (`crates/cmdr-index/src/importance/`) with its own
   per-volume `importance.db`, not a column in the drive index.
@@ -344,7 +344,7 @@ Vocabulary: "the agent" is this feature; external MCP clients are "outside clien
   privacy posture. Unbuilt.
 - **D49**: One tool registry, agent-first; outside clients get the same surface. Why: the interface stays natural for its
   primary caller, with one write path for all AI. Built: one `mcp_tools!` table with no per-caller list, where a tool is
-  reachable by both callers or its entry says why not (`../tools/DETAILS.md` § The rule).
+  reachable by both callers or its entry says why not (`crates/cmdr-tools/DETAILS.md` § The rule).
 - **D50**: The index relocation migrates by moving files when cheap; a full rescan is the acceptable fallback. Why:
   kind to existing users without heavy migration code. Unbuilt (see D2).
 - **D51**: The agent is enabled from the onboarding AI step, gated on a working key, after the FDA step. Why: it meets
@@ -363,9 +363,9 @@ Vocabulary: "the agent" is this feature; external MCP clients are "outside clien
   protects attention, which is only spent on screen. The first half is built; the cap waits on D39.
 - **D58**: Every agent tunable is exposed in Settings. Why: better too many dials than hidden behavior. Flagged for
   revisit: the main UI may keep ~3 dials with the tail in an advanced section.
-- **D59**: Gating is structural: each registry entry declares its access, and `tools::policy::admit` alone decides, pinned
+- **D59**: Gating is structural: each registry entry declares its access, and `cmdr_tools::policy::admit` alone decides, pinned
   by a matrix over every class and caller. Why: "holds the token but doesn't use it" is policy, not construction. Built
-  (`../tools/DETAILS.md` § The rule).
+  (`crates/cmdr-tools/DETAILS.md` § The rule).
 - **D60**: User-granted autonomy is an auto-apply policy on the proposal pipeline's apply step (a Settings toggle,
   default off), never raw tool exposure; the toggle is changeable only in the Settings UI, never via `set_setting` or
   the agent. A CLI flag was rejected: it's invisible to whoever reviews what the app may do. Why: drop only the review

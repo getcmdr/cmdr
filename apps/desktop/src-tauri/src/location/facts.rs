@@ -111,7 +111,7 @@ fn note_live_root(id: &str, volume: &dyn cmdr_fs::volume::Volume) {
 
 /// Every volume the app knows right now: registered ones (live), then the saved servers,
 /// saved SMB shares, and listed devices that aren't registered. The app's answer to
-/// `cmdr-agent-tools`' `VolumeFacts` seam (`tools/hosted/volume_facts.rs`).
+/// `cmdr-agent-tools`' `VolumeFacts` seam (`crates/cmdr-tools/src/hosted/volume_facts.rs`).
 pub(crate) async fn now() -> VolumeFacts {
     let manager = get_volume_manager();
     let mut volumes: Vec<VolumeFact> = Vec::new();
