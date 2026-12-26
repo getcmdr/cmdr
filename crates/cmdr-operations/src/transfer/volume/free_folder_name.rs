@@ -3,14 +3,15 @@
 //!
 //! ❗ It takes both the driver's look (`landing.rs`) and the walk's create to keep it new:
 //! a person who paused the copy, or another app, can make a folder of that name
-//! between the two. The create says so then ([`CreatedPaths::root_is_taken`]), and the copy
-//! moves on to the next name, ❌ never into what's there.
+//! between the two. The create says so then ([`CreatedPaths::take_root_is_taken`]), and the copy
+//! moves on to the next name, ❌ never into what's there. Only while something IS there: a
+//! WebDAV server that doesn't make folders answers the 405 of a taken name to every one.
 //!
 //! Unlike `naming.rs`'s pick for a clash, the name asked for is a candidate itself, and a
 //! destination that can't answer ends the search: a guess of "free" would merge into
 //! whatever is there.
 //!
-//! [`CreatedPaths::root_is_taken`]: super::merge_ctx::CreatedPaths::root_is_taken
+//! [`CreatedPaths::take_root_is_taken`]: super::merge_ctx::CreatedPaths::take_root_is_taken
 
 use std::sync::Arc;
 
@@ -27,6 +28,10 @@ use super::transfer_error::{AtPath, PathedVolumeError, WriteFailure, failed_path
 /// How many names are tried before the search gives up, as `naming.rs`'s is.
 const MOST_ATTEMPTS: u32 = 1000;
 
+/// How many names in a row may be taken between the look and the create. Each is somebody
+/// making that very folder in that very moment, so a disk that gets here isn't one to wait for.
+const MOST_NAMES_TAKEN: u32 = 100;
+
 /// `path`, or the first of `path (1)`, `path (2)`, … that nothing has: no file, no folder,
 /// and no link either, whether or not it leads anywhere. Spelled as the destination spells
 /// a new name.
@@ -42,23 +47,28 @@ pub(super) async fn free_folder_name(
     first_free(state, dest_volume, path, Some(path.to_owned())).await
 }
 
-/// The next free name after `taken`, whose create found something there.
+/// The next free name after `taken`, whose create answered "already there", the
+/// `names_taken`th to. `None` when the create's own answer ends the copy: nothing is there, so
+/// the next name would fare no better, or it was one too many.
 ///
 /// # Errors
 ///
-/// [`free_folder_name`]'s, and `Cancelled` once the operation is told to stop: a
-/// destination that calls every name taken would keep it here.
+/// [`free_folder_name`]'s, and `Cancelled` once the operation is told to stop.
 pub(super) async fn next_free_folder_name(
     state: &Arc<WriteOperationState>,
     dest_volume: &Arc<dyn Volume>,
     taken: &AppPath,
-) -> Result<AppPathBuf, WriteOperationError> {
+    names_taken: u32,
+) -> Result<Option<AppPathBuf>, WriteOperationError> {
     if state.stop_or_park_async().await {
         return Err(WriteOperationError::Cancelled {
             message: "Operation cancelled by user".into(),
         });
     }
-    first_free(state, dest_volume, taken, None).await
+    if names_taken >= MOST_NAMES_TAKEN || !is_taken(state, dest_volume, taken).await? {
+        return Ok(None);
+    }
+    first_free(state, dest_volume, taken, None).await.map(Some)
 }
 
 /// The first free one of `asked_first` and the numbered names after `path`.

@@ -12,13 +12,13 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use super::TransferTree;
 use super::keys::TreePath;
 use super::model::{NodeId, NodeKind};
-use crate::types::WriteOperationError;
+use crate::types::{TransferLeaves, WriteOperationError};
 
 /// An operation's tree as its drivers see it: cheap to clone, and silent when
 /// the operation has none.
@@ -119,6 +119,14 @@ impl TreeReporter {
     pub(crate) fn empty_folders_in_place(&self) {
         if let Some(tree) = &self.0 {
             tree.mutate(|model| model.empty_folders_created());
+        }
+    }
+
+    /// The one source lands at `landing` after all: a folder that must be new counted its name
+    /// up. A failure in there finds its row from here on.
+    pub(crate) fn only_source_lands_at(&self, landing: &AppPath) {
+        if let (Some(tree), Some(name)) = (&self.0, landing.file_name()) {
+            tree.mutate(|model| model.landing.leaves = TransferLeaves::single(name.wire()));
         }
     }
 

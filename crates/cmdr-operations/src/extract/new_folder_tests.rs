@@ -12,11 +12,11 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{EntryKind, InMemoryVolume, SpaceInfo, Volume, VolumeError};
 
-use super::test_support::{Scene, WITHIN, settled};
+use super::test_support::{Scene, WITHIN, refusal, settled};
 use crate::event_sinks::CollectorEventSink;
 use crate::fat_on_linux_test_support::FatOnLinux;
 use crate::testing::{TestOperationLog, app_path_buf};
-use crate::types::{ConflictResolution, ExtractLanding, VolumeCopyConfig};
+use crate::types::{ConflictResolution, ExtractLanding, VolumeCopyConfig, WriteOperationError};
 
 /// When [`MeddledDisk`] meddles, once.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,6 +36,18 @@ struct MeddledDisk {
     inner: Arc<dyn Volume>,
     meddle: Mutex<Option<(When, Meddle)>>,
     refuses: Option<char>,
+    makes: Makes,
+}
+
+/// What comes of making a folder on a [`MeddledDisk`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Makes {
+    TheFolder,
+    /// "Already there", with nothing there: a WebDAV server that doesn't do MKCOL answers the
+    /// 405 of a taken name.
+    Nothing,
+    /// "Already there", since somebody made one of that name right before, every time.
+    SomebodyElses,
 }
 
 impl MeddledDisk {
@@ -86,7 +98,12 @@ crate::forward_volume_methods!(impl Volume for MeddledDisk, inner => every_other
         Box::pin(async move {
             self.takes(path)?;
             self.now(When::Making);
-            self.inner.create_directory(path).await
+            match self.makes {
+                Makes::TheFolder => return self.inner.create_directory(path).await,
+                Makes::Nothing => {}
+                Makes::SomebodyElses => self.inner.create_directory(path).await?,
+            }
+            Err(VolumeError::AlreadyExists(path.as_str().to_string()))
         })
     }
 });
@@ -97,6 +114,7 @@ fn meddle(scene: &Scene, when: When, what: impl FnOnce() + Send + 'static) {
         inner: Arc::clone(&scene.disk),
         meddle: Mutex::new(Some((when, Box::new(what)))),
         refuses: None,
+        makes: Makes::TheFolder,
     };
     scene.engine.volumes().register("meddled", Arc::new(disk));
 }
@@ -221,6 +239,7 @@ async fn an_own_folder_the_destination_refuses_takes_the_archives_name() {
                 inner: Arc::new(memory),
                 meddle: Mutex::new(None),
                 refuses: Some(':'),
+                makes: Makes::TheFolder,
             })
         };
         scene.engine.volumes().register("share", Arc::clone(&share));
@@ -251,6 +270,7 @@ async fn an_archives_name_the_destination_refuses_too_is_asked_about() {
         inner: Arc::new(memory),
         meddle: Mutex::new(None),
         refuses: Some(':'),
+        makes: Makes::TheFolder,
     });
     scene.engine.volumes().register("share", Arc::clone(&share));
     scene.archive("a: trip.zip", &links_archive(LinksFormat::Zip, REFUSED));
@@ -272,4 +292,46 @@ async fn an_archives_name_the_destination_refuses_too_is_asked_about() {
     settled(&events).await;
     let listed = share.list_directory(&app_path_buf("/new"), None).await;
     assert_eq!(listed.expect("the folder").len(), 0);
+}
+
+/// "Already there" for every name ends the extract, ❌ never a hunt through (1), (2), (3)…: at once
+/// where nothing is there, and after a while where something always is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_disk_that_takes_no_new_folder_ends_the_extract() {
+    for (makes, most) in [(Makes::Nothing, 0), (Makes::SomebodyElses, 100)] {
+        let scene = Scene::new();
+        let share: Arc<dyn Volume> = Arc::new(MeddledDisk {
+            inner: Arc::new(InMemoryVolume::new("Share").with_space_info(1_000_000, 900_000)),
+            meddle: Mutex::new(None),
+            refuses: None,
+            makes,
+        });
+        scene.engine.volumes().register("share", Arc::clone(&share));
+        scene.archive(
+            "photos.zip",
+            &links_archive(LinksFormat::Zip, &[LinkItem::File("a.txt", b"a")]),
+        );
+        let events = Arc::new(CollectorEventSink::new());
+        let into = "/new".to_string();
+        let started = scene
+            .start_onto(
+                "share",
+                into,
+                "photos.zip",
+                ExtractLanding::OwnFolder,
+                overwriting(),
+                &events,
+            )
+            .await;
+        started.expect("the extract starts");
+        settled(&events).await;
+        let why = refusal(&events);
+        assert!(
+            matches!(why, WriteOperationError::DestinationExists { .. }),
+            "{makes:?}: {why:?}"
+        );
+        let listed = share.list_directory(&app_path_buf("/new"), None).await;
+        let left = listed.expect("the folder").len();
+        assert!(left <= most, "{makes:?}: {left}");
+    }
 }

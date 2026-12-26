@@ -477,9 +477,14 @@ impl<'a> Walk<'a, '_> {
                         };
 
                         // ❗ A folder that must be new takes another name, ❌ never a merge
-                        // (`free_folder_name.rs`). One of its own that a dropped server made
-                        // without saying so counts as taken too, and stays there empty.
-                        if level_pre_existed && *source_path == *self.root && state.root_must_be_new() {
+                        // (`free_folder_name.rs`). ❗ Its own, made before a drop that ran this
+                        // prepare again, isn't taken. One a dropped server made without saying
+                        // so does count as taken, and stays there empty.
+                        if level_pre_existed
+                            && *source_path == *self.root
+                            && state.root_must_be_new()
+                            && !created.made_folder(dest_path_app)
+                        {
                             created.note_root_is_taken();
                             return Err(VolumeError::AlreadyExists(failed_path_text(dest_path_app)));
                         }
