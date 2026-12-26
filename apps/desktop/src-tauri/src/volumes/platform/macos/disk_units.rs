@@ -16,14 +16,18 @@ pub(crate) struct MountedVolume {
     pub(crate) bsd_name: String,
     /// The BSD unit of its whole disk: the `N` of every `diskNsM` on it.
     pub(crate) whole_unit: u32,
+    /// The volume's UUID, `None` when DiskArbitration names none.
     pub(crate) volume_uuid: Option<String>,
+    /// Where it's mounted.
     pub(crate) path: PathBuf,
 }
 
 /// What DiskArbitration says about one BSD node.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct NodeFacts {
+    /// The BSD unit of its whole disk.
     pub(crate) whole_unit: u32,
+    /// The volume's UUID, `None` when it names none.
     pub(crate) volume_uuid: Option<String>,
 }
 
