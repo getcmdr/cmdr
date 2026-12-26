@@ -105,8 +105,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `disconnect_place`, `set_place_pinned`, `set_place_auto_reconnect`, `forget_server`, `forget_server_secret`,
   `update_saved_server`, and `saved_server_id` (the id a save is found by, from the same id funnel the listing uses:
   ❌ never by comparing a typed address with the listed one, which the stores normalize). Every core under
-  these commands (the listing, the saves and edits, the dial, and the wire vocabulary: `ServerTarget`,
-  `ServerConnectOutcome`, `SavedPlaceRefusal`, `SavedServer`, `SavedPlace`, `ServerProtocol`, `ServerNameSource`) lives
+  these commands (the listing, the saves and edits, the dial, and how one ended: `ServerConnectOutcome`,
+  `SavedPlaceRefusal`; the other wire types are `cmdr-saved-servers`') lives
   in `saved_servers/` (`apps/desktop/src-tauri/src/saved_servers/CLAUDE.md`), below `commands` so Ask Cmdr reads and saves through the same
   functions; this file re-exports what the wire needs.
   - `list_saved_servers` names an SFTP or WebDAV account by its label and publishes `name_source: fallback` when
@@ -158,7 +158,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
     `saved_servers/saves.rs` takes it from there: no id builds the `KnownSftpServer` / `KnownWebdavServer` and calls
     `*_volume_wiring::save_without_connecting` directly (there is no per-protocol command behind it any more); an id
     saves in place when the address is the same, else MOVES the server to the new one (`server_move.rs`). It answers a
-    typed `SavedServerOutcome` (`network/saved_server_fields.rs`), and a refusal writes nothing:
+    typed `SavedServerOutcome` (`crates/cmdr-saved-servers/src/server_fields.rs`), and a refusal writes nothing:
     `start_folder_outside_root` (connected or not), for a connected place, whose edit applies live, `root_not_found`,
     `start_folder_not_found`, and `unreachable` (`network/DETAILS.md` § "Editing a connected place"), and for a move
     `address_taken`, `secret_not_moved`, and `account_changed`. An id nothing is saved under any more answers

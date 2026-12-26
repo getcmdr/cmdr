@@ -15,8 +15,9 @@ use cmdr_s3::{S3ConnectError, S3ConnectionParams, S3Volume, UnattendedReconnect}
 
 use super::connect_wiring::{self, AttemptTable};
 use super::one_shot_credentials::{self, SecretOffer};
-use super::s3_known_places::{self, KnownS3Place, S3ProviderChoice};
-use super::saved_server_fields::SavedServerOutcome;
+use super::s3_known_places;
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
+use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
 
 /// What a connect attempt produced, in the terms a sign-in UI branches on.
 ///
@@ -136,16 +137,16 @@ pub async fn connect_and_register_since(
     let Ok(params) = place.params() else {
         return S3Connection::InvalidProvider;
     };
-    let volume_id = s3_known_places::place_id(&params);
+    let volume_id = cmdr_saved_servers::s3_place_id(&params);
     // The account too: a move takes every place under the key, a bucket nobody
     // saved yet included.
-    let places = vec![volume_id.clone(), s3_known_places::account_id(&params)];
+    let places = vec![volume_id.clone(), cmdr_saved_servers::s3_account_id(&params)];
     let (host, offer) =
         one_shot_credentials::host_for_dial(&params.credential_service(), params.access_key_id(), secret).await;
     let (cancel, attempt) = ATTEMPTS.register_dialing(attempt_id, places, set_out);
     // The root reads as its account, so a name typed in this very add is its label already.
     let label = match place.bucket {
-        None if super::saved_server_fields::is_named(display_name) => display_name.trim().to_string(),
+        None if cmdr_saved_servers::server_fields::is_named(display_name) => display_name.trim().to_string(),
         _ => s3_known_places::place_label(&place),
     };
     let volume = match cmdr_s3::connect_s3_volume(&label, &volume_id, params, host, cancel).await {

@@ -3,9 +3,9 @@
 //! host (Testnas) with two saved shares.
 
 use super::saved::{SavedPlaceDraft, SavedRow, SavedServers};
-use crate::network::s3_known_places::S3ProviderChoice;
 use cmdr_main_db::proposals::{ServerDraft, ServerEdit};
 use cmdr_main_db::types::DraftProtocol;
+use cmdr_saved_servers::S3ProviderChoice;
 
 pub(crate) const SFTP_ID: &str = "sftp-build-box";
 pub(crate) const WEBDAV_ID: &str = "webdav-photos";
@@ -60,7 +60,7 @@ pub(crate) fn saved() -> SavedServers {
     let sftp_id = cmdr_fs::volume::sftp_volume_id("build.lan", 22, "test_user_13").into_unswept();
     let webdav_id = cmdr_fs::volume::webdav_volume_id("dav.example.com", 443, "test_user_1").into_unswept();
     let nfs_id = cmdr_fs::volume::nfs_volume_id("files.lan", 2049, "/Public").into_unswept();
-    let s3 = crate::network::s3_known_places::KnownS3Place {
+    let s3 = cmdr_saved_servers::KnownS3Place {
         provider: S3ProviderChoice::Aws {
             region: "eu-west-1".into(),
         },

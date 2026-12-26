@@ -332,7 +332,7 @@ export function smbAddressFrom(address: string): string {
  * ❗ The MIRROR of the backend's stand-in labels, so the placeholder promises
  * what the Servers list will show: an SMB host goes by its address (with the port when it
  * isn't 445, `manual_servers::display_name`), an account by `username@host`
- * (`saved_server_fields::server_label`). The backend stays the one that decides. An SMB
+ * (`server_fields::server_label`). The backend stays the one that decides. An SMB
  * address already saved under a name someone gave it (`saved`) reads as that name.
  */
 export function nameFallbackOf(form: ServerForm, saved: readonly SavedServer[] = []): string | null {
@@ -543,7 +543,7 @@ function startFolderOf(form: ServerForm): string | null {
  * Whether `startFolder` is the root or sits under it, compared by whole path
  * components. An empty one names no folder, so it always is.
  *
- * ❗ The sheet's inline MIRROR of `saved_server_fields::start_folder_under_root`,
+ * ❗ The sheet's inline MIRROR of `server_fields::start_folder_under_root`,
  * for feedback before a round-trip. The backend stays authoritative and answers
  * `start_folder_outside_root` on its own. Both sides normalize first, the way
  * `cmdr_fs::volume::remote_paths::normalize_remote_path` does: `.` and `..`

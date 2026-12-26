@@ -19,10 +19,10 @@ use cmdr_webdav::{UnattendedReconnect, WebdavConnectionParams, WebdavVolume};
 use cmdr_webdav::volume::testing::{FIXTURE_USER, FixtureTarget, fixture_target};
 
 use crate::network::one_shot_credentials::SecretOffer;
-use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::network::webdav_known_servers::KnownWebdavServer;
 use crate::network::webdav_volume_wiring::{self, WebdavConnection};
 use crate::network::{keychain, webdav_known_servers};
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
 
 /// The stock Apache fixture, as `FIXTURE_USER`.
 fn stock_target() -> FixtureTarget {

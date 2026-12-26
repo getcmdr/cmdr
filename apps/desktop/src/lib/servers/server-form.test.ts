@@ -304,7 +304,7 @@ describe('formFromSftpServer', () => {
 
 /**
  * The sheet's inline mirror of the backend's "at or under the root" rule
- * (`saved_server_fields::start_folder_under_root`). The backend stays
+ * (`server_fields::start_folder_under_root`). The backend stays
  * authoritative; this only answers before a round-trip.
  */
 describe('isStartFolderUnderRoot', () => {

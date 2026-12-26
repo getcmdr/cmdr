@@ -150,6 +150,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-recents", Kind: KindApp, Glob: "crates/cmdr-recents/**"},
 	{Pkg: "cmdr-restic", Kind: KindApp, Glob: "crates/cmdr-restic/**"},
 	{Pkg: "cmdr-s3", Kind: KindApp, Glob: "crates/cmdr-s3/**"},
+	{Pkg: "cmdr-saved-servers", Kind: KindApp, Glob: "crates/cmdr-saved-servers/**"},
 	{Pkg: "cmdr-scope", Kind: KindApp, Glob: "crates/cmdr-scope/**"},
 	{Pkg: "cmdr-search", Kind: KindApp, Glob: "crates/cmdr-search/**"},
 	{Pkg: "cmdr-sftp", Kind: KindApp, Glob: "crates/cmdr-sftp/**"},

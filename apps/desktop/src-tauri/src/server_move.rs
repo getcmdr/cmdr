@@ -49,12 +49,13 @@ use cmdr_s3::S3ConnectionParams;
 
 use crate::favorites::store::FavoriteVolume;
 use crate::network::keychain::{self, KeychainError, SmbCredentials};
-use crate::network::s3_known_places::{self, KnownS3Place, S3ProviderChoice};
-use crate::network::saved_server_fields::{self, Relocation, SavedServerOutcome};
+use crate::network::s3_known_places;
 use crate::network::sftp_known_servers::{self, KnownSftpServer};
 use crate::network::webdav_known_servers::{self, KnownWebdavServer};
 use crate::network::{connect_wiring, nfs_volume_wiring, s3_volume_wiring, sftp_volume_wiring, webdav_volume_wiring};
 use crate::volume_broadcast::{self, MovedPlace, ServerPlaceMoved};
+use cmdr_saved_servers::server_fields::{self, Relocation, SavedServerOutcome};
+use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
 
 /// How long the secret store gets to answer, the same as every secret command.
 const SECRET_STORE_BUDGET: Duration = Duration::from_secs(15);
@@ -74,8 +75,7 @@ pub async fn edit_sftp(saved: KnownSftpServer, edit: KnownSftpServer) -> SavedSe
     if old_id == new_id {
         return sftp_volume_wiring::save_without_connecting(edit).await;
     }
-    let Ok(start_folder) =
-        saved_server_fields::sftp_start_folder_under_root(&edit.remote_root, edit.start_folder.as_deref())
+    let Ok(start_folder) = server_fields::sftp_start_folder_under_root(&edit.remote_root, edit.start_folder.as_deref())
     else {
         return SavedServerOutcome::StartFolderOutsideRoot;
     };
@@ -138,8 +138,7 @@ pub async fn edit_webdav(saved: KnownWebdavServer, edit: KnownWebdavServer) -> S
         // that doesn't parse never reaches here (the sheet refuses it first).
         return SavedServerOutcome::Unreachable;
     };
-    let Ok(start_folder) =
-        saved_server_fields::start_folder_under_root(&edit.remote_root, edit.start_folder.as_deref())
+    let Ok(start_folder) = server_fields::start_folder_under_root(&edit.remote_root, edit.start_folder.as_deref())
     else {
         return SavedServerOutcome::StartFolderOutsideRoot;
     };
@@ -217,7 +216,7 @@ pub async fn edit_s3_account(account_id: &str, name: &str, endpoint: Option<S3Pr
     let Some(saved) = s3_known_places::all().into_iter().find(|place| {
         place
             .params()
-            .is_ok_and(|params| s3_known_places::account_id(&params).as_str() == account_id)
+            .is_ok_and(|params| cmdr_saved_servers::s3_account_id(&params).as_str() == account_id)
     }) else {
         return SavedServerOutcome::Unreachable;
     };
@@ -237,11 +236,11 @@ pub async fn edit_s3_account(account_id: &str, name: &str, endpoint: Option<S3Pr
     let (Ok(old_params), Ok(new_params)) = (saved.params(), moved.params()) else {
         return SavedServerOutcome::Unreachable;
     };
-    let new_account_id = s3_known_places::account_id(&new_params);
+    let new_account_id = cmdr_saved_servers::s3_account_id(&new_params);
     let holder = s3_known_places::all().into_iter().find(|place| {
         place
             .params()
-            .is_ok_and(|params| s3_known_places::account_id(&params) == new_account_id)
+            .is_ok_and(|params| cmdr_saved_servers::s3_account_id(&params) == new_account_id)
     });
     if let Some(holder) = holder.filter(|_| new_account_id.as_str() != account_id) {
         return SavedServerOutcome::AddressTaken {
@@ -255,10 +254,10 @@ pub async fn edit_s3_account(account_id: &str, name: &str, endpoint: Option<S3Pr
         .filter(|place| {
             place
                 .params()
-                .is_ok_and(|params| s3_known_places::account_id(&params).as_str() == account_id)
+                .is_ok_and(|params| cmdr_saved_servers::s3_account_id(&params).as_str() == account_id)
         })
         .filter_map(|place| place.volume_id())
-        .chain([s3_known_places::account_id(&old_params)])
+        .chain([cmdr_saved_servers::s3_account_id(&old_params)])
         .collect();
     if operations_need_any(&account_places) {
         return SavedServerOutcome::OperationRunning;

@@ -22,161 +22,17 @@ use cmdr_fs::volume::VolumeId;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
-use cmdr_s3::{InvalidProvider, S3ConnectionParams, S3Provider};
+use cmdr_s3::S3ConnectionParams;
+use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice, s3_account_id};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::saved_server_fields::{self, Relocation};
 use super::server_list_file;
 use super::server_list_file::{PersonEntry, PersonList};
 use crate::state_recovery::StateFile;
+use cmdr_saved_servers::server_fields::{self, Relocation};
 
 use crate::ignore_poison::IgnorePoison;
-
-/// Which provider a saved S3 place is on, as the connect form's presets name
-/// it. The wire and store twin of `cmdr_s3::S3Provider`.
-///
-/// ❗ The preset decides the endpoint, the signing region, and the addressing,
-/// so only "Other" carries an endpoint at all.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
-pub enum S3ProviderChoice {
-    /// Amazon S3, in one region (`eu-west-1`).
-    Aws {
-        /// The endpoint's region.
-        region: String,
-    },
-    /// Cloudflare R2, by account ID.
-    R2 {
-        /// The 32-hex account ID from the R2 dashboard.
-        account_id: String,
-    },
-    /// Backblaze B2, in one region (`us-west-004`).
-    B2 {
-        /// The region from the bucket's S3 endpoint.
-        region: String,
-    },
-    /// Wasabi, in one region (`eu-central-1`).
-    Wasabi {
-        /// The endpoint's region.
-        region: String,
-    },
-    /// Hetzner Object Storage, in one location (`fsn1`, `nbg1`, `hel1`).
-    Hetzner {
-        /// The endpoint's location.
-        location: String,
-    },
-    /// Google Cloud Storage, through its S3-compatible XML API with HMAC keys.
-    Gcs,
-    /// DigitalOcean Spaces, in one region (`fra1`).
-    #[serde(rename = "digitalocean")]
-    DigitalOcean {
-        /// The endpoint's region.
-        region: String,
-    },
-    /// Any other S3-compatible server.
-    Other {
-        /// `http(s)://host[:port]`, nothing after it.
-        endpoint: String,
-        /// The signing region; `us-east-1` when empty.
-        region: Option<String>,
-        /// Whether buckets go in the path rather than the host name.
-        path_style: bool,
-    },
-}
-
-impl S3ProviderChoice {
-    /// The crate's provider, or `InvalidProvider` for an endpoint that isn't a
-    /// URL. The crate checks the rest (host-safe regions, a bare endpoint).
-    pub fn to_provider(&self) -> Result<S3Provider, InvalidProvider> {
-        let trimmed = |text: &str| text.trim().to_string();
-        Ok(match self {
-            Self::Aws { region } => S3Provider::Aws {
-                region: trimmed(region),
-            },
-            Self::R2 { account_id } => S3Provider::R2 {
-                account_id: trimmed(account_id),
-            },
-            Self::B2 { region } => S3Provider::B2 {
-                region: trimmed(region),
-            },
-            Self::Wasabi { region } => S3Provider::Wasabi {
-                region: trimmed(region),
-            },
-            Self::Hetzner { location } => S3Provider::Hetzner {
-                location: trimmed(location),
-            },
-            Self::Gcs => S3Provider::Gcs,
-            Self::DigitalOcean { region } => S3Provider::DigitalOcean {
-                region: trimmed(region),
-            },
-            Self::Other {
-                endpoint,
-                region,
-                path_style,
-            } => S3Provider::Other {
-                endpoint: url::Url::parse(endpoint.trim()).map_err(|_| InvalidProvider)?,
-                region: region
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|r| !r.is_empty())
-                    .map(str::to_string),
-                path_style: *path_style,
-            },
-        })
-    }
-}
-
-/// One S3 place the user has connected to, and how to reach it again.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct KnownS3Place {
-    /// The provider, and with it the endpoint.
-    pub provider: S3ProviderChoice,
-    /// The account's key. ❗ Part of the identity.
-    pub access_key_id: String,
-    /// The bucket this place is, or `None` for the account root that lists the
-    /// buckets. ❗ Part of the identity.
-    pub bucket: Option<String>,
-    /// Whether Cmdr may redial unattended when the session drops. ❗ Defaults to
-    /// on, the same as SFTP's and WebDAV's.
-    #[serde(default = "reconnects_automatically")]
-    pub auto_reconnect: bool,
-    /// Whether this place shows in the volume switcher. ❗ A `remember` never
-    /// changes it on a replace (the WebDAV store's rule and reason).
-    #[serde(default)]
-    pub pinned: bool,
-    /// When this place was last connected to, ISO 8601.
-    pub last_connected_at: String,
-}
-
-impl KnownS3Place {
-    /// The connection params this entry describes, "reconnect automatically"
-    /// included.
-    pub fn params(&self) -> Result<S3ConnectionParams, InvalidProvider> {
-        let mut params = S3ConnectionParams::new(
-            self.provider.to_provider()?,
-            &self.access_key_id,
-            self.bucket.as_deref(),
-        )?;
-        params.auto_reconnect = self.auto_reconnect;
-        Ok(params)
-    }
-
-    /// The volume id this place is registered under, or `None` for a provider
-    /// no dial could reach.
-    pub fn volume_id(&self) -> Option<VolumeId> {
-        let params = self.params().ok()?;
-        Some(place_id(&params))
-    }
-
-    /// The id of the account this place belongs to, or `None` for a provider no
-    /// dial could reach.
-    fn account_id(&self) -> Option<VolumeId> {
-        let params = self.params().ok()?;
-        Some(account_id(&params))
-    }
-}
 
 /// A NAMED S3 account: the endpoint plus key the places under it share, and
 /// the name a person gave it. ❗ An unnamed account has no record.
@@ -196,23 +52,8 @@ impl KnownS3Account {
     /// provider no dial could reach.
     fn id(&self) -> Option<VolumeId> {
         let params = S3ConnectionParams::new(self.provider.to_provider().ok()?, &self.access_key_id, None).ok()?;
-        Some(account_id(&params))
+        Some(s3_account_id(&params))
     }
-}
-
-/// The id a place's params register under: `cmdr_fs::volume::s3_volume_id`.
-pub fn place_id(params: &S3ConnectionParams) -> VolumeId {
-    cmdr_fs::volume::s3_volume_id(params.host(), params.port(), params.access_key_id(), params.bucket())
-}
-
-/// The id of the ACCOUNT a place belongs to: the account root's place id,
-/// which names the account whether or not that place is saved.
-pub fn account_id(params: &S3ConnectionParams) -> VolumeId {
-    cmdr_fs::volume::s3_volume_id(params.host(), params.port(), params.access_key_id(), None)
-}
-
-fn reconnects_automatically() -> bool {
-    true
 }
 
 /// The whole store, as it sits on disk.
@@ -234,7 +75,7 @@ impl PersonList for KnownS3PlacesStore {
                 .iter()
                 .find(|account| account.provider == place.provider && account.access_key_id == place.access_key_id)
                 .map(|account| account.display_name.clone())
-                .filter(|name| saved_server_fields::is_named(name))
+                .filter(|name| server_fields::is_named(name))
         };
         self.known_s3_places
             .iter()
@@ -280,7 +121,7 @@ pub fn migrate(file: StoredS3PlacesFile) -> (KnownS3PlacesStore, bool) {
     let mut legacy: Vec<&StoredS3Place> = file
         .known_s3_places
         .iter()
-        .filter(|stored| saved_server_fields::is_named(&stored.display_name))
+        .filter(|stored| server_fields::is_named(&stored.display_name))
         .collect();
     let migrated = !legacy.is_empty();
     legacy.sort_by(|a, b| b.place.last_connected_at.cmp(&a.place.last_connected_at));
@@ -401,12 +242,12 @@ pub fn account_name(place: &KnownS3Place) -> String {
 }
 
 /// What the UI calls the account `place` belongs to: its name, else
-/// `key id@host` (`saved_server_fields::server_label`).
+/// `key id@host` (`server_fields::server_label`).
 pub fn account_label(place: &KnownS3Place) -> String {
     let host = place
         .params()
         .map_or_else(|_| String::new(), |params| params.host().to_string());
-    saved_server_fields::server_label(&account_name(place), &place.access_key_id, &host)
+    server_fields::server_label(&account_name(place), &place.access_key_id, &host)
 }
 
 /// What the UI calls a place: a bucket by its own name, exactly as the
@@ -424,7 +265,7 @@ pub fn place_label(place: &KnownS3Place) -> String {
 /// bucket under a named key without retyping its name must not unname it. The
 /// newest name typed wins.
 pub fn adopt_typed_name(place: &KnownS3Place, name: &str) {
-    if !saved_server_fields::is_named(name) {
+    if !server_fields::is_named(name) {
         return;
     }
     let Some(id) = place.account_id() else {

@@ -21,8 +21,8 @@ use cmdr_sftp::{SftpConnectError, SftpConnectOutcome, SftpConnectionParams, Sftp
 use super::connect_wiring::{self, AttemptTable};
 use super::live_server_edit::{self, ConnectedPlace, PlaceEdit};
 use super::one_shot_credentials::{self, SecretOffer};
-use super::saved_server_fields::{self, SavedServerOutcome};
 use super::sftp_known_servers::{self, KnownSftpServer};
+use cmdr_saved_servers::server_fields::{self, SavedServerOutcome};
 
 /// What a connect attempt produced, in the terms a sign-in UI branches on.
 ///
@@ -116,7 +116,7 @@ pub(crate) fn attempts() -> &'static AttemptTable {
 /// caller that doesn't set them passes the SAVED values, or a connect would wipe
 /// what an edit stored. A start folder the root no longer holds is dropped here
 /// rather than saved. The volume is named by the label
-/// (`saved_server_fields::server_label`), so an unnamed server's tab and switcher
+/// (`server_fields::server_label`), so an unnamed server's tab and switcher
 /// row both read `username@host`.
 pub async fn connect_and_register(
     display_name: &str,
@@ -152,12 +152,11 @@ pub async fn connect_and_register_since(
     let round = with.map(|with| round_of(with, secret.as_ref()));
     let attended = round.is_some();
     let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
-    let start_folder =
-        saved_server_fields::sftp_start_folder_for_root(&params.remote_root.to_string_lossy(), start_folder);
+    let start_folder = server_fields::sftp_start_folder_for_root(&params.remote_root.to_string_lossy(), start_folder);
     let (host, offer) =
         one_shot_credentials::host_for_dial(&params.credential_service(), &params.username, secret).await;
     let (cancel, attempt) = ATTEMPTS.register_dialing(attempt_id, vec![volume_id.clone()], set_out);
-    let label = saved_server_fields::server_label(display_name, &params.username, &params.host);
+    let label = server_fields::server_label(display_name, &params.username, &params.host);
     let outcome =
         cmdr_sftp::volume::sign_in_to_sftp_volume(&label, &volume_id, params.clone(), round, host, cancel).await;
 
@@ -289,7 +288,7 @@ fn failed(error: SftpConnectError) -> SftpConnection {
 /// NOTHING, the store included. The order and the refusals: `live_server_edit.rs`.
 pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutcome {
     let Ok(start_folder) =
-        saved_server_fields::sftp_start_folder_under_root(&server.remote_root, server.start_folder.as_deref())
+        server_fields::sftp_start_folder_under_root(&server.remote_root, server.start_folder.as_deref())
     else {
         return SavedServerOutcome::StartFolderOutsideRoot;
     };

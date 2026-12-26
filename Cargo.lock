@@ -1426,6 +1426,7 @@ dependencies = [
  "cmdr-recents",
  "cmdr-restic",
  "cmdr-s3",
+ "cmdr-saved-servers",
  "cmdr-search",
  "cmdr-sftp",
  "cmdr-smb",
@@ -2143,6 +2144,21 @@ dependencies = [
  "unicode-normalization",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "cmdr-saved-servers"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "cmdr-nfs",
+ "cmdr-s3",
+ "cmdr-webdav",
+ "log",
+ "serde",
+ "serde_json",
+ "specta",
+ "url",
 ]
 
 [[package]]

@@ -268,5 +268,5 @@ fn without_brackets(host: &str) -> &str {
 }
 
 #[cfg(test)]
-#[path = "saved_server_fields_test.rs"]
-mod saved_server_fields_test;
+#[path = "server_fields_test.rs"]
+mod server_fields_test;

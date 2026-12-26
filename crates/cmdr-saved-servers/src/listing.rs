@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::network::s3_known_places::S3ProviderChoice;
-use crate::network::saved_server_fields;
+use crate::s3_place::S3ProviderChoice;
+use crate::server_fields;
 
 /// Which protocol an account speaks: `cmdr_fs`'s, since a Servers row's facts
 /// (`cmdr_fs::server_meta::ServerMeta`) carry it too.
@@ -35,8 +35,8 @@ pub enum ServerNameSource {
 
 impl ServerNameSource {
     /// An SFTP or WebDAV account's answer: `User` when its stored name isn't blank.
-    pub(super) fn of_account(stored_name: &str) -> Self {
-        if saved_server_fields::is_named(stored_name) {
+    pub fn of_account(stored_name: &str) -> Self {
+        if server_fields::is_named(stored_name) {
             Self::User
         } else {
             Self::Fallback
@@ -115,10 +115,8 @@ pub struct SavedServer {
     pub last_connected_at: Option<String>,
     /// The "Reconnect automatically" switch: redial on its own when a session
     /// DROPS (never a connect at startup). `None` for SMB, which has no such
-    /// switch. What the row menus' checkbox shows; [`set_place_auto_reconnect`]
+    /// switch. What the row menus' checkbox shows; `set_place_auto_reconnect`
     /// moves it.
-    ///
-    /// [`set_place_auto_reconnect`]: crate::commands::servers::set_place_auto_reconnect
     pub auto_reconnect: Option<bool>,
     /// The mountable things under it. One for SFTP and WebDAV; for SMB, the
     /// host's saved shares, possibly none.

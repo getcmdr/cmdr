@@ -196,17 +196,17 @@ fn the_saved_facts_draft_each_place_and_its_smb_host() {
     let smb_hosts = crate::saved_servers::smb_hosts::smb_host_groups(manual, known, &[]);
     let sftp = sftp_entry("192.0.2.78", true);
     let sftp_id = cmdr_fs::volume::sftp_volume_id(&sftp.host, sftp.port, &sftp.username).into_unswept();
-    let listing = vec![crate::saved_servers::SavedServer {
+    let listing = vec![cmdr_saved_servers::SavedServer {
         id: sftp_id.clone(),
-        protocol: crate::saved_servers::ServerProtocol::Sftp,
+        protocol: cmdr_saved_servers::ServerProtocol::Sftp,
         display_name: sftp.display_name.clone(),
-        name_source: crate::saved_servers::ServerNameSource::User,
+        name_source: cmdr_saved_servers::ServerNameSource::User,
         address: String::new(),
         username: None,
         pinned: true,
         last_connected_at: None,
         auto_reconnect: None,
-        places: vec![crate::network::saved_listing::SavedPlace {
+        places: vec![cmdr_saved_servers::SavedPlace {
             volume_id: sftp_id.clone(),
             name: String::new(),
             pinned: true,

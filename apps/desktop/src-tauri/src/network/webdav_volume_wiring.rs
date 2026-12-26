@@ -20,8 +20,8 @@ use cmdr_webdav::{UnattendedReconnect, WebdavConnectError, WebdavConnectionParam
 use super::connect_wiring::{self, AttemptTable};
 use super::live_server_edit::{self, ConnectedPlace, PlaceEdit};
 use super::one_shot_credentials::{self, SecretOffer};
-use super::saved_server_fields::{self, SavedServerOutcome};
 use super::webdav_known_servers::{self, KnownWebdavServer};
+use cmdr_saved_servers::server_fields::{self, SavedServerOutcome};
 
 /// What a connect attempt produced, in the terms a sign-in UI branches on.
 ///
@@ -111,7 +111,7 @@ pub fn cancel_dials_to(place: &VolumeId) -> usize {
 /// caller that doesn't set them passes the SAVED values, or a connect would wipe
 /// what an edit stored. A start folder the root no longer holds is dropped here
 /// rather than saved. The volume is named by the label
-/// (`saved_server_fields::server_label`), so an unnamed server's tab and switcher
+/// (`server_fields::server_label`), so an unnamed server's tab and switcher
 /// row both read `username@host`.
 pub async fn connect_and_register(
     display_name: &str,
@@ -180,7 +180,7 @@ async fn connect_and_register_with(
             let volume_id = place_of(&params);
             let (host, offer) =
                 one_shot_credentials::host_for_dial(&params.credential_service(), &params.username, secret).await;
-            let label = saved_server_fields::server_label(display_name, &params.username, params.host());
+            let label = server_fields::server_label(display_name, &params.username, params.host());
             let volume = cmdr_webdav::connect_webdav_volume(&label, &volume_id, params.clone(), host, cancel).await?;
             Ok((params, volume_id, volume, offer))
         }
@@ -194,7 +194,7 @@ async fn connect_and_register_with(
         Ok(dialed) => dialed,
         Err(e) => return failed(e),
     };
-    let start_folder = saved_server_fields::start_folder_for_root(&params.remote_root.to_string_lossy(), start_folder);
+    let start_folder = server_fields::start_folder_for_root(&params.remote_root.to_string_lossy(), start_folder);
     // The server moved while this dial was out: remembering it here would save
     // the old URL again, beside the moved entry (`connect_wiring.rs`).
     let Some(_landing) = attempt.land().await else {
@@ -252,8 +252,7 @@ fn failed(error: WebdavConnectError) -> WebdavConnection {
 /// a moved root or start folder first, and ❗ a refusal moves NOTHING, the store
 /// included. The order and the refusals: `live_server_edit.rs`.
 pub async fn save_without_connecting(server: KnownWebdavServer) -> SavedServerOutcome {
-    let Ok(start_folder) =
-        saved_server_fields::start_folder_under_root(&server.remote_root, server.start_folder.as_deref())
+    let Ok(start_folder) = server_fields::start_folder_under_root(&server.remote_root, server.start_folder.as_deref())
     else {
         return SavedServerOutcome::StartFolderOutsideRoot;
     };

@@ -299,9 +299,9 @@ async fn a_read_that_is_no_pane_answers_from_the_cache() {
 /// `Testnas` saved with two shares, `archive` (mounted as `test_user_1`, pinned) and
 /// `media` (saved as `test_user_2`, not mounted), beside the discovered host.
 fn testnas_saved_with_shares() -> ServerSources {
-    use crate::network::saved_listing::{SavedPlace, SavedServer, ServerNameSource};
     use crate::volumes::SmbMountInfo;
     use cmdr_fs::server_meta::ServerProtocol;
+    use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource};
     let place = |name: &str, user: &str, pinned: bool| SavedPlace {
         volume_id: format!("smb-testnas-{name}"),
         name: name.to_string(),
@@ -422,8 +422,8 @@ fn a_share_list_relists_from_the_cache_with_fresh_saved_facts() {
 
 /// A saved SFTP server and a host mDNS found: the Servers list's two kinds of row.
 fn servers() -> ServerSources {
-    use crate::network::saved_listing::{SavedPlace, SavedServer, ServerNameSource};
     use cmdr_fs::server_meta::ServerProtocol;
+    use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource};
     let sftp_id = "sftp-testhost-22-test_user_1".to_string();
     let app_root = "sftp://test_user_1@testhost:22".to_string();
     ServerSources {
@@ -716,8 +716,8 @@ fn the_share_list_host_is_the_one_its_listing_resolves() {
 /// A server saved by its Bonjour name: its row's id is the store's, but its share list
 /// resolves to (and caches and notes its account under) the DISCOVERED host's id.
 fn saved_by_name() -> ServerSources {
-    use crate::network::saved_listing::{SavedServer, ServerNameSource};
     use cmdr_fs::server_meta::ServerProtocol;
+    use cmdr_saved_servers::{SavedServer, ServerNameSource};
     ServerSources {
         saved: vec![SavedServer {
             id: "manual-testnas-445".to_string(),
@@ -778,8 +778,8 @@ async fn forgetting_a_server_drops_its_share_lists_account_and_cache_under_the_h
 
 /// A server saved by IP and shown under its Bonjour twin, the twin at `10.0.0.4`.
 fn saved_by_ip_with_twin() -> ServerSources {
-    use crate::network::saved_listing::{SavedServer, ServerNameSource};
     use cmdr_fs::server_meta::ServerProtocol;
+    use cmdr_saved_servers::{SavedServer, ServerNameSource};
     ServerSources {
         saved: vec![SavedServer {
             id: "manual-10-0-0-4-445".to_string(),

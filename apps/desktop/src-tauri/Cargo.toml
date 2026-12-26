@@ -150,6 +150,10 @@ cmdr-main-db = { path = "../../../crates/cmdr-main-db" }
 # group's sources, and the pending set's moves. No `tauri` in its tree; `suggested_ops/`
 # hands it the index, and counts and emits what it reports.
 cmdr-suggested-ops = { path = "../../../crates/cmdr-suggested-ops" }
+# The vocabulary of the saved servers: which server to dial, a Servers list row, an S3
+# place's provider and ids, and the name and start-folder rules. No `tauri` in its tree;
+# the stores, the listing, and the dials are `network/`'s and `saved_servers/`'s.
+cmdr-saved-servers = { path = "../../../crates/cmdr-saved-servers" }
 # The write engine: copy, move, delete, trash, rename, create, and zip edits as
 # managed operations, behind one `Operations` handle the app builds once
 # (`operations_host`) and answers seams for. No `tauri` in its tree, so

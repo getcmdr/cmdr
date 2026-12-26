@@ -125,7 +125,7 @@ fn the_name_belongs_to_the_account_and_every_place_reads_it() {
     let backups = place("AKIASHARED", Some("backups"));
     remember(photos.clone());
     remember(backups.clone());
-    let account = account_id(&photos.params().expect("valid"));
+    let account = s3_account_id(&photos.params().expect("valid"));
 
     assert!(rename_account(account.as_str(), "  Work  "));
     assert_eq!(account_name(&photos), "Work", "trimmed");
@@ -153,7 +153,7 @@ fn the_name_belongs_to_the_account_and_every_place_reads_it() {
 #[test]
 fn renaming_an_account_nothing_saved_answers_false() {
     let root = place("AKIANOSUCH", None).params().expect("valid");
-    assert!(!rename_account(account_id(&root).as_str(), "Work"));
+    assert!(!rename_account(s3_account_id(&root).as_str(), "Work"));
     assert_eq!(account_name(&place("AKIANOSUCH", Some("photos"))), "");
 }
 
@@ -231,10 +231,10 @@ fn a_store_with_per_place_names_moves_the_newest_name_to_its_account() {
 fn every_place_of_one_account_names_the_same_account() {
     let photos = place("AKIAACCOUNT", Some("photos")).params().expect("valid");
     let root = place("AKIAACCOUNT", None).params().expect("valid");
-    assert_eq!(account_id(&photos), account_id(&root));
+    assert_eq!(s3_account_id(&photos), s3_account_id(&root));
     assert_eq!(
-        account_id(&root),
-        place_id(&root),
+        s3_account_id(&root),
+        cmdr_saved_servers::s3_place_id(&root),
         "the account id IS the root place's id"
     );
 }
@@ -258,20 +258,6 @@ fn a_store_from_disk_reads_its_provider_by_kind() {
     assert!(!entry.pinned, "a missing pin reads as off");
     let params = entry.params().expect("a usable provider");
     assert_eq!(params.port(), 14480);
-}
-
-/// The wire names match the crate's `kind_name`, which the price table and the
-/// `s3_connected` counter key on.
-#[test]
-fn gcs_and_spaces_travel_by_their_kind_names() {
-    let gcs = serde_json::to_value(S3ProviderChoice::Gcs).unwrap();
-    assert_eq!(gcs, serde_json::json!({ "kind": "gcs" }));
-    let spaces: S3ProviderChoice =
-        serde_json::from_value(serde_json::json!({ "kind": "digitalocean", "region": " fra1 " })).unwrap();
-    let provider = spaces.to_provider().unwrap();
-    assert_eq!(provider, S3Provider::DigitalOcean { region: "fra1".into() });
-    assert_eq!(provider.kind_name(), "digitalocean");
-    assert_eq!(S3ProviderChoice::Gcs.to_provider().unwrap().kind_name(), "gcs");
 }
 
 fn other(endpoint: &str) -> S3ProviderChoice {

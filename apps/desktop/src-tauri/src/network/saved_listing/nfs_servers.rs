@@ -1,16 +1,16 @@
 //! The NFS half of the saved-server listing: a server's saved exports grouped into
 //! one server.
 
-use super::wire::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
 use crate::network::nfs_known_places::{self, KnownNfsPlace};
 use cmdr_fs::volume::VolumeId;
+use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
 
 /// Every saved NFS place, grouped under its SERVER: one [`SavedServer`] per host
 /// plus port, its places the saved exports, each with its own id, pin, and
 /// switch.
 ///
 /// ❗ The server's id is its ROOT export's place id
-/// (`nfs_known_places::server_id`), which names the server whether or not that
+/// (`cmdr_saved_servers::nfs_server_id`), which names the server whether or not that
 /// export is saved, the way an S3 account's id is its root place's. The server
 /// row carries no pin of its own: its places do.
 ///

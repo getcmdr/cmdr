@@ -10,12 +10,12 @@ use super::*;
 use crate::commands::sftp::{has_sftp_credentials, save_sftp_credentials};
 use crate::commands::webdav::{has_webdav_credentials, save_webdav_credentials};
 use crate::favorites::store::{self as favorites, FavoriteVolume};
-use crate::network::s3_known_places::{KnownS3Place, S3ProviderChoice};
 use crate::network::sftp_known_servers::KnownSftpServer;
 use crate::network::webdav_known_servers::KnownWebdavServer;
 use crate::operations_host::app_engine;
 use cmdr_fs::volume::VolumeId;
 use cmdr_operations::testing::QueuedOperationFixture;
+use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
 
 fn sftp_entry(host: &str, port: u16) -> KnownSftpServer {
     KnownSftpServer {

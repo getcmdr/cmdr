@@ -7,9 +7,10 @@
   (`connect_volume`), and saves one a user approved, and `agent/` must not reach into `commands/`. One copy of each
   core keeps the Add server sheet and the agent from drifting apart: a save the agent's approval makes is exactly the one "Add
   anyway" makes.
-- **Decision**: what `network` needs too lives in `network/` and is re-exported here: the listing with its wire types
+- **Decision**: what `network` needs too lives in `network/` and is re-exported here: the listing
   (`network/saved_listing/`) and how a connect ended (`network/server_connect_outcome.rs`). **Why**: this module calls
-  `network` everywhere, so `network` calling back would tie the two together (`module-pairs`). The listing's rules:
+  `network` everywhere, so `network` calling back would tie the two together (`module-pairs`). The wire types and the pure rules sit below both, in
+  `crates/cmdr-saved-servers/`. The listing's rules:
   `apps/desktop/src-tauri/src/network/DETAILS.md` § "The saved-server listing".
 
 ## Saving and editing

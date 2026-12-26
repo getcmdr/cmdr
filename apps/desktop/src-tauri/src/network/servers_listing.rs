@@ -37,13 +37,13 @@ use cmdr_fs::server_meta::{ServerMeta, ServerProtocol, ServerStatus, ShareListAc
 use cmdr_fs::share_meta::SavedShareMeta;
 use cmdr_fs::volume::ConnectionState;
 
-use crate::network::saved_listing::{SavedPlace, SavedServer, ServerNameSource};
 use crate::network::server_identity::{SmbServer, mount_is_from, smb_servers_of};
 use crate::network::share_list_path::{ShareListAddress, share_list_path};
 use crate::network::{HostSource, NetworkHost};
 use crate::volumes::SmbMountInfo;
 use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 use cmdr_fs::entry::FileEntry;
+use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource};
 
 /// SMB's own port, which an address leaves unsaid.
 const SMB_PORT: u16 = 445;

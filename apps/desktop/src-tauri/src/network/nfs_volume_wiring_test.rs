@@ -21,9 +21,9 @@ use tokio_util::sync::CancellationToken;
 
 use super::{ATTEMPTS, Dialed, NfsBackend, NfsConnection, failed};
 use crate::network::nfs_known_places::{self, KnownNfsPlace};
-use crate::network::saved_server_fields::SavedServerOutcome;
 use crate::volume_registry::get_volume_manager;
 use cmdr_fs::volume::InMemoryVolume;
+use cmdr_saved_servers::server_fields::SavedServerOutcome;
 
 /// What one fake dial answers.
 enum Answer {
@@ -498,7 +498,7 @@ async fn a_changed_start_folder_on_an_open_place_moves_the_live_volume_params() 
 fn a_server_id_ignores_which_export_it_was_asked_through() {
     let server = NfsServer::new("Server-Id.test", None);
     assert_eq!(
-        nfs_known_places::server_id(&server),
+        cmdr_saved_servers::nfs_server_id(&server),
         place("server-id.test", "/Media").server_id()
     );
 }
