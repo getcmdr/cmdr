@@ -939,10 +939,15 @@ var surfaceGuardedCrates = []struct {
 		// host hears when the leftover sweep gave an item back its name that a batch rename had
 		// left hidden. Its own type, ❌ not a `KeptLeftover`: that notice names a drive and is
 		// silent for the startup disk, where this one matters most.
+		//
+		// Raised to 137 root promises on 2026-12-26 for the Change attributes dialog's request
+		// (#2051): `AttributeChangeRequest` with its flag, DOS attribute, and "what's inside"
+		// words. The app's command and the agents' `change_attributes` both build one, and it's
+		// the wire twin of `AttributesConfig`, so it belongs with the engine's own.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   133,
+			RootPromises:   137,
 			HandleMethods:  76,
 			PublicModules:  1,
 			SubsystemItems: 27,

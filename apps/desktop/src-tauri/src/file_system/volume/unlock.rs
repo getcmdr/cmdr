@@ -21,35 +21,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use super::{RoutedKind, UnlockOutcome, Volume, VolumeError};
+use super::{RoutedKind, UnlockError, UnlockOutcome, Volume};
 use crate::volume_registry::get_volume_manager;
-
-/// Why an unlock or a forget didn't reach a container. A wrong password is
-/// never here: it's `Ok(UnlockOutcome::WrongPassword)`.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum UnlockError {
-    /// `volume_id` isn't registered (an unmount race).
-    VolumeNotFound {
-        /// The id that no longer resolves.
-        volume_id: String,
-    },
-    /// The path leads into nothing password-locked (a since-changed path, or a
-    /// programming error).
-    NotLocked,
-    /// The container couldn't be asked (its disk went away mid-unlock).
-    Volume {
-        /// What the volume answered.
-        error: VolumeError,
-    },
-    /// The unlock outran its budget. Nothing was kept.
-    TimedOut,
-    /// The caller called it off. Nothing was kept.
-    Cancelled,
-}
 
 /// The unlock itself, for the dialog (`commands::file_system::unlock_container`) and
 /// the MCP `unlock` tool alike, so both put a password in the same one place.

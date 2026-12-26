@@ -137,7 +137,7 @@ impl ArchiveRoute {
 pub(super) fn resolve_archive(path: &str, volume_id: &str) -> Option<ArchiveRoute> {
     // The dispatch's path door already answered every `..` (`tools/agent_path.rs`), so the
     // text reads as the app path it is; text that isn't one has no archive to route through.
-    let Ok(Some(app_path)) = crate::wire_path::app_path(path) else {
+    let Some(app_path) = (from_app().volumes.sent_path)(path) else {
         return None;
     };
     // The one inner-path parser (`archive_format.rs`): the archive file, and the path inside

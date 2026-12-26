@@ -93,7 +93,7 @@
 - Confirm → `apps/desktop/src/lib/file-explorer/pane/dialogs/attributes-dialog.svelte.ts` → the progress dialog's birth
   start (refuses an occupied slot), with `operationType: 'attributes'` and `attributesChange` (the touched bits).
   `transfer-dispatch.ts` calls `changeAttributes`; Rust (`commands/file_system/attributes.rs`) turns the request into
-  the engine's change (`apps/desktop/src-tauri/src/file_system/attributes_change.rs`) and starts
+  the engine's change (`crates/cmdr-operations/src/attributes_request.rs`) and starts
   `Operations::start_change_attributes`. An item where nothing can change beside others is a counted `unavailable` skip;
   only a selection where none can refuses.
 - Progress counts ITEMS (`progressCountKind`), the scan tally says one number (`ScanPhaseBody` `countsItems`), and the

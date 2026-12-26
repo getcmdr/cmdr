@@ -10,10 +10,8 @@ use tauri::{AppHandle, Runtime};
 
 use super::file_ops::{check_operation_has_target, open_dialog};
 use super::{ToolError, ToolResult, refuse_while_dialog_blocks, required_pane_param};
-use crate::file_system::attributes_change::{
-    AttributeChangeRequest, AttributeDos, AttributeFlag, AttributesInsideChoice,
-};
 use crate::tools::policy::ToolCtx;
+use cmdr_operations::{AttributeChangeRequest, AttributeDos, AttributeFlag, AttributesInsideChoice};
 
 const ATTRIBUTES_DIALOG: &str = "change-attributes";
 

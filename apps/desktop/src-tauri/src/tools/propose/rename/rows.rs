@@ -5,6 +5,7 @@
 //! answer rather than learning them one retry at a time. A plan-wide problem (no rows, a volume
 //! that isn't connected) stays a plain refusal: there's no row to name.
 
+use crate::tools::from_app::from_app;
 use cmdr_fs::app_path::app_text::read_on_volume;
 use std::collections::BTreeMap;
 
@@ -104,15 +105,13 @@ pub(super) fn own_problem(source_path: &str, volume_id: &str, destination_name: 
     // A repo's snapshots are read-only for the same reason: `.git/branches/…` has no file to
     // rename. Asked separately from the archive line above, which is a different question (a
     // portal path has no archive suffix to find).
-    if read_on_volume(source_path).is_ok_and(|path| crate::file_system::git::wiring::portal_serves(&path)) {
+    if read_on_volume(source_path).is_ok_and(|path| (from_app().volumes.in_git_portal)(&path)) {
         return Some(RowProblem::InsideRepositoryHistory);
     }
     // And a restic backup's snapshots, for the same reason. Confirmed, ❌ not the bare name: a
     // real folder called `Browse snapshots` outside a repo holds real files a plan may rename.
     // From the hub's memo, no I/O.
-    if read_on_volume(source_path)
-        .is_ok_and(|path| crate::file_system::restic::wiring::memo_says_in_a_restic_view(volume_id, &path))
-    {
+    if read_on_volume(source_path).is_ok_and(|path| (from_app().volumes.in_restic_view)(volume_id, &path)) {
         return Some(RowProblem::InsideBackupSnapshots);
     }
     if super::plan::validate_destination_name(destination_name).is_err() {

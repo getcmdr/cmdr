@@ -1,9 +1,6 @@
 //! File system module - operations, watchers, volumes, and providers.
 
 pub mod archive_scratch;
-pub mod attributes_change;
-#[cfg(test)]
-mod attributes_change_test;
 pub mod attributes_overview;
 pub mod backend_settings;
 pub mod cloud_actions;

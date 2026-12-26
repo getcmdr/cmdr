@@ -30,6 +30,30 @@ pub enum UnlockOutcome {
     WrongPassword,
 }
 
+/// Why an unlock or a forget didn't reach a container. A wrong password is
+/// never here: it's `Ok(UnlockOutcome::WrongPassword)`.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum UnlockError {
+    /// `volume_id` isn't registered (an unmount race).
+    VolumeNotFound {
+        /// The id that no longer resolves.
+        volume_id: String,
+    },
+    /// The path leads into nothing password-locked (a since-changed path, or a
+    /// programming error).
+    NotLocked,
+    /// The container couldn't be asked (its disk went away mid-unlock).
+    Volume {
+        /// What the volume answered.
+        error: VolumeError,
+    },
+    /// The unlock outran its budget. Nothing was kept.
+    TimedOut,
+    /// The caller called it off. Nothing was kept.
+    Cancelled,
+}
+
 /// A volume whose contents need a password before it can serve them.
 pub trait PasswordLocked: Send + Sync {
     /// Tries `password`, keeping it in memory on success (or unchecked, for a

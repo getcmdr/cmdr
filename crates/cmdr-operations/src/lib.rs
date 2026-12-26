@@ -83,6 +83,7 @@ use criterion as _;
 
 mod archive_edit;
 mod attributes;
+mod attributes_request;
 #[cfg(not(target_family = "wasm"))]
 mod cancellable;
 mod carried_protected;
@@ -331,6 +332,7 @@ pub use target_binding::TargetExpectation;
 // Changing attributes (`attributes/`): what `start_change_attributes` takes, and the
 // dialog's summary of the selection before it.
 pub use attributes::{AttributesConfig, AttributesInside, AttributesSummary, BitSummary};
+pub use attributes_request::{AttributeChangeRequest, AttributeDos, AttributeFlag, AttributesInsideChoice};
 
 // Renaming a Finder tag across files (`tag_rename/`): what `start_tag_rename` takes.
 #[cfg(not(target_family = "wasm"))]

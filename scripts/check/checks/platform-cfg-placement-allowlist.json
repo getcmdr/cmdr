@@ -271,10 +271,6 @@
       "negated": 1,
       "outsideSeam": 13
     },
-    "apps/desktop/src-tauri/src/tools/ask_plans.rs": {
-      "negated": 2,
-      "outsideSeam": 4
-    },
     "apps/desktop/src-tauri/src/tools/mod.rs": {
       "outsideSeam": 1
     },

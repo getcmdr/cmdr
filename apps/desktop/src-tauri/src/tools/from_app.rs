@@ -7,16 +7,20 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use cmdr_agent_tools::place::VolumeFacts;
 use cmdr_agent_tools::{DiskAccess, LiveSearch};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::entry::TagRef;
+use cmdr_fs::finder_tags::TagEdit;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::{ResolvedVolume, SpaceInfo, Volume, VolumeId, VolumeReadStream};
+use cmdr_fs::volume::{ResolvedVolume, SpaceInfo, UnlockError, UnlockOutcome, Volume, VolumeId, VolumeReadStream};
 use cmdr_index::Index;
 use cmdr_listing::Listings;
-use cmdr_operations::Operations;
+use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::host::NameOrder;
+use cmdr_operations::{Operations, TagRenameConfig, WriteOperationError};
 use cmdr_search::{SearchQuery, SearchResult};
 use cmdr_viewer::ViewerError;
 use cmdr_viewer::preview_temp::{MaterializedFile, StreamedMember};
@@ -36,6 +40,14 @@ pub(crate) struct FromApp {
     pub(crate) search: Search,
     /// Temp copies of files the OS can't open where they are.
     pub(crate) previews: Previews,
+    /// Finder tags.
+    #[allow(
+        dead_code,
+        reason = "off macOS only the seam is read: the pane `tag` tool is macOS's"
+    )]
+    pub(crate) tags: Tags,
+    /// The apps files open in, by the names a person knows.
+    pub(crate) apps: Apps,
     /// Whether macOS privacy stands between Cmdr and a place.
     pub(crate) disk_access: fn() -> Option<Arc<dyn DiskAccess>>,
 }
@@ -72,6 +84,136 @@ pub(crate) struct Volumes {
     pub(crate) resolve_to_list: for<'a> fn(&'a str, &'a AppPath) -> BoxFuture<'a, ResolvedVolume>,
     /// A volume's last known room, never asking the volume.
     pub(crate) cached_space: fn(&str) -> Option<SpaceInfo>,
+    /// The app path sent text names, `None` for text that names none. A `..` in it is logged as the sender's bug.
+    pub(crate) sent_path: fn(&str) -> Option<AppPathBuf>,
+    /// Whether a path is in a repo's virtual `.git` portal, by its text.
+    pub(crate) in_git_portal: fn(&AppPath) -> bool,
+    /// Whether a path is in a confirmed restic repo's snapshots, from memory.
+    pub(crate) in_restic_view: fn(&str, &AppPath) -> bool,
+    /// Hands a password to the container it's for, never saving it.
+    pub(crate) unlock: fn(UnlockAsk) -> BoxFuture<'static, Result<UnlockOutcome, UnlockError>>,
+}
+
+/// A password for the locked container a path leads into. ❌ No `Debug`: nothing may print it.
+pub(crate) struct UnlockAsk {
+    /// The drive the container is on.
+    pub(crate) volume_id: String,
+    /// The path the prompt was raised on.
+    pub(crate) path: String,
+    pub(crate) password: String,
+    /// How long the check may take.
+    pub(crate) budget: Duration,
+}
+
+/// Finder tags: macOS writes them, every other OS answers nothing.
+#[derive(Clone, Copy)]
+#[allow(
+    dead_code,
+    reason = "off macOS only the seam is read: the pane `tag` tool is macOS's"
+)]
+pub(crate) struct Tags {
+    /// The agents' own tag write, `None` where there are no Finder tags.
+    pub(crate) seam: fn() -> Option<Arc<dyn cmdr_agent_tools::Tags>>,
+    /// Writes tags as one journaled operation.
+    pub(crate) write: fn(TagWriteAsk) -> BoxFuture<'static, TagsWritten>,
+    /// The color Finder's registry gives a tag, by its name.
+    pub(crate) color_of: fn(&str) -> Option<u8>,
+    /// What the write engine renames a tag by.
+    pub(crate) rename_config: fn(TagRenameAsk) -> BoxFuture<'static, Result<TagRenameConfig, WriteOperationError>>,
+}
+
+/// One tag write.
+pub(crate) struct TagWriteAsk {
+    /// The volume the paths are on, `None` for the main drive.
+    pub(crate) volume_id: Option<String>,
+    pub(crate) paths: Vec<String>,
+    pub(crate) edits: TagEdits,
+    /// Who the history says did it.
+    pub(crate) initiator: Initiator,
+}
+
+/// What a tag write does to each file. Colors are Finder's indexes, 1 to 7.
+#[allow(dead_code, reason = "off macOS nothing builds one")]
+pub(crate) enum TagEdits {
+    /// Exactly these colors, keeping every colorless tag.
+    Set(Vec<u8>),
+    /// Each color off when every file has it, else on.
+    Toggle(Vec<u8>),
+    /// No tag at all.
+    Clear,
+    /// Named tags added or removed, every other tag kept.
+    Named(Vec<TagEdit>),
+}
+
+/// What a tag write came to.
+pub(crate) struct TagsWritten {
+    /// What landed, or why it stopped.
+    pub(crate) applied: Result<TagsApplied, String>,
+    /// The operation that undoes what landed, which a stopped write has too.
+    pub(crate) operation_id: Option<OperationId>,
+}
+
+impl TagsWritten {
+    /// Where there are no Finder tags.
+    pub(crate) fn unavailable() -> Self {
+        Self {
+            applied: Err("no Finder tags here".to_string()),
+            operation_id: None,
+        }
+    }
+}
+
+/// The files a tag write covered.
+pub(crate) struct TagsApplied {
+    /// Each file's tags now, by path.
+    pub(crate) updates: Vec<(String, Vec<TagRef>)>,
+    pub(crate) skipped: Vec<TagsLeftAlone>,
+}
+
+/// A file whose own tags couldn't be read, so they weren't replaced.
+pub(crate) struct TagsLeftAlone {
+    pub(crate) path: String,
+    pub(crate) why: String,
+}
+
+/// A tag renamed across a folder.
+pub(crate) struct TagRenameAsk {
+    pub(crate) volume_id: String,
+    pub(crate) from: String,
+    pub(crate) to: String,
+    /// The color a merge takes, when `to` is a tag already.
+    pub(crate) merge_color: Option<u8>,
+    pub(crate) scope: TagRenameWhere,
+    pub(crate) folder: String,
+}
+
+impl TagRenameAsk {
+    /// Where there are no Finder tags.
+    pub(crate) fn unavailable(self) -> WriteOperationError {
+        WriteOperationError::AttributesUnavailable {
+            path: self.folder,
+            reason: cmdr_fs::metadata::AttributesUnavailable::NotSupportedHere,
+        }
+    }
+}
+
+/// Which files a tag rename looks at.
+#[allow(dead_code, reason = "off macOS nothing builds one")]
+pub(crate) enum TagRenameWhere {
+    ThisFolder,
+    FolderAndInside,
+    Spotlight,
+}
+
+/// The apps files open in, by the names a person knows. Off macOS none has one.
+#[derive(Clone, Copy)]
+pub(crate) struct Apps {
+    /// The app a file opens in by default.
+    pub(crate) default_for: fn(String) -> BoxFuture<'static, Option<String>>,
+    /// The app an app-picker setting's stored value names.
+    pub(crate) display_name: fn(&str) -> Option<String>,
+    /// The stored value that means "the system's default app".
+    pub(crate) system_default_choice: &'static str,
 }
 
 /// Filename search.
@@ -136,7 +278,7 @@ pub(crate) fn from_app() -> &'static FromApp {
 /// [`from_app`] over a given slot, so a test can hand an empty one in.
 fn connected(slot: &'static OnceLock<FromApp>) -> &'static FromApp {
     slot.get().unwrap_or_else(|| {
-        log::error!(target: "agent::tools", "nothing connected the tools to the app at launch, so they see nothing and start nothing");
+        crate::log_error!(target: "agent::tools", "nothing connected the tools to the app at launch, so they see nothing and start nothing");
         unconnected()
     })
 }
@@ -192,6 +334,17 @@ fn unconnected() -> &'static FromApp {
             resolve: nowhere,
             resolve_to_list: nowhere,
             cached_space: |_| None,
+            sent_path: |_| None,
+            in_git_portal: |_| false,
+            in_restic_view: |_, _| false,
+            unlock: |ask| {
+                async move {
+                    Err(UnlockError::VolumeNotFound {
+                        volume_id: ask.volume_id,
+                    })
+                }
+                .boxed()
+            },
         },
         search: Search {
             live: || None,
@@ -204,6 +357,17 @@ fn unconnected() -> &'static FromApp {
             pull_member: |_, _, _| Err(no_preview()),
             copy_open: |_, _| Err(no_preview()),
             write_member: |_, _, _, _, _| Err(no_preview()),
+        },
+        tags: Tags {
+            seam: || None,
+            write: |_| async { TagsWritten::unavailable() }.boxed(),
+            color_of: |_| None,
+            rename_config: |ask| async move { Err(ask.unavailable()) }.boxed(),
+        },
+        apps: Apps {
+            default_for: |_| async { None }.boxed(),
+            display_name: |_| None,
+            system_default_choice: "system",
         },
         disk_access: || None,
     })
@@ -223,7 +387,7 @@ mod tests {
         assert!(
             logged
                 .iter()
-                .any(|line| line.level == log::Level::Error && line.message.contains("nothing connected the tools")),
+                .any(|line| line.level == log::Level::Error && line.target == "agent::tools"),
             "a launch that forgot it must say so"
         );
         assert!((app.volumes.get)("root").is_none());

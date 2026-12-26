@@ -3110,7 +3110,7 @@ pub use locked_container::LockedContainer;
 pub use mkdir_all::{LeadsTo, MadeDirectories, MakesDirectories};
 pub use node_identity::NodeIdentity;
 pub use off_switch::{OffSwitch, SwitchesOff};
-pub use password_locked::{PasswordForgotten, PasswordLocked, UnlockOutcome};
+pub use password_locked::{PasswordForgotten, PasswordLocked, UnlockError, UnlockOutcome};
 pub use patching::{PatchSource, patch_created, patch_deleted, patch_modified, patch_mutation, patch_renamed};
 pub use read_stream::{ExtractStep, SequentialExtract, StoredProgress, VolumeRandomReader, VolumeReadStream};
 pub use remote_paths::{
