@@ -35,6 +35,7 @@
 mod changed;
 pub mod facts;
 mod host;
+mod pending_move;
 mod selector;
 
 #[cfg(any(test, feature = "testing"))]
@@ -42,8 +43,9 @@ pub mod testing;
 #[cfg(test)]
 mod tests;
 
-pub use changed::{PendingMove, SuggestionChange, announce};
+pub use changed::announce;
 pub use host::{SuggestionHost, connect};
+pub use pending_move::{PendingMove, SuggestionChange};
 pub use selector::{DriveIndex, IndexedFile, OpSelector, SelectorIndex, SelectorRefusal, SleepingIndex};
 
 use cmdr_operation_log::types::Initiator;

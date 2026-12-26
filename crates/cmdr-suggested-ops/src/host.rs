@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 use cmdr_main_db::types::ProposalVerb;
 
-use crate::changed::PendingMove;
+use crate::pending_move::PendingMove;
 
 /// The host's side of each moment this crate reports.
 pub struct SuggestionHost {
