@@ -188,6 +188,10 @@
   "@fileOperations.newEntry.waitingForVolume": {
     "sourceHash": "7df5200"
   },
+  "fileOperations.newEntry.openShareAgain": "Várakozás, amíg újra elérhető lesz: {volume}. Ha a szerver be van kapcsolva, nyisd meg újra a megosztást. A Cmdr ezután létrehozza ezt: „{name}”. A várakozás leállításához kattints a „Mégsem” gombra.",
+  "@fileOperations.newEntry.openShareAgain": {
+    "sourceHash": "d6a4090"
+  },
   "fileOperations.mkfile.title": "Új fájl",
   "@fileOperations.mkfile.title": {
     "sourceHash": "44dedd0"
@@ -772,6 +776,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Várakozás, amíg újra elérhető lesz: {volume}…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.openShareAgain": "Várakozás, amíg újra elérhető lesz: {volume}. Ha a szerver be van kapcsolva, nyisd meg újra a megosztást.",
+  "@fileOperations.transferProgress.openShareAgain": {
+    "sourceHash": "12c7728"
   },
   "fileOperations.transferProgress.waitingForItemInUse": "Várakozás: „{name}” használatban van…",
   "@fileOperations.transferProgress.waitingForItemInUse": {

@@ -14,7 +14,7 @@ use cmdr_operation_log::rollback::VolumeLookup;
 use crate::unregistered_volumes::{Unregistered, why_unregistered};
 use crate::volume_registry::{app_path_routes_in_folder, app_path_routes_over_its_parent, get_volume_manager};
 use cmdr_operations::LinkDoubt;
-use cmdr_operations::host::{OperationVolumes, ShareReopening, UnregisteredVolume, VolumeAnswer};
+use cmdr_operations::host::{OperationVolumes, UnregisteredVolume, VolumeAnswer};
 
 /// The app's `VolumeManager`, plus `unregistered_volumes` for an id it doesn't
 /// hold.
@@ -144,7 +144,7 @@ impl OperationVolumes for AppOperationVolumes {
         ))
     }
 
-    fn reopen_share<'a>(&'a self, volume: &'a Arc<dyn Volume>) -> VolumeAnswer<'a, ShareReopening> {
+    fn reopen_share<'a>(&'a self, volume: &'a Arc<dyn Volume>) -> VolumeAnswer<'a, bool> {
         Box::pin(crate::network::smb_share_back::reopen(
             crate::network_host::network(),
             volume,

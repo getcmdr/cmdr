@@ -127,10 +127,7 @@ pub(crate) fn arrived(key: &str) {
 }
 
 /// Whether somebody asked one of `keys` (volume IDs, or mount paths) to leave. Spends nothing.
-#[cfg_attr(
-    target_os = "linux",
-    allow(dead_code, reason = "Linux never learns who asked for an unmount")
-)]
+#[allow(dead_code, reason = "Linux never learns who asked for an unmount")]
 pub(crate) fn somebody_asked(keys: &[&str]) -> bool {
     let departures = DEPARTURES.lock_ignore_poison();
     keys.iter().any(|key| departures.asked.contains_key(*key))
