@@ -2164,5 +2164,105 @@
   "fileOperations.attributes.change": "Змінити",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Розпакувати",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Розпакувати",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, one {Розпакувати {countText} архів} few {Розпакувати {countText} архіви} many {Розпакувати {countText} архівів} other {Розпакувати {countText} архіву}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Нічого не розпаковано} one {Розпаковано {countText} файл} few {Розпаковано {countText} файли} many {Розпаковано {countText} файлів} other {Розпаковано {countText} файлу}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, =1 {Розпакувати в окрему папку} one {Розпакувати кожен архів в окрему папку} few {Розпакувати кожен архів в окрему папку} many {Розпакувати кожен архів в окрему папку} other {Розпакувати кожен архів в окрему папку}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, =1 {Архів} one {Архіви} few {Архіви} many {Архіви} other {Архіви}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61"
+  },
+  "fileOperations.extract.outlook.folder": "Вміст потрапить у папку «{folder}»",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "Назва «{folder}» уже зайнята, тож папка отримає наступну вільну назву",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Вміст потрапить просто в папку призначення",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Ще не перевірено",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Захищено паролем. Cmdr запитає його, коли почнеться розпакування.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr не вдалося прочитати архів. Можливо, його пошкоджено, але спробувати все одно можна.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Порожній, тож Cmdr його пропустить",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "Насправді це не архів, тож Cmdr його пропустить",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "Стане відомо, коли почнеться розпакування",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} елемент неможливо розпакувати, тож він залишиться в архіві} few {{countText} елементи неможливо розпакувати, тож вони залишаться в архіві} many {{countText} елементів неможливо розпакувати, тож вони залишаться в архіві} other {{countText} елемента неможливо розпакувати, тож вони залишаться в архіві}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "Cmdr ще перевіряє, що всередині. Почати можна вже зараз.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {{countText} вибраний елемент — не архів, тож Cmdr його пропустить.} few {{countText} вибрані елементи — не архіви, тож Cmdr їх пропустить.} many {{countText} вибраних елементів — не архіви, тож Cmdr їх пропустить.} other {{countText} вибраного елемента — не архіви, тож Cmdr їх пропустить.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, =1 {У цьому архіві немає чого розпаковувати.} one {У цих архівах немає чого розпаковувати.} few {У цих архівах немає чого розпаковувати.} many {У цих архівах немає чого розпаковувати.} other {У цих архівах немає чого розпаковувати.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Якщо елемент із такою назвою вже існує:",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Цієї папки ще не існує. Cmdr створить її під час розпакування.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Неможливо розпакувати архів у нього самого.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "Жодного архіву не вибрано. Щоб розпакувати, поставте курсор на архів або виберіть кілька.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {Розпакування {countText} архіву відправлено у фоновий режим.} few {Розпакування {countText} архівів відправлено у фоновий режим.} many {Розпакування {countText} архівів відправлено у фоновий режим.} other {Розпакування {countText} архіву відправлено у фоновий режим.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {Не вдалося почати розпакування {countText} архіву:} few {Не вдалося почати розпакування {countText} архівів:} many {Не вдалося почати розпакування {countText} архівів:} other {Не вдалося почати розпакування {countText} архіву:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }

@@ -131,6 +131,10 @@
   "@menu.file.compress": {
     "sourceHash": "66b9d2c"
   },
+  "menu.file.extract": "Extraer…",
+  "@menu.file.extract": {
+    "sourceHash": "fc088c1"
+  },
   "menu.file.newFolder": "Nueva carpeta…",
   "@menu.file.newFolder": {
     "sourceHash": "6cca529"

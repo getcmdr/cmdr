@@ -2166,5 +2166,105 @@
   "fileOperations.attributes.change": "Wijzig",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Pak uit",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Pak uit",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, one {Pak {countText} archief uit} other {Pak {countText} archieven uit}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Niets uitgepakt} one {{countText} bestand uitgepakt} other {{countText} bestanden uitgepakt}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, one {In een eigen map uitpakken} other {Elk archief in een eigen map uitpakken}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, one {Archief} other {Archieven}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61"
+  },
+  "fileOperations.extract.outlook.folder": "Komt in de map ‘{folder}’",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "‘{folder}’ bestaat daar al, dus de map krijgt de eerstvolgende vrije naam",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Komt rechtstreeks in de doelmap",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Nog niet gecontroleerd",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Beveiligd. Cmdr vraagt om het wachtwoord zodra het uitpakken begint.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr kon het archief niet lezen. Misschien is het beschadigd, maar je kunt het toch proberen.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Leeg, dus Cmdr slaat het over",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "De inhoud is geen archief, dus Cmdr slaat het bestand over",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "Wordt bepaald zodra het uitpakken begint",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} onderdeel kan niet worden uitgepakt, dus het blijft in het archief} other {{countText} onderdelen kunnen niet worden uitgepakt, dus ze blijven in het archief}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "De inhoud wordt nog gecontroleerd. Je kunt nu al beginnen.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {{countText} geselecteerd onderdeel is geen archief, dus Cmdr neemt het niet mee.} other {{countText} geselecteerde onderdelen zijn geen archieven, dus Cmdr neemt ze niet mee.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, one {In dit archief zit niets om uit te pakken.} other {In deze archieven zit niets om uit te pakken.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Als een onderdeel met dezelfde naam al bestaat:",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Deze map bestaat nog niet. Cmdr maakt hem aan tijdens het uitpakken.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Een archief kan niet in zichzelf worden uitgepakt.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "Geen archief geselecteerd. Zet de cursor op een archief of selecteer er een paar om uit te pakken.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {Cmdr regelt het uitpakken van {countText} archief op de achtergrond.} other {Cmdr regelt het uitpakken van {countText} archieven op de achtergrond.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {Het uitpakken van {countText} archief kon niet worden gestart:} other {Het uitpakken van {countText} archieven kon niet worden gestart:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }

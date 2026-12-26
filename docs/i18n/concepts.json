@@ -2432,6 +2432,10 @@
       {
         "key": "servers.refusal.keyPassphraseNeeded",
         "why": "the key file is encrypted with a passphrase, not carrying the Finder Locked flag"
+      },
+      {
+        "key": "fileOperations.extract.outlook.locked",
+        "why": "the archive is protected by a password, not carrying the Finder Locked flag"
       }
     ],
     "sense": "The macOS Locked flag on a file (the Get Info checkbox), and unlocking it, in Finder or by Cmdr just for a move."
@@ -3825,7 +3829,11 @@
         "key": "suggestedOps.destinationLandsOn",
         "why": "“A link sends the files to another drive” means the symlink leads them there, not sending a report or data to the developer or an AI provider"
       },
-      "top row sends"
+      "top row sends",
+      {
+        "key": "fileOperations.extract.startedToast",
+        "why": "“Sent {countText} archives to the background” starts background operations, not sending a report or data; the count splits the “sent to the background” pattern"
+      }
     ],
     "sense": "Sending a report, feedback, or data to the developer or an AI provider."
   },

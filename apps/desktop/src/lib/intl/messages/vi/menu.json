@@ -132,6 +132,10 @@
   "@menu.file.compress": {
     "sourceHash": "66b9d2c"
   },
+  "menu.file.extract": "Giải nén…",
+  "@menu.file.extract": {
+    "sourceHash": "fc088c1"
+  },
   "menu.file.newFolder": "Thư mục mới…",
   "@menu.file.newFolder": {
     "sourceHash": "6cca529"

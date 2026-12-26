@@ -43,6 +43,18 @@
   "@transfer.compress.madeZip": {
     "sourceHash": "840d8f5"
   },
+  "transfer.extract.done": "{count, plural, =0 {Niets uitgepakt uit ‘{archiveName}’.} one {{countText} bestand uitgepakt uit ‘{archiveName}’.} other {{countText} bestanden uitgepakt uit ‘{archiveName}’.}}",
+  "@transfer.extract.done": {
+    "sourceHash": "a887706"
+  },
+  "transfer.extract.noFiles": "In ‘{archiveName}’ zaten geen bestanden om uit te pakken.",
+  "@transfer.extract.noFiles": {
+    "sourceHash": "156bf4a"
+  },
+  "transfer.extract.skipped": "{count, plural, one {{countText} bestand overgeslagen dat er al stond.} other {{countText} bestanden overgeslagen die er al stonden.}}",
+  "@transfer.extract.skipped": {
+    "sourceHash": "8d6c5a9"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {bestand} other {bestanden}} en {foldersText} {folders, plural, one {map} other {mappen}}} foldersOnly {{foldersText} {folders, plural, one {map} other {mappen}}} other {{filesText} {files, plural, one {bestand} other {bestanden}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"

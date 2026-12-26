@@ -1321,7 +1321,8 @@
     "chosen": "解压",
     "confidence": "high",
     "sources": "standard",
-    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (正在解压压缩文件) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (正在解压压缩文件) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together.",
+    "forms": "files that came OUT of an archive → 解压出 … (so the count reads as files, not archives); the archive itself → 解压; into its own folder → 解压到…文件夹, never 把压缩文件放进… (reads as moving the archive); into the next free name → 名称带编号的新文件夹"
   },
   "failed": {
     "accept": ["没能"],

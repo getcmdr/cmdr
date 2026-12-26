@@ -1047,6 +1047,14 @@
   "@commands.fileCompress.label": {
     "sourceHash": "033fc04"
   },
+  "commands.fileExtract.label": "Pak uit",
+  "@commands.fileExtract.label": {
+    "sourceHash": "c15301c"
+  },
+  "commands.fileExtract.description": "Pakt de geselecteerde archieven uit in het andere paneel",
+  "@commands.fileExtract.description": {
+    "sourceHash": "8bc5df1"
+  },
   "commands.editCopy.label": "Kopieer naar klembord",
   "@commands.editCopy.label": {
     "sourceHash": "b749e20"

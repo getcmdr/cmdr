@@ -1044,6 +1044,14 @@
   "@commands.fileCompress.label": {
     "sourceHash": "033fc04"
   },
+  "commands.fileExtract.label": "Extrair",
+  "@commands.fileExtract.label": {
+    "sourceHash": "c15301c"
+  },
+  "commands.fileExtract.description": "Extrai os arquivos compactados selecionados para o outro painel",
+  "@commands.fileExtract.description": {
+    "sourceHash": "8bc5df1"
+  },
   "commands.editCopy.label": "Copiar para a área de transferência",
   "@commands.editCopy.label": {
     "sourceHash": "b749e20"

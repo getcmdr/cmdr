@@ -131,6 +131,10 @@
   "@menu.file.compress": {
     "sourceHash": "66b9d2c"
   },
+  "menu.file.extract": "解压…",
+  "@menu.file.extract": {
+    "sourceHash": "fc088c1"
+  },
   "menu.file.newFolder": "新建文件夹…",
   "@menu.file.newFolder": {
     "sourceHash": "6cca529"

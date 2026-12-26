@@ -1492,11 +1492,11 @@
   },
   "extract": {
     "chosen": "kicsomagolás",
-    "accept": ["kicsomagol", "csomagolta ki", "csomagold ki"],
+    "accept": ["kicsomagol", "csomagolta ki", "csomagold ki", "csomagolható ki"],
     "forms": "Extracted an archive → Archívum kicsomagolása",
     "confidence": "high",
     "sources": "Total Commander (Fájl kicsomagolása, Kicsomagolás:)",
-    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Archívum kicsomagolása) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Archívum kicsomagolása) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together. An archive's own folder is `külön mappa`, never `saját mappa`: that is the home folder in this catalog."
   },
   "failed": {
     "chosen": "nem sikerült",

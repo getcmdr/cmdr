@@ -2165,5 +2165,105 @@
   "fileOperations.attributes.change": "Změnit",
   "@fileOperations.attributes.change": {
     "sourceHash": "c0bf75b"
+  },
+  "fileOperations.extract.toggle": "Extrahovat",
+  "@fileOperations.extract.toggle": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.confirm": "Extrahovat",
+  "@fileOperations.extract.confirm": {
+    "sourceHash": "c15301c"
+  },
+  "fileOperations.extract.title": "{count, plural, one {Extrahovat {countText} archiv} few {Extrahovat {countText} archivy} many {Extrahovat {countText} archivu} other {Extrahovat {countText} archivů}}",
+  "@fileOperations.extract.title": {
+    "sourceHash": "4d0b796"
+  },
+  "fileOperations.extract.titleDone": "{count, plural, =0 {Nic se neextrahovalo} one {Extrahován {countText} soubor} few {Extrahovány {countText} soubory} many {Extrahováno {countText} souboru} other {Extrahováno {countText} souborů}}",
+  "@fileOperations.extract.titleDone": {
+    "sourceHash": "a505c6b"
+  },
+  "fileOperations.extract.ownFolder": "{count, plural, one {Extrahovat do samostatné složky} few {Extrahovat každý archiv do samostatné složky} many {Extrahovat každý archiv do samostatné složky} other {Extrahovat každý archiv do samostatné složky}}",
+  "@fileOperations.extract.ownFolder": {
+    "sourceHash": "45eae1a"
+  },
+  "fileOperations.extract.listLabel": "{count, plural, one {Archiv} few {Archivy} many {Archivy} other {Archivy}}",
+  "@fileOperations.extract.listLabel": {
+    "sourceHash": "1091b61"
+  },
+  "fileOperations.extract.outlook.folder": "Uloží se do složky „{folder}“",
+  "@fileOperations.extract.outlook.folder": {
+    "sourceHash": "7db5243"
+  },
+  "fileOperations.extract.outlook.folderTaken": "„{folder}“ už v cíli je, takže složka dostane další volný název",
+  "@fileOperations.extract.outlook.folderTaken": {
+    "sourceHash": "50f394d"
+  },
+  "fileOperations.extract.outlook.loose": "Uloží se přímo do cílové složky",
+  "@fileOperations.extract.outlook.loose": {
+    "sourceHash": "163f8cb"
+  },
+  "fileOperations.extract.outlook.notChecked": "Zatím nezkontrolováno",
+  "@fileOperations.extract.outlook.notChecked": {
+    "sourceHash": "881d23f"
+  },
+  "fileOperations.extract.outlook.locked": "Uzamčeno. Až extrahování začne, Cmdr se zeptá na heslo.",
+  "@fileOperations.extract.outlook.locked": {
+    "sourceHash": "a080b20"
+  },
+  "fileOperations.extract.outlook.unreadable": "Cmdr archiv nedokázal přečíst. Možná je poškozený, ale i tak to můžete zkusit.",
+  "@fileOperations.extract.outlook.unreadable": {
+    "sourceHash": "4ec2a83"
+  },
+  "fileOperations.extract.outlook.empty": "Je prázdný, takže ho Cmdr přeskočí",
+  "@fileOperations.extract.outlook.empty": {
+    "sourceHash": "69ffbd6"
+  },
+  "fileOperations.extract.outlook.notAnArchive": "Uvnitř není archiv, takže Cmdr tento soubor přeskočí",
+  "@fileOperations.extract.outlook.notAnArchive": {
+    "sourceHash": "6ddfb2b"
+  },
+  "fileOperations.extract.outlook.unknown": "Určí se, až extrahování začne",
+  "@fileOperations.extract.outlook.unknown": {
+    "sourceHash": "5ac6928"
+  },
+  "fileOperations.extract.outlook.leftOut": "{count, plural, one {{countText} položku uvnitř nelze extrahovat, takže zůstane v archivu} few {{countText} položky uvnitř nelze extrahovat, takže zůstanou v archivu} many {{countText} položky uvnitř nelze extrahovat, takže zůstanou v archivu} other {{countText} položek uvnitř nelze extrahovat, takže zůstanou v archivu}}",
+  "@fileOperations.extract.outlook.leftOut": {
+    "sourceHash": "dc9eb50"
+  },
+  "fileOperations.extract.checking": "Obsah se ještě kontroluje. Začít můžete už teď.",
+  "@fileOperations.extract.checking": {
+    "sourceHash": "7ba7068"
+  },
+  "fileOperations.extract.skipped": "{count, plural, one {Cmdr vynechá {countText} vybranou položku, která není archiv.} few {Cmdr vynechá {countText} vybrané položky, které nejsou archivy.} many {Cmdr vynechá {countText} vybrané položky, které nejsou archivy.} other {Cmdr vynechá {countText} vybraných položek, které nejsou archivy.}}",
+  "@fileOperations.extract.skipped": {
+    "sourceHash": "e0ef227"
+  },
+  "fileOperations.extract.nothingToExtract": "{count, plural, one {V tomto archivu není co extrahovat.} few {V těchto archivech není co extrahovat.} many {V těchto archivech není co extrahovat.} other {V těchto archivech není co extrahovat.}}",
+  "@fileOperations.extract.nothingToExtract": {
+    "sourceHash": "befec8c"
+  },
+  "fileOperations.extract.conflictQuestion": "Pokud položka se stejným názvem už existuje:",
+  "@fileOperations.extract.conflictQuestion": {
+    "sourceHash": "2672fcd"
+  },
+  "fileOperations.extract.targetWillBeCreated": "Tato složka zatím neexistuje. Cmdr ji vytvoří během extrahování.",
+  "@fileOperations.extract.targetWillBeCreated": {
+    "sourceHash": "ca06414"
+  },
+  "fileOperations.extract.pathErrorInsideArchive": "Archiv nelze extrahovat do sebe samého.",
+  "@fileOperations.extract.pathErrorInsideArchive": {
+    "sourceHash": "a28c9c8"
+  },
+  "fileOperations.extract.noArchiveToast": "Není vybraný žádný archiv. Pokud chcete extrahovat, umístěte kurzor na archiv nebo jich vyberte několik.",
+  "@fileOperations.extract.noArchiveToast": {
+    "sourceHash": "570d12d"
+  },
+  "fileOperations.extract.startedToast": "{count, plural, one {Na pozadí odeslán {countText} archiv.} few {Na pozadí odeslány {countText} archivy.} many {Na pozadí odesláno {countText} archivu.} other {Na pozadí odesláno {countText} archivů.}}",
+  "@fileOperations.extract.startedToast": {
+    "sourceHash": "9dd6f7b"
+  },
+  "fileOperations.extract.refusedToast": "{count, plural, one {Nepodařilo se spustit extrahování {countText} archivu:} few {Nepodařilo se spustit extrahování {countText} archivů:} many {Nepodařilo se spustit extrahování {countText} archivu:} other {Nepodařilo se spustit extrahování {countText} archivů:}}",
+  "@fileOperations.extract.refusedToast": {
+    "sourceHash": "1cca233"
   }
 }

@@ -43,6 +43,18 @@
   "@transfer.compress.madeZip": {
     "sourceHash": "840d8f5"
   },
+  "transfer.extract.done": "{count, plural, =0 {Aucun fichier extrait de « {archiveName} ».} one {{countText} fichier extrait de « {archiveName} ».} many {{countText} fichiers extraits de « {archiveName} ».} other {{countText} fichiers extraits de « {archiveName} ».}}",
+  "@transfer.extract.done": {
+    "sourceHash": "a887706"
+  },
+  "transfer.extract.noFiles": "Il n’y avait aucun fichier à extraire de « {archiveName} ».",
+  "@transfer.extract.noFiles": {
+    "sourceHash": "156bf4a"
+  },
+  "transfer.extract.skipped": "{count, plural, one {{countText} fichier ignoré, car il était déjà là.} many {{countText} fichiers ignorés, car ils étaient déjà là.} other {{countText} fichiers ignorés, car ils étaient déjà là.}}",
+  "@transfer.extract.skipped": {
+    "sourceHash": "8d6c5a9"
+  },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {fichier} many {fichiers} other {fichiers}} et {foldersText} {folders, plural, one {dossier} many {dossiers} other {dossiers}}} foldersOnly {{foldersText} {folders, plural, one {dossier} many {dossiers} other {dossiers}}} other {{filesText} {files, plural, one {fichier} many {fichiers} other {fichiers}}}}",
   "@transfer.movedPhrase": {
     "sourceHash": "e43d866"
