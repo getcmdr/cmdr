@@ -8,11 +8,11 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
-use crate::location::Location;
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::{ToolCtx, ToolError, ToolResult};
 use crate::ui_state::PaneStateStore;
 use crate::ui_state::pane_state::PaneState;
+use cmdr_fs::location::Location;
 
 /// The most rows one listing returns, before the size cut in [`build_pane_listing`]. Both
 /// cuts report through `total` / `returned` / `truncated`, never silently.
@@ -192,7 +192,7 @@ pub async fn execute_list_pane_files<R: Runtime>(app: &AppHandle<R>, ctx: &ToolC
         .volume_id
         .as_deref()
         .ok_or_else(|| ToolError::internal("The focused pane's volume isn't available yet"))?;
-    let entries = crate::app_text::parse_on_volume(&state.path)
+    let entries = cmdr_fs::app_path::app_text::parse_on_volume(&state.path)
         .ok()
         .and_then(|folder| crate::listing_host::listings().cached_entries(&VolumeId::from_wire(volume_id), &folder))
         .ok_or_else(|| ToolError::internal("The focused pane's listing isn't available yet"))?

@@ -272,7 +272,7 @@ fn rig_reading(
         .engine(engine.clone())
         .log_reads(Arc::new(RigJournal(log.db().to_path_buf())))
         .operation_credit(Arc::clone(&credits) as Arc<dyn OperationCredit>)
-        .days(Arc::new(crate::search::zone::SystemZone))
+        .days(Arc::new(cmdr_agent_tools::zone::SystemZone))
         .name_order(Arc::new(crate::operations_host::name_order::AppNameOrder))
         .volume_facts(Arc::new(FixedFacts(volumes.clone())))
         .disk_access(Arc::new(touched.clone()))

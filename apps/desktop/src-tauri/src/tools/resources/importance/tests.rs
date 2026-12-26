@@ -8,9 +8,8 @@
 use std::path::Path;
 
 use super::*;
-use crate::location::resolve::{IndexSources, VolumeFact};
-use crate::location::store_path::to_store_path;
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::{IndexSources, VolumeFact, to_store_path};
 use cmdr_fs::testing::test_volume_id;
 use cmdr_index::importance::testing::{ImportanceWriter, WeightRow, importance_db_path};
 use cmdr_index::importance::{FolderSignals, PathClass, SignalSet, Weights};

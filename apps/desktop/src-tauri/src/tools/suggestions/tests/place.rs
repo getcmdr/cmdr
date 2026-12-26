@@ -7,10 +7,6 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use super::{FakeIndex, NOW, apply_over, indexed, local_facts, migrated_conn, volume};
-use crate::location::Location;
-use crate::location::miss::{LocationMissResult, MissToken};
-use crate::location::resolve::{VolumeFact, VolumeFacts};
-use crate::location::same_share::Via;
 use crate::location::share_identity;
 use crate::network::server_guid::GuidProof;
 use crate::tools::resources::volumes::VolumeKind;
@@ -20,6 +16,8 @@ use crate::tools::suggestions::propose::{ApplyRefusal, plan_refusal_content};
 use crate::tools::transcript_179_tests::{
     INVOICES, LAN, TAILSCALE, TAILSCALE_AS_OF, conversation_179, conversation_179_with, tailscale_index_on_disk,
 };
+use cmdr_agent_tools::place::{LocationMissResult, MissToken, Via, VolumeFact, VolumeFacts};
+use cmdr_fs::location::Location;
 use cmdr_main_db::proposals::{get_group, page_ops};
 use cmdr_suggested_ops::SelectorRefusal;
 
@@ -492,7 +490,7 @@ fn a_selector_resolves_over_a_sleeping_members_index_when_the_sibling_has_none()
     assert_eq!(wire["groups"][0]["via"], json!({ "volumeId": "ts" }));
     assert_eq!(
         wire["groups"][0]["offlineIndex"],
-        json!({ "volumeId": "ts", "asOf": crate::search::format_local_date(1_761_000_000) })
+        json!({ "volumeId": "ts", "asOf": cmdr_agent_tools::zone::format_local_date(1_761_000_000) })
     );
 }
 
@@ -644,7 +642,7 @@ fn conversation_179_resolves_a_selector_over_the_tailscale_index_on_disk() {
     let wire = serde_json::to_value(&report).expect("wire");
     assert_eq!(
         wire["groups"][0]["offlineIndex"],
-        json!({ "volumeId": TAILSCALE, "asOf": crate::search::format_local_date(TAILSCALE_AS_OF) })
+        json!({ "volumeId": TAILSCALE, "asOf": cmdr_agent_tools::zone::format_local_date(TAILSCALE_AS_OF) })
     );
     // A read-only open of a WAL database still makes SQLite's `-wal` / `-shm` sidecars, so
     // read-only means: the database unchanged, nothing in its log, and no other index made.

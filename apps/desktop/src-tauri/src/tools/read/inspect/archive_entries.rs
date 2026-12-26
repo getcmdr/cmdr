@@ -15,9 +15,9 @@ use cmdr_fs::name_fold::every_form;
 use serde::Serialize;
 
 use super::spoken_modified;
-use crate::file_viewer::Matcher;
-use crate::search::format_size;
 use crate::tools::fit_to_result_budget;
+use cmdr_search::query::format_size;
+use cmdr_viewer::Matcher;
 
 /// The most entries one archive row carries, listed or matched by name. Past it the row says
 /// `truncated`, and the model resumes with `offset` + `returned`.

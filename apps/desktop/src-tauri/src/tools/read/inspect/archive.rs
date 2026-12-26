@@ -25,14 +25,12 @@ use super::held;
 use super::photo_dates::{self, PhotoDates};
 use super::spreadsheet;
 use super::{Ask, Content, FileRow, ReadFailure, TextAsk, UnreadableReason, ok_row, status_for};
-use crate::file_system::volume::RoutedKind;
-use crate::file_system::volume::{Volume, VolumeError};
-use crate::file_viewer::ViewerError;
 use crate::file_viewer::materialize::MaterializedFile;
 use crate::volume_registry::get_volume_manager;
-use cmdr_archive::ArchiveNode;
-use cmdr_archive::ArchiveVolume;
+use cmdr_archive::{ArchiveNode, ArchiveVolume};
 use cmdr_fs::archive_format::{ArchiveFormat, archive_boundary_candidate_at};
+use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
+use cmdr_viewer::ViewerError;
 
 /// The extract step, as a value so a test can shrink the cap and point the temp at its own
 /// dir. Production passes `materialize::extract_if_routed_for_inspect`.

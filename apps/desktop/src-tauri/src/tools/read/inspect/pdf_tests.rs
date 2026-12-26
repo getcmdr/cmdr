@@ -18,10 +18,9 @@ use super::pdf::{
 };
 use super::tests::assert_text_only;
 use super::*;
-use crate::file_viewer::Matcher;
-use crate::file_viewer::{MAX_SEARCH_MATCHES, SearchMode};
 use crate::test_support::TestDir;
 use cmdr_archive::test_fixtures::{build_zip, stored};
+use cmdr_viewer::{MAX_SEARCH_MATCHES, Matcher, SearchMode};
 
 // ── Authoring ─────────────────────────────────────────────────────────────────
 

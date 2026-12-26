@@ -35,9 +35,9 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio_util::sync::CancellationToken;
 
-use crate::file_system::volume::UnlockOutcome;
 use crate::file_system::volume::unlock::{UnlockError, unlock_within};
 use crate::ui_state::archive_password::{ArchivePasswordPrompt, ArchivePasswordPromptStore, ArchivePromptMode};
+use cmdr_fs::volume::UnlockOutcome;
 
 use super::{AckSignal, DEFAULT_ACK_TIMEOUT, ToolError, ToolResult, expand_user_path, wait_for_ack};
 use crate::tools::refusal_tokens;
@@ -362,7 +362,7 @@ mod tests {
         assert_eq!(outcome(UnlockError::TimedOut), "timed_out");
         assert_eq!(
             outcome(UnlockError::Volume {
-                error: crate::file_system::volume::VolumeError::DeviceDisconnected("gone".into())
+                error: cmdr_fs::volume::VolumeError::DeviceDisconnected("gone".into())
             }),
             "unreachable"
         );

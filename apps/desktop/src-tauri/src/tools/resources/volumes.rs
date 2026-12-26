@@ -17,10 +17,10 @@
 //! and `stale` in the other.
 
 use super::indexing::status_token;
-use crate::file_system::volume::SpaceInfo;
 use crate::index_host::index;
-use crate::search::format_size;
 use cmdr_fs::deadline::{BlockingBudget, Deadline, timeout_detached_within};
+use cmdr_fs::volume::SpaceInfo;
+use cmdr_search::query::format_size;
 use std::time::Duration;
 
 /// A volume's transport kind, and its session state's wire word: one mapping each, in
@@ -216,7 +216,7 @@ pub(crate) async fn snapshot_volumes() -> Vec<VolumeSummary> {
 /// blocking macOS metadata syscalls, and a resource read must never wedge the MCP
 /// handler (a dying mount once made `cmdr://state` reads take a flat 30 s). See
 /// `volumes/DETAILS.md` § "Hung mounts".
-pub(crate) async fn current_listing() -> (Vec<crate::volume_listing::LocationInfo>, bool) {
+pub(crate) async fn current_listing() -> (Vec<cmdr_fs::volume::LocationInfo>, bool) {
     crate::volume_listing::list_with_timeout(Duration::from_secs(2)).await
 }
 
@@ -250,7 +250,7 @@ static INDEX_STATUS_READS: BlockingBudget = BlockingBudget::new(8);
 /// blocks for minutes on a dead NFS, AFP, or SMB mount. So every read runs off
 /// the async runtime, all rows at once under ONE deadline: a dead mount costs
 /// its own row's status, ❌ never the whole resource or its healthy rows.
-async fn index_statuses(rows: &[&crate::volume_listing::LocationInfo]) -> Vec<Option<cmdr_index::VolumeIndexStatus>> {
+async fn index_statuses(rows: &[&cmdr_fs::volume::LocationInfo]) -> Vec<Option<cmdr_index::VolumeIndexStatus>> {
     // A boot volume rooted at a drive (`C:/`, not `/`) is Windows' layout, a volume per drive. A
     // runtime fact, ❌ not `cfg!(windows)`: that's one more platform cfg outside a seam, which
     // `platform-cfg-placement` refuses.
@@ -300,7 +300,7 @@ fn on_a_real_path(path: &str) -> bool {
 }
 
 /// [`snapshot_volumes`] over a listing already in hand.
-pub(crate) async fn snapshot_volumes_from(locations: &[crate::volume_listing::LocationInfo]) -> Vec<VolumeSummary> {
+pub(crate) async fn snapshot_volumes_from(locations: &[cmdr_fs::volume::LocationInfo]) -> Vec<VolumeSummary> {
     let mut out: Vec<VolumeSummary> = Vec::new();
     // ❗ The SAME pipeline the app's own volume list and its `volumes-changed`
     // push run (`volume_listing::complete`), ❌ never a second assembly here.
@@ -317,7 +317,7 @@ pub(crate) async fn snapshot_volumes_from(locations: &[crate::volume_listing::Lo
     // here it read as `kind: local`, the phone one included.
     let rows: Vec<_> = locations
         .iter()
-        .filter(|loc| loc.category != crate::volumes::LocationCategory::Favorite)
+        .filter(|loc| loc.category != cmdr_fs::volume::LocationCategory::Favorite)
         .collect();
     let statuses = index_statuses(&rows).await;
     for (loc, status) in rows.into_iter().zip(statuses) {

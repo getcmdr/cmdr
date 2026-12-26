@@ -21,9 +21,9 @@ use super::held::FileAt;
 use super::text::cut_chars;
 use super::{MAX_WINDOW_CHARS, ReadFailure, TextAsk, WindowOpts};
 use crate::crash_reporter::contain_panics;
-use crate::file_viewer::{MAX_SEARCH_MATCHES, Matcher};
 use crate::tools::read::is_false;
 use crate::tools::sensitive::{Protected, refuse_private_key_text};
+use cmdr_viewer::{MAX_SEARCH_MATCHES, Matcher};
 
 /// Pages in the window when the caller doesn't say.
 pub(crate) const DEFAULT_MAX_PAGES: usize = 3;

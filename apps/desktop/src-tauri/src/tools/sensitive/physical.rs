@@ -147,7 +147,7 @@ pub(super) fn of_entry_in(cache: &Arc<Cache>, path: &str, budget: Duration) -> S
             let real = real_folder.join(name);
             match real == native {
                 true => Spelling::Same,
-                false => crate::app_text::of_native(&real).map_or(Spelling::Unchecked, Spelling::Real),
+                false => cmdr_fs::app_path::app_text::of_native(&real).map_or(Spelling::Unchecked, Spelling::Real),
             }
         }
     }

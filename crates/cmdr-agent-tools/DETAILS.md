@@ -144,8 +144,10 @@ wire words (`VolumeKind`, `connection_state_token`). The rules: `apps/desktop/sr
 location contract.
 
 - **The app keeps what reads its state**: `location/facts.rs` gathers the facts (`facts::now`, the registry, the saved
-  stores, the index), `last_roots.rs` and `store_path.rs` stay, and `resolve.rs`, `miss.rs`, `same_share.rs`, and
-  `share_identity.rs` there are re-export shims, so the app's callers kept their paths.
+  stores, the index) and `last_roots.rs` stays; `resolve.rs`, `miss.rs`, and `share_identity.rs` there are re-export
+  shims for the app's other callers, while `tools/` names this crate.
+- **`store_path.rs`** rebases an app path into a volume's importance store and back, for the tools, the wake loop, and
+  the visit recorder.
 - **The `VolumeFacts` seam** (`src/host/volume_facts.rs`, `VolumeFactsSource`): `Host::volume_facts()` answers the
   host's snapshot, `None` when a host supplies none. The app answers it in
   `apps/desktop/src-tauri/src/tools/hosted/volume_facts.rs` over `facts::now`.
@@ -777,7 +779,9 @@ How big each of up to 200 files and folders is, with the coverage each size earn
 - **Counts group through `cmdr_fs::pluralize::grouped`.** The app's `format_number` was a second copy of it, so it's
   gone rather than moved.
 - **Dates**: the formatters already live in `cmdr-search`, as `LocalDays::format_date` / `format_datetime` over a zone
-  value. A tool that formats dates takes a `LocalDays` from its host; nothing moved for them.
+  value. A tool that formats dates takes a `LocalDays` from its host. `zone.rs` holds the desktop's answer, `SystemZone`
+  (this machine's calendar, through jiff), for hosts: ❌ a handler here never names it. It isn't in `cmdr-search`, which
+  knows no zone, and the app's search, About card, and tools all need the one.
 
 ## `rename_items` and `compress_items` (`src/write/rename.rs`, `compress.rs`, `start_from.rs`)
 
@@ -822,8 +826,10 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
 ## The public surface
 
 Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/checks/index-crate-isolation-ceilings.go`):
-60 root promises, five public modules, 78 items in them. Item by item:
+61 root promises, six public modules, 84 items in them. Item by item:
 
+- **`pub mod zone` (four items)**: `SystemZone`, `format_local_date`, `format_local_datetime`, `summarize_query`, for
+  the desktop host and what sits above it. § The shared helpers.
 - **Shared shapers (8)**: `is_false`, `holds_escape`, `shown`, `shown_opt`, `shown_location` (the `location` serializer
   the app's pane tools share), `string_list_param`, `status_token`, `freshness_token`. The app's tools and the crate's
   both read them, so one copy (`is_zero` is crate-private: no app tool reads it).

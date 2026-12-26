@@ -1,8 +1,8 @@
 use cmdr_fs::volume::ConnectionState;
 
 use super::*;
-use crate::file_system::volume::SpaceInfo;
-use crate::location::resolve::{IndexSources, VolumeFact};
+use cmdr_agent_tools::place::{IndexSources, VolumeFact};
+use cmdr_fs::volume::SpaceInfo;
 
 const TAILSCALE: &str = "smb-100-64-0-10-445-testshare-test_user_3";
 const LAN: &str = "smb-192-168-50-10-445-testshare-test_user_3";

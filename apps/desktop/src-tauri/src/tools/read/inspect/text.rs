@@ -14,11 +14,11 @@ use serde::Serialize;
 use super::find::{KeyScan, find_hits_within, prescan_for_private_key};
 use super::held::FileAt;
 use super::{MAX_LINE_CHARS, MAX_READ_ON_CHARS, MAX_WINDOW_CHARS, ReadFailure, TextAsk, TextContent, WindowOpts};
-use crate::file_viewer::encoding::FileEncoding;
-use crate::file_viewer::{ChunkEnd, FileViewerBackend, LineChunk, SeekTarget};
-use crate::search::format_size;
 use crate::tools::read::is_false;
 use crate::tools::sensitive::{Protected, refuse_private_key_text};
+use cmdr_search::query::format_size;
+use cmdr_viewer::encoding::FileEncoding;
+use cmdr_viewer::{ChunkEnd, FileViewerBackend, LineChunk, SeekTarget};
 
 /// A place in a text file, spelled as the parameters that read on from it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

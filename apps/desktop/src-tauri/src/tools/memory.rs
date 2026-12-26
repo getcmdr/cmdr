@@ -114,8 +114,8 @@ fn detail_of(refusal: &MemoryRefusal) -> String {
         MemoryRefusal::DirectoryFull { used, cap, wanted } => format!(
             "Memory is full: {} of {cap} used, and this write wants {}. \
              Prune what has gone stale with memory_edit, then write again.",
-            crate::pluralize::pluralize(*used, "byte"),
-            crate::pluralize::pluralize(*wanted, "byte")
+            cmdr_fs::pluralize::pluralize(*used, "byte"),
+            cmdr_fs::pluralize::pluralize(*wanted, "byte")
         ),
         MemoryRefusal::NoSuchFile => "There is no such memory file yet. Use memory_write to start it.".to_string(),
         MemoryRefusal::NoMatch => {

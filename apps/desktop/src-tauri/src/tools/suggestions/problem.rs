@@ -6,7 +6,7 @@
 
 use cmdr_fs::validation::PlainLeafRefusal;
 
-use crate::location::miss::LocationMissResult;
+use cmdr_agent_tools::place::LocationMissResult;
 
 /// The most UTF-16 code units a phone takes in a name: a PTP string's 255 count its
 /// terminator. `mtp-rs`'s own number, so a proposal refuses exactly what the device layer

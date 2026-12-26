@@ -15,7 +15,7 @@
 //!
 //! The pane hands over an APP path; the store keys visits by the path the
 //! recompute looks them up by, its volume-relative index path. So the visit is
-//! translated first ([`store_path_of_visit`], through `crate::location::store_path`
+//! translated first ([`store_path_of_visit`], through `cmdr_agent_tools::place`
 //! and the one root rule): `/Volumes/testshare-1/documents` is stored as `/documents`, and a
 //! cloud drive's folder relative to the drive's own root.
 
@@ -26,7 +26,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::location::Location;
 use crate::location::resolve::{RootSources, volume_root};
-use crate::location::store_path::to_store_path;
+use cmdr_agent_tools::place::to_store_path;
 
 use cmdr_index::importance::is_background_scored;
 use cmdr_index::importance::scheduler::ImportanceScheduler;

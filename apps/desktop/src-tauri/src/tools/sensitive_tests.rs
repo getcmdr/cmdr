@@ -7,7 +7,7 @@ use crate::test_support::TestDir;
 
 /// The app text a native test path spells, what the gate takes.
 fn app(path: &Path) -> String {
-    crate::app_text::of_native(path).expect("a test dir's path is plain Unicode text")
+    cmdr_fs::app_path::app_text::of_native(path).expect("a test dir's path is plain Unicode text")
 }
 
 const HOME: &str = "/Users/someone";

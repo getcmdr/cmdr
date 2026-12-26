@@ -1512,11 +1512,15 @@ var surfaceGuardedCrates = []struct {
 		// answers and only the host can, and `jobs::own_operations`, so the host's own views
 		// and `await` ask the crate which operations an agent started instead of a second
 		// rule beside it. 60 root promises, 78 items.
+		//
+		// The app's `tools` naming no app module (#2051) adds `zone` (this machine's calendar, the
+		// `LocalDays` a desktop host hands in, with its three formatters) and `place`'s
+		// `to_store_path` / `from_store_path`: 6 modules, 84 items.
 		Name: "cmdr-agent-tools",
 		Ceilings: surfaceCeilings{
-			RootPromises:   60,
-			PublicModules:  5,
-			SubsystemItems: 78,
+			RootPromises:   61,
+			PublicModules:  6,
+			SubsystemItems: 84,
 		},
 	},
 }

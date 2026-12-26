@@ -46,14 +46,14 @@ fn a_link_into_credentials_is_refused_as_a_source_whichever_end_is_named() {
     symlink(dir.join("home/.ssh/id_rsa"), dir.join("docs/shortcut")).expect("a link to the key");
 
     for through in ["docs/innocent", "docs/innocent/id_rsa", "docs/shortcut"] {
-        let text = crate::app_text::of_native(&dir.join(through)).expect("plain text");
+        let text = cmdr_fs::app_path::app_text::of_native(&dir.join(through)).expect("plain text");
         assert_eq!(
             write_source_gate_on(&text, None, &[]),
             Err(WriteStop::Protected(Protected::Credentials)),
             "{through}"
         );
     }
-    let fine = crate::app_text::of_native(&dir.join("docs")).expect("plain text");
+    let fine = cmdr_fs::app_path::app_text::of_native(&dir.join("docs")).expect("plain text");
     assert_eq!(write_source_gate_on(&fine, None, &[]), Ok(()));
 }
 
@@ -160,13 +160,13 @@ fn protected_entries_inside_a_copied_folder_are_left_out_by_name() {
 #[test]
 fn a_custom_data_dir_is_left_out_too() {
     let data = TestDir::new(&format!("leave_out_data_{}", std::process::id()));
-    let text = crate::app_text::of_native(&data).expect("plain text");
+    let text = cmdr_fs::app_path::app_text::of_native(&data).expect("plain text");
     assert!(sits_in_on(&text, true, Some(&*data), &[]).cmdr_data);
     assert!(sits_in_on(&format!("{text}/ai/memory/MEMORY.md"), false, Some(&*data), &[]).cmdr_data);
 }
 
 fn identity(path: &Path) -> Physical {
-    let text = crate::app_text::of_native(path).expect("plain text");
+    let text = cmdr_fs::app_path::app_text::of_native(path).expect("plain text");
     physical_place(&text).expect("it resolves")
 }
 
@@ -191,7 +191,7 @@ fn a_place_reads_the_same_until_a_link_is_swapped_in() {
 fn a_place_that_isnt_there_yet_is_the_real_path_of_what_exists_plus_the_rest() {
     let dir = TestDir::new(&format!("identity_missing_{}", std::process::id()));
     std::fs::create_dir_all(dir.join("out")).expect("out");
-    let text = crate::app_text::of_native(&dir.join("out/new/deeper")).expect("plain text");
+    let text = cmdr_fs::app_path::app_text::of_native(&dir.join("out/new/deeper")).expect("plain text");
     let Physical::Disk { real, node } = physical_place(&text).expect("resolves its longest prefix") else {
         panic!("a disk place")
     };
@@ -234,7 +234,7 @@ fn only_the_real_data_dirs_parent_holds_cmdrs_own_data() {
     let data = TestDir::new(&format!("holds_data_{}", std::process::id()));
     let inner = data.join("ai");
     std::fs::create_dir_all(&inner).expect("data");
-    let text = |p: &Path| crate::app_text::of_native(p).expect("plain text");
+    let text = |p: &Path| cmdr_fs::app_path::app_text::of_native(p).expect("plain text");
     let parent = data.parent().expect("a parent").to_path_buf();
     assert!(
         holds_on(&text(&parent), Some(&data), &[])
@@ -302,7 +302,7 @@ fn a_link_to_a_folder_above_cmdrs_data_holds_it_too() {
         dir.join("docs/shortcut"),
     )
     .expect("a link");
-    let text = crate::app_text::of_native(&dir.join("docs/shortcut")).expect("plain text");
+    let text = cmdr_fs::app_path::app_text::of_native(&dir.join("docs/shortcut")).expect("plain text");
     assert!(
         holds_on(&text, Some(&data), &[])
             .expect("it resolves")

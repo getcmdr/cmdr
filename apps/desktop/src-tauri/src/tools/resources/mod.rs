@@ -29,9 +29,9 @@ use logs::{parse_log_options, read_log_tail};
 use super::policy::{CallFacts, Refusal, Verdict, admit};
 use super::registry::{Access, Reach};
 use super::{Caller, ToolCtx, ToolError};
-use crate::ignore_poison::IgnorePoison;
 use crate::ui_state::dialog_state::SoftDialogTracker;
 use crate::ui_state::pane_state::PaneStateStore;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 use panes::build_pane_yaml_with_options;
 

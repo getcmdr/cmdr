@@ -51,6 +51,8 @@ schemars = "1"
 serde = "1"
 # Params arrive and answers leave as JSON values, the wire shape of every tool.
 serde_json = "1"
+# The machine's own zone, which `zone::SystemZone` answers the host's calendar from.
+jiff = "1.0.3"
 # The path to the field a request failed to decode at, so a refusal names its field from the
 # deserializer's path and never from its message.
 serde_path_to_error = "0.1"

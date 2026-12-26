@@ -16,7 +16,6 @@ use super::archive::{ArchiveContent, TempCleanup, status_for_volume};
 use super::archive_entries::{ArchiveEntries, ArchiveEntry, EntryPage, MAX_ARCHIVE_ENTRIES};
 use super::tests::assert_text_only;
 use super::*;
-use crate::file_system::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use crate::file_viewer::materialize::{PREVIEW_CAP_BYTES, extract_if_routed_with};
 use crate::test_support::TestDir;
 use crate::volume_registry::get_volume_manager;
@@ -25,6 +24,7 @@ use cmdr_archive::test_fixtures::{
     build_encrypted_7z, build_zip, build_zipcrypto_zip, dir as zip_dir, encrypted_entry, plain_entry, stored,
 };
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use cmdr_local::LocalPosixVolume;
 
 /// Registers a real local-FS "root" volume so `resolve("root", …)` finds a parent for the
@@ -464,7 +464,7 @@ fn a_file_on_a_connected_remote_volume_is_inspected_through_its_stream() {
     let path = format!("{root}/notes.txt");
     let volume = InMemoryVolume::new("Remote device").with_root(root);
     tauri::async_runtime::block_on(volume.create_file(
-        &crate::app_text::parse_on_volume(&path).expect("an app path"),
+        &cmdr_fs::app_path::app_text::parse_on_volume(&path).expect("an app path"),
         b"from the phone\nsecond line\n",
     ))
     .expect("seed remote file");

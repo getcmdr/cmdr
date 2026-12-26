@@ -19,7 +19,7 @@ use cmdr_fs::process_cpu::{CpuCensus, CpuSnapshot};
 use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult};
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// Window when the caller doesn't say: long enough to see idle threads at a few hundredths of a
 /// percent (10 ms of a 10 s window is 0.1%), short enough to wait for.

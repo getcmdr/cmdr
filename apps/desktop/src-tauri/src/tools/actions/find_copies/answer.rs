@@ -8,10 +8,9 @@ use serde_json::Value;
 use super::super::{ToolError, ToolResult, fit_to_result_budget};
 use super::distinct::CopyRow;
 use super::{Area, NotSearched};
-use crate::location::Location;
-use crate::location::miss::LocationMissResult;
-use crate::location::resolve::LocationInput;
 use crate::tools::hosted::index_reads::AppIndexReads;
+use cmdr_agent_tools::place::{LocationInput, LocationMissResult};
+use cmdr_fs::location::Location;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

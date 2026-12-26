@@ -227,7 +227,7 @@ fn reach(path: &str) -> Reach {
     if crate::tools::is_virtual_path(path) {
         return Reach::ComponentsOnly;
     }
-    match crate::app_text::native(path) {
+    match cmdr_fs::app_path::app_text::native(path) {
         Some(native) => Reach::Native(native),
         None => Reach::Unresolved,
     }

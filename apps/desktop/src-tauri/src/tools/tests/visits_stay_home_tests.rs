@@ -99,7 +99,7 @@ impl Fixture {
 
         let in_store = |relative: &str| {
             let folder = self.app_path(relative);
-            crate::location::store_path::to_store_path(&folder, &fs_root(&folder)).expect("on the disk")
+            cmdr_agent_tools::place::to_store_path(&folder, &fs_root(&folder)).expect("on the disk")
         };
         let store_path = in_store("ledger");
         // Never visited, and level with it: a tie broken by visits would put it second.

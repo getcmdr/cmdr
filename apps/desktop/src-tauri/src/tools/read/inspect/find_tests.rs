@@ -10,9 +10,9 @@ use serde_json::json;
 use super::find::{FIND_SNIPPET_CHARS, FindHits, MAX_FIND_LINES, find_hits, snippet_around};
 use super::tests::assert_text_only;
 use super::*;
-use crate::file_viewer::headless::open_text_backend;
-use crate::file_viewer::{MAX_SEARCH_MATCHES, Matcher, SearchMode};
 use crate::test_support::TestDir;
+use cmdr_viewer::headless::open_text_backend;
+use cmdr_viewer::{MAX_SEARCH_MATCHES, Matcher, SearchMode};
 
 fn literal(query: &str) -> TextAsk {
     TextAsk::Find(Arc::new(
@@ -388,7 +388,7 @@ fn find_hits_stay_exact_on_the_byte_seek_fallback_the_window_would_call_approxim
     let dir = TestDir::new("find_fallback");
     let path = write_numbered(&dir, "large.txt", 50_000);
     let cancel = AtomicBool::new(true);
-    let opened = open_text_backend(&path, crate::file_viewer::FileEncoding::Utf8, &cancel).unwrap();
+    let opened = open_text_backend(&path, cmdr_viewer::FileEncoding::Utf8, &cancel).unwrap();
     assert!(!opened.line_numbers_exact, "the pre-set flag forced the fallback");
     cancel.store(false, Ordering::Relaxed);
 

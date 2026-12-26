@@ -18,7 +18,7 @@ use std::sync::Arc;
 use cmdr_fs::deadline::{Deadline, SESSION_IO_TIMEOUT};
 
 use super::input::{PlannedOps, PlannedSources, PlannedSweep};
-use crate::file_system::volume::Volume;
+use cmdr_fs::volume::Volume;
 use cmdr_main_db::proposals::OpSnapshot;
 use cmdr_suggested_ops::facts::stat_sources;
 

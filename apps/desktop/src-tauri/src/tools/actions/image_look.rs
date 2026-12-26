@@ -155,7 +155,7 @@ async fn look_one(
     }
     // The file the app path names on this machine: what the engine opens and the exclusions
     // match. A scheme path (a phone, a server) has none, so there's nothing to look at.
-    let Some(native) = crate::app_text::native_plain(&slot.path) else {
+    let Some(native) = cmdr_fs::app_path::app_text::native_plain(&slot.path) else {
         slot.state = FactsState::Unreadable;
         return true;
     };

@@ -342,7 +342,7 @@ fn test_volume_list_not_empty() {
     assert!(
         locations
             .iter()
-            .any(|l| l.category == crate::volumes::LocationCategory::MainVolume),
+            .any(|l| l.category == cmdr_fs::volume::LocationCategory::MainVolume),
         "Should have main volume"
     );
 }

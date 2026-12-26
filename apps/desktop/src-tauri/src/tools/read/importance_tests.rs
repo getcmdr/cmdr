@@ -10,9 +10,9 @@ use cmdr_index::importance::PathClass;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::location::resolve::{IndexSources, VolumeFact};
 use crate::tools::resources::importance::tests::{low_score_signals, scored_signals, write_db};
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::{IndexSources, VolumeFact};
 
 const NOW: u64 = 1_000_000;
 const TAILSCALE: &str = "smb-100-64-0-10-445-testshare-test_user_3";

@@ -105,17 +105,18 @@ use tauri::{AppHandle, Runtime};
 
 use cmdr_media_meta::PHOTO_HEAD_LEN;
 
-use crate::file_viewer::content_kind::{
-    CLASSIFY_HEAD_LEN, ViewerContentKind, classify_viewer_content, looks_binary, media_mime,
-};
-use crate::file_viewer::encoding::detect_from_head;
 use crate::file_viewer::materialize::{MaterializedFile, extract_if_routed_for_inspect, materialize_for_inspect};
-use crate::file_viewer::{ArchiveFailureKind, ViewerError};
-use crate::search::{format_local_date, format_local_datetime, format_size};
 use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop, PROTECTED_NOTE, Protected};
 use crate::tools::{ToolCtx, ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
 use crate::volume_registry::get_volume_manager;
+use cmdr_agent_tools::zone::{format_local_date, format_local_datetime};
+use cmdr_search::query::format_size;
+use cmdr_viewer::content_kind::{
+    CLASSIFY_HEAD_LEN, ViewerContentKind, classify_viewer_content, looks_binary, media_mime,
+};
+use cmdr_viewer::encoding::detect_from_head;
+use cmdr_viewer::{ArchiveFailureKind, ViewerError};
 
 pub use archive::ArchiveContent;
 use archive::{ExtractFn, Routed};
@@ -357,7 +358,7 @@ pub enum InspectResult {
         /// Where to look instead, for the first `noVolumeAtPath` row: each entry's
         /// `candidate` is that path on another volume. Once per call, never per row.
         #[serde(skip_serializing_if = "Option::is_none")]
-        nearby: Option<Vec<crate::location::resolve::NearbyVolume>>,
+        nearby: Option<Vec<cmdr_agent_tools::place::NearbyVolume>>,
     },
 }
 
@@ -406,7 +407,7 @@ pub(crate) fn inspect_path_asking(path: &str, ask: &Ask, cancel: &AtomicBool) ->
 pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extract: ExtractFn) -> FileRow {
     let owned = path.to_string();
     if let Some(held) = &ask.held
-        && let Some(native) = crate::app_text::native(path).filter(|native| held.covers(native))
+        && let Some(native) = cmdr_fs::app_path::app_text::native(path).filter(|native| held.covers(native))
     {
         return held_rows::inspect(held, path, &native, ask, cancel);
     }
@@ -437,7 +438,7 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
     }
 
     // The route and the materializer read the app path; text that's none names no file.
-    let Ok(at) = crate::app_text::parse_on_volume(path) else {
+    let Ok(at) = cmdr_fs::app_path::app_text::parse_on_volume(path) else {
         return status_for(owned, ReadFailure::Io(ErrorKind::NotFound.into()));
     };
     if let Some(row) = inspect_routed_path(&owned, &at, volume_id.as_str(), ask, cancel, extract) {
@@ -451,7 +452,7 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
 
     // The plain pipeline opens the file itself: the app path crosses to its native file here.
     // Text with none (a place the OS can't name) is a file that isn't there.
-    let Some(native) = crate::app_text::native(path) else {
+    let Some(native) = cmdr_fs::app_path::app_text::native(path) else {
         return status_for(owned, ReadFailure::Io(ErrorKind::NotFound.into()));
     };
     let meta = match std::fs::metadata(&native) {
@@ -547,7 +548,7 @@ fn modified_secs(meta: &std::fs::Metadata) -> Option<u64> {
 }
 
 /// A timestamp as the model reads it: RFC 3339 seconds in the user's zone with its
-/// offset, and its `YYYY-MM-DD` twin on the same calendar (`search::format_local_datetime`
+/// offset, and its `YYYY-MM-DD` twin on the same calendar (`cmdr_agent_tools::zone::format_local_datetime`
 /// and `format_local_date`, never a second formatter).
 fn spoken_modified(secs: Option<u64>) -> (Option<String>, Option<String>) {
     (secs.map(format_local_datetime), secs.map(format_local_date))

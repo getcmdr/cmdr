@@ -138,7 +138,7 @@ fn tag_answer(action: &str, pane: &str, changed: usize, skipped_note: &str, oper
     Ok(json!(format!(
         "OK: {} tags on {} in the {pane} pane.{skipped_note}{undo}",
         action_verb(action),
-        crate::pluralize::pluralize(changed as u64, "item"),
+        cmdr_fs::pluralize::pluralize(changed as u64, "item"),
     )))
 }
 
@@ -164,7 +164,7 @@ fn skipped_note(skipped: &[crate::file_system::tags::TagSkip]) -> String {
     };
     format!(
         " Skipped {} whose existing tags couldn't be read, so their tags are unchanged: {}{tail}.",
-        crate::pluralize::pluralize(skipped.len() as u64, "item"),
+        cmdr_fs::pluralize::pluralize(skipped.len() as u64, "item"),
         named.join("; ")
     )
 }
@@ -286,7 +286,7 @@ fn refresh_listing_tags(
         .map_or_else(cmdr_fs::volume::root_volume_id, cmdr_fs::volume::VolumeId::from_wire);
     let listings = crate::listing_host::listings();
     // The youngest listing showing the pane's folder, as the pane's own.
-    let Ok(folder) = crate::app_text::parse_on_volume(&state.path) else {
+    let Ok(folder) = cmdr_fs::app_path::app_text::parse_on_volume(&state.path) else {
         return;
     };
     let showing = listings.listings_for_path_on_volume(&volume_id, &folder);

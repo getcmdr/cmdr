@@ -110,7 +110,7 @@ async fn write(change: TagChange) -> TagsWritten {
 fn refresh_open_panes<'a>(volume_id: &str, paths: impl Iterator<Item = &'a str>) {
     let mut by_folder: BTreeMap<String, (AppPathBuf, Vec<AppPathBuf>)> = BTreeMap::new();
     for text in paths {
-        let Ok(path) = crate::app_text::parse_on_volume(text) else {
+        let Ok(path) = cmdr_fs::app_path::app_text::parse_on_volume(text) else {
             continue;
         };
         if let Some(parent) = path.parent() {

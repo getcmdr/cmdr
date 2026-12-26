@@ -17,14 +17,13 @@ use super::super::rows::{RowProblem, RowRejection, is_plain_path};
 use super::super::sources::check_sources;
 use super::super::store::RenameDraft;
 use super::{THREAD, draft_row};
-use crate::file_system::volume::{InMemoryVolume, Volume};
-use crate::location::miss::MissToken;
-use crate::location::resolve::{IndexSources, VolumeFact, VolumeFacts};
 use crate::location::share_identity;
 use crate::network::server_guid::GuidProof;
 use crate::test_support::SlowVolume;
 use crate::tools::propose::evidence::{EvidenceProblem, EvidenceSource, ImageFactsLedger};
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::{IndexSources, MissToken, VolumeFact, VolumeFacts};
+use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 /// One volume as the resolver knows it, with no index and no share identity.
 fn volume(id: &str, kind: VolumeKind, root: &str, live: bool) -> VolumeFact {
@@ -345,8 +344,8 @@ fn a_folder_off_every_connected_volume_refuses_in_the_miss_shape() {
     );
 
     let content = refusal_content(&ProposalRefusal::Location(Box::new(
-        crate::location::miss::LocationMissResult::from(crate::location::resolve::LocationMiss::UnknownVolume {
-            requested: crate::location::resolve::LocationInput {
+        cmdr_agent_tools::place::LocationMissResult::from(cmdr_agent_tools::place::LocationMiss::UnknownVolume {
+            requested: cmdr_agent_tools::place::LocationInput {
                 volume_id: Some("nas-2".into()),
                 path: "/shots".into(),
             },

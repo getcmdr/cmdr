@@ -16,12 +16,11 @@ use super::{
     Query, RankedFolder, RankedScope, build_path_text, build_ranked_text, kind_token, overview_usage, scope_label,
     snapshot_path_on, snapshot_threshold_of, snapshot_top_of, threshold_header, threshold_note, top_header,
 };
-use crate::location::resolve::VolumeFacts;
-use crate::location::store_path::{from_store_path, to_store_path};
 use crate::tools::ToolError;
 use crate::tools::agent_path::scoped::outside_grant;
 use crate::tools::agent_path::store_path;
 use crate::tools::resources::granted::GrantedViews;
+use cmdr_agent_tools::place::{VolumeFacts, from_store_path, to_store_path};
 
 /// What `folder` says of a folder that holds a place outside.
 pub(in crate::tools) const NOT_SHOWN_NOTE: &str =

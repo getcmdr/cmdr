@@ -61,8 +61,8 @@ use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
 #[cfg(test)]
 use super::error_codes::{INTERNAL_ERROR, INVALID_PARAMS};
 use super::refusal_tokens::{self, RefusalToken};
-use crate::pluralize::pluralize;
 use crate::ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
+use cmdr_fs::pluralize::pluralize;
 
 /// Every conflict policy a transfer can be started or confirmed with, matching
 /// the radio buttons a person picks between.
@@ -361,12 +361,12 @@ pub(crate) fn is_virtual_path(path: &str) -> bool {
 async fn validate_path_exists(path: &str) -> Result<(), ToolError> {
     // Read as a volume's path (a POSIX `/x` on Windows is a share's or a phone's), then the
     // route gate over the app path.
-    let routed = crate::wire_path::read_on_volume(path)
+    let routed = cmdr_fs::app_path::app_text::read_on_volume(path)
         .is_ok_and(|place| crate::volume_registry::app_path_routes_over_its_parent(&place));
     if is_virtual_path(path) || routed {
         return Ok(());
     }
-    let native = crate::app_text::native(path)
+    let native = cmdr_fs::app_path::app_text::native(path)
         .ok_or_else(|| ToolError::invalid_params(format!("Path does not exist: {path}")))?;
     let exists = tokio::time::timeout(
         std::time::Duration::from_secs(2),

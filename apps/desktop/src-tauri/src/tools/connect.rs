@@ -39,15 +39,14 @@ use tauri::{AppHandle, Runtime};
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
-use crate::location::Location;
-use crate::location::resolve::{RootSources, VolumeFacts, volume_root};
-use crate::location::same_share::Via;
 use crate::saved_servers::{SavedPlaceDial, SavedPlaceRefusal, ServerConnectOutcome};
 use crate::tools::agent_path::scoped::outside_grant;
 use crate::tools::policy::ToolCtx;
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::{ToolError, ToolResult};
 use crate::volume_registry::{ConnectionNews, connection_news, get_volume_manager};
+use cmdr_agent_tools::place::{RootSources, Via, VolumeFacts, volume_root};
+use cmdr_fs::location::Location;
 
 /// How long a call waits for a dropped volume's reconnect to settle. The backoff
 /// cycle's first attempt goes out after 2 s; past this the model is told it's still

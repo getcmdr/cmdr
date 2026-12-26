@@ -42,8 +42,8 @@ pub(crate) mod events;
 pub(crate) mod walked;
 
 pub(crate) use cmdr_search::run::{
-    AnswerEnding, BATCH_INTERVAL, CoverageFacts, CoverageKind, LiveAnswer, LiveRun, ResultStream, RunOrigin, RunSink,
-    SearchPhase, SearchRunError, SearchRuns, UnreadableGround, UnresolvedScope, WalkEnding,
+    BATCH_INTERVAL, CoverageFacts, CoverageKind, LiveAnswer, LiveRun, ResultStream, RunOrigin, RunSink, SearchPhase,
+    SearchRunError, SearchRuns, UnreadableGround, UnresolvedScope, WalkEnding,
 };
 pub(crate) use collect::CollectingSink;
 pub(crate) use events::TauriSearchEventSink;

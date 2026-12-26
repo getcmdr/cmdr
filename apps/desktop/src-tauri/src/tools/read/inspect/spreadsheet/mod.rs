@@ -221,7 +221,8 @@ pub(super) fn read_plain_with(
     cancel: &AtomicBool,
     caps: Caps,
 ) -> Result<Option<SpreadsheetContent>, Protected> {
-    let Some(at) = crate::app_text::of_native(path).and_then(|text| crate::app_text::parse_on_volume(&text).ok())
+    let Some(at) = cmdr_fs::app_path::app_text::of_native(path)
+        .and_then(|text| cmdr_fs::app_path::app_text::parse_on_volume(&text).ok())
     else {
         return Ok(None);
     };

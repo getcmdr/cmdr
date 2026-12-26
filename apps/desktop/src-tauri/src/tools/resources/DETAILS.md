@@ -163,7 +163,7 @@ location doesn't record (a USB stick, a share, a search pane) sorts by Modified,
 shows when that's Created or Added (`created:<stamp>` / `added:<stamp>`), and only that one: a local folder records all
 three, and the Modified date is already on every line. That date is the pane's pushed `displayedDate`, the frontend's
 `displayedDateColumn` answer; ❌ don't re-derive it here from `sortField` / `sortFallback`, or MCP and the list can
-disagree. Every row date is a local stamp with its offset (`search::format_local_datetime`, the format rule in
+disagree. Every row date is a local stamp with its offset (`zone::format_local_datetime`, the format rule in
 `../DETAILS.md` § "Numbers arrive already spoken"): the frontend pushes seconds and this builder formats them.
 
 ### Pane state includes pagination

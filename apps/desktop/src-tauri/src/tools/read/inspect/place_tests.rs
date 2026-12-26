@@ -4,9 +4,9 @@ use cmdr_fs::volume::ConnectionState;
 use serde_json::Value;
 
 use super::*;
-use crate::location::resolve::{IndexSources, VolumeFact, VolumeFacts};
 use crate::tools::read::inspect::shape_ok;
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::{IndexSources, VolumeFact, VolumeFacts};
 
 const TAILSCALE: &str = "smb-100-64-0-10-445-testshare-test_user_3";
 const LAN: &str = "smb-192-168-50-10-445-testshare-test_user_3";

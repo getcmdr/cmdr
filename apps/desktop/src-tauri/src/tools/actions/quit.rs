@@ -96,7 +96,7 @@ fn held_report(operations: Vec<OperationSnapshot>, countdown_ms: u32) -> ToolRes
              Quit now and stop them with `dialog_confirm {{\"type\": \"quit-confirmation\"}}`, \
              or leave them running with `dialog {{\"action\": \"close\", \"type\": \"quit-confirmation\"}}`. \
              Answer one way or the other: if the countdown runs out, Cmdr quits anyway and these operations stop.",
-            crate::pluralize::pluralize(total as u64, "operation"),
+            cmdr_fs::pluralize::pluralize(total as u64, "operation"),
             countdown_ms / 1_000,
         ),
     }))

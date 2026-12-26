@@ -2,7 +2,7 @@
 //! write there. That a stored destination is its app path's own text is `cmdr-main-db`'s to hold.
 
 use super::super::input::{GroupProblem, writable};
-use crate::location::Location;
+use cmdr_fs::location::Location;
 
 fn at(path: &str) -> Location {
     Location {

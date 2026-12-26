@@ -18,7 +18,7 @@ use cmdr_index::importance::{ImportanceIndex, SignalSet, WeightLookup};
 use cmdr_index::{IndexVolumeKind, ROOT_VOLUME_ID};
 
 use super::FolderImportance;
-use crate::location::store_path::to_store_path;
+use cmdr_agent_tools::place::to_store_path;
 
 /// How long a looked-up weight stays good. A guess in the same class as the interest
 /// thresholds: long enough that a burst in one folder costs one lookup, short enough that a

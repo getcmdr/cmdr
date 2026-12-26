@@ -17,8 +17,6 @@ use cmdr_index::importance::PathClass;
 use cmdr_local::LocalVolume;
 use serde_json::{Value, json};
 
-use crate::location::miss::LocationMissResult;
-use crate::location::resolve::{IndexSources, LocationInput, VolumeFact, VolumeFacts, resolve};
 use crate::location::share_identity;
 use crate::network::server_guid::GuidProof;
 use crate::test_support::TestDir;
@@ -27,6 +25,7 @@ use crate::tools::hosted::test_host::{Disk, Route, Volumes, call, host};
 use crate::tools::read::importance::important_folders_on;
 use crate::tools::resources::importance::tests::{scored_signals, write_db};
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::{IndexSources, LocationInput, LocationMissResult, VolumeFact, VolumeFacts, resolve};
 
 pub(super) const TAILSCALE: &str = "smb-100-64-0-10-445-testshare-test_user_3";
 pub(super) const LAN: &str = "smb-192-168-50-10-445-testshare-test_user_3";
@@ -277,7 +276,7 @@ fn with_the_lan_share_gone_the_tailscale_index_lists_invoices_paid_offline() {
     assert_eq!(wire["coverage"]["authoritative"], false);
     assert_eq!(
         wire["coverage"]["asOf"],
-        crate::search::format_local_date(TAILSCALE_AS_OF)
+        cmdr_agent_tools::zone::format_local_date(TAILSCALE_AS_OF)
     );
     assert_eq!(wire["location"], json!({ "volumeId": TAILSCALE, "path": path }));
     assert_eq!(child_names(&wire), ["2025", "invoice-2026-09.pdf"]);

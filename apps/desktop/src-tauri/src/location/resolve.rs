@@ -3,8 +3,8 @@
 //! it reads (`facts.rs`). The contract: `tools/DETAILS.md` § The location contract.
 
 pub(crate) use cmdr_agent_tools::place::{
-    IndexSources, LocationInput, LocationMiss, NearbyVolume, ResolvedLocation, RootSources, VolumeFact, VolumeFacts,
-    resolve, volume_root,
+    IndexSources, LocationInput, LocationMiss, ResolvedLocation, RootSources, VolumeFact, VolumeFacts, resolve,
+    volume_root,
 };
 
 #[cfg(test)]

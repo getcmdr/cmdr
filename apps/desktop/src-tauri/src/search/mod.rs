@@ -23,7 +23,6 @@ pub(crate) mod index;
 pub(crate) mod index_source;
 pub(crate) mod live;
 pub(crate) mod volumes;
-pub(crate) mod zone;
 
 // The core lives in `cmdr-search`; its modules keep their old paths here
 // (`crate::search::matcher`, …) so the host reads the same either way.
@@ -54,12 +53,11 @@ pub(crate) use execute::{
 };
 
 // live.rs (a search that walks what the index can't answer for)
-pub(crate) use live::{AnswerEnding, cancel_all_live_runs, cancel_dialog_runs_except, cancel_live_run, is_live_run};
+pub(crate) use live::{cancel_all_live_runs, cancel_dialog_runs_except, cancel_live_run, is_live_run};
 
 // query.rs
 pub use query::SYSTEM_DIR_EXCLUDES;
-pub(crate) use query::{format_size, summarize_query_for_diagnostics};
-pub(crate) use zone::{format_local_date, format_local_datetime, summarize_query};
+pub(crate) use query::summarize_query_for_diagnostics;
 
 /// This machine's home folder, as the search core takes it: a value, so the core
 /// never reads it ambiently and a test can pass its own. Its app path (`C:/Users/…` on

@@ -27,7 +27,7 @@ use super::check::{BulkRenameCheckProgress, CheckTally, RenameChecks, wait_for_s
 use super::store::{
     AcceptedPreflight, AcceptedRenamePreflights, RenameProposal, RenameProposalRow, RenameSourceFingerprint,
 };
-use crate::wire_path::read_on_volume;
+use cmdr_fs::app_path::app_text::read_on_volume;
 use cmdr_main_db::AgentDb;
 use cmdr_main_db::proposals::AcceptanceOutcome;
 use cmdr_operations::same_local_file;

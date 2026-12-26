@@ -13,11 +13,11 @@ use cmdr_fs::volume::Volume;
 use super::archive::{ArchiveRoute, TempCleanup, inspect_route, resolve_archive};
 use super::held::{Held, HeldDisk};
 use super::{Ask, FileRow, ReadFailure, modified_secs, ok_row, read_content, status_for};
-use crate::file_viewer::ViewerError;
 use crate::file_viewer::materialize::{extract_from_archive_for_inspect, temp_copy_of};
-use crate::file_viewer::source::file_name_of;
 use crate::tools::sensitive;
 use crate::volume_registry::get_volume_manager;
+use cmdr_viewer::ViewerError;
+use cmdr_viewer::source::file_name_of;
 
 impl Held {
     /// A temp of Cmdr's own with what [`Self::open`] opens at `place`, for a reader that takes a path.
@@ -50,7 +50,7 @@ pub(super) fn inspect(held: &Held, path: &str, native: &Path, ask: &Ask, cancel:
         return FileRow::protected(owned, reason);
     }
     let missing = |path: String| FileRow::Missing { path };
-    let Ok(at) = crate::app_text::parse_on_volume(path) else {
+    let Ok(at) = cmdr_fs::app_path::app_text::parse_on_volume(path) else {
         return missing(owned);
     };
     let volume_id = get_volume_manager()
@@ -81,7 +81,7 @@ pub(super) fn inspect(held: &Held, path: &str, native: &Path, ask: &Ask, cancel:
 fn archive_route(held: &Held, path: &str, at: &AppPath, volume_id: &str) -> Option<ArchiveRoute> {
     let (file, _) = archive_boundary_candidate_at(at)?;
     // Nothing is asked about a file outside, and a folder with an archive's name is a folder.
-    let inside = held.open(&crate::app_text::native(&file.wire())?).ok()?;
+    let inside = held.open(&cmdr_fs::app_path::app_text::native(&file.wire())?).ok()?;
     if !inside.metadata().ok()?.is_file() {
         return None;
     }

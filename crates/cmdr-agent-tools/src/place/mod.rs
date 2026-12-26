@@ -13,6 +13,7 @@
 //!   failure.
 //! - **`same_share.rs`** over **`share_identity.rs`**: which volumes are proven one share,
 //!   and which of them may answer for another.
+//! - **`store_path.rs`**: an app path in a volume's importance store, and back.
 //! - **`walk.rs`**: [`physical_place()`], the one walk from a request's path to where it physically is.
 //! - **`kind.rs`**: [`VolumeKind`] and [`connection_state_token`], the wire words.
 //!
@@ -23,6 +24,7 @@ mod miss;
 mod resolve;
 mod same_share;
 mod share_identity;
+mod store_path;
 pub(crate) mod walk;
 
 pub use kind::{VolumeKind, connection_state_token};
@@ -33,6 +35,7 @@ pub use resolve::{
 };
 pub use same_share::Via;
 pub use share_identity::{ServerGuidFact, ShareIdentity};
+pub use store_path::{from_store_path, to_store_path};
 pub use walk::{PlaceStop, RequestSteps, physical_place, request_steps};
 
 pub use cmdr_fs::location::Location;

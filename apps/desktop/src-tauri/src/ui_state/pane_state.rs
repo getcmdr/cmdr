@@ -105,7 +105,7 @@ pub struct PaneFileEntry {
     pub recursive_size: Option<u64>,
     /// Last modified, seconds since the Unix epoch. Raw seconds rather than a string
     /// so `cmdr://state` renders every date through the one formatter, in the user's
-    /// zone (`search::format_local_datetime`).
+    /// zone (`cmdr_agent_tools::zone::format_local_datetime`).
     pub modified: Option<u64>,
     /// When the item was made, seconds since the Unix epoch, if its volume records it.
     #[serde(default)]

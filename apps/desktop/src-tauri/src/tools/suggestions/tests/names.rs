@@ -4,10 +4,10 @@
 use serde_json::{Value, json};
 
 use super::{FakeIndex, NOW, apply, local_facts, migrated_conn, volume};
-use crate::location::resolve::VolumeFacts;
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::suggestions::input::{GroupProblem, PlannedOps, plan_sweep};
 use crate::tools::suggestions::problem::NameRule;
+use cmdr_agent_tools::place::VolumeFacts;
 use cmdr_fs::validation::PlainLeafRefusal;
 use cmdr_main_db::proposals::{AcceptanceOutcome, OpSelection, get_group, live_binding, page_ops, record_acceptance};
 
@@ -171,8 +171,8 @@ fn two_files_landing_as_one_name_refuse_even_by_case_or_unicode_form() {
 fn two_files_sharing_a_name_refuse_where_the_route_cant_tell_them_apart() {
     use std::sync::Arc;
 
-    use crate::file_system::volume::{InMemoryVolume, Volume};
     use crate::tools::suggestions::input::check_own_names;
+    use cmdr_fs::volume::{InMemoryVolume, Volume};
 
     let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "Root",

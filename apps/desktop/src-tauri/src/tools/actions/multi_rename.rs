@@ -27,10 +27,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::{ToolError, ToolResult, fit_to_result_budget, flush_pane_state, pane_target_paths, target_pane_state};
-use crate::ignore_poison::IgnorePoison;
 use crate::multi_rename::app_host::app_multi_rename;
-use crate::multi_rename::media::{FileJob, Loader, MediaRead, SessionMedia};
-use crate::multi_rename::plan::{Compiled, MultiRenameSpec, NameEdits, NoMedia, PreviewRow, RowStatus, preview_names};
 use crate::security_log::ContentTool;
 use crate::tools::policy::{CallFacts, Caller, Refusal, ToolCtx, Verdict, admit, note_content_read};
 use crate::tools::read::inspect::Held;
@@ -38,13 +35,16 @@ use crate::tools::refusal_tokens;
 use crate::tools::registry::Access;
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::sensitive::{GateStop, Protected, classify, note_refusal, path_gate_within, refuse_private_key_text};
-use crate::wire_path::read_on_volume;
+use cmdr_fs::app_path::app_text::read_on_volume;
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::validation::NameRules;
 use cmdr_main_db::AgentDb;
 use cmdr_main_db::proposals::{GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot};
 use cmdr_media_meta::{MediaFacts, ReadError};
+use cmdr_multi_rename::media::{FileJob, Loader, MediaRead, SessionMedia};
+use cmdr_multi_rename::plan::{Compiled, MultiRenameSpec, NameEdits, NoMedia, PreviewRow, RowStatus, preview_names};
 use cmdr_operation_log::types::Initiator;
 
 use granted::{in_an_order_that_tells_nothing, loader_for, without_facts_outside, without_what_links_lead_to};
@@ -349,7 +349,7 @@ fn joined(folder: &AppPath, name: &str) -> Option<AppPathBuf> {
     folder.join(&AppName::from_listed_text(name).ok()?).ok()
 }
 
-fn spec_error(error: crate::multi_rename::plan::SpecError) -> ToolError {
+fn spec_error(error: cmdr_multi_rename::plan::SpecError) -> ToolError {
     let data = serde_json::to_value(&error).unwrap_or(Value::Null);
     ToolError::refused(
         refusal_tokens::INVALID_SPEC,
@@ -451,7 +451,7 @@ fn gated(loader: Loader, refused: &RefusedReads, reads_through_links: bool) -> L
 
 /// Whether `path` is a link on this computer's disks. A server's links are its own.
 fn is_a_link(path: &AppPath) -> bool {
-    crate::app_text::native(&path.to_text())
+    cmdr_fs::app_path::app_text::native(&path.to_text())
         .is_some_and(|native| cmdr_fs::disk::symlink_metadata(native).is_ok_and(|meta| meta.file_type().is_symlink()))
 }
 
@@ -534,8 +534,8 @@ async fn read_media(
                 "The mask's media fields need {} read for their EXIF and tags, and one call reads at most {}. Select \
                  fewer files, or ask the user to open the Multi-rename sheet (⌃M), which reads them in the background. \
                  See data.specError.",
-                crate::pluralize::pluralize(to_read as u64, "file"),
-                crate::pluralize::pluralize(max_reads as u64, "file"),
+                cmdr_fs::pluralize::pluralize(to_read as u64, "file"),
+                cmdr_fs::pluralize::pluralize(max_reads as u64, "file"),
             ),
         )
         .fact("specError", data));
@@ -693,7 +693,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
                 refusal_tokens::TOO_MANY,
                 format!(
                     "Too many renames for one proposal: this batch has {}, and the cap is {MAX_PROPOSED_RENAMES}. Select fewer files.",
-                    crate::pluralize::pluralize(ready as u64, "ready row")
+                    cmdr_fs::pluralize::pluralize(ready as u64, "ready row")
                 ),
             )
             .fact("ready", ready)

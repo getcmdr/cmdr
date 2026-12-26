@@ -34,14 +34,14 @@
 //! the files in flight (`activeFolders:`), read off the live transfer tree's
 //! follow-the-work window, the third source of the join.
 
-use crate::pluralize::pluralize;
-use crate::search::query::format_size;
+use cmdr_fs::pluralize::pluralize;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     KnownSize, LifecycleStatus, OperationSnapshot, OperationStatus, Operations, TransferActivity, TransferTreeRow,
     TransferTreeView, TransferTreeViewRequest, TreeRowKind, TreeRowState, WriteConflictEvent, WriteLockedSourcesEvent,
     WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
+use cmdr_search::query::format_size;
 
 /// One row of the `operations:` section: the registry's membership / status /
 /// summary joined with the status cache's live progress (absent for queued ops)

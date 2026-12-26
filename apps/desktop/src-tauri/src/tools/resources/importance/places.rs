@@ -1,5 +1,5 @@
 //! Which store holds a folder a `cmdr://importance` query names, and how that store spells it.
-//! The path joins themselves are `location/store_path.rs`'s.
+//! The path joins themselves are `cmdr_agent_tools::place::store_path`'s.
 
 use std::path::Path;
 
@@ -7,8 +7,7 @@ use cmdr_fs::volume::VolumeId;
 use cmdr_index::ROOT_VOLUME_ID;
 use cmdr_index::importance::read::scored_volume_ids;
 
-use crate::location::resolve::{LocationInput, VolumeFacts, resolve};
-use crate::location::store_path::{from_store_path, to_store_path};
+use cmdr_agent_tools::place::{LocationInput, VolumeFacts, from_store_path, resolve, to_store_path};
 
 /// The boot disk as the app names it. Its store starts at the disk's root, so on Windows
 /// a row reads `/Users/test_user_1/Documents` for `C:/Users/test_user_1/Documents`: every path that enters
