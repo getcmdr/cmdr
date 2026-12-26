@@ -20,7 +20,7 @@ pub(super) struct RegistryVolumes {
 
 impl RegistryVolumes {
     pub(super) fn of(volume_id: &str, volume: Arc<dyn Volume>) -> Self {
-        let manager = VolumeManager::new();
+        let manager = crate::volume_registry::test_support::own_registry();
         manager.register(&cmdr_fs::testing::test_volume_id(volume_id), volume);
         Self {
             manager,

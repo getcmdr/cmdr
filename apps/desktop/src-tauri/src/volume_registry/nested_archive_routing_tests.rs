@@ -1,8 +1,8 @@
 //! Routing an archive inside an archive (getcmdr/cmdr#1549): each level below the
 //! outermost routes as `RoutedKind::NestedArchive`, up to `MAX_ARCHIVE_NESTING`, and
 //! an inner archive's own path stays a file unless a listing enters it. The unpack
-//! itself is `cmdr-archive`'s (`volume_nested_test.rs`); these list through the app's
-//! real scratch seam (the OS-temp fallback in a test binary).
+//! itself is `cmdr-archive`'s (`volume_nested_test.rs`); these unpack
+//! into a scratch folder of the test's own.
 
 use std::sync::Arc;
 
@@ -11,6 +11,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, RelativeAppPath};
 use cmdr_fs::archive_format::MAX_ARCHIVE_NESTING;
 use cmdr_fs::testing::AppTestDir;
 
+use super::super::test_routes::test_registry;
 use super::VolumeManager;
 use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume, VolumeError};
 
@@ -35,7 +36,7 @@ fn stack(names: &[&str]) -> (AppTestDir, AppPathBuf) {
 }
 
 fn manager() -> VolumeManager {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),

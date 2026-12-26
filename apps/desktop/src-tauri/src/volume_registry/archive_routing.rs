@@ -11,15 +11,14 @@
 //! `VolumeManager::…` regardless of which file it's in.
 
 use super::VolumeManager;
-use super::route_sources::sources;
 use super::routing::ArchiveRoot;
 use super::routing_disk::RoutingDisk;
-use crate::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_archive::{ArchiveConfirmer, ArchiveFormat, ArchiveVolume};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, RelativeAppPathBuf};
 use cmdr_fs::archive_format::{
     ArchiveExtensions, archive_boundary_candidate_at_in, sfx_boundary_candidate_at_in, sniffed_format_for_name,
 };
+use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeId, VolumeRoute, WatchCoverage, routed_volume_id};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -211,7 +210,7 @@ impl VolumeManager {
         path: &AppPath,
     ) -> ArchiveConfirm {
         if !parent.supports_local_fs_access() {
-            let runtime = sources().volume_host().runtime();
+            let runtime = self.sources.volume_host().runtime();
             return match confirmer.confirm_on_parent(parent.as_ref(), path, &runtime).await {
                 Ok(Some((zip_path, inner, format))) => ArchiveConfirm::Confirmed(ConfirmedArchive {
                     archive_id: archive_volume_id_over(VolumeRoute::Archive, &zip_path, |_| None),
@@ -265,7 +264,7 @@ impl VolumeManager {
         if inner.is_empty() && archive_root == ArchiveRoot::File {
             return None;
         }
-        let runtime = sources().volume_host().runtime();
+        let runtime = self.sources.volume_host().runtime();
         let format = confirmer.confirm_remote(view.as_ref(), &zip_path, &runtime).await?;
         let archive_id = archive_in_snapshot_volume_id(&view, &zip_path);
         self.register_archive(
@@ -429,7 +428,7 @@ impl VolumeManager {
         }
         let backing_path = zip_path.clone();
         let parent_is_local = parent.supports_local_fs_access();
-        let mut volume = ArchiveVolume::new_at(parent, zip_path, format, sources().volume_host());
+        let mut volume = ArchiveVolume::new_at(parent, zip_path, format, self.sources.volume_host());
         if let Some(offset) = sfx_offset {
             volume = volume.with_sfx_offset(offset);
         }
@@ -460,7 +459,7 @@ impl VolumeManager {
         // trusts its listing unread.
         if self.register_if_absent(&archive_id, archive.clone())
             && parent_is_local
-            && sources().panes_can_refresh()
+            && self.sources.panes_can_refresh()
             && let Some(volume_id) = self.registered_id(volume_id)
         {
             let watched = archive.clone();
@@ -529,7 +528,7 @@ impl VolumeManager {
     /// roots it dropped, for the panes inside them. An archive nested inside a dropped
     /// one is left to the LRU: nothing resolves to it once its outer archive stops
     /// routing.
-    pub(crate) fn unregister_archives_no_longer_named(&self) -> Vec<AppPathBuf> {
+    pub fn unregister_archives_no_longer_named(&self) -> Vec<AppPathBuf> {
         let _registering = self.archive_registration.lock_ignore_poison();
         let table = self.archive_extensions_now();
         let ids: Vec<VolumeId> = self.archive_lru.lock_ignore_poison().iter().cloned().collect();
@@ -568,7 +567,7 @@ impl VolumeManager {
 
     /// The confirm a route asks: the table right now (one snapshot for the whole
     /// route) and this manager's memory of added names' formats.
-    pub(crate) fn archive_confirmer(&self) -> ArchiveConfirmer {
+    pub fn archive_confirmer(&self) -> ArchiveConfirmer {
         ArchiveConfirmer::new(self.archive_extensions_now(), Arc::clone(&self.added_formats))
     }
 
@@ -577,7 +576,7 @@ impl VolumeManager {
     /// walk-everything global mutator from a test").
     #[cfg(test)]
     pub(crate) fn with_archive_extensions(table: ArchiveExtensions) -> Self {
-        let manager = Self::new();
+        let manager = super::test_routes::test_registry();
         manager.set_archive_extensions_for_test(table);
         manager
     }
@@ -592,7 +591,7 @@ impl VolumeManager {
     /// registered: what the frontend asks for an archive whose name the person added,
     /// whose format only its bytes say (`archive_writability`). Resolves as a listing
     /// entering the archive would.
-    pub(crate) async fn archive_writability(&self, volume_id: &str, path: &AppPath) -> ArchiveWritability {
+    pub async fn archive_writability(&self, volume_id: &str, path: &AppPath) -> ArchiveWritability {
         let table = self.archive_extensions_now();
         let Some((archive, _inner)) = sfx_boundary_candidate_at_in(&table, path) else {
             return ArchiveWritability::NotAnArchive;

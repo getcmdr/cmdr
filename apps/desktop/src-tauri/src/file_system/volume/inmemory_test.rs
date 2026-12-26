@@ -155,10 +155,9 @@ async fn test_volume_create_and_list_sequence() {
 
 #[tokio::test]
 async fn test_volume_manager_with_inmemory() {
-    use crate::volume_registry::VolumeManager;
     use std::sync::Arc;
 
-    let manager = VolumeManager::new();
+    let manager = crate::volume_registry::test_support::own_registry();
 
     // Create two in-memory volumes
     let home_entries = vec![create_test_entry("Documents", true), create_test_entry("Desktop", true)];

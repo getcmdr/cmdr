@@ -4,6 +4,7 @@
 //! tested in its `boundary_on_parent_test.rs`. Paths are app paths over an
 //! `AppTestDir`, so a Windows run hands the route `C:/…`, as a pane does.
 
+use super::super::test_routes::test_registry;
 use super::*;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::RelativeAppPath;
@@ -50,7 +51,7 @@ async fn a_remote_zip_whose_connection_failed_resolves_undecided() {
     let zip = app_path!("/share/bundle.zip");
     let parent = remote_parent_with_zip(zip).await;
     parent.set_stat_answering(zip, VolumeError::DeviceDisconnected("the session dropped".into()));
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("nas"), Arc::new(parent));
 
     let resolved = manager.resolve("nas", app_path!("/share/bundle.zip/docs")).await;
@@ -62,7 +63,7 @@ async fn a_remote_zip_whose_connection_failed_resolves_undecided() {
 
 #[tokio::test]
 async fn resolve_passes_through_a_non_archive_path() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("root"), Arc::new(InMemoryVolume::new("Root")));
 
     let resolved = manager.resolve("root", app_path!("/some/plain/dir")).await;
@@ -75,7 +76,7 @@ async fn resolve_passes_through_a_non_archive_path() {
 async fn resolve_routes_an_archive_inner_path_to_an_archive_volume() {
     let (_dir, zip) = dir_with_zip("bundle.zip");
 
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     // A LOCAL parent (real temp file) takes the std::fs confirm path.
     manager.register(
         &test_volume_id("root"),
@@ -96,7 +97,7 @@ async fn resolve_routes_a_remote_zip_via_the_parents_ranged_reads() {
     // No local file exists; the parent is non-local and serves the `.zip`
     // bytes from its in-memory store through `get_metadata` + `read_range`.
     let zip = app_path!("/device/bundle.zip");
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("root"), Arc::new(remote_parent_with_zip(zip).await));
 
     let inner = at(zip, "docs/readme.txt");
@@ -110,7 +111,7 @@ async fn resolve_routes_a_remote_zip_via_the_parents_ranged_reads() {
 async fn resolve_reuses_the_same_archive_volume_across_calls() {
     let (_dir, zip) = dir_with_zip("bundle.zip");
 
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("root"),
         Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
@@ -128,7 +129,7 @@ async fn resolve_reuses_the_same_archive_volume_across_calls() {
 #[tokio::test]
 async fn an_archive_reads_through_the_volume_registered_now_after_its_share_came_back() {
     let zip = app_path!("/device/bundle.zip");
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let id = test_volume_id("share");
     let share = || async { Arc::new(remote_parent_with_zip(zip).await) as Arc<dyn Volume> };
     let inner = at(zip, "docs/readme.txt");
@@ -154,7 +155,7 @@ async fn an_archive_reads_through_the_volume_registered_now_after_its_share_came
 #[tokio::test]
 async fn an_archive_reached_through_two_live_volumes_keeps_its_password() {
     let (_dir, zip) = dir_with_zip("bundle.zip");
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     for id in ["root", "usb"] {
         let local = InMemoryVolume::new(id).with_local_fs_access();
         manager.register(&test_volume_id(id), Arc::new(local));
@@ -178,7 +179,7 @@ async fn an_archive_on_a_share_settles_on_the_direct_connection() {
     // direct one, so they meet only on a canonical path.
     let canonical = std::fs::canonicalize(zip.to_native().expect("native")).expect("canonical");
     let zip = AppPathBuf::from_native_row(&canonical).expect("an app path");
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("root"),
         Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
@@ -200,7 +201,7 @@ async fn an_archive_on_a_share_settles_on_the_direct_connection() {
 #[tokio::test]
 async fn a_late_route_over_the_old_volume_leaves_the_new_archive_alone() {
     let zip = app_path!("/device/bundle.zip");
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let id = test_volume_id("share");
     let before: Arc<dyn Volume> = Arc::new(remote_parent_with_zip(zip).await);
     let after: Arc<dyn Volume> = Arc::new(remote_parent_with_zip(zip).await);
@@ -232,7 +233,7 @@ async fn mount_id_for_path_skips_a_registered_archive_and_names_its_parent_mount
     // volume holding the `.zip` (what `inspect_file` and the index router route by).
     let (dir, zip) = dir_with_zip("bundle.zip");
 
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("ext"),
         Arc::new(
@@ -251,7 +252,7 @@ async fn mount_id_for_path_skips_a_registered_archive_and_names_its_parent_mount
 #[tokio::test]
 async fn resolve_evicts_the_least_recently_used_archive_past_the_cap() {
     let dir = AppTestDir::new("archive-routing");
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("root"),
         Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
@@ -296,7 +297,7 @@ async fn resolve_lists_a_real_zip_end_to_end() {
     }
     let zip_path = at(dir.app_path(), "bundle.zip");
 
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     // The parent stands in for a local drive holding the `.zip`, so it must
     // report local FS access (else the archive takes its remote read path and
     // can't reach the real temp file).
@@ -323,7 +324,7 @@ async fn resolve_lists_a_real_zip_end_to_end() {
 async fn resolve_without_a_registered_parent_yields_no_volume() {
     let (_dir, zip) = dir_with_zip("orphan.zip");
 
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     // No parent registered under "root".
     let resolved = manager.resolve("root", &at(&zip, "inner")).await;
     assert!(!resolved.is_routed());
@@ -334,7 +335,7 @@ async fn resolve_without_a_registered_parent_yields_no_volume() {
 async fn path_is_inside_archive_confirms_a_local_inner_path_but_not_the_zip_itself() {
     let (dir, zip) = dir_with_zip("bundle.zip");
 
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("root"),
         Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
@@ -363,7 +364,7 @@ async fn path_is_inside_archive_confirms_a_remote_inner_path_through_the_parent(
     // zip and the remote archive-inner write falls through to the parent volume.
     // The async parent-aware method confirms through the parent's own I/O.
     let zip = app_path!("/device/bundle.zip");
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("root"), Arc::new(remote_parent_with_zip(zip).await));
 
     assert!(
@@ -380,7 +381,7 @@ async fn path_is_inside_archive_confirms_a_remote_inner_path_through_the_parent(
 #[tokio::test]
 async fn the_boundary_predicates_answer_false_for_an_unregistered_volume() {
     let (_dir, zip) = dir_with_zip("bundle.zip");
-    let manager = VolumeManager::new();
+    let manager = test_registry();
 
     assert!(!manager.path_crosses_archive_boundary("nobody", &zip).await);
     assert!(!manager.path_is_inside_archive("nobody", &at(&zip, "inner")).await);

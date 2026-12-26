@@ -6,7 +6,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::VolumeManager;
-use super::test_support::{RetiringVolume, root_on_any_host as app};
+use super::test_routes::test_registry;
+use super::testing::{RetiringVolume, root_on_any_host as app};
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_fs::volume::{VolumeId, smb_volume_id};
@@ -43,7 +44,7 @@ fn a_mapped_letter_serves_the_share_whichever_root_registered_first() {
     for order in [[LETTER, UNC], [UNC, LETTER]] {
         for first in DOORS {
             for second in DOORS {
-                let manager = VolumeManager::new();
+                let manager = test_registry();
                 first(&manager, &share_id(), order[0]);
                 second(&manager, &share_id(), order[1]);
                 assert_eq!(active_root(&manager, &share_id()), LETTER, "registered as {order:?}");
@@ -59,7 +60,7 @@ fn a_mapped_letter_serves_the_share_whichever_root_registered_first() {
 /// The issue's steps: open, ⏏ (the share keeps answering at its UNC root), open again.
 #[test]
 fn a_share_mapped_again_after_a_disconnect_is_back_on_its_letter() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let id = share_id();
     let (session, retired) = RetiringVolume::at(LETTER);
     manager.register(&id, session);
@@ -82,7 +83,7 @@ fn a_share_mapped_again_after_a_disconnect_is_back_on_its_letter() {
 #[test]
 fn of_two_letters_the_first_by_name_serves() {
     for order in [["V:/", "W:/"], ["W:/", "V:/"]] {
-        let manager = VolumeManager::new();
+        let manager = test_registry();
         for root in order {
             manager.register_if_absent(&share_id(), rooted(root));
         }
@@ -102,7 +103,7 @@ fn every_other_pair_of_roots_keeps_the_one_registered_first() {
         (disk, "F:/", "E:/"),
     ] {
         for door in DOORS {
-            let manager = VolumeManager::new();
+            let manager = test_registry();
             door(&manager, &id, first);
             door(&manager, &id, second);
             assert_eq!(active_root(&manager, &id), first, "{first} then {second}");
@@ -114,7 +115,7 @@ fn every_other_pair_of_roots_keeps_the_one_registered_first() {
 /// letter that serves: its paths are read against the root they're spelled at.
 #[tokio::test]
 async fn a_path_is_served_at_the_root_it_is_spelled_at() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     for root in [UNC, "W:/", "V:/"] {
         manager.register_if_absent(&share_id(), rooted(root));
     }
@@ -142,7 +143,7 @@ async fn a_path_is_served_at_the_root_it_is_spelled_at() {
 
 #[tokio::test]
 async fn a_second_mount_elsewhere_is_still_served_at_the_active_root() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&share_id(), rooted("/Volumes/public"));
     manager.register(&share_id(), rooted("/Volumes/public-1"));
     let served = manager.resolve(share_id().as_str(), &app("/Volumes/public-1/x")).await;
@@ -157,7 +158,7 @@ fn a_reused_letter_is_taken_from_the_share_that_left_it() {
     let next = smb_volume_id("testnas.local", 445, "next");
     // Each manager hashes its ids its own way, so a path-only lookup picks wrong in some.
     for _ in 0..32 {
-        let manager = VolumeManager::new();
+        let manager = test_registry();
         manager.register(&share_id(), rooted(LETTER));
         manager.register_if_absent(&share_id(), rooted(UNC));
         manager.register(&next, rooted(LETTER));
@@ -183,7 +184,7 @@ fn a_shares_letter_beside_its_unc_root_is_no_warning() {
 /// A volume that can't move keeps serving where it is rather than losing its registration.
 #[test]
 fn a_backend_that_cant_move_stays_at_its_root() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&share_id(), Arc::new(InMemoryVolume::new("public").with_root(UNC)));
     manager.register_if_absent(&share_id(), rooted(LETTER));
     assert_eq!(active_root(&manager, &share_id()), UNC);

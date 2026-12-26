@@ -5,9 +5,9 @@ use cmdr_fs::testing::test_volume_id;
 use std::path::Path;
 use std::sync::Arc;
 
+use super::super::test_routes::test_registry;
+use super::super::testing::RetiringVolume;
 use super::RootMove;
-use crate::volume_registry::VolumeManager;
-use crate::volume_registry::test_support::RetiringVolume;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 const ID: &str = "vol-uuid-1234";
@@ -18,7 +18,7 @@ const NEW: &str = "/Volumes/New";
 /// nothing finds it by the old one any more.
 #[test]
 fn a_renamed_drive_keeps_its_id_at_its_new_root() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let (volume, is_retired) = RetiringVolume::at(OLD);
     manager.register(&test_volume_id(ID), volume as Arc<dyn Volume>);
 
@@ -45,7 +45,7 @@ fn a_renamed_drive_keeps_its_id_at_its_new_root() {
 /// A spare mount of the same filesystem moving leaves the active root alone.
 #[test]
 fn a_renamed_sibling_root_moves_in_the_set_only() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let (volume, _) = RetiringVolume::at("/Volumes/Active");
     manager.register(&test_volume_id(ID), volume as Arc<dyn Volume>);
     manager.register(
@@ -74,7 +74,7 @@ fn a_renamed_sibling_root_moves_in_the_set_only() {
 /// is marked stale so nothing promotes back onto it.
 #[test]
 fn a_backend_that_cant_reroot_stays_anchored_to_the_old_root() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id(ID),
         Arc::new(InMemoryVolume::new("Fixed").with_root(OLD)),
@@ -90,6 +90,6 @@ fn a_backend_that_cant_reroot_stays_anchored_to_the_old_root() {
 /// A root nobody registered is nobody's to move.
 #[test]
 fn an_unknown_root_moves_nothing() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     assert_eq!(manager.move_root(Path::new(OLD), Path::new(NEW)), RootMove::Unknown);
 }

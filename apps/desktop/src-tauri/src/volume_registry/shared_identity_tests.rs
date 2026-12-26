@@ -5,8 +5,8 @@
 use cmdr_fs::testing::test_volume_id;
 use std::sync::{Arc, Mutex};
 
-use super::VolumeManager;
-use crate::ignore_poison::IgnorePoison;
+use super::test_routes::test_registry;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 fn rooted(root: &str) -> Arc<dyn Volume> {
@@ -15,7 +15,7 @@ fn rooted(root: &str) -> Arc<dyn Volume> {
 
 #[test]
 fn an_id_at_one_root_has_one_identity() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("vol-one"), rooted("/Volumes/Backup"));
     // The same root again (an SMB upgrade in place) is still one mount.
     manager.register(&test_volume_id("vol-one"), rooted("/Volumes/Backup"));
@@ -25,7 +25,7 @@ fn an_id_at_one_root_has_one_identity() {
 
 #[test]
 fn an_id_seen_at_two_roots_at_once_stays_shared_after_one_leaves() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("vol-clone"), rooted("/media/u/A"));
     assert!(manager.register_if_absent(&test_volume_id("vol-other"), rooted("/media/u/C")));
     assert!(!manager.register_if_absent(&test_volume_id("vol-clone"), rooted("/media/u/B")));
@@ -39,7 +39,7 @@ fn an_id_seen_at_two_roots_at_once_stays_shared_after_one_leaves() {
 
 #[test]
 fn both_registration_paths_tell_the_conflict_listeners() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let heard = Arc::new(Mutex::new(Vec::<String>::new()));
     let recorder = Arc::clone(&heard);
     manager.on_identity_conflict(move |id| recorder.lock_ignore_poison().push(id.to_string()));

@@ -9,8 +9,8 @@
 //! `DETAILS.md` § "A volume ID owns a set of mount roots".
 
 use super::{Volume, VolumeManager};
-use crate::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::VolumeId;
 use std::borrow::Borrow;
@@ -355,7 +355,7 @@ impl VolumeManager {
     /// `path` is app text on any volume (`app_text::parse_on_volume`); text that names no
     /// place (relative, a `..`, which the typed-path door answers first) belongs to none.
     pub fn mount_id_for_path(&self, path: &str) -> Option<VolumeId> {
-        let target = crate::app_text::parse_on_volume(path).ok()?;
+        let target = cmdr_fs::app_path::app_text::parse_on_volume(path).ok()?;
         self.volumes
             .read_ignore_poison()
             .iter()

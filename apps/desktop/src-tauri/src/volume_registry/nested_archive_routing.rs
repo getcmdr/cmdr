@@ -8,7 +8,6 @@
 
 use super::VolumeManager;
 use super::archive_routing::{ArchiveFile, archive_below};
-use super::route_sources::sources;
 use super::routing::ArchiveRoot;
 use cmdr_archive::{ArchiveConfirmer, ArchiveFormat};
 use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
@@ -31,7 +30,7 @@ impl VolumeManager {
     /// cached index lookup): sniffing an entry means decoding the start of it, so the
     /// unpack is the magic check, and a mislabeled one lists as unreadable. A name the
     /// person ADDED has no format to unpack as, so its first bytes are decoded from the
-    /// entry's stream ([`nested_archive_format`]).
+    /// entry's stream ([`nested_archive_format`](Self::nested_archive_format)).
     /// Past the cap the deepest routed archive answers, and listing into the next
     /// one answers `VolumeError::NestedArchive`.
     pub(super) async fn resolve_nested_archives(
@@ -56,7 +55,7 @@ impl VolumeManager {
             // A folder named like an archive, a locked outer archive, no such entry,
             // or an added name whose bytes say no format: the archive around it
             // answers for the path.
-            let Some(format) = nested_archive_format(&confirmer, around.as_ref(), &zip_path).await else {
+            let Some(format) = self.nested_archive_format(&confirmer, around.as_ref(), &zip_path).await else {
                 break;
             };
             let archive_id = nested_archive_volume_id(&around, &zip_path);
@@ -94,28 +93,29 @@ impl VolumeManager {
         };
         resolved.routed == Some(RoutedKind::NestedArchive)
     }
-}
 
-/// The format of the archive-named entry `zip_path` inside the archive `around`, or
-/// `None` when it's no file there. A built-in name's format is its name's, on a stat
-/// alone (the unpack is its magic check). A name the person ADDED has none by name,
-/// so its first bytes, read from the start of the entry's stream, decide
-/// (`cmdr_archive::confirm_remote_archive_boundary`); nothing found leaves it a file.
-async fn nested_archive_format(
-    confirmer: &ArchiveConfirmer,
-    around: &dyn Volume,
-    zip_path: &AppPath,
-) -> Option<ArchiveFormat> {
-    let name = zip_path.file_name().and_then(AppName::native_text)?;
-    match confirmer.table().verdict(&name)? {
-        NameVerdict::Known(format) => around
-            .get_metadata(zip_path)
-            .await
-            .is_ok_and(|entry| !entry.is_directory)
-            .then_some(format),
-        NameVerdict::Added(_) => {
-            let runtime = sources().volume_host().runtime();
-            confirmer.confirm_remote(around, zip_path, &runtime).await
+    /// The format of the archive-named entry `zip_path` inside the archive `around`, or
+    /// `None` when it's no file there. A built-in name's format is its name's, on a stat
+    /// alone (the unpack is its magic check). A name the person ADDED has none by name,
+    /// so its first bytes, read from the start of the entry's stream, decide
+    /// (`cmdr_archive::confirm_remote_archive_boundary`); nothing found leaves it a file.
+    async fn nested_archive_format(
+        &self,
+        confirmer: &ArchiveConfirmer,
+        around: &dyn Volume,
+        zip_path: &AppPath,
+    ) -> Option<ArchiveFormat> {
+        let name = zip_path.file_name().and_then(AppName::native_text)?;
+        match confirmer.table().verdict(&name)? {
+            NameVerdict::Known(format) => around
+                .get_metadata(zip_path)
+                .await
+                .is_ok_and(|entry| !entry.is_directory)
+                .then_some(format),
+            NameVerdict::Added(_) => {
+                let runtime = self.sources.volume_host().runtime();
+                confirmer.confirm_remote(around, zip_path, &runtime).await
+            }
         }
     }
 }

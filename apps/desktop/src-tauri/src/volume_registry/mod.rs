@@ -2,16 +2,16 @@
 //!
 //! The VolumeManager is the central registry for all mounted volumes.
 //! It tracks both the available volumes and which one is the current default.
-//! The one instance the app runs on lives here too, behind [`get_volume_manager`].
+//! What its routes read is handed in ([`RouteSources`]), so a test makes a registry of its own.
 
-use crate::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{Volume, VolumeId};
 use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
-use std::sync::{Arc, LazyLock, Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 mod archive_routing;
 mod git_routing;
@@ -21,7 +21,7 @@ mod sfx_routing;
 
 mod routing_disk;
 
-/// What the routes ask the app, handed in at launch.
+/// What the routes ask the app.
 mod route_sources;
 
 /// Which volume serves a path: `resolve` and what it answers.
@@ -44,21 +44,30 @@ mod reconnects;
 #[cfg(any(target_os = "macos", test))]
 mod root_move;
 
-pub(crate) use archive_routing::ArchiveWritability;
-pub(crate) use git_routing::volume_holds_real_repos;
+pub use archive_routing::ArchiveWritability;
+pub use git_routing::volume_holds_real_repos;
 pub use reconnects::{ArrivalOnReconnect, connection_news};
 #[cfg(target_os = "macos")]
 pub use root_move::RootMove;
 pub use root_replace::RootReplacement;
 use roots::Registration;
 pub use roots::{RootRemoval, StaleRootOutcome, is_stale_mount};
-pub(crate) use route_sources::{RouteSources, install as install_route_sources};
-pub(crate) use routing::app_path_routes_in_folder;
-pub use routing::app_path_routes_over_its_parent;
-pub(crate) use sfx_routing::SfxProbeVerdict;
+pub use route_sources::RouteSources;
+pub use sfx_routing::SfxProbeVerdict;
+
+/// The app's own registry: the one instance, and what its routes read.
+mod app;
+pub(crate) use app::{
+    app_path_routes_in_folder, app_path_routes_over_its_parent, get_volume_manager, install_route_sources,
+};
 
 #[cfg(test)]
-pub(crate) mod test_support;
+pub(crate) use app::test_support;
+#[cfg(test)]
+pub(crate) mod testing;
+
+#[cfg(test)]
+mod test_routes;
 
 /// Manages registered volumes and provides access to them.
 ///
@@ -67,6 +76,8 @@ pub(crate) mod test_support;
 /// An entry is a [`Registration`]: the volume plus EVERY mount root known to
 /// carry its ID, one of which is active (`volume.root()`). See `roots.rs`.
 pub struct VolumeManager {
+    /// What the routes read, asked per call. See `route_sources.rs`.
+    sources: Arc<dyn RouteSources>,
     volumes: RwLock<HashMap<VolumeId, Registration>>,
     default_volume_id: RwLock<Option<VolumeId>>,
     /// Registration recency of the on-demand `ArchiveVolume`s (front = oldest).
@@ -197,9 +208,10 @@ fn is_identity_conflict(existing_root: &AppPath, incoming_root: &AppPath) -> boo
 }
 
 impl VolumeManager {
-    /// Creates a new empty volume manager.
-    pub fn new() -> Self {
+    /// Creates a new empty volume manager whose routes read through `sources`.
+    pub fn new(sources: Arc<dyn RouteSources>) -> Self {
         Self {
+            sources,
             volumes: RwLock::new(HashMap::new()),
             default_volume_id: RwLock::new(None),
             archive_lru: Mutex::new(VecDeque::new()),
@@ -338,7 +350,7 @@ impl VolumeManager {
     ///
     /// [`register`]: Self::register
     #[cfg(test)]
-    pub(crate) fn force_register(&self, id: &VolumeId, volume: Arc<dyn Volume>) {
+    pub fn force_register(&self, id: &VolumeId, volume: Arc<dyn Volume>) {
         self.volumes
             .write_ignore_poison()
             .insert(id.clone(), Registration::new(volume));
@@ -555,25 +567,6 @@ fn retire(volume: &Arc<dyn Volume>) {
     if let Some(retirement) = volume.retirement() {
         retirement.retire();
     }
-}
-
-impl Default for VolumeManager {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// The process-wide volume registry, created on first access.
-static VOLUME_MANAGER: LazyLock<VolumeManager> = LazyLock::new(VolumeManager::new);
-
-/// Returns a reference to the global volume manager.
-///
-/// It lives beside the type, in a module that names no other part of the app, so
-/// that reaching the registry never means importing one that knows every backend.
-/// Which volumes get registered at startup is `file_system`'s job
-/// (`init_volume_manager`).
-pub(crate) fn get_volume_manager() -> &'static VolumeManager {
-    &VOLUME_MANAGER
 }
 
 #[cfg(test)]

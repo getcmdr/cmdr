@@ -1,5 +1,5 @@
 //! This app, answering what the volume registry's routes ask: the mirror of
-//! `volume_registry/route_sources.rs`, which declares the questions.
+//! `RouteSources`, which declares the questions.
 //!
 //! Every answer is looked up per call, so [`install`] needs no running app and `lib.rs`
 //! can call it as `run()` starts.
@@ -40,5 +40,5 @@ impl RouteSources for AppRouteSources {
 
 /// Hands the answers to the registry. Call once, before anything can ask for a path.
 pub fn install() {
-    crate::volume_registry::install_route_sources(Box::new(AppRouteSources));
+    crate::volume_registry::install_route_sources(Arc::new(AppRouteSources));
 }

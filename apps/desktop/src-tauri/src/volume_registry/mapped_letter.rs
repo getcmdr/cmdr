@@ -9,8 +9,8 @@
 
 use super::roots::{Registration, mount_root_from_os};
 use super::{Volume, VolumeManager};
-use crate::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::windows_volume_ids::{is_letter_root, is_mapped_share_root};
 use cmdr_fs::volume::{VolumeId, VolumeScheme};
 use std::path::Path;

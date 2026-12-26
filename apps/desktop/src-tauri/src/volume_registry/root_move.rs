@@ -10,7 +10,7 @@ use std::path::Path;
 
 use super::VolumeManager;
 use super::roots::{mount_root_from_os, same_root};
-use crate::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::VolumeId;
 
 /// What [`VolumeManager::move_root`] did.

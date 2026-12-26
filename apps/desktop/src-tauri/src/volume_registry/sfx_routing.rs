@@ -7,11 +7,10 @@
 //! (and a path genuinely inside an `.exe`) scans.
 
 use super::VolumeManager;
-use super::route_sources::sources;
-use crate::ignore_poison::IgnorePoison;
 use cmdr_archive::{ArchiveFormat, ArchiveVolume};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, RelativeAppPathBuf};
 use cmdr_fs::archive_format::{sfx_boundary_candidate_at_in, sniffed_format_for_name};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -84,7 +83,7 @@ impl SfxVerdicts {
 
 /// How one `.exe` probe ended, and the word the log line says for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SfxProbeVerdict {
+pub enum SfxProbeVerdict {
     /// An archive starts at this offset.
     SfxRar(u64),
     /// Scanned (now or earlier) and holds no archive: a plain program.
@@ -99,7 +98,7 @@ pub(crate) enum SfxProbeVerdict {
 
 impl SfxProbeVerdict {
     /// The archive's offset, for a hit.
-    pub(crate) fn offset(self) -> Option<u64> {
+    pub fn offset(self) -> Option<u64> {
         match self {
             Self::SfxRar(offset) => Some(offset),
             _ => None,
@@ -163,7 +162,7 @@ impl VolumeManager {
             Arc::clone(parent),
             exe.to_owned(),
             ArchiveFormat::Rar,
-            sources().volume_host(),
+            self.sources.volume_host(),
         );
         let cancelled = async {
             match cancel {
@@ -211,7 +210,7 @@ impl VolumeManager {
     /// the archive; every other verdict (a plain program, a timeout, an unreadable file)
     /// launches as ever, and [`Cancelled`](SfxProbeVerdict::Cancelled) does nothing. A name
     /// that isn't an `.exe` is a plain program with no I/O.
-    pub(crate) async fn probe_sfx_archive(
+    pub async fn probe_sfx_archive(
         &self,
         volume_id: &str,
         path: &AppPath,
@@ -230,6 +229,7 @@ impl VolumeManager {
 
 #[cfg(test)]
 mod tests {
+    use super::super::test_routes::test_registry;
     use super::*;
     use cmdr_fs::app_path;
     use cmdr_fs::app_path::RelativeAppPath;
@@ -257,7 +257,7 @@ mod tests {
     async fn remote_with(path: &AppPath, bytes: &[u8]) -> (Arc<InMemoryVolume>, VolumeManager) {
         let parent = Arc::new(InMemoryVolume::new("Remote"));
         parent.create_file(path, bytes).await.expect("seed the exe");
-        let manager = VolumeManager::new();
+        let manager = test_registry();
         manager.register(
             &cmdr_fs::testing::test_volume_id("root"),
             Arc::clone(&parent) as Arc<dyn Volume>,
@@ -374,12 +374,12 @@ mod tests {
     /// stays a plain file.
     #[test]
     fn the_cheap_gate_passes_a_path_inside_an_exe_but_not_the_exe_itself() {
-        use super::super::app_path_routes_over_its_parent;
+        let routes = |path: &AppPath| super::super::routing::app_path_routes_over_its_parent(path, true);
         let exe = app_path!("/device/setup.exe");
-        assert!(app_path_routes_over_its_parent(&at(exe, "notes.txt")));
-        assert!(app_path_routes_over_its_parent(&at(exe, "docs/readme.txt")));
-        assert!(!app_path_routes_over_its_parent(exe));
-        assert!(!app_path_routes_over_its_parent(app_path!("/device/notes.txt")));
+        assert!(routes(&at(exe, "notes.txt")));
+        assert!(routes(&at(exe, "docs/readme.txt")));
+        assert!(!routes(exe));
+        assert!(!routes(app_path!("/device/notes.txt")));
     }
 
     #[tokio::test]

@@ -8,9 +8,8 @@
 //! `routing.rs`; this is a third inherent `impl VolumeManager` block.
 
 use super::VolumeManager;
-use super::route_sources::sources;
-use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeId, VolumeRoute, routed_volume_id};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -79,7 +78,7 @@ impl VolumeManager {
     /// there's no route: the portal is off, the volume isn't registered, or it
     /// can't hold a repo `gix` opens. No I/O.
     fn git_portal_parent(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
-        if !sources().git_portal_enabled() {
+        if !self.sources.git_portal_enabled() {
             return None;
         }
         // The requested volume physically holds the repo, so it's the portal's
@@ -101,7 +100,7 @@ impl VolumeManager {
     fn register_git_portal(&self, parent: Arc<dyn Volume>, repo_root: PathBuf, path: &AppPath) -> ResolvedVolume {
         let portal_id = git_portal_volume_id(&repo_root);
         let volume = Arc::new(cmdr_git::GitPortalVolume::new(
-            sources().git_portal(),
+            self.sources.git_portal(),
             repo_root,
             Arc::clone(&parent),
         ));
@@ -149,20 +148,25 @@ fn git_portal_volume_id(repo_root: &Path) -> VolumeId {
 ///
 /// The route here and the app's two other askers (the `.git/` overlay and the
 /// watcher arming) share it, so the portal appears in exactly one set of places.
-pub(crate) fn volume_holds_real_repos(volume: &dyn Volume) -> bool {
+pub fn volume_holds_real_repos(volume: &dyn Volume) -> bool {
     volume.local_path().is_some()
 }
 
 #[cfg(test)]
 #[cfg(unix)] // POSIX-only: `LocalPosixVolume`, modes, `libc`, or `std::os::unix` (windows-port plan).
 mod tests {
+    use super::super::test_routes::{TestRoutes, test_registry};
     use super::*;
-    use crate::file_system::git;
-    use crate::test_support::native_app_path as app;
-    use crate::volume_registry::test_support::volume_host;
+    use cmdr_fs::testing::app_path_of_native;
     use cmdr_fs::testing::test_volume_id;
+    use cmdr_fs::volume::host::VolumeHost;
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
     use cmdr_local::LocalVolume;
+
+    /// A fixture's native path as the app path a pane would hand the route.
+    fn app(path: impl AsRef<Path>) -> AppPathBuf {
+        app_path_of_native(path.as_ref())
+    }
 
     /// The portal's root for the repo at `dir`. Canonical, because registration
     /// canonicalizes so two spellings of one repo share a registration, and on
@@ -174,17 +178,21 @@ mod tests {
     /// A repo with one commit and a branch, registered as a plain local volume
     /// under `"root"`, which is what a pane would be browsing.
     fn manager_over_a_repo(name: &str) -> (PathBuf, VolumeManager) {
+        manager_over_a_repo_with(name, TestRoutes::new())
+    }
+
+    /// [`manager_over_a_repo`] over `routes`, for a cell that flips the portal switch.
+    fn manager_over_a_repo_with(name: &str, routes: Arc<TestRoutes>) -> (PathBuf, VolumeManager) {
         let dir = temp_dir("git_routing", name);
         let mut fixture = Fixture::init(dir.clone());
         fixture.commit_file("README.md", b"hello\n", "initial");
         fixture.create_branch("feature/foo");
 
-        let manager = VolumeManager::new();
+        let manager = VolumeManager::new(routes);
         manager.register(
             &test_volume_id("root"),
-            Arc::new(LocalVolume::local_folder("Root", &dir, volume_host())),
+            Arc::new(LocalVolume::local_folder("Root", &dir, VolumeHost::detached())),
         );
-        git::wiring::set_virtual_portal_enabled(true);
         (dir, manager)
     }
 
@@ -202,10 +210,7 @@ mod tests {
             );
             // The path travels through untouched; the volume maps it itself.
             assert_eq!(resolved.path, app(&path));
-            assert_eq!(
-                *cmdr_operations::testing::std_view(resolved.volume.expect("portal volume").root()),
-                portal_root(&dir)
-            );
+            assert_eq!(resolved.volume.expect("portal volume").root(), &*app(portal_root(&dir)));
         }
 
         // And so does a path deep inside a snapshot.
@@ -248,25 +253,24 @@ mod tests {
     async fn the_toggle_turns_the_route_off_and_an_open_virtual_pane_gets_not_found() {
         use cmdr_fs::volume::VolumeError;
 
-        let (dir, manager) = manager_over_a_repo("toggle");
+        let routes = TestRoutes::new();
+        let (dir, manager) = manager_over_a_repo_with("toggle", Arc::clone(&routes));
         let path = dir.join(".git/branches");
 
-        git::wiring::set_virtual_portal_enabled(false);
+        routes.set_git_portal_enabled(false);
         let resolved = manager.resolve("root", &app(&path)).await;
         assert_eq!(resolved.routed, None);
         let parent = resolved.volume.expect("parent volume");
         assert_eq!(parent.name(), "Root");
         assert!(
             matches!(
-                parent
-                    .list_directory(&cmdr_operations::testing::app_path_of(&path), None)
-                    .await,
+                parent.list_directory(&app(&path), None).await,
                 Err(VolumeError::NotFound(_))
             ),
             "the pane's recovery runs on a NotFound, ❌ never on a silent empty listing"
         );
 
-        git::wiring::set_virtual_portal_enabled(true);
+        routes.set_git_portal_enabled(true);
         assert_eq!(
             manager.resolve("root", &app(&path)).await.routed,
             Some(RoutedKind::GitPortal)
@@ -281,15 +285,10 @@ mod tests {
     /// question the listing overlay asks.
     #[tokio::test]
     async fn a_volume_with_no_local_path_never_routes_to_the_portal() {
-        use cmdr_fs::volume::WatchCoverage;
-        use cmdr_listing::testing::WatchCoverageVolume;
+        use cmdr_fs::volume::InMemoryVolume;
 
-        let manager = VolumeManager::new();
-        manager.register(
-            &test_volume_id("share"),
-            Arc::new(WatchCoverageVolume::new("Share", WatchCoverage::EveryWriter)),
-        );
-        git::wiring::set_virtual_portal_enabled(true);
+        let manager = test_registry();
+        manager.register(&test_volume_id("share"), Arc::new(InMemoryVolume::new("Share")));
 
         let resolved = manager
             .resolve("share", &app(Path::new("/mnt/share/repo/.git/branches")))
@@ -312,8 +311,8 @@ mod tests {
         let resolved = manager.resolve("root", &app(inner.join(".git/branches/main"))).await;
         assert_eq!(resolved.routed, Some(RoutedKind::GitPortal));
         assert_eq!(
-            *cmdr_operations::testing::std_view(resolved.volume.expect("portal volume").root()),
-            portal_root(&inner),
+            resolved.volume.expect("portal volume").root(),
+            &*app(portal_root(&inner)),
             "the inner repo's portal serves it"
         );
 
@@ -360,8 +359,7 @@ mod tests {
     #[tokio::test]
     async fn the_lru_caps_how_many_portals_stay_registered() {
         let mut repos = Vec::new();
-        let manager = VolumeManager::new();
-        git::wiring::set_virtual_portal_enabled(true);
+        let manager = test_registry();
 
         for index in 0..=GIT_PORTAL_LRU_CAP {
             let dir = temp_dir("git_routing", &format!("lru{index}"));
@@ -369,7 +367,7 @@ mod tests {
             fixture.commit_file("README.md", b"hello\n", "initial");
             manager.register(
                 &test_volume_id("root"),
-                Arc::new(LocalVolume::local_folder("Root", &dir, volume_host())),
+                Arc::new(LocalVolume::local_folder("Root", &dir, VolumeHost::detached())),
             );
             manager.resolve("root", &app(dir.join(".git/branches"))).await;
             repos.push(dir);
@@ -382,7 +380,7 @@ mod tests {
 
         manager.register(
             &test_volume_id("root"),
-            Arc::new(LocalVolume::local_folder("Root", &repos[0], volume_host())),
+            Arc::new(LocalVolume::local_folder("Root", &repos[0], VolumeHost::detached())),
         );
         assert_eq!(
             manager
@@ -408,12 +406,11 @@ mod tests {
         let mut fixture = Fixture::init(dir.clone());
         fixture.commit_file("README.md", b"hello\n", "initial");
 
-        let manager = VolumeManager::new();
+        let manager = test_registry();
         manager.register(
             &test_volume_id("ext"),
-            Arc::new(LocalVolume::local_folder("Ext", &dir, volume_host())),
+            Arc::new(LocalVolume::local_folder("Ext", &dir, VolumeHost::detached())),
         );
-        git::wiring::set_virtual_portal_enabled(true);
 
         let virtual_path = dir.join(".git/branches/main");
         assert_eq!(

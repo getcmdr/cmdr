@@ -7,7 +7,7 @@
 //! `DETAILS.md` § "Replacing a root in place".
 
 use super::{Volume, VolumeManager};
-use crate::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use std::sync::Arc;
 
 /// What [`VolumeManager::replace_root_in_place`] did.

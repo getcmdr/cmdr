@@ -20,7 +20,7 @@ use std::sync::{Arc, LazyLock};
 use cmdr_fs::volume::host::events::{ConnectionNews, SecurityRefusal, VolumeConnection, VolumeEventSink};
 use tokio::sync::broadcast;
 
-use super::get_volume_manager;
+use super::VolumeManager;
 
 /// Every transition, for in-process work waiting on one volume's next one (Ask
 /// Cmdr's `connect_volume` waiting out a reconnect). A lagging or absent listener
@@ -36,20 +36,21 @@ pub fn connection_news() -> broadcast::Receiver<ConnectionNews> {
 /// Forwards every connection fact to `inner`, and announces a registered
 /// volume's reconnect to the registry's arrival listeners first.
 pub struct ArrivalOnReconnect {
+    registry: &'static VolumeManager,
     inner: Arc<dyn VolumeEventSink>,
 }
 
 impl ArrivalOnReconnect {
-    /// Wraps `inner`, the sink that tells the frontend.
-    pub fn new(inner: Arc<dyn VolumeEventSink>) -> Self {
-        Self { inner }
+    /// Wraps `inner`, the sink that tells the frontend, announcing to `registry`'s listeners.
+    pub fn new(registry: &'static VolumeManager, inner: Arc<dyn VolumeEventSink>) -> Self {
+        Self { registry, inner }
     }
 }
 
 impl VolumeEventSink for ArrivalOnReconnect {
     fn connection_changed(&self, volume_id: &VolumeId, connection: VolumeConnection) {
         if connection == VolumeConnection::Connected {
-            get_volume_manager().announce_reconnected(volume_id);
+            self.registry.announce_reconnected(volume_id);
         }
         // Nobody listening is the usual case, not a problem.
         let _ = CONNECTION_NEWS.send(ConnectionNews {

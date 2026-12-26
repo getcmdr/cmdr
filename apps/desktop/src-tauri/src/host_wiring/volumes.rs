@@ -69,14 +69,20 @@ fn wire(events: Option<Arc<dyn VolumeEventSink>>, state_root: Option<&std::path:
             // their watchers run on OS threads with no reactor, where
             // `tokio::spawn` panics.
             .runtime(tauri::async_runtime::handle().inner().clone())
-            .events(Arc::new(ArrivalOnReconnect::new(events)))
+            .events(Arc::new(ArrivalOnReconnect::new(
+                crate::volume_registry::get_volume_manager(),
+                events,
+            )))
             .build(),
         // No `runtime` either: without an app there's no pool to join, and the
         // seam builds its own shared fallback on first use. A reconnect still
         // announces its volume: an app-side backend cell's leftovers are swept
         // on it the way the app's are.
         None => builder
-            .events(Arc::new(ArrivalOnReconnect::new(Arc::new(SilentVolumeEvents))))
+            .events(Arc::new(ArrivalOnReconnect::new(
+                crate::volume_registry::get_volume_manager(),
+                Arc::new(SilentVolumeEvents),
+            )))
             .build(),
     }
 }

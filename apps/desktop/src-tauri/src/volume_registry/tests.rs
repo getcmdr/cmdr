@@ -1,22 +1,23 @@
 //! The registry proper: registering, replacing, and unregistering by id, the
 //! default volume, identity conflicts, and concurrent access.
 
+use super::test_routes::test_registry;
 use super::*;
 use cmdr_fs::app_path;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::InMemoryVolume;
-use test_support::RetiringVolume;
+use testing::RetiringVolume;
 
 #[test]
 fn test_new_creates_empty_manager() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     assert_eq!(manager.count(), 0);
     assert!(manager.default_volume().is_none());
 }
 
 #[test]
 fn test_register_and_get() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
     manager.register(&test_volume_id("test"), volume.clone());
@@ -27,7 +28,7 @@ fn test_register_and_get() {
 
 #[test]
 fn test_unregister() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
     manager.register(&test_volume_id("test"), volume);
@@ -40,7 +41,7 @@ fn test_unregister() {
 
 #[test]
 fn test_set_default() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
     manager.register(&test_volume_id("test"), volume);
@@ -52,13 +53,13 @@ fn test_set_default() {
 
 #[test]
 fn test_set_default_nonexistent_returns_false() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     assert!(!manager.set_default("nonexistent"));
 }
 
 #[test]
 fn test_unregister_clears_default() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
     manager.register(&test_volume_id("test"), volume);
@@ -71,7 +72,7 @@ fn test_unregister_clears_default() {
 
 #[test]
 fn test_find_by_root_returns_registered_entry() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
     manager.register(&test_volume_id("test-id"), volume);
 
@@ -82,7 +83,7 @@ fn test_find_by_root_returns_registered_entry() {
 
 #[test]
 fn a_caller_with_text_gets_the_id_the_volume_is_registered_under() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("test-id"), Arc::new(InMemoryVolume::new("Test")));
 
     let (id, volume) = manager.registered("test-id").expect("registered above");
@@ -93,14 +94,14 @@ fn a_caller_with_text_gets_the_id_the_volume_is_registered_under() {
 
 #[test]
 fn test_find_by_root_returns_none_for_unknown_root() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("test-id"), Arc::new(InMemoryVolume::new("Test")));
     assert!(manager.find_by_root(Path::new("/nonexistent/path")).is_none());
 }
 
 #[test]
 fn test_list_volumes() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("vol1"), Arc::new(InMemoryVolume::new("Volume One")));
     manager.register(&test_volume_id("vol2"), Arc::new(InMemoryVolume::new("Volume Two")));
 
@@ -118,7 +119,7 @@ fn test_list_volumes() {
 
 #[test]
 fn test_register_if_absent_new_volume() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
     assert!(manager.register_if_absent(&test_volume_id("test"), volume));
@@ -128,7 +129,7 @@ fn test_register_if_absent_new_volume() {
 
 #[test]
 fn test_register_if_absent_existing_volume_keeps_original() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let original = Arc::new(InMemoryVolume::new("Original"));
     let replacement = Arc::new(InMemoryVolume::new("Replacement"));
 
@@ -198,7 +199,7 @@ fn an_identity_conflict_keeps_the_incumbent_whatever_the_order() {
         ("/Volumes/testshare", "/Volumes/testshare-1"),
         ("/Volumes/testshare-1", "/Volumes/testshare"),
     ] {
-        let manager = VolumeManager::new();
+        let manager = test_registry();
         manager.register(
             &test_volume_id("smb-share"),
             Arc::new(InMemoryVolume::new("First").with_root(first_root)),
@@ -221,7 +222,7 @@ fn a_second_mount_of_one_share_is_recorded_as_a_sibling_root() {
     // path working), but the second root has to stay FINDABLE: the unmount
     // path looks a gone mount up by root, and a sibling it can't see is a
     // sibling it can't promote to.
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("smb-share"),
         Arc::new(InMemoryVolume::new("First").with_root("/Volumes/testshare")),
@@ -249,7 +250,7 @@ fn replacing_the_volume_at_the_same_root_still_wins() {
     // The SMB upgrade swaps an OS-mounted `LocalPosixVolume` for a direct
     // `SmbVolume` at the same root, and the manual "Connect directly" and
     // reconnect paths do the same. Not an identity conflict, so it replaces.
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("smb-share"),
         Arc::new(InMemoryVolume::new("OS mount").with_root("/Volumes/testshare")),
@@ -264,7 +265,7 @@ fn replacing_the_volume_at_the_same_root_still_wins() {
 
 #[test]
 fn test_multiple_volumes() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
 
     manager.register(&test_volume_id("root"), Arc::new(InMemoryVolume::new("Macintosh HD")));
     manager.register(&test_volume_id("dropbox"), Arc::new(InMemoryVolume::new("Dropbox")));
@@ -284,7 +285,7 @@ fn test_multiple_volumes() {
 fn test_concurrent_registration() {
     use std::thread;
 
-    let manager = Arc::new(VolumeManager::new());
+    let manager = Arc::new(test_registry());
     let mut handles = vec![];
 
     // Spawn 10 threads that each register a volume
@@ -309,7 +310,7 @@ fn test_concurrent_registration() {
 fn test_concurrent_reads() {
     use std::thread;
 
-    let manager = Arc::new(VolumeManager::new());
+    let manager = Arc::new(test_registry());
 
     // Pre-register volumes
     for i in 0..5 {
@@ -348,7 +349,7 @@ fn test_concurrent_reads() {
 fn test_concurrent_read_write() {
     use std::thread;
 
-    let manager = Arc::new(VolumeManager::new());
+    let manager = Arc::new(test_registry());
     manager.register(&test_volume_id("permanent"), Arc::new(InMemoryVolume::new("Permanent")));
 
     let mut handles = vec![];
@@ -395,7 +396,7 @@ fn test_concurrent_read_write() {
 
 #[test]
 fn unregistering_a_volume_retires_it() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let (volume, is_retired) = RetiringVolume::at("/Volumes/testshare");
     manager.register(&test_volume_id("testshare"), volume);
     assert!(!is_retired(), "a registered volume is live");
@@ -416,7 +417,7 @@ fn unregistering_a_volume_retires_it() {
 /// live). Retiring on every replace would stand the re-rooted share down.
 #[test]
 fn replacing_a_volume_at_its_own_root_retires_nobody() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let (incumbent, incumbent_retired) = RetiringVolume::at("/Volumes/testshare");
     let (successor, successor_retired) = RetiringVolume::at("/Volumes/testshare");
     manager.register(&test_volume_id("testshare"), incumbent);
@@ -433,7 +434,7 @@ fn replacing_a_volume_at_its_own_root_retires_nobody() {
 /// registry has to cope rather than assume every volume keeps a flag.
 #[test]
 fn a_volume_that_keeps_no_flag_unregisters_fine() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(&test_volume_id("test"), Arc::new(InMemoryVolume::new("Test Volume")));
 
     manager.unregister("test");

@@ -6,10 +6,11 @@ use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::testing::test_volume_id;
 use std::sync::{Arc, Mutex};
 
+use super::super::test_routes::test_registry;
+use super::super::testing::RetiringVolume;
 use super::RootReplacement;
-use crate::ignore_poison::IgnorePoison;
-use crate::volume_registry::VolumeManager;
-use crate::volume_registry::test_support::RetiringVolume;
+use super::VolumeManager;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 const ID: &str = "sftp-testnas.local-22-test_user_1";
@@ -24,7 +25,7 @@ fn at(root: &str) -> &AppPath {
 /// A registry serving `ID` at `root`, the volume's retirement reader, and the
 /// volume itself so a cell can build its successor the way the wiring does.
 fn connected_at(root: &str) -> (VolumeManager, Arc<RetiringVolume>, impl Fn() -> bool) {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let (volume, is_retired) = RetiringVolume::at(root);
     manager.register(&test_volume_id(ID), serving(&volume));
     (manager, volume, is_retired)
@@ -149,7 +150,7 @@ fn a_replace_against_an_instance_a_reconnect_displaced_replaces_nothing() {
 /// registered as a side effect: this replaces, it never adds.
 #[test]
 fn replacing_the_root_of_an_unregistered_id_registers_nothing() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let heard = Arc::new(Mutex::new(0usize));
     let recorder = Arc::clone(&heard);
     manager.on_volume_arrival(move |_| *recorder.lock_ignore_poison() += 1);

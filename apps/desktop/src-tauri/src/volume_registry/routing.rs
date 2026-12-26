@@ -14,7 +14,6 @@
 
 use super::VolumeManager;
 use super::restic_routing::ResticAnswer;
-use super::route_sources::sources;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
 use cmdr_fs::volume::{FolderRoutes, ResolvedVolume, RoutedKind, VolumeId};
 use std::collections::VecDeque;
@@ -42,13 +41,16 @@ use std::collections::VecDeque;
 /// keeps it out of the mount lookup). This one is about a path, and is asked
 /// before any volume has been resolved. Keeping them apart is what lets this one
 /// stay lexical.
-pub fn app_path_routes_over_its_parent(path: &AppPath) -> bool {
+///
+/// `git_portal_enabled` is [`RouteSources::git_portal_enabled`](super::RouteSources::git_portal_enabled),
+/// asked for this one call.
+pub fn app_path_routes_over_its_parent(path: &AppPath, git_portal_enabled: bool) -> bool {
     // The sfx-inclusive split, like `boundaries`: a path inside an `.exe` has no file of its own
     // either (it can only be an SFX entry), and `resolve` probes before it routes.
     let inside_an_archive =
         cmdr_fs::archive_format::sfx_boundary_candidate_at(path).is_some_and(|(_zip, inner)| !inner.is_empty());
     inside_an_archive
-        || portal_serves(path)
+        || (git_portal_enabled && cmdr_git::portal_route(path).is_some())
         || path
             .names()
             .any(|name| name == cmdr_fs::restic_view::VIRTUAL_ENTRY_NAME)
@@ -65,20 +67,18 @@ pub fn app_path_routes_over_its_parent(path: &AppPath) -> bool {
 ///
 /// ❗ A new half of the path predicate needs its answer here too
 /// (`operations_host/source_routes_tests.rs` holds the two equal).
-pub(crate) fn app_path_routes_in_folder(folder: &AppPath) -> FolderRoutes {
+pub fn app_path_routes_in_folder(folder: &AppPath, git_portal_enabled: bool) -> FolderRoutes {
     let inside_an_archive = cmdr_fs::archive_format::sfx_boundary_candidate_at(folder).is_some();
-    if inside_an_archive || portal_serves(folder) || cmdr_fs::restic_view::runs_through_view(folder) {
+    if inside_an_archive
+        || (git_portal_enabled && cmdr_git::portal_route(folder).is_some())
+        || cmdr_fs::restic_view::runs_through_view(folder)
+    {
         FolderRoutes::EveryName
     } else if folder.file_name().is_some_and(|name| name == ".git") {
         FolderRoutes::AskEach
     } else {
         FolderRoutes::Named(&[cmdr_fs::restic_view::VIRTUAL_ENTRY_NAME])
     }
-}
-
-/// Whether `path` is inside a repo's virtual `.git` trees, with the portal switched on right now.
-fn portal_serves(path: &AppPath) -> bool {
-    sources().git_portal_enabled() && cmdr_git::portal_route(path).is_some()
 }
 
 /// What a path naming an archive inside a restic snapshot ITSELF (no inner

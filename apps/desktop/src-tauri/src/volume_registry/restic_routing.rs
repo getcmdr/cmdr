@@ -9,9 +9,8 @@
 //! route against git and archives is `routing.rs`.
 
 use super::VolumeManager;
-use super::route_sources::sources;
-use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{ResolvedVolume, RoutedKind, Volume, VolumeId, VolumeRoute, routed_volume_id};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Weak};
@@ -64,7 +63,8 @@ impl VolumeManager {
             // browsable a second level down; the overlay never offers it either.
             return ResticAnswer::PassOn;
         }
-        match sources()
+        match self
+            .sources
             .restic_repos()
             .confirm_repo_at(&VolumeId::from_wire(volume_id), &parent, repo_root)
             .await
@@ -86,7 +86,8 @@ impl VolumeManager {
         repo_root: &AppPath,
         path: &AppPath,
     ) -> Option<ResolvedVolume> {
-        if sources()
+        if self
+            .sources
             .restic_repos()
             .serves_confirmed_at(&VolumeId::from_wire(volume_id), repo_root)
             != Some(true)
@@ -120,7 +121,7 @@ impl VolumeManager {
         };
         if !current || self.get(&view_id).is_none() {
             let view = Arc::new(cmdr_restic::ResticVolume::new_at(
-                sources().restic_repos(),
+                self.sources.restic_repos(),
                 &VolumeId::from_wire(volume_id),
                 Arc::clone(&parent),
                 repo_root.to_owned(),

@@ -14,7 +14,7 @@ use cmdr_fs::archive_format::{ArchiveExtensionOverrides, ArchiveExtensions};
 use cmdr_fs::testing::AppTestDir;
 
 use super::{ArchiveFile, ArchiveWritability, VolumeManager};
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume};
 
 fn at(root: &AppPath, inner: &str) -> AppPathBuf {

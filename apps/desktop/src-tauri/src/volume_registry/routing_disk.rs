@@ -80,7 +80,7 @@ impl VolumeManager {
     pub(crate) fn with_routing_disk(disk: Arc<dyn RoutingDisk>, deadline: Duration) -> Self {
         Self {
             routing_disk: RoutingDiskAccess { disk, deadline },
-            ..Self::new()
+            ..super::test_routes::test_registry()
         }
     }
 

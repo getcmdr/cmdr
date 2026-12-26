@@ -2,11 +2,12 @@
 
 #![cfg(unix)] // POSIX-only: `LocalPosixVolume`, modes, `libc`, or `std::os::unix` (windows-port plan).
 
+use super::super::test_routes::test_registry;
 use super::*;
-use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::MountClass;
 use cmdr_fs::volume::host::VolumeHost;
@@ -237,7 +238,7 @@ fn a_volume_left_on_a_dead_mount_is_told_its_paths_are_gone() {
     // A backend riding its own transport (a direct `SmbVolume`) keeps
     // serving, so the registration stays — but every path it hands out now
     // names a mount that isn't there, and only the registry knows.
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let (spy, told) = root_spy("/Volumes/testshare");
     manager.register(&test_volume_id("share"), spy);
 
@@ -268,7 +269,7 @@ fn a_promotion_onto_an_already_dead_sibling_still_tells_the_volume() {
     // Both mounts are gone: one proved it with an errno, the other with an
     // unmount event. The promotion lands on a corpse, so the honest answer
     // travels with it.
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let (spy, told) = root_spy("/Volumes/testshare");
     manager.register(&test_volume_id("share"), spy);
     manager.register(
@@ -290,7 +291,7 @@ fn a_promotion_onto_an_already_dead_sibling_still_tells_the_volume() {
 /// A registry holding one share reached through two mount points, the
 /// shortest one active. The shape every multi-root test starts from.
 fn doubly_mounted_share() -> VolumeManager {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("share"),
         local_volume("testshare", "/Volumes/testshare"),
@@ -353,7 +354,7 @@ fn a_backend_that_cant_reroot_keeps_its_registration() {
     // active mount must not unregister such a volume while another mount
     // reaches the same filesystem: its transport may not ride the mount at
     // all, so dropping it would kill something that still works.
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("share"),
         Arc::new(InMemoryVolume::new("Direct SMB").with_root("/Volumes/testshare")),
@@ -378,7 +379,7 @@ fn a_stranded_root_stays_findable_even_though_its_mount_is_gone() {
     // re-root), so the set must still contain it, or `find_by_root` stops
     // recognizing the volume by the very root `volume.root()` reports and a
     // later event for that path lands nowhere.
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("share"),
         Arc::new(InMemoryVolume::new("Direct SMB").with_root("/Volumes/testshare")),
@@ -425,14 +426,14 @@ fn a_stale_mount_errno_hands_the_id_to_a_live_sibling() {
 
 // ── Retirement through the unmount path ─────────────────────
 
-use crate::volume_registry::test_support::RetiringVolume;
+use super::super::testing::RetiringVolume;
 
 /// Losing the LAST mount really does end the volume, so its background work
 /// has to learn that. `remove_root` is a second way out of the registry
 /// beside `unregister`, and a volume that leaves either way is equally gone.
 #[test]
 fn losing_the_last_mount_retires_the_volume() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let (volume, is_retired) = RetiringVolume::at("/Volumes/testshare");
     manager.register(&test_volume_id("testshare"), volume);
 
@@ -449,7 +450,7 @@ fn losing_the_last_mount_retires_the_volume() {
 /// here would stop the watcher of a share that is perfectly healthy.
 #[test]
 fn promoting_a_surviving_mount_retires_nobody() {
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     let (volume, is_retired) = RetiringVolume::at("/Volumes/testshare");
     manager.register(&test_volume_id("testshare"), Arc::clone(&volume) as Arc<dyn Volume>);
     manager.register(

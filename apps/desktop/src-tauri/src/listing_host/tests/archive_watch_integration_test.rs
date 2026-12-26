@@ -19,7 +19,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::host_wiring::listing::backends::AppListings;
-use crate::volume_registry::VolumeManager;
 use crate::volume_registry::get_volume_manager;
 use cmdr_archive::ArchiveVolume;
 use cmdr_fs::entry::FileEntry;
@@ -196,7 +195,7 @@ async fn a_truncated_midwrite_archive_keeps_the_previous_listing() {
 #[tokio::test]
 async fn lru_eviction_releases_the_archive_and_its_watch() {
     let base = tempfile::tempdir().expect("tempdir");
-    let manager = VolumeManager::new();
+    let manager = crate::volume_registry::test_support::own_registry();
     manager.register(
         &test_volume_id("root"),
         Arc::new(InMemoryVolume::new("root").with_local_fs_access()),

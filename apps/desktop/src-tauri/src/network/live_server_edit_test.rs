@@ -146,7 +146,7 @@ fn place(id: &str, live: &Arc<dyn Volume>, saved_start_folder: Option<&str>) -> 
 }
 
 fn registered(id: &str, live: &Arc<dyn Volume>) -> VolumeManager {
-    let manager = VolumeManager::new();
+    let manager = crate::volume_registry::test_support::own_registry();
     manager.register(&cmdr_fs::testing::test_volume_id(id), Arc::clone(live));
     manager
 }

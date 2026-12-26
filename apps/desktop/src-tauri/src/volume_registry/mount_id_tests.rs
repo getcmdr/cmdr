@@ -6,27 +6,31 @@
 //! The two shipping routed backends have their own cells beside their routes
 //! (`archive_routing.rs`, `git_routing.rs`); what lives here is the rule itself.
 
-use super::VolumeManager;
-use crate::volume_registry::test_support::volume_host;
+use super::super::test_routes::test_registry;
 use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::host::VolumeHost;
 use std::sync::Arc;
 
 #[test]
 fn mount_id_for_path_returns_longest_non_root_ancestor() {
     use cmdr_local::LocalVolume;
 
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("root"),
-        Arc::new(LocalVolume::local_folder("Root", "/", volume_host())),
+        Arc::new(LocalVolume::local_folder("Root", "/", VolumeHost::detached())),
     );
     manager.register(
         &test_volume_id("ext"),
-        Arc::new(LocalVolume::local_folder("Ext", "/Volumes/X", volume_host())),
+        Arc::new(LocalVolume::local_folder("Ext", "/Volumes/X", VolumeHost::detached())),
     );
     manager.register(
         &test_volume_id("nested"),
-        Arc::new(LocalVolume::local_folder("Nested", "/Volumes/X/Y", volume_host())),
+        Arc::new(LocalVolume::local_folder(
+            "Nested",
+            "/Volumes/X/Y",
+            VolumeHost::detached(),
+        )),
     );
 
     // A path under the external mount routes to it, never to `root`.
@@ -56,10 +60,10 @@ fn mount_id_for_path_returns_longest_non_root_ancestor() {
 fn mount_id_for_path_places_no_text_that_names_no_place() {
     use cmdr_local::LocalVolume;
 
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("ext"),
-        Arc::new(LocalVolume::local_folder("Ext", "/Volumes/X", volume_host())),
+        Arc::new(LocalVolume::local_folder("Ext", "/Volumes/X", VolumeHost::detached())),
     );
 
     assert_eq!(manager.mount_id_for_path("/Volumes/X/../Y/z"), None);
@@ -79,10 +83,10 @@ fn mount_id_for_path_skips_any_volume_that_routes_over_a_parent() {
     use cmdr_fs::volume::InMemoryVolume;
     use cmdr_local::LocalVolume;
 
-    let manager = VolumeManager::new();
+    let manager = test_registry();
     manager.register(
         &test_volume_id("ext"),
-        Arc::new(LocalVolume::local_folder("Ext", "/Volumes/X", volume_host())),
+        Arc::new(LocalVolume::local_folder("Ext", "/Volumes/X", VolumeHost::detached())),
     );
     manager.register(
         &test_volume_id("routed"),

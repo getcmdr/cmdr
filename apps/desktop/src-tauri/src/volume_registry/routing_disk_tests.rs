@@ -7,10 +7,8 @@
 //! fire: finishing at all is the proof.
 
 use super::*;
-#[cfg(unix)]
-use crate::file_system::git;
-use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{InMemoryVolume, RoutedKind};
 use std::sync::{Condvar, Mutex};
@@ -143,15 +141,14 @@ async fn a_git_portal_path_on_a_hung_share_routes_within_the_deadline() {
         Arc::new(cmdr_local::LocalVolume::local_folder(
             "Share",
             dir.native(),
-            super::super::test_support::volume_host(),
+            cmdr_fs::volume::host::VolumeHost::detached(),
         )),
     );
-    git::wiring::set_virtual_portal_enabled(true);
 
     let path = dir.native().join("repo/.git/branches");
     let resolved = tokio::time::timeout(
         OUTER,
-        manager.resolve("share", &crate::test_support::native_app_path(&path)),
+        manager.resolve("share", &cmdr_fs::testing::app_path_of_native(&path)),
     )
     .await
     .expect("resolve must answer at the routing deadline, not when the share does");
