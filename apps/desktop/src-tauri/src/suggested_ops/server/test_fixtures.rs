@@ -3,9 +3,9 @@
 //! host (Testnas) with two saved shares.
 
 use super::saved::{SavedPlaceDraft, SavedRow, SavedServers};
-use crate::main_db::proposals::{ServerDraft, ServerEdit};
-use crate::main_db::types::DraftProtocol;
 use crate::network::s3_known_places::S3ProviderChoice;
+use cmdr_main_db::proposals::{ServerDraft, ServerEdit};
+use cmdr_main_db::types::DraftProtocol;
 
 pub(crate) const SFTP_ID: &str = "sftp-build-box";
 pub(crate) const WEBDAV_ID: &str = "webdav-photos";

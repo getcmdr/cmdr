@@ -29,13 +29,13 @@ use super::suggested_ops_checks::{destination_lands_on, destination_state, with_
 use super::{now_secs, with_read_connection};
 use crate::agent::suggestion_answers::bridge::{ApprovalOutcome, ApprovalRefusal, NothingLeft};
 use crate::file_system::volume::Volume;
-use crate::main_db::proposals::{AcceptanceOutcome, ClaimRefusal, OpSelection};
-use crate::main_db::proposals::{
-    GroupSummary, ProposalGroup, ProposalOp, ProposalSweep, count_ops, get_sweep, list_groups, page_ops,
-};
-use crate::main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
 use crate::suggested_ops::facts::{RunsAs, runs_as};
 use crate::suggested_ops::server::{SavedServers, ServerProposalView, server_card};
+use cmdr_main_db::proposals::{AcceptanceOutcome, ClaimRefusal, OpSelection};
+use cmdr_main_db::proposals::{
+    GroupSummary, ProposalGroup, ProposalOp, ProposalSweep, count_ops, get_sweep, list_groups, page_ops,
+};
+use cmdr_main_db::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
 use cmdr_operations::{RenameStartError, WriteOperationError};
 /// Why a suggested-ops read or answer didn't happen.
 ///
@@ -340,7 +340,7 @@ pub async fn suggested_ops_reject(
     // root, and this is the layer that still holds an `AppHandle`.
     let memory = crate::agent_memory::store_for(&app);
     tauri::async_runtime::spawn_blocking(move || {
-        let conn = crate::main_db::open_write_connection(&db_path)
+        let conn = cmdr_main_db::open_write_connection(&db_path)
             .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;
         // A real "no" from the review, which is the one rejection the agent learns from.
         let rejection = crate::agent::suggestion_answers::reject(
@@ -352,13 +352,11 @@ pub async fn suggested_ops_reject(
         )
         .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;
         Ok(match rejection.outcome {
-            crate::main_db::proposals::RejectOutcome::Rejected => RejectResultView::Rejected {
+            cmdr_main_db::proposals::RejectOutcome::Rejected => RejectResultView::Rejected {
                 reason_left_out: rejection.reason_left_out,
             },
-            crate::main_db::proposals::RejectOutcome::NotPending { found } => {
-                RejectResultView::AlreadyAnswered { found }
-            }
-            crate::main_db::proposals::RejectOutcome::Unknown => RejectResultView::Unknown,
+            cmdr_main_db::proposals::RejectOutcome::NotPending { found } => RejectResultView::AlreadyAnswered { found },
+            cmdr_main_db::proposals::RejectOutcome::Unknown => RejectResultView::Unknown,
         })
     })
     .await
@@ -543,10 +541,10 @@ pub async fn suggested_ops_approve(
             }
         };
         let outcome = runtime.block_on(async move {
-            let conn = crate::main_db::open_write_connection(&db_path).map_err(|e| e.to_string())?;
+            let conn = cmdr_main_db::open_write_connection(&db_path).map_err(|e| e.to_string())?;
             // A second connection, MOVED into the sink decorator: the operation outlives this
             // call by minutes, so its writer can't borrow the one above.
-            let reporting = crate::main_db::open_write_connection(&db_path).map_err(|e| e.to_string())?;
+            let reporting = cmdr_main_db::open_write_connection(&db_path).map_err(|e| e.to_string())?;
             let sink = crate::operations_host::event_sink().map_err(|e| format!("{e:?}"))?;
             crate::agent::suggestion_answers::bridge::approve_and_execute(
                 &conn, reporting, sink, group_id, revision, &selection, runs_as, now, memory,

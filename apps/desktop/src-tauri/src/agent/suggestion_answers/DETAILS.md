@@ -2,7 +2,7 @@
 
 Pull-tier docs for `agent/suggestion_answers/`. Must-knows live in `CLAUDE.md`. What comes before the answer (selectors,
 facts, the metric, the event): `../../suggested_ops/DETAILS.md`. The claim transaction:
-`../../main_db/proposals/DETAILS.md`.
+`crates/cmdr-main-db/src/proposals/DETAILS.md`.
 
 ## The approval bridge
 
@@ -219,7 +219,7 @@ earns.
 Settled at the proposal boundary, ❌ never on the execution path (#1524): a newer suggestion takes the file over from an
 older pending op (`superseded`), and a settled run that moved a file away marks every other pending op on it
 `handled_elsewhere`; a group left with nothing to offer is `retired`. The rules, and why `retired` teaches nothing and
-counts nowhere: `../../main_db/proposals/DETAILS.md` § Two groups naming one file. The service half is `retire_handled`,
+counts nowhere: `crates/cmdr-main-db/src/proposals/DETAILS.md` § Two groups naming one file. The service half is `retire_handled`,
 which the decorator calls at settle, after the per-op outcomes it reads, and which announces
 `SuggestionChange::HandledElsewhere`. The agent's `list_suggestions` reports a group's `takenOverOpCount`.
 

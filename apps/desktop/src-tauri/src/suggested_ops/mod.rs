@@ -1,6 +1,6 @@
 //! Suggested ops: the service over the proposal spine, for whoever PROPOSES.
 //!
-//! The store (`main_db/proposals/`) owns rows, the lifecycle machine, and the claim transaction. This
+//! The store (`crates/cmdr-main-db/src/proposals/`) owns rows, the lifecycle machine, and the claim transaction. This
 //! layer owns what a proposal needs above them: turning a selector into a frozen op list against the
 //! drive index, the facts about a group's sources, the saved servers a card is checked against, and
 //! reporting what was proposed. It sits below `tools/`, whose propose tools call it, and names neither
@@ -44,8 +44,8 @@ pub use selector::{DriveIndex, OpSelector, SelectorIndex, SelectorRefusal, Sleep
 use cmdr_operation_log::types::Initiator;
 use rusqlite::Connection;
 
-use crate::main_db::AgentStoreError;
-use crate::main_db::proposals::{
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::proposals::{
     GroupIntent, NewGroup, NewOp, NewSweep, OpSnapshot, ReproposeOutcome, create_group, create_sweep, repropose_group,
 };
 

@@ -8,10 +8,10 @@ use tauri::{App, Emitter, Listener, Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio_util::sync::CancellationToken;
 
 use super::*;
-use crate::main_db::types::TurnOrigin;
 use crate::sync::test_support::Disk;
 use crate::tools::policy::Caller;
 use crate::ui_state::dialog_state::SoftDialogTracker;
+use cmdr_main_db::types::TurnOrigin;
 
 /// A webview that opens the dialog when `mcp-sync` arrives, or refuses it, and keeps what it heard.
 struct Webview {

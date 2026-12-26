@@ -2,7 +2,7 @@
 
 The service over the proposal spine for whoever PROPOSES: `tools/`'s propose tools, for Ask Cmdr and outside clients
 alike. ❌ It names neither `tools` nor `agent`. The rows, the lifecycle machine, and the claim transaction are
-`../main_db/proposals/CLAUDE.md`'s; what the user's answer does is `../agent/suggestion_answers/CLAUDE.md`'s. Depth:
+`crates/cmdr-main-db/src/proposals/CLAUDE.md`'s; what the user's answer does is `../agent/suggestion_answers/CLAUDE.md`'s. Depth:
 `DETAILS.md`.
 
 ## Module map

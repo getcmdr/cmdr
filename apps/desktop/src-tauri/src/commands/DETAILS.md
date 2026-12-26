@@ -690,7 +690,7 @@ The rules at this edge:
 - **Which edges read this way**: `delete_files`, `trash_files`, `move_to_trash` (the single trash, its refusal
   `MutationError::Unexpected`), and `move_between_volumes` (sources), `stat_paths_kinds`,
   `share_link`, and the three destination probes (the agent's destination check reads the store's typed
-  `ProposalGroup.destination`, `main_db/proposals/mod.rs::typed_place`); the transfer box's destination at every start and the conflict scan (above). The
+  `ProposalGroup.destination`, `crates/cmdr-main-db/src/proposals/mod.rs::typed_place`); the transfer box's destination at every start and the conflict scan (above). The
   listing start, the create commands, rename, the pre-checks (`check_home_folder_guard`, `trash_routing_for_paths`),
   the scan preview's sources, and the volume transfers' sources take the text as sent: rows, pane paths, or typed text, and a listing of `x/link/` lists the target's rows under `x/link` either way.
 

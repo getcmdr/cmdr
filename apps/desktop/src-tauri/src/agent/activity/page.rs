@@ -20,10 +20,10 @@ use super::wire::{
 };
 use crate::agent::store::activity::{ActivityRowFilter, StoredActivity, activity_before};
 use crate::agent::types::{ActivityActor, ActivityKind, ActivityTrigger};
-use crate::main_db::types::{ConversationOrigin, ProposalStatus, ProposalVerb};
 use crate::security_log::{
     ContentTool, Initiator as SecurityInitiator, LogLine, McpRejection, ProtectedContent, SecurityEvent,
 };
+use cmdr_main_db::types::{ConversationOrigin, ProposalStatus, ProposalVerb};
 
 /// The most a page asks for, whatever the caller says.
 pub const MAX_PAGE: u32 = 200;

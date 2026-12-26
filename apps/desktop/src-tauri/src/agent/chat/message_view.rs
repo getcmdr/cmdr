@@ -19,7 +19,7 @@ use about_card::AboutCardView;
 use crate::agent::line::{LineRef, ToolOutcome, ToolSubject, subject_of};
 use crate::agent::llm::types::{AgentPart, AgentRole};
 use crate::agent::store::{self, StoredMessage, TurnStats};
-use crate::main_db::types::ProposalDecision;
+use cmdr_main_db::types::ProposalDecision;
 
 /// A message's role, on the wire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]

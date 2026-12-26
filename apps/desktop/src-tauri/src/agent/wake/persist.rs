@@ -16,7 +16,7 @@ use crate::agent::store::{
     StoredInboxRow, clear_inbox, load_inbox, load_inbox_row, load_wake_refusal_streak, replace_inbox,
     save_wake_refusal_streak, upsert_inbox_row,
 };
-use crate::main_db::AgentStoreError;
+use cmdr_main_db::AgentStoreError;
 
 /// Read the whole inbox back, for a launch to reconcile.
 pub fn load(conn: &Connection) -> Result<Inbox, AgentStoreError> {
@@ -132,7 +132,7 @@ fn clamp_to_u64(value: i64) -> u64 {
 mod tests {
     use super::*;
     use crate::agent::wake::{ChangeCounters, DEFAULT_HOT_DELAY, EventBundle, FolderImportance};
-    use crate::main_db::{MIGRATIONS, run_migrations};
+    use cmdr_main_db::{MIGRATIONS, run_migrations};
 
     fn migrated_conn() -> Connection {
         let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
@@ -348,7 +348,7 @@ mod tests {
 
         // One run: two refusals in a row, each stored as the writer stores it.
         {
-            let conn = crate::main_db::open_write_connection(&db).expect("open");
+            let conn = cmdr_main_db::open_write_connection(&db).expect("open");
             let mut pacing = load_refusals(&conn).expect("read");
             assert!(!pacing.tells_the_person(), "a fresh store holds no streak");
             for _ in 0..2 {
@@ -363,7 +363,7 @@ mod tests {
             (WakeControl::ProviderChanged, "an AI settings change"),
         ] {
             // The restart: a new connection, and the messages every launch sends.
-            let conn = crate::main_db::open_write_connection(&db).expect("reopen");
+            let conn = cmdr_main_db::open_write_connection(&db).expect("reopen");
             let mut pacing = load_refusals(&conn).expect("read back");
             for launch in [
                 WakeControl::ReadinessChanged,
@@ -378,7 +378,7 @@ mod tests {
             assert!(!cleared.tells_the_person(), "the notice clears on {label}");
             save_refusals(&conn, &cleared).expect("write");
             drop(conn);
-            let conn = crate::main_db::open_write_connection(&db).expect("reopen again");
+            let conn = cmdr_main_db::open_write_connection(&db).expect("reopen again");
             assert_eq!(
                 load_refusals(&conn).expect("read").refused_streak,
                 0,

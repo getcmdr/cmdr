@@ -12,8 +12,8 @@
 use rusqlite::Connection;
 
 use super::rows::insert_message_row;
-use crate::main_db::AgentStoreError;
-use crate::main_db::types::ProposalDecision;
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::types::ProposalDecision;
 
 /// A UI-facing event recorded in a conversation's timeline (a `role = 'event'` message
 /// row). Events share the conversation's `seq` ordering but NEVER enter the LLM

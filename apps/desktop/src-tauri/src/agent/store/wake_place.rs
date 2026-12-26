@@ -11,8 +11,8 @@
 use rusqlite::Connection;
 
 use crate::agent::llm::types::{AgentPart, WakeDigest};
-use crate::main_db::AgentStoreError;
-use crate::main_db::types::ConversationOrigin;
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::types::ConversationOrigin;
 
 /// The place a wake thread's digest opens with. Wire type.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]

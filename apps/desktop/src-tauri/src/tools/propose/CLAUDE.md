@@ -1,7 +1,7 @@
 # Rename proposals
 
 `rename/` stages Ask Cmdr's rename plans as ONE group on the durable proposal spine
-(`main_db/proposals/CLAUDE.md`, the canonical home for how sweeps, groups, ops, and the claim transaction work).
+(`crates/cmdr-main-db/src/proposals/CLAUDE.md`, the canonical home for how sweeps, groups, ops, and the claim transaction work).
 The agent can propose; only the frontend can approve. Nothing here renames anything.
 
 **A plan names one folder on ANY connected volume; no pane has to show it, and a selection doesn't narrow it.** The

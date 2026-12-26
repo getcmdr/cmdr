@@ -1,7 +1,7 @@
 //! What the user's answer to a suggestion does: the claim that starts it, the operation it becomes, the
 //! server it saves, and what the agent learns from it either way.
 //!
-//! The rows and the claim transaction are `main_db/proposals/`'s, and proposing is `suggested_ops/`'s,
+//! The rows and the claim transaction are `crates/cmdr-main-db/src/proposals/`'s, and proposing is `suggested_ops/`'s,
 //! both below this module and below `tools/`. This half sits in `agent/` because every answer ends in
 //! the assistant's own memory, thread, and wake loop (`../outcomes.rs`).
 //!
@@ -20,13 +20,13 @@ use rusqlite::Connection;
 
 use super::outcomes::{self, ReasonLeftOut, RejectSource, RejectedCard};
 use crate::agent_memory::MemoryStore;
-use crate::main_db::AgentStoreError;
-use crate::main_db::proposals::{
+use crate::suggested_ops::{SuggestionChange, analytics, announce};
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::proposals::{
     ClaimOutcome, ClaimedGroup, ProposalGroup, RejectOutcome, Retirement, claim_group_for_execution, count_ops,
     get_group, read_server_proposal, reject_group, release_claim, retire_handled_elsewhere,
 };
-use crate::main_db::types::OpStatus;
-use crate::suggested_ops::{SuggestionChange, analytics, announce};
+use cmdr_main_db::types::OpStatus;
 
 /// Claim a group for execution on the user's say-so, and announce that it left the pending set.
 ///

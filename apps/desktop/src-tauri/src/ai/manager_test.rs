@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::ai::on_demand::LocalServerState;
-use crate::main_db;
 use crate::managed_policy::testing::{self, ALLOWED_CLOUD_AI_HOSTS, DISABLE_AI, DISABLE_CLOUD_AI};
 use crate::managed_policy::{ManagedAiRefusal, ManagedPolicy};
 
@@ -315,16 +314,16 @@ fn cloud_with_consent_is_ready() {
 fn a_consent_from_before_spreadsheets_gets_no_cloud_backend() {
     use crate::ai::cloud_consent::{CLOUD_AI_CONSENT_VERSION, RevokePending, has_current_cloud_consent};
     let conn = crate::sqlite_util::open_in_memory().expect("in-memory db");
-    main_db::run_migrations(&conn, main_db::MIGRATIONS).expect("migrate");
+    cmdr_main_db::run_migrations(&conn, cmdr_main_db::MIGRATIONS).expect("migrate");
     let consented = || has_current_cloud_consent(&conn, RevokePending::No, &ManagedPolicy::default());
 
-    main_db::set_cloud_ai_consent(&conn, 3, 1_780_000_000).expect("the old consent");
+    cmdr_main_db::set_cloud_ai_consent(&conn, 3, 1_780_000_000).expect("the old consent");
     assert!(matches!(
         cloud_ready_inputs(consented()),
         BackendResolution::NoCloudConsent
     ));
 
-    main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_790_000_000).expect("the new one");
+    cmdr_main_db::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION, 1_790_000_000).expect("the new one");
     assert!(matches!(cloud_ready_inputs(consented()), BackendResolution::Ready(_)));
 }
 

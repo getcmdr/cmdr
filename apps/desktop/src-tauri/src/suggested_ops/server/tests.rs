@@ -4,8 +4,8 @@ use super::test_fixtures::{
     S3_ACCOUNT, SMB_SHARE, from_ssh_box, new_sftp, renamed_sftp, saved, sftp_edit, sftp_saved, smb_saved,
 };
 use super::*;
-use crate::main_db::proposals::{ServerDraft, ServerEdit, ServerProposal};
-use crate::main_db::types::DraftProtocol;
+use cmdr_main_db::proposals::{ServerDraft, ServerEdit, ServerProposal};
+use cmdr_main_db::types::DraftProtocol;
 
 // ── The card ─────────────────────────────────────────────────────────────────
 

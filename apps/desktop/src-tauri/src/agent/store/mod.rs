@@ -1,6 +1,10 @@
 //! What only the assistant keeps in `main.db`: conversations, messages, the FTS index, the cost meter,
-//! the activity rows, and the wake inbox. SQL over connections [`crate::main_db`] opens; the schema and
+//! the activity rows, and the wake inbox. SQL over connections [`cmdr_main_db`] opens; the schema and
 //! its migrations live there. Full rationale: `DETAILS.md`.
+
+use std::path::Path;
+
+use cmdr_main_db::{AgentStore, AgentStoreError};
 
 pub mod activity;
 mod events;
@@ -31,6 +35,14 @@ pub use query::{
 pub use search::{ConversationSearchHit, SnippetPart, sanitize_fts_query, search_conversations};
 pub use turns::{TurnContext, row_and_rest_of_turn, turn_context, turn_opener_at};
 pub use wake_place::WakePlace;
+
+/// Opens `main.db` and migrates it. A file SQLite can't parse at all is set aside and the person told,
+/// the way every state file of Cmdr's is (`crate::state_recovery`).
+pub(crate) fn open_main_db(db_path: &Path) -> Result<AgentStore, AgentStoreError> {
+    AgentStore::open(db_path, |unreadable| {
+        crate::state_recovery::set_aside(unreadable, crate::state_recovery::StateFile::ChatHistory)
+    })
+}
 
 #[cfg(test)]
 mod tests;

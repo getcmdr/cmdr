@@ -1,8 +1,9 @@
 //! The assistant's own typed words: what a sweep's answers come to for the follow-up turn, and the
 //! token-backed enums of the activity view's table. The words the tools and `ai` speak too are
-//! `crate::main_db::types`.
+//! `cmdr_main_db::types`.
 
-use crate::main_db::types::{ProposalDecision, TurnOrigin, token_enum};
+use cmdr_main_db::token_enum;
+use cmdr_main_db::types::{ProposalDecision, TurnOrigin};
 
 /// What the user answered across one sweep.
 ///
@@ -111,7 +112,7 @@ token_enum! {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::main_db::types::{ProposalOutcomeKind, ProposalVerb};
+    use cmdr_main_db::types::{ProposalOutcomeKind, ProposalVerb};
 
     fn decision(outcome: ProposalOutcomeKind) -> ProposalDecision {
         ProposalDecision {

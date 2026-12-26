@@ -1,7 +1,7 @@
 # Agent store details
 
 Pull-tier docs for `agent/store/`. Must-knows live in `CLAUDE.md`. The file, its lifecycle, the v1 schema, and the
-proposal spine: `../../main_db/DETAILS.md`.
+proposal spine: `crates/cmdr-main-db/DETAILS.md`.
 
 ## v2: `last_model` + event rows
 
@@ -177,5 +177,5 @@ count, `../activity/mod.rs`). When transcripts need it, the operation log's `cra
 
 The one `messages` row a decided group gets in its sweep's thread. It joins two stores (the group's pointer in the
 spine, the row in the conversation) under one `BEGIN IMMEDIATE`, and it sits here because it writes a
-`ConversationEvent`, which the spine doesn't know. Its rationale: `../../main_db/proposals/DETAILS.md` § A decided
+`ConversationEvent`, which the spine doesn't know. Its rationale: `crates/cmdr-main-db/src/proposals/DETAILS.md` § A decided
 group's thread line.

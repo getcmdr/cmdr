@@ -7,10 +7,12 @@
 //! - `input.rs`: what a call must survive before anything is written.
 //! - `propose.rs`: the write path, against a real migrated `main.db`.
 //! - `read.rs`: the two read shapers, and the store reader they lean on.
+//! - `destination.rs`: which places the app's routes keep a group from writing to.
 //! - `place.rs`: where a proposal may point, over fixture volume facts.
 //! - `names.rs`: names on a move or copy, and every name a proposal refuses.
 //! - `server.rs`: `propose_server`, its checks over fixture saved servers, and its one write.
 
+mod destination;
 mod input;
 mod names;
 mod place;
@@ -25,9 +27,9 @@ use serde_json::{Value, json};
 use super::input::{GroupProblem, PlanRefusal, plan_sweep};
 use super::propose::{ApplyRefusal, apply_planned_sweep};
 use crate::location::resolve::{IndexSources, VolumeFact, VolumeFacts};
-use crate::main_db::{MIGRATIONS, run_migrations};
 use crate::suggested_ops::{IndexedFile, OpSelector, SelectorIndex, SelectorRefusal};
 use crate::tools::resources::volumes::VolumeKind;
+use cmdr_main_db::{MIGRATIONS, run_migrations};
 
 /// A fixed "now", so an age predicate lands on a number a test can name.
 const NOW: i64 = 1_800_000_000;

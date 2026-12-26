@@ -35,9 +35,9 @@ use crate::agent::store::thread_line::{
     ThreadLine, decision_of, open_running_line, rewrite_line, running_lines, settle_line,
 };
 use crate::agent_memory::{LessonWeight, MemoryStore};
-use crate::main_db::AgentStoreError;
-use crate::main_db::proposals::{ProposalGroup, ServerDraft, count_ops, get_group, get_sweep, read_server_proposal};
-use crate::main_db::types::{OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalStatus};
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::proposals::{ProposalGroup, ServerDraft, count_ops, get_group, get_sweep, read_server_proposal};
+use cmdr_main_db::types::{OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalStatus};
 
 const LOG_TARGET: &str = "agent::outcomes";
 

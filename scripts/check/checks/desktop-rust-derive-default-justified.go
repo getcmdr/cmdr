@@ -140,7 +140,7 @@ func RunDeriveDefaultJustified(ctx *CheckContext) (CheckResult, error) {
 // (`search/history.rs`, `selection/ai/parser.rs`: a bound the user typed, all
 // `Option`), the context-menu header (`menu/context_menu_header.rs`: the
 // frontend's rendered text, all `Option`), the agent's drift snapshot
-// (`main_db/proposals/write.rs`'s `OpSnapshot`: all `Option`, internal), and
+// (`crates/cmdr-main-db/src/proposals/write.rs`'s `OpSnapshot`: all `Option`, internal), and
 // the memory and SMB diagnostics payloads (process counters, not file facts).
 // Nothing else outside `file_system/` derives `Default` while carrying a size, a
 // date, or a kind (surveyed 2026-10-01 by grepping every `Default` derive's

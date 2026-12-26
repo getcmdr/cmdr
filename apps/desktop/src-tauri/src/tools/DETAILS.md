@@ -82,7 +82,7 @@ quiet grant check; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal r
 
 **What `tools` may name.** `agent` and `mcp` sit on top: both import `tools`, and `tools` imports neither. The
 `tools-module-boundary` check pins that, tests included. What a tool and the assistant both need is below both:
-`../main_db/` (the database and the proposal spine), `../suggested_ops/` (proposing), and `../agent_memory/`. How large an
+`crates/cmdr-main-db/` (the database and the proposal spine), `../suggested_ops/` (proposing), and `../agent_memory/`. How large an
 answer may be is `budget.rs`'s; `ToolDeclaration` and `AgentToolResult` are `model_types.rs`'s, while the call itself
 (`AgentToolCall`) carries a provider's reasoning state, so it's `agent::llm::types`'. **Why**: outside clients use the
 same tools without an assistant, so a tool never depends on one.

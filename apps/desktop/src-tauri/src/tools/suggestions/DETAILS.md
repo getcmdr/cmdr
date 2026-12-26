@@ -1,7 +1,7 @@
 # Suggested-ops tools — details
 
 Pull-tier docs for `tools/suggestions/`. Must-knows: `CLAUDE.md`. The rows and the lifecycle:
-`../../main_db/proposals/DETAILS.md`. Selector resolution and the metric: `../../suggested_ops/DETAILS.md`.
+`crates/cmdr-main-db/src/proposals/DETAILS.md`. Selector resolution and the metric: `../../suggested_ops/DETAILS.md`.
 
 ## The three tools, and why the access classes fall where they do
 
@@ -154,7 +154,7 @@ renamed invoices are one approval, one queue row, and one undo, which puts every
 
 ## Proposing a server
 
-`propose_server` stages one zero-op `SaveServer` group (`../../main_db/proposals/DETAILS.md` § A server group): a server to
+`propose_server` stages one zero-op `SaveServer` group (`crates/cmdr-main-db/src/proposals/DETAILS.md` § A server group): a server to
 add, or, with `editing`, a change to a saved one. It saves nothing and contacts nothing; the user's approval saves
 through the add and edit server sheets' own cores (`saved_servers/`). It reuses `propose_suggestions`' sweep, amend (`sweepId` plus
 `groupId`, `pending` only), and report shape, one group long. Order: origin, shape, values, saved-server checks, then

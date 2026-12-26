@@ -20,7 +20,7 @@
 
 use super::lesson_weight::LessonWeight;
 use super::store::MemoryStore;
-use crate::main_db::types::REASON_CLAUSE;
+use cmdr_main_db::types::REASON_CLAUSE;
 
 const LOG_TARGET: &str = "agent::memory";
 

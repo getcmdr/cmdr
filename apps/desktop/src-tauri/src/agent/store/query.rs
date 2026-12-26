@@ -20,8 +20,8 @@ use super::events::{ConversationEvent, EVENT_ROLE_TOKEN};
 use super::rows::insert_message_row;
 use super::wake_place::{WakePlace, wake_place};
 use crate::agent::llm::types::{AgentPart, AgentRole, ProviderTag};
-use crate::main_db::AgentStoreError;
-use crate::main_db::types::ConversationOrigin;
+use cmdr_main_db::AgentStoreError;
+use cmdr_main_db::types::ConversationOrigin;
 
 /// A conversation header row. Wire type (the thread list).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, specta::Type)]

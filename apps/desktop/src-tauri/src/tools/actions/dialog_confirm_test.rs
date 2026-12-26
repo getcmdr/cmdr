@@ -610,7 +610,7 @@ async fn the_agent_never_reaches_it() {
         &handle,
         &crate::tools::ToolCtx::for_test(
             crate::tools::Caller::Agent {
-                origin: crate::main_db::types::TurnOrigin::Text,
+                origin: cmdr_main_db::types::TurnOrigin::Text,
             },
             tokio_util::sync::CancellationToken::new(),
         ),

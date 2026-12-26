@@ -3,7 +3,7 @@
 The review surface for what Ask Cmdr proposed (titled "AI suggestions"; code says "suggested ops"): a soft dialog of
 pending sweeps and their groups, with per-group answers and per-op selection. Backend:
 `apps/desktop/src-tauri/src/commands/agent/suggested_ops.rs` over the proposal spine
-(`apps/desktop/src-tauri/src/main_db/proposals/CLAUDE.md`). Depth: `DETAILS.md`.
+(`crates/cmdr-main-db/src/proposals/CLAUDE.md`). Depth: `DETAILS.md`.
 
 ## Module map
 

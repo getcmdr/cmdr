@@ -7,7 +7,7 @@ use crate::tools::resources::logs::{LOG_DEFAULT_LIMIT, LogOptions, log_lines_of_
 use cmdr_agent_tools::estimate_serialized_tokens;
 
 fn ask_cmdr() -> ToolCtx {
-    ToolCtx::for_agent(crate::main_db::types::TurnOrigin::Text, CancellationToken::new(), None)
+    ToolCtx::for_agent(cmdr_main_db::types::TurnOrigin::Text, CancellationToken::new(), None)
 }
 
 fn log_options() -> LogOptions {

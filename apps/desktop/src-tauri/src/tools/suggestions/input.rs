@@ -28,12 +28,10 @@ use crate::file_system::volume::Volume;
 use crate::location::Location;
 use crate::location::resolve::{LocationInput, VolumeFacts};
 use crate::location::same_share::Via;
-use crate::main_db::proposals::{
-    GroupIntent, NewOp, NewRename, TransferOp, UnwritableDestination, WritableDestination,
-};
-use crate::main_db::types::ProposalVerb;
 use crate::suggested_ops::{OpSelector, SleepingIndex};
 use crate::tools::read::expand_tilde;
+use cmdr_main_db::proposals::{GroupIntent, NewOp, NewRename, TransferOp, UnwritableDestination, WritableDestination};
+use cmdr_main_db::types::ProposalVerb;
 
 /// How many groups one call may propose: a sweep is what the user reads in one sitting.
 pub(crate) const MAX_GROUPS: usize = 16;
@@ -609,15 +607,16 @@ fn explicit_naming(
 
 /// A destination a group may be built with, or the refusal that says why not. Asked of the
 /// PLACED path, so a re-addressed destination is checked where it will really write.
-fn writable(location: Location) -> Result<WritableDestination, GroupProblem> {
-    WritableDestination::new(location).map_err(|why| match why {
+pub(super) fn writable(location: Location) -> Result<WritableDestination, GroupProblem> {
+    WritableDestination::new(location, crate::volume_registry::app_path_routes_over_its_parent).map_err(|why| match why
+    {
         UnwritableDestination::Routed => GroupProblem::DestinationTakesNoWrites,
         UnwritableDestination::NotAPath => GroupProblem::DestinationNotAPath,
     })
 }
 
 /// Pair a verb with the target its executor binds: the per-verb executor table
-/// (`../../main_db/proposals/DETAILS.md`), as code. `place` resolves the destination, and runs
+/// (`crates/cmdr-main-db/src/proposals/DETAILS.md`), as code. `place` resolves the destination, and runs
 /// only for a verb that binds one.
 fn plan_shape(
     verb: ProposalVerb,

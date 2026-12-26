@@ -139,6 +139,10 @@ cmdr-local = { path = "../../../crates/cmdr-local" }
 # (`operation_log_host`). No `tauri` in its tree, so
 # `cargo check -p cmdr-operation-log` verifies it without building the app.
 cmdr-operation-log = { path = "../../../crates/cmdr-operation-log" }
+# `main.db`: the durable database the assistant, the tools, and AI consent share, with
+# its migration ladder and the proposal spine. No `tauri` in its tree; the app opens it
+# (`agent/store/`) and hands in how an unreadable file is set aside.
+cmdr-main-db = { path = "../../../crates/cmdr-main-db" }
 # The write engine: copy, move, delete, trash, rename, create, and zip edits as
 # managed operations, behind one `Operations` handle the app builds once
 # (`operations_host`) and answers seams for. No `tauri` in its tree, so
@@ -722,6 +726,8 @@ cmdr-local = { path = "../../../crates/cmdr-local", features = ["testing"] }
 # recording gate; the write-pipeline cells read the writer behind their
 # `WriterJournal`.
 cmdr-operation-log = { path = "../../../crates/cmdr-operation-log", features = ["testing"] }
+# The migration ladder over an in-memory connection, and the live op binding.
+cmdr-main-db = { path = "../../../crates/cmdr-main-db", features = ["testing"] }
 # The write engine's test scaffolding: an engine of a cell's own
 # (`testing::TestOperations`), the fakes it reads back, and the internals the
 # backend suites drive.
