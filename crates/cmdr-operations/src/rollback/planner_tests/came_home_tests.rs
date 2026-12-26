@@ -691,6 +691,13 @@ async fn a_stop_while_waiting_for_the_moved_copy_keeps_the_record() {
     assert!(report.canceled);
     assert_eq!(reasons(&report), [SkipReason::MovedCopyInUse]);
     moved.assert_both().await;
+    // The file is back in its old place, so the operation no longer reads as untouched.
+    assert_eq!(report.final_state, RollbackState::PartiallyRolledBack);
+    let op = moved.rig.read_op("op");
+    assert_eq!(
+        (op.rollback_state, op.nothing_rolled_back),
+        (RollbackState::PartiallyRolledBack, false)
+    );
 
     assert_eq!(moved.again().await.final_state, RollbackState::RolledBack);
     moved.assert_only_home().await;

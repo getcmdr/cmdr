@@ -260,6 +260,7 @@ pub fn verify_snapshot(
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 struct RunTally {
+    /// Items that came back, a file whose moved copy stayed included (it's skipped as well).
     reversed: u64,
     skipped: u64,
     left_out: u64,
@@ -386,7 +387,6 @@ pub async fn execute_rollback_with_selection(
     }
 
     let mut acc = RunAcc::default();
-    let mut left_out: u64 = 0;
     let mut canceled = false;
     // A page the journal couldn't hand over (busy past its timeout, an undecodable
     // row, an I/O error). The run never saw what lies past it, so it ends like a
@@ -507,7 +507,7 @@ pub async fn execute_rollback_with_selection(
         before = last.seq;
         let (page, given_back) = match admit_page(&conn, &reader, filter.as_mut(), &rows, resumed_rename) {
             Ok(admitted) => {
-                left_out += admitted.left_out;
+                acc.left_out += admitted.left_out;
                 (admitted.units, admitted.given_back)
             }
             Err(e) => {
@@ -712,25 +712,12 @@ pub async fn execute_rollback_with_selection(
     finalize_inverse(writer, inverse_op_id, inv_kind, inv_status, acc.totals(original));
 
     let stopped = canceled || read_failed;
-    let tally = RunTally {
-        reversed: acc.reversed,
-        skipped: acc.skipped,
-        left_out,
-        never_happened: acc.never_happened,
-    };
-    let final_state = resolve_final_state(tally, stopped, original.rollback_state);
+    let final_state = resolve_final_state(acc.tally(), stopped, original.rollback_state);
     if let Err(e) = writer.set_rollback_state(&original.operation_id(), final_state, None) {
         log::warn!(target: "operation_log", "rollback: resolve original state failed: {e}");
     }
 
-    RollbackReport {
-        reversed: acc.reversed,
-        skipped: acc.skipped,
-        left_out,
-        skips: acc.skips.into_breakdowns(),
-        canceled,
-        final_state,
-    }
+    acc.into_report(canceled, final_state)
 }
 
 pub(crate) mod action_table;

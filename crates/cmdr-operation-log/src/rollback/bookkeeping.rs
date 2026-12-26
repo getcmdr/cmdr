@@ -1,6 +1,7 @@
-//! The reversal's books: the running tally, and the two journal side-effects it
-//! writes (the inverse operation's item rows, and the original's per-item
-//! outcomes).
+//! The reversal's books: how each item of the run ended, once ([`RunAcc::record`]). The report,
+//! the inverse operation's header, the state the original ends in, and the two journal
+//! side-effects (the inverse's item rows, the original's per-item outcomes) all come from here,
+//! ❌ never from a count kept beside it.
 //!
 //! Split from the loop so `rollback.rs` reads as the decision it makes and the
 //! order it makes them in. Nothing here decides anything.
@@ -11,12 +12,12 @@ use cmdr_fs::metadata::AttributesChange;
 use super::super::capture::compute_eligibility;
 use super::super::store::{OperationRow, RollbackUnit};
 use super::super::types::{
-    EntryType, ExecutionStatus, ItemOutcome, OpKind, OperationId, RowRole, SearchCoverage, SkipReason,
+    EntryType, ExecutionStatus, ItemOutcome, OpKind, OperationId, RollbackState, RowRole, SearchCoverage, SkipReason,
 };
 use super::super::writer::{FinalizeOperation, ItemOutcomeUpdate, JournalItem, OperationLogWriter};
 use super::skips::SkipTally;
 use super::target::{StoredPath, removal_target, stored_leaf, stored_split};
-use super::{ItemResult, RollbackReport, untouched_state};
+use super::{ItemResult, RollbackReport, RunTally, untouched_state};
 
 /// End a run that never streamed a row: the inverse op is `failed`, and the original
 /// goes back to how it was, since nothing was reversed.
@@ -35,14 +36,7 @@ pub(super) fn abandon_run(
     );
     let final_state = untouched_state(original.rollback_state);
     let _ = writer.set_rollback_state(&original.operation_id(), final_state, None);
-    RollbackReport {
-        reversed: 0,
-        skipped: 0,
-        left_out: 0,
-        skips: Vec::new(),
-        canceled: false,
-        final_state,
-    }
+    RunAcc::default().into_report(false, final_state)
 }
 
 /// Accumulates a rollback run's tally + the two journal side-effects (the inverse
@@ -50,8 +44,10 @@ pub(super) fn abandon_run(
 /// loop appends without wrestling closure borrows.
 #[derive(Default)]
 pub(super) struct RunAcc {
-    pub(super) reversed: u64,
-    pub(super) skipped: u64,
+    reversed: u64,
+    skipped: u64,
+    /// Items still awaiting reversal that the run's selection left out.
+    pub(super) left_out: u64,
     files_walked: u64,
     files_reversed: u64,
     /// Files that are home while their moved copy stayed: skipped, yet brought back.
@@ -61,17 +57,41 @@ pub(super) struct RunAcc {
     /// The original's rows whose write never happened, by `seq`, on their way out of the history.
     forgotten: Vec<i64>,
     /// How many of those the run met.
-    pub(super) never_happened: u64,
+    never_happened: u64,
     /// Rows in doubt that were an item after all: the original's own count never had them.
     in_doubt: u64,
     next_inverse_seq: i64,
     /// The per-reason breakdown of what was left alone. Grows by at most one entry per
     /// [`SkipReason`], so it stays bounded across a
     /// 1M-item stream.
-    pub(super) skips: SkipTally,
+    skips: SkipTally,
 }
 
 impl RunAcc {
+    /// What decides the state the original ends in. A file that's home counts as come back though
+    /// its moved copy stayed, or a stop right after it would leave the operation reading as
+    /// untouched.
+    pub(super) fn tally(&self) -> RunTally {
+        RunTally {
+            reversed: self.reversed + self.files_home,
+            skipped: self.skipped,
+            left_out: self.left_out,
+            never_happened: self.never_happened,
+        }
+    }
+
+    /// What the caller hears of the run.
+    pub(super) fn into_report(self, canceled: bool, final_state: RollbackState) -> RollbackReport {
+        RollbackReport {
+            reversed: self.reversed,
+            skipped: self.skipped,
+            left_out: self.left_out,
+            skips: self.skips.into_breakdowns(),
+            canceled,
+            final_state,
+        }
+    }
+
     /// What this run did in the original operation's user-facing count units.
     pub(super) fn totals(&self, original: &OperationRow) -> InverseTotals {
         let walked = self.reversed + self.skipped;

@@ -1805,9 +1805,10 @@ which every reader fills (`store/brought_back.rs`) off the tree summary's root r
 never off an operation's items, so a page of them stays quick. A folder the sweep took away counts as something, though
 the inverse's `items_done` leaves it out: it's gone from the disk, and `RollbackReport::reversed`, which an agent's
 answer is worded by, counts it too. A file that's home while its moved copy stayed (`SkipReason::is_home`) is skipped
-and counts as something, in the inverse's `items_done` as well. Where the summary can't vouch (an inverse a crash cut
-off, an operation from before the summary existed), the inverse's last `ROLLBACK_PAGE` rows are read, and what they
-can't settle reads as "partly", never as "nothing". Kani proves `RolledBack` never comes with a skip or a left-out row
+and counts as something, in the inverse's `items_done` as well, and in the state: a run that stopped right after it ends
+`partially_rolled_back` (`bookkeeping.rs::RunAcc::tally`). Where the summary can't vouch (an inverse a crash cut off, an
+operation from before the summary existed), the inverse's last `ROLLBACK_PAGE` rows are read, and what they can't settle
+reads as "partly", never as "nothing". Kani proves `RolledBack` never comes with a skip or a left-out row
 (`rollback/proofs.rs`). A run that STOPPED with nothing reversed leaves the op as it found it: `Rollbackable`, or still
 `PartiallyRolledBack` when an earlier run reversed some of it. A journal page that fails to read (busy past its timeout,
 an undecodable row, an I/O error) is a stop too: the run never saw what lies past it, so it skips the directory sweep
