@@ -206,7 +206,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
     let saved = summaries
         .iter()
         .any(|(summary, _)| summary.server.is_some())
-        .then(|| crate::suggested_ops::saved_servers_now());
+        .then(crate::suggested_ops::saved_servers_now);
     let rows = summaries
         .into_iter()
         .zip(checks)
