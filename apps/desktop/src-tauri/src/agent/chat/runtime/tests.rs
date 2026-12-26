@@ -10,7 +10,7 @@
 
 use super::test_support::*;
 use super::*;
-use crate::agent::chat::cancel::register_cancel;
+use crate::agent::chat::cancel::{register_cancel, stops_seen};
 use crate::test_support::wait_until_async;
 
 // ── Single-flight ─────────────────────────────────────────────────────────────
@@ -175,7 +175,7 @@ async fn withdrawing_cloud_ai_ends_a_running_turn() {
         usage: AgentUsage::default(),
     }]);
     let dispatcher = HeldDispatcher::forever();
-    let registration = register_cancel(id);
+    let registration = register_cancel(id, stops_seen());
     let token = registration.token();
     let (tx, _rx) = unbounded_channel();
     let turn_params = params(id, Some("go"));
@@ -197,6 +197,32 @@ async fn withdrawing_cloud_ai_ends_a_running_turn() {
     );
     assert_eq!(result, TurnResult::Cancelled);
     assert_eq!(llm.calls_seen().len(), 1, "and no further call went out");
+}
+
+/// ❗ A send whose gates said yes right before the "no" registers right after it: its turn ends as
+/// stopped, and the provider is never called.
+#[tokio::test]
+async fn a_send_caught_between_its_gates_and_its_registration_never_calls_the_model() {
+    let conn = migrated_conn();
+    let id = conversation(&conn);
+    let llm = ProgrammableLlm::new(vec![Program::Tools {
+        calls: vec![(ToolId::Search, json!({}))],
+        usage: AgentUsage::default(),
+    }]);
+    let dispatcher = HeldDispatcher::forever();
+    let (tx, _rx) = unbounded_channel();
+    let seen = stops_seen();
+    cancel::cancel_all();
+    let token = register_cancel(id, seen).token();
+
+    let turn_params = params(id, Some("go"));
+    let turn = run_turn(&llm, &dispatcher, &conn, &[], &turn_params, &tx, &token);
+    let result = tokio::time::timeout(Duration::from_secs(5), turn)
+        .await
+        .expect("a stopped turn waits for nothing");
+
+    assert_eq!(result, TurnResult::Cancelled);
+    assert_eq!(llm.calls_seen().len(), 0);
 }
 
 #[tokio::test]

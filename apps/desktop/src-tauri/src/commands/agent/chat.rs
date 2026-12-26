@@ -239,6 +239,9 @@ pub async fn ask_cmdr_send_message(
     // switch (read fresh, absent reads as off), then the slot, whose resolution enforces cloud
     // consent. The rail's frontend gate is the UX layer; this is what makes it hold even if a
     // caller bypasses the UI.
+    // Read before the gates: a "no" to cloud AI or Ask Cmdr from here on stops this turn, though it
+    // has no registration yet for the stop to find.
+    let stops_seen = cancel::stops_seen();
     let ask_cmdr = crate::settings::load_ask_cmdr_switch(&app);
     let (llm_kind, provider, model) = match admit_send(ask_cmdr, || resolve_agent_llm(&app, AgentSlot::Rail)) {
         Ok(resolved) => resolved,
@@ -290,7 +293,7 @@ pub async fn ask_cmdr_send_message(
     // Register the cancel token before spawning so a stop that arrives immediately hits it, and
     // before `Started` so every event of the turn carries its run. The registration moves onto the
     // turn's thread and unregisters when it drops there, on every exit.
-    let cancel = cancel::register_cancel(conversation_id);
+    let cancel = cancel::register_cancel(conversation_id, stops_seen);
     let run = cancel.run();
     // Unlike the budget, the limit follows its setting while the turn runs, so even "Never" gets a
     // pause to follow it with. The slot is the registration's, which `ask_cmdr_keep_going` answers.

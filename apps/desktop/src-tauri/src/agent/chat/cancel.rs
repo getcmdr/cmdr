@@ -14,7 +14,7 @@
 //! turn that ends removes only its own.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use tokio_util::sync::CancellationToken;
@@ -43,6 +43,10 @@ type Registrations = Vec<Entry>;
 
 /// Every live registration, by conversation.
 static CANCELS: LazyLock<Mutex<HashMap<i64, Registrations>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// How many times [`cancel_all`] ran, whether or not a turn was registered. ❗ Read and moved only under
+/// [`CANCELS`]' lock.
+static STOPS: AtomicU64 = AtomicU64::new(0);
 
 /// Hands out a distinct generation per registration, so dropping one never removes another.
 static NEXT_GENERATION: AtomicI64 = AtomicI64::new(0);
@@ -100,23 +104,40 @@ impl Drop for CancelRegistration {
     }
 }
 
+/// The [`cancel_all`] stops a turn's gates resolved after: read BEFORE them, handed to
+/// [`register_cancel`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StopsSeen(u64);
+
+/// The stops so far. ❗ Read it before the first gate a turn passes (Ask Cmdr's switch, cloud consent).
+pub fn stops_seen() -> StopsSeen {
+    let _cancels = CANCELS.lock_ignore_poison();
+    StopsSeen(STOPS.load(Ordering::Relaxed))
+}
+
 /// Register a fresh cancel token for one turn of a conversation.
 ///
 /// Called BEFORE the turn's thread is spawned, so a stop arriving immediately still lands on a
 /// registered token rather than on an empty map.
-pub fn register_cancel(conversation_id: i64) -> CancelRegistration {
+///
+/// ❗ A [`cancel_all`] since `seen` (cloud AI or Ask Cmdr turned off, a policy narrowing) landed after
+/// the turn's gates said yes and before it had an entry to trip: its token is tripped at once, so the
+/// turn ends as stopped and never calls the provider. Checked under the lock `cancel_all` takes, so no
+/// stop falls between the two.
+pub fn register_cancel(conversation_id: i64, seen: StopsSeen) -> CancelRegistration {
     let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
     let token = CancellationToken::new();
     let pause = Arc::new(PauseSlot::default());
-    CANCELS
-        .lock_ignore_poison()
-        .entry(conversation_id)
-        .or_default()
-        .push(Entry {
-            generation,
-            token: token.clone(),
-            pause: pause.clone(),
-        });
+    let mut cancels = CANCELS.lock_ignore_poison();
+    if STOPS.load(Ordering::Relaxed) != seen.0 {
+        token.cancel();
+    }
+    cancels.entry(conversation_id).or_default().push(Entry {
+        generation,
+        token: token.clone(),
+        pause: pause.clone(),
+    });
+    drop(cancels);
     CancelRegistration {
         conversation_id,
         generation,
@@ -181,9 +202,10 @@ pub fn spend_question(conversation_id: i64) -> Option<SpendQuestion> {
 
 /// Trip every in-flight turn, rail and wake alike: cloud AI was just turned off. Returns how
 /// many were tripped. Entries stay registered; each turn's registration removes itself as it
-/// winds down.
+/// winds down. A turn past its gates but not registered yet is stopped by its [`StopsSeen`].
 pub fn cancel_all() -> usize {
     let cancels = CANCELS.lock_ignore_poison();
+    STOPS.fetch_add(1, Ordering::Relaxed);
     let mut tripped = 0;
     for Entry { token, .. } in cancels.values().flatten() {
         token.cancel();
@@ -237,7 +259,7 @@ mod tests {
     /// other tests use.
     #[test]
     fn a_registered_turn_can_be_stopped_and_an_unknown_one_is_a_no_op() {
-        let registration = register_cancel(-9_001);
+        let registration = register_cancel(-9_001, stops_seen());
         let token = registration.token();
         assert!(!token.is_cancelled());
 
@@ -257,7 +279,7 @@ mod tests {
     /// and takes the thread's NEXT turn for it.
     #[test]
     fn a_second_stop_trips_nothing_new_but_still_sees_the_live_turn() {
-        let running = register_cancel(-9_011);
+        let running = register_cancel(-9_011, stops_seen());
 
         assert_eq!(cancel_turn(-9_011), CancelOutcome { tripped: 1, live: 1 });
         assert_eq!(cancel_turn(-9_011), CancelOutcome { tripped: 0, live: 1 });
@@ -270,12 +292,26 @@ mod tests {
     /// thread they belong to.
     #[test]
     fn cancel_all_trips_every_registered_turn() {
-        let first = register_cancel(-9_101);
-        let second = register_cancel(-9_102);
+        let first = register_cancel(-9_101, stops_seen());
+        let second = register_cancel(-9_102, stops_seen());
 
         assert!(cancel_all() >= 2, "both turns were registered");
         assert!(first.token().is_cancelled());
         assert!(second.token().is_cancelled());
+    }
+
+    /// ❗ "Allow cloud AI" going off while a send or a wake is past its gates and not registered yet
+    /// finds nothing to trip. The registration made after it is stopped at once, so no call goes out.
+    #[test]
+    fn a_stop_between_the_gates_and_the_registration_stops_the_turn() {
+        let seen = stops_seen();
+        cancel_all();
+
+        assert!(register_cancel(-9_151, seen).token().is_cancelled());
+        assert!(
+            !register_cancel(-9_151, stops_seen()).token().is_cancelled(),
+            "a turn whose gates resolved after the stop runs"
+        );
     }
 
     /// ⚠️ A send registers before it waits for the thread's lock, so a queued send is registered
@@ -283,8 +319,8 @@ mod tests {
     /// that turn unstoppable.
     #[test]
     fn a_queued_send_never_replaces_the_running_turns_token() {
-        let running = register_cancel(-9_201);
-        let _queued = register_cancel(-9_201);
+        let running = register_cancel(-9_201, stops_seen());
+        let _queued = register_cancel(-9_201, stops_seen());
 
         cancel_turn(-9_201);
 
@@ -295,8 +331,8 @@ mod tests {
     /// the user asked the thread to stop, not one of its turns.
     #[test]
     fn a_stop_during_queued_trips_both_turns() {
-        let running = register_cancel(-9_301);
-        let queued = register_cancel(-9_301);
+        let running = register_cancel(-9_301, stops_seen());
+        let queued = register_cancel(-9_301, stops_seen());
 
         assert_eq!(cancel_turn(-9_301), CancelOutcome { tripped: 2, live: 2 });
 
@@ -308,8 +344,8 @@ mod tests {
     /// to stay stoppable.
     #[test]
     fn ending_one_turn_leaves_the_other_registered() {
-        let running = register_cancel(-9_401);
-        let queued = register_cancel(-9_401);
+        let running = register_cancel(-9_401, stops_seen());
+        let queued = register_cancel(-9_401, stops_seen());
 
         drop(running);
         cancel_turn(-9_401);
@@ -321,7 +357,7 @@ mod tests {
     /// thread would then be cancellable by a stop meant for the previous one.
     #[test]
     fn dropping_the_registration_clears_the_entry() {
-        let registration = register_cancel(-9_003);
+        let registration = register_cancel(-9_003, stops_seen());
         let token = registration.token();
         drop(registration);
 
@@ -336,7 +372,7 @@ mod tests {
     /// running would have no Stop left to press and would keep spending.
     #[test]
     fn turning_ask_cmdr_off_stops_every_running_turn() {
-        let running = register_cancel(-9_601);
+        let running = register_cancel(-9_601, stops_seen());
 
         stop_all_unless_on(AskCmdrSwitch::On);
         assert!(!running.token().is_cancelled(), "a switch that stayed on stops nothing");
@@ -344,7 +380,7 @@ mod tests {
         stop_all_unless_on(AskCmdrSwitch::Off);
         assert!(running.token().is_cancelled());
 
-        let managed = register_cancel(-9_602);
+        let managed = register_cancel(-9_602, stops_seen());
         stop_all_unless_on(AskCmdrSwitch::ManagedOff);
         assert!(
             managed.token().is_cancelled(),

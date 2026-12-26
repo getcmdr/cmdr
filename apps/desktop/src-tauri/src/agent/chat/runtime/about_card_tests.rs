@@ -112,7 +112,7 @@ impl Rail {
     async fn sends(&self, text: &str) -> Result<Vec<AgentMessage>, AgentStoreError> {
         let llm = ProgrammableLlm::new(vec![answer()]);
         let (tx, _rx) = unbounded_channel();
-        let registration = cancel::register_cancel(self.id);
+        let registration = cancel::register_cancel(self.id, cancel::stops_seen());
         let pause = SpendPause {
             limit: current_limit(),
             slot: registration.pause_slot(),

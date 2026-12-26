@@ -7,7 +7,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::for_app;
 use crate::about::verdict::limits::LIMITS;
-use crate::agent::chat::cancel::{CancelRegistration, register_cancel};
+use crate::agent::chat::cancel::{CancelRegistration, register_cancel, stops_seen};
 use crate::ai::cloud_consent::{CLOUD_AI_CONSENT_VERSION, CloudAiConsentChanged, CloudAiConsentWriteError};
 use crate::ai::cloud_consent::{cloud_consent_from_app, withdraw_for_test};
 use crate::ai::stream_registry::register_stream;
@@ -29,7 +29,9 @@ struct Running {
 impl Running {
     fn start() -> Self {
         Self {
-            turns: [-7_001, -7_001, -7_002].map(register_cancel).into(),
+            turns: [-7_001, -7_001, -7_002]
+                .map(|id| register_cancel(id, stops_seen()))
+                .into(),
             stream: register_stream("withdrawal-test"),
             verdict: CancellationToken::new(),
         }

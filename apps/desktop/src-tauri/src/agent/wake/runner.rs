@@ -44,6 +44,8 @@ pub(super) struct ResolvedSlot {
     /// The person's own rules (`CMDR.md`). Read with the slot, so rules Cmdr can't read stop the
     /// turn before its thread opens.
     pub cmdr_md: Option<String>,
+    /// The stops the slot's gates resolved after, for the turn's registration.
+    pub stops_seen: cancel::StopsSeen,
 }
 
 /// The two kinds of turn this thread runs, and everything that differs between them.
@@ -181,7 +183,7 @@ async fn run(app: AppHandle, slot: ResolvedSlot, turn: &BackgroundTurn) -> WakeC
     // cancelable; the status corner's stop button is `ask_cmdr_cancel` with this id, the same
     // call the rail's stop makes. The registration clears its entry on every exit below. First,
     // so every event of the turn, `Started` included, carries its run.
-    let cancel_registration = cancel::register_cancel(conversation_id);
+    let cancel_registration = cancel::register_cancel(conversation_id, slot.stops_seen);
     let cancel_token = cancel_registration.token();
     let run_id = cancel_registration.run();
     // A wake's thread was created moments ago, so say so before anything slow: this is what puts

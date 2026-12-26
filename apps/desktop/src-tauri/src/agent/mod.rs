@@ -52,8 +52,9 @@ pub fn follow_settings_move(app: &AppHandle, moved: crate::settings::store_watch
     use crate::settings::store_watch::FreshKeyMove;
     match moved {
         FreshKeyMove::AskCmdrSwitch => {
-            chat::cancel::stop_all_unless_on(crate::settings::load_ask_cmdr_switch(app));
+            // Readiness first: a wake that still reads the old answer then has the stop ahead of it.
             wake::refresh_readiness(app);
+            chat::cancel::stop_all_unless_on(crate::settings::load_ask_cmdr_switch(app));
         }
         FreshKeyMove::WakeCadence => wake::send_control(wake::WakeControl::SettingsChanged),
         FreshKeyMove::AgentModel => wake::send_control(wake::WakeControl::ProviderChanged),

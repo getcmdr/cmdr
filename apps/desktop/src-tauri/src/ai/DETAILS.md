@@ -218,7 +218,10 @@ Cmdr off, so it carries its own "contents stay home" line.
   card, so `lib.rs` connects them (`effects::connect(ai_effects::for_app(..))`), ahead of the managed policy and of
   anything that could start a call. `../ai_effects_test.rs` runs a withdrawal through that list and holds the order and
   the connection; `agent/chat/runtime/tests.rs::withdrawing_cloud_ai_ends_a_running_turn` ends a real turn with it. A
-  stop with nobody connected is an error in the log. A held "no" does the same. Translate calls are one-shot and short: they
+  stop with nobody connected is an error in the log. A held "no" does the same. ❗ A call that passed the consent gate just
+  before the "no" and has nothing registered yet is stopped too: a turn and a verdict carry the stops they saw before
+  their gates (`chat::cancel::StopsSeen`, `about/verdict/limits.rs`), and a suggestion stream registers before its gate
+  and reads its token before the stream's first poll, which is what sends the request (`genai`). Translate calls are one-shot and short: they
   finish, and the next one refuses. `ai.provider` is untouched.
 - **The connection check is gated too.** `check_ai_connection` carries no user data, but it reaches the service, so
   without consent it answers `cloud_consent_missing: true` and sends nothing. It's gated whatever `ai.provider` says:

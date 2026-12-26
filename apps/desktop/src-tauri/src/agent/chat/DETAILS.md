@@ -933,7 +933,9 @@ impl also ends its stream on the token). Regression anchor:
 (§ Stop reaches every tool call); a `Propose` or `Memory` call finishes first. Turning Ask Cmdr
 off trips every turn (`cancel::stop_all_unless_on`, from `agent::follow_settings_move`): the rail
 then shows its gate where the composer was, so a running turn would have no Stop left to press.
-Revoking cloud consent does the same (`ai::cloud_consent`).
+Revoking cloud consent does the same (`ai::cloud_consent`, through `ai_effects.rs`). ❗ A send
+and a wake read `cancel::stops_seen()` before their gates and register with it, so a stop that lands
+between the two, with nothing registered to trip, still stops the turn.
 
 The tokens live in `cancel.rs`, one process-global map keyed by conversation id, holding a LIST
 of registrations per thread. ⚠️ **Not one token per thread**: a send registers BEFORE it waits

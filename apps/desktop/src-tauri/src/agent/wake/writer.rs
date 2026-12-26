@@ -34,6 +34,7 @@ use super::snapshot::readiness_snapshot;
 use super::spend;
 use super::{Inbox, InboxRow, InboxSummary, PrepareOutcome, PrepareParams, persist, prepare_wake};
 use crate::agent::chat::budget;
+use crate::agent::chat::cancel::{self, StopsSeen};
 use crate::agent::chat::runtime::{UnreadableCmdrMd, day_for, read_cmdr_md_unattended};
 use crate::agent::chat::session::{
     AgentSlot, chat_memory_tokens, local_offset, resolve_agent_llm, resolve_prompt_budget_for,
@@ -393,6 +394,8 @@ impl WakeLoop {
             self.note_budget_spent(today);
             return;
         }
+        // Before every gate below: a "no" from here on stops the turn, though nothing is registered yet.
+        let stops_seen = cancel::stops_seen();
         let readiness = readiness_snapshot();
         if !readiness.may_wake() {
             runner::record_outcome("not_ready", None, self.inbox.len(), 0);
@@ -401,7 +404,7 @@ impl WakeLoop {
 
         // Resolved BEFORE the thread is opened, so a wake with nowhere to think declines
         // without leaving an empty conversation behind.
-        let slot = match self.resolve_slot() {
+        let slot = match self.resolve_slot(stops_seen) {
             Ok(slot) => slot,
             Err(NoSlot::NowhereToThink) => {
                 runner::record_outcome("unavailable", None, self.inbox.len(), 0);
@@ -526,7 +529,9 @@ impl WakeLoop {
         if self.wake_in_flight {
             return;
         }
-        // Re-checked here as well as at the ask: a gate can close during the window.
+        // Re-checked here as well as at the ask: a gate can close during the window. The stops first, as
+        // for a wake.
+        let stops_seen = cancel::stops_seen();
         if !followup::may_ask(&self.settings, readiness_snapshot()) {
             self.follow_ups.clear();
             return;
@@ -540,7 +545,7 @@ impl WakeLoop {
         };
         // Resolved the same way a wake resolves it, and only once there is something to say, so
         // a follow-up with nowhere to think costs nothing.
-        let slot = match self.resolve_slot() {
+        let slot = match self.resolve_slot(stops_seen) {
             Ok(slot) => slot,
             Err(declined) => {
                 if let NoSlot::RulesUnreadable(why) = declined {
@@ -560,8 +565,8 @@ impl WakeLoop {
 
     /// The provider, the model, and the budget this wake would think with — resolved the same
     /// way a rail send resolves them, and read FRESH, so a wake never thinks with a different
-    /// window than the rail would.
-    fn resolve_slot(&self) -> Result<PendingSlot, NoSlot> {
+    /// window than the rail would. `stops_seen` was read before the caller's first gate.
+    fn resolve_slot(&self, stops_seen: StopsSeen) -> Result<PendingSlot, NoSlot> {
         let (llm, provider, model) = match resolve_agent_llm(&self.app, AgentSlot::Wake) {
             Ok(resolved) => resolved,
             Err(kind) => {
@@ -591,6 +596,7 @@ impl WakeLoop {
             prompt_budget,
             chat_memory_tokens,
             call,
+            stops_seen,
         })
     }
 }
@@ -613,6 +619,7 @@ struct PendingSlot {
     chat_memory_tokens: usize,
     call: crate::agent::llm::CallSettings,
     cmdr_md: Option<String>,
+    stops_seen: StopsSeen,
 }
 
 impl PendingSlot {
@@ -625,6 +632,7 @@ impl PendingSlot {
             chat_memory_tokens: self.chat_memory_tokens,
             call: self.call,
             cmdr_md: self.cmdr_md,
+            stops_seen: self.stops_seen,
         }
     }
 }
