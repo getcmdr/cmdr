@@ -1339,6 +1339,9 @@ mod extract_apple_double_tests;
 #[path = "copy_extract_out_tests.rs"]
 mod extract_out_tests;
 #[cfg(test)]
+#[path = "copy_extract_whole_tests.rs"]
+mod extract_whole_tests;
+#[cfg(test)]
 #[path = "copy_failure_drain_tests.rs"]
 mod failure_drain_tests;
 #[cfg(test)]

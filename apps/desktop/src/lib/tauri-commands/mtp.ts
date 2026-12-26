@@ -3,6 +3,7 @@
 import {
   commands,
   events,
+  type ExtractLanding,
   type Initiator,
   type ItemKinds,
   type OsJunkFiles,
@@ -310,6 +311,39 @@ export async function compressFiles(
   if (res.status === 'error') throwIpcError(res.error)
   return res.data
 }
+
+/**
+ * Extracts one archive into the folder `destPath`, as an operation of its own (a copy
+ * out of the archive, with `copyBetweenVolumes`' events). The backend picks the folder
+ * it lands in when the operation gets its turn, so a taken name counts up then.
+ */
+export async function extractArchive(
+  sourceVolumeId: string,
+  archivePath: string,
+  destVolumeId: string,
+  destPath: string,
+  landing: ExtractLanding,
+  config: VolumeCopyConfig | undefined,
+  initiator: Initiator,
+): Promise<WriteOperationStartResult> {
+  const res = await commands.extractArchive(
+    sourceVolumeId,
+    archivePath,
+    destVolumeId,
+    destPath,
+    landing,
+    config ?? null,
+    initiator,
+  )
+  if (res.status === 'error') throwIpcError(res.error)
+  return res.data
+}
+
+/**
+ * What extracting an archive would do, for the transfer dialog's Extract mode. ❌ Never a
+ * gate: `unknown` is an answer, and the extract reads the archive itself when it starts.
+ */
+export const examineArchive = forwardIpc(() => commands.examineArchive)
 
 /**
  * Whether the destination folder takes writes, for the transfer dialog's notice
