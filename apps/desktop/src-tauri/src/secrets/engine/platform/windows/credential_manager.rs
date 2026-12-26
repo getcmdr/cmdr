@@ -6,8 +6,8 @@
 //! prefix finds them all. Persisted `CRED_PERSIST_LOCAL_MACHINE`: the secret stays on this PC and
 //! never roams with a domain profile, like the macOS login Keychain item.
 
-use crate::ignore_poison::IgnorePoison;
-use crate::secrets::{SecretStore, SecretStoreError};
+use crate::secrets::engine::{SecretStore, SecretStoreError};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use keyring_core::api::CredentialStoreApi;
 use keyring_core::{Entry, Error};
@@ -54,19 +54,19 @@ impl CredentialManagerStore {
 
 impl SecretStore for CredentialManagerStore {
     fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretStoreError> {
-        debug!("Credential Manager: setting secret for key: {}", LogPrivate::host(key));
+        debug!(target: "cmdr_lib::secrets::platform::imp::credential_manager", "Credential Manager: setting secret for key: {}", LogPrivate::host(key));
         let _serial = SERIAL.lock_ignore_poison();
         self.entry(key)?.set_secret(value).map_err(|e| classify(key, e))
     }
 
     fn get(&self, key: &str) -> Result<Vec<u8>, SecretStoreError> {
-        debug!("Credential Manager: getting secret for key: {}", LogPrivate::host(key));
+        debug!(target: "cmdr_lib::secrets::platform::imp::credential_manager", "Credential Manager: getting secret for key: {}", LogPrivate::host(key));
         let _serial = SERIAL.lock_ignore_poison();
         self.entry(key)?.get_secret().map_err(|e| classify(key, e))
     }
 
     fn delete(&self, key: &str) -> Result<(), SecretStoreError> {
-        debug!("Credential Manager: deleting secret for key: {}", LogPrivate::host(key));
+        debug!(target: "cmdr_lib::secrets::platform::imp::credential_manager", "Credential Manager: deleting secret for key: {}", LogPrivate::host(key));
         let _serial = SERIAL.lock_ignore_poison();
         self.entry(key)?.delete_credential().map_err(|e| classify(key, e))
     }
@@ -74,7 +74,7 @@ impl SecretStore for CredentialManagerStore {
     /// Every credential whose target starts with `<service>:`. Reads target names only, never
     /// a secret.
     fn keys(&self) -> Result<Vec<String>, SecretStoreError> {
-        debug!("Credential Manager: listing keys");
+        debug!(target: "cmdr_lib::secrets::platform::imp::credential_manager", "Credential Manager: listing keys");
         let _serial = SERIAL.lock_ignore_poison();
         let store = Store::new().map_err(|e| classify(&self.service, e))?;
         let prefix = target_name(&self.service, "");

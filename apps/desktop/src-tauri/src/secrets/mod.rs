@@ -1,66 +1,13 @@
-//! Generic key-value secret storage with pluggable backends.
-//!
-//! Backend selection happens once at first access via `store()`:
-//! - `CMDR_SECRET_STORE=file` or `CMDR_E2E_MODE=1` forces plain file, in dev and E2E builds only
-//! - otherwise this OS's system store, behind the `platform/` seam: the Keychain on macOS, the
-//!   Secret Service on Linux (else an encrypted file), Credential Manager on Windows
-//!
-//! ❌ No OS falls back to the plaintext file: it's only ever chosen on purpose, above.
+//! The app's one secret store, [`store`]: which one it is comes from `engine`, by OS. Here is what the
+//! app decides: the folder a file store goes in, whether this build honors the plaintext override, and
+//! that a test never opens the real one.
 
-use log::info;
-use serde::{Deserialize, Serialize};
+mod engine;
+
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-mod platform;
-
-#[cfg(target_os = "macos")]
-pub mod system_keychain_smb;
-
-// Also compiled for tests on any Unix, so its recovery cells run on a Mac too.
-#[cfg(any(target_os = "linux", all(test, unix)))]
-mod encrypted_file;
-
-mod plain_file;
-
-/// Error types for secret store operations.
-#[derive(Debug, Clone, Serialize, Deserialize, thiserror::Error)]
-#[serde(rename_all = "snake_case", tag = "type", content = "message")]
-pub enum SecretStoreError {
-    /// Key not found in the store
-    #[error("Secret not found: {0}")]
-    NotFound(String),
-    /// Access denied (user cancelled or insufficient permissions)
-    #[error("Access denied: {0}")]
-    AccessDenied(String),
-    /// Any other error
-    #[error("Secret store error: {0}")]
-    Other(String),
-}
-
-/// Generic key-value secret storage.
-pub trait SecretStore: Send + Sync {
-    fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretStoreError>;
-    fn get(&self, key: &str) -> Result<Vec<u8>, SecretStoreError>;
-    fn delete(&self, key: &str) -> Result<(), SecretStoreError>;
-    /// Every key this store holds for Cmdr (this instance's, on the Keychain), so "Delete all Cmdr
-    /// data" can remove each one. ❌ No default impl: a backend that forgot it would leave every
-    /// password behind while the wipe reported success.
-    fn keys(&self) -> Result<Vec<String>, SecretStoreError>;
-}
-
-/// What the person sees the store's items under, for pointing at leftovers in plain words
-/// (`platform::item_name`).
-pub fn item_name() -> String {
-    platform::item_name()
-}
-
-/// The store an OS arm picked, and whether it had to fall back to a file for lack of a system
-/// keyring (which the person is told once, `is_file_backed`).
-pub(crate) struct SystemStore {
-    pub(crate) store: Box<dyn SecretStore>,
-    pub(crate) fell_back_to_file: bool,
-}
+pub(crate) use engine::*;
 
 /// Set during `init_store()` when the store FELL BACK to a file for lack of a system
 /// keyring, read by `is_file_backed()`. ❌ Not for a file store chosen on purpose.
@@ -82,14 +29,13 @@ pub fn is_file_backed() -> bool {
     FILE_BACKED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-// Under `cfg(test)` the production backend code below is compiled (so `info!`,
-// `KeychainStore`, etc. stay referenced) but unreachable at runtime past the early
-// test return; allow the resulting warning rather than gating the body out.
+// Under `cfg(test)` the production backend code below is compiled but unreachable at runtime past
+// the early test return; allow the resulting warning rather than gating the body out.
 #[cfg_attr(
     test,
     allow(
         unreachable_code,
-        reason = "production backend selection stays compiled under test (keeps `info!` / `KeychainStore` referenced) but is unreachable past the early `TestStore` return"
+        reason = "production backend selection stays compiled under test but is unreachable past the early `TestStore` return"
     )
 )]
 fn init_store() -> Box<dyn SecretStore> {
@@ -108,30 +54,13 @@ fn init_store() -> Box<dyn SecretStore> {
         return Box::new(TestStore);
     }
 
-    // E2E runs must never hit the OS keychain. A locked macOS Keychain pops a
-    // GUI password prompt that blocks every secret read until the user types
-    // their password — fatal for an unattended test run (the dialog steals
-    // focus, the tests time out, half the suite goes red for non-code reasons).
-    // Force the file backend so an E2E session's credentials live alongside its
-    // ephemeral data dir and disappear with it.
-    let secret_store_env = std::env::var("CMDR_SECRET_STORE").ok();
-    let e2e_mode = crate::test_mode::is_e2e_mode();
-    match plaintext_override(secret_store_env.as_deref(), e2e_mode, PLAINTEXT_OVERRIDE_HONORED) {
-        Some(reason) => {
-            let dir = secret_store_dir();
-            info!("Secret store: PlainFileStore ({reason})");
-            // ❗ Chosen on purpose, so NOT a fallback: nothing to tell the person about.
-            return Box::new(plain_file::PlainFileStore::new(dir));
-        }
-        None if secret_store_env.as_deref() == Some("file") || e2e_mode => {
-            log::warn!("Secret store: ignoring the plaintext override, since this is a release build");
-        }
-        None => {}
-    }
-
-    let chosen = platform::system_store();
-    FILE_BACKED.store(chosen.fell_back_to_file, std::sync::atomic::Ordering::Relaxed);
-    chosen.store
+    let opened = open(StoreSetup {
+        dir: secret_store_dir,
+        e2e_mode: crate::test_mode::is_e2e_mode(),
+        plaintext_override_honored: PLAINTEXT_OVERRIDE_HONORED,
+    });
+    FILE_BACKED.store(opened.fell_back_to_file, std::sync::atomic::Ordering::Relaxed);
+    opened.store
 }
 
 /// Whether this build honors the plaintext-store overrides (`CMDR_SECRET_STORE=file`, `CMDR_E2E_MODE=1`).
@@ -139,24 +68,10 @@ fn init_store() -> Box<dyn SecretStore> {
 /// move a user's saved passwords and API keys out of the Keychain into a plaintext file.
 const PLAINTEXT_OVERRIDE_HONORED: bool = cfg!(any(debug_assertions, feature = "playwright-e2e"));
 
-/// Which override, if any, puts this process on the plaintext `PlainFileStore`.
-/// `honored` is `PLAINTEXT_OVERRIDE_HONORED`, passed in so tests can cover the release arm.
-fn plaintext_override(secret_store_env: Option<&str>, e2e_mode: bool, honored: bool) -> Option<&'static str> {
-    if !honored {
-        None
-    } else if secret_store_env == Some("file") {
-        Some("CMDR_SECRET_STORE=file")
-    } else if e2e_mode {
-        Some("CMDR_E2E_MODE=1")
-    } else {
-        None
-    }
-}
-
 /// Test-only secret store: never touches the OS keychain, and resolves its backing
 /// dir fresh on every operation from `CMDR_DATA_DIR` (via `isolated_store_dir()`), so a
 /// test's `crate::test_support::isolate_secrets()` takes effect no matter when the global
-/// `STORE` was first initialized or which test ran first. Delegates to `PlainFileStore`,
+/// `STORE` was first initialized or which test ran first. Delegates to the plaintext file store,
 /// whose own static `Mutex` serializes file access across the per-op instances.
 #[cfg(test)]
 struct TestStore;
@@ -164,19 +79,19 @@ struct TestStore;
 #[cfg(test)]
 impl SecretStore for TestStore {
     fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretStoreError> {
-        plain_file::PlainFileStore::new(isolated_store_dir()).set(key, value)
+        testing::file_store(isolated_store_dir()).set(key, value)
     }
 
     fn get(&self, key: &str) -> Result<Vec<u8>, SecretStoreError> {
-        plain_file::PlainFileStore::new(isolated_store_dir()).get(key)
+        testing::file_store(isolated_store_dir()).get(key)
     }
 
     fn delete(&self, key: &str) -> Result<(), SecretStoreError> {
-        plain_file::PlainFileStore::new(isolated_store_dir()).delete(key)
+        testing::file_store(isolated_store_dir()).delete(key)
     }
 
     fn keys(&self) -> Result<Vec<String>, SecretStoreError> {
-        plain_file::PlainFileStore::new(isolated_store_dir()).keys()
+        testing::file_store(isolated_store_dir()).keys()
     }
 }
 
@@ -226,49 +141,6 @@ mod tests {
     #[test]
     fn a_file_store_chosen_on_purpose_is_not_a_fallback() {
         assert!(!is_file_backed());
-    }
-
-    #[test]
-    fn test_secret_store_error_display() {
-        let err = SecretStoreError::NotFound("test-key".to_string());
-        assert_eq!(format!("{}", err), "Secret not found: test-key");
-
-        let err = SecretStoreError::AccessDenied("user cancelled".to_string());
-        assert_eq!(format!("{}", err), "Access denied: user cancelled");
-
-        let err = SecretStoreError::Other("disk full".to_string());
-        assert_eq!(format!("{}", err), "Secret store error: disk full");
-    }
-
-    #[test]
-    fn test_secret_store_error_serde_roundtrip() {
-        let err = SecretStoreError::NotFound("my-key".to_string());
-        let json = serde_json::to_string(&err).unwrap();
-        assert!(json.contains("\"type\":\"not_found\""));
-        assert!(json.contains("\"message\":\"my-key\""));
-
-        let parsed: SecretStoreError = serde_json::from_str(&json).unwrap();
-        assert!(matches!(parsed, SecretStoreError::NotFound(msg) if msg == "my-key"));
-    }
-
-    /// A release build must keep secrets in the Keychain whatever the environment says: an env
-    /// var that moves them into a plaintext file is a downgrade anyone who can set one gets free.
-    #[test]
-    fn a_release_build_ignores_the_plaintext_overrides() {
-        assert_eq!(plaintext_override(Some("file"), false, false), None);
-        assert_eq!(plaintext_override(None, true, false), None);
-        assert_eq!(plaintext_override(Some("file"), true, false), None);
-    }
-
-    #[test]
-    fn dev_and_e2e_builds_honor_the_plaintext_overrides() {
-        assert_eq!(
-            plaintext_override(Some("file"), false, true),
-            Some("CMDR_SECRET_STORE=file")
-        );
-        assert_eq!(plaintext_override(None, true, true), Some("CMDR_E2E_MODE=1"));
-        assert_eq!(plaintext_override(Some("keychain"), false, true), None);
-        assert_eq!(plaintext_override(None, false, true), None);
     }
 
     /// `CMDR_DATA_DIR` is the whole isolation mechanism: if `secret_store_dir()` ever stopped
