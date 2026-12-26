@@ -187,6 +187,16 @@
         return formatCompactCount(count)
     }
 
+    /** The status-bar sentence for a drive without an index: its first scan, or none at all. */
+    function getNoIndexText(): string {
+        if (!scanning) return tString('queryUi.results.indexUnavailable')
+        if (entriesScanned === 0) return tString('queryUi.results.scanning')
+        return tString('queryUi.results.scanningWithCount', {
+            countText: formatEntryCount(entriesScanned),
+            count: entriesScanned,
+        })
+    }
+
     /**
      * The status-bar sentence, or `''` when the content area is already saying it. The bar
      * collapses on `''` (see the `.status-bar.is-empty` rule) rather than rendering an empty
@@ -194,16 +204,7 @@
      * broken. Every new content-area state has to return `''` here.
      */
     function getStatusText(): string {
-        if (!isIndexAvailable) {
-            if (scanning && entriesScanned > 0) {
-                return tString('queryUi.results.scanningWithCount', {
-                    countText: formatEntryCount(entriesScanned),
-                    count: entriesScanned,
-                })
-            }
-            if (scanning) return tString('queryUi.results.scanning')
-            return tString('queryUi.results.indexUnavailable')
-        }
+        if (!isIndexAvailable) return getNoIndexText()
         if (isIndexReady) {
             // A live run counts in the status bar rather than the content area: its rows
             // are already there and the content area is theirs. `''` means the run
