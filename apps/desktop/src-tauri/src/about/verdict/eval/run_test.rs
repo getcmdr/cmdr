@@ -14,8 +14,8 @@ use tokio_util::sync::CancellationToken;
 use super::corpus_test::{EvalCard, Group};
 use crate::about::verdict::prompt::{PromptVariant, user_message};
 use crate::agent::llm::AgentLlm;
-use crate::agent::llm::genai_impl::GenaiAgentLlm;
 use crate::agent::llm::types::{AgentDelta, AgentLlmError, AgentPart, AgentStopReason, CallSettings, ProviderTag};
+use crate::agent_llm::genai_impl::GenaiAgentLlm;
 use crate::ai::client::AiBackend;
 
 /// The languages a card marked `languages` also runs in: Hungarian and German (two locales

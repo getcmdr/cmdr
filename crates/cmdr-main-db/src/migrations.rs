@@ -624,7 +624,7 @@ fn migrate_v13_proposal_server_drafts(tx: &Transaction<'_>) -> rusqlite::Result<
 
 /// Version 14: how much of each prompt the provider's cache served (`cache_read_tokens`) and
 /// stored for the next call (`cache_write_tokens`), both shares of `prompt_tokens`, which stays
-/// the whole input. Cmdr asks every provider to cache (`agent/llm/DETAILS.md` § Prompt
+/// the whole input. Cmdr asks every provider to cache (`agent_llm/DETAILS.md` § Prompt
 /// caching), and `cost_micros` already prices the two at their own rates; these say why a
 /// cached thread costs what it does. Rows metered before this read 0 for both.
 fn migrate_v14_cost_meter_cache_tokens(tx: &Transaction<'_>) -> rusqlite::Result<()> {

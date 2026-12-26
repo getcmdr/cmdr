@@ -12,9 +12,9 @@
 //! The pure decision is [`provider_readiness`]; [`slot_status`] gathers the live facts.
 
 use serde::Serialize;
-use tauri::AppHandle;
 
 use super::session::{provider_and_model, resolve_prompt_budget};
+use crate::agent::from_app::from_app;
 use crate::agent::llm::types::{AgentUsage, ProviderTag};
 
 /// Whether a send could reach a model, as far as SETUP goes. The rail warns on every variant
@@ -97,11 +97,11 @@ pub struct BaselineUsage {
 
 /// Gather the live facts and answer for the rail. Reads the same settings and the same prefix
 /// parts a send would, at the moment it's asked; the rail re-asks when any of them may have moved.
-pub fn slot_status(app: &AppHandle) -> SlotStatus {
-    let readiness = if crate::test_mode::ask_cmdr_fake_active() {
+pub fn slot_status() -> SlotStatus {
+    let readiness = if (from_app().fake_active)() {
         ProviderReadiness::Ready
     } else {
-        live_readiness()
+        (from_app().ai.readiness)()
     };
     if readiness == ProviderReadiness::Off {
         return SlotStatus {
@@ -111,16 +111,16 @@ pub fn slot_status(app: &AppHandle) -> SlotStatus {
         };
     }
 
-    let (provider, model) = if crate::test_mode::ask_cmdr_fake_active() {
+    let (provider, model) = if (from_app().fake_active)() {
         (ProviderTag::Local, "fake".to_string())
     } else {
-        provider_and_model(crate::settings::load_ask_cmdr_interactive_model(app).as_deref())
+        provider_and_model((from_app().settings.model)().as_deref())
     };
     let priced = crate::agent::pricing::price_call(provider, &model, AgentUsage::default()).priced;
-    let baseline = resolve_prompt_budget(app, provider, &model)
+    let baseline = resolve_prompt_budget(provider, &model)
         .ok()
         .map(|budget| BaselineUsage {
-            estimated_tokens: u32::try_from(super::runtime::baseline_prompt_tokens(app, budget)).unwrap_or(u32::MAX),
+            estimated_tokens: u32::try_from(super::runtime::baseline_prompt_tokens(budget)).unwrap_or(u32::MAX),
             budget_tokens: u32::try_from(budget).unwrap_or(u32::MAX),
         });
     SlotStatus {
@@ -128,22 +128,6 @@ pub fn slot_status(app: &AppHandle) -> SlotStatus {
         next_call: Some(NextCallPricing { provider, priced }),
         baseline,
     }
-}
-
-fn live_readiness() -> ProviderReadiness {
-    let provider = crate::ai::state::get_provider();
-    let (credentials, base_url, _model) = crate::ai::state::get_cloud_config();
-    // Only a local provider needs the install check, which reads the disk.
-    let local = (provider == "local").then(crate::ai::manager::get_ai_runtime_status);
-    provider_readiness(ProviderFacts {
-        provider: &provider,
-        cloud_requires_key: crate::ai::state::get_cloud_requires_api_key(),
-        // A gateway's custom headers stand in for a key.
-        cloud_key_set: credentials.carries_secret(),
-        cloud_endpoint_set: !base_url.is_empty(),
-        local_model_installed: local.as_ref().is_some_and(|s| s.model_installed),
-        local_server_up: local.as_ref().is_some_and(|s| s.server_state.serves_requests()),
-    })
 }
 
 #[cfg(test)]

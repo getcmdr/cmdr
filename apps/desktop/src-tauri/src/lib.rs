@@ -34,6 +34,8 @@ mod logging;
 mod about;
 mod adb;
 pub mod agent;
+mod agent_follows;
+mod agent_llm;
 mod agent_memory;
 mod ai;
 mod ai_effects;
@@ -343,6 +345,8 @@ pub fn run() {
 
             // What the tools need of the app, before anything can call one.
             host_wiring::tools::connect(app.handle());
+            // And what the assistant needs, before anything can ask it.
+            host_wiring::agent::connect(app.handle());
             // The card lookup the agents' `about_item` reads. Before the engine, so before any
             // tool's host is built (`tools/hosted/mod.rs`).
             tools::hosted::set_about(std::sync::Arc::new(about::agent_tool::AppAbout));
@@ -426,7 +430,7 @@ pub fn run() {
 
             // What withdrawing cloud AI consent, or a policy that narrows AI, stops above `ai`: the
             // running Ask Cmdr turns and the card's verdict.
-            ai::effects::connect(ai_effects::for_app(app.handle()));
+            ai::effects::connect(ai_effects::all());
             // The organization's managed policy, before anything that might send: the crash
             // reporter's next-launch path below is the first. The read is lazy anyway (no caller
             // can see an unloaded policy); this puts its one main-thread `cfprefsd` trip here.
@@ -972,7 +976,7 @@ pub fn run() {
                     |app, moved| match moved {
                         settings::store_watch::FreshKeyMove::ActiveTheme => themes::follow_selection(app),
                         settings::store_watch::FreshKeyMove::Background => background::follow_settings(app),
-                        _ => agent::follow_settings_move(app, moved),
+                        _ => agent_follows::settings_move(moved),
                     },
                 ),
                 Err(e) => log::warn!("the settings store watcher isn't wired: {e}"),

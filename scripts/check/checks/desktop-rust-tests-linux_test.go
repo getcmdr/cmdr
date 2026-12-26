@@ -108,8 +108,8 @@ error: test run failed
 // Reading the counter as one non-space token let exactly those lines survive the filter.
 func TestTrimRustTestProgress_PaddedProgressCounter(t *testing.T) {
 	input := `                    PASS [   0.094s] (   1/4802) cmdr accent_color_linux::tests::rgb_floats_clamps_out_of_range
-                    PASS [   0.156s] (  91/4802) cmdr agent::llm::genai_impl::tests::ai_error_maps_to_typed_agent_error
-                    PASS [   0.185s] ( 493/4802) cmdr agent::llm::genai_impl::tests::declared_tools_are_never_strict
+                    PASS [   0.156s] (  91/4802) cmdr agent_llm::genai_impl::tests::ai_error_maps_to_typed_agent_error
+                    PASS [   0.185s] ( 493/4802) cmdr agent_llm::genai_impl::tests::declared_tools_are_never_strict
                     PASS [   0.211s] (4256/4802) cmdr-fs sqlite_util::tests::a_passing_one
                     SKIP [   0.000s] (  12/4802) cmdr_lib foo::baz (reason: opt-in)
              TERMINATING [>  8.000s] (─────────) cmdr-fs sqlite_util::tests::cached_pages_come_from_the_shared_slab

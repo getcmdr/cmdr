@@ -37,11 +37,9 @@ pub use turns::{TurnContext, row_and_rest_of_turn, turn_context, turn_opener_at}
 pub use wake_place::WakePlace;
 
 /// Opens `main.db` and migrates it. A file SQLite can't parse at all is set aside and the person told,
-/// the way every state file of Cmdr's is (`crate::state_recovery`).
+/// the way every state file of Cmdr's is (the app's `state_recovery`).
 pub(crate) fn open_main_db(db_path: &Path) -> Result<AgentStore, AgentStoreError> {
-    AgentStore::open(db_path, |unreadable| {
-        crate::state_recovery::set_aside(unreadable, crate::state_recovery::StateFile::ChatHistory)
-    })
+    AgentStore::open(db_path, crate::agent::from_app::from_app().set_aside_chats)
 }
 
 #[cfg(test)]

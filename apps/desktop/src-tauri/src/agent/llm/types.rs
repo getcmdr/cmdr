@@ -11,7 +11,7 @@
 //!
 //! These types carry `serde` for DB persistence (`main.db` `content_blocks`)
 //! and are pure data — no dependency on `genai` or `crate::ai`. The genai
-//! coupling lives entirely in `genai_impl.rs`. The reasoning `blob` is a
+//! coupling lives entirely in `agent_llm/genai_impl.rs`. The reasoning `blob` is a
 //! **backend-only** value: it is persisted and replayed, but never crosses to the
 //! frontend (the wire `MessageView` carries display parts only).
 
@@ -119,7 +119,7 @@ impl ProviderTag {
 
 /// How hard the model should think before it answers: a per-call input to
 /// [`AgentLlm::respond`](super::AgentLlm::respond), mapped onto each provider's own knob in
-/// `genai_impl.rs` (Anthropic `output_config.effort`, OpenAI `reasoning.effort` /
+/// `agent_llm/genai_impl.rs` (Anthropic `output_config.effort`, OpenAI `reasoning.effort` /
 /// `reasoning_effort`, Gemini `thinkingLevel` / `thinkingBudget`, DeepSeek `thinking.type`).
 /// The mapping table and its caveats: `DETAILS.md` § Reasoning effort.
 ///
@@ -171,7 +171,7 @@ impl Default for CallSettings {
 }
 
 /// Opaque, provider-tagged reasoning state. The `blob` shape is owned solely by
-/// the genai adapter mapping (`genai_impl.rs`); everything else treats it as
+/// the genai adapter mapping (`agent_llm/genai_impl.rs`); everything else treats it as
 /// opaque and must persist and replay it untouched. Never inspect or reshape it
 /// outside the adapter.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

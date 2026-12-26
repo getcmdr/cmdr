@@ -64,7 +64,7 @@ pub(super) fn chat_dialect_for_host(host: &str) -> Option<&'static str> {
 /// host keeps what it always got, no reasoning, which costs continuity, never the loop.
 /// OpenRouter documents both `reasoning_content` and its `reasoning_details` blocks as accepted
 /// back, and needs the blocks for a signed or encrypted model's continuity.
-/// Evidence per host: `agent/llm/DETAILS.md` § Reasoning round-trip.
+/// Evidence per host: `agent_llm/DETAILS.md` § Reasoning round-trip.
 pub(super) fn replays_chat_reasoning_for_host(host: &str) -> bool {
     matches!(
         host,

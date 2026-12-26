@@ -30,7 +30,7 @@ use rusqlite::Connection;
 
 use decorator::ProposalReportingSink;
 
-use crate::operations_host::{operations, refuse_not_installed};
+use crate::agent::from_app::from_app;
 use cmdr_agent_memory::MemoryStore;
 use cmdr_fs::volume::Volume;
 use cmdr_main_db::AgentStoreError;
@@ -150,21 +150,19 @@ pub async fn approve_and_execute(
     // through the door the review's live facts read it through (`app_text::read_on_volume`), so
     // preflight reads the very file the review showed
     // (`tests.rs::preflight_stats_the_path_the_live_facts_stat`).
-    let sources = match crate::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())) {
+    let texts: Vec<&str> = ops.iter().map(|op| op.source_path.as_str()).collect();
+    let sources = match (from_app().writes.start_paths)(&texts) {
         Ok(typed) => typed,
         Err(refused) => {
-            return Ok(ApprovalOutcome::Refused(ApprovalRefusal::SourceUnavailable(
-                refused.into(),
-            )));
+            return Ok(ApprovalOutcome::Refused(ApprovalRefusal::SourceUnavailable(refused)));
         }
     };
 
     let volume_id = source_volume_of(conn, group_id)?;
     // Before `install` no source volume resolves, and the start refusal says why.
-    let engine = match operations() {
+    let engine = match (from_app().writes.engine)() {
         Ok(engine) => engine,
-        Err(not_installed) => {
-            let refusal = refuse_not_installed(not_installed);
+        Err(refusal) => {
             return Ok(ApprovalOutcome::Refused(ApprovalRefusal::SourceUnavailable(refusal)));
         }
     };
@@ -267,12 +265,10 @@ pub(crate) async fn start_reviewed_renames(
         reporting_conn,
         memory,
     ));
-    let started = match operations() {
+    let started = match (from_app().writes.engine)() {
         // No answers: the person who just approved the review is in the app to be asked.
         Ok(engine) => engine.start_renames(sink, volume_id, rows, initiator, None).await,
-        Err(not_installed) => Err(RenameStartError::Engine {
-            error: refuse_not_installed(not_installed),
-        }),
+        Err(not_installed) => Err(RenameStartError::Engine { error: not_installed }),
     };
     match started {
         Ok(started) => {

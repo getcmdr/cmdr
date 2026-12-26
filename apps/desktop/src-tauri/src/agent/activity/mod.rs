@@ -19,6 +19,7 @@ use std::time::Duration;
 use tauri::AppHandle;
 use tauri_specta::Event as _;
 
+use crate::agent::from_app::from_app;
 use crate::agent::store::activity::prune_activity;
 use wire::{ActivityChanged, ActivityStore};
 
@@ -54,11 +55,7 @@ pub fn on_suggestions_moved() {
 pub fn start(app: &AppHandle, db_path: std::path::PathBuf) {
     let _ = APP.set(app.clone());
     // A security event about AI or an outside client is a new entry in the view.
-    crate::security_log::subscribe(std::sync::Arc::new(|event, heard| {
-        if heard == crate::security_log::Heard::Recorded && page::security_activity(event).is_some() {
-            announce(ActivityStore::Security);
-        }
-    }));
+    (from_app().security.on_line)(|| announce(ActivityStore::Security));
     tauri::async_runtime::spawn(async move {
         let mut tick = tokio::time::interval(PRUNE_EVERY);
         loop {

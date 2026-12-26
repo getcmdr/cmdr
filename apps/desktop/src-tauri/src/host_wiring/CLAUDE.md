@@ -10,7 +10,7 @@ each question, builds the host, and hands it to the handle's `install`.
   from a subsystem: that ties the whole app to itself again. Call the handle, or give the handle what's missing.
 - **An adapter resolves its subsystem per call, ❌ never at construction.** `listing::install` runs before
   `index::install`, so capturing `index()` there would win its slot with an unconfigured index.
-- **Startup order is a contract**: the volume routes before the app is built, then listings, volumes, the operation log, operations, then the instance lock, then index. The tools are connected before operations.
+- **Startup order is a contract**: the volume routes before the app is built, then listings, volumes, the operation log, operations, then the instance lock, then index. The tools, then the assistant, are connected before operations.
   `lib.rs` says why at each call. The write engine's runtime is `volume_host::host()`'s, the APP runtime: ❌ never one
   built from `Handle::current()` in `setup()`, or an admitted operation lands on a runtime that dies under it.
 - **Listing observer order is a contract**: the change watch, git arming, the restic snapshot watch, index sizes.
@@ -29,6 +29,8 @@ each question, builds the host, and hands it to the handle's `install`.
   volume registry's routes ask.
 - `tools/`: what the agents' tools need of the app (`apps/desktop/src-tauri/src/tools/from_app.rs`), with the seams and writes that are the app's
   own (`live_search.rs`, `disk_access.rs`, `tags/`, `app_names/`, `memory_diagnostics/`).
+- `agent/`: what the assistant needs of the app (`apps/desktop/src-tauri/src/agent/from_app.rs`), with its analytics events and its
+  reading of the security log.
 - `listing/`: `mod.rs` (`install`, the observers, who hears of a changed directory before the panes, the test engines),
   `backends.rs` (`AppListings`, the backends' `cmdr_fs` `ListingHost`), `events.rs` (`TauriListingEvents` and the wire
   structs), `share_roots.rs` (a share shown at two of its roots), and one adapter per seam (`volumes.rs`, `index.rs`,

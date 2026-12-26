@@ -90,10 +90,10 @@ pub fn ask_cmdr_model_window(app: AppHandle) -> ModelWindowView {
         provider,
         &model,
         crate::ai::state::get_local_context_size(),
-        crate::agent::chat::session::reported_window_tokens(&app, provider, &model),
+        crate::agent::chat::session::reported_window_tokens(provider, &model),
     )
     .map(|window| window.tokens as u32);
-    let reply_tokens = resolve_call_settings(&app, provider, &model).max_output_tokens;
+    let reply_tokens = resolve_call_settings(provider, &model).max_output_tokens;
     ModelWindowView {
         model,
         known_window_tokens,
@@ -107,8 +107,8 @@ pub fn ask_cmdr_model_window(app: AppHandle) -> ModelWindowView {
 /// `None` only when that read panicked; the rail then keeps what it last knew.
 #[tauri::command]
 #[specta::specta]
-pub async fn ask_cmdr_slot_status(app: AppHandle) -> Option<SlotStatus> {
-    match tauri::async_runtime::spawn_blocking(move || slot_status(&app)).await {
+pub async fn ask_cmdr_slot_status() -> Option<SlotStatus> {
+    match tauri::async_runtime::spawn_blocking(slot_status).await {
         Ok(status) => Some(status),
         Err(e) => {
             log::warn!(target: LOG_TARGET, "reading the Ask Cmdr slot status failed: {e}");
@@ -135,7 +135,7 @@ pub async fn ask_cmdr_record_slot_change(app: AppHandle, conversation_id: i64) -
     // The same resolution a send performs. A refusal (a local window under the floor) means
     // there is no honest size to name, so that facet stays quiet rather than guessing.
     let (provider, _) = provider_and_model(crate::settings::load_ask_cmdr_interactive_model(&app).as_deref());
-    let chat_memory_tokens = resolve_chat_memory_tokens(&app, provider, &model).ok();
+    let chat_memory_tokens = resolve_chat_memory_tokens(provider, &model).ok();
 
     match runtime
         .record_slot_change(conversation_id, &model, chat_memory_tokens)
@@ -242,7 +242,7 @@ pub async fn ask_cmdr_send_message(
     // has no registration yet for the stop to find.
     let stops_seen = cancel::stops_seen();
     let ask_cmdr = crate::settings::load_ask_cmdr_switch(&app);
-    let (llm_kind, provider, model) = match admit_send(ask_cmdr, || resolve_agent_llm(&app, AgentSlot::Rail)) {
+    let (llm_kind, provider, model) = match admit_send(ask_cmdr, || resolve_agent_llm(AgentSlot::Rail)) {
         Ok(resolved) => resolved,
         Err(gate) => return Err(AskCmdrSendRefusal::gated(gate)),
     };
@@ -250,10 +250,10 @@ pub async fn ask_cmdr_send_message(
     // Resolve the budget before a thread exists, so a local server too small to hold one
     // prompt is refused honestly instead of assembled against and rejected by the server. The
     // effort comes first: the reply's ceiling it sets is room the prompt must leave free.
-    let call = resolve_call_settings(&app, provider, &model);
+    let call = resolve_call_settings(provider, &model);
     // What the slot-change timeline names; a refusal is the budget's, answered below.
-    let chat_memory_tokens = resolve_chat_memory_tokens(&app, provider, &model).ok();
-    let prompt_budget = match resolve_prompt_budget_for(&app, provider, &model, call) {
+    let chat_memory_tokens = resolve_chat_memory_tokens(provider, &model).ok();
+    let prompt_budget = match resolve_prompt_budget_for(provider, &model, call) {
         Ok(tokens) => tokens,
         Err(budget::BudgetRefusal::LocalWindowBelowFloor {
             window_tokens,
@@ -296,7 +296,7 @@ pub async fn ask_cmdr_send_message(
     let run = cancel.run();
     // Unlike the budget, the limit follows its setting while the turn runs, so even "Never" gets a
     // pause to follow it with. The slot is the registration's, which `ask_cmdr_keep_going` answers.
-    refresh_limit(&app);
+    refresh_limit();
     let spend_pause = SpendPause {
         limit: current_limit(),
         slot: cancel.pause_slot(),

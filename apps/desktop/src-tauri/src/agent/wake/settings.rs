@@ -16,7 +16,7 @@
 
 use std::time::Duration;
 
-use tauri::{AppHandle, Runtime};
+use crate::agent::from_app::from_app;
 
 use super::{DEFAULT_HOT_DELAY, MAX_HOT_DELAY, MIN_HOT_DELAY};
 
@@ -47,11 +47,9 @@ impl Default for WakeSettings {
 
 /// Read the wake loop's settings fresh. Called at launch and on every `SettingsChanged`
 /// control message, so a change applies without a restart.
-pub fn load<R: Runtime>(app: &AppHandle<R>) -> WakeSettings {
-    from_parts(
-        crate::settings::load_ask_cmdr_proactive(app),
-        crate::settings::load_ask_cmdr_wake_delay_secs(app),
-    )
+pub fn load() -> WakeSettings {
+    let settings = &from_app().settings;
+    from_parts((settings.proactive)(), (settings.wake_delay_secs)())
 }
 
 /// Turn what the store had (or didn't) into the settings the loop runs on. Pure, so the two

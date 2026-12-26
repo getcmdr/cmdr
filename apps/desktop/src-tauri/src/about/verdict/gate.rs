@@ -79,7 +79,7 @@ pub(crate) fn resolve_for_card(app: &AppHandle) -> Result<Ready, VerdictUnavaila
         provider: &provider,
         verdict_on: crate::settings::load_about_this_ai_verdict(app),
     };
-    let (resolved, provider, model) = decide(inputs, || resolve_agent_llm(app, AgentSlot::AboutThis))?;
+    let (resolved, provider, model) = decide(inputs, || resolve_agent_llm(AgentSlot::AboutThis))?;
     // The E2E fake answers as `Local` / `fake` and writes fixed text: it shows the plain
     // block, and the gallery shows each warning.
     let trust = if crate::test_mode::ask_cmdr_fake_active() {
@@ -92,7 +92,7 @@ pub(crate) fn resolve_for_card(app: &AppHandle) -> Result<Ready, VerdictUnavaila
         log::warn!(target: "about", "the verdict's cost ledger isn't there; no verdict");
         return Err(VerdictUnavailable::NotReady);
     };
-    let call = resolve_verdict_call_settings(app, provider, &model, VERDICT_REPLY_TOKENS);
+    let call = resolve_verdict_call_settings(provider, &model, VERDICT_REPLY_TOKENS);
     Ok(Ready {
         llm: resolved.into_unlogged_llm(),
         provider,

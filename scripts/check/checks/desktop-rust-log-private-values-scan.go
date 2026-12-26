@@ -7,9 +7,9 @@ import (
 
 // logMacroPattern finds a log macro invocation in masked source: the `log` crate's
 // five level macros and `log!` (bare or path-qualified), plus the app's
-// `log_error!`. The `\b` keeps `eprintln!` and `debug_assert!` out, and the
+// `log_error!` and the assistant's `report_error!`. The `\b` keeps `eprintln!` and `debug_assert!` out, and the
 // delimiter after the `!` keeps `macro_rules! log_error {` out.
-var logMacroPattern = regexp.MustCompile(`\b(?:trace|debug|info|warn|error|log|log_error)\s*!\s*[(\[{]`)
+var logMacroPattern = regexp.MustCompile(`\b(?:trace|debug|info|warn|error|log|log_error|report_error)\s*!\s*[(\[{]`)
 
 // formatMacroPattern finds the formatting macros whose arguments a log macro's
 // argument can nest (judged as part of it), and that turn a marked value into a

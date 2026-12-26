@@ -2,8 +2,8 @@
 
 use genai::ModelIden;
 
-use super::super::types::{AgentPart, ProviderTag, ReasoningState};
 use super::provider_tag_for;
+use crate::agent::llm::types::{AgentPart, ProviderTag, ReasoningState};
 
 /// The model a reasoning blob came from, and the model a request goes to. Reasoning replays
 /// only to the model that produced it: a signature is a provider's own continuation token, so

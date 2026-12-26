@@ -95,7 +95,7 @@ store at once but its disk save waits out a 500 ms debounce, so a fresh read cou
 `store_watch.rs` closes that gap from the Rust side. It listens to the store plugin's own `store://change` event, which
 the plugin emits in Rust on every `set` and `delete`, whichever window (or the MCP bridge, which writes through the main
 window's store) made it. For a key in `fresh_key_move` and the settings file's path, the listener hands a
-`FreshKeyMove` to a worker thread, which saves the store, then calls `agent::follow_settings_move` once per distinct
+`FreshKeyMove` to a worker thread, which saves the store, then calls `agent_follows::settings_move` once per distinct
 move in a burst: `AskCmdrSwitch` stops running turns when off and refreshes the readiness, `WakeCadence` re-arms the
 wake loop, `AgentModel` (`askCmdr.interactiveModel`) lifts a backoff the wake loop holds against the old model,
 `SpendPause` (`askCmdr.spendPause`) hands the new limit to the answer running or paused right now, and

@@ -9,6 +9,7 @@
 //! ❌ Nothing but `lib.rs` uses this module, and `ipc.rs` for the listing events it
 //! registers: a caller here would tie the whole app to itself again. Test code may.
 
+pub(crate) mod agent;
 pub(crate) mod index;
 pub(crate) mod listing;
 pub(crate) mod operations;

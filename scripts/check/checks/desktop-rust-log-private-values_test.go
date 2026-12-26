@@ -108,8 +108,9 @@ fn f(path: &Path, level: log::Level) {
     log_error!("e {}", path.display());
     crate::log_error!("f {}", path.display());
     log::warn!["g {}", path.display()];
+    report_error!(target: "agent", "h {}", path.display());
 }
-`, "4", "5", "6", "7", "8", "9", "10")
+`, "4", "5", "6", "7", "8", "9", "10", "11")
 }
 
 func TestLogPrivateValues_AcceptsWrappedValues(t *testing.T) {

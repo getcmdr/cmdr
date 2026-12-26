@@ -18,9 +18,10 @@ rather than forcing a rename. `name-internals-after-the-UI` still applies to the
 
 The backend modules:
 
-- `llm/`: the `AgentLlm` trait, its genai-backed impl over `crate::ai::AiBackend`, the deterministic fake,
-  and the typed message-part model. This is the seam the whole runtime and UI test against. Depth:
-  `llm/DETAILS.md`.
+- `llm/`: the `AgentLlm` trait, the deterministic fake, and the typed message-part model. This is the seam the
+  whole runtime and UI test against. Depth: `llm/DETAILS.md`. The genai-backed impl over `crate::ai::AiBackend` is the
+  app's: `../agent_llm/DETAILS.md`.
+- `from_app.rs`: what the running app hands in. § What the app hands in.
 - `store/`: the assistant's own tables in `main.db`: conversations, FTS5 over message text, and a per-day cost meter.
   Depth: `store/DETAILS.md`.
 - `crates/cmdr-main-db/`: the database itself, below this module because `tools/` and `ai/` use it too: the forward-migration
@@ -54,6 +55,22 @@ The backend modules:
   drives it. `agent::start` brings up one thread owning the `Inbox`, a long-lived write connection, and the timer; the
   indexer's tap reaches it through a process-global channel and a prepared wake runs on its own thread, so neither the
   live loop nor the inbox is ever held across a model call. Depth: `wake/DETAILS.md`.
+
+## What the app hands in
+
+`agent` names no app module but `tools`, on the way to being a crate (#2051; the plan and what's left:
+`docs/notes/agent-crate-ties.md`). A type both sides use lives in a crate below; everything that needs the running app
+is a function in `FromApp` (`from_app.rs`): the settings, the slot's model, the memory folder, the write engine, the
+counters, the security log, and the error report. `../host_wiring/agent/` answers each per call, so nothing is captured
+at launch, and `lib.rs` connects them right after the tools', before `agent::start` and the policy.
+
+- **Unconnected means refuse.** `unconnected()` answers off, no model, no memory, no engine, and disk access still open,
+  and the first ask logs an error, so a missing connect can't run a turn. In tests `from_app()` falls back to the app's
+  own answers over a mock app (`host_wiring::agent::for_tests`).
+- **Consent and policy are asked by `ai::manager`**, once per send, where they always sit: `FromApp::ai` returns its
+  answer as a `ModelAnswer`, one variant per refusal, and only `Ready` carries a model.
+- **`agent_follows.rs`** (app side) says which setting's move calls what in here, readiness before the stop.
+- **`report_error!`** raises an error report with its site's module and line, as the app's `log_error!` does.
 
 ## The promise
 

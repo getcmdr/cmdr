@@ -1,7 +1,7 @@
 //! How hard the interactive slot's model thinks, and how much room its reply gets for it.
 //!
 //! Pure, like [`budget`](super::budget): the caller hands in the provider, the model, what the
-//! provider reports about its reasoning (`ai::model_capabilities`), and the user's choice
+//! provider reports about its reasoning ([`ModelReport`]), and the user's choice
 //! (`ai.reasoningEfforts`, per provider and model), and gets back the level to send and the
 //! per-call output ceiling.
 //!
@@ -19,8 +19,34 @@
 use crate::agent::chat::budget::{AGENT_MAX_OUTPUT_TOKENS, ESTIMATE_SAFETY_PERCENT, FIXED_PROMPT_OVERHEAD_TOKENS};
 use crate::agent::llm::ReasoningEffort;
 use crate::agent::llm::types::ProviderTag;
-use crate::ai::model_capabilities::ReasoningCapabilities;
 use crate::tools::budget::MAX_TOOL_RESULT_TOKENS;
+
+/// What the AI service's own list says about one model, handed in by the app
+/// (`from_app::Ai::report`). `None` means "not reported", never "zero".
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ModelReport {
+    /// The most input tokens one request may carry.
+    pub context_window_tokens: Option<u32>,
+    /// The longest reply the model can produce.
+    pub max_output_tokens: Option<u32>,
+    pub reasoning: ReasoningReport,
+}
+
+/// How a model reasons, in the service's own words. Each service names its levels differently and
+/// adds new ones without notice, so they stay strings here.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReasoningReport {
+    /// Whether the model reasons at all.
+    pub supported: Option<bool>,
+    /// It always reasons and can't be told not to.
+    pub mandatory: Option<bool>,
+    /// The effort levels it accepts, low to high where the service orders them.
+    pub effort_levels: Vec<String>,
+    /// The effort it uses when none is asked for.
+    pub default_effort: Option<String>,
+    /// Which `thinking` request shapes it accepts (`enabled`, `adaptive`, `disabled`, …).
+    pub thinking_modes: Vec<String>,
+}
 
 /// One level of thinking the user can pick, cheapest first. "Recommended" sits outside it
 /// ([`EffortChoice`]) because it isn't a point on this scale.
@@ -255,7 +281,7 @@ fn documented_default(provider: ProviderTag) -> Option<EffortLevel> {
 /// What `model` on `provider` can be asked to do, from the provider's report where there is
 /// one and the family table where there isn't (or where the report says "reasons" with no
 /// levels). A local model offers nothing: its server decides, and an explicit level is a gamble.
-pub fn effort_options(provider: ProviderTag, model: &str, reported: Option<&ReasoningCapabilities>) -> EffortOptions {
+pub fn effort_options(provider: ProviderTag, model: &str, reported: Option<&ReasoningReport>) -> EffortOptions {
     if provider == ProviderTag::Local {
         return EffortOptions::unknown();
     }

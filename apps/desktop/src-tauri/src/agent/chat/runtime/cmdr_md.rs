@@ -73,7 +73,8 @@ fn or_say_so(read: Result<Option<String>, UnreadableCmdrMd>) -> Option<String> {
 /// person's own rules). It logs nothing itself, since a wake asks every few minutes.
 fn read_cmdr_md() -> Result<Option<String>, UnreadableCmdrMd> {
     let Some(path) = cmdr_md_path(
-        std::env::var_os("CMDR_DATA_DIR").as_deref(),
+        // allowed-native-text: the variable as the OS holds it, read as UTF-8 like `config` does
+        std::env::var("CMDR_DATA_DIR").ok().as_deref().map(OsStr::new),
         dirs::home_dir().as_deref(),
     ) else {
         return Ok(None);
@@ -133,6 +134,7 @@ fn within(
 /// Empty is unset, matching `config::data_dir_from_env`.
 fn cmdr_md_path(data_dir_env: Option<&OsStr>, home: Option<&Path>) -> Option<PathBuf> {
     match data_dir_env {
+        // allowed-native-text: the variable as the OS holds it
         Some(dir) if !dir.is_empty() => Some(Path::new(dir).join("CMDR.md")),
         _ => Some(home?.join(".cmdr").join("CMDR.md")),
     }

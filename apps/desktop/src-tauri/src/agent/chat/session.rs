@@ -16,12 +16,10 @@ use super::context::{ContextEnvelope, EnvelopeAttachment, EnvelopeConnectivity, 
 use super::runtime::now_secs;
 use super::stream::AgentErrorKindView;
 use super::{budget, effort};
+use crate::agent::from_app::{CallLog, ModelAnswer, ReadyModel, from_app};
 use crate::agent::llm::AgentLlm;
 use crate::agent::llm::fake::FakeAgentLlm;
-use crate::agent::llm::genai_impl::GenaiAgentLlm;
 use crate::agent::llm::types::{CallSettings, ProviderTag};
-use crate::ai::client::AiBackend;
-use crate::ai::llm_log::LlmLogContext;
 use crate::tools::resources::volumes::{VolumeSummary, snapshot_volumes};
 use cmdr_agent_memory::MemoryNote;
 use cmdr_ui_state::PaneStateStore;
@@ -30,11 +28,11 @@ const LOG_TARGET: &str = "agent::chat";
 
 /// A resolved-but-not-yet-built agent LLM. Resolution happens up front (to fail fast before
 /// creating a thread), but the concrete `AgentLlm` is built only once the conversation id is
-/// known, so the real backend can carry an [`LlmLogContext`] keyed on that conversation.
+/// known, so the real one can log under that conversation.
 pub enum ResolvedAgentLlm {
-    /// The real genai-backed LLM over the resolved `ai/` backend.
-    Genai(AiBackend),
-    /// The deterministic E2E fake (zero network; never logs — the tap is at the genai seam).
+    /// The person's own AI service.
+    Service(ReadyModel),
+    /// The deterministic E2E fake (zero network; never logs: the tap is at the genai seam).
     Fake(FakeAgentLlm),
 }
 
@@ -44,9 +42,7 @@ impl ResolvedAgentLlm {
     /// `logLlmCalls` setting). The fake bypasses the genai seam, so it logs nothing.
     pub fn into_llm(self, conversation_id: i64) -> Box<dyn AgentLlm> {
         match self {
-            ResolvedAgentLlm::Genai(backend) => Box::new(GenaiAgentLlm::new(
-                backend.with_log_context(LlmLogContext::agent_chat(conversation_id)),
-            )),
+            ResolvedAgentLlm::Service(model) => model(CallLog::Chat(conversation_id)),
             ResolvedAgentLlm::Fake(fake) => Box::new(fake),
         }
     }
@@ -56,7 +52,7 @@ impl ResolvedAgentLlm {
     /// its prompt carries an item's path and facts, and its answer is untrusted text.
     pub fn into_unlogged_llm(self) -> Box<dyn AgentLlm> {
         match self {
-            ResolvedAgentLlm::Genai(backend) => Box::new(GenaiAgentLlm::new(backend)),
+            ResolvedAgentLlm::Service(model) => model(CallLog::Never),
             ResolvedAgentLlm::Fake(fake) => Box::new(fake),
         }
     }
@@ -84,9 +80,9 @@ pub enum AgentSlot {
 
 impl AgentSlot {
     /// The model override this slot reads, fresh: the rail's and a wake's own choice, or none.
-    fn model_override(self, app: &AppHandle) -> Option<String> {
+    fn model_override(self) -> Option<String> {
         match self {
-            AgentSlot::Rail | AgentSlot::Wake => crate::settings::load_ask_cmdr_interactive_model(app),
+            AgentSlot::Rail | AgentSlot::Wake => (from_app().settings.model)(),
             AgentSlot::AboutThis => None,
         }
     }
@@ -158,40 +154,31 @@ impl SendGateRefusal {
 /// migration (D49). An empty override uses the model the `ai/` provider is configured with.
 /// Returns the backend plus the provider/model the cost meter records, or a typed refusal
 /// when AI is off, unconfigured, or cloud AI isn't allowed.
-pub fn resolve_agent_llm(
-    app: &AppHandle,
-    slot: AgentSlot,
-) -> Result<(ResolvedAgentLlm, ProviderTag, String), SlotRefusal> {
+pub fn resolve_agent_llm(slot: AgentSlot) -> Result<(ResolvedAgentLlm, ProviderTag, String), SlotRefusal> {
     // E2E harness path: drive a deterministic scripted assistant with zero network, so the
     // rail's send-and-render can be tested without a provider. Guarded by an explicit env
     // flag so it never activates in a normal run.
-    if crate::test_mode::ask_cmdr_fake_active() {
+    if (from_app().fake_active)() {
         return Ok((
             ResolvedAgentLlm::Fake(super::e2e_fake::scripted_fake_llm(slot)),
             ProviderTag::Local,
             "fake".to_string(),
         ));
     }
-    let model_override = slot.model_override(app);
-    let backend = slot_backend(crate::ai::manager::resolve_backend_with_model(
-        app,
-        model_override.as_deref(),
-    ))?;
+    let model_override = slot.model_override();
+    let ready = slot_model((from_app().ai.model)(model_override.as_deref()))?;
     let (provider, model) = provider_and_model(model_override.as_deref());
-    Ok((ResolvedAgentLlm::Genai(backend), provider, model))
+    Ok((ResolvedAgentLlm::Service(ready), provider, model))
 }
 
-/// The slot's reading of a backend resolution. Pure, so the mapping is testable without an app.
-fn slot_backend(resolution: crate::ai::manager::BackendResolution) -> Result<AiBackend, SlotRefusal> {
-    use crate::ai::manager::BackendResolution;
-    match resolution {
-        BackendResolution::Ready(backend) => Ok(backend),
-        BackendResolution::Off | BackendResolution::NotConfigured(_) | BackendResolution::UnknownProvider(_) => {
-            Err(SlotRefusal::NotConfigured)
-        }
+/// The slot's reading of what the AI service answered. Pure, so the mapping is testable without an app.
+fn slot_model(answer: ModelAnswer) -> Result<ReadyModel, SlotRefusal> {
+    match answer {
+        ModelAnswer::Ready(model) => Ok(model),
+        ModelAnswer::Off | ModelAnswer::NotConfigured => Err(SlotRefusal::NotConfigured),
         // Refused before a thread exists: nothing reaches a cloud service the user didn't allow.
-        BackendResolution::NoCloudConsent => Err(SlotRefusal::NoCloudConsent),
-        BackendResolution::Managed(refusal) => Err(SlotRefusal::Managed(refusal)),
+        ModelAnswer::NoCloudConsent => Err(SlotRefusal::NoCloudConsent),
+        ModelAnswer::Managed(refusal) => Err(SlotRefusal::Managed(refusal)),
     }
 }
 
@@ -217,18 +204,12 @@ pub fn admit_send<T>(
 /// tagged by its name prefix, matching `ai::client`'s adapter routing. Local uses its fixed
 /// model name.
 pub fn provider_and_model(model_override: Option<&str>) -> (ProviderTag, String) {
-    if crate::ai::state::get_provider() == "local" {
-        return (
-            ProviderTag::Local,
-            crate::ai::manager::get_ai_runtime_status().model_name,
-        );
+    if (from_app().ai.is_local)() {
+        return (ProviderTag::Local, (from_app().ai.local_model)());
     }
     let model = match model_override {
         Some(m) if !m.is_empty() => m.to_string(),
-        _ => {
-            let (_key, _base, ai_model) = crate::ai::state::get_cloud_config();
-            ai_model
-        }
+        _ => (from_app().ai.cloud_model)(),
     };
     (cloud_provider_tag(&model), model)
 }
@@ -247,11 +228,11 @@ pub fn cloud_provider_tag(model: &str) -> ProviderTag {
 /// The window the configured cloud provider reports for `model`, if a report has arrived.
 /// Never waits for one: a stale or missing catalog starts a background refresh and this answers
 /// `None`, so the send sizes from the family table this once. A local model has no report.
-pub fn reported_window_tokens(app: &AppHandle, provider: ProviderTag, model: &str) -> Option<usize> {
+pub fn reported_window_tokens(provider: ProviderTag, model: &str) -> Option<usize> {
     if provider == ProviderTag::Local {
         return None;
     }
-    crate::ai::model_capabilities::for_configured_cloud_model(app, model)?
+    (from_app().ai.report)(model)?
         .context_window_tokens
         .map(|tokens| tokens as usize)
 }
@@ -261,33 +242,27 @@ pub fn reported_window_tokens(app: &AppHandle, provider: ProviderTag, model: &st
 /// (`ai.reasoningEfforts`, read fresh per send), and what the provider reports about the
 /// model's reasoning and longest reply. A choice the model can't take is logged with what it
 /// became. A local model and the E2E fake get the default: the provider decides.
-pub fn resolve_call_settings(app: &AppHandle, provider: ProviderTag, model: &str) -> CallSettings {
-    let pick =
-        |provider_id: &str| effort::choice_for(&crate::settings::load_ai_reasoning_efforts(app), provider_id, model);
-    call_settings_for(app, provider, model, pick)
+pub fn resolve_call_settings(provider: ProviderTag, model: &str) -> CallSettings {
+    let pick = |provider_id: &str| effort::choice_for(&(from_app().settings.reasoning_efforts)(), provider_id, model);
+    call_settings_for(provider, model, pick)
 }
 
 /// [`resolve_call_settings`] for a WAKE: Recommended, whatever the rail's pick, so a background
 /// sweep never inherits an expensive one, but sized like the rail's Recommended (Claude's
 /// default is high, so it gets High's room rather than thinking inside the base slot).
-pub fn resolve_wake_call_settings(app: &AppHandle, provider: ProviderTag, model: &str) -> CallSettings {
-    call_settings_for(app, provider, model, |_| effort::EffortChoice::Recommended)
+pub fn resolve_wake_call_settings(provider: ProviderTag, model: &str) -> CallSettings {
+    call_settings_for(provider, model, |_| effort::EffortChoice::Recommended)
 }
 
 /// The "Tell me about this" verdict's call: a reply of `reply_tokens`, thinking as little as
 /// the model allows. A model that reasons and can stop is asked not to; one that can't stop
 /// thinks at its lowest level, with room for that beside the reply; one known not to reason
 /// is asked for none (an explicit level 400s there).
-pub fn resolve_verdict_call_settings(
-    app: &AppHandle,
-    provider: ProviderTag,
-    model: &str,
-    reply_tokens: u32,
-) -> CallSettings {
-    if provider == ProviderTag::Local || crate::test_mode::ask_cmdr_fake_active() {
+pub fn resolve_verdict_call_settings(provider: ProviderTag, model: &str, reply_tokens: u32) -> CallSettings {
+    if provider == ProviderTag::Local || (from_app().fake_active)() {
         return verdict_call_settings_for(ProviderTag::Local, model, None, reply_tokens);
     }
-    let reported = crate::ai::model_capabilities::for_configured_cloud_model(app, model);
+    let reported = (from_app().ai.report)(model);
     verdict_call_settings_for(provider, model, reported.as_ref(), reply_tokens)
 }
 
@@ -297,7 +272,7 @@ pub fn resolve_verdict_call_settings(
 pub fn verdict_call_settings_for(
     provider: ProviderTag,
     model: &str,
-    reported: Option<&crate::ai::model_capabilities::ModelCapabilities>,
+    reported: Option<&effort::ModelReport>,
     reply_tokens: u32,
 ) -> CallSettings {
     if provider == ProviderTag::Local {
@@ -346,16 +321,15 @@ fn verdict_call_settings(options: &effort::EffortOptions, reply_tokens: u32) -> 
 }
 
 fn call_settings_for(
-    app: &AppHandle,
     provider: ProviderTag,
     model: &str,
     choice: impl FnOnce(&str) -> effort::EffortChoice,
 ) -> CallSettings {
-    if provider == ProviderTag::Local || crate::test_mode::ask_cmdr_fake_active() {
+    if provider == ProviderTag::Local || (from_app().fake_active)() {
         return CallSettings::default();
     }
-    let provider_id = crate::ai::state::get_cloud_provider_id();
-    let reported = crate::ai::model_capabilities::for_configured_cloud_model(app, model);
+    let provider_id = (from_app().ai.cloud_preset)();
+    let reported = (from_app().ai.report)(model);
     let options = effort::effort_options(provider, model, reported.as_ref().map(|c| &c.reasoning));
     let choice = choice(&provider_id);
     let resolved = effort::resolve_effort(&options, choice, reported.as_ref().and_then(|c| c.max_output_tokens));
@@ -370,7 +344,7 @@ fn call_settings_for(
     let window = budget::known_window(
         provider,
         model,
-        crate::ai::state::get_local_context_size(),
+        (from_app().ai.local_context_tokens)(),
         reported.and_then(|c| c.context_window_tokens).map(|t| t as usize),
     )
     .map(|w| w.tokens);
@@ -391,16 +365,16 @@ fn call_settings_for(
 
 /// The chat memory the slot-change timeline names (`budget::chat_memory_figure`): moves only when
 /// the user's "Chat memory size" or the model does, never with an effort or a late report.
-pub fn chat_memory_tokens(app: &AppHandle, provider: ProviderTag, model: &str) -> Result<usize, budget::BudgetRefusal> {
-    if crate::test_mode::ask_cmdr_fake_active() {
+pub fn chat_memory_tokens(provider: ProviderTag, model: &str) -> Result<usize, budget::BudgetRefusal> {
+    if (from_app().fake_active)() {
         return Ok(budget::DEFAULT_PROMPT_TOKEN_BUDGET);
     }
     budget::chat_memory_figure(budget::BudgetInputs {
         provider,
         model,
-        user_choice: crate::settings::load_ask_cmdr_chat_memory_size(app),
-        local_context_tokens: crate::ai::state::get_local_context_size(),
-        reported_window_tokens: reported_window_tokens(app, provider, model),
+        user_choice: (from_app().settings.chat_memory_size)(),
+        local_context_tokens: (from_app().ai.local_context_tokens)(),
+        reported_window_tokens: reported_window_tokens(provider, model),
         reply_tokens: budget::AGENT_MAX_OUTPUT_TOKENS as usize,
     })
 }
@@ -413,18 +387,13 @@ pub fn chat_memory_tokens(app: &AppHandle, provider: ProviderTag, model: &str) -
 ///
 /// The resolution's source is logged, so a budget that came from a stale family table is
 /// visible in the log rather than silently authoritative.
-pub fn resolve_prompt_budget(
-    app: &AppHandle,
-    provider: ProviderTag,
-    model: &str,
-) -> Result<usize, budget::BudgetRefusal> {
-    resolve_prompt_budget_for(app, provider, model, resolve_call_settings(app, provider, model))
+pub fn resolve_prompt_budget(provider: ProviderTag, model: &str) -> Result<usize, budget::BudgetRefusal> {
+    resolve_prompt_budget_for(provider, model, resolve_call_settings(provider, model))
 }
 
 /// [`resolve_prompt_budget`] for a slot whose [`CallSettings`] the caller already resolved, so a
 /// send sizes its prompt against the SAME reply ceiling its calls then ask for.
 pub fn resolve_prompt_budget_for(
-    app: &AppHandle,
     provider: ProviderTag,
     model: &str,
     call: CallSettings,
@@ -434,15 +403,15 @@ pub fn resolve_prompt_budget_for(
     // reason to touch, and whose value would then decide what the usage gauge shows in every E2E
     // run. Give the fake its own realistic budget instead: the harness keeps mirroring a real
     // user's settings, and the gauge under test shows what a normal user's would.
-    if crate::test_mode::ask_cmdr_fake_active() {
+    if (from_app().fake_active)() {
         return Ok(budget::DEFAULT_PROMPT_TOKEN_BUDGET);
     }
     let resolved = budget::resolve_prompt_budget(budget::BudgetInputs {
         provider,
         model,
-        user_choice: crate::settings::load_ask_cmdr_chat_memory_size(app),
-        local_context_tokens: crate::ai::state::get_local_context_size(),
-        reported_window_tokens: reported_window_tokens(app, provider, model),
+        user_choice: (from_app().settings.chat_memory_size)(),
+        local_context_tokens: (from_app().ai.local_context_tokens)(),
+        reported_window_tokens: reported_window_tokens(provider, model),
         reply_tokens: call.max_output_tokens as usize,
     })?;
     log::debug!(
@@ -541,8 +510,8 @@ pub fn local_offset() -> jiff::tz::Offset {
 
 /// What one turn carries of the agent's memory: one entry per file, cut to this turn's share of the
 /// resolved prompt budget (`budget::memory_slice_bytes`), with a note when it was cut.
-pub fn memory_for_turn<R: tauri::Runtime>(app: &AppHandle<R>, prompt_budget: usize) -> Vec<MemoryNote> {
-    crate::agent_memory::store_for(app)
+pub fn memory_for_turn(prompt_budget: usize) -> Vec<MemoryNote> {
+    (from_app().memory)()
         .map(|store| store.read_for_prompt(budget::memory_slice_bytes(prompt_budget)))
         .unwrap_or_default()
 }
@@ -550,6 +519,7 @@ pub fn memory_for_turn<R: tauri::Runtime>(app: &AppHandle<R>, prompt_budget: usi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_search::translate::ManagedAiRefusal;
 
     /// The verdict thinks as little as each model allows, and only a model that can't stop
     /// thinking gets room for it beside the reply.
@@ -592,23 +562,17 @@ mod tests {
     /// read as "set up a provider" to somebody whose provider is set up.
     /// Cloud without consent is its own refusal; every "nothing to talk to" case collapses to one.
     #[test]
-    fn a_backend_resolution_maps_onto_the_slot() {
-        use crate::ai::manager::BackendResolution;
-        use cmdr_search::translate::ManagedAiRefusal;
+    fn a_model_answer_maps_onto_the_slot() {
         assert!(matches!(
-            slot_backend(BackendResolution::NoCloudConsent),
+            slot_model(ModelAnswer::NoCloudConsent),
             Err(SlotRefusal::NoCloudConsent)
         ));
         assert!(matches!(
-            slot_backend(BackendResolution::Managed(ManagedAiRefusal::HostNotAllowed)),
+            slot_model(ModelAnswer::Managed(ManagedAiRefusal::HostNotAllowed)),
             Err(SlotRefusal::Managed(ManagedAiRefusal::HostNotAllowed))
         ));
-        for unconfigured in [
-            BackendResolution::Off,
-            BackendResolution::NotConfigured("x"),
-            BackendResolution::UnknownProvider("x".into()),
-        ] {
-            assert!(matches!(slot_backend(unconfigured), Err(SlotRefusal::NotConfigured)));
+        for unconfigured in [ModelAnswer::Off, ModelAnswer::NotConfigured] {
+            assert!(matches!(slot_model(unconfigured), Err(SlotRefusal::NotConfigured)));
         }
     }
 
@@ -617,7 +581,6 @@ mod tests {
     #[test]
     fn a_managed_refusal_keeps_its_reason_through_the_send_gate() {
         use cmdr_main_db::AskCmdrSwitch;
-        use cmdr_search::translate::ManagedAiRefusal;
         let refused = admit_send(AskCmdrSwitch::On, || {
             Err::<(), _>(SlotRefusal::Managed(ManagedAiRefusal::CloudAiOff))
         })
@@ -641,8 +604,7 @@ mod tests {
             "notConfigured"
         );
         assert_eq!(
-            serde_json::to_value(SlotRefusal::Managed(cmdr_search::translate::ManagedAiRefusal::CloudAiOff).view())
-                .expect("serializes"),
+            serde_json::to_value(SlotRefusal::Managed(ManagedAiRefusal::CloudAiOff).view()).expect("serializes"),
             "managedByOrganization"
         );
     }

@@ -1,31 +1,32 @@
 # Agent subsystem
 
-The in-app AI agent: **Ask Cmdr** (chat rail) plus the proactive wake loop. Named after the persistent entity, not
-the surface, so every later slice grows here too.
+The in-app AI agent: **Ask Cmdr** (chat rail) plus the proactive wake loop. Named after the entity, not the surface.
 
 ## Module map
 
-- `llm/`: the `AgentLlm` seam (trait, genai impl, deterministic fake). `llm/CLAUDE.md`.
+- `llm/`: the `AgentLlm` seam (trait, deterministic fake). `llm/CLAUDE.md`. The impl: `../agent_llm/CLAUDE.md`.
+- `from_app.rs`: what the app hands in, connected at launch by `../host_wiring/agent/`.
 - `store/`: the assistant's tables in `main.db`. `store/CLAUDE.md`. The file itself: `crates/cmdr-main-db/CLAUDE.md`.
-- `suggestion_answers/`: what the user's answer to a suggestion does. `suggestion_answers/CLAUDE.md`. Proposing:
-  `crates/cmdr-suggested-ops/CLAUDE.md`.
-- `tool_gate.rs`: the dispatch into `../tools/`, shaping what `admit` decides into tool results. `agent_tool_declarations()` is
-  `tools/mod.rs`'s.
+- `suggestion_answers/`: what the user's answer to a suggestion does. `suggestion_answers/CLAUDE.md`.
+  Proposing: `crates/cmdr-suggested-ops/CLAUDE.md`.
+- `tool_gate.rs`: the dispatch into `../tools/`, shaping what `admit` decides into tool results.
 - `line/`: what the rail's tool line says about a call (subject, outcome, preview, repeat mark). `line/CLAUDE.md`.
 - `compact/`: tool results as the prompt carries them; the stored JSON stays whole. Contract: `compact/mod.rs`.
 - `wake/`: the proactive pipeline and the thread driving it. `wake/CLAUDE.md`.
 - `activity/`: the activity view's merged history and its own table's write sites. `activity/CLAUDE.md`.
 - `chat/`: `run_turn` + `ChatRuntime` plus pure context assembly. `chat/CLAUDE.md`.
 - `prompts/`: the authored prompts as Markdown, read from disk in dev builds. `prompts/CLAUDE.md`.
-- `types.rs`, `outcomes.rs`, `private_text.rs`, `fence.rs` (untrusted prompt text), `pricing.rs`
+- `types.rs`, `outcomes.rs`, `private_text.rs`, `fence.rs` (untrusted text), `pricing.rs`
   (exact ids: a new model is `priced = false` until it gets a row, never a silent $0 or an older price;
   prices drift, re-verify at release). ❌ `pricing::assumed_cost` is for the spend pause only, never stored or shown.
 
 ## Must-knows
 
-- **The agent can start anything. A person finishes anything sensitive** (invariant 7). `tools::policy::admit` alone
+- **What it needs of the running app goes through `from_app.rs`**, ❌ never a new `crate::` path out of
+  `agent/` (`tools` apart). `DETAILS.md` § What the app hands in.
+- **The agent can start anything. A person finishes anything sensitive** (invariant 7). `tools::policy::admit`
   decides, from `TurnParams::origin`, ❌ never the opener's shape: `../tools/DETAILS.md` § The rule. The one
-  exception is `LightWrite`. `Propose` doesn't touch consent (proposals flow agent → user), so don't re-litigate that.
+  exception: `LightWrite`.
 - **`Access::Memory` writes only the memory folder**, held by `crates/cmdr-agent-memory/`'s jail plus a hand-authored allowlist: ❌ never tag
   a tool `Memory` without adding its name there. Memory reaches every thread (in a user turn, never the cached prefix), so
   it is an injection surface: `crates/cmdr-agent-memory/DETAILS.md`.

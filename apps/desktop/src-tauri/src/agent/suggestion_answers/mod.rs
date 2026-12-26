@@ -18,8 +18,8 @@ mod tests;
 
 use rusqlite::Connection;
 
+use super::from_app::from_app;
 use super::outcomes::{self, ReasonLeftOut, RejectSource, RejectedCard};
-use crate::suggested_ops::analytics;
 use cmdr_agent_memory::MemoryStore;
 use cmdr_main_db::AgentStoreError;
 use cmdr_main_db::proposals::{
@@ -49,7 +49,7 @@ pub fn approve(conn: &Connection, group_id: i64, now: i64) -> Result<ClaimOutcom
 /// again when the user re-approves it. A started group never returns to pending, so this fires
 /// exactly once per group that ran.
 pub fn started(claimed: &ClaimedGroup) {
-    analytics::group_approved(claimed.group.verb, claimed.binding.op_count);
+    (from_app().counts.suggestion_approved)(claimed.group.verb, claimed.binding.op_count);
 }
 
 /// Give a claimed group back to the user after the write engine refused to start it, and
@@ -106,7 +106,7 @@ pub fn reject(
     if let (RejectOutcome::Rejected, Some(group)) = (&outcome, before) {
         let op_count = count_ops(conn, group_id, Some(OpStatus::Pending))?;
         // ❌ Never the reason: analytics carry a verb and a bucketed count, nothing the user wrote.
-        analytics::group_rejected(group.verb, op_count);
+        (from_app().counts.suggestion_rejected)(group.verb, op_count);
         outcomes::record_rejection(conn, memory, &source, &group, op_count as u32, now);
         announce(conn, SuggestionChange::Rejected, Some(group_id));
     }

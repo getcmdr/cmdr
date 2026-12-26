@@ -5,7 +5,7 @@ use tauri::Listener;
 use tauri::test::MockRuntime;
 use tokio_util::sync::CancellationToken;
 
-use super::for_app;
+use super::all;
 use crate::about::verdict::limits::LIMITS;
 use crate::agent::chat::cancel::{CancelRegistration, register_cancel, stops_seen};
 use crate::ai::cloud_consent::{CLOUD_AI_CONSENT_VERSION, CloudAiConsentChanged, CloudAiConsentWriteError};
@@ -60,7 +60,7 @@ fn connected_app() -> tauri::App<MockRuntime> {
     tauri_specta::Builder::<MockRuntime>::new()
         .events(tauri_specta::collect_events![CloudAiConsentChanged])
         .mount_events(app.handle());
-    crate::ai::effects::connect(for_app(app.handle()));
+    crate::ai::effects::connect(all());
     app
 }
 
@@ -151,7 +151,7 @@ fn a_policy_that_narrows_ai_stops_every_running_call() {
 /// could already be running, or stopping, a call.
 #[test]
 fn the_app_connects_the_effects_before_anything_can_start_a_call() {
-    let connected = place("ai::effects::connect(ai_effects::for_app(app.handle()))");
+    let connected = place("ai::effects::connect(ai_effects::all())");
     for later in ["managed_policy::init(", "ai::manager::init(", "agent::start("] {
         assert!(connected < place(later), "`{later}` comes before the AI effects");
     }

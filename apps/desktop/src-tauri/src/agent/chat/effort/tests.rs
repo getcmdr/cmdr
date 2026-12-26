@@ -1,7 +1,7 @@
 use super::*;
 
-fn reported(levels: &[&str], modes: &[&str], default: Option<&str>) -> ReasoningCapabilities {
-    ReasoningCapabilities {
+fn reported(levels: &[&str], modes: &[&str], default: Option<&str>) -> ReasoningReport {
+    ReasoningReport {
         supported: Some(true),
         mandatory: None,
         effort_levels: levels.iter().map(|l| l.to_string()).collect(),
@@ -79,9 +79,9 @@ fn a_model_nothing_knows_about_offers_recommended_only() {
 #[test]
 fn a_reasoning_model_with_no_reported_levels_borrows_the_tables() {
     // Groq says `gpt-oss` reasons but lists no levels; the table knows them.
-    let caps = ReasoningCapabilities {
+    let caps = ReasoningReport {
         supported: Some(true),
-        ..ReasoningCapabilities::default()
+        ..ReasoningReport::default()
     };
     let options = effort_options(ProviderTag::OpenAi, "openai/gpt-oss-120b", Some(&caps));
     assert_eq!(
@@ -97,9 +97,9 @@ fn a_reasoning_model_with_no_reported_levels_borrows_the_tables() {
 
 #[test]
 fn a_model_the_provider_says_does_not_reason_offers_nothing() {
-    let caps = ReasoningCapabilities {
+    let caps = ReasoningReport {
         supported: Some(false),
-        ..ReasoningCapabilities::default()
+        ..ReasoningReport::default()
     };
     let options = effort_options(ProviderTag::OpenAi, "codestral-2508", Some(&caps));
     assert_eq!(options.reasons, Some(false));
@@ -166,9 +166,9 @@ fn a_level_the_model_cannot_take_is_mapped_to_the_nearest_it_can() {
     let gemini = effort_options(
         ProviderTag::Gemini,
         "gemini-3.8-flash",
-        Some(&ReasoningCapabilities {
+        Some(&ReasoningReport {
             supported: Some(true),
-            ..ReasoningCapabilities::default()
+            ..ReasoningReport::default()
         }),
     );
     // Medium sits between low and high: the tie goes to the cheaper one.
@@ -195,9 +195,9 @@ fn recommended_on_a_reasoning_model_with_no_known_default_gets_medium_room() {
     let gemini = effort_options(
         ProviderTag::Gemini,
         "gemini-2.5-pro",
-        Some(&ReasoningCapabilities {
+        Some(&ReasoningReport {
             supported: Some(true),
-            ..ReasoningCapabilities::default()
+            ..ReasoningReport::default()
         }),
     );
     let resolved = resolve_effort(&gemini, EffortChoice::Recommended, Some(65_536));

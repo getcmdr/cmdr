@@ -206,7 +206,7 @@ impl ChatRuntime {
             None => UserTurn::Text(&text),
         };
 
-        let PrefixParts { cmdr_md, memory, tools } = PrefixParts::read(app, prompt_budget);
+        let PrefixParts { cmdr_md, memory, tools } = PrefixParts::read(prompt_budget);
         let dispatcher = AppHandleDispatcher::new(app.clone(), conversation_id);
         let params = TurnParams {
             conversation_id,
@@ -343,10 +343,10 @@ struct PrefixParts {
 }
 
 impl PrefixParts {
-    fn read<R: Runtime>(app: &AppHandle<R>, prompt_budget: usize) -> Self {
+    fn read(prompt_budget: usize) -> Self {
         Self {
             cmdr_md: read_cmdr_md_attended(),
-            memory: crate::agent::chat::session::memory_for_turn(app, prompt_budget),
+            memory: crate::agent::chat::session::memory_for_turn(prompt_budget),
             tools: crate::tools::agent_tool_declarations(),
         }
     }
@@ -355,8 +355,8 @@ impl PrefixParts {
 /// What a fresh thread's first call costs before the user has said a word, at this budget: the
 /// prefix plus the memory notes that first turn carries (`context::fresh_thread_tokens`), read
 /// the way a send reads them. The gauge's baseline.
-pub fn baseline_prompt_tokens<R: Runtime>(app: &AppHandle<R>, prompt_budget: usize) -> usize {
-    let parts = PrefixParts::read(app, prompt_budget);
+pub fn baseline_prompt_tokens(prompt_budget: usize) -> usize {
+    let parts = PrefixParts::read(prompt_budget);
     let system_prompt = super::system_prompt::system_prompt();
     let prefix = context::PrefixInputs {
         system_prompt: &system_prompt,

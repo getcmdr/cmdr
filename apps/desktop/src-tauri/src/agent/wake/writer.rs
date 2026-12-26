@@ -83,7 +83,7 @@ fn run(app: AppHandle, db_path: PathBuf, data_dir: PathBuf, receiver: Receiver<W
     let mut loop_state = WakeLoop {
         inbox: InboxSummary::of(&inbox),
         importance: ImportanceCache::new(data_dir),
-        settings: settings::load(&app),
+        settings: settings::load(),
         wake_in_flight: false,
         in_flight_rows: None,
         // The refusal streak outlives a restart, so the corner's notice does too.
@@ -325,7 +325,7 @@ impl WakeLoop {
     /// this returns, so a moved deadline re-arms the timer with it.
     fn reload_settings(&mut self) {
         let previous = self.settings;
-        self.settings = settings::load(&self.app);
+        self.settings = settings::load();
         if previous.hot_delay == self.settings.hot_delay || self.inbox.is_empty() {
             return;
         }
@@ -566,7 +566,7 @@ impl WakeLoop {
     /// way a rail send resolves them, and read FRESH, so a wake never thinks with a different
     /// window than the rail would. `stops_seen` was read before the caller's first gate.
     fn resolve_slot(&self, stops_seen: StopsSeen) -> Result<PendingSlot, NoSlot> {
-        let (llm, provider, model) = match resolve_agent_llm(&self.app, AgentSlot::Wake) {
+        let (llm, provider, model) = match resolve_agent_llm(AgentSlot::Wake) {
             Ok(resolved) => resolved,
             Err(kind) => {
                 log::debug!(target: LOG_TARGET, "a wake came due with no provider configured: {kind:?}");
@@ -575,8 +575,8 @@ impl WakeLoop {
         };
         // A wake thinks on Recommended, whatever the rail's pick, and its budget leaves room for
         // exactly the reply it will ask for.
-        let call = resolve_wake_call_settings(&self.app, provider, &model);
-        let prompt_budget = match resolve_prompt_budget_for(&self.app, provider, &model, call) {
+        let call = resolve_wake_call_settings(provider, &model);
+        let prompt_budget = match resolve_prompt_budget_for(provider, &model, call) {
             Ok(tokens) => tokens,
             Err(refusal) => {
                 log::warn!(target: LOG_TARGET, "a wake came due with a budget it cannot use: {refusal:?}");
@@ -586,7 +586,7 @@ impl WakeLoop {
         // The person's own rules, read fresh for each turn. Nobody watches this one, so it doesn't run
         // without rules that are there and can't be read: a wake keeps its rows and tries again later.
         let cmdr_md = read_cmdr_md_unattended().map_err(NoSlot::RulesUnreadable)?;
-        let chat_memory_tokens = chat_memory_tokens(&self.app, provider, &model).unwrap_or(prompt_budget);
+        let chat_memory_tokens = chat_memory_tokens(provider, &model).unwrap_or(prompt_budget);
         Ok(PendingSlot {
             cmdr_md,
             llm,

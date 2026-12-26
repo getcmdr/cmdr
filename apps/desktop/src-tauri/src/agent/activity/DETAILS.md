@@ -20,7 +20,7 @@ text from it, never the content; its own window, like the transfer queue.
 - **The operation log** (`operation-log.db`): ops whose initiator is `agent` / `agent_edited` (Ask Cmdr) or
   `ai_client` (an outside client), through `cmdr_operation_log::query::operations_started_by` (keyset).
 - **The security log** (`security-events.jsonl` plus its `.1`): consent given and withdrawn, the MCP server switch,
-  refused MCP requests, outside clients' content reads, and content refusals (`page::security_activity` is the list;
+  refused MCP requests, outside clients' content reads, and content refusals (`../../host_wiring/agent/security.rs` is the list;
   everything else is skipped). Re-read per page: the file is at most about 2 MiB. Ids are line positions from the
   oldest kept line, so a rotation may repeat or skip one line across a page boundary.
 
@@ -40,7 +40,7 @@ have shown theirs (`at < A`). Second-stamped stores (proposals, operations) conv
 ## Push
 
 `activity-changed` (`{ store }`, no path or content) fires on an `agent_activity` insert, on any `suggestions-changed`
-(proposals), on `operations-changed`, and on a recorded security event the view shows (a `security_log` subscriber).
+(proposals), on `operations-changed`, and on a recorded security event the view shows (`FromApp`'s security subscriber).
 The window refetches its first page on it.
 
 ## Retention

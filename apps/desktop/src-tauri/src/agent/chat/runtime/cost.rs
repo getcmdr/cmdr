@@ -23,7 +23,7 @@ use crate::agent::store::{self, CostRecord};
 pub(super) fn meter_cost(conn: &rusqlite::Connection, params: &TurnParams<'_>, usage: AgentUsage) -> MeteredCall {
     let priced = pricing::price_call(params.provider, &params.model, usage);
     // What a call cost and how much of its prompt came from the cache: the one line that shows
-    // the prompt cache working (`agent/llm/DETAILS.md` § Prompt caching).
+    // the prompt cache working (`agent_llm/DETAILS.md` § Prompt caching).
     log::debug!(
         target: LOG_TARGET,
         "metered a call: model={}, prompt={} (cache read {}, cache write {}), completion={}, cost_micros={}, priced={}",

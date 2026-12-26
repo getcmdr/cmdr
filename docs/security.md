@@ -671,7 +671,7 @@ takes values in, where a row the user didn't retype is sent as `null` ("keep"). 
 - **No secret on screen, in a log, or in a report, even from a gateway that echoes the request.** Every provider error
   body is scrubbed of the key and every header value in `map_genai_error`; genai's own streamer lines (which print that
   body raw) are dropped by `logging::dispatch::never_logged`; `llm_log` redacts every value under a `headers` map but
-  `content-type` and `accept`. `agent/llm/leak_test.rs` drives every path against echoing servers and asserts the
+  `content-type` and `accept`. `agent_llm/leak_test.rs` drives every path against echoing servers and asserts the
   markers reach none of them.
 - **No secret rides a redirect to another host.** reqwest strips only its own auth headers on a cross-host hop, so while
   custom headers are set, both AI clients follow only same-origin hops (`ai/client/http.rs`).

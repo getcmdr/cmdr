@@ -538,11 +538,14 @@ fn a_server_group_in_a_thread(conn: &Connection) -> (i64, i64) {
 #[test]
 fn proposing_a_server_group_counts_as_a_proposal() {
     let conn = migrated_conn();
-    analytics::take_captured();
+    crate::suggested_ops::analytics::take_captured();
 
     a_server_group_in_a_thread(&conn);
 
-    assert_eq!(analytics::take_captured(), ["suggestion_group_proposed"]);
+    assert_eq!(
+        crate::suggested_ops::analytics::take_captured(),
+        ["suggestion_group_proposed"]
+    );
 }
 
 /// The agent hears a "no" to a server card, named by protocol and server, with no count.

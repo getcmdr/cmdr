@@ -105,7 +105,7 @@ anyway.
 once or the settings row describes a cadence the loop does not run.
 
 **A change arrives as a control message, never as a poll.** Once the settings store holds a change to
-`askCmdr.proactive` or `askCmdr.wakeDelay` and has saved it, `settings::store_watch` calls `agent::follow_settings_move`,
+`askCmdr.proactive` or `askCmdr.wakeDelay` and has saved it, `settings::store_watch` calls `agent_follows::settings_move`,
 which sends `WakeControl::SettingsChanged`; the writer thread re-reads and the loop recomputes its park, so a shortened
 cadence re-arms the timer immediately. The save comes first because the loop re-reads the FILE.
 
@@ -222,7 +222,7 @@ for as long as the block stayed expanded. Measured 2026-09-06 on a dev `main.db`
 `Digest::to_wire()`, a `WakeDigest` (`agent/llm/types.rs`) carrying folders, four counts each, and the rollups.
 `AgentPart::WakeDigest` is the transcript part it rides in, and `UserTurn::Wake` is how `run_turn` is handed one.
 
-**Decision**: the wake persists structure and renders English only at the provider boundary (`genai_impl.rs` maps the
+**Decision**: the wake persists structure and renders English only at the provider boundary (`agent_llm/genai_impl.rs` maps the
 part to a `ContentPart::Text`). **Why**: the rail shows that first message in ten locales, and a `main.db` row outlives
 every locale pass we will ever run, so an English sentence stored there could never be translated. It also keeps the
 prompt's wording free to change without rewriting anybody's history. The rail's own copy is
@@ -306,7 +306,7 @@ host) maps to `Off`: an answer already given, so silent, and the stored backlog 
 **`AgentGates.ask_cmdr` is a tri-state `AskCmdrSwitch`, not a bool, for the same reason.** Under `DisableAI` the
 policy overlay pins `askCmdr.enabled` off; as a bool that read exactly like the person switching Ask Cmdr off, and
 `AskCmdrOff` purges the backlog, so a profile would have deleted what removing it should bring back (the policy
-overlays, it never rewrites). `settings::load_ask_cmdr_switch` keeps the two apart: the person's own `Off` is
+overlays, it never rewrites). `AskCmdrSwitch` (`crates/cmdr-main-db/src/switch.rs`) keeps the two apart: the person's own `Off` is
 `AskCmdrOff` (purges), a `ManagedOff` (stored on, pinned off) is `Off` (silent, keeps the backlog).
 
 **Silence lies under a pending FDA decision**: a user who declined and a user with a tidy Downloads folder see the
@@ -322,7 +322,7 @@ need every answer.
 
 **The precedence is `AskCmdrOff` → `Off` → `NeedsCloudConsent` → `NeedsFullDiskAccess` → `NeedsApiKey` → `Ready`.**
 `AskCmdrOff` reads `askCmdr.enabled` (absent reads off); `Off` and `NeedsCloudConsent` come from the same provider
-resolution a send performs (`ai::manager::resolve_backend`, which enforces cloud consent), so they can't both hold.
+resolution a send performs (`ai::manager`, which enforces cloud consent), so they can't both hold.
 
 ⚠️ **Ask Cmdr off outranks `Off` and `NeedsCloudConsent` even though all three render the same**, so the ordering is
 invisible to the user and decided entirely by what each state DOES: only `AskCmdrOff` takes the stored backlog away.
@@ -533,7 +533,7 @@ website at the endpoint, `ERR-V6AR3`), `ModelNotFound` (an API's 404: a retired 
 `WakeCompletion::ProviderRefused`: all are settled facts rather than something worth retrying at the ordinary pace.
 The verdict rides home on the `WakeFinished` message the turn thread already sends, which is the only path by which a
 provider's answer reaches the scheduler. The 404 and 4xx split comes from `ai::client::classify` by status
-(`../llm/DETAILS.md` § Error mapping); before it, both hid in the catch-all `Provider`, which is what #1090's two
+(`../../agent_llm/DETAILS.md` § Error mapping); before it, both hid in the catch-all `Provider`, which is what #1090's two
 installs were retrying.
 
 ⚠️ **Transient failures must NOT fold in here.** `Unavailable`, `Timeout`, `UnfinishedReply`, `BudgetExhausted`, and
@@ -552,7 +552,7 @@ the loop quiet on its own.
 **Fixing the provider is felt at once.** `SettingsChanged`, `ReadinessChanged`, and `ProviderChanged` clear the stamp
 and end both streaks. ⚠️ Readiness only announces a gate MOVING, and a bad key swapped for a good one, or a retired model
 for a served one, is `Ready` both times, so `ProviderChanged` is what carries that fix: `ai::manager::configure_ai` sends
-it on every AI settings push (provider, key, base URL, model), and `agent::follow_settings_move` on
+it on every AI settings push (provider, key, base URL, model), and `agent_follows::settings_move` on
 `askCmdr.interactiveModel` (`FreshKeyMove::AgentModel`).
 
 **A run of refusals tells the person, once, in the status corner.** At `REFUSALS_BEFORE_NOTICE` (two) settled
@@ -615,7 +615,7 @@ batch's own instant, ❌ never a window start**.
 ## Readiness is a cached atomic
 
 `snapshot.rs` keeps one `AtomicU8`, refreshed by `refresh_readiness` on the Ask Cmdr switch
-(`agent::follow_settings_move`, once `settings.json` holds it), on every cloud consent write (`ai::cloud_consent`), on the Full Disk
+(`agent_follows::settings_move`, once `settings.json` holds it), on every cloud consent write (`ai::cloud_consent`), on the Full Disk
 Access decision, and on `configure_ai`. The `ai` side reaches it through `../../ai_effects.rs`, since `ai` can't name
 this module. ⚠️ Reading `WakeReadiness` per batch would mean a
 `settings.json` read and a SQLite round trip on the live loop's path, since cloud consent lives in

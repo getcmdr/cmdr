@@ -3,20 +3,14 @@
 //!
 //! [`AgentLlm::respond`] makes one cold, self-contained streaming call;
 //! [`AgentLlm::refresh_cache`] keeps its cached prompt alive where the provider documents how. Provider types never cross this boundary — the genai coupling is sealed
-//! inside [`genai_impl`], and the deterministic [`fake`] lets the whole runtime run
+//! in the app (`agent_llm/genai_impl.rs`), and the deterministic [`fake`] lets the whole runtime run
 //! with zero network. The typed message-part model lives in [`types`]; its
 //! non-negotiable shape (opaque provider state rides on the part that owns it) is
 //! documented there and in `CLAUDE.md`.
 
 pub mod cache_refresh;
 pub mod fake;
-pub mod genai_impl;
 pub mod types;
-
-#[cfg(test)]
-mod leak_test;
-#[cfg(test)]
-mod live_smoke_test;
 
 use futures_util::future::{BoxFuture, FutureExt};
 use futures_util::stream::BoxStream;

@@ -18,12 +18,12 @@
 //!
 //! ```sh
 //! ANTHROPIC_API_KEY=$(secret ANTHROPIC_API_KEY_CMDR_DEV) \
-//!   cargo nextest run --lib --run-ignored only agent::llm::live_smoke_test
-//! OPENAI_API_KEY=$(secret OPENAI_API_KEY)   cargo nextest run --lib --run-ignored only agent::llm::live_smoke_test::smoke_openai
-//! GEMINI_API_KEY=$(secret GEMINI_API_KEY)   cargo nextest run --lib --run-ignored only agent::llm::live_smoke_test::smoke_gemini
+//!   cargo nextest run --lib --run-ignored only agent_llm::live_smoke_test
+//! OPENAI_API_KEY=$(secret OPENAI_API_KEY)   cargo nextest run --lib --run-ignored only agent_llm::live_smoke_test::smoke_openai
+//! GEMINI_API_KEY=$(secret GEMINI_API_KEY)   cargo nextest run --lib --run-ignored only agent_llm::live_smoke_test::smoke_gemini
 //! # Other loops read MISTRAL_API_KEY, GROQ_API_KEY, FIREWORKS_AI_API_KEY, OPENROUTER_API_KEY.
 //! # Local: point at a running Cmdr llama-server.
-//! LLAMA_PORT=18437 cargo nextest run --lib --run-ignored only agent::llm::live_smoke_test::smoke_local
+//! LLAMA_PORT=18437 cargo nextest run --lib --run-ignored only agent_llm::live_smoke_test::smoke_local
 //! ```
 
 use futures_util::stream::StreamExt;
@@ -31,9 +31,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::ai::client::AiBackend;
 
-use super::AgentLlm;
 use super::genai_impl::GenaiAgentLlm;
-use super::types::{
+use crate::agent::llm::AgentLlm;
+use crate::agent::llm::types::{
     AgentDelta, AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentUsage, ProviderTag, ReasoningEffort,
 };
 use crate::tools::{AgentToolResult, ToolDeclaration, ToolId};
@@ -659,7 +659,7 @@ struct DeferredRun {
 
 /// The answer a tool-search call gets for real, through the pair's own handlers and the schema gate, and
 /// a canned yes for the tool it reaches. Nothing touches an app, so nothing here moves a pane.
-async fn answer_deferred_call(effective: &super::types::AgentToolCall) -> serde_json::Value {
+async fn answer_deferred_call(effective: &crate::agent::llm::types::AgentToolCall) -> serde_json::Value {
     let refused = |error: crate::tools::ToolError| serde_json::json!({ "problem": error.message, "data": error.data });
     let name = effective.tool.as_wire_name();
     if crate::tools::tool_access(name).is_none() {

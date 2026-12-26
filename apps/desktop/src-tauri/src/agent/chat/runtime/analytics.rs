@@ -14,18 +14,18 @@ use serde_json::{Value, json};
 
 use super::types::{TurnParams, TurnResult, TurnTally};
 use crate::agent::chat::stream::AgentErrorKindView;
+use crate::agent::from_app::from_app;
 use crate::agent::llm::types::ProviderTag;
 use crate::agent::store::TurnLimitKind;
-use crate::analytics::item_count_bucket;
 
 /// Reports one finished turn.
 pub(super) fn turn_finished(params: &TurnParams<'_>, result: &TurnResult, tally: &TurnTally) {
-    let preset = crate::ai::state::get_cloud_provider_id();
-    crate::analytics::events::capture("ask_cmdr_turn", turn_props(params, &preset, result, tally));
+    let preset = (from_app().ai.cloud_preset)();
+    (from_app().counts.ask_cmdr_turn)(turn_props(params, &preset, result, tally));
 }
 
 /// The event's properties. Pure (no I/O, no gating), so the vocabulary is unit-testable
-/// without a running app — the same split `analytics/events.rs` uses for the body. `preset` is
+/// without a running app — the same split the app's `analytics/events.rs` uses for the body. `preset` is
 /// the cloud provider preset id (`ai.cloudProvider`), which the heartbeat's config shape already
 /// ships as categorical.
 fn turn_props(params: &TurnParams<'_>, preset: &str, result: &TurnResult, tally: &TurnTally) -> Value {
@@ -34,6 +34,7 @@ fn turn_props(params: &TurnParams<'_>, preset: &str, result: &TurnResult, tally:
         TurnResult::Cancelled => ("cancelled", "none"),
         TurnResult::Failed(kind) => ("failed", kind.as_token()),
     };
+    let bucket = from_app().counts.bucket;
     let local = params.provider == ProviderTag::Local;
     json!({
         "origin": params.origin.as_token(),
@@ -42,11 +43,11 @@ fn turn_props(params: &TurnParams<'_>, preset: &str, result: &TurnResult, tally:
         "provider": params.provider.as_token(),
         "preset": if local { "local" } else { preset_token(preset) },
         "model": if local { "local" } else { model_token(preset, &params.model) },
-        "tool_turns": item_count_bucket(tally.tool_turns),
-        "proposals": item_count_bucket(tally.proposals),
+        "tool_turns": bucket(tally.tool_turns),
+        "proposals": bucket(tally.proposals),
         // How busy the provider and model ran (`retry.rs`), and whether a call went quiet for the
         // whole stall window: the two "high demand" signals the Gemini default is judged by.
-        "busy_retries": item_count_bucket(tally.busy_retries as usize),
+        "busy_retries": bucket(tally.busy_retries as usize),
         "stalled": tally.limit.is_some_and(|limit| limit.kind == TurnLimitKind::Stalled),
     })
 }
@@ -105,11 +106,12 @@ fn model_token<'a>(preset: &str, model: &'a str) -> &'a str {
 /// funnel is invisible and "nobody configured a provider" looks identical to "nobody opened
 /// the rail". Same event and same prop names as a turn, so one insight covers both.
 pub(crate) fn send_refused(kind: AgentErrorKindView) {
-    crate::analytics::events::capture("ask_cmdr_turn", refusal_props(kind));
+    (from_app().counts.ask_cmdr_turn)(refusal_props(kind));
 }
 
 /// The refusal's properties. Pure, for the same reason [`turn_props`] is.
 fn refusal_props(kind: AgentErrorKindView) -> Value {
+    let bucket = from_app().counts.bucket;
     json!({
         // A refusal can only come from the composer; a wake never reaches this path.
         "origin": "text",
@@ -120,9 +122,9 @@ fn refusal_props(kind: AgentErrorKindView) -> Value {
         "provider": "unresolved",
         "preset": "unresolved",
         "model": "unresolved",
-        "tool_turns": item_count_bucket(0),
-        "proposals": item_count_bucket(0),
-        "busy_retries": item_count_bucket(0),
+        "tool_turns": bucket(0),
+        "proposals": bucket(0),
+        "busy_retries": bucket(0),
         "stalled": false,
     })
 }

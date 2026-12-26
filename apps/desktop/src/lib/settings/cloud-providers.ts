@@ -151,7 +151,7 @@ export const cloudProviderPresets: CloudProviderPreset[] = [
     effortTerm: 'reasoningEffort',
     baseUrl: 'https://api.mistral.ai/v1',
     // Not `mistral-small-latest`: a free workspace gets `x-ratelimit-limit-req-minute: 0` on it, so
-    // every call 429s, while Ministral answers on free keys (`agent/llm/DETAILS.md` § Tests).
+    // every call 429s, while Ministral answers on free keys (`agent_llm/DETAILS.md` § Tests).
     defaultModel: 'ministral-14b-latest',
     requiresApiKey: true,
     setup: {

@@ -621,12 +621,12 @@ async fn an_approval_is_counted_once_when_it_starts_and_not_when_the_engine_refu
     ensure_root_volume();
     let dir = TestDir::new("bridge_counted_at_start");
     let (conn, reporting, group_id) = vanished_rename_group(&dir);
-    super::super::analytics::take_captured();
+    crate::suggested_ops::analytics::take_captured();
 
     let refused = approve(&conn, reporting, group_id).await;
     assert!(matches!(refused, super::ApprovalOutcome::Refused(_)), "{refused:?}");
     assert_eq!(
-        super::super::analytics::take_captured(),
+        crate::suggested_ops::analytics::take_captured(),
         Vec::<String>::new(),
         "nothing ran, so nothing was approved"
     );
@@ -639,7 +639,7 @@ async fn an_approval_is_counted_once_when_it_starts_and_not_when_the_engine_refu
     assert!(matches!(started, super::ApprovalOutcome::Started(_)), "{started:?}");
 
     assert_eq!(
-        super::super::analytics::take_captured(),
+        crate::suggested_ops::analytics::take_captured(),
         vec!["suggestion_group_approved".to_string()],
         "one group ran, so one approval"
     );

@@ -1,11 +1,12 @@
-# What `agent` still needs from the app
+# What `agent` needs from the app
 
-The plan for turning `apps/desktop/src-tauri/src/agent/` into a crate (#2051, step 4): every app module that production
+The map for turning `apps/desktop/src-tauri/src/agent/` into a crate (#2051, step 4): every app module that production
 code in `agent` names, how often, and the way out. Counted with the graph behind `module-pairs` (`buildAppModuleGraph`,
-tests and comments left out). `tools` (69 references) isn't in the count: it becomes a crate's name when it moves
-(`tools-crate-ties.md`).
+tests and comments left out). `tools` (69 references at the start) isn't in the count: it becomes a crate's name when it
+moves (`tools-crate-ties.md`).
 
-**102 references to 23 modules at the start.**
+**102 references to 23 modules at the start (2026-12-26), 0 now.** `agent` names `tools` 68 times, and nothing else of
+the app.
 
 The ways out:
 
@@ -15,6 +16,8 @@ The ways out:
 - **thin layer**: the code in `agent` that names it moves up into the app, and `agent` never sees it.
 
 ## Every module, largest first
+
+The counts are the ones at the start; each line says where its references went.
 
 - `ai` (28): `chat/session.rs` (16), `chat/slot_status.rs` (4), `llm/genai_impl.rs` (3), `wake/snapshot.rs` (2),
   `chat/budget.rs`, `chat/effort.rs`, `chat/runtime/analytics.rs`. Thin layer: the genai adapter, which wraps `ai`'s
@@ -48,3 +51,18 @@ The ways out:
 - `config` (1): `mod.rs`. Handed in: the data folder.
 - `app_text`, `search` (1 each): `line/`. Down already: `cmdr_fs::app_path::app_text`, `cmdr_search::query`.
 - `native_text` (1): `chat/runtime/cmdr_md.rs`. The environment variable is read as an `OsStr`.
+
+## Beyond the module ties
+
+What the graph doesn't count, and the move still has to answer:
+
+- **`tauri`**: `agent` takes an `AppHandle` to emit its events and to reach managed state. `cmdr-` crates carry no
+  `tauri` (`index-crate-isolation`), so the emits and the state lookups need a seam of their own, or the crate stays
+  outside that rule.
+- **Tests that name the app**: `chat/runtime/tests.rs`, `suggestion_answers/`, and `wake/` drive the app's own answers
+  (`host_wiring::agent::for_tests`, `ai`, `settings`). They move up beside the wiring, or get answers of their own.
+- **Log targets that are module paths** (`cmdr_lib::agent::…`): lines without a `target:` change theirs with the crate,
+  so `RUST_LOG` recipes and the report dispatch's filters need a look.
+- **Nothing holds the count at zero.** `module-pairs` fails only when a new reference closes a loop.
+- **The prompts' path** (`desktop-prompt-lint`, `scripts/lane-markers/`) and the path keys in
+  `app-path-native-crossing-allowlist.json` follow the directory.

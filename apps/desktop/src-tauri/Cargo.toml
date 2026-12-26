@@ -343,7 +343,7 @@ rand = "0.10"
 # minors, so pin exact to avoid surprise breakage on `cargo update`. 0.7 is what lets reasoning
 # survive a tool loop: Anthropic signed and redacted thinking blocks, OpenAI Responses encrypted
 # reasoning items, Gemini per-part thought signatures, Mistral `thinking` chunks, and OpenRouter's
-# streamed `reasoning_details` round-trip (`src/agent/llm/DETAILS.md` § Reasoning round-trip).
+# streamed `reasoning_details` round-trip (`src/agent_llm/DETAILS.md` § Reasoning round-trip).
 # Solo maintainer; MIT/Apache-2.0; ~25k LOC if we ever need to fork.
 genai = "=0.7.7"
 # Type-safe IPC: typed Rust↔TS bindings for tauri commands and events.

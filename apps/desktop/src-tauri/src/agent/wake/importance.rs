@@ -84,9 +84,7 @@ impl StorePlace {
         let root = if volume_id.as_str() == ROOT_VOLUME_ID {
             Some(cmdr_fs::mount_layout::boot_volume_root())
         } else {
-            crate::volume_registry::get_volume_manager()
-                .get(volume_id)
-                .map(|volume| volume.root().wire().into_owned())
+            (crate::agent::from_app::from_app().volume_root)(volume_id)
         };
         StorePlace {
             root,

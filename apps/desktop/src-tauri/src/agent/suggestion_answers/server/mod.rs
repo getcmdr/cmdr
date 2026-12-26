@@ -231,7 +231,7 @@ pub(crate) async fn approve_server_within(
     if mark_server_group_completed(conn, group_id, None)? != CompleteOutcome::Completed {
         log::warn!(target: LOG_TARGET, "server group {group_id} saved but was no longer approved to complete");
     }
-    crate::suggested_ops::analytics::group_approved(claimed.group.verb, 0);
+    (crate::agent::from_app::from_app().counts.suggestion_approved)(claimed.group.verb, 0);
     crate::agent::outcomes::record_completion(conn, memory, group_id, now);
     Ok(ServerApprovalOutcome::Saved {
         volume_id: planned.volume_id,

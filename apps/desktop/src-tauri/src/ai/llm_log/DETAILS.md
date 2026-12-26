@@ -6,7 +6,7 @@ gateway for Ask Cmdr's LLM traffic.
 ## The seam: one tap, all traffic
 
 All LLM traffic flows through [`crate::ai::client::AiBackend`](../client.rs) — the agent (via
-`agent/llm/genai_impl.rs`'s `exec_chat_stream_request`) and the legacy one-shot helpers (folder suggestions, the two
+`agent_llm/genai_impl.rs`'s `exec_chat_stream_request`) and the legacy one-shot helpers (folder suggestions, the two
 translate commands, via `chat_completion` / `chat_completion_stream`). The tap lives in those three dispatch functions:
 each serializes the outgoing genai `ChatRequest` and calls `log_request` before dispatch, then logs the response after
 (non-stream) or on the stream's `End` event (streaming, via `wrap_stream_with_response_log`).

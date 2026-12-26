@@ -381,7 +381,7 @@ normalize to the family they name. Ollama, LM Studio, and an unconfigured Custom
 window is whatever the user's own server was started with, and the conservative default is the honest answer.
 
 **A chat memory change never moves a turn in flight** (the spend limit does: § Budgets and cancellation). The choice is read fresh per send
-(`settings::load_ask_cmdr_chat_memory_size`) and the resolved number rides `TurnParams::prompt_budget` as a value, the
+(`FromApp`'s settings) and the resolved number rides `TurnParams::prompt_budget` as a value, the
 same shape as the interactive model override.
 
 ### Reasoning effort and the reply's room (`effort.rs`)
@@ -420,7 +420,7 @@ which rides `TurnParams.call` into every `respond` of the turn.
   default-high thinking gets High's room; a background sweep never inherits the user's pick. The wake's budget is sized
   with that same call (`resolve_prompt_budget_for`).
 - **Metering** already counts thinking as output: `completion_tokens` includes reasoning on every provider, and
-  `genai_impl::map_usage` covers Gemini's thoughts-only gap (`../llm/DETAILS.md` § Reasoning effort).
+  `agent_llm::genai_impl::map_usage` covers Gemini's thoughts-only gap (`../llm/DETAILS.md` § Reasoning effort).
 
 ### A local window too small to use
 
@@ -459,7 +459,7 @@ over the same prefix parts a send reads (`runtime::PrefixParts`, so the two can'
 send would resolve. It's the honest floor, since every call carries the whole prefix. The same command answers whether
 a provider is set up at all (`ProviderReadiness`: setup only; consent is the rail gate's question and a managed refusal
 the send's) and how the next call is priced, so a new chat's footer says "free", "about $0", or "cost unknown" from the
-start. The E2E fake reads as ready there, from the same `test_mode::ask_cmdr_fake_active` accessor `resolve_agent_llm`
+start. The E2E fake reads as ready there, from the same `FromApp::fake_active` answer `resolve_agent_llm`
 gates on, so "send allowed" and "send answered" can't disagree.
 
 Each `ContextUsage` stamps `conversations.last_prompt_tokens` / `last_prompt_budget` (store migration v3, nullable, no
@@ -584,7 +584,7 @@ turn as `AgentErrorKind::ProviderBusy` (wire `providerBusy`), whose line names t
 so nothing is stored (crash case b) and the user sends again.
 
 - ⚠️ **Only before anything streamed.** genai delivers the 503 as the stream's FIRST error, after the call opened
-  (verified against genai 0.7.2's Gemini adapter, `../llm/genai_impl/tests/overloaded.rs`, 2026-11-05; a `Start` keep-alive
+  (verified against genai 0.7.2's Gemini adapter, `../../agent_llm/genai_impl/tests/overloaded.rs`, 2026-11-05; a `Start` keep-alive
   comes first), so the check reads the consumed stream (`StreamOutcome::overloaded_before_streaming`) as well as a
   call that failed to open. "Streamed" means the rail saw something: text, a reasoning tick, a tool line. A keep-alive
   doesn't count. A reply that already showed something is never sent again: it would repeat on screen, and a tool may
@@ -755,7 +755,7 @@ state is unambiguous:
 - **(a)** assistant text before a non-`End` termination (a provider drop, a crash) is
   discarded — no assistant row — and the UI gets `AgentErrorKind::UnfinishedReply`. An `End`
   whose message carries NO parts takes this same path: it's what a degenerate provider turn
-  reduces to once `llm/genai_impl.rs` drops a nameless tool call, and persisting it would
+  reduces to once `agent_llm/genai_impl.rs` drops a nameless tool call, and persisting it would
   show a blank bubble and call it an answer.
   A stream that said nothing at all first asks the endpoint what answers there, and a web page
   ends the turn as `NotAnAiApi` instead (`../../ai/DETAILS.md`, the `client.rs` entry).
@@ -931,7 +931,7 @@ distinguished from a crash). All return `TurnResult::Cancelled`, whose one termi
 impl also ends its stream on the token). Regression anchor:
 `stop_ends_a_model_call_that_never_answers`. A tool call meets Stop in `dispatch_until_stopped`
 (§ Stop reaches every tool call); a `Propose` or `Memory` call finishes first. Turning Ask Cmdr
-off trips every turn (`cancel::stop_all_unless_on`, from `agent::follow_settings_move`): the rail
+off trips every turn (`cancel::stop_all_unless_on`, from `agent_follows::settings_move`): the rail
 then shows its gate where the composer was, so a running turn would have no Stop left to press.
 Revoking cloud consent does the same (`ai::cloud_consent`, through `ai_effects.rs`). ❗ A send
 and a wake read `cancel::stops_seen()` before their gates and register with it, so a stop that lands

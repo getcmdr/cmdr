@@ -26,6 +26,7 @@ use crate::agent::chat::runtime::{
 };
 use crate::agent::chat::session::{capture_envelope, local_offset};
 use crate::agent::chat::stream::{AskCmdrStreamEvent, emit_turn_event, forward_to_windows};
+use crate::agent::from_app::{from_app, report_error};
 use crate::agent::llm::AgentLlm;
 use crate::agent::llm::types::ProviderTag;
 use cmdr_main_db::types::TurnOrigin;
@@ -157,7 +158,7 @@ pub(super) fn spawn(app: AppHandle, slot: ResolvedSlot, turn: BackgroundTurn) {
             let completion = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
                 Ok(runtime) => runtime.block_on(run(app, slot, &turn)),
                 Err(e) => {
-                    crate::log_error!(target: LOG_TARGET, "building the background turn's runtime failed: {e}");
+                    report_error!(target: LOG_TARGET, "building the background turn's runtime failed: {e}");
                     let (tier, folders) = turn.scale();
                     record_outcome(turn.token("unavailable"), tier, folders, 0);
                     turn.unanswered()
@@ -169,7 +170,7 @@ pub(super) fn spawn(app: AppHandle, slot: ResolvedSlot, turn: BackgroundTurn) {
             send_control(WakeControl::WakeFinished(completion));
         });
     if let Err(e) = spawned {
-        crate::log_error!(target: LOG_TARGET, "the wake thread did not start: {e}");
+        report_error!(target: LOG_TARGET, "the wake thread did not start: {e}");
         note_wake_finished();
         send_control(WakeControl::WakeFinished(WakeCompletion::Unanswered));
     }
@@ -208,7 +209,7 @@ async fn run(app: AppHandle, slot: ResolvedSlot, turn: &BackgroundTurn) -> WakeC
     // A wake reads the same memory the rail does. It is what keeps the agent from proposing
     // again what the user already turned down, which is the whole difference between a
     // colleague and a nag.
-    let memory = crate::agent::chat::session::memory_for_turn(&app, slot.prompt_budget);
+    let memory = crate::agent::chat::session::memory_for_turn(slot.prompt_budget);
     let params = RunWakeParams {
         memory: &memory,
         cmdr_md: slot.cmdr_md.as_deref(),
@@ -382,15 +383,13 @@ pub(super) fn record_outcome(outcome: &'static str, tier: Option<WakeTier>, fold
         target: LOG_TARGET,
         "wake {outcome}: tier {tier}, {folders} folder(s), {proposals} proposal(s)"
     );
-    crate::analytics::events::capture(
-        "agent_wake",
-        serde_json::json!({
-            "outcome": outcome,
-            "tier": tier,
-            "folders": crate::analytics::item_count_bucket(folders),
-            "proposals": crate::analytics::item_count_bucket(proposals),
-        }),
-    );
+    let counts = from_app().counts;
+    (counts.agent_wake)(serde_json::json!({
+        "outcome": outcome,
+        "tier": tier,
+        "folders": (counts.bucket)(folders),
+        "proposals": (counts.bucket)(proposals),
+    }));
 }
 
 #[cfg(test)]

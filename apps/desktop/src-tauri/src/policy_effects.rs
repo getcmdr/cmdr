@@ -83,7 +83,7 @@ mod tests {
 
         assert!(place("security_log::init(") < policy, "a launch entry needs its log");
         assert!(
-            place("ai::effects::connect(ai_effects::for_app(app.handle()))") < policy,
+            place("ai::effects::connect(ai_effects::all())") < policy,
             "a narrowing stops the running turns and the card's verdict"
         );
         for start in [

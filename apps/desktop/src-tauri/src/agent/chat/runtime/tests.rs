@@ -167,7 +167,7 @@ async fn withdrawing_cloud_ai_ends_a_running_turn() {
             crate::ai::cloud_consent::CloudAiConsentChanged
         ])
         .mount_events(app.handle());
-    crate::ai::effects::connect(crate::ai_effects::for_app(app.handle()));
+    crate::ai::effects::connect(crate::ai_effects::all());
     let conn = migrated_conn();
     let id = conversation(&conn);
     let llm = ProgrammableLlm::new(vec![Program::Tools {

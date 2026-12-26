@@ -5,8 +5,9 @@
 //! surface, so later proactive slices (proposals, notifications) grow here too.
 //! Its modules:
 //!
-//! - `llm`: the `AgentLlm` seam — the provider-agnostic trait, its
-//!   genai-backed impl, the deterministic fake, and the typed message-part model.
+//! - `from_app`: what the assistant needs of the running app, connected once at launch.
+//! - `llm`: the `AgentLlm` seam: the provider-agnostic trait, the deterministic fake, and the
+//!   typed message-part model. The real one, over the person's AI service, is the app's (`agent_llm`).
 //! - `store`: the conversations, messages, and spend in `cmdr_main_db`; `start(app)` opens it.
 //! - `suggestion_answers`: what the user's answer to a suggestion does (the claim, the operation or the
 //!   saved server it becomes, and what the agent learns).
@@ -22,6 +23,7 @@ pub mod activity;
 pub mod chat;
 pub mod compact;
 pub(crate) mod fence;
+pub(crate) mod from_app;
 pub mod line;
 pub mod llm;
 pub mod outcomes;
@@ -34,35 +36,16 @@ pub mod tool_gate;
 pub mod types;
 pub mod wake;
 
+use from_app::from_app;
 use tauri::{AppHandle, Manager};
 
-/// Follows a setting the agent reads fresh from `settings.json`, once the file holds the new value
-/// (`settings::store_watch` calls it, whichever window made the change).
-///
-/// - The Ask Cmdr switch: the send gate reads it per send, but the wake loop's readiness is a
-///   cached answer, so it's refreshed here. Switched off, every running turn stops too: the rail's
-///   gate replaces the composer, Stop button and all.
-/// - The proactive cadence: it drives a timer parked on the wake loop's own thread, so the loop
-///   has to hear it to re-read and re-arm (turning proactive on wakes a parked scheduler; a
-///   lengthened delay reaches the folders already queued, since the inbox merge is min-only).
-/// - Ask Cmdr's model: read fresh at use, but it lifts a backoff the wake loop holds against the
-///   old model (`wake/schedule.rs`).
-/// - The spend limit: the answer running or paused right now follows it.
-pub fn follow_settings_move(app: &AppHandle, moved: crate::settings::store_watch::FreshKeyMove) {
-    use crate::settings::store_watch::FreshKeyMove;
-    match moved {
-        FreshKeyMove::AskCmdrSwitch => {
-            // Readiness first: a wake that still reads the old answer then has the stop ahead of it.
-            wake::refresh_readiness(app);
-            chat::cancel::stop_all_unless_on(crate::settings::load_ask_cmdr_switch(app));
-        }
-        FreshKeyMove::WakeCadence => wake::send_control(wake::WakeControl::SettingsChanged),
-        FreshKeyMove::AgentModel => wake::send_control(wake::WakeControl::ProviderChanged),
-        FreshKeyMove::SpendPause => chat::spend_pause::refresh_limit(app),
-        // Not the agent's: `lib.rs` routes the theme to `themes::follow_selection` and background
-        // mode to `background::follow_settings`.
-        FreshKeyMove::ReadAtUse | FreshKeyMove::ActiveTheme | FreshKeyMove::Background => {}
-    }
+/// Follows Ask Cmdr's switch. The send gate reads it per send, but the wake loop's readiness is a
+/// cached answer, so it's refreshed here. Switched off, every running turn stops too: the rail's
+/// gate replaces the composer, Stop button and all.
+pub fn follow_switch() {
+    // Readiness first: a wake that still reads the old answer then has the stop ahead of it.
+    wake::refresh_readiness();
+    chat::cancel::stop_all_unless_on((from_app().settings.ask_cmdr)());
 }
 
 /// Open `main.db` and register the [`AgentDb`](cmdr_main_db::AgentDb) handle in managed state so the chat runtime
@@ -71,7 +54,7 @@ pub fn follow_settings_move(app: &AppHandle, moved: crate::settings::store_watch
 /// downgrade). Failure is non-fatal — the app runs without the agent store rather than
 /// refusing to start.
 pub fn start(app: &AppHandle) {
-    let data_dir = match crate::config::resolved_app_data_dir(app) {
+    let data_dir = match (from_app().data_dir)() {
         Ok(dir) => dir,
         Err(e) => {
             log::warn!(target: "agent::store", "agent store not started: {e}");
@@ -106,7 +89,7 @@ pub fn start(app: &AppHandle) {
             chat::runtime::register(app, db_path.clone());
             // The gates the wake loop reads are cached, and cloud consent lives in the DB that
             // just opened, so this is the first moment the answer can be anything but "no".
-            wake::refresh_readiness(app);
+            wake::refresh_readiness();
             // Bring up the loop that owns the inbox, its write connection, and the timer.
             // Rollups the indexer's tap sent before now are already waiting in the channel and
             // get consumed as soon as the thread comes up.

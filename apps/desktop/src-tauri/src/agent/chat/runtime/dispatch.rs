@@ -178,7 +178,7 @@ impl<R: Runtime> ToolDispatcher for AppHandleDispatcher<R> {
     }
 
     fn memory_root(&self) -> Option<PathBuf> {
-        crate::agent_memory::store_for(&self.app).map(|store| store.root().to_path_buf())
+        (crate::agent::from_app::from_app().memory)().map(|store| store.root().to_path_buf())
     }
 }
 

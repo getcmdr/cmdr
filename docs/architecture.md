@@ -359,16 +359,15 @@ All under `apps/desktop/src-tauri/src/`.
   over; the plugin stores are checked in `setup()` before anything loads them. See its
   `apps/desktop/src-tauri/src/state_recovery/CLAUDE.md`
 - `agent/`: The in-app AI agent, whose first user-facing slice is "Ask Cmdr" (a chat rail). Its `agent/llm/` holds the
-  provider-agnostic `AgentLlm` seam over the shipped `genai` client, its deterministic fake, and the typed message-part
-  model that keeps opaque provider reasoning state lossless. Its `agent/suggestion_answers/` is what the user's answer
-  to a suggestion does over the proposal spine. Its `agent/wake/` is the proactive half: the pure noticing pipeline plus
-  the thread that owns the inbox, the timer, and the wakes it hands off. Its `agent/outcomes.rs` closes the loop,
-  recording what the user did with each proposal on the two channels that reach them and the agent. Its
-  `agent/tool_gate.rs` dispatches the top-level `tools/` toolset, where `tools::policy::admit` alone decides
-  (`apps/desktop/src-tauri/src/tools/DETAILS.md` § The rule), and `agent/line/` says what the rail shows of each call.
-  Its `agent/activity/` is the activity view's merged history over the agent's stores, the operation log, and the
-  security log. The promise is in `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its
-  `apps/desktop/src-tauri/src/agent/CLAUDE.md`
+  provider-agnostic `AgentLlm` seam, its deterministic fake, and the typed message-part model that keeps opaque provider
+  reasoning state lossless. Its `agent/suggestion_answers/` is what the user's answer to a suggestion does over the
+  proposal spine. Its `agent/wake/` is the proactive half: the pure noticing pipeline plus the thread that owns the
+  inbox, the timer, and the wakes it hands off. Its `agent/outcomes.rs` closes the loop, recording what the user did
+  with each proposal on the two channels that reach them and the agent. Its `agent/tool_gate.rs` dispatches the
+  top-level `tools/` toolset, where `tools::policy::admit` alone decides (`apps/desktop/src-tauri/src/tools/DETAILS.md`
+  § The rule), and `agent/line/` says what the rail shows of each call. Its `agent/activity/` is the activity view's
+  merged history over the agent's stores, the operation log, and the security log. The promise is in
+  `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its `apps/desktop/src-tauri/src/agent/CLAUDE.md`
 - `suggested_ops/`: the app's half of `cmdr-suggested-ops`: the index and volumes it reads, the acceptance-rate metric,
   the `suggestions-changed` event, and reading the saved servers a card is checked against. See its
   `apps/desktop/src-tauri/src/suggested_ops/CLAUDE.md`
@@ -508,6 +507,9 @@ All under `apps/desktop/src-tauri/src/`.
 - `policy_effects.rs`: What a policy sets off at launch and on a change, in one ordered list: the security log, the
   stops (SMB encryption, the agent socket, AI), the windows' event, and themes. `lib.rs` hands it to
   `managed_policy::init`. See `apps/desktop/src-tauri/src/managed_policy/DETAILS.md` § What a change does
+- `agent_llm/`: The assistant's model: the AI service the person set up (`ai/`, over `genai`) as `agent/`'s `AgentLlm`.
+  See `apps/desktop/src-tauri/src/agent_llm/CLAUDE.md`
+- `agent_follows.rs`: Which moved setting makes the assistant re-read or stop. `lib.rs` hands it to `settings`
 - `ai_effects.rs`: What withdrawing cloud AI, or a move in AI's configuration, sets off above `ai/`: stopping the
   running Ask Cmdr turns and the card's verdict, and telling the wake loop. `lib.rs` hands it to `ai::effects::connect`.
   See `apps/desktop/src-tauri/src/ai/DETAILS.md` § Cloud AI consent

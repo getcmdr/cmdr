@@ -18,6 +18,7 @@ use serde::Serialize;
 use tokio::sync::{oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
+use crate::agent::from_app::from_app;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// How much one answer may spend before it asks, in estimated micro-USD: the user's
@@ -60,15 +61,15 @@ pub fn wall_clock() -> WallClock {
 /// The one limit every running answer follows, so a change in Settings reaches the answer on screen
 /// and not only the next message.
 static LIMIT: LazyLock<watch::Sender<SpendLimit>> =
-    LazyLock::new(|| watch::Sender::new(Some(crate::settings::DEFAULT_ASK_CMDR_SPEND_PAUSE_MICROS)));
+    LazyLock::new(|| watch::Sender::new(Some(from_app().settings.default_spend_pause)));
 
 /// Re-read the limit from the settings file and tell every running answer if it moved. Called at
-/// send, and when the setting changes (`agent::follow_settings_move`, once the file holds it). The
+/// send, and when the setting changes (`agent_follows::settings_move`, once the file holds it). The
 /// read happens under the channel's own lock, so a send that read the old file can't overwrite a
 /// change that landed right after.
-pub fn refresh_limit<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+pub fn refresh_limit() {
     LIMIT.send_if_modified(|limit| {
-        let stored = crate::settings::load_ask_cmdr_spend_pause_micros(app);
+        let stored = (from_app().settings.spend_pause)();
         std::mem::replace(limit, stored) != stored
     });
 }

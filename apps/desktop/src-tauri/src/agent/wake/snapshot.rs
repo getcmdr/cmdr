@@ -13,7 +13,7 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use tauri::{AppHandle, Runtime};
+use crate::agent::from_app::{ModelAnswer, from_app};
 
 use super::channel::{WakeControl, send_control};
 use super::{AgentGates, ProviderGate, WakeReadiness, readiness};
@@ -69,11 +69,11 @@ pub fn readiness_snapshot() -> WakeReadiness {
 /// answer. Announcing unconditionally would wake the loop on every settings save. The new value
 /// is not returned: [`readiness_snapshot`] is the one way to read it, so no caller can end up
 /// acting on a copy that a later refresh has already moved past.
-pub fn refresh_readiness<R: Runtime>(app: &AppHandle<R>) {
+pub fn refresh_readiness() {
     let gates = AgentGates {
-        ask_cmdr: crate::settings::load_ask_cmdr_switch(app),
-        fda_pending: crate::fda_gate::is_fda_pending_runtime(),
-        provider: provider_gate(app),
+        ask_cmdr: (from_app().settings.ask_cmdr)(),
+        fda_pending: (from_app().disk_access_pending)(),
+        provider: provider_gate(),
     };
     let next = readiness(gates);
     let previous = READINESS.swap(as_code(next), Ordering::Relaxed);
@@ -95,21 +95,20 @@ pub fn refresh_readiness<R: Runtime>(app: &AppHandle<R>) {
 /// `resolve_agent_llm` answers `Ok` under `CMDR_E2E_ASK_CMDR_FAKE` with `ai.provider` still off,
 /// so without the same branch here the gate would report `Off` for a slot that resolves fine, and
 /// no wake could ever run under the harness.
-fn provider_gate<R: Runtime>(app: &AppHandle<R>) -> ProviderGate {
-    if crate::test_mode::ask_cmdr_fake_active() {
+fn provider_gate() -> ProviderGate {
+    if (from_app().fake_active)() {
         return ProviderGate::Ready;
     }
-    use crate::ai::manager::BackendResolution;
-    let model_override = crate::settings::load_ask_cmdr_interactive_model(app);
-    match crate::ai::manager::resolve_backend_with_model(app, model_override.as_deref()) {
-        BackendResolution::Ready(_) => ProviderGate::Ready,
-        BackendResolution::Off => ProviderGate::Off,
-        BackendResolution::NoCloudConsent => ProviderGate::NeedsCloudConsent,
+    let model_override = (from_app().settings.model)();
+    match (from_app().ai.model)(model_override.as_deref()) {
+        ModelAnswer::Ready(_) => ProviderGate::Ready,
+        ModelAnswer::Off => ProviderGate::Off,
+        ModelAnswer::NoCloudConsent => ProviderGate::NeedsCloudConsent,
         // The organization's answer, already given: silent like the user's own "off", and the
         // stored backlog stays (the policy can lift again). `DisableAI` reaches readiness through
         // the switch first (`AskCmdrSwitch::ManagedOff`), with the same effect.
-        BackendResolution::Managed(_) => ProviderGate::Off,
-        BackendResolution::NotConfigured(_) | BackendResolution::UnknownProvider(_) => ProviderGate::NotConfigured,
+        ModelAnswer::Managed(_) => ProviderGate::Off,
+        ModelAnswer::NotConfigured => ProviderGate::NotConfigured,
     }
 }
 

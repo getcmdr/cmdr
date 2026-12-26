@@ -5,10 +5,10 @@
 use tauri::AppHandle;
 
 use crate::agent::chat::budget::{WindowSource, known_window};
-use crate::agent::chat::effort::{EffortLevel, KnowledgeSource, effort_options};
+use crate::agent::chat::effort::{EffortLevel, KnowledgeSource, ModelReport, effort_options};
 use crate::agent::chat::session::cloud_provider_tag;
 use crate::agent::llm::types::ProviderTag;
-use crate::ai::model_capabilities::{self, ModelCapabilities};
+use crate::ai::model_capabilities;
 
 /// Where the window Settings › AI shows came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
@@ -69,11 +69,11 @@ pub struct AiEffortOptions {
 #[specta::specta]
 pub fn get_ai_model_limits(app: AppHandle, provider_id: String, base_url: String, model: String) -> AiModelLimits {
     model_capabilities::refresh(&app, &provider_id, &base_url);
-    let reported = model_capabilities::lookup(&provider_id, &base_url, &model);
+    let reported = model_capabilities::lookup(&provider_id, &base_url, &model).map(crate::agent_llm::report_of);
     limits_for(&model, reported.as_ref())
 }
 
-fn limits_for(model: &str, reported: Option<&ModelCapabilities>) -> AiModelLimits {
+fn limits_for(model: &str, reported: Option<&ModelReport>) -> AiModelLimits {
     let reported_window = reported.and_then(|c| c.context_window_tokens);
     let provider = cloud_provider_tag(model);
     let window = known_window(provider, model, 0, reported_window.map(|t| t as usize));
@@ -88,7 +88,7 @@ fn limits_for(model: &str, reported: Option<&ModelCapabilities>) -> AiModelLimit
     }
 }
 
-fn effort_view(provider: ProviderTag, model: &str, reported: Option<&ModelCapabilities>) -> AiEffortOptions {
+fn effort_view(provider: ProviderTag, model: &str, reported: Option<&ModelReport>) -> AiEffortOptions {
     let level = |level: EffortLevel| match level {
         EffortLevel::Low => AiEffortLevel::Low,
         EffortLevel::Medium => AiEffortLevel::Medium,
@@ -113,10 +113,10 @@ mod tests {
 
     #[test]
     fn settings_shows_the_providers_window_or_the_tables_guess() {
-        let reported = ModelCapabilities {
+        let reported = ModelReport {
             context_window_tokens: Some(1_000_000),
             max_output_tokens: Some(128_000),
-            ..ModelCapabilities::default()
+            ..ModelReport::default()
         };
         let from_provider = limits_for("claude-sonnet-4-5", Some(&reported));
         assert_eq!(from_provider.context_window_tokens, Some(1_000_000));

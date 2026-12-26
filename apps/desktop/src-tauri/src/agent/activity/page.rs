@@ -14,15 +14,12 @@ use cmdr_operation_log::types::Initiator;
 use rusqlite::Connection;
 
 use super::wire::{
-    ActivityContentTool, ActivityCursor, ActivityDetail, ActivityEntry, ActivityFilter, ActivityKindFilter,
-    ActivityMcpRejection, ActivityMcpSwitchedBy, ActivityPage, ActivityProtectedContent, ActivitySource,
-    ActivitySourceFilter, ActivityStore, SecurityActivity,
+    ActivityCursor, ActivityDetail, ActivityEntry, ActivityFilter, ActivityKindFilter, ActivityPage, ActivitySource,
+    ActivitySourceFilter, ActivityStore,
 };
+use crate::agent::from_app::{SecurityLine, from_app};
 use crate::agent::store::activity::{ActivityRowFilter, StoredActivity, activity_before};
 use crate::agent::types::{ActivityActor, ActivityKind, ActivityTrigger};
-use crate::security_log::{
-    ContentTool, Initiator as SecurityInitiator, LogLine, McpRejection, ProtectedContent, SecurityEvent,
-};
 use cmdr_main_db::types::{ConversationOrigin, ProposalStatus, ProposalVerb};
 
 /// The most a page asks for, whatever the caller says.
@@ -411,13 +408,7 @@ fn read_security(lines: &[String], bound: Option<&Bound>, filter: &ActivityFilte
         if out.len() >= limit as usize {
             break;
         }
-        let Ok(parsed) = serde_json::from_str::<LogLine>(line) else {
-            continue;
-        };
-        let Some((source, event)) = security_activity(&parsed.event) else {
-            continue;
-        };
-        let Some(at_ms) = parsed.at.parse::<jiff::Timestamp>().ok().map(|ts| ts.as_millisecond()) else {
+        let Some(SecurityLine { at_ms, source, event }) = (from_app().security.read_line)(line) else {
             continue;
         };
         let id = format!("{index:010}");
@@ -439,107 +430,4 @@ fn read_security(lines: &[String], bound: Option<&Bound>, filter: &ActivityFilte
     // thread called it, so two close lines can land a millisecond out of order.
     out.sort_by_key(|entry| Reverse(sort_key(&entry.key)));
     out
-}
-
-/// The view's word for a security event, and who it was about; `None` for events that aren't about
-/// AI or outside clients (updates, SMB, policy, state files).
-pub(super) fn security_activity(event: &SecurityEvent) -> Option<(ActivitySource, SecurityActivity)> {
-    let outside = ActivitySource::OutsideClient { client_name: None };
-    Some(match event {
-        SecurityEvent::CloudAiConsentGiven => (ActivitySource::Person, SecurityActivity::CloudAiConsentGiven),
-        SecurityEvent::CloudAiConsentWithdrawn => (ActivitySource::Person, SecurityActivity::CloudAiConsentWithdrawn),
-        SecurityEvent::McpServerTurnedOn { by } => (
-            ActivitySource::Person,
-            SecurityActivity::McpServerTurnedOn { by: switched_by(*by) },
-        ),
-        SecurityEvent::McpServerTurnedOff { by } => (
-            ActivitySource::Person,
-            SecurityActivity::McpServerTurnedOff { by: switched_by(*by) },
-        ),
-        SecurityEvent::McpContentRead { tool } => (
-            outside,
-            SecurityActivity::McpContentRead {
-                tool: content_tool(*tool),
-            },
-        ),
-        SecurityEvent::McpRejectionsStarted { reason } => (
-            outside,
-            SecurityActivity::McpRejectionsStarted {
-                reason: rejection(*reason),
-            },
-        ),
-        SecurityEvent::McpRejectionsEnded { reason, count } => (
-            outside,
-            SecurityActivity::McpRejectionsEnded {
-                reason: rejection(*reason),
-                count: *count,
-            },
-        ),
-        SecurityEvent::ContentRefusalsStarted { tool, reason } => (
-            ActivitySource::Unattributed,
-            SecurityActivity::ContentRefusalsStarted {
-                tool: content_tool(*tool),
-                reason: protected(*reason),
-            },
-        ),
-        SecurityEvent::ContentRefusalsEnded { tool, reason, count } => (
-            ActivitySource::Unattributed,
-            SecurityActivity::ContentRefusalsEnded {
-                tool: content_tool(*tool),
-                reason: protected(*reason),
-                count: *count,
-            },
-        ),
-        SecurityEvent::ManagedPolicyApplied { .. }
-        | SecurityEvent::UpdateInstalled { .. }
-        | SecurityEvent::UpdateRefusedByPolicy { .. }
-        | SecurityEvent::UpdateSignatureInvalid { .. }
-        | SecurityEvent::SmbSignatureRejectionsStarted { .. }
-        | SecurityEvent::SmbSignatureRejectionsEnded { .. }
-        | SecurityEvent::SmbNegotiationRejectionsStarted { .. }
-        | SecurityEvent::SmbNegotiationRejectionsEnded { .. }
-        | SecurityEvent::RecordingTurnedOn { .. }
-        | SecurityEvent::RecordingTurnedOff { .. }
-        | SecurityEvent::StateFileRecovered { .. }
-        | SecurityEvent::AgentGrantsSetAside { .. } => return None,
-    })
-}
-
-fn switched_by(by: SecurityInitiator) -> ActivityMcpSwitchedBy {
-    match by {
-        SecurityInitiator::User => ActivityMcpSwitchedBy::Person,
-        SecurityInitiator::Launch => ActivityMcpSwitchedBy::Launch,
-    }
-}
-
-fn content_tool(tool: ContentTool) -> ActivityContentTool {
-    match tool {
-        ContentTool::InspectFile => ActivityContentTool::InspectFile,
-        ContentTool::ImageFacts => ActivityContentTool::ImageFacts,
-        ContentTool::SearchPhotos => ActivityContentTool::SearchPhotos,
-        ContentTool::MultiRename => ActivityContentTool::MultiRename,
-        ContentTool::CmdrLogs => ActivityContentTool::CmdrLogs,
-        ContentTool::AboutItem => ActivityContentTool::AboutItem,
-        ContentTool::FindCopies => ActivityContentTool::FindCopies,
-        ContentTool::AboutVerdict => ActivityContentTool::AboutVerdict,
-    }
-}
-
-fn rejection(reason: McpRejection) -> ActivityMcpRejection {
-    match reason {
-        McpRejection::MissingToken => ActivityMcpRejection::MissingToken,
-        McpRejection::WrongToken => ActivityMcpRejection::WrongToken,
-        McpRejection::NoTokenConfigured => ActivityMcpRejection::NoTokenConfigured,
-        McpRejection::ForeignOrigin => ActivityMcpRejection::ForeignOrigin,
-    }
-}
-
-fn protected(reason: ProtectedContent) -> ActivityProtectedContent {
-    match reason {
-        ProtectedContent::Credentials => ActivityProtectedContent::Credentials,
-        ProtectedContent::BrowserData => ActivityProtectedContent::BrowserData,
-        ProtectedContent::MessageStore => ActivityProtectedContent::MessageStore,
-        ProtectedContent::CmdrData => ActivityProtectedContent::CmdrData,
-        ProtectedContent::PrivateKey => ActivityProtectedContent::PrivateKey,
-    }
 }

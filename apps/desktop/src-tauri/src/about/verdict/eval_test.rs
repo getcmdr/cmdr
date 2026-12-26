@@ -245,7 +245,11 @@ async fn verdict_eval() {
             .await
             .unwrap_or_else(|problem| panic!("the model list didn't answer: {problem:?}"));
             for class in classes.iter().copied().filter(|c| *c != Class::Local) {
-                let reported = listed.capabilities.get(class.model());
+                let reported = listed
+                    .capabilities
+                    .get(class.model())
+                    .cloned()
+                    .map(crate::agent_llm::report_of);
                 assert!(
                     listed.ids.iter().any(|id| id == class.model()),
                     "{} isn't served",
@@ -254,7 +258,7 @@ async fn verdict_eval() {
                 let call = crate::agent::chat::session::verdict_call_settings_for(
                     class.provider(),
                     class.model(),
-                    reported,
+                    reported.as_ref(),
                     crate::about::verdict::gate::VERDICT_REPLY_TOKENS,
                 );
                 log::info!(target: "verdict_eval", "{}: {call:?}", class.model());

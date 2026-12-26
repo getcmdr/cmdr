@@ -172,7 +172,7 @@ pub async fn start_indexing_after_fda_decision(app: AppHandle) -> Result<(), Str
     crate::fda_gate::set_fda_pending(false);
     crate::volumes::cloud_watch::keep_watching();
     // Disk access is the wake loop's second gate, and it caches the answer.
-    crate::agent::wake::refresh_readiness(&app);
+    crate::agent::wake::refresh_readiness();
 
     crate::mtp::start_mtp_watcher(&app);
 
