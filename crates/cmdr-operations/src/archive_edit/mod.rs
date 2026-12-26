@@ -85,7 +85,7 @@ pub(crate) use routing::{archive_and_inner, ensure_archive_writable, join_inner_
 pub use {edit_error::EditError, remote::pull_apply_upload_swap};
 
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 
 #[cfg(test)]
 mod backslash_zip_tests;

@@ -170,16 +170,6 @@ impl LeftOutCounts {
         }
     }
 
-    /// `items` counted as [`LeftOut::AlreadyThere`] were left out for `why`: the caller knows more
-    /// than the engine that skipped them. More than are there are added.
-    pub(crate) fn explain(&mut self, why: LeftOut, items: usize) {
-        if let Some((_, unexplained)) = self.0.iter_mut().find(|(known, _)| *known == LeftOut::AlreadyThere) {
-            *unexplained = unexplained.saturating_sub(items);
-        }
-        self.0.retain(|(_, items)| *items > 0);
-        self.add(why, items);
-    }
-
     pub(crate) fn of(&self, why: LeftOut) -> usize {
         self.iter()
             .find(|(known, _)| *known == why)
@@ -268,14 +258,20 @@ impl Endings {
         let this = Self::default();
         let out_of_reach = completion.out_of_reach.as_ref().map_or(0, |items| items.skipped_files);
         let landed = ItemEnding::landed(completion.bytes_processed);
-        this.plan(completion.files_processed, completion.bytes_processed);
         this.record(
             landed,
             completion.files_processed.saturating_sub(completion.files_skipped),
         );
         this.record_left_out(&LeftOutCounts::said_by(completion, out_of_reach));
         this.record(ItemEnding::OutOfReach { bytes: 0 }, out_of_reach);
-        this.sources_left_out(completion.top_level_skipped.unwrap_or_default());
+        let top_level = completion.top_level_skipped.unwrap_or_default();
+        this.sources_left_out(top_level);
+        // Nobody can tell the kind of an item only when it had left before the driver started.
+        let mut totals = this.0.lock_ignore_poison();
+        totals.never_started = top_level.kind_unknown;
+        let planned = completion.files_processed.saturating_sub(top_level.kind_unknown);
+        totals.planned = Some((planned, completion.bytes_processed));
+        drop(totals);
         this
     }
 

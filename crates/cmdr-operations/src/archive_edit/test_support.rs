@@ -149,7 +149,7 @@ pub(super) fn write_simple_zip(path: &Path, entry: &str, content: &[u8]) {
 }
 
 /// Builds a multi-entry zip at `path`.
-pub(super) fn write_multi_zip(path: &Path, entries: &[(&str, &[u8])]) {
+pub(crate) fn write_multi_zip(path: &Path, entries: &[(&str, &[u8])]) {
     let file = std::fs::File::create(path).expect("create zip");
     let mut writer = ZipWriter::new(file);
     for (name, content) in entries {

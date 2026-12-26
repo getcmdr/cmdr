@@ -147,13 +147,10 @@ impl ExpectedTargets {
         self.skipped.lock_ignore_poison().get(landing).copied()
     }
 
-    /// How many clashes this binding skipped inside the folder at `landing`.
-    pub(crate) fn skipped_inside(&self, landing: &AppPath) -> usize {
-        let skipped = self.skipped.lock_ignore_poison();
-        let inside = skipped
-            .keys()
-            .filter(|clash| ***clash != *landing && clash.starts_with(landing));
-        inside.count()
+    /// Whether `landing` is inside one that the review saw empty.
+    fn lands_in_a_new_folder(&self, landing: &AppPath) -> bool {
+        let absent = |above: &AppPath| matches!(self.by_landing.get(above), Some(TargetExpectation::Absent));
+        std::iter::successors(landing.parent(), |above| above.parent()).any(absent)
     }
 
     /// The cross-volume resolver's gate: the resolution a clash at `landing`
@@ -170,6 +167,8 @@ impl ExpectedTargets {
         resolution: ConflictResolution,
     ) -> ConflictResolution {
         let reason = match self.by_landing.get(landing) {
+            // Inside a folder that wasn't there at the review, whatever has the name is new.
+            None if self.lands_in_a_new_folder(landing) => SkipReason::TargetChanged,
             None => SkipReason::UnverifiablePrecondition,
             Some(TargetExpectation::Absent) => SkipReason::TargetChanged,
             Some(expected) => match TargetExpectation::read(volume, landing).await {

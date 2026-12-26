@@ -692,7 +692,7 @@ impl<'a> Walk<'a, '_> {
                         entry,
                         &child_source,
                         child_row,
-                        SkipCause::Protected,
+                        LeftByAgent::Protected,
                     );
                     continue;
                 }
@@ -728,7 +728,7 @@ impl<'a> Walk<'a, '_> {
                         entry,
                         &child_source,
                         child_row,
-                        SkipCause::Link,
+                        LeftByAgent::Link,
                     );
                 } else if merge.is_some_and(|ctx| ctx.links.is_some())
                     && let Ok(dest) = name.under(join_dir)
@@ -835,7 +835,7 @@ impl<'a> Walk<'a, '_> {
                     entry,
                     &child_source,
                     child_row,
-                    SkipCause::Link,
+                    LeftByAgent::Link,
                 );
                 continue;
             }
@@ -1154,6 +1154,13 @@ impl Level {
     }
 }
 
+/// What an agent's walk leaves out ([`leave_out`]).
+#[derive(Clone, Copy)]
+enum LeftByAgent {
+    Protected,
+    Link,
+}
+
 /// Leaves one child of an agent's walk where it is: named in the skip list with `cause`, kept by a
 /// move's sweep (`CreatedPaths::record_skip`, so its folder stays and nothing reads as "appeared"),
 /// and credited to the bars like any skip. A folder's subtree bytes stay in the scan's totals,
@@ -1165,14 +1172,20 @@ fn leave_out(
     entry: &FileEntry,
     child: &AppPath,
     node: Option<NodeId>,
-    cause: SkipCause,
+    cause: LeftByAgent,
 ) {
+    let why = NotLanded::because(match cause {
+        LeftByAgent::Protected => SkipReason::Protected,
+        LeftByAgent::Link => SkipReason::LinkNotFollowed,
+    });
+    let cause = match cause {
+        LeftByAgent::Protected => SkipCause::Protected,
+        LeftByAgent::Link => SkipCause::Link,
+    };
     state.skips.record(failed_path_text(child), cause);
     let skipped_bytes = if entry.is_directory { 0 } else { entry.size.unwrap_or(0) };
-    // No typed reason covers it, so the completion counts it as the clash it isn't: only an agent
-    // meets this, and it reads the skip list.
-    created.record_skip(child.to_owned(), NotLanded::ALREADY_THERE);
-    progress.skip_leaf(skipped_bytes, node, NotLanded::ALREADY_THERE);
+    created.record_skip(child.to_owned(), why);
+    progress.skip_leaf(skipped_bytes, node, why);
 }
 
 /// Whether this backend's `create_directory` reliably returns
