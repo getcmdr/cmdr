@@ -38,8 +38,8 @@ use crate::discovery::{
 };
 
 pub use super::unix::RowIcons;
-pub(crate) use cloud::resolve_cloud_drive_for_path;
-pub use cloud::{cloud_drive_folders, cloud_storage_folder, get_cloud_drives};
+pub use cloud::get_cloud_drives;
+pub(crate) use cloud::{cloud_drive_folders, cloud_storage_folder, resolve_cloud_drive_for_path};
 pub(crate) use cmdr_fs::volume::ConnectionState;
 pub use cmdr_local::live_space::live_volume_space;
 pub(crate) use fs_type::{get_fs_type, read_only_from_statfs, supports_trash_for_mount};

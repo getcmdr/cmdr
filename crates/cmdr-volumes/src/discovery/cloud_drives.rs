@@ -31,13 +31,13 @@ const ADOPT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Where one cloud drive's files are.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CloudDriveFolder {
+pub(crate) struct CloudDriveFolder {
     /// The ID its volume is registered under.
-    pub id: VolumeId,
+    pub(crate) id: VolumeId,
     /// What the switcher calls it.
-    pub name: String,
+    pub(crate) name: String,
     /// The folder itself.
-    pub root: PathBuf,
+    pub(crate) root: PathBuf,
 }
 
 /// Who registers cloud drives: the registry they go into, the host their volumes are built on, and

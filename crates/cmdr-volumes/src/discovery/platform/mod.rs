@@ -103,11 +103,11 @@ pub use imp::list_locations;
 /// The folder of every cloud drive [`list_locations`] would publish, found without an icon or any
 /// other read on the drive itself. ❗ Ask `volumes::cloud_drives`, which minds the Full Disk Access
 /// question first. Blocking.
-pub use imp::cloud_drive_folders;
+pub(crate) use imp::cloud_drive_folders;
 
 /// The one folder this OS keeps sync clients' folders in, whether or not it's there yet, for
 /// `volumes::cloud_watch` to watch. `None` where they sit in the home folder among everything else.
-pub use imp::cloud_storage_folder;
+pub(crate) use imp::cloud_storage_folder;
 
 /// The volume containing `path`, from the mount table and per-path reads only, without listing
 /// every location. `None` when no mount answers for it.

@@ -28,7 +28,7 @@ pub fn get_cloud_drives(sources: RowSources) -> Vec<LocationInfo> {
 }
 
 /// iCloud Drive and each account's folder in `~/Library/CloudStorage`.
-pub fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
+pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
     cmdr_fs::cloud_provider::drives_in(&dirs::home_dir().unwrap_or_default())
         .into_iter()
         .map(|found| CloudDriveFolder {
@@ -40,7 +40,7 @@ pub fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
 }
 
 /// `~/Library/CloudStorage`.
-pub fn cloud_storage_folder() -> Option<PathBuf> {
+pub(crate) fn cloud_storage_folder() -> Option<PathBuf> {
     Some(dirs::home_dir()?.join(cmdr_fs::cloud_provider::CLOUD_STORAGE_SUBPATH))
 }
 

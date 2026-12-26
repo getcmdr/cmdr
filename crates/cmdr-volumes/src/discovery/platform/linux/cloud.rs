@@ -15,12 +15,12 @@ pub(super) fn get_cloud_drives(mounts: &[MountEntry]) -> Vec<LocationInfo> {
 }
 
 /// The folder of every sync client in the home folder.
-pub fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
+pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
     folders_in(&dirs::home_dir().unwrap_or_default())
 }
 
 /// None: each client's folder sits in the home folder.
-pub fn cloud_storage_folder() -> Option<PathBuf> {
+pub(crate) fn cloud_storage_folder() -> Option<PathBuf> {
     None
 }
 

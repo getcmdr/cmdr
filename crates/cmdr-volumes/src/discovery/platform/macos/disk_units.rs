@@ -84,7 +84,7 @@ fn volumes_from_read(
 /// The three fold together safely HERE and only here: `disk_target::resolve` answers `NoDisk` for
 /// all of them (its `Gone` arm needs `is_mount_point` to say `Some(false)`), which tears down the
 /// one volume rather than a disk nobody could describe.
-pub fn bsd_name_at(path: &Path) -> Option<String> {
+pub(crate) fn bsd_name_at(path: &Path) -> Option<String> {
     let mounts = mount_sources()?;
     let mount = mounts.iter().find(|mount| mount.mount_point == path)?;
     bsd_name_of(&mount.mount_from).map(ToString::to_string)

@@ -24,7 +24,7 @@ mod smb;
 mod test_support;
 
 pub use super::unix::RowIcons;
-pub use cloud::{cloud_drive_folders, cloud_storage_folder};
+pub(crate) use cloud::{cloud_drive_folders, cloud_storage_folder};
 pub use cmdr_local::linux_mounts::{device_is_mounted as has_mount_identity, mount_device_at as mount_identity_at};
 pub use cmdr_local::space::get_volume_space as live_volume_space;
 pub use fs_type::{get_mount_point, is_network_fs_type, is_smb_fs_type};

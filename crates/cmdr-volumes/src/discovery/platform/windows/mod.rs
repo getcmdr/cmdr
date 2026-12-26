@@ -117,12 +117,12 @@ fn drive_for(path: &str) -> Option<WindowsDrive> {
 }
 
 /// No sync client's folder has a row of its own here.
-pub fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
+pub(crate) fn cloud_drive_folders() -> Vec<CloudDriveFolder> {
     Vec::new()
 }
 
 /// No one folder holds them here either.
-pub fn cloud_storage_folder() -> Option<PathBuf> {
+pub(crate) fn cloud_storage_folder() -> Option<PathBuf> {
     None
 }
 
