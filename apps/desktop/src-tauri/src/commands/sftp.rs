@@ -159,7 +159,15 @@ pub async fn approve_sftp_host_key(
     algorithm: String,
     fingerprint: String,
 ) -> SftpHostKeyApprovalResult {
-    match sftp_volume_wiring::approve_host_key(&host, port, &algorithm, &fingerprint).await {
+    match sftp_volume_wiring::approve_host_key(
+        &crate::network_host::network().host,
+        &host,
+        port,
+        &algorithm,
+        &fingerprint,
+    )
+    .await
+    {
         Ok(HostKeyApproval::Recorded) => SftpHostKeyApprovalResult::Recorded,
         Ok(HostKeyApproval::Superseded(prompt)) => SftpHostKeyApprovalResult::Superseded(prompt),
         Err(e) => {
@@ -234,7 +242,7 @@ pub async fn save_sftp_credentials(
     cmdr_fs::deadline::blocking_with_timeout(
         std::time::Duration::from_secs(15),
         Err(keychain_timed_out()),
-        move || keychain::save_credentials(&service, Some(&username), &username, &secret),
+        move || keychain::save_credentials(crate::secrets::store(), &service, Some(&username), &username, &secret),
     )
     .await
 }
@@ -252,7 +260,7 @@ pub async fn save_sftp_credentials(
 pub(crate) async fn has_sftp_credentials(host: String, port: u16, username: String) -> bool {
     let service = credential_key(&host, port);
     cmdr_fs::deadline::blocking_with_timeout(std::time::Duration::from_secs(15), false, move || {
-        keychain::has_credentials(&service, Some(&username))
+        keychain::has_credentials(crate::secrets::store(), &service, Some(&username))
     })
     .await
 }
@@ -264,7 +272,7 @@ pub(crate) async fn delete_sftp_credentials(host: String, port: u16, username: S
     cmdr_fs::deadline::blocking_with_timeout(
         std::time::Duration::from_secs(15),
         Err(keychain_timed_out()),
-        move || keychain::delete_credentials(&service, Some(&username)),
+        move || keychain::delete_credentials(crate::secrets::store(), &service, Some(&username)),
     )
     .await
 }
@@ -308,7 +316,14 @@ pub async fn sign_in_to_sftp_volume(
     attempt_id: String,
 ) -> SftpSignInReply {
     // Boxed to keep the dispatched future small (`DETAILS.md` § "What a dispatch costs the main thread").
-    let answer = Box::pin(sftp_volume_wiring::sign_in(&volume_id, ssh, secret, &attempt_id)).await;
+    let answer = Box::pin(sftp_volume_wiring::sign_in(
+        crate::network_host::network().live.registry,
+        &volume_id,
+        ssh,
+        secret,
+        &attempt_id,
+    ))
+    .await;
     SftpSignInReply {
         outcome: outcome_from_sftp(answer.connection),
         remember_refused: answer.remember_refused,
@@ -354,7 +369,7 @@ pub async fn list_ssh_config_hosts() -> Vec<SshConfigHost> {
 #[tauri::command]
 #[specta::specta]
 pub async fn get_sftp_unattended_reconnect(volume_id: String) -> Option<SftpUnattendedReconnect> {
-    sftp_volume_wiring::unattended_reconnect(&volume_id)
+    sftp_volume_wiring::unattended_reconnect(crate::network_host::network().live.registry, &volume_id)
         .await
         .map(SftpUnattendedReconnect::from)
 }

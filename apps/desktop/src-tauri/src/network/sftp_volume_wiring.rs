@@ -10,6 +10,10 @@
 //! here, because a connect is three things happening in one order: dial, register
 //! (retiring any predecessor), and remember the server for next time.
 
+use crate::network::from_app::FromApp;
+use crate::network::live_volumes::LiveVolumes;
+use cmdr_fs::volume::host::VolumeHost;
+use cmdr_volumes::VolumeManager;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -119,6 +123,7 @@ pub(crate) fn attempts() -> &'static AttemptTable {
 /// (`server_fields::server_label`), so an unnamed server's tab and switcher
 /// row both read `username@host`.
 pub async fn connect_and_register(
+    app: &FromApp,
     display_name: &str,
     start_folder: Option<String>,
     params: SftpConnectionParams,
@@ -127,11 +132,14 @@ pub async fn connect_and_register(
     with: Option<SignInWith>,
 ) -> SftpConnection {
     connect_and_register_since(
-        connect_wiring::DialTicket::now(),
+        app,
         display_name,
         start_folder,
         params,
-        attempt_id,
+        connect_wiring::DialAttempt {
+            id: attempt_id,
+            set_out: connect_wiring::DialTicket::now(),
+        },
         secret,
         with,
     )
@@ -141,11 +149,11 @@ pub async fn connect_and_register(
 /// [`connect_and_register`] for a dial whose target was read from the store
 /// at `set_out`, taken BEFORE that read (`connect_wiring::DialTicket`).
 pub async fn connect_and_register_since(
-    set_out: connect_wiring::DialTicket,
+    app: &FromApp,
     display_name: &str,
     start_folder: Option<String>,
     params: SftpConnectionParams,
-    attempt_id: &str,
+    attempt: connect_wiring::DialAttempt<'_>,
     secret: Option<SecretOffer>,
     with: Option<SignInWith>,
 ) -> SftpConnection {
@@ -154,8 +162,8 @@ pub async fn connect_and_register_since(
     let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
     let start_folder = server_fields::sftp_start_folder_for_root(&params.remote_root.to_string_lossy(), start_folder);
     let (host, offer) =
-        one_shot_credentials::host_for_dial(&params.credential_service(), &params.username, secret).await;
-    let (cancel, attempt) = ATTEMPTS.register_dialing(attempt_id, vec![volume_id.clone()], set_out);
+        one_shot_credentials::host_for_dial(app, &params.credential_service(), &params.username, secret).await;
+    let (cancel, attempt) = ATTEMPTS.register_dialing(attempt.id, vec![volume_id.clone()], attempt.set_out);
     let label = server_fields::server_label(display_name, &params.username, &params.host);
     let outcome =
         cmdr_sftp::volume::sign_in_to_sftp_volume(&label, &volume_id, params.clone(), round, host, cancel).await;
@@ -179,7 +187,7 @@ pub async fn connect_and_register_since(
     // The dial's own params, plus the key a person picked for it.
     let params = volume.redial_params();
 
-    connect_wiring::install_retiring_incumbent(&volume_id, Arc::new(volume)).await;
+    connect_wiring::install_retiring_incumbent(&app.live, &volume_id, Arc::new(volume)).await;
     sftp_known_servers::remember(KnownSftpServer {
         host: params.host.clone(),
         port: params.port,
@@ -223,13 +231,18 @@ pub struct SftpSignIn {
 /// Cancelable under `attempt_id`, like a first connect. ❗ A picked key is saved on the
 /// server only once it connected; a cancelled or refused round leaves the saved entry,
 /// the volume, and the secret store as they were.
-pub async fn sign_in(volume_id: &str, with: SignInWith, secret: Option<SecretOffer>, attempt_id: &str) -> SftpSignIn {
+pub async fn sign_in(
+    volumes: &VolumeManager,
+    volume_id: &str,
+    with: SignInWith,
+    secret: Option<SecretOffer>,
+    attempt_id: &str,
+) -> SftpSignIn {
     let ended = |connection| SftpSignIn {
         connection,
         remember_refused: false,
     };
-    let manager = crate::volume_registry::get_volume_manager();
-    let Some(volume) = manager.get(volume_id) else {
+    let Some(volume) = volumes.get(volume_id) else {
         return ended(SftpConnection::Unreachable);
     };
     let Some(sftp) = volume.as_any().downcast_ref::<SftpVolume>() else {
@@ -286,7 +299,7 @@ fn failed(error: SftpConnectError) -> SftpConnection {
 /// and the key file and agent switch for the next unattended redial. The live
 /// session confirms a moved root or start folder first, and ❗ a refusal moves
 /// NOTHING, the store included. The order and the refusals: `live_server_edit.rs`.
-pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutcome {
+pub async fn save_without_connecting(live: &LiveVolumes, server: KnownSftpServer) -> SavedServerOutcome {
     let Ok(start_folder) =
         server_fields::sftp_start_folder_under_root(&server.remote_root, server.start_folder.as_deref())
     else {
@@ -294,9 +307,9 @@ pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutc
     };
     let server = KnownSftpServer { start_folder, ..server };
     let volume_id = cmdr_fs::volume::sftp_volume_id(&server.host, server.port, &server.username);
-    let manager = crate::volume_registry::get_volume_manager();
     // Typed rather than a guess at the id's shape, the same way `disconnect` asks.
-    let Some(live) = manager
+    let Some(connected) = live
+        .registry
         .get(&volume_id)
         .filter(|volume| volume.as_any().is::<SftpVolume>())
     else {
@@ -304,13 +317,13 @@ pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutc
         sftp_known_servers::remember(server);
         return SavedServerOutcome::Saved;
     };
-    let sftp = live
+    let sftp = connected
         .as_any()
         .downcast_ref::<SftpVolume>()
         .expect("filtered to an SftpVolume above");
     let place = ConnectedPlace {
         volume_id,
-        live: Arc::clone(&live),
+        live: Arc::clone(&connected),
         app_prefix: cmdr_fs::volume::sftp_app_root(&server.host, server.port, &server.username),
         saved_start_folder: sftp_known_servers::find(&server.host, server.port, &server.username)
             .and_then(|saved| saved.start_folder),
@@ -343,7 +356,7 @@ pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutc
         server.use_agent,
     );
     sftp_known_servers::remember(server);
-    accepted.install(manager);
+    accepted.install(live);
     SavedServerOutcome::Saved
 }
 
@@ -355,13 +368,12 @@ pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutc
 /// same two copies as part of a whole edit. Store first: with no saved entry
 /// there's nothing to switch, and a live volume nobody saved keeps what its
 /// connect gave it.
-pub fn apply_auto_reconnect(host: &str, port: u16, username: &str, on: bool) -> bool {
+pub fn apply_auto_reconnect(volumes: &VolumeManager, host: &str, port: u16, username: &str, on: bool) -> bool {
     if !sftp_known_servers::set_auto_reconnect(host, port, username, on) {
         return false;
     }
     let volume_id = cmdr_fs::volume::sftp_volume_id(host, port, username);
-    let manager = crate::volume_registry::get_volume_manager();
-    if let Some(live) = manager.get(&volume_id)
+    if let Some(live) = volumes.get(&volume_id)
         && let Some(sftp) = live.as_any().downcast_ref::<SftpVolume>()
     {
         sftp.set_auto_reconnect(on);
@@ -381,9 +393,8 @@ pub fn credential_service(host: &str, port: u16) -> String {
 /// `None` when nothing SFTP is registered under that id, which is the honest
 /// answer: the rung is a fact about a live session, and there is no session to
 /// have one.
-pub async fn unattended_reconnect(volume_id: &str) -> Option<UnattendedReconnect> {
-    let manager = crate::volume_registry::get_volume_manager();
-    let volume = manager.get(volume_id)?;
+pub async fn unattended_reconnect(volumes: &VolumeManager, volume_id: &str) -> Option<UnattendedReconnect> {
+    let volume = volumes.get(volume_id)?;
     let sftp = volume.as_any().downcast_ref::<SftpVolume>()?;
     Some(sftp.unattended_reconnect().await)
 }
@@ -393,12 +404,13 @@ pub async fn unattended_reconnect(volume_id: &str) -> Option<UnattendedReconnect
 /// Pure delegation to `cmdr_sftp::volume::approve_host_key`, which is where the
 /// re-check lives; this exists so the command layer stays a pass-through.
 pub async fn approve_host_key(
+    volume_host: &VolumeHost,
     host: &str,
     port: u16,
     algorithm: &str,
     fingerprint: &str,
 ) -> Result<HostKeyApproval, SftpConnectError> {
-    cmdr_sftp::volume::approve_host_key(&crate::volume_host::host(), host, port, algorithm, fingerprint).await
+    cmdr_sftp::volume::approve_host_key(volume_host, host, port, algorithm, fingerprint).await
 }
 
 /// The account's home folder on `volume`'s server, as it said when `volume` connected.
@@ -414,9 +426,8 @@ pub fn home_folder(volume: &dyn Volume) -> Option<String> {
 /// clean shutdown: `SftpVolume::disconnect` takes it out of its lock and lets it
 /// go, and ❌ there is no `Sftp::close()` anywhere, because it hangs forever over
 /// a `russh` channel.
-pub async fn disconnect(volume_id: &str) -> bool {
-    let manager = crate::volume_registry::get_volume_manager();
-    let Some(volume) = manager.get(volume_id) else {
+pub async fn disconnect(live: &LiveVolumes, volume_id: &str) -> bool {
+    let Some(volume) = live.registry.get(volume_id) else {
         return false;
     };
     // Typed rather than a guess at the id's shape: only an `SftpVolume` has a
@@ -426,8 +437,8 @@ pub async fn disconnect(volume_id: &str) -> bool {
         return false;
     };
     sftp.disconnect().await;
-    manager.unregister(volume_id);
-    crate::volume_broadcast::emit_volumes_changed();
+    live.registry.unregister(volume_id);
+    live.news.volumes_changed();
     log::info!(target: "volume", "disconnected SFTP volume {volume_id}");
     true
 }

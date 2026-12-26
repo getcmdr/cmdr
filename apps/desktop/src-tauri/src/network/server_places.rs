@@ -5,8 +5,10 @@
 //! a probe here would turn a refresh into a round of network traffic. `server_volumes.rs` turns
 //! the places into rows of the volume list.
 
+use crate::network::live_volumes::LiveVolumes;
 use cmdr_fs::volume::remote_paths::RemoteRoot;
 use cmdr_fs::volume::{BackendKind, ConnectionState, VolumeId};
+use cmdr_volumes::VolumeManager;
 
 use crate::network::{
     nfs_known_places, nfs_volume_wiring, s3_known_places, s3_volume_wiring, sftp_known_servers, sftp_volume_wiring,
@@ -62,10 +64,9 @@ pub(crate) struct ServerPlace {
 /// reading that the order makes it unnecessary — it doesn't, and what a volume
 /// with no row costs is a pane standing on one the switcher denies exists. The
 /// cost of keeping it is one pass over a registry snapshot.
-pub(crate) fn server_places() -> Vec<ServerPlace> {
-    let manager = crate::volume_registry::get_volume_manager();
+pub(crate) fn server_places(volumes: &VolumeManager) -> Vec<ServerPlace> {
     let registered = |id: &str, kind: BackendKind| {
-        manager
+        volumes
             .get(id)
             .filter(|volume| volume.backend_kind() == kind)
             .map(|volume| volume.connection_state().unwrap_or(ConnectionState::Direct))
@@ -78,7 +79,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             cmdr_fs::volume::sftp_app_root(&server.host, server.port, &server.username),
             std::path::Path::new(&server.remote_root),
         );
-        let home = manager
+        let home = volumes
             .get(&id)
             .and_then(|volume| sftp_volume_wiring::home_folder(volume.as_ref()));
         places.push(ServerPlace {
@@ -165,7 +166,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
     // live session is never a ghost. `forget_server` removes the saved entry
     // before it disconnects, and in that window a volume with no row is one a
     // pane can sit on while the switcher denies it exists.
-    for (id, volume) in manager.list_volumes_with_handles() {
+    for (id, volume) in volumes.list_volumes_with_handles() {
         let fs_type = match volume.backend_kind() {
             BackendKind::Sftp => "sftp",
             BackendKind::Webdav => "webdav",
@@ -218,8 +219,11 @@ pub(crate) fn saved_share_name(share: &crate::network::known_shares::KnownNetwor
 /// The switcher's name for a SAVED place nobody has connected (an SFTP, WebDAV, S3, or NFS
 /// place, or a saved SMB share), from cached state only. `None` for any other id: a
 /// registered volume names itself (`Volume::name`). Never dials.
-pub(crate) fn saved_place_name(volume_id: &str) -> Option<String> {
-    if let Some(place) = server_places().into_iter().find(|place| place.id.as_str() == volume_id) {
+pub(crate) fn saved_place_name(volumes: &VolumeManager, volume_id: &str) -> Option<String> {
+    if let Some(place) = server_places(volumes)
+        .into_iter()
+        .find(|place| place.id.as_str() == volume_id)
+    {
         return Some(place.name);
     }
     crate::network::known_shares::share_by_volume_id(volume_id).map(|share| saved_share_name(&share))
@@ -227,8 +231,8 @@ pub(crate) fn saved_place_name(volume_id: &str) -> Option<String> {
 
 /// Where opening the place `volume_id` lands right now, as an app path, or `None` for its
 /// root (`ServerPlace::landing_path`). Cached state, like the list.
-pub(crate) fn landing_of(volume_id: &str) -> Option<String> {
-    server_places()
+pub(crate) fn landing_of(volumes: &VolumeManager, volume_id: &str) -> Option<String> {
+    server_places(volumes)
         .into_iter()
         .find(|place| place.id.as_str() == volume_id)
         .and_then(|place| place.landing_path)
@@ -236,8 +240,8 @@ pub(crate) fn landing_of(volume_id: &str) -> Option<String> {
 
 /// The app-facing root of the place `volume_id` names, for an event payload that
 /// wants to say WHERE as well as which.
-pub(crate) fn place_root(volume_id: &str) -> Option<String> {
-    server_places()
+pub(crate) fn place_root(volumes: &VolumeManager, volume_id: &str) -> Option<String> {
+    server_places(volumes)
         .into_iter()
         .find(|place| place.id.as_str() == volume_id)
         .map(|place| place.app_root)
@@ -249,18 +253,18 @@ pub(crate) fn place_root(volume_id: &str) -> Option<String> {
 /// ❗ The ONE way a place's session is dropped. Calling either wiring's
 /// `disconnect` directly skips the `VolumeUnmounted` event, which is what sends a
 /// pane standing on the place home.
-pub(crate) async fn disconnect_place_inner(volume_id: &str) -> bool {
-    let root = place_root(volume_id);
-    let dropped = sftp_volume_wiring::disconnect(volume_id).await
-        || webdav_volume_wiring::disconnect(volume_id).await
-        || s3_volume_wiring::disconnect(volume_id).await
-        || nfs_volume_wiring::disconnect(volume_id).await
+pub(crate) async fn disconnect_place_inner(live: &LiveVolumes, volume_id: &str) -> bool {
+    let root = place_root(live.registry, volume_id);
+    let dropped = sftp_volume_wiring::disconnect(live, volume_id).await
+        || webdav_volume_wiring::disconnect(live, volume_id).await
+        || s3_volume_wiring::disconnect(live, volume_id).await
+        || nfs_volume_wiring::disconnect(live, volume_id).await
         // An in-app-only SMB share: no system mount to unmount, so its
         // session drop is the disconnect (the wiring answers false for every
         // SMB volume served beside a mount).
-        || smb_in_app_only::disconnect_volume(volume_id).await;
+        || smb_in_app_only::disconnect_volume(live, volume_id).await;
     if dropped {
-        crate::volume_broadcast::emit_volume_gone(volume_id, root.as_deref().unwrap_or_default());
+        live.news.volume_gone(volume_id, root.as_deref().unwrap_or_default());
     }
     dropped
 }

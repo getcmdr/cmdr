@@ -26,17 +26,18 @@
 //! (`supports_local_fs_access` is `false`), so Quick Look and every `std::fs` fast path
 //! leave them alone.
 
+use crate::network::from_app::FromApp;
 use cmdr_fs::volume::{Answering, Flushed, RealPath};
+use cmdr_volumes::VolumeManager;
 use std::collections::HashMap;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use crate::network::servers_relist::ServersRelist;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
 use cmdr_fs::entry::{FileEntry, NotARow};
-use cmdr_fs::rt::Runtime;
 use cmdr_fs::share_list::ShareListRefusal;
 use cmdr_fs::share_meta::{SavedShareMeta, ShareMeta};
 use cmdr_fs::volume::{
@@ -549,8 +550,7 @@ impl Volume for SmbServerVolume {
 /// The app's servers and shares: discovery, the manual store, the share cache, and the
 /// pane listing's sign-in ladder (`share_list_sign_in::list_for_pane`).
 pub(crate) struct AppServerShares {
-    /// The app's data folder, where the manual servers' file is.
-    data_dir: Option<PathBuf>,
+    app: FromApp,
     /// Hears that a share list signed in as someone else.
     relist: ServersRelist,
 }
@@ -581,15 +581,16 @@ pub(crate) fn app_known_hosts(data_dir: Option<&Path>) -> KnownHosts {
 }
 
 /// What the Servers list's rows fold over, read now. Memory, the stores, and the mount table only.
-fn app_server_sources(data_dir: Option<&Path>) -> ServerSources {
+fn app_server_sources(volumes: &VolumeManager, data_dir: Option<&Path>) -> ServerSources {
     let hosts = crate::network::fresh_discovered_hosts();
     let saved = crate::network::saved_listing::listing(
+        volumes,
         crate::network::manual_servers::all(data_dir),
         crate::network::known_shares::get_all_known_shares(),
         &hosts,
     );
     // Each saved place's standing in the registry, the switcher's own read.
-    let volume_states = crate::network::server_places::server_places()
+    let volume_states = crate::network::server_places::server_places(volumes)
         .into_iter()
         .map(|place| (place.id.into_unswept(), place.state))
         .collect();
@@ -610,11 +611,11 @@ fn app_server_sources(data_dir: Option<&Path>) -> ServerSources {
 
 impl ServerShares for AppServerShares {
     fn known_hosts(&self) -> KnownHosts {
-        app_known_hosts(self.data_dir.as_deref())
+        app_known_hosts(self.app.data_dir.as_deref())
     }
 
     fn server_sources(&self) -> ServerSources {
-        app_server_sources(self.data_dir.as_deref())
+        app_server_sources(self.app.live.registry, self.app.data_dir.as_deref())
     }
 
     fn rows_may_have_changed(&self) {
@@ -624,7 +625,7 @@ impl ServerShares for AppServerShares {
     fn cached(&self, host: &NetworkHost) -> Option<ShareListResult> {
         let hostname = Self::hostname_of(host);
         let guest = crate::network::smb_account_ladder::guest_attempt_for(
-            self.data_dir.as_deref(),
+            self.app.data_dir.as_deref(),
             &hostname,
             host.ip_address.as_deref(),
             host.port,
@@ -645,35 +646,35 @@ impl ServerShares for AppServerShares {
             if freshness == Freshness::Fresh {
                 crate::network::smb_client::invalidate_cache(&host.id);
             }
-            crate::network::share_list_sign_in::list_for_pane(self.data_dir.as_deref(), host).await
+            crate::network::share_list_sign_in::list_for_pane(&self.app.secrets, self.app.data_dir.as_deref(), host)
+                .await
         })
     }
 }
 
 /// The account the share list at `path` on `volume_id` signed in as, when that's the
 /// `network` volume ([`SmbServerVolume::listed_account`]). Memory only.
-pub(crate) fn listed_account(volume_id: &str, path: &AppPath) -> Option<ShareListAccount> {
+pub(crate) fn listed_account(volumes: &VolumeManager, volume_id: &str, path: &AppPath) -> Option<ShareListAccount> {
     if volume_id != NETWORK_VOLUME_ID {
         return None;
     }
-    let volume = crate::volume_registry::get_volume_manager().get(volume_id)?;
+    let volume = volumes.get(volume_id)?;
     volume.as_any().downcast_ref::<SmbServerVolume>()?.listed_account(path)
 }
 
 /// The server the share list at `path` lists under ([`SmbServerVolume::share_list_host`]),
 /// for the frontend's sign-in to a server it holds no host for (one saved without contact,
 /// which discovery never lists). Memory and the stores only.
-pub(crate) fn share_list_host(path: &str) -> Option<NetworkHost> {
-    let volume = crate::volume_registry::get_volume_manager().get(NETWORK_VOLUME_ID)?;
+pub(crate) fn share_list_host(volumes: &VolumeManager, path: &str) -> Option<NetworkHost> {
+    let volume = volumes.get(NETWORK_VOLUME_ID)?;
     volume.as_any().downcast_ref::<SmbServerVolume>()?.share_list_host(path)
 }
 
 /// Forgets what the share lists of the Servers row `row_id` signed in as and cached
 /// ([`SmbServerVolume::forget_server_share_lists`]). Call it while the row is still listed:
 /// before Forget takes its store rows. Memory only.
-pub(crate) fn forget_server_share_lists(row_id: &str) {
-    let manager = crate::volume_registry::get_volume_manager();
-    match manager
+pub(crate) fn forget_server_share_lists(volumes: &VolumeManager, row_id: &str) {
+    match volumes
         .get(NETWORK_VOLUME_ID)
         .as_ref()
         .and_then(|volume| volume.as_any().downcast_ref::<SmbServerVolume>())
@@ -686,8 +687,8 @@ pub(crate) fn forget_server_share_lists(row_id: &str) {
 
 /// The path of the Servers row that stands for the server the share list at `path` lists
 /// ([`SmbServerVolume::servers_row_path`]). Memory, the stores, and the mount table only.
-pub(crate) fn servers_row_path(path: &str) -> Option<String> {
-    let volume = crate::volume_registry::get_volume_manager().get(NETWORK_VOLUME_ID)?;
+pub(crate) fn servers_row_path(volumes: &VolumeManager, path: &str) -> Option<String> {
+    let volume = volumes.get(NETWORK_VOLUME_ID)?;
     volume
         .as_any()
         .downcast_ref::<SmbServerVolume>()?
@@ -696,30 +697,34 @@ pub(crate) fn servers_row_path(path: &str) -> Option<String> {
 
 /// The Servers list's rows now ([`SmbServerVolume::server_rows`]), or `None` before the
 /// `network` volume is registered. Memory, the stores, and the mount table only.
-pub(crate) fn server_rows_now() -> Option<Vec<ServerRow>> {
-    let volume = crate::volume_registry::get_volume_manager().get(NETWORK_VOLUME_ID)?;
+pub(crate) fn server_rows_now(volumes: &VolumeManager) -> Option<Vec<ServerRow>> {
+    let volume = volumes.get(NETWORK_VOLUME_ID)?;
     Some(volume.as_any().downcast_ref::<SmbServerVolume>()?.server_rows())
 }
 
 /// The saved server whose Servers row opens the share list at `path`, by its id, or `None`
 /// (no share list, or a server nobody saved). Memory, the stores, and the mount table only.
-pub(crate) fn saved_server_of_share_list(data_dir: Option<&Path>, path: &str) -> Option<String> {
+pub(crate) fn saved_server_of_share_list(
+    volumes: &VolumeManager,
+    data_dir: Option<&Path>,
+    path: &str,
+) -> Option<String> {
     let NetworkPath::ShareList(address) = NetworkPath::of(path) else {
         return None;
     };
-    app_server_sources(data_dir).saved_row_opening(&address)
+    app_server_sources(volumes, data_dir).saved_row_opening(&address)
 }
 
 /// Registers the `network` volume. Once, at startup: it dials nothing until a pane opens a
 /// share list. Answers what re-lists the Servers list, for whoever hears an input of its
 /// rows change.
-pub(crate) fn register(data_dir: Option<&Path>, runtime: Runtime) -> ServersRelist {
-    let relist = ServersRelist::new(runtime);
+pub(crate) fn register(app: &FromApp) -> ServersRelist {
+    let relist = ServersRelist::new(app.live.registry, app.host.clone());
     let shares = Arc::new(AppServerShares {
-        data_dir: data_dir.map(Path::to_path_buf),
+        app: app.clone(),
         relist: relist.clone(),
     });
-    crate::volume_registry::get_volume_manager().register(
+    app.live.registry.register(
         &cmdr_fs::volume::network_volume_id(),
         Arc::new(SmbServerVolume::new(shares)),
     );

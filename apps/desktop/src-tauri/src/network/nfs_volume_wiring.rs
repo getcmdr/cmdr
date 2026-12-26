@@ -14,6 +14,10 @@
 //! No secret anywhere: `AUTH_SYS` sends a uid and a gid, which are settings of
 //! the place in `nfs_known_places.rs`.
 
+use crate::network::from_app::FromApp;
+use crate::network::live_volumes::LiveVolumes;
+use cmdr_fs::volume::host::VolumeHost;
+use cmdr_volumes::VolumeManager;
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
@@ -85,7 +89,24 @@ pub(crate) trait NfsBackend: Send + Sync {
 }
 
 /// `cmdr_nfs` itself.
-pub(crate) struct CrateNfs;
+pub(crate) struct CrateNfs {
+    /// What the volumes it dials are built with.
+    pub host: VolumeHost,
+}
+
+fn crate_nfs(app: &FromApp) -> CrateNfs {
+    CrateNfs { host: app.host.clone() }
+}
+
+fn is_nfs(volume: &dyn Volume) -> bool {
+    volume.as_any().is::<NfsVolume>()
+}
+
+fn set_auto_reconnect_on(volume: &dyn Volume, on: bool) {
+    if let Some(nfs) = volume.as_any().downcast_ref::<NfsVolume>() {
+        nfs.set_auto_reconnect(on);
+    }
+}
 
 impl NfsBackend for CrateNfs {
     fn dial<'a>(
@@ -95,7 +116,7 @@ impl NfsBackend for CrateNfs {
         cancel: CancellationToken,
     ) -> Pin<Box<dyn Future<Output = Result<Dialed, NfsConnectError>> + Send + 'a>> {
         Box::pin(async move {
-            let volume = cmdr_nfs::connect_nfs_volume(name, params, crate::volume_host::host(), cancel).await?;
+            let volume = cmdr_nfs::connect_nfs_volume(name, params, self.host.clone(), cancel).await?;
             Ok(Dialed {
                 params: volume.params(),
                 volume: Arc::new(volume),
@@ -113,9 +134,7 @@ impl NfsBackend for CrateNfs {
     }
 
     fn set_auto_reconnect(&self, volume: &dyn Volume, on: bool) {
-        if let Some(nfs) = volume.as_any().downcast_ref::<NfsVolume>() {
-            nfs.set_auto_reconnect(on);
-        }
+        set_auto_reconnect_on(volume, on);
     }
 
     fn set_start_folder(&self, volume: &dyn Volume, folder: Option<String>) {
@@ -148,23 +167,30 @@ pub fn cancel_dials_to(place: &VolumeId) -> usize {
 /// lands; a blank one leaves the server's name alone
 /// (`nfs_known_places::adopt_typed_name`). ❗ A cancelled connect leaves nothing
 /// behind.
-pub async fn connect_and_register(display_name: &str, place: KnownNfsPlace, attempt_id: &str) -> NfsConnection {
-    connect_and_register_since(connect_wiring::DialTicket::now(), display_name, place, attempt_id).await
+pub async fn connect_and_register(
+    app: &FromApp,
+    display_name: &str,
+    place: KnownNfsPlace,
+    attempt_id: &str,
+) -> NfsConnection {
+    connect_and_register_since(app, connect_wiring::DialTicket::now(), display_name, place, attempt_id).await
 }
 
 /// [`connect_and_register`] for `place` as the store holds it, read at
 /// `set_out`, which was taken BEFORE that read (`connect_wiring::DialTicket`).
 pub async fn connect_and_register_since(
+    app: &FromApp,
     set_out: connect_wiring::DialTicket,
     display_name: &str,
     place: KnownNfsPlace,
     attempt_id: &str,
 ) -> NfsConnection {
-    connect_and_register_with(&CrateNfs, set_out, display_name, place, attempt_id).await
+    connect_and_register_with(&crate_nfs(app), &app.live, set_out, display_name, place, attempt_id).await
 }
 
 pub(crate) async fn connect_and_register_with(
     backend: &dyn NfsBackend,
+    live: &LiveVolumes,
     set_out: connect_wiring::DialTicket,
     display_name: &str,
     place: KnownNfsPlace,
@@ -209,7 +235,7 @@ pub(crate) async fn connect_and_register_with(
         connect_wiring::let_go(volume).await;
         return NfsConnection::Cancelled;
     };
-    connect_wiring::install_retiring_incumbent(&volume_id, volume).await;
+    connect_wiring::install_retiring_incumbent(live, &volume_id, volume).await;
     nfs_known_places::adopt_typed_name(&resolved, display_name);
     nfs_known_places::remember(resolved);
     log::info!(target: "volume", "registered NFS volume {volume_id}");
@@ -264,12 +290,13 @@ fn server_name_for(typed: &str, place: &KnownNfsPlace) -> String {
 /// finish there). A refusal at any step moves NOTHING, the store included.
 ///
 /// `display_name` is the SERVER's name; a blank one leaves it alone.
-pub async fn save_without_connecting(place: KnownNfsPlace, display_name: &str) -> SavedServerOutcome {
-    save_without_connecting_with(&CrateNfs, place, display_name).await
+pub async fn save_without_connecting(app: &FromApp, place: KnownNfsPlace, display_name: &str) -> SavedServerOutcome {
+    save_without_connecting_with(&crate_nfs(app), &app.live, place, display_name).await
 }
 
 pub(crate) async fn save_without_connecting_with(
     backend: &dyn NfsBackend,
+    live: &LiveVolumes,
     place: KnownNfsPlace,
     display_name: &str,
 ) -> SavedServerOutcome {
@@ -279,13 +306,13 @@ pub(crate) async fn save_without_connecting_with(
         ..place
     };
     let volume_id = place.volume_id();
-    let manager = crate::volume_registry::get_volume_manager();
     // Typed rather than a guess at the id's shape: only this backend's volume
     // has an identity to compare.
-    let connected = manager
+    let connected = live
+        .registry
         .get(&volume_id)
-        .and_then(|live| Some((backend.params_of(&*live)?, live)));
-    let Some((live_params, live)) = connected else {
+        .and_then(|volume| Some((backend.params_of(&*volume)?, volume)));
+    let Some((live_params, serving)) = connected else {
         // Not connected: the store is the only copy, and the next connect dials it.
         nfs_known_places::adopt_typed_name(&place, display_name);
         nfs_known_places::remember(place);
@@ -341,21 +368,21 @@ pub(crate) async fn save_without_connecting_with(
                 return refusal;
             }
         };
-        connect_wiring::install_retiring_incumbent(&volume_id, dialed.volume).await;
+        connect_wiring::install_retiring_incumbent(live, &volume_id, dialed.volume).await;
         nfs_known_places::adopt_typed_name(&place, display_name);
         nfs_known_places::remember(place);
-        accepted.install(manager);
+        accepted.install(live);
         log::info!(target: "volume", "{volume_id} redialed as its new identity");
         return SavedServerOutcome::Saved;
     }
 
     let successor_for = |name: &str, _: &Path| {
         backend
-            .sharing_connection(&*live, name)
-            .unwrap_or_else(|| Arc::clone(&live))
+            .sharing_connection(&*serving, name)
+            .unwrap_or_else(|| Arc::clone(&serving))
     };
     let accepted = match live_server_edit::check(
-        &connected_place(Arc::clone(&live)),
+        &connected_place(Arc::clone(&serving)),
         &edit,
         successor_for,
         live_server_edit::CHECK_BUDGET,
@@ -365,49 +392,51 @@ pub(crate) async fn save_without_connecting_with(
         Ok(accepted) => accepted,
         Err(refusal) => return refusal,
     };
-    backend.set_auto_reconnect(&*live, place.auto_reconnect);
+    backend.set_auto_reconnect(&*serving, place.auto_reconnect);
     // The live params are what the next redial and every `params()` reader
     // see, so the folder moves there too, ❌ not only in the store.
-    backend.set_start_folder(&*live, place.start_folder.clone());
+    backend.set_start_folder(&*serving, place.start_folder.clone());
     nfs_known_places::adopt_typed_name(&place, display_name);
     nfs_known_places::remember(place);
-    accepted.install(manager);
+    accepted.install(live);
     SavedServerOutcome::Saved
 }
 
 /// Moves "reconnect automatically" on a saved place: the store, and a connected
 /// volume's live copy. Answers whether a saved entry was there.
-pub fn apply_auto_reconnect(volume_id: &str, on: bool) -> bool {
+pub fn apply_auto_reconnect(volumes: &VolumeManager, volume_id: &str, on: bool) -> bool {
     if !nfs_known_places::set_auto_reconnect(volume_id, on) {
         return false;
     }
-    let manager = crate::volume_registry::get_volume_manager();
-    if let Some(live) = manager.get(volume_id) {
-        CrateNfs.set_auto_reconnect(&*live, on);
+    if let Some(live) = volumes.get(volume_id) {
+        set_auto_reconnect_on(&*live, on);
     }
     true
 }
 
 /// Drops an NFS volume's connection and takes it out of the registry, answering
 /// whether there was one.
-pub async fn disconnect(volume_id: &str) -> bool {
-    disconnect_with(&CrateNfs, volume_id).await
+pub async fn disconnect(live: &LiveVolumes, volume_id: &str) -> bool {
+    disconnect_with(is_nfs, live, volume_id).await
 }
 
-pub(crate) async fn disconnect_with(backend: &dyn NfsBackend, volume_id: &str) -> bool {
-    let manager = crate::volume_registry::get_volume_manager();
-    let Some(volume) = manager.get(volume_id) else {
+pub(crate) async fn disconnect_with(
+    is_ours: impl Fn(&dyn Volume) -> bool,
+    live: &LiveVolumes,
+    volume_id: &str,
+) -> bool {
+    let Some(volume) = live.registry.get(volume_id) else {
         return false;
     };
     // Typed rather than a guess at the id's shape.
-    if backend.params_of(&*volume).is_none() {
+    if !is_ours(&*volume) {
         return false;
     }
-    manager.unregister(volume_id);
+    live.registry.unregister(volume_id);
     // `on_unmount` closes the connection (and says `UMNT`, best effort): there's
     // no session to keep for anyone once the place is out of the registry.
     let _ = tokio::task::spawn_blocking(move || volume.on_unmount()).await;
-    crate::volume_broadcast::emit_volumes_changed();
+    live.news.volumes_changed();
     log::info!(target: "volume", "disconnected NFS volume {volume_id}");
     true
 }

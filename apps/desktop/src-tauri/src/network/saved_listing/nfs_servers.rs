@@ -4,6 +4,7 @@
 use crate::network::nfs_known_places::{self, KnownNfsPlace};
 use cmdr_fs::volume::VolumeId;
 use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
+use cmdr_volumes::VolumeManager;
 
 /// Every saved NFS place, grouped under its SERVER: one [`SavedServer`] per host
 /// plus port, its places the saved exports, each with its own id, pin, and
@@ -17,7 +18,7 @@ use cmdr_saved_servers::{SavedPlace, SavedServer, ServerNameSource, ServerProtoc
 /// ❗ The server row carries the NAME (the one a person typed, else the host),
 /// and each export reads as its own path (`nfs_known_places::place_label`).
 pub(super) fn nfs_servers(
-    manager: &crate::volume_registry::VolumeManager,
+    volumes: &VolumeManager,
     app_roots: &std::collections::HashMap<VolumeId, String>,
 ) -> Vec<SavedServer> {
     let mut servers: Vec<SavedServer> = Vec::new();
@@ -29,7 +30,7 @@ pub(super) fn nfs_servers(
         };
         let server_id = entry.server_id();
         let place = SavedPlace {
-            connected: manager.get(&volume_id).is_some(),
+            connected: volumes.get(&volume_id).is_some(),
             volume_id,
             name: nfs_known_places::place_label(&entry),
             pinned: entry.pinned,

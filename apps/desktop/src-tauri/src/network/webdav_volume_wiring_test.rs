@@ -9,6 +9,8 @@
 //! `apps/desktop/test/webdav-servers/start.sh`. Everything else runs without
 //! one.
 
+use crate::network::from_app::FromApp;
+use crate::network::testing::OwnNetwork;
 use cmdr_fs::app_path::AppPath;
 use std::path::Path;
 use std::time::Duration;
@@ -30,11 +32,11 @@ fn stock_target() -> FixtureTarget {
 }
 
 /// Seeds the secret store the way a user who had signed in once would leave
-/// it. The store is the test backend, which writes inside the caller's
-/// `isolate_secrets()` scratch dir and goes with it.
-fn signed_in_already(target: &FixtureTarget) {
+/// it. The store is the caller's own, which goes with its folder.
+fn signed_in_already(own: &FromApp, target: &FixtureTarget) {
     let params = target.params();
     keychain::save_credentials(
+        &*own.secrets,
         &params.credential_service(),
         Some(&params.username),
         &params.username,
@@ -44,10 +46,10 @@ fn signed_in_already(target: &FixtureTarget) {
 }
 
 /// Connects to the stock fixture with its secret stored, under `attempt_id`.
-async fn connected(target: &FixtureTarget, display_name: &str, attempt_id: &str) -> String {
-    signed_in_already(target);
+async fn connected(own: &FromApp, target: &FixtureTarget, display_name: &str, attempt_id: &str) -> String {
+    signed_in_already(&own, target);
     let WebdavConnection::Connected { volume_id } =
-        webdav_volume_wiring::connect_and_register(display_name, None, target.params(), attempt_id, None).await
+        webdav_volume_wiring::connect_and_register(&own, display_name, None, target.params(), attempt_id, None).await
     else {
         panic!("a fixture with its password stored must connect");
     };
@@ -87,13 +89,13 @@ fn app_path(params: &WebdavConnectionParams, remote: &str) -> String {
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_connecting_registers_the_volume_and_remembers_the_server() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let target = stock_target();
     let params = target.params();
 
-    let volume_id = connected(&target, "Fixture server", "webdav-register").await;
+    let volume_id = connected(&own, &target, "Fixture server", "webdav-register").await;
 
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     let volume = manager.get(&volume_id).expect("a connect registers the volume it made");
     assert!(
         volume
@@ -107,7 +109,7 @@ async fn webdav_integration_connecting_registers_the_volume_and_remembers_the_se
     assert_eq!(remembered.remote_root, target.root);
     assert!(remembered.auto_reconnect, "a connect saves the switch it dialed with");
 
-    webdav_volume_wiring::disconnect(&volume_id).await;
+    webdav_volume_wiring::disconnect(&own.live, &volume_id).await;
 }
 
 /// A server that turns the offered password away asks a person again, and ❗
@@ -119,11 +121,12 @@ async fn webdav_integration_connecting_registers_the_volume_and_remembers_the_se
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_a_refused_password_registers_and_remembers_nothing() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let target = stock_target();
     let params = target.params();
 
     let outcome = webdav_volume_wiring::connect_and_register(
+        &own,
         "Fixture server",
         None,
         params.clone(),
@@ -141,12 +144,12 @@ async fn webdav_integration_a_refused_password_registers_and_remembers_nothing()
 
     let volume_id = cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &params.username).into_unswept();
     assert!(
-        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
+        own.live.registry.get(&volume_id).is_none(),
         "❗ a refused dial registers nothing"
     );
     assert!(saved(&target).is_none(), "❗ and remembers no server");
     assert!(
-        !keychain::has_credentials(&params.credential_service(), Some(&params.username)),
+        !keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "❗ and writes no secret"
     );
 }
@@ -157,16 +160,19 @@ async fn webdav_integration_a_refused_password_registers_and_remembers_nothing()
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_disconnecting_drops_the_client_and_unregisters_the_volume() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let target = stock_target();
     let params = target.params();
-    let volume_id = connected(&target, "fixture", "webdav-disconnect").await;
-    let manager = crate::volume_registry::get_volume_manager();
+    let volume_id = connected(&own, &target, "fixture", "webdav-disconnect").await;
+    let manager = own.live.registry;
     let volume = manager.get(&volume_id).expect("just registered");
 
-    let disconnected = tokio::time::timeout(Duration::from_secs(5), webdav_volume_wiring::disconnect(&volume_id))
-        .await
-        .expect("dropping a client has nothing to wait on");
+    let disconnected = tokio::time::timeout(
+        Duration::from_secs(5),
+        webdav_volume_wiring::disconnect(&own.live, &volume_id),
+    )
+    .await
+    .expect("dropping a client has nothing to wait on");
 
     assert!(disconnected);
     assert!(
@@ -195,10 +201,10 @@ async fn webdav_integration_disconnecting_drops_the_client_and_unregisters_the_v
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_forgetting_a_server_drops_its_client_and_unregisters_it() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::beside_the_app();
     let target = stock_target();
-    let volume_id = connected(&target, "fixture", "webdav-forget").await;
-    let manager = crate::volume_registry::get_volume_manager();
+    let volume_id = connected(&own, &target, "fixture", "webdav-forget").await;
+    let manager = own.live.registry;
     assert!(manager.get(&volume_id).is_some(), "just registered");
 
     let forgotten = tokio::time::timeout(
@@ -230,10 +236,10 @@ async fn webdav_integration_forgetting_a_server_drops_its_client_and_unregisters
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_the_reconnect_switch_moves_the_saved_entry_and_the_live_volume() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::beside_the_app();
     let target = stock_target();
-    let volume_id = connected(&target, "fixture", "webdav-auto-reconnect").await;
-    let manager = crate::volume_registry::get_volume_manager();
+    let volume_id = connected(&own, &target, "fixture", "webdav-auto-reconnect").await;
+    let manager = own.live.registry;
     let volume = manager.get(&volume_id).expect("just registered");
     let webdav = volume.as_any().downcast_ref::<WebdavVolume>().expect("a WebDAV volume");
     let switch = || saved(&target).expect("still saved").auto_reconnect;
@@ -262,15 +268,16 @@ async fn webdav_integration_the_reconnect_switch_moves_the_saved_entry_and_the_l
         "❗ and so is the live volume"
     );
 
-    webdav_volume_wiring::disconnect(&volume_id).await;
+    webdav_volume_wiring::disconnect(&own.live, &volume_id).await;
 }
 
 /// Disconnecting something that isn't a WebDAV volume answers no rather than
 /// tearing down whatever is under that id.
 #[tokio::test]
 async fn disconnecting_a_volume_that_is_not_webdav_does_nothing() {
+    let own = OwnNetwork::new();
     assert!(
-        !webdav_volume_wiring::disconnect("webdav-nothing-is-registered-here").await,
+        !webdav_volume_wiring::disconnect(&own.live, "webdav-nothing-is-registered-here").await,
         "an unknown id is a no, not a panic"
     );
 }
@@ -279,8 +286,9 @@ async fn disconnecting_a_volume_that_is_not_webdav_does_nothing() {
 /// have a precondition.
 #[tokio::test]
 async fn the_unattended_answer_for_an_unmounted_volume_is_none() {
+    let own = OwnNetwork::new();
     assert!(
-        webdav_volume_wiring::unattended_reconnect("webdav-nothing-is-registered-here")
+        webdav_volume_wiring::unattended_reconnect(own.live.registry, "webdav-nothing-is-registered-here")
             .await
             .is_none()
     );
@@ -315,7 +323,7 @@ async fn cancelling_an_attempt_nobody_is_running_is_a_plain_no() {
 /// even a store that surprised us here could not reach a server.
 #[tokio::test]
 async fn a_connect_that_ends_takes_its_attempt_entry_with_it_and_registers_nothing() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     const ATTEMPT: &str = "webdav-a-connect-that-ends";
     let base_url = url::Url::parse("https://192.0.2.1/dav/").expect("a literal");
     let params = WebdavConnectionParams::new(base_url.clone(), "nobody", "/");
@@ -323,7 +331,7 @@ async fn a_connect_that_ends_takes_its_attempt_entry_with_it_and_registers_nothi
 
     let outcome = tokio::time::timeout(
         Duration::from_secs(15),
-        webdav_volume_wiring::connect_and_register("Nowhere", None, params.clone(), ATTEMPT, None),
+        webdav_volume_wiring::connect_and_register(&own, "Nowhere", None, params.clone(), ATTEMPT, None),
     )
     .await
     .expect("a dial with nothing in the store answers without touching the network");
@@ -333,7 +341,7 @@ async fn a_connect_that_ends_takes_its_attempt_entry_with_it_and_registers_nothi
     );
 
     assert!(
-        crate::volume_registry::get_volume_manager().get(&volume_id).is_none(),
+        own.live.registry.get(&volume_id).is_none(),
         "❗ a connect that didn't come up registers nothing"
     );
     assert!(
@@ -343,7 +351,7 @@ async fn a_connect_that_ends_takes_its_attempt_entry_with_it_and_registers_nothi
         "❗ and it remembers no server either"
     );
     assert!(
-        !keychain::has_credentials(&params.credential_service(), Some(&params.username)),
+        !keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "❗ and it writes no secret: only `save_webdav_credentials` ever does"
     );
 
@@ -366,10 +374,11 @@ async fn a_connect_that_ends_takes_its_attempt_entry_with_it_and_registers_nothi
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let target = fixture_target("APACHE", 13480, FIXTURE_USER);
     let params = target.params();
     keychain::save_credentials(
+        &*own.secrets,
         &params.credential_service(),
         Some(&params.username),
         &params.username,
@@ -385,7 +394,8 @@ async fn webdav_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
     };
 
     let first =
-        webdav_volume_wiring::connect_and_register("Fixture server", None, params.clone(), "webdav-pin-1", None).await;
+        webdav_volume_wiring::connect_and_register(&own, "Fixture server", None, params.clone(), "webdav-pin-1", None)
+            .await;
     let WebdavConnection::Connected { volume_id } = first else {
         panic!("a fixture with its password stored must connect");
     };
@@ -396,16 +406,17 @@ async fn webdav_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
     unpinned.pinned = false;
     webdav_known_servers::forget(&unpinned.url, &unpinned.username);
     webdav_known_servers::remember(unpinned);
-    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
+    webdav_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 
     let again =
-        webdav_volume_wiring::connect_and_register("Fixture server", None, params.clone(), "webdav-pin-2", None).await;
+        webdav_volume_wiring::connect_and_register(&own, "Fixture server", None, params.clone(), "webdav-pin-2", None)
+            .await;
     let WebdavConnection::Connected { volume_id } = again else {
         panic!("the same fixture connects again");
     };
     assert!(!saved().pinned, "the unpin survives the reconnect");
 
-    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
+    webdav_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 /// ❗ **A one-shot secret connects and stays out of the store.**
@@ -417,15 +428,16 @@ async fn webdav_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_a_one_shot_secret_connects_and_leaves_the_store_empty() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let target = fixture_target("APACHE", 13480, FIXTURE_USER);
     let params = target.params();
     assert!(
-        !keychain::has_credentials(&params.credential_service(), Some(&params.username)),
+        !keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "the cell starts with nothing stored, which is what makes the dial's source unambiguous"
     );
 
     let outcome = webdav_volume_wiring::connect_and_register(
+        &own,
         "Fixture server",
         None,
         params.clone(),
@@ -441,11 +453,11 @@ async fn webdav_integration_a_one_shot_secret_connects_and_leaves_the_store_empt
     };
 
     assert!(
-        !keychain::has_credentials(&params.credential_service(), Some(&params.username)),
+        !keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "❗ a one-shot secret is never written: that is the whole meaning of the switch"
     );
 
-    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
+    webdav_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 /// The other half of the switch: `remember: true` writes the secret first, so the
@@ -453,11 +465,12 @@ async fn webdav_integration_a_one_shot_secret_connects_and_leaves_the_store_empt
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_a_remembered_secret_is_in_the_store_after_the_dial() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let target = fixture_target("APACHE", 13480, FIXTURE_USER);
     let params = target.params();
 
     let outcome = webdav_volume_wiring::connect_and_register(
+        &own,
         "Fixture server",
         None,
         params.clone(),
@@ -473,11 +486,11 @@ async fn webdav_integration_a_remembered_secret_is_in_the_store_after_the_dial()
     };
 
     assert!(
-        keychain::has_credentials(&params.credential_service(), Some(&params.username)),
+        keychain::has_credentials(&*own.secrets, &params.credential_service(), Some(&params.username)),
         "the switch means exactly one thing: the secret is in the store"
     );
 
-    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
+    webdav_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 // ── Editing a connected place ────────────────────────────────────────
@@ -489,10 +502,11 @@ async fn webdav_integration_a_remembered_secret_is_in_the_store_after_the_dial()
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same_client() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let target = fixture_target("APACHE", 13480, FIXTURE_USER);
     let params = WebdavConnectionParams::new(target.base_url.clone(), &target.username, "/photos");
     keychain::save_credentials(
+        &*own.secrets,
         &params.credential_service(),
         Some(&params.username),
         &params.username,
@@ -500,11 +514,11 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
     )
     .expect("the test secret store always accepts");
     let WebdavConnection::Connected { volume_id } =
-        webdav_volume_wiring::connect_and_register("", None, params.clone(), "webdav-edit-widen", None).await
+        webdav_volume_wiring::connect_and_register(&own, "", None, params.clone(), "webdav-edit-widen", None).await
     else {
         panic!("a fixture with its password stored must connect");
     };
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     let narrow = manager.get(&volume_id).expect("just registered");
     let client_before = narrow
         .as_any()
@@ -515,7 +529,7 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
         .expect("a live client");
     let prefix = cmdr_fs::volume::webdav_app_root(params.host(), params.port(), &params.username);
 
-    let outcome = webdav_volume_wiring::save_without_connecting(edited(&target, "/")).await;
+    let outcome = webdav_volume_wiring::save_without_connecting(&own.live, edited(&target, "/")).await;
 
     assert_eq!(outcome, SavedServerOutcome::Saved);
     let wide = manager.get(&volume_id).expect("still registered");
@@ -567,7 +581,7 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
         "the rebuilt client serves the wider root"
     );
 
-    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
+    webdav_volume_wiring::disconnect(&own.live, volume_id.as_str()).await;
 }
 
 /// ❗ **A root the server doesn't have is refused over the live client, and
@@ -575,12 +589,12 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
 #[tokio::test]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_a_connected_root_the_server_lacks_is_refused_and_writes_nothing() {
-    let _secrets = crate::test_support::isolate_secrets();
+    let own = OwnNetwork::new();
     let target = stock_target();
     let params = target.params();
-    let volume_id = connected(&target, "", "webdav-edit-missing-root").await;
+    let volume_id = connected(&own, &target, "", "webdav-edit-missing-root").await;
 
-    let outcome = webdav_volume_wiring::save_without_connecting(edited(&target, "/cmdr-no-such-root")).await;
+    let outcome = webdav_volume_wiring::save_without_connecting(&own.live, edited(&target, "/cmdr-no-such-root")).await;
 
     assert_eq!(outcome, SavedServerOutcome::RootNotFound);
     assert_eq!(
@@ -588,11 +602,11 @@ async fn webdav_integration_a_connected_root_the_server_lacks_is_refused_and_wri
         target.root,
         "❗ a refusal writes nothing"
     );
-    let manager = crate::volume_registry::get_volume_manager();
+    let manager = own.live.registry;
     assert_eq!(
         &*cmdr_operations::testing::std_view(manager.get(&volume_id).expect("still registered").root()),
         Path::new(&app_path(&params, &target.root))
     );
 
-    webdav_volume_wiring::disconnect(&volume_id).await;
+    webdav_volume_wiring::disconnect(&own.live, &volume_id).await;
 }

@@ -3,6 +3,7 @@
 
 use super::{listing, smb_hosts};
 use crate::network::manual_servers::{self, ManualServerEntry};
+use crate::network::testing::OwnNetwork;
 use crate::network::{known_shares, sftp_known_servers, webdav_known_servers};
 use crate::saved_servers::test_fixtures::{find, listing_of as saved_servers_of, sftp_entry, share_row, webdav_entry};
 use cmdr_fs::testing::test_volume_id;
@@ -130,6 +131,7 @@ fn an_smb_host_carries_the_account_typed_for_it() {
 /// first row it sees.
 #[test]
 fn a_named_smb_host_keeps_its_name_once_its_shares_were_listed() {
+    let own = OwnNetwork::new();
     let smb_host = "192.0.2.44";
     let history = known_shares::KnownNetworkShare {
         server_name: smb_host.to_string(),
@@ -148,7 +150,12 @@ fn a_named_smb_host_keeps_its_name_once_its_shares_were_listed() {
         server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
     };
 
-    let servers = listing(vec![named_manual_entry(smb_host, "Office NAS")], vec![history], &[]);
+    let servers = listing(
+        own.live.registry,
+        vec![named_manual_entry(smb_host, "Office NAS")],
+        vec![history],
+        &[],
+    );
 
     let rows: Vec<_> = servers.iter().filter(|s| s.address == smb_host).collect();
     assert_eq!(rows.len(), 1, "one host, one row");
@@ -233,8 +240,10 @@ fn an_unnamed_account_is_listed_by_its_derived_label_as_a_stand_in() {
 /// had, so its share list can open it and a pin points at the real volume.
 #[test]
 fn a_saved_share_is_a_place_under_its_host_with_its_account() {
+    let own = OwnNetwork::new();
     let smb_host = "192.0.2.46";
     let servers = listing(
+        own.live.registry,
         vec![named_manual_entry(smb_host, "Test NAS")],
         vec![share_row(
             smb_host,
@@ -259,7 +268,9 @@ fn a_saved_share_is_a_place_under_its_host_with_its_account() {
 /// A share on a host nobody typed in still gets a host row to hang under.
 #[test]
 fn a_saved_share_on_a_host_nobody_typed_in_brings_its_host() {
+    let own = OwnNetwork::new();
     let servers = listing(
+        own.live.registry,
         Vec::new(),
         vec![share_row("192.0.2.47", "photos", None, Some("smb-photos"))],
         &[],
@@ -275,7 +286,9 @@ fn a_saved_share_on_a_host_nobody_typed_in_brings_its_host() {
 /// its `smb://` address, which is how its share list knows to open it through the host.
 #[test]
 fn a_share_no_mount_went_through_is_listed_by_its_address() {
+    let own = OwnNetwork::new();
     let servers = listing(
+        own.live.registry,
         vec![named_manual_entry("192.0.2.48", "Office")],
         vec![share_row("192.0.2.48", "Scans", Some("test_user_1"), None)],
         &[],
@@ -332,7 +345,9 @@ fn signed_in_history(server_name: &str) -> known_shares::KnownNetworkShare {
 /// "Edit server…" on that second row then saved into the first (QA 2026-09-25).
 #[test]
 fn a_named_host_off_port_445_keeps_its_shares_under_it() {
+    let own = OwnNetwork::new();
     let servers = listing(
+        own.live.registry,
         vec![manual_entry_on_port("localhost", 11482, "Both box")],
         vec![
             signed_in_history("localhost:11482"),
@@ -353,7 +368,9 @@ fn a_named_host_off_port_445_keeps_its_shares_under_it() {
 /// from one never lands under the other, whichever was typed in first.
 #[test]
 fn a_share_belongs_to_the_host_on_its_own_port() {
+    let own = OwnNetwork::new();
     let servers = listing(
+        own.live.registry,
         vec![
             manual_entry_on_port("localhost", 11480, ""),
             manual_entry_on_port("localhost", 11482, ""),
@@ -393,7 +410,9 @@ fn an_smb_hosts_address_carries_its_port_off_445() {
 /// the same machine.
 #[test]
 fn a_hosts_group_holds_its_own_rows_and_no_other_hosts() {
+    let own = OwnNetwork::new();
     let groups = smb_hosts::smb_host_groups(
+        own.live.registry,
         vec![
             manual_entry_on_port("localhost", 11480, ""),
             manual_entry_on_port("localhost", 11482, "Both box"),
@@ -417,7 +436,9 @@ fn a_hosts_group_holds_its_own_rows_and_no_other_hosts() {
 /// name (`localhost:11482`) on 445 would dial nothing.
 #[test]
 fn a_host_only_the_share_history_knows_dials_where_its_mount_went() {
+    let own = OwnNetwork::new();
     let groups = smb_hosts::smb_host_groups(
+        own.live.registry,
         Vec::new(),
         vec![mounted_share("localhost:11482", "localhost", 11482, "public", "smb-b")],
         &[],
@@ -470,7 +491,9 @@ fn a_saved_servers_id_is_the_listings_own_whatever_the_url_spelling() {
 /// `localhost` alone is a different server (the one on 445) and keeps its password.
 #[test]
 fn a_hosts_credential_names_are_its_own_on_its_port() {
+    let own = OwnNetwork::new();
     let groups = smb_hosts::smb_host_groups(
+        own.live.registry,
         vec![
             manual_entry_on_port("localhost", 11482, "Both box"),
             manual_entry_on_port("localhost", 11480, ""),

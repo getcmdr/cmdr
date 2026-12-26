@@ -12,17 +12,17 @@ use crate::network::{known_shares, server_places, ssh_config};
 use cmdr_tools::from_app::{AddedServer, DirectConnection, SavedShare, Servers, WhyCredentials};
 
 pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
-    let (add, remove, label, saved, reconnect) = (app.clone(), app.clone(), app.clone(), app.clone(), app.clone());
+    let reconnect = app.clone();
     Servers {
-        add: Box::new(move |address| {
-            let app = add.clone();
+        add: Box::new(|address| {
             async move {
                 manual_servers::add_manual_server(
                     &address,
                     &Default::default(),
                     Reachability::Check,
-                    crate::config::resolved_app_data_dir(&app).ok().as_deref(),
-                    &crate::events::network_mapping::TauriNetworkEvents::new(app.clone()),
+                    crate::network_host::network().data_dir.as_deref(),
+                    &*crate::network_host::network().events,
+                    &*crate::network_host::network().live.news,
                 )
                 .await
                 .map(|result| AddedServer {
@@ -33,17 +33,17 @@ pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
             }
             .boxed()
         }),
-        remove: Box::new(move |host_id| {
+        remove: Box::new(|host_id| {
             manual_servers::remove_manual_server(
                 host_id,
-                crate::config::resolved_app_data_dir(&remove).ok().as_deref(),
-                &crate::events::network_mapping::TauriNetworkEvents::new(remove.clone()),
+                crate::network_host::network().data_dir.as_deref(),
+                &*crate::network_host::network().events,
             )
         }),
-        label: Box::new(move |host_id| {
-            manual_servers::manual_server_label(host_id, crate::config::resolved_app_data_dir(&label).ok().as_deref())
+        label: Box::new(|host_id| {
+            manual_servers::manual_server_label(host_id, crate::network_host::network().data_dir.as_deref())
         }),
-        saved: Box::new(move || crate::suggested_ops::saved_servers_now(&saved)),
+        saved: Box::new(|| crate::suggested_ops::saved_servers_now()),
         shares: || {
             known_shares::saved_shares()
                 .into_iter()
@@ -63,7 +63,7 @@ pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
             }
             .boxed()
         },
-        landing: server_places::landing_of,
+        landing: |volume_id| server_places::landing_of(crate::network_host::network().live.registry, volume_id),
         connection_news: crate::volume_registry::connection_news,
         ask_to_reconnect: Box::new(move |volume_id| {
             let event = VolumeReconnectRequested {
@@ -80,7 +80,7 @@ pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {
 /// The upgrade takes no `AppHandle`, so it can't start mDNS: a login saved under a host name needs mDNS already
 /// running, which the tool's answer says.
 async fn connect_directly(volume_id: &str) -> DirectConnection {
-    let answer = match connect_directly_unless_switched_off(volume_id).await {
+    let answer = match connect_directly_unless_switched_off(crate::network_host::network(), volume_id).await {
         Ok(answer) => answer,
         Err(DirectConnectionOff) => return DirectConnection::SwitchedOff,
     };

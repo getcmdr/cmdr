@@ -6,6 +6,7 @@ use super::super::{
 };
 use super::*;
 use crate::network::known_shares;
+use crate::network::testing::RecordedNews;
 
 fn temp_store() -> (tempfile::TempDir, std::path::PathBuf) {
     let dir = tempfile::tempdir().expect("create temp dir");
@@ -48,6 +49,7 @@ fn a_contact_free_save_stays_out_of_discovery_and_the_probe_until_its_first_moun
         parsed("smb://test_user_1@nas-backup.invalid/Backups"),
         &details,
         Contact::AwaitingFirstConnect,
+        &RecordedNews::default(),
     );
 
     let store = read_store_from_path(&path);
@@ -162,6 +164,7 @@ async fn add_anyway_saves_the_host_without_contact() {
         "smb://nas-asleep.invalid",
         &HostEdit::default(),
         Reachability::Skip,
+        &RecordedNews::default(),
     )
     .await
     .expect("an address that parses saves");

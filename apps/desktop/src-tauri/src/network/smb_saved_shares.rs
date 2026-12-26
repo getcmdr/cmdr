@@ -12,7 +12,11 @@
 //! The one other writer is an explicit "remember this place": favoriting a folder
 //! on a share nothing saved ([`remember_favorited_share`]).
 
-use std::path::Path;
+use crate::network::from_app::FromApp;
+use crate::network::live_volumes::LiveVolumes;
+use crate::network::live_volumes::VolumeNews;
+use cmdr_secrets::SecretStore;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::network::connect_wiring::{AttemptGuard, AttemptTable, DialTicket, Landing, MovablePlace};
@@ -69,12 +73,12 @@ pub struct MountedShare<'a> {
 /// ❗ The first mount of a share whose server MOVED completes the move: its id is the
 /// one favorites and tabs re-key to (`smb_move_landing::complete`). It is also the
 /// first connect of a host saved without contact (`manual_servers::note_first_connect`).
-pub async fn remember_mount(mounted: MountedShare<'_>, data_dir: Option<&Path>, runtime: &Runtime) -> Option<VolumeId> {
+pub async fn remember_mount(app: &FromApp, mounted: MountedShare<'_>) -> Option<VolumeId> {
     // An in-app-only root has no `statfs` row to read an identity off: its
     // volume is the one the registry serves at that root, registered by the
     // dial that just landed.
     let volume_id = if crate::network::smb_in_app_only::is_in_app_root(mounted.mount_path) {
-        crate::volume_registry::get_volume_manager().mount_id_for_path(mounted.mount_path)
+        app.live.registry.mount_id_for_path(mounted.mount_path)
     } else {
         smb_upgrade::mounted_volume_id(mounted.mount_path).await
     };
@@ -101,15 +105,15 @@ pub async fn remember_mount(mounted: MountedShare<'_>, data_dir: Option<&Path>, 
         server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
     });
     if let Some(completed) = completed {
-        crate::network::smb_move_landing::complete(completed).await;
+        crate::network::smb_move_landing::complete(completed, &app.live).await;
     }
     // A host saved without contact is connected now, so it may join the discovery list.
     crate::network::manual_servers::note_first_connect(
         &crate::network::server_identity::SmbServer::new(mounted.address, mounted.port),
-        data_dir,
+        app.data_dir.as_deref(),
     );
     if let Some(id) = &volume_id {
-        crate::network::smb_server_guid::adopt_live_guid(id.as_str(), runtime);
+        crate::network::smb_server_guid::adopt_live_guid(id.as_str(), &app.host.runtime());
     }
     volume_id
 }
@@ -127,18 +131,13 @@ pub fn server_place(host: &str, port: u16) -> MovablePlace {
 /// [`remember_mount`] for a mount that set out at `set_out` from a share list: one of a
 /// server that moved away since is NOT remembered, since that would save the old
 /// address again beside the moved host. The kernel mount itself stays; it's the person's.
-pub async fn remember_mount_since(
-    mounted: MountedShare<'_>,
-    set_out: DialTicket,
-    data_dir: Option<&Path>,
-    runtime: &Runtime,
-) -> Option<VolumeId> {
+pub async fn remember_mount_since(app: &FromApp, mounted: MountedShare<'_>, set_out: DialTicket) -> Option<VolumeId> {
     let place = server_place(mounted.address, mounted.port);
     let Some(_landing) = crate::network::connect_wiring::land_since(&[place], set_out).await else {
         log::info!(target: "volume", "a share-list mount landed after its server moved; not saving the old address");
         return None;
     };
-    remember_mount(mounted, data_dir, runtime).await
+    remember_mount(app, mounted).await
 }
 
 /// Records a share an ADD named (`smb://test_user_6@host/Container`), before anything
@@ -151,7 +150,7 @@ pub async fn remember_mount_since(
 /// ❗ Contacts nothing: no mount went through, so the GUID probe skips the row
 /// (`smb_server_guid::rows_to_probe`) until one does. So it claims no connection
 /// either: a new row reads "never used", and a saved one keeps its time.
-pub fn remember_named_share(host_name: &str, share: &str, username: Option<&str>) {
+pub fn remember_named_share(news: &dyn VolumeNews, host_name: &str, share: &str, username: Option<&str>) {
     known_shares::remember_share(KnownNetworkShare {
         server_name: host_name.to_string(),
         share_name: share.to_string(),
@@ -168,7 +167,7 @@ pub fn remember_named_share(host_name: &str, share: &str, username: Option<&str>
         server_guid: None,
         server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
     });
-    crate::volume_broadcast::emit_volumes_changed();
+    news.volumes_changed();
 }
 
 /// Saves the share mounted at `mount_path` when nothing has saved it yet, because a folder on it
@@ -266,13 +265,12 @@ fn favorited_share_row(
 /// row, `connect_wiring::DialTicket`): remembering it would save the old address again
 /// beside the moved one. The kernel mount itself can't be taken back.
 pub async fn connect_saved_share(
+    app: &FromApp,
     row: KnownNetworkShare,
     set_out: DialTicket,
     attempt_id: &str,
     secret: Option<SecretOffer>,
     username: Option<String>,
-    data_dir: Option<&Path>,
-    runtime: &Runtime,
 ) -> ServerConnectOutcome {
     let place = known_shares::place_id(&row);
     let (cancel, attempt) = ATTEMPTS.register_dialing(attempt_id, vec![place], set_out);
@@ -299,7 +297,7 @@ pub async fn connect_saved_share(
     let password = match (&row.username, &secret) {
         (None, _) => None,
         (Some(_), Some(offer)) => Some(offer.secret.clone()),
-        (Some(username), None) => match stored_password(&row.server_name, username).await {
+        (Some(username), None) => match stored_password(&app.secrets, &row.server_name, username).await {
             Some(password) => Some(password),
             None => return ServerConnectOutcome::NeedsCredentials,
         },
@@ -311,6 +309,7 @@ pub async fn connect_saved_share(
     // as in `mount_network_share`).
     if way_in == WayIn::InAppOnly {
         let connected = crate::network::smb_in_app_only::register_smb_volume_in_app_only(
+            app,
             &address,
             &row.share_name,
             row.username.as_deref(),
@@ -322,15 +321,16 @@ pub async fn connect_saved_share(
             Ok(pair) => pair,
             Err(error) => return outcome_of(&error),
         };
-        let Some(_landing) = land_in_app_only(&attempt, &volume_id).await else {
+        let Some(_landing) = land_in_app_only(&app.live, &attempt, &volume_id).await else {
             return ServerConnectOutcome::Cancelled;
         };
         if let (Some(username), Some(offer)) = (&row.username, &secret)
             && offer.remember
         {
-            store_password(&row.server_name, username, &offer.secret).await;
+            store_password(&app.secrets, &row.server_name, username, &offer.secret).await;
         }
         let remembered = remember_mount(
+            app,
             MountedShare {
                 host_name: &row.server_name,
                 address: &address,
@@ -339,8 +339,6 @@ pub async fn connect_saved_share(
                 username: row.username.as_deref(),
                 mount_path: &root,
             },
-            data_dir,
-            runtime,
         )
         .await;
         return match remembered
@@ -373,12 +371,15 @@ pub async fn connect_saved_share(
     // The direct session, the way every mount Cmdr makes gets one. Someone is
     // looking at this share, so a fallback to the kernel mount is worth saying.
     smb_upgrade::register_smb_volume(
-        &address,
-        &row.share_name,
-        &mounted.mount_path,
-        row.username.as_deref(),
-        password.as_deref(),
-        port,
+        app,
+        smb_upgrade::MountToUpgrade {
+            server: &address,
+            share: &row.share_name,
+            mount_path: &mounted.mount_path,
+            port,
+            username: row.username.as_deref(),
+            password: password.as_deref(),
+        },
         FallbackNotice::Announce,
     )
     .await;
@@ -389,10 +390,11 @@ pub async fn connect_saved_share(
     if let (Some(username), Some(offer)) = (&row.username, &secret)
         && offer.remember
     {
-        store_password(&row.server_name, username, &offer.secret).await;
+        store_password(&app.secrets, &row.server_name, username, &offer.secret).await;
     }
 
     let volume_id = remember_mount(
+        app,
         MountedShare {
             host_name: &row.server_name,
             address: &address,
@@ -401,8 +403,6 @@ pub async fn connect_saved_share(
             username: row.username.as_deref(),
             mount_path: &mounted.mount_path,
         },
-        data_dir,
-        runtime,
     )
     .await;
     match volume_id.or(row.volume_id.map(VolumeId::from_wire)) {
@@ -418,10 +418,10 @@ pub async fn connect_saved_share(
 /// nothing is mounted beside it, so letting it go costs nothing; left registered it
 /// would be a connected share nobody asked for, at the address the place left. It goes
 /// through the one drop path, so a pane standing on it is sent home.
-async fn land_in_app_only(attempt: &AttemptGuard, volume_id: &VolumeId) -> Option<Landing> {
+async fn land_in_app_only(live: &LiveVolumes, attempt: &AttemptGuard, volume_id: &VolumeId) -> Option<Landing> {
     let landing = attempt.land().await;
     if landing.is_none() {
-        crate::network::server_places::disconnect_place_inner(volume_id.as_str()).await;
+        crate::network::server_places::disconnect_place_inner(live, volume_id.as_str()).await;
     }
     landing
 }
@@ -432,10 +432,10 @@ async fn land_in_app_only(attempt: &AttemptGuard, volume_id: &VolumeId) -> Optio
 /// ❗ Through `keychain::read_server_credentials_once`, the memo the share list and a
 /// bare mount share: an account a sheet proved this session answers first, and the
 /// store itself is read at most once per server per session, hit or miss.
-async fn stored_password(host_name: &str, username: &str) -> Option<String> {
-    let host = host_name.to_string();
+async fn stored_password(secrets: &Arc<dyn SecretStore>, host_name: &str, username: &str) -> Option<String> {
+    let (secrets, host) = (Arc::clone(secrets), host_name.to_string());
     let stored = cmdr_fs::deadline::blocking_with_timeout(SECRET_STORE_LIMIT, None, move || {
-        keychain::read_server_credentials_once(&host)
+        keychain::read_server_credentials_once(&*secrets, &host)
     })
     .await?;
     (stored.username == username).then_some(stored.password)
@@ -444,10 +444,11 @@ async fn stored_password(host_name: &str, username: &str) -> Option<String> {
 /// Files the password the sheet offered, once the mount it opened went through. A
 /// store that says no is logged and carried on from: the share is mounted, and
 /// all that's lost is "silent next time".
-async fn store_password(host_name: &str, username: &str, password: &str) {
+async fn store_password(secrets: &Arc<dyn SecretStore>, host_name: &str, username: &str, password: &str) {
+    let secrets = Arc::clone(secrets);
     let (host, user, secret) = (host_name.to_string(), username.to_string(), password.to_string());
     let stored = cmdr_fs::deadline::blocking_with_timeout(SECRET_STORE_LIMIT, false, move || {
-        keychain::save_credentials(&host, None, &user, &secret).is_ok()
+        keychain::save_credentials(&*secrets, &host, None, &user, &secret).is_ok()
     })
     .await;
     if !stored {

@@ -14,6 +14,7 @@
 //! table would let a stray cancel from one sign-in dialog reach into another
 //! backend's dial.
 
+use crate::network::live_volumes::LiveVolumes;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -327,6 +328,15 @@ impl PlaceMove {
     }
 }
 
+/// The attempt a dial goes out as: the caller's own id for it, which a Cancel names, and when it
+/// set out, for the landing check.
+pub struct DialAttempt<'a> {
+    /// The id the frontend minted.
+    pub id: &'a str,
+    /// When the caller read the place it dials.
+    pub set_out: DialTicket,
+}
+
 /// Lets go of a volume a refused landing dialed but never registered: the
 /// session closes, and nothing else ever saw it.
 pub async fn let_go(volume: Arc<dyn Volume>) {
@@ -340,8 +350,8 @@ pub async fn let_go(volume: Arc<dyn Volume>) {
 /// stream, and the indexer all hold an `Arc` across a re-registration, and
 /// tearing the session down would kill every one of them on a connection that is
 /// perfectly healthy.
-pub async fn install_retiring_incumbent(volume_id: &VolumeId, volume: Arc<dyn Volume>) {
-    let manager = crate::volume_registry::get_volume_manager();
+pub async fn install_retiring_incumbent(live: &LiveVolumes, volume_id: &VolumeId, volume: Arc<dyn Volume>) {
+    let manager = live.registry;
     // Asked BEFORE retiring anyone: a registry that keeps the incumbent would
     // otherwise leave the id pointing at a volume whose background work we just
     // stopped.
@@ -350,7 +360,7 @@ pub async fn install_retiring_incumbent(volume_id: &VolumeId, volume: Arc<dyn Vo
         let _ = tokio::task::spawn_blocking(move || previous.on_superseded()).await;
     }
     manager.register(volume_id, volume);
-    crate::volume_broadcast::emit_volumes_changed();
+    live.news.volumes_changed();
 }
 
 #[cfg(test)]

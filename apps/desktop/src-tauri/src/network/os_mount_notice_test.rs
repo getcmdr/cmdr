@@ -1,6 +1,7 @@
 //! Tests for the OS-mount notice ledger: who gets told, and how often.
 
 use super::*;
+use crate::network::testing::{Heard, RecordedEvents};
 
 /// A host as mDNS would report it, so a test can exercise the IP ↔ name
 /// equivalence `same_server` reads out of the discovery state.
@@ -224,6 +225,7 @@ fn a_quiet_caller_leaves_a_notice_already_up_alone() {
 /// nothing, and the server stays free for a loud caller.
 #[test]
 fn announcing_quietly_leaves_the_run_wide_ledger_untouched() {
+    let events = RecordedEvents::default();
     // A server no other test names: the ledger is process-wide.
     let server = "quiet-at-launch.example";
     let volume_id = "smb-quiet-at-launch";
@@ -235,8 +237,10 @@ fn announcing_quietly_leaves_the_run_wide_ledger_untouched() {
         UpgradeFailure::Unreachable,
         None,
         FallbackNotice::StayQuiet,
+        &events,
     );
 
+    assert!(events.heard().is_empty(), "nobody hears of it");
     let admitted = OS_MOUNT_NOTICES
         .lock_ignore_poison()
         .admit(FallbackNotice::Announce, server, volume_id, &[]);
@@ -251,6 +255,7 @@ fn announcing_quietly_leaves_the_run_wide_ledger_untouched() {
 /// fallback on another of its shares is news.
 #[test]
 fn withdrawing_a_notice_lets_its_server_speak_again() {
+    let events = RecordedEvents::default();
     // A server no other test names: the ledger is process-wide.
     let server = "withdrawn-notice.example";
     let volume_id = "smb-withdrawn-notice";
@@ -261,18 +266,26 @@ fn withdrawing_a_notice_lets_its_server_speak_again() {
         UpgradeFailure::Unreachable,
         None,
         FallbackNotice::Announce,
+        &events,
     );
     assert!(server_is_told(server));
 
-    withdraw_os_mount_notice(volume_id);
+    withdraw_os_mount_notice(volume_id, &events);
 
     assert!(!server_is_told(server), "no notice speaks for the server anymore");
+    let heard = events.heard();
+    assert!(
+        matches!(&heard[..], [Heard::FellBack(said), Heard::NoticeWithdrawn(taken_back)]
+            if said.volume_id == volume_id && said.share == "share" && taken_back == volume_id),
+        "{heard:?}"
+    );
 }
 
 /// Only the share the notice named withdraws it: a sibling share on the same
 /// server switched off leaves the notice, and so the ledger entry, standing.
 #[test]
 fn withdrawing_another_share_leaves_the_notice_standing() {
+    let events = RecordedEvents::default();
     let server = "withdrawn-sibling.example";
     let named = "smb-withdrawn-sibling-named";
     announce_os_mount_fallback(
@@ -282,12 +295,13 @@ fn withdrawing_another_share_leaves_the_notice_standing() {
         UpgradeFailure::Unreachable,
         None,
         FallbackNotice::Announce,
+        &events,
     );
 
-    withdraw_os_mount_notice("smb-withdrawn-sibling-other");
+    withdraw_os_mount_notice("smb-withdrawn-sibling-other", &events);
 
     let still_told = server_is_told(server);
-    withdraw_os_mount_notice(named);
+    withdraw_os_mount_notice(named, &events);
     assert!(still_told, "the notice about the named share is still up");
 }
 

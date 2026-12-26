@@ -129,6 +129,7 @@ mod native_picker;
 mod native_text;
 mod net;
 mod network;
+mod network_host;
 mod notifications;
 #[cfg(feature = "playwright-e2e")]
 mod open_mock;
@@ -334,6 +335,8 @@ pub fn run() {
             // Must run before any volume is constructed. Mirror of
             // `cmdr_fs::volume::host`, which declares the other side of each seam.
             host_wiring::volumes::install(app.handle());
+            // What every connect, probe, and saved-server list needs, right after what it's built on.
+            host_wiring::network::install(app.handle());
 
             // The operation log, detached until `operation_log_host::start` opens it
             // below: anything that journals or rolls back reaches this one handle.
@@ -536,16 +539,9 @@ pub fn run() {
             // Initialize the volume manager with the root volume
             file_system::init_volume_manager();
 
-            // Who hears of hosts found and lost, and of a share that stays on the slow kernel
-            // mount. Session-state transitions go through the volume host's event seam instead.
-            let network_events: std::sync::Arc<dyn network::events::NetworkEvents> = std::sync::Arc::new(
-                events::network_mapping::TauriNetworkEvents::new(app.handle().clone()),
-            );
-            network::os_mount_notice::install(std::sync::Arc::clone(&network_events));
-
             // The `network` volume: the Servers list and each server's share list. It lists
             // nothing until a pane opens a share list, so registering it dials nothing.
-            let servers_relist = network::share_list_volume::register(data_dir.as_deref(), volume_host::host().runtime());
+            let servers_relist = network::share_list_volume::register(network_host::network());
             // The Servers list re-lists whenever an input of its rows changes; nothing until a pane shows it.
             events::network_mapping::relist_servers_on_changes(app.handle(), move || servers_relist.request());
 
@@ -699,7 +695,7 @@ pub fn run() {
             }
             // "Always require SMB encryption", for the same reason: the first session a
             // launch builds (a saved share's upgrade) must already honor it.
-            network::smb_encryption::init(saved_settings.require_smb_encryption, &volume_host::host());
+            network::smb_encryption::init(saved_settings.require_smb_encryption, &network_host::network().host, &network_host::network().live);
             if let Some(data_dir) = &data_dir {
                 network::load_sftp_stores(data_dir);
                 // And the WebDAV server list, for the same picker.
@@ -740,7 +736,7 @@ pub fn run() {
             shell_open::refresh_jump_list();
 
             // Load manually-added servers and inject into discovery state
-            network::manual_servers::load_manual_servers(data_dir.as_deref(), &*network_events);
+            network::manual_servers::load_manual_servers(data_dir.as_deref(), &*network_host::network().events);
 
             // Drag image detection swizzle is installed in RunEvent::Ready (not here)
             // because wry 0.54+ registers the WryWebView ObjC class lazily. It doesn't
@@ -768,7 +764,7 @@ pub fn run() {
             // get a short warm-up browse, so the Servers view opens on known servers. Fresh
             // installs stay quiet: the first network action is what asks. E2E builds always
             // warm up so virtual hosts are populated before tests run.
-            network::mdns_discovery::install(std::sync::Arc::clone(&network_events), volume_host::host().runtime());
+            network::mdns_discovery::install(std::sync::Arc::clone(&network_host::network().events), volume_host::host().runtime());
 
             let should_warm_network_at_launch = saved_settings.network_enabled.unwrap_or(true)
                 && (saved_settings.network_first_trigger_done.unwrap_or(false) || cfg!(feature = "smb-e2e"));
@@ -777,7 +773,7 @@ pub fn run() {
                 network::discovery_gate::hold_for(network::discovery_gate::LAUNCH_WARM_UP, &volume_host::host().runtime());
 
                 #[cfg(feature = "smb-e2e")]
-                network::virtual_smb_hosts::setup_virtual_smb_hosts(&*network_events);
+                network::virtual_smb_hosts::setup_virtual_smb_hosts(&*network_host::network().events);
             }
 
             // Apply direct SMB connection setting (default: true)
@@ -829,19 +825,19 @@ pub fn run() {
             // The macOS Local Network prompt fires once per app and only when an SMB mount is
             // present at launch.
             #[cfg(any(target_os = "macos", target_os = "linux"))]
-            network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted, &volume_host::host().runtime());
+            network::smb_launch_upgrade::upgrade_existing_smb_mounts(network_host::network(), volume_lifecycle::let_go_if_unmounted);
 
             // Every server a share is mounted from joins the Servers list and stays there:
             // the mount table and the stores only, no network. An E2E run leaves the
             // developer's own mounts alone (`may_adopt_preexisting_network_mounts`).
             if test_mode::may_adopt_preexisting_network_mounts() {
-                tauri::async_runtime::spawn_blocking(|| network::manual_servers::remember_mounted_servers(config::standalone_app_data_dir().as_deref()));
+                tauri::async_runtime::spawn_blocking(|| network::manual_servers::remember_mounted_servers(network_host::network().data_dir.as_deref(), &*network_host::network().live.news));
             }
             // Linux learns of GVFS's shares after this point, so both look again then.
             volume_lifecycle::once_late_shares_are_known(|| {
-                network::smb_launch_upgrade::upgrade_existing_smb_mounts(volume_lifecycle::let_go_if_unmounted, &volume_host::host().runtime());
+                network::smb_launch_upgrade::upgrade_existing_smb_mounts(network_host::network(), volume_lifecycle::let_go_if_unmounted);
                 if test_mode::may_adopt_preexisting_network_mounts() {
-                    std::thread::spawn(|| network::manual_servers::remember_mounted_servers(config::standalone_app_data_dir().as_deref()));
+                    std::thread::spawn(|| network::manual_servers::remember_mounted_servers(network_host::network().data_dir.as_deref(), &*network_host::network().live.news));
                 }
             });
 

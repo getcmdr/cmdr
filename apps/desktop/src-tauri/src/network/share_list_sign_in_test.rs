@@ -474,7 +474,6 @@ fn a_mount_with_no_host_name_keys_its_port() {
 /// keeps the password. An answer the server turned away is no session credential.
 #[tokio::test]
 async fn a_sheet_answer_the_server_never_judged_is_the_session_credential() {
-    let _secrets = crate::test_support::isolate_secrets();
     let unjudged = vec!["sheet-unjudged-host:11482".to_string()];
     let refused = vec!["sheet-refused-host:11482".to_string()];
 

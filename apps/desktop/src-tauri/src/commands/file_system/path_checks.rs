@@ -335,7 +335,8 @@ async fn exists_on_volume(
     } else if crate::device_volumes::provider_for_volume_id(volume_id.as_str())
         .await
         .is_some()
-        || crate::network::server_places::place_root(volume_id.as_str()).is_some()
+        || crate::network::server_places::place_root(crate::network_host::network().live.registry, volume_id.as_str())
+            .is_some()
     {
         // A device its provider lists but nobody has dialed (an ADB phone before its
         // pane's connect lands, or after an eject), or a saved SFTP / WebDAV server

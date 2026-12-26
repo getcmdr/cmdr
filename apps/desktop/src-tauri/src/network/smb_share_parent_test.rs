@@ -2,6 +2,8 @@
 //! which host `..` opens.
 
 use super::*;
+use crate::network::from_app::FromApp;
+use crate::network::testing::OwnNetwork;
 
 fn host(id: &str, name: &str, hostname: Option<&str>, ip: Option<&str>, source: HostSource) -> NetworkHost {
     NetworkHost {
@@ -151,28 +153,17 @@ fn a_saved_server_no_host_knows_falls_back_to_the_mounts_own() {
     assert_eq!(made.hostname.as_deref(), Some("fd00::1"));
 }
 
-/// A volume registered for the length of one test, under an id no other test uses.
+/// A volume registered in the test's own registry.
 struct Registered(String);
 
 impl Registered {
-    fn at(label: &str, root: &std::path::Path) -> Self {
-        use crate::volume_registry::get_volume_manager;
+    fn at(own: &FromApp, label: &str, root: &std::path::Path) -> Self {
         let id = format!("test-share-parent-{label}");
-        get_volume_manager().register(
+        own.live.registry.register(
             &cmdr_fs::testing::test_volume_id(&id),
-            std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
-                label,
-                root,
-                crate::volume_host::host(),
-            )),
+            std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(label, root, own.host.clone())),
         );
         Self(id)
-    }
-}
-
-impl Drop for Registered {
-    fn drop(&mut self) {
-        crate::volume_registry::get_volume_manager().unregister(&self.0);
     }
 }
 
@@ -183,20 +174,33 @@ fn share_on(server: &'static str, share: &'static str) -> impl FnOnce(&str) -> O
 /// The switch read back through the volume, the way the UI reaches it.
 #[test]
 fn the_switch_reads_back_through_the_volume() {
+    let own = OwnNetwork::new();
     let dir = crate::test_support::TestDir::new("share_parent_roundtrip");
-    let volume = Registered::at("roundtrip", &dir);
+    let volume = Registered::at(&own, "roundtrip", &dir);
     let (server, share) = ("198.51.100.61", "roundtrip");
 
-    let before = share_parent_with(&volume.0, share_on(server, share));
+    let before = share_parent_with(own.live.registry, &volume.0, share_on(server, share));
     assert_eq!(before.as_ref().map(|parent| parent.show_parent_row), Some(None));
     assert_eq!(before.map(|parent| parent.share_name), Some(share.to_string()));
 
-    assert!(set_parent_row_with(&volume.0, false, true, share_on(server, share)));
-    let off = share_parent_with(&volume.0, share_on(server, share));
+    assert!(set_parent_row_with(
+        own.live.registry,
+        &volume.0,
+        false,
+        true,
+        share_on(server, share)
+    ));
+    let off = share_parent_with(own.live.registry, &volume.0, share_on(server, share));
     assert_eq!(off.map(|parent| parent.show_parent_row), Some(Some(false)));
 
-    assert!(set_parent_row_with(&volume.0, true, true, share_on(server, share)));
-    let back = share_parent_with(&volume.0, share_on(server, share));
+    assert!(set_parent_row_with(
+        own.live.registry,
+        &volume.0,
+        true,
+        true,
+        share_on(server, share)
+    ));
+    let back = share_parent_with(own.live.registry, &volume.0, share_on(server, share));
     assert_eq!(
         back.map(|parent| parent.show_parent_row),
         Some(None),
@@ -206,8 +210,22 @@ fn the_switch_reads_back_through_the_volume() {
 
 #[test]
 fn a_volume_with_no_share_behind_it_has_no_parent() {
-    assert!(share_parent_with("test-share-parent-missing", share_on("198.51.100.62", "gone")).is_none());
-    assert!(!set_parent_row_with("test-share-parent-missing", false, true, |_| None));
+    let own = OwnNetwork::new();
+    assert!(
+        share_parent_with(
+            own.live.registry,
+            "test-share-parent-missing",
+            share_on("198.51.100.62", "gone")
+        )
+        .is_none()
+    );
+    assert!(!set_parent_row_with(
+        own.live.registry,
+        "test-share-parent-missing",
+        false,
+        true,
+        |_| None
+    ));
 }
 
 /// The share is read at the volume's OWN root: a saved share the pane landed on before
@@ -215,10 +233,11 @@ fn a_volume_with_no_share_behind_it_has_no_parent() {
 /// for now, and the top-folder listing that follows the mount answers again.
 #[test]
 fn a_volume_whose_mount_isnt_up_yet_has_no_parent_yet() {
+    let own = OwnNetwork::new();
     let dir = crate::test_support::TestDir::new("share_parent_unmounted");
-    let volume = Registered::at("unmounted", &dir);
+    let volume = Registered::at(&own, "unmounted", &dir);
     let asked = std::cell::RefCell::new(None);
-    let parent = share_parent_with(&volume.0, |at| {
+    let parent = share_parent_with(own.live.registry, &volume.0, |at| {
         asked.replace(Some(at.to_string()));
         None
     });

@@ -275,11 +275,13 @@ All under `apps/desktop/src-tauri/src/`.
 - `volume_registry.rs`: the one volume registry (`get_volume_manager()`), and what `lib.rs` hands its routes. The
   registry is `crates/cmdr-volumes`. Contract in the module doc
 - `volume_host.rs`: the one `VolumeHost` a storage backend is built on (`host()`). Contract in the module doc
+- `network_host.rs`: what the app hands `network` at every call (`network()`). Contract in the module doc
 - `host_wiring/`: what plugs this app into its hosts at launch: whoever answers each question a host's crate asks, built
-  into the host and handed to its handle (`listing_host`, `operations_host`, `index_host`, `volume_host`). The listing
-  engine's part holds its events' wire payloads, its adapters, the git overlay, and the observers; the write engine's
-  holds its adapters, what becomes of each engine-wide fact, and the per-op Tauri sink with its terminal side effects.
-  Only `lib.rs` uses it, and `ipc.rs` for the listing events. See `apps/desktop/src-tauri/src/host_wiring/CLAUDE.md`
+  into the host and handed to its handle (`listing_host`, `operations_host`, `index_host`, `volume_host`,
+  `network_host`). The listing engine's part holds its events' wire payloads, its adapters, the git overlay, and the
+  observers; the write engine's holds its adapters, what becomes of each engine-wide fact, and the per-op Tauri sink
+  with its terminal side effects. Only `lib.rs` uses it, and `ipc.rs` for the listing events. See
+  `apps/desktop/src-tauri/src/host_wiring/CLAUDE.md`
 - `listing_index_sizes/`: delivers the drive index's folder-size updates only to the open listings they touch
   (`listing-index-sizes-changed`), through a `ListingObserver` of its own. See
   `apps/desktop/src-tauri/src/listing_index_sizes/CLAUDE.md`

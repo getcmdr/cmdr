@@ -1,6 +1,7 @@
 //! Where each OS keeps the SMB passwords another app saved, for the "Use the password macOS saved"
 //! door. A platform seam (`docs/guides/platform-seams.md`).
 
+use crate::network::from_app::FromApp;
 use std::future::Future;
 
 use super::UpgradeResult;
@@ -16,10 +17,10 @@ mod unsupported;
 fn _signatures() {
     // An `async fn` doesn't coerce to a fn pointer, so this pin names each one's argument and the
     // output its future resolves to.
-    let _: fn(&str) = |volume_id| {
+    let _: fn(&FromApp, &str) = |app, volume_id| {
         fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-        resolves_to::<bool, _>(system_has_saved_password(volume_id));
-        resolves_to::<UpgradeResult, _>(connect_directly_with_system_saved_password(volume_id));
+        resolves_to::<bool, _>(system_has_saved_password(app.live.registry, volume_id));
+        resolves_to::<UpgradeResult, _>(connect_directly_with_system_saved_password(app, volume_id));
     };
 }
 

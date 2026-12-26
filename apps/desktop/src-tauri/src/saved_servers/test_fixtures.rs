@@ -10,7 +10,7 @@ use cmdr_saved_servers::SavedServer;
 /// discovered: the stores come in as arguments, so no cell races another over
 /// the process-global copies.
 pub(crate) fn listing_of(manual: Vec<crate::network::manual_servers::ManualServerEntry>) -> Vec<SavedServer> {
-    super::listing(manual, Vec::new(), &[])
+    super::listing(crate::network_host::network().live.registry, manual, Vec::new(), &[])
 }
 
 /// A host nobody else's cell uses, so these suites can share the process-global

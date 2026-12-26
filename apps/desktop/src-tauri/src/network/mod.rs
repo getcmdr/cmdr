@@ -17,8 +17,11 @@ pub mod discovery_cache;
 pub mod discovery_gate;
 // What the network tells the app about, one method per event.
 pub mod events;
+// What the app hands the network, and the registry with who hears of its changes.
+pub mod from_app;
 pub mod known_shares;
 pub mod live_server_edit;
+pub mod live_volumes;
 pub mod manual_servers;
 pub mod mdns_discovery;
 pub mod nfs_known_places;
@@ -334,6 +337,10 @@ pub fn resolve_host_ip(hostname: &str) -> Option<String> {
         Err(_) => None,
     }
 }
+
+// A network of a test's own: its folder, secret store, registry, and record of what it said.
+#[cfg(test)]
+pub(crate) mod testing;
 
 #[cfg(test)]
 mod tests {

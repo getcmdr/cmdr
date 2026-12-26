@@ -109,9 +109,9 @@ pub async fn list_directory_start_streaming(
     // A pane on an SMB share macOS mounted, and Cmdr hasn't upgraded yet, tries the
     // direct connection in the background. Returns at once (issue #123).
     crate::network::smb_pane_upgrade::upgrade_on_pane_open(
+        crate::network_host::network(),
         &volume_id,
         crate::volume_lifecycle::let_go_if_unmounted,
-        &crate::volume_host::host().runtime(),
     );
     // Only expand tilde for local volumes (not MTP)
     let expanded_path = if volume_id == "root" {
@@ -341,7 +341,10 @@ pub async fn find_path_index(
     };
     match position(&path)? {
         Some(found) => Ok(Some(found)),
-        None => match crate::network::share_list_volume::servers_row_path(&path) {
+        None => match crate::network::share_list_volume::servers_row_path(
+            crate::network_host::network().live.registry,
+            &path,
+        ) {
             Some(row_path) if row_path != path => position(&row_path),
             _ => Ok(None),
         },

@@ -1,12 +1,12 @@
 //! Keychain integration for SMB credentials.
 //!
-//! Delegates to `crate::secrets::store()` for platform-agnostic secret storage.
+//! Over the [`SecretStore`] handed in, for platform-agnostic secret storage.
 //! Credentials are cached in-memory after first access to avoid
 //! repeated backend lookups during a session.
 
 use crate::ignore_poison::RwLockIgnorePoison as _;
-use crate::secrets::SecretStoreError;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_secrets::{SecretStore, SecretStoreError};
 use log::debug;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -128,6 +128,7 @@ fn make_password_entry(username: &str, password: &str) -> Vec<u8> {
 
 /// Saves SMB credentials to the secret store.
 pub fn save_credentials(
+    secrets: &dyn SecretStore,
     server: &str,
     share: Option<&str>,
     username: &str,
@@ -142,7 +143,7 @@ pub fn save_credentials(
         share = share.map(LogPrivate::volume)
     );
 
-    crate::secrets::store().set(&account, &entry)?;
+    secrets.set(&account, &entry)?;
     // A server-wide sign-in (every SMB caller saves one under `share: None`) is the one the
     // OS client shares too: Windows keeps it in Credential Manager for Explorer and its mounts.
     if share.is_none() {
@@ -162,7 +163,11 @@ pub fn save_credentials(
 }
 
 /// Retrieves SMB credentials from the secret store.
-pub fn get_credentials(server: &str, share: Option<&str>) -> Result<SmbCredentials, KeychainError> {
+pub fn get_credentials(
+    secrets: &dyn SecretStore,
+    server: &str,
+    share: Option<&str>,
+) -> Result<SmbCredentials, KeychainError> {
     let account = make_account_name(server, share);
 
     // Check in-memory cache first
@@ -181,7 +186,7 @@ pub fn get_credentials(server: &str, share: Option<&str>) -> Result<SmbCredentia
         share = share.map(LogPrivate::volume)
     );
 
-    let data = crate::secrets::store().get(&account)?;
+    let data = secrets.get(&account)?;
     let creds = parse_password_entry(&data)
         .ok_or_else(|| KeychainError::Other("Invalid credential format in store".to_string()))?;
 
@@ -192,7 +197,7 @@ pub fn get_credentials(server: &str, share: Option<&str>) -> Result<SmbCredentia
 }
 
 /// Deletes SMB credentials from the secret store.
-pub fn delete_credentials(server: &str, share: Option<&str>) -> Result<(), KeychainError> {
+pub fn delete_credentials(secrets: &dyn SecretStore, server: &str, share: Option<&str>) -> Result<(), KeychainError> {
     let account = make_account_name(server, share);
 
     debug!(
@@ -209,7 +214,7 @@ pub fn delete_credentials(server: &str, share: Option<&str>) -> Result<(), Keych
         super::os_mount::forget_os_sign_in(server);
     }
 
-    crate::secrets::store().delete(&account)?;
+    secrets.delete(&account)?;
 
     Ok(())
 }
@@ -241,7 +246,11 @@ pub fn note_found_under_portless(server: &str, portless: &str) {
 /// how many entries were there.
 ///
 /// An entry that isn't there is not a failure; a store that refuses a delete is.
-pub fn forget_server_credentials(servers: &[String], shares: &[String]) -> Result<usize, KeychainError> {
+pub fn forget_server_credentials(
+    secrets: &dyn SecretStore,
+    servers: &[String],
+    shares: &[String],
+) -> Result<usize, KeychainError> {
     forget_session_credentials(servers);
     // Windows' copy, under each name on 445 (`credential_target` skips the rest).
     for server in servers {
@@ -271,7 +280,7 @@ pub fn forget_server_credentials(servers: &[String], shares: &[String]) -> Resul
     let mut gone = 0;
     for account in &accounts {
         CREDENTIAL_CACHE.write_ignore_poison().remove(account);
-        match crate::secrets::store().delete(account) {
+        match secrets.delete(account) {
             Ok(()) => gone += 1,
             Err(SecretStoreError::NotFound(_)) => {}
             Err(e) => return Err(e.into()),
@@ -343,12 +352,12 @@ pub fn session_credentials(server: &str) -> Option<SmbCredentials> {
 ///
 /// ❗ Blocking (a store read can wait on a system prompt): call it from a blocking task,
 /// and ❌ never from a background path (prefetch, a stale refresh, a non-pane reader).
-pub fn read_server_credentials_once(server: &str) -> Option<SmbCredentials> {
+pub fn read_server_credentials_once(secrets: &dyn SecretStore, server: &str) -> Option<SmbCredentials> {
     let account = make_account_name(server, None);
     STORE_READS.read(
         &account,
         || session_credentials(server),
-        || get_credentials(server, None).ok(),
+        || get_credentials(secrets, server, None).ok(),
     )
 }
 
@@ -366,12 +375,12 @@ pub fn cached_share_credentials(server: &str, share: &str) -> Option<SmbCredenti
 /// it never spends the server's read).
 ///
 /// ❗ Blocking, and ❌ never from a background path, like its twin.
-pub fn read_share_credentials_once(server: &str, share: &str) -> Option<SmbCredentials> {
+pub fn read_share_credentials_once(secrets: &dyn SecretStore, server: &str, share: &str) -> Option<SmbCredentials> {
     let account = make_account_name(server, Some(share));
     STORE_READS.read(
         &account,
         || cached_share_credentials(server, share),
-        || get_credentials(server, Some(share)).ok(),
+        || get_credentials(secrets, server, Some(share)).ok(),
     )
 }
 
@@ -386,8 +395,8 @@ pub fn forget_session_credentials(servers: &[String]) {
 }
 
 /// Checks if credentials exist without retrieving them.
-pub fn has_credentials(server: &str, share: Option<&str>) -> bool {
-    get_credentials(server, share).is_ok()
+pub fn has_credentials(secrets: &dyn SecretStore, server: &str, share: Option<&str>) -> bool {
+    get_credentials(secrets, server, share).is_ok()
 }
 
 /// Whether a sign-in finds a password under any of `servers`: a share's own entry
@@ -396,22 +405,24 @@ pub fn has_credentials(server: &str, share: Option<&str>) -> bool {
 ///
 /// ❗ Both count (#530): a check of the server's alone showed Remember off on a
 /// share that signs in with its own.
-pub fn has_server_credentials(servers: &[String], shares: &[String]) -> bool {
-    servers
-        .iter()
-        .any(|server| shares.iter().any(|share| has_credentials(server, Some(share))) || has_credentials(server, None))
+pub fn has_server_credentials(secrets: &dyn SecretStore, servers: &[String], shares: &[String]) -> bool {
+    servers.iter().any(|server| {
+        shares.iter().any(|share| has_credentials(secrets, server, Some(share)))
+            || has_credentials(secrets, server, None)
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::network::testing::OwnNetwork;
 
     /// A sheet's answer is the server's session credential, on its own port only, never
     /// in the store's cache ("Forget saved password" stays a store question), and gone
     /// once its password is forgotten.
     #[test]
     fn a_session_credential_is_this_servers_until_forgotten() {
-        let _secrets = crate::test_support::isolate_secrets();
+        let own = OwnNetwork::new();
         let server = "session-test-host:11482";
         let typed = SmbCredentials {
             username: "testuser".to_string(),
@@ -431,7 +442,7 @@ mod tests {
         );
         assert!(!has_cached_credentials(server), "nothing was stored or read");
 
-        forget_server_credentials(&[server.to_string()], &[]).expect("forgot");
+        forget_server_credentials(&*own.secrets, &[server.to_string()], &[]).expect("forgot");
         assert!(session_credentials(server).is_none());
     }
 
@@ -465,32 +476,39 @@ mod tests {
     /// entry nobody found for it belongs to the server on 445 and stays.
     #[test]
     fn forgetting_a_servers_password_takes_its_entries_and_no_other_servers() {
-        let _secrets = crate::test_support::isolate_secrets();
+        let own = OwnNetwork::new();
         let server = "forget-test.local:11482";
-        save_credentials(server, None, "test_user_1", "a").expect("saved");
-        save_credentials(server, Some("photos"), "test_user_1", "b").expect("saved");
-        save_credentials("forget-test.local", None, "test_user_5", "c").expect("saved");
-        save_credentials("forget-legacy.local", None, "cy", "d").expect("saved");
+        save_credentials(&*own.secrets, server, None, "test_user_1", "a").expect("saved");
+        save_credentials(&*own.secrets, server, Some("photos"), "test_user_1", "b").expect("saved");
+        save_credentials(&*own.secrets, "forget-test.local", None, "test_user_5", "c").expect("saved");
+        save_credentials(&*own.secrets, "forget-legacy.local", None, "cy", "d").expect("saved");
         note_found_under_portless("forget-legacy.local:11483", "forget-legacy.local");
 
-        let gone = forget_server_credentials(&[server.to_string()], &["photos".to_string()]).expect("forgot");
+        let gone =
+            forget_server_credentials(&*own.secrets, &[server.to_string()], &["photos".to_string()]).expect("forgot");
         assert_eq!(gone, 2);
-        assert!(matches!(get_credentials(server, None), Err(KeychainError::NotFound(_))));
         assert!(matches!(
-            get_credentials(server, Some("photos")),
+            get_credentials(&*own.secrets, server, None),
+            Err(KeychainError::NotFound(_))
+        ));
+        assert!(matches!(
+            get_credentials(&*own.secrets, server, Some("photos")),
             Err(KeychainError::NotFound(_))
         ));
         assert!(!has_cached_credentials(server), "the cache lets go too");
         assert_eq!(
-            get_credentials("forget-test.local", None).expect("445's own").username,
+            get_credentials(&*own.secrets, "forget-test.local", None)
+                .expect("445's own")
+                .username,
             "test_user_5",
             "the server on 445 keeps its password"
         );
 
-        let gone = forget_server_credentials(&["forget-legacy.local:11483".to_string()], &[]).expect("forgot");
+        let gone =
+            forget_server_credentials(&*own.secrets, &["forget-legacy.local:11483".to_string()], &[]).expect("forgot");
         assert_eq!(gone, 1, "the port-less entry it was found under");
         assert!(matches!(
-            get_credentials("forget-legacy.local", None),
+            get_credentials(&*own.secrets, "forget-legacy.local", None),
             Err(KeychainError::NotFound(_))
         ));
     }
@@ -502,20 +520,34 @@ mod tests {
     /// forgetting that server's passwords never takes a backup's.
     #[test]
     fn a_restic_repo_entry_never_shares_a_key_with_an_smb_server() {
-        let _secrets = crate::test_support::isolate_secrets();
+        let own = OwnNetwork::new();
         let repo_scope = "smb-testshare:/Volumes/testshare/backups/test-restic";
-        save_credentials("restic://", Some(repo_scope), repo_scope, "repo-password").expect("saved");
-        save_credentials("restic", None, "test_user_1", "smb-password").expect("saved");
-        save_credentials("restic", Some(repo_scope), "test_user_1", "share-password").expect("saved");
+        save_credentials(
+            &*own.secrets,
+            "restic://",
+            Some(repo_scope),
+            repo_scope,
+            "repo-password",
+        )
+        .expect("saved");
+        save_credentials(&*own.secrets, "restic", None, "test_user_1", "smb-password").expect("saved");
+        save_credentials(
+            &*own.secrets,
+            "restic",
+            Some(repo_scope),
+            "test_user_1",
+            "share-password",
+        )
+        .expect("saved");
 
         assert_ne!(
             make_account_name("restic://", Some(repo_scope)),
             make_account_name("restic", Some(repo_scope))
         );
-        forget_server_credentials(&["restic".to_string()], &[repo_scope.to_string()]).expect("forgot");
+        forget_server_credentials(&*own.secrets, &["restic".to_string()], &[repo_scope.to_string()]).expect("forgot");
 
         assert_eq!(
-            get_credentials("restic://", Some(repo_scope))
+            get_credentials(&*own.secrets, "restic://", Some(repo_scope))
                 .expect("the repo's password survives")
                 .password,
             "repo-password"

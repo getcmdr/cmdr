@@ -37,13 +37,9 @@ rebuild 24,000 lines of network.
    app asks for) and `secrets.rs` (the one store). Both re-export their crate, so no caller changed. § "What piece 3
    taught".
 4. **The network** (`network`, 24,125 / 23,752) into `cmdr-network`. The largest; two landings.
-   - Needs: registry 49, broadcast 21, index 4, listings 3, host 6: 83 calls. By name also `security_log` 7,
-     `subprocess` 7, `config` 5, `test_mode` 4, `managed_policy` 3, `favorites` 2.
-   - First landing, still in the app: `AppHandle` out of the 25 files that name it. They want a data folder (hand in the
-     path) or to send an event (hand in the sender). Then the 83 calls become fields of one struct.
-   - Second landing: the move, by script. `cmdr-network`'s border is where a launch list is allowed.
-   - Blocks it: `keychain` tests that isolate secrets through `crate::test_support`. Pieces 1 to 3 are done.
-   - Where to cut, and in what order: § "Piece 4: the two landings".
+   - First landing, still in the app: done. `network` takes everything as arguments, from `network/from_app.rs`'s
+     `FromApp`; the app keeps the one instance in `network_host.rs`, answered by `host_wiring/network.rs`.
+   - Second landing: the move. What's left, and in what order: § "Piece 4: the move".
 5. **The drives' life** (`volume_lifecycle` and the volume wiring, 16,365 / 13,932) into `cmdr-drives`.
    - Needs: registry 26, broadcast 25, listings 15, index 12, host 6, write engine 3: 87 calls.
    - Blocks it: pieces 1, 2, and 4; `log_error!` (9 uses, an app macro: return the failure and log it above); and
@@ -115,34 +111,54 @@ second builder is free.
 - **A dependency that leaves the app may have a second user**: `security-framework-sys` was listed for secrets, and
   `about` asks it too.
 
-## Piece 4: the two landings
+## What piece 4's first landing taught
 
-**The first, in the app, in four steps that each land green**, smallest first:
+- **`VolumeHost` answered more than the map knew**: the drive index, the open listings, and the runtime. Only one
+  listing call (re-reading the folders open on a volume another backend took over) isn't in it, and rides `VolumeNews`.
+- **The registry and its broadcasts always go together**, so they're one value (`LiveVolumes`), which keeps signatures
+  short. Look for the pair before handing fields in one by one.
+- **Ask lazily for what opens something.** The secret store opens the system keyring on its first read, and the index
+  must not be read before it's installed, so a launch list holds an adapter that asks per call, ❌ not the thing itself.
+- **nextest hides what tests share.** Run the test binary itself (`cmdr_lib-… network:: --skip switched_off`) to see
+  them in one process: 836 pass side by side.
+- **Handing things in adds lines**: `smb_upgrade.rs` went over the length limit. Its adopter pass now sits in
+  `smb_launch_upgrade.rs`, beside its only user.
 
-1. **The data folder.** Three functions resolve it (`server_list_file::load`, and `get_store_path` in `known_shares` and
-   `manual_servers`), and most of the 25 files name `AppHandle` only to reach them. Hand in the folder.
-2. **The events.** Only `discovery_cache` and `os_mount_notice` emit, and `servers_relist` listens. Hand in one sender
-   with a typed method per event; the event types stay in the app if they derive `tauri_specta::Event`.
-3. **The runtime**: `tauri::async_runtime::spawn` in ten files. `VolumeHost::runtime` is the way out.
-4. **The calls**: registry 49, broadcast, index, listings, host, as fields of one struct, plus the secret store as a
-   `&dyn SecretStore`. A moved test then hands in `cmdr_secrets::testing::file_store` over its own folder, which ends
-   `isolate_secrets()` for the 49 places in `network` that call it.
+## Piece 4: the move
 
-**The second is the move**, by script. If it's too big to review, cut it here: the SFTP, WebDAV, S3, and NFS lists with
-their trust files (`server_list_file`, `sftp_host_keys`, `sftp_known_servers`, `webdav_certificates`,
-`webdav_known_servers`, `s3_known_places`, `nfs_known_places`; about 2,200 lines) need nothing but the folder and
-`cmdr-state-recovery`, so they can go first. The SMB lists can't: `known_shares` and `manual_servers` ask the discovery
-cache.
+**What still names the app**, in code (counted 2026-12-26). `volumes`, `state_recovery`, `secrets::system_keychain_smb`,
+and `ignore_poison` don't count: each re-exports a crate, so the script renames them.
 
+- **Answers to hand in**: `test_mode` 4 (whether to adopt the machine's mounts, twice; an E2E run; the stubbed
+  share-list refusal, E2E builds only), `security_log`'s two notes (called from `smb_client` and `smb_connect_failure`),
+  `managed_policy` 3 (hand in the one `bool` it's asked for), `favorites` 2 (`smb_move_landing.rs`; ❗ they follow
+  BEFORE the panes hear, so it's an awaited answer, ❌ not part of `VolumeNews::share_moved`), `after_update` 1,
+  `platform::capabilities` 1, `platform::LinuxDistro` 1.
+- **Small modules that go below both**: `timestamps` 15 (36 other app files use it), `subprocess` 7 (8 others),
+  `native_text` 1.
+- **`system_saved_password/commands.rs`**: two `tauri` commands, the last `AppHandle` in the module. ❗ That file is
+  also the only place that can make a `PersonAsked`, the proof that a person asked for macOS's password. If the commands
+  stay in the app, the crate has to let the app make one, and then any app code can: keep it to one public constructor
+  with a check that only that file calls it.
+- **IPC types**: 28 `specta::Type` derives in 20 files stay on the types, as in piece 3. The event payloads are out
+  already (`events/network_mapping.rs`).
+- **Tests that must stay in the app**, since their subject is above the network: the `smb_switched_off*` suites (write
+  engine, viewer), the engine cells of `share_list_volume_test.rs`, and the four SFTP and WebDAV cells that go through
+  `commands::servers`. The rest only need `network::testing` to build its registry and host without the app's.
 - The script has to reach strings too: 14 `deserialize_with = "crate::state_recovery::lenient_entries"`.
-- `security_log` stays in the app: its two rejection notes are fields of the struct.
+
+**Would I cut the move in two? Yes, but not by files.** First a small landing in the app that hands in the answers above
+and sinks the three small modules: about ten call sites, reviewable by reading. Then the whole module in one move by
+script. Sending the saved lists ahead (about 2,200 lines) isn't worth a landing of its own: a script moves 2,000 lines
+as surely as 24,000, and the lists would need their module path, their visibility, and their docs changed twice.
 
 ## What will bite
 
-- **Tests**: they call `get_volume_manager()` another 186 times and name `crate::test_support` 154 times. A moved test
-  makes its own registry, which also ends the state they share today. Budget as much for tests as for code.
+- **Tests**: outside `network` they still call `get_volume_manager()` and name `crate::test_support` over a hundred
+  times. A moved test makes its own registry, which also ends the state they share today. Budget as much for tests as
+  for code.
 - **Cross-platform code**: only `clippy-linux` and `clippy-windows` compile it off its own system, so both run on every
   landing, and the Windows lane before pieces 2, 5, and 6 land.
 - **Log targets**: a line's target is its module path, and filters and past reports know the old ones. Every moved file
   keeps its target by name (`volume_lifecycle/CLAUDE.md`).
-- **IPC types**: 37 `specta::Type` derives in `network` alone. `bindings.ts` must come out unchanged.
+- **IPC types**: `network` is full of `specta::Type` derives. `bindings.ts` must come out unchanged.

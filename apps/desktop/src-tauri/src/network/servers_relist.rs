@@ -13,13 +13,14 @@
 //! a lookup and schedules nothing, and a quiet burst checks again before it builds rows.
 //! A discovery storm is one re-list per quiet window, ❌ never one per event.
 
+use cmdr_volumes::VolumeManager;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
-use cmdr_fs::rt::Runtime;
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{DirectoryChange, DirectoryRead, VolumeId};
 
 use crate::network::share_list_path::NetworkPath;
@@ -74,13 +75,19 @@ impl Relist {
 /// The Servers list on a registered volume: the app's `network`, or a test's own id.
 pub(crate) struct AppServersList {
     pub volume_id: VolumeId,
+    /// Where the volume is.
+    pub volumes: &'static VolumeManager,
+    /// What the panes show, and how they hear of a change.
+    pub host: VolumeHost,
 }
 
 impl AppServersList {
     /// Every spelling of `smb://` and of a share list a listing on the volume is open at,
     /// as the listing host seam hands it back: what a change is reported under.
     fn shown_at(&self) -> Vec<AppPathBuf> {
-        let mut paths: Vec<AppPathBuf> = crate::listing_host::listings()
+        let mut paths: Vec<AppPathBuf> = self
+            .host
+            .listings()
             .open_listing_paths(&self.volume_id)
             .into_iter()
             .filter(|path| {
@@ -105,7 +112,7 @@ impl ServersList for AppServersList {
     /// with its saved shares' facts read afresh (a pin, a Forget share, a mount), and
     /// stays as it is when the cache holds nothing. ❌ Neither dials.
     fn relist(&self) {
-        let Some(volume) = crate::volume_registry::get_volume_manager().get(&self.volume_id) else {
+        let Some(volume) = self.volumes.get(&self.volume_id) else {
             return;
         };
         let Some(servers) = volume.as_any().downcast_ref::<SmbServerVolume>() else {
@@ -126,26 +133,28 @@ impl ServersList for AppServersList {
                 entries,
                 read: DirectoryRead::undated(),
             };
-            crate::listing_host::directory_changed(&self.volume_id, &path, change);
+            self.host.listings().directory_changed(&self.volume_id, &path, change);
         }
     }
 }
 
-/// The app's one debounce, over the `network` volume, and the runtime its waits run on.
+/// The app's one debounce, over the `network` volume, and the host its waits run on.
 /// Whoever learns of a changed input holds a clone (`share_list_volume::register`).
 #[derive(Clone)]
 pub(crate) struct ServersRelist {
     relist: Arc<Relist>,
-    runtime: Runtime,
+    host: VolumeHost,
 }
 
 impl ServersRelist {
-    pub(crate) fn new(runtime: Runtime) -> Self {
+    pub(crate) fn new(volumes: &'static VolumeManager, host: VolumeHost) -> Self {
         Self {
             relist: Relist::new(Arc::new(AppServersList {
                 volume_id: cmdr_fs::volume::network_volume_id(),
+                volumes,
+                host: host.clone(),
             })),
-            runtime,
+            host,
         }
     }
 
@@ -153,7 +162,7 @@ impl ServersRelist {
     /// every change of an input: `crate::events::network_mapping::relist_servers_on_changes`.
     pub(crate) fn request(&self) {
         if let Some(wait) = self.relist.request() {
-            self.runtime.spawn(wait);
+            self.host.runtime().spawn(wait);
         }
     }
 }

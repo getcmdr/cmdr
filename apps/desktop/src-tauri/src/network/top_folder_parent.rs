@@ -16,6 +16,7 @@
 //! scheme sniffed off a path, so a new protocol gets its `..` by being listed there.
 //! Memory, the stores, and the mount table only: it runs on a listing's way out.
 
+use cmdr_volumes::VolumeManager;
 use serde::{Deserialize, Serialize};
 
 use crate::network::servers_listing::{ServerOpens, ServerRow};
@@ -61,6 +62,7 @@ pub enum ParentRowSwitch {
 /// (or nothing, at a local volume's root). `at_volume_top`: `listed` is its volume's root.
 /// `share`: what `smb_share_parent::share_parent_of` said about the volume's share.
 pub(crate) fn top_folder_parent_of(
+    volumes: &VolumeManager,
     volume_id: &str,
     listed: &str,
     at_volume_top: bool,
@@ -70,7 +72,7 @@ pub(crate) fn top_folder_parent_of(
         let NetworkPath::ShareList(_) = NetworkPath::of(listed) else {
             return None;
         };
-        let row = crate::network::share_list_volume::servers_row_path(listed);
+        let row = crate::network::share_list_volume::servers_row_path(volumes, listed);
         return Some(share_list_parent(listed, row));
     }
     if !at_volume_top {
@@ -79,7 +81,7 @@ pub(crate) fn top_folder_parent_of(
     if let Some(share) = share {
         return Some(share_top_parent(share));
     }
-    let rows = crate::network::share_list_volume::server_rows_now()?;
+    let rows = crate::network::share_list_volume::server_rows_now(volumes)?;
     place_parent(&rows, volume_id, listed)
 }
 

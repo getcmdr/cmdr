@@ -78,7 +78,11 @@ pub(crate) fn location_from_place(place: ServerPlace) -> LocationInfo {
 /// So every place gets a row carrying its own `pinned`, and
 /// `navigation/volume-grouping.ts` is where the user's cap is applied.
 pub(crate) fn append_server_volumes(volumes: &mut Vec<LocationInfo>) {
-    volumes.extend(server_places().into_iter().map(location_from_place));
+    volumes.extend(
+        server_places(crate::network_host::network().live.registry)
+            .into_iter()
+            .map(location_from_place),
+    );
     fold_saved_smb_shares(volumes, crate::network::known_shares::saved_shares(), |id| {
         crate::volume_registry::get_volume_manager().get(id).is_some()
     });
@@ -165,7 +169,7 @@ fn fold_saved_smb_shares(
 /// neighbouring `adb://` arm in `location/path_volume.rs` answers from the cached
 /// device row the same way.
 pub(crate) fn server_volume_for_path(path: &str) -> Option<LocationInfo> {
-    server_places()
+    server_places(crate::network_host::network().live.registry)
         .into_iter()
         .filter(|place| path_is_under(path, &place.app_root))
         .max_by_key(|place| place.app_root.trim_end_matches('/').len())
