@@ -106,7 +106,7 @@
   "@transfer.extract.done": {
     "description": "Toast after the user extracted one archive (a zip, tar, 7z, or RAR file) into a folder: how many files came out of it. The =0 form is for when files were in it, and all of them were skipped or stayed in the archive; a sentence that says why follows it. For an archive with no files, transfer.extract.noFiles speaks instead. transfer.extract.skipped can follow in the same toast.",
     "placeholders": {
-      "archiveName": "the archive's file name with its extension, for example photos.zip",
+      "archiveName": "the archive's filename with its extension, for example photos.zip",
       "countText": "the number, already formatted for display (e.g. 1,234)",
       "count": "the same number, used only to pick the plural form"
     },
@@ -117,7 +117,7 @@
   "@transfer.extract.noFiles": {
     "description": "Toast after the user extracted one archive that turned out to hold no files. It may have held empty folders, and those did get extracted, so don’t say that the archive is empty or that nothing was extracted. A neutral fact, not a warning.",
     "placeholders": {
-      "archiveName": "the archive's file name with its extension, for example photos.zip"
+      "archiveName": "the archive's filename with its extension, for example photos.zip"
     },
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: what came out of an archive."
