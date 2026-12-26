@@ -151,7 +151,7 @@ fn register_discovered_volumes() {
         // The switcher's rows go in with their PRETTY names and their
         // discovery-derived IDs, over the sweep's path-derived names. Same IDs
         // (one funnel), so this replaces nothing: it renames.
-        let attached = crate::volumes::get_attached_volumes(crate::network::smb_share_label::mounted);
+        let attached = crate::volumes::get_attached_volumes(crate::volume_discovery::row_sources());
         log::debug!("Registering {} attached volume(s)", attached.len());
         for location in attached {
             let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
@@ -165,7 +165,9 @@ fn register_discovered_volumes() {
             );
         }
 
-        crate::volumes::cloud_drives::register_found(&crate::volumes::get_cloud_drives());
+        crate::volumes::cloud_drives::register_found(&crate::volumes::get_cloud_drives(
+            crate::volume_discovery::row_sources(),
+        ));
     }
 
     // Register mounted volumes, cloud drives, and network mounts (Linux)
@@ -173,7 +175,7 @@ fn register_discovered_volumes() {
     {
         use cmdr_fs::log_private::LogPrivate;
 
-        let locations = crate::volumes::list_locations(crate::network::smb_share_label::mounted);
+        let locations = crate::volume_discovery::list_locations();
         let non_fav: Vec<_> = locations
             .iter()
             .filter(|l| l.category != crate::volumes::LocationCategory::Favorite)

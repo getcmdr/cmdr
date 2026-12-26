@@ -57,7 +57,7 @@ Decision/Why: this replaced the `file_icon_provider` crate, which did the same d
 - The disk tier's token on Windows is the later of the folder's and its `desktop.ini`'s mtime (`icon_source_modified`): the Customize tab rewrites the file in place, leaving the folder's mtime alone.
 - Real-Windows check (#942 task 41): an extracted archive holding a folder whose `desktop.ini` names a UNC icon opens no connection (`net use` and a packet capture before and after listing it).
 
-**Drive icons (`apps/desktop/src-tauri/src/volumes/platform/windows/drive_icons.rs`).** The switcher's rows carry `LocationInfo.icon`, as on macOS. Only the system drive asks the Shell (its Windows logo), on its own 8 MB thread (`system_drive_icon`, waited on for 400 ms; the answer is kept for the run, and one that lands late republishes the list through `emit_volumes_changed`). Every other drive shows its kind's stock icon (`SHGetStockIconInfo`) with no call to it, so nothing on the `list_locations` thread touches a non-system drive:
+**Drive icons (`apps/desktop/src-tauri/src/volume_discovery/platform/windows.rs`).** The switcher's rows carry `LocationInfo.icon`, as on macOS. Only the system drive asks the Shell (its Windows logo), on its own 8 MB thread (`system_drive_icon`, waited on for 400 ms; the answer is kept for the run, and one that lands late republishes the list through `emit_volumes_changed`). Every other drive shows its kind's stock icon (`SHGetStockIconInfo`) with no call to it, so nothing on the `list_locations` thread touches a non-system drive:
 
 - Another fixed drive: Decision/Why stock: external USB disks and mounted downloaded VHDXs report as fixed, and the Shell would parse their `autorun.inf` `icon=` or root `desktop.ini`, either of which can name a UNC path. The cost is that a second internal disk shows the generic drive.
 - A share (mapped or UNC): a dead or sleeping server hangs any call.
@@ -222,7 +222,7 @@ handful of apps, rendered when the settings row opens. It's `#[cfg(target_os = "
 is: `.app` bundles are a macOS thing, and an ungated copy is dead code in the Linux build.
 
 **Volumes** carry their own per-path icon through a separate, already-wired path: `volumes/platform/macos/mod.rs` calls
-`icons::get_icon_for_path` at volume-enumeration time and stores the data URL directly on the volume struct (FDA-gated,
+`icons::get_icon_for_native` (handed in by `volume_discovery/`) at volume-enumeration time and stores the data URL directly on the volume struct (FDA-gated,
 returns `None` while pending). Independent of the `iconId` registry used for file-list rows, so no Tier-C wiring is
 needed for volumes.
 

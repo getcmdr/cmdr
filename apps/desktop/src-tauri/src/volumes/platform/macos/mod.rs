@@ -29,11 +29,14 @@ pub(crate) fn root_volume() -> std::sync::Arc<dyn cmdr_fs::volume::Volume> {
 }
 
 use cmdr_fs::volume::published_locations::dedupe_locations;
-use cmdr_fs::volume::{VolumeId, root_volume_id};
+use cmdr_fs::volume::{Favorite, VolumeId, root_volume_id};
 use std::path::Path;
 
-use crate::volumes::{LocationCategory, LocationInfo, SmbMountInfo, SmbShareLabel, VolumeInfo};
+use crate::volumes::{
+    DiscoverySources, LocationCategory, LocationInfo, RowSources, SmbMountInfo, SmbShareLabel, VolumeInfo,
+};
 
+pub(crate) use super::unix::RowIcons;
 pub(crate) use cloud::{cloud_drive_folders, cloud_storage_folder, get_cloud_drives, resolve_cloud_drive_for_path};
 pub(crate) use cmdr_fs::volume::ConnectionState;
 pub(crate) use cmdr_local::live_space::live_volume_space;
@@ -94,14 +97,14 @@ pub(crate) fn mount_provider(mount_root: &str, fs_type: &str) -> Option<cmdr_fs:
 /// Build a `VolumeInfo` for the volume containing `path` using only
 /// `statfs()` and per-path NSURL resource queries. Does NOT call
 /// `list_locations()`. Avoids the blocking NSFileManager volume enumeration.
-pub fn resolve_path_volume_fast(path: &str, share_label: SmbShareLabel) -> Option<VolumeInfo> {
+pub fn resolve_path_volume_fast(path: &str, sources: RowSources) -> Option<VolumeInfo> {
     use objc2::rc::autoreleasepool;
     use objc2_foundation::{NSString, NSURL};
 
     // Cloud drives are plain folders on the data volume, so `statfs` below would
     // resolve them to `/` (Macintosh HD). Match the known cloud-drive roots first
     // so the switcher highlights the cloud drive the user is actually inside.
-    if let Some(cloud) = resolve_cloud_drive_for_path(path) {
+    if let Some(cloud) = resolve_cloud_drive_for_path(path, sources) {
         return Some(cloud);
     }
 
@@ -112,7 +115,9 @@ pub fn resolve_path_volume_fast(path: &str, share_label: SmbShareLabel) -> Optio
         let url = NSURL::fileURLWithPath(&NSString::from_str(&mount_point));
 
         let smb = get_smb_mount_info(&mount_point);
-        let name = resolved_volume_name(smb.as_ref(), share_label, || get_volume_name(&url, &mount_point));
+        let name = resolved_volume_name(smb.as_ref(), sources.share_label, || {
+            get_volume_name(&url, &mount_point)
+        });
         // As `get_attached_volumes` answers it: a network mount ejects by unmounting, like
         // Finder's eject, without the NSURL lookup that can hang on a dead one.
         let is_ejectable = is_network_fs_type(Some(&fs_type)) || is_volume_ejectable(&url, &mount_point);
@@ -126,7 +131,7 @@ pub fn resolve_path_volume_fast(path: &str, share_label: SmbShareLabel) -> Optio
             (_, true) => LocationCategory::CloudDrive,
             (_, false) => LocationCategory::AttachedVolume,
         };
-        let icon = get_icon_for_path(&mount_point);
+        let icon = get_icon_for_path(&mount_point, sources);
         let mount_is_read_only = read_only_from_statfs(&mount_point);
         // Only attached, non-network volumes can be disk images; the boot volume never is.
         let is_disk_image = matches!(category, LocationCategory::AttachedVolume)
@@ -187,30 +192,33 @@ fn resolved_volume_name(
 /// Gathers favorites, the main volume, attached volumes, and cloud drives in
 /// that order, then dedupes through `cmdr_fs::volume::published_locations`
 /// (shared with the Linux arm), whose header says which row wins a clash.
-pub fn list_locations(share_label: SmbShareLabel) -> Vec<LocationInfo> {
+pub fn list_locations(sources: DiscoverySources) -> Vec<LocationInfo> {
     // One `getfsstat(MNT_NOWAIT)` snapshot for the whole listing. A table nobody could read means
     // no attached rows this pass (the switcher keeps what it has and the next discovery asks
     // again); ❌ nothing downstream may read that as "the disk is empty".
     let mounts = cmdr_local::mount_table::enumerate_mounts().unwrap_or_default();
-    let locations = get_favorites(&mounts)
+    let DiscoverySources { favorites, rows } = sources;
+    let locations = get_favorites(favorites, &mounts, rows)
         .into_iter()
-        .chain(get_main_volume())
-        .chain(mounts::attached_volumes_in(&mounts, share_label))
-        .chain(get_cloud_drives());
+        .chain(get_main_volume(rows))
+        .chain(mounts::attached_volumes_in(&mounts, rows))
+        .chain(get_cloud_drives(rows));
     dedupe_locations(locations)
 }
 
-/// Get the user's favorites from the editable store (`favorites.json`), one row each.
+/// One row per stored favorite, in their order.
 ///
 /// ❗ Every stored favorite publishes a row, a missing one included: the reach pass
 /// (`favorites/reach.rs`) words what a pick would do, and hiding is what made favorites on an
-/// offline share silently vanish. Seeds the defaults on first launch (file absent); see
-/// `favorites/CLAUDE.md`.
-fn get_favorites(mounts: &[cmdr_local::mount_table::MountEntry]) -> Vec<LocationInfo> {
-    let fda_pending = crate::fda_gate::is_fda_pending_runtime();
-    crate::favorites::store::list()
+/// offline share silently vanish.
+fn get_favorites(
+    favorites: Vec<Favorite>,
+    mounts: &[cmdr_local::mount_table::MountEntry],
+    sources: RowSources,
+) -> Vec<LocationInfo> {
+    favorites
         .into_iter()
-        .map(|favorite| favorite_location(favorite, mounts, fda_pending, |path| path.exists()))
+        .map(|favorite| favorite_location(favorite, mounts, sources, |path| path.exists()))
         .collect()
 }
 
@@ -223,9 +231,9 @@ fn get_favorites(mounts: &[cmdr_local::mount_table::MountEntry]) -> Vec<Location
 /// `Path::exists()` trips TCC once `permissions::check_full_disk_access` has registered the bundle
 /// with tccd.
 fn favorite_location(
-    favorite: crate::favorites::store::Favorite,
+    favorite: Favorite,
     mounts: &[cmdr_local::mount_table::MountEntry],
-    fda_pending: bool,
+    sources: RowSources,
     exists: impl FnOnce(&Path) -> bool,
 ) -> LocationInfo {
     use crate::volumes::favorite_probe::{Probe, on_disk};
@@ -237,7 +245,7 @@ fn favorite_location(
     let fs_type = mount.map(|mount| mount.fs_type.clone());
     let probe = if is_network_fs_type(fs_type.as_deref()) {
         Probe::NetworkMount
-    } else if fda_pending
+    } else if sources.fda_pending
         && native
             .as_deref()
             .is_some_and(cmdr_fs::tcc_paths::is_potentially_tcc_restricted)
@@ -249,7 +257,9 @@ fn favorite_location(
     let on_disk = on_disk(&favorite.path, probe, exists);
     let icon = match on_disk {
         // The stored app path's native folder, crossed once above (`native`).
-        OnDisk::Yes => native.as_deref().and_then(nsurl::get_icon_for_native),
+        OnDisk::Yes => native
+            .as_deref()
+            .and_then(|path| nsurl::get_icon_for_native(path, sources)),
         // Not on trust: an NSWorkspace icon read is one of the calls the FDA gate holds back.
         OnDisk::Assumed | OnDisk::No | OnDisk::Unchecked => None,
     };
@@ -288,7 +298,7 @@ fn favorite_location(
 /// NSURL name/icon lookups on the local root never block, so this is safe on the
 /// main thread and immune to the hung-network-mount freeze that a full mount
 /// enumeration would hit (see `DETAILS.md` § "Hung mounts").
-fn get_main_volume() -> Option<LocationInfo> {
+fn get_main_volume(sources: RowSources) -> Option<LocationInfo> {
     use objc2::rc::autoreleasepool;
     use objc2_foundation::{NSString, NSURL};
 
@@ -305,7 +315,7 @@ fn get_main_volume() -> Option<LocationInfo> {
             name,
             path: "/".to_string(),
             category: LocationCategory::MainVolume,
-            icon: get_icon_for_path("/"),
+            icon: get_icon_for_path("/", sources),
             is_ejectable: false,
             fs_type,
             supports_trash,
@@ -363,25 +373,40 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
 
+    fn share_name(share: &SmbMountInfo) -> String {
+        format!("{} at {}", share.share, share.server)
+    }
+
+    /// No favorites, and an icon for any place that's asked for one.
+    fn sources(fda_pending: bool) -> DiscoverySources {
+        DiscoverySources {
+            favorites: Vec::new(),
+            rows: RowSources {
+                fda_pending,
+                share_label: share_name,
+                icons: |path| Some(format!("icon of {}", path.display())),
+            },
+        }
+    }
+
     /// ❗ The resolver names an SMB share the way its switcher row does, or a favorite added on it
     /// stores the bare share name and an offline pick says "private" without saying which server.
     #[test]
     fn the_resolver_names_an_smb_share_like_its_switcher_row() {
         let info = parse_smb_mount_source("//localhost:11482/private").expect("an SMB source");
         assert_eq!(
-            resolved_volume_name(Some(&info), crate::network::smb_share_label::mounted, || "private"
-                .to_string()),
-            "private on localhost:11482"
+            resolved_volume_name(Some(&info), share_name, || "private".to_string()),
+            "private at localhost"
         );
         assert_eq!(
-            resolved_volume_name(None, crate::network::smb_share_label::mounted, || "Backup".to_string()),
+            resolved_volume_name(None, share_name, || "Backup".to_string()),
             "Backup"
         );
     }
 
     #[test]
     fn test_list_locations_includes_root() {
-        let locations = list_locations(crate::network::smb_share_label::mounted);
+        let locations = list_locations(sources(false));
         assert!(!locations.is_empty(), "Should have at least one location");
         // Should have main volume
         assert!(
@@ -397,7 +422,7 @@ mod tests {
         // share has two distinct paths under one ID, so a path-only assertion
         // passes on exactly the case that breaks the app. Favorites are exempt
         // from the path half: one may point at a volume's own root.
-        let locations = list_locations(crate::network::smb_share_label::mounted);
+        let locations = list_locations(sources(false));
         let mut seen_paths = HashSet::new();
         let mut seen_ids = HashSet::new();
         for loc in &locations {
@@ -416,8 +441,8 @@ mod tests {
     // -- favorites discovery --
 
     use cmdr_fs::volume::FavoriteReach;
+    use cmdr_fs::volume::FavoriteVolume;
     use cmdr_fs::volume::OnDisk;
-    use cmdr_fs::volume::{Favorite, FavoriteVolume};
 
     fn favorite(path: &str) -> Favorite {
         Favorite {
@@ -445,7 +470,12 @@ mod tests {
     /// and no `statfs` (its type comes from the snapshot).
     #[test]
     fn a_favorite_on_a_network_mount_is_listed_without_touching_it() {
-        let row = favorite_location(favorite("/Volumes/testshare/docs"), &snapshot(), false, never_asked);
+        let row = favorite_location(
+            favorite("/Volumes/testshare/docs"),
+            &snapshot(),
+            sources(false).rows,
+            never_asked,
+        );
         assert_eq!(row.fs_type.as_deref(), Some("smbfs"));
         assert!(row.icon.is_none());
         let target = row.favorite_target.expect("a favorite row carries its target");
@@ -462,7 +492,7 @@ mod tests {
             root: "/".to_string(),
             name: "Macintosh HD".to_string(),
         });
-        let row = favorite_location(gone, &snapshot(), false, |_| false);
+        let row = favorite_location(gone, &snapshot(), sources(false).rows, |_| false);
         assert_eq!(row.id.as_str(), "fav-f1");
         assert_eq!(row.fs_type.as_deref(), Some("apfs"));
         let target = row.favorite_target.expect("a favorite row carries its target");
@@ -472,45 +502,17 @@ mod tests {
     }
 
     /// While the FDA gate is pending, a TCC-protected favorite is taken on trust: even `exists()`
-    /// would raise a system popup over onboarding.
+    /// would raise a system popup over onboarding, and so would an icon. It still reads `Ready`,
+    /// ❌ never greyed "not found" for the whole onboarding; that the boot volume then claims it is
+    /// the reach pass's (`favorites/reach_tests.rs`).
     #[test]
     fn a_protected_favorite_is_not_stat_while_fda_is_pending() {
         let home = dirs::home_dir().expect("a home dir");
         let desktop = home.join("Desktop").to_string_lossy().into_owned();
-        let row = favorite_location(favorite(&desktop), &snapshot(), true, never_asked);
+        let row = favorite_location(favorite(&desktop), &snapshot(), sources(true).rows, never_asked);
         let target = row.favorite_target.expect("a favorite row carries its target");
         assert_eq!(target.discovered.on_disk, OnDisk::Assumed);
         assert_eq!(target.reach, FavoriteReach::Ready);
-    }
-
-    /// ❗ First-launch onboarding: the seeded `~/Desktop` has no stored volume yet and is
-    /// TCC-protected, so discovery can't look. Taken on trust, it must still read `Ready` and be
-    /// claimed by the boot volume, ❌ never greyed "not found" for the whole onboarding.
-    #[test]
-    fn a_seeded_protected_favorite_is_ready_and_claimed_while_fda_is_pending() {
-        let home = dirs::home_dir().expect("a home dir");
-        let desktop = home.join("Desktop").to_string_lossy().into_owned();
-        let mut rows = vec![
-            LocationInfo {
-                id: root_volume_id(),
-                ..favorite_location(favorite("/"), &snapshot(), false, |_| true)
-            },
-            favorite_location(favorite(&desktop), &snapshot(), true, never_asked),
-        ];
-        rows[0].category = LocationCategory::MainVolume;
-        rows[0].favorite_target = None;
-        let facts = crate::favorites::reach::ReachFacts {
-            mtp_enabled: true,
-            adb_enabled: true,
-        };
-        let claims = crate::favorites::reach::annotate(&mut rows, &facts);
-        let target = rows[1]
-            .favorite_target
-            .as_ref()
-            .expect("a favorite row carries its target");
-        assert_eq!(target.reach, FavoriteReach::Ready);
-        assert_eq!(target.volume_id.as_ref(), Some(&root_volume_id()));
-        assert_eq!(claims.len(), 1, "the boot volume claims it");
     }
 
     #[test]
@@ -518,7 +520,7 @@ mod tests {
         let row = favorite_location(
             favorite("sftp://test_user_1@nas:22/srv"),
             &snapshot(),
-            false,
+            sources(false).rows,
             never_asked,
         );
         assert_eq!(row.fs_type, None);
@@ -527,7 +529,7 @@ mod tests {
 
     #[test]
     fn test_resolve_path_volume_fast_root() {
-        let result = resolve_path_volume_fast("/", crate::network::smb_share_label::mounted);
+        let result = resolve_path_volume_fast("/", sources(false).rows);
         assert!(result.is_some(), "Root should resolve to a VolumeInfo");
         let vol = result.unwrap();
         assert_eq!(vol.id.as_str(), "root");
@@ -538,7 +540,7 @@ mod tests {
 
     #[test]
     fn test_locations_have_fs_type_and_supports_trash() {
-        let locations = list_locations(crate::network::smb_share_label::mounted);
+        let locations = list_locations(sources(false));
         // Every location should have supports_trash set
         for loc in &locations {
             // Main volume and favorites on APFS should support trash

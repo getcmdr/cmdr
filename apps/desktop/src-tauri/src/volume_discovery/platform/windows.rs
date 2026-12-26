@@ -1,4 +1,4 @@
-//! The icon each switcher row shows, without touching a drive that could hang or that Cmdr
+//! Windows: the icon each switcher row shows, without touching a drive that could hang or that Cmdr
 //! shouldn't read. Only the system drive asks the Shell (its Windows logo), on a thread of its
 //! own with a bounded wait; every other drive shows its kind's stock icon with no call to it,
 //! and a favorite asks for its `special:` icon only when it sits on the system drive. Why:
@@ -13,7 +13,9 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::windows_volume_ids::WindowsDriveKind;
 
 use crate::icons::platform::StockDriveIcon;
-use crate::volumes::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo};
+use crate::volumes::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, RowIcons};
+
+pub(crate) const ROW_ICONS: RowIcons = fill_icons;
 
 /// How long the list waits for the system drive's and the favorites' Shell icons. A healthy
 /// system drive answers in milliseconds; a late answer republishes the list when it lands.
@@ -28,7 +30,7 @@ static SYSTEM_LOOKUP_RUNNING: AtomicBool = AtomicBool::new(false);
 /// A drive kind's stock icon, the only icon a drive other than the system drive gets. External
 /// disks and mounted VHDXs report as fixed, and the Shell would read their `autorun.inf` or
 /// root `desktop.ini`, which can name a share; a disc would spin up; a share can hang.
-pub(super) fn stock_icon_for(kind: WindowsDriveKind) -> StockDriveIcon {
+fn stock_icon_for(kind: WindowsDriveKind) -> StockDriveIcon {
     match kind {
         WindowsDriveKind::Fixed | WindowsDriveKind::Subst => StockDriveIcon::Fixed,
         WindowsDriveKind::Ram => StockDriveIcon::Ram,
@@ -39,7 +41,7 @@ pub(super) fn stock_icon_for(kind: WindowsDriveKind) -> StockDriveIcon {
 }
 
 /// Fills each row's `icon`. `kinds` holds each drive row's kind by its root.
-pub(super) fn fill_icons(rows: &mut [LocationInfo], kinds: &HashMap<String, WindowsDriveKind>) {
+fn fill_icons(rows: &mut [LocationInfo], kinds: &HashMap<String, WindowsDriveKind>) {
     let system_root = cmdr_fs::mount_layout::boot_volume_root();
     let favorite_ids: Vec<Option<FavoriteIcon>> = rows.iter().map(|row| favorite_icon(row, &system_root)).collect();
     let wanted: Vec<String> = favorite_ids
@@ -103,7 +105,7 @@ fn is_under_root(path: &str, root: &str) -> bool {
 
 /// The system drive's Shell icon, waiting at most `wait` for a lookup this call starts. One
 /// that lands later is kept and republishes the volume list, so the row picks it up.
-pub(super) fn system_drive_icon(wait: Duration) -> Option<String> {
+fn system_drive_icon(wait: Duration) -> Option<String> {
     if let Some(icon) = SYSTEM_DRIVE_ICON.lock_ignore_poison().clone() {
         return Some(icon);
     }
@@ -145,6 +147,37 @@ pub(super) fn system_drive_icon(wait: Duration) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::volume::VolumeId;
+    use cmdr_fs::volume::path_grammar::{PathFlavor, app_spelling};
+    use std::path::Path;
+
+    fn row(id: VolumeId, name: &str, path: &Path, category: LocationCategory) -> LocationInfo {
+        LocationInfo {
+            id,
+            name: name.to_string(),
+            path: app_spelling(&path.to_string_lossy(), PathFlavor::Windows),
+            category,
+            icon: None,
+            is_ejectable: false,
+            fs_type: None,
+            supports_trash: true,
+            mount_is_read_only: false,
+            is_disk_image: false,
+            shares_disk_with_others: false,
+            is_cloud_mount: false,
+            case_sensitive: crate::volumes::LOCAL_DISK_CASE_SENSITIVE,
+            connection_state: None,
+            pinned: None,
+            landing_path: None,
+            device_readiness: None,
+            usb_speed: None,
+            capabilities: None,
+            favorite_target: None,
+            root_label: None,
+            mount_account: None,
+            alias_roots: Vec::new(),
+        }
+    }
 
     #[test]
     fn every_drive_but_the_system_drive_gets_its_kinds_stock_icon() {
@@ -164,10 +197,10 @@ mod tests {
     /// can't resolve, and the row still answers at once with the stock pixels.
     #[test]
     fn a_network_drive_gets_its_stock_icon_with_no_lookup() {
-        let mut rows = vec![super::super::row(
+        let mut rows = vec![row(
             cmdr_fs::testing::test_volume_id("smb-test"),
             "share",
-            std::path::Path::new("//cmdr-test.invalid/share/"),
+            Path::new("//cmdr-test.invalid/share/"),
             LocationCategory::Network,
         )];
         let kinds = HashMap::from([(rows[0].path.clone(), WindowsDriveKind::Network)]);
@@ -189,7 +222,7 @@ mod tests {
             Some(&shells),
             crate::icons::platform::stock_drive_icon(StockDriveIcon::Fixed).as_ref()
         );
-        let locations = super::super::list_locations(crate::network::smb_share_label::mounted);
+        let locations = crate::volume_discovery::list_locations();
         let system = locations
             .iter()
             .find(|l| l.id.as_str() == DEFAULT_VOLUME_ID)
@@ -203,7 +236,7 @@ mod tests {
     #[test]
     fn a_favorite_off_the_system_drive_takes_its_kinds_standard_icon() {
         let desktop = dirs::desktop_dir().expect("a desktop folder");
-        let row = super::super::row(
+        let row = row(
             cmdr_fs::testing::test_volume_id("desktop"),
             "Desktop",
             &desktop,
@@ -227,7 +260,7 @@ mod tests {
     #[test]
     fn a_non_favorite_or_a_plain_folder_has_no_favorite_icon() {
         let desktop = dirs::desktop_dir().expect("a desktop folder");
-        let drive = super::super::row(
+        let drive = row(
             cmdr_fs::testing::test_volume_id("desktop"),
             "Desktop",
             &desktop,
@@ -235,7 +268,7 @@ mod tests {
         );
         assert_eq!(favorite_icon(&drive, "Z:/"), None);
         let plain = desktop.join("cmdr-not-special");
-        let plain = super::super::row(
+        let plain = row(
             cmdr_fs::testing::test_volume_id("plain"),
             "plain",
             &plain,

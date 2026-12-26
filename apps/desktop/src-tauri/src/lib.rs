@@ -223,6 +223,7 @@ mod usage;
 mod usb_speed;
 mod visits_host;
 mod volume_broadcast;
+mod volume_discovery;
 mod volume_host;
 // Ejecting, letting go of a drive, and the OS's mount and unmount news. Above `volumes`,
 // `file_system`, and `network`, which never name it.

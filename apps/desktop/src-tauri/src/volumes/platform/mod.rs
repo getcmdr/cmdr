@@ -7,7 +7,9 @@ use std::sync::Arc;
 use cmdr_fs::volume::{MountClass, SpaceInfo, Volume, VolumeId};
 
 use crate::volumes::cloud_drives::CloudDriveFolder;
-use crate::volumes::{LocationInfo, NetworkMount, SmbMountInfo, SmbShareLabel, VolumeInfo};
+use crate::volumes::{
+    DiscoverySources, LocationInfo, NetworkMount, RowSources, SmbMountInfo, SmbShareLabel, VolumeInfo,
+};
 
 #[cfg(unix)]
 mod unix;
@@ -26,10 +28,10 @@ fn _signatures() {
     // `(mount point, what its source says)` per SMB mount.
     type SmbMounts = Option<Vec<(String, SmbMountInfo)>>;
 
-    let _: fn(SmbShareLabel) -> Vec<LocationInfo> = list_locations;
+    let _: fn(DiscoverySources) -> Vec<LocationInfo> = list_locations;
     let _: fn() -> Vec<CloudDriveFolder> = cloud_drive_folders;
     let _: fn() -> Option<PathBuf> = cloud_storage_folder;
-    let _: fn(&str, SmbShareLabel) -> Option<VolumeInfo> = resolve_path_volume_fast;
+    let _: fn(&str, RowSources) -> Option<VolumeInfo> = resolve_path_volume_fast;
     let _: fn(&Path, SmbShareLabel) -> Option<NetworkMount> = network_mount_under;
     let _: fn(&mut [LocationInfo]) = enrich_from_volume_registry;
     let _: fn(&str) -> Option<SmbMountInfo> = get_smb_mount_info;
@@ -94,8 +96,9 @@ pub(crate) fn is_local_volume(volume: &dyn Volume) -> bool {
 
 /// Every location the switcher lists, deduplicated: favorites, the main volume, attached and
 /// network mounts, and cloud drives. Blocking: run it off the async thread
-/// (`volume_listing::discover_local`). A share is called what the [`SmbShareLabel`] says; Linux
-/// and Windows go by its folder or drive and never ask.
+/// (`volume_listing::discover_local`). What it can't find out itself comes in as
+/// [`DiscoverySources`]; Linux and Windows call a share by its folder or drive, so they never ask
+/// for its label.
 pub(crate) use imp::list_locations;
 
 /// The folder of every cloud drive [`list_locations`] would publish, found without an icon or any
@@ -160,6 +163,10 @@ pub(crate) use imp::mount_type_and_source_for;
 
 /// The free-space figure a polling readout shows for the filesystem at `path`.
 pub(crate) use imp::live_volume_space;
+
+/// How this OS's rows get their icons: one place at a time on macOS (and Linux, whose rows never
+/// ask), a whole list at once on Windows, where all of them share one short wait.
+pub(crate) use imp::RowIcons;
 
 /// The `fs_type` the synthetic `network` volume reports: whatever this OS calls an SMB mount, so
 /// a consumer classifying by fs type sees a share and not an unknown filesystem.

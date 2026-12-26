@@ -406,7 +406,9 @@ All under `apps/desktop/src-tauri/src/`.
 - `media_index_state.rs`: how much of a volume's images are indexed, the one answer the search UI and the agent tools
   voice. See `crates/cmdr-index/src/media_index/DETAILS.md` § Coverage honesty
 - `volumes/`: location/volume discovery, one model behind a platform seam. The Linux arm reads `/proc/mounts` and GVFS,
-  and watches both. Distinct from `file_system/volume/`. `get_favorites()` reads the `favorites/` store
+  and watches both. Distinct from `file_system/volume/`. The favorites come in as a list
+- `volume_discovery/`: what discovery is handed by this app (the favorites, the Full Disk Access gate, share names,
+  icons), and the two calls that need it, `list_locations` and `resolve_path_volume_fast`
 - `volume_listing.rs`: the one volume-list pipeline. Runs the platform's discovery, bounds it with a timeout, appends
   every device provider's storages (`device_volumes.rs`), and enriches from the registry; `commands/volumes.rs` and
   `volume_broadcast.rs` both publish what it returns. See `apps/desktop/src-tauri/src/volumes/CLAUDE.md`

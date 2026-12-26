@@ -3,22 +3,23 @@
 //! cloud drive that contains it.
 
 use super::{LocationCategory, LocationInfo, VolumeInfo, get_fs_type, get_icon_for_path, supports_trash_for_mount};
+use crate::volumes::RowSources;
 use crate::volumes::cloud_drives::CloudDriveFolder;
 use cmdr_fs::volume::VolumeId;
 use std::path::{Path, PathBuf};
 
 /// Get cloud drives (Dropbox, iCloud, Google Drive, etc.).
-pub fn get_cloud_drives() -> Vec<LocationInfo> {
+pub fn get_cloud_drives(sources: RowSources) -> Vec<LocationInfo> {
     // Skip during FDA-pending onboarding: enumerating `~/Library/CloudStorage`
     // touches an FDA-gated path. The list re-emits via `volumes-changed`
     // once the gate clears (see `start_indexing_after_fda_decision`).
-    if crate::fda_gate::is_fda_pending_runtime() {
+    if sources.fda_pending {
         return Vec::new();
     }
 
     let mut drives: Vec<LocationInfo> = cloud_drive_folders()
         .into_iter()
-        .map(|drive| cloud_volume_info(drive.id, drive.name, &drive.root))
+        .map(|drive| cloud_volume_info(drive.id, drive.name, &drive.root, sources))
         .collect();
 
     // Sort alphabetically
@@ -46,7 +47,7 @@ pub(crate) fn cloud_storage_folder() -> Option<PathBuf> {
 /// Build a `CloudDrive` [`LocationInfo`] for a cloud-drive root folder. Shared
 /// by [`get_cloud_drives`] (the switcher list) and [`resolve_cloud_drive_for_path`]
 /// (the per-path resolver) so the two can't drift on ID, category, or fields.
-fn cloud_volume_info(id: VolumeId, name: String, root: &Path) -> LocationInfo {
+fn cloud_volume_info(id: VolumeId, name: String, root: &Path, sources: RowSources) -> LocationInfo {
     let path = root.to_string_lossy().to_string();
     let fs_type = get_fs_type(&path);
     // A cloud folder sits on the boot disk, whose type the rule knows without its source.
@@ -54,7 +55,7 @@ fn cloud_volume_info(id: VolumeId, name: String, root: &Path) -> LocationInfo {
     LocationInfo {
         id,
         name,
-        icon: get_icon_for_path(&path),
+        icon: get_icon_for_path(&path, sources),
         path,
         category: LocationCategory::CloudDrive,
         is_ejectable: false,
@@ -81,10 +82,10 @@ fn cloud_volume_info(id: VolumeId, name: String, root: &Path) -> LocationInfo {
 /// Resolve a path to its containing cloud drive, if any. Returns the same
 /// `VolumeInfo` shape [`get_cloud_drives`] would for that drive, so the volume
 /// switcher's checkmark (matched by `id`) lands on it.
-pub(crate) fn resolve_cloud_drive_for_path(path: &str) -> Option<VolumeInfo> {
+pub(crate) fn resolve_cloud_drive_for_path(path: &str, sources: RowSources) -> Option<VolumeInfo> {
     let home = dirs::home_dir()?;
     let (id, name, root) = match_cloud_drive_root(&home, path)?;
-    Some(cloud_volume_info(id, name, &root))
+    Some(cloud_volume_info(id, name, &root, sources))
 }
 
 /// If `path` is the root of, or anywhere inside, a known cloud-drive folder,

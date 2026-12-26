@@ -165,8 +165,7 @@ fn unmap_outcome(code: u32) -> ToolOutcome {
 /// The switcher row's own answer (`volumes::eject_target` behind both), so the eject never
 /// refuses a drive its row offered to eject.
 pub(crate) fn is_ejectable(mount_path: &str) -> bool {
-    crate::volumes::resolve_path_volume_fast(mount_path, crate::network::smb_share_label::mounted)
-        .is_some_and(|v| v.is_ejectable)
+    crate::volume_discovery::resolve_path_volume_fast(mount_path).is_some_and(|v| v.is_ejectable)
 }
 
 /// Always `false`: Windows has no unmount tool, and a mapped share is an SMB volume, which goes
