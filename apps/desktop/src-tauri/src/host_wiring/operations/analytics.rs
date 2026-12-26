@@ -40,6 +40,8 @@ pub(super) fn emit_completion_analytics(event: &WriteCompleteEvent) {
         }
         Some(CompletionCategory::Delete) => {
             let trashed = event.operation_type == WriteOperationType::Trash;
+            // What went: an item left out is among the processed ones.
+            let bucket = item_count_bucket(event.files_processed.saturating_sub(event.files_skipped));
             crate::analytics::events::capture("delete_used", json!({ "trashed": trashed, "item_count": bucket }));
         }
         Some(CompletionCategory::ArchiveEdit) => {

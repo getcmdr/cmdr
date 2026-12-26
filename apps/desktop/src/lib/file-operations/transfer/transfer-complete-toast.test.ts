@@ -163,7 +163,7 @@ describe('composeTransferCompleteToast', () => {
 
     it('says a picked link was left out, never that it was already at the target', () => {
       const picked = { filesProcessed: 3, filesSkipped: 1, fileCount: 3, folderCount: 0, skipReasons: links(1) }
-      const topLevelSkipped = { files: 1, folders: 0 }
+      const topLevelSkipped = { files: 1, folders: 0, kindUnknown: 0 }
       expect(composeTransferCompleteToast({ operationType: 'copy', ...picked, topLevelSkipped })).toBe(
         `Copied 2 files.\n${ONE_LINK}`,
       )
@@ -1106,7 +1106,7 @@ describe('a compress that left items out', () => {
 
   it('counts only the picked items that went in', () => {
     const leftOut = { itemCount: 1, names: ['pipe'], reason: 'specialFiles' as const }
-    const topLevelSkipped = { files: 1, folders: 0 }
+    const topLevelSkipped = { files: 1, folders: 0, kindUnknown: 0 }
     expect(compressed({ fileCount: 2, folderCount: 0, filesSkipped: 1, topLevelSkipped, leftOut }).message).toBe(
       'Compressed 1 file. 1 item isn’t in the archive: pipe. Cmdr doesn’t put special files into archives.',
     )
