@@ -13,9 +13,9 @@ workspace = true
 
 [features]
 # "This is a test build." The app turns it on through a dev-dependency, which keeps it
-# off in every shipped build. It publishes `testing` (a volume that reports its own
-# retirement) and the registry calls only a test makes.
-testing = ["cmdr-fs/testing"]
+# off in every shipped build. It publishes `testing` (a registry of a test's own, and
+# a volume that reports its own retirement) and the registry calls only a test makes.
+testing = ["cmdr-fs/testing", "cmdr-git/testing"]
 
 [dependencies]
 # The archive route: the boundary confirm and the `Volume` it mints.

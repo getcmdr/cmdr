@@ -21,7 +21,7 @@ workspace = true
 # builds and clippies this feature so the unused path can't rot.
 mimalloc = ["cmdr-fs/mimalloc"]
 # Playwright E2E testing plugin (socket bridge to real webview). Never enable in production builds.
-playwright-e2e = ["dep:tauri-plugin-playwright", "cmdr-fs/playwright-e2e", "cmdr-index/playwright-e2e", "cmdr-listing/playwright-e2e", "cmdr-local/playwright-e2e", "cmdr-nfs/playwright-e2e", "cmdr-tools/playwright-e2e", "cmdr-agent/playwright-e2e"]
+playwright-e2e = ["dep:tauri-plugin-playwright", "cmdr-file-tools/playwright-e2e", "cmdr-fs/playwright-e2e", "cmdr-index/playwright-e2e", "cmdr-listing/playwright-e2e", "cmdr-local/playwright-e2e", "cmdr-nfs/playwright-e2e", "cmdr-tools/playwright-e2e", "cmdr-agent/playwright-e2e"]
 # Virtual MTP device for E2E testing (registers a fake Android device). Never enable in production builds.
 #
 # It forwards through `cmdr-mtp`, which owns the session layer and the virtual
@@ -224,6 +224,9 @@ cmdr-secrets = { path = "../../../crates/cmdr-secrets" }
 # How the system is asked about other apps: the Windows Shell and its COM apartments, the
 # freedesktop MIME database and folders, and Launch Services. Also a child process with a deadline.
 cmdr-os-shell = { path = "../../../crates/cmdr-os-shell" }
+# Opening, tagging, and asking the cloud about a file: what a pane does with one beyond copying
+# it. It compiles and tests without the app.
+cmdr-file-tools = { path = "../../../crates/cmdr-file-tools" }
 tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
@@ -774,6 +777,8 @@ cmdr-git = { path = "../../../crates/cmdr-git", features = ["testing"] }
 # Same for restic: the on-disk fixture repos the route, overlay, and walker cells
 # browse.
 cmdr-restic = { path = "../../../crates/cmdr-restic", features = ["testing"] }
+# A tag write that leaves no history, and how many of a pool's threads are busy.
+cmdr-file-tools = { path = "../../../crates/cmdr-file-tools", features = ["testing"] }
 # Same for the registry: the retiring volume and the forced registration cells use.
 cmdr-volumes = { path = "../../../crates/cmdr-volumes", features = ["testing"] }
 # Same for state recovery: a test's own capture of what recovered, and the copies it kept.
