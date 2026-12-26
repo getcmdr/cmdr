@@ -4,8 +4,9 @@
 //! `IndexWriter`) must hold in spirit, not just be papered over by WAL
 //! busy-timeouts: a full pass and an incremental rescore both write to a volume's
 //! weights, and if each spawned its own short-lived writer thread they'd be two
-//! writers on one file. This registry hands both a SHARED, long-lived writer per volume, created on first use and living until
-//! the volume's importance database is removed.
+//! writers on one file. This registry hands both a SHARED, long-lived writer per
+//! volume, created on first use and living until the volume's importance database is
+//! removed.
 //!
 //! Keyed by volume id, independent of the index registry: a writer outlives a
 //! volume unmount so a queued recompute still has one
