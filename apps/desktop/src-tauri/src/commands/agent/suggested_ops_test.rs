@@ -261,7 +261,7 @@ fn the_destination_volume_is_named_even_before_anyone_connects_it() {
 fn a_re_addressed_destination_is_named_as_the_volume_written_to() {
     use crate::location::resolve::{IndexSources, VolumeFact};
     use crate::location::share_identity;
-    use crate::network::server_guid::GuidProof;
+    use cmdr_network::server_guid::GuidProof;
     use cmdr_tools::resources::volumes::VolumeKind;
 
     let nas = |id: &str, root: &str, live: bool| VolumeFact {
@@ -448,7 +448,7 @@ fn move_to(destination_volume_id: &str, destination: &str) -> ProposalGroup {
 /// without a word. Nothing connected is its own answer, and approving would refuse on it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_destination_on_a_saved_share_nobody_connected_says_so() {
-    use crate::network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetworkShare};
+    use cmdr_network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetworkShare};
     let volume_id = "smb-198-51-100-62-445-testshare-suggested-ops-test";
     known_shares::remember_share(KnownNetworkShare {
         server_name: "198.51.100.62".to_string(),
@@ -464,7 +464,7 @@ async fn a_destination_on_a_saved_share_nobody_connected_says_so() {
         mount_path: Some("/Volumes/testshare-suggested-ops-test".to_string()),
         pinned: true,
         server_guid: None,
-        server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
+        server_guid_proof: cmdr_network::server_guid::GuidProof::Unauthenticated,
     });
 
     let state = destination_state(&move_to(volume_id, "/Volumes/testshare-suggested-ops-test/Installers")).await;

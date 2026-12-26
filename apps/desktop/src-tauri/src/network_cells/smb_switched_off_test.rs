@@ -22,18 +22,18 @@ use cmdr_operations::{OperationEventSink, Operations, VolumeCopyConfig, WriteOpe
 use cmdr_smb::volume::testing::memory_server::{HeldRequest, Hold, HoldAt, MemorySmbServer};
 use cmdr_smb::volume::{MountAnchor, SmbConnectionParams, connect_smb_volume};
 
-use crate::network::known_shares;
-use crate::network::server_connect_outcome::ServerConnectOutcome;
-use crate::network::smb_direct_off::{AskedBy, DirectOffScope};
-use crate::network::smb_direct_switch::{
+use crate::test_support::{TestDir, wait_until_async};
+use crate::volumes::SmbMountInfo;
+use cmdr_network::known_shares;
+use cmdr_network::server_connect_outcome::ServerConnectOutcome;
+use cmdr_network::smb_direct_off::{AskedBy, DirectOffScope};
+use cmdr_network::smb_direct_switch::{
     DirectConnectionSwitch, allow_direct_connection, direct_connection_enabled_for, direct_connection_enabled_within,
     set_direct_connection_within, set_direct_connections_enabled,
 };
-use crate::network::smb_in_app_only::{WayIn, way_in};
-use crate::network::smb_upgrade::{lock_volume_upgrade, register_session_unless_switched_off};
-use crate::network::testing::OwnNetwork;
-use crate::test_support::{TestDir, wait_until_async};
-use crate::volumes::SmbMountInfo;
+use cmdr_network::smb_in_app_only::{WayIn, way_in};
+use cmdr_network::smb_upgrade::{lock_volume_upgrade, register_session_unless_switched_off};
+use cmdr_network::testing::OwnNetwork;
 
 const HOST: &str = "127.0.0.1";
 const DOCS: &str = "docs";
@@ -113,21 +113,15 @@ impl Share {
     /// Kept inside Cmdr only: the direct session is all there is, and the share is saved.
     async fn kept_in_app(label: &str) -> Self {
         let own = beside_the_app();
-        crate::network::smb_switches::set_smb_in_app_only(true);
+        cmdr_network::smb_switches::set_smb_in_app_only(true);
         let server = MemorySmbServer::start(&[DOCS]).await;
-        let (id, root) = crate::network::smb_in_app_only::register_smb_volume_in_app_only(
+        let (id, root) =
+            cmdr_network::smb_in_app_only::register_smb_volume_in_app_only(&own, HOST, DOCS, None, None, server.port())
+                .await
+                .expect("a guest gets in");
+        cmdr_network::smb_saved_shares::remember_mount(
             &own,
-            HOST,
-            DOCS,
-            None,
-            None,
-            server.port(),
-        )
-        .await
-        .expect("a guest gets in");
-        crate::network::smb_saved_shares::remember_mount(
-            &own,
-            crate::network::smb_saved_shares::MountedShare {
+            cmdr_network::smb_saved_shares::MountedShare {
                 host_name: HOST,
                 address: HOST,
                 port: server.port(),
@@ -157,8 +151,8 @@ impl Share {
     /// Opens the saved share the way its row does.
     async fn opened_again(&self, attempt: &str) -> ServerConnectOutcome {
         let row = known_shares::share_by_volume_id(&self.id).expect("it's saved");
-        let set_out = crate::network::connect_wiring::DialTicket::now();
-        crate::network::smb_saved_shares::connect_saved_share(&self.own, row, set_out, attempt, None, None).await
+        let set_out = cmdr_network::connect_wiring::DialTicket::now();
+        cmdr_network::smb_saved_shares::connect_saved_share(&self.own, row, set_out, attempt, None, None).await
     }
 
     fn at(&self, path: &str) -> AppPathBuf {
@@ -760,7 +754,7 @@ async fn a_share_kept_in_app_is_disconnected_and_says_why_it_will_not_open() {
             ),
             "{switch:?}: {answer:?}"
         );
-        let again = crate::network::smb_in_app_only::register_smb_volume_in_app_only(
+        let again = cmdr_network::smb_in_app_only::register_smb_volume_in_app_only(
             &share.own,
             HOST,
             DOCS,
@@ -772,7 +766,7 @@ async fn a_share_kept_in_app_is_disconnected_and_says_why_it_will_not_open() {
         assert!(
             matches!(
                 again,
-                Err(crate::network::os_mount::MountError::DirectConnectionOff { .. })
+                Err(cmdr_network::os_mount::MountError::DirectConnectionOff { .. })
             ),
             "{again:?}"
         );
@@ -814,9 +808,9 @@ async fn nothing_reconnects_afterwards() {
         );
 
         let mount = share.mount.to_string_lossy().into_owned();
-        crate::network::smb_upgrade::register_smb_volume(
+        cmdr_network::smb_upgrade::register_smb_volume(
             &share.own,
-            crate::network::smb_upgrade::MountToUpgrade {
+            cmdr_network::smb_upgrade::MountToUpgrade {
                 server: HOST,
                 share: DOCS,
                 mount_path: &mount,
@@ -824,10 +818,10 @@ async fn nothing_reconnects_afterwards() {
                 username: None,
                 password: None,
             },
-            crate::network::os_mount_notice::FallbackNotice::Announce,
+            cmdr_network::os_mount_notice::FallbackNotice::Announce,
         )
         .await;
-        crate::network::smb_pane_upgrade::upgrade_on_pane_open(&share.own, &share.id, |_| {});
+        cmdr_network::smb_pane_upgrade::upgrade_on_pane_open(&share.own, &share.id, |_| {});
         if switch == Switch::EveryShare {
             set_direct_connections_enabled(&share.own, false);
         }
@@ -841,11 +835,11 @@ async fn nothing_reconnects_afterwards() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_dial_in_flight_at_the_flip_registers_nothing() {
     for switch in BOTH {
-        crate::network::smb_switches::set_smb_in_app_only(true);
+        cmdr_network::smb_switches::set_smb_in_app_only(true);
         let server = MemorySmbServer::start(&[DOCS]).await;
         let port = server.port();
         let hold: Hold = server.hold(HeldRequest::Open, "", 0, HoldAt::BeforeItHappens);
-        let dial = tokio::spawn(crate::network::smb_in_app_only::register_smb_volume_in_app_only(
+        let dial = tokio::spawn(cmdr_network::smb_in_app_only::register_smb_volume_in_app_only(
             crate::network_host::network(),
             HOST,
             DOCS,
@@ -863,7 +857,7 @@ async fn a_dial_in_flight_at_the_flip_registers_nothing() {
         assert!(
             matches!(
                 answer,
-                Err(crate::network::os_mount::MountError::DirectConnectionOff { .. })
+                Err(cmdr_network::os_mount::MountError::DirectConnectionOff { .. })
             ),
             "{switch:?}: {answer:?}"
         );
@@ -879,8 +873,8 @@ async fn a_dial_in_flight_at_the_flip_registers_nothing() {
 /// flip after clicking: the click can wait seconds for a name, a password, or the server.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_click_still_on_its_way_at_the_flip_connects_nothing_and_one_after_it_does() {
-    use crate::network::smb_connect_failure::UpgradeError;
-    use crate::network::smb_upgrade::try_smb_upgrade;
+    use cmdr_network::smb_connect_failure::UpgradeError;
+    use cmdr_network::smb_upgrade::try_smb_upgrade;
 
     for switch in BOTH {
         for dialing in [false, true] {

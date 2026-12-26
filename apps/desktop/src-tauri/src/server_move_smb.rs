@@ -11,7 +11,7 @@
 //!    pending (`known_shares::pending_moves`, on disk). Favorites and tabs still name that
 //!    id, and it now reaches the share at its new address: picking a favorite dials the
 //!    saved row, which mounts there.
-//! 2. **First mount** (`network::smb_move_landing::complete`, from `smb_saved_shares::remember_mount`): the mount
+//! 2. **First mount** (`cmdr_network::smb_move_landing::complete`, from `smb_saved_shares::remember_mount`): the mount
 //!    reports the real id, and favorites, tabs, history, and `lastUsedPaths` re-key to it
 //!    (`ServerPlaceMoved`, carrying the live state so a following pane doesn't dial again).
 //!
@@ -33,14 +33,14 @@ use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::network::connect_wiring::{self, AttemptTable};
-use crate::network::keychain::{self, KeychainError};
-use crate::network::known_shares::{self, KnownNetworkShare};
-use crate::network::server_identity::{self, SmbServer, credential_key, smb_server};
-use crate::network::smb_move_landing::share_label;
-use crate::network::smb_saved_shares;
 use crate::volume_broadcast::{self, MovedPlace, ServerPlaceMoved};
 use crate::volume_lifecycle::eject::{self, EjectError, TakenDown};
+use cmdr_network::connect_wiring::{self, AttemptTable};
+use cmdr_network::keychain::{self, KeychainError};
+use cmdr_network::known_shares::{self, KnownNetworkShare};
+use cmdr_network::server_identity::{self, SmbServer, credential_key, smb_server};
+use cmdr_network::smb_move_landing::share_label;
+use cmdr_network::smb_saved_shares;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
 
 use super::{SECRET_STORE_BUDGET, SecretCopy, copy_secret_with, leave_behind, operations_need_any};
@@ -127,7 +127,7 @@ fn refusal_before_mounts(
     others: &[(SmbServer, String)],
     places: &[VolumeId],
 ) -> Option<SavedServerOutcome> {
-    let hosts = crate::network::fresh_discovered_hosts();
+    let hosts = cmdr_network::fresh_discovered_hosts();
     if let Some((_, name)) = others.iter().find(|(server, _)| server.is(to, &hosts)) {
         return Some(SavedServerOutcome::AddressTaken { name: name.clone() });
     }

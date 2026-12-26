@@ -127,18 +127,18 @@ impl OperationVolumes for AppOperationVolumes {
     }
 
     fn mounted_share_at(&self, path: &AppPath) -> Option<(VolumeId, String)> {
-        crate::network::smb_link_doubt::mounted_share_at(path)
+        cmdr_network::smb_link_doubt::mounted_share_at(path)
     }
 
     fn connect_share<'a>(&'a self, volume_id: &'a VolumeId) -> VolumeAnswer<'a, Result<(), LinkDoubt>> {
-        Box::pin(crate::network::smb_link_doubt::connect_to_see_links(
+        Box::pin(cmdr_network::smb_link_doubt::connect_to_see_links(
             crate::network_host::network(),
             volume_id.as_str(),
         ))
     }
 
     fn connect_share_soon<'a>(&'a self, volume_id: &'a VolumeId) -> VolumeAnswer<'a, ()> {
-        Box::pin(crate::network::smb_link_doubt::connect_soon(
+        Box::pin(cmdr_network::smb_link_doubt::connect_soon(
             crate::network_host::network(),
             volume_id.as_str(),
         ))

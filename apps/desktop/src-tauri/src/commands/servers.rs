@@ -23,12 +23,12 @@
 //! The cores under these commands (listing, saving, editing, dialing) live in
 //! `saved_servers/` (`saved_servers/CLAUDE.md`), where Ask Cmdr reaches them too.
 
-use crate::network::nfs_volume_wiring;
-use crate::network::one_shot_credentials::SecretOffer;
-use crate::network::s3_volume_wiring;
-use crate::network::sftp_volume_wiring;
-use crate::network::webdav_volume_wiring;
-use crate::network::{
+use cmdr_network::nfs_volume_wiring;
+use cmdr_network::one_shot_credentials::SecretOffer;
+use cmdr_network::s3_volume_wiring;
+use cmdr_network::sftp_volume_wiring;
+use cmdr_network::webdav_volume_wiring;
+use cmdr_network::{
     known_shares, manual_servers, nfs_known_places, s3_known_places, server_places, sftp_known_servers,
     webdav_known_servers,
 };
@@ -37,12 +37,12 @@ use cmdr_sftp::SftpConnectionParams;
 use cmdr_sftp::auth::SignInWith;
 
 // Every core lives below `commands` (`saved_servers`), where Ask Cmdr reads and saves too.
-use crate::network::saved_listing::smb_hosts::ForgottenServer;
 use crate::saved_servers::{
     SavedEntry, nfs_places, outcome_from_s3, outcome_from_sftp, outcome_from_webdav, save_edit, save_target,
     saved_by_id, set_pinned, smb_hosts,
 };
 pub use crate::saved_servers::{SavedPlaceRefusal, ServerConnectOutcome};
+use cmdr_network::saved_listing::smb_hosts::ForgottenServer;
 use cmdr_saved_servers::{SavedServer, ServerTarget, webdav_params};
 
 // ============================================================================
@@ -61,7 +61,7 @@ pub fn list_saved_servers() -> Vec<SavedServer> {
         crate::network_host::network().live.registry,
         manual_servers::all(crate::network_host::network().data_dir.as_deref()),
         known_shares::get_all_known_shares(),
-        &crate::network::fresh_discovered_hosts(),
+        &cmdr_network::fresh_discovered_hosts(),
     )
 }
 
@@ -79,7 +79,7 @@ pub fn place_landing(volume_id: String) -> Option<String> {
 #[tauri::command]
 #[specta::specta]
 pub fn saved_server_of_share_list(path: String) -> Option<String> {
-    crate::network::share_list_volume::saved_server_of_share_list(
+    cmdr_network::share_list_volume::saved_server_of_share_list(
         crate::network_host::network().live.registry,
         crate::network_host::network().data_dir.as_deref(),
         &path,
@@ -91,8 +91,8 @@ pub fn saved_server_of_share_list(path: String) -> Option<String> {
 /// Cached state only, ❌ never the wire.
 #[tauri::command]
 #[specta::specta]
-pub fn share_list_host(path: String) -> Option<crate::network::NetworkHost> {
-    crate::network::share_list_volume::share_list_host(crate::network_host::network().live.registry, &path)
+pub fn share_list_host(path: String) -> Option<cmdr_network::NetworkHost> {
+    cmdr_network::share_list_volume::share_list_host(crate::network_host::network().live.registry, &path)
 }
 
 // ============================================================================
@@ -495,7 +495,7 @@ async fn smb_secret(
 ) -> bool {
     let id = id.to_string();
     cmdr_fs::deadline::blocking_with_timeout(std::time::Duration::from_secs(15), false, move || {
-        let hosts = crate::network::fresh_discovered_hosts();
+        let hosts = cmdr_network::fresh_discovered_hosts();
         smb_hosts::smb_secret_scope(crate::network_host::network().live.registry, &id, manual, &hosts)
             .is_some_and(|scope| act(&scope.names, &scope.shares))
     })
@@ -504,13 +504,12 @@ async fn smb_secret(
 
 /// Whether a password is stored under any of `names` and `shares`.
 fn has_smb_entries(names: &[String], shares: &[String]) -> bool {
-    crate::network::keychain::has_server_credentials(crate::secrets::store(), names, shares)
+    cmdr_network::keychain::has_server_credentials(crate::secrets::store(), names, shares)
 }
 
 /// Forgets the SMB entries under `names` and `shares`, answering whether one was there.
 fn forget_smb_entries(names: &[String], shares: &[String]) -> bool {
-    crate::network::keychain::forget_server_credentials(crate::secrets::store(), names, shares)
-        .is_ok_and(|gone| gone > 0)
+    cmdr_network::keychain::forget_server_credentials(crate::secrets::store(), names, shares).is_ok_and(|gone| gone > 0)
 }
 
 /// Saves an edited server, or adds one without connecting.
@@ -703,20 +702,20 @@ pub fn forget_saved_smb_host(id: String) -> bool {
     };
     // An account this session typed for it goes with the server (memory only: the store
     // is "Forget saved password"'s). Its names come off the rows, so before they go.
-    let hosts = crate::network::fresh_discovered_hosts();
+    let hosts = cmdr_network::fresh_discovered_hosts();
     if let Some(scope) = smb_hosts::smb_secret_scope(
         crate::network_host::network().live.registry,
         &id,
         manual_servers::all(crate::network_host::network().data_dir.as_deref()),
         &hosts,
     ) {
-        crate::network::keychain::forget_session_credentials(&scope.names);
+        cmdr_network::keychain::forget_session_credentials(&scope.names);
     }
     // And the share lists that credential bought, and who they signed in as, under EVERY
     // host the row stands for (a server saved by name lists under the discovered host's
     // id): served from the cache, a re-added server would list again without asking for
     // the account the person just made Cmdr forget. Before the rows go, which say which.
-    crate::network::share_list_volume::forget_server_share_lists(crate::network_host::network().live.registry, &id);
+    cmdr_network::share_list_volume::forget_server_share_lists(crate::network_host::network().live.registry, &id);
     let manual = group.manual
         && manual_servers::remove_manual_server(
             &id,
@@ -765,8 +764,8 @@ pub fn forget_saved_smb_host(id: String) -> bool {
 /// read a password.
 #[tauri::command]
 #[specta::specta]
-pub fn forget_saved_smb_host_password(id: String) -> Result<bool, crate::network::keychain::KeychainError> {
-    let hosts = crate::network::fresh_discovered_hosts();
+pub fn forget_saved_smb_host_password(id: String) -> Result<bool, cmdr_network::keychain::KeychainError> {
+    let hosts = cmdr_network::fresh_discovered_hosts();
     let Some(scope) = smb_hosts::smb_secret_scope(
         crate::network_host::network().live.registry,
         &id,
@@ -775,8 +774,7 @@ pub fn forget_saved_smb_host_password(id: String) -> Result<bool, crate::network
     ) else {
         return Ok(false);
     };
-    let gone =
-        crate::network::keychain::forget_server_credentials(crate::secrets::store(), &scope.names, &scope.shares)?;
+    let gone = cmdr_network::keychain::forget_server_credentials(crate::secrets::store(), &scope.names, &scope.shares)?;
     Ok(gone > 0)
 }
 

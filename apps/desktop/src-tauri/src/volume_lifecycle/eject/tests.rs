@@ -102,7 +102,7 @@ where
     F: FnOnce(String) -> Fut,
     Fut: Future<Output = T>,
 {
-    use crate::network::sftp_known_servers::{self, KnownSftpServer};
+    use cmdr_network::sftp_known_servers::{self, KnownSftpServer};
 
     let (port, username) = (22, "test_user_3");
     sftp_known_servers::remember(KnownSftpServer {

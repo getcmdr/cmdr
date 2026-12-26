@@ -2,8 +2,8 @@
 //! the server is disconnected; clearing the letter leaves the pin alone.
 
 use super::*;
-use crate::network::sftp_known_servers;
 use crate::saved_servers::test_fixtures::sftp_entry;
+use cmdr_network::sftp_known_servers;
 
 fn pinned(host: &str) -> bool {
     sftp_known_servers::all()

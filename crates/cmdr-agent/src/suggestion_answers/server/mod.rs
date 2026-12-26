@@ -36,7 +36,7 @@ const LOG_TARGET: &str = "agent::suggested_ops";
 
 /// How long a save may take before the approval stops waiting. A save to a place nobody
 /// connected is a store write; one to a connected place confirms its folders over the live
-/// session (`network/live_server_edit.rs`), and an NFS identity change dials, so it gets room.
+/// session (`crates/cmdr-network/src/live_server_edit.rs`), and an NFS identity change dials, so it gets room.
 /// Past it the save runs on, detached, and the group stays `approved`: whether it wrote is
 /// unknown, so the next launch calls it `interrupted`, ❌ never pending again.
 const SAVE_DEADLINE: Duration = Duration::from_secs(60);

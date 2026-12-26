@@ -1,0 +1,118 @@
+[package]
+name = "cmdr-network"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# A spec stubs a server's refusal, and counts how often a server's shares were asked for.
+# Never enable in a production build; the app's `playwright-e2e` forwards to it.
+playwright-e2e = []
+# The Docker SMB servers, found as if mDNS had heard of them (`virtual_smb_hosts`). Never
+# enable in a production build; the app's `smb-e2e` forwards to it.
+smb-e2e = ["cmdr-smb/testing"]
+# "This is a test build." The app turns it on through a dev-dependency, which keeps it
+# off in every shipped build. It publishes `testing` (a network of a test's own, and the
+# scripted servers both sides use), and it keeps a consumer's test build off the person's
+# own `~/.ssh/config` and Credential Manager, the way this crate's own is.
+testing = [
+  "cmdr-fs/testing",
+  "cmdr-secrets/testing",
+  "cmdr-sftp/testing",
+  "cmdr-smb/testing",
+  "cmdr-state-recovery/testing",
+  "cmdr-volumes/testing",
+  "cmdr-webdav/testing",
+]
+
+[dependencies]
+# App paths, the `Volume` trait and its host seams, deadlines, and the private log forms.
+cmdr-fs = { path = "../cmdr-fs" }
+# The five protocols: each dials, and this crate decides when, as whom, and what it lands as.
+cmdr-nfs = { path = "../cmdr-nfs" }
+cmdr-s3 = { path = "../cmdr-s3" }
+cmdr-sftp = { path = "../cmdr-sftp" }
+cmdr-smb = { path = "../cmdr-smb" }
+cmdr-webdav = { path = "../cmdr-webdav" }
+# Why a share's links couldn't be told from its folders, in the write engine's words.
+cmdr-operations = { path = "../cmdr-operations" }
+# Child processes with a deadline: `smbutil`, `smbclient`, `gio`.
+cmdr-os-shell = { path = "../cmdr-os-shell" }
+# What a saved server is, as the Servers list and the agents read it.
+cmdr-saved-servers = { path = "../cmdr-saved-servers" }
+# The store passwords are kept in, and the ones macOS saved.
+cmdr-secrets = { path = "../cmdr-secrets" }
+# A saved list that survives a broken file, and says so.
+cmdr-state-recovery = { path = "../cmdr-state-recovery" }
+# The registry volumes land in, and the mount table.
+cmdr-volumes = { path = "../cmdr-volumes" }
+# The home folder `~/.ssh/config` is in.
+dirs = "7"
+futures-util = "0.3"
+log = "0.4"
+# mDNS discovery (pure Rust, cross-platform). 0.21.5 is the floor: older releases retry a
+# failed multicast join every 5 s forever on Macs with VM or container bridges
+# (`DETAILS.md`).
+mdns-sd = { version = "0.23.1", features = ["logging"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The SMB protocol client's own answers: statuses, commands, and the server's GUID. When bumping:
+# also re-vendor the test containers per `apps/desktop/test/smb-servers/.compose/VENDORED.md`.
+smb2 = { version = "0.45.2", features = ["serde"] }
+# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
+# uses: two `specta` crates in one graph would make these `Type` impls stop
+# satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive", "serde_json"] }
+thiserror.workspace = true
+tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+# `CancellationToken`: a person calling off a connect.
+tokio-util = { version = "0.7.18", features = ["rt"] }
+# One spelling per server and share name (`NFC`).
+unicode-normalization = "0.1"
+# The address a WebDAV sign-in types.
+url = "2"
+# A share's name inside a mount URL and a share list's path.
+urlencoding = "2.1.3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# The versions the app uses, so no second copy is linked.
+[target.'cfg(target_os = "macos")'.dependencies]
+# NetFS's options and answers.
+core-foundation = "0.10.1"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Mapped drives, and Credential Manager's entries for them.
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_NetworkManagement_WNet",
+  "Win32_Security_Credentials",
+  "Win32_Storage_FileSystem",
+] }
+
+[dev-dependencies]
+# Scratch folders, volumes in memory, and waits with a deadline.
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+# A listing read the way an agent's is.
+cmdr-listing = { path = "../cmdr-listing", features = ["testing"] }
+# A plain folder standing in for a system mount.
+cmdr-local = { path = "../cmdr-local", features = ["testing"] }
+cmdr-nfs = { path = "../cmdr-nfs", features = ["testing"] }
+cmdr-operations = { path = "../cmdr-operations", features = ["testing"] }
+cmdr-s3 = { path = "../cmdr-s3", features = ["testing"] }
+cmdr-secrets = { path = "../cmdr-secrets", features = ["testing"] }
+cmdr-sftp = { path = "../cmdr-sftp", features = ["testing"] }
+cmdr-smb = { path = "../cmdr-smb", features = ["testing"] }
+cmdr-state-recovery = { path = "../cmdr-state-recovery", features = ["testing"] }
+cmdr-volumes = { path = "../cmdr-volumes", features = ["testing"] }
+cmdr-webdav = { path = "../cmdr-webdav", features = ["testing"] }
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "test-util"] }

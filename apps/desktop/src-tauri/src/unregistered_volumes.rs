@@ -30,8 +30,8 @@ pub(crate) enum Unregistered {
 /// lookup came back empty: it doesn't consult the registry itself.
 pub(crate) async fn why_unregistered(volume_id: &str) -> Unregistered {
     let listed = crate::device_volumes::provider_for_volume_id(volume_id).await.is_some()
-        || crate::network::server_places::place_root(crate::network_host::network().live.registry, volume_id).is_some()
-        || crate::network::known_shares::share_by_volume_id(volume_id).is_some();
+        || cmdr_network::server_places::place_root(crate::network_host::network().live.registry, volume_id).is_some()
+        || cmdr_network::known_shares::share_by_volume_id(volume_id).is_some();
     if listed {
         Unregistered::NotConnected
     } else {
@@ -42,7 +42,7 @@ pub(crate) async fn why_unregistered(volume_id: &str) -> Unregistered {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetworkShare};
+    use cmdr_network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetworkShare};
 
     /// ❗ **A saved SMB share nobody has mounted is not connected, ❌ not gone.** As
     /// `Gone`, its listing read as `NotFound`, the pane walked up to `~` while the
@@ -65,7 +65,7 @@ mod tests {
             mount_path: Some("/Volumes/public-unregistered-test".to_string()),
             pinned: true,
             server_guid: None,
-            server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
+            server_guid_proof: cmdr_network::server_guid::GuidProof::Unauthenticated,
         });
 
         assert_eq!(why_unregistered(volume_id).await, Unregistered::NotConnected);

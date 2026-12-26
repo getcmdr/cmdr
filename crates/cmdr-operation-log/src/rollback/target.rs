@@ -88,7 +88,7 @@ pub(super) fn stored_split<P: StoredPath>(path: &P) -> (String, String) {
 /// `(volume, path)` side the reversal touches.
 ///
 /// A volume refuses a path above its own root as `NotFound`, and a remote place's
-/// root can be narrowed after the operation ran (`network/DETAILS.md` § "Editing a
+/// root can be narrowed after the operation ran (`crates/cmdr-network/DETAILS.md` § "Editing a
 /// connected place"). An item there is NOT gone: it sits where the operation left
 /// it, out of the volume's reach, and counting it as reversed reports an undo that
 /// removed nothing. So it fails safe; only a path every side still serves can be

@@ -1,8 +1,8 @@
 //! The saved entry an NFS target describes, the identity it asks as, and its dial.
 
 use super::{ServerConnectOutcome, outcome_from_nfs};
-use crate::network::nfs_known_places::KnownNfsPlace;
-use crate::network::nfs_volume_wiring;
+use cmdr_network::nfs_known_places::KnownNfsPlace;
+use cmdr_network::nfs_volume_wiring;
 use cmdr_saved_servers::ServerTarget;
 
 /// The saved entry an NFS target describes, and the SERVER's name it carried,

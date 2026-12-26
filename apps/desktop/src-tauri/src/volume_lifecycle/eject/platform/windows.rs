@@ -57,7 +57,7 @@ use crate::volumes::storage::{ioctl, open_volume, volume_device};
 
 /// A disconnect (the reconnect view's, the unreachable banner's) drops the direct session and
 /// leaves a mapped drive mapped. ⏏ and a server's Disconnect take the letter away
-/// (`run_tool_blocking`, `network::os_mount`'s Windows arm).
+/// (`run_tool_blocking`, `cmdr_network::os_mount`'s Windows arm).
 pub(crate) fn disconnect_unmounts(_mount_path: Option<&str>) -> bool {
     false
 }
@@ -141,7 +141,7 @@ pub(crate) fn settled_before_the_tool(volume_id: &str, mount_path: &str) -> Opti
 /// read "Something went wrong" (real-Windows check, 2026-12-08).
 pub(crate) fn run_tool_blocking(verb: UnmountVerb, mount_path: &str) -> ToolOutcome {
     let force = verb == UnmountVerb::ForceUnmount;
-    match crate::network::os_mount::platform::unmap_drive(mount_path, force) {
+    match cmdr_network::os_mount::platform::unmap_drive(mount_path, force) {
         Some(code) => unmap_outcome(code),
         None => {
             crate::volume_lifecycle::let_go_of_share_root(mount_path);
@@ -684,9 +684,9 @@ mod tests {
     #[test]
     fn a_root_no_letter_maps_has_no_drive_to_unmap() {
         assert_eq!(
-            crate::network::os_mount::platform::unmap_drive("//testnas.local/public/", false),
+            cmdr_network::os_mount::platform::unmap_drive("//testnas.local/public/", false),
             None
         );
-        assert_eq!(crate::network::os_mount::platform::unmap_drive("Z:/sub", false), None);
+        assert_eq!(cmdr_network::os_mount::platform::unmap_drive("Z:/sub", false), None);
     }
 }

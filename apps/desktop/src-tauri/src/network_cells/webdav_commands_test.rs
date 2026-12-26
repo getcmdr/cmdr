@@ -5,8 +5,8 @@ use std::time::Duration;
 use cmdr_webdav::{UnattendedReconnect, WebdavVolume};
 
 use super::beside_the_app;
-use crate::network::testing::webdav_fixture::{connected, saved, stock_target};
-use crate::network::webdav_volume_wiring;
+use cmdr_network::testing::webdav_fixture::{connected, saved, stock_target};
+use cmdr_network::webdav_volume_wiring;
 
 /// ❗ **Forgetting a server drops its client too.** Leaving it up would keep a
 /// switcher row that no store knows about and no second "Forget" can reach. The

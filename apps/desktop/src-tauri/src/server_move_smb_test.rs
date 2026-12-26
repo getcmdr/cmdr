@@ -11,15 +11,15 @@ use std::sync::Arc;
 use super::*;
 use crate::favorites::store::{self as favorites, FavoriteVolume};
 use crate::file_system::volume::ConnectionState;
-use crate::network::known_shares::{AuthOptions, CompletedMove, ConnectionMode};
-use crate::network::smb_move_landing::complete;
 use crate::operations_host::app_engine;
+use cmdr_network::known_shares::{AuthOptions, CompletedMove, ConnectionMode};
+use cmdr_network::smb_move_landing::complete;
 use cmdr_operations::testing::QueuedOperationFixture;
 
 /// A share Cmdr mounted from `address:port`, filed under its discovery name.
 fn mounted_row(address: &str, port: u16, share: &str, volume_id: &str) -> KnownNetworkShare {
     KnownNetworkShare {
-        server_name: crate::network::manual_servers::discovery_name(address, port),
+        server_name: cmdr_network::manual_servers::discovery_name(address, port),
         share_name: share.to_string(),
         protocol: "smb".to_string(),
         last_connected_at: "2026-10-01T00:00:00Z".to_string(),
@@ -32,7 +32,7 @@ fn mounted_row(address: &str, port: u16, share: &str, volume_id: &str) -> KnownN
         mount_path: Some(format!("/Volumes/{share}")),
         pinned: true,
         server_guid: None,
-        server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
+        server_guid_proof: cmdr_network::server_guid::GuidProof::Unauthenticated,
     }
 }
 
@@ -224,8 +224,8 @@ async fn an_operation_on_a_share_refuses_the_move() {
 /// names no saved place up front, so the move marks the SERVER it left.
 #[tokio::test]
 async fn a_share_list_mount_of_the_old_address_that_lands_after_the_move_is_not_remembered() {
-    use crate::network::connect_wiring::DialTicket;
-    use crate::network::smb_saved_shares::{MountedShare, remember_mount_since};
+    use cmdr_network::connect_wiring::DialTicket;
+    use cmdr_network::smb_saved_shares::{MountedShare, remember_mount_since};
 
     let _secrets = crate::test_support::isolate_secrets();
     let host = saved_host(mounted_row("198.18.0.60", 445, "listed-test", "smb-198-18-0-60-listed"));

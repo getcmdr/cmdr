@@ -14,11 +14,11 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Listener, Runtime};
 use tauri_specta::Event;
 
-use crate::network::events::{NetworkEvents, OsMountFallback};
-use crate::network::smb_connect_failure;
-use crate::network::{DiscoveryState, NetworkHost};
 use crate::security_log::{SmbScope, SmbSignatureSource};
 use crate::volume_broadcast::VolumesChanged;
+use cmdr_network::events::{NetworkEvents, OsMountFallback};
+use cmdr_network::smb_connect_failure;
+use cmdr_network::{DiscoveryState, NetworkHost};
 
 /// Whose words the notice's log lines are: past reports and filters know them by this target.
 const NOTICE_LOG_TARGET: &str = "cmdr_lib::network::os_mount_notice";
@@ -261,7 +261,7 @@ pub struct VolumeReconnectRequested {
 /// silent, and the share keeps working at a fraction of the speed. The frontend
 /// raises a notice with a retry button.
 ///
-/// Emitted at most once per server per app run (`network::os_mount_notice`), so a
+/// Emitted at most once per server per app run (`cmdr_network::os_mount_notice`), so a
 /// NAS whose password went stale speaks once rather than once per mounted share.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]

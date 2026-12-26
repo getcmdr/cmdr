@@ -449,7 +449,7 @@ pub fn emit_volume_gone(volume_id: &str, volume_path: &str) {
 
 /// The `VolumeRootChanged` events emitted so far. Test-only; a cell reads its
 /// own through [`volume_root_changes`], by a volume id no other cell uses. macOS only, like the
-/// renamed-drive cell that reads it: an edited place's cells read `network::testing`'s record.
+/// renamed-drive cell that reads it: an edited place's cells read `cmdr_network::testing`'s record.
 #[cfg(all(test, target_os = "macos"))]
 static VOLUME_ROOTS_CHANGED: Mutex<Vec<VolumeRootChanged>> = Mutex::new(Vec::new());
 

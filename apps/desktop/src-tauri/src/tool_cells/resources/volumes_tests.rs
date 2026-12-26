@@ -365,7 +365,7 @@ async fn a_saved_server_reaches_the_state_resource() {
     // nowhere, so nothing here can dial a stranger's machine — and the
     // snapshot must not dial at all.
     let host = "192.0.2.51";
-    crate::network::sftp_known_servers::remember(crate::network::sftp_known_servers::KnownSftpServer {
+    cmdr_network::sftp_known_servers::remember(cmdr_network::sftp_known_servers::KnownSftpServer {
         host: host.to_string(),
         port: 2222,
         username: "test_user_1".to_string(),

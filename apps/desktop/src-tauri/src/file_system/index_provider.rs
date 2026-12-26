@@ -89,7 +89,7 @@ impl VolumeProvider for AppVolumeProvider {
     }
 
     fn ensure_direct_smb(&self, volume_id: &VolumeId) -> EnsureDirectSmbFut<'_> {
-        use crate::network::smb_connect_directly::{
+        use cmdr_network::smb_connect_directly::{
             DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off,
         };
         let volume_id = volume_id.clone();

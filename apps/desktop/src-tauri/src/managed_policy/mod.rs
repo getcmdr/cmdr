@@ -147,7 +147,7 @@ impl ManagedPolicy {
     }
 
     /// Whether the organization requires every SMB session Cmdr builds to be encrypted, so the
-    /// person can't turn "Always require SMB encryption" off. `network::smb_encryption` ORs it
+    /// person can't turn "Always require SMB encryption" off. `cmdr_network::smb_encryption` ORs it
     /// with the setting.
     pub fn smb_encryption_required(&self) -> bool {
         self.smb_encryption_required

@@ -8,9 +8,9 @@ use cmdr_saved_servers::SavedPlace;
 
 #[test]
 fn the_saved_facts_draft_each_place_and_its_smb_host() {
-    use crate::network::manual_servers::ManualServerEntry;
     use crate::saved_servers::SavedEntry;
     use crate::saved_servers::test_fixtures::{sftp_entry, share_row};
+    use cmdr_network::manual_servers::ManualServerEntry;
 
     let manual = vec![ManualServerEntry {
         id: "192.0.2.77".into(),

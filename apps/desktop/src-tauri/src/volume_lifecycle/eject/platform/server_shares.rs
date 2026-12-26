@@ -6,9 +6,9 @@ use super::super::super::unmount_tool::UnmountVerb;
 use super::super::super::{
     EjectError, EjectOutcome, KeptShare, ServerDisconnect, eject_one_volume, in_flight, is_busy, is_still_mounted,
 };
-use crate::network::os_mount::smb_mounts_from_host;
-use crate::network::server_identity::SmbServer;
 use cmdr_fs::volume::VolumeId;
+use cmdr_network::os_mount::smb_mounts_from_host;
+use cmdr_network::server_identity::SmbServer;
 
 /// GVFS's shares through `gio`, CIFS mounts through `umount`, which only root may run: one that
 /// refuses is named as kept. No deadline over them all, since each share's teardown has its own.

@@ -5,10 +5,10 @@
 
 use crate::location::resolve::{IndexSources, ResolvedLocation, VolumeFact, VolumeFacts};
 use crate::location::share_identity::{ShareIdentity, from_stored};
-use crate::network::server_guid::GuidProof;
 use cmdr_agent_tools::place::VolumeKind;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::ConnectionState;
+use cmdr_network::server_guid::GuidProof;
 
 const BOX: &str = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
 const ZERO: &str = "00000000-0000-0000-0000-000000000000";
@@ -141,9 +141,9 @@ fn papers_on(facts: &VolumeFacts, id: &str, root: &str) -> ResolvedLocation {
 #[test]
 fn a_shares_identity_carries_the_proof_its_guid_was_recorded_with() {
     use crate::location::facts::identity_of;
-    use crate::network::known_shares::{AuthOptions, ConnectionMode, KnownNetworkShare};
-    use crate::network::server_guid::ServerGuid;
-    use crate::network::smb_server_guid::LiveShare;
+    use cmdr_network::known_shares::{AuthOptions, ConnectionMode, KnownNetworkShare};
+    use cmdr_network::server_guid::ServerGuid;
+    use cmdr_network::smb_server_guid::LiveShare;
 
     let row = |guid: Option<&str>, proof| KnownNetworkShare {
         server_name: "testnas".to_string(),

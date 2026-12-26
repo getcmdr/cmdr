@@ -1,5 +1,5 @@
 //! What a save of a server takes, and why adding an SMB one didn't go through. The app saves and probes
-//! (`saved_servers/saves.rs`, `network/manual_servers.rs`).
+//! (`saved_servers/saves.rs`, `crates/cmdr-network/src/manual_servers.rs`).
 
 use serde::Serialize;
 

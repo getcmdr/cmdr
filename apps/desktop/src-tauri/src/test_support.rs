@@ -98,7 +98,7 @@ fn register_root_over(scratch: &Path) {
 /// Points the secret store at a scratch directory of this test's own, and returns it.
 ///
 /// **Every test that reaches `crate::secrets::store()` needs this**, including the ones that get
-/// there through `network::keychain`, `ai::api_keys`, or a `#[tauri::command]` that wraps either.
+/// there through `cmdr_network::keychain`, `ai::api_keys`, or a `#[tauri::command]` that wraps either.
 /// Without it the store has nowhere to go but the developer's real data dir
 /// (`~/Library/Application Support/com.veszelovszki.cmdr/secrets.json` on macOS): the suite would
 /// write live fixtures into someone's actual credentials, and reading them back on the next run

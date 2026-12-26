@@ -21,7 +21,7 @@ workspace = true
 # builds and clippies this feature so the unused path can't rot.
 mimalloc = ["cmdr-fs/mimalloc"]
 # Playwright E2E testing plugin (socket bridge to real webview). Never enable in production builds.
-playwright-e2e = ["dep:tauri-plugin-playwright", "cmdr-file-tools/playwright-e2e", "cmdr-fs/playwright-e2e", "cmdr-index/playwright-e2e", "cmdr-listing/playwright-e2e", "cmdr-local/playwright-e2e", "cmdr-nfs/playwright-e2e", "cmdr-tools/playwright-e2e", "cmdr-agent/playwright-e2e"]
+playwright-e2e = ["dep:tauri-plugin-playwright", "cmdr-file-tools/playwright-e2e", "cmdr-fs/playwright-e2e", "cmdr-index/playwright-e2e", "cmdr-listing/playwright-e2e", "cmdr-local/playwright-e2e", "cmdr-network/playwright-e2e", "cmdr-nfs/playwright-e2e", "cmdr-tools/playwright-e2e", "cmdr-agent/playwright-e2e"]
 # Virtual MTP device for E2E testing (registers a fake Android device). Never enable in production builds.
 #
 # It forwards through `cmdr-mtp`, which owns the session layer and the virtual
@@ -32,9 +32,9 @@ virtual-mtp = ["cmdr-mtp/virtual-device"]
 #
 # It forwards through `cmdr-smb`, which owns the SMB protocol layer, rather than
 # naming `smb2/testing` directly: cargo unifies features across the graph, so the
-# one `smb2` everything resolves to gets `testing` turned on and this crate's own
-# direct `smb2` calls (`network::virtual_smb_hosts`) see it too.
-smb-e2e = ["cmdr-smb/testing"]
+# one `smb2` everything resolves to gets `testing` turned on and `cmdr-network`'s
+# `virtual_smb_hosts` sees it too.
+smb-e2e = ["cmdr-network/smb-e2e", "cmdr-smb/testing"]
 # No `testing` feature of our own: the app's test scaffolding is plain
 # `#[cfg(test)]`, and the workspace crates' `testing` features are turned on by
 # direct `[dev-dependencies]` entries (see there).
@@ -221,6 +221,9 @@ cmdr-state-recovery = { path = "../../../crates/cmdr-state-recovery" }
 # Passwords, API keys, and the license key, in each OS's own secret store. No `tauri` in its tree;
 # `src/secrets.rs` holds the one store.
 cmdr-secrets = { path = "../../../crates/cmdr-secrets" }
+# SMB, SFTP, WebDAV, S3, and NFS servers: finding, saving, signing in to, and connecting them, and
+# mounting a share through the OS.
+cmdr-network = { path = "../../../crates/cmdr-network" }
 # How the system is asked about other apps: the Windows Shell and its COM apartments, the
 # freedesktop MIME database and folders, and Launch Services. Also a child process with a deadline.
 cmdr-os-shell = { path = "../../../crates/cmdr-os-shell" }
@@ -372,13 +375,7 @@ plist = "1.10.5"
 # render the same changelog, and for the viewer's rendered Markdown view. `html` only: the default
 # `getopts` feature is the crate's own CLI.
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
-# mDNS discovery for network host browsing (pure Rust, cross-platform).
-# 0.21.5 is the floor: older releases retry a failed multicast join every 5 s forever
-# on Macs with VM or container bridges. See `src/network/DETAILS.md`.
-mdns-sd = { version = "0.23.1", features = ["logging"] }
-# SMB2/3 protocol client for share enumeration (pure Rust, pipelined I/O).
-# When bumping: also re-vendor the test containers per
-# apps/desktop/test/smb-servers/.compose/VENDORED.md
+# The SMB client's own numbers, for `commands/smb_diagnostics.rs`. Bumping it: see `crates/cmdr-network/Cargo.toml`.
 smb2 = { version = "0.45.2", features = ["serde"] }
 # The MTP backend: device discovery, the PTP session layer, and the `Volume` over
 # one device storage. No `tauri` in its tree, so `cargo check -p cmdr-mtp`
@@ -439,8 +436,6 @@ windows-sys = { version = "0.61", features = [
     "Win32_Graphics_Gdi",
     "Win32_NetworkManagement_WNet",
     "Win32_Security",
-    # SMB OS mounts' Credential Manager entries (`network/os_mount/platform/windows/`).
-    "Win32_Security_Credentials",
     # The agent socket's peer: the Authenticode signer of the agent behind `cmdr`
     # (`mcp/socket/peer/windows.rs`).
     "Win32_Security_Cryptography",
@@ -785,6 +780,8 @@ cmdr-volumes = { path = "../../../crates/cmdr-volumes", features = ["testing"] }
 cmdr-state-recovery = { path = "../../../crates/cmdr-state-recovery", features = ["testing"] }
 # Same for secrets: the file store every test keeps its own secrets in.
 cmdr-secrets = { path = "../../../crates/cmdr-secrets", features = ["testing"] }
+# `cmdr_network::testing`, and a build that reads no `~/.ssh/config` of the developer's.
+cmdr-network = { path = "../../../crates/cmdr-network", features = ["testing"] }
 # A preferences domain that belongs to nobody, for the Dock and managed-policy cells.
 cmdr-os-shell = { path = "../../../crates/cmdr-os-shell", features = ["testing"] }
 # SMB integration tests hash source and destination bytes to catch pipeline

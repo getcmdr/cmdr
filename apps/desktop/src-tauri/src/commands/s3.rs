@@ -2,9 +2,9 @@
 //! `commands::servers` facade has no reason to widen: the secret, and whether a
 //! mounted place can come back on its own.
 //!
-//! Pass-throughs. The connect flow lives in `network::s3_volume_wiring`, the
-//! place list in `network::s3_known_places`, and the secret store in
-//! `network::keychain`.
+//! Pass-throughs. The connect flow lives in `cmdr_network::s3_volume_wiring`, the
+//! place list in `cmdr_network::s3_known_places`, and the secret store in
+//! `cmdr_network::keychain`.
 //!
 //! ❗ **The secret is the ACCOUNT's**: one entry per endpoint plus access key id
 //! (`S3ConnectionParams::credential_service`, scoped by the key id), which every
@@ -12,9 +12,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::network::keychain::{self, KeychainError};
-use crate::network::s3_known_places;
-use crate::network::s3_volume_wiring;
+use cmdr_network::keychain::{self, KeychainError};
+use cmdr_network::s3_known_places;
+use cmdr_network::s3_volume_wiring;
 use cmdr_s3::UnattendedReconnect;
 use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
 use std::time::Duration;

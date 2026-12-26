@@ -25,7 +25,7 @@ use cmdr_fs::deadline::DeadlineError;
 /// `favorites` tool and the native folder-row menus never touch that frontend predicate.
 ///
 /// A folder on an SMB share nothing has saved (Finder mounted it) saves the share first, unpinned
-/// (`network::smb_saved_shares::remember_favorited_share`): otherwise nothing could dial the
+/// (`cmdr_network::smb_saved_shares::remember_favorited_share`): otherwise nothing could dial the
 /// favorite once the share unmounts.
 #[tauri::command]
 #[specta::specta]

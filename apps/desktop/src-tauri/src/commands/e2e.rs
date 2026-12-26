@@ -130,12 +130,12 @@ pub fn parked_listing_arms() -> usize {
 }
 
 /// How often this session asked for `address`'s share list since the last reset (a hostname or
-/// an IP), the evidence #324's E2E pins read (`network/share_listing_tally.rs`).
+/// an IP), the evidence #324's E2E pins read (`crates/cmdr-network/src/share_listing_tally.rs`).
 #[cfg(feature = "playwright-e2e")]
 #[tauri::command]
 #[specta::specta]
-pub fn share_listing_asks(address: String) -> crate::network::share_listing_tally::ShareListingAsks {
-    crate::network::share_listing_tally::asks_for(&address)
+pub fn share_listing_asks(address: String) -> cmdr_network::share_listing_tally::ShareListingAsks {
+    cmdr_network::share_listing_tally::asks_for(&address)
 }
 
 /// Starts [`share_listing_asks`] from zero.
@@ -143,7 +143,7 @@ pub fn share_listing_asks(address: String) -> crate::network::share_listing_tall
 #[tauri::command]
 #[specta::specta]
 pub fn reset_share_listing_asks() {
-    crate::network::share_listing_tally::reset();
+    cmdr_network::share_listing_tally::reset();
 }
 
 /// Whether `listing_id` has a live watch, so a spec can wait for the arm to land before

@@ -1,5 +1,5 @@
 //! The `network` volume through this app's listing engine, its `refresh` command, and its restored tabs. What the
-//! volume itself answers: `network/share_list_volume_test.rs`.
+//! volume itself answers: `crates/cmdr-network/src/share_list_volume_test.rs`.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -12,14 +12,14 @@ use cmdr_listing::ListingId;
 use cmdr_listing::testing::{read_to_end, request, unique_listing_id};
 use cmdr_smb::ShareListResult;
 
-use crate::network::NetworkHost;
-use crate::network::servers_listing::ServerSources;
-use crate::network::share_list_path::KnownHosts;
-use crate::network::share_list_volume::{Freshness, Listed, ServerShares, SmbServerVolume};
-use crate::network::testing::share_lists::{
+use crate::volume_registry::get_volume_manager;
+use cmdr_network::NetworkHost;
+use cmdr_network::servers_listing::ServerSources;
+use cmdr_network::share_list_path::KnownHosts;
+use cmdr_network::share_list_volume::{Freshness, Listed, ServerShares, SmbServerVolume};
+use cmdr_network::testing::share_lists::{
     host, listed, servers, share, testnas, testnas_with_a_hidden_share, volume, with_servers,
 };
-use crate::volume_registry::get_volume_manager;
 
 /// What a share list holds, read off the app's listing engine.
 fn listed_rows(listing: &ListingId) -> Vec<(String, bool)> {
@@ -61,7 +61,7 @@ async fn the_engine_lists_a_share_list_as_folder_rows() {
 /// ❌ no dial and ❌ no Keychain read on either path (#324).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_engine_lists_the_servers_list_and_a_host_found_relists_it() {
-    use crate::network::servers_relist::{AppServersList, ServersList};
+    use cmdr_network::servers_relist::{AppServersList, ServersList};
     let (volume, shares) = volume(with_servers(testnas(), servers()));
     let shares = Arc::clone(&shares);
     let volume_id = cmdr_fs::testing::unique_test_id("servers-engine");
@@ -225,7 +225,7 @@ async fn smb_integration_a_share_list_of_the_fixture_lists_through_the_engine() 
     impl ServerShares for FixtureShares {
         fn known_hosts(&self) -> KnownHosts {
             KnownHosts {
-                saved: vec![crate::network::manual_servers::create_network_host(
+                saved: vec![cmdr_network::manual_servers::create_network_host(
                     "127.0.0.1",
                     self.port,
                 )],
@@ -249,16 +249,16 @@ async fn smb_integration_a_share_list_of_the_fixture_lists_through_the_engine() 
             _freshness: Freshness,
         ) -> Pin<Box<dyn Future<Output = Listed> + Send + 'a>> {
             Box::pin(async move {
-                let result = crate::network::smb_client::list_shares(
+                let result = cmdr_network::smb_client::list_shares(
                     &host.id,
                     "127.0.0.1",
                     None,
                     host.port,
                     None,
-                    crate::network::smb_client::GuestAttempt::Try,
+                    cmdr_network::smb_client::GuestAttempt::Try,
                     None,
                     Some(0),
-                    &crate::network::testing::RecordedEvents::default(),
+                    &cmdr_network::testing::RecordedEvents::default(),
                 )
                 .await;
                 Listed { result, account: None }

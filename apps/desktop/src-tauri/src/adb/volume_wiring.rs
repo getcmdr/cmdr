@@ -3,7 +3,7 @@
 //!
 //! ❗ **A backend never registers itself.** This module knows both the backend
 //! and the volume registry, and neither of those knows this module: the same
-//! shape `mtp::volume_wiring` and `network::sftp_volume_wiring` take.
+//! shape `mtp::volume_wiring` and `cmdr_network::sftp_volume_wiring` take.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::device_provider::{self, AdbDeviceProvider, Installed};
 use crate::device_volumes::{notify_devices_changed, register_device_provider};
-use crate::network::connect_wiring::AttemptTable;
+use cmdr_network::connect_wiring::AttemptTable;
 
 /// The `host:track-devices` subscription. Replaceable, not a `OnceLock`: the
 /// tracker gives up when no `adb` binary exists, and a re-check has to be able
@@ -170,7 +170,7 @@ pub async fn recheck_adb_install() -> AdbInstallStatus {
 // ============================================================================
 
 /// The dials a user could still call off. ADB's OWN table, never a shared one,
-/// for the reason `network/connect_wiring.rs` gives: one table would let a stray
+/// for the reason `crates/cmdr-network/src/connect_wiring.rs` gives: one table would let a stray
 /// cancel from another backend's sign-in reach in here.
 static ATTEMPTS: AttemptTable = AttemptTable::new("an adb");
 

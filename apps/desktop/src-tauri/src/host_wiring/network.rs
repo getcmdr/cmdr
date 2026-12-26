@@ -14,10 +14,10 @@ use tauri::AppHandle;
 use crate::events::network_mapping::TauriNetworkEvents;
 #[cfg(test)]
 use crate::events::network_mapping::{record_direct_connection_refusal, record_share_listing_refusal};
-use crate::network::events::NetworkEvents;
-use crate::network::from_app::{FromApp, ThisRun};
-use crate::network::live_volumes::{EditedRoot, LiveVolumes, MovedShare, VolumeNews};
 use crate::volume_broadcast::{self, MovedPlace, RootChangeKind, ServerPlaceMoved, VolumeRootChanged};
+use cmdr_network::events::NetworkEvents;
+use cmdr_network::from_app::{FromApp, ThisRun};
+use cmdr_network::live_volumes::{EditedRoot, LiveVolumes, MovedShare, VolumeNews};
 
 /// Answers the network from this app. Once, in `setup()`, right after the volume host.
 pub fn install(app: &AppHandle) {
@@ -127,11 +127,11 @@ struct Unheard;
 
 #[cfg(test)]
 impl NetworkEvents for Unheard {
-    fn host_found(&self, _host: crate::network::NetworkHost) {}
-    fn host_resolved(&self, _host: crate::network::NetworkHost) {}
+    fn host_found(&self, _host: cmdr_network::NetworkHost) {}
+    fn host_resolved(&self, _host: cmdr_network::NetworkHost) {}
     fn host_lost(&self, _id: String) {}
-    fn discovery_state_changed(&self, _state: crate::network::DiscoveryState) {}
-    fn fell_back_to_os_mount(&self, _fallback: crate::network::events::OsMountFallback) {}
+    fn discovery_state_changed(&self, _state: cmdr_network::DiscoveryState) {}
+    fn fell_back_to_os_mount(&self, _fallback: cmdr_network::events::OsMountFallback) {}
     fn os_mount_notice_withdrawn(&self, _volume_id: &str) {}
     fn share_listing_refused(&self, host_id: &str, refusal: SecurityRefusal) {
         record_share_listing_refusal(host_id, refusal);

@@ -1,12 +1,12 @@
 //! The protocol-agnostic server commands: what they map, what they move, and the
-//! calls they refuse. What the listing lists: `network/saved_listing/listing_test.rs`.
+//! calls they refuse. What the listing lists: `crates/cmdr-network/src/saved_listing/listing_test.rs`.
 
 use super::*;
-use crate::network::server_connect_outcome::SftpHostKeyIdentity;
-use crate::network::sftp_volume_wiring::SftpConnection;
-use crate::network::webdav_volume_wiring::WebdavConnection;
 use crate::saved_servers::test_fixtures::{find, listing_of as saved_servers_of, sftp_entry, share_row, webdav_entry};
 use cmdr_fs::testing::test_volume_id;
+use cmdr_network::server_connect_outcome::SftpHostKeyIdentity;
+use cmdr_network::sftp_volume_wiring::SftpConnection;
+use cmdr_network::webdav_volume_wiring::WebdavConnection;
 use cmdr_sftp::auth::{AcceptedMethods, SignInReason, SignInRefusal};
 
 /// A self-signed NAS's first-contact certificate prompt.
@@ -611,7 +611,7 @@ async fn an_smb_shares_own_entry_is_remembered_and_forgotten_with_the_servers() 
     let server = "192.0.2.75";
     let row = share_row(server, "Ledger", Some("test_user_2"), Some("smb-ledger-530"));
     known_shares::remember_share(row.clone());
-    crate::network::keychain::save_credentials(
+    cmdr_network::keychain::save_credentials(
         crate::secrets::store(),
         server,
         Some("Ledger"),
@@ -624,8 +624,8 @@ async fn an_smb_shares_own_entry_is_remembered_and_forgotten_with_the_servers() 
     assert!(forget_server_secret_among("smb-ledger-530", Vec::new()).await);
 
     assert!(matches!(
-        crate::network::keychain::get_credentials(crate::secrets::store(), server, Some("Ledger")),
-        Err(crate::network::keychain::KeychainError::NotFound(_))
+        cmdr_network::keychain::get_credentials(crate::secrets::store(), server, Some("Ledger")),
+        Err(cmdr_network::keychain::KeychainError::NotFound(_))
     ));
     assert!(!has_server_secret_among("smb-ledger-530", Vec::new()).await);
     known_shares::forget_rows(&[row]);
@@ -645,8 +645,8 @@ fn signed_in_manual_server(
     known_shares::KnownNetworkShare,
     Vec<(String, Option<String>)>,
 ) {
-    use crate::network::keychain::save_credentials;
-    use crate::network::server_identity::smb_server;
+    use cmdr_network::keychain::save_credentials;
+    use cmdr_network::server_identity::smb_server;
 
     let port = 11481;
     let entry = manual_servers::ManualServerEntry {
@@ -688,7 +688,7 @@ fn signed_in_manual_server(
 
 /// Asserts nothing answers under `keys` any more, in the store or the cache.
 fn assert_all_forgotten(keys: &[(String, Option<String>)], legacy_host: &str) {
-    use crate::network::keychain::{KeychainError, get_credentials, has_cached_credentials};
+    use cmdr_network::keychain::{KeychainError, get_credentials, has_cached_credentials};
 
     for (server, share) in keys {
         assert!(

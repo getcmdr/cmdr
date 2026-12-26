@@ -12,7 +12,7 @@ use crate::volumes::{DiscoverySources, LocationInfo, RowSources, VolumeInfo};
 pub(crate) fn row_sources() -> RowSources {
     RowSources {
         fda_pending: crate::fda_gate::is_fda_pending_runtime(),
-        share_label: crate::network::smb_share_label::mounted,
+        share_label: cmdr_network::smb_share_label::mounted,
         icons: platform::ROW_ICONS,
     }
 }

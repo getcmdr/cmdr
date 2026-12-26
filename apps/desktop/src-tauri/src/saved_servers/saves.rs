@@ -3,14 +3,14 @@
 
 use super::nfs_places::nfs_place;
 use super::{SavedEntry, saved_by_id};
-use crate::network::nfs_known_places::KnownNfsPlace;
-use crate::network::nfs_volume_wiring;
-use crate::network::s3_volume_wiring;
-use crate::network::sftp_known_servers::KnownSftpServer;
-use crate::network::sftp_volume_wiring;
-use crate::network::webdav_known_servers::KnownWebdavServer;
-use crate::network::webdav_volume_wiring;
 use cmdr_fs::volume::VolumeId;
+use cmdr_network::nfs_known_places::KnownNfsPlace;
+use cmdr_network::nfs_volume_wiring;
+use cmdr_network::s3_volume_wiring;
+use cmdr_network::sftp_known_servers::KnownSftpServer;
+use cmdr_network::sftp_volume_wiring;
+use cmdr_network::webdav_known_servers::KnownWebdavServer;
+use cmdr_network::webdav_volume_wiring;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_saved_servers::{KnownS3Place, PlaceEdit, ServerTarget, s3_place};
 

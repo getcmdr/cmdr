@@ -47,7 +47,7 @@ fn status(conn: &Connection, group_id: i64) -> ProposalStatus {
 }
 
 /// The real stores and the server sheets' own cores, minus SMB, whose store is a file under the app's
-/// data dir (its contact-free save is pinned in `network/manual_servers_contact_test.rs`).
+/// data dir (its contact-free save is pinned in `crates/cmdr-network/src/manual_servers_contact_test.rs`).
 struct CoreSaver;
 
 impl ServerSaver for CoreSaver {
@@ -90,7 +90,7 @@ async fn each_protocol_saves_through_the_real_stores_lists_back_and_dials_nothin
 
     let _secrets = crate::test_support::isolate_secrets();
     let conn = migrated_conn();
-    let dials = crate::network::connect_wiring::dials_filed();
+    let dials = cmdr_network::connect_wiring::dials_filed();
     let manager = crate::volume_registry::get_volume_manager();
     // An S3 bucket is proposed under an account the user saved: save one the way the Add server sheet does.
     crate::saved_servers::save_target(ServerTarget::S3 {
@@ -177,21 +177,17 @@ async fn each_protocol_saves_through_the_real_stores_lists_back_and_dials_nothin
             previous,
         }),
     );
-    let before = crate::network::sftp_known_servers::find("192.0.2.91", 22, "test_user_1").expect("saved");
+    let before = cmdr_network::sftp_known_servers::find("192.0.2.91", 22, "test_user_1").expect("saved");
     assert!(matches!(
         approve_server(&conn, group_id, 0, &CoreSaver, 200, None).await,
         Ok(ServerApprovalOutcome::Saved { .. })
     ));
-    let after = crate::network::sftp_known_servers::find("192.0.2.91", 22, "test_user_1").expect("saved");
+    let after = cmdr_network::sftp_known_servers::find("192.0.2.91", 22, "test_user_1").expect("saved");
     assert_eq!(after.display_name, "Build box");
     assert_eq!(
         (after.key_file, after.use_agent, after.auto_reconnect, after.pinned),
         (before.key_file, before.use_agent, before.auto_reconnect, before.pinned)
     );
 
-    assert_eq!(
-        crate::network::connect_wiring::dials_filed(),
-        dials,
-        "no dial was filed"
-    );
+    assert_eq!(cmdr_network::connect_wiring::dials_filed(), dials, "no dial was filed");
 }

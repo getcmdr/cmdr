@@ -1,6 +1,6 @@
 //! The saved entry a place's volume id names, across every server store.
 
-use crate::network::{known_shares, nfs_known_places, s3_known_places, sftp_known_servers, webdav_known_servers};
+use cmdr_network::{known_shares, nfs_known_places, s3_known_places, sftp_known_servers, webdav_known_servers};
 use cmdr_saved_servers::webdav_params;
 
 /// A saved entry, found by the id its place carries.

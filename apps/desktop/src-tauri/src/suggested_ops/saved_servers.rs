@@ -4,12 +4,12 @@
 //! Each saved place becomes a [`ServerDraft`], the spine's own shape. The checks themselves are
 //! `cmdr_suggested_ops::server`'s.
 
-use crate::network::nfs_known_places;
-use crate::network::s3_known_places;
 use crate::saved_servers::SavedEntry;
 use crate::saved_servers::smb_hosts::SmbHostGroup;
 use cmdr_main_db::proposals::ServerDraft;
 use cmdr_main_db::types::DraftProtocol;
+use cmdr_network::nfs_known_places;
+use cmdr_network::s3_known_places;
 use cmdr_saved_servers::{SavedServer, ServerNameSource, ServerProtocol, server_fields};
 use cmdr_suggested_ops::server::{SavedPlaceDraft, SavedRow, SavedServers};
 

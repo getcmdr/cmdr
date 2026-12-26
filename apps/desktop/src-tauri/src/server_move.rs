@@ -48,12 +48,12 @@ use std::time::Duration;
 use cmdr_s3::S3ConnectionParams;
 
 use crate::favorites::store::FavoriteVolume;
-use crate::network::keychain::{self, KeychainError, SmbCredentials};
-use crate::network::s3_known_places;
-use crate::network::sftp_known_servers::{self, KnownSftpServer};
-use crate::network::webdav_known_servers::{self, KnownWebdavServer};
-use crate::network::{connect_wiring, nfs_volume_wiring, s3_volume_wiring, sftp_volume_wiring, webdav_volume_wiring};
 use crate::volume_broadcast::{self, MovedPlace, ServerPlaceMoved};
+use cmdr_network::keychain::{self, KeychainError, SmbCredentials};
+use cmdr_network::s3_known_places;
+use cmdr_network::sftp_known_servers::{self, KnownSftpServer};
+use cmdr_network::webdav_known_servers::{self, KnownWebdavServer};
+use cmdr_network::{connect_wiring, nfs_volume_wiring, s3_volume_wiring, sftp_volume_wiring, webdav_volume_wiring};
 use cmdr_saved_servers::server_fields::{self, Relocation, SavedServerOutcome};
 use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
 
@@ -359,7 +359,7 @@ fn operations_need_any(places: &[VolumeId]) -> bool {
 ///
 /// ❗ The mark is the guarantee and the cancel only a courtesy: a dial past its
 /// last cancel check still lands, and the mark is what refuses it
-/// (`network/connect_wiring.rs`, `AttemptGuard::land`).
+/// (`crates/cmdr-network/src/connect_wiring.rs`, `AttemptGuard::land`).
 fn leave_behind(moving: &mut connect_wiring::PlaceMove, places: &[VolumeId]) {
     for place in places {
         moving.moved_away(connect_wiring::MovablePlace::Volume(place.clone()));
@@ -367,7 +367,7 @@ fn leave_behind(moving: &mut connect_wiring::PlaceMove, places: &[VolumeId]) {
             + webdav_volume_wiring::cancel_dials_to(place)
             + s3_volume_wiring::cancel_dials_to(place)
             + nfs_volume_wiring::cancel_dials_to(place)
-            + crate::network::smb_saved_shares::cancel_dials_to(place);
+            + cmdr_network::smb_saved_shares::cancel_dials_to(place);
         if called_off > 0 {
             log::info!(target: "volume", "called off {called_off} dial(s) to {place} at its old address");
         }
@@ -395,7 +395,7 @@ struct Move {
 /// `disconnect`, ❌ never `disconnect_place_inner`: its `VolumeUnmounted` sends a
 /// pane home, and this pane is following the place instead.
 async fn follow(moved: Move) {
-    let places = crate::network::server_places::server_places(crate::network_host::network().live.registry);
+    let places = cmdr_network::server_places::server_places(crate::network_host::network().live.registry);
     let mut announced = Vec::new();
     let mut favorites = Vec::new();
     for (old_id, new_id) in &moved.places {

@@ -21,10 +21,10 @@ use super::resolve::{IndexSources, RootSources, VolumeFact, VolumeFacts, volume_
 use super::share_identity::{ShareIdentity, from_stored};
 use crate::ignore_poison::IgnorePoison;
 use crate::index_host::index;
-use crate::network::known_shares::KnownNetworkShare;
-use crate::network::server_guid::ServerGuid;
-use crate::network::smb_server_guid::LiveShare;
 use crate::volume_registry::get_volume_manager;
+use cmdr_network::known_shares::KnownNetworkShare;
+use cmdr_network::server_guid::ServerGuid;
+use cmdr_network::smb_server_guid::LiveShare;
 
 /// Every root each volume answered at this session, by volume id, oldest first.
 ///
@@ -76,7 +76,7 @@ pub(crate) fn start_root_history() {
     for (id, root) in super::last_roots::saved_roots() {
         ROOT_HISTORY.record(&id, &root);
     }
-    for share in crate::network::known_shares::saved_shares() {
+    for share in cmdr_network::known_shares::saved_shares() {
         if let (Some(id), Some(mount_path)) = (share.volume_id, share.mount_path) {
             ROOT_HISTORY.record(&id, &mount_path);
         }
@@ -116,7 +116,7 @@ pub(crate) async fn now() -> VolumeFacts {
     let manager = get_volume_manager();
     let mut volumes: Vec<VolumeFact> = Vec::new();
 
-    let saved_shares = crate::network::known_shares::saved_shares();
+    let saved_shares = cmdr_network::known_shares::saved_shares();
 
     for (id, volume) in manager.list_volumes_with_handles() {
         // An archive, a `.git` portal, or a snapshot tree is a view INTO a
@@ -140,7 +140,7 @@ pub(crate) async fn now() -> VolumeFacts {
         let name = saved_shares
             .iter()
             .find(|share| share.volume_id.as_deref() == Some(id.as_str()))
-            .map(crate::network::smb_share_label::saved)
+            .map(cmdr_network::smb_share_label::saved)
             .unwrap_or_else(|| volume.name().to_string());
         let share = (kind == VolumeKind::Smb).then(|| share_identity(id.as_str())).flatten();
         volumes.push(fact(
@@ -155,7 +155,7 @@ pub(crate) async fn now() -> VolumeFacts {
         ));
     }
 
-    for place in crate::network::server_places::server_places(crate::network_host::network().live.registry) {
+    for place in cmdr_network::server_places::server_places(crate::network_host::network().live.registry) {
         if known(&volumes, place.id.as_str()) {
             continue;
         }
@@ -196,7 +196,7 @@ pub(crate) async fn now() -> VolumeFacts {
         }) else {
             continue;
         };
-        let name = crate::network::smb_share_label::saved(&share);
+        let name = cmdr_network::smb_share_label::saved(&share);
         let identity = share_identity(id.as_str());
         volumes.push(fact(
             id,
@@ -290,13 +290,13 @@ impl StoredScan {
 /// Which server, share, and account an SMB volume is ([`identity_of`]).
 fn share_identity(volume_id: &str) -> Option<ShareIdentity> {
     identity_of(
-        crate::network::known_shares::share_by_volume_id(volume_id).as_ref(),
-        crate::network::smb_server_guid::live_share(volume_id).as_ref(),
+        cmdr_network::known_shares::share_by_volume_id(volume_id).as_ref(),
+        cmdr_network::smb_server_guid::live_share(volume_id).as_ref(),
     )
 }
 
 /// A share's identity from its saved row, else from what its live direct session
-/// answered (`network::smb_server_guid`). A saved row with no GUID yet borrows the
+/// answered (`cmdr_network::smb_server_guid`). A saved row with no GUID yet borrows the
 /// live session's, since both name the one volume id. Each GUID keeps the proof
 /// it was learned with. Pure.
 pub(crate) fn identity_of(row: Option<&KnownNetworkShare>, live: Option<&LiveShare>) -> Option<ShareIdentity> {

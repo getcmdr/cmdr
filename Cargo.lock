@@ -1420,6 +1420,7 @@ dependencies = [
  "cmdr-menu",
  "cmdr-mtp",
  "cmdr-multi-rename",
+ "cmdr-network",
  "cmdr-nfs",
  "cmdr-operation-log",
  "cmdr-operations",
@@ -1467,7 +1468,6 @@ dependencies = [
  "kamadak-exif",
  "libc",
  "log",
- "mdns-sd",
  "memchr",
  "memmap2",
  "mime_guess",
@@ -2073,6 +2073,44 @@ dependencies = [
  "specta",
  "unicode-normalization",
  "uuid",
+]
+
+[[package]]
+name = "cmdr-network"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "cmdr-listing",
+ "cmdr-local",
+ "cmdr-nfs",
+ "cmdr-operations",
+ "cmdr-os-shell",
+ "cmdr-s3",
+ "cmdr-saved-servers",
+ "cmdr-secrets",
+ "cmdr-sftp",
+ "cmdr-smb",
+ "cmdr-state-recovery",
+ "cmdr-volumes",
+ "cmdr-webdav",
+ "core-foundation 0.10.1",
+ "dirs 7.0.0",
+ "futures-util",
+ "libc",
+ "log",
+ "mdns-sd",
+ "serde",
+ "serde_json",
+ "smb2",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "unicode-normalization",
+ "url",
+ "urlencoding",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

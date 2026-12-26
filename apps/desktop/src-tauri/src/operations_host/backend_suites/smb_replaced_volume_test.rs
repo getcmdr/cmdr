@@ -1,5 +1,5 @@
 //! A running copy survives the volume it writes to being replaced, through the app's own
-//! hand-over (`network::smb_upgrade::register_replacing_predecessor`) and its registry.
+//! hand-over (`cmdr_network::smb_upgrade::register_replacing_predecessor`) and its registry.
 //! Every other SMB transfer cell is the engine's:
 //! `crates/cmdr-operations/tests/backend_suites/smb_transfer_semantics_test.rs`.
 
@@ -127,7 +127,7 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
     )
     .await
     .expect("second connection to the Docker SMB container");
-    crate::network::smb_upgrade::register_replacing_predecessor(
+    cmdr_network::smb_upgrade::register_replacing_predecessor(
         &crate::network_host::network().live,
         &cmdr_fs::testing::test_volume_id(&volume_id),
         Arc::new(successor),

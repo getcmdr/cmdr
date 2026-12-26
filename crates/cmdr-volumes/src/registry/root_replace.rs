@@ -35,7 +35,7 @@ impl VolumeManager {
     ///
     /// For a successor that shares the incumbent's connection: a saved SFTP or
     /// WebDAV place renamed or re-rooted while it's connected
-    /// (`network/DETAILS.md` § "Editing a connected place"). The old active root
+    /// (`crates/cmdr-network/DETAILS.md` § "Editing a connected place"). The old active root
     /// leaves the entry's root set, so `find_by_root` and `mount_id_for_path`
     /// stop matching paths only it covered.
     ///

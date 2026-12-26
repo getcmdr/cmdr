@@ -6,9 +6,9 @@ use cmdr_sftp::SftpVolume;
 use cmdr_sftp::auth::UnattendedReconnect;
 
 use super::beside_the_app;
-use crate::network::sftp_known_servers;
-use crate::network::sftp_volume_wiring::{self, SftpConnection};
-use crate::network::testing::sftp_fixture::{signed_in_already, stock_params};
+use cmdr_network::sftp_known_servers;
+use cmdr_network::sftp_volume_wiring::{self, SftpConnection};
+use cmdr_network::testing::sftp_fixture::{signed_in_already, stock_params};
 
 /// ❗ **Forgetting a server drops its session too.** Leaving the session up would
 /// keep a switcher row that no store knows about and no second "Forget" can

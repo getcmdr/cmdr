@@ -217,7 +217,7 @@ fn claim_in_store(store: &mut FavoritesStore, claims: &[(String, FavoriteVolume)
 }
 
 /// Points every favorite on a saved server that moved to its new address
-/// (`network/server_move.rs`): a favorite on a moved place takes the place's new volume (id and
+/// (`server_move.rs`): a favorite on a moved place takes the place's new volume (id and
 /// name), and every root and path spelled under `old_prefix` is respelled under `new_prefix`, by
 /// whole segments. A legacy entry with no volume yet moves its path too, so the claim pass finds the
 /// place at its new address. The favorite's own id, label, shortcut, and position stay. Returns

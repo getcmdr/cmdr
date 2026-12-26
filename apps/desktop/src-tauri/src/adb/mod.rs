@@ -4,7 +4,7 @@
 //! app can: the cached device list the ADB server pushes
 //! (`host:track-devices`), the connected volumes and their registration, the
 //! `DeviceVolumeProvider` the volume list folds over, and the IPC commands.
-//! Same split as `mtp/` and `network/sftp_volume_wiring.rs`.
+//! Same split as `mtp/` and `crates/cmdr-network/src/sftp_volume_wiring.rs`.
 //!
 //! Module map: `device_provider.rs` (the provider and the cached state),
 //! `volume_wiring.rs` (connect, register, the tracker, and the two settings),

@@ -262,7 +262,7 @@ mod tests {
         // Routed nowhere (RFC 5737), so a dial would hang rather than reach a
         // stranger's machine: the answer coming back at all is the assertion.
         let host = "192.0.2.21";
-        crate::network::sftp_known_servers::remember(crate::network::sftp_known_servers::KnownSftpServer {
+        cmdr_network::sftp_known_servers::remember(cmdr_network::sftp_known_servers::KnownSftpServer {
             host: host.to_string(),
             port: 2222,
             username: "test_user_1".to_string(),

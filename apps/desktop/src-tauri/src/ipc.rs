@@ -1362,7 +1362,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             VolumeMounted,
             VolumeUnmounted,
             // A volume's root or landing moved: an edit to a connected SFTP or WebDAV
-            // place (network/live_server_edit.rs), or a renamed drive (volume_lifecycle/platform/lifecycle.rs).
+            // place (crates/cmdr-network/src/live_server_edit.rs), or a renamed drive (volume_lifecycle/platform/lifecycle.rs).
             VolumeRootChanged,
             // A saved server moved to a new address, so its places have new ids
             // (server_move.rs).
@@ -1376,13 +1376,13 @@ pub fn builder() -> Builder<tauri::Wry> {
             LowDiskSpacePayload, // event_name = "low-disk-space"
             // Session health of a connecting volume. Backend-neutral: SMB emits it
             // today (crates/cmdr-smb/src/volume/), the next connecting backend
-            // reuses it. The type lives in `network/mod.rs` so it resolves on every
+            // reuses it. The type lives in `crates/cmdr-network/src/lib.rs` so it resolves on every
             // platform (see its doc comment).
             VolumeConnectionChanged,
             // Ask Cmdr asking the reconnect manager to take a dropped volume.
             VolumeReconnectRequested,
             // A share Cmdr couldn't take over stays on the macOS kernel mount. Same
-            // reason this type lives in `network/mod.rs`: it has to resolve here on
+            // reason this type lives in `crates/cmdr-network/src/lib.rs`: it has to resolve here on
             // every platform.
             SmbFellBackToOsMount,
             // That notice taken back: its share's direct connection was switched off.

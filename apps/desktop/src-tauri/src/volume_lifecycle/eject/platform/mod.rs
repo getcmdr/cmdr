@@ -90,8 +90,8 @@ pub(crate) use imp::unmount_host_shares;
 /// Unmounts every SMB share the OS has mounted from `targets`, answering what went. Under 15 s in
 /// all, because `diskutil unmount` may wait for the OS to release a mount.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub(crate) async fn unmount_host_shares(targets: Vec<crate::network::server_identity::SmbServer>) -> ServerDisconnect {
-    use crate::network::os_mount::platform::unmount_smb_shares_from_host;
+pub(crate) async fn unmount_host_shares(targets: Vec<cmdr_network::server_identity::SmbServer>) -> ServerDisconnect {
+    use cmdr_network::os_mount::platform::unmount_smb_shares_from_host;
 
     let limit = std::time::Duration::from_secs(15);
     let unmounted =

@@ -6,7 +6,7 @@
 
 use std::sync::OnceLock;
 
-use crate::network::from_app::FromApp;
+use cmdr_network::from_app::FromApp;
 
 /// What [`install`] was handed.
 static NETWORK: OnceLock<FromApp> = OnceLock::new();
@@ -51,7 +51,7 @@ mod tests {
             "host_wiring::operations::install(",
             "managed_policy::init(",
             "file_system::init_volume_manager(",
-            "network::share_list_volume::register(",
+            "cmdr_network::share_list_volume::register(",
         ] {
             assert!(
                 wired < place_in_lib_rs(user),

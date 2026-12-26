@@ -1,5 +1,5 @@
 //! One S3 place the user saved: its provider choice, the entry a store keeps, and the ids it and its
-//! account go by. The store itself is the app's (`network/s3_known_places.rs`).
+//! account go by. The store itself is the app's (`crates/cmdr-network/src/s3_known_places.rs`).
 
 use cmdr_fs::volume::VolumeId;
 use cmdr_s3::{InvalidProvider, S3ConnectionParams, S3Provider};

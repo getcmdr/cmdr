@@ -9,7 +9,7 @@ use crate::menu::{
     MenuState, command_id_to_menu_id, frontend_shortcut_to_accelerator, rebound_bar_key, rebuild_view_mode_items,
     update_menu_item_accelerator,
 };
-use crate::network::mdns_discovery::update_resolve_timeout;
+use cmdr_network::mdns_discovery::update_resolve_timeout;
 
 /// Check if a port is available for binding.
 #[tauri::command]
@@ -103,7 +103,7 @@ pub fn update_service_resolve_timeout(timeout_ms: u64) {
 #[tauri::command]
 #[specta::specta]
 pub fn set_direct_smb_connection(enabled: bool) {
-    crate::network::smb_direct_switch::set_direct_connections_enabled(crate::network_host::network(), enabled);
+    cmdr_network::smb_direct_switch::set_direct_connections_enabled(crate::network_host::network(), enabled);
 }
 
 /// Show or hide other apps' macOS safe-save scratch (`*.sb-*`) on every drive
@@ -142,19 +142,19 @@ pub fn set_smb_concurrency_cmd(value: u16) {
 }
 
 /// The person's `network.timeout`, pushed live from the frontend whenever it changes: the timeout
-/// every SMB share listing that names none gets (`network::smb_cache`).
+/// every SMB share listing that names none gets (`cmdr_network::smb_cache`).
 #[tauri::command]
 #[specta::specta]
 pub fn set_network_timeout(timeout_ms: u64) {
-    crate::network::smb_client::set_list_shares_timeout_ms(timeout_ms);
+    cmdr_network::smb_client::set_list_shares_timeout_ms(timeout_ms);
 }
 
 /// The person's `network.shareCacheDuration`, pushed live from the frontend whenever it changes:
-/// how long an SMB share listing that names no TTL stays cached (`network::smb_cache`).
+/// how long an SMB share listing that names no TTL stays cached (`cmdr_network::smb_cache`).
 #[tauri::command]
 #[specta::specta]
 pub fn set_share_cache_duration(duration_ms: u64) {
-    crate::network::smb_client::set_share_cache_ttl_ms(duration_ms);
+    cmdr_network::smb_client::set_share_cache_ttl_ms(duration_ms);
 }
 
 /// The person's "Keep SMB shares inside Cmdr only" switch
@@ -164,18 +164,18 @@ pub fn set_share_cache_duration(duration_ms: u64) {
 #[tauri::command]
 #[specta::specta]
 pub fn set_smb_in_app_only(enabled: bool) {
-    crate::network::smb_switches::set_smb_in_app_only(enabled);
+    cmdr_network::smb_switches::set_smb_in_app_only(enabled);
 }
 
 /// The person's "Always require SMB encryption" switch, pushed live from the frontend
 /// whenever `network.requireSmbEncryption` changes. ORed with the managed policy, it reaches
-/// every SMB session built from then on (`network::smb_encryption`).
+/// every SMB session built from then on (`cmdr_network::smb_encryption`).
 #[tauri::command]
 #[specta::specta]
 pub fn set_require_smb_encryption(value: bool) {
-    crate::network::smb_encryption::set_user_choice(
+    cmdr_network::smb_encryption::set_user_choice(
         value,
-        crate::network::smb_encryption::PolicyRequires(crate::managed_policy::current().smb_encryption_required()),
+        cmdr_network::smb_encryption::PolicyRequires(crate::managed_policy::current().smb_encryption_required()),
         &crate::network_host::network().host,
         &crate::network_host::network().live,
     );
@@ -534,9 +534,9 @@ mod tests {
 
         // direct_smb_connection round-trips
         set_direct_smb_connection(false);
-        assert!(!crate::network::smb_switches::is_direct_smb_enabled());
+        assert!(!cmdr_network::smb_switches::is_direct_smb_enabled());
         set_direct_smb_connection(true);
-        assert!(crate::network::smb_switches::is_direct_smb_enabled());
+        assert!(cmdr_network::smb_switches::is_direct_smb_enabled());
 
         // show_safe_save_files round-trips through the installed engine, ending
         // on the default (shown). No listing test reads that engine's setting:

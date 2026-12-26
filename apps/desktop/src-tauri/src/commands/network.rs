@@ -1,18 +1,18 @@
 //! Tauri commands for network host discovery and SMB share listing.
 
-use crate::network::smb_sign_in_diagnostics::{CredentialSource, log_sign_in_refusal};
-use crate::network::{
+use cmdr_network::smb_sign_in_diagnostics::{CredentialSource, log_sign_in_refusal};
+use cmdr_network::{
     DiscoveryState, NetworkHost, ShareListError, ShareListResult, cached_discovered_hosts, get_discovery_state_value,
     get_host_for_resolution, resolve_host_ip, service_name_to_hostname, smb_client, update_host_resolution,
 };
 
-use crate::network::os_mount_notice::FallbackNotice;
-use crate::network::smb_account_ladder;
-use crate::network::smb_connect_directly::{self, UpgradeResult};
-use crate::network::smb_direct_switch::{self, DirectConnectionSwitch};
-use crate::network::smb_in_app_only::WayIn;
-use crate::network::smb_share_parent::{self, ShareParent};
-use crate::network::smb_upgrade::{MountToUpgrade, register_smb_volume};
+use cmdr_network::os_mount_notice::FallbackNotice;
+use cmdr_network::smb_account_ladder;
+use cmdr_network::smb_connect_directly::{self, UpgradeResult};
+use cmdr_network::smb_direct_switch::{self, DirectConnectionSwitch};
+use cmdr_network::smb_in_app_only::WayIn;
+use cmdr_network::smb_share_parent::{self, ShareParent};
+use cmdr_network::smb_upgrade::{MountToUpgrade, register_smb_volume};
 
 /// Gets every host discovery knows, including ones a stopped browse found: the
 /// Servers view shows them straight away while a fresh browse runs.
@@ -22,21 +22,21 @@ use crate::network::smb_upgrade::{MountToUpgrade, register_smb_volume};
 #[tauri::command]
 #[specta::specta]
 pub fn allow_smb_link_target(server: String, target: String) -> bool {
-    crate::network::smb_link_consents::allow(&server, &target)
+    cmdr_network::smb_link_consents::allow(&server, &target)
 }
 
 /// Takes a pair back, so links on `server` ask again on their next call.
 #[tauri::command]
 #[specta::specta]
 pub fn forget_smb_link_target(server: String, target: String) -> bool {
-    crate::network::smb_link_consents::forget(&server, &target)
+    cmdr_network::smb_link_consents::forget(&server, &target)
 }
 
 /// Every pair a person allowed, for a settings screen.
 #[tauri::command]
 #[specta::specta]
-pub fn list_smb_link_consents() -> Vec<crate::network::smb_link_consents::SmbLinkConsent> {
-    crate::network::smb_link_consents::list()
+pub fn list_smb_link_consents() -> Vec<cmdr_network::smb_link_consents::SmbLinkConsent> {
+    cmdr_network::smb_link_consents::list()
 }
 
 #[tauri::command]
@@ -89,7 +89,7 @@ pub async fn resolve_host(host_id: String) -> Option<NetworkHost> {
 
 // --- Known Shares Commands ---
 
-use crate::network::known_shares::{
+use cmdr_network::known_shares::{
     self, AuthOptions, ConnectionMode, KnownNetworkShare, get_known_share as get_known_share_inner,
 };
 
@@ -124,7 +124,7 @@ pub fn update_known_share(
         mount_path: None,
         pinned: false,
         server_guid: None,
-        server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
+        server_guid_proof: cmdr_network::server_guid::GuidProof::Unauthenticated,
     };
 
     known_shares::update_known_share(share);
@@ -153,7 +153,7 @@ pub fn get_username_hint(host: NetworkHost) -> Option<String> {
 
 // --- Keychain Commands ---
 
-use crate::network::keychain::{self, KeychainError, SmbCredentials};
+use cmdr_network::keychain::{self, KeychainError, SmbCredentials};
 
 /// Saves SMB credentials to the Keychain.
 /// Credentials are stored under "Cmdr" service name.
@@ -234,7 +234,7 @@ pub async fn list_shares_with_credentials(
     // A saved server named by its Bonjour name dials what discovery found for it; the
     // names below (the account, the session credential) stay the ones the sheet sent.
     let (dial_host, dial_ip) =
-        crate::network::share_list_sign_in::share_list_dial_address(hostname.clone(), ip_address.clone()).await;
+        cmdr_network::share_list_sign_in::share_list_dial_address(hostname.clone(), ip_address.clone()).await;
     let result = smb_client::list_shares(
         &host_id,
         &dial_host,
@@ -255,8 +255,8 @@ pub async fn list_shares_with_credentials(
             username: username.to_string(),
             password: password.to_string(),
         };
-        let hosts = crate::network::share_list_volume::app_known_hosts(data_dir);
-        let names = crate::network::share_list_sign_in::names_for_sheet_answer(
+        let hosts = cmdr_network::share_list_volume::app_known_hosts(data_dir);
+        let names = cmdr_network::share_list_sign_in::names_for_sheet_answer(
             &hosts,
             &host_id,
             &hostname,
@@ -272,7 +272,7 @@ pub async fn list_shares_with_credentials(
 
 // --- Mount Commands ---
 
-use crate::network::os_mount::{self, MountError, MountResult};
+use cmdr_network::os_mount::{self, MountError, MountResult};
 
 /// Mounts an SMB share to the local filesystem.
 ///
@@ -299,7 +299,7 @@ use crate::network::os_mount::{self, MountError, MountResult};
 ///   becomes the server's session credential once the mount proves it)
 /// * `password` - Optional password for authentication. With neither, the mount
 ///   signs in as the server's session credential, else its stored password, read
-///   at most once per session (`network::share_list_sign_in::mount_with_session`)
+///   at most once per session (`cmdr_network::share_list_sign_in::mount_with_session`)
 /// * `port` - SMB port (default 445)
 /// * `timeout_ms` - Optional timeout in milliseconds (default: 20000)
 /// * `host_name` - The name the person knows the server by (the discovery list's
@@ -309,7 +309,7 @@ use crate::network::os_mount::{self, MountError, MountResult};
 ///   off by. `None` can't be called off.
 ///
 /// ❗ A mount that went through is SAVED as a share place, with the account it
-/// signed in as (`network::smb_saved_shares`, `network/DETAILS.md` § "Saved SMB shares"):
+/// signed in as (`cmdr_network::smb_saved_shares`, `crates/cmdr-network/DETAILS.md` § "Saved SMB shares"):
 /// this is Cmdr's own mount, which is someone's intent, unlike the mounts the
 /// watcher and the upgrade paths see.
 ///
@@ -336,15 +336,15 @@ pub async fn mount_network_share(
     let actual_port = port.unwrap_or(445);
     // ❗ Before the mount: a move of this server landing while the mount is out must
     // keep it from saving the old address again (`remember_mount_since`).
-    let set_out = crate::network::connect_wiring::DialTicket::now();
-    let (cancel, _filed) = crate::network::file_mount_attempt(attempt_id.as_deref());
+    let set_out = cmdr_network::connect_wiring::DialTicket::now();
+    let (cancel, _filed) = cmdr_network::file_mount_attempt(attempt_id.as_deref());
     // In-app-only ("Keep SMB shares inside Cmdr only"): this connect dials the
     // direct smb2 session and makes NO system mount. The credential ladder
     // below wraps the same closure either way, so a sheet's answer, the
     // session credential, and the one stored read behave exactly as for a
     // kernel mount; only what the closure DOES differs.
     let names: Vec<&str> = std::iter::once(server.as_str()).chain(host_name.as_deref()).collect();
-    let in_app_only = match crate::network::smb_in_app_only::way_in(&names, &share, actual_port) {
+    let in_app_only = match cmdr_network::smb_in_app_only::way_in(&names, &share, actual_port) {
         WayIn::InAppOnly => true,
         WayIn::SystemMount => false,
         WayIn::SwitchedOff(scope) => return Err(MountError::DirectConnectionOff { server, share, scope }),
@@ -357,7 +357,7 @@ pub async fn mount_network_share(
         // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
         Box::pin(async move {
             if in_app_only {
-                crate::network::smb_in_app_only::register_smb_volume_in_app_only(
+                cmdr_network::smb_in_app_only::register_smb_volume_in_app_only(
                     crate::network_host::network(),
                     &server,
                     &share,
@@ -376,21 +376,20 @@ pub async fn mount_network_share(
         })
     };
     // No credentials from the frontend: the server's session credential, else its one
-    // stored read (`network::share_list_sign_in`). Sent ones are a sheet's answer, which
+    // stored read (`cmdr_network::share_list_sign_in`). Sent ones are a sheet's answer, which
     // becomes the session credential once the mount proves it.
     let (result, username, password) = match (username, password) {
         (Some(username), Some(password)) => {
             let offered = SmbCredentials { username, password };
             let names =
-                crate::network::share_list_sign_in::mount_session_names(&server, host_name.as_deref(), actual_port);
-            let result = crate::network::share_list_sign_in::mount_with_sheet_answer(offered.clone(), &names, |c| {
-                mount(Some(c))
-            })
-            .await?;
+                cmdr_network::share_list_sign_in::mount_session_names(&server, host_name.as_deref(), actual_port);
+            let result =
+                cmdr_network::share_list_sign_in::mount_with_sheet_answer(offered.clone(), &names, |c| mount(Some(c)))
+                    .await?;
             (result, Some(offered.username), Some(offered.password))
         }
         _ => {
-            let (result, used) = crate::network::share_list_sign_in::mount_with_session(
+            let (result, used) = cmdr_network::share_list_sign_in::mount_with_session(
                 &crate::network_host::network().secrets,
                 data_dir,
                 &server,
@@ -429,9 +428,9 @@ pub async fn mount_network_share(
         .await;
     }
 
-    crate::network::smb_saved_shares::remember_mount_since(
+    cmdr_network::smb_saved_shares::remember_mount_since(
         crate::network_host::network(),
-        crate::network::smb_saved_shares::MountedShare {
+        cmdr_network::smb_saved_shares::MountedShare {
             host_name: host_name.as_deref().unwrap_or(&server),
             address: &server,
             port: actual_port,
@@ -451,7 +450,7 @@ pub async fn mount_network_share(
 ///
 /// Called from the "Connect directly for faster access" UI action. Every answer,
 /// a volume that's gone or isn't an SMB mount included:
-/// `network::smb_connect_directly::UpgradeResult`.
+/// `cmdr_network::smb_connect_directly::UpgradeResult`.
 #[tauri::command]
 #[specta::specta]
 pub async fn upgrade_to_smb_volume(volume_id: String) -> UpgradeResult {
@@ -465,7 +464,7 @@ pub async fn upgrade_to_smb_volume(volume_id: String) -> UpgradeResult {
 
 /// Whether the SMB share behind `volume_id` may use Cmdr's fast direct connection
 /// (the per-share switch), or `None` when there's no SMB share behind it to ask
-/// about. See `network::smb_direct_switch`.
+/// about. See `cmdr_network::smb_direct_switch`.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_smb_direct_connection_enabled(volume_id: String) -> Option<bool> {
@@ -474,7 +473,7 @@ pub async fn get_smb_direct_connection_enabled(volume_id: String) -> Option<bool
 
 /// Switches the SMB share behind `volume_id` onto or off Cmdr's fast direct
 /// connection. Off closes the share's direct connection now, whatever is running on it; on
-/// only saves, and the caller runs "Connect directly". See `network::smb_direct_switch`.
+/// only saves, and the caller runs "Connect directly". See `cmdr_network::smb_direct_switch`.
 #[tauri::command]
 #[specta::specta]
 pub async fn set_smb_direct_connection_enabled(volume_id: String, enabled: bool) -> DirectConnectionSwitch {
@@ -483,7 +482,7 @@ pub async fn set_smb_direct_connection_enabled(volume_id: String, enabled: bool)
 
 /// Lets a share connect directly again, by the names its refusal carried
 /// (`MountError::DirectConnectionOff`): the offer a share kept inside Cmdr only makes when
-/// it's opened while switched off. See `network::smb_direct_switch`.
+/// it's opened while switched off. See `cmdr_network::smb_direct_switch`.
 #[tauri::command]
 #[specta::specta]
 pub async fn allow_smb_direct_connection(server: String, share: String) {
@@ -493,7 +492,7 @@ pub async fn allow_smb_direct_connection(server: String, share: String) {
 
 /// Where `..` in the top folder of the SMB share behind `volume_id` leads (the server
 /// and its name), plus the share's own "Show “..”" choice, or `None` when no SMB
-/// share is behind it. See `network::smb_share_parent`.
+/// share is behind it. See `cmdr_network::smb_share_parent`.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_smb_share_parent(volume_id: String) -> Option<ShareParent> {
@@ -572,14 +571,14 @@ pub async fn disconnect_network_host(host: NetworkHost) -> crate::volume_lifecyc
     // the user just disconnected from.
     smb_client::invalidate_cache(&host.id);
 
-    let targets = crate::network::server_identity::smb_servers_of(&host);
+    let targets = cmdr_network::server_identity::smb_servers_of(&host);
     let in_app_ids =
-        crate::network::smb_in_app_only::in_app_volume_ids_of(crate::network_host::network().live.registry, &targets);
+        cmdr_network::smb_in_app_only::in_app_volume_ids_of(crate::network_host::network().live.registry, &targets);
     let disconnected = crate::volume_lifecycle::eject::unmount_host_shares(targets).await;
     // In-app-only shares of this host have no mount to unmount: their
     // sessions are dropped the remote-place way.
     for volume_id in &in_app_ids {
-        crate::network::smb_in_app_only::disconnect_volume(&crate::network_host::network().live, volume_id.as_str())
+        cmdr_network::smb_in_app_only::disconnect_volume(&crate::network_host::network().live, volume_id.as_str())
             .await;
     }
     disconnected
@@ -597,11 +596,11 @@ pub async fn smb_host_has_mounts(host: NetworkHost) -> bool {
     use cmdr_fs::deadline::blocking_with_timeout;
     use std::time::Duration;
 
-    let targets = crate::network::server_identity::smb_servers_of(&host);
+    let targets = cmdr_network::server_identity::smb_servers_of(&host);
     // An in-app-only share counts as connected too: the row's Disconnect
     // must not vanish for a host whose shares were never system-mounted.
     let in_app_connected =
-        !crate::network::smb_in_app_only::in_app_volume_ids_of(crate::network_host::network().live.registry, &targets)
+        !cmdr_network::smb_in_app_only::in_app_volume_ids_of(crate::network_host::network().live.registry, &targets)
             .is_empty();
     blocking_with_timeout(Duration::from_secs(2), in_app_connected, move || {
         in_app_connected || !os_mount::smb_mounts_from_host(&targets).is_empty()
@@ -623,7 +622,7 @@ pub async fn disconnect_smb_volume(volume_id: String) -> Result<(), crate::volum
 
 // --- Manual Server Commands ---
 
-use crate::network::manual_servers::{self, ManualConnectResult};
+use cmdr_network::manual_servers::{self, ManualConnectResult};
 
 /// Connects to a manually-specified server: parses, checks reachability, persists, and injects.
 ///
@@ -710,13 +709,13 @@ pub fn note_network_action() {
         crate::network_host::network().data_dir.as_deref(),
         &*crate::network_host::network().events,
     );
-    crate::network::smb_launch_upgrade::upgrade_existing_smb_mounts(
+    cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts(
         crate::network_host::network(),
         crate::volume_lifecycle::let_go_if_unmounted,
     );
 
     #[cfg(feature = "smb-e2e")]
-    crate::network::virtual_smb_hosts::setup_virtual_smb_hosts(&*crate::network_host::network().events);
+    cmdr_network::virtual_smb_hosts::setup_virtual_smb_hosts(&*crate::network_host::network().events);
 }
 
 /// The Servers view (a pane on the network volume) is on screen, or no longer is.
@@ -729,7 +728,7 @@ pub fn note_network_action() {
 #[specta::specta]
 pub fn set_servers_view_shown(shown: bool) {
     use crate::ignore_poison::IgnorePoison;
-    use crate::network::discovery_gate::{self, DiscoveryLease};
+    use cmdr_network::discovery_gate::{self, DiscoveryLease};
     use std::sync::Mutex;
 
     static VIEW_LEASE: Mutex<Option<DiscoveryLease>> = Mutex::new(None);
@@ -747,8 +746,8 @@ pub fn set_servers_view_shown(shown: bool) {
 #[tauri::command]
 #[specta::specta]
 pub fn set_network_enabled(enabled: bool) {
-    crate::network::set_network_enabled_flag(enabled);
+    cmdr_network::set_network_enabled_flag(enabled);
     if !enabled {
-        crate::network::clear_discovered_hosts(&*crate::network_host::network().events);
+        cmdr_network::clear_discovered_hosts(&*crate::network_host::network().events);
     }
 }

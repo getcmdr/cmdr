@@ -36,7 +36,7 @@ pub(crate) use imp::once_late_shares_are_known;
 /// Lets go of the share at `mount_path` if it unmounted while a direct connection to it was being
 /// made, where the unmount's own event can't be relied on to come after the connection (Linux:
 /// GVFS). Returns at once. ❗ `network` sits below and can't name it, so each start of its
-/// automatic connections hands it in (`network::smb_upgrade::resolve_and_register_smb_volume`).
+/// automatic connections hands it in (`cmdr_network::smb_upgrade::resolve_and_register_smb_volume`).
 pub(crate) use imp::let_go_if_unmounted;
 
 /// A mount watcher saw `volume_path` arrive and registered it: whatever was said about that volume

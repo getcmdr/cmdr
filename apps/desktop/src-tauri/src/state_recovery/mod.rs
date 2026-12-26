@@ -18,8 +18,8 @@ pub use cmdr_state_recovery::testing;
 use cmdr_state_recovery::unsaved::unsaved_lists;
 use cmdr_state_recovery::{RecoveryHost, sweep_leftover_temps};
 pub use cmdr_state_recovery::{
-    StateFile, StateRead, StateRecovery, StateWriteError, lenient_entries, person_list, read_state_file, set_aside,
-    take_queued, unsaved, write_state_file,
+    StateFile, StateRead, StateRecovery, StateWriteError, person_list, read_state_file, set_aside, take_queued,
+    unsaved, write_state_file,
 };
 pub use plugin_stores::{license_file_recovered, recover_plugin_stores, settings_for_consent};
 

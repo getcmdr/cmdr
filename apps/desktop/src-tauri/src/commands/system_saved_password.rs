@@ -4,9 +4,9 @@
 //! refuses anywhere else): each command here is one press or one opened share list, ❌ never a
 //! prefetch or a retry.
 
-use crate::network::smb_connect_directly::{self, UpgradeResult};
-use crate::network::system_saved_password::{self, PersonAsked, SystemSavedAccount};
-use crate::network::{NetworkHost, ShareListError, ShareListResult};
+use cmdr_network::smb_connect_directly::{self, UpgradeResult};
+use cmdr_network::system_saved_password::{self, PersonAsked, SystemSavedAccount};
+use cmdr_network::{NetworkHost, ShareListError, ShareListResult};
 
 /// The account macOS saved a password under for `host`'s server, and whether that password
 /// may still be tried this run, for the share list's sign-in sheet: it pre-fills the
@@ -33,7 +33,7 @@ pub async fn list_shares_with_system_saved_password(
     )]
     let asked = PersonAsked::just_now();
     let app = crate::network_host::network();
-    crate::network::share_list_sign_in::list_with_system_saved_password(
+    cmdr_network::share_list_sign_in::list_with_system_saved_password(
         app.data_dir.as_deref(),
         &asked,
         &host,

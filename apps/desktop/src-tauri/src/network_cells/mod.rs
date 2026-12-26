@@ -1,7 +1,7 @@
 //! The network's cells that need the running app: its write engine and viewer, its open listings, its server
 //! commands. The network is `network/`; a cell that needs none of this belongs beside its module there.
 
-use crate::network::testing::OwnNetwork;
+use cmdr_network::testing::OwnNetwork;
 
 mod guid_probe_reach_test;
 mod s3_account_name_test;

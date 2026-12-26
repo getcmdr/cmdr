@@ -82,7 +82,7 @@ pub async fn add_favorite(path: String, name: Option<String>) -> Result<(), AddF
     })?;
     persist(move || {
         if VolumeScheme::of(&volume.id) == VolumeScheme::Smb {
-            crate::network::smb_saved_shares::remember_favorited_share(
+            cmdr_network::smb_saved_shares::remember_favorited_share(
                 &volume.root,
                 &volume.id,
                 &crate::volume_host::host().runtime(),
@@ -135,7 +135,7 @@ async fn favorite_volume_for_with_timeout(
 ) -> Result<FavoriteVolume, AddFavoriteError> {
     favorite_volume_for_with(
         path,
-        |native| crate::volume_listing::network_mount_under(native, crate::network::smb_share_label::mounted),
+        |native| crate::volume_listing::network_mount_under(native, cmdr_network::smb_share_label::mounted),
         |path| crate::location::path_volume::resolve_path_volume_with_timeout(path, fs_timeout),
     )
     .await

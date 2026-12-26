@@ -12,12 +12,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::network::smb_upgrade::register_replacing_predecessor;
-use crate::network::testing::OwnNetwork;
 use crate::operations_host::backend_suites::smb_test_support::*;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::testing::TestListing;
+use cmdr_network::smb_upgrade::register_replacing_predecessor;
+use cmdr_network::testing::OwnNetwork;
 use cmdr_smb::volume::{MountAnchor, connect_smb_volume};
 use unicode_normalization::UnicodeNormalization;
 

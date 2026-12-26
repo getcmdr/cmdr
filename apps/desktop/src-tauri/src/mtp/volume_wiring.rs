@@ -1,7 +1,7 @@
 //! MTP volume wiring: turns "a storage attached" into a registered `MtpVolume`,
 //! and answers the volume list as a `DeviceVolumeProvider`.
 //!
-//! This is the MTP twin of `network::smb_upgrade`, which registers `SmbVolume`
+//! This is the MTP twin of `cmdr_network::smb_upgrade`, which registers `SmbVolume`
 //! the same way. Both exist so a backend never registers itself: the wiring
 //! knows both the backend and the volume registry, and neither of those knows
 //! the wiring. New backends (FTP, S3, SFTP) copy this shape. The rule and its

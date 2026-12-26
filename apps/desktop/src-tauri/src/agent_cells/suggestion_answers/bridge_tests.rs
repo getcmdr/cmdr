@@ -345,7 +345,7 @@ async fn an_approved_delete_group_on_the_local_disk_records_its_op_done() {
 /// than "it's gone". It was refused before the claim, so the group never left `pending`.
 #[tokio::test]
 async fn approving_a_group_on_a_share_nobody_connected_is_refused_as_not_connected() {
-    use crate::network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetworkShare};
+    use cmdr_network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetworkShare};
     let volume_id = "smb-198-51-100-62-11483-public-bridge-test";
     known_shares::remember_share(KnownNetworkShare {
         server_name: "198.51.100.62:11483".to_string(),
@@ -361,7 +361,7 @@ async fn approving_a_group_on_a_share_nobody_connected_is_refused_as_not_connect
         mount_path: Some("/Volumes/public-bridge-test".to_string()),
         pinned: true,
         server_guid: None,
-        server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
+        server_guid_proof: cmdr_network::server_guid::GuidProof::Unauthenticated,
     });
     let dir = TestDir::new("bridge_not_connected");
     let (conn, reporting, group_id) = trash_group_on(&dir, volume_id);

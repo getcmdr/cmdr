@@ -9,9 +9,9 @@
 //! - listings — `listing::backends::AppListings`
 //! - events — `events::volume_mapping::TauriVolumeEvents`, behind
 //!   `volume_registry::ArrivalOnReconnect`
-//! - credentials — `network::credential_store::KeychainCredentials`
-//! - host keys — `network::sftp_host_keys::AppHostKeys`
-//! - pinned certificates — `network::webdav_certificates::AppTrustedCertificates`
+//! - credentials — `cmdr_network::credential_store::KeychainCredentials`
+//! - host keys — `cmdr_network::sftp_host_keys::AppHostKeys`
+//! - pinned certificates — `cmdr_network::webdav_certificates::AppTrustedCertificates`
 //! - indexing — `index::VolumeIndexNotifier`
 //! - activity — `priority::host_policy::AppUserActivity`
 //! - analytics — `analytics::volume_sink::SpooledVolumeAnalytics`
@@ -46,11 +46,11 @@ impl VolumeEventSink for SilentVolumeEvents {
 fn wire(events: Option<Arc<dyn VolumeEventSink>>, state_root: Option<&std::path::Path>) -> VolumeHost {
     let builder = VolumeHost::builder()
         .listings(Arc::new(super::listing::backends::AppListings))
-        .credentials(Arc::new(crate::network::credential_store::KeychainCredentials::new(
+        .credentials(Arc::new(cmdr_network::credential_store::KeychainCredentials::new(
             Arc::new(super::network::AppSecrets),
         )))
-        .host_keys(Arc::new(crate::network::sftp_host_keys::AppHostKeys))
-        .certificates(Arc::new(crate::network::webdav_certificates::AppTrustedCertificates))
+        .host_keys(Arc::new(cmdr_network::sftp_host_keys::AppHostKeys))
+        .certificates(Arc::new(cmdr_network::webdav_certificates::AppTrustedCertificates))
         // Mapped rather than passed through: a backend crate must not depend on
         // the index, or `cargo check` on it would compile a quarter of the app.
         .indexing(Arc::new(super::index::VolumeIndexNotifier))

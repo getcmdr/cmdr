@@ -5,10 +5,10 @@ use cmdr_fs::testing::test_volume_id;
 use std::time::Duration;
 
 use super::*;
-use crate::network::sftp_known_servers::{self, KnownSftpServer};
-use crate::network::webdav_known_servers::{self, KnownWebdavServer};
 use crate::operations_host::app_engine;
 use cmdr_fs::volume::BackendKind;
+use cmdr_network::sftp_known_servers::{self, KnownSftpServer};
+use cmdr_network::webdav_known_servers::{self, KnownWebdavServer};
 
 /// A host nobody else's cell will use, so this suite can share the
 /// process-global store with whatever runs beside it.
@@ -299,7 +299,7 @@ fn a_connected_sftp_server_lands_in_its_home_folder() {
         sftp_known_servers::remember(saved.clone());
         let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
         let landing_now = || {
-            crate::network::server_places::landing_of(crate::network_host::network().live.registry, volume_id.as_str())
+            cmdr_network::server_places::landing_of(crate::network_host::network().live.registry, volume_id.as_str())
         };
         let app = |folder: &str| format!("sftp://test_user_1@{host}:2222{folder}");
         let unconnected = start.filter(|folder| *folder != root).map(app);
@@ -546,8 +546,8 @@ fn a_registered_volume_nothing_saved_still_gets_a_row() {
 
 // -- Saved SMB shares --
 
-fn saved_share(share: &str, volume_id: Option<&str>, pinned: bool) -> crate::network::known_shares::KnownNetworkShare {
-    use crate::network::known_shares::{AuthOptions, ConnectionMode, KnownNetworkShare};
+fn saved_share(share: &str, volume_id: Option<&str>, pinned: bool) -> cmdr_network::known_shares::KnownNetworkShare {
+    use cmdr_network::known_shares::{AuthOptions, ConnectionMode, KnownNetworkShare};
     KnownNetworkShare {
         server_name: "Testnas".to_string(),
         share_name: share.to_string(),
@@ -562,7 +562,7 @@ fn saved_share(share: &str, volume_id: Option<&str>, pinned: bool) -> crate::net
         mount_path: volume_id.map(|_| format!("/Volumes/{share}")),
         pinned,
         server_guid: None,
-        server_guid_proof: crate::network::server_guid::GuidProof::Unauthenticated,
+        server_guid_proof: cmdr_network::server_guid::GuidProof::Unauthenticated,
     }
 }
 
@@ -653,7 +653,7 @@ fn a_share_no_mount_went_through_has_no_row() {
 /// root's.
 #[test]
 fn an_s3_path_in_a_saved_bucket_names_the_bucket_place_over_the_account_root() {
-    use crate::network::s3_known_places;
+    use cmdr_network::s3_known_places;
     use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice};
     let place = |bucket: Option<&str>| KnownS3Place {
         provider: S3ProviderChoice::Aws {

@@ -10,7 +10,7 @@
 //! **The event is backend-neutral on purpose.** SMB is the only emitter today;
 //! the next connecting backend (FTP, S3, SFTP) rides this same channel and
 //! inherits the reconnect cycle rather than adding a parallel, backend-named
-//! event. See `network/DETAILS.md`.
+//! event. See `crates/cmdr-network/DETAILS.md`.
 
 use cmdr_fs::volume::VolumeId;
 use tauri::AppHandle;

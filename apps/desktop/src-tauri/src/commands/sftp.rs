@@ -3,9 +3,9 @@
 //! `commands::servers` facade now; this file keeps only what that facade has
 //! no reason to widen.
 //!
-//! Pass-throughs. The connect flow lives in `network::sftp_volume_wiring`, the
-//! trust store in `network::sftp_host_keys`, the server list in
-//! `network::sftp_known_servers`, and the secret store in `network::keychain`.
+//! Pass-throughs. The connect flow lives in `cmdr_network::sftp_volume_wiring`, the
+//! trust store in `cmdr_network::sftp_host_keys`, the server list in
+//! `cmdr_network::sftp_known_servers`, and the secret store in `cmdr_network::keychain`.
 //! `crates/cmdr-sftp/DETAILS.md` § "Connecting from the frontend" covers the
 //! sign-in flow end to end.
 //!
@@ -22,13 +22,13 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::network::keychain::{self, KeychainError};
-use crate::network::one_shot_credentials::SecretOffer;
-use crate::network::sftp_host_keys::{self, TrustedHostKey};
-use crate::network::sftp_known_servers::{self, KnownSftpServer};
-use crate::network::sftp_volume_wiring;
-use crate::network::ssh_config::{self, SshHost, SshProxy};
 use crate::saved_servers::{ServerConnectOutcome, outcome_from_sftp};
+use cmdr_network::keychain::{self, KeychainError};
+use cmdr_network::one_shot_credentials::SecretOffer;
+use cmdr_network::sftp_host_keys::{self, TrustedHostKey};
+use cmdr_network::sftp_known_servers::{self, KnownSftpServer};
+use cmdr_network::sftp_volume_wiring;
+use cmdr_network::ssh_config::{self, SshHost, SshProxy};
 use cmdr_sftp::auth::{SignInWith, UnattendedReconnect};
 use cmdr_sftp::transport::HostKeyPrompt;
 use cmdr_sftp::volume::HostKeyApproval;

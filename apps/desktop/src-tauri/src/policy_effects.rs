@@ -10,7 +10,7 @@
 use tauri::{AppHandle, Runtime};
 
 use crate::managed_policy::{PolicyApplied, PolicyChange};
-use crate::network::smb_encryption::PolicyRequires;
+use cmdr_network::smb_encryption::PolicyRequires;
 
 /// The effects over `app`, for `managed_policy::init`.
 pub(crate) fn for_app<R: Runtime>(app: &AppHandle<R>) -> impl Fn(PolicyApplied) + Send + Sync + 'static + use<R> {
@@ -43,7 +43,7 @@ fn stop_and_tell<R: Runtime>(app: &AppHandle<R>, change: &PolicyChange) {
 /// The first part of a change: the security log's entry, SMB encryption, and the agent socket.
 pub(crate) fn stop_what_needs_no_app(change: &PolicyChange) {
     crate::security_log::on_policy_applied(Some(&change.old), &change.new);
-    crate::network::smb_encryption::on_policy_applied(
+    cmdr_network::smb_encryption::on_policy_applied(
         PolicyRequires(change.new.smb_encryption_required()),
         &crate::network_host::network().host,
         &crate::network_host::network().live,
@@ -98,9 +98,9 @@ mod tests {
             "error_reporter::auto_dispatcher::set_enabled(",
             // SMB sessions.
             "file_system::init_volume_manager(",
-            "network::smb_encryption::init(",
-            "network::mdns_discovery::install(",
-            "network::smb_launch_upgrade::upgrade_existing_smb_mounts(",
+            "cmdr_network::smb_encryption::init(",
+            "cmdr_network::mdns_discovery::install(",
+            "cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts(",
             // Usage stats.
             "analytics::init(",
             "analytics::start()",
@@ -113,8 +113,8 @@ mod tests {
             assert!(policy < place(start), "`{start}` starts before the policy is in force");
         }
         assert!(
-            place("network::smb_encryption::init(")
-                < place("network::smb_launch_upgrade::upgrade_existing_smb_mounts(")
+            place("cmdr_network::smb_encryption::init(")
+                < place("cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts(")
         );
     }
 }

@@ -217,10 +217,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
                 VolumeFacts {
                     registered: &|id| manager.get(id),
                     saved_name: &|id| {
-                        crate::network::server_places::saved_place_name(
-                            crate::network_host::network().live.registry,
-                            id,
-                        )
+                        cmdr_network::server_places::saved_place_name(crate::network_host::network().live.registry, id)
                     },
                 },
                 destination_state,

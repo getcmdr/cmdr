@@ -160,7 +160,7 @@ async fn a_volume_outside_connects_like_one_nobody_has() {
             mounts.known("smb-nas", VolumeKind::Smb, "nas");
         },
     );
-    let dials = crate::network::connect_wiring::dials_filed();
+    let dials = cmdr_network::connect_wiring::dials_filed();
     for tool in ["connect_volume", "upgrade_smb_to_direct"] {
         let mut answers = Vec::new();
         for id in [server.as_str(), "smb-nas", "nobody"] {
@@ -170,11 +170,7 @@ async fn a_volume_outside_connects_like_one_nobody_has() {
         }
         assert!(answers.windows(2).all(|pair| pair[0] == pair[1]), "{answers:#?}");
     }
-    assert_eq!(
-        crate::network::connect_wiring::dials_filed(),
-        dials,
-        "nothing was dialed"
-    );
+    assert_eq!(cmdr_network::connect_wiring::dials_filed(), dials, "nothing was dialed");
 }
 
 /// The other half: a volume the grant covers, away or here, gets the tool's own answer.

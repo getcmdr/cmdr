@@ -1,6 +1,6 @@
 //! How a connect ended, in the one vocabulary every caller branches on: the frontend's sign-in flow,
 //! the servers facade, and Ask Cmdr's `connect_volume`. The app dials, and widens each protocol's own
-//! outcome into it (`network/server_connect_outcome.rs`).
+//! outcome into it (`crates/cmdr-network/src/server_connect_outcome.rs`).
 
 use cmdr_fs::volume::tls::CertificatePrompt;
 use cmdr_fs::volume::{SignInShape, VolumeId};

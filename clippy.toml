@@ -24,7 +24,7 @@ disallowed-methods = [
   { path = "cmdr_secrets::open", reason = "`crate::secrets::store()` is the app's one secret store; a second one could keep passwords somewhere else" },
   # macOS only, so `allow-invalid` keeps the ban quiet where the module isn't built.
   { path = "cmdr_secrets::system_keychain_smb::read_password", reason = "opens macOS's password window: only on the way from a person's click, so say which one in an `#[expect]`", allow-invalid = true },
-  { path = "cmdr_lib::network::system_saved_password::PersonAsked::just_now", reason = "the proof that a person asked for macOS's password window: `commands/system_saved_password.rs` alone makes one, per press" },
+  { path = "cmdr_network::system_saved_password::PersonAsked::just_now", reason = "the proof that a person asked for macOS's password window: `commands/system_saved_password.rs` alone makes one, per press" },
   { path = "objc2_app_kit::NSMenuItem::setImage", reason = "a menu image goes through `menu::macos_appkit::set_menu_item_image`, or macOS 27 hides it" },
   { path = "tauri::menu::MenuBuilder::icon", reason = "builds an `IconMenuItem`, whose image macOS 27 hides; set it through `set_menu_item_image`" },
   { path = "tauri::menu::MenuBuilder::native_icon", reason = "builds an `IconMenuItem`, whose image macOS 27 hides; set it through `set_menu_item_image`" },

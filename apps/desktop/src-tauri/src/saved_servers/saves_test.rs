@@ -2,7 +2,7 @@
 //! writes, and that it contacts nothing.
 
 use super::save_target;
-use crate::network::{nfs_known_places, s3_known_places, sftp_known_servers, webdav_known_servers};
+use cmdr_network::{nfs_known_places, s3_known_places, sftp_known_servers, webdav_known_servers};
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_saved_servers::{ServerTarget, place_id};
 
@@ -10,15 +10,11 @@ use cmdr_saved_servers::{ServerTarget, place_id};
 /// dial filed and no volume registered under that id.
 async fn saved_without_contact(target: ServerTarget) -> String {
     let id = place_id(target.clone()).expect("a target with an id");
-    let dials = crate::network::connect_wiring::dials_filed();
+    let dials = cmdr_network::connect_wiring::dials_filed();
 
     assert_eq!(save_target(target).await, SavedServerOutcome::Saved);
 
-    assert_eq!(
-        crate::network::connect_wiring::dials_filed(),
-        dials,
-        "no dial was filed"
-    );
+    assert_eq!(cmdr_network::connect_wiring::dials_filed(), dials, "no dial was filed");
     let manager = crate::volume_registry::get_volume_manager();
     assert!(manager.get(&id).is_none(), "nothing was registered");
     id.into_unswept()

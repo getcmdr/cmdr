@@ -4,8 +4,8 @@ use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_saved_servers::{KnownS3Place, S3ProviderChoice, SavedServer, ServerNameSource};
 
 use super::beside_the_app;
-use crate::network::from_app::FromApp;
-use crate::network::s3_known_places;
+use cmdr_network::from_app::FromApp;
+use cmdr_network::s3_known_places;
 
 fn place(key: &str, bucket: Option<&str>) -> KnownS3Place {
     KnownS3Place {
@@ -22,7 +22,7 @@ fn place(key: &str, bucket: Option<&str>) -> KnownS3Place {
 
 /// The account rows the Servers list shows for `key`.
 fn listed(own: &FromApp, key: &str) -> Vec<SavedServer> {
-    crate::network::saved_listing::listing(own.live.registry, Vec::new(), Vec::new(), &[])
+    cmdr_network::saved_listing::listing(own.live.registry, Vec::new(), Vec::new(), &[])
         .into_iter()
         .filter(|server| server.username.as_deref() == Some(key))
         .collect()

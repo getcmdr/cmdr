@@ -5,10 +5,10 @@ use tauri::{AppHandle, Runtime};
 use tauri_specta::Event as _;
 
 use crate::events::network_mapping::VolumeReconnectRequested;
-use crate::network::manual_servers::{self, Reachability};
-use crate::network::smb_connect_directly::{DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off};
-use crate::network::smb_connect_failure::CredentialsNeededReason;
-use crate::network::{known_shares, server_places, ssh_config};
+use cmdr_network::manual_servers::{self, Reachability};
+use cmdr_network::smb_connect_directly::{DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off};
+use cmdr_network::smb_connect_failure::CredentialsNeededReason;
+use cmdr_network::{known_shares, server_places, ssh_config};
 use cmdr_tools::from_app::{AddedServer, DirectConnection, SavedShare, Servers, WhyCredentials};
 
 pub(super) fn answers<R: Runtime>(app: &AppHandle<R>) -> Servers {

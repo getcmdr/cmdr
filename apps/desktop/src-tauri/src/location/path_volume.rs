@@ -73,7 +73,7 @@ pub(crate) async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -
     // registry's own root set, never by parsing the root back into a server:
     // the registered root is the truth, and an unregistered one (the share
     // disconnected, a restored tab) answers `None` here rather than dialing.
-    if crate::network::smb_in_app_only::is_in_app_root(&path) {
+    if cmdr_network::smb_in_app_only::is_in_app_root(&path) {
         let manager = crate::volume_registry::get_volume_manager();
         let volume = manager
             .mount_id_for_path(&path)

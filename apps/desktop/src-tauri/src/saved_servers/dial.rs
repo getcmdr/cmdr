@@ -12,9 +12,9 @@ use super::saved::{SavedEntry, saved_by_id};
 use super::{
     SavedPlaceRefusal, ServerConnectOutcome, outcome_from_nfs, outcome_from_s3, outcome_from_sftp, outcome_from_webdav,
 };
-use crate::network::dial_flights::{DialFlights, Share};
-use crate::network::one_shot_credentials::SecretOffer;
-use crate::network::{nfs_volume_wiring, s3_volume_wiring, sftp_volume_wiring, smb_saved_shares, webdav_volume_wiring};
+use cmdr_network::dial_flights::{DialFlights, Share};
+use cmdr_network::one_shot_credentials::SecretOffer;
+use cmdr_network::{nfs_volume_wiring, s3_volume_wiring, sftp_volume_wiring, smb_saved_shares, webdav_volume_wiring};
 use cmdr_saved_servers::webdav_params;
 
 /// The saved-place dials out right now, by place.
@@ -76,7 +76,7 @@ fn cancel_backend_attempts(attempt_id: &str) -> bool {
     let s3 = s3_volume_wiring::cancel_connect(attempt_id);
     let nfs = nfs_volume_wiring::cancel_connect(attempt_id);
     let smb = smb_saved_shares::cancel_connect(attempt_id);
-    let smb_share_list_mount = crate::network::cancel_mount(attempt_id);
+    let smb_share_list_mount = cmdr_network::cancel_mount(attempt_id);
     // The sheet's "Eject and save" runs under the same kind of id, and its Cancel is this one.
     let eject_and_save = crate::server_move::smb::cancel_eject_and_save(attempt_id);
     sftp || webdav || s3 || nfs || smb || smb_share_list_mount || eject_and_save
@@ -100,14 +100,14 @@ async fn dial_saved_place(
         () = call_off.cancelled() => {
             // ❗ Marked ahead as well as cancelled: an SFTP or S3 dial reads the
             // Keychain before it files its attempt, and a plain cancel would miss it.
-            crate::network::connect_wiring::call_off_early(&attempt_id);
+            cmdr_network::connect_wiring::call_off_early(&attempt_id);
             cancel_backend_attempts(&attempt_id);
             // A cancel comes back FROM the dial, so it lands as `Cancelled` and
             // registers nothing.
             dial.await
         }
     };
-    crate::network::connect_wiring::forget_call_off(&attempt_id);
+    cmdr_network::connect_wiring::forget_call_off(&attempt_id);
     outcome
 }
 
@@ -127,7 +127,7 @@ async fn dial_saved_place_now(
     // ❗ Before the store read: a move landing between the read and the dial's
     // landing must still refuse it, or a dial to the old address (a host-key
     // approval answered after the move) saves it again (`connect_wiring::DialTicket`).
-    let set_out = crate::network::connect_wiring::DialTicket::now();
+    let set_out = cmdr_network::connect_wiring::DialTicket::now();
     let Some(saved) = saved_by_id(&volume_id) else {
         return Err(SavedPlaceRefusal::NoSuchServer {
             volume_id: VolumeId::from_wire(volume_id),
@@ -145,7 +145,7 @@ async fn dial_saved_place_now(
                     &entry.display_name,
                     entry.start_folder,
                     params,
-                    crate::network::connect_wiring::DialAttempt {
+                    cmdr_network::connect_wiring::DialAttempt {
                         id: attempt_id,
                         set_out,
                     },

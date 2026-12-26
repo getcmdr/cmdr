@@ -160,11 +160,11 @@ pub struct SavedNfsPlace {
 #[tauri::command]
 #[specta::specta]
 pub fn get_known_nfs_places() -> Vec<SavedNfsPlace> {
-    crate::network::nfs_known_places::all()
+    cmdr_network::nfs_known_places::all()
         .into_iter()
         .map(|entry| SavedNfsPlace {
             volume_id: entry.volume_id().into_unswept(),
-            display_name: crate::network::nfs_known_places::server_name(&entry),
+            display_name: cmdr_network::nfs_known_places::server_name(&entry),
             host: entry.host,
             port: entry.port,
             export: entry.export,

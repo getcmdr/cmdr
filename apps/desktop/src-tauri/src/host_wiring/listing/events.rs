@@ -28,9 +28,9 @@ use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError, VolumeId};
 use cmdr_listing::host::{ListingEnd, ListingEvents};
 use cmdr_listing::{DirectoryDiffBatch, ListingId, SortColumn, StalledOn};
 
-use crate::network::share_list_volume::ShareListAccount;
-use crate::network::smb_share_parent::ShareParent;
-use crate::network::top_folder_parent::TopFolderParent;
+use cmdr_network::share_list_volume::ShareListAccount;
+use cmdr_network::smb_share_parent::ShareParent;
+use cmdr_network::top_folder_parent::TopFolderParent;
 
 // ============================================================================
 // Wire payloads
@@ -319,7 +319,7 @@ pub(crate) trait ListingEndEffects: Send + Sync {
     /// way out.
     fn share_parent(&self, volume_id: &VolumeId) -> Option<ShareParent>;
     /// Where `..` leads from `path` on `volume_id` when it isn't the folder above
-    /// (`network::top_folder_parent::top_folder_parent_of`), `share` being what
+    /// (`cmdr_network::top_folder_parent::top_folder_parent_of`), `share` being what
     /// [`Self::share_parent`] said. ❗ Memory, the stores, and the mount table only.
     fn top_folder_parent(
         &self,
@@ -370,7 +370,7 @@ impl ListingEndEffects for AppListingEndEffects {
     }
 
     fn share_parent(&self, volume_id: &VolumeId) -> Option<ShareParent> {
-        crate::network::smb_share_parent::share_parent_of(
+        cmdr_network::smb_share_parent::share_parent_of(
             crate::network_host::network().live.registry,
             volume_id.as_str(),
         )
@@ -383,7 +383,7 @@ impl ListingEndEffects for AppListingEndEffects {
         at_volume_top: bool,
         share: Option<&ShareParent>,
     ) -> Option<TopFolderParent> {
-        crate::network::top_folder_parent::top_folder_parent_of(
+        cmdr_network::top_folder_parent::top_folder_parent_of(
             crate::network_host::network().live.registry,
             volume_id.as_str(),
             &path.wire(),
@@ -398,7 +398,7 @@ impl ListingEndEffects for AppListingEndEffects {
     }
 
     fn share_list_account(&self, volume_id: &VolumeId, path: &AppPath) -> Option<ShareListAccount> {
-        crate::network::share_list_volume::listed_account(
+        cmdr_network::share_list_volume::listed_account(
             crate::network_host::network().live.registry,
             volume_id.as_str(),
             path,

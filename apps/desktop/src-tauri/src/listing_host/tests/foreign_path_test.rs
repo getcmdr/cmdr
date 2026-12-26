@@ -35,7 +35,7 @@ async fn album() -> InMemoryVolume {
 /// The kernel mount, reading a folder while the direct connection replaces it:
 /// the swap lands after this listing started and before it's cached, which is
 /// exactly when a pane landing on the share triggers the upgrade
-/// (`network::smb_pane_upgrade`).
+/// (`cmdr_network::smb_pane_upgrade`).
 struct SwappedMidListing {
     kernel: InMemoryVolume,
     volume_id: String,
@@ -68,7 +68,7 @@ impl Volume for SwappedMidListing {
         Box::pin(async move {
             let successor = self.successor.lock().expect("test lock").take();
             if let Some(successor) = successor {
-                crate::network::smb_upgrade::register_replacing_predecessor(
+                cmdr_network::smb_upgrade::register_replacing_predecessor(
                     &crate::network_host::network().live,
                     &cmdr_fs::testing::test_volume_id(&self.volume_id),
                     successor,

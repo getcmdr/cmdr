@@ -134,10 +134,10 @@ pub struct Settings {
     pub quick_look_size_limit_mb: Option<u64>,
     #[serde(alias = "network.smbConcurrency", default)]
     pub smb_concurrency: Option<u16>,
-    /// The SMB share listing's timeout (`network::smb_cache`).
+    /// The SMB share listing's timeout (`cmdr_network::smb_cache`).
     #[serde(alias = "network.timeout", default)]
     pub network_timeout_ms: Option<u64>,
-    /// How long an SMB share listing stays cached (`network::smb_cache`).
+    /// How long an SMB share listing stays cached (`cmdr_network::smb_cache`).
     #[serde(alias = "network.shareCacheDuration", default)]
     pub share_cache_duration_ms: Option<u64>,
     #[serde(alias = "advanced.maxLogStorageMb", default)]

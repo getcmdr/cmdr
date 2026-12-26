@@ -60,7 +60,7 @@ impl RecentItem for RecentPathEntry {
 }
 
 /// Respells every recent path under a saved server's old address with its new one
-/// (`network/server_move.rs`), by whole segments: the old address names nothing saved
+/// (`server_move.rs`), by whole segments: the old address names nothing saved
 /// any more, so a row spelled with it would open an Add sheet.
 pub fn follow_server_move(old_prefix: &str, new_prefix: &str) {
     let file = crate::config::standalone_app_data_dir().map(|dir| dir.join(RecentPathEntry::FILENAME));

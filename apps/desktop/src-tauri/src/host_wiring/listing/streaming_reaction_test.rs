@@ -22,10 +22,6 @@ use tokio_util::sync::CancellationToken;
 use crate::host_wiring::listing::events::{
     ListingEndEffects, TauriListingEvents, WireCollector, error_analytics_category,
 };
-use crate::network::share_list_volume::ShareListAccount;
-use crate::network::smb_share_parent::ShareParent;
-use crate::network::top_folder_parent::{ParentRowSwitch, TopFolderParent};
-use crate::network::{HostSource, NetworkHost};
 use crate::test_support::{TestDir, wait_until_async};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -42,6 +38,10 @@ use cmdr_listing::testing::{
     unique_listing_id,
 };
 use cmdr_listing::{DirectoryDiffBatch, ListingId, StalledOn};
+use cmdr_network::share_list_volume::ShareListAccount;
+use cmdr_network::smb_share_parent::ShareParent;
+use cmdr_network::top_folder_parent::{ParentRowSwitch, TopFolderParent};
+use cmdr_network::{HostSource, NetworkHost};
 
 /// One bookkeeping call, as the app's reaction made it.
 #[derive(Debug, Clone, PartialEq, Eq)]

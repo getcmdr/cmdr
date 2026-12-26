@@ -26,6 +26,7 @@ members = [
   "crates/cmdr-menu",
   "crates/cmdr-mtp",
   "crates/cmdr-multi-rename",
+  "crates/cmdr-network",
   "crates/cmdr-nfs",
   "crates/cmdr-operation-log",
   "crates/cmdr-operations",

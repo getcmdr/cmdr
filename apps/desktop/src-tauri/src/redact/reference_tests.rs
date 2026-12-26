@@ -313,11 +313,11 @@ fn current_name_derived_ids_are_tokenized_only_at_the_diagnostic_boundary() {
             "path-<volume-id>",
         ),
         (
-            crate::network::manual_servers::generate_server_id("192.168.40.9", 1445),
+            cmdr_network::manual_servers::generate_server_id("192.168.40.9", 1445),
             "manual-<server-id>-1445",
         ),
         (
-            crate::network::manual_servers::generate_server_id("café-nas.local", 445),
+            cmdr_network::manual_servers::generate_server_id("café-nas.local", 445),
             "manual-<server-id>-445",
         ),
     ];

@@ -1,7 +1,7 @@
 //! What switching the direct connection off does to a share's sessions, against the
 //! in-memory server: they close at once, everything on them ends with the switch as its
 //! reason, and nothing dials again. What that means for a copy, a move, and the queue is
-//! the app's `network/smb_switched_off_test.rs`.
+//! the app's `network_cells/smb_switched_off_test.rs`.
 
 use super::super::test_support::*;
 use super::super::testing::memory_server::{HeldRequest, Hold, HoldAt, MemorySmbServer};

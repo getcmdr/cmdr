@@ -573,7 +573,7 @@ const OTHER_BOX: &str = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
 /// A share named `testshare`, its server's GUID learned by a signed-in session.
 fn testshare(guid: Option<&str>) -> crate::location::share_identity::ShareIdentity {
     crate::location::share_identity::from_stored(
-        guid.map(|guid| (guid, crate::network::server_guid::GuidProof::Authenticated)),
+        guid.map(|guid| (guid, cmdr_network::server_guid::GuidProof::Authenticated)),
         "testshare",
         Some("test_user_1"),
     )

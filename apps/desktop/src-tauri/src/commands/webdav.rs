@@ -2,9 +2,9 @@
 //! itself goes through the protocol-agnostic `commands::servers` facade now;
 //! this file keeps only what that facade has no reason to widen.
 //!
-//! Pass-throughs. The connect flow lives in `network::webdav_volume_wiring`, the
-//! server list in `network::webdav_known_servers`, and the secret store in
-//! `network::keychain`. `crates/cmdr-webdav/DETAILS.md` § "Connecting from the
+//! Pass-throughs. The connect flow lives in `cmdr_network::webdav_volume_wiring`, the
+//! server list in `cmdr_network::webdav_known_servers`, and the secret store in
+//! `cmdr_network::keychain`. `crates/cmdr-webdav/DETAILS.md` § "Connecting from the
 //! frontend" covers the sign-in flow end to end.
 //!
 //! ❌ **No result here is a string.** A sign-in UI branches on "the password was
@@ -14,10 +14,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::network::keychain::{self, KeychainError};
-use crate::network::webdav_certificates::{self, TrustedCertificate};
-use crate::network::webdav_known_servers::{self, KnownWebdavServer};
-use crate::network::webdav_volume_wiring;
+use cmdr_network::keychain::{self, KeychainError};
+use cmdr_network::webdav_certificates::{self, TrustedCertificate};
+use cmdr_network::webdav_known_servers::{self, KnownWebdavServer};
+use cmdr_network::webdav_volume_wiring;
 use cmdr_webdav::UnattendedReconnect;
 
 // ============================================================================
@@ -67,7 +67,7 @@ impl From<UnattendedReconnect> for WebdavUnattendedReconnect {
 /// here, unlike `approve_sftp_host_key`: only this exact fingerprint is ever
 /// trusted, so a pin of a certificate the server has since replaced trusts
 /// nothing, and the next dial shows the new one as CHANGED
-/// (`network::webdav_certificates`).
+/// (`cmdr_network::webdav_certificates`).
 ///
 /// ❗ On a blocking task: the write is a durable temp-and-rename.
 #[tauri::command]

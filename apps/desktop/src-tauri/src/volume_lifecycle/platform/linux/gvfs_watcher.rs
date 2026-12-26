@@ -161,13 +161,13 @@ async fn look_and_connect(folder: &Arc<ShareFolder>) {
     if !came.is_empty() {
         // Whoever mounted it, as for a CIFS share (`watcher.rs`). No network.
         std::thread::spawn(|| {
-            crate::network::manual_servers::remember_mounted_servers(
+            cmdr_network::manual_servers::remember_mounted_servers(
                 crate::network_host::network().data_dir.as_deref(),
                 &*crate::network_host::network().live.news,
             )
         });
     }
-    if !crate::network::smb_switches::is_direct_smb_enabled() {
+    if !cmdr_network::smb_switches::is_direct_smb_enabled() {
         return;
     }
     for path in came {
@@ -185,12 +185,12 @@ async fn try_direct_connection(path: String) {
     let Some(share) = crate::volumes::get_smb_mount_info(&path) else {
         return;
     };
-    crate::network::smb_upgrade::resolve_and_register_smb_volume(
+    cmdr_network::smb_upgrade::resolve_and_register_smb_volume(
         crate::network_host::network(),
         &share,
         &path,
-        crate::network::os_mount_notice::FallbackNotice::Announce,
-        crate::network::smb_server_address::CredentialLookup::SessionOnly,
+        cmdr_network::os_mount_notice::FallbackNotice::Announce,
+        cmdr_network::smb_server_address::CredentialLookup::SessionOnly,
         let_go_if_unmounted,
     )
     .await;

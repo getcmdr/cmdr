@@ -124,7 +124,6 @@ mod native_drag;
 mod native_picker;
 mod native_text;
 mod net;
-mod network;
 #[cfg(test)]
 mod network_cells;
 mod network_host;
@@ -539,9 +538,9 @@ pub fn run() {
 
             // The `network` volume: the Servers list and each server's share list. It lists
             // nothing until a pane opens a share list, so registering it dials nothing.
-            let servers_relist = network::servers_relist::ServersRelist::new(network_host::network().live.registry, network_host::network().host.clone());
+            let servers_relist = cmdr_network::servers_relist::ServersRelist::new(network_host::network().live.registry, network_host::network().host.clone());
             let account_changed = servers_relist.clone();
-            network::share_list_volume::register(network_host::network(), std::sync::Arc::new(move || account_changed.request()));
+            cmdr_network::share_list_volume::register(network_host::network(), std::sync::Arc::new(move || account_changed.request()));
             // The Servers list re-lists whenever an input of its rows changes; nothing until a pane shows it.
             events::network_mapping::relist_servers_on_changes(app.handle(), move || servers_relist.request());
 
@@ -684,24 +683,24 @@ pub fn run() {
 
             // Load known network shares from disk
             if let Some(data_dir) = &data_dir {
-                network::known_shares::load_known_shares(data_dir);
+                cmdr_network::known_shares::load_known_shares(data_dir);
             }
 
             // And the two SFTP stores: the approved host keys and the saved
             // servers. Before any volume is built, so the first dial of a session
             // recognizes a server the user already trusted instead of asking again.
             if let Some(data_dir) = &data_dir {
-                network::load_smb_link_consents(data_dir);
+                cmdr_network::load_smb_link_consents(data_dir);
             }
             // "Always require SMB encryption", for the same reason: the first session a
             // launch builds (a saved share's upgrade) must already honor it.
-            network::smb_encryption::init(saved_settings.require_smb_encryption, network::smb_encryption::PolicyRequires(managed_policy::current().smb_encryption_required()), &network_host::network().host, &network_host::network().live);
+            cmdr_network::smb_encryption::init(saved_settings.require_smb_encryption, cmdr_network::smb_encryption::PolicyRequires(managed_policy::current().smb_encryption_required()), &network_host::network().host, &network_host::network().live);
             if let Some(data_dir) = &data_dir {
-                network::load_sftp_stores(data_dir);
+                cmdr_network::load_sftp_stores(data_dir);
                 // And the WebDAV server list, for the same picker.
-                network::load_webdav_stores(data_dir);
-                network::load_s3_stores(data_dir);
-                network::load_nfs_stores(data_dir);
+                cmdr_network::load_webdav_stores(data_dir);
+                cmdr_network::load_s3_stores(data_dir);
+                cmdr_network::load_nfs_stores(data_dir);
             }
 
             // The tools' location resolver remembers every root a volume held, seeded
@@ -710,7 +709,7 @@ pub fn run() {
             location::facts::start_root_history();
             // Saved shares recorded before Cmdr kept server GUIDs get one from a
             // credential-free probe, in the background once startup settles.
-            network::smb_server_guid::schedule_startup_probe(&volume_host::host().runtime(), network_host::network().run);
+            cmdr_network::smb_server_guid::schedule_startup_probe(&volume_host::host().runtime(), network_host::network().run);
 
             // Load persisted recent search history into the in-memory cache.
             search::history::RECENT_SEARCHES.load(app.handle());
@@ -736,7 +735,7 @@ pub fn run() {
             shell_open::refresh_jump_list();
 
             // Load manually-added servers and inject into discovery state
-            network::manual_servers::load_manual_servers(data_dir.as_deref(), &*network_host::network().events);
+            cmdr_network::manual_servers::load_manual_servers(data_dir.as_deref(), &*network_host::network().events);
 
             // Drag image detection swizzle is installed in RunEvent::Ready (not here)
             // because wry 0.54+ registers the WryWebView ObjC class lazily. It doesn't
@@ -757,30 +756,30 @@ pub fn run() {
 
             // Sync the runtime `network.enabled` flag from settings so BE-side upgrade paths
             // can gate themselves correctly (default `true`).
-            network::set_network_enabled_flag(saved_settings.network_enabled.unwrap_or(true));
+            cmdr_network::set_network_enabled_flag(saved_settings.network_enabled.unwrap_or(true));
 
-            // Discovery browses only while something needs it (`network/discovery_gate.rs`).
+            // Discovery browses only while something needs it (`crates/cmdr-network/src/discovery_gate.rs`).
             // At launch, returning users who've already answered the OS Local Network prompt
             // get a short warm-up browse, so the Servers view opens on known servers. Fresh
             // installs stay quiet: the first network action is what asks. E2E builds always
             // warm up so virtual hosts are populated before tests run.
-            network::mdns_discovery::install(std::sync::Arc::clone(&network_host::network().events), volume_host::host().runtime());
+            cmdr_network::mdns_discovery::install(std::sync::Arc::clone(&network_host::network().events), volume_host::host().runtime());
 
             let should_warm_network_at_launch = saved_settings.network_enabled.unwrap_or(true)
                 && (saved_settings.network_first_trigger_done.unwrap_or(false) || cfg!(feature = "smb-e2e"));
 
             if should_warm_network_at_launch {
-                network::discovery_gate::hold_for(network::discovery_gate::LAUNCH_WARM_UP, &volume_host::host().runtime());
+                cmdr_network::discovery_gate::hold_for(cmdr_network::discovery_gate::LAUNCH_WARM_UP, &volume_host::host().runtime());
 
                 #[cfg(feature = "smb-e2e")]
-                network::virtual_smb_hosts::setup_virtual_smb_hosts(&*network_host::network().events);
+                cmdr_network::virtual_smb_hosts::setup_virtual_smb_hosts(&*network_host::network().events);
             }
 
             // Apply direct SMB connection setting (default: true)
-            network::smb_switches::set_direct_smb_enabled(saved_settings.direct_smb_connection.unwrap_or(true));
+            cmdr_network::smb_switches::set_direct_smb_enabled(saved_settings.direct_smb_connection.unwrap_or(true));
             // Apply the in-app-only SMB setting (default: false): Cmdr's own
             // connects make no system mount while it is on.
-            network::smb_switches::set_smb_in_app_only(saved_settings.smb_in_app_only.unwrap_or(false));
+            cmdr_network::smb_switches::set_smb_in_app_only(saved_settings.smb_in_app_only.unwrap_or(false));
             file_system::git::wiring::set_virtual_portal_enabled(saved_settings.show_virtual_git_portal.unwrap_or(true));
             // The one portal every `.git` browse, IPC command, and watcher
             // subscription shares, reporting repo changes into this window.
@@ -795,10 +794,10 @@ pub fn run() {
             file_system::set_smb_concurrency(saved_settings.smb_concurrency.unwrap_or(10) as usize);
             // The SMB share listing's budget; the settings applier pushes later changes.
             if let Some(ms) = saved_settings.network_timeout_ms {
-                network::smb_client::set_list_shares_timeout_ms(ms);
+                cmdr_network::smb_client::set_list_shares_timeout_ms(ms);
             }
             if let Some(ms) = saved_settings.share_cache_duration_ms {
-                network::smb_client::set_share_cache_ttl_ms(ms);
+                cmdr_network::smb_client::set_share_cache_ttl_ms(ms);
             }
 
             // Initialize disk space poller (live status bar updates + low-disk-space warning)
@@ -825,19 +824,19 @@ pub fn run() {
             // The macOS Local Network prompt fires once per app and only when an SMB mount is
             // present at launch.
             #[cfg(any(target_os = "macos", target_os = "linux"))]
-            network::smb_launch_upgrade::upgrade_existing_smb_mounts(network_host::network(), volume_lifecycle::let_go_if_unmounted);
+            cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts(network_host::network(), volume_lifecycle::let_go_if_unmounted);
 
             // Every server a share is mounted from joins the Servers list and stays there:
             // the mount table and the stores only, no network. An E2E run leaves the
             // developer's own mounts alone (`may_adopt_preexisting_network_mounts`).
             if test_mode::may_adopt_preexisting_network_mounts() {
-                tauri::async_runtime::spawn_blocking(|| network::manual_servers::remember_mounted_servers(network_host::network().data_dir.as_deref(), &*network_host::network().live.news));
+                tauri::async_runtime::spawn_blocking(|| cmdr_network::manual_servers::remember_mounted_servers(network_host::network().data_dir.as_deref(), &*network_host::network().live.news));
             }
             // Linux learns of GVFS's shares after this point, so both look again then.
             volume_lifecycle::once_late_shares_are_known(|| {
-                network::smb_launch_upgrade::upgrade_existing_smb_mounts(network_host::network(), volume_lifecycle::let_go_if_unmounted);
+                cmdr_network::smb_launch_upgrade::upgrade_existing_smb_mounts(network_host::network(), volume_lifecycle::let_go_if_unmounted);
                 if test_mode::may_adopt_preexisting_network_mounts() {
-                    std::thread::spawn(|| network::manual_servers::remember_mounted_servers(network_host::network().data_dir.as_deref(), &*network_host::network().live.news));
+                    std::thread::spawn(|| cmdr_network::manual_servers::remember_mounted_servers(network_host::network().data_dir.as_deref(), &*network_host::network().live.news));
                 }
             });
 

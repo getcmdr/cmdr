@@ -244,7 +244,7 @@ fn check_for_mount_changes() {
     // and maybe writes the store file.
     if !changes.mounted.is_empty() {
         std::thread::spawn(|| {
-            crate::network::manual_servers::remember_mounted_servers(
+            cmdr_network::manual_servers::remember_mounted_servers(
                 crate::network_host::network().data_dir.as_deref(),
                 &*crate::network_host::network().live.news,
             )
@@ -358,7 +358,7 @@ fn register_volume_with_manager(volume_path: &str) {
     };
 
     let mount = crate::volumes::mount_class_at(crate::volumes::os_mount_path(volume_path));
-    let Some(volume) = crate::network::smb_mount_gate::mount_volume(
+    let Some(volume) = cmdr_network::smb_mount_gate::mount_volume(
         &name,
         crate::volumes::os_mount_path(volume_path),
         mount,
@@ -402,7 +402,7 @@ fn unregister_volume_from_manager(volume_path: &str) -> Unmounted {
             volume.on_unmount();
             // The frontend retires a slow-connection notice about this share now, so
             // its server's next genuine fallback has to be news again.
-            crate::network::os_mount_notice::forget_unmounted_volume(id.as_str());
+            cmdr_network::os_mount_notice::forget_unmounted_volume(id.as_str());
             debug!(target: LOG_TARGET, "Unregistered volume: {} ({})", id, LogPrivate::dir_path(volume_path));
             Unmounted {
                 gone: true,

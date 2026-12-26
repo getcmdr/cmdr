@@ -7,7 +7,7 @@
 //!
 //! ❗ **Cached state only, never the wire.** The volume list is rebuilt on every
 //! `volumes-changed`, so a probe here would turn a refresh into a round of
-//! network traffic. The places (`network/server_places.rs`), the saved shares, and the
+//! network traffic. The places (`crates/cmdr-network/src/server_places.rs`), the saved shares, and the
 //! volume registry are all this reads.
 //!
 //! ❗ **The list holds every place; the SWITCHER holds the pinned ones.** A
@@ -24,8 +24,8 @@
 use cmdr_fs::volume::app_paths::path_is_under;
 use cmdr_fs::volume::{ConnectionState, VolumeId};
 
-use crate::network::server_places::{ServerPlace, saved_share_name, server_places};
 use crate::volumes::{LocationCategory, LocationInfo};
+use cmdr_network::server_places::{ServerPlace, saved_share_name, server_places};
 
 /// The row a place becomes.
 ///
@@ -83,12 +83,12 @@ pub(crate) fn append_server_volumes(volumes: &mut Vec<LocationInfo>) {
             .into_iter()
             .map(location_from_place),
     );
-    fold_saved_smb_shares(volumes, crate::network::known_shares::saved_shares(), |id| {
+    fold_saved_smb_shares(volumes, cmdr_network::known_shares::saved_shares(), |id| {
         crate::volume_registry::get_volume_manager().get(id).is_some()
     });
 }
 
-/// Folds the saved SMB shares (`network/DETAILS.md` § "Saved SMB shares") into the list.
+/// Folds the saved SMB shares (`crates/cmdr-network/DETAILS.md` § "Saved SMB shares") into the list.
 ///
 /// - A share that is mounted keeps its mount row, which is the live truth; a
 ///   PINNED one gets `pinned: Some(true)` on it, so the switcher's menu offers
@@ -103,7 +103,7 @@ pub(crate) fn append_server_volumes(volumes: &mut Vec<LocationInfo>) {
 /// - One no mount went through has no id and no path, so it has no row.
 fn fold_saved_smb_shares(
     volumes: &mut Vec<LocationInfo>,
-    shares: Vec<crate::network::known_shares::KnownNetworkShare>,
+    shares: Vec<cmdr_network::known_shares::KnownNetworkShare>,
     is_registered: impl Fn(&str) -> bool,
 ) {
     for share in shares {
@@ -122,7 +122,7 @@ fn fold_saved_smb_shares(
         // below IS its switcher row (enrichment copies its live connection
         // state and capabilities onto it), and while it isn't, the same row
         // is its saved row. One row builder serves both states.
-        if is_registered(&id) && !crate::network::smb_in_app_only::is_in_app_root(&mount_path) {
+        if is_registered(&id) && !cmdr_network::smb_in_app_only::is_in_app_root(&mount_path) {
             continue;
         }
         volumes.push(LocationInfo {
