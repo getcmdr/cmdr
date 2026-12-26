@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "Видалення завершено: {countText} {count, plural, one {порожня папка} few {порожні папки} many {порожніх папок} other {порожньої папки}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "Заархівовано {phrase}.",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {Cmdr не вдалося завершити обробку {countText} елемента.} few {Cmdr не вдалося завершити обробку {countText} елементів.} many {Cmdr не вдалося завершити обробку {countText} елементів.} other {Cmdr не вдалося завершити обробку {countText} елемента.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {У {countText} папці ще є елементи.} few {У {countText} папках ще є елементи.} many {У {countText} папках ще є елементи.} other {У {countText} папки ще є елементи.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr пропустив {countText} елемент, бо місце призначення не може зберігати посилання.} few {Cmdr пропустив {countText} елементи, бо місце призначення не може зберігати посилання.} many {Cmdr пропустив {countText} елементів, бо місце призначення не може зберігати посилання.} other {Cmdr пропустив {countText} елемента, бо місце призначення не може зберігати посилання.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {Cmdr пропустив {countText} елемент, закритий для агентів.} few {Cmdr пропустив {countText} елементи, закриті для агентів.} many {Cmdr пропустив {countText} елементів, закритих для агентів.} other {Cmdr пропустив {countText} елемента, закритих для агентів.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {Cmdr пропустив {countText} символічне посилання: агент не може перейти за ним.} few {Cmdr пропустив {countText} символічні посилання: агент не може перейти за ними.} many {Cmdr пропустив {countText} символічних посилань: агент не може перейти за ними.} other {Cmdr пропустив {countText} символічного посилання: агент не може перейти за ними.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "«{name}» у папці «{folderName}»",
   "@transfer.outOfReach.item": {

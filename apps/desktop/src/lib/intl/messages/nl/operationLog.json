@@ -270,6 +270,14 @@
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"
   },
+  "operationLog.skipReason.protected": "Cmdr heeft dit onderdeel overgeslagen omdat agents er niet bij mogen.",
+  "@operationLog.skipReason.protected": {
+    "sourceHash": "49a1f52"
+  },
+  "operationLog.skipReason.linkNotFollowed": "Cmdr heeft deze symbolische koppeling overgeslagen omdat een agent die niet kan volgen.",
+  "@operationLog.skipReason.linkNotFollowed": {
+    "sourceHash": "96cd2d2"
+  },
   "operationLog.skipReason.alreadyGone": "Dit onderdeel was al terug zoals het was.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

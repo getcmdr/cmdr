@@ -119,6 +119,8 @@ const ONE_FILE: TransferCompletePayload = {
   askedAboutArchive: null,
   keptAside: [],
   unlistedInArchive: 0,
+  foldersRemoved: 0,
+  nothingLeft: false,
 }
 
 /** One file went, one the OS turned down and left in the pane. */

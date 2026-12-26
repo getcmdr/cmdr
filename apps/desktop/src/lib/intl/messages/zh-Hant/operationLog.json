@@ -267,6 +267,14 @@
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"
   },
+  "operationLog.skipReason.protected": "代理程式無權取用這個項目，所以 Cmdr 略過了它。",
+  "@operationLog.skipReason.protected": {
+    "sourceHash": "49a1f52"
+  },
+  "operationLog.skipReason.linkNotFollowed": "代理程式無法跟隨這個符號連結，所以 Cmdr 略過了它。",
+  "@operationLog.skipReason.linkNotFollowed": {
+    "sourceHash": "96cd2d2"
+  },
   "operationLog.skipReason.alreadyGone": "這個項目已經回到原本的樣子了。",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

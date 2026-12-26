@@ -161,6 +161,8 @@ describe('createTransferProgressState: progress + complete', () => {
         askedAboutArchive: null,
         keptAside: [],
         unlistedInArchive: 0,
+        foldersRemoved: 0,
+        nothingLeft: false,
       },
       { keptOpen: false },
     )
@@ -978,6 +980,8 @@ describe('createTransferProgressState: disposal', () => {
         askedAboutArchive: null,
         keptAside: [],
         unlistedInArchive: 0,
+        foldersRemoved: 0,
+        nothingLeft: false,
       },
       { keptOpen: false },
     )

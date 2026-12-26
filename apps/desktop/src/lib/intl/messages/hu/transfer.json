@@ -11,6 +11,10 @@
   "@transfer.delete": {
     "sourceHash": "dc69b52"
   },
+  "transfer.deleteFolders": "Törlés kész: {countText} {count, plural, one {üres mappa} other {üres mappa}}",
+  "@transfer.deleteFolders": {
+    "sourceHash": "279ac1a"
+  },
   "transfer.compress.split": "Tömörítve: {phrase}.",
   "@transfer.compress.split": {
     "sourceHash": "daf7381"
@@ -131,6 +135,10 @@
   "@transfer.skipReason.unverifiable": {
     "sourceHash": "945c26c"
   },
+  "transfer.skipReason.unfinished": "{count, plural, one {A Cmdr {countText} elemet nem fejezte be.} other {A Cmdr {countText} elemet nem fejezte be.}}",
+  "@transfer.skipReason.unfinished": {
+    "sourceHash": "7177632"
+  },
   "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} mappában még vannak elemek.} other {{countText} mappában még vannak elemek.}}",
   "@transfer.skipReason.folderNotEmpty": {
     "sourceHash": "a1e0792"
@@ -162,6 +170,14 @@
   "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} elem kihagyva, mert a célhely nem tud linkeket tárolni.} other {{countText} elem kihagyva, mert a célhely nem tud linkeket tárolni.}}",
   "@transfer.skipReason.linkNotHeld": {
     "sourceHash": "938905d"
+  },
+  "transfer.skipReason.protected": "{count, plural, one {{countText} elem kihagyva, mert az ágensek nem férhetnek hozzá.} other {{countText} elem kihagyva, mert az ágensek nem férhetnek hozzá.}}",
+  "@transfer.skipReason.protected": {
+    "sourceHash": "56889d9"
+  },
+  "transfer.skipReason.linkNotFollowed": "{count, plural, one {{countText} szimbolikus link kihagyva, mert egy ágens nem követheti.} other {{countText} szimbolikus link kihagyva, mert egy ágens nem követheti.}}",
+  "@transfer.skipReason.linkNotFollowed": {
+    "sourceHash": "eca035e"
   },
   "transfer.outOfReach.item": "„{name}” („{folderName}” mappa)",
   "@transfer.outOfReach.item": {

@@ -17,6 +17,7 @@ type SkipSentence =
   | 'changed'
   | 'sourceGone'
   | 'unverifiable'
+  | 'unfinished'
   | 'folderNotEmpty'
   | 'nameRefused'
   | 'alsoPicked'
@@ -24,6 +25,8 @@ type SkipSentence =
   | 'brokenLink'
   | 'linkLoop'
   | 'linkNotHeld'
+  | 'protected'
+  | 'linkNotFollowed'
   | 'noContent'
 
 /** Each sentence, in the order they're said: what the person may want to look at again first, then
@@ -32,6 +35,7 @@ const SENTENCE_KEYS: Record<SkipSentence, MessageKey> = {
   changed: 'transfer.skipReason.changed',
   sourceGone: 'transfer.skipReason.sourceGone',
   unverifiable: 'transfer.skipReason.unverifiable',
+  unfinished: 'transfer.skipReason.unfinished',
   folderNotEmpty: 'transfer.skipReason.folderNotEmpty',
   nameRefused: 'transfer.skipReason.nameRefused',
   alsoPicked: 'transfer.skipReason.alsoPicked',
@@ -39,6 +43,8 @@ const SENTENCE_KEYS: Record<SkipSentence, MessageKey> = {
   brokenLink: 'transfer.skipReason.brokenLink',
   linkLoop: 'transfer.skipReason.linkLoop',
   linkNotHeld: 'transfer.skipReason.linkNotHeld',
+  protected: 'transfer.skipReason.protected',
+  linkNotFollowed: 'transfer.skipReason.linkNotFollowed',
   noContent: 'transfer.skipReason.noContent',
 }
 
@@ -56,6 +62,11 @@ const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
   brokenLink: 'brokenLink',
   linkLoop: 'linkLoop',
   linkNotHeld: 'linkNotHeld',
+  protected: 'protected',
+  linkNotFollowed: 'linkNotFollowed',
+  // A synchronize or a batch rename couldn't carry it out. An undo words it on its own
+  // (`operationLog.skipReason.failed`).
+  failed: 'unfinished',
   noContent: 'noContent',
   // A move that left Locked items says so in a sentence of its own, counted as the person picked
   // them (`transfer.lockedSkipped`), so they need none here (`SAID_ELSEWHERE`).
@@ -68,7 +79,6 @@ const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
   alreadyGone: null,
   vanished: null,
   originalGone: null,
-  failed: null,
   inUse: null,
   movedCopyInUse: null,
   movedCopyStays: null,

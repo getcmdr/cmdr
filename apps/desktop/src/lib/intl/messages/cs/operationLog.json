@@ -268,6 +268,14 @@
   "@operationLog.skipReason.linkNotHeld": {
     "sourceHash": "4c3466d"
   },
+  "operationLog.skipReason.protected": "Cmdr položku přeskočil, protože k ní agenti nemají přístup.",
+  "@operationLog.skipReason.protected": {
+    "sourceHash": "49a1f52"
+  },
+  "operationLog.skipReason.linkNotFollowed": "Cmdr symbolický odkaz přeskočil, protože ho agent nemůže následovat.",
+  "@operationLog.skipReason.linkNotFollowed": {
+    "sourceHash": "96cd2d2"
+  },
   "operationLog.skipReason.alreadyGone": "Tato položka už byla zpátky tak, jak byla.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

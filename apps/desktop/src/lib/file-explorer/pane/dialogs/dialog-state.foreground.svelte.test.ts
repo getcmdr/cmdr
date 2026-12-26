@@ -310,6 +310,8 @@ describe("an adopted view's outcomes touch no pane", () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
 
     expect(rightPane.spies.clearSelection).not.toHaveBeenCalled()
@@ -348,6 +350,8 @@ describe("an adopted view's outcomes touch no pane", () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
 
     dialogs.startTransferProgress(moveProps())
@@ -370,6 +374,8 @@ describe("an adopted view's outcomes touch no pane", () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
 
     expect(removeEntryFromAllSnapshots).not.toHaveBeenCalled()
@@ -444,6 +450,8 @@ describe('a view whose pane has moved on since the operation was born', () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
 
     expect(refreshListing).toHaveBeenCalled()
@@ -475,6 +483,8 @@ describe('a view whose pane has moved on since the operation was born', () => {
       askedAboutArchive: null,
       keptAside: [],
       unlistedInArchive: 0,
+      foldersRemoved: 0,
+      nothingLeft: false,
     })
 
     expect(rightPane.spies.clearSelection).toHaveBeenCalled()

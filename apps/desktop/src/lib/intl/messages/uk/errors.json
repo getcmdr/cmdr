@@ -2121,6 +2121,10 @@
   "@errors.write.permissionDenied.deletedSoFar": {
     "sourceHash": "1c666fe"
   },
+  "errors.write.movedSoFar": "{count, plural, one {До зупинки Cmdr встиг перемістити # елемент.} few {До зупинки Cmdr встиг перемістити # елементи.} many {До зупинки Cmdr встиг перемістити # елементів.} other {До зупинки Cmdr встиг перемістити # елемента.}}",
+  "@errors.write.movedSoFar": {
+    "sourceHash": "fb73dd8"
+  },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {У вас немає дозволів, щоб переміщувати звідси файли в Кошик.} other {У вас немає привілеїв, щоб переміщувати звідси файли в Смітник.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "7d53afa"

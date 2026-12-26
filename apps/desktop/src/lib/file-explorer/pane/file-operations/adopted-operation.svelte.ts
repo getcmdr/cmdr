@@ -172,6 +172,8 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
         askedAboutArchive,
         keptAside,
         unlistedInArchive,
+        foldersRemoved,
+        nothingLeft,
       }: TransferCompletePayload,
       view: CompletionView = { keptOpen: false },
     ): void {
@@ -208,6 +210,8 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
           askedAboutArchive,
           keptAside,
           unlistedInArchive,
+          foldersRemoved,
+          nothingLeft,
         },
         { keptOpen: view.keptOpen, doneToasts: getSetting('behavior.notifications.operationDone') },
       )
