@@ -21,7 +21,7 @@ use cmdr_operations::{OperationEventSink, Operations, TransferLeaves, VolumeCopy
 
 use super::network_transfer_test_support::place_on;
 use super::network_transfer_test_support::{budget, clean_deep, read_all};
-use super::suite_host::volumes;
+use super::suite_host::{volume_lookup, volumes};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, test_volume_id};
 
@@ -126,7 +126,7 @@ impl Rig {
     async fn undo(&self, op_id: &str) {
         let writer = self.log.writer();
         writer.flush_blocking().expect("the journal flushes");
-        let vm = volumes();
+        let vm = volume_lookup();
         let plan = rollback_operation(vm, writer, &OperationId::from_wire(op_id), |_plan| Ok(()))
             .unwrap_or_else(|refusal| panic!("{}: the named transfer must reverse: {refusal:?}", self.label));
         let reversal = Reversal::on(&self.engine, &self.label);

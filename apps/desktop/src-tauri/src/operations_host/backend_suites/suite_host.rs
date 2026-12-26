@@ -8,6 +8,13 @@ pub(crate) use crate::operations_host::{
 pub(crate) use crate::volume_host::host as volume_host;
 pub(crate) use crate::volume_registry::get_volume_manager as volumes;
 
+use crate::host_wiring::operations::AppOperationVolumes;
+
+/// What an undo looks its volumes up in: the app's own answers.
+pub(crate) fn volume_lookup() -> &'static AppOperationVolumes {
+    &AppOperationVolumes
+}
+
 #[cfg(test)]
 mod tests {
     use cmdr_fs::volume::host::VolumeHost;

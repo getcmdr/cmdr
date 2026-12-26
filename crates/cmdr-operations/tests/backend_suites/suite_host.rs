@@ -72,6 +72,11 @@ pub(crate) fn volumes() -> &'static SuiteVolumes {
     &VOLUMES
 }
 
+/// What an undo looks its volumes up in: that same registry.
+pub(crate) fn volume_lookup() -> &'static SuiteVolumes {
+    volumes()
+}
+
 /// The host to hand a backend a cell builds.
 pub(crate) fn volume_host() -> VolumeHost {
     HOST.clone()

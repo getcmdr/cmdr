@@ -4,14 +4,8 @@
 //! detached, so nothing can reach the log before it exists; [`start`] opens it
 //! later, once the data dir and settings are known, on the SAME handle. The
 //! answers the log needs from the app live here: the data dir, the recording
-//! switch and the retention limits from settings, the app's runtime, and the
-//! volume registry the rollback planner looks volumes up in (`volumes.rs`).
-
-// The phone cells that undo a transfer (`operations_host::backend_suites`) hand the
-// planner the registry itself; the engine's own lookups go through
-// `host_wiring::operations::volumes`.
-#[cfg(test)]
-mod volumes;
+//! switch and the retention limits from settings, and the app's runtime.
+//! The rollback planner looks volumes up through `host_wiring::operations::volumes`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};

@@ -45,7 +45,7 @@ use crate::operations_host::name_order;
 use cmdr_operations::host::ProtectedEntries;
 use cmdr_operations::{OperationEventSink, Operations, OperationsBuilder};
 use sinks::TauriEventSink;
-use volumes::AppOperationVolumes;
+pub(crate) use volumes::AppOperationVolumes;
 
 /// Builds the app's write engine, wired to this app, journaling into
 /// `operation_log` (the handle `operation_log_host::install` returned, never a
