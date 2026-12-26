@@ -33,10 +33,10 @@ use cmdr_grants::{Containment, LentClass, NeverKind};
 use serde_json::Value;
 
 use super::{Field, Refusal, Slot, Use, concrete_pointers, fields, looks_absolute, refuse_an_ambiguous_name};
-use crate::go_to_path::AppHost;
-use crate::grants::scope::{AgentScope, plain};
 use crate::tools::sensitive::kind_token;
 use crate::tools::{ToolError, refusal_tokens};
+use cmdr_agent_tools::granted::scope::{AgentScope, plain};
+use cmdr_fs::typed_path_host::AppHost;
 
 /// Where one path of a call leads, as far as the grant lets anyone look.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,7 +122,7 @@ impl<'a> ScopedDoor<'a> {
             scope,
             access: Arc::clone(host.disk_access().ok_or_else(unavailable)?),
             volumes: host.volume_facts().await.ok_or_else(unavailable)?,
-            host: AppHost::registry(),
+            host: crate::go_to_path::registry(),
         })
     }
 

@@ -16,11 +16,9 @@ use cmdr_fs::volume::VolumeId;
 use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult};
-use crate::drive_indexing::{
-    EnableIndexingOutcome, disable_drive_index, enable_drive_index, forget_drive_index, rescan_drive_index,
-};
+use crate::drive_indexing::{disable_drive_index, enable_drive_index, forget_drive_index, rescan_drive_index};
 use crate::tools::resources::indexing::freshness_token;
-use cmdr_index::Freshness;
+use cmdr_index::{EnableIndexingOutcome, Freshness};
 
 /// How long to wait for the scan to start (the ordering contract) before
 /// returning anyway. The active-index `force_scan` path flips synchronously, so

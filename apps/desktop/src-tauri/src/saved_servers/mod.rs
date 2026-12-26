@@ -12,7 +12,7 @@ pub(crate) mod smb_hosts;
 #[cfg(test)]
 pub(crate) mod test_fixtures;
 
-pub(crate) use dial::{SavedPlaceDial, cancel_connect, connect_saved_place, sign_in_to_saved_place};
+pub(crate) use dial::{cancel_connect, connect_saved_place, sign_in_to_saved_place};
 pub(crate) use saved::{SavedEntry, saved_by_id, set_pinned};
 pub(crate) use saves::{PlaceEdit, save_edit, save_place_edit, save_target};
 

@@ -1,6 +1,5 @@
 //! What this OS lets Cmdr offer, as one typed answer the frontend reads instead of asking which OS
-//! it runs on. Each arm (`macos.rs`, `linux/mod.rs`, `windows.rs`) answers every field explicitly,
-//! and `frontend.rs` hands the answer to every webview. See
+//! it runs on. The app's `platform/` answers every field per OS, and its `frontend.rs` hands the answer to every webview. See
 //! `apps/desktop/src/lib/platform/DETAILS.md` § Capabilities.
 
 /// One flag per OS-provided feature the UI shows or hides. `true` means the backend can do it on

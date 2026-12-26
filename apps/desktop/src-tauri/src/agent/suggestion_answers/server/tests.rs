@@ -13,13 +13,13 @@ use rusqlite::Connection;
 use super::*;
 use crate::agent::store::{ConversationEvent, StoredContent, create_conversation, list_messages};
 use crate::ignore_poison::IgnorePoison;
-use crate::network::ssh_config::SshProxy;
 use cmdr_main_db::proposals::{
     GroupIntent, NewGroup, NewSweep, ServerEdit, create_group, create_sweep, get_group, recover_interrupted_groups,
     repropose_group,
 };
 use cmdr_main_db::types::{ProposalOutcomeKind, ProposalStatus};
 use cmdr_main_db::{MIGRATIONS, run_migrations};
+use cmdr_saved_servers::SshProxy;
 use cmdr_saved_servers::server_fields::SavedServerOutcome;
 use cmdr_suggested_ops::server::test_fixtures::{
     NFS_ID, S3_ACCOUNT, SFTP_ID, SMB_HOST, SMB_SHARE, from_ssh_box, new_sftp, renamed_sftp, saved, sftp_edit,

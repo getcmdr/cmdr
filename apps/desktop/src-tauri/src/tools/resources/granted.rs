@@ -25,10 +25,10 @@ use super::operations;
 use super::panes::{build_pane_yaml_with_options, tab_lines};
 use super::volumes::{self, VolumeSummary};
 use super::{ResourceContent, ResourceError, StateOptions, favorites, importance, indexing};
-use crate::grants::scope::AgentScope;
 use crate::tools::agent_path::scoped::ScopedDoor;
 use crate::tools::policy::Refusal;
 use crate::tools::{ToolCtx, ToolError, hosted, refusal_tokens};
+use cmdr_agent_tools::granted::scope::AgentScope;
 use cmdr_ui_state::dialog_state::SoftDialogTracker;
 use cmdr_ui_state::pane_state::{PaneFileEntry, PaneSelection, PaneState, PaneStateStore, TabInfo};
 

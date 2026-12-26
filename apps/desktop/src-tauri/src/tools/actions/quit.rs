@@ -19,8 +19,7 @@
 use serde_json::json;
 use tauri::{AppHandle, Runtime};
 
-use crate::quit::{QuitAnswer, QuitOutcome};
-use cmdr_operations::OperationSnapshot;
+use cmdr_operations::{OperationSnapshot, QuitAnswer, QuitOutcome};
 
 use super::{ToolError, ToolResult};
 use crate::tools::refusal_tokens::{self, RefusalToken};

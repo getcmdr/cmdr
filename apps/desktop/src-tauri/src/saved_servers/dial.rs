@@ -1,5 +1,6 @@
 //! Dialing a place the user saved: one flight per place, then the per-protocol dial.
 
+use cmdr_saved_servers::SavedPlaceDial;
 use std::sync::LazyLock;
 
 use cmdr_sftp::SftpConnectionParams;
@@ -14,9 +15,6 @@ use crate::network::dial_flights::{DialFlights, Share};
 use crate::network::one_shot_credentials::SecretOffer;
 use crate::network::{nfs_volume_wiring, s3_volume_wiring, sftp_volume_wiring, smb_saved_shares, webdav_volume_wiring};
 use cmdr_saved_servers::webdav_params;
-
-/// What one dial of a saved place answers.
-pub(crate) type SavedPlaceDial = Result<ServerConnectOutcome, SavedPlaceRefusal>;
 
 /// The saved-place dials out right now, by place.
 static SAVED_PLACE_DIALS: LazyLock<DialFlights<SavedPlaceDial>> = LazyLock::new(DialFlights::new);

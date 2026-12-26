@@ -17,17 +17,10 @@
 use cmdr_fs::volume::VolumeId;
 use std::sync::{Arc, LazyLock};
 
-use cmdr_fs::volume::host::events::{SecurityRefusal, VolumeConnection, VolumeEventSink};
+use cmdr_fs::volume::host::events::{ConnectionNews, SecurityRefusal, VolumeConnection, VolumeEventSink};
 use tokio::sync::broadcast;
 
 use super::get_volume_manager;
-
-/// One connection transition a backend reported, as the backend-side sink saw it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ConnectionNews {
-    pub volume_id: VolumeId,
-    pub connection: VolumeConnection,
-}
 
 /// Every transition, for in-process work waiting on one volume's next one (Ask
 /// Cmdr's `connect_volume` waiting out a reconnect). A lagging or absent listener

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use cmdr_fs::typed_path::{TypedBy, TypedPathRefusal};
+use cmdr_fs::typed_path::TypedPathRefusal;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_local::LocalVolume;
@@ -20,7 +20,7 @@ use crate::test_support::{AppTestDir, WedgedVolume};
 pub(super) fn disk() -> AppHost {
     let root = AppPathBuf::from_native(Path::new(if cfg!(windows) { "C:\\" } else { "/" })).expect("a root");
     let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder_at("Test", root, VolumeHost::detached()));
-    AppHost::over(move |_| Some(volume.clone()), Duration::from_secs(10))
+    over(move |_| Some(volume.clone()), Duration::from_secs(10))
 }
 
 pub(super) async fn go(input: &str, base: &AppPath) -> GoToPathResolution {
@@ -196,7 +196,7 @@ async fn empty_and_blank_input_are_invalid() {
 #[tokio::test]
 async fn a_hung_mount_refuses_a_dot_dot_in_time() {
     let wedged: Arc<dyn Volume> = Arc::new(WedgedVolume::new("Hung share"));
-    let host = AppHost::over(move |_| Some(wedged.clone()), Duration::from_millis(50));
+    let host = over(move |_| Some(wedged.clone()), Duration::from_millis(50));
     let started = std::time::Instant::now();
     let answer = host.resolve_typed("sftp://h:22/x/../y", None, TypedBy::Person).await;
     assert!(
@@ -214,7 +214,7 @@ async fn a_hung_mount_refuses_a_dot_dot_in_time() {
 
     // The dialog reads it as nothing to go to.
     let wedged: Arc<dyn Volume> = Arc::new(WedgedVolume::new("Hung share"));
-    let host = AppHost::over(move |_| Some(wedged.clone()), Duration::from_millis(50));
+    let host = over(move |_| Some(wedged.clone()), Duration::from_millis(50));
     assert!(matches!(
         resolve_over("sftp://h:22/x/../y", "/", &host).await,
         GoToPathResolution::Invalid { .. }
@@ -227,7 +227,7 @@ async fn a_hung_mount_refuses_a_dot_dot_in_time() {
 #[tokio::test]
 async fn a_hung_mount_with_no_dot_dot_is_nothing_to_go_to_never_the_root() {
     let wedged: Arc<dyn Volume> = Arc::new(WedgedVolume::new("Hung share"));
-    let host = AppHost::over(move |_| Some(wedged.clone()), Duration::from_millis(50));
+    let host = over(move |_| Some(wedged.clone()), Duration::from_millis(50));
     let answer = resolve_over("sftp://h:22/x/y", "/", &host).await;
     assert!(matches!(answer, GoToPathResolution::Invalid { .. }), "got {answer:?}");
 }
@@ -242,7 +242,7 @@ async fn an_agent_above_the_root_is_refused_off_root() {
 /// A path whose volume isn't registered (a server nobody connected) can't be asked.
 #[tokio::test]
 async fn a_dot_dot_on_no_volume_is_refused() {
-    let host = AppHost::over(|_| None, Duration::from_secs(1));
+    let host = over(|_| None, Duration::from_secs(1));
     let answer = host.resolve_typed("sftp://h:22/a/../b", None, TypedBy::Person).await;
     assert!(
         matches!(answer, Err(TypedPathRefusal::Unanswered(VolumeError::NotConnected(_)))),

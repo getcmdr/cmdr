@@ -6,14 +6,13 @@
 //! list the scope wasn't built from. Reading them touches nothing the scope leaves out: the volume
 //! registry, the mount table, and the host's own folders.
 //!
-//! ❌ Nothing here imports `crate::tools` (`module-pairs`): what the tools know (the volume facts, the
-//! never-grantable rules) is handed in.
+//! What the host knows (the volume facts, the mounts, the never-grantable rules) is handed in.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cmdr_agent_tools::GrantedGround;
-use cmdr_agent_tools::place::{RequestSteps, VolumeFacts, VolumeKind};
+use crate::GrantedGround;
+use crate::place::{RequestSteps, VolumeFacts, VolumeKind};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::name_fold::{Folding, strip_folded, without_data_volume};
 use cmdr_fs::physical_walk::{Step, root_of, steps_of};
@@ -24,39 +23,39 @@ use cmdr_grants::{
     PlaceFacts, ResolvedScope,
 };
 
-use super::platform::{Os, this_os};
+pub use super::platform::{Os, this_os};
 
 /// One granted call's scope, and the ground it's judged on.
 #[derive(Debug, Clone)]
-pub(crate) struct AgentScope {
+pub struct AgentScope {
     resolved: Arc<ResolvedScope>,
     ground: Arc<Ground>,
 }
 
 /// What a scope says about a native place, and whether the walk may look at it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct OnGround {
-    pub(crate) containment: Containment,
+pub struct OnGround {
+    /// In the scope, left out, or never grantable.
+    pub containment: Containment,
     /// Its links are this computer's to follow. `false` on a volume Cmdr reaches through its own
     /// connection (a share over SMB): links there are the server's, so the place is its text.
-    pub(crate) walkable: bool,
+    pub walkable: bool,
 }
 
 impl AgentScope {
-    #[allow(dead_code, reason = "the grant book (G6a) builds the first scope outside tests")]
-    pub(crate) fn new(resolved: Arc<ResolvedScope>, ground: Arc<Ground>) -> Self {
+    /// `resolved`, judged on the ground it was read with.
+    pub fn new(resolved: Arc<ResolvedScope>, ground: Arc<Ground>) -> Self {
         Self { resolved, ground }
     }
 
     /// The grant's own scope, for the lookup that reads what it includes.
-    #[cfg(all(test, unix))] // `Lookup::granted_for_test` is all that asks
-    pub(crate) fn resolved(&self) -> &Arc<ResolvedScope> {
+    pub fn resolved(&self) -> &Arc<ResolvedScope> {
         &self.resolved
     }
 
     /// What the scope says about `place`, a native path with no `..` left. By name: it looks at
     /// nothing.
-    pub(crate) fn judge(&self, place: &Path) -> OnGround {
+    pub fn judge(&self, place: &Path) -> OnGround {
         match self.ground.volume_at(place) {
             Some((facts, walkable)) => OnGround {
                 containment: self.resolved.contains(&facts),
@@ -71,7 +70,7 @@ impl AgentScope {
 
     /// Whether a walk may pass through `place` on its way inside: a folder above something allowed, on its
     /// own volume or on one mounted below it (`/Volumes` holds every drive, and is on the boot disk).
-    pub(crate) fn leads_inside(&self, place: &Path) -> bool {
+    pub fn leads_inside(&self, place: &Path) -> bool {
         let Some((facts, _)) = self.ground.volume_at(place) else {
             return false;
         };
@@ -83,7 +82,7 @@ impl AgentScope {
 
     /// What the scope says about a place on a server, a phone, or a bucket. One no live volume
     /// holds is outside: nothing says whose it is.
-    pub(crate) fn judge_on_volume(&self, path: &AppPath) -> Containment {
+    pub fn judge_on_volume(&self, path: &AppPath) -> Containment {
         match self.ground.on_volume(path) {
             Some(facts) => self.resolved.contains(&facts),
             None => Containment::Outside,
@@ -92,14 +91,14 @@ impl AgentScope {
 
     /// Whether the scope leaves out a folder below `path`, an app path: a sum over it, or a score made from what's
     /// below, would speak of ground outside. A place nothing can tell of counts as one that does.
-    pub(crate) fn leaves_out_below(&self, path: &str) -> bool {
+    pub fn leaves_out_below(&self, path: &str) -> bool {
         self.facts_of(path)
             .is_none_or(|place| self.resolved.leaves_out_below(&place))
     }
 
     /// The volume an app path is on and its path there, by name.
     fn facts_of(&self, path: &str) -> Option<PlaceFacts> {
-        match crate::app_text::native(path) {
+        match cmdr_fs::app_path::app_text::native(path) {
             Some(native) => self.ground.volume_at(&native).map(|(facts, _)| facts),
             None => self
                 .ground
@@ -109,14 +108,14 @@ impl AgentScope {
 
     /// Whether the grant covers `volume_id` though it isn't connected right now: a saved server, or a drive that's
     /// away. `false` for one that's here, and for one nobody has, alike.
-    pub(crate) fn covers_away(&self, volume_id: &str) -> bool {
+    pub fn covers_away(&self, volume_id: &str) -> bool {
         self.covers_away_at(volume_id, None)
     }
 
     /// Whether `path`, an app path on the volume `volume_id`, is inside, for a volume that may have been away when
     /// this call began: no place on one is judged yet, so its row or the folder picked on it decides.
-    pub(crate) fn holds_on(&self, volume_id: &str, path: &str) -> bool {
-        let place = match crate::app_text::native(path) {
+    pub fn holds_on(&self, volume_id: &str, path: &str) -> bool {
+        let place = match cmdr_fs::app_path::app_text::native(path) {
             Some(native) => PhysicalPath::new(native),
             None => PhysicalPath::new(server_path(path).unwrap_or_default()),
         };
@@ -132,7 +131,7 @@ impl AgentScope {
 
     /// `request` starting from the home folder's real place when it's spelled through a link to it
     /// (`/home` is one on some systems): the host's own fact, so no step past it is looked at early.
-    pub(crate) fn starting_from_the_real_home(&self, request: RequestSteps) -> RequestSteps {
+    pub fn starting_from_the_real_home(&self, request: RequestSteps) -> RequestSteps {
         self.ground.starting_from_the_real_home(request)
     }
 }
@@ -144,7 +143,7 @@ impl GrantedGround for AgentScope {
     }
 
     fn leads_inside(&self, path: &str) -> bool {
-        match crate::app_text::native(path) {
+        match cmdr_fs::app_path::app_text::native(path) {
             Some(native) => AgentScope::leads_inside(self, &native),
             None => self
                 .facts_of(path)
@@ -178,7 +177,7 @@ impl AgentScope {
         places
             .into_iter()
             .filter_map(|root| match server {
-                None => crate::app_text::of_native(&root),
+                None => cmdr_fs::app_path::app_text::of_native(&root),
                 Some(volume) => on_server(&volume.root, &root),
             })
             .collect()
@@ -198,7 +197,7 @@ struct GroundVolume {
 
 /// Which volume a place is on, from one snapshot of the host.
 #[derive(Debug)]
-pub(crate) struct Ground {
+pub struct Ground {
     boot: BootVolume,
     /// Home as the environment spells it and as it really is, when the two differ.
     home_link: Option<(PathBuf, PathBuf)>,
@@ -213,7 +212,7 @@ pub(crate) struct Ground {
 impl Ground {
     /// The volume `place` is on, its path there, and whether links there are ours to follow. The
     /// deepest mount holding it decides; with none, it's on the volume home is on.
-    fn volume_at(&self, place: &Path) -> Option<(PlaceFacts, bool)> {
+    pub fn volume_at(&self, place: &Path) -> Option<(PlaceFacts, bool)> {
         let place = without_data_volume(&plain(place)?);
         let path = PhysicalPath::new(&place).ok()?;
         let depth = |root: &Path| {
@@ -327,26 +326,26 @@ fn on_server(root: &str, place: &Path) -> Option<String> {
 }
 
 /// What a snapshot is read from, handed in so a test can stand a home of its own under it.
-pub(crate) struct HostFacts<'a> {
+pub struct HostFacts<'a> {
     /// The volumes Cmdr knows (`crate::location`'s facts, through the tools' own seam).
-    pub(crate) volumes: &'a VolumeFacts,
+    pub volumes: &'a VolumeFacts,
     /// Whether links on this volume are this computer's to follow
     /// (`Volume::supports_local_fs_access`).
-    pub(crate) walkable: &'a dyn Fn(&str) -> bool,
+    pub walkable: &'a dyn Fn(&str) -> bool,
     /// Every mount point, `None` when the table can't be read.
-    pub(crate) mounts: Option<Vec<PathBuf>>,
+    pub mounts: Option<Vec<PathBuf>>,
     /// Home, as the environment spells it.
-    pub(crate) home: PathBuf,
+    pub home: PathBuf,
     /// The lent folders this OS has, by row, as the OS names them.
-    pub(crate) lent: Vec<(LentFolder, Vec<PathBuf>)>,
+    pub lent: Vec<(LentFolder, Vec<PathBuf>)>,
     /// What the Home row leaves out besides them ([`carve_outs`]).
-    pub(crate) carve_outs: Vec<PathBuf>,
+    pub carve_outs: Vec<PathBuf>,
 }
 
 /// Reads the ground and the places a scope resolves against. Blocking: it follows the links of the
 /// host's own folders. `None` when a fact is missing (no real home, no mount table, two volumes under
 /// one id): no ground means no scope, ❌ never a wider one.
-pub(crate) fn read_ground(facts: HostFacts<'_>) -> Option<(Arc<HostPlaces>, Arc<Ground>)> {
+pub fn read_ground(facts: HostFacts<'_>) -> Option<(Arc<HostPlaces>, Arc<Ground>)> {
     let boot = BootVolume {
         id: root_volume_id(),
         folding: boot_folding(),
@@ -362,7 +361,7 @@ pub(crate) fn read_ground(facts: HostFacts<'_>) -> Option<(Arc<HostPlaces>, Arc<
     let mut mounted = Vec::new();
     for fact in facts.volumes.volumes.iter().filter(|fact| fact.live) {
         let Some(class) = class_of(fact.kind) else { continue };
-        let native = crate::app_text::native_plain(&fact.root).and_then(|root| as_compared(&root));
+        let native = cmdr_fs::app_path::app_text::native_plain(&fact.root).and_then(|root| as_compared(&root));
         if let Some(root) = &native {
             // A cloud drive's folder, or the boot disk: a row of its own in the switcher, on the disk
             // home is on. Only a real mount is another volume.
@@ -472,9 +471,9 @@ fn boot_folding() -> Folding {
 
 /// `path` in the one spelling places are compared in: on Windows, without the `\\?\` that
 /// `canonicalize` and the mount table answer with. `None` for a place no app path names.
-pub(crate) fn plain(path: &Path) -> Option<PathBuf> {
+pub fn plain(path: &Path) -> Option<PathBuf> {
     match this_os() {
-        Os::Windows => crate::app_text::native_plain(&crate::app_text::of_native(path)?),
+        Os::Windows => cmdr_fs::app_path::app_text::native_plain(&cmdr_fs::app_path::app_text::of_native(path)?),
         Os::Macos | Os::Linux => Some(path.to_path_buf()),
     }
 }
@@ -482,7 +481,7 @@ pub(crate) fn plain(path: &Path) -> Option<PathBuf> {
 /// What the Home row leaves out whole, beside the lent folders. On a Mac, `~/Library` and `~/.Trash`:
 /// Full Disk Access guards a long, undocumented, growing set inside them, and no file task needs them
 /// wholesale (`docs/notes/agent-access/home-row-without-full-disk-access.md`).
-pub(crate) fn carve_outs(os: Os, home: &Path) -> Vec<PathBuf> {
+pub fn carve_outs(os: Os, home: &Path) -> Vec<PathBuf> {
     match os {
         Os::Macos => vec![home.join("Library"), home.join(".Trash")],
         Os::Windows | Os::Linux => Vec::new(),
@@ -493,7 +492,7 @@ pub(crate) fn carve_outs(os: Os, home: &Path) -> Vec<PathBuf> {
 /// Linux or Windows person can move them); a Mac's sit where they always do, and its cloud drives in
 /// two fixed places inside `~/Library`. ❗ One the OS has no answer for (a Linux with no `user-dirs.dirs`)
 /// is where it usually sits: left out, an unticked Documents would be plain home ground.
-pub(crate) fn lent_folders(os: Os, home: &Path, known: KnownFolders) -> Vec<(LentFolder, Vec<PathBuf>)> {
+pub fn lent_folders(os: Os, home: &Path, known: KnownFolders) -> Vec<(LentFolder, Vec<PathBuf>)> {
     if os == Os::Macos {
         let at = |names: &[&str]| names.iter().map(|name| home.join(name)).collect::<Vec<_>>();
         return vec![
@@ -525,43 +524,19 @@ pub(crate) fn lent_folders(os: Os, home: &Path, known: KnownFolders) -> Vec<(Len
 
 /// The OS's named folders, as it answers for them.
 #[derive(Debug, Default, Clone)]
-pub(crate) struct KnownFolders {
-    pub(crate) desktop: Option<PathBuf>,
-    pub(crate) documents: Option<PathBuf>,
-    pub(crate) downloads: Option<PathBuf>,
-    pub(crate) pictures: Option<PathBuf>,
-    pub(crate) videos: Option<PathBuf>,
-    pub(crate) music: Option<PathBuf>,
-}
-
-/// [`read_ground`] for this computer. `None` when there's no home to speak of, or while the Full
-/// Disk Access question is open: following `~/Documents` to see whether it's a link would answer it.
-#[allow(dead_code, reason = "the grant book (G6a) builds the first scope outside tests")]
-pub(crate) fn read_this_computer(
-    volumes: &VolumeFacts,
-    walkable: &dyn Fn(&str) -> bool,
-) -> Option<(Arc<HostPlaces>, Arc<Ground>)> {
-    if crate::fda_gate::is_fda_pending_runtime() {
-        return None;
-    }
-    let os = this_os();
-    let home = dirs::home_dir()?;
-    let known = KnownFolders {
-        desktop: dirs::desktop_dir(),
-        documents: dirs::document_dir(),
-        downloads: dirs::download_dir(),
-        pictures: dirs::picture_dir(),
-        videos: dirs::video_dir(),
-        music: dirs::audio_dir(),
-    };
-    read_ground(HostFacts {
-        volumes,
-        walkable,
-        mounts: cmdr_local::mounts::list(),
-        lent: lent_folders(os, &home, known),
-        carve_outs: carve_outs(os, &home),
-        home,
-    })
+pub struct KnownFolders {
+    /// Desktop.
+    pub desktop: Option<PathBuf>,
+    /// Documents.
+    pub documents: Option<PathBuf>,
+    /// Downloads.
+    pub downloads: Option<PathBuf>,
+    /// Pictures.
+    pub pictures: Option<PathBuf>,
+    /// Videos.
+    pub videos: Option<PathBuf>,
+    /// Music.
+    pub music: Option<PathBuf>,
 }
 
 #[cfg(test)]

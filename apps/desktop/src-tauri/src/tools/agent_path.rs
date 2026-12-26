@@ -37,7 +37,7 @@ use serde_json::Value;
 
 use super::ToolError;
 use super::refusal_tokens::{self, RefusalToken};
-use crate::go_to_path::AppHost;
+use cmdr_fs::typed_path_host::AppHost;
 
 pub(crate) mod scoped;
 
@@ -272,7 +272,7 @@ pub(crate) async fn typed_params<'p>(tool: &str, params: &'p Value) -> Result<Co
     if fields.is_empty() {
         return Ok(Cow::Borrowed(params));
     }
-    typed_params_over(fields, params, &AppHost::registry()).await
+    typed_params_over(fields, params, &crate::go_to_path::registry()).await
 }
 
 async fn typed_params_over<'p>(

@@ -9,11 +9,10 @@
 //! A platform seam (`docs/guides/platform-seams.md`): one arm per OS, picked below, and every
 //! signature the arms owe pinned, so an arm that drifts fails to compile at the pin.
 
-mod capabilities;
 mod conventions;
 mod frontend;
 
-pub(crate) use capabilities::PlatformCapabilities;
+pub(crate) use cmdr_fs::platform_capabilities::PlatformCapabilities;
 pub(crate) use conventions::{LinuxDesktop, MenuModel, PlatformConventions};
 pub(crate) use frontend::init_script as frontend_init_script;
 

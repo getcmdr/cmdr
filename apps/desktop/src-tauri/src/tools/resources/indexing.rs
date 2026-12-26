@@ -20,7 +20,7 @@ use crate::tools::from_app::from_app;
 use cmdr_fs::pluralize::grouped;
 use cmdr_fs::volume::VolumeId;
 
-use crate::events::index_mapping::StepsAheadMs;
+use cmdr_index::StepsAheadMs;
 use cmdr_index::{ActivityPhase, Freshness, PhaseRecord};
 use cmdr_search::query::format_size;
 

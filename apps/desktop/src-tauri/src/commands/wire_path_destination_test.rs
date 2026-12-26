@@ -15,9 +15,9 @@ use cmdr_operations::WriteOperationError;
 
 use super::{DestinationRefusal, destination_over, transfer_destination};
 use crate::commands::file_system::{destination_exists, destination_write_access, path_exists};
-use crate::go_to_path::AppHost;
 use crate::test_support::{TestDir, WedgedVolume};
 use crate::volume_registry::get_volume_manager;
+use cmdr_fs::typed_path_host::AppHost;
 
 /// `x/link -> ../real/inner`, with `real/dst/name` where the OS's `..` lands and an empty
 /// `x` where a lexical `..` would (`x/dst` isn't there).

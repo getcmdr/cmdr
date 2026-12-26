@@ -26,6 +26,7 @@
 mod budget;
 mod content_log;
 mod ctx;
+pub mod granted;
 mod host;
 mod index_status;
 pub mod jobs;

@@ -8,77 +8,8 @@
 //! boundary with a typed `kind` plus a human-readable `message`. The frontend branches on
 //! `kind`; `message` is detail for logs, never for control flow.
 
-use serde::Serialize;
-
 use super::client::AiError;
-use crate::managed_policy::ManagedAiRefusal;
-
-/// Coarse, frontend-branchable classification of an AI translation failure.
-///
-/// Keep in lockstep with the `AiErrorKind` switch in
-/// `apps/desktop/src/lib/ai/translate-error-toast.ts`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum AiTranslateErrorKind {
-    /// AI is turned off (`provider = "off"`).
-    Off,
-    /// Cloud AI is picked but the user hasn't allowed it in Settings > AI.
-    NoCloudConsent,
-    /// Provider is selected but not usable yet (no key, local server down, wrong provider).
-    NotConfigured,
-    /// The provider rejected the API key (HTTP 401 / 403).
-    AuthFailed,
-    /// The provider is rate-limiting requests or the account is out of quota (HTTP 429).
-    RateLimited,
-    /// The request timed out.
-    Timeout,
-    /// Couldn't reach the provider (DNS / connection refused).
-    Unavailable,
-    /// The model returned no usable text (often a reasoning model burning the token budget).
-    EmptyResponse,
-    /// The provider returned some other HTTP error or otherwise misbehaved.
-    ServerError,
-    /// Couldn't parse the provider's response.
-    ParseError,
-    /// The configured provider value isn't recognized.
-    UnknownProvider,
-    /// The organization's managed policy refuses this AI request. [`AiTranslateError::managed`]
-    /// says which rule.
-    Managed,
-}
-
-/// Typed error returned by `translate_search_query` / `translate_selection_query`.
-///
-/// `message` is a human-readable detail string for logs and the toast's secondary line; the
-/// frontend chooses the headline + tone from `kind`, never by parsing `message`.
-#[derive(Debug, Clone, Serialize, specta::Type, thiserror::Error)]
-#[error("{kind:?}: {message}")]
-#[serde(rename_all = "camelCase")]
-pub struct AiTranslateError {
-    pub kind: AiTranslateErrorKind,
-    pub message: String,
-    /// Which managed-policy rule refused, set exactly when `kind` is `Managed`.
-    pub managed: Option<ManagedAiRefusal>,
-}
-
-impl AiTranslateError {
-    pub fn new(kind: AiTranslateErrorKind, message: impl Into<String>) -> Self {
-        Self {
-            kind,
-            message: message.into(),
-            managed: None,
-        }
-    }
-
-    /// The organization's policy refused the request.
-    pub fn from_refusal(refusal: ManagedAiRefusal) -> Self {
-        Self {
-            kind: AiTranslateErrorKind::Managed,
-            message: format!("Refused by the organization's policy ({refusal:?})"),
-            managed: Some(refusal),
-        }
-    }
-}
+pub use cmdr_search::translate::{AiTranslateError, AiTranslateErrorKind};
 
 impl From<AiError> for AiTranslateError {
     fn from(e: AiError) -> Self {
@@ -120,6 +51,7 @@ impl From<AiError> for AiTranslateError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::managed_policy::ManagedAiRefusal;
 
     #[test]
     fn maps_each_ai_error_to_its_kind() {

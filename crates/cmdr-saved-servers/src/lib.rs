@@ -14,11 +14,17 @@
 //! Types and pure functions only. The stores, the listing over them, and the dials are the app's
 //! (`network/`, `saved_servers/`). Depth: `DETAILS.md`.
 
+mod connect_outcome;
 mod listing;
 mod s3_place;
 pub mod server_fields;
+mod ssh_host;
 mod target_ids;
 
+pub use connect_outcome::{
+    DirectOffScope, SavedPlaceDial, SavedPlaceRefusal, ServerConnectOutcome, SftpHostKeyIdentity,
+};
 pub use listing::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol, ServerTarget};
 pub use s3_place::{KnownS3Place, S3ProviderChoice, s3_account_id, s3_place, s3_place_id};
+pub use ssh_host::{SshHost, SshProxy};
 pub use target_ids::{nfs_server_id, place_id, webdav_params};

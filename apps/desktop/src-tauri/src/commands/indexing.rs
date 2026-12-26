@@ -5,10 +5,12 @@
 use cmdr_fs::volume::{VolumeId, root_volume_id};
 use tauri::AppHandle;
 
-use crate::drive_indexing::{self, EnableIndexingOutcome, start_drive_index_as};
+use crate::drive_indexing::{self, start_drive_index_as};
 use crate::index_host::index;
 use crate::volume_lifecycle::drive_release::StartKind;
-use cmdr_index::{IndexDebugStatusResponse, IndexStatusResponse, VolumeIndexStatus, store::DirStats};
+use cmdr_index::{
+    EnableIndexingOutcome, IndexDebugStatusResponse, IndexStatusResponse, VolumeIndexStatus, store::DirStats,
+};
 
 // These path-based IPC commands act on the local-disk `root` index: the
 // index-status, scan, and clear commands resolve the volume internally (here,

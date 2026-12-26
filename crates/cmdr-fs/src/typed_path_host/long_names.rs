@@ -1,7 +1,7 @@
 //! A typed path's Windows 8.3 short names (`LONGNA~1`) spelled long, the way every listing
 //! names the same folder (#1337). A pane opened at the short spelling would disagree with
 //! everything keyed on the long one: its rows against its root, the index, watchers,
-//! favorites, history, the other pane. `cmdr_fs::app_path::expand_short_names` states the
+//! favorites, history, the other pane. `crate::app_path::expand_short_names` states the
 //! rule: an inbound crossing that isn't a listing's own child goes through it first.
 
 use std::io;

@@ -259,8 +259,7 @@ pub(super) async fn destination_lands_on(group: &ProposalGroup) -> Landing {
         }
     };
     let landing =
-        crate::tools::agent_path::write_lands_off_volume(destination, &crate::go_to_path::AppHost::registry(), running)
-            .await;
+        crate::tools::agent_path::write_lands_off_volume(destination, &crate::go_to_path::registry(), running).await;
     match &landing {
         Landing::AsNamed => {}
         Landing::OffVolume(_) => log::info!(

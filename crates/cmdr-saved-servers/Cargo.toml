@@ -17,6 +17,8 @@ cmdr-fs = { path = "../cmdr-fs" }
 # Each protocol's connection params: what a saved address and its place id are read through.
 cmdr-nfs = { path = "../cmdr-nfs" }
 cmdr-s3 = { path = "../cmdr-s3" }
+# What an SFTP sign-in asks a person: the host key to check, and why nobody got in.
+cmdr-sftp = { path = "../cmdr-sftp" }
 cmdr-webdav = { path = "../cmdr-webdav" }
 log = "0.4"
 # Every type here crosses IPC or sits in a store.

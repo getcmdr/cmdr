@@ -7,9 +7,10 @@ use std::sync::atomic::Ordering;
 use serde::Serialize;
 
 use crate::ai::AiTranslateError;
-use crate::ai::search_translation::{TranslateResult, translate_search_query_with};
+use crate::ai::search_translation::translate_search_query_with;
 use crate::search::{self, ParsedScope, SearchQuery, SearchResult, VolumeLoad};
 use cmdr_listing::{DirectorySortMode, SortColumn, SortOrder};
+use cmdr_search::translate::TranslateResult;
 // The sort command's doc names the comparator `cmdr_listing::sort_search_rows` runs; its words
 // are on the wire (`bindings.ts`), so the link resolves through this doc-only import.
 #[cfg(doc)]

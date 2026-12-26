@@ -93,6 +93,7 @@ pub mod os_error;
 pub mod path_hash;
 pub mod path_locations;
 pub mod physical_walk;
+pub mod platform_capabilities;
 pub mod pluralize;
 pub mod private_file;
 pub mod process_cpu;
@@ -113,6 +114,8 @@ pub mod tilde;
 pub mod twin_path;
 pub mod typed_destination;
 pub mod typed_path;
+#[cfg(cmdr_host)]
+pub mod typed_path_host;
 pub mod utility_pool;
 pub mod validation;
 pub mod volume;

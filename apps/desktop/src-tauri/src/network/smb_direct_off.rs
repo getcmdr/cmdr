@@ -13,20 +13,9 @@ use std::collections::BTreeSet;
 use std::sync::{LazyLock, Mutex};
 
 use cmdr_fs::volume::OffSwitch;
-use serde::{Deserialize, Serialize};
 
 use crate::ignore_poison::IgnorePoison;
-
-/// Which switch keeps the direct connection off a share.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum DirectOffScope {
-    /// "Connect directly to SMB shares" is off. ❗ Says nothing about the share's own switch,
-    /// which may be off as well.
-    EveryShare,
-    /// Only this share's own switch is off.
-    ThisShare,
-}
+pub use cmdr_saved_servers::DirectOffScope;
 
 /// Which switch, if any, keeps the direct connection off `share`. `servers` takes every
 /// spelling the caller has, as `known_shares::direct_connection_enabled` does.

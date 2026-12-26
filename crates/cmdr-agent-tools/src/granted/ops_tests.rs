@@ -7,7 +7,7 @@ use cmdr_operation_log::writer::{OpenOperation, OperationLogWriter};
 use cmdr_operations::testing::QueuedOperationFixture;
 
 use super::*;
-use crate::test_support::TestDir;
+use cmdr_fs::testing::TestDir;
 
 fn agent(n: u8) -> AgentId {
     format!("{n:032x}").parse().expect("an id")
@@ -18,9 +18,9 @@ fn op(id: &str) -> OperationId {
 }
 
 /// A real queue with one operation running and one waiting, and its rows.
-fn parked(tag: &str) -> (cmdr_operations::Operations, QueuedOperationFixture) {
+fn parked(tag: &str) -> (cmdr_operations::testing::TestOperations, QueuedOperationFixture) {
     let log = cmdr_operations::testing::TestOperationLog::opened(tag);
-    let engine = crate::operations_host::test_engine_journaling_into(&log);
+    let engine = cmdr_operations::testing::TestOperations::journaling_into(&log);
     let fixture = QueuedOperationFixture::park_on(&engine, tag);
     (engine, fixture)
 }

@@ -633,7 +633,12 @@ fn every_write_over_path_fields_is_judged_here_or_asks_by_its_own_plan() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_agent_without_a_grant_still_gets_todays_rule() {
     let rig = rig("ungranted", Given::home(&[]));
-    let socket = || ToolCtx::for_socket(crate::grants::lookup(None), tokio_util::sync::CancellationToken::new());
+    let socket = || {
+        ToolCtx::for_socket(
+            cmdr_agent_tools::granted::Lookup::ungranted(None),
+            tokio_util::sync::CancellationToken::new(),
+        )
+    };
     let outside = || {
         ToolCtx::for_test(
             crate::tools::Caller::External { direct: false },

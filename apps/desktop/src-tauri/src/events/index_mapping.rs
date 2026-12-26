@@ -30,7 +30,7 @@ use cmdr_index::Freshness;
 use cmdr_index::media_index::events::MediaEnrichTerminalReason;
 use cmdr_index::{
     ActivityPhase, CoveragePhase, Diagnostic, EventSink, IndexErrorReport, IndexEvent, IndexEventKind,
-    MemoryWatchdogAction, RescanReason, ScanRunKind,
+    MemoryWatchdogAction, RescanReason, ScanRunKind, StepsAheadMs,
 };
 
 use walk_announcer::WalkAnnouncer;
@@ -74,25 +74,6 @@ pub struct IndexScanStartedEvent {
     /// What the steps after each one took on the last completed run of this kind:
     /// the remembered half of the overall "~X left".
     pub steps_ahead_ms: StepsAheadMs,
-}
-
-/// The remembered time left after each checklist step finishes, keyed by the
-/// frontend's step kinds. The frontend adds its live estimate for the active
-/// step to the entry for that step, and shows no overall figure where the entry
-/// is `None` (no history for a step still ahead, or a step this run doesn't
-/// have). The sum and its honesty gate are the index crate's
-/// (`lifecycle/steps_ahead.rs`); this only renames the keys for the wire.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct StepsAheadMs {
-    /// Left once the walk (find files) is done.
-    pub find_files: Option<u64>,
-    /// Left once the file list is saved (or updated, on a change check).
-    pub save_file_list: Option<u64>,
-    /// Left once folder sizes are computed.
-    pub compute_folder_sizes: Option<u64>,
-    /// Left once the catch-up step is done.
-    pub catch_up: Option<u64>,
 }
 
 /// A drive's first index moved on to its next phase.

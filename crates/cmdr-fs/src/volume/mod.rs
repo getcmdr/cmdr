@@ -3011,6 +3011,8 @@ mod connection_reporter;
 pub mod content_compare;
 pub mod descent;
 pub mod dot_dot;
+pub mod eject;
+pub mod eject_holders;
 mod entry_kind;
 mod error;
 mod favorite_target;

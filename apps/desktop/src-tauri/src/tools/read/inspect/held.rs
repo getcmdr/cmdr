@@ -30,7 +30,7 @@ use cmdr_fs::volume::{ListingProgress, Volume, VolumeError, VolumeRandomReader};
 use cmdr_grants::Containment;
 
 use super::modified_secs;
-use crate::grants::scope::{AgentScope, plain};
+use cmdr_agent_tools::granted::scope::{AgentScope, plain};
 use cmdr_viewer::encoding::FileEncoding;
 use cmdr_viewer::headless::{HeadlessBackend, open_scan_backend, open_text_backend};
 use cmdr_viewer::media::{read_image_dimensions, read_source_image_dimensions};

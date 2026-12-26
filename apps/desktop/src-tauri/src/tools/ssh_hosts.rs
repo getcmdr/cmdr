@@ -9,7 +9,8 @@
 use serde_json::{Value, json};
 
 use super::{ToolResult, fit_to_result_budget};
-use crate::network::ssh_config::{SshHost, ssh_hosts_now};
+use crate::network::ssh_config::ssh_hosts_now;
+use cmdr_saved_servers::SshHost;
 
 /// The most names one answer holds. A person's config has dozens.
 const MAX_NAMES: usize = 200;
@@ -37,7 +38,7 @@ fn names_answer(hosts: &[SshHost]) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::network::ssh_config::SshProxy;
+    use cmdr_saved_servers::SshProxy;
 
     fn host(alias: &str) -> SshHost {
         SshHost {

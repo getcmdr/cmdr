@@ -24,6 +24,7 @@ use std::time::{Duration, Instant};
 
 use crate::ignore_poison::IgnorePoison;
 use cmdr_operations::{LifecycleStatus, OperationSnapshot, Operations, WriteOperationType};
+pub(crate) use cmdr_operations::{QuitAnswer, QuitOutcome};
 
 /// How long the dialog counts down before the gate quits on its own.
 ///
@@ -64,50 +65,6 @@ pub struct QuitRequested {
 /// lie. Kebab-cases to `quit-called-off`.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type, tauri_specta::Event)]
 pub struct QuitCalledOff;
-
-/// What the caller of [`QuitGate::request_quit`] should do about the quit it was
-/// handed.
-#[derive(Debug, Clone)]
-pub(crate) enum QuitOutcome {
-    /// Nothing to lose, or the decision is already made: let the exit through.
-    Proceed,
-    /// The gate is asking the user. Prevent the exit (and the window close);
-    /// the gate ends the process itself once it has an answer or its deadline.
-    Held {
-        /// What's holding it, the same list the dialog is showing. A caller that
-        /// isn't a window (the `quit` tool) has no other way to learn what it
-        /// would be interrupting.
-        operations: Vec<OperationSnapshot>,
-        /// Milliseconds left before the gate quits on its own. On a second
-        /// request this is what's LEFT of the countdown already running, not a
-        /// fresh one.
-        countdown_ms: u32,
-    },
-}
-
-impl QuitOutcome {
-    /// Whether the exit has to be prevented. The two app-level entry points act
-    /// on nothing else.
-    pub(crate) fn is_held(&self) -> bool {
-        matches!(self, Self::Held { .. })
-    }
-}
-
-/// What [`QuitGate::confirm`] / [`QuitGate::cancel`] did with the answer.
-///
-/// Either answer can arrive late or never, and the gate's own deadline may have
-/// claimed the decision first. A caller that can't see the dialog (an agent over
-/// MCP) has nothing else to tell it whether its answer landed, so the outcome is
-/// returned rather than dropped.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum QuitAnswer {
-    /// The gate was holding a quit, and this answer decided it.
-    Answered,
-    /// Nothing was pending: no quit was held, or the decision was already made
-    /// (the countdown ran out, or another surface answered first).
-    NoQuitPending,
-}
 
 /// The two durations, injectable so a test doesn't sit through the real ones.
 pub(crate) struct QuitTimings {

@@ -5,7 +5,8 @@
 use cmdr_fs::volume::VolumeId;
 use tauri::AppHandle;
 
-use crate::media_index_state::{MediaIndexVolumeState, OVERLAY_QUERIES, resolve_enabled_volumes, volume_state};
+use crate::media_index_state::{OVERLAY_QUERIES, resolve_enabled_volumes, volume_state};
+use cmdr_index::MediaIndexVolumeState;
 use cmdr_index::media_index::coverage;
 use cmdr_index::media_index::gate;
 use cmdr_index::media_index::network::config as network_config;

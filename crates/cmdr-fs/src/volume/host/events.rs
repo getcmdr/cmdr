@@ -71,6 +71,15 @@ pub enum SecurityRefusal {
     NegotiationInvalid,
 }
 
+/// One connection transition a backend reported, as the backend-side sink saw it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConnectionNews {
+    /// The volume it's about.
+    pub volume_id: VolumeId,
+    /// Where its connection went.
+    pub connection: VolumeConnection,
+}
+
 /// Where a backend's typed events go.
 ///
 /// Cmdr answers this from the app's event layer, where the Tauri payload types

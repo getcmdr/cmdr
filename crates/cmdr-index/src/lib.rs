@@ -48,6 +48,7 @@ pub mod media_index;
 // removes the files the three subsystems keep per volume.
 mod drive_index_relocation;
 mod fingerprint;
+mod said;
 mod volume_files;
 
 //noinspection RsUnusedImport
@@ -112,6 +113,7 @@ pub use indexing::read::expected_totals::ExpectedTotals;
 pub use indexing::scanner::CoveredEntry;
 pub use indexing::store::IndexFailure;
 pub use indexing::volume::{IndexVolumeKind, ROOT_VOLUME_ID};
+pub use said::{EnableIndexingOutcome, MediaIndexVolumeState, StepsAheadMs};
 
 /// A look at a few images through the indexing engine with nothing stored: what Ask Cmdr sees
 /// in a photo while image indexing is off. At the root because `media_index`'s public files

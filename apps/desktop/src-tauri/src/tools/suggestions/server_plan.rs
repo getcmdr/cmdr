@@ -10,9 +10,9 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::problem::NameRule;
-use crate::network::ssh_config::SshHost;
 use cmdr_main_db::proposals::{ServerDraft, ServerEdit};
 use cmdr_main_db::types::DraftProtocol;
+use cmdr_saved_servers::SshHost;
 use cmdr_saved_servers::server_fields;
 use cmdr_suggested_ops::server::{AddClash, SFTP_PORT, SMB_PORT, SavedServers};
 

@@ -20,7 +20,7 @@ fn agent() -> AgentRef {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_engines_own_event_ends_an_entry_and_a_queued_one_stays() {
-    let ops = Arc::clone(agent_ops::agent_ops());
+    let ops = Arc::clone(crate::grants::agent_ops::agent_ops());
     let seam = AppOperationCredit::over(app_engine().clone(), Arc::clone(&ops));
     let fixture = QueuedOperationFixture::park_on(app_engine(), "credit-seam");
     let waiting = fixture.queued_id().clone();

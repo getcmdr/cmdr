@@ -69,6 +69,7 @@ use unmount_tool::UnmountVerb;
 // The whole vocabulary, so a caller reaches `eject::EjectError` rather than
 // knowing which file inside the module holds it.
 pub use answers::*;
+pub use cmdr_fs::volume::eject::{EjectError, EjectOutcome, EjectScope, EjectStep};
 pub(crate) use deadlines::INDEX_STOP_DEADLINE;
 pub use escalate::{TakenDown, take_down_smb_mount, take_down_smb_volume};
 #[cfg(target_os = "macos")]

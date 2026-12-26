@@ -193,6 +193,7 @@ mod locked_sources_slot;
 mod put_back;
 mod put_back_waits;
 mod queued_sources;
+mod quit_answers;
 mod raised_totals;
 mod refused_destination;
 mod refused_name;
@@ -293,6 +294,7 @@ pub use handle::OperationsBuilder;
 /// Why a second `Operations::claim_ledger` refused.
 pub use in_flight_temps::AlreadyClaimed;
 pub use left_behind::LeftBehind;
+pub use quit_answers::{QuitAnswer, QuitOutcome};
 
 // The two event sink seams. The app builds its Tauri-backed answers
 // (`TauriEventSink`, `TauriScanPreviewSink`) and hands them to a start; the

@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use super::{ToolError, ToolResult};
 use crate::tools::refusal_tokens::{self, RefusalToken};
-use crate::volume_lifecycle::eject::{EjectError, EjectScope};
+use cmdr_fs::volume::eject::{EjectError, EjectScope};
 
 pub async fn execute_eject(params: &Value) -> ToolResult {
     let volume_id = params
@@ -69,8 +69,8 @@ pub async fn execute_eject(params: &Value) -> ToolResult {
 /// What a teardown did, as the tag an agent branches on.
 ///
 /// Exhaustive on purpose: a new outcome doesn't compile until it answers.
-fn outcome_tag(outcome: crate::volume_lifecycle::eject::EjectOutcome) -> &'static str {
-    use crate::volume_lifecycle::eject::EjectOutcome;
+fn outcome_tag(outcome: cmdr_fs::volume::eject::EjectOutcome) -> &'static str {
+    use cmdr_fs::volume::eject::EjectOutcome;
 
     match outcome {
         EjectOutcome::DeviceDisconnected => "deviceDisconnected",
@@ -83,8 +83,8 @@ fn outcome_tag(outcome: crate::volume_lifecycle::eject::EjectOutcome) -> &'stati
 }
 
 /// The human half of a successful answer, for someone reading the transcript.
-fn success_message(outcome: crate::volume_lifecycle::eject::EjectOutcome, volume_id: &str) -> String {
-    use crate::volume_lifecycle::eject::EjectOutcome;
+fn success_message(outcome: cmdr_fs::volume::eject::EjectOutcome, volume_id: &str) -> String {
+    use cmdr_fs::volume::eject::EjectOutcome;
 
     match outcome {
         EjectOutcome::DeviceDisconnected => format!("Disconnected the device behind {volume_id}."),

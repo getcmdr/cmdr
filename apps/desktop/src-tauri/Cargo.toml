@@ -746,6 +746,8 @@ cmdr-operation-log = { path = "../../../crates/cmdr-operation-log", features = [
 cmdr-main-db = { path = "../../../crates/cmdr-main-db", features = ["testing"] }
 # The rings' test-only writes.
 cmdr-ui-state = { path = "../../../crates/cmdr-ui-state", features = ["testing"] }
+# The one granted lookup, which exists in test builds alone.
+cmdr-agent-tools = { path = "../../../crates/cmdr-agent-tools", features = ["testing"] }
 # The counting fake index and the selector the suggestion cells share.
 cmdr-suggested-ops = { path = "../../../crates/cmdr-suggested-ops", features = ["testing"] }
 # The write engine's test scaffolding: an engine of a cell's own

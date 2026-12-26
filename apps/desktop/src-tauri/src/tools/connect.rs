@@ -32,7 +32,7 @@ use crate::tools::from_app::from_app;
 use std::time::Duration;
 
 use cmdr_fs::volume::ConnectionState;
-use cmdr_fs::volume::host::events::VolumeConnection;
+use cmdr_fs::volume::host::events::{ConnectionNews, VolumeConnection};
 use futures_util::future::{BoxFuture, FutureExt};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -40,14 +40,14 @@ use tauri::{AppHandle, Runtime};
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
-use crate::saved_servers::{SavedPlaceDial, SavedPlaceRefusal, ServerConnectOutcome};
 use crate::tools::agent_path::scoped::outside_grant;
 use crate::tools::policy::ToolCtx;
 use crate::tools::resources::granted::GrantedViews;
 use crate::tools::{ToolError, ToolResult};
-use crate::volume_registry::{ConnectionNews, connection_news};
+use crate::volume_registry::connection_news;
 use cmdr_agent_tools::place::{RootSources, Via, VolumeFacts, volume_root};
 use cmdr_fs::location::Location;
+use cmdr_saved_servers::{SavedPlaceDial, SavedPlaceRefusal, ServerConnectOutcome};
 
 /// How long a call waits for a dropped volume's reconnect to settle. The backoff
 /// cycle's first attempt goes out after 2 s; past this the model is told it's still

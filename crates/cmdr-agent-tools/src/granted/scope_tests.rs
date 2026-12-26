@@ -4,10 +4,10 @@
 
 use std::os::unix::fs::symlink;
 
-use cmdr_agent_tools::place::{IndexSources, VolumeFact};
+use crate::place::{IndexSources, VolumeFact};
 
 use super::*;
-use crate::test_support::TestDir;
+use cmdr_fs::testing::TestDir;
 
 fn fact(id: &str, root: &Path, kind: VolumeKind) -> VolumeFact {
     VolumeFact {
@@ -206,20 +206,4 @@ fn each_os_names_its_own_lent_folders_and_only_a_mac_carves_out_library_and_the_
         );
         assert!(carve_outs(os, home).is_empty());
     }
-}
-
-#[test]
-fn this_computer_has_a_ground_of_its_own() {
-    let volumes = VolumeFacts {
-        volumes: vec![fact("root", Path::new("/"), VolumeKind::Local)],
-        mount_areas: Vec::new(),
-    };
-    let (_, ground) = read_this_computer(&volumes, &|_| true).expect("a home and a mount table");
-    let home = dirs::home_dir()
-        .and_then(|home| home.canonicalize().ok())
-        .expect("a home");
-    assert_eq!(
-        ground.volume_at(&home.join("x")).expect("a place").0.volume,
-        root_volume_id()
-    );
 }

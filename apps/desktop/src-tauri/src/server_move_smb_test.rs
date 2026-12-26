@@ -291,7 +291,7 @@ fn unregister(ids: &[&str]) {
 
 fn refused() -> EjectError {
     EjectError::UnmountRefused {
-        holders: eject::holders::HolderScan::Incomplete { named: Vec::new() },
+        holders: cmdr_fs::volume::eject_holders::HolderScan::Incomplete { named: Vec::new() },
         detail: "diskutil unmount: dissented by PID 4242 (Preview)".to_string(),
     }
 }

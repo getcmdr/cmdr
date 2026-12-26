@@ -13,9 +13,12 @@ mod imp;
     dead_code,
     reason = "a build runs on one OS, and only macOS and Linux tests name the others"
 )]
-pub(crate) enum Os {
+pub enum Os {
+    /// A Mac.
     Macos,
+    /// Windows.
     Windows,
+    /// Any Linux.
     Linux,
 }
 
@@ -25,4 +28,4 @@ fn _signatures() {
 }
 
 /// The OS Cmdr runs on.
-pub(super) use imp::this_os;
+pub use imp::this_os;

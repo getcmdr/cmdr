@@ -12,11 +12,11 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::{ToolError, ToolResult};
-use crate::managed_policy::ManagedAiRefusal;
 use crate::tools::refusal_tokens::{self, RefusalToken};
 use cmdr_agent_tools::read::{row_limit, run_search, shape_ai_search, wait_budget};
 use cmdr_agent_tools::zone::summarize_query;
 use cmdr_search::run::AnswerEnding;
+use cmdr_search::translate::{AiTranslateError, ManagedAiRefusal, TranslateResult};
 use cmdr_search::{PatternType, SearchQuery};
 
 /// The least time worth starting `ai_search`'s widened retry with. Below it the
@@ -27,7 +27,7 @@ const FALLBACK_FLOOR: Duration = Duration::from_secs(2);
 /// Build a `SearchQuery` from a `TranslateResult`, merging in caller-provided scope
 /// and the LLM-suggested scope, then applying system directory exclusions.
 fn build_search_query_from_translate(
-    translate_result: &crate::ai::search_translation::TranslateResult,
+    translate_result: &TranslateResult,
     scope_str: Option<&str>,
     limit: u32,
 ) -> SearchQuery {
@@ -92,8 +92,8 @@ fn managed_ai_token(rule: Option<ManagedAiRefusal>) -> RefusalToken {
 /// The tool error for a translate refusal, chosen by the TYPED kind (no string-matching): the
 /// not-set-up and not-allowed cases get a clear, actionable message instead of the
 /// error-copy-rule-banned "failed".
-fn translate_refusal(e: &crate::ai::AiTranslateError) -> ToolError {
-    use crate::ai::translate_error::AiTranslateErrorKind as K;
+fn translate_refusal(e: &AiTranslateError) -> ToolError {
+    use cmdr_search::translate::AiTranslateErrorKind as K;
     match e.kind {
         K::Off | K::NotConfigured => ToolError::invalid_params(format!(
             "AI isn't set up yet. Configure an AI provider in {} > AI, then run ai_search again.",
@@ -247,7 +247,6 @@ mod tests {
     /// "PDFs tagged red" from an agent has to filter by the tag, as the dialog's own AI search does.
     #[test]
     fn the_tags_the_translator_named_reach_the_search() {
-        use crate::ai::search_translation::TranslateResult;
         use cmdr_search::translate::{TranslateDisplay, TranslatedQuery};
         let translated = TranslateResult {
             query: TranslatedQuery {
@@ -308,7 +307,7 @@ mod tests {
     /// (tell the user) rather than a sentence to parse.
     #[test]
     fn a_missing_cloud_consent_is_a_typed_refusal_for_the_client() {
-        use crate::ai::{AiTranslateError, AiTranslateErrorKind};
+        use cmdr_search::translate::AiTranslateErrorKind;
         let err = translate_refusal(&AiTranslateError::new(AiTranslateErrorKind::NoCloudConsent, "detail"));
         assert_eq!(err.code, ToolError::invalid_params("").code);
         assert_eq!(err.data, Some(json!({ "refusal": "cloudAiNotAllowed" })));
@@ -318,7 +317,6 @@ mod tests {
     /// tell the user why, and that nobody in the app can change it.
     #[test]
     fn a_managed_rules_token_is_its_serde_name() {
-        use crate::managed_policy::ManagedAiRefusal;
         for rule in [
             ManagedAiRefusal::AiOff,
             ManagedAiRefusal::CloudAiOff,
@@ -335,8 +333,6 @@ mod tests {
 
     #[test]
     fn a_managed_refusal_is_typed_by_its_rule() {
-        use crate::ai::AiTranslateError;
-        use crate::managed_policy::ManagedAiRefusal;
         for (refusal, reason) in [
             (ManagedAiRefusal::AiOff, "aiOff"),
             (ManagedAiRefusal::CloudAiOff, "cloudAiOff"),

@@ -448,7 +448,7 @@ async fn resolve_dot_dots(paths: Vec<PathBuf>) -> (Vec<PathBuf>, Option<RevealNo
             continue;
         }
         let answer = match path.to_str() {
-            Some(text) => crate::go_to_path::AppHost::registry()
+            Some(text) => crate::go_to_path::registry()
                 .resolve_typed(text, None, TypedBy::PersonViaCommandLine)
                 .await
                 .map_err(|refusal| match refusal {

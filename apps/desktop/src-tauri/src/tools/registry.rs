@@ -39,7 +39,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::platform::PlatformCapabilities;
+use cmdr_fs::platform_capabilities::PlatformCapabilities;
 
 /// A tool definition: the registry's output type, one `tools/list` element (serde `camelCase`, so
 /// `input_schema` serializes as `inputSchema`).

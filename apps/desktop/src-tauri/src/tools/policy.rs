@@ -671,7 +671,7 @@ mod tests {
 
     #[test]
     fn a_socket_context_pairs_the_standing_with_the_agent_from_one_lookup() {
-        let lookup = crate::grants::lookup(None);
+        let lookup = cmdr_agent_tools::granted::Lookup::ungranted(None);
         let ctx = ToolCtx::for_socket(lookup, CancellationToken::new());
         assert_eq!(
             ctx.caller(),

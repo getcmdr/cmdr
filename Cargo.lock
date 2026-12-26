@@ -2155,6 +2155,7 @@ dependencies = [
  "cmdr-fs",
  "cmdr-nfs",
  "cmdr-s3",
+ "cmdr-sftp",
  "cmdr-webdav",
  "log",
  "serde",

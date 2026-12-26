@@ -16,13 +16,13 @@ use cmdr_fs::typed_path::TypedPathRefusal;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_operations::{VolumeScanError, WriteOperationError};
 
-use crate::go_to_path::AppHost;
 pub(crate) use crate::location::path_volume::routes_over_its_parent;
 use crate::volume_registry::get_volume_manager;
 pub(crate) use crate::wire_path::{
     WirePathRefused, app_path, has_dot_dot_name, local, native, on_volume, pre_check_path, pre_check_paths,
     read_on_volume, refused, start_path, start_paths,
 };
+use cmdr_fs::typed_path_host::AppHost;
 
 /// A destination box's text (VOLUME-RELATIVE or absolute, typed by a person) anchored on the
 /// volume rooted at `root`, through the typed `anchor_at_root`: `/photos` on a share is

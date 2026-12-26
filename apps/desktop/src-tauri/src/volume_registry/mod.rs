@@ -46,7 +46,7 @@ mod root_move;
 
 pub(crate) use archive_routing::ArchiveWritability;
 pub(crate) use git_routing::volume_holds_real_repos;
-pub use reconnects::{ArrivalOnReconnect, ConnectionNews, connection_news};
+pub use reconnects::{ArrivalOnReconnect, connection_news};
 #[cfg(target_os = "macos")]
 pub use root_move::RootMove;
 pub use root_replace::RootReplacement;

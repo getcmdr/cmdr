@@ -27,10 +27,10 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::{ToolError, ToolResult};
-use crate::media_index_state::MediaIndexVolumeState;
 use crate::tools::resources::volumes::{VolumeKind, snapshot_volumes};
 use crate::tools::sensitive::{Protected, classify, note_refusal, refuse_private_key_text};
 use cmdr_agent_tools::ContentTool;
+use cmdr_index::MediaIndexVolumeState;
 use cmdr_index::media_index::read::{MediaIndex, OcrHit, SemanticHit, TagHit};
 
 /// The default hit cap when the caller doesn't specify one, and the hard ceiling on any

@@ -2,30 +2,14 @@
 //! model, for the dialog (`commands::search`) and the `ai_search` tool alike. The prompt and the
 //! builders are `crate::search::ai`'s; the reply's parser is `cmdr_search::translate`'s.
 
-use cmdr_search::translate::{self, TranslateDisplay, TranslatedQuery};
+use cmdr_search::translate::{self, TranslateResult};
 use genai::chat::ChatOptions;
-use serde::Serialize;
 
 use super::llm_log::LlmLogContext;
 use super::manager;
 use super::translate::translate_once;
 use super::translate_error::AiTranslateError;
 use crate::search::ai;
-
-/// Human-readable field values returned alongside the structured query.
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct TranslateResult {
-    pub query: TranslatedQuery,
-    pub display: TranslateDisplay,
-    pub caveat: Option<String>,
-    /// Short, breadcrumb-friendly title for this search (max 40 chars, sentence
-    /// case). The LLM produces it; the frontend stores it on the snapshot and
-    /// renders it in the search-results pane breadcrumb. `None` when the LLM
-    /// omitted the label or the fallback path ran (raw-keywords retry); the
-    /// frontend falls back to the original natural-language prompt.
-    pub label: Option<String>,
-}
 
 /// `commands::search::translate_search_query` for any runtime: the MCP `ai_search` tool drives the same cloud
 /// call, so it resolves the backend (and so the cloud consent gate) the same way.
@@ -96,6 +80,7 @@ pub async fn translate_search_query_with<R: tauri::Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_search::translate::{TranslateDisplay, TranslatedQuery};
 
     #[test]
     fn test_translate_result_serialization() {

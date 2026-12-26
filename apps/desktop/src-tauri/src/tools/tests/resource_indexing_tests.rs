@@ -1,13 +1,13 @@
 //! Tests for the `cmdr://indexing` builder: pure formatting helpers plus the
 //! per-volume text builders over injected snapshots (no live index needed).
 
-use crate::events::index_mapping::StepsAheadMs;
 use crate::tools::resources::indexing::{
     VolumeIndexingDebug, VolumeIndexingSnapshot, build_indexing_text, build_volume_debug_text, format_duration_human,
     freshness_token, status_token,
 };
 use cmdr_index::ActivityPhase;
 use cmdr_index::Freshness;
+use cmdr_index::StepsAheadMs;
 
 #[test]
 fn test_format_duration_human() {

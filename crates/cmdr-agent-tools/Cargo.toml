@@ -11,6 +11,11 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# "This is a test build." Consumers turn it on through a dev-dependency, which keeps it off in every shipped
+# build. It publishes `Lookup::granted_for_test`, the one granted lookup until the app keeps grants.
+testing = []
+
 [dependencies]
 # The card an `about_item` lookup hands back (`ModelCard`) and the rows it names (`FactKind`):
 # the one projection "Tell me about this" and the agent share.
