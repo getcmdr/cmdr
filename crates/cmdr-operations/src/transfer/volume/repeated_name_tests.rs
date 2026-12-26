@@ -11,7 +11,7 @@
 //! as `a.jpg` and still reads as itself, the way a device's object does.
 
 use super::copy::copy_volumes_with_progress;
-use super::links_last_test_support::FoldingDisk;
+use super::folding_disk_test_support::FoldingDisk;
 use super::rename_merge_test_support::make_state;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;

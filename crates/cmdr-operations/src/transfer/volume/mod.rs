@@ -29,6 +29,8 @@ mod extract_quarantine;
 // scope, so the child's links to its own items break.
 mod folder_metadata;
 mod folders_that_stay;
+#[cfg(test)]
+mod folding_disk_test_support;
 mod free_folder_name;
 mod held_file;
 mod held_sweeps;

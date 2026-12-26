@@ -11,7 +11,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::{Initiator, SkipReason};
 
-use super::super::links_last_test_support::{FoldingDisk, Scene, tree};
+use super::super::folding_disk_test_support::FoldingDisk;
+use super::super::links_last_test_support::{Scene, tree};
 use crate::event_sinks::CollectorEventSink;
 use crate::source_binding::SourceFingerprint;
 use crate::testing::TestOperations;

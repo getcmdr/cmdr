@@ -12,7 +12,8 @@ use cmdr_archive::test_fixtures::{LinkItem, LinksFormat};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 
-use super::super::links_last_test_support::{Change, FoldingDisk, Scene, tree};
+use super::super::folding_disk_test_support::{Change, FoldingDisk};
+use super::super::links_last_test_support::{Scene, tree};
 use crate::event_sinks::{CollectorEventSink, SinkDecorator};
 use crate::host::{Grounds, OperationEventSink, ProtectedEntries};
 use crate::state::OperationIntent;
