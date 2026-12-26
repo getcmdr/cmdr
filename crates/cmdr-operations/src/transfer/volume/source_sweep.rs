@@ -384,7 +384,9 @@ impl Sweep<'_> {
                             left.appeared += 1;
                             Ok(true)
                         }
-                        Some(before) => match before.compare(&Stamp::of_source(&**self.volume, entry)) {
+                        Some(before) => match before
+                            .compare(&Stamp::of_source_since(before, &**self.volume, &path_app, entry).await)
+                        {
                             StillThe::Changed => {
                                 left.changed += 1;
                                 Ok(true)
@@ -738,11 +740,14 @@ async fn look_at_file(sweep: &Sweep<'_>, file: &AppPath, before: Option<Stamp>) 
         Err(VolumeError::NotFound(_)) => return Ok(FileNow::Gone),
         Err(e) => return Err(e).at_source(file),
     };
-    let now_stamp = Stamp::of_source(&**sweep.volume, &now);
-    Ok(match before.map(|before| before.compare(&now_stamp)) {
-        None | Some(StillThe::Changed) => FileNow::Changed,
-        Some(StillThe::CantTell) => FileNow::Unproven,
-        Some(StillThe::Same) => match sweep.held {
+    let Some(before) = before else {
+        return Ok(FileNow::Changed);
+    };
+    let now_stamp = Stamp::of_source_since(&before, &**sweep.volume, file, &now).await;
+    Ok(match before.compare(&now_stamp) {
+        StillThe::Changed => FileNow::Changed,
+        StillThe::CantTell => FileNow::Unproven,
+        StillThe::Same => match sweep.held {
             Some(held) if !held.holds_listed_flags(&**sweep.volume, &now) => FileNow::NotHeld,
             _ => FileNow::Unchanged,
         },

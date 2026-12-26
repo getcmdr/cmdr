@@ -85,7 +85,7 @@ impl Sweep<'_> {
                 _ => self.ask_again(file).await?,
             };
             match (now, ledger.files.get(file)) {
-                (Now::Row(row), Some(before)) => match self.judge(before, &row, asked_alone) {
+                (Now::Row(row), Some(before)) => match self.judge(before, file, &row, asked_alone).await {
                     StillThe::Same
                         if self
                             .held
@@ -120,13 +120,13 @@ impl Sweep<'_> {
         Ok(look)
     }
 
-    /// Whether the file `now` describes is still what the move carried. `by_a_stat`: it's a stat's
+    /// Whether `file`, which `now` describes, is still what the move carried. `by_a_stat`: it's a stat's
     /// answer about a file that a listing had cleared.
-    fn judge(&self, before: &Stamp, now: &FileEntry, by_a_stat: bool) -> StillThe {
+    async fn judge(&self, before: &Stamp, file: &AppPath, now: &FileEntry, by_a_stat: bool) -> StillThe {
         if now.is_directory || now.is_symlink {
             return StillThe::Changed;
         }
-        let now = Stamp::of_source(&**self.volume, now);
+        let now = Stamp::of_source_since(before, &**self.volume, file, now).await;
         if by_a_stat {
             before.compare_with_a_stat(&now)
         } else {

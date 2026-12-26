@@ -8,6 +8,7 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::{FileEntry, ListedNode};
 use cmdr_fs::metadata::{CarriedMetadata, UserFlags};
 use cmdr_fs::os_error::OsErrorClass;
@@ -150,19 +151,42 @@ impl Stamp {
     }
 
     /// [`Self::of_listed`] for an original a move carries off `volume`, with the inode a phone or a
-    /// hard-linked local file has too. A local disk always has a date, so its epoch 0 is one.
+    /// hard-linked local file has too. A local disk always has a date, so its epoch 0 is one, and a
+    /// row without one means a date before 1970, which no row can hold: a save would bring a later one.
     ///
     /// ❌ Not for a look kept past the operation: a phone numbers its files anew each time it connects.
     pub(crate) fn of_source(volume: &dyn Volume, entry: &FileEntry) -> Self {
+        let modified_at = if volume.supports_local_fs_access() {
+            Some(entry.modified_at.unwrap_or_default())
+        } else {
+            entry.modified_at.filter(|seconds| *seconds > 0)
+        };
         Self::Listed(ListedStamp {
             size: entry.size,
             is_link: entry.is_symlink,
-            modified_at: entry
-                .modified_at
-                .filter(|seconds| *seconds > 0 || volume.supports_local_fs_access()),
+            modified_at,
             node: entry.node_id,
             inode: entry.inode,
         })
+    }
+
+    /// [`Self::of_source`] for the file at `path` that looked like `before` earlier in the move.
+    ///
+    /// ❗ A local row numbers a file only while it has several names, so deleting the others takes the
+    /// number out of the last one's row. That's no save, but a file saved by rename loses it too, so
+    /// the disk is asked which file is there.
+    pub(crate) async fn of_source_since(before: &Self, volume: &dyn Volume, path: &AppPath, entry: &FileEntry) -> Self {
+        let now = Self::of_source(volume, entry);
+        match (before, now) {
+            (Self::Listed(ListedStamp { inode: Some(_), .. }), Self::Listed(row @ ListedStamp { inode: None, .. })) => {
+                let node = volume.node_identity(path).await.ok().flatten();
+                Self::Listed(ListedStamp {
+                    inode: node.map(|node| node.inode),
+                    ..row
+                })
+            }
+            _ => now,
+        }
     }
 
     /// The local file at `path` by what `metadata`, its own `lstat`, says alone: its change time and

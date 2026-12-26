@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::event_sinks::CollectorEventSink;
+use crate::removal::{Stamp, StillThe};
 use crate::testing::{TestOperations, app_path_buf, app_path_bufs};
 use crate::types::AppearedDuringMove;
 use cmdr_fs::entry::{FileEntry, ListedNode};
@@ -310,4 +311,97 @@ async fn a_file_without_a_date_stays() {
         assert_eq!((stayed.changed_count, stayed.unproven_count), (0, 1), "{picked}");
         assert_eq!(stayed.folder_name, "docs", "{picked}");
     }
+}
+
+/// Moves the local folder `folder` to another volume, and answers what the completion says stayed.
+async fn move_local_folder(folder: &std::path::Path) -> Option<AppearedDuringMove> {
+    let engine = TestOperations::new();
+    let mut state = engine.new_operation_state(Duration::ZERO);
+    state.barriers = cmdr_fs::durable::DeviceBarriers::with_interval(Duration::MAX);
+    let events = Arc::new(CollectorEventSink::new());
+    let source = cmdr_local::LocalVolume::local_folder(
+        "Source",
+        folder.parent().expect("the folder has a parent"),
+        crate::host::testing::pane_order_host(),
+    );
+    let dest = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
+    move_volumes_with_progress(
+        events.clone(),
+        "op-last-look-local",
+        &Arc::new(state),
+        Arc::new(source) as Arc<dyn Volume>,
+        &[crate::testing::app_path_of(folder)],
+        dest as Arc<dyn Volume>,
+        &app_path_buf("/"),
+        &VolumeCopyConfig::default(),
+    )
+    .await
+    .expect("the move completes");
+    let complete = events.complete.lock_ignore_poison();
+    complete[0].appeared_during_move.clone()
+}
+
+/// ❗ Two names of one file on a local disk: deleting the first leaves the second with one link
+/// less, which is no save. It used to read as one, and the second original stayed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hard_links_to_one_local_file_all_go() {
+    let dir = cmdr_fs::testing::TestDir::new("last_look_hard_links");
+    let folder = dir.join("docs");
+    std::fs::create_dir_all(folder.join("inner")).expect("mkdir");
+    std::fs::write(folder.join("a.txt"), b"one file").expect("seed");
+    for link in ["b.txt", "inner/c.txt"] {
+        std::fs::hard_link(folder.join("a.txt"), folder.join(link)).expect("link");
+    }
+
+    let stayed = move_local_folder(&folder).await;
+
+    assert!(stayed.is_none(), "nobody touched them: {stayed:?}");
+    assert!(!folder.exists());
+}
+
+/// A local file dated before 1970 has a date, though a row can't hold it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_local_file_dated_before_1970_goes() {
+    let dir = cmdr_fs::testing::TestDir::new("last_look_before_1970");
+    let folder = dir.join("docs");
+    std::fs::create_dir(&folder).expect("mkdir");
+    let old = std::fs::File::create(folder.join("old.txt")).expect("seed");
+    old.set_modified(std::time::UNIX_EPOCH - Duration::from_secs(86_400))
+        .expect("date it");
+    drop(old);
+
+    let stayed = move_local_folder(&folder).await;
+
+    assert!(stayed.is_none(), "nobody touched it: {stayed:?}");
+    assert!(!folder.exists());
+}
+
+/// ❗ The other name's delete can't hide a save by rename: the name holds another file then, and its
+/// date here is the old one, to the second.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_hard_linked_file_replaced_by_another_one_reads_as_changed() {
+    let dir = cmdr_fs::testing::TestDir::new("last_look_hard_link_replaced");
+    let dated = std::time::UNIX_EPOCH + Duration::from_secs(DATED);
+    let write = |name: &str, bytes: &[u8]| {
+        let path = dir.join(name);
+        std::fs::write(&path, bytes).expect("seed");
+        let file = std::fs::File::options().write(true).open(&path).expect("open");
+        file.set_modified(dated).expect("date it");
+        path
+    };
+    let (a, b) = (write("a.txt", b"old!"), dir.join("b.txt"));
+    std::fs::hard_link(&a, &b).expect("link");
+    let volume = cmdr_local::LocalVolume::local_folder("Source", dir.join(""), crate::host::testing::pane_order_host());
+    let path = crate::testing::app_path_of(&b);
+    let before = Stamp::of_source(&volume, &volume.get_metadata(&path).await.expect("a row"));
+
+    std::fs::remove_file(&a).expect("the other name goes");
+    let row = volume.get_metadata(&path).await.expect("a row");
+    let now = Stamp::of_source_since(&before, &volume, &path, &row).await;
+    assert_eq!(before.compare(&now), StillThe::Same);
+
+    std::fs::rename(write("new.txt", b"new!"), &b).expect("save by rename");
+    let row = volume.get_metadata(&path).await.expect("a row");
+    let now = Stamp::of_source_since(&before, &volume, &path, &row).await;
+    assert_eq!(before.compare(&now), StillThe::Changed);
 }

@@ -2202,9 +2202,14 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
 - **`CantTell`**: nothing differs, but the size or the date is missing. Two missing dates are equal and say nothing. ❗
   It keeps the file, unless the caller writes down beside the call why it may go.
 
-Epoch 0 on a server's row is a missing date. A link needs no size: a local disk gives it none, and it holds nothing but
-where it leads. A missing node number is none of this: most servers have none, so it only counts when one look has it.
+Epoch 0 on a server's row is a missing date. On a local disk's it's a date, and so is none at all, which there means
+before 1970 (`Stamp::of_source`). A link needs no size: a local disk gives it none, and it holds nothing but where it
+leads. A missing node number is none of this: most servers have none, so it only counts when one look has it.
 `compare_with_a_stat` allows for a stat that has none where the listing did (SMB).
+
+A local row gives a file's inode only while the file has several names. So once a move has deleted the others, the last
+one's row has lost it, and `Stamp::of_source_since` asks the disk which file is there. ❌ Never let the missing inode
+pass by itself: a save by rename takes it away too.
 
 `Stamp::shows_a_save_after` is a second question: whether the date is old enough that a later save can't land on the
 same step of the clock. A compress asks it, for its delete may come hours later.

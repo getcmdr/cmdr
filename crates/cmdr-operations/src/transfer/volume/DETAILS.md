@@ -1461,10 +1461,10 @@ stays, and so does a file its volume won't answer for. The same three ways as th
   times as long as it took (`removal/listing_age.rs`).
 
 A file that's gone by then isn't deleted by its name, for a new one could have turned up there, but the history has it.
-For a move into a zip, what the original wears is asked first, since that takes longer. Pinned by
-`move_last_look_tests.rs`. ❌ Not covered: a file saved moments before the move read it and once more within the same
-second, on a server that numbers nothing. A compress keeps such young files; a move doesn't, or a fresh download would
-always stay behind.
+For a move into a zip, what the original wears is asked first, since that takes longer. The files go one after another
+here, so the looks do too, where a compress's originals go up to 16 at a time. Pinned by `move_last_look_tests.rs`. ❌
+Not covered: a file saved moments before the move read it and once more within the same second, on a server that numbers
+nothing. A compress keeps such young files; a move doesn't, or a fresh download would always stay behind.
 
 **A source share that drops under the sweep is waited for, then swept again from the top.** `sweep_carried_source` runs
 inside `through_outages` (`../volume_outage.rs`, the wait every transfer step takes), with the whole sweep as the item
