@@ -124,7 +124,12 @@ impl Move {
     }
 
     async fn start(self: &Arc<Self>) {
-        let sources = ["a.txt", "b.txt", "d"]
+        self.start_with(["a.txt", "b.txt", "d"]).await;
+    }
+
+    /// [`Self::start`], with the originals picked in this order.
+    async fn start_with(self: &Arc<Self>, picked: [&str; 3]) {
+        let sources = picked
             .iter()
             .map(|name| crate::testing::start_native_of(&crate::testing::under_root(&*self.source, name)))
             .collect();
@@ -389,6 +394,36 @@ async fn the_count_includes_an_original_the_zip_doesnt_hold_all_of() {
     assert_eq!(run.source.removed(), ["/b.txt"]);
     run.assert_the_zip_is_whole("one is hidden");
     run.assert_cancelled_with(2, "`a.txt` stayed, and `d` was never reached")
+        .await;
+}
+
+/// A folder that stays for what it wears itself lost every file, so it takes nothing off the files that moved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_the_zip_doesnt_hold_all_of_is_no_file_that_stayed() {
+    let run = Move::of(Source::Remote).await;
+    let memory = run.source.unwatched::<InMemoryVolume>();
+    let mut hidden = memory
+        .read_attributes(app_path!("/d/sub1"))
+        .await
+        .expect("read the attributes");
+    hidden.dos = cmdr_fs::metadata::DosAttributes::HIDDEN;
+    memory
+        .write_attributes(app_path!("/d/sub1"), &hidden)
+        .await
+        .expect("hide it");
+    // `d` is gone through first, and the stop comes with `b.txt` still ahead.
+    let this = Arc::downgrade(&run);
+    run.source.watch(move |moment| {
+        let Some(run) = this.upgrade() else { return };
+        if matches!(moment, Moment::Removed { .. }) && run.source.removed().iter().any(|gone| gone == "/a.txt") {
+            run.cancel();
+        }
+    });
+    run.start_with(["d", "a.txt", "b.txt"]).await;
+    run.settle().await;
+
+    assert_eq!(run.still_there().await, ["b.txt"]);
+    run.assert_cancelled_with(2, "the hidden folder stayed, and `b.txt` was never reached")
         .await;
 }
 

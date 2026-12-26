@@ -359,9 +359,13 @@ impl HeldSweeps {
         if source_removed {
             self.gone.fetch_add(1, Ordering::Relaxed);
         }
-        let stayed = (kept.changed + kept.unproven) as usize;
-        self.gone_files
-            .fetch_add(held.carried.file_count().saturating_sub(stayed), Ordering::Relaxed);
+        // ❌ Never from what `kept` counts: one link that stayed can have many files behind it.
+        let files_gone = if source_removed {
+            held.carried.file_count()
+        } else {
+            removals.files_gone(&held.source, &held.carried)
+        };
+        self.gone_files.fetch_add(files_gone, Ordering::Relaxed);
         // Moved in full, so whatever it set aside is replaced.
         self.displaced.landed_under(&held.landed);
         emit_source_outcome(

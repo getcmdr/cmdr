@@ -117,7 +117,8 @@ impl MaterializedSources {
                     Some(files_total - files_gone),
                 )));
             };
-            spared += usize::from(kept.appeared + kept.changed + kept.unproven + kept.unreached + kept.not_held > 0);
+            let stands = kept.appeared + kept.changed + kept.unproven + kept.unreached + kept.not_held > 0;
+            spared += usize::from(stands);
             left.note_packed(
                 leftover_folder_name(path, matches!(carried, CarriedSource::Folder(_))),
                 kept.appeared,
@@ -125,7 +126,11 @@ impl MaterializedSources {
                 kept.unproven,
                 kept.not_held,
             );
-            files_gone += files.saturating_sub((kept.changed + kept.unproven + kept.not_held) as usize);
+            files_gone += if stands {
+                removals.files_gone(path, carried)
+            } else {
+                files
+            };
             files_through += files;
             progress.tick(files_through, || label_of(path));
         }
