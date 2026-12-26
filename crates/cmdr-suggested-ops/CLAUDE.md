@@ -11,7 +11,8 @@ transaction are `crates/cmdr-main-db/src/proposals/CLAUDE.md`'s; what the user's
 - `lib.rs`: `propose` / `add_group` / `repropose` (thin over the store, plus what they report) and selectors.
 - `selector.rs`: `OpSelector`, the `SelectorIndex` seam, and `DriveIndex`, the drive-index resolver.
 - `facts.rs`: a source's stat, bounded per volume, and what a group would run as (`runs_as`).
-- `changed.rs`: the pending set moved. `host.rs`: `connect`, what the host does about it.
+- `changed.rs`: `announce`, the pending set moved. `host.rs`: `connect`, what the host does about it. `pending_move.rs`:
+  the shape both name, apart so they don't form a module cycle.
 - `testing.rs` (behind `testing`): the counting fake index.
 
 ## Must-knows
