@@ -173,7 +173,7 @@ pub async fn set_indexing_enabled(enabled: bool) -> Result<(), String> {
 #[specta::specta]
 pub async fn start_indexing_after_fda_decision(app: AppHandle) -> Result<(), String> {
     crate::fda_gate::set_fda_pending(false);
-    crate::volumes::cloud_watch::keep_watching();
+    crate::volume_broadcast::keep_watching_cloud_drives();
     // Disk access is the wake loop's second gate, and it caches the answer.
     cmdr_agent::wake::refresh_readiness();
 

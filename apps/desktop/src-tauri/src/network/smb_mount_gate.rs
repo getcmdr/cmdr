@@ -59,7 +59,7 @@ pub(crate) enum MountEncryption {
 /// `None` for a root the local volume refuses (empty, or holding a `..`): the registry drops it
 /// (`crate::volumes::local_volume_on_mount` logs why).
 pub(crate) fn os_mount_volume(name: &str, root: &Path) -> Option<Arc<dyn Volume>> {
-    let mount = crate::volumes::local_volume_on_mount(name, root, MountClass::SmbShare)?;
+    let mount = crate::volumes::local_volume_on_mount(name, root, MountClass::SmbShare, crate::volume_host::host())?;
     if !cmdr_smb::SmbEncryption::is_required() {
         return Some(mount);
     }
@@ -78,7 +78,9 @@ pub(crate) fn os_mount_volume(name: &str, root: &Path) -> Option<Arc<dyn Volume>
 pub(crate) fn mount_volume(name: &str, root: &Path, mount: MountClass) -> Option<Arc<dyn Volume>> {
     match mount {
         MountClass::SmbShare => os_mount_volume(name, root),
-        MountClass::LocalDisk | MountClass::OtherNetwork => crate::volumes::local_volume_on_mount(name, root, mount),
+        MountClass::LocalDisk | MountClass::OtherNetwork => {
+            crate::volumes::local_volume_on_mount(name, root, mount, crate::volume_host::host())
+        }
     }
 }
 
@@ -192,8 +194,12 @@ impl UnverifiedSmbMount {
             .downcast_ref::<Self>()
             .is_some_and(|gate| std::ptr::eq(gate, self.as_ref()));
         if still_this_gate
-            && let Some(plain) =
-                crate::volumes::local_volume_on_mount(self.mount.name(), &self.native_root, MountClass::SmbShare)
+            && let Some(plain) = crate::volumes::local_volume_on_mount(
+                self.mount.name(),
+                &self.native_root,
+                MountClass::SmbShare,
+                crate::volume_host::host(),
+            )
         {
             crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, plain).await;
         }

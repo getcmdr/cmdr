@@ -76,7 +76,7 @@ pub(super) fn mount_entry_for_test(mount_point: &str, fs_type: &str) -> MountEnt
 
 /// The network mount `path` lies on, from the same non-blocking table: what the favorites add gate
 /// asks before it `statfs`es anything, so a folder on a slow share it already knows costs no round
-/// trip. `None` on a local disk. See `crate::volume_listing::network_mount_under`.
+/// trip. `None` on a local disk. See `volume_listing::network_mount_under`.
 pub(crate) fn network_mount_under(path: &Path, share_label: SmbShareLabel) -> Option<crate::volumes::NetworkMount> {
     network_mount_in(&enumerate_mounts()?, path, share_label)
 }

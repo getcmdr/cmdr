@@ -85,7 +85,7 @@ fn cloud_drives_in(home: &Path, mounts: &[MountEntry]) -> Vec<LocationInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::TestDir;
+    use cmdr_fs::testing::TestDir;
 
     /// Saved tabs and favorites name these ids, so their text can't move.
     #[test]

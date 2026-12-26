@@ -56,7 +56,7 @@ async fn discover_with(timeout: Duration, list: impl FnOnce() -> Vec<LocationInf
     // Registered on the blocking thread, so a discovery that lands past `timeout` still counts.
     let discovery = tokio::task::spawn_blocking(move || {
         let rows = list();
-        crate::volumes::cloud_drives::register_found(&rows);
+        crate::volume_discovery::cloud_drives().register_found(&rows);
         rows
     });
     match tokio::time::timeout(timeout, discovery).await {
@@ -98,7 +98,7 @@ pub(crate) async fn complete(local: Vec<LocationInfo>) -> Vec<LocationInfo> {
     // here would turn a refresh into a round of network traffic.
     crate::server_volumes::append_server_volumes(&mut volumes);
 
-    crate::volumes::enrich_from_volume_registry(&mut volumes);
+    crate::volumes::enrich_from_volume_registry(crate::volume_registry::get_volume_manager(), &mut volumes);
 
     // Favorites last: the reach pass reads every row's FINAL connection state and capabilities,
     // and rows only (`favorites/reach.rs`). The claims it makes for legacy entries are a file

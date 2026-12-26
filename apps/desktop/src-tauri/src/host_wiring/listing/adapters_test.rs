@@ -57,7 +57,7 @@ async fn app_volumes_answer_from_the_volume_registry() {
 async fn a_cloud_drive_nobody_registered_is_adopted_by_the_listing_that_opens_it() {
     let folder = crate::test_support::TestDir::new("adapter-cloud-drive");
     let id = format!("cloud-{}", unique_test_id("adapter"));
-    let _played = crate::volumes::cloud_drives::play_folder(&id, &folder);
+    let _played = crate::volumes::cloud_drives::play_folder(get_volume_manager(), &id, &folder);
 
     let inside = cmdr_operations::testing::app_path_of(&folder.join("Documents"));
     let answer = AppVolumes.unregistered(&test_volume_id(&id), &inside).await;

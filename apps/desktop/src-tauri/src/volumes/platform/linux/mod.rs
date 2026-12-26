@@ -39,10 +39,11 @@ pub(crate) use smb::{
 pub(crate) use smb::get_smb_mount_info as smb_mount_info_at;
 
 /// The whole filesystem at `/`, named as this OS names its startup disk.
-pub(crate) fn root_volume() -> std::sync::Arc<dyn cmdr_fs::volume::Volume> {
-    super::unix::root_volume_named("Root")
+pub(crate) fn root_volume(host: VolumeHost) -> std::sync::Arc<dyn cmdr_fs::volume::Volume> {
+    super::unix::root_volume_named("Root", host)
 }
 
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::published_locations::dedupe_locations;
 use cmdr_local::linux_mounts::{self, MountEntry};
 use fs_type::supports_trash_for_mount;

@@ -5,6 +5,7 @@
 
 mod platform;
 
+use crate::volumes::cloud_drives::CloudDrives;
 use crate::volumes::{DiscoverySources, LocationInfo, RowSources, VolumeInfo};
 
 /// What a row needs, as of now.
@@ -29,4 +30,13 @@ pub(crate) fn list_locations() -> Vec<LocationInfo> {
 /// Blocking.
 pub(crate) fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
     crate::volumes::resolve_path_volume_fast(path, row_sources())
+}
+
+/// What puts a found cloud drive into this app's volume registry.
+pub(crate) fn cloud_drives() -> CloudDrives<'static> {
+    CloudDrives {
+        registry: crate::volume_registry::get_volume_manager(),
+        host: crate::volume_host::host(),
+        fda_pending: crate::fda_gate::is_fda_pending_runtime(),
+    }
 }

@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::*;
-use crate::test_support::{TestDir, wait_until};
+use cmdr_fs::testing::{TestDir, wait_until};
 
 /// Each step waits for its own report, so it proves the watch heard it: a drive that comes, one
 /// renamed (a sync client moving to another account's name), and one that goes.

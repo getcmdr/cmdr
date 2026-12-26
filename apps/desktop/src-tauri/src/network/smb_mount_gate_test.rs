@@ -71,7 +71,7 @@ fn a_table_without_the_row_proves_nothing() {
 
 fn gate_over(dir: &AppTestDir) -> UnverifiedSmbMount {
     UnverifiedSmbMount::new(
-        crate::volumes::local_volume_on_mount("share", dir.native(), MountClass::SmbShare)
+        crate::volumes::local_volume_on_mount("share", dir.native(), MountClass::SmbShare, crate::volume_host::host())
             .expect("a scratch folder is a mount root"),
         dir.native().to_path_buf(),
     )
@@ -206,7 +206,8 @@ fn the_registry_survives_a_dot_dot_mount_root() {
 
     for root in [Path::new("/Volumes/.."), Path::new("/Volumes/../X"), Path::new("")] {
         assert!(
-            crate::volumes::local_volume_on_mount("other", root, MountClass::LocalDisk).is_none(),
+            crate::volumes::local_volume_on_mount("other", root, MountClass::LocalDisk, crate::volume_host::host())
+                .is_none(),
             "{root:?}"
         );
         assert!(mount_volume("share", root, MountClass::LocalDisk).is_none(), "{root:?}");

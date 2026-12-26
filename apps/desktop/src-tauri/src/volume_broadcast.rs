@@ -55,6 +55,12 @@ pub fn init(app: &AppHandle) {
     let _ = APP_HANDLE.set(app.clone());
 }
 
+/// Has a cloud drive set up or removed from here on publish a fresh list, once the Full Disk Access
+/// question is answered. Call whenever it may have become possible; it returns at once.
+pub(crate) fn keep_watching_cloud_drives() {
+    crate::volumes::cloud_watch::keep_watching(crate::fda_gate::is_fda_pending_runtime(), emit_volumes_changed);
+}
+
 /// Schedules a `volumes-changed` event emission with debouncing.
 ///
 /// Can be called from any thread. Multiple rapid calls within the debounce
