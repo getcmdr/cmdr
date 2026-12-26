@@ -51,6 +51,7 @@ fn finish(writer: &OperationLogWriter, id: &str, ended_at: i64) {
             ended_at,
             item_count: None,
             items_done: 1,
+            items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
         })
@@ -172,6 +173,7 @@ fn with_recording_off_a_credit_stores_nothing() {
             ended_at: 1,
             item_count: None,
             items_done: 1,
+            items_skipped: None,
             landed: 1,
             bytes_total: 0,
             dev_summary: None,

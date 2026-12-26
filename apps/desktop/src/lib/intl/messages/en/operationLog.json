@@ -558,6 +558,15 @@
     },
     "screenshot": "operation-log-more-pages.png"
   },
+  "operationLog.summary.withSkipped": "{summary} ({skippedText} skipped)",
+  "@operationLog.summary.withSkipped": {
+    "description": "One-line summary of a finished operation that left some items out, in the Operation log list. summary is the operation's own summary counting only what it did (for example \"Copied 2 items\"); skippedText is how many items it skipped, formatted with the locale's thousands separator. Full example: \"Copied 2 items (4 skipped)\". The line is short, so keep the addition as short as you can.",
+    "placeholders": {
+      "summary": {},
+      "skippedText": {}
+    },
+    "screenshot": "operation-log-more-pages.png"
+  },
   "operationLog.summary.copy": "{count, plural, one {Copied {countText} item} other {Copied {countText} items}}",
   "@operationLog.summary.copy": {
     "description": "One-line summary of a copy operation. count is the number of items copied; countText is that number formatted with the locale's thousands separator. Keep the {countText} placeholder in every plural branch.",

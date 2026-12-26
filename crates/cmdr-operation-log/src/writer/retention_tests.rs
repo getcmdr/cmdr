@@ -69,6 +69,7 @@ fn journal_bulk_op(writer: &OperationLogWriter, op_index: i64, item_count: i64) 
             ended_at: op_index,
             item_count: None,
             items_done: item_count as u64,
+            items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
         })
@@ -140,6 +141,7 @@ fn prune_removes_old_operation_and_gcs_its_dirs() {
                 ended_at: ended,
                 item_count: None,
                 items_done: 1,
+                items_skipped: None,
                 bytes_total: 1,
                 dev_summary: None,
             })
@@ -305,6 +307,7 @@ fn age_prune_takes_an_originals_inverse_with_it() {
         ended_at: ended,
         item_count: None,
         items_done: 0,
+        items_skipped: None,
         bytes_total: 0,
         dev_summary: None,
     };
@@ -505,6 +508,7 @@ fn size_prune_removes_a_rolled_back_pair_together() {
         ended_at: ended,
         item_count: None,
         items_done: 0,
+        items_skipped: None,
         bytes_total: 0,
         dev_summary: None,
     };

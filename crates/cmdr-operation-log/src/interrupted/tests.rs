@@ -327,6 +327,7 @@ fn a_finalize_that_landed_first_wins() {
             ended_at: STARTED + 30,
             item_count: None,
             items_done: 1,
+            items_skipped: None,
             bytes_total: 1,
             dev_summary: None,
         })

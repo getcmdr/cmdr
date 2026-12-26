@@ -733,9 +733,17 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Je hebt het kopiëren geannuleerd. De bestanden die tot nu toe zijn gekopieerd, blijven waar ze zijn.} compress {Je hebt het comprimeren geannuleerd.} sync {Je hebt het synchroniseren geannuleerd. De wijzigingen die tot nu toe zijn gemaakt, blijven zoals ze zijn.} trash {Je hebt het verplaatsen naar de prullenbak geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven in de prullenbak en de rest staat er nog.} attributes {Je hebt het wijzigen geannuleerd. De onderdelen die tot nu toe zijn gewijzigd, houden hun nieuwe kenmerken en de rest is zoals het was.} other {Je hebt deze bewerking geannuleerd.}}} other {{type, select, copy {Je hebt het kopiëren geannuleerd. De bestanden die tot nu toe zijn gekopieerd, blijven waar ze zijn.} compress {Je hebt het comprimeren geannuleerd.} sync {Je hebt het synchroniseren geannuleerd. De wijzigingen die tot nu toe zijn gemaakt, blijven zoals ze zijn.} trash {Je hebt het verplaatsen naar de prullenmand geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven in de prullenmand en de rest staat er nog.} attributes {Je hebt het wijzigen geannuleerd. De onderdelen die tot nu toe zijn gewijzigd, houden hun nieuwe kenmerken en de rest is zoals het was.} other {Je hebt deze bewerking geannuleerd.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, compress {Je hebt het comprimeren geannuleerd.} sync {Je hebt het synchroniseren geannuleerd. De wijzigingen die tot nu toe zijn gemaakt, blijven zoals ze zijn.} attributes {Je hebt het wijzigen geannuleerd. De onderdelen die tot nu toe zijn gewijzigd, houden hun nieuwe kenmerken en de rest is zoals het was.} other {Je hebt deze bewerking geannuleerd.}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "79a6700"
+    "sourceHash": "ff1cda0"
+  },
+  "fileOperations.transferProgress.canceledCopyMessage": "{count, plural, =0 {Je hebt het kopiëren geannuleerd. Er zijn geen bestanden gekopieerd.} one {Je hebt het kopiëren geannuleerd. {countText} bestand is al gekopieerd en blijft waar het is.} other {Je hebt het kopiëren geannuleerd. {countText} bestanden zijn al gekopieerd en blijven waar ze zijn.}}",
+  "@fileOperations.transferProgress.canceledCopyMessage": {
+    "sourceHash": "08160ed"
+  },
+  "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {Je hebt het verplaatsen naar de prullenbak geannuleerd. Er is niets verplaatst.} one {Je hebt het verplaatsen naar de prullenbak geannuleerd. {countText} onderdeel staat al in de prullenbak en de rest staat nog waar het stond.} other {Je hebt het verplaatsen naar de prullenbak geannuleerd. {countText} onderdelen staan al in de prullenbak en de rest staat nog waar het stond.}}} other {{count, plural, =0 {Je hebt het verplaatsen naar de prullenmand geannuleerd. Er is niets verplaatst.} one {Je hebt het verplaatsen naar de prullenmand geannuleerd. {countText} onderdeel staat al in de prullenmand en de rest staat nog waar het stond.} other {Je hebt het verplaatsen naar de prullenmand geannuleerd. {countText} onderdelen staan al in de prullenmand en de rest staat nog waar het stond.}}}}",
+  "@fileOperations.transferProgress.canceledTrashMessage": {
+    "sourceHash": "78a59c0"
   },
   "fileOperations.transferProgress.canceledDeleteMessage": "{count, plural, =0 {Je hebt het verwijderen geannuleerd. Er zijn geen bestanden verwijderd.} one {Je hebt het verwijderen geannuleerd. {countText} bestand is al weg en de rest staat er nog.} other {Je hebt het verwijderen geannuleerd. {countText} bestanden zijn al weg en de rest staat er nog.}}",
   "@fileOperations.transferProgress.canceledDeleteMessage": {

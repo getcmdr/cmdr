@@ -611,6 +611,7 @@ pub async fn rollback_plan(host: &cmdr_agent_tools::Host, params: &Value, cancel
             started_by: plan.started_by,
             item_count: plan.item_count,
             items_done: plan.items,
+            items_skipped: plan.items_skipped,
             execution_status: plan.execution_status,
             rest: plan.rest,
             cautions: plan.cautions.iter().flat_map(caution_notes).collect(),

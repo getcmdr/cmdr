@@ -453,3 +453,28 @@ fn a_locked_item_is_the_reason_for_every_file_it_keeps() {
         assert!(sources.iter().all(|source| source.exists()), "{engine:?}: all stay");
     }
 }
+
+/// Of four picked files one is Locked and stays: the message, the history's title, and what it says
+/// was left out agree.
+#[cfg(target_os = "macos")] // The seam that calls an item system-locked.
+#[test]
+fn a_move_that_leaves_a_locked_file_counts_the_ones_that_moved() {
+    use crate::locked_sources::test_seam::pretend_system_locked;
+    for engine in [Engine::Rename, Engine::Staged] {
+        let rig = Rig::new("endings-locked");
+        let sources = ["a.txt", "b.txt", "c.txt", "locked.txt"].map(|name| rig.write(name));
+        pretend_system_locked(&sources[3]);
+        let state = rig.state();
+
+        let complete = completed(&rig.run(engine, &state, &sources));
+
+        let moved = complete.files_processed - complete.files_skipped;
+        assert_eq!((moved, complete.files_skipped), (3, 1), "{engine:?}");
+        let header = state.endings.header(ExecutionStatus::Done);
+        assert_eq!(
+            (header.item_count, header.items_done, header.items_skipped),
+            (Some(3), 3, 1),
+            "{engine:?}"
+        );
+    }
+}

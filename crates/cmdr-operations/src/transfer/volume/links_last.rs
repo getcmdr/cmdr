@@ -523,7 +523,7 @@ impl LinkPass<'_> {
                     self.state.note_skipped(leaves.files, leaves.bytes);
                     self.state
                         .endings
-                        .source_left_out_whole(why, leaves.is_folder, leaves.files, leaves.bytes);
+                        .source_left_out_whole(why, leaves.is_folder, leaves.bytes);
                     self.leaf_ledger.emit(super::listed_name::label_of(&source), snapshot);
                     self.report(&source, SourceVerdict::Skipped(why.reason()));
                 } else {

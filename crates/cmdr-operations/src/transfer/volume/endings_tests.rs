@@ -174,10 +174,9 @@ async fn both_drivers_count_a_file_left_inside_a_folder_alike() {
     }
 }
 
-/// A folder left out whole is one item in the message, and every file of it in the history, whose
-/// total is what the scan counted, as long as something landed.
+/// A folder left out whole is one skipped item, in the message and in the history alike.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_finished_history_counts_every_file_of_a_folder_left_out_whole() {
+async fn a_finished_history_counts_what_landed_beside_a_folder_left_out_whole() {
     let engine = TestOperations::new();
     // Alone on the serial driver, with two more on the concurrent one.
     for (verb, others) in [
@@ -208,10 +207,8 @@ async fn a_finished_history_counts_every_file_of_a_folder_left_out_whole() {
         );
         assert_eq!(top_level(&complete), (0, 1), "{verb:?}");
         let header = state.endings.header(ExecutionStatus::Done);
-        // With nothing else landed, the history says 0 beside "didn't change anything".
-        let files = if landed == 0 { 0 } else { 3 + landed as u64 };
-        assert_eq!((header.item_count, header.items_done), (Some(files), files), "{verb:?}");
-        assert_eq!(header.bytes_total, 4 * files, "{verb:?}");
+        let done = landed as u64;
+        assert_eq!((header.item_count, header.items_done), (Some(done), done), "{verb:?}");
     }
 }
 
@@ -516,12 +513,11 @@ async fn journaled(verb: WriteOperationType, bound: Option<ExpectedSources>) -> 
     (row.item_count, row.items_done)
 }
 
-/// The header counts every item, but for the ones the start's own check left out: nothing was done
-/// about those.
+/// The header counts what landed: neither the clash nor what the start's own check left out.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_finished_operations_header_counts_every_item() {
+async fn a_finished_operations_header_counts_what_landed() {
     for verb in [WriteOperationType::Copy, WriteOperationType::Move] {
-        assert_eq!(journaled(verb, None).await, (2, 2), "{verb:?}");
+        assert_eq!(journaled(verb, None).await, (1, 1), "{verb:?}");
         // Nothing in this binding vouches for either file.
         let none_of_them = ExpectedSources::new([]);
         assert_eq!(

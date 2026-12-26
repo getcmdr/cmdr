@@ -2280,9 +2280,10 @@ a staged move files that never arrive.
   it still stands, for a reason of its own (a link the destination can't hold, a Locked file). A clash doesn't count:
   "skipped N" says it.
 - **A stopped operation's history counts what landed**, less what its own rollback took back (`taken_back`), ❌ never
-  what it skipped or found in place already (`ItemEnding::InPlace`). A finished one counts every item it settled, up to
-  its plan, and 0 when it changed nothing (all left out, or as asked already), since the history says that beside the
-  count. A rollback that comes after the last item ends as canceled too, on every engine.
+  what it skipped or found in place already (`ItemEnding::InPlace`). A finished one counts what it did, the number its
+  message says, with what it left out apart (`HeaderCounts::items_skipped`), and 0 when it changed nothing (all left
+  out, or as asked already), since the history says that beside the count. A rollback that comes after the last item
+  ends as canceled too, on every engine.
 - **A delete counts files.** One that only took empty folders counts those (`folders_removed`), or it would say 0.
 - **Whether History offers an undo comes from here too**: `Endings::took_effect` goes to the journal beside the header's
   counts, which holds it against the rows (`crates/cmdr-operation-log/DETAILS.md` § "The decisions the capture layer
@@ -3562,9 +3563,9 @@ job still had plans for those files.
   finished message beside it.
 - **It's told at the end too.** Each one is recorded as `SkipReason::SourceGone` (`Endings::source_never_started`; a
   bound source that changed as `Drift`), so the completion says "1 item was gone by the time this started." and the
-  counts leave it out. The history's header doesn't count it at all, not even in the plan of an operation whose every
-  source left: "Copied 0 items". Its kind is `TopLevelSkipped::kind_unknown`, since nobody can look at it any more; the
-  binding knows what was reviewed, so it says file or folder.
+  counts leave it out. The history's header doesn't count it as done either: "Copied 0 items (1 skipped)". Its kind is
+  `TopLevelSkipped::kind_unknown`, since nobody can look at it any more; the binding knows what was reviewed, so it says
+  file or folder.
 - **No human-wait clock edge.** The question comes before the write phase's first progress sample, so no rate window can
   straddle it.
 - **Observable and answerable by an agent**: `cmdr://state` renders the parked question as `pendingSourcesGone`, and the

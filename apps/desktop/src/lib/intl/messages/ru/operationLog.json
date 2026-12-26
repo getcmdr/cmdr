@@ -332,6 +332,10 @@
   "@operationLog.summary.stopped": {
     "sourceHash": "8bf635d"
   },
+  "operationLog.summary.withSkipped": "{summary} (пропущено: {skippedText})",
+  "@operationLog.summary.withSkipped": {
+    "sourceHash": "765c9a2"
+  },
   "operationLog.summary.copy": "{count, plural, one {Скопирован {countText} объект} few {Скопированы {countText} объекта} many {Скопировано {countText} объектов} other {Скопировано {countText} объекта}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

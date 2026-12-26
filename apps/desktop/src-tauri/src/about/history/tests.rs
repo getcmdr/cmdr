@@ -122,6 +122,7 @@ impl Journal {
                 ended_at: started_at + 10,
                 item_count: None,
                 items_done: 1,
+                items_skipped: None,
                 bytes_total: 0,
                 dev_summary: None,
             })

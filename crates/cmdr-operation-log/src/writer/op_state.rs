@@ -58,7 +58,8 @@ pub(super) fn apply_finalize(
             item_count = COALESCE(?9, item_count),
             items_done = ?10,
             bytes_total = ?11,
-            dev_summary = ?12
+            dev_summary = ?12,
+            items_skipped = ?13
          WHERE op_id = ?1",
         rusqlite::params![
             f.op_id.as_str(),
@@ -73,6 +74,7 @@ pub(super) fn apply_finalize(
             f.items_done as i64,
             f.bytes_total as i64,
             f.dev_summary,
+            f.items_skipped.map(|c| c as i64),
         ],
     )?;
     read_rows_written(conn, &f.op_id)

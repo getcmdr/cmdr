@@ -47,7 +47,8 @@ fn seed_history_at(path: &Path, steps: usize) -> Connection {
     conn
 }
 
-/// Every row of every table of `conn` as text, `meta` aside (it holds the version).
+/// Every row of every table of `conn` as text, `meta` aside (it holds the version). An empty cell is
+/// left out, so a column a later step adds shows only once a row claims something in it.
 fn everything(conn: &Connection) -> Vec<String> {
     let tables: Vec<String> = conn
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name <> 'meta' ORDER BY name")
@@ -61,11 +62,15 @@ fn everything(conn: &Connection) -> Vec<String> {
         let mut stmt = conn
             .prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2"))
             .expect("rows");
-        let columns = stmt.column_count();
+        let columns: Vec<String> = stmt.column_names().into_iter().map(str::to_string).collect();
         let mut rows = stmt.query([]).expect("rows");
         while let Some(row) = rows.next().expect("row") {
-            let cells: Vec<String> = (0..columns)
-                .map(|n| format!("{:?}", row.get_ref(n).expect("cell")))
+            let cells: Vec<String> = columns
+                .iter()
+                .enumerate()
+                .map(|(n, column)| (column, row.get_ref(n).expect("cell")))
+                .filter(|(_, cell)| *cell != rusqlite::types::ValueRef::Null)
+                .map(|(column, cell)| format!("{column}={cell:?}"))
                 .collect();
             out.push(format!("{table}: {}", cells.join("|")));
         }

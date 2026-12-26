@@ -77,6 +77,16 @@ impl FakeJournal {
         ended: Option<ExecutionStatus>,
         rollback: (RollbackState, Option<NotRollbackableReason>),
     ) -> Arc<Self> {
+        Self::with_skipped(op_id, ended, rollback, None)
+    }
+
+    /// [`Self::with`], where the row knows how many items were left out.
+    fn with_skipped(
+        op_id: &str,
+        ended: Option<ExecutionStatus>,
+        rollback: (RollbackState, Option<NotRollbackableReason>),
+        items_skipped: Option<u64>,
+    ) -> Arc<Self> {
         let journal = Self::empty();
         let db = operation_log_db_path(journal.dir.path());
         OperationLogStore::open(&db, &|_| None).expect("the store opens");
@@ -109,6 +119,7 @@ impl FakeJournal {
                     ended_at: 1_010,
                     item_count: None,
                     items_done: 4,
+                    items_skipped,
                     bytes_total: 0,
                     dev_summary: None,
                 })
@@ -299,6 +310,22 @@ async fn an_operation_off_the_record_answers_from_the_journal() {
             "rollbackState": "rollbackable",
         })
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_journal_says_how_many_were_skipped_only_when_it_knows() {
+    let engine = TestOperations::new();
+    for skipped in [Some(4), None] {
+        let rollback = (RollbackState::Rollbackable, None);
+        let journal = FakeJournal::with_skipped("op-old", Some(ExecutionStatus::Done), rollback, skipped);
+        let host = host(&engine, &FakeSettled::new(), &journal);
+        let answer = status_of(&host, json!({ "operationId": "op-old" })).await;
+        assert_eq!(answer["outcome"]["filesDone"], 4);
+        assert_eq!(
+            answer["outcome"].get("filesSkipped").cloned(),
+            skipped.map(|count| json!(count))
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

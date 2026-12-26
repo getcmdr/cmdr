@@ -39,6 +39,7 @@ function row(over: Partial<OperationRow> = {}): OperationRow {
     endedAt: 2,
     itemCount: 1,
     itemsDone: 1,
+    itemsSkipped: null,
     bytesTotal: 10,
     searchCoverage: 'complete',
     searchCoverageReason: null,

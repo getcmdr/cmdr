@@ -733,9 +733,17 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Megszakítottad ezt a másolást. Az eddig átmásolt fájlok ott maradnak, ahol vannak.} compress {Megszakítottad ezt a tömörítést.} sync {Megszakítottad ezt a szinkronizálást. Az eddigi változtatások megmaradnak.} trash {Megszakítottad ezt a Lomtárba helyezést. Az eddig áthelyezett fájlok a Lomtárban maradnak, a többi ott van, ahol volt.} attributes {Megszakítottad ezt a módosítást. Az eddig módosított elemek megtartják az új attribútumaikat, a többi olyan maradt, amilyen volt.} other {Megszakítottad ezt a műveletet.}}} other {{type, select, copy {Megszakítottad ezt a másolást. Az eddig átmásolt fájlok ott maradnak, ahol vannak.} compress {Megszakítottad ezt a tömörítést.} sync {Megszakítottad ezt a szinkronizálást. Az eddigi változtatások megmaradnak.} trash {Megszakítottad ezt a Kukába helyezést. Az eddig áthelyezett fájlok a Kukában maradnak, a többi ott van, ahol volt.} attributes {Megszakítottad ezt a módosítást. Az eddig módosított elemek megtartják az új attribútumaikat, a többi olyan maradt, amilyen volt.} other {Megszakítottad ezt a műveletet.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, compress {Megszakítottad ezt a tömörítést.} sync {Megszakítottad ezt a szinkronizálást. Az eddigi változtatások megmaradnak.} attributes {Megszakítottad ezt a módosítást. Az eddig módosított elemek megtartják az új attribútumaikat, a többi olyan maradt, amilyen volt.} other {Megszakítottad ezt a műveletet.}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "79a6700"
+    "sourceHash": "ff1cda0"
+  },
+  "fileOperations.transferProgress.canceledCopyMessage": "{count, plural, =0 {Megszakítottad ezt a másolást. Egy fájl sem másolódott át.} one {Megszakítottad ezt a másolást. {countText} fájl már átmásolódott, és ott marad, ahol van.} other {Megszakítottad ezt a másolást. {countText} fájl már átmásolódott, és ott marad, ahol van.}}",
+  "@fileOperations.transferProgress.canceledCopyMessage": {
+    "sourceHash": "08160ed"
+  },
+  "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {Megszakítottad ezt a Lomtárba helyezést. Semmi sem került át.} one {Megszakítottad ezt a Lomtárba helyezést. {countText} elem már a Lomtárban van, a többi ott maradt, ahol volt.} other {Megszakítottad ezt a Lomtárba helyezést. {countText} elem már a Lomtárban van, a többi ott maradt, ahol volt.}}} other {{count, plural, =0 {Megszakítottad ezt a Kukába helyezést. Semmi sem került át.} one {Megszakítottad ezt a Kukába helyezést. {countText} elem már a Kukában van, a többi ott maradt, ahol volt.} other {Megszakítottad ezt a Kukába helyezést. {countText} elem már a Kukában van, a többi ott maradt, ahol volt.}}}}",
+  "@fileOperations.transferProgress.canceledTrashMessage": {
+    "sourceHash": "78a59c0"
   },
   "fileOperations.transferProgress.canceledDeleteMessage": "{count, plural, =0 {Megszakítottad ezt a törlést. Egy fájl sem törlődött.} one {Megszakítottad ezt a törlést. {countText} fájl már törlődött, a többi még megvan.} other {Megszakítottad ezt a törlést. {countText} fájl már törlődött, a többi még megvan.}}",
   "@fileOperations.transferProgress.canceledDeleteMessage": {

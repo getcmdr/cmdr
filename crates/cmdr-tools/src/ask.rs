@@ -161,11 +161,13 @@ pub enum AskFacts {
         archive_subkind: Option<ArchiveSubkind>,
         /// Who the journal credits with starting it.
         started_by: Initiator,
-        /// How many items it planned.
+        /// How many items it planned, or did once it finished.
         item_count: u64,
         /// How many it finished, and how it ended: with `item_count`, what the history view says
         /// ("Copied 2 items, then canceled (3 planned)"), so the person agrees to what happened.
         items_done: u64,
+        /// How many it left out, where the history knows (`OperationRow::items_skipped`).
+        items_skipped: Option<u64>,
         execution_status: ExecutionStatus,
         /// Part of it came back before, so this run picks up the rest.
         rest: bool,

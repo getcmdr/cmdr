@@ -393,6 +393,7 @@ fn read_operations(
                     nothing_rolled_back: op.nothing_rolled_back,
                     item_count: op.item_count,
                     items_done: op.items_done,
+                    items_skipped: op.items_skipped,
                 },
             }
         })

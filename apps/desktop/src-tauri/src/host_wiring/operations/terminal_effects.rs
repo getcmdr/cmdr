@@ -169,7 +169,7 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
         SettledOp {
             operation_type: event.operation_type,
             ending: SettledEnding::Completed,
-            files_done: Some(event.files_processed as u64),
+            files_done: Some(event.files_processed.saturating_sub(event.files_skipped) as u64),
             files_skipped: Some(event.files_skipped as u64),
             bytes_done: Some(event.bytes_processed),
             error: None,

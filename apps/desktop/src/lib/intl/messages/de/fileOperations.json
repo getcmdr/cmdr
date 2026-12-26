@@ -734,9 +734,17 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Du hast das Kopieren abgebrochen. Die bisher kopierten Dateien bleiben, wo sie sind.} compress {Du hast das Komprimieren abgebrochen.} sync {Du hast das Synchronisieren abgebrochen. Die bisherigen Änderungen bleiben, wie sie sind.} trash {Du hast das Bewegen in den Papierkorb abgebrochen. Die bisher bewegten Dateien bleiben im Papierkorb, die übrigen sind noch dort, wo sie waren.} attributes {Du hast das Ändern der Attribute abgebrochen. Die bisher geänderten Objekte behalten ihre neuen Attribute, die übrigen sind noch wie vorher.} other {Du hast diesen Vorgang abgebrochen.}}} other {{type, select, copy {Du hast das Kopieren abgebrochen. Die bisher kopierten Dateien bleiben, wo sie sind.} compress {Du hast das Komprimieren abgebrochen.} sync {Du hast das Synchronisieren abgebrochen. Die bisherigen Änderungen bleiben, wie sie sind.} trash {Du hast das Bewegen in den Papierkorb abgebrochen. Die bisher bewegten Dateien bleiben im Papierkorb, die übrigen sind noch dort, wo sie waren.} attributes {Du hast das Ändern der Attribute abgebrochen. Die bisher geänderten Objekte behalten ihre neuen Attribute, die übrigen sind noch wie vorher.} other {Du hast diesen Vorgang abgebrochen.}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, compress {Du hast das Komprimieren abgebrochen.} sync {Du hast das Synchronisieren abgebrochen. Die bisherigen Änderungen bleiben, wie sie sind.} attributes {Du hast das Ändern der Attribute abgebrochen. Die bisher geänderten Objekte behalten ihre neuen Attribute, die übrigen sind noch wie vorher.} other {Du hast diesen Vorgang abgebrochen.}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "79a6700"
+    "sourceHash": "ff1cda0"
+  },
+  "fileOperations.transferProgress.canceledCopyMessage": "{count, plural, =0 {Du hast das Kopieren abgebrochen. Es wurden keine Dateien kopiert.} one {Du hast das Kopieren abgebrochen. {countText} Datei ist schon kopiert und bleibt, wo sie ist.} other {Du hast das Kopieren abgebrochen. {countText} Dateien sind schon kopiert und bleiben, wo sie sind.}}",
+  "@fileOperations.transferProgress.canceledCopyMessage": {
+    "sourceHash": "08160ed"
+  },
+  "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {Du hast das Bewegen in den Papierkorb abgebrochen. Es wurde nichts bewegt.} one {Du hast das Bewegen in den Papierkorb abgebrochen. {countText} Objekt ist schon im Papierkorb, die übrigen sind noch da, wo sie waren.} other {Du hast das Bewegen in den Papierkorb abgebrochen. {countText} Objekte sind schon im Papierkorb, die übrigen sind noch da, wo sie waren.}}} other {{count, plural, =0 {Du hast das Bewegen in den Papierkorb abgebrochen. Es wurde nichts bewegt.} one {Du hast das Bewegen in den Papierkorb abgebrochen. {countText} Objekt ist schon im Papierkorb, die übrigen sind noch da, wo sie waren.} other {Du hast das Bewegen in den Papierkorb abgebrochen. {countText} Objekte sind schon im Papierkorb, die übrigen sind noch da, wo sie waren.}}}}",
+  "@fileOperations.transferProgress.canceledTrashMessage": {
+    "sourceHash": "78a59c0"
   },
   "fileOperations.transferProgress.canceledDeleteMessage": "{count, plural, =0 {Du hast das Löschen abgebrochen. Es wurden keine Dateien gelöscht.} one {Du hast das Löschen abgebrochen. {countText} Datei ist schon weg, die übrigen sind noch da.} other {Du hast das Löschen abgebrochen. {countText} Dateien sind schon weg, die übrigen sind noch da.}}",
   "@fileOperations.transferProgress.canceledDeleteMessage": {

@@ -51,6 +51,7 @@ pub(super) fn seed_rename(writer: &OperationLogWriter, op_id: &str, items: Vec<J
             ended_at: 200,
             item_count: None,
             items_done: n,
+            items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
         })

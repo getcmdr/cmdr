@@ -161,6 +161,7 @@ impl Rig {
                 ended_at: started_at + 100,
                 item_count: None,
                 items_done: n,
+                items_skipped: None,
                 bytes_total: 0,
                 dev_summary: None,
             })
@@ -440,6 +441,7 @@ pub(super) fn blank_op_row() -> OperationRow {
         ended_at: None,
         item_count: 0,
         items_done: 0,
+        items_skipped: None,
         bytes_total: 0,
         search_coverage: SearchCoverage::Full,
         search_coverage_reason: None,

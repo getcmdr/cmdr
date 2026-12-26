@@ -332,6 +332,10 @@
   "@operationLog.summary.stopped": {
     "sourceHash": "8bf635d"
   },
+  "operationLog.summary.withSkipped": "{summary} (đã bỏ qua: {skippedText})",
+  "@operationLog.summary.withSkipped": {
+    "sourceHash": "765c9a2"
+  },
   "operationLog.summary.copy": "{count, plural, other {Đã sao chép {countText} mục}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

@@ -332,6 +332,10 @@
   "@operationLog.summary.stopped": {
     "sourceHash": "8bf635d"
   },
+  "operationLog.summary.withSkipped": "{summary} (kihagyva: {skippedText})",
+  "@operationLog.summary.withSkipped": {
+    "sourceHash": "765c9a2"
+  },
   "operationLog.summary.copy": "{count, plural, one {{countText} elem másolása} other {{countText} elem másolása}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

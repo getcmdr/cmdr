@@ -333,6 +333,10 @@
   "@operationLog.summary.stopped": {
     "sourceHash": "8bf635d"
   },
+  "operationLog.summary.withSkipped": "{summary} (ignorados: {skippedText})",
+  "@operationLog.summary.withSkipped": {
+    "sourceHash": "765c9a2"
+  },
   "operationLog.summary.copy": "{count, plural, one {Copiou {countText} item} many {Copiou {countText} itens} other {Copiou {countText} itens}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

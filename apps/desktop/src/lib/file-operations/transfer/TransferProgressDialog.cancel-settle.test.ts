@@ -155,6 +155,7 @@ function journalDetail(executionStatus: ExecutionStatus): Awaited<ReturnType<typ
       endedAt: 1,
       itemCount: 3,
       itemsDone: 3,
+      itemsSkipped: null,
       bytesTotal: 300,
       searchCoverage: 'full',
       searchCoverageReason: null,

@@ -74,6 +74,7 @@ fn journal_op(
             ended_at,
             item_count: None,
             items_done: count,
+            items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
         })

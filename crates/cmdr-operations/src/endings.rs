@@ -200,6 +200,8 @@ pub(crate) struct HeaderCounts {
     /// `None` when it stopped before it knew: the header keeps what the start wrote.
     pub(crate) item_count: Option<u64>,
     pub(crate) items_done: u64,
+    /// What it left out, whyever: the number its message says.
+    pub(crate) items_skipped: u64,
     pub(crate) bytes_total: u64,
 }
 
@@ -218,10 +220,6 @@ struct Totals {
     bytes: u64,
     left_out: LeftOutCounts,
     top_level: TopLevelSkipped,
-    /// Planned items beyond the one that each source left out whole counts as.
-    inside_whole: usize,
-    /// Of `left_out`, the picked items that had left or changed before the operation started.
-    never_started: usize,
     /// It takes items away ([`Endings::plan_removal`]).
     is_removal: bool,
     /// [`Endings::something_unaccounted`].
@@ -239,15 +237,14 @@ impl Totals {
         self.landed + self.in_place + self.removed + self.skipped()
     }
 
-    /// The header of an operation that settled something and changed nothing: every item was left out,
-    /// or was as asked already. The history says so beside the count. `None` for any other.
-    fn nothing_done(&self) -> Option<HeaderCounts> {
-        let all_stayed = self.landed + self.removed + self.folders_removed == 0;
-        (self.settled() > 0 && all_stayed).then_some(HeaderCounts {
-            item_count: Some(0),
-            items_done: 0,
-            bytes_total: 0,
-        })
+    /// What a finished operation did: every item it settled, less what it left out. 0 when all of them
+    /// stayed or were as asked already, since the history says beside it that nothing changed. One that
+    /// only took empty folders counts those, or its history would say 0.
+    fn done(&self) -> usize {
+        match self.landed + self.removed {
+            0 => self.folders_removed,
+            changed => changed + self.in_place,
+        }
     }
 }
 
@@ -272,7 +269,6 @@ impl Endings {
         this.sources_left_out(top_level);
         // Nobody can tell the kind of an item only when it had left before the driver started.
         let mut totals = this.0.lock_ignore_poison();
-        totals.never_started = top_level.kind_unknown;
         let planned = completion.files_processed.saturating_sub(top_level.kind_unknown);
         totals.planned = Some((planned, completion.bytes_processed));
         drop(totals);
@@ -285,9 +281,8 @@ impl Endings {
         self.0.lock_ignore_poison().planned = Some((items, bytes));
     }
 
-    /// [`Self::plan`] for an operation that takes items away. The history sums a finished one up by
-    /// its item count, so there that's what went, ❌ never the plan: it would say that files still
-    /// there were deleted.
+    /// [`Self::plan`] for an operation that takes items away: the bytes a finished one's history names
+    /// are the ones that went, ❌ never the plan's.
     pub(crate) fn plan_removal(&self, items: usize, bytes: u64) {
         let mut totals = self.0.lock_ignore_poison();
         totals.planned = Some((items, bytes));
@@ -401,7 +396,6 @@ impl Endings {
             Some(is_folder) => self.source_left_out(is_folder),
             None => self.source_of_unknown_kind_left_out(),
         }
-        self.0.lock_ignore_poison().never_started += 1;
     }
 
     /// [`Self::source_left_out`] for one that can't be looked at.
@@ -413,12 +407,11 @@ impl Endings {
     }
 
     /// A picked item landed nothing, and its engine counts it as ONE item however many `files` of
-    /// the plan it held: nobody walked it. The history's header still counts them all. `bytes` is a
+    /// the plan it held: nobody walked it. `bytes` is a
     /// file's; a folder's were never looked at, so they're nobody's.
-    pub(crate) fn source_left_out_whole(&self, why: NotLanded, is_folder: bool, files: usize, bytes: u64) {
+    pub(crate) fn source_left_out_whole(&self, why: NotLanded, is_folder: bool, bytes: u64) {
         self.record(why.ending(if is_folder { 0 } else { bytes }), 1);
         self.source_left_out(is_folder);
-        self.0.lock_ignore_poison().inside_whole += files.saturating_sub(1);
     }
 
     /// A delete removed a folder.
@@ -518,46 +511,42 @@ impl Endings {
         }
     }
 
-    /// The history's header. A finished operation settled every item it planned (a removal counts
-    /// what went, [`Self::plan_removal`]); one that stopped
-    /// says how many it carried out, ❌ never the ones it left out or found in place as well ("Copied 30
-    /// items, then canceled").
+    /// The history's header. A finished operation counts what it did, the number its message says, ❌
+    /// never what it left out: `items_skipped` says that beside it. One that stopped says how many it
+    /// carried out of its plan, ❌ never the ones it found in place as well ("Copied 30 items, then
+    /// canceled").
     pub(crate) fn header(&self, execution_status: ExecutionStatus) -> HeaderCounts {
         let totals = self.0.lock_ignore_poison();
-        let done = match execution_status {
-            ExecutionStatus::Done => {
-                if let Some(nothing) = totals.nothing_done() {
-                    return nothing;
-                }
-                // One that only took empty folders counts those, or its history would say 0.
-                let gone = if totals.removed > 0 {
-                    totals.removed
-                } else {
-                    totals.folders_removed
-                };
-                if totals.is_removal && gone > 0 {
-                    return HeaderCounts {
-                        item_count: Some(gone as u64),
-                        items_done: gone as u64,
-                        bytes_total: totals.bytes,
-                    };
-                }
-                totals.settled() - totals.never_started + totals.inside_whole
-            }
-            _ => totals.landed + totals.removed,
-        };
-        match totals.planned {
-            Some((items, bytes)) if items > 0 => HeaderCounts {
-                item_count: Some(items as u64),
-                // What a scan left out was never planned, and still settled.
-                items_done: done.min(items) as u64,
-                bytes_total: bytes,
-            },
-            _ => HeaderCounts {
+        let items_skipped = totals.skipped() as u64;
+        let (planned_items, planned_bytes) = totals.planned.unwrap_or((0, 0));
+        let settled_any = totals.settled() + totals.folders_removed > 0;
+        if execution_status == ExecutionStatus::Done && settled_any {
+            let done = totals.done() as u64;
+            return HeaderCounts {
+                item_count: Some(done),
+                items_done: done,
+                items_skipped,
+                bytes_total: match done {
+                    0 => 0,
+                    _ if totals.is_removal => totals.bytes,
+                    _ => planned_bytes,
+                },
+            };
+        }
+        let done = totals.landed + totals.removed;
+        if planned_items == 0 {
+            return HeaderCounts {
                 item_count: None,
                 items_done: done as u64,
+                items_skipped,
                 bytes_total: 0,
-            },
+            };
+        }
+        HeaderCounts {
+            item_count: Some(planned_items as u64),
+            items_done: done.min(planned_items) as u64,
+            items_skipped,
+            bytes_total: planned_bytes,
         }
     }
 }
@@ -641,32 +630,37 @@ mod tests {
     }
 
     #[test]
-    fn a_header_counts_what_was_settled_when_done_and_what_landed_when_stopped() {
+    fn a_header_counts_what_was_done_and_never_what_was_skipped() {
         let endings = Endings::default();
         endings.plan(4, 40);
         endings.record(landed(10), 2);
         endings.record(NotLanded::ALREADY_THERE.ending(20), 2);
         endings.record(NotLanded::because(SkipReason::LinkLoop).ending(0), 1);
         endings.record(ItemEnding::InPlace, 1);
-        let header = |items_done| HeaderCounts {
-            item_count: Some(4),
+        let header = |item_count, items_done| HeaderCounts {
+            item_count: Some(item_count),
             items_done,
+            items_skipped: 3,
             bytes_total: 40,
         };
 
-        assert_eq!(endings.header(ExecutionStatus::Done), header(4), "capped at the plan");
-        assert_eq!(endings.header(ExecutionStatus::Canceled), header(2));
+        assert_eq!(
+            endings.header(ExecutionStatus::Done),
+            header(3, 3),
+            "two landed and one in place, as the message says"
+        );
+        assert_eq!(endings.header(ExecutionStatus::Canceled), header(4, 2));
         endings.taken_back(2);
-        assert_eq!(endings.header(ExecutionStatus::Canceled), header(0));
+        assert_eq!(endings.header(ExecutionStatus::Canceled), header(4, 0));
     }
 
     #[test]
-    fn a_source_left_out_whole_is_one_item_and_every_file_of_it_in_the_header() {
+    fn a_source_left_out_whole_is_one_skipped_item() {
         let endings = Endings::default();
         endings.plan_more(3, 30);
         endings.plan_more(2, 20);
-        endings.source_left_out_whole(NotLanded::because(SkipReason::Locked), true, 3, 30);
-        endings.source_left_out_whole(NotLanded::ALREADY_THERE, false, 1, 10);
+        endings.source_left_out_whole(NotLanded::because(SkipReason::Locked), true, 30);
+        endings.source_left_out_whole(NotLanded::ALREADY_THERE, false, 10);
         endings.record(landed(10), 1);
 
         let event = endings.completion(&OperationId::from_wire("op"), COPY);
@@ -675,7 +669,7 @@ mod tests {
         let top = event.top_level_skipped.expect("a tally");
         assert_eq!((top.files, top.folders), (1, 1));
         let done = endings.header(ExecutionStatus::Done);
-        assert_eq!((done.item_count, done.items_done, done.bytes_total), (Some(5), 5, 50));
+        assert_eq!((done.item_count, done.items_done, done.bytes_total), (Some(1), 1, 50));
         assert_eq!(endings.header(ExecutionStatus::Canceled).items_done, 1);
     }
 
@@ -691,6 +685,7 @@ mod tests {
             (header.item_count, header.items_done, header.bytes_total),
             (Some(0), 0, 0)
         );
+        assert_eq!(header.items_skipped, 2, "and says what stayed");
 
         endings.record(ItemEnding::InPlace, 1);
         assert_eq!(
@@ -699,7 +694,11 @@ mod tests {
             "one was where it was asked to be, and nothing changed there either"
         );
         endings.record(landed(10), 1);
-        assert_eq!(endings.header(ExecutionStatus::Done).items_done, 2, "one did change");
+        assert_eq!(
+            endings.header(ExecutionStatus::Done).items_done,
+            2,
+            "one did change, beside the one in place"
+        );
     }
 
     #[test]

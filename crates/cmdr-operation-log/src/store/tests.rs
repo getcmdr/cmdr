@@ -883,3 +883,26 @@ fn a_drive_or_unc_path_keeps_the_posix_root_on_macos_and_linux() {
     let unc = intern_dir_as(&conn, "vol", "//srv/share/x", PathFlavor::Posix).expect("intern");
     assert_eq!(reconstruct_dir_path(&conn, unc).expect("path"), "/srv/share/x");
 }
+
+/// An older row counted its skipped items too, and nothing in it says how many: the v13 step keeps
+/// its count and makes no claim (#2549).
+#[test]
+fn v13_migration_keeps_an_older_count_and_never_guesses_what_was_skipped() {
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
+    run_migrations(&conn, &MIGRATIONS[..12]).expect("migrate to v12");
+    conn.execute_batch(
+        "INSERT INTO operations (op_id, kind, initiator, execution_status, rollback_state, started_at, item_count,
+                                 items_done)
+             VALUES ('op', 'copy', 'user', 'done', 'rollbackable', 1, 6, 6);",
+    )
+    .expect("seed a v12 copy");
+
+    run_migrations(&conn, &MIGRATIONS[..13]).expect("migrate to v13");
+
+    assert_eq!(read_schema_version(&conn).expect("version"), 13);
+    run_migrations(&conn, MIGRATIONS).expect("migrate to current");
+    let op = read_operation(&conn, &test_op_id("op"))
+        .expect("read")
+        .expect("the row survives");
+    assert_eq!((op.item_count, op.items_done, op.items_skipped), (6, 6, None));
+}

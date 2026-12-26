@@ -90,7 +90,11 @@ async fn a_copy_into_a_zip_counts_what_it_left_out_and_says_why() {
     let reasons: Vec<_> = complete.skip_reasons.iter().map(|r| (r.reason, r.count)).collect();
     assert_eq!(reasons, [(SkipReason::LinkNotHeld, 1)], "a clash has none");
     let row = rig.row(&started.operation_id);
-    assert_eq!((row.item_count, row.items_done), (3, 3));
+    assert_eq!(
+        (row.item_count, row.items_done),
+        (1, 1),
+        "what landed, as the message says"
+    );
 }
 
 #[tokio::test]

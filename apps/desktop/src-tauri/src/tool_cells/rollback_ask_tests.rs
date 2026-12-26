@@ -188,6 +188,7 @@ async fn the_question_names_the_operation_and_who_started_it_and_a_yes_takes_it_
         started_by,
         item_count,
         items_done,
+        items_skipped,
         execution_status,
         rest,
         cautions,
@@ -200,7 +201,10 @@ async fn the_question_names_the_operation_and_who_started_it_and_a_yes_takes_it_
     assert_eq!(*op_kind, OpKind::Copy);
     assert!(archive_subkind.is_none());
     assert_eq!(*started_by, Initiator::AiClient, "the question says who started it");
-    assert_eq!((*item_count, *items_done, *rest), (1, 1, false));
+    assert_eq!(
+        (*item_count, *items_done, *items_skipped, *rest),
+        (1, 1, Some(0), false)
+    );
     assert_eq!(*execution_status, ExecutionStatus::Done);
     assert!(cautions.is_empty() && agreed.is_empty());
 
@@ -291,6 +295,7 @@ fn the_wire_carries_the_facts_a_dialog_words_and_nothing_to_run_from() {
         started_by: Initiator::Agent,
         item_count: 3,
         items_done: 2,
+        items_skipped: Some(1),
         execution_status: ExecutionStatus::Canceled,
         rest: true,
         cautions: Vec::new(),
@@ -306,6 +311,7 @@ fn the_wire_carries_the_facts_a_dialog_words_and_nothing_to_run_from() {
             "startedBy": "agent",
             "itemCount": 3,
             "itemsDone": 2,
+            "itemsSkipped": 1,
             "executionStatus": "canceled",
             "rest": true,
             "cautions": [],

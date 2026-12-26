@@ -335,6 +335,10 @@
   "@operationLog.summary.stopped": {
     "sourceHash": "8bf635d"
   },
+  "operationLog.summary.withSkipped": "{summary} ({skippedText} übersprungen)",
+  "@operationLog.summary.withSkipped": {
+    "sourceHash": "765c9a2"
+  },
   "operationLog.summary.copy": "{count, plural, one {{countText} Objekt kopiert} other {{countText} Objekte kopiert}}",
   "@operationLog.summary.copy": {
     "sourceHash": "c296979"

@@ -60,6 +60,7 @@ fn ended() -> FinalizeInputs {
         ended_at: 2,
         item_count: None,
         items_done: 0,
+        items_skipped: None,
         landed: 0,
         bytes_total: 0,
         dev_summary: None,

@@ -89,8 +89,8 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   minus step → `mínuszos lépésköz` are plain-word picks with no Tier-1 attestation (no pile here); `vezető nullák` and
   `negatív lépésköz` are the technical alternatives.
 - **`Mac-eden` vs `Macen`**: both ship; new text uses the majority `Macen` / `Macet`.
-- **`fileOperations.transferProgress.canceledAlertMessage` → `Megszakítottad ezt a másolást.`**: the `cancel` note says
-  a sentence about what the user stopped takes `leállít`, but this follows `errors.write.cancelled.message.*`
+- **`fileOperations.transferProgress.canceledCopyMessage` → `Megszakítottad ezt a másolást.`**: the `cancel` note says a
+  sentence about what the user stopped takes `leállít`, but this follows `errors.write.cancelled.message.*`
   (`megszakítottad`) and the running-operation form; is `Leállítottad ezt a másolást` the better read?
 - **`fileOperations.rollbackConfirm.titleSelected` → `A kijelölt elemek visszagörgetése?`**: a nominal question, so it
   matches the shortcut row `commands.operationLogRollBack.label` byte for byte (`i18n-terms`); its siblings `title` and

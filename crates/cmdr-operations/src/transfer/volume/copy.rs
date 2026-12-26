@@ -965,12 +965,9 @@ pub async fn copy_volumes_with_progress(
         for source in source_paths {
             if let Some((why, leaves)) = pre_skips.get(source) {
                 leaf_ledger.source_ended(source);
-                state.endings.source_left_out_whole(
-                    NotLanded::LeftOut(why),
-                    leaves.is_folder,
-                    leaves.files,
-                    leaves.bytes,
-                );
+                state
+                    .endings
+                    .source_left_out_whole(NotLanded::LeftOut(why), leaves.is_folder, leaves.bytes);
             }
         }
         leaf_ledger.credit_finished(bulk_bytes);
