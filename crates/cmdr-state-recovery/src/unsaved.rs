@@ -31,6 +31,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 /// app data dir, the same one a `StateFile` of the same name names in the recovery notice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "snake_case")]
+#[expect(missing_docs, reason = "each name says it, and a doc line would reach `bindings.ts`")]
 pub enum SavedList {
     Favorites,
     MultiRenamePresets,
@@ -85,6 +86,7 @@ impl UnsavedReason {
 /// change carries a name the person typed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+#[expect(missing_docs, reason = "each name says it, and a doc line would reach `bindings.ts`")]
 pub struct UnsavedList {
     pub list: SavedList,
     pub reason: UnsavedReason,
@@ -97,6 +99,7 @@ pub struct UnsavedList {
 /// What "Try again" did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[expect(missing_docs, reason = "each name says it, and a doc line would reach `bindings.ts`")]
 pub enum SaveRetry {
     /// The pending change is on disk now.
     Saved,

@@ -1,3 +1,12 @@
+// The lint set this crate is held to lives in the workspace root's
+// `[workspace.lints]`, opted into by `Cargo.toml`'s `lints.workspace = true`.
+// `unused_crate_dependencies` can't go with them: it's judged per compilation
+// unit, so it belongs on the lib alone. `missing_docs` and `unreachable_pub` are
+// this crate's own contract, as in every crate whose surface is capped.
+#![warn(unused_crate_dependencies)]
+#![warn(unreachable_pub)]
+#![deny(missing_docs)]
+
 //! When Cmdr can't read one of its own state files (a settings store, a recents list, a
 //! database), it sets the file aside, starts that state fresh, and tells the person once: which
 //! state reset and where the old copy went. The CRA's Annex I Part I (2)(f) asks to "report on
@@ -41,6 +50,7 @@ const KEPT_COPIES: usize = 3;
 /// One state file Cmdr couldn't read and started fresh, as the person hears about it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+#[expect(missing_docs, reason = "each name says it, and a doc line would reach `bindings.ts`")]
 pub struct StateRecovery {
     pub file: StateFile,
     /// Where the unreadable file went, or `None` when it couldn't be kept.
@@ -128,7 +138,7 @@ pub fn report(file: StateFile, kept_copy: Option<&Path>) {
         file,
         kept_copy: kept_copy.map(|path| path.to_string_lossy().into_owned()),
     };
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     if testing::capture(&recovery) {
         return;
     }
@@ -219,8 +229,10 @@ fn prune(path: &Path, prefix: &str) {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing {
+    //! For a test elsewhere: what recovered on its thread, and the copies a file left.
+
     use std::cell::RefCell;
     use std::path::{Path, PathBuf};
 
@@ -267,6 +279,7 @@ pub mod testing {
     #[must_use = "the capture ends when the guard drops"]
     pub struct CaptureGuard(());
 
+    /// Starts this thread's capture.
     pub fn capture_recoveries() -> CaptureGuard {
         CAPTURE.with_borrow_mut(|slot| *slot = Some(Vec::new()));
         CaptureGuard(())

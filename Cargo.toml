@@ -39,6 +39,7 @@ members = [
   "crates/cmdr-sftp",
   "crates/cmdr-smb",
   "crates/cmdr-sort",
+  "crates/cmdr-state-recovery",
   "crates/cmdr-suggested-ops",
   "crates/cmdr-sync",
   "crates/cmdr-theme",
