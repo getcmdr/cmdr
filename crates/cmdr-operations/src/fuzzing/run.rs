@@ -297,6 +297,10 @@ async fn run(
                             .deletes_refused_at
                             .push((volume, path.wire().into_owned()));
                     }
+                    for path in fired.refused_looks(step.interrupt.kind) {
+                        let volume = sides.id(fired.side).to_owned();
+                        step_leniency.looks_refused_at.push((volume, path.wire().into_owned()));
+                    }
                     if step.interrupt.kind == InterruptKind::SessionGone {
                         // The session stayed away until the step settled; the
                         // server comes back, so the next step's wait reconnects.

@@ -332,7 +332,9 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    long as the event counts it under `SkipReason::AlsoPicked`. Every picked folder is there, an empty one too; an item
    copied beside itself is there whole under one new name; and a clash between a file and a folder ended as the person
    chose, whole on both sides (`landing.rs::assert_whole_items_landed`). What stayed (a completed move's files, and each
-   file the policy skipped) is no more than `files_skipped`, `locked_kept`, and `appeared_during_move` report. Two
+   file the policy skipped) is no more than `files_skipped`, `locked_kept`, and `appeared_during_move` report. Its
+   `unproven_count` excuses only a file whose stat the volume turned down during the step (`Leniency::looks_refused_at`,
+   `fuzzing/interrupt.rs::Fired::refused_looks`): anywhere else "unproven" is a false alarm, and the clause trips. Two
    archive routes keep sources and say so: a move into an archive that skipped anything keeps every source, and a move
    out whose destination couldn't confirm its writes durable keeps them all (`durability_unconfirmed`); out of an
    archive, a source with a skip under it stays whole, so it counts once (`archive_edit/DETAILS.md`, move out).

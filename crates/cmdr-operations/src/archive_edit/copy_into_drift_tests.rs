@@ -173,6 +173,36 @@ async fn a_remote_source_keeps_what_changed_or_appeared_during_a_move_into_a_zip
     assert_eq!(left.folder_name, "d");
 }
 
+/// An original its volume won't answer for right before it would go can't be shown unchanged, so it
+/// stays and the event says so; the others go.
+#[tokio::test]
+async fn an_original_its_volume_wont_answer_for_stays_out_of_a_move_into_a_zip() {
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("a.zip");
+    write_multi_zip(&archive, &[("placeholder.txt", b"x")]);
+    let (source_id, source) =
+        register_remote_source(&engine, &[("d/draft.txt", b"draft"), ("d/report.txt", b"report")]).await;
+    let source_volume: Arc<dyn Volume> = engine.volumes().get(&source_id).expect("source volume");
+    let failing = Arc::clone(&source);
+    let events = EditOnFirstProgress::new(move || failing.set_stat_failing(Path::new("/d/draft.txt")));
+
+    let complete = move_into(&engine, &events, source_volume, "d", &archive).await;
+
+    assert_eq!(
+        read_entry(&archive, "d/draft.txt").as_deref(),
+        Some(b"draft".as_slice())
+    );
+    let left_in_source = source
+        .list_directory(app_path!("/d"), None)
+        .await
+        .expect("the folder stays");
+    let names: Vec<_> = left_in_source.iter().map(|entry| entry.name.wire()).collect();
+    assert_eq!(names, ["draft.txt"], "the answered one goes");
+    let left = complete.appeared_during_move.expect("what stayed is news");
+    assert_eq!((left.changed_count, left.unproven_count), (0, 1));
+}
+
 /// The same for a local source, which the move used to remove with
 /// `remove_dir_all`.
 #[tokio::test]

@@ -10,7 +10,7 @@ use crate::fuzzing::personality::{Backend, Pair, Personality};
 use crate::fuzzing::program::{
     Barriers, Interrupt, InterruptKind, Layout, Preview, Program, Step, StepKind, World, ZipEditKind, ZipOn,
 };
-use crate::fuzzing::run::{Ran, StepOutcome, run_program, run_program_tampered};
+use crate::fuzzing::run::{InterruptFate, Ran, StepOutcome, run_program, run_program_tampered};
 use crate::fuzzing::scripted_volume::Side;
 use crate::transfer::volume::StepAct;
 use crate::transfer::volume::messages::{
@@ -346,7 +346,7 @@ fn a_conditional_overwrite_rides_out_a_blip_on_its_stat() {
     assert!(
         matches!(
             &ran.steps[0].interrupt,
-            super::super::run::InterruptFate::Fired(fired) if fired.method == "get_metadata" && fired.side == Side::B
+            InterruptFate::Fired(fired) if fired.method == "get_metadata" && fired.side == Side::B
         ),
         "the blip hit B's stat: {:?}",
         ran.steps[0].interrupt
@@ -417,7 +417,7 @@ fn a_zip_edit_whose_swap_is_refused_after_a_blip_takes_its_temp_away() {
     let transfer = transfer_of(&ran);
     assert!(transfer.is_move, "{transfer:?}");
     assert_eq!(transfer.rewrites.as_deref(), Some("/box.zip"), "{transfer:?}");
-    let super::super::run::InterruptFate::Fired(fired) = &ran.steps[0].interrupt else {
+    let InterruptFate::Fired(fired) = &ran.steps[0].interrupt else {
         panic!("the blip never fired: {:?}", ran.steps[0].interrupt);
     };
     let is_aside = |call: &crate::fuzzing::scripted_volume::Call| {
@@ -572,7 +572,7 @@ fn a_cross_type_overwrite_whose_aside_cant_be_classified_keeps_it_for_the_next_s
     assert!(
         matches!(
             &ran.steps[0].interrupt,
-            super::super::run::InterruptFate::Fired(fired)
+            InterruptFate::Fired(fired)
                 if fired.method == "entry_kind"
                     && fired.side == Side::B
                     && fired.paths.iter().all(|path| path.as_str().starts_with("/a.cmdr-temp-"))
@@ -746,4 +746,32 @@ fn an_agents_move_of_a_folder_onto_its_copy_leaves_the_folder_whole_on_s3_too() 
         panic!("the move completes: {:?}", ran.steps[1].terminal);
     };
     assert_eq!(event.files_skipped, 1, "the folder, whole: {event:?}");
+}
+
+/// The nightly lane's clause-4 finding (run 51928286918), its input as found: a move of `/album`
+/// and two more into `/box.zip` on one disk, whose stat of `/album/one.bin` fails right before the
+/// file would go. Nothing shows then whether someone saved it meanwhile, so it stays and the event
+/// counts it as unproven, which the judge didn't read.
+#[test]
+fn a_move_into_a_zip_keeps_the_original_its_disk_wont_answer_for_and_says_so() {
+    let program = Program::decode(&[
+        0x07, 0x01, 0x00, 0x00, 0x2f, 0x62, 0x6f, 0x2e, 0x2e, 0x7a, 0x69, 0x70, 0x21, 0x4e, 0x2f, 0x00, 0x06, 0x13,
+        0x10, 0x00, 0xff, 0x00, 0x00, 0x2f, 0x62, 0x6f, 0x2e, 0x2e, 0x7a, 0x69, 0x70, 0x80, 0x00, 0x2b, 0x00, 0x21,
+        0x2f, 0x4e, 0x00, 0x06, 0x13, 0x10, 0x00, 0xff,
+    ]);
+    let ran = run_program(&program);
+    let step = ran
+        .steps
+        .iter()
+        .find(|step| matches!(&step.interrupt, InterruptFate::Fired(fired) if fired.method == "get_metadata"))
+        .unwrap_or_else(|| panic!("a stat fails: {:?}", ran.steps));
+    let InterruptFate::Fired(fired) = &step.interrupt else {
+        unreachable!("found by it");
+    };
+    assert_eq!(fired.paths, [cmdr_fs::app_path!("/album/one.bin").to_owned()]);
+    let Some(super::Terminal::Complete(event)) = step.terminal.as_ref() else {
+        panic!("the move completes: {:?}", step.terminal);
+    };
+    let stayed = event.appeared_during_move.as_ref().expect("the kept one is news");
+    assert_eq!((stayed.unproven_count, stayed.changed_count), (1, 0), "{stayed:?}");
 }

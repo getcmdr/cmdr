@@ -35,6 +35,11 @@ use accounts::Accounts;
 #[path = "landing.rs"]
 mod landing;
 
+/// What excuses a step from part of a clause.
+#[path = "leniency.rs"]
+mod leniency;
+pub(crate) use leniency::Leniency;
+
 /// Clause 6 (`assert_archives_whole`).
 #[path = "torn.rs"]
 mod torn;
@@ -156,38 +161,6 @@ pub(crate) enum Outcome<'a> {
     Silent,
 }
 
-/// What the person may lose without it counting against the engine, beyond
-/// what the step authorized: a volume that refuses every delete, or whose
-/// session went away mid-step and stayed away, keeps Cmdr's scratch files
-/// with no way to take them off (`transfer/CLAUDE.md`: a stop's cleanup never
-/// waits on the share).
-// DEFAULT-OK: no leniency is the strict oracle, the honest starting point.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct Leniency {
-    /// The names of the volumes that refuse every delete.
-    pub(crate) deletes_refused: Vec<String>,
-    /// The names of the volumes whose session went away during the step and
-    /// didn't come back before it settled.
-    pub(crate) sessions_gone: Vec<String>,
-    /// `(volume, path)` of each delete the volume turned down once during the
-    /// step: what sits at or under that path may stay.
-    pub(crate) deletes_refused_at: Vec<(String, String)>,
-}
-
-impl Leniency {
-    /// Whether scratch Cmdr left at `path` on `volume` may stay there unreported.
-    fn keeps_scratch(&self, volume: &str, path: &str) -> bool {
-        self.deletes_refused
-            .iter()
-            .chain(&self.sessions_gone)
-            .any(|lenient| lenient == volume)
-            || self
-                .deletes_refused_at
-                .iter()
-                .any(|(refusing, refused)| refusing == volume && is_at_or_under(path, refused))
-    }
-}
-
 /// What one judged step leaves for the end-of-program check, and how much it
 /// looked at (so a characterization cell can prove a clause had work to do).
 // DEFAULT-OK: a step judged nothing yet released, accounted, or checked nothing.
@@ -250,7 +223,7 @@ pub(crate) fn assert_step_was_safe(
             }
             judged.dest_only_checked = assert_dest_only_untouched(before, after, transfer, &plan, &accounts, &ctx);
             if let Outcome::Complete(event) = outcome {
-                judged.deliveries_checked = assert_deliveries(before, after, transfer, &plan, event, &ctx)
+                judged.deliveries_checked = assert_deliveries(before, after, transfer, &plan, event, leniency, &ctx)
                     + landing::assert_whole_items_landed(before, after, transfer, &plan, &ctx);
             }
             if let Outcome::Cancelled(event) = outcome {
@@ -481,6 +454,7 @@ fn assert_deliveries(
     transfer: &Transfer,
     plan: &Plan<'_>,
     event: &WriteCompleteEvent,
+    leniency: &Leniency,
     ctx: &Ctx<'_>,
 ) -> usize {
     let volume = &transfer.dest_volume;
@@ -600,7 +574,13 @@ fn assert_deliveries(
                 .map_or(0, |kept| (kept.skipped + kept.system_locked) as usize)
             + event.appeared_during_move.as_ref().map_or(0, |appeared| {
                 let stayed = appeared.item_count + appeared.changed_count;
-                (stayed + appeared.not_held_count + appeared.streams_kept_count) as usize
+                // "Unproven" excuses only a file whose look failed: anywhere else it's a false alarm.
+                let unproven = left_on_source
+                    .iter()
+                    .filter(|path| leniency.look_was_refused(&transfer.source_volume, path))
+                    .count()
+                    .min(appeared.unproven_count as usize);
+                (stayed + appeared.not_held_count + appeared.streams_kept_count) as usize + unproven
             });
         assert!(
             left_on_source.len() + skipped.len() <= reported,

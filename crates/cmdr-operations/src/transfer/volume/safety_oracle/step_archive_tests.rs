@@ -320,6 +320,42 @@ fn clause_4_a_move_into_an_archive_that_skipped_anything_keeps_every_source() {
     judge(&before, &after, &act, Outcome::Complete(&event));
 }
 
+/// Clause 4: an original that a move keeps because nothing proves it unchanged is excused where its
+/// volume turned the look at it down. Anywhere else "unproven" is a false alarm, and the move has to
+/// finish.
+#[test]
+fn clause_4_an_unproven_original_stays_only_where_its_volume_refused_the_look() {
+    let before = snapshot(&zipped(b"PK|old"));
+    let mut entries = zipped(b"PK|new");
+    entries.push((A, "/box.zip!/one.txt", file(b"a001|one")));
+    let after = snapshot(&entries);
+    let act = archive_move(false);
+    let refused_at = |path: &str| Leniency {
+        looks_refused_at: vec![(A.to_owned(), path.to_owned())],
+        ..Leniency::default()
+    };
+    let told = |unproven_count| WriteCompleteEvent {
+        appeared_during_move: Some(crate::types::AppearedDuringMove {
+            item_count: 0,
+            changed_count: 0,
+            unproven_count,
+            not_held_count: 0,
+            streams_kept_count: 0,
+            archive_unconfirmed: false,
+            folder_name: "src".to_owned(),
+            folder_count: 1,
+        }),
+        ..complete(WriteOperationType::ArchiveEdit)
+    };
+    let judge = |event: &WriteCompleteEvent, leniency: &Leniency| {
+        assert_step_was_safe(&before, &after, &act, Outcome::Complete(event), leniency);
+    };
+    judge(&told(1), &refused_at("/src/one.txt"));
+    trips(DELIVERY_MISSING, || judge(&told(1), &Leniency::default()));
+    trips(DELIVERY_MISSING, || judge(&told(1), &refused_at("/src/two.txt")));
+    trips(DELIVERY_MISSING, || judge(&told(0), &refused_at("/src/one.txt")));
+}
+
 /// A zip holding `entries` (name, bytes), dated so the bytes don't read the
 /// wall clock.
 fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {

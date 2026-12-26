@@ -307,6 +307,7 @@ impl MaterializedSources {
             progress.tick(done + 1, || label_of(path));
         }
         progress.close(self.carried.len());
+        state.endings.originals_stayed(left.originals_kept());
         Ok(OriginalsAfter::Removed(left))
     }
 }

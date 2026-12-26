@@ -260,6 +260,17 @@ impl Fired {
             &[]
         }
     }
+
+    /// The paths of a stat that the interrupt answered with an error. A move whose last look at an
+    /// original fails that way can't tell whether it changed, so it keeps it (clause 4's
+    /// refused-look leniency). A dropped session is none: the look is waited for, then asked again.
+    pub(crate) fn refused_looks(&self, interrupt: InterruptKind) -> &[AppPathBuf] {
+        if self.method == "get_metadata" && matches!(interrupt, InterruptKind::Fail(_)) {
+            &self.paths
+        } else {
+            &[]
+        }
+    }
 }
 
 /// The error a failed call answers with.

@@ -7,9 +7,10 @@
 //! move out that left its original at an aside, the move in whose dest-only
 //! entries rode that aside, the cross-type Overwrite whose folder aside the
 //! share couldn't classify, the move out whose skipped entries rode an
-//! archive's aside, the entry headed onto its own archive, now refused, and
-//! the folder an Overwrite from a zip kept at its aside, whose files clauses
-//! 1 and 8 read as unreported),
+//! archive's aside, the entry headed onto its own archive, now refused, the
+//! folder an Overwrite from a zip kept at its aside, whose files clauses 1 and
+//! 8 read as unreported, and the original a move into a zip kept because its
+//! disk didn't answer for it),
 //! as `judge_tests.rs` pins them, and the Change attributes programs, whose
 //! bodies live in `seeds_attributes.rs`.
 
@@ -722,6 +723,12 @@ pub(crate) const SEEDS: &[Seed] = &[
     Seed {
         name: "a merge that keeps both leaves a file alone that took the new name",
         program: || a_merge_whose_new_name_is_taken(Backend::Smb),
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "a move into a zip keeps the original its disk wont answer for and says so",
+        program: || Program::decode(b"\x03\0\0\x01\0bo.#b\x09\x10!\x1e"),
         routes: &[],
         refused_at: None,
     },

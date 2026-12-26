@@ -355,8 +355,9 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   didn't land). The removal takes a LEDGER, ❌ never the tree: before anything reads them, `materialize_sources` stamps
   each original through its volume (`transfer::volume::stamp_source`, local and remote alike), and after the commit
   `sweep_carried_source` removes only what's still in the ledger AND still matches its stamp. A file saved over or added
-  in the source during the pull or the rewrite exists only there, so it stays, and the completion event counts it on
-  `appearedDuringMove` (the toast's "changed / appeared during the move" sentences). The mechanism and its gaps:
+  in the source during the pull or the rewrite exists only there, so it stays, as does one whose volume doesn't answer
+  for it right before it would go, and the completion event counts each on `appearedDuringMove` (the toast's "changed /
+  appeared during the move" and "couldn't tell whether it changed" sentences). The mechanism and its gaps:
   `../transfer/volume/DETAILS.md` § "Cross-volume move source-delete removes a LEDGER". Pinned by
   `copy_into_drift_tests.rs` (local and remote source). A local source that is or holds a mount point is refused before
   the stamp (`mount_boundary::refuse_moving_a_volume_mount`), or the drive's files would land in the zip and then be
