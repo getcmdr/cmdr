@@ -190,9 +190,12 @@ pub struct ListingProgress {}
 // size, date, and is-a-directory facts, so its file is in scope too.
 func TestDeriveDefault_CoversTheFileEntryIpcTwin(t *testing.T) {
 	root := t.TempDir()
-	seedAppFixtureWorkspace(t, root)
-	writeFixtureFiles(t, filepath.Join(root, "apps", "desktop", "src-tauri", "src"), map[string]string{
-		"ui_state/pane_state.rs": `
+	mustWrite(t, filepath.Join(root, "Cargo.toml"),
+		"[workspace]\nmembers = [\"crates/cmdr-ui-state\"]\nresolver = \"2\"\n")
+	mustWrite(t, filepath.Join(root, "crates", "cmdr-ui-state", "Cargo.toml"),
+		"[package]\nname = \"cmdr-ui-state\"\nversion = \"0.0.0\"\n")
+	writeFixtureFiles(t, filepath.Join(root, "crates", "cmdr-ui-state", "src"), map[string]string{
+		"pane_state.rs": `
 #[derive(Debug, Clone, Default)]
 pub struct PaneFileEntry {
     pub is_directory: bool,

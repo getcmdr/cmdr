@@ -42,7 +42,7 @@ type deriveDefaultSite struct {
 // moment someone writes it.
 //
 // Jurisdiction is PRODUCTION code under the app's `file_system/`, all of
-// `cmdr-fs` and `cmdr-local`, and the app's IPC twins of `cmdr-fs` file types
+// `cmdr-fs` and `cmdr-local`, and the IPC twins of `cmdr-fs` file types
 // (`deriveDefaultTrees`) — where a zero value is a claim about a disk. Test
 // code is exempt in both senses the word has: a dedicated test file
 // (isRustTestPath), AND the body of an inline test module inside a production
@@ -122,7 +122,7 @@ func RunDeriveDefaultJustified(ctx *CheckContext) (CheckResult, error) {
 
 // deriveDefaultTrees narrows a member's `src/` to the subtrees where a zero
 // value is a claim about a disk, or nil for a member outside the jurisdiction. In
-// the app that's `file_system/` plus the IPC twins of `cmdr-fs` file types; a
+// the app that's `file_system/`; elsewhere the IPC twins of `cmdr-fs` file types; a
 // member whose whole reason to exist is filesystem vocabulary (`cmdr-fs`), the
 // local disk (`cmdr-local`), or writing files (`cmdr-operations`) is in scope end
 // to end. Everything else in the
@@ -132,7 +132,7 @@ func RunDeriveDefaultJustified(ctx *CheckContext) (CheckResult, error) {
 //
 // The twins, listed by file rather than by tree:
 //
-//   - `ui_state/pane_state.rs`: `PaneFileEntry` mirrors `FileEntry` (size, modified,
+//   - `crates/cmdr-ui-state/src/pane_state.rs`: `PaneFileEntry` mirrors `FileEntry` (size, modified,
 //     is-a-directory) for `cmdr://state`.
 //
 // Surveyed and left out, because none mirrors a `cmdr-fs` type or none carries a
@@ -152,10 +152,9 @@ func deriveDefaultTrees(srcDir string) []string {
 		strings.HasSuffix(slashed, "crates/cmdr-operations/src"):
 		return []string{srcDir}
 	case strings.HasSuffix(slashed, appRustSrcSuffix):
-		return []string{
-			filepath.Join(srcDir, "file_system"),
-			filepath.Join(srcDir, "ui_state", "pane_state.rs"),
-		}
+		return []string{filepath.Join(srcDir, "file_system")}
+	case strings.HasSuffix(slashed, "crates/cmdr-ui-state/src"):
+		return []string{filepath.Join(srcDir, "pane_state.rs")}
 	}
 	return nil
 }
