@@ -1,11 +1,10 @@
 # Open-with rules (frontend)
 
 Cmdr's own rules for which apps open, view, and edit files with given extensions (#729, #2093): the Settings card's
-helpers and the toast for a rule whose app is gone. Backend: `apps/desktop/src-tauri/src/file_system/open_rules/`, which
-owns the list, its file, and every check. The card itself is
-`apps/desktop/src/lib/settings/sections/OpenRulesCard.svelte`. Each role has its opener: Open in
-`apps/desktop/src/lib/file-explorer/pane/opening/default-app-open.ts`, View in `view-in-app.ts` beside it, Edit in
-`apps/desktop/src/lib/text-editor/open-file-in-editor.ts`.
+helpers and the toast for a rule whose app is gone. Backend: `crates/cmdr-file-tools/src/open_rules/`, which owns the
+list, its file, and every check. The card itself is `apps/desktop/src/lib/settings/sections/OpenRulesCard.svelte`. Each
+role has its opener: Open in `apps/desktop/src/lib/file-explorer/pane/opening/default-app-open.ts`, View in
+`view-in-app.ts` beside it, Edit in `apps/desktop/src/lib/text-editor/open-file-in-editor.ts`.
 
 ## Module map
 

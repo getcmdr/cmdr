@@ -23,7 +23,7 @@ pub(crate) fn app() -> FromApp {
         operation_log: || &OPERATION_LOG,
         runtime,
         data_dir: || None,
-        offers_open_rules: || cfg!(target_os = "macos"),
+        offers_open_rules: || crate::open_rules::platform::OFFERED,
         is_fda_pending: || false,
         locale: || "en".to_string(),
         sent_paths: SentPaths {

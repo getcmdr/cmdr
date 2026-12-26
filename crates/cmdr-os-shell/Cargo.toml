@@ -25,21 +25,18 @@ thiserror.workspace = true
 tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 
 [target.'cfg(unix)'.dependencies]
+# The home folder: where the freedesktop base folders default to, and a test's scratch
+# preferences domain is.
+dirs = "7"
 # `O_NONBLOCK`, so reading a FIFO's head never waits.
 libc = "0.2"
 # A file as a `file:` URL, for an app whose `Exec` line asks for one.
 url = "2"
 
-[target.'cfg(target_os = "linux")'.dependencies]
-# The home folder, where the freedesktop base folders default to.
-dirs = "7"
-
 [target.'cfg(target_os = "macos")'.dependencies]
 # Launch Services' C calls: an extension's type, its default app, and where that app is.
 core-foundation = "0.10.1"
 core-services = "1.0.0"
-# The home folder, for a test's scratch preferences domain.
-dirs = "7"
 # A document type's own `.icns`, decoded into `image`'s pixels.
 icns = "0.5.0"
 image = { version = "0.25.10", default-features = false }

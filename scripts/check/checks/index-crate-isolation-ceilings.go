@@ -1218,11 +1218,28 @@ var surfaceGuardedCrates = []struct {
 		//
 		// A module per question the system is asked. Its callers sit in the app and in the crates
 		// above it, each in its own OS arm. A new item is argued in `crates/cmdr-os-shell/DETAILS.md` first.
+		//
+		// Raised the same day (#2562) by `macos_version`, whether this Mac is at least a version:
+		// the file tools and the app both ask, and it needs no more than this crate has.
 		Name: "cmdr-os-shell",
 		Ceilings: surfaceCeilings{
 			RootPromises:   2,
-			PublicModules:  12,
-			SubsystemItems: 63,
+			PublicModules:  13,
+			SubsystemItems: 64,
+		},
+	},
+	{
+		// Measured 2026-12-26, at the extraction (#2562), and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// Many small tools, a public module each: its entry function, what that answers with, and
+		// the wire types behind it. `from_app` is the one list the app hands over. A new item is
+		// argued in `crates/cmdr-file-tools/DETAILS.md` first.
+		Name: "cmdr-file-tools",
+		Ceilings: surfaceCeilings{
+			RootPromises:   24,
+			PublicModules:  34,
+			SubsystemItems: 216,
 		},
 	},
 	{

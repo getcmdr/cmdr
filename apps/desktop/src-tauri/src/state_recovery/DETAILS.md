@@ -19,7 +19,7 @@ Issue #461. Must-knows in `CLAUDE.md`. The flow, the unsaved-list notice, and mo
   rename that doesn't happen falls back to deleting, the only way to a working DB.
 - **Favorites, the recents lists, the saved-server lists, the multi-rename presets, the sync presets, the open rules,
   the Send to apps** (through `read_state_file`; `sync-presets.json` is `../sync/preset_store.rs`,
-  `open-with-rules.json` `../file_system/open_rules/store.rs`, `send-to-apps.json` `../file_system/send_to/store.rs`):
+  `open-with-rules.json` `crates/cmdr-file-tools/src/open_rules/store.rs`, `send-to-apps.json` `crates/cmdr-file-tools/src/send_to/store.rs`):
   a file that
   can't be read (mode 000, `EIO`, bytes that aren't UTF-8), doesn't parse, or carries an unknown schema version is set
   aside, and the store starts empty. Favorites reads as `Some(empty)`, never re-seeding (`../favorites/DETAILS.md`). A

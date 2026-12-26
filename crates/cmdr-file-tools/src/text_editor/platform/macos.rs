@@ -15,7 +15,8 @@ use super::super::{
 };
 use super::edit_rule::edit_rule_app;
 use crate::open_rules::RuleOpen;
-use crate::open_with::{app_icon_data_url, installed_app_path, read_app_display_name, read_bundle_identifier};
+use crate::open_with::imp::app_icon_data_url;
+use crate::open_with::{installed_app_path, read_app_display_name, read_bundle_identifier};
 
 /// The content type whose editors F4 offers. VS Code claims text by extension and
 /// OSType only, which LaunchServices files under plain text and none of its

@@ -14,9 +14,9 @@ export { CHOOSE_APP_VALUE }
 /**
  * Terminal.app's bundle id, the `behavior.openTerminalHereApp` registry default on
  * every OS. On macOS it names Terminal, which ships with macOS; on Windows the
- * backend reads it as "the default" (`REGISTRY_DEFAULT` in `src-tauri/src/file_system/terminal/platform/windows_table.rs`), so
+ * backend reads it as "the default" (`REGISTRY_DEFAULT` in `crates/cmdr-file-tools/src/terminal/platform/windows_table.rs`), so
  * resetting the setting to it means "the default" everywhere. Mirrors
- * `TERMINAL_APP_BUNDLE_ID` in `src-tauri/src/file_system/terminal/platform/macos.rs`.
+ * `TERMINAL_APP_BUNDLE_ID` in `crates/cmdr-file-tools/src/terminal/platform/macos.rs`.
  */
 export const TERMINAL_APP_BUNDLE_ID = 'com.apple.Terminal'
 

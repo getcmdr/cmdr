@@ -49,7 +49,7 @@ type probeUnwrapSite struct {
 // of these — which is why a scanner is the only mechanism there is.
 //
 // Jurisdiction is PRODUCTION code under the app's `file_system/` and all of
-// `cmdr-local` (`probeUnwrapTree`): a dedicated test file
+// `cmdr-local`, `cmdr-operations`, and `cmdr-file-tools` (`probeUnwrapTree`): a dedicated test file
 // (isRustTestPath) and the body of an inline `#[cfg(test)] mod` inside a
 // production file are both exempt, because every such site reads a final state
 // in an assertion rather than driving a branch.
@@ -124,12 +124,13 @@ func RunProbeUnwrapJustified(ctx *CheckContext) (CheckResult, error) {
 // probeUnwrapTree narrows a member's `src/` to the tree where a write engine or a
 // backend answers "is this a directory?", or "" for a member outside the
 // jurisdiction: the app's `file_system/`, all of `cmdr-local`, the local backend
-// that answers the probe itself, and all of `cmdr-operations`, the write engine
-// that asks it.
+// that answers the probe itself, all of `cmdr-operations`, the write engine that
+// asks it, and all of `cmdr-file-tools`, which asks what a row is before opening it.
 func probeUnwrapTree(srcDir string) string {
 	slashed := filepath.ToSlash(srcDir)
 	switch {
-	case strings.HasSuffix(slashed, "crates/cmdr-local/src"), strings.HasSuffix(slashed, "crates/cmdr-operations/src"):
+	case strings.HasSuffix(slashed, "crates/cmdr-local/src"), strings.HasSuffix(slashed, "crates/cmdr-operations/src"),
+		strings.HasSuffix(slashed, "crates/cmdr-file-tools/src"):
 		return srcDir
 	case strings.HasSuffix(slashed, appRustSrcSuffix):
 		return filepath.Join(srcDir, "file_system")

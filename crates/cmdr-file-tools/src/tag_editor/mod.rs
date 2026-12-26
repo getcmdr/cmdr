@@ -1,7 +1,7 @@
 //! The tag editor (the ⌃T popover): what a selection carries, its staged changes landing as
 //! one write per file and ONE undoable operation, and the names it suggests. The writes go
 //! through `tags_io` like every other tag write; renaming a tag across files is the engine's
-//! (`cmdr_operations::tag_rename`). `file_system/DETAILS.md` § "Finder tags".
+//! (`cmdr_operations::tag_rename`). `crates/cmdr-file-tools/DETAILS.md` § "Finder tags".
 //!
 //! The wire types and the name check live here, on every platform, so the commands keep one
 //! signature; `platform/` holds the macOS work and the "nothing to do" answer elsewhere.

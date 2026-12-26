@@ -65,8 +65,8 @@ is an `Option` inside a `Mutex`, taken on first call).
 ### `cmdr-sync-status-N` — legitimate, bounded at 12 by construction, NOT per-volume
 
 A long-lived pool of 8 MB-stack OS threads for synchronous File Provider XPC calls, sized at
-`apps/desktop/src-tauri/src/file_system/sync_status/mod.rs:91-96`: `target_workers: 4`, `max_workers: 12`,
-`wedged_after: 30s`. Grown lazily in `Pool::submit` → `needs_worker` (`file_system/sync_status/pool.rs:76-90` and the
+`crates/cmdr-file-tools/src/sync_status/mod.rs:91-96`: `target_workers: 4`, `max_workers: 12`, `wedged_after: 30s`.
+Grown lazily in `Pool::submit` → `needs_worker` (`crates/cmdr-file-tools/src/sync_status/pool.rs:76-90` and the
 `needs_worker` body), which refuses to grow past `max_workers` and refuses to grow while any worker is idle.
 
 **Workers never exit** — `pool.rs:59-60` says so in the `State::busy_since` doc, and that is deliberate: an XPC call

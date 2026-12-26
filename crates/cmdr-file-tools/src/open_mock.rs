@@ -1,10 +1,10 @@
 //! In-process record of external-open requests for the `playwright-e2e` build.
 //!
 //! Every action that hands a path to another app records here instead of
-//! launching it: `open_path` (`file_system/default_app.rs`), `view_in_app`
-//! (`file_system/view_in_app.rs`), `open_in_editor`
-//! (`file_system/text_editor/` on macOS, the command's own arm elsewhere), and
-//! "open terminal here" (`file_system/terminal/`). The suite creates files and
+//! launching it: `open_path` (`crates/cmdr-file-tools/src/default_app.rs`), `view_in_app`
+//! (`crates/cmdr-file-tools/src/view_in_app.rs`), `open_in_editor`
+//! (`crates/cmdr-file-tools/src/text_editor/` on macOS, the command's own arm elsewhere), and
+//! "open terminal here" (`crates/cmdr-file-tools/src/terminal/`). The suite creates files and
 //! opens them, and it has no way to close a TextEdit or terminal window, so real
 //! launches would pile up unbounded across runs.
 //!

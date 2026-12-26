@@ -33,6 +33,9 @@ pub mod always;
 #[cfg(test)]
 mod always_test;
 
+#[cfg(test)]
+pub(crate) use imp::OFFERED;
+
 /// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
 fn _signatures() {
     let _: fn(&RuleApp) -> Option<PathBuf> = find_app;

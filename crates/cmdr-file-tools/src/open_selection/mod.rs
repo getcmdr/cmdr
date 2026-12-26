@@ -12,7 +12,7 @@
 //! file here (a folder in the selection means Enter acts on the cursor alone) and asked before a
 //! big selection. The report names every file that stayed closed; the frontend words it.
 //!
-//! `file_system/DETAILS.md` § "Opening a selection" has the decisions.
+//! `crates/cmdr-file-tools/DETAILS.md` § "Opening a selection" has the decisions.
 
 mod plan;
 pub(super) mod platform;
@@ -41,12 +41,12 @@ const PLAN_TIMEOUT_PER_FILE: Duration = Duration::from_millis(100);
 const LAUNCHES_AT_ONCE: usize = 4;
 
 /// Why one file of a selection stayed closed. The frontend words every variant.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum StayedClosed {
     /// Nothing is at its path any more.
     Gone,
@@ -90,12 +90,12 @@ impl StayedClosed {
 }
 
 /// One file that stayed closed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct ClosedFile {
     /// The path as the caller sent it.
     pub path: String,

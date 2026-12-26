@@ -23,12 +23,12 @@
 //! and returns [`GetInfoError::AutomationDenied`] for the frontend to explain.
 
 /// Why `open_get_info` couldn't ask Finder for the window.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type, thiserror::Error)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type, thiserror::Error)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum GetInfoError {
     /// The user turned off Cmdr's control of Finder (System Settings > Privacy &
     /// Security > Automation), so macOS would drop the ask without a word.

@@ -155,7 +155,7 @@ fn fill_slot<R: Runtime>(
         },
         // A group whose fact is still out is built whole and hidden as the menu starts tracking,
         // then revealed when the fact lands: these sit near the bottom, and revealing rows moves
-        // only what's below them. `file_system/google_drive/` has the Drive story.
+        // only what's below them. `crates/cmdr-file-tools/src/google_drive/` has the Drive story.
         Slot::GoogleDrive => match &info.google_drive_links {
             Slow::Ready(Some(links)) => {
                 let [open_item, copy_link_item, ask_gemini_item] = DRIVE_ITEMS;
@@ -173,7 +173,7 @@ fn fill_slot<R: Runtime>(
         // iCloud Drive ONLY, and gated by sync status. The `FileManager` ubiquity APIs behind
         // these accept iCloud URLs and nothing else; a third-party provider's pin/unpin is a File
         // Provider custom action reserved for the app that bundles the extension. ❌ Don't widen
-        // this to other providers: `file_system/cloud_actions.rs`.
+        // this to other providers: `crates/cmdr-file-tools/src/cloud_actions.rs`.
         Slot::ICloudEviction if info.is_icloud_drive => {
             let [make_offline, remove_download] = EVICTION_ITEMS;
             match info.sync_status {

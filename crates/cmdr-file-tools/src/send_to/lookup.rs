@@ -13,7 +13,7 @@
 //! (subscribe, don't poll).
 //!
 //! "Send to" finds its apps through it: each one is a LaunchServices lookup, or a `stat` of a
-//! saved path that can hang on a dead mount (`file_system/DETAILS.md` § "Send to").
+//! saved path that can hang on a dead mount (`crates/cmdr-file-tools/DETAILS.md` § "Send to").
 
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -27,7 +27,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 const ANSWER_TTL: Duration = Duration::from_secs(30 * 60);
 
 /// Stack for the lookup thread: LaunchServices can descend into FileProvider XPC, which a
-/// small stack can't hold (`file_system/CLAUDE.md` § threading).
+/// small stack can't hold (`crates/cmdr-file-tools/CLAUDE.md` § threading).
 const THREAD_STACK_SIZE: usize = 8 * 1024 * 1024;
 
 /// What a caller that went without asks to run once the running lookup lands.

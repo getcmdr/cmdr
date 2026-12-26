@@ -53,7 +53,7 @@ fn skip_the_key_in_this_process() {
 ///
 /// On its own thread, because the sync command that calls this must not wait on a path that may
 /// sit on a dead mount, and with a big stack, since this is a synchronous call into a macOS
-/// framework (`file_system/CLAUDE.md`).
+/// framework (`crates/cmdr-file-tools/CLAUDE.md`).
 pub fn reveal_in_finder(path: &str) -> Result<(), String> {
     let path = path.to_string();
     std::thread::Builder::new()

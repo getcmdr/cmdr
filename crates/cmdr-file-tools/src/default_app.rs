@@ -47,12 +47,12 @@ pub(super) const OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_s
 const RULE_APP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Why a file didn't go to its default app. The frontend words every variant.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type, thiserror::Error)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[expect(
     missing_docs,
     reason = "a doc comment here lands in `bindings.ts`, and the names say it"
 )]
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type, thiserror::Error)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum OpenPathError {
     /// The file's volume hands out paths no other app can open right now (a direct
     /// SMB share whose macOS mount is gone). Nothing was launched.
@@ -71,7 +71,7 @@ pub enum OpenPathError {
     TimedOut,
     /// Windows: the path has no plain spelling another app reads as this same file (past 259
     /// characters, a name ending in a dot or space, or a device name like `CON`), so nothing
-    /// was launched (`cmdr_os_shell::platform::windows_shell_path`).
+    /// was launched (`platform::windows_shell_path`).
     #[error("the path has no plain form other apps read")]
     NoPlainPath,
     /// Windows: the person said no on the way (a cancelled UAC prompt, a dismissed "How do you

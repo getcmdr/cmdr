@@ -1,6 +1,6 @@
 // "Open with"'s remembered "Send to" apps (macOS; `hasCapability('openWithRules')` gates the
 // Settings card, as both are macOS's own Open with). The list rules, the file, and the Mac's
-// answers are the backend's (`src-tauri/src/file_system/send_to/`); only the context menu adds an
+// answers are the backend's (`crates/cmdr-file-tools/src/send_to/`); only the context menu adds an
 // app. These are pass-throughs: every answer and every `send-to-changed` carries the whole list
 // with its revision, so a window keeps the newest whichever arrives first.
 

@@ -2,7 +2,7 @@
 //! same tag?", and the two edits a tag write makes (add or remove by name, and rename).
 //!
 //! Pure but for [`read_tags`] and [`try_read_tags`], which read one attribute of a local file, so the app's writers
-//! (`apps/desktop/src-tauri/src/file_system/tags_io.rs`) and the engine's tag rename
+//! (`crates/cmdr-file-tools/src/tags_io.rs`) and the engine's tag rename
 //! (`cmdr-operations`) share one codec and one rule. The value is a
 //! **binary** plist array of `"Name\nN"` strings, `N` the color index (`0` none, `1` gray,
 //! `2` green, `3` purple, `4` blue, `5` yellow, `6` red, `7` orange); a colorless tag may

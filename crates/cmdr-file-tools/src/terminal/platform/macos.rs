@@ -19,7 +19,8 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use cmdr_fs::app_path::AppPath;
 
 use super::super::{OpenTerminalError, OpenTerminalOutcome, TerminalApp, TerminalAppList};
-use crate::open_with::{app_icon_data_url, installed_app_path, read_app_display_name, read_bundle_identifier};
+use crate::open_with::imp::app_icon_data_url;
+use crate::open_with::{installed_app_path, read_app_display_name, read_bundle_identifier};
 
 /// Terminal.app: always present on macOS, so it's both the default choice and the
 /// fallback when the chosen app has been uninstalled.

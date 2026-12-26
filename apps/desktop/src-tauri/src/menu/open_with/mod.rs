@@ -4,7 +4,7 @@
 //! prefix-matches that and resolves the app through `MenuState.context.open_with_apps`, so no
 //! path is ever encoded in a menu id. [`OPEN_WITH_OTHER_ID`] is "Other…". On macOS the
 //! remembered "Send to" apps head the list (`open-with-send-to:<index>`, `platform/`), and a
-//! pick from "Other…", or of a listed app for a folder, joins them (`file_system/send_to/`).
+//! pick from "Other…", or of a listed app for a folder, joins them (`crates/cmdr-file-tools/src/send_to/`).
 //!
 //! How the submenu is drawn is per OS (`platform/`): a native muda submenu on macOS, filled from
 //! LaunchServices off the main thread (`context_menu_facts.rs`, with a "Finding apps…" stand-in

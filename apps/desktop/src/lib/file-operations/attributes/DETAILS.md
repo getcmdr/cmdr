@@ -5,7 +5,7 @@
 - `get_attributes_summary` (`src-tauri/src/commands/file_system/attributes.rs`) takes the pane's rows as a
   `PaneSelection` plus the listing's sequence, resolves them to entries in Rust, and answers an `AttributesOverview`:
   the engine's `AttributesSummary` (`crates/cmdr-operations/src/attributes/DETAILS.md` § "The dialog's summary") plus
-  the owner, group, and single name the listing already holds (`src-tauri/src/file_system/attributes_overview.rs`).
+  the owner, group, and single name the listing already holds (`crates/cmdr-file-tools/src/attributes_overview.rs`).
 - The listing's `changed` / `gone` is THROWN by the wrapper (`#lib/tauri-commands` `getAttributesSummary`), so a read
   through `readPressedRows` waits out a busy folder like every pressed read. Every other refusal is a typed answer the
   dialog words (`attributes-copy.ts`).

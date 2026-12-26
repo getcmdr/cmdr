@@ -308,7 +308,7 @@ fn canonicalize_or_nearest_ancestor(path: &Path) -> std::io::Result<PathBuf> {
 /// pre-flight below, and `error_classification::refusing_folder` on the refusal path.
 ///
 /// ❗ It's a syscall, so on a hung network mount it blocks like every other one
-/// (`file_system/CLAUDE.md`). `None` also for a path the OS can't be handed at all (an
+/// (`crates/cmdr-file-tools/CLAUDE.md`). `None` also for a path the OS can't be handed at all (an
 /// interior NUL, which no path the OS produced has), and wherever the probe can't tell
 /// (`WriteProbe::Unknown`); the write itself then refuses it.
 pub(crate) fn folder_write_refusal(folder: &Path) -> Option<i32> {
